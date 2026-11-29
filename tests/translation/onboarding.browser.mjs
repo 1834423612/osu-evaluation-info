@@ -408,15 +408,22 @@ try {
       touch: true,
       reduced: true,
     });
-    await page.getByRole("button", { name: "试试翻译", exact: true }).waitFor();
-    await page.getByRole("button", { name: "试试翻译", exact: true }).click();
+    const translate = page.getByRole("button", {
+      name: "试试翻译",
+      exact: true,
+    });
+    const reveal = page.getByRole("button", { name: "回到按钮", exact: true });
+    await translate.or(reveal).waitFor();
+    if (await reveal.isVisible()) await reveal.click();
+    await translate.click();
     await page
       .getByText("所选模型暂不可用，可切换为“自动”。")
       .first()
       .waitFor();
     assert.equal(await storage(page), null);
     succeed();
-    await page.getByRole("button", { name: "试试翻译", exact: true }).click();
+    if (await reveal.isVisible()) await reveal.click();
+    await translate.click();
     await page.getByRole("heading", { name: "按你的习惯阅读" }).waitFor();
     await bounds(page);
     await page.waitForTimeout(400);
