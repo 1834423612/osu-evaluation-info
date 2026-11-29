@@ -100,6 +100,9 @@ try {
       localStorage.setItem("course-atlas:translation-guide:v1", "done");
       localStorage.setItem("course-atlas:saved:v1", JSON.stringify([course]));
     }, course);
+    await context.route("https://osu.simplesyllabus.com/**", (route) =>
+      route.abort(),
+    );
     await context.route("**/api/**", async (route) => {
       const url = new URL(route.request().url());
       if (url.pathname === "/api/catalog/course")
@@ -142,7 +145,7 @@ try {
         return route.fulfill({
           json: {
             data: [],
-            source: "fixture",
+            source: "backup",
             fetchedAt: new Date().toISOString(),
           },
         });
@@ -183,12 +186,12 @@ try {
         .getAttribute("data-state"),
       "active",
     );
-    await details.locator("[data-syllabus-reader]").waitFor();
-    await swipe(
-      page,
-      details.locator('[data-state="active"][role="tabpanel"]').last(),
-      "right",
+    const emptySyllabus = details.getByText(
+      "No current published syllabus or matching historical reference was found.",
+      { exact: true },
     );
+    await emptySyllabus.waitFor();
+    await swipe(page, emptySyllabus, "right");
     await page.waitForFunction(
       () => new URLSearchParams(location.search).get("detailTab") === "ratings",
     );

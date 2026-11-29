@@ -37,6 +37,7 @@ try {
     channel: "chromium",
     headless: true,
     viewport: null,
+    reducedMotion: "reduce",
     args: [
       "--window-size=1440,900",
       "--disable-extensions-except=" + extension,
@@ -67,6 +68,16 @@ try {
     (width) => Math.abs(innerWidth - width / 2) <= 1,
     baseline.width,
   );
+  const cdp = await context.newCDPSession(page);
+  async function captureViewport(file) {
+    // Preserve the zoomed browser surface, including the OS-sized viewport.
+    const shot = await cdp.send("Page.captureScreenshot", {
+      format: "png",
+      fromSurface: true,
+      captureBeyondViewport: false,
+    });
+    await writeFile(join(output, file), Buffer.from(shot.data, "base64"));
+  }
   const results = [];
   for (const path of [
     "/",
@@ -94,12 +105,75 @@ try {
     await page.waitForFunction(() =>
       document.activeElement?.matches("[data-nav-group=explore]"),
     );
-    await page.screenshot({
-      path: join(output, (path.slice(1) || "courses") + "-200.png"),
-    });
+    await captureViewport((path.slice(1) || "courses") + "-200.png");
     results.push({ path, ...result });
   }
-  console.log(JSON.stringify({ zoom, baseline, results }, null, 2));
+  await page.goto(origin);
+  await page
+    .getByRole("button", {
+      name: "Show historical course evaluations",
+      exact: true,
+    })
+    .first()
+    .click();
+  const dialog = page.getByRole("dialog");
+  const sources = dialog.getByRole("tablist", {
+    name: "Evaluation source",
+    exact: true,
+  });
+  await dialog.getByRole("heading", { name: /Student evaluations/ }).waitFor();
+  await sources.scrollIntoViewIfNeeded();
+  await page.waitForFunction(() => {
+    const button = document.querySelector(".rating-source-tabs [role=tab]");
+    const box = button?.getBoundingClientRect();
+    return (
+      box &&
+      button.contains(
+        document.elementFromPoint(
+          box.left + box.width / 2,
+          box.top + box.height / 2,
+        ),
+      )
+    );
+  });
+  const ratingLayout = await sources.evaluate((list) => {
+    const parent = list.getBoundingClientRect();
+    const panel = list.parentElement
+      .querySelector(":scope > [role=tabpanel][data-state=active]")
+      .getBoundingClientRect();
+    return {
+      parent: parent.toJSON(),
+      panel: panel.toJSON(),
+      width: innerWidth,
+      choices: [...list.querySelectorAll("[role=tab]")].map((tab) =>
+        tab.getBoundingClientRect().toJSON(),
+      ),
+    };
+  });
+  for (const box of ratingLayout.choices) {
+    assert(
+      box.top >= ratingLayout.parent.top - 1 &&
+        box.bottom <= ratingLayout.panel.top + 1,
+      JSON.stringify(ratingLayout),
+    );
+    assert(
+      box.left >= 0 && box.right <= ratingLayout.width + 1,
+      JSON.stringify(ratingLayout),
+    );
+  }
+  await captureViewport("ratings-200.png");
+  console.log(
+    JSON.stringify(
+      {
+        zoom,
+        baseline,
+        results,
+        ratingLayout,
+      },
+      null,
+      2,
+    ),
+  );
 } finally {
   await context?.close();
   await rm(profile, { recursive: true, force: true });

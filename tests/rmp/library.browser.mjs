@@ -31,7 +31,7 @@ try {
       const errors = [];
       page.on("pageerror", (e) => errors.push(e.message));
       await page.goto(base + "/rmp?campus=MNS&identity=unverified", {
-        waitUntil: "networkidle",
+        waitUntil: "domcontentloaded",
       });
       const cards = page.locator("[data-rmp-profile]");
       await cards.first().waitFor();
@@ -60,7 +60,7 @@ try {
         })
         .click();
       assert.equal(await views.getAttribute("data-rmp-library-view"), "list");
-      await page.reload({ waitUntil: "networkidle" });
+      await page.reload({ waitUntil: "domcontentloaded" });
       await cards.first().waitFor();
       assert.equal(await views.getAttribute("data-rmp-library-view"), "list");
       await page.screenshot({
@@ -78,8 +78,8 @@ try {
         path: `${output}/library-${locale}-${width}.png`,
         fullPage: true,
       });
-      await cards.first().click();
-      await page.waitForURL("**/rmp/*");
+      await cards.first().getByRole("link").first().click();
+      await page.waitForURL("**/rmp/*", { waitUntil: "domcontentloaded" });
       const reviews = page.locator("[data-library-review]");
       await reviews.first().waitFor();
       const heading = await page.locator("h1").innerText();
@@ -142,7 +142,7 @@ try {
   });
   const extra = await extraContext.newPage();
   active = extra;
-  await extra.goto(base + "/rmp/582282", { waitUntil: "networkidle" });
+  await extra.goto(base + "/rmp/582282", { waitUntil: "domcontentloaded" });
   const supplements = extra
     .locator("details")
     .filter({ has: extra.locator("summary", { hasText: "未核验的历史补充" }) });
