@@ -322,6 +322,8 @@ export function CollectionImport({
           }}
           aria-label={text(locale, "Content types", "内容类型")}
           size="sm"
+          variant="outline"
+          spacing={1}
           className="my-3"
         >
           {["all", "course", "section", "instructor", "syllabus"].map(
