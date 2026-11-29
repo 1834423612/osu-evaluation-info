@@ -57,33 +57,36 @@ export function AppHeader({
   const updates = savedSyllabi.filter(syllabusHasUpdate).length;
   const pathname = usePathname();
   const current =
-    pathname === "/calendar"
-      ? "calendar"
-      : pathname === "/diagnostics"
-        ? "diagnostics"
-        : pathname === "/popular"
-          ? "popular"
-          : pathname === "/"
-            ? "explore"
-            : pathname === "/history"
-              ? "history"
-              : pathname === "/saved"
-                ? "saved"
-                : pathname.startsWith("/share")
-                  ? "share"
-                  : pathname.startsWith("/transfer")
-                    ? "transfer"
-                    : pathname === "/account"
-                      ? "account"
-                      : pathname === "/reference"
-                        ? "reference"
-                        : pathname === "/methodology"
-                          ? "methodology"
-                          : pathname === "/rmp" || pathname.startsWith("/rmp/")
-                            ? "rmp"
-                            : pathname === "/updates"
-                              ? "updates"
-                              : active;
+    pathname === "/planning"
+      ? "planning"
+      : pathname === "/calendar"
+        ? "calendar"
+        : pathname === "/diagnostics"
+          ? "diagnostics"
+          : pathname === "/popular"
+            ? "popular"
+            : pathname === "/"
+              ? "explore"
+              : pathname === "/history"
+                ? "history"
+                : pathname === "/saved"
+                  ? "saved"
+                  : pathname.startsWith("/share")
+                    ? "share"
+                    : pathname.startsWith("/transfer")
+                      ? "transfer"
+                      : pathname === "/account"
+                        ? "account"
+                        : pathname === "/reference"
+                          ? "reference"
+                          : pathname === "/methodology"
+                            ? "methodology"
+                            : pathname === "/rmp" ||
+                                pathname.startsWith("/rmp/")
+                              ? "rmp"
+                              : pathname === "/updates"
+                                ? "updates"
+                                : active;
   useEffect(() => {
     document.documentElement.lang = locale === "zh" ? "zh-CN" : "en";
     const title = localizedDocumentTitle(locale, pathname);
@@ -119,7 +122,7 @@ export function AppHeader({
       <header className="app-header sticky top-0 z-50 h-20 shrink-0 border-b border-border bg-card max-sm:h-28">
         <div
           className={
-            "header-inner mx-auto flex h-full w-full max-w-[1480px] items-center gap-8 px-8 max-lg:gap-5 max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:grid-rows-[60px_44px] max-sm:gap-x-2 max-sm:gap-y-0 max-sm:px-4 max-sm:[&_.brand-mark]:size-9 max-sm:[&_.brand-school]:hidden max-sm:[&_[data-analytics-action=locale\_switch]_>svg]:hidden max-sm:[&.header-inner]:gap-x-2"
+            "header-inner mx-auto flex h-full w-full max-w-[1480px] items-center gap-8 px-8 max-lg:gap-5 max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:grid-rows-[60px_44px] max-sm:gap-x-2 max-sm:gap-y-0 max-sm:px-4"
           }
         >
           <Link
@@ -197,13 +200,14 @@ export function AppHeader({
             <Button
               variant="outline"
               size="sm"
-              className="min-h-10 rounded-md border-border px-2.5 text-control max-lg:[&>svg]:hidden"
+              className="min-h-10 rounded-md border-border px-2.5 text-control"
               data-analytics-action="locale_switch"
               onClick={() => setLocale(locale === "en" ? "zh" : "en")}
               aria-label={text(locale, "Switch to Chinese", "切换到英文")}
               title={text(locale, "Switch to Chinese", "切换到英文")}
             >
               <Iconify
+                className="max-lg:hidden"
                 iconify="lucide:languages"
                 data-icon="inline-start"
                 aria-hidden="true"

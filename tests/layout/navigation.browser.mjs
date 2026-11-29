@@ -12,6 +12,120 @@ const browser = await chromium.launch({
   args: ["--no-sandbox"],
 });
 let active;
+const destinations = [
+  "/",
+  "/rmp",
+  "/updates",
+  "/popular",
+  "/planning",
+  "/calendar",
+  "/saved",
+  "/share",
+  "/transfer",
+  "/account",
+  "/history",
+  "/reference",
+  "/diagnostics",
+  "/methodology",
+];
+async function auditDestinations(page, header, locale, width) {
+  assert(
+    await header.evaluate((node) => node.scrollWidth <= node.clientWidth + 1),
+    `${locale}/${width}: header overflows at a navigation breakpoint`,
+  );
+  for (const box of await header
+    .locator("a:visible, button:visible")
+    .evaluateAll((nodes) =>
+      nodes.map((node) => node.getBoundingClientRect().toJSON()),
+    )) {
+    assert(
+      box.x >= -1 && box.right <= width + 1,
+      `${locale}/${width}: header control is clipped at a navigation breakpoint`,
+    );
+  }
+  const locations = new Map();
+  const record = (href, location) => {
+    const route = new URL(href, base).pathname;
+    assert(
+      !locations.has(route),
+      `${locale}/${width}: ${route} appears in both ${locations.get(route)} and ${location}`,
+    );
+    locations.set(route, location);
+  };
+  for (const href of await header
+    .locator("nav.main-nav a[href]:visible")
+    .evaluateAll((nodes) => nodes.map((node) => node.getAttribute("href"))))
+    record(href, "primary navigation");
+  for (const group of ["explore", "saved", "personal", "guides"]) {
+    const trigger = header.locator(`[data-nav-group="${group}"]`);
+    await trigger.focus();
+    await page.keyboard.press("ArrowDown");
+    const menu = page.getByRole("menu");
+    await menu.waitFor();
+    for (const href of await menu
+      .locator("a[href]:visible")
+      .evaluateAll((nodes) => nodes.map((node) => node.getAttribute("href"))))
+      record(href, group);
+    await page.keyboard.press("End");
+    assert(
+      await menu.evaluate(
+        (node) =>
+          node.contains(document.activeElement) &&
+          document.activeElement?.getBoundingClientRect().width > 0,
+      ),
+      `${locale}/${width}/${group}: keyboard reaches a visible item`,
+    );
+    await page.keyboard.press("Escape");
+    await menu.waitFor({ state: "hidden" });
+    await page.waitForFunction(
+      (group) =>
+        document.activeElement ===
+        document.querySelector(`header.app-header [data-nav-group="${group}"]`),
+      group,
+    );
+    assert(
+      await trigger.evaluate((node) => document.activeElement === node),
+      `${locale}/${width}/${group}: closing restores focus`,
+    );
+  }
+  assert.deepEqual(
+    [...locations.keys()].sort(),
+    [...destinations].sort(),
+    `${locale}/${width}: every header destination remains available exactly once`,
+  );
+}
+
+async function assertCurrentDestination(page, header, path, group, width) {
+  const direct =
+    (path === "/planning" && width >= 1024) ||
+    (path === "/calendar" && width >= 1280);
+  await page.waitForFunction(
+    ({ group, direct }) => {
+      const active = [
+        ...document.querySelectorAll(
+          'header.app-header [data-nav-group][data-active="true"]',
+        ),
+      ];
+      return direct
+        ? active.length === 0
+        : active.length === 1 &&
+            active[0].getAttribute("data-nav-group") === group;
+    },
+    { group, direct },
+  );
+  assert.equal(
+    await header.locator('[data-nav-group][data-active="true"]').count(),
+    direct ? 0 : 1,
+  );
+  if (direct)
+    assert.equal(
+      await header
+        .locator(`nav a[href="${path}"]:visible`)
+        .getAttribute("aria-current"),
+      "page",
+    );
+  return direct ? null : group;
+}
 try {
   for (const locale of ["en", "zh"])
     for (const width of [320, 360, 390, 768, 1440]) {
@@ -37,6 +151,17 @@ try {
           });
         if (u.pathname === "/api/debug/session")
           return route.fulfill({ json: { authorized: false } });
+        if (u.pathname === "/api/auth/get-session")
+          return route.fulfill({ json: null });
+        if (u.pathname === "/api/account/access")
+          return route.fulfill({
+            json: {
+              admin: false,
+              development: false,
+              accountId: null,
+              expiresAt: null,
+            },
+          });
         if (u.pathname.startsWith("/api/"))
           return route.fulfill({
             status: 503,
@@ -50,14 +175,18 @@ try {
         ["/updates", "explore", "updates"],
         ["/popular", "explore", "popular"],
         ["/rmp/1117448", "explore", "rmp"],
-        ["/saved", "personal", "saved"],
+        ["/saved", "saved", "saved"],
+        ["/planning", "personal", "planning"],
+        ["/calendar", "personal", "calendar"],
         ["/account", "personal", "account"],
         ["/history", "personal", "history"],
-        ["/share", "personal", "share"],
-        ["/transfer", "personal", "transfer"],
+        ["/share", "saved", "share"],
+        ["/transfer", "saved", "transfer"],
         ["/methodology", "guides", "methodology"],
         ["/reference", "guides", "reference"],
+        ["/diagnostics", "guides", "diagnostics"],
       ]) {
+        console.log(`Checking navigation ${locale}/${width}${path}`);
         await page.goto(base + path, { waitUntil: "networkidle" });
         await page.waitForFunction(
           (locale) =>
@@ -66,6 +195,25 @@ try {
           locale,
         );
         const header = page.locator("header.app-header");
+        if (path === "/") {
+          await auditDestinations(page, header, locale, width);
+          if (width === 1440) {
+            for (const boundary of [639, 640, 1023, 1024, 1279, 1280]) {
+              await page.setViewportSize({ width: boundary, height: 950 });
+              await auditDestinations(page, header, locale, boundary);
+            }
+            await page.setViewportSize({ width, height: 950 });
+          }
+        }
+        if (width === 1440 && (path === "/planning" || path === "/calendar")) {
+          for (const boundary of path === "/planning"
+            ? [1023, 1024]
+            : [1279, 1280]) {
+            await page.setViewportSize({ width: boundary, height: 950 });
+            await assertCurrentDestination(page, header, path, group, boundary);
+          }
+          await page.setViewportSize({ width, height: 950 });
+        }
         assert(
           await header.evaluate(
             (node) => node.scrollWidth <= node.clientWidth + 1,
@@ -81,12 +229,15 @@ try {
             `${locale}/${width}/${path}: clipped navigation`,
           );
         }
-        assert.equal(
-          await header.locator('[data-nav-group][data-active="true"]').count(),
-          group ? 1 : 0,
+        const selectedGroup = await assertCurrentDestination(
+          page,
+          header,
+          path,
+          group,
+          width,
         );
-        if (group) {
-          const trigger = header.locator(`[data-nav-group="${group}"]`);
+        if (selectedGroup) {
+          const trigger = header.locator(`[data-nav-group="${selectedGroup}"]`);
           assert.equal(await trigger.getAttribute("aria-current"), "true");
           await trigger.click();
           const menu = page.getByRole("menu");
@@ -122,17 +273,12 @@ try {
           });
           assert.equal(focus.outline, "2px");
           assert.equal(focus.shadow, "none");
-          assert.notEqual(focus.color, "rgb(186, 12, 47)");
+          assert.notEqual(focus.color, "rgba(0, 0, 0, 0)");
+          assert.notEqual(focus.color, "transparent");
           await page.keyboard.press("ArrowDown");
           await menu.waitFor();
           await page.keyboard.press("Escape");
-        } else
-          assert.equal(
-            await header
-              .locator('a[href="/saved"]')
-              .getAttribute("aria-current"),
-            "page",
-          );
+        }
         if (path === "/rmp") {
           const campus = page.getByRole("combobox", {
             name: locale === "zh" ? "校区" : "Campus",
@@ -163,7 +309,7 @@ try {
       await context.close();
     }
   console.log(
-    "Navigation: 12 routes, bilingual 320/360/390/768/1440px, selected groups and leaves, keyboard menus, bounded popovers and custom-select form submission passed",
+    "Navigation: 15 routes, bilingual 320/360/390/768/1440px and 639/640/1023/1024/1279/1280 boundaries, unique primary/menu destinations, responsive current routes, keyboard menus, focus restoration, bounded popovers and custom-select form submission passed",
   );
 } catch (error) {
   await active?.screenshot({ path: `${output}/failure.png` }).catch(() => {});
