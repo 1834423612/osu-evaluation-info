@@ -15,11 +15,9 @@ import {
   SelectValue,
 } from "./select";
 import { cn } from "@/lib/utils";
-import styles from "./choice-select.module.css";
 import { useRef } from "react";
 import { trackUmamiEvent } from "@/components/analytics/umami-analytics";
 import { analyticsPath } from "@/lib/analytics/privacy";
-
 type Props = Omit<
   ComponentProps<"button">,
   "value" | "defaultValue" | "onChange" | "children"
@@ -83,7 +81,10 @@ export function ChoiceSelect({
         {...props}
         disabled={disabled}
         data-choice-select
-        className={cn(styles.trigger, className)}
+        className={cn(
+          "w-full min-w-0 bg-card text-left text-foreground [box-shadow:none] [&_>_span:first-child]:overflow-hidden [&_>_span:first-child]:text-ellipsis [&_>_span:first-child]:whitespace-nowrap [&:hover]:[border-color:#b3c6bf]",
+          className,
+        )}
         ref={bindTrigger}
       >
         <SelectValue />
@@ -92,7 +93,10 @@ export function ChoiceSelect({
         position="popper"
         align="start"
         portalContainer={portal}
-        className={cn(styles.content, privateOptions && "rr-block")}
+        className={cn(
+          "z-[8510] w-[var(--radix-select-trigger-width)] max-w-[calc(100vw-24px)] min-w-32 rounded-lg border-border bg-card shadow-popover [&_[data-highlighted]]:bg-muted [&_[data-slot=select-item]]:min-h-10 [&_[data-slot=select-item]]:text-control [&_[data-slot=select-item]]:whitespace-normal [&_[data-state=checked]]:font-medium [&_[data-state=checked]]:text-primary",
+          privateOptions && "rr-block",
+        )}
         collisionPadding={10}
       >
         {options.map((option, index) => (

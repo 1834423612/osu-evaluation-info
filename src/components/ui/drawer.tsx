@@ -1,35 +1,28 @@
 "use client";
-
 import * as React from "react";
 import { Drawer as DrawerPrimitive } from "vaul";
-
 import { cn } from "@/lib/utils";
 import { DrawerDismissHandle } from "./drawer-dismiss-handle";
-
 function Drawer({
   ...props
 }: React.ComponentProps<typeof DrawerPrimitive.Root>) {
   return <DrawerPrimitive.Root data-slot="drawer" {...props} />;
 }
-
 function DrawerTrigger({
   ...props
 }: React.ComponentProps<typeof DrawerPrimitive.Trigger>) {
   return <DrawerPrimitive.Trigger data-slot="drawer-trigger" {...props} />;
 }
-
 function DrawerPortal({
   ...props
 }: React.ComponentProps<typeof DrawerPrimitive.Portal>) {
   return <DrawerPrimitive.Portal data-slot="drawer-portal" {...props} />;
 }
-
 function DrawerClose({
   ...props
 }: React.ComponentProps<typeof DrawerPrimitive.Close>) {
   return <DrawerPrimitive.Close data-slot="drawer-close" {...props} />;
 }
-
 function DrawerOverlay({
   className,
   ...props
@@ -38,14 +31,13 @@ function DrawerOverlay({
     <DrawerPrimitive.Overlay
       data-slot="drawer-overlay"
       className={cn(
-        "fixed inset-0 z-50 bg-black/50 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0",
+        "data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0 fixed inset-0 z-50 bg-black/50",
         className,
       )}
       {...props}
     />
   );
 }
-
 function DrawerContent({
   className,
   children,
@@ -91,7 +83,6 @@ function DrawerContent({
     </DrawerPortal>
   );
 }
-
 function DrawerHeader({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
@@ -104,7 +95,6 @@ function DrawerHeader({ className, ...props }: React.ComponentProps<"div">) {
     />
   );
 }
-
 function DrawerFooter({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
@@ -114,7 +104,6 @@ function DrawerFooter({ className, ...props }: React.ComponentProps<"div">) {
     />
   );
 }
-
 function DrawerTitle({
   className,
   ...props
@@ -127,7 +116,6 @@ function DrawerTitle({
     />
   );
 }
-
 function DrawerDescription({
   className,
   ...props
@@ -140,7 +128,6 @@ function DrawerDescription({
     />
   );
 }
-
 export {
   Drawer,
   DrawerPortal,

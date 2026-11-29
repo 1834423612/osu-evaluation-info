@@ -1,15 +1,11 @@
 "use client";
-
 import * as React from "react";
-import { XIcon } from "lucide-react";
+import { Iconify } from "@/components/ui/icons";
 import { Dialog as SheetPrimitive } from "radix-ui";
-
 import { DrawerDismissHandle } from "./drawer-dismiss-handle";
 import { usePreferences } from "@/hooks/use-preferences";
 import { text } from "@/lib/i18n";
-import sheetStyles from "./sheet-mobile.module.css";
 import { cn } from "@/lib/utils";
-
 const SheetDismiss = React.createContext<() => void>(() => {});
 function Sheet({
   open,
@@ -33,25 +29,21 @@ function Sheet({
     </SheetDismiss.Provider>
   );
 }
-
 function SheetTrigger({
   ...props
 }: React.ComponentProps<typeof SheetPrimitive.Trigger>) {
   return <SheetPrimitive.Trigger data-slot="sheet-trigger" {...props} />;
 }
-
 function SheetClose({
   ...props
 }: React.ComponentProps<typeof SheetPrimitive.Close>) {
   return <SheetPrimitive.Close data-slot="sheet-close" {...props} />;
 }
-
 function SheetPortal({
   ...props
 }: React.ComponentProps<typeof SheetPrimitive.Portal>) {
   return <SheetPrimitive.Portal data-slot="sheet-portal" {...props} />;
 }
-
 function SheetOverlay({
   className,
   ...props
@@ -60,14 +52,13 @@ function SheetOverlay({
     <SheetPrimitive.Overlay
       data-slot="sheet-overlay"
       className={cn(
-        "fixed inset-0 z-50 bg-black/50 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0",
+        "data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0 fixed inset-0 z-50 bg-black/50",
         className,
       )}
       {...props}
     />
   );
 }
-
 function SheetContent({
   className,
   children,
@@ -87,21 +78,21 @@ function SheetContent({
         data-slot="sheet-content"
         data-side={side}
         className={cn(
-          sheetStyles.sheet,
-          "fixed z-50 flex flex-col gap-4 bg-background shadow-lg transition ease-in-out data-[state=closed]:animate-out data-[state=closed]:duration-300 data-[state=open]:animate-in data-[state=open]:duration-500",
+          "[@media_(max-width:_600px)]:[&[data-slot='sheet-content']]:[inset:auto_0_0] [@media_(max-width:_600px)]:[&[data-slot='sheet-content']]:h-auto [@media_(max-width:_600px)]:[&[data-slot='sheet-content']]:max-h-[94dvh] [@media_(max-width:_600px)]:[&[data-slot='sheet-content']]:w-full [@media_(max-width:_600px)]:[&[data-slot='sheet-content']]:max-w-none [@media_(max-width:_600px)]:[&[data-slot='sheet-content']]:gap-0 [@media_(max-width:_600px)]:[&[data-slot='sheet-content']]:rounded-[20px_20px_0_0] [@media_(max-width:_600px)]:[&[data-slot='sheet-content']]:pt-0 [@media_(max-width:_600px)]:[&[data-slot='sheet-content'][data-state='closed']]:[animation:ui-components-ui-sheet-mobile-sheet-down_180ms_ease-in] [@media_(max-width:_600px)]:[&[data-slot='sheet-content'][data-state='open']]:[animation:ui-components-ui-sheet-mobile-sheet-up_280ms_cubic-bezier(0.16,_1,_0.3,_1)] [@media_(prefers-reduced-motion:_reduce)]:[&[data-slot='sheet-content'][data-state]]:[animation:none]",
+          "data-[state=closed]:animate-out data-[state=open]:animate-in fixed z-50 flex flex-col gap-4 bg-background shadow-lg transition ease-in-out data-[state=closed]:duration-300 data-[state=open]:duration-500",
           side === "right" &&
-            "inset-y-0 right-0 h-full w-3/4 border-l data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right sm:max-w-sm",
+            "data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right inset-y-0 right-0 h-full w-3/4 max-w-sm border-l",
           side === "left" &&
-            "inset-y-0 left-0 h-full w-3/4 border-r data-[state=closed]:slide-out-to-left data-[state=open]:slide-in-from-left sm:max-w-sm",
+            "data-[state=closed]:slide-out-to-left data-[state=open]:slide-in-from-left inset-y-0 left-0 h-full w-3/4 max-w-sm border-r",
           side === "top" &&
-            "inset-x-0 top-0 h-auto border-b data-[state=closed]:slide-out-to-top data-[state=open]:slide-in-from-top",
+            "data-[state=closed]:slide-out-to-top data-[state=open]:slide-in-from-top inset-x-0 top-0 h-auto border-b",
           side === "bottom" &&
-            "inset-x-0 bottom-0 h-auto border-t data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom",
+            "data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom inset-x-0 bottom-0 h-auto border-t",
           className,
         )}
         {...props}
       >
-        <div className={sheetStyles.handle}>
+        <div className="hidden [@media_(max-width:_600px)]:block [@media_(max-width:_600px)]:shrink-0 [@media_(max-width:_600px)]:pt-0.5 [@media_(max-width:_600px)]:[&_button]:grid [@media_(max-width:_600px)]:[&_button]:h-7 [@media_(max-width:_600px)]:[&_button]:w-full [@media_(max-width:_600px)]:[&_button]:[touch-action:none] [@media_(max-width:_600px)]:[&_button]:[place-items:center] [@media_(max-width:_600px)]:[&_button]:bg-transparent [@media_(max-width:_600px)]:[&_button]:[border:0] [@media_(max-width:_600px)]:[&_span]:h-1 [@media_(max-width:_600px)]:[&_span]:w-9.5 [@media_(max-width:_600px)]:[&_span]:rounded-[4px] [@media_(max-width:_600px)]:[&_span]:bg-border">
           <DrawerDismissHandle
             label={text(locale, "Drag to close", "拖动关闭")}
             onDismiss={dismiss}
@@ -110,7 +101,7 @@ function SheetContent({
         {children}
         {showCloseButton && (
           <SheetPrimitive.Close className="absolute top-4 right-4 rounded-xs opacity-70 ring-offset-background transition-opacity hover:opacity-100 disabled:pointer-events-none data-[state=open]:bg-secondary">
-            <XIcon className="size-4" />
+            <Iconify iconify="lucide:x-icon" className="size-4" />
             <span className="sr-only">Close</span>
           </SheetPrimitive.Close>
         )}
@@ -118,7 +109,6 @@ function SheetContent({
     </SheetPortal>
   );
 }
-
 function SheetHeader({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
@@ -128,7 +118,6 @@ function SheetHeader({ className, ...props }: React.ComponentProps<"div">) {
     />
   );
 }
-
 function SheetFooter({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
@@ -138,7 +127,6 @@ function SheetFooter({ className, ...props }: React.ComponentProps<"div">) {
     />
   );
 }
-
 function SheetTitle({
   className,
   ...props
@@ -151,7 +139,6 @@ function SheetTitle({
     />
   );
 }
-
 function SheetDescription({
   className,
   ...props
@@ -164,7 +151,6 @@ function SheetDescription({
     />
   );
 }
-
 export {
   Sheet,
   SheetTrigger,

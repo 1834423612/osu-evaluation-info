@@ -1,0 +1,324 @@
+/* Global browser defaults, focus, document elements and responsive accessibility behavior. */
+@layer base {
+  * {
+    box-sizing: border-box;
+  }
+
+  textarea {
+    font-family: inherit;
+  }
+
+  a {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+
+  button:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  a:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  input:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  select:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  summary:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: var(--accent-selection);
+  }
+
+  a[data-debug-logo] {
+    user-select: none;
+    touch-action: manipulation;
+  }
+
+  html.rrweb-paused
+    :is(
+      [data-slot="drawer-content"],
+      [data-slot="drawer-overlay"],
+      [data-slot="sheet-content"],
+      [data-slot="sheet-overlay"],
+      [data-slot="dialog-content"],
+      [data-slot="dialog-overlay"],
+      [data-slot="select-content"],
+      [data-slot="dropdown-menu-content"],
+      [data-slot="popover-content"]
+    )[data-state="open"] {
+    animation-name: none !important;
+  }
+
+  [data-slot="button"] {
+    transition-property:
+      color, background-color, border-color, opacity, transform;
+    transition-duration: var(--motion-fast);
+    transition-timing-function: var(--ease-out-ui);
+  }
+
+  [data-slot="select-trigger"] {
+    transition-property:
+      color, background-color, border-color, opacity, transform;
+    transition-duration: var(--motion-fast);
+    transition-timing-function: var(--ease-out-ui);
+  }
+
+  [data-slot="tabs-trigger"] {
+    transition-property:
+      color, background-color, border-color, opacity, transform;
+    transition-duration: var(--motion-fast);
+    transition-timing-function: var(--ease-out-ui);
+  }
+
+  [data-slot="button"]:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+
+  [data-slot="tabs-trigger"]::after {
+    transition: opacity var(--motion-fast) ease;
+  }
+
+  [data-radix-popper-content-wrapper]:has([data-translation-popover]) {
+    z-index: 120 !important;
+  }
+
+  [data-slot="drawer-content"] {
+    outline: none;
+  }
+
+  [data-slot="sheet-content"] {
+    outline: none;
+  }
+
+  [data-slot="drawer-handle"][data-vaul-handle] {
+    position: relative;
+    display: grid;
+    width: 100%;
+    min-height: 44px;
+    flex: 0 0 44px;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  [data-slot="drawer-handle"][data-vaul-handle]:active {
+    cursor: grabbing;
+  }
+
+  [data-slot="drawer-handle"][data-vaul-handle] [data-slot="drawer-grip"] {
+    display: block;
+    width: 42px;
+    height: 4px;
+    border-radius: 999px;
+    background: var(--scroll-thumb);
+    pointer-events: none;
+  }
+
+  [data-slot="drawer-handle"][data-vaul-handle] > [data-vaul-handle-hitarea] {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    transform: none;
+    display: grid;
+    place-items: center;
+    touch-action: none;
+  }
+
+  [data-debug-logo] {
+    touch-action: manipulation;
+    user-select: none;
+    -webkit-user-drag: none;
+  }
+
+  html[data-debug-layout] body * {
+    outline: 1px solid rgb(64 126 211 / 25%);
+  }
+
+  html[data-debug-layout] [data-debug-tools] {
+    outline: none;
+  }
+
+  html[data-debug-layout] [data-debug-tools] * {
+    outline: none;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    [data-slot="tabs-content"][data-state="active"] {
+      animation: surface-fade-in var(--motion-ui) ease both;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    [data-slot="sheet-overlay"][data-state="open"] {
+      animation: surface-fade-in var(--motion-ui) ease both;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    [data-slot="dialog-overlay"][data-state="open"] {
+      animation: surface-fade-in var(--motion-ui) ease both;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    [data-slot="sheet-overlay"][data-state="closed"] {
+      animation: surface-fade-out var(--motion-fast) ease both;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    [data-slot="dialog-overlay"][data-state="closed"] {
+      animation: surface-fade-out var(--motion-fast) ease both;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    [data-slot="sheet-content"][data-state="open"][data-side="right"] {
+      animation: panel-from-right var(--motion-panel) var(--ease-out-ui) both;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    [data-slot="sheet-content"][data-state="closed"][data-side="right"] {
+      animation: panel-to-right var(--motion-ui) var(--ease-in-ui) both;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    [data-slot="sheet-content"][data-state="open"][data-side="left"] {
+      animation: panel-from-left var(--motion-panel) var(--ease-out-ui) both;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    [data-slot="sheet-content"][data-state="closed"][data-side="left"] {
+      animation: panel-to-left var(--motion-ui) var(--ease-in-ui) both;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    [data-slot="dialog-content"][data-state="open"] {
+      animation: dialog-reveal var(--motion-ui) var(--ease-out-ui) both;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    [data-slot="dialog-content"][data-state="closed"] {
+      animation: dialog-dismiss var(--motion-fast) var(--ease-in-ui) both;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    [data-slot="select-content"][data-state="open"] {
+      animation: surface-fade-in var(--motion-fast) ease both;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    [data-slot="tooltip-content"][data-state="delayed-open"] {
+      animation: surface-fade-in var(--motion-fast) ease both;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    [data-slot="tooltip-content"][data-state="instant-open"] {
+      animation: surface-fade-in var(--motion-fast) ease both;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    [data-slot="select-content"][data-state="closed"] {
+      animation: surface-fade-out var(--motion-fast) ease both;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    [data-slot="tooltip-content"][data-state="closed"] {
+      animation: surface-fade-out var(--motion-fast) ease both;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    [data-slot="collapsible-content"][data-state="open"] {
+      animation: surface-fade-in var(--motion-ui) ease both;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    [data-slot="skeleton"] {
+      animation: skeleton-breathe 1.7s ease-in-out infinite;
+    }
+  }
+
+  @media (hover: none), (pointer: coarse) {
+    :root {
+      --motion-fast: 100ms;
+      --motion-ui: 140ms;
+      --motion-panel: 200ms;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      transition-delay: 0ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *::before {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      transition-delay: 0ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      transition-delay: 0ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    [data-slot="skeleton"] {
+      animation: none !important;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    [data-slot="button"]:active:not(:disabled) {
+      transform: none;
+    }
+  }
+}

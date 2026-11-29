@@ -1,0 +1,442 @@
+/* Keyframes and CSS-only behavior shared by Tailwind recipes. */
+@keyframes ui-components-account-account-account-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes ui-components-account-account-account-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes ui-components-catalog-section-availability-seat-update {
+  from {
+    background: var(--positive-soft);
+  }
+  to {
+    background: transparent;
+  }
+}
+
+@keyframes ui-components-layout-build-stamp-appear {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes ui-components-layout-resources-menu-nav-in {
+  from {
+    opacity: 0;
+    transform: translateY(-5px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes ui-components-layout-scroll-to-top-appear {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes ui-components-layout-update-notice-enter {
+  from {
+    opacity: 0;
+    translate: 0 -8px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+@keyframes ui-components-people-people-directory-lookup-popover-enter {
+  from {
+    opacity: 0;
+    transform: translateY(-3px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes ui-components-planning-semester-simulation-simulation-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes ui-components-rmp-rmp-word-cloud-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes ui-components-sharing-page-share-share-enter {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes ui-components-translation-browser-model-download-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes ui-components-translation-browser-model-download-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes ui-components-translation-translate-text-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes ui-components-translation-translate-text-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-3px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes ui-components-translation-translation-guide-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(5px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes ui-components-translation-translation-guide-content-in {
+  from {
+    opacity: 0;
+    transform: translateX(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes ui-components-translation-translation-guide-ring-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes ui-components-ui-sheet-mobile-sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@keyframes ui-components-ui-sheet-mobile-sheet-down {
+  to {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes ui-components-ui-workspace-workspace-enter {
+  from {
+    opacity: 0;
+    scale: 0.97;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+
+@keyframes ui-components-ui-workspace-workspace-exit {
+  to {
+    opacity: 0;
+    scale: 0.98;
+  }
+}
+
+@keyframes ui-components-ui-workspace-workspace-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes toast-enter {
+  from {
+    opacity: 0;
+    translate: 0 -8px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+@keyframes page-enter {
+  from {
+    opacity: 0.55;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes surface-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes surface-fade-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes panel-from-right {
+  from {
+    opacity: 0.7;
+    transform: translateX(36px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes panel-to-right {
+  from {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateX(36px);
+  }
+}
+
+@keyframes panel-from-left {
+  from {
+    opacity: 0.7;
+    transform: translateX(-36px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes panel-to-left {
+  from {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateX(-36px);
+  }
+}
+
+@keyframes dialog-reveal {
+  from {
+    opacity: 0;
+    scale: 0.975;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+
+@keyframes dialog-dismiss {
+  from {
+    opacity: 1;
+    scale: 1;
+  }
+  to {
+    opacity: 0;
+    scale: 0.985;
+  }
+}
+
+@keyframes page-reveal {
+  from {
+    opacity: 0.55;
+    translate: 0 6px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+@keyframes toast-dismiss {
+  from {
+    opacity: 1;
+    translate: 0 0;
+  }
+  to {
+    opacity: 0;
+    translate: 0 -6px;
+  }
+}
+
+@keyframes skeleton-breathe {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.5;
+  }
+}
+
+:is(
+  .ui-components-calendar-calendar-forms-dateTrigger,
+  .ui-components-calendar-calendar-forms-actions button,
+  .ui-components-calendar-calendar-forms-toggle
+) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 11px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 12px;
+}
+
+[data-color="blue"].ui-components-calendar-calendar-settings-preview {
+  --calendar-tone: #4784bb;
+}
+
+[data-color="blue"].ui-components-calendar-calendar-settings-swatch {
+  --calendar-tone: #4784bb;
+}
+
+[data-color="rose"].ui-components-calendar-calendar-settings-preview {
+  --calendar-tone: #bd5777;
+}
+
+[data-color="rose"].ui-components-calendar-calendar-settings-swatch {
+  --calendar-tone: #bd5777;
+}
+
+[data-color="mint"].ui-components-calendar-calendar-settings-preview {
+  --calendar-tone: #398675;
+}
+
+[data-color="mint"].ui-components-calendar-calendar-settings-swatch {
+  --calendar-tone: #398675;
+}
+
+[data-color="violet"].ui-components-calendar-calendar-settings-preview {
+  --calendar-tone: #8b69b0;
+}
+
+[data-color="violet"].ui-components-calendar-calendar-settings-swatch {
+  --calendar-tone: #8b69b0;
+}
+
+[data-color="amber"].ui-components-calendar-calendar-settings-preview {
+  --calendar-tone: #b0883a;
+}
+
+[data-color="amber"].ui-components-calendar-calendar-settings-swatch {
+  --calendar-tone: #b0883a;
+}
+
+[aria-checked="true"] > .ui-components-calendar-calendar-share-checkbox {
+  background: #347c75;
+  border-color: #347c75;
+  color: white;
+}
+
+.course-detail-panel:has(.ui-components-syllabus-syllabus-panel) {
+  width: min(1120px, 96vw);
+}
+
+:is(
+  .ui-components-translation-translation-guide-primary,
+  .ui-components-translation-translation-guide-done
+) {
+  display: inline-flex;
+  min-height: 30px;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1px solid var(--primary);
+  border-radius: 7px;
+  background: var(--primary);
+  padding: 5px 10px;
+  color: white;
+  font-size: 11px;
+  font-weight: 550;
+  line-height: 1.5;
+  cursor: pointer;
+  transition:
+    background 160ms ease,
+    transform 160ms ease;
+}
