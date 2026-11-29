@@ -132,13 +132,15 @@ try {
   await p.goto(new URL("/saved", base).href);
   await p.getByText("Private A cached title", { exact: true }).waitFor();
   await p.getByRole("button", { name: "Manage", exact: true }).click();
-  await p.getByText("Export / share title", { exact: true }).click();
-  await p.getByLabel("Title", { exact: true }).fill("Private A draft");
+  await p.getByRole("button", { name: "Export", exact: true }).click();
+  await p
+    .getByLabel("Collection title", { exact: true })
+    .fill("Private A draft");
   const account = await context.newPage();
   await account.goto(new URL("/account", base).href);
   await account.getByRole("button", { name: "Sign out", exact: true }).click();
   await account
-    .getByText("Could not complete this action. Sign in again or retry.", {
+    .getByText("Could not complete this action. Please retry.", {
       exact: true,
     })
     .waitFor();
@@ -162,11 +164,14 @@ try {
     await p.getByText("Private A cached title", { exact: true }).count(),
     0,
   );
-  assert.equal(await p.getByLabel("Title", { exact: true }).count(), 0);
+  assert.equal(
+    await p.getByLabel("Collection title", { exact: true }).count(),
+    0,
+  );
   assert.equal(
     await p
       .getByRole("button", { name: "Manage", exact: true })
-      .getAttribute("aria-expanded"),
+      .getAttribute("aria-pressed"),
     "false",
   );
   await p.screenshot({ path: out + "/signed-out-390.png" });

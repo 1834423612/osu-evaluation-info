@@ -103,6 +103,7 @@ export function SavedWorkspace({ children }: { children: ReactNode }) {
   }, []);
   return (
     <Context.Provider
+      key={JSON.stringify(scope)}
       value={{
         items,
         setItems,
