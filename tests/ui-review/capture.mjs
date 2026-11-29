@@ -161,8 +161,7 @@ async function run({ entry: [name, path, expected], width, height, locale }) {
           .waitFor();
       } else if (name === "calendar-shared") {
         const selection = page.getByRole("checkbox", { name: /Study group/ });
-        if ((await selection.getAttribute("aria-checked")) !== "true")
-          await selection.click();
+        if (!(await selection.isChecked())) await selection.click();
         await page
           .getByRole("button", {
             name: /Copy selected calendars|复制选中的日历/,
