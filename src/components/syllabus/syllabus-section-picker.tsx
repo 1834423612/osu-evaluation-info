@@ -2,13 +2,7 @@
 import { ChoiceSelect } from "@/components/ui/choice-select";
 import { useId, useState } from "react";
 import { EmptyResult } from "@/components/brand/empty-result";
-import {
-  Bookmark,
-  Check,
-  Clock3,
-  FileText,
-  SlidersHorizontal,
-} from "lucide-react";
+import { Iconify } from "@/components/ui/icons";
 import { RadioGroup } from "radix-ui";
 import { useSavedSyllabi } from "@/hooks/use-saved-syllabi";
 import type { useSyllabusDocuments } from "@/hooks/use-syllabus-documents";
@@ -25,8 +19,6 @@ import type { SyllabusEntry } from "@/lib/syllabus/types";
 import { text, type Locale } from "@/lib/i18n";
 import { SyllabusTeachers } from "./syllabus-teachers";
 import { ReferenceInfo } from "@/components/reference/reference-info";
-import styles from "./syllabus-section-picker.module.css";
-
 export function SyllabusSectionPicker({
   items,
   value,
@@ -35,7 +27,10 @@ export function SyllabusSectionPicker({
   course,
   documentState,
 }: {
-  items: { entry: SyllabusEntry; section: CatalogSection }[];
+  items: {
+    entry: SyllabusEntry;
+    section: CatalogSection;
+  }[];
   value: string;
   onChange: (value: string) => void;
   locale: Locale;
@@ -67,10 +62,10 @@ export function SyllabusSectionPicker({
       ? ["一", "二", "三", "四", "五", "六", "日"]
       : ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
   return (
-    <div className={styles.picker}>
-      <div className={styles.eyebrow}>
-        <FileText size={13} />
-        <strong>
+    <div className="m-[10px_0_18px] rounded-[12px] p-3 [background:#f1f3f5] [border:1px_solid_#c9ced5] max-[600px]:p-2">
+      <div className="mb-2.5 flex items-center gap-[7px] text-meta text-secondary-foreground max-[600px]:flex-wrap max-[600px]:gap-1.5 max-[600px]:text-meta">
+        <Iconify iconify="lucide:file-text" size={13} />
+        <strong className="font-semibold">
           {text(
             locale,
             `${rows.filter((row) => row.available).length} available syllabi · ${rows.length} sections`,
@@ -80,22 +75,26 @@ export function SyllabusSectionPicker({
         <ReferenceInfo topic="scoring" locale={locale} />
         <button
           type="button"
-          className={styles.filterToggle}
+          className="ml-auto inline-flex min-h-7.5 shrink-0 cursor-pointer items-center gap-[5px] rounded-[6px] bg-card p-[4px_8px] text-meta text-secondary-foreground [border:1px_solid_#c9ced5] max-[600px]:text-meta [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px] [&[data-active='true']]:[border-color:var(--accent-border)] [&[data-active='true']]:text-primary"
           aria-expanded={filtersOpen}
           aria-controls={filtersId}
           data-active={active}
           onClick={() => setFiltersOpen(!filtersOpen)}
         >
-          <SlidersHorizontal size={12} />
+          <Iconify iconify="lucide:sliders-horizontal" size={12} />
           {text(locale, "Filter & sort", "筛选与排序")}
           {active ? " ·" : ""}
         </button>
       </div>
       {filtersOpen ? (
-        <div id={filtersId} className={styles.filters}>
-          <label>
+        <div
+          id={filtersId}
+          className="mb-3 grid grid-cols-[repeat(4,_minmax(0,_1fr))] items-end gap-2.5 rounded-[8px] bg-card p-3 [border:1px_solid_#c9ced5] max-[600px]:grid-cols-[repeat(2,_minmax(0,_1fr))] max-[600px]:p-2.5"
+        >
+          <label className="grid gap-1.25 text-meta text-secondary-foreground">
             {text(locale, "Staff type", "员工类型")}
             <ChoiceSelect
+              className="min-h-8 w-full min-w-0 rounded-[5px] border border-[#c9ced5] bg-[#fafbfc] px-1.75 py-1 text-meta text-foreground"
               aria-label={text(locale, "Filter staff type", "筛选员工类型")}
               value={filters.role}
               onValueChange={(value) => setFilters({ ...filters, role: value })}
@@ -115,9 +114,10 @@ export function SyllabusSectionPicker({
               ))}
             </ChoiceSelect>
           </label>
-          <label>
+          <label className="grid gap-1.25 text-meta text-secondary-foreground">
             {text(locale, "Score source", "评分来源")}
             <ChoiceSelect
+              className="min-h-8 w-full min-w-0 rounded-[5px] border border-[#c9ced5] bg-[#fafbfc] px-1.75 py-1 text-meta text-foreground"
               aria-label={text(locale, "Rating source", "评分来源")}
               value={filters.source}
               onValueChange={(value) =>
@@ -132,9 +132,10 @@ export function SyllabusSectionPicker({
               ))}
             </ChoiceSelect>
           </label>
-          <label>
+          <label className="grid gap-1.25 text-meta text-secondary-foreground">
             {text(locale, "Minimum score", "最低评分")}
             <ChoiceSelect
+              className="min-h-8 w-full min-w-0 rounded-[5px] border border-[#c9ced5] bg-[#fafbfc] px-1.75 py-1 text-meta text-foreground"
               aria-label={text(locale, "Minimum score", "最低评分")}
               value={filters.minimum}
               onValueChange={(value) =>
@@ -149,9 +150,10 @@ export function SyllabusSectionPicker({
               ))}
             </ChoiceSelect>
           </label>
-          <label>
+          <label className="grid gap-1.25 text-meta text-secondary-foreground">
             {text(locale, "Order", "排序")}
             <ChoiceSelect
+              className="min-h-8 w-full min-w-0 rounded-[5px] border border-[#c9ced5] bg-[#fafbfc] px-1.75 py-1 text-meta text-foreground"
               aria-label={text(locale, "Syllabus order", "大纲排序")}
               value={filters.sort}
               onValueChange={(value) =>
@@ -175,12 +177,13 @@ export function SyllabusSectionPicker({
           {active ? (
             <button
               type="button"
+              className="cursor-pointer justify-self-start text-meta text-primary"
               onClick={() => setFilters(DEFAULT_SYLLABUS_FILTERS)}
             >
               {text(locale, "Reset", "重置")}
             </button>
           ) : null}
-          <p>
+          <p className="col-span-full m-0 text-meta leading-[1.6] text-muted-foreground">
             {text(
               locale,
               "Team-taught sections use the mean of available teacher scores from the selected source. Missing scores stay unknown. Nonmatches stay below.",
@@ -199,7 +202,7 @@ export function SyllabusSectionPicker({
         </EmptyResult>
       ) : null}
       <RadioGroup.Root
-        className={styles.cards}
+        className="grid max-h-90 [scrollbar-width:thin] [scrollbar-gutter:stable] grid-cols-[minmax(0,_1fr)] gap-2.5 overflow-y-auto [overscroll-behavior-y:auto] p-0.5 content-[start] max-[600px]:max-h-90"
         data-native-syllabus-scroll
         value={value}
         onValueChange={onChange}
@@ -220,7 +223,7 @@ export function SyllabusSectionPicker({
           return (
             <div
               key={entry?.code ?? `unpublished-${section.classNumber}`}
-              className={styles.card}
+              className="relative isolate min-w-0 rounded-[9px] border border-[#cdd2d8] bg-card shadow-[0_1px_2px_#18223205] has-[[role=radio]:focus-visible]:outline-2 has-[[role=radio]:focus-visible]:outline-offset-2 has-[[role=radio]:focus-visible]:outline-ring data-[available=false]:border-[#d6c8a5] data-[available=false]:bg-[#fffdf8] data-[filter-match=false]:data-[available=true]:border-dashed data-[filter-match=false]:data-[available=true]:opacity-[0.68] data-[selected=true]:border-[#b85b6b] data-[selected=true]:shadow-[0_0_0_1px_#ba0c2f16]"
               data-selected={Boolean(entry && value === entry.code)}
               data-syllabus-card={
                 entry?.code ?? `unpublished-${section.classNumber}`
@@ -228,31 +231,40 @@ export function SyllabusSectionPicker({
               data-available={available}
               data-filter-match={matches}
             >
-              <div className={styles.cardTop}>
+              <div
+                className={`flex items-center gap-2 rounded-t-lg border-b border-border px-3 py-2.25 max-[600px]:gap-1.25 max-[600px]:px-2.25 max-[600px]:py-1.75 ${entry && value === entry.code ? "bg-[#fbf4f5]" : !available ? "[background:repeating-linear-gradient(_135deg,_#faf5e9,_#faf5e9_12px,_#f3ead6_12px,_#f3ead6_14px_)]" : "bg-[#f8f9fa]"}`}
+              >
                 <RadioGroup.Item
                   value={entry?.code ?? `unpublished-${section.classNumber}`}
                   disabled={!available}
-                  className={styles.selection}
+                  className="flex min-h-7.5 min-w-0 flex-1 cursor-pointer flex-wrap items-center gap-1.5 text-left text-meta text-secondary-foreground [&:not(:disabled)::after]:absolute [&:not(:disabled)::after]:inset-0 [&:not(:disabled)::after]:z-[1] [&:not(:disabled)::after]:rounded-[9px] [&:not(:disabled)::after]:content-['']"
                   aria-label={text(
                     locale,
                     `Read syllabus #${section.classNumber}`,
                     `阅读大纲 #${section.classNumber}`,
                   )}
                 >
-                  <span className={styles.choice} aria-hidden="true">
-                    {entry && value === entry.code ? <Check size={11} /> : null}
+                  <span
+                    className={`grid size-4 flex-[0_0_16px] place-items-center rounded-full border text-white ${entry && value === entry.code ? "border-primary bg-primary" : "border-[#b8bfc8] bg-card"}`}
+                    aria-hidden="true"
+                  >
+                    {entry && value === entry.code ? (
+                      <Iconify iconify="lucide:check" size={11} />
+                    ) : null}
                   </span>
-                  <span className={styles.number}>#{section.classNumber}</span>
+                  <span className="text-meta font-semibold text-foreground tabular-nums">
+                    #{section.classNumber}
+                  </span>
                   <span>
                     {section.component} {section.section}
                   </span>
                   {updated ? (
-                    <span className={styles.updated}>
+                    <span className="rounded-[4px] bg-accent p-[2px_5px] text-meta font-semibold text-primary [&::before]:mr-1 [&::before]:[display:inline-block] [&::before]:h-[5px] [&::before]:w-[5px] [&::before]:rounded-full [&::before]:bg-current [&::before]:[content:'']">
                       {text(locale, "Source updated", "来源版本更新")}
                     </span>
                   ) : null}
                   {!available ? (
-                    <span className={styles.unpublished}>
+                    <span className="text-meta [color:#86600e]">
                       {text(
                         locale,
                         entry && !missing.has(entry.code)
@@ -264,14 +276,14 @@ export function SyllabusSectionPicker({
                       )}
                     </span>
                   ) : !matches ? (
-                    <span className={styles.filtered}>
+                    <span className="text-meta [color:#86600e]">
                       {text(locale, "Outside filters", "不符合筛选")}
                     </span>
                   ) : null}
                 </RadioGroup.Item>
                 <button
                   type="button"
-                  className={styles.saveButton}
+                  className="relative z-2 inline-flex min-h-7.5 shrink-0 cursor-pointer items-center justify-center gap-[5px] rounded-[5px] bg-card p-[4px_7px] text-meta font-medium whitespace-nowrap text-secondary-foreground [border:1px_solid_#d4d8de] max-[600px]:px-[5px] max-[600px]:text-meta [&:disabled]:cursor-default [&:disabled]:opacity-[0.4] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px] [&:hover]:bg-secondary [&:hover]:text-foreground [&[aria-pressed='true']]:[border-color:var(--accent-border)] [&[aria-pressed='true']]:bg-accent [&[aria-pressed='true']]:text-primary"
                   disabled={!available}
                   aria-pressed={Boolean(saved)}
                   aria-label={text(
@@ -283,7 +295,11 @@ export function SyllabusSectionPicker({
                     entry && toggle(course, section, entry, result ?? undefined)
                   }
                 >
-                  <Bookmark size={14} fill={saved ? "currentColor" : "none"} />
+                  <Iconify
+                    iconify="lucide:bookmark"
+                    size={14}
+                    fill={saved ? "currentColor" : "none"}
+                  />
                   <span>
                     {text(
                       locale,
@@ -294,18 +310,21 @@ export function SyllabusSectionPicker({
                 </button>
               </div>
               <SyllabusTeachers
+                interactiveClassName="relative z-2"
                 people={section.instructors}
                 course={course}
                 locale={locale}
                 data={teachers}
               />
-              <div className={styles.schedule}>
-                <Clock3 size={11} />
+              <div className="flex flex-wrap items-center gap-[4px_10px] p-[8px_12px_0] text-meta leading-[1.6] text-secondary-foreground [border-top:1px_solid_var(--line)] max-[600px]:px-2.5">
+                <Iconify iconify="lucide:clock3" size={11} />
                 <span>{schedule}</span>
                 <span>{section.instructionMode}</span>
-                <ReferenceInfo topic="instruction-modes" locale={locale} />
+                <span className="relative z-2 inline-flex">
+                  <ReferenceInfo topic="instruction-modes" locale={locale} />
+                </span>
               </div>
-              <div className={styles.timestamp}>
+              <div className="filter-match-count p-[3px_12px_9px] text-meta leading-[1.6] text-muted-foreground max-[600px]:px-2.5">
                 {!entry ? (
                   text(
                     locale,

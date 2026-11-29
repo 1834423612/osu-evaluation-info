@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState, useId } from "react";
-import { History, LoaderCircle, BookOpen, ChevronUp } from "lucide-react";
+import { Iconify } from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -18,7 +18,6 @@ import type {
 } from "@/lib/syllabus/types";
 import { text, type Locale } from "@/lib/i18n";
 import { SyllabusReader } from "./syllabus-reader";
-import styles from "./syllabus.module.css";
 export function HistoricalSyllabi({
   query,
   locale,
@@ -51,7 +50,10 @@ export function HistoricalSyllabi({
   const chosen = rows?.find((row) => row.entry.code === selected) ?? rows?.[0];
   if (failed)
     return (
-      <div className={styles.notice} role="status">
+      <div
+        className="m-[12px_0] rounded-[8px] p-[12px_14px] text-meta leading-[1.7] text-secondary-foreground [background:var(--subtle-surface)] [border:1px_solid_var(--line)] [&_p]:m-[0_0_10px]"
+        role="status"
+      >
         <p>
           {text(
             locale,
@@ -74,8 +76,15 @@ export function HistoricalSyllabi({
     );
   if (!rows)
     return (
-      <p className={styles.loading} role="status">
-        <LoaderCircle size={16} className="spin" />
+      <p
+        className="flex items-center gap-2 p-[20px_0] text-control text-muted-foreground"
+        role="status"
+      >
+        <Iconify
+          iconify="lucide:loader-circle"
+          size={16}
+          className="[animation:spin_1s_linear_infinite] [@media_(prefers-reduced-motion:_reduce)]:[animation:none]!"
+        />
         {text(
           locale,
           "Finding historical syllabus references…",
@@ -95,15 +104,15 @@ export function HistoricalSyllabi({
     );
   return (
     <section
-      className={styles.historical}
+      className="mt-3.5 min-w-0 rounded-[12px] bg-card p-4 [border:1px_solid_var(--accent-border)] max-[600px]:p-3"
       aria-label={text(
         locale,
         "Historical syllabus references",
         "往年大纲参考",
       )}
     >
-      <div className={styles.referenceHeading}>
-        <History size={16} />
+      <div className="flex flex-wrap items-center gap-2 text-control text-primary [&_span]:rounded-[5px] [&_span]:bg-accent [&_span]:p-[3px_7px] [&_span]:text-meta">
+        <Iconify iconify="lucide:history" size={16} />
         <strong>
           {text(locale, "Historical syllabus reference", "往年大纲参考")}
         </strong>
@@ -113,14 +122,14 @@ export function HistoricalSyllabi({
             : text(locale, "Same course", "同课程参考")}
         </span>
       </div>
-      <p className={styles.caption}>
+      <p className="filter-match-count m-[10px_0] text-meta leading-[1.65] text-muted-foreground">
         {text(
           locale,
           "No current published syllabus was found. Past syllabi are for reference; follow this term’s instructor.",
           "本学期暂未找到已发布大纲。往年资料仅供参考，本学期以教师发布内容为准。",
         )}
       </p>
-      <div className={styles.referenceControls}>
+      <div className="mt-3 flex flex-wrap items-center gap-2 [&_>_[role='combobox']]:min-w-[min(100%,_220px)] [&_>_[role='combobox']]:[flex:1]">
         <Select
           value={chosen.entry.code}
           onValueChange={(value) => {
@@ -159,7 +168,11 @@ export function HistoricalSyllabi({
             setReading((value) => !value);
           }}
         >
-          {reading ? <ChevronUp size={15} /> : <BookOpen size={15} />}
+          {reading ? (
+            <Iconify iconify="lucide:chevron-up" size={15} />
+          ) : (
+            <Iconify iconify="lucide:book-open" size={15} />
+          )}
           {text(
             locale,
             reading ? "Hide reference" : "Open selected syllabus",
@@ -168,8 +181,11 @@ export function HistoricalSyllabi({
         </Button>
       </div>
       {reading ? (
-        <div className={styles.referenceDocument} id={documentId}>
-          <p className={styles.referenceTerm}>
+        <div
+          className="mt-4 min-w-0 pt-3 [border-top:1px_solid_var(--line)] max-[600px]:mx-0"
+          id={documentId}
+        >
+          <p className="text-meta font-semibold wrap-anywhere text-primary max-[600px]:px-3">
             {chosen.entry.termName} · {chosen.entry.title}
           </p>
           <SyllabusReader

@@ -146,9 +146,9 @@ export function HistoryPage() {
             {notice}
           </p>
         ) : null}
-        <div className="mt-9 grid grid-cols-[210px_minmax(0,_1fr)] items-start gap-10.5 [@media_(max-width:_700px)]:mt-6 [@media_(max-width:_700px)]:block">
-          <aside className="sticky top-25 grid [scrollbar-width:none] gap-1.5 [&_button]:flex [&_button]:cursor-pointer [&_button]:items-center [&_button]:gap-2.5 [&_button]:rounded-[10px] [&_button]:bg-transparent [&_button]:p-[13px_14px] [&_button]:text-control [&_button]:text-muted-foreground [&_button]:[border:1px_solid_transparent] [&_button_small]:text-meta [&_button_small]:opacity-[0.7] [&_button_span]:[flex:1] [&_button_span]:text-left [&_button[aria-pressed='true']]:[border-color:var(--accent-border)] [&_button[aria-pressed='true']]:bg-accent [&_button[aria-pressed='true']]:text-accent-foreground [&_p]:p-[12px_14px] [&_p]:text-meta [&_p]:leading-[1.9] [&_p]:text-muted-foreground [&::-webkit-scrollbar]:hidden [@media_(max-width:_700px)]:static [@media_(max-width:_700px)]:mb-5 [@media_(max-width:_700px)]:flex [@media_(max-width:_700px)]:gap-[5px] [@media_(max-width:_700px)]:overflow-auto [@media_(max-width:_700px)]:[&_button]:gap-[7px] [@media_(max-width:_700px)]:[&_button]:p-2.5 [@media_(max-width:_700px)]:[&_button]:text-meta [@media_(max-width:_700px)]:[&_button]:whitespace-nowrap [@media_(max-width:_700px)]:[&_p]:hidden">
-            <span className="course-credits preview-summary-label helper-text m-[0_14px_12px] text-meta tracking-[0.1em] text-muted-foreground [@media_(max-width:_700px)]:hidden">
+        <div className="mt-9 grid grid-cols-[210px_minmax(0,_1fr)] items-start gap-10.5 max-[700px]:mt-6 max-[700px]:block">
+          <aside className="sticky top-25 grid [scrollbar-width:none] gap-1.5 max-[700px]:static max-[700px]:mb-5 max-[700px]:flex max-[700px]:gap-[5px] max-[700px]:overflow-auto [&_button]:flex [&_button]:cursor-pointer [&_button]:items-center [&_button]:gap-2.5 [&_button]:rounded-[10px] [&_button]:bg-transparent [&_button]:p-[13px_14px] [&_button]:text-control [&_button]:text-muted-foreground [&_button]:[border:1px_solid_transparent] max-[700px]:[&_button]:gap-[7px] max-[700px]:[&_button]:p-2.5 max-[700px]:[&_button]:text-meta max-[700px]:[&_button]:whitespace-nowrap [&_button_small]:text-meta [&_button_small]:opacity-[0.7] [&_button_span]:[flex:1] [&_button_span]:text-left [&_button[aria-pressed='true']]:[border-color:var(--accent-border)] [&_button[aria-pressed='true']]:bg-accent [&_button[aria-pressed='true']]:text-accent-foreground [&_p]:p-[12px_14px] [&_p]:text-meta [&_p]:leading-[1.9] [&_p]:text-muted-foreground max-[700px]:[&_p]:hidden [&::-webkit-scrollbar]:hidden">
+            <span className="course-credits preview-summary-label helper-text m-[0_14px_12px] text-meta tracking-[0.1em] text-muted-foreground max-[700px]:hidden">
               {text(locale, "YOUR ACTIVITY", "我的记录")}
             </span>
             {(["all", "search", "course"] as const).map((value) => (
@@ -245,7 +245,7 @@ export function HistoryPage() {
             {[...groups].map(([day, items]) => (
               <section
                 key={day}
-                className="m-[8px_0_30px] [&_a]:min-w-0 [&_a]:[flex:1] [&_h2]:m-0 [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2.5 [&_h2]:p-[13px_8px] [&_h2]:text-section-title [&_h2]:font-semibold [&_h2]:[border-bottom:1px_solid_var(--line)] [&_h2_span]:text-section-title [&_h2_span]:font-normal [&_h2_span]:text-muted-foreground [&_li]:flex [&_li]:items-center [&_li]:gap-3.5 [&_li]:rounded-[10px] [&_li]:p-[12px_8px] [&_li]:[transition:background_150ms] [&_li:hover]:[background:var(--subtle-surface)] [&_li[data-selected='true']]:bg-accent [&_small]:mt-[5px] [&_small]:block [&_small]:text-meta [&_small]:wrap-anywhere [&_small]:text-muted-foreground [&_strong]:text-control [&_strong]:font-medium [&_strong]:wrap-anywhere [&_time]:w-14.5 [&_time]:shrink-0 [&_time]:text-meta [&_time]:text-muted-foreground [&_time]:tabular-nums [&_ul]:m-[6px_0_0] [&_ul]:p-0 [&_ul]:[list-style:none] [@media_(max-width:_700px)]:[&_li]:gap-[9px] [@media_(max-width:_700px)]:[&_time]:w-[47px]"
+                className="m-[8px_0_30px] [&_a]:min-w-0 [&_a]:[flex:1] [&_h2]:m-0 [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2.5 [&_h2]:p-[13px_8px] [&_h2]:text-section-title [&_h2]:font-semibold [&_h2]:[border-bottom:1px_solid_var(--line)] [&_h2_span]:text-section-title [&_h2_span]:font-normal [&_h2_span]:text-muted-foreground [&_li]:flex [&_li]:items-center [&_li]:gap-3.5 [&_li]:rounded-[10px] [&_li]:p-[12px_8px] [&_li]:[transition:background_150ms] max-[700px]:[&_li]:gap-[9px] [&_li:hover]:[background:var(--subtle-surface)] [&_li[data-selected='true']]:bg-accent [&_small]:mt-[5px] [&_small]:block [&_small]:text-meta [&_small]:wrap-anywhere [&_small]:text-muted-foreground [&_strong]:text-control [&_strong]:font-medium [&_strong]:wrap-anywhere [&_time]:w-14.5 [&_time]:shrink-0 [&_time]:text-meta [&_time]:text-muted-foreground [&_time]:tabular-nums max-[700px]:[&_time]:w-[47px] [&_ul]:m-[6px_0_0] [&_ul]:p-0 [&_ul]:[list-style:none]"
               >
                 <h2>
                   {day}
@@ -276,7 +276,7 @@ export function HistoryPage() {
                           { hour: "2-digit", minute: "2-digit" },
                         )}
                       </time>
-                      <span className="grid h-8 w-8 shrink-0 [place-items:center] rounded-[10px] bg-card text-muted-foreground [border:1px_solid_var(--line)] [@media_(max-width:_700px)]:hidden">
+                      <span className="grid h-8 w-8 shrink-0 [place-items:center] rounded-[10px] bg-card text-muted-foreground [border:1px_solid_var(--line)] max-[700px]:hidden">
                         {item.kind === "search" ? (
                           <Iconify iconify="lucide:search" size={16} />
                         ) : (

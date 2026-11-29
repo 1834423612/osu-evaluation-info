@@ -90,7 +90,7 @@ export function SyncPanel({
   }
   const initialized = state?.initialized;
   return (
-    <section className="mb-4 w-full min-w-0 rounded-[18px] bg-card p-6 [border:1px_solid_var(--line)] [&_h2]:m-[0_0_12px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-section-title [&_h2]:font-semibold [@media_(max-width:_600px)]:p-3.5">
+    <section className="mb-4 w-full min-w-0 rounded-[18px] bg-card p-6 [border:1px_solid_var(--line)] max-[600px]:p-3.5 [&_h2]:m-[0_0_12px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-section-title [&_h2]:font-semibold">
       <div className="mb-3 flex items-center justify-between gap-3 [&_h2]:m-0">
         <h2>
           <Cloud size={18} />
@@ -262,11 +262,11 @@ export function SyncPanel({
         {preview ? (
           <>
             <div className="grid grid-cols-[repeat(auto-fit,_minmax(min(100%,_290px),_1fr))] items-start gap-4">
-              <div className="mb-4 w-full min-w-0 rounded-[18px] bg-card p-6 [border:1px_solid_var(--line)] [&_h2]:m-[0_0_12px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-section-title [&_h2]:font-semibold [@media_(max-width:_600px)]:p-3.5">
+              <div className="mb-4 w-full min-w-0 rounded-[18px] bg-card p-6 [border:1px_solid_var(--line)] max-[600px]:p-3.5 [&_h2]:m-[0_0_12px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-section-title [&_h2]:font-semibold">
                 <strong>{preview.outgoing}</strong>
                 <p>{text(locale, "Device-only items", "仅本机有的项目")}</p>
               </div>
-              <div className="mb-4 w-full min-w-0 rounded-[18px] bg-card p-6 [border:1px_solid_var(--line)] [&_h2]:m-[0_0_12px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-section-title [&_h2]:font-semibold [@media_(max-width:_600px)]:p-3.5">
+              <div className="mb-4 w-full min-w-0 rounded-[18px] bg-card p-6 [border:1px_solid_var(--line)] max-[600px]:p-3.5 [&_h2]:m-[0_0_12px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-section-title [&_h2]:font-semibold">
                 <strong>{preview.incoming}</strong>
                 <p>{text(locale, "Cloud-only items", "仅云端有的项目")}</p>
               </div>

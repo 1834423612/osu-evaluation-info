@@ -1,11 +1,10 @@
-import { Check, FileText } from "lucide-react";
+import { Iconify } from "@/components/ui/icons";
 import type { Plan } from "@/lib/planning/model";
 import {
   importCoverage,
   type ImportProfile,
 } from "@/lib/planning/import-profile";
 import { text, type Locale } from "@/lib/i18n";
-import styles from "./planning.module.css";
 export function ImportGuide({
   plan,
   locale,
@@ -45,7 +44,7 @@ export function ImportGuide({
   ] as const;
   return (
     <section
-      className={styles.importGuide}
+      className="[&_a]:text-meta [&_a]:text-primary [&_h2]:m-0 [&_h2]:text-section-title [&_h2]:font-semibold [&_p]:m-[8px_0_16px] [&_p]:text-control [&_p]:leading-[1.7] [&_p]:text-muted-foreground"
       data-analytics-area="planning_reports"
       aria-label={t("Which PDFs to bring", "需要哪些 PDF")}
     >
@@ -56,11 +55,15 @@ export function ImportGuide({
           "规划其他专业或未来课程时，再补充一份 Planned 报告。",
         )}
       </p>
-      <div className={styles.importChoices}>
+      <div className="m-[20px_0] grid grid-cols-[repeat(3,_minmax(0,_1fr))] items-start gap-4 max-[700px]:grid-cols-[1fr] [&_article]:flex [&_article]:min-w-0 [&_article]:flex-col [&_article]:gap-3 [&_article]:rounded-[10px] [&_article]:bg-card [&_article]:p-4.5 [&_article]:[border:1px_solid_var(--line)] [&_article_>_button]:self-start [&_article_>_button]:[border-color:color-mix(in_srgb,_var(--primary)_25%,_var(--line))] [&_article_>_button]:text-primary [&_article_>_button]:[background:color-mix(in_srgb,_var(--primary)_6%,_var(--surface))] [&_article_>_p]:m-0 [&_article_>_p]:min-h-11 max-[700px]:[&_article_>_p]:min-h-0 [&_details_p]:m-[10px_0_0] [&_details_p]:text-meta [&_details[open]_summary::after]:[content:'−'] [&_header]:flex [&_header]:items-center [&_header]:gap-2 [&_header]:text-control [&_header_svg]:text-primary [&_summary]:flex [&_summary]:cursor-pointer [&_summary]:items-center [&_summary]:gap-[7px] [&_summary]:rounded-[7px] [&_summary]:p-[8px_9px] [&_summary]:text-meta [&_summary]:text-muted-foreground [&_summary]:[background:var(--subtle-surface)] [&_summary]:[border:1px_solid_var(--line)] [&_summary]:[list-style:none] [&_summary::-webkit-details-marker]:hidden [&_summary::after]:ml-auto [&_summary::after]:text-body [&_summary::after]:text-primary [&_summary::after]:[content:'+']">
         {reports.map((item) => (
           <article key={item.id}>
             <header>
-              {coverage[item.id] ? <Check size={18} /> : <FileText size={18} />}
+              {coverage[item.id] ? (
+                <Iconify iconify="lucide:check" size={18} />
+              ) : (
+                <Iconify iconify="lucide:file-text" size={18} />
+              )}
               <strong>{item.title}</strong>
             </header>
             <p>{item.detail}</p>

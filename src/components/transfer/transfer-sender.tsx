@@ -1,7 +1,7 @@
 "use client";
 import { SavedItemPicker } from "@/components/saved/saved-item-picker";
 import { useState, useEffect } from "react";
-import { ArrowRightLeft, Copy, Check } from "lucide-react";
+import { Iconify } from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
 import { WorkspaceDialog } from "@/components/ui/workspace-dialog";
 import {
@@ -25,7 +25,6 @@ import {
   type TransferSummary,
 } from "@/lib/saved/transfer-client";
 import { text, type Locale } from "@/lib/i18n";
-import styles from "@/components/ui/workspace.module.css";
 type Created = {
   id: string;
   capability: string;
@@ -58,9 +57,9 @@ export function TransferSender({
     let active = true;
     const load = async () => {
       try {
-        const data = await transferRequest<{ transfers: TransferSummary[] }>(
-          "",
-        );
+        const data = await transferRequest<{
+          transfers: TransferSummary[];
+        }>("");
         if (active) {
           const current = data.transfers.find((x) => x.id === created.id);
           setPairs(current?.pairs ?? []);
@@ -148,7 +147,7 @@ export function TransferSender({
   return (
     <>
       <Button variant="outline" onClick={begin}>
-        <ArrowRightLeft size={14} />
+        <Iconify iconify="lucide:arrow-right-left" size={14} />
         {text(locale, "Transfer", "临时转存")}
       </Button>
       {notice && !open ? <small role="status">{notice}</small> : null}
@@ -173,7 +172,7 @@ export function TransferSender({
               locale={locale}
               disabled={attempted}
             />
-            <label className={styles.fields}>
+            <label className="m-[14px_0] grid gap-3 [&_label]:grid [&_label]:gap-1.5 [&_label]:text-control">
               {text(locale, "Expires after", "有效期")}
               <Select
                 value={expiry}
@@ -183,7 +182,7 @@ export function TransferSender({
                 <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
-                <SelectContent className={styles.floatingChoice}>
+                <SelectContent className="z-[8502]">
                   {[
                     ["900", "15 minutes", "15 分钟"],
                     ["3600", "1 hour", "1 小时"],
@@ -210,10 +209,10 @@ export function TransferSender({
           </>
         ) : (
           <>
-            <label className={styles.fields}>
+            <label className="m-[14px_0] grid gap-3 [&_label]:grid [&_label]:gap-1.5 [&_label]:text-control">
               {text(locale, "Private link", "私密链接")}
               <input
-                className={styles.input}
+                className="min-h-10.5 w-full rounded-[8px] bg-card p-[9px_12px] text-control text-foreground [border:1px_solid_var(--line)] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px]"
                 readOnly
                 value={transferLink(
                   location.origin,
@@ -250,12 +249,14 @@ export function TransferSender({
                   )
               }
             >
-              <Copy size={14} />
+              <Iconify iconify="lucide:copy" size={14} />
               {text(locale, "Copy link", "复制链接")}
             </Button>
             {created.code ? (
               <p>
-                <strong className={styles.transferCode}>{created.code}</strong>
+                <strong className="my-2 block text-section-title tracking-[0.15em] tabular-nums">
+                  {created.code}
+                </strong>
                 <small>
                   {text(
                     locale,
@@ -265,13 +266,16 @@ export function TransferSender({
                 </small>
               </p>
             ) : null}
-            <small className={styles.muted}>
+            <small className="text-control leading-[1.65] text-muted-foreground">
               {text(locale, "Transfer expires · ", "转存有效期至 · ") +
                 sharingDate(created.expiresAt, locale)}
             </small>
             {pairs.map((pair) => (
-              <div className={styles.panel} key={pair.id}>
-                <strong className={styles.transferCode}>
+              <div
+                className="mb-4 w-full min-w-0 rounded-[18px] bg-card p-6 [border:1px_solid_var(--line)] max-[600px]:p-3.5 [&_h2]:m-[0_0_12px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-section-title [&_h2]:font-semibold"
+                key={pair.id}
+              >
+                <strong className="my-2 block text-section-title tracking-[0.15em] tabular-nums">
                   {pair.challenge}
                 </strong>
                 <p>
@@ -309,7 +313,7 @@ export function TransferSender({
                       .finally(() => setBusy(false));
                   }}
                 >
-                  <Check size={14} />
+                  <Iconify iconify="lucide:check" size={14} />
                   {pair.approved
                     ? text(locale, "Approved", "已确认")
                     : text(locale, "Approve this device", "允许此设备接收")}
@@ -319,7 +323,10 @@ export function TransferSender({
           </>
         )}
         {notice ? (
-          <p className={styles.notice} role="status">
+          <p
+            className="rounded-[8px] p-[12px_14px] text-control wrap-anywhere [background:var(--subtle-surface)] [border:1px_solid_var(--line)]"
+            role="status"
+          >
             {notice}
           </p>
         ) : null}

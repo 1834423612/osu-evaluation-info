@@ -7,15 +7,12 @@ import { Button } from "@/components/ui/button";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import dynamic from "next/dynamic";
 import {
-  Download,
+  Iconify,
   FileUp,
-  ShieldCheck,
   CalendarDays,
   GitBranch,
   BookOpen,
-  Check,
-  EyeOff,
-} from "lucide-react";
+} from "@/components/ui/icons";
 import { AppHeader } from "@/components/layout/app-header";
 import { AppFooter } from "@/components/layout/app-footer";
 import { usePreferences } from "@/hooks/use-preferences";
@@ -38,7 +35,6 @@ import {
 } from "@/lib/planning/workspace";
 import { browserUuid } from "@/lib/uuid";
 import { PlanningCatalogProvider } from "./course-catalog";
-
 import { CourseInspector } from "./course-inspector";
 import { WorkspaceDialog } from "@/components/ui/workspace-dialog";
 import {
@@ -52,7 +48,6 @@ import { PlanningToolbar } from "./planning-toolbar";
 import { PlanningExchange } from "./planning-exchange";
 import { scenarioPlan, editScenario } from "@/lib/planning/scenarios";
 import { ImportGuide } from "./import-guide";
-import styles from "./planning.module.css";
 const SemesterBoard = dynamic(() =>
   import("./semester-board").then((m) => m.SemesterBoard),
 );
@@ -267,25 +262,31 @@ function PlanningWorkspaceBody({ account }: { account: string | null }) {
   rows.forEach((r) => counts[r.course.status]++);
   return (
     <PlanningCatalogProvider campus="COL" term={catalogTerm}>
-      <div className={`${styles.page} rr-block`} data-analytics-area="planning">
+      <div
+        className="rr-block min-h-[100vh] bg-background text-foreground"
+        data-analytics-area="planning"
+      >
         <AppHeader active="planning" />
-        <main className={styles.main}>
-          <header className={styles.hero}>
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="mx-auto w-full max-w-[1600px] px-8 pt-9 pb-16 max-sm:px-4 max-sm:pt-6"
+        >
+          <header className="page-header mb-7 flex flex-wrap items-start justify-between gap-5 [&_h1]:m-0 [&_h1]:text-page-title [&_p]:mt-2 [&_p]:mb-0 [&_p]:max-w-[72ch] [&_p]:text-control [&_p]:text-muted-foreground">
             <div>
-              <span className={styles.eyebrow}>DEGREE PLANNER</span>
-              <h1>{t("Plan your path", "规划你的学业路径")}</h1>
+              <h1>{t("Semester planning", "学期规划")}</h1>
               <p>
                 {t(
-                  "Your progress and every semester, together.",
-                  "学业进度与每个学期，都在这里。",
+                  "Build semester plans and compare possible timetables.",
+                  "安排学期课程，比较可行的班次与时间表。",
                 )}
               </p>
             </div>
-            <div className={styles.globalActions}>
-              <div className={styles.saveStatus}>
+            <div className="flex flex-wrap items-center justify-end gap-2 max-[700px]:justify-start">
+              <div className="flex [flex-basis:100%] items-center justify-end gap-2.5 max-[700px]:flex-wrap max-[700px]:justify-start [&_>_span]:flex [&_>_span]:items-center [&_>_span]:gap-[5px] [&_>_span]:text-meta [&_>_span]:text-muted-foreground">
                 <FeatureSyncStatus feature="planning" locale={locale} />
                 <span>
-                  <ShieldCheck size={15} />
+                  <Iconify iconify="lucide:shield-check" size={15} />
                   {storageError
                     ? t("Local save unavailable", "本地保存不可用")
                     : saved === fingerprint
@@ -293,24 +294,27 @@ function PlanningWorkspaceBody({ account }: { account: string | null }) {
                       : t("Private workspace", "私密工作区")}
                 </span>
               </div>
-              <button
+              <Button
+                variant="outline"
                 data-analytics-action="planning_backup_export"
                 onClick={exportBackup}
                 disabled={!ready}
               >
-                <Download size={16} />
+                <Iconify iconify="lucide:download" size={16} />
                 {t("Export backup", "导出备份")}
-              </button>
-              <button
+              </Button>
+              <Button
+                variant="outline"
                 disabled={!ready || busy}
                 data-analytics-action="planning_backup_import"
                 onClick={() => backupInput.current?.click()}
               >
                 <FileUp size={16} />
                 {t("Import backup", "导入备份")}
-              </button>
-              <button
-                className={styles.primary}
+              </Button>
+              <Button
+                variant="outline"
+                className=""
                 data-analytics-action="planning_pdf_import"
                 disabled={busy}
                 onClick={() => {
@@ -320,7 +324,7 @@ function PlanningWorkspaceBody({ account }: { account: string | null }) {
               >
                 <FileUp size={16} />
                 {busy ? progress : t("Import BDP PDFs", "导入 BDP PDF")}
-              </button>
+              </Button>
             </div>
           </header>
           <PlanningToolbar
@@ -373,26 +377,36 @@ function PlanningWorkspaceBody({ account }: { account: string | null }) {
             onChange={(e) => void previewBackup(e.target.files?.[0])}
           />
           {busy && (
-            <div className={styles.notice} role="status">
+            <div
+              className="m-[12px_0] flex flex-wrap items-center gap-2 rounded-[8px] p-[12px_16px] text-control [background:var(--subtle-surface)]"
+              role="status"
+            >
               {t("Reading reports on your device…", "正在此设备上读取报告…")}{" "}
               {progress}
-              <button
+              <Button
+                variant="outline"
                 onClick={() => {
                   guard.current.invalidate();
                   setBusy(false);
                 }}
               >
                 {t("Cancel", "取消")}
-              </button>
+              </Button>
             </div>
           )}
           {message && (
-            <p className={styles.notice} role="status">
+            <p
+              className="m-[12px_0] flex flex-wrap items-center gap-2 rounded-[8px] p-[12px_16px] text-control [background:var(--subtle-surface)]"
+              role="status"
+            >
               {message}
             </p>
           )}
           {storageError && (
-            <p role="alert" className={styles.notice}>
+            <p
+              role="alert"
+              className="m-[12px_0] flex flex-wrap items-center gap-2 rounded-[8px] p-[12px_16px] text-control [background:var(--subtle-surface)]"
+            >
               {t(
                 "Your browser could not save this plan. Export a backup to keep your changes.",
                 "浏览器暂时无法保存规划，请导出备份保留修改。",
@@ -400,7 +414,7 @@ function PlanningWorkspaceBody({ account }: { account: string | null }) {
             </p>
           )}
           <nav
-            className={styles.workspaceNav}
+            className="mb-6 flex [border-bottom:1px_solid_var(--line)] [&_>_div]:flex [&_>_div]:gap-2 [&_>_div]:overflow-x-auto max-[700px]:[&_>_div]:grid max-[700px]:[&_>_div]:w-full max-[700px]:[&_>_div]:grid-cols-[repeat(4,_minmax(0,_1fr))] max-[700px]:[&_>_div]:gap-0 max-[700px]:[&_>_div]:overflow-visible [&_button]:rounded-[5px_5px_0_0] [&_button]:[border-width:0_0_2px] [&_button]:p-[12px_16px] [&_button]:whitespace-nowrap [&_button]:text-muted-foreground [&_button]:[border-bottom:2px_solid_transparent] max-[700px]:[&_button]:min-h-10 max-[700px]:[&_button]:min-w-0 max-[700px]:[&_button]:p-[8px_3px] max-[700px]:[&_button]:text-meta max-[700px]:[&_button]:whitespace-normal max-[700px]:[&_button_svg]:hidden [&_button[aria-current]]:[border-bottom-color:var(--primary)] [&_button[aria-current]]:font-semibold [&_button[aria-current]]:text-primary [&_button[aria-current]]:[background:color-mix(in_srgb,_var(--primary)_5%,_transparent)]"
             aria-label={t("Planning views", "规划视图")}
           >
             <div>
@@ -432,7 +446,8 @@ function PlanningWorkspaceBody({ account }: { account: string | null }) {
                   },
                 ] as const
               ).map((item) => (
-                <button
+                <Button
+                  variant="outline"
                   key={item.id}
                   data-analytics-action="planning_view"
                   data-analytics-label={item.id}
@@ -441,16 +456,16 @@ function PlanningWorkspaceBody({ account }: { account: string | null }) {
                 >
                   <item.Icon size={17} />
                   {t(item.en, item.zh)}
-                </button>
+                </Button>
               ))}
             </div>
           </nav>
           {!!rows.length && tab === "board" && (
             <section
-              className={styles.overview}
+              className="mb-6.5 rounded-[10px] bg-card p-[18px_20px] [border:1px_solid_var(--line)] max-[700px]:p-3.5"
               aria-label={t("Plan overview", "规划概览")}
             >
-              <div className={styles.programNames}>
+              <div className="mb-4.5 grid gap-[9px]">
                 {Array.from(
                   plan.programs
                     .filter((p) => p.code)
@@ -475,7 +490,10 @@ function PlanningWorkspaceBody({ account }: { account: string | null }) {
                 )
                   .filter((p) => !plan.hiddenPrograms?.includes(p.code!))
                   .map((p) => (
-                    <div key={p.code} className={styles.programLine}>
+                    <div
+                      key={p.code}
+                      className="flex min-w-0 items-center gap-[9px] max-[700px]:grid max-[700px]:grid-cols-[16px_minmax(0,_1fr)_28px] max-[700px]:items-start max-[700px]:gap-[5px_8px] [&_>_span:first-of-type]:min-w-0 max-[700px]:[&_>_span:first-of-type]:col-[2] [&_>_svg]:[flex:none] [&_>_svg]:text-muted-foreground max-[700px]:[&_>_svg]:mt-[3px] [&_button]:ml-auto [&_button]:shrink-0 [&_button]:text-muted-foreground max-[700px]:[&_button]:col-[3] max-[700px]:[&_button]:row-[1] max-[700px]:[&_button]:p-1 [&_small]:ml-2.5 [&_small]:text-meta [&_small]:text-muted-foreground max-[700px]:[&_small]:m-[4px_0_0] max-[700px]:[&_small]:block [&_strong]:text-control [&_strong]:font-semibold [&_strong]:wrap-anywhere"
+                    >
                       <BookOpen size={16} />
                       <span>
                         <strong>{p.title ?? p.code}</strong>
@@ -484,11 +502,12 @@ function PlanningWorkspaceBody({ account }: { account: string | null }) {
                         )}
                       </span>
                       {p.declaration === "undeclared" && (
-                        <span className={styles.targetBadge}>
+                        <span className="shrink-0 rounded-[4px] p-[4px_6px] text-meta text-muted-foreground [background:var(--subtle-surface)] max-[700px]:col-[2] max-[700px]:row-[2] max-[700px]:[justify-self:start]">
                           {t("Not declared", "目标专业 · 未正式注册")}
                         </span>
                       )}
-                      <button
+                      <Button
+                        variant="outline"
                         aria-label={`${t("Hide program", "隐藏专业")} ${p.title ?? p.code}`}
                         onClick={() =>
                           update((current) => ({
@@ -500,8 +519,8 @@ function PlanningWorkspaceBody({ account }: { account: string | null }) {
                           }))
                         }
                       >
-                        <EyeOff size={14} />
-                      </button>
+                        <Iconify iconify="lucide:eye-off" size={14} />
+                      </Button>
                     </div>
                   ))}
                 {!!plan.hiddenPrograms?.length && (
@@ -529,7 +548,7 @@ function PlanningWorkspaceBody({ account }: { account: string | null }) {
                   </ChoiceSelect>
                 )}
               </div>
-              <div className={styles.progressTrack}>
+              <div className="flex h-1.5 overflow-hidden rounded-[9px] bg-border [&_[data-status='completed']]:[background:#269b78] [&_[data-status='in-progress']]:[background:#e47928] [&_[data-status='planned']]:[background:#4285c5]">
                 {(
                   ["completed", "in-progress", "planned", "unknown"] as const
                 ).map((status) => (
@@ -542,7 +561,7 @@ function PlanningWorkspaceBody({ account }: { account: string | null }) {
                   />
                 ))}
               </div>
-              <div className={styles.progressLegend}>
+              <div className="filter-match-count mt-2.5 flex flex-wrap gap-5 text-meta text-muted-foreground [&_[data-status='completed']_i]:[background:#269b78] [&_[data-status='in-progress']_i]:[background:#e47928] [&_[data-status='planned']_i]:[background:#4285c5] [&_i]:h-1.5 [&_i]:w-1.5 [&_i]:rounded-full [&_span]:flex [&_span]:items-center [&_span]:gap-[5px]">
                 {(
                   [
                     ["completed", "Completed", "已完成"],
@@ -624,7 +643,7 @@ function PlanningWorkspaceBody({ account }: { account: string | null }) {
             <SampleGallery locale={locale} addCourse={addCourse} />
           )}
           {tab === "import" && (
-            <div className={styles.importPage}>
+            <div className="m-auto max-w-280">
               <ImportGuide
                 plan={plan}
                 locale={locale}
@@ -633,8 +652,8 @@ function PlanningWorkspaceBody({ account }: { account: string | null }) {
                   fileInput.current?.click();
                 }}
               />
-              <div className={styles.privacy}>
-                <ShieldCheck size={22} />
+              <div className="m-[24px_0] flex items-start gap-3 p-[18px_0] [border-block:1px_solid_var(--line)] [&_h2]:m-[0_0_7px] [&_h2]:text-section-title [&_p]:m-0 [&_p]:text-meta [&_p]:leading-[1.7] [&_p]:text-muted-foreground [&_svg]:[flex:none] [&_svg]:text-muted-foreground">
+                <Iconify iconify="lucide:shield-check" size={22} />
                 <div>
                   <h2>
                     {t("Import, then start planning", "导入后，直接开始规划")}
@@ -648,10 +667,10 @@ function PlanningWorkspaceBody({ account }: { account: string | null }) {
                 </div>
               </div>
               <CloudBackup account={account} locale={locale} />
-              <div className={styles.reportList}>
+              <div className="m-[20px_0] grid gap-2 [&_article]:flex [&_article]:items-center [&_article]:gap-3 [&_article]:p-3 [&_article]:[border-bottom:1px_solid_var(--line)] [&_article_>_svg]:[color:#269b78] [&_article_div]:min-w-0 [&_article_div]:[flex:1] [&_span]:text-meta [&_span]:text-muted-foreground [&_strong]:block [&_strong]:text-control">
                 {plan.documents.map((document, i) => (
                   <article key={document.id}>
-                    <Check size={18} />
+                    <Iconify iconify="lucide:check" size={18} />
                     <div>
                       <strong>
                         {document.source} ·{" "}
@@ -667,22 +686,23 @@ function PlanningWorkspaceBody({ account }: { account: string | null }) {
                         {t("academic entries", "项学业记录")}
                       </span>
                     </div>
-                    <button
+                    <Button
+                      variant="outline"
                       onClick={() =>
                         update((p) => removeSnapshot(p, document.id))
                       }
                     >
                       {t("Remove", "移除")}
-                    </button>
+                    </Button>
                   </article>
                 ))}
               </div>
               {!!plan.documents.length && (
-                <button onClick={() => setConfirmClear(true)}>
+                <Button variant="outline" onClick={() => setConfirmClear(true)}>
                   {account
                     ? t("Clear account plan", "清除账号规划")
                     : t("Clear local plan", "清除本地规划")}
-                </button>
+                </Button>
               )}
             </div>
           )}
@@ -701,14 +721,14 @@ function PlanningWorkspaceBody({ account }: { account: string | null }) {
           guard={false}
           closeOnly
         >
-          <p className={styles.backupSummary}>
+          <p className="m-[0_0_16px] text-control leading-[1.6]">
             {backup?.documents.length ?? 0} {t("reports", "份报告")} ·{" "}
             {backup ? boardCourses(backup).length : 0}{" "}
             {t("planning entries", "项规划课程与占位项")}
           </p>
-          <div className={styles.globalActions}>
+          <div className="flex flex-wrap items-center justify-end gap-2 max-[700px]:justify-start">
             <Button variant="outline" onClick={exportBackup}>
-              <Download size={16} />
+              <Iconify iconify="lucide:download" size={16} />
               {t("Back up current plan", "备份当前规划")}
             </Button>
             <Button

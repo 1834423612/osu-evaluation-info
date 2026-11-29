@@ -72,17 +72,23 @@ export function BrowserModelDownload() {
           </p>
           {busy ? (
             <div
-              className="mt-4.5 [&_>_p]:m-[10px_0_0] [&_>_p]:flex [&_>_p]:items-center [&_>_p]:gap-1.5 [&_>_p]:text-meta [&_>_p]:text-muted-foreground [&_>_span]:block [&_>_span]:h-1 [&_>_span]:overflow-hidden [&_>_span]:rounded-[4px] [&_>_span]:bg-secondary [&_>_span_>_span]:block [&_>_span_>_span]:h-full [&_>_span_>_span]:[background:#6650a5] [&_>_span_>_span]:[transition:width_180ms_ease] [@media_(prefers-reduced-motion:_reduce)]:[&_>_span_>_span]:[transition:none]"
+              className="mt-4.5"
               role="progressbar"
               aria-label={zh ? "模型下载进度" : "Model download progress"}
               aria-valuemin={0}
               aria-valuemax={100}
               aria-valuenow={percent ?? undefined}
             >
-              <span>
-                <span style={{ width: `${percent ?? 0}%` }} />
+              <span className="block h-1 overflow-hidden rounded bg-secondary">
+                <span
+                  className="block h-full bg-[#6650a5] transition-[width] duration-180 ease-[ease] motion-reduce:transition-none"
+                  style={{ width: `${percent ?? 0}%` }}
+                />
               </span>
-              <p role="status">
+              <p
+                role="status"
+                className="mt-2.5 flex items-center gap-1.5 text-meta text-muted-foreground"
+              >
                 <LoaderCircle
                   size={13}
                   className="[animation:ui-components-translation-browser-model-download-spin_900ms_linear_infinite] [@media_(prefers-reduced-motion:_reduce)]:[animation:none]"
@@ -103,7 +109,7 @@ export function BrowserModelDownload() {
                 : "Download failed. Retry or choose another model."}
             </p>
           ) : null}
-          <div className="mt-5 flex justify-end gap-2 [&_.ui-components-translation-browser-model-download-confirm]:border-primary [&_.ui-components-translation-browser-model-download-confirm]:bg-primary [&_.ui-components-translation-browser-model-download-confirm]:text-white">
+          <div className="mt-5 flex justify-end gap-2">
             <Dialog.Close asChild>
               <button
                 type="button"
@@ -121,7 +127,7 @@ export function BrowserModelDownload() {
             {!busy ? (
               <button
                 type="button"
-                className="ui-components-translation-browser-model-download-confirm inline-flex min-h-9.5 cursor-pointer items-center justify-center gap-1.5 rounded-[8px] bg-card p-[8px_12px] text-meta text-secondary-foreground [border:1px_solid_var(--line)] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[3px] [&:hover]:bg-accent-foreground"
+                className="inline-flex min-h-9.5 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-primary bg-primary px-3 py-2 text-meta text-white hover:bg-accent-foreground focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-ring"
                 onClick={(event) => {
                   if (canConfirm(event)) browserModel.confirm();
                 }}

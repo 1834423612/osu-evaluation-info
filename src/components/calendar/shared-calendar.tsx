@@ -15,7 +15,6 @@ import { browserUuid } from "@/lib/uuid";
 import { linkCapability } from "@/lib/saved/share-links";
 import { CalendarPreview } from "./calendar-preview";
 import { CalendarWeek } from "./calendar-week";
-import styles from "./calendar.module.css";
 const shift = (date: string, days: number) =>
   new Date(Date.parse(date + "T12:00:00Z") + days * 86400000)
     .toISOString()
@@ -39,7 +38,9 @@ export function SharedCalendar() {
     { plan, setPlan, ready, persist } = usePlanningWorkspace(account);
   const [data, setData] = useState<{
       calendars: UserCalendar[];
-      author: { nickname?: string };
+      author: {
+        nickname?: string;
+      };
     } | null>(null),
     [message, setMessage] = useActionNotice(),
     [loadError, setLoadError] = useState(""),
@@ -94,20 +95,25 @@ export function SharedCalendar() {
     <>
       <AppHeader />
       <main
-        className={`${styles.root} rr-block`}
+        id="main-content"
+        tabIndex={-1}
+        className="ui-components-calendar-calendar-root rr-block m-auto w-full max-w-370 p-[30px_24px_60px] text-foreground max-[800px]:p-[22px_12px] [&[data-simulation='true']]:pt-5 [&[data-simulation='true']]:pb-5 max-[800px]:[&[data-simulation='true']]:pt-4"
         data-telemetry-private
         data-analytics-area="calendar_shared"
       >
-        <header className={styles.top}>
+        <header className="ui-components-calendar-calendar-top mb-6 flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h1>{t("Shared calendars", "分享的日历")}</h1>
+            <h1 className="mt-0 mb-2 flex items-center gap-2.5 text-page-title tracking-[-0.025em]">
+              {t("Shared calendars", "分享的日历")}
+            </h1>
             {data?.author.nickname && (
-              <p>
+              <p className="m-0 text-control text-muted-foreground">
                 {t("Shared by", "分享者")} {data.author.nickname}
               </p>
             )}
           </div>
           <button
+            className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-[8px] border border-border bg-card px-3 py-2 text-meta text-inherit no-underline hover:border-[color-mix(in_srgb,var(--primary)_35%,var(--line))] hover:bg-[var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-primary"
             disabled={!ready || !selected.length || !data}
             onClick={async () => {
               if (!data) return;
@@ -155,11 +161,15 @@ export function SharedCalendar() {
           </p>
         )}
         <p role="status">{loadError || message}</p>
-        <div className={styles.layout}>
-          <aside className={styles.sidebar}>
+        <div className="ui-components-calendar-calendar-layout grid h-[clamp(440px,_calc(100dvh_-_280px),_1000px)] min-h-0 grid-cols-[250px_minmax(0,_1fr)] items-stretch gap-6 max-[800px]:h-auto max-[800px]:grid-cols-[minmax(0,_1fr)] max-[800px]:gap-3.5">
+          <aside className="grid min-h-0 [scrollbar-width:thin] [scrollbar-color:var(--line)_transparent] [grid-auto-rows:max-content] gap-2.5 overflow-y-auto [overscroll-behavior:contain] p-[2px_5px_2px_2px] content-[start] max-[800px]:static max-[800px]:flex max-[800px]:items-start max-[800px]:overflow-x-auto max-[800px]:overflow-y-hidden max-[800px]:pb-[5px]">
             {data?.calendars.map((calendar) => (
-              <section className={styles.calendar} key={calendar.id}>
+              <section
+                className="ui-components-calendar-calendar-calendar relative w-full min-w-0 shrink-0 overflow-hidden rounded-[12px] bg-card text-left [border:1px_solid_var(--line)] max-[800px]:flex-[0_0_170px]"
+                key={calendar.id}
+              >
                 <button
+                  className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-[8px] border border-border bg-card px-3 py-2 text-meta text-inherit no-underline hover:border-[color-mix(in_srgb,var(--primary)_35%,var(--line))] hover:bg-[var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-primary"
                   role="checkbox"
                   aria-checked={selected.includes(calendar.id)}
                   onClick={() =>
@@ -177,14 +187,20 @@ export function SharedCalendar() {
               </section>
             ))}
           </aside>
-          <section className={styles.content}>
-            <div className={styles.toolbar}>
-              <div className={styles.actions}>
-                <button onClick={() => setWeek(shift(week, -7))}>
+          <section className="ui-components-calendar-calendar-content min-h-0 min-w-0 [scrollbar-width:thin] [scrollbar-color:var(--line)_transparent] [scrollbar-gutter:stable] overflow-auto [overscroll-behavior:contain] rounded-[14px] bg-card p-5 [border:1px_solid_var(--line)] max-[800px]:max-h-[max(440px,_calc(100dvh_-_180px))] max-[800px]:p-3">
+            <div className="ui-components-calendar-calendar-toolbar mb-4.5 flex flex-wrap items-center justify-between gap-2.5">
+              <div className="ui-components-calendar-calendar-actions flex flex-wrap gap-2">
+                <button
+                  className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-[8px] border border-border bg-card px-3 py-2 text-meta text-inherit no-underline hover:border-[color-mix(in_srgb,var(--primary)_35%,var(--line))] hover:bg-[var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-primary"
+                  onClick={() => setWeek(shift(week, -7))}
+                >
                   {t("Previous week", "上一周")}
                 </button>
                 <span>{week}</span>
-                <button onClick={() => setWeek(shift(week, 7))}>
+                <button
+                  className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-[8px] border border-border bg-card px-3 py-2 text-meta text-inherit no-underline hover:border-[color-mix(in_srgb,var(--primary)_35%,var(--line))] hover:bg-[var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-primary"
+                  onClick={() => setWeek(shift(week, 7))}
+                >
                   {t("Next week", "下一周")}
                 </button>
               </div>

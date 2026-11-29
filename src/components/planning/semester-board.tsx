@@ -1,4 +1,5 @@
 "use client";
+import { cn } from "@/lib/utils";
 import { SearchField } from "@/components/ui/search-field";
 import { useActionNotice } from "@/hooks/use-action-notice";
 import { trackUmamiEvent } from "@/components/analytics/umami-analytics";
@@ -20,19 +21,7 @@ import { LayoutGroup, motion, useReducedMotion } from "motion/react";
 import { CourseStatus } from "./course-status";
 import { CatalogTermSelect } from "./catalog-term";
 import dynamic from "next/dynamic";
-import {
-  Plus,
-  CalendarDays,
-  CalendarClock,
-  MapPin,
-  GripVertical,
-  Search,
-  GitBranch,
-  Sparkles,
-  X,
-  ArrowRight,
-  Info,
-} from "lucide-react";
+import { Iconify, Search, GitBranch, Sparkles } from "@/components/ui/icons";
 import type { Plan } from "@/lib/planning/model";
 import { setCourseUserStatus } from "@/lib/planning/course-status";
 import {
@@ -68,7 +57,6 @@ import { RequirementChoices } from "./requirement-choices";
 import { assignRequirement, requirementCoverage } from "@/lib/planning/groups";
 import { requirementCodes } from "@/lib/planning/programs";
 import { PlanningSearch } from "./planning-search";
-import styles from "./semester-board.module.css";
 const RequirementMap = dynamic(() =>
   import("./requirement-map").then((m) => m.RequirementMap),
 );
@@ -82,7 +70,6 @@ const subscribeNarrow = (notify: () => void) => {
   return () => media.removeEventListener("change", notify);
 };
 const isNarrow = () => window.matchMedia("(max-width: 1050px)").matches;
-
 function CourseCard({
   row,
   locale,
@@ -93,6 +80,7 @@ function CourseCard({
   remove,
   choose,
   annotate,
+  compact = false,
 }: {
   row: BoardCourse;
   locale: Locale;
@@ -100,6 +88,7 @@ function CourseCard({
   move: (id: string, term: string) => void;
   inspect: (code: { subject: string; number: string }) => void;
   loaded: (key: string, detail: PlanningCourseDetail) => void;
+  compact?: boolean;
   remove: (id: string) => void;
   choose: (row: BoardCourse) => void;
   annotate: (
@@ -166,14 +155,17 @@ function CourseCard({
       layout={reducedMotion ? false : "position"}
       layoutId={c.id}
       transition={{ type: "spring", stiffness: 420, damping: 30, mass: 0.75 }}
-      className={styles.card}
+      className={cn(
+        "ui-components-planning-semester-board-card min-w-0 rounded-[7px] bg-card p-3 [box-shadow:0_1px_2px_#00000005] [border:1px_solid_var(--line)] [&[data-dragging='true']]:opacity-[0.25] [&[data-placeholder='true']]:[background:color-mix(in_srgb,_#d6ad49_4%,_var(--surface))] [&[data-placeholder='true']]:[border:1px_dashed_color-mix(in_srgb,_#bd861f_55%,_var(--line))] [&[data-status='planned']:not([data-placeholder='true'])]:[border-left:3px_solid_#729dcb]",
+        compact && "p-2.5",
+      )}
       data-status={c.status}
       data-dragging={isDragging}
       data-placeholder={c.kind === "placeholder"}
     >
-      <div className={styles.cardTop}>
+      <div className="ui-components-planning-semester-board-cardTop flex items-start justify-between gap-2 max-[600px]:flex-wrap max-[600px]:gap-0">
         <button
-          className={styles.courseCode}
+          className="ui-components-planning-semester-board-courseCode inline-flex min-h-5.5 cursor-pointer items-center justify-start gap-1.5 rounded-[6px] border border-border bg-transparent p-0 text-left text-meta wrap-anywhere text-foreground transition-colors [border:0] hover:bg-transparent hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-default disabled:opacity-55"
           disabled={c.kind !== "placeholder" && (!c.subject || !c.number)}
           onClick={() =>
             c.kind === "placeholder"
@@ -188,10 +180,12 @@ function CourseCard({
                 : (c.title ?? t("Requirement placeholder", "学业要求占位符"))
               : `${c.subject} ${c.number}`}
           </b>
-          {c.kind !== "placeholder" && <Info size={12} aria-hidden="true" />}
+          {c.kind !== "placeholder" && (
+            <Iconify iconify="lucide:info" size={12} aria-hidden="true" />
+          )}
         </button>
         <span
-          className={styles.creditPill}
+          className="course-credits preview-summary-label helper-text shrink-0 text-meta leading-[22px] text-muted-foreground"
           title={
             credits.source === "catalog"
               ? t("Catalog credits", "目录学分")
@@ -204,7 +198,7 @@ function CourseCard({
         </span>
       </div>
       {c.kind !== "placeholder" && (
-        <p className={styles.courseTitle}>
+        <p className="ui-components-planning-semester-board-courseTitle filter-match-count m-[4px_0_8px] mb-0 text-meta wrap-anywhere text-muted-foreground">
           {lookup.detail?.course.title ??
             c.title ??
             (lookup.status === "loading"
@@ -214,23 +208,31 @@ function CourseCard({
       )}
       {c.kind === "placeholder" && (
         <button
-          className={styles.choosePlaceholder}
+          className="ui-components-planning-semester-board-choosePlaceholder inline-flex min-h-8 cursor-pointer items-center justify-start gap-1.5 rounded-[6px] border border-border bg-transparent p-[5px_0] text-left text-meta leading-[1.5] [color:#a17118] text-foreground transition-colors hover:bg-[var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-default disabled:opacity-55"
           onClick={() => choose(row)}
         >
           {t(
             "Select a course to fulfill this requirement",
             "点击选择实际课程，完成此项要求",
           )}{" "}
-          <ArrowRight size={13} />
+          <Iconify iconify="lucide:arrow-right" size={13} />
         </button>
       )}
       {(c.section || sessionLabel) && (
-        <small className={styles.courseTitle} title={sessionDates}>
+        <small
+          className="ui-components-planning-semester-board-courseTitle filter-match-count m-[4px_0_8px] mb-0 text-meta wrap-anywhere text-muted-foreground"
+          title={sessionDates}
+        >
           {c.section && `${t("Section", "班次")} ${c.section}`}
           {sessionLabel && `${c.section ? " · " : ""}${sessionLabel}`}
         </small>
       )}
-      <div className={styles.cardFooter}>
+      <div
+        className={cn(
+          "ui-components-planning-semester-board-cardFooter mt-[7px] flex flex-wrap items-center gap-[5px]",
+          compact && "hidden",
+        )}
+      >
         <CourseStatus
           status={c.kind === "placeholder" ? "placeholder" : c.status}
           locale={locale}
@@ -241,6 +243,7 @@ function CourseCard({
         ) : null}
         {c.id && c.kind === "course" ? (
           <ChoiceSelect
+            className="min-h-[25px] max-w-[125px] min-w-[55px] [flex:1] border-transparent bg-transparent p-[3px_4px] text-meta text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary [&[data-course-user-status]]:max-w-27.5 [&[data-course-user-status]]:min-w-18 [&[data-course-user-status]]:[flex:0_1_92px]"
             aria-label={`${t("Set personal status", "设置手动状态")} ${c.subject} ${c.number}`}
             data-course-user-status
             title={t(
@@ -256,6 +259,7 @@ function CourseCard({
                   : (value as "registered" | "dropped-no-w" | "withdrawn-w"),
               )
             }
+            valueClassName="flex-1 text-left"
           >
             <option value="source">{t("Status", "状态")}</option>
             <option value="registered">{t("Registered", "已注册")}</option>
@@ -269,13 +273,13 @@ function CourseCard({
         ) : null}
         {!locked && (
           <button
-            className={styles.dragHandle}
+            className="ui-components-planning-semester-board-dragHandle ml-auto inline-flex min-h-[25px] cursor-grab [touch-action:none] items-center justify-center gap-1.5 rounded-[6px] border border-border bg-transparent p-[2px_4px] text-muted-foreground transition-colors hover:bg-[var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary active:cursor-grabbing disabled:cursor-default disabled:opacity-55"
             ref={setActivatorNodeRef}
             {...listeners}
             {...attributes}
             aria-label={`${t("Drag", "拖动")} ${c.subject ?? ""} ${c.number ?? c.title ?? ""}`}
           >
-            <GripVertical size={15} />
+            <Iconify iconify="lucide:grip-vertical" size={15} />
           </button>
         )}
         {row.protectedRecord && c.status === "planned" && (
@@ -283,9 +287,11 @@ function CourseCard({
         )}
         {!locked && (
           <ChoiceSelect
+            className="min-h-[25px] max-w-[125px] min-w-[55px] [flex:1] border-transparent bg-transparent p-[3px_4px] text-meta text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
             aria-label={`${t("Move", "移动")} ${c.subject ?? ""} ${c.number ?? t("placeholder", "占位项")}`}
             value={row.term}
             onValueChange={(value) => move(c.id!, value)}
+            valueClassName="flex-1 text-left"
           >
             <option value="unassigned">
               {semesterLabel("unassigned", locale)}
@@ -299,22 +305,25 @@ function CourseCard({
         )}
         {!locked && c.id && (
           <button
+            className="inline-flex min-h-[25px] cursor-pointer items-center justify-center gap-1.5 rounded-[6px] border border-border bg-transparent p-[2px_4px] text-muted-foreground transition-colors hover:bg-[var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-default disabled:opacity-55"
             aria-label={`${t("Remove", "移除")} ${c.title ?? `${c.subject} ${c.number}`}`}
             onClick={() => remove(c.id!)}
           >
-            <X size={13} />
+            <Iconify iconify="lucide:x" size={13} />
           </button>
         )}
       </div>
       {lookup.status === "error" && (
-        <button className={styles.retry} onClick={lookup.retry}>
+        <button
+          className="inline-flex min-h-8 cursor-pointer items-center justify-center gap-1.5 rounded-[6px] border border-border bg-transparent px-[9px] py-1.5 text-meta text-foreground transition-colors hover:bg-[var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-default disabled:opacity-55"
+          onClick={lookup.retry}
+        >
           {t("Retry catalog", "重试目录查询")}
         </button>
       )}
     </motion.article>
   );
 }
-
 export function SemesterBoard({
   plan,
   locale,
@@ -537,13 +546,15 @@ export function SemesterBoard({
     }));
   }
   const assistant = (
-    <div className={styles.assistantBody}>
-      <div className={styles.contextBar}>
-        <label className={styles.target}>
+    <div className="min-w-0 p-4 max-[1050px]:p-0">
+      <div className="mb-3 grid grid-cols-[minmax(0,_1fr)_minmax(0,_1fr)] items-end gap-2">
+        <label className="course-credits preview-summary-label helper-text grid grid-cols-[minmax(0,_1fr)] items-center gap-2 text-meta text-muted-foreground">
           {t("Add courses to", "添加课程到")}
           <ChoiceSelect
+            className="inline-flex min-h-7.5 w-full cursor-pointer items-center justify-between gap-1.5 rounded-[6px] bg-transparent p-[4px_7px] text-left text-meta text-foreground [border:1px_solid_var(--line)] [transition:background-color_0.16s,_box-shadow_0.16s] hover:[background:var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-default disabled:opacity-[0.55] [@media_(prefers-reduced-motion:_reduce)]:[transition:none]"
             value={targetTerm}
             onValueChange={(value) => setTargetTerm(value)}
+            valueClassName="flex-1 text-left"
           >
             {terms.map((term) => (
               <option key={term} value={term}>
@@ -552,18 +563,19 @@ export function SemesterBoard({
             ))}
           </ChoiceSelect>
         </label>
-        <div className={`${styles.catalogOptions} ${styles.target}`}>
+        <div className="course-credits preview-summary-label helper-text m-0 grid grid-cols-[minmax(0,_1fr)] items-center gap-2 text-meta text-muted-foreground">
           <span>{t("Course catalog", "课程目录")}</span>
           <CatalogTermSelect
             value={context.term}
             onChange={onCatalogTermChange}
             locale={locale}
+            className="w-full text-meta focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
           />
         </div>
       </div>
       <>
         <div
-          className={styles.assistantTabs}
+          className="m-[0_-16px_16px] flex p-[0_12px] [border-bottom:1px_solid_var(--line)] max-[1050px]:mx-0 max-[1050px]:p-0"
           aria-label={t("Planning tools", "选课工具")}
         >
           {(
@@ -583,6 +595,7 @@ export function SemesterBoard({
           ).map(({ id, title, Icon }) => (
             <button
               key={id}
+              className="inline-flex min-h-8 [flex:1] cursor-pointer items-center justify-center gap-1.5 rounded-[0] border border-x-0! border-t-0! border-border bg-transparent p-[10px_4px] text-meta whitespace-nowrap text-foreground transition-colors [border-bottom:2px_solid_transparent] [border:1px_solid_var(--line)] [transition:background-color_0.16s,_box-shadow_0.16s] hover:bg-[var(--subtle-surface)] hover:[background:var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-default disabled:opacity-[0.55] [&[aria-pressed=true]]:[border-bottom-color:var(--primary)] [&[aria-pressed=true]]:text-primary [@media_(prefers-reduced-motion:_reduce)]:[transition:none]"
               aria-pressed={panel === id}
               onClick={() => setPanel(id)}
             >
@@ -638,12 +651,13 @@ export function SemesterBoard({
               (child) => child.parentId === rule.id,
             );
             return (
-              <section className={styles.searchPanel}>
+              <section className="">
                 <nav
                   aria-label={t("Search path", "搜索路径")}
-                  className={styles.searchBreadcrumbs}
+                  className="mb-2.5 flex min-w-0 items-baseline gap-2 text-meta"
                 >
                   <button
+                    className="inline-flex min-h-8 cursor-pointer items-center justify-center gap-1.5 rounded-[6px] border border-border bg-transparent p-[4px_0] text-meta whitespace-nowrap text-primary transition-colors [border:0] [transition:background-color_0.16s,_box-shadow_0.16s] hover:bg-[var(--subtle-surface)] hover:[background:var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-default disabled:opacity-[0.55] [@media_(prefers-reduced-motion:_reduce)]:[transition:none]"
                     type="button"
                     onClick={() => {
                       setActiveRequirement(null);
@@ -654,31 +668,44 @@ export function SemesterBoard({
                     {t("All courses", "全部课程搜索")}
                   </button>
                   <span aria-hidden="true">/</span>
-                  <span aria-current="page">{rule.title}</span>
+                  <span
+                    className="[&[aria-current]]:overflow-hidden [&[aria-current]]:text-ellipsis [&[aria-current]]:whitespace-nowrap"
+                    aria-current="page"
+                  >
+                    {rule.title}
+                  </span>
                 </nav>
-                <strong>{rule.title}</strong>
+                <strong className="block text-control leading-[1.5]">
+                  {rule.title}
+                </strong>
                 {rule.kind === "any" && choices.length ? (
                   choices.map((child) => (
                     <button
                       key={child.id}
-                      className={styles.searchResult}
+                      className="inline-flex min-h-8 cursor-pointer items-center justify-center gap-1.5 rounded-[6px] border border-border bg-transparent p-[6px_9px] text-meta text-foreground transition-colors [border-bottom:1px_solid_var(--line)] [border:1px_solid_var(--line)] [transition:background-color_0.16s,_box-shadow_0.16s] hover:bg-[var(--subtle-surface)] hover:[background:var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-default disabled:opacity-[0.55] [@media_(prefers-reduced-motion:_reduce)]:[transition:none]"
                       onClick={() => setActiveRequirement(child.id)}
                     >
                       <span>{child.title}</span>
-                      <Plus size={14} />
+                      <Iconify iconify="lucide:plus" size={14} />
                     </button>
                   ))
                 ) : codes.length ? (
                   codes.map((code) => (
                     <div
                       key={`${code.subject} ${code.number}`}
-                      className={styles.searchResult}
+                      className="flex items-center justify-between gap-2 p-[10px_0] [border-bottom:1px_solid_var(--line)]"
                     >
-                      <button onClick={() => inspect(code)}>
+                      <button
+                        className="inline-flex min-h-8 cursor-pointer items-center justify-center gap-1.5 rounded-[6px] border border-border bg-transparent p-[6px_9px] text-meta text-foreground transition-colors [border:1px_solid_var(--line)] [transition:background-color_0.16s,_box-shadow_0.16s] hover:bg-[var(--subtle-surface)] hover:[background:var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-default disabled:opacity-[0.55] [@media_(prefers-reduced-motion:_reduce)]:[transition:none]"
+                        onClick={() => inspect(code)}
+                      >
                         {code.subject} {code.number}
                       </button>
-                      <button onClick={() => void add(code)}>
-                        <Plus size={14} />
+                      <button
+                        className="inline-flex min-h-8 cursor-pointer items-center justify-center gap-1.5 rounded-[6px] border border-border bg-transparent p-[6px_9px] text-meta text-foreground transition-colors [border:1px_solid_var(--line)] [transition:background-color_0.16s,_box-shadow_0.16s] hover:bg-[var(--subtle-surface)] hover:[background:var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-default disabled:opacity-[0.55] [@media_(prefers-reduced-motion:_reduce)]:[transition:none]"
+                        onClick={() => void add(code)}
+                      >
+                        <Iconify iconify="lucide:plus" size={14} />
                         {t("Add", "添加")}
                       </button>
                     </div>
@@ -725,7 +752,11 @@ export function SemesterBoard({
           />
         )}
       </>
-      <p className={styles.panelMessage} role="status" aria-live="polite">
+      <p
+        className="course-credits preview-summary-label helper-text text-meta leading-[1.6] text-muted-foreground [&:empty]:hidden"
+        role="status"
+        aria-live="polite"
+      >
         {message}
       </p>
     </div>
@@ -752,14 +783,16 @@ export function SemesterBoard({
     >
       <LayoutGroup>
         <section
-          className={styles.root}
+          className="min-w-0"
           data-analytics-area="planning_board"
           aria-label={t("Semester planner", "学期规划看板")}
         >
-          <div className={styles.heading}>
+          <div className="mb-4.5 flex items-center justify-between gap-3.5 max-[600px]:items-start">
             <div>
-              <h2>{t("Your semester plan", "我的学期规划")}</h2>
-              <p>
+              <h2 className="m-[0_0_6px] text-section-title font-semibold tracking-[-0.025em] max-[600px]:text-section-title">
+                {t("Your semester plan", "我的学期规划")}
+              </h2>
+              <p className="m-0 text-meta text-muted-foreground max-[600px]:max-w-57.5">
                 {t(
                   "Arrange courses here. Keep requirements and course details beside your plan.",
                   "直接安排课程，随时查看旁边的学业要求与先修条件。",
@@ -767,7 +800,7 @@ export function SemesterBoard({
               </p>
             </div>
             <button
-              className={styles.primary}
+              className="ui-components-planning-semester-board-primary inline-flex min-h-8 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-[6px] border border-border bg-transparent p-[6px_9px] text-meta text-foreground transition-colors [border:1px_solid_var(--line)] [transition:background-color_0.16s,_box-shadow_0.16s] hover:bg-[var(--subtle-surface)] hover:[background:var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-default disabled:opacity-[0.55] [@media_(prefers-reduced-motion:_reduce)]:[transition:none]"
               onClick={() => {
                 setSelected(null);
                 setReplacing(null);
@@ -777,16 +810,17 @@ export function SemesterBoard({
                 setDrawer(true);
               }}
             >
-              <Plus size={17} />
+              <Iconify iconify="lucide:plus" size={17} />
               {t("Add courses", "添加课程")}
             </button>
           </div>
-          <div className={styles.layout}>
-            <div className={styles.planner}>
-              <div className={styles.toolbar}>
-                <label className={styles.filter}>
+          <div className="grid grid-cols-[minmax(0,_1fr)_minmax(330px,_30%)] items-start gap-6 max-[1050px]:grid-cols-[minmax(0,_1fr)]">
+            <div className="min-w-0">
+              <div className="mb-5 flex items-center gap-2">
+                <label className="flex min-w-0 [flex:1] items-center gap-2 rounded-[8px] bg-card p-[0_12px] text-muted-foreground [border:1px_solid_var(--line)] [&:focus-within]:border-primary [&:focus-within]:[box-shadow:0_0_0_2px_color-mix(in_srgb,_var(--primary)_15%,_transparent)]">
                   <Search size={16} />
                   <SearchField
+                    className="w-full min-w-0 bg-transparent p-[10px_0] text-control text-foreground [outline:0] [border:0] focus-visible:outline-none!"
                     aria-label={t("Filter planned courses", "筛选已规划课程")}
                     placeholder={t("Find in my plan", "在规划中查找")}
                     value={filter}
@@ -794,7 +828,7 @@ export function SemesterBoard({
                   />
                 </label>
                 <button
-                  className={styles.mobileTools}
+                  className="ui-components-planning-semester-board-mobileTools inline-flex min-h-8 cursor-pointer items-center justify-center gap-1.5 rounded-[6px] border border-border bg-transparent p-[6px_9px] text-meta text-foreground transition-colors [border:1px_solid_var(--line)] [transition:background-color_0.16s,_box-shadow_0.16s] hover:bg-[var(--subtle-surface)] hover:[background:var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-default disabled:opacity-[0.55] max-[1050px]:inline-flex [@media_(prefers-reduced-motion:_reduce)]:[transition:none]"
                   onClick={() => {
                     setSelected(null);
                     setPanel("requirements");
@@ -806,41 +840,54 @@ export function SemesterBoard({
                 </button>
               </div>
               {!all.length && (
-                <div className={styles.empty}>
-                  <CalendarDays size={28} />
-                  <h3>{t("Start with your BDP plan", "从 BDP 规划开始")}</h3>
-                  <p>
+                <div className="mb-5 rounded-[10px] p-7.5 text-center [border:1px_dashed_var(--line)]">
+                  <Iconify
+                    className="m-auto text-muted-foreground"
+                    iconify="lucide:calendar-days"
+                    size={28}
+                  />
+                  <h3 className="m-[12px_0_8px] text-card-title">
+                    {t("Start with your BDP plan", "从 BDP 规划开始")}
+                  </h3>
+                  <p className="text-control text-muted-foreground">
                     {t(
                       "Import your courses or search to build your first semester.",
                       "导入已有课程，或通过搜索安排第一个学期。",
                     )}
                   </p>
-                  <button onClick={onReview}>
+                  <button
+                    className="inline-flex min-h-8 cursor-pointer items-center justify-center gap-1.5 rounded-[6px] border border-border bg-transparent p-[6px_9px] text-meta text-foreground transition-colors [border:1px_solid_var(--line)] [transition:background-color_0.16s,_box-shadow_0.16s] hover:bg-[var(--subtle-surface)] hover:[background:var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-default disabled:opacity-[0.55] [@media_(prefers-reduced-motion:_reduce)]:[transition:none]"
+                    onClick={onReview}
+                  >
                     {t("Import PDFs", "导入 PDF")}
-                    <ArrowRight size={15} />
+                    <Iconify
+                      className="m-auto text-muted-foreground"
+                      iconify="lucide:arrow-right"
+                      size={15}
+                    />
                   </button>
                 </div>
               )}
-              <div className={styles.board}>
+              <div className="grid gap-7">
                 <PendingRequirements
                   plan={plan}
                   locale={locale}
                   choose={chooseRequirement}
                 />
                 {yearGroups.map(({ year, terms: yearTerms }) => (
-                  <section className={styles.academicYear} key={year}>
-                    <header className={styles.yearHeading}>
-                      <h3>
+                  <section className="grid min-w-0 gap-4" key={year}>
+                    <header className="mb-3 flex items-center gap-3">
+                      <h3 className="m-0 text-card-title font-semibold">
                         {year
                           ? `${year} – ${year + 1}`
                           : t("To arrange", "待安排")}
                       </h3>
-                      <span>
+                      <span className="text-meta text-muted-foreground">
                         {rows.filter((r) => yearTerms.includes(r.term)).length}{" "}
                         {t("courses", "门课程")}
                       </span>
                     </header>
-                    <div className={styles.yearTerms}>
+                    <div className="grid grid-cols-[repeat(2,_minmax(0,_1fr))] items-start gap-3.5 max-[600px]:grid-cols-[1fr] min-[1500px]:grid-cols-[repeat(3,_minmax(0,_1fr))]">
                       {yearTerms.map((term) => {
                         const group = rows.filter((r) => r.term === term);
                         const ranges = new Map<string, Set<string>>();
@@ -899,32 +946,38 @@ export function SemesterBoard({
                           <TermColumn
                             key={term}
                             term={term}
-                            className={styles.column}
+                            className="min-w-0 [scroll-margin-top:var(--planning-tools-offset,_96px)] rounded-[10px] p-3.5 [background:var(--subtle-surface)] [border:1px_solid_var(--line)] [transition:background-color_0.18s,_box-shadow_0.18s] max-[600px]:p-3 [&[data-drop-target='true']]:[box-shadow:inset_0_0_0_2px_var(--primary)] [&[data-drop-target='true']]:[background:color-mix(in_srgb,_var(--primary)_8%,_var(--surface))] [@media_(prefers-reduced-motion:_reduce)]:[transition:none]"
                             data-selected={targetTerm === term}
                             data-unassigned={term === "unassigned"}
                             aria-label={semesterLabel(term, locale)}
                           >
-                            <header className={styles.columnHead}>
+                            <header className="mb-2.5 flex justify-between gap-2">
                               <div>
-                                <h3>{semesterLabel(term, locale)}</h3>
-                                <p>
+                                <h3 className="m-0 text-card-title font-semibold">
+                                  {semesterLabel(term, locale)}
+                                </h3>
+                                <p className="m-[4px_0_0] text-meta text-muted-foreground">
                                   {group.length} {t("courses", "门课程")}
                                 </p>
                               </div>
                               <span
-                                className={styles.termCredits}
+                                className="text-right text-card-title leading-[1.15] tabular-nums [&[data-over='true']]:[color:#b86716]"
                                 data-over={min > ceiling}
                               >
                                 {creditLabel({ min, max })}
-                                <small>
+                                <small className="mt-[3px] block text-meta text-muted-foreground">
                                   {pending
                                     ? t("known credits", "已知学分")
                                     : t("credits", "学分")}
                                 </small>
                               </span>
                             </header>
-                            <div className={styles.loadBar} aria-hidden="true">
+                            <div
+                              className="m-[0_0_12px] h-[3px] overflow-hidden rounded-[6px] bg-border"
+                              aria-hidden="true"
+                            >
                               <span
+                                className="block h-full [background:color-mix(in_srgb,_var(--primary)_65%,_var(--line))] [&[data-over=true]]:[background:#c78332]"
                                 style={{
                                   width: `${Math.min(100, (min / Math.max(1, ceiling)) * 100)}%`,
                                 }}
@@ -933,9 +986,15 @@ export function SemesterBoard({
                             </div>
 
                             {term !== "unassigned" && (
-                              <div className={styles.termOptions}>
-                                <MapPin size={15} aria-hidden="true" />
+                              <div className="ui-components-planning-semester-board-termOptions mb-2.5 flex items-center justify-between gap-2 rounded-[7px] bg-card p-0 text-primary [background:color-mix(in_srgb,_var(--primary)_6%,_var(--surface))] [border:1px_solid_color-mix(in_srgb,_var(--primary)_25%,_var(--line))]">
+                                <Iconify
+                                  className="ml-2.5 shrink-0"
+                                  iconify="lucide:map-pin"
+                                  size={15}
+                                  aria-hidden="true"
+                                />
                                 <ChoiceSelect
+                                  className="inline-flex min-h-[27px] max-w-42.5 [flex:1] cursor-pointer items-center justify-center gap-1.5 rounded-[6px] border-transparent bg-transparent p-[3px_7px] text-left text-meta text-muted-foreground [border:1px_solid_var(--line)] [transition:background-color_0.16s,_box-shadow_0.16s] hover:[background:var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-default disabled:opacity-[0.55] [@media_(prefers-reduced-motion:_reduce)]:[transition:none]"
                                   aria-label={`${semesterLabel(term, locale)} ${t("campus", "校区")}`}
                                   value={semesterCampus(plan, term)}
                                   onValueChange={(campus) =>
@@ -950,6 +1009,7 @@ export function SemesterBoard({
                                       },
                                     }))
                                   }
+                                  valueClassName="flex-1 text-left"
                                 >
                                   {planningCampuses.map(([value, label]) => (
                                     <option key={value} value={value}>
@@ -960,6 +1020,7 @@ export function SemesterBoard({
                                 {term.startsWith("Summer") &&
                                   !all.some((r) => r.term === term) && (
                                     <button
+                                      className="inline-flex min-h-8 cursor-pointer items-center justify-center gap-1.5 rounded-[6px] border border-border bg-transparent p-[6px_9px] text-meta text-foreground transition-colors [border:1px_solid_var(--line)] [transition:background-color_0.16s,_box-shadow_0.16s] hover:bg-[var(--subtle-surface)] hover:[background:var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-default disabled:opacity-[0.55] [@media_(prefers-reduced-motion:_reduce)]:[transition:none]"
                                       aria-label={t(
                                         "Remove empty summer",
                                         "收起空夏季",
@@ -974,17 +1035,20 @@ export function SemesterBoard({
                                           );
                                       }}
                                     >
-                                      <X size={14} />
+                                      <Iconify iconify="lucide:x" size={14} />
                                     </button>
                                   )}
                               </div>
                             )}
                             {term !== "unassigned" && (
                               <button
-                                className={styles.simulate}
+                                className="ui-components-planning-semester-board-simulate filter-match-count mb-3 inline-flex min-h-8 w-full cursor-pointer items-center justify-center gap-1.5 rounded-[6px] border border-border bg-transparent p-[6px_9px] text-meta text-foreground transition-colors [background:var(--subtle-surface)] [border:1px_solid_var(--line)] [transition:background-color_0.16s,_box-shadow_0.16s] hover:bg-[var(--subtle-surface)] hover:[background:var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-default disabled:opacity-[0.55] [&:hover]:text-primary [&:hover]:[background:color-mix(in_srgb,_var(--primary)_10%,_var(--surface))] [@media_(prefers-reduced-motion:_reduce)]:[transition:none]"
                                 onClick={() => setSimulationTerm(term)}
                               >
-                                <CalendarClock size={14} />
+                                <Iconify
+                                  iconify="lucide:calendar-clock"
+                                  size={14}
+                                />
                                 {t("Simulate schedule", "模拟排课")}
                               </button>
                             )}
@@ -993,20 +1057,20 @@ export function SemesterBoard({
                               : null}
                             {pending > 0 &&
                               original?.reportedCredits != null && (
-                                <small className={styles.pending}>
+                                <small className="course-credits preview-summary-label helper-text mb-2 block text-meta leading-[1.6] text-muted-foreground">
                                   {t("BDP export total", "BDP 导出时合计")} ·{" "}
                                   {original.reportedCredits}{" "}
                                   {t("credits", "学分")}
                                 </small>
                               )}
                             {pending > 0 && (
-                              <small className={styles.pending}>
+                              <small className="course-credits preview-summary-label helper-text mb-2 block text-meta leading-[1.6] text-muted-foreground">
                                 {pending}{" "}
                                 {t("credit values pending", "项学分待补充")}
                               </small>
                             )}
                             {min > ceiling && (
-                              <small className={styles.pending}>
+                              <small className="course-credits preview-summary-label helper-text mb-2 block text-meta leading-[1.6] text-muted-foreground">
                                 {t(
                                   "Above your credit ceiling",
                                   "超过你的学分上限",
@@ -1017,7 +1081,7 @@ export function SemesterBoard({
                               campus={semesterCampus(plan, term)}
                               term={context.term}
                             >
-                              <div className={styles.columnCourses}>
+                              <div className="grid gap-2">
                                 <SemesterGroups
                                   plan={plan}
                                   term={term}
@@ -1049,7 +1113,7 @@ export function SemesterBoard({
                                   />
                                 ))}
                                 {!group.length && (
-                                  <div className={styles.dropHint}>
+                                  <div className="course-credits preview-summary-label helper-text p-[24px_10px] text-center text-meta text-muted-foreground">
                                     {t("Drop courses here", "拖入课程到此学期")}
                                   </div>
                                 )}
@@ -1057,7 +1121,7 @@ export function SemesterBoard({
                             </PlanningCatalogProvider>
                             {term !== "unassigned" && (
                               <button
-                                className={styles.addHere}
+                                className="mt-[9px] inline-flex min-h-8 w-full cursor-pointer items-center justify-center gap-1.5 rounded-[6px] border border-border bg-transparent p-[6px_9px] text-meta text-foreground transition-colors [border:1px_solid_var(--line)] [transition:background-color_0.16s,_box-shadow_0.16s] hover:bg-[var(--subtle-surface)] hover:[background:var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-default disabled:opacity-[0.55] [@media_(prefers-reduced-motion:_reduce)]:[transition:none]"
                                 onClick={() => {
                                   if (term !== "unassigned")
                                     setTargetTerm(term);
@@ -1069,7 +1133,7 @@ export function SemesterBoard({
                                   setDrawer(true);
                                 }}
                               >
-                                <Plus size={15} />
+                                <Iconify iconify="lucide:plus" size={15} />
                                 {t("Add a course", "添加课程")}
                               </button>
                             )}
@@ -1078,7 +1142,7 @@ export function SemesterBoard({
                       })}
                       {!!year && !yearTerms.includes(`Summer${year + 1}`) && (
                         <button
-                          className={styles.summer}
+                          className="ui-components-planning-semester-board-summer col-[1/-1] inline-flex min-h-8 cursor-pointer items-center justify-center gap-1.5 rounded-[6px] border border-border bg-transparent p-[6px_9px] text-meta text-foreground transition-colors [border:1px_solid_var(--line)] [transition:background-color_0.16s,_box-shadow_0.16s] hover:bg-[var(--subtle-surface)] hover:[background:var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-default disabled:opacity-[0.55] min-[1500px]:col-[auto] min-[1500px]:min-h-25 [@media_(prefers-reduced-motion:_reduce)]:[transition:none]"
                           disabled={terms.length >= 24}
                           onClick={() => {
                             const term = `Summer${year + 1}`;
@@ -1108,7 +1172,7 @@ export function SemesterBoard({
                 ))}
               </div>
               <button
-                className={styles.addYear}
+                className="m-[18px_0] inline-flex min-h-8 cursor-pointer items-center justify-center gap-1.5 rounded-[6px] border border-border bg-transparent p-[6px_9px] text-meta text-foreground transition-colors [border:1px_solid_var(--line)] [transition:background-color_0.16s,_box-shadow_0.16s] hover:bg-[var(--subtle-surface)] hover:[background:var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-default disabled:opacity-[0.55] [@media_(prefers-reduced-motion:_reduce)]:[transition:none]"
                 disabled={terms.length >= 22}
                 onClick={() => {
                   const year = academicYears.at(-1)! + 1;
@@ -1136,8 +1200,11 @@ export function SemesterBoard({
                     (r) =>
                       r.term === "credit" && r.semester.creditOrigin === origin,
                   ) && (
-                    <details key={origin} className={styles.creditRecords}>
-                      <summary>
+                    <details
+                      key={origin}
+                      className="m-[12px_0] p-[14px_0_0] [border-top:1px_solid_var(--line)]"
+                    >
+                      <summary className="cursor-pointer text-control font-semibold">
                         {origin === "transfer"
                           ? t("Transfer credits", "转学学分")
                           : t("Exam credits", "考试学分")}{" "}
@@ -1150,7 +1217,7 @@ export function SemesterBoard({
                           ).length
                         }
                       </summary>
-                      <div className={styles.creditGrid}>
+                      <div className="mt-3 grid grid-cols-[repeat(3,_minmax(0,_1fr))] gap-2 max-[600px]:grid-cols-[repeat(2,_minmax(0,_1fr))]">
                         {rows
                           .filter(
                             (r) =>
@@ -1159,6 +1226,7 @@ export function SemesterBoard({
                           )
                           .map((row, i) => (
                             <CourseCard
+                              compact
                               key={row.course.id ?? i}
                               row={row}
                               locale={locale}
@@ -1179,13 +1247,17 @@ export function SemesterBoard({
                     </details>
                   ),
               )}
-              <p className={styles.helper}>
+              <p className="course-credits preview-summary-label helper-text text-meta leading-[1.6] text-muted-foreground">
                 {t(
                   "Credit totals are planning estimates from the selected catalog. Imported records retain their original credit values.",
                   "学分汇总采用所选目录的规划估算。原始导入记录保留其学分值。",
                 )}
               </p>
-              <p role="status" aria-live="polite" className={styles.message}>
+              <p
+                role="status"
+                aria-live="polite"
+                className="course-credits preview-summary-label helper-text text-meta leading-[1.6] text-muted-foreground [&:empty]:hidden"
+              >
                 {message}
               </p>
             </div>
@@ -1263,7 +1335,7 @@ export function SemesterBoard({
               </WorkspaceDialog>
             ) : (
               <aside
-                className={styles.assistant}
+                className="sticky top-[var(--planning-tools-offset,_96px)] max-h-[calc(100dvh_-_100px)] overflow-y-auto [overscroll-behavior:contain] rounded-[10px] bg-card [border:1px_solid_var(--line)]"
                 aria-label={t("Course planning tools", "选课辅助工具")}
               >
                 <PlanningCatalogProvider
@@ -1284,11 +1356,13 @@ export function SemesterBoard({
           }
         >
           {activeCourse && (
-            <div className={styles.dragPreview}>
+            <div className="grid [transform:rotate(1.5deg)] gap-[5px] rounded-[9px] bg-card p-3.5 text-control text-foreground [box-shadow:0_16px_35px_#00000026] [border:1px_solid_var(--line)] [@media_(prefers-reduced-motion:_reduce)]:[transform:none]">
               <strong>
                 {activeCourse.subject} {activeCourse.number}
               </strong>
-              <span>{activeCourse.title}</span>
+              <span className="text-meta text-muted-foreground">
+                {activeCourse.title}
+              </span>
             </div>
           )}
         </DragOverlay>
@@ -1296,12 +1370,13 @@ export function SemesterBoard({
     </DndContext>
   );
 }
-
 function TermColumn({
   term,
   children,
   ...props
-}: React.ComponentProps<"section"> & { term: string }) {
+}: React.ComponentProps<"section"> & {
+  term: string;
+}) {
   const { setNodeRef, isOver } = useDroppable({ id: term });
   return (
     <section {...props} ref={setNodeRef} data-drop-target={isOver}>

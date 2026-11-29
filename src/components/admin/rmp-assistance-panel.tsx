@@ -349,7 +349,7 @@ export function RmpAssistancePanel({
     );
   return (
     <section
-      className="m-[20px_0] rounded-[10px] bg-card p-4.5 [border:1px_solid_var(--line)] [@media_(max-width:_600px)]:p-3.5"
+      className="m-[20px_0] rounded-[10px] bg-card p-4.5 [border:1px_solid_var(--line)] max-[600px]:p-3.5"
       data-development={development || undefined}
       aria-label={t("AI evidence assistance", "AI 查证辅助")}
     >
@@ -381,7 +381,7 @@ export function RmpAssistancePanel({
           )}
         </p>
       )}
-      <div className="flex flex-wrap items-center gap-2 [@media_(max-width:_600px)]:[&_button]:h-auto [@media_(max-width:_600px)]:[&_button]:min-h-8 [@media_(max-width:_600px)]:[&_button]:whitespace-normal">
+      <div className="flex flex-wrap items-center gap-2 max-[600px]:[&_button]:h-auto max-[600px]:[&_button]:min-h-8 max-[600px]:[&_button]:whitespace-normal">
         <Button
           onClick={create}
           disabled={busy || !selected.length || selected.length > 100}
@@ -451,7 +451,7 @@ export function RmpAssistancePanel({
               value={credential.token}
             />
           </label>
-          <div className="flex flex-wrap items-center gap-2 [@media_(max-width:_600px)]:[&_button]:h-auto [@media_(max-width:_600px)]:[&_button]:min-h-8 [@media_(max-width:_600px)]:[&_button]:whitespace-normal">
+          <div className="flex flex-wrap items-center gap-2 max-[600px]:[&_button]:h-auto max-[600px]:[&_button]:min-h-8 max-[600px]:[&_button]:whitespace-normal">
             <Button
               size="sm"
               onClick={() => {
@@ -590,7 +590,7 @@ export function RmpAssistancePanel({
           )}
         </p>
       ) : (
-        <ul className="m-[12px_0_0] p-0 [list-style:none] [&_li]:flex [&_li]:items-center [&_li]:justify-between [&_li]:gap-2.5 [&_li]:p-[12px_0] [&_li]:[border-top:1px_solid_var(--line)] [&_span]:mt-[3px] [&_span]:block [&_span]:text-meta [&_span]:text-muted-foreground [&_strong]:block [&_strong]:text-control [@media_(max-width:_600px)]:[&_li]:flex-col [@media_(max-width:_600px)]:[&_li]:items-start">
+        <ul className="m-[12px_0_0] p-0 [list-style:none] [&_li]:flex [&_li]:items-center [&_li]:justify-between [&_li]:gap-2.5 [&_li]:p-[12px_0] [&_li]:[border-top:1px_solid_var(--line)] max-[600px]:[&_li]:flex-col max-[600px]:[&_li]:items-start [&_span]:mt-[3px] [&_span]:block [&_span]:text-meta [&_span]:text-muted-foreground [&_strong]:block [&_strong]:text-control">
           {jobs.map((job) => (
             <li key={job.id + ":" + (job.proposal?.id ?? "new")}>
               <div>
@@ -615,7 +615,7 @@ export function RmpAssistancePanel({
                     ` · ${job.unproposedCount} ${t("still need suggestions", "组仍待提交建议")}`}
                 </span>
               </div>
-              <div className="flex flex-wrap items-center gap-2 [@media_(max-width:_600px)]:[&_button]:h-auto [@media_(max-width:_600px)]:[&_button]:min-h-8 [@media_(max-width:_600px)]:[&_button]:whitespace-normal">
+              <div className="flex flex-wrap items-center gap-2 max-[600px]:[&_button]:h-auto max-[600px]:[&_button]:min-h-8 max-[600px]:[&_button]:whitespace-normal">
                 <Button
                   variant="outline"
                   size="sm"
@@ -685,7 +685,7 @@ export function RmpAssistancePanel({
       >
         {detail && (
           <>
-            <div className="flex flex-wrap items-center gap-2 [@media_(max-width:_600px)]:[&_button]:h-auto [@media_(max-width:_600px)]:[&_button]:min-h-8 [@media_(max-width:_600px)]:[&_button]:whitespace-normal">
+            <div className="flex flex-wrap items-center gap-2 max-[600px]:[&_button]:h-auto max-[600px]:[&_button]:min-h-8 max-[600px]:[&_button]:whitespace-normal">
               <Button
                 variant="outline"
                 size="sm"
@@ -701,7 +701,7 @@ export function RmpAssistancePanel({
                   {detail.proposal.data.sourceLabel} ·{" "}
                   {t("Unverified suggestions", "未经核实的建议")}
                 </p>
-                <div className="flex flex-wrap items-center gap-2 [@media_(max-width:_600px)]:[&_button]:h-auto [@media_(max-width:_600px)]:[&_button]:min-h-8 [@media_(max-width:_600px)]:[&_button]:whitespace-normal">
+                <div className="flex flex-wrap items-center gap-2 max-[600px]:[&_button]:h-auto max-[600px]:[&_button]:min-h-8 max-[600px]:[&_button]:whitespace-normal">
                   <Button
                     size="sm"
                     variant="outline"
@@ -732,7 +732,7 @@ export function RmpAssistancePanel({
                     {chosenItems.length} {t("selected", "项已选")}
                   </span>
                 </div>
-                <div className="m-[12px_0] max-h-[54dvh] overflow-auto rounded-[8px] p-3.5 [border:1px_solid_var(--line)] [&_a]:underline [&_a]:[text-underline-offset:3px] [&_article]:m-[0_0_16px] [&_article]:p-[0_0_16px] [&_article]:[border-bottom:1px_solid_var(--line)] [&_article:last-child]:mb-0 [&_article:last-child]:pb-0 [&_article:last-child]:[border-bottom:0] [&_blockquote]:m-[8px_0] [&_blockquote]:rounded-[6px] [&_blockquote]:p-[8px_12px] [&_blockquote]:[background:var(--subtle-surface)] [&_details]:mt-2.5 [&_details]:text-meta [&_details]:leading-[1.7] [&_details]:wrap-anywhere [&_h3]:m-[0_0_4px] [&_h3]:text-card-title [&_h3]:font-semibold [&_small]:text-meta [&_small]:text-muted-foreground [&_summary]:cursor-pointer [@media_(max-width:_600px)]:p-2.5">
+                <div className="m-[12px_0] max-h-[54dvh] overflow-auto rounded-[8px] p-3.5 [border:1px_solid_var(--line)] max-[600px]:p-2.5 [&_a]:underline [&_a]:[text-underline-offset:3px] [&_article]:m-[0_0_16px] [&_article]:p-[0_0_16px] [&_article]:[border-bottom:1px_solid_var(--line)] [&_article:last-child]:mb-0 [&_article:last-child]:pb-0 [&_article:last-child]:[border-bottom:0] [&_blockquote]:m-[8px_0] [&_blockquote]:rounded-[6px] [&_blockquote]:p-[8px_12px] [&_blockquote]:[background:var(--subtle-surface)] [&_details]:mt-2.5 [&_details]:text-meta [&_details]:leading-[1.7] [&_details]:wrap-anywhere [&_h3]:m-[0_0_4px] [&_h3]:text-card-title [&_h3]:font-semibold [&_small]:text-meta [&_small]:text-muted-foreground [&_summary]:cursor-pointer">
                   {items.map((item, index) => {
                     const original = detail.proposal!.data.items[index],
                       outcome = detail.outcomes?.find(
@@ -836,7 +836,7 @@ export function RmpAssistancePanel({
                           )}
                           : {Math.round(original.confidence * 100)}%
                         </small>
-                        <div className="mt-2.5 grid grid-cols-[minmax(0,_1fr)_minmax(0,_1fr)] gap-2.5 [&_input]:w-full [&_input]:min-w-0 [&_input]:rounded-[6px] [&_input]:bg-card [&_input]:p-2 [&_input]:text-foreground [&_input]:[border:1px_solid_var(--line)] [&_input:focus-visible]:[outline:2px_solid_var(--ring)] [&_input:focus-visible]:outline-offset-[2px] [&_label]:grid [&_label]:min-w-0 [&_label]:gap-[5px] [&_label]:text-meta [&_textarea]:w-full [&_textarea]:min-w-0 [&_textarea]:rounded-[6px] [&_textarea]:bg-card [&_textarea]:p-2 [&_textarea]:text-foreground [&_textarea]:[border:1px_solid_var(--line)] [&_textarea:focus-visible]:[outline:2px_solid_var(--ring)] [&_textarea:focus-visible]:outline-offset-[2px] [@media_(max-width:_600px)]:grid-cols-[minmax(0,_1fr)]">
+                        <div className="mt-2.5 grid grid-cols-[minmax(0,_1fr)_minmax(0,_1fr)] gap-2.5 max-[600px]:grid-cols-[minmax(0,_1fr)] [&_input]:w-full [&_input]:min-w-0 [&_input]:rounded-[6px] [&_input]:bg-card [&_input]:p-2 [&_input]:text-foreground [&_input]:[border:1px_solid_var(--line)] [&_input:focus-visible]:[outline:2px_solid_var(--ring)] [&_input:focus-visible]:outline-offset-[2px] [&_label]:grid [&_label]:min-w-0 [&_label]:gap-[5px] [&_label]:text-meta [&_textarea]:w-full [&_textarea]:min-w-0 [&_textarea]:rounded-[6px] [&_textarea]:bg-card [&_textarea]:p-2 [&_textarea]:text-foreground [&_textarea]:[border:1px_solid_var(--line)] [&_textarea:focus-visible]:[outline:2px_solid_var(--ring)] [&_textarea:focus-visible]:outline-offset-[2px]">
                           <label>
                             {processed.has(keyOf(item))
                               ? t("Original AI action", "原始 AI 操作")
@@ -1001,7 +1001,7 @@ export function RmpAssistancePanel({
                       )}
                     </label>
                     {notice && <p role="alert">{notice}</p>}
-                    <div className="flex flex-wrap items-center gap-2 [@media_(max-width:_600px)]:[&_button]:h-auto [@media_(max-width:_600px)]:[&_button]:min-h-8 [@media_(max-width:_600px)]:[&_button]:whitespace-normal">
+                    <div className="flex flex-wrap items-center gap-2 max-[600px]:[&_button]:h-auto max-[600px]:[&_button]:min-h-8 max-[600px]:[&_button]:whitespace-normal">
                       <Button
                         onClick={() => decide(true)}
                         disabled={busy || !confirmed || !valid}

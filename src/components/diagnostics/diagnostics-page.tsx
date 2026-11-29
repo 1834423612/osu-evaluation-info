@@ -180,7 +180,7 @@ export function DiagnosticsPage() {
             {text(locale, "Admin statistics", "管理统计")}
           </a>
         </div>
-        <section className="mb-4 w-full min-w-0 rounded-[18px] bg-card p-6 [border:1px_solid_var(--line)] [&_h2]:m-[0_0_12px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-section-title [&_h2]:font-semibold [@media_(max-width:_600px)]:p-3.5">
+        <section className="mb-4 w-full min-w-0 rounded-[18px] bg-card p-6 [border:1px_solid_var(--line)] max-[600px]:p-3.5 [&_h2]:m-[0_0_12px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-section-title [&_h2]:font-semibold">
           <div className="mt-3.5 flex flex-wrap items-center gap-2">
             <label className="flex items-center gap-[0.55rem] text-control [&_input]:h-4 [&_input]:w-4 [&_input]:[flex:none] [&_input]:[accent-color:var(--primary)]">
               <input
@@ -232,9 +232,9 @@ export function DiagnosticsPage() {
             {text(locale, "read", "项已读取")}
           </div>
         </section>
-        <section className="mb-4 w-full min-w-0 rounded-[18px] bg-card p-6 [border:1px_solid_var(--line)] [&_h2]:m-[0_0_12px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-section-title [&_h2]:font-semibold [@media_(max-width:_600px)]:p-3.5">
-          <div className="mb-[0.55rem] flex flex-wrap items-center gap-[0.5rem] [@media_(max-width:_640px)]:[&_>_*]:max-w-full">
-            <label className="flex max-w-100 [flex:1_1_180px] items-center gap-[0.4rem] [@media_(max-width:_640px)]:max-w-none">
+        <section className="mb-4 w-full min-w-0 rounded-[18px] bg-card p-6 [border:1px_solid_var(--line)] max-[600px]:p-3.5 [&_h2]:m-[0_0_12px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-section-title [&_h2]:font-semibold">
+          <div className="mb-[0.55rem] flex flex-wrap items-center gap-[0.5rem] max-[640px]:[&_>_*]:max-w-full">
+            <label className="flex max-w-100 [flex:1_1_180px] items-center gap-[0.4rem] max-[640px]:max-w-none">
               <Iconify iconify="lucide:search" size={15} />
               <SearchField
                 className="min-h-10.5 w-full rounded-[8px] bg-card p-[9px_12px] text-control text-foreground [border:1px_solid_var(--line)] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px]"
@@ -325,7 +325,7 @@ export function DiagnosticsPage() {
                       return (
                         <article
                           key={row.id}
-                          className="grid grid-cols-[minmax(160px,_1fr)_minmax(0,_2fr)_auto] items-start gap-[1rem] p-[0.8rem] [border-top:1px_solid_var(--line)] [@media_(max-width:_640px)]:grid-cols-[minmax(0,_1fr)_auto] [@media_(max-width:_640px)]:gap-[0.6rem]"
+                          className="grid grid-cols-[minmax(160px,_1fr)_minmax(0,_2fr)_auto] items-start gap-[1rem] p-[0.8rem] [border-top:1px_solid_var(--line)] max-[640px]:grid-cols-[minmax(0,_1fr)_auto] max-[640px]:gap-[0.6rem]"
                           data-probe={row.id}
                         >
                           <label className="flex items-center gap-[0.55rem] text-control [&_code]:text-meta [&_code]:text-muted-foreground [&_input]:h-4 [&_input]:w-4 [&_input]:[flex:none] [&_input]:[accent-color:var(--primary)] [&_span]:flex [&_span]:min-w-0 [&_span]:flex-col [&_span]:gap-[0.2rem]">
@@ -354,7 +354,7 @@ export function DiagnosticsPage() {
                               <code>{row.id}</code>
                             </span>
                           </label>
-                          <div className="grid min-w-0 gap-[0.35rem] [&_details]:min-w-0 [&_details]:text-meta [&_pre]:m-[0.4rem_0_0] [&_pre]:rounded-[8px] [&_pre]:p-[0.7rem] [&_pre]:wrap-anywhere [&_pre]:whitespace-pre-wrap [&_pre]:[background:var(--subtle-surface)] [&_pre]:[border:1px_solid_var(--line)] [&_pre]:[font:0.72rem/1.6_var(--font-mono,_monospace)] [&_small]:text-meta [&_small]:wrap-anywhere [&_small]:text-muted-foreground [&_summary]:cursor-pointer [&_summary]:text-foreground [@media_(max-width:_640px)]:col-[1/-1] [@media_(max-width:_640px)]:row-[2]">
+                          <div className="grid min-w-0 gap-[0.35rem] max-[640px]:col-[1/-1] max-[640px]:row-[2] [&_details]:min-w-0 [&_details]:text-meta [&_pre]:m-[0.4rem_0_0] [&_pre]:rounded-[8px] [&_pre]:p-[0.7rem] [&_pre]:wrap-anywhere [&_pre]:whitespace-pre-wrap [&_pre]:[background:var(--subtle-surface)] [&_pre]:[border:1px_solid_var(--line)] [&_pre]:[font:0.72rem/1.6_var(--font-mono,_monospace)] [&_small]:text-meta [&_small]:wrap-anywhere [&_small]:text-muted-foreground [&_summary]:cursor-pointer [&_summary]:text-foreground">
                             <span
                               className="w-[fit-content] rounded-[5px] p-[0.15rem_0.4rem] text-meta text-muted-foreground [border:1px_solid_var(--line)] [&[data-status='available']]:text-foreground [&[data-status='available']]:[background:var(--subtle-surface)]"
                               data-status={status}
@@ -377,7 +377,7 @@ export function DiagnosticsPage() {
                               <small>{zh ? row.note.zh : row.note.en}</small>
                             ) : null}
                           </div>
-                          <div className="[justify-self:end] [@media_(max-width:_640px)]:col-[2] [@media_(max-width:_640px)]:row-[1]">
+                          <div className="[justify-self:end] max-[640px]:col-[2] max-[640px]:row-[1]">
                             {category === "permission" || row.id === "agent" ? (
                               <Button
                                 size="sm"

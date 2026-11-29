@@ -1,5 +1,5 @@
 "use client";
-import { ArrowLeft, Plus, RefreshCw, GitBranch } from "lucide-react";
+import { Iconify } from "@/components/ui/icons";
 import subjectVocabulary from "../../../data/planning/subjects.json";
 import type { Plan } from "@/lib/planning/model";
 import {
@@ -17,8 +17,6 @@ import { CourseStatus } from "./course-status";
 import { boardCourses } from "@/lib/planning/workspace";
 import { usePlanningCourse } from "./course-catalog";
 import { text, type Locale } from "@/lib/i18n";
-import styles from "./semester-board.module.css";
-
 export function CourseInspector({
   code,
   plan,
@@ -27,7 +25,10 @@ export function CourseInspector({
   add,
   inspect,
 }: {
-  code: { subject: string; number: string };
+  code: {
+    subject: string;
+    number: string;
+  };
   plan: Plan;
   locale: Locale;
   back: () => void;
@@ -57,18 +58,18 @@ export function CourseInspector({
     );
   const rating = course?.evaluation?.primary;
   return (
-    <div
-      className={styles.inspector}
-      data-analytics-area="planning_course_details"
-    >
-      <button onClick={back} className={styles.back}>
-        <ArrowLeft size={15} />
+    <div className="min-w-0" data-analytics-area="planning_course_details">
+      <button
+        onClick={back}
+        className="ui-components-planning-semester-board-back mb-[15px] inline-flex min-h-8 cursor-pointer items-center justify-center gap-1.5 rounded-[7px] border border-border bg-card p-[7px_10px] text-meta text-muted-foreground transition-colors [border:1px_solid_var(--line)] hover:bg-[var(--subtle-surface)] hover:[background:var(--subtle-surface)] disabled:cursor-default disabled:opacity-55"
+      >
+        <Iconify iconify="lucide:arrow-left" size={15} />
         {t("Back to choices", "返回选课")}
       </button>
-      <div className={styles.detailCode}>
+      <div className="mb-2 text-meta font-semibold text-primary">
         {code.subject} {code.number}
       </div>
-      <h3>
+      <h3 className="m-[0_0_12px] text-card-title leading-[1.35] tracking-[-0.02em]">
         {course?.title ??
           (lookup.status === "loading"
             ? t("Loading course…", "正在查询课程…")
@@ -77,7 +78,7 @@ export function CourseInspector({
       {!!lookup.variants.length && (
         <section
           aria-label={t("Available course variants", "可选的小数点课程")}
-          className={styles.searchPanel}
+          className=""
         >
           <p>
             {t(
@@ -87,7 +88,7 @@ export function CourseInspector({
           </p>
           {lookup.variants.map((variant) => (
             <button
-              className={styles.searchResult}
+              className="flex min-h-8 cursor-pointer items-center justify-between gap-2 rounded-[6px] border border-border bg-transparent p-[10px_0] text-foreground transition-colors [border-bottom:1px_solid_var(--line)] hover:bg-[var(--subtle-surface)] disabled:cursor-default disabled:opacity-55"
               key={variant.id}
               onClick={() =>
                 inspect({
@@ -105,7 +106,7 @@ export function CourseInspector({
         </section>
       )}
       {course && (
-        <p className={styles.detailFacts}>
+        <p className="filter-match-count flex flex-wrap gap-2 text-meta text-muted-foreground">
           {creditLabel(
             planningCredits({ kind: "course", credits: null }, lookup.detail)
               .range,
@@ -131,12 +132,15 @@ export function CourseInspector({
         </p>
       )}
       {lookup.status === "error" && (
-        <button onClick={lookup.retry}>
-          <RefreshCw size={14} />
+        <button
+          onClick={lookup.retry}
+          className="inline-flex min-h-8 cursor-pointer items-center justify-center gap-1.5 rounded-[6px] border border-border bg-transparent px-[9px] py-1.5 text-foreground transition-colors hover:bg-[var(--subtle-surface)] disabled:cursor-default disabled:opacity-55"
+        >
+          <Iconify iconify="lucide:refresh-cw" size={14} />
           {t("Retry details", "重试查询")}
         </button>
       )}
-      <div className={styles.detailActions}>
+      <div className="ui-components-planning-semester-board-detailActions m-[12px_0] flex flex-wrap items-center gap-3">
         {course && (
           <CourseSaveButton
             course={course}
@@ -146,33 +150,33 @@ export function CourseInspector({
           />
         )}
         <button
-          className={styles.primary}
+          className="ui-components-planning-semester-board-primary inline-flex min-h-8 cursor-pointer items-center justify-center gap-1.5 rounded-[7px] border border-primary bg-card p-[7px_10px] text-meta text-white transition-colors [border:1px_solid_var(--line)] hover:bg-[var(--subtle-surface)] disabled:cursor-default disabled:opacity-[0.5]"
           disabled={observations.some(
             (c) => c.status === "completed" || c.status === "in-progress",
           )}
           onClick={() => add(code)}
         >
-          <Plus size={16} />
+          <Iconify iconify="lucide:plus" size={16} />
           {t("Add to selected semester", "加入所选学期")}
         </button>
       </div>
-      <div className={styles.detailOverview}>
+      <div className="m-[18px_0] grid grid-cols-[minmax(0,_1fr)] gap-4 max-[750px]:grid-cols-[1fr] max-[750px]:gap-4">
         {overview && (
           <TranslateText
             text={overview}
             locale={locale}
-            className={styles.description}
+            className="ui-components-planning-semester-board-description m-0 text-control leading-[1.65] text-muted-foreground"
           />
         )}
-        <section className={styles.prerequisites}>
-          <h4>
-            <GitBranch size={16} />
+        <section className="ui-components-planning-semester-board-prerequisites m-0 rounded-[10px] p-3.5 [background:var(--subtle-surface)] [border-block:1px_solid_var(--line)] [border:1px_solid_var(--line)]">
+          <h4 className="m-[0_0_10px] flex gap-1.5 text-card-title">
+            <Iconify iconify="lucide:git-branch" size={16} />
             {t("Prerequisites & restrictions", "先修与选课条件")}
           </h4>
           {prereq ? (
             <TranslateText text={prereq} locale={locale} />
           ) : (
-            <p>
+            <p className="text-meta leading-[1.6] text-muted-foreground">
               {t(
                 "Check the course catalog for the applicable prerequisite wording.",
                 "请在课程目录核对适用的先修条件。",
@@ -180,7 +184,7 @@ export function CourseInspector({
             </p>
           )}
           {references.length > 0 && (
-            <ul>
+            <ul className="m-[12px_0] grid grid-cols-[repeat(auto-fit,_minmax(160px,_1fr))] gap-[7px] p-0 [list-style:none]">
               {references.map((c) => {
                 const recorded = boardCourses(plan).filter((row) =>
                   matchesPrerequisite(c, row.course, prereq ?? ""),
@@ -198,10 +202,15 @@ export function CourseInspector({
                 ) as
                   | Plan["semesters"][number]["courses"][number]["status"]
                   | undefined;
-
                 return (
-                  <li key={c.subject + c.number}>
-                    <button onClick={() => inspect(c)}>
+                  <li
+                    className="flex items-center justify-between gap-2 rounded-[7px] p-[5px_7px] [border:1px_solid_var(--line)]"
+                    key={c.subject + c.number}
+                  >
+                    <button
+                      className="inline-flex min-h-8 cursor-pointer items-center justify-center gap-1.5 rounded-[7px] border border-border bg-transparent p-[3px_0] text-meta text-foreground transition-colors [border:0] hover:bg-[var(--subtle-surface)] hover:[background:var(--subtle-surface)] disabled:cursor-default disabled:opacity-55"
+                      onClick={() => inspect(c)}
+                    >
                       {c.subject} {c.number}
                     </button>
                     <CourseStatus
@@ -209,7 +218,7 @@ export function CourseInspector({
                       locale={locale}
                     />
                     {recorded.some((row) => row.course.number !== c.number) && (
-                      <small>
+                      <small className="text-meta leading-[1.6] text-muted-foreground">
                         {recorded
                           .filter((row) => row.course.number !== c.number)
                           .map(
@@ -225,7 +234,7 @@ export function CourseInspector({
             </ul>
           )}
           {references.length > 0 && (
-            <small>
+            <small className="text-meta leading-[1.6] text-muted-foreground">
               {t(
                 "Follow the full wording above for alternatives, concurrent study and minimum grades.",
                 "替代条件、同时修读和最低成绩请按上方完整原文核对。",
@@ -235,8 +244,8 @@ export function CourseInspector({
         </section>
       </div>
       {observations.length > 0 && (
-        <details>
-          <summary>
+        <details className="mb-[15px] rounded-[8px] p-[10px_12px] text-meta [border:1px_solid_var(--line)]">
+          <summary className="flex cursor-pointer items-center gap-[7px] [list-style:none] before:text-body before:text-primary before:[content:'+'] [&::-webkit-details-marker]:hidden [details[open]>&]:before:content-['−']">
             {t("Imported observations", "导入记录")} · {observations.length}
           </summary>
           {observations.map((c, index) => (
@@ -250,7 +259,7 @@ export function CourseInspector({
         </details>
       )}
       {lookup.detail && (
-        <small>
+        <small className="text-meta leading-[1.6] text-muted-foreground">
           {lookup.detail.sourceMode === "mirror"
             ? t("Catalog snapshot", "目录快照")
             : t("Official catalog", "官方目录")}

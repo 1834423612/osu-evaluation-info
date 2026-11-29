@@ -73,9 +73,12 @@ function DrawerContent({
             data-slot="drawer-handle"
             aria-label="Drag drawer"
             preventCycle
-            className="hidden shrink-0 group-data-[vaul-drawer-direction=bottom]/drawer-content:block"
+            className="relative hidden! min-h-11 w-full! shrink-0 basis-11 cursor-grab touch-none! place-items-center border-0 bg-transparent! p-0 select-none group-data-[vaul-drawer-direction=bottom]/drawer-content:grid! active:cursor-grabbing"
           >
-            <span data-slot="drawer-grip" />
+            <span
+              data-slot="drawer-grip"
+              className="pointer-events-none block h-1 w-10.5 rounded-full bg-[var(--scroll-thumb)]"
+            />
           </DrawerPrimitive.Handle>
         )}
         {children}

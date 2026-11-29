@@ -1,16 +1,13 @@
 "use client";
 import Link from "next/link";
-
 import { useEffect, useRef, useState } from "react";
-import { AlertTriangle, Gauge, MessageCircle } from "lucide-react";
+import { Iconify } from "@/components/ui/icons";
 import type { CatalogCourse } from "@/lib/catalog/types";
 import type { RmpInsight } from "@/lib/rmp/insights";
 import { rmpPreviews } from "@/lib/rmp/preview-client";
 import { nameDotNumberFromEmail } from "@/lib/evaluations/scoring";
 import { text, type Locale } from "@/lib/i18n";
 import { RmpWordCloud } from "./rmp-word-cloud";
-import styles from "./rmp-course-preview.module.css";
-
 export function RmpCoursePreview({
   course,
   locale,
@@ -69,14 +66,22 @@ export function RmpCoursePreview({
   const insight = state?.key === key ? state.value : null;
   const difficulty = insight?.difficulty ?? null;
   return (
-    <div className={styles.preview} ref={ref} data-rmp-preview>
-      <div className={styles.heading}>
+    <div
+      className="min-w-0 p-[12px_24px_14px] [border-top:1px_solid_var(--line)] max-[640px]:p-[11px_16px_13px]"
+      ref={ref}
+      data-rmp-preview
+    >
+      <div className="filter-match-count flex flex-wrap items-center justify-between gap-[5px_10px] text-meta text-muted-foreground [&_>_span:first-child]:inline-flex [&_>_span:first-child]:items-center [&_>_span:first-child]:gap-[5px] [&_>_span:first-child]:font-semibold [&_>_span:first-child]:text-secondary-foreground [&_small]:text-meta [&_small]:font-normal [&_small]:text-muted-foreground">
         <span>
-          <MessageCircle size={12} aria-hidden="true" />
+          <Iconify
+            iconify="lucide:message-circle"
+            size={12}
+            aria-hidden="true"
+          />
           RMP <small>{text(locale, "Student voices", "学生评价")}</small>
         </span>
         {insight?.status === "available" ? (
-          <span className={styles.coverage}>
+          <span className="filter-match-count text-meta font-normal text-muted-foreground">
             {insight.identityBasis === "unconfirmed"
               ? insight.profileCount
               : insight.matchedInstructorCount}{" "}
@@ -90,8 +95,15 @@ export function RmpCoursePreview({
       {insight?.status === "available" ? (
         <>
           {insight.identityBasis === "unconfirmed" ? (
-            <p className={styles.note} data-rmp-unconfirmed>
-              <AlertTriangle size={12} aria-hidden="true" />{" "}
+            <p
+              className="filter-match-count m-[7px_0_0] text-meta leading-[1.6] text-muted-foreground"
+              data-rmp-unconfirmed
+            >
+              <Iconify
+                iconify="lucide:alert-triangle"
+                size={12}
+                aria-hidden="true"
+              />{" "}
               {text(
                 locale,
                 "Unconfirmed reviews · Excluded from course scores",
@@ -101,16 +113,19 @@ export function RmpCoursePreview({
           ) : null}
           {insight.identityBasis !== "unconfirmed" ? (
             <div
-              className={styles.difficulty}
+              className="mt-[9px] flex flex-wrap items-center gap-1.5 text-meta text-secondary-foreground [&_>_strong]:text-control [&_>_strong]:[color:#7655a1] [&_>_strong]:tabular-nums [&_small]:text-meta [&_small]:font-normal [&_small]:text-muted-foreground [&[data-period='historical']_>_small]:[color:#8a651d]"
               data-period={insight.difficultyPeriod}
             >
-              <Gauge size={13} aria-hidden="true" />
+              <Iconify iconify="lucide:gauge" size={13} aria-hidden="true" />
               <span>{text(locale, "Difficulty", "课程难度")}</span>
               <strong>
                 {difficulty === null ? "—" : difficulty.toFixed(1)}
                 <small> / 5</small>
               </strong>
-              <span className={styles.meter} aria-hidden="true">
+              <span
+                className="block h-1 w-[65px] overflow-hidden rounded-[3px] [background:#eee7f4] [&_>_i]:block [&_>_i]:h-full [&_>_i]:rounded-[inherit] [&_>_i]:[background:#9375b3]"
+                aria-hidden="true"
+              >
                 <i
                   style={{
                     width: `${difficulty === null ? 0 : ((difficulty - 1) / 4) * 100}%`,
@@ -137,11 +152,11 @@ export function RmpCoursePreview({
           {insight.tags.length ? (
             <RmpWordCloud tags={insight.tags} locale={locale} seed={key} />
           ) : insight.identityBasis !== "unconfirmed" ? (
-            <p className={styles.empty}>
+            <p className="filter-match-count m-[7px_0_0] text-meta leading-[1.6] text-muted-foreground">
               {text(locale, "No review tags yet", "暂无评价标签")}
             </p>
           ) : null}
-          <p className={styles.note}>
+          <p className="filter-match-count m-[7px_0_0] text-meta leading-[1.6] text-muted-foreground">
             {text(
               locale,
               "Student opinions · Not official OSU evaluations",
@@ -150,7 +165,7 @@ export function RmpCoursePreview({
           </p>
         </>
       ) : (
-        <div className={styles.empty}>
+        <div className="filter-match-count m-[7px_0_0] text-meta leading-[1.6] text-muted-foreground">
           {state?.key !== key
             ? text(locale, "Loading student voices…", "正在汇总学生评价…")
             : insight?.status === "unavailable" ||
@@ -163,7 +178,7 @@ export function RmpCoursePreview({
               : text(locale, "No course reviews yet", "暂无课程评价")}
           {state?.key === key && insight?.status !== "unavailable" ? (
             <Link
-              className={styles.libraryLink}
+              className="mt-1.5 block w-[fit-content] text-meta text-primary underline [text-underline-offset:3px]"
               href={{
                 pathname: "/rmp",
                 query: {

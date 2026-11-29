@@ -91,7 +91,7 @@ export function ReportDetail({
           ].map((section) => (
             <section key={section.title}>
               <h3 className="m-[22px_0_12px] text-control">{section.title}</h3>
-              <div className="grid grid-cols-[repeat(2,_minmax(0,_1fr))] gap-[9px] [&_article]:min-w-0 [&_article]:rounded-[10px] [&_article]:p-3 [&_article]:[border:1px_solid_var(--line)] [&_header]:flex [&_header]:flex-wrap [&_header]:items-center [&_header]:justify-between [&_header]:gap-1.5 [&_header_span]:text-meta [&_header_span]:text-muted-foreground [&_header_span[data-available='true']]:[color:#386a5d] [&_p]:m-[9px_0] [&_p]:max-h-40 [&_p]:overflow-auto [&_p]:wrap-anywhere [&_p]:whitespace-pre-wrap [&_p]:[font:11px/1.7_monospace] [&_small]:block [&_small]:text-meta [&_small]:leading-[1.5] [&_small]:wrap-anywhere [&_small]:text-muted-foreground [&_strong]:text-meta [@media_(max-width:_600px)]:grid-cols-[1fr]">
+              <div className="grid grid-cols-[repeat(2,_minmax(0,_1fr))] gap-[9px] max-[600px]:grid-cols-[1fr] [&_article]:min-w-0 [&_article]:rounded-[10px] [&_article]:p-3 [&_article]:[border:1px_solid_var(--line)] [&_header]:flex [&_header]:flex-wrap [&_header]:items-center [&_header]:justify-between [&_header]:gap-1.5 [&_header_span]:text-meta [&_header_span]:text-muted-foreground [&_header_span[data-available='true']]:[color:#386a5d] [&_p]:m-[9px_0] [&_p]:max-h-40 [&_p]:overflow-auto [&_p]:wrap-anywhere [&_p]:whitespace-pre-wrap [&_p]:[font:11px/1.7_monospace] [&_small]:block [&_small]:text-meta [&_small]:leading-[1.5] [&_small]:wrap-anywhere [&_small]:text-muted-foreground [&_strong]:text-meta">
                 {section.rows
                   .filter((row) =>
                     [

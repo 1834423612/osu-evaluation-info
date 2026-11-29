@@ -1,15 +1,6 @@
 "use client";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import {
-  FolderInput,
-  FolderOutput,
-  Share2,
-  Copy,
-  Check,
-  Trash2,
-  SlidersHorizontal,
-  ChevronDown,
-} from "lucide-react";
+import { Iconify } from "@/components/ui/icons";
 import { DropdownMenu } from "radix-ui";
 import { Button } from "@/components/ui/button";
 import { ChoiceSelect } from "@/components/ui/choice-select";
@@ -43,7 +34,6 @@ import type { Plan } from "@/lib/planning/model";
 import { browserUuid } from "@/lib/uuid";
 import { text, type Locale } from "@/lib/i18n";
 import { usePlanningCatalog } from "./course-catalog";
-import styles from "./plan-tools.module.css";
 type Share = {
   id: string;
   title: string;
@@ -339,7 +329,7 @@ export function PlanningExchange({
   return (
     <>
       <div
-        className={styles.tools}
+        className="mb-4.5 flex flex-wrap items-center gap-2 max-[600px]:[&_>_button]:[flex:1] [&[data-scoped]]:m-[10px_12px] [&[data-scoped]]:grid [&[data-scoped]]:grid-cols-[repeat(3,_minmax(0,_1fr))] [&[data-scoped]]:gap-1.5 [&[data-scoped]_>_button]:min-h-13.5 [&[data-scoped]_>_button]:min-w-0 [&[data-scoped]_>_button]:flex-col [&[data-scoped]_>_button]:gap-1 [&[data-scoped]_>_button]:p-[7px_4px] [&[data-scoped]_>_button]:text-center [&[data-scoped]_>_button]:text-meta [&[data-scoped]_>_button]:leading-[1.3] [&[data-scoped]_>_button]:whitespace-normal [&[data-scoped]_[data-scoped-action-label]]:max-w-full [&[data-scoped]_[data-scoped-action-label]]:min-w-0 [&[data-scoped]_[data-scoped-action-label]]:wrap-anywhere [&[data-scoped]_[data-scoped-action-label]]:whitespace-normal"
         data-planning-tools
         data-global={!contextTerm || undefined}
         data-scoped={!!contextTerm || undefined}
@@ -354,7 +344,7 @@ export function PlanningExchange({
           }
           onClick={() => open("import")}
         >
-          <FolderInput size={15} />
+          <Iconify iconify="lucide:folder-input" size={15} />
           <span data-scoped-action-label>
             {contextTerm
               ? t("Import favorites", "收藏导入")
@@ -374,7 +364,7 @@ export function PlanningExchange({
           }
           onClick={() => open("export")}
         >
-          <FolderOutput size={15} />
+          <Iconify iconify="lucide:folder-output" size={15} />
           <span data-scoped-action-label>
             {contextTerm
               ? t("Save favorites", "转存收藏")
@@ -390,7 +380,7 @@ export function PlanningExchange({
           }
           onClick={() => open("share")}
         >
-          <Share2 size={15} />
+          <Iconify iconify="lucide:share2" size={15} />
           <span data-scoped-action-label>
             {contextTerm
               ? t("Share semester", "分享学期")
@@ -399,48 +389,51 @@ export function PlanningExchange({
         </Button>
       </div>
       {!contextTerm ? (
-        <div className={styles.mobileTools} data-mobile-planning-tools>
+        <div
+          className="hidden min-w-0 max-[600px]:block"
+          data-mobile-planning-tools
+        >
           <DropdownMenu.Root modal>
             <DropdownMenu.Trigger asChild>
               <button
-                className={`${styles.navButton} ${styles.toolsTrigger}`}
+                className="inline-flex min-h-8 cursor-pointer items-center gap-[5px] rounded-[6px] bg-card p-[5px_6px] text-meta text-foreground [border:0] [&_>_svg]:shrink-0"
                 disabled={disabled}
                 aria-label={t("Planning tools", "规划工具")}
               >
-                <SlidersHorizontal size={14} />
+                <Iconify iconify="lucide:sliders-horizontal" size={14} />
                 <span>{t("Tools", "工具")}</span>
-                <ChevronDown size={12} />
+                <Iconify iconify="lucide:chevron-down" size={12} />
               </button>
             </DropdownMenu.Trigger>
             <DropdownMenu.Portal>
               <DropdownMenu.Content
-                className={styles.navMenu}
+                className="z-[8500] max-h-[min(280px,_var(--radix-dropdown-menu-content-available-height))] w-[min(260px,_calc(100vw_-_24px))] overflow-y-auto rounded-[9px] bg-card p-[5px] text-meta text-foreground [box-shadow:0_8px_24px_color-mix(in_srgb,_var(--ink)_16%,_transparent)] [border:1px_solid_var(--line)]"
                 align="end"
                 sideOffset={8}
                 collisionPadding={12}
                 data-telemetry-private
               >
                 <DropdownMenu.Item
-                  className={styles.navItem}
+                  className="flex min-h-8 cursor-pointer items-center gap-[7px] rounded-[5px] p-[6px_8px] leading-[1.4] [outline:none] [&_>_span:last-child]:overflow-hidden [&_>_span:last-child]:text-ellipsis [&_>_span:last-child]:whitespace-nowrap [&[data-disabled]]:pointer-events-none [&[data-disabled]]:opacity-[0.45] [&[data-highlighted]]:[background:var(--subtle-surface)] [&[data-state='checked']]:font-semibold [&[data-state='checked']]:text-primary"
                   disabled={!favoritesReady}
                   onSelect={() => setTimeout(() => open("import"), 0)}
                 >
-                  <FolderInput size={14} />
+                  <Iconify iconify="lucide:folder-input" size={14} />
                   {t("Import favorites", "收藏导入")}
                 </DropdownMenu.Item>
                 <DropdownMenu.Item
-                  className={styles.navItem}
+                  className="flex min-h-8 cursor-pointer items-center gap-[7px] rounded-[5px] p-[6px_8px] leading-[1.4] [outline:none] [&_>_span:last-child]:overflow-hidden [&_>_span:last-child]:text-ellipsis [&_>_span:last-child]:whitespace-nowrap [&[data-disabled]]:pointer-events-none [&[data-disabled]]:opacity-[0.45] [&[data-highlighted]]:[background:var(--subtle-surface)] [&[data-state='checked']]:font-semibold [&[data-state='checked']]:text-primary"
                   disabled={!favoritesReady || !rows.length}
                   onSelect={() => setTimeout(() => open("export"), 0)}
                 >
-                  <FolderOutput size={14} />
+                  <Iconify iconify="lucide:folder-output" size={14} />
                   {t("Save favorites", "转存收藏")}
                 </DropdownMenu.Item>
                 <DropdownMenu.Item
-                  className={styles.navItem}
+                  className="flex min-h-8 cursor-pointer items-center gap-[7px] rounded-[5px] p-[6px_8px] leading-[1.4] [outline:none] [&_>_span:last-child]:overflow-hidden [&_>_span:last-child]:text-ellipsis [&_>_span:last-child]:whitespace-nowrap [&[data-disabled]]:pointer-events-none [&[data-disabled]]:opacity-[0.45] [&[data-highlighted]]:[background:var(--subtle-surface)] [&[data-state='checked']]:font-semibold [&[data-state='checked']]:text-primary"
                   onSelect={() => setTimeout(() => open("share"), 0)}
                 >
-                  <Share2 size={14} />
+                  <Iconify iconify="lucide:share2" size={14} />
                   {t("Share semester plan", "分享学期规划")}
                 </DropdownMenu.Item>
               </DropdownMenu.Content>
@@ -493,7 +486,10 @@ export function PlanningExchange({
               : false
         }
       >
-        <div className={styles.form} data-telemetry-private>
+        <div
+          className="grid gap-4.5 p-5 max-[600px]:p-4 [&_:where(input,_button,_a):focus-visible]:[outline:2px_solid_var(--primary)] [&_:where(input,_button,_a):focus-visible]:outline-offset-[3px] [&_:where(input:not([type='checkbox']),_select)]:min-h-10 [&_:where(input:not([type='checkbox']),_select)]:w-full [&_:where(input:not([type='checkbox']),_select)]:min-w-0 [&_:where(input:not([type='checkbox']),_select)]:rounded-[8px] [&_:where(input:not([type='checkbox']),_select)]:bg-card [&_:where(input:not([type='checkbox']),_select)]:p-[10px_12px] [&_:where(input:not([type='checkbox']),_select)]:text-foreground [&_:where(input:not([type='checkbox']),_select)]:[border:1px_solid_var(--line)] [&_label]:grid [&_label]:gap-[7px] [&_label]:text-control [&_p]:m-0 [&_p]:text-control [&_p]:leading-[1.6] [&_p]:text-muted-foreground"
+          data-telemetry-private
+        >
           {contextTerm ? (
             <p>
               <strong>
@@ -540,7 +536,7 @@ export function PlanningExchange({
                   ))}
                 </ChoiceSelect>
               </label>
-              <div className={styles.actions}>
+              <div className="flex flex-wrap items-center gap-2">
                 <Button
                   variant="ghost"
                   onClick={() =>
@@ -553,7 +549,7 @@ export function PlanningExchange({
                   {t("Clear selection", "取消全选")}
                 </Button>
               </div>
-              <ul className={styles.checkList}>
+              <ul className="m-0 max-h-[min(340px,_40dvh)] overflow-y-auto rounded-[10px] p-0 [border:1px_solid_var(--line)] [list-style:none] [&_input]:mt-[3px] [&_input]:[accent-color:var(--primary)] [&_label]:flex [&_label]:cursor-pointer [&_label]:items-start [&_label]:gap-2.5 [&_label]:p-3 [&_li_+_li]:[border-top:1px_solid_var(--line)] [&_small]:text-meta [&_small]:text-muted-foreground [&_span]:grid [&_span]:min-w-0 [&_span]:gap-1 [&_span]:wrap-anywhere">
                 {importCourses.map((c) => (
                   <li key={c.key}>
                     <label>
@@ -591,7 +587,7 @@ export function PlanningExchange({
                 disabled={!selected.size || disabled}
                 onClick={importCoursesNow}
               >
-                <Check size={15} />
+                <Iconify iconify="lucide:check" size={15} />
                 {t("Import selected courses", "导入所选课程")} · {selected.size}
               </Button>
             </>
@@ -650,7 +646,7 @@ export function PlanningExchange({
                 disabled={busy || (folder === "new" && !newName.trim())}
                 onClick={() => void exportCourses()}
               >
-                <FolderOutput size={15} />
+                <Iconify iconify="lucide:folder-output" size={15} />
                 {busy
                   ? t("Saving…", "正在转存…")
                   : t("Save courses to folder", "转存课程至收藏夹")}
@@ -673,7 +669,7 @@ export function PlanningExchange({
                 />
               </label>
               {!contextTerm ? (
-                <div className={styles.actions}>
+                <div className="flex flex-wrap items-center gap-2">
                   <Button variant="ghost" onClick={() => setShareTerms(terms)}>
                     {t("All semesters", "全部学期")}
                   </Button>
@@ -682,7 +678,7 @@ export function PlanningExchange({
                   </Button>
                 </div>
               ) : null}
-              <ul className={styles.checkList}>
+              <ul className="m-0 max-h-[min(340px,_40dvh)] overflow-y-auto rounded-[10px] p-0 [border:1px_solid_var(--line)] [list-style:none] [&_input]:mt-[3px] [&_input]:[accent-color:var(--primary)] [&_label]:flex [&_label]:cursor-pointer [&_label]:items-start [&_label]:gap-2.5 [&_label]:p-3 [&_li_+_li]:[border-top:1px_solid_var(--line)] [&_small]:text-meta [&_small]:text-muted-foreground [&_span]:grid [&_span]:min-w-0 [&_span]:gap-1 [&_span]:wrap-anywhere">
                 {(contextTerm ? [contextTerm] : terms).map((s) => (
                   <li key={s}>
                     <label>
@@ -742,13 +738,13 @@ export function PlanningExchange({
                 }
                 onClick={() => void publish()}
               >
-                <Share2 size={15} />
+                <Iconify iconify="lucide:share2" size={15} />
                 {busy
                   ? t("Publishing…", "正在发布…")
                   : t("Create share link", "生成分享链接")}
               </Button>
               {created ? (
-                <div className={styles.result}>
+                <div className="rounded-[8px] p-3 wrap-anywhere [background:var(--subtle-surface)] [&_a]:text-primary [&_a]:[text-underline-offset:3px]">
                   <a href={url(created)} target="_blank" rel="noreferrer">
                     {t("Open shared plan", "打开分享页")}
                   </a>
@@ -767,16 +763,19 @@ export function PlanningExchange({
                       )
                     }
                   >
-                    <Copy size={14} />
+                    <Iconify iconify="lucide:copy" size={14} />
                     {t("Copy link", "复制链接")}
                   </Button>
                 </div>
               ) : null}
               {shares.length ? (
-                <div className={styles.shareList}>
+                <div className="grid gap-3 pt-3.5 [border-top:1px_solid_var(--line)]">
                   <strong>{t("Active links", "有效分享链接")}</strong>
                   {shares.map((s) => (
-                    <div key={s.id} className={styles.shareRow}>
+                    <div
+                      key={s.id}
+                      className="flex flex-wrap items-center gap-2 [&_small]:text-muted-foreground [&_span]:grid [&_span]:min-w-45 [&_span]:[flex:1] [&_span]:gap-1 [&_span]:text-control"
+                    >
                       <span>
                         {s.title}
                         <small>{sharingDate(s.expiresAt, locale)}</small>
@@ -795,7 +794,7 @@ export function PlanningExchange({
                           )
                         }
                       >
-                        <Copy size={14} />
+                        <Iconify iconify="lucide:copy" size={14} />
                       </Button>
                       <Button
                         variant="ghost"
@@ -806,7 +805,7 @@ export function PlanningExchange({
                         }
                         onClick={() => void revoke(s.id)}
                       >
-                        <Trash2 size={14} />
+                        <Iconify iconify="lucide:trash2" size={14} />
                       </Button>
                     </div>
                   ))}
@@ -815,7 +814,10 @@ export function PlanningExchange({
             </>
           ) : null}
           {notice ? (
-            <p className={styles.result} role="status">
+            <p
+              className="rounded-[8px] p-3 wrap-anywhere [background:var(--subtle-surface)] [&_a]:text-primary [&_a]:[text-underline-offset:3px]"
+              role="status"
+            >
               {notice}
             </p>
           ) : null}

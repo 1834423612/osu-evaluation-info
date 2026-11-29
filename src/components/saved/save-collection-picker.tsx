@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { Popover } from "radix-ui";
-import { FolderPlus, Check, FolderOpen } from "lucide-react";
+import { Iconify } from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
 import { usePreferences } from "@/hooks/use-preferences";
 import { useDraftGuard } from "@/components/forms/draft-guard";
@@ -14,8 +14,11 @@ import { withSavedMutation } from "@/lib/saved/mutations";
 import type { SavedCollection } from "@/lib/saved/collection-schema";
 import { text } from "@/lib/i18n";
 import { CollectionIcon } from "./collection-icon";
-import styles from "./save-collection-picker.module.css";
-type Item = { key: string; title: string; scope: string | null };
+type Item = {
+  key: string;
+  title: string;
+  scope: string | null;
+};
 export function SaveCollectionPicker() {
   const { locale } = usePreferences();
   const [item, setItem] = useState<Item | null>(null),
@@ -35,7 +38,11 @@ export function SaveCollectionPicker() {
   const dirtyRef = useRef(dirty);
   const generation = useRef(0);
   const lastScope = useRef<string | null>(null);
-  const pointer = useRef<{ x: number; y: number; time: number } | null>(null);
+  const pointer = useRef<{
+    x: number;
+    y: number;
+    time: number;
+  } | null>(null);
   useEffect(() => {
     dirtyRef.current = dirty;
   }, [dirty]);
@@ -183,20 +190,20 @@ export function SaveCollectionPicker() {
       </Popover.Anchor>
       <Popover.Portal container={container ?? undefined}>
         <Popover.Content
-          className={`${styles.picker} rr-block`}
+          className="rr-block pointer-events-auto z-[9200] w-[min(340px,_calc(100vw_-_24px))] rounded-[14px] bg-card p-4 text-foreground [box-shadow:0_12px_48px_#24152224] [border:1px_solid_var(--line)] [&_>_button]:w-full [&_>_p]:m-[7px_0_13px] [&_>_p]:text-meta [&_>_p]:leading-[1.6] [&_>_p]:wrap-anywhere [&_>_p]:text-muted-foreground [&_>_small]:mt-2 [&_>_small]:block [&_>_small]:text-meta [&_>_small]:leading-[1.6] [&_>_strong]:flex [&_>_strong]:items-center [&_>_strong]:gap-[7px] [&_>_strong]:text-control [&_>_strong]:text-primary"
           data-telemetry-private
           align="end"
           sideOffset={8}
           collisionPadding={12}
         >
           <strong>
-            <Check size={15} />
+            <Iconify iconify="lucide:check" size={15} />
             {text(locale, "Saved to favorites", "已加入收藏")}
           </strong>
           <p>{item?.title}</p>
-          <div className={styles.heading}>
+          <div className="mb-[9px] flex items-center justify-between gap-2 text-meta [&_>_span]:flex [&_>_span]:items-center [&_>_span]:gap-1.5 [&_small]:text-meta [&_small]:text-muted-foreground">
             <span>
-              <FolderOpen size={14} />
+              <Iconify iconify="lucide:folder-open" size={14} />
               {text(locale, "Save in folders", "添加到分类")}
             </span>
             <small>
@@ -207,10 +214,10 @@ export function SaveCollectionPicker() {
               )}
             </small>
           </div>
-          <div className={styles.groups}>
+          <div className="grid max-h-[min(32dvh,_250px)] gap-1.5 overflow-auto p-[1px_4px_1px_1px]">
             {groups.map((group) => (
               <label
-                className={styles.option}
+                className="flex min-w-0 cursor-pointer items-center gap-[9px] rounded-[9px] p-2.5 text-meta [border:1px_solid_var(--line)] [transition:background_160ms,_border-color_160ms] [&_b]:font-medium [&_em]:mt-[3px] [&_em]:block [&_em]:text-meta [&_em]:text-muted-foreground [&_em]:[font-style:normal] [&_input]:h-4 [&_input]:w-4 [&_input]:shrink-0 [&_input]:[accent-color:var(--primary)] [&_small]:ml-auto [&_small]:shrink-0 [&_small]:text-meta [&_small]:text-muted-foreground [&_span]:min-w-0 [&_span]:overflow-hidden [&_span]:text-ellipsis [&_span]:whitespace-nowrap [&:hover]:[border-color:color-mix(in_srgb,_var(--primary)_40%,_var(--line))] [&:hover]:[background:color-mix(in_srgb,_var(--primary)_5%,_var(--surface))] [&[data-selected]]:[border-color:color-mix(in_srgb,_var(--primary)_40%,_var(--line))] [&[data-selected]]:[background:color-mix(in_srgb,_var(--primary)_5%,_var(--surface))] [@media_(prefers-reduced-motion:_reduce)]:[transition:none]"
                 key={group.id}
                 data-selected={chosen.has(group.id) || undefined}
               >
@@ -238,7 +245,7 @@ export function SaveCollectionPicker() {
               </label>
             ))}
             {!groups.length ? (
-              <small className={styles.empty}>
+              <small className="course-credits preview-summary-label helper-text p-[12px_0] text-meta text-muted-foreground">
                 {text(
                   locale,
                   "Create a folder below to organize this item.",
@@ -247,8 +254,8 @@ export function SaveCollectionPicker() {
               </small>
             ) : null}
           </div>
-          <label className={styles.newGroup}>
-            <FolderPlus size={15} />
+          <label className="flex items-center gap-2 p-[12px_0] text-muted-foreground [&_input]:min-w-0 [&_input]:[flex:1] [&_input]:rounded-[7px] [&_input]:bg-card [&_input]:p-2 [&_input]:text-meta [&_input]:text-foreground [&_input]:[border:1px_solid_var(--line)]">
+            <Iconify iconify="lucide:folder-plus" size={15} />
             <input
               value={name}
               disabled={busy}
@@ -299,7 +306,7 @@ export function SaveCollectionPicker() {
           >
             {text(locale, "Remove from favorites", "取消此项收藏")}
           </Button>
-          <Popover.Arrow className={styles.arrow} />
+          <Popover.Arrow className="[fill:var(--surface)]" />
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>

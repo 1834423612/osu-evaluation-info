@@ -1,5 +1,5 @@
 "use client";
-import { Bookmark } from "lucide-react";
+import { Iconify } from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
 import { usePreferences } from "@/hooks/use-preferences";
 import { text } from "@/lib/i18n";
@@ -27,7 +27,11 @@ export function RmpSaveButton({
       )}
       onClick={() => void toggleRmpProfile(profile)}
     >
-      <Bookmark size={14} fill={saved ? "currentColor" : "none"} />
+      <Iconify
+        iconify="lucide:bookmark"
+        size={14}
+        fill={saved ? "currentColor" : "none"}
+      />
       {compact
         ? null
         : saved

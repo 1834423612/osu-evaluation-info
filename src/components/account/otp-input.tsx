@@ -1,17 +1,20 @@
 "use client";
 import { useId, useRef, useEffect } from "react";
+import { cn } from "@/lib/utils";
 export function OtpInput({
   value,
   onChange,
   label,
   disabled = false,
   autoFocus = false,
+  labelClassName,
 }: {
   value: string;
   onChange: (value: string) => void;
   label: string;
   disabled?: boolean;
   autoFocus?: boolean;
+  labelClassName?: string;
 }) {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
@@ -19,13 +22,16 @@ export function OtpInput({
     if (autoFocus && !disabled) input.current?.focus();
   }, [autoFocus, disabled]);
   return (
-    <div className="grid gap-2.5 [&_>_label]:text-meta">
-      <label htmlFor={id}>{label}</label>
+    <div className="grid gap-2.5">
+      <label className={cn("text-meta", labelClassName)} htmlFor={id}>
+        {label}
+      </label>
       <div
-        className="relative [&_>_div]:grid [&_>_div]:grid-cols-[repeat(6,_minmax(0,_1fr))] [&_>_div]:gap-2 [&_input]:absolute [&_input]:[inset:0] [&_input]:z-[1] [&_input]:h-full [&_input]:w-full [&_input]:text-body [&_input]:text-transparent [&_input]:[caret-color:transparent] [&_input]:opacity-[0.01] [&_span]:grid [&_span]:h-12.5 [&_span]:[place-items:center] [&_span]:rounded-[9px] [&_span]:text-section-title [&_span]:font-semibold [&_span]:tabular-nums [&_span]:[background:var(--subtle-surface)] [&_span]:[border:1px_solid_var(--line)] [&_span]:[transition:border-color_180ms,_box-shadow_180ms] [&:focus-within_span[data-active='true']]:border-primary [&:focus-within_span[data-active='true']]:bg-card [&:focus-within_span[data-active='true']]:[box-shadow:0_0_0_3px_var(--accent-soft)] [&[data-complete='true']_span]:[border-color:var(--accent-border)] [@media_(prefers-reduced-motion:_reduce)]:[&_span]:[transition:none]"
+        className="group/otp-input relative"
         data-complete={value.length === 6}
       >
         <input
+          className="absolute inset-0 z-1 h-full w-full text-body text-transparent caret-transparent opacity-[0.01]"
           ref={input}
           id={id}
           aria-label={label}
@@ -41,9 +47,13 @@ export function OtpInput({
           required
           disabled={disabled}
         />
-        <div aria-hidden="true">
+        <div className="grid grid-cols-6 gap-2" aria-hidden="true">
           {Array.from({ length: 6 }, (_, i) => (
-            <span key={i} data-active={i === Math.min(value.length, 5)}>
+            <span
+              className="grid h-12.5 place-items-center rounded-[9px] border border-border bg-[var(--subtle-surface)] text-section-title font-semibold tabular-nums transition-[border-color,box-shadow] duration-180 ease-[ease] group-data-[complete=true]/otp-input:border-[var(--accent-border)] group-focus-within/otp-input:data-[active=true]:border-primary group-focus-within/otp-input:data-[active=true]:bg-card group-focus-within/otp-input:data-[active=true]:shadow-[0_0_0_3px_var(--accent-soft)] motion-reduce:transition-none"
+              key={i}
+              data-active={i === Math.min(value.length, 5)}
+            >
               {value[i] ?? ""}
             </span>
           ))}

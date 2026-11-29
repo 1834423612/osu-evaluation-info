@@ -1,7 +1,7 @@
 "use client";
 import { SearchField } from "@/components/ui/search-field";
 import { useState } from "react";
-import { Check } from "lucide-react";
+import { Iconify } from "@/components/ui/icons";
 import { CollectionIcon } from "./collection-icon";
 import {
   collectionIconCatalog,
@@ -9,9 +9,6 @@ import {
   findCollectionIcons,
 } from "@/lib/saved/collection-icon-catalog";
 import { text, type Locale } from "@/lib/i18n";
-import styles from "./collections.module.css";
-import shared from "@/components/ui/workspace.module.css";
-
 export function CollectionIconPicker({
   locale,
   value,
@@ -30,10 +27,10 @@ export function CollectionIconPicker({
     collectionIconCatalog[0];
   const icons = findCollectionIcons(query, category);
   return (
-    <section className={styles.iconPicker}>
+    <section className="min-w-0 [&_>_input]:w-full [&_>_input]:min-w-0 [&_h3]:m-[14px_0_8px] [&_h3]:text-card-title [&_h3]:font-semibold">
       <h3>{text(locale, "Collection icon", "分组图标")}</h3>
-      <div className={styles.iconPreview}>
-        <span className={styles.iconPreviewGlyph}>
+      <div className="mb-3 flex items-center gap-3 rounded-[12px] p-3 text-foreground [background:var(--subtle-surface)] [border:1px_solid_var(--line)] [&_small]:mt-[3px] [&_small]:block [&_small]:text-meta [&_small]:text-muted-foreground [&_strong]:block [&_strong]:text-control">
+        <span className="grid h-11 w-11 shrink-0 [place-items:center] rounded-[10px] bg-accent text-accent-foreground">
           <CollectionIcon icon={selected.id} size={24} />
         </span>
         <span>
@@ -42,7 +39,7 @@ export function CollectionIconPicker({
         </span>
       </div>
       <SearchField
-        className={shared.input}
+        className="min-h-10.5 w-full rounded-[8px] bg-card p-[9px_12px] text-control text-foreground [border:1px_solid_var(--line)] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px]"
         type="search"
         value={query}
         onChange={(event) => setQuery(event.target.value)}
@@ -57,7 +54,7 @@ export function CollectionIconPicker({
         aria-label={text(locale, "Find collection icon", "查找分组图标")}
       />
       <div
-        className={styles.iconCategories}
+        className="mt-2.5 flex flex-wrap gap-1.5 [&_button]:min-h-9 [&_button]:rounded-[20px] [&_button]:bg-card [&_button]:p-[7px_10px] [&_button]:text-meta [&_button]:text-secondary-foreground [&_button]:[border:1px_solid_var(--line)] [&_button:focus-visible]:[outline:2px_solid_var(--ring)] [&_button:focus-visible]:outline-offset-[2px] [&_button[aria-pressed='true']]:[border-color:var(--accent-border)] [&_button[aria-pressed='true']]:bg-accent [&_button[aria-pressed='true']]:text-accent-foreground"
         role="group"
         aria-label={text(locale, "Icon category", "图标类别")}
       >
@@ -75,7 +72,10 @@ export function CollectionIconPicker({
           </button>
         ))}
       </div>
-      <p className={styles.iconResultCount} role="status">
+      <p
+        className="m-[10px_0_4px] text-meta leading-[1.6] text-muted-foreground"
+        role="status"
+      >
         {text(
           locale,
           `${icons.length} icons · available offline`,
@@ -83,7 +83,7 @@ export function CollectionIconPicker({
         )}
       </p>
       <div
-        className={styles.iconGrid}
+        className="grid max-h-60 grid-cols-[repeat(auto-fill,_minmax(44px,_1fr))] gap-2 overflow-y-auto [overscroll-behavior:contain] p-[6px_3px] [&_button]:relative [&_button]:grid [&_button]:[aspect-ratio:1] [&_button]:min-h-11 [&_button]:cursor-pointer [&_button]:[place-items:center] [&_button]:rounded-[10px] [&_button]:bg-card [&_button]:text-secondary-foreground [&_button]:[border:1px_solid_var(--line)] [&_button:disabled]:cursor-default [&_button:disabled]:opacity-[0.55] [&_button:focus-visible]:[outline:2px_solid_var(--ring)] [&_button:focus-visible]:outline-offset-[2px] [&_button:hover]:border-muted-foreground [&_button:hover]:bg-secondary [&_button[aria-pressed='true']]:bg-accent [&_button[aria-pressed='true']]:text-accent-foreground [&_button[aria-pressed='true']]:[border:2px_solid_var(--accent-foreground)]"
         role="group"
         aria-label={text(locale, "Choose icon", "选择图标")}
       >
@@ -99,8 +99,9 @@ export function CollectionIconPicker({
           >
             <CollectionIcon icon={icon.id} size={22} />
             {selected.id === icon.id ? (
-              <Check
-                className={styles.iconCheck}
+              <Iconify
+                iconify="lucide:check"
+                className="absolute top-[3px] right-[3px]"
                 size={10}
                 aria-hidden="true"
               />
@@ -109,7 +110,7 @@ export function CollectionIconPicker({
         ))}
       </div>
       {!icons.length ? (
-        <p className={styles.iconEmpty}>
+        <p className="m-[10px_0_4px] text-meta leading-[1.6] text-muted-foreground">
           {text(
             locale,
             "No matching icons. Try another word or category.",

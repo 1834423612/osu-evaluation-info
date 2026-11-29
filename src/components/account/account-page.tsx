@@ -236,7 +236,7 @@ function AccountWorkspace() {
             {text(locale, "Loading your space…", "正在打开你的空间…")}
           </div>
         ) : view === "unavailable" ? (
-          <section className="mb-4 w-full min-w-0 rounded-[18px] bg-card p-6 [border:1px_solid_var(--line)] [&_h2]:m-[0_0_12px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-section-title [&_h2]:font-semibold [@media_(max-width:_600px)]:p-3.5">
+          <section className="mb-4 w-full min-w-0 rounded-[18px] bg-card p-6 [border:1px_solid_var(--line)] max-[600px]:p-3.5 [&_h2]:m-[0_0_12px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-section-title [&_h2]:font-semibold">
             <h1>{text(locale, "Your account", "我的账号")}</h1>
             <p className="text-control leading-[1.65] text-muted-foreground">
               {text(
@@ -261,7 +261,7 @@ function AccountWorkspace() {
           <>
             {status && !status.enabled ? (
               <section
-                className="mb-4 w-full min-w-0 rounded-[18px] bg-card p-6 [border:1px_solid_var(--line)] [&_h2]:m-[0_0_12px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-section-title [&_h2]:font-semibold [@media_(max-width:_600px)]:p-3.5"
+                className="mb-4 w-full min-w-0 rounded-[18px] bg-card p-6 [border:1px_solid_var(--line)] max-[600px]:p-3.5 [&_h2]:m-[0_0_12px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-section-title [&_h2]:font-semibold"
                 role="status"
               >
                 <p>
@@ -282,14 +282,14 @@ function AccountWorkspace() {
                 </Button>
               </section>
             ) : null}
-            <div className="mb-5 flex items-center gap-4.5 rounded-[20px] bg-card p-[18px_20px] [border:1px_solid_var(--line)] [@media_(max-width:_640px)]:flex-wrap [@media_(max-width:_640px)]:gap-[13px] [@media_(max-width:_640px)]:p-5">
+            <div className="mb-5 flex items-center gap-4.5 rounded-[20px] bg-card p-[18px_20px] [border:1px_solid_var(--line)] max-[640px]:flex-wrap max-[640px]:gap-[13px] max-[640px]:p-5">
               <div
-                className="grid h-11 w-11 shrink-0 [place-items:center] rounded-[18px] bg-accent text-section-title font-bold text-primary [@media_(max-width:_640px)]:h-12 [@media_(max-width:_640px)]:w-12 [@media_(max-width:_640px)]:rounded-[14px] [@media_(max-width:_640px)]:text-section-title"
+                className="grid h-11 w-11 shrink-0 [place-items:center] rounded-[18px] bg-accent text-section-title font-bold text-primary max-[640px]:h-12 max-[640px]:w-12 max-[640px]:rounded-[14px] max-[640px]:text-section-title"
                 aria-hidden="true"
               >
                 {(session.user.name || "W").slice(0, 1).toUpperCase()}
               </div>
-              <div className="min-w-0 [flex:1] [&_h1]:m-[0_0_8px] [&_h1]:text-page-title [&_h1]:tracking-[-0.025em] [&_h1]:wrap-anywhere [&_p]:m-0 [&_p]:overflow-hidden [&_p]:text-meta [&_p]:text-ellipsis [&_p]:whitespace-nowrap [&_p]:text-muted-foreground [&_p:focus]:wrap-anywhere [&_p:focus]:whitespace-normal [@media_(max-width:_640px)]:[&_h1]:text-page-title">
+              <div className="min-w-0 [flex:1] [&_h1]:m-[0_0_8px] [&_h1]:text-page-title [&_h1]:tracking-[-0.025em] [&_h1]:wrap-anywhere max-[640px]:[&_h1]:text-page-title [&_p]:m-0 [&_p]:overflow-hidden [&_p]:text-meta [&_p]:text-ellipsis [&_p]:whitespace-nowrap [&_p]:text-muted-foreground [&_p:focus]:wrap-anywhere [&_p:focus]:whitespace-normal">
                 <h1>{session.user.name}</h1>
                 <p title={session.user.email} tabIndex={0}>
                   {session.user.email}
@@ -311,9 +311,9 @@ function AccountWorkspace() {
                 {text(locale, "Sign out", "退出登录")}
               </Button>
             </div>
-            <div className="grid grid-cols-[200px_minmax(0,_1fr)] items-start gap-7.5 [@media_(max-width:_640px)]:block [@media_(max-width:_850px)]:grid-cols-[160px_minmax(0,_1fr)] [@media_(max-width:_850px)]:gap-4.5">
+            <div className="grid grid-cols-[200px_minmax(0,_1fr)] items-start gap-7.5 max-[850px]:grid-cols-[160px_minmax(0,_1fr)] max-[850px]:gap-4.5 max-[640px]:block">
               <nav
-                className="sticky top-24 grid gap-[5px] [&_a]:flex [&_a]:items-center [&_a]:gap-2.5 [&_a]:rounded-[10px] [&_a]:p-[12px_14px] [&_a]:text-control [&_a]:text-muted-foreground [&_a:hover]:bg-accent [&_a:hover]:text-primary [@media_(max-width:_640px)]:static [@media_(max-width:_640px)]:m-[0_0_24px] [@media_(max-width:_640px)]:flex [@media_(max-width:_640px)]:overflow-x-auto [@media_(max-width:_640px)]:pb-2 [@media_(max-width:_640px)]:[border-bottom:1px_solid_var(--line)] [@media_(max-width:_640px)]:[&_a]:p-2.5 [@media_(max-width:_640px)]:[&_a]:whitespace-nowrap"
+                className="sticky top-24 grid gap-[5px] max-[640px]:static max-[640px]:m-[0_0_24px] max-[640px]:flex max-[640px]:overflow-x-auto max-[640px]:pb-2 max-[640px]:[border-bottom:1px_solid_var(--line)] [&_a]:flex [&_a]:items-center [&_a]:gap-2.5 [&_a]:rounded-[10px] [&_a]:p-[12px_14px] [&_a]:text-control [&_a]:text-muted-foreground max-[640px]:[&_a]:p-2.5 max-[640px]:[&_a]:whitespace-nowrap [&_a:hover]:bg-accent [&_a:hover]:text-primary"
                 aria-label={text(locale, "Account sections", "账号设置")}
               >
                 <a href="#profile">
@@ -350,7 +350,7 @@ function AccountWorkspace() {
               <div>
                 <section
                   className={
-                    "mb-4 w-full min-w-0 rounded-[18px] bg-card p-6 [border:1px_solid_var(--line)] [&_h2]:m-[0_0_12px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-section-title [&_h2]:font-semibold [@media_(max-width:_600px)]:p-3.5" +
+                    "mb-4 w-full min-w-0 rounded-[18px] bg-card p-6 [border:1px_solid_var(--line)] max-[600px]:p-3.5 [&_h2]:m-[0_0_12px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-section-title [&_h2]:font-semibold" +
                     " " +
                     "[scroll-margin-top:100px] [&_h2]:m-[4px_0_18px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-[9px] [&_h2]:text-section-title"
                   }
@@ -403,7 +403,7 @@ function AccountWorkspace() {
                 {status?.profile ? (
                   <InstitutionalProfile locale={locale} />
                 ) : (
-                  <section className="mb-4 w-full min-w-0 rounded-[18px] bg-card p-6 [border:1px_solid_var(--line)] [&_h2]:m-[0_0_12px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-section-title [&_h2]:font-semibold [@media_(max-width:_600px)]:p-3.5">
+                  <section className="mb-4 w-full min-w-0 rounded-[18px] bg-card p-6 [border:1px_solid_var(--line)] max-[600px]:p-3.5 [&_h2]:m-[0_0_12px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-section-title [&_h2]:font-semibold">
                     <h2>
                       {text(
                         locale,
@@ -439,7 +439,7 @@ function AccountWorkspace() {
                     {text(locale, "Sign-in & security", "登录与安全")}
                   </h2>
                   <div className="grid gap-4">
-                    <section className="mb-4 w-full min-w-0 rounded-[18px] bg-card p-6 [border:1px_solid_var(--line)] [&_h2]:m-[0_0_12px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-section-title [&_h2]:font-semibold [@media_(max-width:_600px)]:p-3.5">
+                    <section className="mb-4 w-full min-w-0 rounded-[18px] bg-card p-6 [border:1px_solid_var(--line)] max-[600px]:p-3.5 [&_h2]:m-[0_0_12px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-section-title [&_h2]:font-semibold">
                       <h2>
                         <Fingerprint size={18} />
                         {text(locale, "Passkeys", "通行密钥")}
@@ -454,7 +454,7 @@ function AccountWorkspace() {
                       <ul className="m-[14px_0] grid gap-2 p-0 [list-style:none]">
                         {keys.map((key) => (
                           <li
-                            className="flex min-w-0 items-center gap-3 rounded-[9px] bg-card p-[12px_14px] [border:1px_solid_var(--line)] [&_a]:min-w-0 [&_a]:[flex:1] [&_a]:[color:inherit] [&_a]:no-underline [&_button]:shrink-0 [&_small]:mt-[5px] [&_small]:block [&_small]:text-meta [&_small]:text-muted-foreground [&_strong]:block [&_strong]:text-control [&_strong]:wrap-anywhere [@media_(max-width:_600px)]:gap-[9px] [@media_(max-width:_600px)]:p-3"
+                            className="flex min-w-0 items-center gap-3 rounded-[9px] bg-card p-[12px_14px] [border:1px_solid_var(--line)] max-[600px]:gap-[9px] max-[600px]:p-3 [&_a]:min-w-0 [&_a]:[flex:1] [&_a]:[color:inherit] [&_a]:no-underline [&_button]:shrink-0 [&_small]:mt-[5px] [&_small]:block [&_small]:text-meta [&_small]:text-muted-foreground [&_strong]:block [&_strong]:text-control [&_strong]:wrap-anywhere"
                             key={key.id}
                           >
                             <Fingerprint size={19} />
@@ -564,7 +564,7 @@ function AccountWorkspace() {
                         {text(locale, "Add a passkey", "添加通行密钥")}
                       </Button>
                     </section>
-                    <section className="mb-4 w-full min-w-0 rounded-[18px] bg-card p-6 [border:1px_solid_var(--line)] [&_h2]:m-[0_0_12px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-section-title [&_h2]:font-semibold [@media_(max-width:_600px)]:p-3.5">
+                    <section className="mb-4 w-full min-w-0 rounded-[18px] bg-card p-6 [border:1px_solid_var(--line)] max-[600px]:p-3.5 [&_h2]:m-[0_0_12px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-section-title [&_h2]:font-semibold">
                       <h2>
                         <KeyRound size={18} />
                         {text(locale, "Password", "登录密码")}
@@ -718,7 +718,7 @@ function AccountWorkspace() {
                 </section>
                 <section
                   className={
-                    "mb-4 w-full min-w-0 rounded-[18px] bg-card p-6 [border:1px_solid_var(--line)] [&_h2]:m-[0_0_12px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-section-title [&_h2]:font-semibold [@media_(max-width:_600px)]:p-3.5" +
+                    "mb-4 w-full min-w-0 rounded-[18px] bg-card p-6 [border:1px_solid_var(--line)] max-[600px]:p-3.5 [&_h2]:m-[0_0_12px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-section-title [&_h2]:font-semibold" +
                     " " +
                     "[scroll-margin-top:100px] [&_h2]:m-[4px_0_18px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-[9px] [&_h2]:text-section-title"
                   }
@@ -778,7 +778,7 @@ function AccountWorkspace() {
                       return (
                         <li
                           key={device.id}
-                          className="flex min-w-0 items-center gap-3 rounded-[9px] bg-card p-[12px_14px] [border:1px_solid_var(--line)] [&_a]:min-w-0 [&_a]:[flex:1] [&_a]:[color:inherit] [&_a]:no-underline [&_button]:shrink-0 [&_small]:mt-[5px] [&_small]:block [&_small]:text-meta [&_small]:text-muted-foreground [&_strong]:block [&_strong]:text-control [&_strong]:wrap-anywhere [@media_(max-width:_600px)]:gap-[9px] [@media_(max-width:_600px)]:p-3"
+                          className="flex min-w-0 items-center gap-3 rounded-[9px] bg-card p-[12px_14px] [border:1px_solid_var(--line)] max-[600px]:gap-[9px] max-[600px]:p-3 [&_a]:min-w-0 [&_a]:[flex:1] [&_a]:[color:inherit] [&_a]:no-underline [&_button]:shrink-0 [&_small]:mt-[5px] [&_small]:block [&_small]:text-meta [&_small]:text-muted-foreground [&_strong]:block [&_strong]:text-control [&_strong]:wrap-anywhere"
                         >
                           <Mobile size={20} />
                           <div className="min-w-0 [flex:1] [&_small]:mt-1 [&_small]:block [&_small]:text-meta [&_small]:leading-[1.8] [&_small]:wrap-anywhere [&_small]:text-muted-foreground [&_strong]:flex [&_strong]:flex-wrap [&_strong]:items-center [&_strong]:gap-2 [&_strong]:text-control">

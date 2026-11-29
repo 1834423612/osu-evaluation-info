@@ -1,10 +1,8 @@
 "use client";
-import { Play, Radar, Square } from "lucide-react";
+import { Iconify } from "@/components/ui/icons";
 import type { CatalogCourse } from "@/lib/catalog/types";
 import { text, type Locale } from "@/lib/i18n";
 import { LARGE_WATCH_SELECTION } from "@/lib/catalog/watch-selection";
-import styles from "./seat-watch-panel.module.css";
-
 export function SeatWatchPanel({
   course,
   locale,
@@ -34,19 +32,22 @@ export function SeatWatchPanel({
   if (!enabled) return null;
   return (
     <div
-      className={styles.panel}
+      className="m-[13px_0] rounded-[8px] p-3 text-meta leading-[1.65] [background:var(--subtle-surface)] [border:1px_solid_var(--line)]"
       aria-label={text(
         locale,
         "Section availability controls",
         "班次空位查询控制",
       )}
     >
-      <div className={styles.summary}>
-        <strong>
-          <Radar size={13} aria-hidden="true" />
+      <div className="flex flex-wrap items-center justify-between gap-[6px_12px]">
+        <strong className="inline-flex items-center gap-1.5 text-meta text-secondary-foreground">
+          <Iconify iconify="lucide:radar" size={13} aria-hidden="true" />
           {text(locale, "Watch selected sections", "监控所选班次")}
         </strong>
-        <span role="status">
+        <span
+          className="inline-flex items-center gap-[5px] text-primary tabular-nums"
+          role="status"
+        >
           {running && countdown !== null
             ? text(
                 locale,
@@ -60,26 +61,31 @@ export function SeatWatchPanel({
       </div>
       {enabled ? (
         <>
-          <p>
+          <p className="m-[8px_0] text-muted-foreground">
             {text(
               locale,
               "Choose only what you need · Choices remembered · Other courses pause here",
               "按需勾选 · 自动记忆 · 其他课程暂停查询",
             )}
           </p>
-          <div className={styles.actions}>
+          <div className="m-[9px_0] flex flex-wrap items-center gap-[7px]">
             <button
               type="button"
+              className="inline-flex min-h-7.5 items-center justify-center gap-[5px] rounded-[5px] border border-border bg-card p-[4px_8px] text-meta text-secondary-foreground disabled:cursor-default disabled:opacity-[0.45]"
               onClick={() =>
                 onSelect(course.sections.map((section) => section.classNumber))
               }
             >
               {text(locale, "Select all", "全选")}
             </button>
-            <button type="button" onClick={() => onSelect([])}>
+            <button
+              type="button"
+              className="inline-flex min-h-7.5 items-center justify-center gap-[5px] rounded-[5px] border border-border bg-card p-[4px_8px] text-meta text-secondary-foreground disabled:cursor-default disabled:opacity-[0.45]"
+              onClick={() => onSelect([])}
+            >
               {text(locale, "Clear", "清空")}
             </button>
-            <span>
+            <span className="[flex:1_1_150px] text-meta text-muted-foreground">
               {text(
                 locale,
                 `${selectedCount} selected · ${intervalSeconds}s minimum between rounds`,
@@ -87,15 +93,19 @@ export function SeatWatchPanel({
               )}
             </span>
             {running ? (
-              <button type="button" className={styles.primary} onClick={onStop}>
-                <Square size={12} aria-hidden="true" />
+              <button
+                type="button"
+                className="ui-components-catalog-seat-watch-panel-primary inline-flex min-h-7.5 items-center justify-center gap-[5px] rounded-[5px] border border-primary bg-primary p-[4px_8px] text-meta text-white disabled:cursor-default disabled:opacity-[0.45]"
+                onClick={onStop}
+              >
+                <Iconify iconify="lucide:square" size={12} aria-hidden="true" />
                 {text(locale, "Stop watch", "停止监控")}
               </button>
             ) : (
               <button
                 type="button"
                 disabled={!selectedCount}
-                className={styles.primary}
+                className="ui-components-catalog-seat-watch-panel-primary inline-flex min-h-7.5 items-center justify-center gap-[5px] rounded-[5px] border border-primary bg-primary p-[4px_8px] text-meta text-white disabled:cursor-default disabled:opacity-[0.45]"
                 onClick={() => {
                   if (
                     selectedCount > LARGE_WATCH_SELECTION &&
@@ -111,7 +121,7 @@ export function SeatWatchPanel({
                   onStart();
                 }}
               >
-                <Play size={12} aria-hidden="true" />
+                <Iconify iconify="lucide:play" size={12} aria-hidden="true" />
                 {text(locale, "Start watch", "开始监控")}
               </button>
             )}

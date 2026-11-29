@@ -1,7 +1,6 @@
 import type { MethodologyCopy } from "./types";
-import styles from "./zh.module.css";
 export const methodology: MethodologyCopy = {
-  className: styles.article,
+  className: "[--article-line-height:1.9] [--article-title-spacing:0]",
   title: "数据与方法",
   eyebrow: "WAHO! / 数据笔记",
   intro:

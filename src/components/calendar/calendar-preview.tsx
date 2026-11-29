@@ -1,6 +1,5 @@
 "use client";
 import type { CalendarEvent } from "@/lib/calendar/model";
-import styles from "./calendar.module.css";
 import { eventColors } from "@/lib/calendar/week";
 import type { CSSProperties } from "react";
 /** Same miniature appears in simulation groups, the calendar list and shared previews. */
@@ -39,17 +38,23 @@ export function CalendarPreview({ events }: { events: CalendarEvent[] }) {
     ).values(),
   ];
   return (
-    <div className={styles.mini} aria-hidden="true">
+    <div
+      className="ui-components-calendar-calendar-mini filter-match-count grid h-[var(--card-preview-height,100px)] grid-cols-[repeat(7,_1fr)] overflow-hidden rounded-[6px] text-center text-meta text-muted-foreground [background:var(--subtle-surface)] [border:1px_solid_var(--line)]"
+      aria-hidden="true"
+    >
       {["M", "T", "W", "T", "F", "S", "S"].map((day, index) => (
-        <span key={index}>{day}</span>
+        <span className="p-[3px]" key={index}>
+          {day}
+        </span>
       ))}
-      <div>
+      <div className="relative col-span-full h-[calc(var(--card-preview-height,100px)_-_20px)] bg-[repeating-linear-gradient(to_bottom,transparent_0,transparent_17px,var(--line)_18px)]">
         {!positions.length &&
           events
             .filter((event) => event.allDay)
             .slice(0, 3)
             .map((event, index) => (
               <i
+                className="absolute rounded-[2px] border border-[var(--event-color,#326fa4)] bg-[color-mix(in_srgb,var(--event-color,#326fa4)_50%,transparent)]"
                 key={event.id}
                 style={
                   {
@@ -64,6 +69,7 @@ export function CalendarPreview({ events }: { events: CalendarEvent[] }) {
             ))}
         {positions.slice(0, 40).map((event, index) => (
           <i
+            className="absolute rounded-[2px] border border-[var(--event-color,#326fa4)] bg-[color-mix(in_srgb,var(--event-color,#326fa4)_50%,transparent)]"
             key={index}
             style={
               {

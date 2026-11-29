@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { Plus, X, Layers, Check } from "lucide-react";
+import { Iconify } from "@/components/ui/icons";
 import type { Plan } from "@/lib/planning/model";
 import {
   actionableRequirements,
@@ -14,7 +14,6 @@ import { boardCourses, semesterLabel } from "@/lib/planning/workspace";
 import { browserUuid } from "@/lib/uuid";
 import { text, type Locale } from "@/lib/i18n";
 import { ChoiceSelect } from "@/components/ui/choice-select";
-import styles from "./course-groups.module.css";
 type Props = {
   plan: Plan;
   locale: Locale;
@@ -29,9 +28,12 @@ export function PendingRequirements({ plan, locale, choose }: Props) {
   );
   if (!pending.length) return null;
   return (
-    <section className={styles.pending} data-analytics-area="planning_pending">
-      <h3>
-        <Layers size={17} />
+    <section
+      className="mb-4 rounded-[12px] bg-card p-3.5 [border:1px_solid_var(--line)]"
+      data-analytics-area="planning_pending"
+    >
+      <h3 className="m-[0_0_8px] flex items-center gap-2 text-card-title">
+        <Iconify iconify="lucide:layers" size={17} />
         {t("Requirements to arrange", "待安排的学业要求")}
         <span>{pending.length}</span>
       </h3>
@@ -39,20 +41,22 @@ export function PendingRequirements({ plan, locale, choose }: Props) {
         const rules = pending.filter((r) => r.programId === p.id);
         return rules.length ? (
           <details key={p.id}>
-            <summary>
+            <summary className="flex cursor-pointer items-center gap-2.5 p-[11px_0] text-meta [border-top:1px_solid_var(--line)] [list-style:none] before:w-4.5 before:shrink-0 before:text-body before:text-primary before:[content:'+'] [&::-webkit-details-marker]:hidden [details[open]>&]:before:content-['−']">
               {p.title ?? p.code}
-              <span>{rules.length}</span>
+              <span className="ml-auto text-muted-foreground">
+                {rules.length}
+              </span>
             </summary>
-            <div className={styles.grid}>
+            <div className="grid grid-cols-[repeat(auto-fit,_minmax(190px,_1fr))] gap-2 p-[4px_0_12px]">
               {rules.map((r) => {
                 const coverage = requirementCoverage(plan, r.id);
                 return (
                   <button
-                    className={styles.requirement}
+                    className="ui-components-planning-course-groups-requirement flex min-h-8 min-w-0 cursor-pointer flex-col items-stretch justify-start gap-[7px] rounded-[9px] border border-border bg-card p-2.5 text-left text-meta text-foreground transition-colors [border:1px_dashed_color-mix(in_srgb,_var(--primary)_35%,_var(--line))] hover:bg-[var(--subtle-surface)] disabled:cursor-default disabled:opacity-55 [&:hover]:[background:var(--subtle-surface)]"
                     key={r.id}
                     onClick={() => choose(r.id)}
                   >
-                    <strong>
+                    <strong className="text-meta wrap-anywhere">
                       {r.title?.split(/\s+[–—-]\s+Choose/i)[0] ??
                         r.alternatives
                           .map((c) => `${c.subject} ${c.number}`)
@@ -67,8 +71,8 @@ export function PendingRequirements({ plan, locale, choose }: Props) {
                       {coverage.minimumCredits > 0 &&
                         `${coverage.minimumCourses > 0 ? " · " : ""}${coverage.credits}/${coverage.minimumCredits} ${t("credits", "学分")}`}
                     </small>
-                    <span>
-                      <Plus size={12} />
+                    <span className="flex items-center gap-[5px] text-muted-foreground">
+                      <Iconify iconify="lucide:plus" size={12} />
                       {t("Choose courses", "选择课程")}
                     </span>
                   </button>
@@ -116,7 +120,7 @@ export function SemesterGroups({
     ...new Map(eligible.map((c) => [`${c.subject} ${c.number}`, c])).values(),
   ];
   return (
-    <div className={styles.groups} data-analytics-area="planning_groups">
+    <div className="grid gap-2" data-analytics-area="planning_groups">
       {groups
         .filter((g) => (g.term?.replace(/ /g, "") ?? "unassigned") === term)
         .map((g) => {
@@ -126,17 +130,18 @@ export function SemesterGroups({
           return (
             <article
               key={g.id}
-              className={styles.group}
+              className="flex min-w-0 flex-col items-stretch gap-[7px] rounded-[9px] bg-card p-2.5 text-left text-meta [border:1px_dashed_color-mix(in_srgb,_var(--primary)_40%,_var(--line))] [&[data-filled='true']]:[border-style:solid] [&[data-kind='alternatives']]:[border-color:#8b78bc] [&[data-kind='alternatives']]:[background:color-mix(in_srgb,_#a99add_8%,_var(--surface))]"
               data-kind={g.kind}
               data-filled={coverage?.fulfilled ?? Boolean(g.selectedCourseId)}
             >
-              <header>
-                <strong>
+              <header className="flex items-center gap-2">
+                <strong className="[flex:1]">
                   {g.kind === "alternatives"
                     ? t("Choose one alternative", "备选课程 · 多选一")
                     : g.title}
                 </strong>
                 <button
+                  className="inline-flex min-h-8 cursor-pointer items-center justify-center gap-[5px] rounded-[5px] border border-border bg-transparent p-[3px] text-meta text-foreground transition-colors [background:var(--subtle-surface)] [border:1px_solid_var(--line)] hover:bg-[var(--subtle-surface)] hover:[background:color-mix(in_srgb,_var(--primary)_12%,_var(--surface))] disabled:cursor-default disabled:opacity-55"
                   aria-label={t("Remove group", "移除分组")}
                   onClick={() =>
                     update((p) => ({
@@ -150,25 +155,31 @@ export function SemesterGroups({
                     }))
                   }
                 >
-                  <X size={13} />
+                  <Iconify iconify="lucide:x" size={13} />
                 </button>
               </header>
               {coverage && (
-                <small>
+                <small className="flex items-center gap-[5px] text-muted-foreground">
                   {coverage.minimumCourses > 0 &&
                     `${coverage.count}/${coverage.minimumCourses} ${t("courses", "门课程")}`}
                   {coverage.minimumCredits > 0 &&
                     `${coverage.minimumCourses > 0 ? " · " : ""}${coverage.credits}/${coverage.minimumCredits} ${t("credits", "学分")}`}
-                  {coverage.fulfilled && <Check size={13} />}
+                  {coverage.fulfilled && (
+                    <Iconify iconify="lucide:check" size={13} />
+                  )}
                 </small>
               )}
-              <div>
+              <div className="flex flex-wrap gap-[5px]">
                 {g.courseIds.map((id) => {
                   const c = courses.find((c) => c.id === id);
                   if (!c) return null;
                   return g.kind === "alternatives" ? (
-                    <span key={id} className={styles.member}>
+                    <span
+                      key={id}
+                      className="ui-components-planning-course-groups-member inline-flex items-center gap-0.5 rounded-[4px] p-[3px_5px] [background:var(--subtle-surface)]"
+                    >
                       <button
+                        className="inline-flex min-h-8 cursor-pointer items-center justify-center gap-[5px] rounded-[5px] border border-border bg-transparent p-[5px_7px] text-meta text-foreground transition-colors [background:var(--subtle-surface)] [border:0] hover:bg-[var(--subtle-surface)] hover:[background:color-mix(in_srgb,_var(--primary)_12%,_var(--surface))] disabled:cursor-default disabled:opacity-55 [&[aria-pressed=true]]:[background:color-mix(in_srgb,_#29a383_18%,_var(--surface))]"
                         aria-pressed={g.selectedCourseId === id}
                         onClick={() =>
                           update((p) => ({
@@ -188,10 +199,13 @@ export function SemesterGroups({
                           }))
                         }
                       >
-                        {g.selectedCourseId === id && <Check size={12} />}{" "}
+                        {g.selectedCourseId === id && (
+                          <Iconify iconify="lucide:check" size={12} />
+                        )}{" "}
                         {c.subject} {c.number}
                       </button>
                       <button
+                        className="inline-flex min-h-8 cursor-pointer items-center justify-center gap-[5px] rounded-[5px] border border-border bg-transparent p-[5px_7px] text-meta text-foreground transition-colors [background:var(--subtle-surface)] [border:0] hover:bg-[var(--subtle-surface)] hover:[background:color-mix(in_srgb,_var(--primary)_12%,_var(--surface))] disabled:cursor-default disabled:opacity-55"
                         aria-label={`${t("Move out of group", "移出备选组")} ${c.subject} ${c.number}`}
                         onClick={() =>
                           update((p) =>
@@ -199,11 +213,14 @@ export function SemesterGroups({
                           )
                         }
                       >
-                        <X size={12} />
+                        <Iconify iconify="lucide:x" size={12} />
                       </button>
                     </span>
                   ) : (
-                    <span key={id}>
+                    <span
+                      className="rounded-[4px] p-[3px_5px] [background:var(--subtle-surface)]"
+                      key={id}
+                    >
                       {c.subject} {c.number}
                     </span>
                   );
@@ -211,6 +228,7 @@ export function SemesterGroups({
               </div>
               {g.kind === "alternatives" && (
                 <ChoiceSelect
+                  className="inline-flex min-h-7 cursor-pointer items-center gap-[5px] self-start rounded-[5px] p-[5px_7px] text-meta [background:var(--subtle-surface)] [border:1px_solid_var(--line)] hover:[background:color-mix(in_srgb,_var(--primary)_12%,_var(--surface))]"
                   aria-label={t("Add alternative course", "添加备选课程")}
                   value=""
                   onValueChange={(courseId) => {
@@ -239,12 +257,16 @@ export function SemesterGroups({
                 </ChoiceSelect>
               )}
               {g.requirementId && !coverage?.fulfilled && (
-                <button onClick={() => choose(g.requirementId!, term)}>
-                  <Plus size={13} />
+                <button
+                  className="inline-flex min-h-8 cursor-pointer items-center justify-center gap-[5px] self-start rounded-[5px] border border-border bg-transparent p-[5px_7px] text-meta text-foreground transition-colors [background:var(--subtle-surface)] [border:1px_solid_var(--line)] hover:bg-[var(--subtle-surface)] hover:[background:color-mix(in_srgb,_var(--primary)_12%,_var(--surface))] disabled:cursor-default disabled:opacity-55"
+                  onClick={() => choose(g.requirementId!, term)}
+                >
+                  <Iconify iconify="lucide:plus" size={13} />
                   {t("Add another course", "继续选择课程")}
                 </button>
               )}
               <ChoiceSelect
+                className="inline-flex min-h-7 cursor-pointer items-center gap-[5px] self-start rounded-[5px] p-[5px_7px] text-meta [background:var(--subtle-surface)] [border:1px_solid_var(--line)] hover:[background:color-mix(in_srgb,_var(--primary)_12%,_var(--surface))]"
                 aria-label={t("Move group to semester", "移动分组学期")}
                 value={term}
                 onValueChange={(value) =>
@@ -268,14 +290,14 @@ export function SemesterGroups({
           );
         })}
       {term !== "unassigned" && candidates.length > 1 && (
-        <details className={styles.create}>
-          <summary>
-            <Plus size={13} />
+        <details className="mb-2 rounded-[7px] bg-card p-[0_10px] [border:1px_solid_var(--line)]">
+          <summary className="flex min-h-8 cursor-pointer items-center gap-[5px] p-[7px_0] text-meta text-muted-foreground [list-style:none] [&::-webkit-details-marker]:hidden [details[open]>&]:before:content-['−']">
+            <Iconify iconify="lucide:plus" size={13} />
             {t("Alternative course group", "备选课程组")}
           </summary>
-          <div>
+          <div className="m-[8px_0] flex max-h-40 flex-col gap-1.5 overflow-auto text-meta">
             {candidates.map((c) => (
-              <label key={c.id}>
+              <label className="flex items-center gap-1.5" key={c.id}>
                 <input
                   type="checkbox"
                   checked={selected.includes(c.id!)}
@@ -292,6 +314,7 @@ export function SemesterGroups({
             ))}
           </div>
           <button
+            className="inline-flex min-h-8 cursor-pointer items-center justify-center gap-[5px] rounded-[5px] border border-border bg-transparent p-[5px_7px] text-meta text-foreground transition-colors [background:var(--subtle-surface)] [border:1px_solid_var(--line)] hover:bg-[var(--subtle-surface)] hover:[background:color-mix(in_srgb,_var(--primary)_12%,_var(--surface))] disabled:cursor-default disabled:opacity-55"
             disabled={selected.length < 2}
             onClick={() => {
               try {

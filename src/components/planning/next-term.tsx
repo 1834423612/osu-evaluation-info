@@ -1,7 +1,8 @@
 "use client";
+import { cn } from "@/lib/utils";
 import { ChoiceSelect } from "@/components/ui/choice-select";
 import { useEffect, useRef, useState } from "react";
-import { ArrowUpRight, Plus, Sparkles, X } from "lucide-react";
+import { Iconify } from "@/components/ui/icons";
 import { courseEligibility } from "@/lib/planning/eligibility";
 import { courseSearchHref, type Plan } from "@/lib/planning/model";
 import {
@@ -12,7 +13,6 @@ import {
   type PlanningCandidate,
 } from "@/lib/planning/recommendation";
 import { text, type Locale } from "@/lib/i18n";
-import styles from "./next-term.module.css";
 import { usePlanningCatalog } from "./course-catalog";
 import {
   planningPrograms,
@@ -28,7 +28,6 @@ import {
   nextSemester,
   currentSemester,
 } from "@/lib/planning/workspace";
-
 export function NextTerm({
   plan,
   locale,
@@ -76,7 +75,12 @@ export function NextTerm({
     scope: string;
     credits: Record<
       string,
-      { min: number; max: number; title?: string; description?: string }
+      {
+        min: number;
+        max: number;
+        title?: string;
+        description?: string;
+      }
     >;
   }>({ scope: "", credits: {} });
   const [maxCredits, setMaxCredits] = useState(15);
@@ -86,9 +90,12 @@ export function NextTerm({
   const [ratingPriority, setRatingPriority] = useState(true);
   const [preferencesOpen, setPreferencesOpen] = useState(false);
   const [detailsChecked, setDetailsChecked] = useState("");
-  const [subjects, setSubjects] = useState<{ code: string; title: string }[]>(
-    [],
-  );
+  const [subjects, setSubjects] = useState<
+    {
+      code: string;
+      title: string;
+    }[]
+  >([]);
   useEffect(() => {
     const controller = new AbortController();
     fetch(`/api/catalog/subjects?term=${catalog.term}`, {
@@ -158,7 +165,13 @@ export function NextTerm({
   const candidateScope = catalogScope + "|" + categoriesKey;
   const [categoryState, setCategoryState] = useState<{
     scope: string;
-    rules: Record<string, { subject: string; number: string }[]>;
+    rules: Record<
+      string,
+      {
+        subject: string;
+        number: string;
+      }[]
+    >;
   }>({ scope: "", rules: {} });
   useEffect(() => {
     const rows = JSON.parse(categoriesKey) as [string, string][];
@@ -382,24 +395,54 @@ export function NextTerm({
   }, [campus, ratingCodes]);
   return (
     <section
-      className={styles.root}
+      className="min-w-0"
       data-compact={compact}
       data-analytics-area="planning_recommendations"
     >
-      <div className={styles.heading}>
+      <div
+        className={cn(
+          "ui-components-planning-next-term-heading mb-6 flex items-center justify-between gap-6",
+          compact && "mb-3.5",
+        )}
+      >
         <div>
-          <h2>{t("Course recommendations", "课程推荐")}</h2>
-          <p>
+          <h2
+            className={cn(
+              "m-[8px_0] text-section-title tracking-[-0.04em]",
+              compact && "text-section-title",
+            )}
+          >
+            {t("Course recommendations", "课程推荐")}
+          </h2>
+          <p
+            className={cn(
+              "text-control leading-[1.7] text-muted-foreground",
+              compact && "text-meta",
+            )}
+          >
             {t(
               "Combine your remaining requirements, an official example, workload limits and course evaluations.",
               "结合剩余学业要求、官方样表、负担限制和课程评价。",
             )}
           </p>
         </div>
-        <Sparkles size={30} />
+        <Iconify
+          className={cn(
+            "text-accent-foreground max-[600px]:hidden",
+            compact && "hidden",
+          )}
+          iconify="lucide:sparkles"
+          size={30}
+        />
       </div>
-      <div className={styles.controls}>
-        <label>
+      <div
+        className={cn(
+          "ui-components-planning-next-term-controls mt-2 grid grid-cols-[repeat(4,_minmax(0,_1fr))] gap-4.5 rounded-[16px] bg-card p-6 [border:1px_solid_var(--line)] max-[1000px]:grid-cols-[repeat(2,_minmax(0,_1fr))] max-[600px]:grid-cols-[minmax(0,_1fr)] max-[600px]:p-4.5",
+          compact &&
+            "grid-cols-[repeat(2,_minmax(0,_1fr))] gap-3 rounded-[8px] p-3",
+        )}
+      >
+        <label className="grid min-w-0 gap-2 text-meta text-muted-foreground">
           {t("Planning program", "规划专业")}
           <ChoiceSelect
             value={program?.id ?? "manual"}
@@ -428,22 +471,37 @@ export function NextTerm({
             !/^unmatched courses$/i.test(r.title ?? "") &&
             (requirementCodes(r).length || requirementSearch(r.title ?? "")),
         ) && (
-          <p className={styles.notice}>
+          <p
+            className={cn(
+              "ui-components-planning-next-term-notice p-[16px_0] text-control leading-[1.7] text-muted-foreground",
+              compact && "text-meta",
+            )}
+          >
             {t(
               "This report contains the program heading only. Import Planned Standard with all requirements, or expand the program in Planned Expanded before printing.",
               "这份报告只包含专业标题。请补充含全部要求的 Planned Standard，或在 Planned Expanded 中展开此专业后打印。",
             )}
-            <button onClick={onReview}>
+            <button
+              className="mt-2.5 flex min-h-8 cursor-pointer items-center justify-center gap-1.5 rounded-[6px] border border-border bg-transparent px-[9px] py-1.5 text-foreground transition-colors hover:bg-[var(--subtle-surface)] disabled:cursor-default disabled:opacity-55"
+              onClick={onReview}
+            >
               {t("Import program requirements", "导入专业要求")}
             </button>
           </p>
         )}
-      <div className={styles.controls}>
-        <label>
+      <div
+        className={cn(
+          "ui-components-planning-next-term-controls mt-2 grid grid-cols-[repeat(4,_minmax(0,_1fr))] gap-4.5 rounded-[16px] bg-card p-6 [border:1px_solid_var(--line)] max-[1000px]:grid-cols-[repeat(2,_minmax(0,_1fr))] max-[600px]:grid-cols-[minmax(0,_1fr)] max-[600px]:p-4.5",
+          compact &&
+            "grid-cols-[repeat(2,_minmax(0,_1fr))] gap-3 rounded-[8px] p-3",
+        )}
+      >
+        <label className="grid min-w-0 gap-2 text-meta text-muted-foreground">
           {t("Preferred subjects", "偏好科目")}
-          <span className={styles.prefixes}>
+          <span className="flex flex-wrap gap-[5px]">
             {preferredSubjects.map((subject) => (
               <button
+                className="inline-flex min-h-8 cursor-pointer items-center justify-center gap-[5px] rounded-[6px] border border-border bg-transparent p-[4px_7px] text-meta text-foreground transition-colors [background:var(--subtle-surface)] hover:bg-[var(--subtle-surface)] disabled:cursor-default disabled:opacity-55"
                 type="button"
                 key={subject}
                 onClick={() =>
@@ -453,7 +511,7 @@ export function NextTerm({
                 }
               >
                 {subject}
-                <X size={12} />
+                <Iconify iconify="lucide:x" size={12} />
               </button>
             ))}
           </span>
@@ -484,6 +542,7 @@ export function NextTerm({
           role="switch"
           aria-checked={ratingPriority}
           onClick={() => setRatingPriority(!ratingPriority)}
+          className="inline-flex min-h-8 cursor-pointer items-center justify-center gap-1.5 rounded-[6px] border border-border bg-transparent px-[9px] py-1.5 text-foreground transition-colors hover:bg-[var(--subtle-surface)] disabled:cursor-default disabled:opacity-55"
         >
           {ratingPriority ? "✓" : "+"}{" "}
           {t("Prioritize highly rated courses", "优先推荐高评分课程")}
@@ -502,8 +561,9 @@ export function NextTerm({
               )}
         </p>
       )}
-      <section className={styles.preferences}>
+      <section className="m-[12px_0_18px]">
         <button
+          className="flex min-h-8 w-full cursor-pointer items-center justify-between gap-1.5 rounded-[8px] border border-border bg-card p-[10px_12px] text-meta text-foreground transition-colors [border:1px_solid_var(--line)] [list-style:none] after:[content:'+'] hover:bg-[var(--subtle-surface)] disabled:cursor-default disabled:opacity-55 after:[&[aria-expanded=true]]:[content:'−']"
           type="button"
           aria-expanded={preferencesOpen}
           onClick={() => setPreferencesOpen(!preferencesOpen)}
@@ -512,26 +572,35 @@ export function NextTerm({
         </button>
         {preferencesOpen && (
           <>
-            <div className={styles.controls}>
-              <label>
+            <div
+              className={cn(
+                "ui-components-planning-next-term-controls mt-2 grid grid-cols-[repeat(4,_minmax(0,_1fr))] gap-4.5 rounded-[16px] bg-card p-6 [border:1px_solid_var(--line)] max-[1000px]:grid-cols-[repeat(2,_minmax(0,_1fr))] max-[600px]:grid-cols-[minmax(0,_1fr)] max-[600px]:p-4.5",
+                compact &&
+                  "grid-cols-[repeat(2,_minmax(0,_1fr))] gap-3 rounded-[8px] p-3",
+              )}
+            >
+              <label className="grid min-w-0 gap-2 text-meta text-muted-foreground">
                 {t("Current semester", "当前学期")}
                 <input
+                  className="w-full min-w-0 rounded-[6px] bg-card p-[7px_9px] text-meta text-foreground [border:1px_solid_var(--line)]"
                   value={currentTerm}
                   onChange={(e) => setCurrentTerm(e.target.value)}
                   placeholder="Autumn2026"
                 />
               </label>
-              <label>
+              <label className="grid min-w-0 gap-2 text-meta text-muted-foreground">
                 {t("Target semester", "目标学期")}
                 <input
+                  className="w-full min-w-0 rounded-[6px] bg-card p-[7px_9px] text-meta text-foreground [border:1px_solid_var(--line)]"
                   value={targetTerm}
                   onChange={(e) => setTargetTerm(e.target.value)}
                   placeholder="Spring2027"
                 />
               </label>
-              <label>
+              <label className="grid min-w-0 gap-2 text-meta text-muted-foreground">
                 {t("Credit ceiling", "学分上限")}
                 <input
+                  className="w-full min-w-0 rounded-[6px] bg-card p-[7px_9px] text-meta text-foreground [border:1px_solid_var(--line)]"
                   type="number"
                   min="1"
                   max="30"
@@ -539,7 +608,7 @@ export function NextTerm({
                   onChange={(e) => setMaxCredits(Number(e.target.value))}
                 />
               </label>
-              <label>
+              <label className="grid min-w-0 gap-2 text-meta text-muted-foreground">
                 {t("Official sample (optional)", "官方样表（可选）")}
                 <ChoiceSelect
                   value={sampleId}
@@ -555,7 +624,7 @@ export function NextTerm({
                   ))}
                 </ChoiceSelect>
               </label>
-              <label>
+              <label className="grid min-w-0 gap-2 text-meta text-muted-foreground">
                 {t("Sample year", "样表年级")}
                 <ChoiceSelect
                   value={sampleYear}
@@ -568,14 +637,15 @@ export function NextTerm({
                   ))}
                 </ChoiceSelect>
               </label>
-              <label>
+              <label className="grid min-w-0 gap-2 text-meta text-muted-foreground">
                 {t("Limit these prefixes", "限制这些课程前缀")}
-                <span className={styles.prefixes}>
+                <span className="flex flex-wrap gap-[5px]">
                   {prefixes
                     .split(" ")
                     .filter(Boolean)
                     .map((prefix) => (
                       <button
+                        className="inline-flex min-h-8 cursor-pointer items-center justify-center gap-[5px] rounded-[6px] border border-border bg-transparent p-[4px_7px] text-meta text-foreground transition-colors [background:var(--subtle-surface)] hover:bg-[var(--subtle-surface)] disabled:cursor-default disabled:opacity-55"
                         key={prefix}
                         type="button"
                         onClick={() =>
@@ -588,7 +658,7 @@ export function NextTerm({
                         }
                       >
                         {prefix}
-                        <X size={12} />
+                        <Iconify iconify="lucide:x" size={12} />
                       </button>
                     ))}
                 </span>
@@ -619,12 +689,13 @@ export function NextTerm({
                     ))}
                 </ChoiceSelect>
               </label>
-              <label>
+              <label className="grid min-w-0 gap-2 text-meta text-muted-foreground">
                 {t(
                   "Maximum courses with those prefixes",
                   "这些前缀的课程数量上限",
                 )}
                 <input
+                  className="w-full min-w-0 rounded-[6px] bg-card p-[7px_9px] text-meta text-foreground [border:1px_solid_var(--line)]"
                   type="number"
                   min="0"
                   max="8"
@@ -633,14 +704,24 @@ export function NextTerm({
                 />
               </label>
             </div>
-            <div className={styles.notice}>
+            <div
+              className={cn(
+                "ui-components-planning-next-term-notice p-[16px_0] text-control leading-[1.7] text-muted-foreground",
+                compact && "text-meta",
+              )}
+            >
               {t(
                 "Draft suggestions require prerequisite, session, seat and meeting-time checks. Prefix limits reflect your preference; evaluations do not measure difficulty. Unknown credits cannot enter the automatic combination.",
                 "候选组合仍需核对先修、session、余位和上课时间。前缀限制由你设置；课程评价不等于难度。未知学分课程不进入自动组合。",
               )}
             </div>
-            <div className={styles.ratingBar}>
-              <label>
+            <div
+              className={cn(
+                "ui-components-planning-next-term-ratingBar mb-6 flex flex-wrap items-end gap-4",
+                compact && "gap-2.5",
+              )}
+            >
+              <label className="grid min-w-0 gap-2 text-meta text-muted-foreground">
                 {t("Evaluation campus", "评价校区")}
                 <ChoiceSelect
                   value={campus}
@@ -660,12 +741,13 @@ export function NextTerm({
               <button
                 disabled={busy || !result?.candidates.length}
                 onClick={() => void lookupRatings()}
+                className="inline-flex min-h-8 cursor-pointer items-center justify-center gap-1.5 rounded-[6px] border border-border bg-transparent px-[9px] py-1.5 text-foreground transition-colors hover:bg-[var(--subtle-surface)] disabled:cursor-default disabled:opacity-55"
               >
                 {busy
                   ? t("Loading…", "加载中…")
                   : t("Load ratings for top 24", "查询前 24 门的评分")}
               </button>
-              <p>
+              <p className="min-w-45 [flex:1] text-meta leading-[1.6] text-muted-foreground">
                 {t(
                   "Sends only those course codes and campus to this site's evaluation service.",
                   "仅向本站评价服务发送这些课程代码和校区。",
@@ -685,27 +767,37 @@ export function NextTerm({
         </p>
       ) : (
         <>
-          <div className={styles.bundle}>
+          <div
+            className={cn(
+              "ui-components-planning-next-term-bundle mb-6 flex items-center justify-between gap-6 rounded-[16px] bg-accent p-6 [border:1px_solid_var(--accent-border)] max-[600px]:flex-col max-[600px]:items-stretch max-[600px]:p-5",
+              compact && "flex-col items-stretch gap-3 rounded-[8px] p-4",
+            )}
+          >
             <div>
-              <h3>{t("Draft combination", "候选组合")}</h3>
-              <strong>
+              <h3 className="m-[0_0_8px] text-card-title">
+                {t("Draft combination", "候选组合")}
+              </h3>
+              <strong className="text-page-title tracking-[-0.04em]">
                 {result.credits} / {maxCredits} {t("credits", "学分")}
               </strong>
-              <p>
+              <p className="m-[8px_0_0] text-meta leading-[1.8]">
                 {t(
                   `Includes ${result.existingCredits} credits already in this semester.`,
                   `已包含该学期现有 ${result.existingCredits} 学分。`,
                 )}
               </p>
               {result.unresolvedExisting > 0 && (
-                <p role="status">
+                <p
+                  className="m-[8px_0_0] text-meta leading-[1.8]"
+                  role="status"
+                >
                   {t(
                     "Resolve unknown or variable credits already in this semester to calculate a bounded combination.",
                     "请先明确该学期已有的未知或浮动学分，以计算符合上限的组合。",
                   )}
                 </p>
               )}
-              <p>
+              <p className="m-[8px_0_0] text-meta leading-[1.8]">
                 {result.bundle.map((c) => c.key).join(" · ") ||
                   t(
                     "No additional combination fits the current evidence and limits.",
@@ -714,21 +806,33 @@ export function NextTerm({
               </p>
             </div>
             <button
+              className="inline-flex min-h-8 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-[6px] border border-border bg-transparent px-[9px] py-1.5 text-foreground transition-colors hover:bg-[var(--subtle-surface)] disabled:cursor-default disabled:opacity-55"
               disabled={!result.bundle.length}
               onClick={() => apply(result!.bundle, targetTerm)}
             >
-              <Plus size={16} />
+              <Iconify iconify="lucide:plus" size={16} />
               {t("Add combination to board", "将组合加入看板")}
             </button>
           </div>
-          <div className={styles.cards}>
+          <div
+            className={cn(
+              "ui-components-planning-next-term-cards grid grid-cols-[repeat(3,_minmax(0,_1fr))] gap-4.5 max-[1000px]:grid-cols-[repeat(2,_minmax(0,_1fr))] max-[600px]:grid-cols-[minmax(0,_1fr)]",
+              compact && "grid-cols-[minmax(0,_1fr)] gap-2.5",
+            )}
+          >
             {result.candidates.slice(0, visibleCount).map((c) => (
-              <article key={c.key} className={styles.card}>
-                <div className={styles.cardTop}>
-                  <h3>
+              <article
+                key={c.key}
+                className={cn(
+                  "ui-components-planning-next-term-card flex min-w-0 flex-col gap-3 rounded-[14px] bg-card p-5.5 [border:1px_solid_var(--line)]",
+                  compact && "gap-2 rounded-[8px] p-3",
+                )}
+              >
+                <div className="flex justify-between gap-3">
+                  <h3 className="m-0 text-card-title tracking-[-0.02em]">
                     {inspect ? (
                       <button
-                        className={styles.courseLink}
+                        className="inline-flex min-h-8 cursor-pointer items-center justify-center gap-1.5 rounded-[6px] border border-border bg-transparent p-0 text-left text-foreground transition-colors [border:0] hover:bg-[var(--subtle-surface)] disabled:cursor-default disabled:opacity-55 [&:hover]:text-accent-foreground [&:hover]:underline"
                         onClick={() => inspect(c)}
                       >
                         {c.key}
@@ -737,17 +841,22 @@ export function NextTerm({
                       c.key
                     )}
                   </h3>
-                  <span>
+                  <span className="text-meta whitespace-nowrap text-accent-foreground">
                     {Math.round(c.score)} {t("points", "分")}
                   </span>
                 </div>
                 {catalogState.scope === catalogScope &&
                   catalogState.credits[c.key]?.title && (
-                    <p className={styles.courseTitle}>
+                    <p
+                      className={cn(
+                        "ui-components-planning-next-term-courseTitle m-[8px_0] text-control leading-[1.5] text-muted-foreground",
+                        compact && "m-[5px_0] text-meta",
+                      )}
+                    >
                       {catalogState.credits[c.key].title}
                     </p>
                   )}
-                <strong>
+                <strong className="text-meta text-muted-foreground">
                   {c.credits === null
                     ? t(
                         "Credits pending lookup or selection",
@@ -755,7 +864,7 @@ export function NextTerm({
                       )
                     : `${c.credits} ${t("credits", "学分")}`}
                 </strong>
-                <ul>
+                <ul className="m-0 [flex:1] pl-4 text-meta leading-[1.8] text-muted-foreground">
                   {c.ruleIds.length > 0 && (
                     <li>
                       {t(
@@ -812,15 +921,17 @@ export function NextTerm({
                       : t("Evaluation unknown", "评分未知")}
                   </li>
                 </ul>
-                <div className={styles.actions}>
+                <div className="flex flex-wrap items-center gap-3">
                   <button
+                    className="inline-flex min-h-8 cursor-pointer items-center justify-center gap-1.5 rounded-[6px] border border-border bg-transparent px-[9px] py-1.5 text-foreground transition-colors hover:bg-[var(--subtle-surface)] disabled:cursor-default disabled:opacity-55"
                     data-analytics-action="planning_recommendation_apply"
                     onClick={() => apply([c], targetTerm)}
                   >
-                    <Plus size={15} />
+                    <Iconify iconify="lucide:plus" size={15} />
                     {t("Add draft", "加入草稿")}
                   </button>
                   <a
+                    className="inline-flex items-center gap-1 text-meta text-accent-foreground"
                     href={
                       courseSearchHref({
                         subject: c.subject,
@@ -835,7 +946,7 @@ export function NextTerm({
                     rel="noreferrer"
                   >
                     {t("Check course / sessions", "核对课程 / sessions")}
-                    <ArrowUpRight size={13} />
+                    <Iconify iconify="lucide:arrow-up-right" size={13} />
                   </a>
                 </div>
               </article>
@@ -844,19 +955,28 @@ export function NextTerm({
         </>
       )}
       {result && result.candidates.length > visibleCount && (
-        <button onClick={() => setVisibleCount((n) => n + 12)}>
+        <button
+          onClick={() => setVisibleCount((n) => n + 12)}
+          className="inline-flex min-h-8 cursor-pointer items-center justify-center gap-1.5 rounded-[6px] border border-border bg-transparent px-[9px] py-1.5 text-foreground transition-colors hover:bg-[var(--subtle-surface)] disabled:cursor-default disabled:opacity-55"
+        >
           {t("Show more courses", "显示更多课程")}
         </button>
       )}
-      <details className={styles.methods}>
-        <summary>{t("Scoring and evidence", "排序与依据")}</summary>
-        <p>
+      <details className="mt-6 pt-5 [border-top:1px_solid_var(--line)]">
+        <summary className="cursor-pointer text-meta">
+          {t("Scoring and evidence", "排序与依据")}
+        </summary>
+        <p
+          className={`leading-[1.7] text-muted-foreground ${compact ? "text-meta" : "text-control"}`}
+        >
           {t(
             "Reviewed requirement option +45; unreviewed option +15; matching sample semester +25, another sample semester +8; existing planned course +10; preferred subject +25; evaluation 0–40 when prioritized, otherwise 0–15 using (score × responses + 3.6 × 20) / (responses + 20); conflicting observations −20. Missing ratings receive a neutral ranking baseline and remain labelled unknown. Instruments are never pooled. A 128-state beam search proposes a workload-limited combination; it does not guarantee the optimum or degree applicability.",
             "已核对要求可选课 +45；未核对候选 +15；对应样表学期 +25，其他样表学期 +8；已有计划记录 +10；偏好科目 +25；评价优先时计 0–40 分，否则计 0–15 分，按 (评分 × 回答数 + 3.6 × 20) / (回答数 + 20) 收缩后排序；记录冲突 −20。缺失评价使用中性排序基准，仍显示未知。不同评价工具不混合。保留 128 个状态的束搜索提供受负担限制的组合，不保证全局最优或毕业适用性。",
           )}
         </p>
-        <p>
+        <p
+          className={`leading-[1.7] text-muted-foreground ${compact ? "text-meta" : "text-control"}`}
+        >
           {t(
             "Samples are pending human review, may omit GE or electives, and have not been matched to your Applied Version. Choose the relevant document with your advisor.",
             "样表尚待人工核对，可能省略通识或选修，且尚未与你的 Applied Version 匹配。请和顾问选择适用文件。",
@@ -864,6 +984,7 @@ export function NextTerm({
         </p>
         {samples.find((s) => s.id === sampleId) && (
           <a
+            className="mr-4 text-meta text-accent-foreground"
             href={samples.find((s) => s.id === sampleId)!.url}
             target="_blank"
             rel="noreferrer"
@@ -871,7 +992,10 @@ export function NextTerm({
             {t("Open selected official source", "打开所选官方来源")}
           </a>
         )}
-        <button onClick={onReview}>
+        <button
+          onClick={onReview}
+          className="inline-flex min-h-8 cursor-pointer items-center justify-center gap-1.5 rounded-[6px] border border-border bg-transparent px-[9px] py-1.5 text-foreground transition-colors hover:bg-[var(--subtle-surface)] disabled:cursor-default disabled:opacity-55"
+        >
           {t("View imported reports", "查看导入报告")}
         </button>
       </details>

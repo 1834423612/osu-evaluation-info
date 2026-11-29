@@ -1,9 +1,7 @@
 "use client";
-import { Search, ArrowUpRight } from "lucide-react";
+import { Iconify } from "@/components/ui/icons";
 import type { CatalogResponse } from "@/lib/catalog/types";
 import { text, type Locale } from "@/lib/i18n";
-import styles from "./search-context.module.css";
-
 export function SearchContext({
   result,
   locale,
@@ -48,7 +46,7 @@ export function SearchContext({
   ];
   return (
     <section
-      className={styles.context}
+      className="m-[0_0_18px] rounded-[9px] p-[13px_15px] [background:#f5faf7] [border:1px_solid_#cbd9d3] max-[640px]:p-3 [&_>_small]:mt-1 [&_>_small]:block [&_>_small]:text-meta [&_>_small]:leading-[1.7] [&_>_small]:text-muted-foreground [&_p]:m-[7px_0_0] [&_p]:text-meta [&_p]:leading-[1.8] [&_p]:text-secondary-foreground"
       data-search-context
       aria-label={text(
         locale,
@@ -56,8 +54,8 @@ export function SearchContext({
         "搜索说明与建议",
       )}
     >
-      <div className={styles.heading}>
-        <Search size={15} />
+      <div className="flex flex-wrap items-center gap-[7px] text-meta [color:#365e52] [&_>_span]:ml-auto [&_>_span]:rounded-[4px] [&_>_span]:bg-white [&_>_span]:p-[2px_6px] [&_>_span]:text-meta [&_>_span]:font-medium [&_>_span]:whitespace-nowrap [&_>_span]:[border:1px_solid_#d3e1da] [&_>_svg]:shrink-0 [&_strong]:min-w-0 [&_strong]:font-semibold [&_strong]:wrap-anywhere">
+        <Iconify iconify="lucide:search" size={15} />
         <strong>
           {text(
             locale,
@@ -95,7 +93,7 @@ export function SearchContext({
       {onSwitchMode ? (
         <button
           type="button"
-          className={styles.clear}
+          className="mt-2 text-meta text-primary underline [text-underline-offset:3px]"
           onClick={() => onSwitchMode(liveMode ? "index" : "live")}
         >
           {liveMode
@@ -108,7 +106,11 @@ export function SearchContext({
         </button>
       ) : null}
       {info.conflict ? (
-        <button className={styles.clear} type="button" onClick={onClearSubject}>
+        <button
+          className="mt-2 text-meta text-primary underline [text-underline-offset:3px]"
+          type="button"
+          onClick={onClearSubject}
+        >
           {text(locale, "Remove subject filter", "移除学科筛选")}
         </button>
       ) : null}
@@ -126,7 +128,10 @@ export function SearchContext({
           choices[0]?.kind === "course" && result.courses.length > 0;
         const Group = expandable ? "details" : "div";
         return choices.length ? (
-          <Group className={styles.suggestions} key={`${info.query}:${label}`}>
+          <Group
+            className="mt-3 pt-2.5 [border-top:1px_solid_#dbe5df] [&_>_div]:flex [&_>_div]:flex-wrap [&_>_div]:gap-1.5 [&_>_span]:mb-[7px] [&_>_span]:block [&_>_span]:text-meta [&_>_span]:text-muted-foreground [&_>_summary]:mb-[7px] [&_>_summary]:cursor-pointer [&_>_summary]:text-meta [&_>_summary]:[color:#365e52] [&_button]:inline-flex [&_button]:max-w-full [&_button]:items-center [&_button]:gap-1.5 [&_button]:rounded-[5px] [&_button]:bg-white [&_button]:p-[6px_8px] [&_button]:text-left [&_button]:text-meta [&_button]:leading-[1.6] [&_button]:wrap-anywhere [&_button]:[color:#365e52] [&_button]:[border:1px_solid_#cbd9d3] max-[640px]:[&_button]:w-full max-[640px]:[&_button]:justify-between [&_button_>_svg]:shrink-0 [&_button:hover]:[border-color:#7fa793] [&_button:hover]:[background:#ecf5ef]"
+            key={`${info.query}:${label}`}
+          >
             {expandable ? (
               <summary>
                 {label} ({choices.length})
@@ -145,7 +150,7 @@ export function SearchContext({
                   data-search-suggestion={choice.query}
                 >
                   {choice.label}
-                  <ArrowUpRight size={12} />
+                  <Iconify iconify="lucide:arrow-up-right" size={12} />
                 </button>
               ))}
             </div>

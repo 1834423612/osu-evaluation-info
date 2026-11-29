@@ -31,7 +31,7 @@
   --color-warning-soft: #fff8e8;
   --text-page-title: var(--type-page-title);
   --text-page-title--line-height: 1.25;
-  --text-page-title--font-weight: 650;
+  --text-page-title--font-weight: 600;
   --text-section-title: 1.25rem;
   --text-section-title--line-height: 1.4;
   --text-section-title--font-weight: 600;
@@ -44,6 +44,10 @@
   --text-control--line-height: 1.5;
   --text-meta: 0.8125rem;
   --text-meta--line-height: 1.5;
+  --text-chart-code: 0.5rem;
+  --text-chart-code--line-height: 1;
+  --text-chart-code-dense: 0.4375rem;
+  --text-chart-code-dense--line-height: 1;
   --text-metric: 2rem;
   --text-metric--line-height: 1.2;
   --text-metric--font-weight: 650;

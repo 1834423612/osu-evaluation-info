@@ -1,7 +1,6 @@
 import type { MethodologyCopy } from "./types";
-import styles from "./en.module.css";
 export const methodology: MethodologyCopy = {
-  className: styles.article,
+  className: "[--article-line-height:1.75] [--article-title-spacing:-0.015em]",
   title: "Behind the data",
   eyebrow: "WAHO! / DATA NOTES",
   intro:

@@ -169,7 +169,7 @@ export function AdminUsersPage() {
           </aside>
         )}
         {error === "forbidden" || (!access.loading && !access.admin) ? (
-          <section className="mb-4 w-full min-w-0 rounded-[18px] bg-card p-6 [border:1px_solid_var(--line)] [&_h2]:m-[0_0_12px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-section-title [&_h2]:font-semibold [@media_(max-width:_600px)]:p-3.5">
+          <section className="mb-4 w-full min-w-0 rounded-[18px] bg-card p-6 [border:1px_solid_var(--line)] max-[600px]:p-3.5 [&_h2]:m-[0_0_12px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-section-title [&_h2]:font-semibold">
             <h2>
               <LockKeyhole size={18} />
               {t("Administrator access required", "需要管理员权限")}
@@ -198,7 +198,7 @@ export function AdminUsersPage() {
         ) : (
           <>
             <form
-              className="m-[20px_0] flex items-center gap-2 [&_>_:first-child]:min-w-0 [&_>_:first-child]:[flex:1] [@media_(max-width:_600px)]:flex-wrap [@media_(max-width:_600px)]:[&_>_:first-child]:[flex-basis:100%]"
+              className="m-[20px_0] flex items-center gap-2 max-[600px]:flex-wrap [&_>_:first-child]:min-w-0 [&_>_:first-child]:[flex:1] max-[600px]:[&_>_:first-child]:[flex-basis:100%]"
               onSubmit={(event) => {
                 event.preventDefault();
                 setPage(1);
@@ -235,7 +235,7 @@ export function AdminUsersPage() {
                     {data.total} {t("accounts", "个账号")}
                   </p>
                   <div className="overflow-x-auto rounded-[10px] bg-card [border:1px_solid_var(--line)]">
-                    <table className="w-full [border-collapse:collapse] text-left text-control [&_td]:p-3 [&_td]:[vertical-align:top] [&_td]:wrap-anywhere [&_td]:[border-top:1px_solid_var(--line)] [&_td_p]:m-[4px_0_0] [&_td_small]:mt-1 [&_td_small]:block [&_td_small]:text-meta [&_td_small]:text-muted-foreground [&_td_span]:block [&_th]:p-[10px_12px] [&_th]:text-meta [&_th]:whitespace-nowrap [&_th]:text-muted-foreground [&_th]:[background:var(--subtle-surface)] [@media_(max-width:_600px)]:min-w-132.5">
+                    <table className="w-full [border-collapse:collapse] text-left text-control max-[600px]:min-w-132.5 [&_td]:p-3 [&_td]:[vertical-align:top] [&_td]:wrap-anywhere [&_td]:[border-top:1px_solid_var(--line)] [&_td_p]:m-[4px_0_0] [&_td_small]:mt-1 [&_td_small]:block [&_td_small]:text-meta [&_td_small]:text-muted-foreground [&_td_span]:block [&_th]:p-[10px_12px] [&_th]:text-meta [&_th]:whitespace-nowrap [&_th]:text-muted-foreground [&_th]:[background:var(--subtle-surface)]">
                       <thead>
                         <tr>
                           <th>{t("Account", "账号")}</th>
@@ -286,7 +286,7 @@ export function AdminUsersPage() {
                       </p>
                     )}
                   </div>
-                  <div className="m-[12px_0] flex flex-wrap items-center justify-end gap-3 text-meta [@media_(max-width:_600px)]:justify-between [@media_(max-width:_600px)]:gap-2 [@media_(max-width:_600px)]:[&_button]:h-auto [@media_(max-width:_600px)]:[&_button]:min-h-11 [@media_(max-width:_600px)]:[&_button]:min-w-0 [@media_(max-width:_600px)]:[&_button]:[flex:1] [@media_(max-width:_600px)]:[&_button]:whitespace-normal">
+                  <div className="m-[12px_0] flex flex-wrap items-center justify-end gap-3 text-meta max-[600px]:justify-between max-[600px]:gap-2 max-[600px]:[&_button]:h-auto max-[600px]:[&_button]:min-h-11 max-[600px]:[&_button]:min-w-0 max-[600px]:[&_button]:[flex:1] max-[600px]:[&_button]:whitespace-normal">
                     <Button
                       variant="outline"
                       disabled={page === 1}
@@ -316,7 +316,7 @@ export function AdminUsersPage() {
                     {t("Permission audit", "权限审计")}
                   </h2>
                   <div className="overflow-x-auto rounded-[10px] bg-card [border:1px_solid_var(--line)]">
-                    <table className="w-full [border-collapse:collapse] text-left text-control [&_td]:p-3 [&_td]:[vertical-align:top] [&_td]:wrap-anywhere [&_td]:[border-top:1px_solid_var(--line)] [&_td_p]:m-[4px_0_0] [&_td_small]:mt-1 [&_td_small]:block [&_td_small]:text-meta [&_td_small]:text-muted-foreground [&_td_span]:block [&_th]:p-[10px_12px] [&_th]:text-meta [&_th]:whitespace-nowrap [&_th]:text-muted-foreground [&_th]:[background:var(--subtle-surface)] [@media_(max-width:_600px)]:min-w-132.5">
+                    <table className="w-full [border-collapse:collapse] text-left text-control max-[600px]:min-w-132.5 [&_td]:p-3 [&_td]:[vertical-align:top] [&_td]:wrap-anywhere [&_td]:[border-top:1px_solid_var(--line)] [&_td_p]:m-[4px_0_0] [&_td_small]:mt-1 [&_td_small]:block [&_td_small]:text-meta [&_td_small]:text-muted-foreground [&_td_span]:block [&_th]:p-[10px_12px] [&_th]:text-meta [&_th]:whitespace-nowrap [&_th]:text-muted-foreground [&_th]:[background:var(--subtle-surface)]">
                       <thead>
                         <tr>
                           <th>{t("Time & account", "时间与账号")}</th>
@@ -357,7 +357,7 @@ export function AdminUsersPage() {
                       </p>
                     )}
                   </div>
-                  <div className="m-[12px_0] flex flex-wrap items-center justify-end gap-3 text-meta [@media_(max-width:_600px)]:justify-between [@media_(max-width:_600px)]:gap-2 [@media_(max-width:_600px)]:[&_button]:h-auto [@media_(max-width:_600px)]:[&_button]:min-h-11 [@media_(max-width:_600px)]:[&_button]:min-w-0 [@media_(max-width:_600px)]:[&_button]:[flex:1] [@media_(max-width:_600px)]:[&_button]:whitespace-normal">
+                  <div className="m-[12px_0] flex flex-wrap items-center justify-end gap-3 text-meta max-[600px]:justify-between max-[600px]:gap-2 max-[600px]:[&_button]:h-auto max-[600px]:[&_button]:min-h-11 max-[600px]:[&_button]:min-w-0 max-[600px]:[&_button]:[flex:1] max-[600px]:[&_button]:whitespace-normal">
                     <Button
                       variant="outline"
                       disabled={auditPage === 1}

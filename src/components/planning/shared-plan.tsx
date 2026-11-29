@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { Copy, ArrowRight } from "lucide-react";
+import { Iconify } from "@/components/ui/icons";
 import { AppHeader } from "@/components/layout/app-header";
 import { AppFooter } from "@/components/layout/app-footer";
 import { Button } from "@/components/ui/button";
@@ -22,7 +22,6 @@ import {
 } from "@/lib/planning/client-sync";
 import { semesterLabel, planningCampuses } from "@/lib/planning/workspace";
 import { linkCapability, sharingDate } from "@/lib/saved/share-links";
-import styles from "./plan-tools.module.css";
 export function SharedPlan({ id }: { id: string }) {
   const { locale } = usePreferences();
   const t = (en: string, zh: string) => text(locale, en, zh);
@@ -92,8 +91,16 @@ export function SharedPlan({ id }: { id: string }) {
   return (
     <>
       <AppHeader active="planning" />
-      <main className={styles.sharedPage + " rr-block"} data-telemetry-private>
-        <header className={styles.sharedHero}>
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className={
+          "m-auto max-w-360 p-[32px_clamp(16px,_4vw,_48px)_64px] text-foreground" +
+          " rr-block"
+        }
+        data-telemetry-private
+      >
+        <header className="flex flex-wrap items-start justify-between gap-5 pb-6 [&_h1]:m-[8px_0_12px] [&_h1]:text-page-title [&_h1]:tracking-[-0.025em] [&_p]:m-0 [&_p]:max-w-[65ch] [&_p]:text-control [&_p]:leading-[1.6] [&_p]:text-muted-foreground">
           <div>
             <a href="/planning">{t("Semester planner", "学期规划")}</a>
             <h1>
@@ -117,14 +124,15 @@ export function SharedPlan({ id }: { id: string }) {
             </p>
           </div>
           {snapshot ? (
-            <div className={styles.actions}>
+            <div className="flex flex-wrap items-center gap-2">
               {copied ? (
                 <a href={"/planning?plan=" + copied}>
-                  {t("Open my plan", "打开我的方案")} <ArrowRight size={14} />
+                  {t("Open my plan", "打开我的方案")}{" "}
+                  <Iconify iconify="lucide:arrow-right" size={14} />
                 </a>
               ) : account && session?.user.id === account ? (
                 <Button disabled={busy} onClick={() => void copy()}>
-                  <Copy size={15} />
+                  <Iconify iconify="lucide:copy" size={15} />
                   {busy
                     ? t("Saving…", "正在转存…")
                     : t("Save to my account", "一键转存至我的账号")}
@@ -138,7 +146,10 @@ export function SharedPlan({ id }: { id: string }) {
           ) : null}
         </header>
         {notice ? (
-          <p className={styles.result} role="status">
+          <p
+            className="rounded-[8px] p-3 wrap-anywhere [background:var(--subtle-surface)] [&_a]:text-primary [&_a]:[text-underline-offset:3px]"
+            role="status"
+          >
             {notice}
           </p>
         ) : null}
@@ -150,7 +161,7 @@ export function SharedPlan({ id }: { id: string }) {
             )}
           </p>
         ) : snapshot ? (
-          <div className={styles.semesterGrid}>
+          <div className="grid grid-cols-[repeat(auto-fit,_minmax(min(290px,_100%),_1fr))] items-start gap-4.5">
             {snapshot.semesters.map((semester) => {
               const campus =
                 planningCampuses.find(
@@ -164,7 +175,10 @@ export function SharedPlan({ id }: { id: string }) {
                   (c) => c.credits === null,
                 ).length;
               return (
-                <section className={styles.semester} key={semester.term}>
+                <section
+                  className="overflow-hidden rounded-[12px] bg-card [border:1px_solid_var(--line)] [&_>_header]:grid [&_>_header]:gap-2 [&_>_header]:p-4.5 [&_>_header]:[background:var(--subtle-surface)] [&_h2]:m-0 [&_h2]:text-section-title [&_header_p]:m-0 [&_header_p]:text-meta [&_header_p]:text-muted-foreground"
+                  key={semester.term}
+                >
                   <header>
                     <h2>{semesterLabel(semester.term, locale)}</h2>
                     <p>
@@ -175,10 +189,10 @@ export function SharedPlan({ id }: { id: string }) {
                         : ""}
                     </p>
                   </header>
-                  <ul className={styles.courses}>
+                  <ul className="m-0 p-0 [list-style:none] [&_li]:grid [&_li]:gap-[7px] [&_li]:p-[16px_18px] [&_li_+_li]:[border-top:1px_solid_var(--line)] [&_p]:m-0 [&_p]:text-control [&_p]:leading-[1.5] [&_small]:text-meta [&_small]:text-muted-foreground">
                     {semester.courses.map((course, index) => (
                       <li key={course.subject + course.number + index}>
-                        <div className={styles.courseHeading}>
+                        <div className="flex justify-between gap-3 text-control">
                           <strong>
                             {course.subject} {course.number}
                           </strong>
@@ -204,7 +218,7 @@ export function SharedPlan({ id }: { id: string }) {
                     ))}
                     {semester.placeholders?.map((slot, index) => (
                       <li key={"slot-" + index}>
-                        <div className={styles.courseHeading}>
+                        <div className="flex justify-between gap-3 text-control">
                           <strong>{slot.title}</strong>
                           <small>{t("Elective slot", "待定课程")}</small>
                         </div>
@@ -218,7 +232,7 @@ export function SharedPlan({ id }: { id: string }) {
                   </ul>
                   {!semester.courses.length &&
                   !semester.placeholders?.length ? (
-                    <p className={styles.form}>
+                    <p className="grid gap-4.5 p-5 max-[600px]:p-4 [&_:where(input,_button,_a):focus-visible]:[outline:2px_solid_var(--primary)] [&_:where(input,_button,_a):focus-visible]:outline-offset-[3px] [&_:where(input:not([type='checkbox']),_select)]:min-h-10 [&_:where(input:not([type='checkbox']),_select)]:w-full [&_:where(input:not([type='checkbox']),_select)]:min-w-0 [&_:where(input:not([type='checkbox']),_select)]:rounded-[8px] [&_:where(input:not([type='checkbox']),_select)]:bg-card [&_:where(input:not([type='checkbox']),_select)]:p-[10px_12px] [&_:where(input:not([type='checkbox']),_select)]:text-foreground [&_:where(input:not([type='checkbox']),_select)]:[border:1px_solid_var(--line)] [&_label]:grid [&_label]:gap-[7px] [&_label]:text-control [&_p]:m-0 [&_p]:text-control [&_p]:leading-[1.6] [&_p]:text-muted-foreground">
                       {t("No courses planned yet", "尚未安排课程")}
                     </p>
                   ) : null}

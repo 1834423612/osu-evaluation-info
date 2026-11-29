@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { GitCompareArrows, LoaderCircle } from "lucide-react";
+import { Iconify } from "@/components/ui/icons";
 import { WorkspaceDialog } from "@/components/ui/workspace-dialog";
 import { ChoiceSelect } from "@/components/ui/choice-select";
 import { Button } from "@/components/ui/button";
@@ -10,7 +10,6 @@ import type {
   SyllabusDiffBlock,
   SyllabusRevisionChanges,
 } from "@/lib/syllabus/diff";
-import styles from "./revision-history.module.css";
 type Version = {
   id: string;
   modifiedAt: string | null;
@@ -122,7 +121,7 @@ export function SyllabusRevisionHistory({
         }}
         data-analytics-action="syllabus_revision_history"
       >
-        <GitCompareArrows size={14} />
+        <Iconify iconify="lucide:git-compare-arrows" size={14} />
         {t("Revision history", "内容修改历史")}
       </Button>
       <WorkspaceDialog
@@ -138,9 +137,9 @@ export function SyllabusRevisionHistory({
         guard={false}
         detectFormChanges={false}
       >
-        <div className={styles.root}>
+        <div className="grid gap-4">
           {versions.length >= 2 && (
-            <div className={styles.controls}>
+            <div className="grid grid-cols-[repeat(2,_minmax(0,_1fr))] gap-3.5 max-[600px]:grid-cols-[minmax(0,_1fr)] [&_label]:grid [&_label]:min-w-0 [&_label]:gap-1.5 [&_label]:text-meta [&_label]:text-muted-foreground">
               <label>
                 {t("Earlier version", "旧版本")}
                 <ChoiceSelect
@@ -182,8 +181,12 @@ export function SyllabusRevisionHistory({
             </div>
           )}
           {listing || loading ? (
-            <p className={styles.status}>
-              <LoaderCircle size={15} className="spin" />
+            <p className="course-credits preview-summary-label helper-text flex gap-2 text-meta leading-[1.8] text-muted-foreground">
+              <Iconify
+                iconify="lucide:loader-circle"
+                size={15}
+                className="[animation:spin_1s_linear_infinite] [@media_(prefers-reduced-motion:_reduce)]:[animation:none]!"
+              />
               {t("Loading versions…", "正在加载版本…")}
             </p>
           ) : failed ? (
@@ -198,7 +201,7 @@ export function SyllabusRevisionHistory({
               {t("Could not load · Retry", "加载失败 · 重试")}
             </Button>
           ) : versions.length < 2 ? (
-            <p className={styles.status}>
+            <p className="course-credits preview-summary-label helper-text flex gap-2 text-meta leading-[1.8] text-muted-foreground">
               {t(
                 "There are not yet two archived versions to compare. Future content updates will appear here.",
                 "目前尚未归档两个不同版本；后续记录到内容更新后即可在这里对比。",
@@ -206,7 +209,7 @@ export function SyllabusRevisionHistory({
             </p>
           ) : (
             <>
-              <div className={styles.summary}>
+              <div className="flex flex-wrap items-center gap-3 text-meta [&_>_button]:ml-auto [&_>_span]:[color:#29745c] [&_>_span:nth-child(2)]:[color:#b44d5e] [&_p]:m-0">
                 {noTextChange ? (
                   <p>{t("No text changes", "正文无变化")}</p>
                 ) : (
@@ -221,12 +224,12 @@ export function SyllabusRevisionHistory({
                 )}
               </div>
               {categories.length > 0 && (
-                <p className={styles.status}>
+                <p className="course-credits preview-summary-label helper-text flex gap-2 text-meta leading-[1.8] text-muted-foreground">
                   {categories.join(t(" · ", " · "))}
                 </p>
               )}
               <div
-                className={styles.views}
+                className="flex flex-wrap items-center gap-2 [&_>_button:last-child:nth-child(3)]:ml-auto"
                 role="group"
                 aria-label={t("Comparison view", "对比视图")}
               >
@@ -261,12 +264,12 @@ export function SyllabusRevisionHistory({
               </div>
               {mode === "document" ? (
                 <>
-                  <p className={styles.legend}>
+                  <p className="m-0 flex flex-wrap items-center gap-3.5 text-meta [&_del]:[color:color-mix(in_srgb,_#b4233e_85%,_var(--ink))] [&_del]:[background:color-mix(in_srgb,_#dc7186_15%,_var(--surface))] [&_del]:[text-decoration:line-through] [&_ins]:[color:color-mix(in_srgb,_#17643e_85%,_var(--ink))] [&_ins]:underline [&_ins]:[text-underline-offset:3px] [&_ins]:[background:color-mix(in_srgb,_#68b38d_15%,_var(--surface))]">
                     <del>{t("Removed", "删除")}</del>
                     <ins>{t("Added", "新增")}</ins>
                   </p>
                   <div
-                    className={styles.document}
+                    className="max-h-[60dvh] min-w-0 overflow-auto rounded-[10px] p-5 text-control leading-[1.8] wrap-anywhere [border:1px_solid_var(--line)] max-[600px]:p-3.5 [&_>_[data-kind='added']_a::after]:text-control [&_>_[data-kind='added']_a::after]:[content:'_('_attr(href)_')'] [&_>_[data-kind='removed']_a::after]:text-control [&_>_[data-kind='removed']_a::after]:[content:'_('_attr(href)_')'] [&_>_div]:m-[0_auto] [&_>_div]:max-w-[75ch] [&_a]:underline [&_a]:[text-underline-offset:3px] [&_blockquote]:m-[0_0_1em] [&_del]:[color:color-mix(in_srgb,_#b4233e_85%,_var(--ink))] [&_del]:[background:color-mix(in_srgb,_#dc7186_15%,_var(--surface))] [&_del]:[text-decoration:line-through] [&_h1]:m-[1.5em_0_0.6em] [&_h1]:text-page-title [&_h1]:leading-[1.4] [&_h1]:font-semibold [&_h2]:m-[1.5em_0_0.6em] [&_h2]:text-section-title [&_h2]:leading-[1.4] [&_h2]:font-semibold [&_h3]:m-[1.5em_0_0.6em] [&_h3]:text-card-title [&_h3]:leading-[1.4] [&_h3]:font-semibold [&_h4]:m-[1.5em_0_0.6em] [&_h4]:text-card-title [&_h4]:leading-[1.4] [&_h4]:font-semibold [&_h5]:m-[1.5em_0_0.6em] [&_h5]:text-card-title [&_h5]:leading-[1.4] [&_h5]:font-semibold [&_h6]:m-[1.5em_0_0.6em] [&_h6]:text-card-title [&_h6]:leading-[1.4] [&_h6]:font-semibold [&_ins]:[color:color-mix(in_srgb,_#17643e_85%,_var(--ink))] [&_ins]:underline [&_ins]:[text-underline-offset:3px] [&_ins]:[background:color-mix(in_srgb,_#68b38d_15%,_var(--surface))] [&_ol]:m-[0_0_1em] [&_ol]:pl-[1.6em] [&_ol]:[list-style:decimal] [&_p]:m-[0_0_1em] [&_table]:m-[1em_0] [&_table]:w-full [&_table]:[border-collapse:collapse] [&_td]:p-2 [&_td]:text-left [&_td]:[border:1px_solid_var(--line)] [&_th]:p-2 [&_th]:text-left [&_th]:[border:1px_solid_var(--line)] [&_ul]:m-[0_0_1em] [&_ul]:pl-[1.6em] [&_ul]:[list-style:disc] [&:focus-visible]:[outline:2px_solid_var(--ink)] [&:focus-visible]:outline-offset-[3px]"
                     role="region"
                     aria-label={t("Document changes", "文档修改对比")}
                     tabIndex={0}
@@ -289,7 +292,7 @@ export function SyllabusRevisionHistory({
                   </div>
                 </>
               ) : !added && !removed ? (
-                <p className={styles.status}>
+                <p className="course-credits preview-summary-label helper-text flex gap-2 text-meta leading-[1.8] text-muted-foreground">
                   {t(
                     "The archived text is unchanged. Source updates can change formatting or source details.",
                     "归档正文一致；来源更新可能只涉及排版或来源信息。",
@@ -297,7 +300,7 @@ export function SyllabusRevisionHistory({
                 </p>
               ) : (
                 <div
-                  className={styles.diff}
+                  className="max-h-[60dvh] overflow-auto rounded-[10px] text-meta leading-[1.7] [border:1px_solid_var(--line)] [&:focus-visible]:[outline:2px_solid_var(--ink)] [&:focus-visible]:outline-offset-[3px]"
                   role="region"
                   aria-label={t("Line-by-line changes", "逐行修改对比")}
                   tabIndex={0}
@@ -311,13 +314,16 @@ export function SyllabusRevisionHistory({
                         .some((row) => row.kind !== "same")
                     )
                       return index === 0 || lines[index - 1].kind !== "same" ? (
-                        <div key={index} className={styles.omitted}>
+                        <div
+                          key={index}
+                          className="p-[4px_16px] text-muted-foreground [background:var(--subtle-surface)]"
+                        >
                           ···
                         </div>
                       ) : null;
                     return (
                       <div
-                        className={styles.line}
+                        className="grid grid-cols-[30px_30px_20px_minmax(0,_1fr)] gap-1.5 p-[4px_10px_4px_0] [border-bottom:1px_solid_color-mix(in_srgb,_var(--line)_35%,_transparent)] max-[600px]:grid-cols-[22px_22px_12px_minmax(0,_1fr)] max-[600px]:gap-[3px] [&_>_span]:text-center [&_>_span]:font-semibold [&_p]:m-0 [&_p]:wrap-anywhere [&_p]:whitespace-pre-wrap [&_small]:pt-[3px] [&_small]:text-right [&_small]:text-meta [&_small]:text-muted-foreground [&_small]:tabular-nums [&[data-kind='added']]:[background:color-mix(in_srgb,_#68b38d_12%,_var(--surface))] [&[data-kind='added']]:[border-left:3px_solid_#47996f] [&[data-kind='removed']]:[background:color-mix(in_srgb,_#dc7186_11%,_var(--surface))] [&[data-kind='removed']]:[border-left:3px_solid_#c85b72]"
                         data-kind={line.kind}
                         key={index}
                       >

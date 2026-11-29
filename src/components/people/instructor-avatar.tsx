@@ -1,10 +1,7 @@
 "use client";
-
 import { useEffect, useState } from "react";
 import { nameDotNumberFromEmail } from "@/lib/evaluations/scoring";
 import { instructorPhotos } from "@/lib/people/photo-client";
-import styles from "./instructor-avatar.module.css";
-
 export function InstructorAvatar({
   name,
   email,
@@ -16,9 +13,10 @@ export function InstructorAvatar({
 }) {
   const identity = nameDotNumberFromEmail(email);
   const [failedIdentity, setFailedIdentity] = useState<string | null>(null);
-  const [photo, setPhoto] = useState<{ identity: string; url: string } | null>(
-    null,
-  );
+  const [photo, setPhoto] = useState<{
+    identity: string;
+    url: string;
+  } | null>(null);
   useEffect(() => {
     if (!identity) return;
     let alive = true;
@@ -47,10 +45,9 @@ export function InstructorAvatar({
       .map((part) => Array.from(part)[0])
       .join("")
       .toUpperCase() || "?";
-
   return (
     <span
-      className={styles.avatar}
+      className="filter-match-count relative inline-flex [flex:0_0_auto] items-center justify-center overflow-hidden rounded-full [vertical-align:middle] text-meta leading-[1] font-semibold tracking-[0.02em] text-muted-foreground [background:var(--muted-surface)] [border:1px_solid_var(--line)]"
       style={{
         width: size,
         height: size,
@@ -67,7 +64,7 @@ export function InstructorAvatar({
         // OPIC does not expose CORS. Native images load directly without a fetch or optimizer proxy.
         // eslint-disable-next-line @next/next/no-img-element
         <img
-          className={styles.photo}
+          className="absolute [inset:0] h-full w-full object-cover"
           src={photo.url}
           width={size}
           height={size}

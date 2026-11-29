@@ -4,13 +4,7 @@ import { useRef, useState } from "react";
 import { useSyllabusScroll } from "@/hooks/use-syllabus-scroll";
 import { EmptyResult } from "@/components/brand/empty-result";
 import Link from "next/link";
-import {
-  ArrowUpRight,
-  BookOpen,
-  FileText,
-  RefreshCw,
-  Trash2,
-} from "lucide-react";
+import { Iconify } from "@/components/ui/icons";
 import {
   Sheet,
   SheetContent,
@@ -25,8 +19,6 @@ import { checkSavedSyllabi } from "@/lib/syllabus/update-check";
 import { syllabusHasUpdate, type SavedSyllabus } from "@/lib/syllabus/saved";
 import { formatSyllabusTime } from "@/lib/syllabus/time";
 import { text, type Locale } from "@/lib/i18n";
-import styles from "./saved-syllabi.module.css";
-
 function destination(item: SavedSyllabus, section = false) {
   return {
     pathname: "/",
@@ -48,11 +40,11 @@ function RelatedLinks({
   locale: Locale;
 }) {
   return (
-    <div className={styles.links}>
+    <div className="flex flex-wrap items-center gap-[8px_16px] [&_a]:inline-flex [&_a]:min-h-7.5 [&_a]:items-center [&_a]:gap-1 [&_a]:text-meta [&_a]:text-primary">
       <Link href={destination(item)}>
-        <BookOpen size={12} />
+        <Iconify iconify="lucide:book-open" size={12} />
         {text(locale, "Course details", "课程详情")}
-        <ArrowUpRight size={11} />
+        <Iconify iconify="lucide:arrow-up-right" size={11} />
       </Link>
       <Link href={destination(item, true)}>
         {text(
@@ -60,7 +52,7 @@ function RelatedLinks({
           `Section #${item.section.classNumber}`,
           `班次 #${item.section.classNumber}`,
         )}
-        <ArrowUpRight size={11} />
+        <Iconify iconify="lucide:arrow-up-right" size={11} />
       </Link>
     </div>
   );
@@ -85,7 +77,7 @@ export function SavedSyllabi({ locale }: { locale: Locale }) {
     );
   return (
     <>
-      <div className={styles.toolbar}>
+      <div className="filter-match-count mb-3 flex flex-wrap items-center justify-between gap-2 text-meta leading-[1.7] text-muted-foreground [&_button]:inline-flex [&_button]:min-h-8 [&_button]:cursor-pointer [&_button]:items-center [&_button]:gap-[5px] [&_button]:rounded-[6px] [&_button]:p-[4px_9px] [&_button]:text-foreground [&_button]:[border:1px_solid_var(--line)] [&_button:disabled]:cursor-default [&_button:disabled]:opacity-[0.5] [&_button:focus-visible]:[outline:2px_solid_var(--ring)] [&_button:focus-visible]:outline-offset-[2px]">
         <span>
           {text(
             locale,
@@ -122,7 +114,15 @@ export function SavedSyllabi({ locale }: { locale: Locale }) {
             }
           }}
         >
-          <RefreshCw size={12} className={checking ? "spin" : undefined} />
+          <Iconify
+            iconify="lucide:refresh-cw"
+            size={12}
+            className={
+              checking
+                ? "[animation:spin_1s_linear_infinite] [@media_(prefers-reduced-motion:_reduce)]:[animation:none]!"
+                : undefined
+            }
+          />
           {text(
             locale,
             checking ? "Checking…" : "Check updates",
@@ -131,12 +131,15 @@ export function SavedSyllabi({ locale }: { locale: Locale }) {
         </button>
       </div>
       {status ? (
-        <p className={styles.status} role="status">
+        <p
+          className="filter-match-count m-[7px_0] text-meta leading-[1.6] text-muted-foreground"
+          role="status"
+        >
           {status}
         </p>
       ) : null}
       {unread ? (
-        <p className={styles.unread} role="status">
+        <p className="mb-2.5 text-meta text-primary" role="status">
           {text(
             locale,
             `${unread} saved syllabi have source updates`,
@@ -144,7 +147,7 @@ export function SavedSyllabi({ locale }: { locale: Locale }) {
           )}
         </p>
       ) : null}
-      <div className={styles.list}>
+      <div className="grid grid-cols-[repeat(2,_minmax(0,_1fr))] gap-2.5 max-[700px]:grid-cols-[minmax(0,_1fr)]">
         {items.map((item) => (
           <SavedCardFrame
             key={item.id}
@@ -152,18 +155,21 @@ export function SavedSyllabi({ locale }: { locale: Locale }) {
             title={item.entry.subject + " " + item.entry.catalogNumber}
             locale={locale}
           >
-            <article className={styles.card} data-saved-syllabus={item.id}>
-              <div className={styles.heading}>
+            <article
+              className="min-w-0 rounded-[8px] bg-card p-[12px_14px] [border:1px_solid_var(--line)]"
+              data-saved-syllabus={item.id}
+            >
+              <div className="flex items-start gap-2">
                 <button
                   type="button"
-                  className={styles.open}
+                  className="flex min-w-0 [flex:1] cursor-pointer items-center gap-2 text-left [&_>_span]:grid [&_>_span]:min-w-0 [&_>_span]:gap-[3px] [&_>_span]:text-meta [&_>_span]:leading-[1.6] [&_>_span]:wrap-anywhere [&_>_span]:text-secondary-foreground [&_>_svg]:shrink-0 [&_>_svg]:text-muted-foreground [&_strong]:text-control [&_strong]:text-foreground [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px] [&:hover_strong]:text-primary"
                   data-open-syllabus={item.id}
                   onClick={(event) => {
                     opener.current = event.currentTarget;
                     setSelected(item.id);
                   }}
                 >
-                  <FileText size={17} />
+                  <Iconify iconify="lucide:file-text" size={17} />
                   <span>
                     <strong>
                       {item.entry.subject} {item.entry.catalogNumber}
@@ -171,14 +177,14 @@ export function SavedSyllabi({ locale }: { locale: Locale }) {
                     <span>{item.entry.subtitle || item.course.title}</span>
                   </span>
                   {syllabusHasUpdate(item) ? (
-                    <b className={styles.updated}>
+                    <b className="shrink-0 rounded-[4px] bg-accent p-[2px_6px] text-meta text-primary [&::before]:mr-1 [&::before]:[display:inline-block] [&::before]:h-[5px] [&::before]:w-[5px] [&::before]:rounded-full [&::before]:bg-current [&::before]:[content:'']">
                       {text(locale, "Source updated", "来源版本更新")}
                     </b>
                   ) : null}
                 </button>
                 <button
                   type="button"
-                  className={styles.remove}
+                  className="grid h-7.5 w-7.5 [flex:0_0_30px] cursor-pointer [place-items:center] rounded-[5px] text-muted-foreground [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px] [&:hover]:bg-secondary [&:hover]:text-primary"
                   aria-label={text(
                     locale,
                     `Unsave syllabus #${item.section.classNumber}`,
@@ -186,10 +192,10 @@ export function SavedSyllabi({ locale }: { locale: Locale }) {
                   )}
                   onClick={() => toggle(item.course, item.section, item.entry)}
                 >
-                  <Trash2 size={14} />
+                  <Iconify iconify="lucide:trash2" size={14} />
                 </button>
               </div>
-              <p className={styles.meta}>
+              <p className="filter-match-count m-[7px_0] text-meta leading-[1.6] text-muted-foreground">
                 {item.entry.termName} · {item.course.campus} ·{" "}
                 {item.section.component} {item.section.section} · #
                 {item.section.classNumber}
@@ -199,7 +205,7 @@ export function SavedSyllabi({ locale }: { locale: Locale }) {
                 course={item.course}
                 locale={locale}
               />
-              <p className={styles.meta}>
+              <p className="filter-match-count m-[7px_0] text-meta leading-[1.6] text-muted-foreground">
                 {text(locale, "Official update", "官方更新")}{" "}
                 {formatSyllabusTime(item.latest?.modifiedAt, locale) ??
                   text(locale, "Not provided", "未提供")}
@@ -225,7 +231,7 @@ export function SavedSyllabi({ locale }: { locale: Locale }) {
         }}
       >
         <SheetContent
-          className={styles.readerSheet}
+          className="h-[100dvh] w-[min(1120px,_96vw)] max-w-none gap-0 max-[700px]:w-[100vw]"
           onCloseAutoFocus={(event) => {
             event.preventDefault();
             opener.current?.focus();
@@ -238,7 +244,7 @@ export function SavedSyllabi({ locale }: { locale: Locale }) {
               event.preventDefault();
           }}
         >
-          <SheetHeader className={styles.readerHeader}>
+          <SheetHeader className="shrink-0 p-[22px_52px_12px_24px] [border-bottom:1px_solid_var(--line)] max-[700px]:pl-4">
             <SheetTitle>
               {chosen
                 ? `${chosen.entry.subject} ${chosen.entry.catalogNumber} · #${chosen.section.classNumber}`
@@ -251,7 +257,7 @@ export function SavedSyllabi({ locale }: { locale: Locale }) {
           </SheetHeader>
           <div
             ref={scrollRef}
-            className={styles.readerBody}
+            className="min-h-0 [flex:1] overflow-y-auto [overscroll-behavior-y:contain] p-[16px_24px_32px] max-[700px]:p-[12px_12px_24px]"
             data-syllabus-reader
           >
             {chosen ? (

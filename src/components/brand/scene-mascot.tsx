@@ -1,21 +1,17 @@
 "use client";
-
 import { useCallback, useState, useSyncExternalStore } from "react";
 import { browserStorage } from "@/lib/preferences/browser-storage";
 import { usePathname } from "next/navigation";
 import type { MascotExpression } from "@/lib/brand";
 import { cn } from "@/lib/utils";
 import { BrandMascot } from "./brand-mascot";
-
 const pools = {
   "not-found": ["salute", "belly-laugh", "pointing-laugh", "tired-typing"],
   error: ["thinking", "tired-typing", "salute"],
   "no-results": ["thinking", "salute", "belly-laugh", "pointing-laugh"],
   "rmp-empty": ["thinking", "salute", "belly-laugh"],
 } as const satisfies Record<string, readonly MascotExpression[]>;
-
 type MascotScene = keyof typeof pools;
-
 function chooseExpression(scene: MascotScene): MascotExpression {
   const key = `course-atlas:mascot:${scene}:v2`;
   const pool: readonly MascotExpression[] = pools[scene];
@@ -30,7 +26,7 @@ function chooseExpression(scene: MascotScene): MascotExpression {
   const choices = pool.filter((expression) => expression !== previous);
   let random = Math.random();
   try {
-    random = crypto.getRandomValues(new Uint32Array(1))[0] / 0x1_0000_0000;
+    random = crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296;
   } catch {
     // Math.random remains available when Web Crypto is restricted.
   }
@@ -42,7 +38,6 @@ function chooseExpression(scene: MascotScene): MascotExpression {
   }
   return selected;
 }
-
 function createSceneStore() {
   let current: MascotExpression | null = null;
   let signature = "";
@@ -60,7 +55,6 @@ function createSceneStore() {
     },
   };
 }
-
 export function SceneMascot({
   scene,
   size = 152,
@@ -81,17 +75,15 @@ export function SceneMascot({
     store.getSnapshot,
     store.getServerSnapshot,
   );
-
   if (!expression) {
     return (
       <span
-        className={cn("brand-mascot", className)}
+        className={cn("block shrink-0 object-contain", className)}
         style={{ width: size, height: size }}
         aria-hidden="true"
       />
     );
   }
-
   return (
     <BrandMascot
       expression={expression}

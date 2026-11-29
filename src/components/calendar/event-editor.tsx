@@ -1,13 +1,12 @@
 "use client";
 import { useState } from "react";
-import { Clock3, MapPin, Save, Trash2, Copy } from "lucide-react";
+import { Iconify } from "@/components/ui/icons";
 import { ChoiceSelect } from "@/components/ui/choice-select";
 import { useDraftGuard } from "@/components/forms/draft-guard";
 import { calendarEventSchema, type CalendarEvent } from "@/lib/calendar/model";
 import { newYorkTime } from "@/lib/calendar/schedules";
 import type { Locale } from "@/lib/i18n";
 import { DateField } from "./date-field";
-import styles from "./calendar-forms.module.css";
 import { ReminderSettings } from "./reminder-settings";
 const day = (value: string) =>
   value.length === 10
@@ -88,7 +87,7 @@ export function CalendarEventEditor({
   };
   return (
     <form
-      className={styles.form}
+      className="grid min-w-0 gap-3.5 text-meta max-[420px]:gap-3 [&_:is(input,_textarea)]:box-border [&_:is(input,_textarea)]:w-full [&_:is(input,_textarea)]:min-w-0 [&_:is(input,_textarea)]:rounded-[8px] [&_:is(input,_textarea)]:bg-card [&_:is(input,_textarea)]:p-[9px_11px] [&_:is(input,_textarea)]:text-foreground [&_:is(input,_textarea)]:[border:1px_solid_var(--line)] [&_:is(input,_textarea):focus-visible]:[outline:2px_solid_color-mix(in_srgb,_var(--primary)_65%,_transparent)] [&_:is(input,_textarea):focus-visible]:outline-offset-[2px] [&_label]:grid [&_label]:min-w-0 [&_label]:gap-1.5 [&_label_>_span]:inline-flex [&_label_>_span]:items-center [&_label_>_span]:gap-[5px] [&_textarea]:min-h-21 [&_textarea]:[resize:vertical]"
       onSubmit={async (e) => {
         e.preventDefault();
         setMessage("");
@@ -128,7 +127,7 @@ export function CalendarEventEditor({
       }}
     >
       {readOnly && (
-        <p className={styles.notice}>
+        <p className="rounded-[8px] p-[10px_12px] text-meta [background:color-mix(in_srgb,_#d9ba6b_12%,_var(--surface))] [border:1px_solid_#dacba3]">
           {t(
             "Subscribed events follow their source. Create an editable copy to make changes.",
             "订阅事件随来源更新。创建可编辑副本后可自行修改。",
@@ -145,7 +144,7 @@ export function CalendarEventEditor({
           onChange={(e) => update({ title: e.target.value })}
         />
       </label>
-      <div className={styles.dates}>
+      <div className="grid grid-cols-[repeat(2,_minmax(0,_1fr))] gap-3 max-[420px]:gap-2">
         <label>
           {t("Start date", "开始日期")}
           <DateField
@@ -179,7 +178,7 @@ export function CalendarEventEditor({
         role="switch"
         aria-checked={draft.allDay}
         disabled={readOnly}
-        className={styles.toggle}
+        className="ui-components-calendar-calendar-forms-toggle inline-flex min-h-10 w-[fit-content] cursor-pointer items-center justify-center gap-1.5 rounded-[8px] border border-border bg-card px-[11px] py-2 text-control text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-55 [&[aria-checked='true']]:[border-color:color-mix(in_srgb,_var(--primary)_30%,_var(--line))] [&[aria-checked='true']]:[background:color-mix(in_srgb,_var(--primary)_6%,_var(--surface))]"
         onClick={() =>
           update({
             allDay: !draft.allDay,
@@ -191,15 +190,15 @@ export function CalendarEventEditor({
         {t("All day", "全天")}
       </button>
       {draft.allDay ? (
-        <p className={styles.hint}>
+        <p className="course-credits preview-summary-label helper-text m-0 text-meta text-muted-foreground">
           {t("The end date is not included.", "全天日程不包含结束日期当天。")}
         </p>
       ) : (
-        <div className={styles.dates}>
+        <div className="grid grid-cols-[repeat(2,_minmax(0,_1fr))] gap-3 max-[420px]:gap-2">
           {(["from", "to"] as const).map((field) => (
             <label key={field}>
               <span>
-                <Clock3 size={12} />
+                <Iconify iconify="lucide:clock3" size={12} />
                 {field === "from"
                   ? t("Start time", "开始时间")
                   : t("End time", "结束时间")}
@@ -246,7 +245,7 @@ export function CalendarEventEditor({
       />
       <label>
         <span>
-          <MapPin size={12} />
+          <Iconify iconify="lucide:map-pin" size={12} />
           {t("Location or online meeting", "地点或线上会议")}
         </span>
         <input
@@ -266,24 +265,31 @@ export function CalendarEventEditor({
         />
       </label>
       {event.session && (
-        <p className={styles.hint}>
+        <p className="course-credits preview-summary-label helper-text m-0 text-meta text-muted-foreground">
           {event.session} · {t("Eastern time", "美国东部时间")}
         </p>
       )}
       {message && (
-        <p role="alert" className={styles.notice}>
+        <p
+          role="alert"
+          className="rounded-[8px] p-[10px_12px] text-meta [background:color-mix(in_srgb,_#d9ba6b_12%,_var(--surface))] [border:1px_solid_#dacba3]"
+        >
           {message}
         </p>
       )}
-      <div className={styles.actions}>
+      <div className="ui-components-calendar-calendar-forms-actions mt-1 flex flex-wrap gap-2">
         {!readOnly && (
-          <button disabled={busy}>
-            <Save size={14} />
+          <button
+            className="inline-flex min-h-10 cursor-pointer items-center justify-center gap-1.5 rounded-[8px] border border-primary bg-primary px-[11px] py-2 text-control text-primary-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-55"
+            disabled={busy}
+          >
+            <Iconify iconify="lucide:save" size={14} />
             {t("Save event", "保存日程")}
           </button>
         )}
         {!readOnly && onRemove && (
           <button
+            className="inline-flex min-h-10 cursor-pointer items-center justify-center gap-1.5 rounded-[8px] border border-border bg-card px-[11px] py-2 text-control text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-55"
             type="button"
             disabled={busy}
             onClick={async () => {
@@ -296,12 +302,13 @@ export function CalendarEventEditor({
               }
             }}
           >
-            <Trash2 size={14} />
+            <Iconify iconify="lucide:trash2" size={14} />
             {t("Remove", "移除")}
           </button>
         )}
         {readOnly && onCopy && (
           <button
+            className="inline-flex min-h-10 cursor-pointer items-center justify-center gap-1.5 rounded-[8px] border border-primary bg-primary px-[11px] py-2 text-control text-primary-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-55"
             type="button"
             disabled={busy}
             onClick={async () => {
@@ -314,7 +321,7 @@ export function CalendarEventEditor({
               }
             }}
           >
-            <Copy size={14} />
+            <Iconify iconify="lucide:copy" size={14} />
             {t("Create an editable calendar copy", "创建可编辑的日历副本")}
           </button>
         )}

@@ -2,14 +2,13 @@
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { Popover } from "radix-ui";
-import { Share2, Copy, Check, LoaderCircle } from "lucide-react";
+import { Iconify } from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
 import type { CatalogCourse } from "@/lib/catalog/types";
 import { courseSnapshotSchema } from "@/lib/saved/exchange";
 import { pageShareHref, courseShareHref } from "@/lib/saved/page-link";
 import { copyLink, ensureActorSession } from "@/lib/saved/share-links";
 import { text, type Locale } from "@/lib/i18n";
-import styles from "./page-share.module.css";
 import { notify } from "@/lib/notify";
 export function PageShare({
   locale,
@@ -121,13 +120,13 @@ export function PageShare({
           )}
           data-analytics-action="share_link_create"
         >
-          <Share2 size={14} />
+          <Iconify iconify="lucide:share2" size={14} />
           {compact ? null : text(locale, "Share", "分享")}
         </Button>
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Content
-          className={styles.popover}
+          className="pointer-events-auto z-[9100] w-[min(330px,_calc(100vw_-_24px))] [animation:ui-components-sharing-page-share-share-enter_160ms_ease-out] rounded-[14px] bg-card p-4 text-foreground [box-shadow:0_12px_45px_#21121d1c] [border:1px_solid_var(--line)] [&_p]:m-[6px_0_12px] [&_p]:text-meta [&_p]:leading-[1.7] [&_p]:wrap-anywhere [&_p]:text-muted-foreground [&_small]:mt-[9px] [&_small]:block [&_small]:text-meta [&_small]:text-muted-foreground [&_strong]:text-control [&_strong]:font-semibold [@media_(prefers-reduced-motion:_reduce)]:[animation:none]"
           data-page-share
           sideOffset={8}
           collisionPadding={12}
@@ -135,7 +134,7 @@ export function PageShare({
         >
           <strong>{text(locale, "Share link", "分享链接")}</strong>
           <p>{title ?? text(locale, "Current page", "当前页面")}</p>
-          <div className={styles.copyRow}>
+          <div className="flex items-center gap-[7px] [&_input]:h-8.5 [&_input]:min-w-0 [&_input]:[flex:1] [&_input]:rounded-[7px] [&_input]:p-[6px_9px] [&_input]:text-meta [&_input]:text-muted-foreground [&_input]:[background:var(--subtle-surface)] [&_input]:[border:1px_solid_var(--line)]">
             <input
               readOnly
               value={url}
@@ -169,16 +168,20 @@ export function PageShare({
               }}
             >
               {busy ? (
-                <LoaderCircle size={15} className="spin" />
+                <Iconify
+                  iconify="lucide:loader-circle"
+                  size={15}
+                  className="[animation:spin_1s_linear_infinite] [@media_(prefers-reduced-motion:_reduce)]:[animation:none]!"
+                />
               ) : copied ? (
-                <Check size={15} />
+                <Iconify iconify="lucide:check" size={15} />
               ) : (
-                <Copy size={15} />
+                <Iconify iconify="lucide:copy" size={15} />
               )}
             </Button>
           </div>
           {notice ? <small role="status">{notice}</small> : null}
-          <Popover.Arrow className={styles.arrow} />
+          <Popover.Arrow className="[fill:var(--surface)]" />
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>

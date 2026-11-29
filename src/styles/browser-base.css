@@ -106,35 +106,6 @@
     outline: none;
   }
 
-  [data-slot="drawer-handle"][data-vaul-handle] {
-    position: relative;
-    display: grid;
-    width: 100%;
-    min-height: 44px;
-    flex: 0 0 44px;
-    place-items: center;
-    padding: 0;
-    border: 0;
-    background: transparent;
-    cursor: grab;
-    touch-action: none;
-    user-select: none;
-    -webkit-user-select: none;
-  }
-
-  [data-slot="drawer-handle"][data-vaul-handle]:active {
-    cursor: grabbing;
-  }
-
-  [data-slot="drawer-handle"][data-vaul-handle] [data-slot="drawer-grip"] {
-    display: block;
-    width: 42px;
-    height: 4px;
-    border-radius: 999px;
-    background: var(--scroll-thumb);
-    pointer-events: none;
-  }
-
   [data-slot="drawer-handle"][data-vaul-handle] > [data-vaul-handle-hitarea] {
     position: absolute;
     inset: 0;

@@ -105,16 +105,14 @@ function ScopedPlanningSearch({
     }
   }
   return (
-    <div
-      className="[&_>_p[role='status']]:text-meta [&_>_p[role='status']]:text-muted-foreground [&_>_p[role='status']:empty]:hidden [&_form]:mb-3.5 [&_form]:flex [&_form]:items-center [&_form]:gap-1 [&_form]:rounded-[0] [&_form]:bg-card [&_form]:p-[3px_4px_3px_12px] [&_form]:[border-bottom:1px_solid_var(--line)] [&_form]:[border:0] [&_form_button]:shrink-0 [&_form_button]:[background:var(--subtle-surface)] [&_form_input]:w-full [&_form_input]:min-w-0 [&_form_input]:bg-transparent [&_form_input]:p-[6px_0] [&_form_input]:text-control [&_form_input]:text-foreground [&_form_input]:[outline:0] [&_form_input]:[border:0] [&_form:focus-within]:border-primary [&_form:focus-within]:[box-shadow:0_1px_0_var(--primary)]"
-      data-analytics-area="planning_search"
-    >
+    <div className="" data-analytics-area="planning_search">
       {scoped && (
         <nav
           aria-label={t("Search path", "搜索路径")}
-          className="mb-2.5 flex min-w-0 items-baseline gap-2 text-meta [&_[aria-current]]:overflow-hidden [&_[aria-current]]:text-ellipsis [&_[aria-current]]:whitespace-nowrap [&_button]:cursor-pointer [&_button]:bg-transparent [&_button]:p-[4px_0] [&_button]:whitespace-nowrap [&_button]:text-primary [&_button]:[border:0]"
+          className="mb-2.5 flex min-w-0 items-baseline gap-2 text-meta"
         >
           <button
+            className="inline-flex min-h-8 cursor-pointer items-center justify-center gap-1.5 rounded-[6px] border border-border bg-transparent p-[4px_0] whitespace-nowrap text-primary transition-colors [border:0] hover:bg-[var(--subtle-surface)] disabled:cursor-default disabled:opacity-55"
             type="button"
             onClick={() => {
               request.current?.abort();
@@ -128,7 +126,10 @@ function ScopedPlanningSearch({
             {t("All courses", "全部课程搜索")}
           </button>
           <span aria-hidden="true">/</span>
-          <span aria-current="page">
+          <span
+            className="[&[aria-current]]:overflow-hidden [&[aria-current]]:text-ellipsis [&[aria-current]]:whitespace-nowrap"
+            aria-current="page"
+          >
             {requirementLabel || category || initialQuery}
           </span>
         </nav>
@@ -144,6 +145,7 @@ function ScopedPlanningSearch({
         </p>
       )}
       <form
+        className="mb-3.5 flex items-center gap-1 rounded-[0] bg-card p-[3px_4px_3px_12px] [border-bottom:1px_solid_var(--line)] [border:0] focus-within:border-primary focus-within:[box-shadow:0_1px_0_var(--primary)]"
         onSubmit={(e) => {
           e.preventDefault();
           void search();
@@ -151,13 +153,18 @@ function ScopedPlanningSearch({
       >
         <Iconify iconify="lucide:search" size={16} aria-hidden="true" />
         <SearchField
+          className="w-full min-w-0 bg-transparent p-[6px_0] text-control text-foreground [outline:0] [border:0]"
           aria-label={t("Course code or keyword", "课号或关键词")}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="CSE 2221"
           maxLength={120}
         />
-        <button data-analytics-action="planning_search" disabled={searching}>
+        <button
+          className="inline-flex min-h-8 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-[6px] border border-border bg-transparent px-[9px] py-1.5 text-foreground transition-colors [background:var(--subtle-surface)] hover:bg-[var(--subtle-surface)] disabled:cursor-default disabled:opacity-55"
+          data-analytics-action="planning_search"
+          disabled={searching}
+        >
           {t("Search", "搜索")}
         </button>
       </form>
@@ -170,27 +177,29 @@ function ScopedPlanningSearch({
           void search(next);
         }}
       />
-      <p role="status">
+      <p className="text-meta text-muted-foreground empty:hidden" role="status">
         {searching ? t("Searching catalog…", "正在查询目录…") : message}
       </p>
       {results.map((c) => (
         <article
           key={c.id}
-          className="flex items-center justify-between gap-2 p-[10px_0] [border-bottom:1px_solid_var(--line)] [&_.ui-components-planning-semester-board-resultTitle]:grid [&_.ui-components-planning-semester-board-resultTitle]:min-w-0 [&_.ui-components-planning-semester-board-resultTitle]:justify-start [&_.ui-components-planning-semester-board-resultTitle]:gap-1 [&_.ui-components-planning-semester-board-resultTitle]:bg-transparent [&_.ui-components-planning-semester-board-resultTitle]:p-0 [&_.ui-components-planning-semester-board-resultTitle]:text-left [&_.ui-components-planning-semester-board-resultTitle]:[border:0] [&_>_div]:flex [&_>_div]:shrink-0 [&_>_div]:items-center [&_>_div]:gap-1.5 [&_>_div]:text-meta [&_>_div]:text-muted-foreground"
+          className="flex items-center justify-between gap-2 p-[10px_0] [border-bottom:1px_solid_var(--line)]"
         >
           <button
-            className="ui-components-planning-semester-board-resultTitle [&_span]:text-meta [&_span]:leading-[1.45] [&_span]:text-muted-foreground [&_strong]:inline-flex [&_strong]:items-center [&_strong]:gap-[5px] [&_strong]:text-meta"
+            className="ui-components-planning-semester-board-resultTitle grid min-h-8 min-w-0 cursor-pointer items-center justify-start gap-1 rounded-[6px] border border-border bg-transparent p-0 text-left text-foreground transition-colors [border:0] hover:bg-[var(--subtle-surface)] disabled:cursor-default disabled:opacity-55"
             onClick={() =>
               inspect({ subject: c.subject, number: c.catalogNumber })
             }
           >
-            <strong>
+            <strong className="inline-flex items-center gap-[5px] text-meta">
               {c.subject} {c.catalogNumber}{" "}
               <Iconify iconify="lucide:info" size={12} aria-hidden="true" />
             </strong>
-            <span>{c.title}</span>
+            <span className="text-meta leading-[1.45] text-muted-foreground">
+              {c.title}
+            </span>
           </button>
-          <div>
+          <div className="flex shrink-0 items-center gap-1.5 text-meta text-muted-foreground">
             <span>
               {creditLabel({ min: c.creditsMin, max: c.creditsMax })}{" "}
               {t("credits", "学分")}
@@ -202,6 +211,7 @@ function ScopedPlanningSearch({
               onClick={() =>
                 add({ subject: c.subject, number: c.catalogNumber })
               }
+              className="inline-flex min-h-8 cursor-pointer items-center justify-center gap-1.5 rounded-[6px] border border-border bg-transparent px-[9px] py-1.5 text-foreground transition-colors hover:bg-[var(--subtle-surface)] disabled:cursor-default disabled:opacity-55"
             >
               <Iconify iconify="lucide:plus" size={16} />
               {unavailable.includes(`${c.subject} ${c.catalogNumber}`)

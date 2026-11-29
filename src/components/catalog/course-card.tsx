@@ -1,4 +1,5 @@
 "use client";
+import { cn } from "@/lib/utils";
 import { confirmDiscard } from "@/components/forms/draft-guard";
 import { recordCourseOpen } from "@/lib/telemetry/client";
 import { CourseSaveButton } from "@/components/saved/course-save-button";
@@ -8,15 +9,7 @@ import { useEffect, useId, useRef, useSyncExternalStore } from "react";
 import dynamic from "next/dynamic";
 import { recordHistory } from "@/lib/history/store";
 import { useSearchParams } from "next/navigation";
-import {
-  GraduationCap,
-  MapPin,
-  MonitorPlay,
-  ArrowUpRight,
-  LoaderCircle,
-  FileText,
-  X,
-} from "lucide-react";
+import { Iconify } from "@/components/ui/icons";
 import { useNestedPanelScroll } from "@/hooks/use-syllabus-scroll";
 import { useCourseDetails } from "@/hooks/use-course-details";
 import {
@@ -58,49 +51,54 @@ import { EnrollmentWatchControl } from "./enrollment-watch-control";
 import { CourseFees, CourseIdentityFacts } from "./course-facts";
 import { SeatWatchPanel } from "./seat-watch-panel";
 import type { EnrollmentWatchInterval } from "@/hooks/use-preferences";
-
 const EvaluationPanel = dynamic(
   () => import("@/components/evaluations/evaluation-panel"),
   {
     loading: () => (
-      <div className="inline-loading">
-        <LoaderCircle size={16} className="spin" />
+      <div className="inline-loading flex items-center justify-center gap-2.5 p-5 text-meta text-primary">
+        <Iconify
+          iconify="lucide:loader-circle"
+          size={16}
+          className="[animation:spin_1s_linear_infinite] [@media_(prefers-reduced-motion:_reduce)]:[animation:none]!"
+        />
       </div>
     ),
   },
 );
-
 const RmpPanel = dynamic(() => import("@/components/rmp/rmp-panel"), {
   loading: () => (
-    <div className="inline-loading">
-      <LoaderCircle size={16} className="spin" />
+    <div className="inline-loading flex items-center justify-center gap-2.5 p-5 text-meta text-primary">
+      <Iconify
+        iconify="lucide:loader-circle"
+        size={16}
+        className="[animation:spin_1s_linear_infinite] [@media_(prefers-reduced-motion:_reduce)]:[animation:none]!"
+      />
     </div>
   ),
 });
-
 const SyllabusPanel = dynamic(
   () => import("@/components/syllabus/syllabus-panel"),
   {
     loading: () => (
-      <div className="inline-loading">
-        <LoaderCircle size={16} className="spin" />
+      <div className="inline-loading flex items-center justify-center gap-2.5 p-5 text-meta text-primary">
+        <Iconify
+          iconify="lucide:loader-circle"
+          size={16}
+          className="[animation:spin_1s_linear_infinite] [@media_(prefers-reduced-motion:_reduce)]:[animation:none]!"
+        />
       </div>
     ),
   },
 );
-
 const MOBILE_VIEWPORT = "(max-width: 800px)";
-
 function subscribeToViewport(onChange: () => void) {
   const media = window.matchMedia(MOBILE_VIEWPORT);
   media.addEventListener("change", onChange);
   return () => media.removeEventListener("change", onChange);
 }
-
 function isMobileViewport() {
   return window.matchMedia(MOBILE_VIEWPORT).matches;
 }
-
 function useMobileViewport() {
   return useSyncExternalStore(
     subscribeToViewport,
@@ -108,7 +106,6 @@ function useMobileViewport() {
     () => false,
   );
 }
-
 function courseDetailEyeline(course: CatalogCourse, locale: Locale) {
   return [
     `${course.subject} ${course.catalogNumber}`,
@@ -117,7 +114,6 @@ function courseDetailEyeline(course: CatalogCourse, locale: Locale) {
     localizedTerm(course.term, locale),
   ].join(" · ");
 }
-
 function CoursePreview({
   course,
   locale,
@@ -128,7 +124,13 @@ function CoursePreview({
   paused: boolean;
 }) {
   const available = hasOfficialAvailability(course);
-  const instructors = new Map<string, { name: string; email: string | null }>();
+  const instructors = new Map<
+    string,
+    {
+      name: string;
+      email: string | null;
+    }
+  >();
   const activeDays = new Set<number>();
   const meetingPatterns = new Set<string>();
   let hasUnscheduledMeeting = false;
@@ -199,17 +201,17 @@ function CoursePreview({
   const visiblePeople = people.slice(0, 4);
   return (
     <div
-      className="course-preview"
+      className="course-preview grid min-h-14.5 grid-cols-[minmax(0,_1fr)_auto_auto] items-center gap-[11px_18px] [border-top-color:var(--secondary)] p-[13px_22px] [background:var(--subtle-surface)] [border-top:1px_solid_var(--line)] [grid-template-areas:'instructors_sections_availability'_'schedule_schedule_schedule'] max-[1150px]:flex-wrap max-[600px]:grid-cols-[minmax(0,_1fr)_auto_auto] max-[600px]:gap-[10px_8px] max-[600px]:p-[12px_16px] max-[600px]:[grid-template-areas:'instructors_sections_availability'_'schedule_schedule_schedule'] max-[540px]:gap-[10px_8px] max-[540px]:p-[12px_16px] max-[380px]:p-[12px_16px]"
       aria-label={text(locale, "Course overview", "课程概览")}
     >
-      <div className="preview-instructor-group">
+      <div className="preview-instructor-group flex min-w-0 items-center gap-2 [grid-area:instructors] max-[600px]:flex-col max-[600px]:items-start max-[600px]:gap-[3px]">
         <div
-          className="preview-avatars"
+          className="flex items-center pl-0"
           aria-label={people.map((person) => person.name).join(", ")}
         >
           {visiblePeople.map((person, index) => (
             <span
-              className="preview-avatar"
+              className="preview-avatar inline-flex rounded-full [border:2px_solid_#fff] not-first:ml-[-9px]"
               style={{ zIndex: 5 - index }}
               key={person.email ?? person.name}
             >
@@ -221,7 +223,7 @@ function CoursePreview({
             </span>
           ))}
           {people.length > visiblePeople.length ? (
-            <span className="preview-more">
+            <span className="preview-more ml-[-5px] grid h-7.5 w-7.5 [place-items:center] rounded-full bg-accent text-meta font-bold text-primary [border:2px_solid_white]">
               +{people.length - visiblePeople.length}
             </span>
           ) : null}
@@ -229,7 +231,7 @@ function CoursePreview({
             <span className="preview-tba">{text(locale, "TBA", "待定")}</span>
           ) : null}
         </div>
-        <span className="preview-summary-label">
+        <span className="course-credits preview-summary-label helper-text text-meta text-muted-foreground">
           {people.length}{" "}
           {text(
             locale,
@@ -238,40 +240,51 @@ function CoursePreview({
           )}
         </span>
       </div>
-      <div className="preview-schedule">
+      <div className="preview-schedule flex min-w-0 flex-col gap-1.5 [grid-area:schedule]">
         {activeDays.size || !hasOnlineMeeting ? (
           <div
-            className="preview-week"
+            className="preview-week grid grid-cols-[repeat(7,_minmax(0,_1fr))] gap-[5px] max-[600px]:gap-[3px]"
             aria-label={text(locale, "Weekly schedule by day", "每周上课日程")}
           >
             {dayLabels.map((day, index) => {
               return (
                 <span
                   className={
-                    activeDays.has(index) ? "preview-day active" : "preview-day"
+                    activeDays.has(index)
+                      ? "preview-day active flex min-h-[29px] min-w-0 flex-col items-center justify-center rounded-[5px] bg-secondary p-[4px_2px] text-center text-muted-foreground [border:1px_solid_var(--line)] max-[600px]:min-h-[27px] [&.active]:border-primary [&.active]:bg-accent [&.active]:text-primary [&.active]:[box-shadow:inset_0_2px_0_var(--primary)]"
+                      : "preview-day flex min-h-[29px] min-w-0 flex-col items-center justify-center rounded-[5px] bg-secondary p-[4px_2px] text-center text-muted-foreground [border:1px_solid_var(--line)] max-[600px]:min-h-[27px] [&.active]:border-primary [&.active]:bg-accent [&.active]:text-primary [&.active]:[box-shadow:inset_0_2px_0_var(--primary)]"
                   }
                   key={`${day}-${index}`}
                 >
-                  <strong>{day}</strong>
+                  <strong className="text-meta leading-[1.1] max-[600px]:text-meta">
+                    {day}
+                  </strong>
                 </span>
               );
             })}
           </div>
         ) : null}
-        <div className="preview-times">
+        <div className="preview-times flex flex-wrap gap-[5px_12px] text-meta text-primary tabular-nums">
           {hasOnlineMeeting ? (
-            <span>
-              <MonitorPlay size={12} className="inline" aria-hidden="true" />{" "}
+            <span className="max-w-full wrap-anywhere">
+              <Iconify
+                iconify="lucide:monitor-play"
+                size={12}
+                className="inline"
+                aria-hidden="true"
+              />{" "}
               {activeDays.size || hasUnscheduledMeeting
                 ? text(locale, "Includes online sections", "含线上班次")
                 : text(locale, "Online class", "线上课")}
             </span>
           ) : null}
           {[...meetingPatterns].slice(0, 3).map((pattern) => (
-            <span key={pattern}>{pattern}</span>
+            <span className="max-w-full wrap-anywhere" key={pattern}>
+              {pattern}
+            </span>
           ))}
           {hasUnscheduledMeeting ? (
-            <span>
+            <span className="max-w-full wrap-anywhere">
               {text(
                 locale,
                 "Additional sections have no posted days",
@@ -280,25 +293,29 @@ function CoursePreview({
             </span>
           ) : null}
           {meetingPatterns.size > 3 ? (
-            <span>
+            <span className="max-w-full wrap-anywhere">
               +{meetingPatterns.size - 3}{" "}
               {text(locale, "more schedules", "种其他安排")}
             </span>
           ) : null}
           {!meetingPatterns.size && !hasOnlineMeeting ? (
-            <span>{text(locale, "Time not posted", "时间未公布")}</span>
+            <span className="max-w-full wrap-anywhere">
+              {text(locale, "Time not posted", "时间未公布")}
+            </span>
           ) : null}
         </div>
       </div>
-      <div className="preview-sections">
-        <strong>
+      <div className="preview-sections flex flex-col items-center gap-0.5 [grid-area:sections]">
+        <strong className="text-section-title leading-[1] text-primary">
           {course.sections.length}
           {course.sectionsPartial && course.sections.length > 2 ? "+" : ""}
         </strong>
-        <span>{text(locale, "class sections", "个班次")}</span>
+        <span className="text-meta text-muted-foreground">
+          {text(locale, "class sections", "个班次")}
+        </span>
       </div>
       <div
-        className="preview-availability"
+        className="preview-availability flex flex-col gap-1 text-meta font-semibold [grid-area:availability]"
         aria-label={text(locale, "Enrollment availability", "选课情况")}
       >
         {!available ? (
@@ -311,22 +328,22 @@ function CoursePreview({
           </span>
         ) : null}
         {open ? (
-          <span className="preview-open">
+          <span className="rounded-[5px] p-[3px_7px] [color:#087b5a] [background:#e6f8f0]">
             {open} {text(locale, "open", "可选")}
           </span>
         ) : null}
         {closed ? (
-          <span className="preview-closed">
+          <span className="rounded-[5px] p-[3px_7px] [color:#b63848] [background:#fff0f2]">
             {closed} {text(locale, "full", "已满")}
           </span>
         ) : null}
         {waiting ? (
-          <span className="preview-waitlist">
+          <span className="rounded-[5px] p-[3px_7px] [color:#805c1b] [background:#fff0cd]">
             {waiting} {text(locale, "waitlisted", "候补")}
           </span>
         ) : null}
         {checked ? (
-          <small>
+          <small className="text-meta text-muted-foreground">
             {text(
               locale,
               `${checked}/${course.sections.length} checked`,
@@ -342,7 +359,6 @@ function CoursePreview({
     </div>
   );
 }
-
 export function CourseCard({
   course,
   showSearchMatch = false,
@@ -441,7 +457,6 @@ export function CourseCard({
     course.campus,
     course.campusCode,
   ]);
-
   useEffect(() => {
     if (!isSelected) return;
     if (window.history.state?.courseDetail !== course.id) {
@@ -452,7 +467,6 @@ export function CourseCard({
       );
     }
   }, [course.id, isSelected]);
-
   function openTab(
     next: "sections" | "ratings" | "syllabus",
     keepOpen = false,
@@ -488,7 +502,6 @@ export function CourseCard({
     }
     if (error) void loadDetail();
   }
-
   function closeDetails() {
     if (!isSelected) return;
     if (window.history.state?.courseDetail === course.id) {
@@ -511,7 +524,6 @@ export function CourseCard({
       `${window.location.pathname}${query ? `?${query}` : ""}${window.location.hash}`,
     );
   }
-
   function setRatingSource(value: string) {
     if (value !== "official" && value !== "rmp") return;
     const params = new URLSearchParams(window.location.search);
@@ -538,17 +550,20 @@ export function CourseCard({
     if (currentDepth > 0) window.history.pushState(state, "", url);
     else window.history.replaceState(state, "", url);
   }
-
   const detailContent = (
     <div
       id={detailId}
       ref={scrollPanelRef}
       data-scroll-panel
-      className="course-details"
+      className={cn(
+        "course-details min-w-0 border-0 p-0",
+        isMobile &&
+          "min-h-0 flex-1 [touch-action:pan-y] overflow-y-auto [overscroll-behavior-y:contain] pb-[max(24px,_env(safe-area-inset-bottom))] [-webkit-overflow-scrolling:touch]",
+      )}
     >
       <Tabs
         value={tab ?? "sections"}
-        className="course-detail-tabs"
+        className="w-full gap-0"
         swipeable
         onValueChange={(value) =>
           void openTab(value as typeof requestedTab, true)
@@ -562,33 +577,42 @@ export function CourseCard({
           })
         }
       >
-        <div className="detail-tabs-row">
+        <div className="detail-tabs-row sticky top-0 z-[1] mb-[17px] flex items-center gap-3 [border-bottom-color:var(--line)] bg-white [border-bottom:1px_solid_var(--line)] max-[640px]:gap-[5px]">
           <TabsList
-            className="detail-tabs"
+            className="detail-tabs h-auto min-h-11 w-full justify-start gap-4.5 rounded-none bg-transparent p-0 group-data-[orientation=horizontal]/tabs:h-auto max-sm:gap-2"
             variant="line"
             aria-label={text(locale, "Course details", "课程详情")}
           >
-            <TabsTrigger value="sections">
+            <TabsTrigger
+              value="sections"
+              className="h-auto min-h-11.5 flex-none rounded-none border-b-2 border-transparent px-0.5 pt-3 pb-[11px] text-control text-muted-foreground group-data-[variant=line]/tabs-list:after:bottom-0 group-data-[variant=line]/tabs-list:after:bg-primary data-[state=active]:text-primary max-sm:min-h-11 max-sm:px-0 max-sm:text-meta"
+            >
               {text(locale, "Class sections", "开课班次")}
             </TabsTrigger>
-            <TabsTrigger value="ratings">
+            <TabsTrigger
+              value="ratings"
+              className="h-auto min-h-11.5 flex-none rounded-none border-b-2 border-transparent px-0.5 pt-3 pb-[11px] text-control text-muted-foreground group-data-[variant=line]/tabs-list:after:bottom-0 group-data-[variant=line]/tabs-list:after:bg-primary data-[state=active]:text-primary max-sm:min-h-11 max-sm:px-0 max-sm:text-meta"
+            >
               {text(locale, "Evaluations & trends", "教学评价与趋势")}
             </TabsTrigger>
-            <TabsTrigger value="syllabus">
+            <TabsTrigger
+              value="syllabus"
+              className="h-auto min-h-11.5 flex-none rounded-none border-b-2 border-transparent px-0.5 pt-3 pb-[11px] text-control text-muted-foreground group-data-[variant=line]/tabs-list:after:bottom-0 group-data-[variant=line]/tabs-list:after:bg-primary data-[state=active]:text-primary max-sm:min-h-11 max-sm:px-0 max-sm:text-meta"
+            >
               {text(locale, "Syllabus", "教学大纲")}
             </TabsTrigger>
           </TabsList>
-          <span className="detail-term">
+          <span className="detail-term filter-match-count ml-auto [flex:0_0_auto] text-meta text-muted-foreground max-[640px]:hidden max-[540px]:hidden">
             {localizedTerm(course.term, locale)}
           </span>
         </div>
-        <TabsContent value="sections">
+        <TabsContent className="min-w-0" value="sections">
           <div
             role="region"
             aria-label={text(locale, "Course detail", "课程详情")}
           >
             {detailSource?.mode === "mirror" ? (
-              <p className="detail-note snapshot-note">
+              <p className="detail-note filter-match-count snapshot-note m-[11px_0] rounded-[7px] bg-accent p-[11px_13px] text-meta leading-[1.6] text-accent-foreground text-muted-foreground [border:1px_solid_var(--accent-border)]">
                 {text(
                   locale,
                   `Saved snapshot · ${new Date(detailSource.snapshotAt ?? "").toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })}`,
@@ -599,20 +623,27 @@ export function CourseCard({
             <TranslateText
               text={current.description}
               locale={locale}
-              className="full-description"
+              className="full-description max-w-[75ch] text-body leading-relaxed text-foreground"
             />
             <CourseFees course={current} locale={locale} />
             {current.attributes.length ? (
-              <div className="attribute-list">
+              <div className="attribute-list mb-4.5 flex flex-wrap gap-[7px]">
                 {current.attributes.map((attribute) => (
-                  <Badge variant="outline" key={attribute}>
+                  <Badge
+                    className="text-meta font-normal whitespace-normal"
+                    variant="outline"
+                    key={attribute}
+                  >
                     {attribute}
                   </Badge>
                 ))}
               </div>
             ) : null}
-            <div className="availability-refresh">
+            <div className="availability-refresh my-[0.75rem] flex flex-wrap items-center justify-between gap-[0.75rem] text-meta [color:var(--muted-foreground)]">
               <EnrollmentWatchControl
+                className="flex-[1_1_100%] border-t border-border pt-2.5 max-[600px]:gap-2"
+                toggleClassName="basis-60 max-[600px]:basis-full"
+                frequencyClassName="max-[600px]:ml-[49px]"
                 enabled={enrollmentWatch}
                 intervalSeconds={enrollmentWatchInterval}
                 locale={locale}
@@ -633,19 +664,24 @@ export function CourseCard({
               enabled={enrollmentWatch}
             />
             {loading ? (
-              <div className="inline-loading">
-                <LoaderCircle className="spin" size={17} />
+              <div className="inline-loading flex items-center justify-center gap-2.5 p-5 text-meta text-primary">
+                <Iconify
+                  iconify="lucide:loader-circle"
+                  className="[animation:spin_1s_linear_infinite] [@media_(prefers-reduced-motion:_reduce)]:[animation:none]!"
+                  size={17}
+                />
                 {text(locale, "Fetching all sections…", "正在获取完整班次…")}
               </div>
             ) : null}
             {error ? (
-              <div className="inline-error">
+              <div className="inline-error p-[12px_0] text-meta leading-[1.7] text-accent-foreground">
                 {text(
                   locale,
                   "Course details could not be refreshed. Seat checks are shown separately.",
                   "课程资料暂无法刷新；空位查询结果单独展示。",
                 )}{" "}
                 <button
+                  className="underline"
                   data-analytics-action="enrollment_retry"
                   onClick={() => void openTab("sections", true)}
                 >
@@ -654,7 +690,10 @@ export function CourseCard({
               </div>
             ) : null}
             {current.archive ? (
-              <p className="detail-note" role="status">
+              <p
+                className="detail-note filter-match-count m-[11px_0] text-meta leading-[1.6] text-muted-foreground"
+                role="status"
+              >
                 {current.archive.reason === "term-not-listed"
                   ? text(
                       locale,
@@ -683,13 +722,13 @@ export function CourseCard({
             />
           </div>
         </TabsContent>
-        <TabsContent value="ratings">
+        <TabsContent className="min-w-0" value="ratings">
           <div
             role="region"
             aria-label={text(locale, "Course detail", "课程详情")}
           >
             {ratingSource === "official" && (
-              <p className="detail-note">
+              <p className="detail-note filter-match-count m-[11px_0] text-meta leading-[1.6] text-muted-foreground">
                 {text(
                   locale,
                   `Historical course averages from ${course.campus} campus. Instructor results are shown separately below.`,
@@ -698,8 +737,15 @@ export function CourseCard({
               </p>
             )}
             {loading ? (
-              <p className="inline-loading" role="status">
-                <LoaderCircle size={16} className="spin" />
+              <p
+                className="inline-loading flex items-center justify-center gap-2.5 p-5 text-meta text-primary"
+                role="status"
+              >
+                <Iconify
+                  iconify="lucide:loader-circle"
+                  size={16}
+                  className="[animation:spin_1s_linear_infinite] [@media_(prefers-reduced-motion:_reduce)]:[animation:none]!"
+                />
                 {text(
                   locale,
                   "Loading current instructors…",
@@ -707,13 +753,19 @@ export function CourseCard({
                 )}
               </p>
             ) : error ? (
-              <p className="inline-error" role="status">
+              <p
+                className="inline-error p-[12px_0] text-meta leading-[1.7] text-accent-foreground"
+                role="status"
+              >
                 {text(
                   locale,
                   "Current sections could not be refreshed. Verified course history remains available.",
                   "当前班次暂无法刷新，仍可查看已核实的课程历史评价。",
                 )}{" "}
-                <button onClick={() => void openTab("ratings", true)}>
+                <button
+                  className="underline"
+                  onClick={() => void openTab("ratings", true)}
+                >
                   {text(locale, "Retry", "重试")}
                 </button>
               </p>
@@ -721,23 +773,23 @@ export function CourseCard({
             <Tabs
               value={ratingSource}
               onValueChange={setRatingSource}
-              className="rating-source-tabs"
+              className="rating-source-tabs mt-[15px] min-w-0 gap-4.5"
             >
               <EvaluationSourcePicker course={current} locale={locale} />
-              <TabsContent value="official">
+              <TabsContent className="min-w-0" value="official">
                 <EvaluationPanel
                   summary={current.evaluation}
                   locale={locale}
                   subject={current.subject}
                 />
               </TabsContent>
-              <TabsContent value="rmp">
+              <TabsContent className="min-w-0" value="rmp">
                 <RmpPanel course={current} locale={locale} />
               </TabsContent>
             </Tabs>
           </div>
         </TabsContent>
-        <TabsContent value="syllabus">
+        <TabsContent className="min-w-0" value="syllabus">
           <SyllabusPanel
             course={current}
             locale={locale}
@@ -747,11 +799,10 @@ export function CourseCard({
       </Tabs>
     </div>
   );
-
   return (
     <article
       ref={cardRef}
-      className="course-card"
+      className="course-card surface-panel overflow-hidden rounded-xl border border-border bg-card transition-colors hover:border-primary/30"
       data-analytics-label="course_card"
       data-analytics-value={`${course.subject} ${course.catalogNumber}`}
       tabIndex={0}
@@ -779,10 +830,10 @@ export function CourseCard({
       {showSearchMatch ? (
         <SearchMatch evidence={course.searchMatch} locale={locale} />
       ) : null}
-      <div className="course-main">
-        <div className="course-content">
-          <div className="course-eyeline">
-            <span className="course-code">
+      <div className="course-main grid grid-cols-[minmax(0,1fr)_176px] gap-6 p-6 max-sm:grid-cols-1 max-sm:gap-4 max-sm:p-4">
+        <div className="min-w-0">
+          <div className="course-eyeline mb-2 flex min-h-5 items-center gap-[11px]">
+            <span className="course-code shrink-0 text-control font-semibold tracking-normal whitespace-nowrap text-primary">
               {course.subject} {course.catalogNumber}
             </span>
             <CourseIdentityFacts course={current} locale={locale} compact />
@@ -795,7 +846,7 @@ export function CourseCard({
               compact
             />
           </div>
-          <h2>
+          <h2 className="mt-1 mb-2 text-section-title leading-snug font-semibold text-foreground">
             <button
               data-analytics-action="course_open"
               data-analytics-label="course"
@@ -811,20 +862,32 @@ export function CourseCard({
           <TranslateText
             text={current.description}
             locale={locale}
-            className="course-description"
+            className="course-description mt-0 mb-3 line-clamp-2 text-body leading-relaxed text-muted-foreground"
             preview
           />
-          <div className="course-meta">
-            <span>
-              <GraduationCap size={13} />
+          <div className="course-meta course-credits preview-summary-label helper-text flex flex-wrap items-center gap-x-4 gap-y-2 text-meta text-muted-foreground">
+            <span className="inline-flex items-center gap-1.5">
+              <Iconify
+                className="size-3.5"
+                iconify="lucide:graduation-cap"
+                size={13}
+              />
               {courseAcademicCareerLabel(current, locale)}
             </span>
-            <span>
-              <MapPin size={13} />
+            <span className="inline-flex items-center gap-1.5">
+              <Iconify
+                className="size-3.5"
+                iconify="lucide:map-pin"
+                size={13}
+              />
               {course.campus}
             </span>
             {course.attributes.slice(0, 1).map((attribute) => (
-              <Badge variant="secondary" key={attribute}>
+              <Badge
+                className="max-w-full whitespace-normal"
+                variant="secondary"
+                key={attribute}
+              >
                 {attribute}
               </Badge>
             ))}
@@ -835,16 +898,20 @@ export function CourseCard({
               aria-haspopup="dialog"
               aria-controls={tab ? detailId : undefined}
             >
-              <FileText size={13} />
+              <Iconify
+                className="size-3.5"
+                iconify="lucide:file-text"
+                size={13}
+              />
               {text(locale, "Syllabus", "教学大纲")}
             </Button>
           </div>
-          <div className="course-fee-preview">
+          <div className="mt-2.5 [&:empty]:hidden">
             <CourseFees course={current} locale={locale} compact />
           </div>
         </div>
         <button
-          className="rating-trigger"
+          className="group/course-rating rating-trigger flex flex-col items-start justify-center self-stretch [border-left-color:var(--line)] pl-5 text-left [border-left:1px_solid_var(--line)] max-[640px]:min-h-21.5 max-[640px]:[border-top-color:var(--line)] max-[540px]:grid max-[540px]:grid-cols-[minmax(0,_1fr)_auto] max-[540px]:items-center max-[540px]:gap-x-2.5 max-[540px]:[border-top-color:var(--line)] max-[540px]:[border-left-color:var(--line)] max-[540px]:p-[12px_0_0] max-[540px]:pl-0 max-[540px]:[border-left:0] max-[540px]:[border-top:1px_solid_var(--line)]"
           onClick={() => void openTab("ratings")}
           aria-expanded={Boolean(tab)}
           aria-haspopup="dialog"
@@ -855,13 +922,17 @@ export function CourseCard({
             "查看课程历史评价",
           )}
         >
-          <span className="rating-caption">
+          <span className="rating-caption filter-match-count m-[0_0_8px] text-meta font-semibold tracking-[0] whitespace-nowrap text-muted-foreground max-[540px]:col-[1] max-[540px]:row-[1]">
             {text(locale, "COURSE EVALUATIONS", "课程历史评价")}
           </span>
-          <RatingSummary summary={current.evaluation} locale={locale} />
-          <span className="rating-detail-link">
+          <RatingSummary
+            className="max-[540px]:col-[1] max-[540px]:row-[2]"
+            summary={current.evaluation}
+            locale={locale}
+          />
+          <span className="rating-detail-link mt-2 flex items-center gap-1 text-meta text-primary group-hover/course-rating:text-accent-foreground max-[540px]:col-[2] max-[540px]:row-[1/3] max-[540px]:m-0 max-[540px]:mt-2">
             {text(locale, "Ratings & trends", "评价与趋势")}
-            <ArrowUpRight size={12} />
+            <Iconify iconify="lucide:arrow-up-right" size={12} />
           </span>
         </button>
       </div>
@@ -879,7 +950,7 @@ export function CourseCard({
           handleOnly
         >
           <DrawerContent
-            className="course-detail-drawer"
+            className="course-detail-drawer h-[94dvh] max-h-[94dvh] overflow-hidden overflow-y-auto rounded-[16px_16px_0_0] border-border bg-white p-[0_18px_28px] pb-0 data-[vaul-drawer-direction=bottom]:max-h-[94dvh] max-[640px]:pr-[15px] max-[640px]:pl-[15px] [&::after]:hidden [@media_(hover:_none),_(pointer:_coarse)]:rounded-[17px_17px_0_0]"
             onHandleDismiss={closeDetails}
             handleLabel={text(
               locale,
@@ -907,23 +978,27 @@ export function CourseCard({
                 event.preventDefault();
             }}
           >
-            <DrawerHeader className="course-detail-header">
-              <div>
-                <span className="course-detail-eyeline">
+            <DrawerHeader className="course-detail-header sticky top-0 z-[2] m-[0_-18px_13px] flex shrink-0 flex-row items-start justify-between gap-4.5 bg-white p-[25px_18px_15px] pt-3 text-left [border-bottom:1px_solid_var(--line)] group-data-[vaul-drawer-direction=bottom]/drawer-content:text-left group-data-[vaul-drawer-direction=top]/drawer-content:text-left max-[640px]:mr-[-15px] max-[640px]:ml-[-15px] max-[640px]:pr-[15px] max-[640px]:pl-[15px]">
+              <div className="min-w-0">
+                <span className="course-detail-eyeline block max-w-full text-meta leading-[1.5] font-bold wrap-anywhere text-primary">
                   {courseDetailEyeline(current, locale)}
                 </span>
-                <DrawerTitle>
+                <DrawerTitle className="mt-[5px] text-section-title leading-[1.3] wrap-anywhere text-foreground max-[640px]:text-section-title">
                   {current.title || `${course.subject} ${course.catalogNumber}`}
                 </DrawerTitle>
-                <DrawerDescription>
+                <DrawerDescription className="mt-[7px] text-control leading-[1.5] text-muted-foreground max-[640px]:text-meta">
                   {text(
                     locale,
                     "Section times, instructors, enrollment, and historical evaluations.",
                     "查看班次时间、教师、选课人数与历史评价。",
                   )}
                 </DrawerDescription>
-                <div className="course-facts-share">
-                  <CourseIdentityFacts course={current} locale={locale} />
+                <div className="course-facts-share flex min-w-0 flex-wrap items-center gap-2">
+                  <CourseIdentityFacts
+                    course={current}
+                    locale={locale}
+                    className="mt-0"
+                  />
                   <PageShare locale={locale} course={current} compact />
                   <CourseSaveButton
                     course={current}
@@ -944,7 +1019,7 @@ export function CourseCard({
                 )}
                 onClick={closeDetails}
               >
-                <X />
+                <Iconify iconify="lucide:x" />
               </Button>
             </DrawerHeader>
             {tab ? detailContent : null}
@@ -957,7 +1032,7 @@ export function CourseCard({
         >
           <SheetContent
             side="right"
-            className="course-detail-panel"
+            className={`course-detail-panel ${tab === "syllabus" ? "w-[min(1120px,_96vw)]" : "w-[min(760px,_91vw)]"} max-w-none gap-0 overflow-y-auto [border-left-color:var(--line)] bg-white p-[0_26px_28px]`}
             showCloseButton={false}
             aria-describedby={`${detailId}-description`}
             onInteractOutside={(event) => {
@@ -981,23 +1056,30 @@ export function CourseCard({
                 event.preventDefault();
             }}
           >
-            <SheetHeader className="course-detail-header">
-              <div>
-                <span className="course-detail-eyeline">
+            <SheetHeader className="course-detail-header sticky top-0 z-[2] m-[0_-26px_14px] flex flex-row items-start justify-between gap-4.5 bg-white p-[25px_26px_18px] text-left [border-bottom:1px_solid_var(--line)]">
+              <div className="min-w-0">
+                <span className="course-detail-eyeline block max-w-full text-meta leading-[1.5] font-bold wrap-anywhere text-primary">
                   {courseDetailEyeline(current, locale)}
                 </span>
-                <SheetTitle>
+                <SheetTitle className="mt-[5px] text-section-title leading-[1.3] wrap-anywhere text-foreground max-[640px]:text-section-title">
                   {current.title || `${course.subject} ${course.catalogNumber}`}
                 </SheetTitle>
-                <SheetDescription id={`${detailId}-description`}>
+                <SheetDescription
+                  className="mt-[7px] text-control leading-[1.5] text-muted-foreground max-[640px]:text-meta"
+                  id={`${detailId}-description`}
+                >
                   {text(
                     locale,
                     "Section times, instructors, enrollment, and historical evaluations.",
                     "查看班次时间、教师、选课人数与历史评价。",
                   )}
                 </SheetDescription>
-                <div className="course-facts-share">
-                  <CourseIdentityFacts course={current} locale={locale} />
+                <div className="course-facts-share flex min-w-0 flex-wrap items-center gap-2">
+                  <CourseIdentityFacts
+                    course={current}
+                    locale={locale}
+                    className="mt-0"
+                  />
                   <PageShare locale={locale} course={current} compact />
                   <CourseSaveButton
                     course={current}
@@ -1018,7 +1100,7 @@ export function CourseCard({
                 )}
                 onClick={closeDetails}
               >
-                <X />
+                <Iconify iconify="lucide:x" />
               </Button>
             </SheetHeader>
             {tab ? detailContent : null}

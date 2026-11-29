@@ -1,8 +1,6 @@
-import { LoaderCircle, RefreshCw } from "lucide-react";
+import { Iconify } from "@/components/ui/icons";
 import type { CatalogSection } from "@/lib/catalog/types";
 import { text, type Locale } from "@/lib/i18n";
-import styles from "./section-availability.module.css";
-
 export function SectionAvailabilityView({
   section,
   locale,
@@ -38,12 +36,12 @@ export function SectionAvailabilityView({
       : null;
   return (
     <div
-      className={styles.root}
+      className="w-full min-w-0 tabular-nums max-[380px]:grid max-[380px]:grid-cols-[minmax(0,_1fr)_minmax(0,_1fr)] max-[380px]:items-start max-[380px]:gap-x-3"
       data-section-availability={section.classNumber}
     >
-      <div className={styles.heading}>
+      <div className="flex items-center justify-between gap-[5px] max-[380px]:col-[1] max-[380px]:row-[1]">
         <span
-          className={styles.status}
+          className="rounded-[4px] bg-secondary p-[2px_5px] text-meta font-semibold text-muted-foreground [&[data-tone='closed']]:[color:#b62642] [&[data-tone='closed']]:[background:#ffe6e9] [&[data-tone='open']]:[color:#087348] [&[data-tone='open']]:[background:#def5ea] [&[data-tone='waitlist']]:[color:#805c1b] [&[data-tone='waitlist']]:[background:#fff0cd]"
           data-tone={data && !failed ? kind : "unknown"}
         >
           {failed && data ? text(locale, "Last: ", "上次：") : ""}
@@ -73,22 +71,38 @@ export function SectionAvailabilityView({
               `查询班次 ${section.section} 空位`,
             )}
             title={text(locale, "Refresh this section", "刷新此班次")}
-            className={styles.refresh}
+            className="inline-grid min-h-6 min-w-6 [place-items:center] rounded-[4px] text-muted-foreground [&:hover]:bg-accent [&:hover]:text-primary"
           >
             {busy ? (
-              <LoaderCircle size={12} className="spin" aria-hidden="true" />
+              <Iconify
+                iconify="lucide:loader-circle"
+                size={12}
+                className="pointer-events-none [animation:spin_1s_linear_infinite] [@media_(prefers-reduced-motion:_reduce)]:[animation:none]!"
+                aria-hidden="true"
+              />
             ) : (
-              <RefreshCw size={12} aria-hidden="true" />
+              <Iconify
+                className="pointer-events-none"
+                iconify="lucide:refresh-cw"
+                size={12}
+                aria-hidden="true"
+              />
             )}
           </button>
         ) : null}
       </div>
       {data ? (
         <>
-          <div className={styles.metrics} key={data.fetchedAt}>
-            <span>
-              <small>{text(locale, "Available", "剩余可用")}</small>
+          <div
+            className="grid grid-cols-[1fr_1.3fr] gap-[7px] p-[4px_0] max-[380px]:col-[2] max-[380px]:row-[1_/_3] max-[380px]:p-0 [@media_(prefers-reduced-motion:_no-preference)]:[animation:ui-components-catalog-section-availability-seat-update_900ms_ease-out]"
+            key={data.fetchedAt}
+          >
+            <span className="min-w-0">
+              <small className="block text-meta text-muted-foreground">
+                {text(locale, "Available", "剩余可用")}
+              </small>
               <strong
+                className="text-control text-foreground [&[data-positive='true']]:[color:#087348]"
                 data-positive={
                   !failed &&
                   Boolean(data.availableSeats && data.availableSeats > 0)
@@ -97,15 +111,20 @@ export function SectionAvailabilityView({
                 {number(data.availableSeats)}
               </strong>
             </span>
-            <span>
-              <small>{text(locale, "Enrolled / cap", "已选／容量")}</small>
-              <strong>
+            <span className="min-w-0">
+              <small className="block text-meta text-muted-foreground">
+                {text(locale, "Enrolled / cap", "已选／容量")}
+              </small>
+              <strong className="text-control text-foreground">
                 {number(data.enrollmentTotal)}
-                <i> / {number(data.enrollmentCapacity)}</i>
+                <i className="text-meta font-normal text-muted-foreground [font-style:normal]">
+                  {" "}
+                  / {number(data.enrollmentCapacity)}
+                </i>
               </strong>
             </span>
           </div>
-          <div className={styles.waitlist}>
+          <div className="filter-match-count flex flex-wrap gap-[3px_6px] text-meta leading-[1.5] text-muted-foreground max-[380px]:col-[1] max-[380px]:row-[2]">
             {data.waitlistCapacity === 0 && !data.waitlistTotal ? (
               text(locale, "No waitlist", "不设候补")
             ) : data.waitlistCapacity === null &&
@@ -116,7 +135,7 @@ export function SectionAvailabilityView({
                 {text(locale, "Waitlist", "候补")} {number(data.waitlistTotal)}{" "}
                 / {number(data.waitlistCapacity)}{" "}
                 {waitRemaining !== null ? (
-                  <span>
+                  <span className="[color:#805c1b]">
                     {text(
                       locale,
                       `${number(waitRemaining)} left`,
@@ -129,7 +148,7 @@ export function SectionAvailabilityView({
           </div>
           <time
             dateTime={data.fetchedAt}
-            className={styles.updated}
+            className="faculty-insight-note filter-match-count mt-[3px] block text-meta leading-[1.5] text-muted-foreground max-[380px]:col-[1_/_-1] max-[380px]:row-[3] [&[data-error='true']]:[color:#b62642]"
             data-error={failed}
           >
             {failed

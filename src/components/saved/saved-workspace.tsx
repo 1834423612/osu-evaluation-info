@@ -9,7 +9,7 @@ import {
   type Dispatch,
   type SetStateAction,
 } from "react";
-import { Check, Cloud, CloudOff, Folder, HardDrive } from "lucide-react";
+import { Iconify } from "@/components/ui/icons";
 import { readCollections } from "@/lib/saved/collections";
 import { readLocalItems } from "@/lib/saved/local";
 import { itemKey, type ExchangeItem } from "@/lib/saved/exchange";
@@ -22,7 +22,6 @@ import {
   hasPendingSavedChanges,
 } from "@/lib/sync/storage-status";
 import { text, type Locale } from "@/lib/i18n";
-import styles from "./workspace.module.css";
 type State = {
   items: ExchangeItem[];
   setItems: Dispatch<SetStateAction<ExchangeItem[]>>;
@@ -181,8 +180,8 @@ export function SavedStorageSummary({ locale }: { locale: Locale }) {
               "保存在此浏览器，并已同步至账号",
             );
   return (
-    <span className={styles.storage}>
-      <Cloud size={14} />
+    <span className="course-credits preview-summary-label helper-text inline-flex items-center gap-[7px] text-meta leading-[1.7] text-muted-foreground">
+      <Iconify iconify="lucide:cloud" size={14} />
       {message}
     </span>
   );
@@ -207,11 +206,11 @@ export function SavedCardFrame({
   const groups = collections.filter((x) => x.members.includes(id));
   return (
     <div
-      className={styles.cardFrame}
+      className="relative min-w-0 rounded-[16px] [&[data-selected='true']]:[outline:2px_solid_var(--primary)] [&[data-selected='true']]:outline-offset-[3px]"
       data-selected={selecting && selected.has(id)}
     >
       {selecting ? (
-        <label className={styles.cardPick}>
+        <label className="filter-match-count flex cursor-pointer items-center gap-[9px] rounded-[12px_12px_0_0] p-[10px_13px] text-meta text-muted-foreground [background:var(--subtle-surface)] [border-bottom:0] [border:1px_solid_var(--line)] [&_input]:h-[17px] [&_input]:w-[17px] [&_input]:[accent-color:var(--primary)]">
           <input
             type="checkbox"
             checked={selected.has(id)}
@@ -229,14 +228,18 @@ export function SavedCardFrame({
         </label>
       ) : null}
       {children}
-      <div className={styles.cardMeta}>
+      <div className="course-credits preview-summary-label helper-text flex flex-wrap gap-[8px_15px] p-[10px_13px_4px] text-meta text-muted-foreground [&_>_span]:inline-flex [&_>_span]:items-center [&_>_span]:gap-1 [&_>_span]:leading-[1.5] [&_>_span[data-cloud='true']]:[color:#386a5d]">
         <span>
-          <HardDrive size={12} />
+          <Iconify iconify="lucide:hard-drive" size={12} />
           {text(locale, "Local", "本地保存")}
-          <Check size={12} />
+          <Iconify iconify="lucide:check" size={12} />
         </span>
         <span data-cloud={cloud}>
-          {cloud ? <Cloud size={12} /> : <CloudOff size={12} />}{" "}
+          {cloud ? (
+            <Iconify iconify="lucide:cloud" size={12} />
+          ) : (
+            <Iconify iconify="lucide:cloud-off" size={12} />
+          )}{" "}
           {text(
             locale,
             cloud
@@ -246,14 +249,14 @@ export function SavedCardFrame({
                 : "Cloud off",
             cloud ? "云端保存" : sync?.enabled ? "待同步" : "云同步未开启",
           )}
-          {cloud ? <Check size={12} /> : null}
+          {cloud ? <Iconify iconify="lucide:check" size={12} /> : null}
         </span>
         {groups.length ? (
           <span
-            className={styles.groupMeta}
+            className="max-w-full min-w-0 overflow-hidden [&_>_span]:max-w-60 [&_>_span]:overflow-hidden [&_>_span]:text-ellipsis [&_>_span]:whitespace-nowrap [&_svg]:shrink-0"
             title={groups.map((x) => x.name).join(" · ")}
           >
-            <Folder size={12} />
+            <Iconify iconify="lucide:folder" size={12} />
             <span>
               {groups[0].name}
               {groups.length > 1 ? " +" + (groups.length - 1) : ""}

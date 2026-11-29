@@ -1,14 +1,20 @@
 "use client";
-
-import { useMemo, useRef, useState, type CSSProperties } from "react";
+import { cn } from "@/lib/utils";
 import {
-  Clock3,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+} from "react";
+import { Popover } from "radix-ui";
+import { Button } from "@/components/ui/button";
+import {
+  Iconify,
   MapPin,
   MonitorPlay,
   CircleHelp,
-  AlertTriangle,
-  X,
-} from "lucide-react";
+} from "@/components/ui/icons";
 import type { CatalogCourse } from "@/lib/catalog/types";
 import type { SimulationChoice } from "@/lib/planning/simulation";
 import {
@@ -18,7 +24,6 @@ import {
   type MeetingDelivery,
 } from "@/lib/planning/timetable";
 import { text, type Locale } from "@/lib/i18n";
-import styles from "./semester-simulation.module.css";
 import { SessionTimeline } from "@/components/calendar/session-timeline";
 import { sessionWeeks } from "@/lib/calendar/session-weeks";
 import { isNoClassDate, type AcademicDay } from "@/lib/calendar/academic";
@@ -28,7 +33,6 @@ import {
   simulationAvailabilityLabel,
   simulationAvailabilityName,
 } from "@/lib/planning/simulation-availability";
-
 const timeLabel = (minute: number) =>
   `${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`;
 const deliveryIcons = {
@@ -36,7 +40,6 @@ const deliveryIcons = {
   "in-person": MapPin,
   unknown: CircleHelp,
 };
-
 export function SimulationTimetable({
   choices,
   courses,
@@ -64,6 +67,29 @@ export function SimulationTimetable({
     { length: Math.floor(duration / 60) + 1 },
     (_, i) => frame.start + i * 60,
   );
+  const axis = useRef<HTMLDivElement | null>(null);
+  const [axisHeight, setAxisHeight] = useState(0);
+  useEffect(() => {
+    const node = axis.current;
+    if (!node) return;
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry) setAxisHeight(Math.floor(entry.contentRect.height));
+    });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+  const visibleHours = new Set([0, hours.length - 1]);
+  // Reserve the full 20px label line and a 4px gap; endpoints stay anchored.
+  const slots = Math.max(2, Math.floor(axisHeight / 24));
+  const stride = Math.max(1, Math.ceil((hours.length - 1) / (slots - 1)));
+  let previousTop = 0;
+  for (let index = stride; index < hours.length - 1; index += stride) {
+    const top = (axisHeight * (hours[index] - frame.start)) / duration - 10;
+    if (top >= previousTop + 24 && top + 24 <= axisHeight - 20) {
+      visibleHours.add(index);
+      previousTop = top;
+    }
+  }
   const days =
     locale === "zh"
       ? ["周一", "周二", "周三", "周四", "周五", "周六", "周日"]
@@ -122,150 +148,180 @@ export function SimulationTimetable({
     setSelectedId(null);
     selectedButton.current?.focus({ preventScroll: true });
   };
-
   return (
     <div
-      className={styles.timetable}
+      className="relative flex min-h-0 min-w-0 [flex:1] flex-col"
       data-simulation-timetable
       data-time-start={frame.start}
       data-time-end={frame.end}
     >
-      <div className={styles.timetableMeta}>
+      <div className="course-credits preview-summary-label helper-text flex min-h-[27px] shrink-0 items-center justify-between gap-2 text-meta text-muted-foreground max-[600px]:min-h-7.5 max-[600px]:flex-wrap max-[600px]:gap-[0_8px] max-[600px]:text-meta">
         <span>
           {timeLabel(frame.start)}–{timeLabel(frame.end)} · {t("ET", "美东")}
         </span>
-        <details className={styles.sessionDisclosure}>
-          <summary>
-            {week || t("All weeks", "全部教学周")} · {t("Details", "详情")}
-            {unscheduled.length
-              ? ` · ${unscheduled.length} ${t("flexible/TBA", "门自主/待定")}`
-              : warnings.length
-                ? ` · ${warnings.length}`
-                : ""}
-          </summary>
-          <div className={styles.extraPanel}>
-            {!!weeks.length && (
-              <div className={styles.weekActions}>
-                <button
-                  type="button"
-                  aria-pressed={!week}
-                  onClick={() => setSelectedWeek("")}
-                >
-                  {t("All teaching weeks", "全部教学周")}
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={!!week}
-                  onClick={() => setSelectedWeek(week || weeks[0])}
-                >
-                  {t("Choose a week", "查看某一周")}
-                </button>
-              </div>
-            )}
-            {!week && (
-              <p>
-                {t(
-                  "All sessions shown together. Choose a week to check its dates.",
-                  "当前汇总各课程时段，可选择某一周核对日期。",
-                )}
-              </p>
-            )}
-            {week && (
-              <SessionTimeline
-                choices={choices}
-                academic={academic}
-                selected={week}
-                onSelect={setSelectedWeek}
-                locale={locale}
+        <Popover.Root>
+          <Popover.Trigger asChild>
+            <button
+              type="button"
+              data-simulation-details-trigger
+              className="group inline-flex min-h-8 min-w-0 cursor-pointer items-center gap-1 border-0 bg-transparent py-1 text-meta whitespace-nowrap text-muted-foreground hover:text-foreground"
+              aria-label={t("Teaching week details", "教学周与时间详情")}
+            >
+              <Iconify
+                iconify="lucide:chevron-right"
+                size={12}
+                className="shrink-0 group-data-[state=open]:rotate-90"
               />
-            )}
-            {week &&
-              academic
-                .filter(
-                  (day) =>
-                    day.noClasses &&
-                    day.date <=
-                      new Date(Date.parse(week) + 6 * 86400000)
-                        .toISOString()
-                        .slice(0, 10) &&
-                    day.end >= week,
-                )
-                .map((day) => (
-                  <p className={styles.warning} key={day.id}>
-                    {day.title} · {day.date} — {day.end}
-                  </p>
-                ))}
-            {!!warnings.length && (
-              <ul className={styles.notes}>
-                {warnings.map((warning, i) => (
-                  <li key={i}>{warning}</li>
-                ))}
-              </ul>
-            )}
-            {!!unscheduled.length && (
-              <section
-                aria-label={t("Unscheduled meeting times", "时间待定课程")}
-              >
-                <h4>
+              {week || t("All weeks", "全部教学周")} · {t("Details", "详情")}
+              {unscheduled.length
+                ? ` · ${unscheduled.length} ${t("flexible/TBA", "门自主/待定")}`
+                : warnings.length
+                  ? ` · ${warnings.length}`
+                  : ""}
+            </button>
+          </Popover.Trigger>
+          <Popover.Portal>
+            <Popover.Content
+              side="bottom"
+              align="end"
+              sideOffset={6}
+              collisionPadding={12}
+              onOpenAutoFocus={(event) => event.preventDefault()}
+              aria-label={t("Teaching week details", "教学周与时间详情")}
+              className="z-[8505] max-h-[min(420px,_var(--radix-popover-content-available-height))] w-[min(650px,_calc(100vw_-_32px))] [scrollbar-width:thin] overflow-auto [overscroll-behavior:contain] rounded-[10px] bg-card p-3 text-meta text-foreground [box-shadow:0_8px_22px_rgb(20_16_21_/_12%)] [border:1px_solid_var(--line)]"
+            >
+              {!!weeks.length && (
+                <div className="flex flex-wrap gap-1.5">
+                  <Button
+                    className="aria-pressed:border-primary aria-pressed:text-primary"
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    aria-pressed={!week}
+                    onClick={() => setSelectedWeek("")}
+                  >
+                    {t("All teaching weeks", "全部教学周")}
+                  </Button>
+                  <Button
+                    className="aria-pressed:border-primary aria-pressed:text-primary"
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    aria-pressed={!!week}
+                    onClick={() => setSelectedWeek(week || weeks[0])}
+                  >
+                    {t("Choose a week", "查看某一周")}
+                  </Button>
+                </div>
+              )}
+              {!week && (
+                <p className="text-meta leading-[1.5]">
                   {t(
-                    "Flexible study & unscheduled classes",
-                    "自主学习与待定时间",
-                  )}
-                </h4>
-                <p>
-                  {t(
-                    "Self-paced online classes have no fixed time. Check the published times for other TBA classes.",
-                    "自主学习课程没有固定时间，其他待定班次仍需核对官方安排。",
+                    "All sessions shown together. Choose a week to check its dates.",
+                    "当前汇总各课程时段，可选择某一周核对日期。",
                   )}
                 </p>
-                {unscheduled.map((meeting) => {
-                  const Icon = deliveryIcons[meeting.delivery];
-                  return (
-                    <div
-                      key={meeting.id}
-                      className={styles.unscheduledRow}
-                      data-availability={simulationAvailability(
-                        sectionFor(meeting),
-                      )}
-                      style={courseStyle(meeting.key)}
+              )}
+              {week && (
+                <SessionTimeline
+                  choices={choices}
+                  academic={academic}
+                  selected={week}
+                  onSelect={setSelectedWeek}
+                  locale={locale}
+                />
+              )}
+              {week &&
+                academic
+                  .filter(
+                    (day) =>
+                      day.noClasses &&
+                      day.date <=
+                        new Date(Date.parse(week) + 6 * 86400000)
+                          .toISOString()
+                          .slice(0, 10) &&
+                      day.end >= week,
+                  )
+                  .map((day) => (
+                    <p
+                      className="text-meta leading-[1.5] [color:#a4352a]"
+                      key={day.id}
                     >
-                      <strong>
-                        {meeting.key}
-                        <small>
-                          {t("Section", "班次")} {meeting.section} ·{" "}
-                          {meeting.component} · {meeting.session}
-                        </small>
-                      </strong>
-                      <span
-                        className={styles.delivery}
-                        data-delivery={meeting.delivery}
-                      >
-                        <Icon size={12} />
-                        {meeting.selfPaced
-                          ? t("Self-paced online", "线上自主学习")
-                          : t("Time TBA", "时间待公布")}
-                      </span>
-                      <span
-                        className={styles.enrollment}
+                      {day.title} · {day.date} — {day.end}
+                    </p>
+                  ))}
+              {!!warnings.length && (
+                <ul className="m-[8px_0] pl-4.5 leading-[1.6]">
+                  {warnings.map((warning, i) => (
+                    <li key={i}>{warning}</li>
+                  ))}
+                </ul>
+              )}
+              {!!unscheduled.length && (
+                <section
+                  aria-label={t("Unscheduled meeting times", "时间待定课程")}
+                >
+                  <h4 className="mt-3 mb-1.5 text-card-title">
+                    {t(
+                      "Flexible study & unscheduled classes",
+                      "自主学习与待定时间",
+                    )}
+                  </h4>
+                  <p className="text-meta leading-[1.5]">
+                    {t(
+                      "Self-paced online classes have no fixed time. Check the published times for other TBA classes.",
+                      "自主学习课程没有固定时间，其他待定班次仍需核对官方安排。",
+                    )}
+                  </p>
+                  {unscheduled.map((meeting) => {
+                    const Icon = deliveryIcons[meeting.delivery];
+                    return (
+                      <div
+                        key={meeting.id}
+                        className="flex flex-wrap items-center gap-[6px_12px] p-[8px_0] text-meta [border-top:1px_solid_var(--line)] [&[data-availability='full']]:[border-left-width:4px] [&[data-availability='full']]:[border:1px_solid_#b23b31] [&[data-availability='waitlist']]:[border-left-width:4px] [&[data-availability='waitlist']]:[border:1px_solid_#b23b31]"
                         data-availability={simulationAvailability(
                           sectionFor(meeting),
                         )}
+                        style={courseStyle(meeting.key)}
                       >
-                        {simulationAvailabilityLabel(
-                          sectionFor(meeting),
-                          locale,
-                        )}
-                      </span>
-                    </div>
-                  );
-                })}
-              </section>
-            )}
-          </div>
-        </details>
+                        <strong className="mr-auto flex flex-wrap items-center gap-[3px_6px] before:inline-block before:size-[9px] before:shrink-0 before:rounded-full before:bg-[var(--course-color,var(--primary))] before:content-['']">
+                          {meeting.key}
+                          <small className="basis-full text-meta font-normal text-muted-foreground">
+                            {t("Section", "班次")} {meeting.section} ·{" "}
+                            {meeting.component} · {meeting.session}
+                          </small>
+                        </strong>
+                        <span
+                          className="inline-flex items-center gap-1 text-meta [color:#256d61] [&[data-delivery='online']]:[color:#6a4d9d] [&[data-delivery='unknown']]:[color:#966817]"
+                          data-delivery={meeting.delivery}
+                        >
+                          <Icon size={12} />
+                          {meeting.selfPaced
+                            ? t("Self-paced online", "线上自主学习")
+                            : t("Time TBA", "时间待公布")}
+                        </span>
+                        <span
+                          className="course-credits preview-summary-label helper-text text-meta text-muted-foreground [&[data-availability='full']]:[color:#a4352a] [&[data-availability='unknown']]:[color:#966817] [&[data-availability='waitlist']]:[color:#a4352a]"
+                          data-availability={simulationAvailability(
+                            sectionFor(meeting),
+                          )}
+                        >
+                          {simulationAvailabilityLabel(
+                            sectionFor(meeting),
+                            locale,
+                          )}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </section>
+              )}
+            </Popover.Content>
+          </Popover.Portal>
+        </Popover.Root>
       </div>
       <div
-        className={styles.timeGrid}
+        className="grid min-h-0 min-w-0 [flex:1] grid-cols-[39px_repeat(var(--day-count),_minmax(0,_1fr))] grid-rows-[23px_minmax(0,_1fr)] max-[600px]:grid-rows-[21px_minmax(0,_1fr)]"
         style={
           {
             "--day-count": frame.days,
@@ -276,15 +332,27 @@ export function SimulationTimetable({
       >
         <div aria-hidden="true" />
         {days.slice(0, frame.days).map((day) => (
-          <strong className={styles.dayHeading} key={day}>
+          <strong
+            className="filter-match-count flex items-center justify-center text-meta font-medium text-muted-foreground [border-bottom:1px_solid_var(--line)] max-[600px]:text-meta"
+            key={day}
+          >
             {day}
           </strong>
         ))}
-        <div className={styles.timeAxis} aria-hidden="true">
+        <div ref={axis} className="relative min-h-0" aria-hidden="true">
           {hours.map((hour, i) => (
             <span
+              className={cn(
+                "absolute right-[5px] [transform:translateY(-50%)] text-meta leading-normal text-muted-foreground tabular-nums data-[edge=first]:[transform:none] data-[edge=last]:[transform:none]",
+                !visibleHours.has(i) && "hidden",
+              )}
+              data-axis-tick
               key={hour}
-              style={{ top: `${((hour - frame.start) / duration) * 100}%` }}
+              style={
+                i === hours.length - 1
+                  ? { bottom: 0 }
+                  : { top: `${((hour - frame.start) / duration) * 100}%` }
+              }
               data-edge={
                 i === 0 ? "first" : i === hours.length - 1 ? "last" : undefined
               }
@@ -295,7 +363,11 @@ export function SimulationTimetable({
           ))}
         </div>
         {days.slice(0, frame.days).map((day, index) => (
-          <div className={styles.dayTrack} key={day} aria-label={day}>
+          <div
+            className="relative min-h-0 min-w-0 [background-image:linear-gradient(var(--line)_1px,_transparent_1px)] [background-size:100%_calc(100%_/_var(--time-hours))] [border-bottom:1px_solid_var(--line)] [border-left:1px_solid_var(--line)] [&:last-child]:[border-right:1px_solid_var(--line)]"
+            key={day}
+            aria-label={day}
+          >
             {events
               .filter((event) => event.day === index)
               .map((event) => {
@@ -310,7 +382,7 @@ export function SimulationTimetable({
                 return (
                   <button
                     type="button"
-                    className={styles.timeBlock}
+                    className="absolute block min-h-0.5 min-w-0 overflow-hidden rounded-[4px] p-[2px_3px] text-left leading-[1.1] text-foreground [background:color-mix(in_srgb,_var(--course-color)_16%,_var(--surface))] [border:1px_solid_var(--course-color)] [container:simulation-event_/_size] hover:[background:color-mix(in_srgb,_var(--course-color)_26%,_var(--surface))] max-[600px]:p-0 [&[aria-pressed='true']]:z-[2] [&[aria-pressed='true']]:[outline:2px_solid_var(--primary)] [&[aria-pressed='true']]:outline-offset-[1px] [&[data-availability='full']]:[border-top-width:4px] [&[data-availability='full']]:[background:color-mix(in_srgb,_#b23b31_8%,_var(--surface))] [&[data-availability='full']]:[border:2px_solid_#b23b31] [&[data-availability='unknown']]:[border-top:3px_solid_#a47320] [&[data-availability='waitlist']]:[border-top-width:4px] [&[data-availability='waitlist']]:[background:color-mix(in_srgb,_#b23b31_8%,_var(--surface))] [&[data-availability='waitlist']]:[border:2px_solid_#b23b31] [&[data-conflict='true']]:[border-color:#a4352a] [&[data-conflict='true']]:[background:color-mix(in_srgb,_#a4352a_12%,_var(--surface))] [&[data-delivery='online']]:[border-style:dashed]"
                     key={event.id}
                     style={{
                       ...courseStyle(event.key),
@@ -319,6 +391,7 @@ export function SimulationTimetable({
                       left: `calc(${(event.lane / event.lanes) * 100}% + 2px)`,
                       width: `calc(${100 / event.lanes}% - 4px)`,
                     }}
+                    data-simulation-event
                     data-delivery={event.delivery}
                     data-availability={state}
                     data-conflict={conflicted.has(event.key)}
@@ -332,34 +405,41 @@ export function SimulationTimetable({
                       setSelectedId(event.id === selectedId ? null : event.id);
                     }}
                   >
-                    <strong>
-                      <span className={styles.blockSubject}>
-                        {event.key.slice(0, split)}{" "}
+                    <div className="flex min-w-0 flex-col [@container_simulation-event_(min-width:_112px)_and_(min-height:_20px)_and_(max-height:_40px)]:flex-row [@container_simulation-event_(min-width:_112px)_and_(min-height:_20px)_and_(max-height:_40px)]:items-center [@container_simulation-event_(min-width:_112px)_and_(min-height:_20px)_and_(max-height:_40px)]:justify-between [@container_simulation-event_(min-width:_112px)_and_(min-height:_20px)_and_(max-height:_40px)]:gap-1">
+                      <strong className="block min-w-0 overflow-hidden text-meta leading-normal font-semibold text-ellipsis whitespace-nowrap max-[600px]:text-center">
+                        <span className="hidden [@container_simulation-event_(min-width:_144px)_and_(min-height:_20px)]:inline [@container_simulation-event_(min-width:_64px)_and_(min-height:_40px)]:inline">
+                          {event.key.slice(0, split)}{" "}
+                        </span>
+                        <span>{event.key.slice(split + 1)}</span>
+                      </strong>
+                      <span
+                        data-simulation-event-time
+                        className="hidden shrink-0 text-meta leading-normal whitespace-nowrap tabular-nums [@container_simulation-event_(min-width:_112px)_and_(min-height:_20px)]:flex [@container_simulation-event_(min-width:_112px)_and_(min-height:_20px)]:flex-row [@container_simulation-event_(min-width:_40px)_and_(min-height:_64px)]:flex [@container_simulation-event_(min-width:_40px)_and_(min-height:_64px)]:flex-col [@container_simulation-event_(min-width:_64px)_and_(min-height:_40px)]:flex [@container_simulation-event_(min-width:_64px)_and_(min-height:_40px)]:flex-row"
+                      >
+                        <span>{timeLabel(event.start)}</span>
+                        <span className="hidden [@container_simulation-event_(min-width:_112px)_and_(min-height:_20px)]:inline [@container_simulation-event_(min-width:_64px)_and_(min-height:_40px)]:inline">
+                          –
+                        </span>
+                        <span>{timeLabel(event.end)}</span>
                       </span>
-                      <span>{event.key.slice(split + 1)}</span>
-                    </strong>
-                    <span className={styles.blockTime}>
-                      <span>{timeLabel(event.start)}</span>
-                      <span className={styles.timeSeparator}>–</span>
-                      <span>{timeLabel(event.end)}</span>
-                    </span>
+                    </div>
                     {state !== "open" && (
-                      <span className={styles.blockAvailability}>
+                      <span className="hidden overflow-hidden text-meta font-semibold text-ellipsis whitespace-nowrap [@container_simulation-event_(min-height:_88px)]:mt-0.5 [@container_simulation-event_(min-height:_88px)]:block [@container_simulation-event_(min-height:_88px)]:text-meta [@container_simulation-event_(min-height:_88px)]:[color:#a4352a]">
                         {simulationAvailabilityName(sectionFor(event), locale)}
                       </span>
                     )}
-                    <span className={styles.blockTitle}>
+                    <span className="hidden [@container_simulation-event_(min-width:_94px)_and_(min-height:_128px)]:mt-1 [@container_simulation-event_(min-width:_94px)_and_(min-height:_128px)]:[display:-webkit-box] [@container_simulation-event_(min-width:_94px)_and_(min-height:_128px)]:overflow-hidden [@container_simulation-event_(min-width:_94px)_and_(min-height:_128px)]:text-meta [@container_simulation-event_(min-width:_94px)_and_(min-height:_128px)]:leading-normal [@container_simulation-event_(min-width:_94px)_and_(min-height:_128px)]:whitespace-normal [@container_simulation-event_(min-width:_94px)_and_(min-height:_128px)]:[-webkit-box-orient:vertical] [@container_simulation-event_(min-width:_94px)_and_(min-height:_128px)]:[-webkit-line-clamp:2] [@container_simulation-event_(min-width:_94px)_and_(min-height:_64px)]:mt-0.5 [@container_simulation-event_(min-width:_94px)_and_(min-height:_64px)]:block [@container_simulation-event_(min-width:_94px)_and_(min-height:_64px)]:overflow-hidden [@container_simulation-event_(min-width:_94px)_and_(min-height:_64px)]:text-meta [@container_simulation-event_(min-width:_94px)_and_(min-height:_64px)]:text-ellipsis [@container_simulation-event_(min-width:_94px)_and_(min-height:_64px)]:whitespace-nowrap">
                       {courseTitle(event.key)}
                     </span>
-                    <span className={styles.blockLocation}>
+                    <span className="hidden [@container_simulation-event_(min-width:_94px)_and_(min-height:_128px)]:mt-[3px] [@container_simulation-event_(min-width:_94px)_and_(min-height:_128px)]:block [@container_simulation-event_(min-width:_94px)_and_(min-height:_128px)]:overflow-hidden [@container_simulation-event_(min-width:_94px)_and_(min-height:_128px)]:text-meta [@container_simulation-event_(min-width:_94px)_and_(min-height:_128px)]:text-ellipsis [@container_simulation-event_(min-width:_94px)_and_(min-height:_128px)]:whitespace-nowrap">
                       {event.location || deliveryLabel(event.delivery)}
                     </span>
-                    <span className={styles.blockSection}>
+                    <span className="hidden [@container_simulation-event_(min-width:_110px)_and_(min-height:_160px)]:mt-[3px] [@container_simulation-event_(min-width:_110px)_and_(min-height:_160px)]:block [@container_simulation-event_(min-width:_110px)_and_(min-height:_160px)]:text-meta">
                       {event.component} · {event.section}
                     </span>
                     <Icon
                       size={10}
-                      className={styles.blockDelivery}
+                      className="absolute right-[3px] bottom-0.5 [color:var(--course-color)] max-[600px]:hidden [@container_simulation-event_(max-height:_40px)]:hidden"
                       aria-hidden="true"
                     />
                   </button>
@@ -369,7 +449,7 @@ export function SimulationTimetable({
         ))}
       </div>
       <div
-        className={styles.courseLegend}
+        className="course-credits preview-summary-label helper-text flex min-h-[25px] shrink-0 [scrollbar-width:thin] items-center gap-3 overflow-x-auto text-meta text-muted-foreground max-[600px]:min-h-[23px] max-[600px]:gap-2 max-[600px]:text-meta"
         aria-label={t("Course colors", "课程颜色")}
       >
         {choices.map((choice) => {
@@ -407,7 +487,7 @@ export function SimulationTimetable({
       </div>
       {selected && (
         <section
-          className={styles.selectedPanel}
+          className="absolute right-0 bottom-6.5 z-[6] grid max-h-[calc(100%_-_40px)] max-w-[min(100%,_430px)] gap-1.5 overflow-auto rounded-[9px] bg-card p-[12px_36px_12px_12px] text-meta text-foreground [box-shadow:0_8px_22px_rgb(20_16_21_/_12%)] [border:1px_solid_var(--course-color)]"
           style={courseStyle(selected.key)}
           aria-label={t("Selected class details", "所选课程详情")}
           aria-live="polite"
@@ -421,24 +501,25 @@ export function SimulationTimetable({
         >
           <button
             type="button"
-            className={styles.detailClose}
+            className="absolute top-[5px] right-[5px] p-1 [border:0]"
+            data-simulation-close
             onClick={closeDetail}
             aria-label={t("Close class details", "关闭课程详情")}
           >
-            <X size={14} />
+            <Iconify iconify="lucide:x" size={14} />
           </button>
           <strong>
             {selected.key} · {t("Section", "班次")} {selected.section}
           </strong>
           <p>{courseTitle(selected.key)}</p>
           <span
-            className={styles.enrollment}
+            className="course-credits preview-summary-label helper-text text-meta text-muted-foreground [&[data-availability='full']]:[color:#a4352a] [&[data-availability='unknown']]:[color:#966817] [&[data-availability='waitlist']]:[color:#a4352a]"
             data-availability={simulationAvailability(sectionFor(selected))}
           >
             {simulationAvailabilityLabel(sectionFor(selected), locale)}
           </span>
           <span>
-            <Clock3 size={13} />
+            <Iconify iconify="lucide:clock3" size={13} />
             {days[selected.day]} {timeLabel(selected.start)}–
             {timeLabel(selected.end)}
           </span>
@@ -456,8 +537,8 @@ export function SimulationTimetable({
             {selected.component} · {selected.session} · {selected.sessionDates}
           </small>
           {conflicted.has(selected.key) && (
-            <span className={styles.warning}>
-              <AlertTriangle size={13} />
+            <span className="[color:#a4352a]">
+              <Iconify iconify="lucide:alert-triangle" size={13} />
               {t("Conflict", "冲突")}
             </span>
           )}

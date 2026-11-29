@@ -522,7 +522,7 @@ export function CourseExplorer() {
             )}
             defaultValue={searchParams.get("q") ?? ""}
           />
-          <span className="search-shortcut mr-[5px] flex h-[23px] w-[23px] items-center justify-center rounded-[4px] [color:var(--placeholder)] [border:1px_solid_var(--line)] [@media_(max-width:_540px)]:hidden">
+          <span className="search-shortcut mr-[5px] flex h-[23px] w-[23px] items-center justify-center rounded-[4px] [color:var(--placeholder)] [border:1px_solid_var(--line)] max-[540px]:hidden">
             ↵
           </span>
           <Button type="submit">{text(locale, "Search", "搜索")}</Button>
@@ -565,8 +565,8 @@ export function CourseExplorer() {
           </small>
         </div>
         <RecentSearches locale={locale} />
-        <div className="workspace-layout mt-6 grid grid-cols-[236px_minmax(0,1fr)] items-start gap-6 max-lg:grid-cols-1">
-          <aside className="desktop-filters surface-panel sticky top-24 rounded-xl border border-border bg-card p-5 max-lg:hidden">
+        <div className="workspace-layout mt-6 grid grid-cols-[280px_minmax(0,1fr)] items-start gap-6 max-lg:grid-cols-1">
+          <aside className="desktop-filters surface-panel sticky top-24 max-h-[calc(100dvh-7rem)] overflow-y-auto rounded-xl border border-border bg-card p-4 max-lg:hidden">
             {filters}
           </aside>
           <section
@@ -574,7 +574,7 @@ export function CourseExplorer() {
             aria-label={text(locale, "Course results", "课程结果")}
           >
             <div className="results-toolbar mb-4 flex flex-wrap items-center justify-between gap-3">
-              <div className="result-summary flex flex-wrap items-center gap-[7px] gap-y-[5px] text-control text-muted-foreground [&_strong]:text-section-title [&_strong]:font-semibold [&_strong]:tracking-[0] [&_strong]:text-foreground [@media_(max-width:_540px)]:gap-[6px_12px] [@media_(max-width:_600px)]:[flex:1_1_100%] [@media_(max-width:_600px)]:gap-[6px_12px]">
+              <div className="result-summary flex flex-wrap items-center gap-[7px] gap-y-[5px] text-control text-muted-foreground max-[600px]:[flex:1_1_100%] max-[600px]:gap-[6px_12px] max-[540px]:gap-[6px_12px] [&_strong]:text-section-title [&_strong]:font-semibold [&_strong]:tracking-[0] [&_strong]:text-foreground">
                 <span className="result-count inline-flex items-baseline gap-[5px] whitespace-nowrap">
                   <strong>
                     {loading
@@ -589,9 +589,9 @@ export function CourseExplorer() {
                       : text(locale, "courses", "门课程")}
                   </span>
                 </span>
-                <span className="count-divider m-[0_4px] h-[11px] w-[1px] bg-border [@media_(max-width:_540px)]:hidden" />
+                <span className="count-divider m-[0_4px] h-[11px] w-[1px] bg-border max-[540px]:hidden" />
                 {result?.searchInfo && !result.searchInfo.complete ? (
-                  <span className="results-campus course-credits preview-summary-label helper-text text-meta text-muted-foreground [@media_(max-width:_540px)]:hidden">
+                  <span className="results-campus course-credits preview-summary-label helper-text text-meta text-muted-foreground max-[540px]:hidden">
                     {text(locale, "Matches on this page", "展示本页匹配")}
                   </span>
                 ) : (
@@ -607,16 +607,16 @@ export function CourseExplorer() {
                     <span>{text(locale, "class results", "条班次结果")}</span>
                   </span>
                 )}
-                <span className="count-divider m-[0_4px] h-[11px] w-[1px] bg-border [@media_(max-width:_540px)]:hidden" />
-                <span className="results-campus course-credits preview-summary-label helper-text text-meta text-muted-foreground [@media_(max-width:_540px)]:hidden">
+                <span className="count-divider m-[0_4px] h-[11px] w-[1px] bg-border max-[540px]:hidden" />
+                <span className="results-campus course-credits preview-summary-label helper-text text-meta text-muted-foreground max-[540px]:hidden">
                   {campusLabel}
                 </span>
               </div>
-              <div className="result-controls flex flex-wrap items-center gap-2.5 [@media_(max-width:_540px)]:gap-2 [@media_(max-width:_540px)]:[&_button]:h-[29px] [@media_(max-width:_540px)]:[&_button]:p-[0_9px] [@media_(max-width:_540px)]:[&_button]:text-meta [@media_(max-width:_600px)]:w-full [@media_(max-width:_600px)]:justify-end [@media_(max-width:_640px)]:[&_button]:min-h-9.5 [@media_(max-width:_640px)]:[&_button]:text-meta">
+              <div className="result-controls flex flex-wrap items-center gap-2.5 max-[600px]:w-full max-[600px]:justify-end max-[540px]:gap-2 max-[640px]:[&_button]:min-h-9.5 max-[640px]:[&_button]:text-meta max-[540px]:[&_button]:h-[29px] max-[540px]:[&_button]:p-[0_9px] max-[540px]:[&_button]:text-meta">
                 <Sheet>
                   <SheetTrigger asChild>
                     <Button
-                      className="mobile-filter-trigger hidden [@media_(max-width:_640px)]:min-h-11 [@media_(max-width:_640px)]:text-control [@media_(max-width:_800px)]:inline-flex"
+                      className="mobile-filter-trigger hidden max-lg:inline-flex max-sm:min-h-11 max-sm:text-control"
                       variant="outline"
                       size="sm"
                     >
@@ -630,13 +630,13 @@ export function CourseExplorer() {
                   </SheetTrigger>
                   <SheetContent
                     side="left"
-                    className="mobile-filter-sheet w-[min(430px,_92vw)] gap-0 overflow-hidden overflow-y-auto border-border bg-white pb-[env(safe-area-inset-bottom)] [&_.filters-content]:p-[5px_22px] [&_>_[data-slot='button']]:m-[12px_18px_calc(12px_+_env(safe-area-inset-bottom))] [&_>_[data-slot='button']]:min-h-11 [&_>_[data-slot='sheet-header']]:p-[20px_58px_12px_22px] [&_>_[data-slot='sheet-header']_[data-slot='sheet-description']]:text-control [&_>_[data-slot='sheet-header']_[data-slot='sheet-description']]:text-muted-foreground [&_>_[data-slot='sheet-header']_[data-slot='sheet-title']]:text-card-title [&_>_[data-slot='sheet-header']_[data-slot='sheet-title']]:text-foreground"
+                    className="mobile-filter-sheet w-[min(430px,92vw)] max-w-none gap-0 overflow-hidden border-border bg-white pb-[env(safe-area-inset-bottom)]"
                   >
-                    <SheetHeader>
-                      <SheetTitle>
+                    <SheetHeader className="shrink-0 px-5 pt-5 pr-14 pb-3">
+                      <SheetTitle className="text-card-title text-foreground">
                         {text(locale, "Refine your results", "筛选课程")}
                       </SheetTitle>
-                      <SheetDescription>
+                      <SheetDescription className="text-control text-muted-foreground">
                         {text(
                           locale,
                           "Changes apply immediately.",
@@ -644,11 +644,11 @@ export function CourseExplorer() {
                         )}
                       </SheetDescription>
                     </SheetHeader>
-                    <div className="mobile-filter-panel min-h-0 [flex:1] overflow-y-auto [overscroll-behavior:contain] p-[0_18px] [&_.filters-content]:p-0 [@media_(max-width:_640px)]:[&_.filter-chip]:min-h-10 [@media_(max-width:_640px)]:[&_.filters-title_button]:h-10 [@media_(max-width:_640px)]:[&_.filters-title_button]:w-10">
+                    <div className="mobile-filter-panel min-h-0 flex-1 overflow-y-auto overscroll-contain px-5">
                       {filters}
                     </div>
                     <SheetClose asChild>
-                      <Button className="mx-5 mb-5">
+                      <Button className="mx-5 mt-3 mb-5 min-h-11 shrink-0">
                         {text(locale, "Show results", "查看结果")}
                       </Button>
                     </SheetClose>
@@ -703,9 +703,10 @@ export function CourseExplorer() {
               </div>
             </div>
             {activeFilters.length ? (
-              <div className="active-filters mb-4.5 flex flex-wrap gap-[7px] [&_.clear-filters]:bg-transparent [&_.clear-filters]:text-muted-foreground [&_button]:flex [&_button]:items-center [&_button]:gap-2 [&_button]:rounded-[5px] [&_button]:[border-width:thin] [&_button]:bg-accent [&_button]:p-[5px_8px] [&_button]:text-meta [&_button]:text-accent-foreground">
+              <div className="active-filters mb-4.5 flex min-w-0 flex-wrap gap-2">
                 {activeFilters.map(([key, value]) => (
                   <button
+                    className="inline-flex min-h-9 max-w-full items-center gap-2 rounded-md border border-[var(--accent-border)] bg-accent px-2.5 py-1.5 text-left text-meta wrap-anywhere text-accent-foreground hover:border-primary focus-visible:outline-ring"
                     key={key}
                     onClick={() =>
                       updateParam(key, key === "campus" ? "all" : "")
@@ -727,7 +728,7 @@ export function CourseExplorer() {
                 ))}
                 <button
                   onClick={() => resetFilters("all")}
-                  className="[transition-property:color,_background-color,_border-color,_opacity,_transform] [transition-duration:var(--motion-fast)] [transition-timing-function:var(--ease-out-ui)]"
+                  className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 text-meta text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
                 >
                   {text(locale, "Clear filters", "清除筛选")}
                 </button>
@@ -768,7 +769,7 @@ export function CourseExplorer() {
                   </small>
                 ) : null}
               </span>
-              <span className="source-status course-credits preview-summary-label helper-text flex items-center gap-1.5 text-meta tracking-[0] text-muted-foreground [@media_(max-width:_540px)]:text-meta">
+              <span className="source-status course-credits preview-summary-label helper-text flex items-center gap-1.5 text-meta tracking-[0] text-muted-foreground max-[540px]:text-meta">
                 <span className="[display:inline-block] h-[7px] w-[7px] shrink-0 rounded-full [background:var(--accent)]" />
                 {result?.sourceMode === "index"
                   ? text(locale, "Synced catalog index", "已同步课程目录索引")
@@ -887,7 +888,7 @@ export function CourseExplorer() {
             ) : null}
             {error ? (
               <div
-                className="error-state mt-[15px] flex items-center gap-[15px] rounded-[9px] [border-color:var(--accent-border)] bg-accent p-[25px] text-accent-foreground [border:1px_solid_#ead9c8] [&_button]:ml-auto [&_p]:m-[6px_0_0] [&_p]:text-meta [&_strong]:text-meta [&_strong]:font-medium [@media_(max-width:_540px)]:flex-wrap [@media_(max-width:_540px)]:items-start [@media_(max-width:_540px)]:gap-2.5 [@media_(max-width:_540px)]:p-4.5 [@media_(max-width:_540px)]:[&_>_div]:[flex:1] [@media_(max-width:_540px)]:[&_button]:ml-7.5 [@media_(prefers-reduced-motion:_no-preference)]:[animation:surface-fade-in_var(--motion-ui)_ease_both]"
+                className="error-state mt-[15px] flex items-center gap-[15px] rounded-[9px] [border-color:var(--accent-border)] bg-accent p-[25px] text-accent-foreground [border:1px_solid_#ead9c8] max-[540px]:flex-wrap max-[540px]:items-start max-[540px]:gap-2.5 max-[540px]:p-4.5 max-[540px]:[&_>_div]:[flex:1] [&_button]:ml-auto max-[540px]:[&_button]:ml-7.5 [&_p]:m-[6px_0_0] [&_p]:text-meta [&_strong]:text-meta [&_strong]:font-medium [@media_(prefers-reduced-motion:_no-preference)]:[animation:surface-fade-in_var(--motion-ui)_ease_both]"
                 role="alert"
               >
                 <SceneMascot scene="error" size={64} />
@@ -928,7 +929,7 @@ export function CourseExplorer() {
             result &&
             (courses.length > 0 || result.hasMore || pageIndex > 0) ? (
               <nav
-                className="course-pagination m-[24px_0_10px] flex items-center justify-center gap-3.5 [border-top-color:var(--line)] pt-4.5 [border-top:1px_solid_var(--line)] [&_>_span]:min-w-17 [&_>_span]:text-center [&_>_span]:text-meta [&_>_span]:text-muted-foreground [&_>_span]:tabular-nums [&_[data-slot='button']]:min-w-26 [&_[data-slot='button']]:rounded-[6px] [&_[data-slot='button']:disabled]:[color:var(--placeholder)] [@media_(max-width:_540px)]:gap-2 [@media_(max-width:_540px)]:[&_[data-slot='button']]:min-w-0 [@media_(max-width:_640px)]:gap-2 [@media_(max-width:_640px)]:[&_[data-slot='button']]:min-w-0"
+                className="course-pagination m-[24px_0_10px] flex items-center justify-center gap-3.5 [border-top-color:var(--line)] pt-4.5 [border-top:1px_solid_var(--line)] max-[640px]:gap-2 max-[540px]:gap-2 [&_>_span]:min-w-17 [&_>_span]:text-center [&_>_span]:text-meta [&_>_span]:text-muted-foreground [&_>_span]:tabular-nums [&_[data-slot='button']]:min-w-26 [&_[data-slot='button']]:rounded-[6px] max-[640px]:[&_[data-slot='button']]:min-w-0 max-[540px]:[&_[data-slot='button']]:min-w-0 [&_[data-slot='button']:disabled]:[color:var(--placeholder)]"
                 aria-label={text(locale, "Course result pages", "课程结果分页")}
               >
                 <Button

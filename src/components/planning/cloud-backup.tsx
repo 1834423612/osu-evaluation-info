@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Cloud, RefreshCw, ShieldCheck } from "lucide-react";
+import { Iconify } from "@/components/ui/icons";
 import {
   PLANNING_EVENT,
   planningState,
@@ -11,8 +11,6 @@ import { SYNC_EVENT, readSyncState } from "@/lib/sync/client";
 import { syncFeatures } from "@/lib/sync/features";
 import { projectSyncPlan } from "@/lib/planning/sync-selection";
 import { text, type Locale } from "@/lib/i18n";
-import styles from "./cloud-backup.module.css";
-
 export function CloudBackup({
   account,
   locale,
@@ -60,9 +58,12 @@ export function CloudBackup({
       }),
     ) !== JSON.stringify(state.base);
   return (
-    <section className={styles.root} data-analytics-area="planning_sync">
+    <section
+      className="m-[24px_0] rounded-[10px] bg-card p-5 [border:1px_solid_var(--line)] [&_a]:text-meta [&_a]:text-primary [&_h2]:m-[0_0_8px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-section-title [&_p]:text-meta [&_p]:leading-[1.7] [&_p]:text-muted-foreground [&_small]:text-meta [&_small]:text-muted-foreground"
+      data-analytics-area="planning_sync"
+    >
       <h2>
-        <Cloud size={18} />
+        <Iconify iconify="lucide:cloud" size={18} />
         {t("Account sync", "账号同步")}
       </h2>
       <p role="status">
@@ -99,17 +100,20 @@ export function CloudBackup({
           )}
         </small>
       )}
-      <div className={styles.actions}>
+      <div className="m-[14px_0] flex flex-wrap items-center gap-2">
         {account && enabled && (
-          <button onClick={requestPlanningSync}>
-            <RefreshCw size={14} />
+          <button
+            className="[background:var(--subtle-surface)]"
+            onClick={requestPlanningSync}
+          >
+            <Iconify iconify="lucide:refresh-cw" size={14} />
             {t("Retry sync", "重试同步")}
           </button>
         )}
         <a href="/account">{t("Account settings", "账户设置")}</a>
       </div>
-      <div className={styles.templates}>
-        <ShieldCheck size={17} />
+      <div className="mt-3 flex items-start gap-2.5 pt-3 text-muted-foreground [border-top:1px_solid_var(--line)] [&_p]:m-0 [&_svg]:mt-0.5 [&_svg]:shrink-0">
+        <Iconify iconify="lucide:shield-check" size={17} />
         <p>
           {state?.templateStatus === "saved"
             ? t(

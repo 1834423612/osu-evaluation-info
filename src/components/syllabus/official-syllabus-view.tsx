@@ -1,14 +1,13 @@
 "use client";
-
 import { useEffect, useMemo, useRef, type RefObject } from "react";
 import { officialSyllabusFrame } from "@/lib/syllabus/official-render";
 import { attachSyllabusScrollChain } from "@/lib/syllabus/scroll-chain";
 import { text, type Locale } from "@/lib/i18n";
 import type { SyllabusComponent } from "@/lib/syllabus/types";
-import styles from "./official-syllabus-view.module.css";
-
-export type SyllabusViewerPosition = { activeId: string; percent: number };
-
+export type SyllabusViewerPosition = {
+  activeId: string;
+  percent: number;
+};
 export function OfficialSyllabusView({
   components,
   locale,
@@ -47,7 +46,7 @@ export function OfficialSyllabusView({
         "Syllabus in the official OSU layout",
         "OSU 官方版式大纲",
       )}
-      className={styles.frame}
+      className="block h-full w-full min-w-0 bg-white [border:0]"
       srcDoc={srcDoc}
       sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
       referrerPolicy="no-referrer"

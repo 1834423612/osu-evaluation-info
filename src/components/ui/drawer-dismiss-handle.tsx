@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { cn } from "@/lib/utils";
 import {
   moveDrawerDrag,
   shouldDismissDrawer,
@@ -10,9 +11,13 @@ import {
 export function DrawerDismissHandle({
   label,
   onDismiss,
+  className,
+  gripClassName,
 }: {
   label: string;
   onDismiss: () => void;
+  className?: string;
+  gripClassName?: string;
 }) {
   const active = useRef<(DrawerDrag & { pointer: number }) | null>(null);
   const surface = useRef<HTMLElement | null>(null);
@@ -44,6 +49,11 @@ export function DrawerDismissHandle({
   return (
     <button
       type="button"
+      className={cn(
+        // Vaul injects unlayered defaults; keep this owned hit area full-width and transparent.
+        "relative grid! h-9 min-h-11 w-full! shrink-0 cursor-grab touch-none! place-items-center border-0 bg-transparent! p-0 select-none active:cursor-grabbing",
+        className,
+      )}
       data-slot="drawer-handle"
       data-vaul-handle=""
       aria-label={label}
@@ -100,7 +110,13 @@ export function DrawerDismissHandle({
         if (event.detail === 0) onDismiss();
       }}
     >
-      <span data-slot="drawer-grip" />
+      <span
+        data-slot="drawer-grip"
+        className={cn(
+          "pointer-events-none block h-1 w-10.5 rounded-full bg-[var(--scroll-thumb)]",
+          gripClassName,
+        )}
+      />
     </button>
   );
 }

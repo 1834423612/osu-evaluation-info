@@ -1,19 +1,10 @@
 "use client";
-
 import { useEffect, useState, useLayoutEffect, useRef } from "react";
 import { createPortal } from "react-dom";
-import {
-  Bookmark,
-  CircleCheck,
-  Info,
-  RotateCcw,
-  X,
-  CircleAlert,
-} from "lucide-react";
+import { Iconify } from "@/components/ui/icons";
 import { BrandMascot } from "@/components/brand/brand-mascot";
 import { usePreferences } from "@/hooks/use-preferences";
 import { text } from "@/lib/i18n";
-
 type ToastDetail = {
   added?: boolean;
   message?: string;
@@ -23,14 +14,16 @@ type ToastDetail = {
   limit?: number;
   tone?: "success" | "error" | "info";
 };
-
 export function ActionToast() {
   const { locale } = usePreferences();
   const [toast, setToast] = useState<ToastDetail | null>(null);
   const [leaving, setLeaving] = useState(false);
   const [container, setContainer] = useState<Element | null>(null);
   const surface = useRef<HTMLDivElement>(null);
-  const previousSize = useRef<{ width: number; height: number } | null>(null);
+  const previousSize = useRef<{
+    width: number;
+    height: number;
+  } | null>(null);
   useLayoutEffect(() => {
     const element = surface.current;
     if (!element || !toast) {
@@ -51,7 +44,6 @@ export function ActionToast() {
       return () => animation.cancel();
     }
   }, [toast]);
-
   useEffect(() => {
     const onToast = (event: Event) => {
       setContainer(
@@ -69,7 +61,6 @@ export function ActionToast() {
       window.removeEventListener("course-atlas:save-error", onToast);
     };
   }, []);
-
   useEffect(() => {
     if (!container) return;
     const observer = new MutationObserver(() => {
@@ -78,24 +69,21 @@ export function ActionToast() {
     observer.observe(document.body, { childList: true, subtree: true });
     return () => observer.disconnect();
   }, [container]);
-
   useEffect(() => {
     if (!toast) return;
     const timeout = window.setTimeout(() => setLeaving(true), 4500);
     return () => window.clearTimeout(timeout);
   }, [toast]);
-
   useEffect(() => {
     if (!leaving) return;
     const timeout = window.setTimeout(() => setToast(null), 170);
     return () => window.clearTimeout(timeout);
   }, [leaving]);
-
   if (!toast) return null;
   return createPortal(
     <div
       ref={surface}
-      className="action-toast rr-block"
+      className="action-toast rr-block fixed top-[max(18px,_env(safe-area-inset-top))] left-[50%] z-[100] flex w-[max-content] max-w-[calc(100vw_-_24px)] [transform:translateX(-50%)] [animation:toast-enter_300ms_cubic-bezier(0.16,_1,_0.3,_1)] items-center gap-[9px] rounded-[18px] p-[12px_14px] text-meta [color:#126348] [box-shadow:0_10px_36px_#18392b1a] [background:#f4fffa] [border:1px_solid_#bce8d6] [transition:background_220ms,_color_220ms,_border-color_220ms] [&_>_span]:min-w-0 [&_>_span]:overflow-hidden [&_>_span]:text-ellipsis [&_>_span]:whitespace-nowrap [&_button]:inline-flex [&_button]:items-center [&_button]:gap-1 [&_button]:text-meta [&_button]:whitespace-nowrap [&_button]:[transition-property:color,_background-color,_border-color,_opacity,_transform] [&_button]:[transition-duration:var(--motion-fast)] [&_button]:[transition-timing-function:var(--ease-out-ui)] [&_button:active]:[transform:scale(0.97)] [&[data-state='error']]:[border-color:#e3c394] [&[data-state='error']]:[color:#774d16] [&[data-state='error']]:[background:#fff8ed] [&[data-state='removed']]:border-border [&[data-state='removed']]:text-secondary-foreground [&[data-state='removed']]:[background:var(--subtle-surface)] [@media_(prefers-reduced-motion:_no-preference)]:[&[data-phase='closing']]:[animation:toast-dismiss_160ms_var(--ease-in-ui)_both] [@media_(prefers-reduced-motion:_reduce)]:[animation:none]! [@media_(prefers-reduced-motion:_reduce)]:[&[data-phase='closing']]:[animation:none]!"
       data-telemetry-private
       data-state={
         toast.error || toast.tone === "error"
@@ -111,17 +99,17 @@ export function ActionToast() {
       style={{ pointerEvents: "auto" }}
     >
       {toast.error || toast.tone === "error" ? (
-        <CircleAlert size={17} aria-hidden="true" />
+        <Iconify iconify="lucide:circle-alert" size={17} aria-hidden="true" />
       ) : toast.message ? (
         toast.tone === "info" ? (
-          <Info size={17} aria-hidden="true" />
+          <Iconify iconify="lucide:info" size={17} aria-hidden="true" />
         ) : (
-          <CircleCheck size={17} aria-hidden="true" />
+          <Iconify iconify="lucide:circle-check" size={17} aria-hidden="true" />
         )
       ) : toast.added ? (
         <BrandMascot expression="belly-laugh" size={32} eager />
       ) : (
-        <Bookmark size={17} aria-hidden="true" />
+        <Iconify iconify="lucide:bookmark" size={17} aria-hidden="true" />
       )}
       <span>
         {toast.message
@@ -153,17 +141,17 @@ export function ActionToast() {
             toast.undo?.();
           }}
         >
-          <RotateCcw size={14} aria-hidden="true" />
+          <Iconify iconify="lucide:rotate-ccw" size={14} aria-hidden="true" />
           {text(locale, "Undo", "撤回")}
         </button>
       ) : null}
       <button
         type="button"
-        className="action-toast-close"
+        className="ml-1"
         aria-label={text(locale, "Dismiss", "关闭提示")}
         onClick={() => setLeaving(true)}
       >
-        <X size={15} aria-hidden="true" />
+        <Iconify iconify="lucide:x" size={15} aria-hidden="true" />
       </button>
     </div>,
     container ?? document.body,

@@ -1,9 +1,8 @@
 "use client";
-import layout from "./shared-management.module.css";
 import { useActionNotice } from "@/hooks/use-action-notice";
 import { authClient } from "@/lib/auth/client";
 import { useEffect, useState } from "react";
-import { Link2, Copy, RefreshCw, Trash2 } from "lucide-react";
+import { Iconify } from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
 import { WorkspaceDialog } from "@/components/ui/workspace-dialog";
 import { text, type Locale } from "@/lib/i18n";
@@ -14,7 +13,6 @@ import {
   shareLink,
   sharingDate,
 } from "@/lib/saved/share-links";
-import styles from "@/components/ui/workspace.module.css";
 type Row = {
   id: string;
   title: string;
@@ -180,7 +178,7 @@ function SharedManagementBody({ locale }: { locale: Locale }) {
           void load();
         }}
       >
-        <Link2 size={14} />
+        <Iconify iconify="lucide:link2" size={14} />
         {text(locale, "Shared links", "已分享链接")}
       </Button>
       <WorkspaceDialog
@@ -211,9 +209,9 @@ function SharedManagementBody({ locale }: { locale: Locale }) {
         }
         closeLabel={text(locale, "Close", "关闭")}
       >
-        <div className={layout.root}>
+        <div className="grid gap-4.5 text-foreground [&_>_p]:m-0 [&_>_p]:text-meta [&_>_p]:leading-[1.7] [&_>_ul]:m-0 [&_>_ul]:grid [&_>_ul]:gap-3 [&_>_ul]:p-0 [&_>_ul]:[list-style:none] [&_>_ul_>_li]:grid [&_>_ul_>_li]:items-start [&_>_ul_>_li]:gap-3 [&_>_ul_>_li]:rounded-[12px] [&_>_ul_>_li]:bg-card [&_>_ul_>_li]:p-4 [&_>_ul_>_li]:[border:1px_solid_var(--line)] max-[600px]:[&_>_ul_>_li]:p-3.5 [&_input]:min-w-0 [&_li_>_div:first-child]:grid [&_li_>_div:first-child]:grid-cols-[minmax(0,_1fr)_auto] [&_li_>_div:first-child]:items-start [&_li_>_div:first-child]:gap-[6px_12px] [&_li_>_div:last-child]:flex [&_li_>_div:last-child]:flex-wrap [&_li_>_div:last-child]:gap-[7px] max-[600px]:[&_li_>_div:last-child_button]:text-meta [&_li_>_div:nth-child(2)]:pb-3 [&_li_>_div:nth-child(2)]:text-meta [&_li_>_div:nth-child(2)]:[border-bottom:1px_solid_var(--line)] [&_li_small]:col-[1/-1] [&_li_small]:mt-0 [&_li_small]:text-meta [&_li_small]:text-muted-foreground [&_li_strong]:text-control [&_li_strong]:leading-[1.5] [&_li_strong]:wrap-anywhere">
           {!pending && (
-            <div className={layout.summary}>
+            <div className="grid grid-cols-[repeat(3,_minmax(0,_1fr))] rounded-[12px] p-[15px_0] [background:var(--subtle-surface)] [border:1px_solid_var(--line)] [&_span]:grid [&_span]:[justify-items:center] [&_span]:gap-[5px] [&_span]:text-meta [&_span]:text-muted-foreground [&_span_+_span]:[border-left:1px_solid_var(--line)] [&_strong]:text-section-title [&_strong]:font-semibold [&_strong]:text-foreground [&_strong]:tabular-nums max-[600px]:[&_strong]:text-section-title">
               <span>
                 <strong>
                   {
@@ -239,14 +237,17 @@ function SharedManagementBody({ locale }: { locale: Locale }) {
             </div>
           )}
           {notice ? (
-            <p role="status" className={styles.notice}>
+            <p
+              role="status"
+              className="rounded-[8px] p-[12px_14px] text-control wrap-anywhere [background:var(--subtle-surface)] [border:1px_solid_var(--line)]"
+            >
               {notice}
             </p>
           ) : null}
           {pending ? (
             <>
               <p>{pending.row.title}</p>
-              <div className={styles.tools}>
+              <div className="flex flex-wrap items-center gap-2">
                 <Button
                   variant="outline"
                   disabled={busy}
@@ -262,31 +263,31 @@ function SharedManagementBody({ locale }: { locale: Locale }) {
           ) : (
             <>
               {manualUrl ? (
-                <label className={styles.fields}>
+                <label className="m-[14px_0] grid gap-3 [&_label]:grid [&_label]:gap-1.5 [&_label]:text-control">
                   {text(
                     locale,
                     "Select and copy this link",
                     "请选择并复制此链接",
                   )}
                   <input
-                    className={styles.input}
+                    className="min-h-10.5 w-full rounded-[8px] bg-card p-[9px_12px] text-control text-foreground [border:1px_solid_var(--line)] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px]"
                     value={manualUrl}
                     readOnly
                     onFocus={(e) => e.target.select()}
                   />
                 </label>
               ) : null}
-              <div className={layout.toolbar}>
+              <div className="flex flex-wrap items-center justify-between gap-2 [&_>_button:first-child]:[order:1] [&_>_button:first-child]:ml-auto">
                 <Button
                   variant="ghost"
                   size="sm"
                   onClick={() => void load()}
                   disabled={loading}
                 >
-                  <RefreshCw size={13} />
+                  <Iconify iconify="lucide:refresh-cw" size={13} />
                   {text(locale, "Refresh", "刷新")}
                 </Button>
-                <div className={styles.tools}>
+                <div className="flex flex-wrap items-center gap-2">
                   {(["active", "all"] as const).map((value) => (
                     <Button
                       key={value}
@@ -315,28 +316,28 @@ function SharedManagementBody({ locale }: { locale: Locale }) {
                 </div>
               </div>
               {loading ? (
-                <p className={styles.muted}>
+                <p className="text-control leading-[1.65] text-muted-foreground">
                   {text(locale, "Loading…", "正在读取…")}
                 </p>
               ) : !visibleRows.length ? (
-                <p className={styles.muted}>
+                <p className="text-control leading-[1.65] text-muted-foreground">
                   {text(locale, "No shared links yet.", "还没有分享链接。")}
                 </p>
               ) : (
-                <ul className={styles.list}>
+                <ul className="m-[14px_0] grid gap-2 p-0 [list-style:none]">
                   {visibleRows.map((row) => {
                     const active =
                       !row.revoked_at &&
                       (!row.expires_at || Date.parse(row.expires_at) > now);
                     return (
                       <li
-                        className={styles.shareRow}
+                        className="grid gap-2.5 rounded-[9px] p-3.5 [border:1px_solid_var(--line)] [transition:border-color_160ms,_background_160ms] [&_small]:mt-2 [&_small]:block [&_small]:text-meta [&_small]:text-muted-foreground [&_strong]:mr-2.5 [&_strong]:inline [&_strong]:text-control [&_strong]:wrap-anywhere"
                         data-active={active}
                         key={row.id}
                       >
                         <div>
                           <strong>{row.title}</strong>
-                          <span className={styles.badge}>
+                          <span className="ui-components-ui-workspace-badge course-credits preview-summary-label helper-text inline-flex items-center gap-[5px] rounded-[20px] p-[4px_9px] text-meta text-muted-foreground [border:1px_solid_var(--line)]">
                             {row.revoked_at
                               ? text(locale, "Revoked", "已撤销")
                               : !active
@@ -356,8 +357,8 @@ function SharedManagementBody({ locale }: { locale: Locale }) {
                             {sharingDate(row.expires_at, locale)}
                           </small>
                         </div>
-                        <div className={styles.tools}>
-                          <span className={styles.muted}>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-control leading-[1.65] text-muted-foreground">
                             {row.previews} {text(locale, "previews", "预览")} ·{" "}
                             {row.opens} {text(locale, "opens", "打开")} ·{" "}
                             {row.imports} {text(locale, "imports", "转存")}
@@ -365,17 +366,19 @@ function SharedManagementBody({ locale }: { locale: Locale }) {
                           {row.code &&
                           row.code_expires_at &&
                           Date.parse(row.code_expires_at) > now ? (
-                            <span className={styles.badge}>{row.code}</span>
+                            <span className="ui-components-ui-workspace-badge course-credits preview-summary-label helper-text inline-flex items-center gap-[5px] rounded-[20px] p-[4px_9px] text-meta text-muted-foreground [border:1px_solid_var(--line)]">
+                              {row.code}
+                            </span>
                           ) : null}
                         </div>
-                        <div className={styles.tools}>
+                        <div className="flex flex-wrap items-center gap-2">
                           <Button
                             variant="outline"
                             size="sm"
                             disabled={!active}
                             onClick={() => void copy(row)}
                           >
-                            <Copy size={13} />
+                            <Iconify iconify="lucide:copy" size={13} />
                             {text(locale, "Copy link", "复制链接")}
                           </Button>
                           {row.visibility === "link" ? (
@@ -451,7 +454,7 @@ function SharedManagementBody({ locale }: { locale: Locale }) {
                               setPending({ row, action: "revoke" })
                             }
                           >
-                            <Trash2 size={13} />
+                            <Iconify iconify="lucide:trash2" size={13} />
                             {text(locale, "Revoke", "撤销")}
                           </Button>
                         </div>

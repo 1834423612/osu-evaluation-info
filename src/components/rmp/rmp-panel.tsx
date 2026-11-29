@@ -1,20 +1,8 @@
 "use client";
 import Link from "next/link";
-
 import { debugFetch } from "@/lib/debug/services";
-
 import { useEffect, useRef, useState } from "react";
-import {
-  AlertTriangle,
-  ArrowUpRight,
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  LoaderCircle,
-  Mail,
-  RefreshCw,
-  SearchX,
-} from "lucide-react";
+import { Iconify } from "@/components/ui/icons";
 import {
   Collapsible,
   CollapsibleContent,
@@ -32,12 +20,9 @@ import { RmpReviewContent } from "./review-content";
 import { SceneMascot } from "@/components/brand/scene-mascot";
 import { DataSourceBadge } from "@/components/ui/data-source-badge";
 import { RmpIdentityBadge } from "./library-shared";
-import styles from "./rmp-panel.module.css";
-
 function score(value: number | null) {
   return value === null ? "—" : `${value.toFixed(2)} / 5`;
 }
-
 function tagTone(tag: string) {
   if (/homework|workload|assignment|attendance|reading/i.test(tag))
     return "work";
@@ -46,7 +31,6 @@ function tagTone(tag: string) {
   if (/helpful|caring|clear|amazing|respected/i.test(tag)) return "positive";
   return "neutral";
 }
-
 export default function RmpPanel({
   course,
   locale,
@@ -79,7 +63,6 @@ export default function RmpPanel({
     query: string;
     summary: CourseRmpSummary | null;
   } | null>(null);
-
   useEffect(() => {
     const controller = new AbortController();
     void (async () => {
@@ -87,7 +70,7 @@ export default function RmpPanel({
         const response = await debugFetch("rmp", `/api/rmp/course?${query}`, {
           signal: AbortSignal.any([
             controller.signal,
-            AbortSignal.timeout(15_000),
+            AbortSignal.timeout(15000),
           ]),
         });
         if (!response.ok) throw new Error("RMP unavailable");
@@ -99,50 +82,60 @@ export default function RmpPanel({
     })();
     return () => controller.abort();
   }, [query, attempt]);
-
   const loaded = result?.query === query;
   const summary = loaded ? result.summary : null;
   const unavailable = loaded && (!summary || summary.status === "unavailable");
   const groups = groupCourseRmp(summary?.instructors ?? [], course);
   return (
     <section
-      className={styles.panel}
+      className="pt-3 text-foreground [border-top:1px_solid_var(--line)]"
       data-analytics-area="rmp_reviews"
       aria-label={text(locale, "Rate My Professors reviews", "RMP 学生评论")}
     >
-      <div className={styles.heading}>
-        <h3>Rate My Professors</h3>
+      <div className="grid grid-cols-[auto_minmax(0,_1fr)_auto] items-center gap-[7px]">
+        <h3 className="m-0 text-card-title font-semibold max-[480px]:text-card-title max-[480px]:whitespace-nowrap">
+          Rate My Professors
+        </h3>
         <span
-          className={styles.syncNote}
+          className="filter-match-count inline-flex items-center gap-1 text-meta leading-[1.4] whitespace-nowrap text-muted-foreground max-[480px]:text-meta"
           title={text(locale, "Synced", "定期同步")}
         >
-          <RefreshCw size={11} aria-hidden="true" />
+          <Iconify iconify="lucide:refresh-cw" size={11} aria-hidden="true" />
           {text(locale, "Synced", "定期同步")}
         </span>
         <div
-          className={styles.headingMeta}
+          className="ml-auto flex flex-wrap items-center justify-end gap-1.5 max-[480px]:min-w-0"
           title={text(locale, "Not official OSU data", "非 OSU 官方数据")}
         >
           <DataSourceBadge source="unofficial">
-            <AlertTriangle size={14} aria-hidden="true" />
-            <span className={styles.fullSource}>
+            <Iconify
+              iconify="lucide:alert-triangle"
+              size={14}
+              aria-hidden="true"
+            />
+            <span className="max-[480px]:hidden">
               {text(locale, "Not official OSU data", "非 OSU 官方数据")}
             </span>
-            <span className={styles.shortSource}>
+            <span className="hidden max-[480px]:inline">
               {text(locale, "Unofficial", "非官方")}
             </span>
           </DataSourceBadge>
         </div>
       </div>
-      <p className={styles.note}>
+      <p className="m-[10px_0] text-meta leading-[1.7] text-muted-foreground">
         {text(
           locale,
           `${course.subject} ${course.catalogNumber} · Recent ratings first; historical averages are labeled.`,
           `${course.subject} ${course.catalogNumber} · 近两年优先，历史均分单独标注。`,
         )}
       </p>
-      <p className={styles.caution}>
-        <AlertTriangle size={15} aria-hidden="true" />
+      <p className="flex items-start gap-2 rounded-[7px] p-[10px_12px] text-meta leading-[1.55] [color:#76510d] [background:#fff8e6] [border:1px_solid_#f0d294]">
+        <Iconify
+          className="mt-[1px] [flex:0_0_auto]"
+          iconify="lucide:alert-triangle"
+          size={15}
+          aria-hidden="true"
+        />
         {text(
           locale,
           "Unofficial student opinions from Rate My Professors.",
@@ -150,7 +143,7 @@ export default function RmpPanel({
         )}
       </p>
       {course.sectionsPartial ? (
-        <p className={styles.note}>
+        <p className="m-[10px_0] text-meta leading-[1.7] text-muted-foreground">
           {text(
             locale,
             "Instructor coverage follows the loaded sections; some sections are not available.",
@@ -159,19 +152,24 @@ export default function RmpPanel({
         </p>
       ) : null}
       {!loaded ? (
-        <p className={styles.loading} role="status">
-          <LoaderCircle size={15} className="spin" />
+        <p className="flex items-center gap-2 text-meta" role="status">
+          <Iconify
+            iconify="lucide:loader-circle"
+            size={15}
+            className="[animation:spin_1s_linear_infinite] [@media_(prefers-reduced-motion:_reduce)]:[animation:none]!"
+          />
           {text(locale, "Loading course reviews…", "正在读取课程评论…")}
         </p>
       ) : null}
       {unavailable ? (
-        <p className={styles.empty} role="status">
+        <p className="text-meta leading-[1.7]" role="status">
           {text(
             locale,
             "RMP data is temporarily unavailable.",
             "RMP 数据暂时无法读取。",
           )}{" "}
           <button
+            className="text-primary underline"
             type="button"
             data-analytics-action="rmp_retry"
             onClick={() => {
@@ -186,13 +184,20 @@ export default function RmpPanel({
       {summary && summary.status !== "unavailable" ? (
         <>
           {summary.status === "no-data" ? (
-            <div className={styles.emptyCard} role="status">
-              <SceneMascot scene="rmp-empty" size={88} />
-              <div>
-                <strong>
+            <div
+              className="mt-3 grid min-w-0 grid-cols-[72px_minmax(0,_1fr)_22px] items-center gap-3 rounded-[7px] p-[11px_13px] [background:var(--subtle-surface)] [border:1px_solid_var(--line)] max-[480px]:grid-cols-[60px_minmax(0,_1fr)_18px] max-[480px]:gap-2 max-[480px]:p-2.5 max-[360px]:grid-cols-[52px_minmax(0,_1fr)]"
+              role="status"
+            >
+              <SceneMascot
+                scene="rmp-empty"
+                size={88}
+                className="h-18 w-18 object-contain max-[480px]:h-15 max-[480px]:w-15 max-[360px]:h-13 max-[360px]:w-13"
+              />
+              <div className="min-w-0">
+                <strong className="text-meta leading-[1.5] text-foreground">
                   {text(locale, "No course reviews", "暂无本课程评价")}
                 </strong>
-                <p>
+                <p className="m-[4px_0_0] text-meta leading-[1.65] text-muted-foreground">
                   {text(
                     locale,
                     "Browse the RMP library for other courses.",
@@ -200,30 +205,46 @@ export default function RmpPanel({
                   )}
                 </p>
               </div>
-              <SearchX size={22} strokeWidth={1.5} aria-hidden="true" />
+              <Iconify
+                className="[color:var(--accent)] max-[480px]:h-4.5 max-[480px]:w-4.5 max-[360px]:hidden"
+                iconify="lucide:search-x"
+                size={22}
+                strokeWidth={1.5}
+                aria-hidden="true"
+              />
             </div>
           ) : null}
           {summary.status === "available" ? (
             <Tabs
               key={`${course.id}:${query}`}
               defaultValue={groups.current.length ? "current" : "history"}
-              className={styles.groupTabs}
+              className="mt-4 gap-0"
             >
               <TabsList
-                className={styles.groupTabList}
+                className="grid h-auto w-full grid-cols-[repeat(2,_minmax(0,_1fr))] rounded-[8px] p-1 [background:var(--subtle-surface)] [border:1px_solid_var(--line)]"
                 aria-label={text(
                   locale,
                   "RMP instructor groups",
                   "RMP 教师分区",
                 )}
               >
-                <TabsTrigger value="current">
+                <TabsTrigger
+                  className="h-auto min-h-9 min-w-0 p-[7px_9px] text-meta whitespace-normal"
+                  value="current"
+                >
                   {text(locale, "This term’s teachers", "本学期教师")}
-                  <span>{groups.current.length}</span>
+                  <span className="text-meta text-muted-foreground tabular-nums">
+                    {groups.current.length}
+                  </span>
                 </TabsTrigger>
-                <TabsTrigger value="history">
+                <TabsTrigger
+                  className="h-auto min-h-9 min-w-0 p-[7px_9px] text-meta whitespace-normal"
+                  value="history"
+                >
                   {text(locale, "Historical reviews", "历史评价")}
-                  <span>{groups.history.length}</span>
+                  <span className="text-meta text-muted-foreground tabular-nums">
+                    {groups.history.length}
+                  </span>
                 </TabsTrigger>
               </TabsList>
               {(["current", "history"] as const).map((period) => (
@@ -244,7 +265,7 @@ export default function RmpPanel({
                       />
                     ))
                   ) : (
-                    <p className={styles.empty}>
+                    <p className="text-meta leading-[1.7]">
                       {period === "current"
                         ? text(
                             locale,
@@ -262,7 +283,7 @@ export default function RmpPanel({
               ))}
             </Tabs>
           ) : null}
-          <footer className={styles.footer}>
+          <footer className="filter-match-count mt-3.5 text-meta leading-[1.7] text-muted-foreground">
             {text(
               locale,
               "Comments are ordered newest first.",
@@ -282,7 +303,6 @@ export default function RmpPanel({
     </section>
   );
 }
-
 function InstructorReviews({
   instructor,
   summary,
@@ -329,7 +349,6 @@ function InstructorReviews({
   const { pageCount, reachableCount } = reviewPagination(
     instructor.reviewCount,
   );
-
   async function loadPage(targetPage: number) {
     if (loadingPage || targetPage < 0 || targetPage >= pageCount) return;
     setPageIndex(targetPage);
@@ -349,7 +368,7 @@ function InstructorReviews({
         {
           signal: AbortSignal.any([
             controller.signal,
-            AbortSignal.timeout(15_000),
+            AbortSignal.timeout(15000),
           ]),
         },
       );
@@ -386,7 +405,7 @@ function InstructorReviews({
     });
   return (
     <Collapsible
-      className={styles.instructor}
+      className="mt-3.5 cursor-pointer rounded-[8px] p-[13px_15px] [border:1px_solid_var(--line)] max-[480px]:p-[13px]"
       data-rmp-card
       data-professor-id={instructor.professorId}
       data-association={instructor.association}
@@ -418,10 +437,15 @@ function InstructorReviews({
         `${instructor.name} 的 RMP 评论`,
       )}
     >
-      <div className={styles.instructorHeading} data-rmp-heading>
-        <div className={styles.identity}>
+      <div
+        className="grid grid-cols-[minmax(0,_1fr)_auto] items-start gap-2.5 max-[480px]:gap-[9px]"
+        data-rmp-heading
+      >
+        <div className="min-w-0">
           {instructor.nameDotNumber ? (
             <InstructorDirectoryIdentity
+              triggerClassName="max-w-full"
+              className="items-start"
               name={instructor.name}
               email={`${instructor.nameDotNumber}@osu.edu`}
               locale={locale}
@@ -429,26 +453,36 @@ function InstructorReviews({
               subject={subject}
             />
           ) : (
-            <strong className={styles.rawName}>{instructor.name}</strong>
+            <strong className="block text-control wrap-anywhere">
+              {instructor.name}
+            </strong>
           )}
         </div>
         <a
-          className={styles.sourceLink}
+          className="inline-flex items-center gap-[3px] text-meta text-primary"
           href={instructor.profileUrl}
           target="_blank"
           rel="noreferrer"
         >
-          RMP <ArrowUpRight size={13} aria-hidden="true" />
+          RMP{" "}
+          <Iconify
+            iconify="lucide:arrow-up-right"
+            size={13}
+            aria-hidden="true"
+          />
         </a>
       </div>
-      <div className={styles.identityStatus} data-rmp-identity-status>
+      <div
+        className="filter-match-count mt-[9px] flex flex-wrap items-center gap-[4px_8px] text-meta text-muted-foreground"
+        data-rmp-identity-status
+      >
         <RmpIdentityBadge
           profile={{ username: instructor.nameDotNumber }}
           locale={locale}
         />
         {instructor.association === "unconfirmed" &&
         instructor.nameDotNumber ? (
-          <span className={styles.linkWarning}>
+          <span className="inline-flex min-w-0 items-center rounded-[4px] bg-accent p-[3px_6px] leading-[1.4] text-accent-foreground [border:1px_solid_var(--accent-border)]">
             {text(locale, "Teaching link unconfirmed", "任课关联待确认")}
           </span>
         ) : null}
@@ -460,7 +494,7 @@ function InstructorReviews({
         ) : null}
       </div>
       <CollapsibleTrigger
-        className={styles.instructorToggle}
+        className="group/rmp-disclosure flex w-full min-w-0 cursor-pointer items-center justify-between gap-3 rounded-[8px] bg-transparent p-[10px_0_0] text-left [border:0] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[3px]"
         data-rmp-summary-toggle
         aria-label={text(
           locale,
@@ -468,8 +502,9 @@ function InstructorReviews({
           `${expanded ? "收起" : "查看"} ${instructor.name} 的评论`,
         )}
       >
-        <span className={styles.summaryScore}>
+        <span className="flex min-w-0 [flex:1_1_auto] flex-col items-start gap-[1px] text-left tabular-nums">
           <strong
+            className="text-control text-secondary-foreground [&[data-tone='caution']]:[color:#b12f43] [&[data-tone='mixed']]:text-secondary-foreground [&[data-tone='positive']]:[color:#146a43]"
             data-tone={
               quality === null
                 ? "none"
@@ -482,7 +517,7 @@ function InstructorReviews({
           >
             {score(quality)}
           </strong>
-          <small>
+          <small className="text-meta leading-[1.5] text-muted-foreground">
             {historicalQuality
               ? text(
                   locale,
@@ -496,22 +531,23 @@ function InstructorReviews({
                 )}
           </small>
         </span>
-        <span className={styles.disclosureCue}>
-          <span className={styles.expandLabel}>
+        <span className="ui-components-rmp-rmp-panel-disclosureCue inline-flex min-h-7.5 [flex:0_0_auto] items-center justify-center gap-[5px] rounded-[999px] bg-accent p-[0_9px] text-meta font-semibold whitespace-nowrap text-accent-foreground [border:1px_solid_var(--accent-border)] [transition:color_160ms_ease,_border-color_160ms_ease,_background_160ms_ease] group-hover/rmp-disclosure:border-ring group-hover/rmp-disclosure:text-accent-foreground group-hover/rmp-disclosure:[background:var(--accent-selection)] group-focus-visible/rmp-disclosure:border-ring group-focus-visible/rmp-disclosure:text-accent-foreground group-focus-visible/rmp-disclosure:[background:var(--accent-selection)] max-[480px]:p-[0_8px] max-[480px]:text-meta">
+          <span className="ui-components-rmp-rmp-panel-expandLabel group-data-[state=open]/rmp-disclosure:hidden">
             {text(locale, "View reviews", "查看评论")}
           </span>
-          <span className={styles.collapseLabel}>
+          <span className="ui-components-rmp-rmp-panel-collapseLabel hidden group-data-[state=open]/rmp-disclosure:inline">
             {text(locale, "Hide reviews", "收起评论")}
           </span>
-          <ChevronDown
-            className={styles.disclosureIcon}
+          <Iconify
+            iconify="lucide:chevron-down"
+            className="ui-components-rmp-rmp-panel-disclosureIcon [flex:0_0_auto] text-current [transition:transform_160ms_ease] group-data-[state=open]/rmp-disclosure:[transform:rotate(180deg)]"
             size={15}
             aria-hidden="true"
           />
         </span>
       </CollapsibleTrigger>
       {siblingProfiles > 1 ? (
-        <p className={styles.note}>
+        <p className="m-[10px_0] text-meta leading-[1.7] text-muted-foreground">
           {text(
             locale,
             `RMP #${instructor.professorId} · ${siblingProfiles} separate profiles for this verified instructor`,
@@ -521,27 +557,35 @@ function InstructorReviews({
       ) : null}
       {commonTags.length ? (
         <ul
-          className={styles.tagCloud}
+          className="m-[10px_0_0] flex flex-wrap gap-1.5 p-0 [list-style:none]"
           aria-label={text(locale, "Common course topics", "常见课程关键词")}
         >
           {commonTags.map(({ tag, count }) => (
-            <li key={tag} data-tone={tagTone(tag)}>
-              <span>{tag}</span>
-              <strong>{count}</strong>
+            <li
+              className="inline-flex max-w-full items-center gap-[7px] rounded-[5px] p-[4px_7px] text-meta leading-[1.2] [&[data-tone='assessment']]:[color:#a72d40] [&[data-tone='assessment']]:[background:#ffe7e9] [&[data-tone='challenge']]:[color:#633d9b] [&[data-tone='challenge']]:[background:#f0e8ff] [&[data-tone='neutral']]:bg-secondary [&[data-tone='neutral']]:text-secondary-foreground [&[data-tone='positive']]:[color:#17693f] [&[data-tone='positive']]:[background:#e0f5e8] [&[data-tone='work']]:[color:#8a4c00] [&[data-tone='work']]:[background:#fff0db]"
+              key={tag}
+              data-tone={tagTone(tag)}
+            >
+              <span className="wrap-anywhere">{tag}</span>
+              <strong className="[flex:0_0_auto] text-meta opacity-[0.78]">
+                {count}
+              </strong>
             </li>
           ))}
         </ul>
       ) : null}
-      <CollapsibleContent data-rmp-review-content>
-        <dl className={styles.stats}>
+      <CollapsibleContent className="cursor-auto" data-rmp-review-content>
+        <dl className="m-[17px_0_10px] grid grid-cols-[repeat(3,_minmax(0,_1fr))] gap-3.5 max-[480px]:gap-[9px]">
           <div>
-            <dt>
+            <dt className="text-meta text-muted-foreground max-[480px]:text-meta">
               {historicalQuality
                 ? text(locale, "Historical quality", "历史教学评价")
                 : text(locale, "Recent quality", "近期教学评价")}
             </dt>
-            <dd>{score(quality)}</dd>
-            <small>
+            <dd className="m-[5px_0_0] text-card-title font-semibold tabular-nums max-[480px]:text-body">
+              {score(quality)}
+            </dd>
+            <small className="text-meta leading-[1.7] text-muted-foreground max-[480px]:text-meta">
               n ={" "}
               {historicalQuality
                 ? instructor.historicalQualityCount
@@ -549,13 +593,15 @@ function InstructorReviews({
             </small>
           </div>
           <div>
-            <dt>
+            <dt className="text-meta text-muted-foreground max-[480px]:text-meta">
               {historicalDifficulty
                 ? text(locale, "Historical difficulty", "历史难度")
                 : text(locale, "Recent difficulty", "近期难度")}
             </dt>
-            <dd>{score(difficulty)}</dd>
-            <small>
+            <dd className="m-[5px_0_0] text-card-title font-semibold tabular-nums max-[480px]:text-body">
+              {score(difficulty)}
+            </dd>
+            <small className="text-meta leading-[1.7] text-muted-foreground max-[480px]:text-meta">
               n ={" "}
               {historicalDifficulty
                 ? instructor.historicalDifficultyCount
@@ -563,15 +609,17 @@ function InstructorReviews({
             </small>
           </div>
           <div>
-            <dt>
+            <dt className="text-meta text-muted-foreground max-[480px]:text-meta">
               {text(
                 locale,
                 "This instructor's course reviews",
                 "该教师针对本课程的评论",
               )}
             </dt>
-            <dd>{instructor.reviewCount}</dd>
-            <small>
+            <dd className="m-[5px_0_0] text-card-title font-semibold tabular-nums max-[480px]:text-body">
+              {instructor.reviewCount}
+            </dd>
+            <small className="text-meta leading-[1.7] text-muted-foreground max-[480px]:text-meta">
               {text(
                 locale,
                 `${instructor.recentReviewCount} in past 2 years`,
@@ -582,7 +630,7 @@ function InstructorReviews({
         </dl>
         {instructor.recentReviewCount > 0 &&
         instructor.recentReviewCount < 5 ? (
-          <p className={styles.note}>
+          <p className="m-[10px_0] text-meta leading-[1.7] text-muted-foreground">
             {text(
               locale,
               "Small recent sample; individual experiences may differ.",
@@ -591,8 +639,8 @@ function InstructorReviews({
           </p>
         ) : null}
         {instructor.reviewCount > 0 ? (
-          <div className={styles.reviews}>
-            <h5>
+          <div className="mt-4.5">
+            <h5 className="m-0 text-card-title font-semibold">
               {text(
                 locale,
                 `${instructor.name}'s course reviews`,
@@ -600,7 +648,7 @@ function InstructorReviews({
               )}
             </h5>
             <Link
-              className={styles.fullHistory}
+              className="m-[8px_0] inline-flex items-center gap-[5px] text-meta text-primary"
               href={`/rmp/${instructor.professorId}`}
               target="_blank"
               rel="noopener"
@@ -610,11 +658,13 @@ function InstructorReviews({
                 "This teacher’s reviews across all courses",
                 "查看该教师全部课程评价",
               )}{" "}
-              <ArrowUpRight size={12} />
+              <Iconify iconify="lucide:arrow-up-right" size={12} />
             </Link>
             <div
               className={
-                showAllReviews ? styles.reviewViewport : styles.reviewPreview
+                showAllReviews
+                  ? "max-h-[min(52vh,_430px)] min-w-0 [scrollbar-width:thin] [scrollbar-color:var(--ring)_var(--muted-surface)] [scrollbar-gutter:stable] overflow-y-auto [overscroll-behavior:contain] pr-[9px] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px]"
+                  : "min-w-0"
               }
               data-rmp-review-viewport={showAllReviews ? "true" : undefined}
               ref={reviewViewportRef}
@@ -626,11 +676,14 @@ function InstructorReviews({
               )}
             >
               {reviews.map((review) => (
-                <div className={styles.review} key={review.id}>
-                  <div className={styles.reviewMeta}>
+                <div
+                  className="mt-2.5 p-[14px_0_4px] [border-top:1px_solid_var(--line)]"
+                  key={review.id}
+                >
+                  <div className="course-credits preview-summary-label helper-text flex flex-wrap gap-[4px_12px] text-meta text-muted-foreground">
                     {review.date ? (
                       <time
-                        className={styles.reviewDate}
+                        className="font-semibold text-primary tabular-nums"
                         dateTime={review.date}
                       >
                         {review.date}
@@ -641,7 +694,7 @@ function InstructorReviews({
                       </span>
                     )}
                     {review.date && review.date < summary.recentSince ? (
-                      <span className={styles.olderReview}>
+                      <span className="filter-match-count rounded-[4px] p-[1px_5px] text-meta leading-[1.7] text-muted-foreground [background:var(--color-muted)] [border:1px_solid_var(--line)]">
                         {text(
                           locale,
                           "Older review · may be outdated",
@@ -650,23 +703,35 @@ function InstructorReviews({
                       </span>
                     ) : null}
                   </div>
-                  <RmpReviewContent review={review} locale={locale} />
+                  <RmpReviewContent
+                    review={review}
+                    locale={locale}
+                    commentClassName="m-[10px_0] text-meta leading-[1.8] wrap-anywhere whitespace-pre-wrap"
+                  />
                 </div>
               ))}
               {showAllReviews && loadingPage && !reviews.length ? (
-                <p className={styles.loading} role="status">
-                  <LoaderCircle size={15} className="spin" />
+                <p className="flex items-center gap-2 text-meta" role="status">
+                  <Iconify
+                    iconify="lucide:loader-circle"
+                    size={15}
+                    className="[animation:spin_1s_linear_infinite] [@media_(prefers-reduced-motion:_reduce)]:[animation:none]!"
+                  />
                   {text(locale, "Loading reviews…", "正在加载评论…")}
                 </p>
               ) : null}
               {showAllReviews && pageError && !reviews.length ? (
-                <p className={styles.pageError} role="alert">
+                <p
+                  className="flex flex-wrap items-center gap-2 text-meta [color:#a34337]"
+                  role="alert"
+                >
                   {text(
                     locale,
                     "Couldn't load this page.",
                     "暂时无法加载这一页评论。",
                   )}
                   <button
+                    className="cursor-pointer text-accent-foreground underline focus-visible:[outline:2px_solid_var(--ring)] focus-visible:outline-offset-[2px]"
                     type="button"
                     data-analytics-action="rmp_review_retry"
                     onClick={() => void loadPage(pageIndex)}
@@ -678,7 +743,7 @@ function InstructorReviews({
             </div>
             {!showAllReviews && instructor.reviewCount > reviews.length ? (
               <button
-                className={styles.viewAll}
+                className="m-[10px_0_2px] inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-[6px] bg-accent p-[7px_10px] text-meta font-semibold text-accent-foreground [border:1px_solid_var(--accent-border)] [transition:border-color_160ms_ease,_background_160ms_ease] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px] [&:hover]:[border-color:var(--ring)] [&:hover]:[background:var(--accent-selection)]"
                 type="button"
                 data-analytics-action="rmp_reviews_expand"
                 onClick={() => {
@@ -695,12 +760,16 @@ function InstructorReviews({
                     ? `浏览 ${reachableCount} 条评论`
                     : `查看全部 ${instructor.reviewCount} 条评论`,
                 )}
-                <ChevronRight size={15} aria-hidden="true" />
+                <Iconify
+                  iconify="lucide:chevron-right"
+                  size={15}
+                  aria-hidden="true"
+                />
               </button>
             ) : null}
             {showAllReviews ? (
               <button
-                className={styles.viewAll}
+                className="m-[10px_0_2px] inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-[6px] bg-accent p-[7px_10px] text-meta font-semibold text-accent-foreground [border:1px_solid_var(--accent-border)] [transition:border-color_160ms_ease,_background_160ms_ease] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px] [&:hover]:[border-color:var(--ring)] [&:hover]:[background:var(--accent-selection)]"
                 type="button"
                 data-analytics-action="rmp_reviews_collapse"
                 onClick={() => {
@@ -709,12 +778,17 @@ function InstructorReviews({
                 }}
               >
                 {text(locale, "Show latest 3", "收起至最新 3 条")}
-                <ChevronDown size={15} aria-hidden="true" />
+                <Iconify
+                  iconify="lucide:chevron-down"
+                  size={15}
+                  aria-hidden="true"
+                />
               </button>
             ) : null}
             {showAllReviews && pageCount > 1 ? (
-              <div className={styles.moreReviews}>
+              <div className="flex flex-wrap items-center justify-between gap-[7px] pt-3 max-[480px]:gap-1">
                 <button
+                  className="inline-flex min-h-8 items-center justify-center gap-1.5 rounded-[5px] p-[5px_8px] text-meta font-semibold text-secondary-foreground [background:var(--subtle-surface)] [border:1px_solid_var(--line)] focus-visible:[outline:2px_solid_var(--ring)] focus-visible:outline-offset-[2px] disabled:cursor-default disabled:opacity-[0.6] max-[480px]:gap-[3px] max-[480px]:p-[5px_6px] max-[480px]:text-meta"
                   type="button"
                   data-analytics-action="rmp_review_page_previous"
                   onClick={() => void loadPage(pageIndex - 1)}
@@ -722,20 +796,25 @@ function InstructorReviews({
                   title={text(locale, "Previous page", "上一页评论")}
                   aria-label={text(locale, "Previous page", "上一页评论")}
                 >
-                  <ChevronLeft size={14} />
+                  <Iconify iconify="lucide:chevron-left" size={14} />
                   <span>{text(locale, "Previous", "上一页")}</span>
                 </button>
                 <nav
-                  className={styles.pageNumbers}
+                  className="flex [flex:1_1_auto] items-center justify-center gap-1 max-[480px]:gap-0.5"
                   aria-label={text(locale, "Review pages", "评论页码")}
                 >
                   {pageSlots.map((slot) =>
                     slot.type === "ellipsis" ? (
-                      <span key={slot.key} aria-hidden="true">
+                      <span
+                        className="p-[0_2px] text-meta text-muted-foreground"
+                        key={slot.key}
+                        aria-hidden="true"
+                      >
                         …
                       </span>
                     ) : (
                       <button
+                        className="inline-flex min-h-8 items-center justify-center gap-1.5 rounded-[5px] p-[5px_8px] text-meta font-semibold text-secondary-foreground [background:var(--subtle-surface)] [border:1px_solid_var(--line)] focus-visible:[outline:2px_solid_var(--ring)] focus-visible:outline-offset-[2px] disabled:cursor-default disabled:opacity-[0.6] max-[480px]:min-w-7 max-[480px]:p-[4px_5px] [&[aria-current='page']]:border-primary [&[aria-current='page']]:bg-primary [&[aria-current='page']]:text-white [&[aria-current='page']]:[box-shadow:0_2px_7px_color-mix(in_srgb,_var(--primary)_20%,_transparent)]"
                         key={slot.key}
                         type="button"
                         data-analytics-action="rmp_review_page_select"
@@ -755,10 +834,11 @@ function InstructorReviews({
                     ),
                   )}
                 </nav>
-                <span className={styles.pageStatus}>
+                <span className="filter-match-count text-center text-meta text-muted-foreground tabular-nums max-[480px]:hidden">
                   {pageIndex + 1} / {pageCount}
                 </span>
                 <button
+                  className="inline-flex min-h-8 items-center justify-center gap-1.5 rounded-[5px] p-[5px_8px] text-meta font-semibold text-secondary-foreground [background:var(--subtle-surface)] [border:1px_solid_var(--line)] focus-visible:[outline:2px_solid_var(--ring)] focus-visible:outline-offset-[2px] disabled:cursor-default disabled:opacity-[0.6] max-[480px]:gap-[3px] max-[480px]:p-[5px_6px] max-[480px]:text-meta"
                   type="button"
                   data-analytics-action="rmp_review_page_next"
                   onClick={() => void loadPage(pageIndex + 1)}
@@ -767,16 +847,23 @@ function InstructorReviews({
                   aria-label={text(locale, "Next page", "下一页评论")}
                 >
                   {loadingPage ? (
-                    <LoaderCircle size={14} className="spin" />
+                    <Iconify
+                      iconify="lucide:loader-circle"
+                      size={14}
+                      className="[animation:spin_1s_linear_infinite] [@media_(prefers-reduced-motion:_reduce)]:[animation:none]!"
+                    />
                   ) : (
-                    <ChevronRight size={14} />
+                    <Iconify iconify="lucide:chevron-right" size={14} />
                   )}
                   <span>{text(locale, "Next", "下一页")}</span>
                 </button>
               </div>
             ) : null}
             {showAllReviews && !loadingPage && reviews.length ? (
-              <p className={styles.pageSummary} aria-live="polite">
+              <p
+                className="filter-match-count m-[6px_0_0] text-center text-meta text-muted-foreground tabular-nums"
+                aria-live="polite"
+              >
                 {text(
                   locale,
                   `Showing ${pageIndex * REVIEW_PAGE_SIZE + 1}–${pageIndex * REVIEW_PAGE_SIZE + reviews.length} of ${instructor.reviewCount} reviews`,
@@ -785,7 +872,7 @@ function InstructorReviews({
               </p>
             ) : null}
             {showAllReviews && reachableCount < instructor.reviewCount ? (
-              <p className={styles.note}>
+              <p className="m-[10px_0] text-meta leading-[1.7] text-muted-foreground">
                 {text(
                   locale,
                   `The first ${reachableCount} reviews are available here. Open the RMP profile for older reviews.`,
@@ -799,7 +886,6 @@ function InstructorReviews({
     </Collapsible>
   );
 }
-
 function InstructorEmail({
   locale,
   username,
@@ -810,14 +896,19 @@ function InstructorEmail({
   const [visible, setVisible] = useState(false);
   return (
     <button
-      className={styles.emailReveal}
+      className="m-0 inline-flex min-h-7 max-w-full cursor-pointer items-center gap-[5px] rounded-[5px] p-[4px_7px] text-left text-meta leading-[1.5] text-primary [background:var(--subtle-surface)] [border:1px_solid_var(--line)] max-[480px]:min-h-8 [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px]"
       type="button"
       data-analytics-action="instructor_email_reveal"
       aria-pressed={visible}
       onClick={() => setVisible((value) => !value)}
     >
-      <Mail size={13} aria-hidden="true" />
-      <span>
+      <Iconify
+        className="[flex:0_0_auto]"
+        iconify="lucide:mail"
+        size={13}
+        aria-hidden="true"
+      />
+      <span className="min-w-0 wrap-anywhere">
         {visible
           ? `${username}@osu.edu`
           : text(locale, "Show OSU email", "显示 OSU 邮箱")}

@@ -1,8 +1,9 @@
 "use client";
+import { cn } from "@/lib/utils";
 import { SearchField } from "@/components/ui/search-field";
-
 import { useId, useState } from "react";
 import {
+  Iconify,
   BookOpen,
   Building2,
   CalendarDays,
@@ -11,19 +12,16 @@ import {
   Layers3,
   ListFilter,
   MonitorPlay,
-  Search,
-  RotateCcw,
   SlidersHorizontal,
   Sparkles,
   UsersRound,
   type LucideIcon,
-} from "lucide-react";
+} from "@/components/ui/icons";
 import type { CatalogFacet } from "@/lib/catalog/types";
 import { campusOptions, facetLabels, text, type Locale } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { activeCatalogFilters } from "@/lib/catalog/active-filters";
 import { ReferenceInfo } from "@/components/reference/reference-info";
-
 const PRIMARY = [
   "subject",
   "campus",
@@ -49,7 +47,6 @@ const ICONS: Record<string, LucideIcon> = {
   evening: Clock3,
 };
 type FilterItem = CatalogFacet["items"][number];
-
 function FilterFacet({
   facet,
   items,
@@ -85,20 +82,18 @@ function FilterFacet({
           item.value.toLocaleLowerCase().includes(normalizedSearch),
       )
     : orderedItems;
-
+  const allValue = facet.slug === "campus" ? "all" : "";
   return (
     <fieldset
       data-filter-facet={facet.slug}
-      className={
-        searchable
-          ? "filter-field filter-chip-field searchable-filter"
-          : "filter-field filter-chip-field"
-      }
-      key={facet.slug}
+      className="filter-field m-0 min-w-0 border-0 p-0"
     >
-      <legend id={`${id}-label`}>
-        <Icon aria-hidden="true" />
-        <span>{label}</span>
+      <legend
+        id={`${id}-label`}
+        className="mb-2.5 flex max-w-full items-center gap-2 p-0 text-control font-semibold text-foreground"
+      >
+        <Icon className="size-4 shrink-0 text-primary" aria-hidden="true" />
+        <span className="min-w-0 break-words">{label}</span>
         {facet.slug === "instruction-mode" || facet.slug === "component" ? (
           <ReferenceInfo
             topic={
@@ -109,11 +104,18 @@ function FilterFacet({
         ) : null}
       </legend>
       {searchable ? (
-        <label className="filter-search" htmlFor={`${id}-search`}>
-          <Search aria-hidden="true" />
+        <label
+          className="filter-search mb-2 flex min-h-10 w-full min-w-0 items-center gap-2 rounded-md border border-border bg-[var(--subtle-surface)] px-2.5 text-meta text-muted-foreground focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/15"
+          htmlFor={`${id}-search`}
+        >
+          <Iconify
+            iconify="lucide:search"
+            className="size-3.5 shrink-0"
+            aria-hidden="true"
+          />
           <SearchField
             id={`${id}-search`}
-            type="search"
+            className="h-9 w-full min-w-0 border-0 bg-transparent p-0 text-meta text-foreground outline-none placeholder:text-muted-foreground focus-visible:outline-none"
             value={search}
             onChange={(event) => setSearch(event.currentTarget.value)}
             placeholder={text(
@@ -123,81 +125,55 @@ function FilterFacet({
             )}
           />
           {normalizedSearch ? (
-            <span className="filter-match-count" aria-live="polite">
+            <span
+              className="shrink-0 text-meta tabular-nums"
+              aria-live="polite"
+            >
               {matchingItems.length}
             </span>
           ) : null}
         </label>
       ) : null}
       <div
-        className="filter-option-group"
+        className="filter-option-group flex min-w-0 flex-col gap-2"
         role="group"
         aria-labelledby={`${id}-label`}
       >
-        <div className="filter-all-option">
-          {facet.slug === "campus" ? (
-            <Button
-              type="button"
-              variant={selected === "all" ? "default" : "outline"}
-              size="sm"
-              aria-pressed={selected === "all"}
-              className="filter-chip"
-              data-analytics-action="filter_option"
-              data-analytics-label={facet.slug}
-              data-analytics-value="all"
-              onClick={() => onChange(facet.slug, "all")}
-            >
-              {text(locale, "All campuses", "全部校区")}
-            </Button>
-          ) : (
-            <Button
-              type="button"
-              variant={!selected ? "default" : "outline"}
-              size="sm"
-              aria-pressed={!selected}
-              className="filter-chip"
-              data-analytics-action="filter_option"
-              data-analytics-label={facet.slug}
-              data-analytics-value="all"
-              onClick={() => onChange(facet.slug, "")}
-            >
-              {text(locale, "All", "全部")}
-            </Button>
-          )}
+        <div className="filter-all-option min-w-0 border-b border-dashed border-border pb-2">
+          <FilterOption
+            label={
+              facet.slug === "campus"
+                ? text(locale, "All campuses", "全部校区")
+                : text(locale, "All", "全部")
+            }
+            active={selected === allValue}
+            facet={facet.slug}
+            value="all"
+            locale={locale}
+            all
+            onClick={() => onChange(facet.slug, allValue)}
+          />
         </div>
-        <div className="filter-chip-list">
+        <div className="filter-chip-list flex max-h-[min(190px,34dvh)] w-full min-w-0 flex-col gap-1 overflow-x-hidden overflow-y-auto overscroll-y-contain rounded-lg bg-[var(--subtle-surface)] p-1">
           {matchingItems.map((item) => (
-            <Button
+            <FilterOption
               key={item.value}
-              type="button"
-              variant={selected === item.value ? "default" : "outline"}
-              size="sm"
-              aria-pressed={selected === item.value}
-              className="filter-chip"
-              data-analytics-action="filter_option"
-              data-analytics-label={facet.slug}
-              data-analytics-value={item.value}
+              label={item.label}
+              count={item.count}
+              active={selected === item.value}
+              facet={facet.slug}
+              value={item.value}
+              locale={locale}
               onClick={() =>
                 onChange(
                   facet.slug,
-                  selected === item.value
-                    ? facet.slug === "campus"
-                      ? "all"
-                      : ""
-                    : item.value,
+                  selected === item.value ? allValue : item.value,
                 )
               }
-            >
-              <span>{item.label}</span>
-              {item.count > 0 ? (
-                <span className="filter-chip-count">
-                  {item.count.toLocaleString()}
-                </span>
-              ) : null}
-            </Button>
+            />
           ))}
           {!matchingItems.length ? (
-            <span className="filter-no-matches">
+            <span className="filter-no-matches px-1 py-2 text-meta text-muted-foreground">
               {text(locale, "No matches", "没有匹配项")}
             </span>
           ) : null}
@@ -207,18 +183,67 @@ function FilterFacet({
   );
 }
 
+function FilterOption({
+  label,
+  count,
+  active,
+  facet,
+  value,
+  locale,
+  all = false,
+  onClick,
+}: {
+  label: string;
+  count?: number;
+  active: boolean;
+  facet: string;
+  value: string;
+  locale: Locale;
+  all?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <Button
+      type="button"
+      variant="outline"
+      size="sm"
+      aria-pressed={active}
+      title={label}
+      data-analytics-action="filter_option"
+      data-analytics-label={facet}
+      data-analytics-value={value}
+      onClick={onClick}
+      className={cn(
+        "filter-chip h-auto min-h-10 w-full min-w-0 justify-between gap-2 rounded-md border-transparent bg-transparent px-2.5 py-2 text-left text-meta leading-5 font-normal whitespace-normal text-secondary-foreground transition-colors hover:bg-accent hover:text-accent-foreground aria-pressed:border-[var(--accent-border)] aria-pressed:bg-accent aria-pressed:font-semibold aria-pressed:text-accent-foreground [@media_(pointer:_coarse)]:min-h-11",
+        all && "font-semibold",
+      )}
+    >
+      <span className="line-clamp-2 min-w-0 flex-1 text-left wrap-anywhere">
+        {label}
+      </span>
+      {count != null && count > 0 ? (
+        <span className="filter-chip-count shrink-0 text-meta tabular-nums opacity-80">
+          {count.toLocaleString(locale === "zh" ? "zh-CN" : "en-US")}
+        </span>
+      ) : null}
+    </Button>
+  );
+}
+
 export function FilterPanel({
   facets,
   params,
   locale,
   onChange,
   onReset,
+  className,
 }: {
   facets: CatalogFacet[];
   params: URLSearchParams;
   locale: Locale;
   onChange: (key: string, value: string) => void;
   onReset: () => void;
+  className?: string;
 }) {
   const sourceCampus = facets.find((facet) => facet.slug === "campus");
   const available = [
@@ -238,12 +263,10 @@ export function FilterPanel({
     ),
     ...available.filter((facet) => !PRIMARY.includes(facet.slug)),
   ];
-
   function labelFor(slug: string, fallback: string) {
     const labels = facetLabels[slug];
     return labels ? labels[locale === "en" ? 0 : 1] : fallback;
   }
-
   function campusItems(facet: CatalogFacet) {
     const items = new Map<string, FilterItem>(
       campusOptions.map((campus) => [
@@ -269,12 +292,11 @@ export function FilterPanel({
     }
     return [...items.values()];
   }
-
   return (
-    <div className="filters-content">
-      <div className="filters-title">
-        <span>
-          <SlidersHorizontal aria-hidden="true" />
+    <div className={cn("min-w-0 p-0", className)} data-filter-panel>
+      <div className="filters-title mb-5 flex min-w-0 items-center justify-between gap-2 text-card-title font-semibold text-foreground">
+        <span className="flex min-w-0 items-center gap-2">
+          <SlidersHorizontal className="size-4 shrink-0" aria-hidden="true" />
           {text(locale, "All filters", "全部筛选")}
           {activeCatalogFilters(params).length
             ? ` (${activeCatalogFilters(params).length})`
@@ -284,14 +306,15 @@ export function FilterPanel({
           type="button"
           variant="ghost"
           size="icon"
+          className="size-10 shrink-0"
           onClick={onReset}
           aria-label={text(locale, "Reset filters", "重置筛选")}
           title={text(locale, "Reset filters", "重置筛选")}
         >
-          <RotateCcw />
+          <Iconify iconify="lucide:rotate-ccw" className="size-4" />
         </Button>
       </div>
-      <div className="filter-groups">
+      <div className="grid gap-6">
         {ordered.map((facet) => {
           const items =
             facet.slug === "campus" ? campusItems(facet) : facet.items;
@@ -310,8 +333,8 @@ export function FilterPanel({
           );
         })}
       </div>
-      <div className="filter-footnote">
-        <span className="source-dot" />
+      <div className="filter-footnote mt-5 flex items-start gap-2 border-t border-border pt-4 text-meta leading-relaxed text-muted-foreground">
+        <span className="mt-1.5 size-[7px] shrink-0 rounded-full bg-primary" />
         {text(locale, "Ohio State class search", "俄亥俄州立大学官方课程")}
       </div>
     </div>

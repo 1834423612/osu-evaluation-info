@@ -1,17 +1,10 @@
 "use client";
+import { cn } from "@/lib/utils";
+
 import { ReferenceInfo } from "@/components/reference/reference-info";
 import { EmptyResult } from "@/components/brand/empty-result";
-
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import {
-  Bookmark,
-  ChevronDown,
-  ChevronRight,
-  SlidersHorizontal,
-  Star,
-  X,
-  RefreshCw,
-} from "lucide-react";
+import { Iconify } from "@/components/ui/icons";
 import type {
   CatalogFee,
   CatalogCourse,
@@ -40,14 +33,11 @@ import {
 } from "@/components/ui/select";
 import { MeetingStrip } from "./meeting-strip";
 import { InstructorDirectoryIdentity } from "@/components/people/people-directory-lookup";
-import styles from "./sections-panel.module.css";
 import { SectionAvailabilityView } from "./section-availability";
-
 const DAYS = {
   en: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
   zh: ["周一", "周二", "周三", "周四", "周五", "周六", "周日"],
 };
-
 function emptyFilters(): SectionFilterState {
   return {
     components: new Set(),
@@ -60,18 +50,15 @@ function emptyFilters(): SectionFilterState {
     lateCutoffMinute: 18 * 60,
   };
 }
-
 function toggleValue<T>(values: ReadonlySet<T>, value: T) {
   const next = new Set(values);
   if (next.has(value)) next.delete(value);
   else next.add(value);
   return next;
 }
-
 function componentLabel(value: string, locale: Locale) {
   return value.trim() || text(locale, "Section", "班次");
 }
-
 function formatCutoff(minute: number, locale: Locale) {
   const hour = Math.floor(minute / 60);
   const mins = String(minute % 60).padStart(2, "0");
@@ -79,9 +66,7 @@ function formatCutoff(minute: number, locale: Locale) {
   const suffix = hour >= 12 ? "PM" : "AM";
   return `${hour % 12 || 12}:${mins} ${suffix}`;
 }
-
 const QUARTER_HOURS = Array.from({ length: 24 * 4 }, (_, index) => index * 15);
-
 function TimeCutoffSelect({
   value,
   label,
@@ -98,7 +83,7 @@ function TimeCutoffSelect({
       value={String(value)}
       onValueChange={(value) => onChange(Number(value))}
     >
-      <SelectTrigger size="sm" className={styles.timeSelect} aria-label={label}>
+      <SelectTrigger size="sm" className="min-w-26" aria-label={label}>
         <SelectValue />
       </SelectTrigger>
       <SelectContent position="popper" className="max-h-72">
@@ -113,7 +98,6 @@ function TimeCutoffSelect({
     </Select>
   );
 }
-
 function meetingLabel(
   meeting: CatalogMeeting,
   locale: Locale,
@@ -129,13 +113,11 @@ function meetingLabel(
       : text(locale, "Time TBA", "时间待定");
   return `${days.join(locale === "zh" ? "、" : "/")} ${time}`.trim();
 }
-
 function instructorIdentity(instructor: CatalogInstructor) {
   return (
     nameDotNumberFromEmail(instructor.email) ?? instructor.name.toLowerCase()
   );
 }
-
 function SectionRow({
   section,
   locale,
@@ -152,6 +134,7 @@ function SectionRow({
   onToggleWatch,
   onRefresh,
   commonFees,
+  compact,
 }: {
   section: CatalogSection;
   locale: Locale;
@@ -168,22 +151,22 @@ function SectionRow({
   onToggleWatch: () => void;
   onRefresh: () => void;
   commonFees: CatalogFee[];
+  compact: boolean;
 }) {
   const [expanded, setExpanded] = useState(false);
   const detailId = useId();
-
   return (
     <li
-      className={`${styles.row}${matches ? (highlighted ? ` ${styles.highlighted}` : "") : ` ${styles.unmatched}`}`}
+      className={`min-w-0 ${compact ? "p-2.5" : ""} rounded-[7px] px-2 [border-left:3px_solid_transparent] [border-top:1px_solid_var(--line)] [transition:opacity_150ms_ease] [&[data-saved-focus='true']]:relative [&[data-saved-focus='true']]:z-[1] [&[data-saved-focus='true']]:[scroll-margin-block:24px] [&[data-saved-focus='true']]:rounded-[6px] [&[data-saved-focus='true']]:[outline:2px_solid_#b76b13] [&[data-saved-focus='true']]:outline-offset-[3px] [&[data-saved-focus='true']]:[background:#fff9ed] [&[data-saved-focus='true']]:[transition:outline-color_180ms_ease,_background-color_180ms_ease] ${matches ? (highlighted ? "[border-left-color:#15a286] [background:#edf8f7]" : "") : "opacity-[0.48] [&:focus-within]:opacity-[0.8]"}`}
       data-matches={matches}
       data-class-number={section.classNumber}
       data-saved-focus={savedFocus ? "true" : undefined}
     >
-      <div className={styles.rowMain}>
-        <div className={styles.sectionIdentity}>
+      <div className="grid min-h-18.5 grid-cols-[minmax(130px,_0.9fr)_minmax(165px,_1.1fr)_minmax(150px,_1fr)_130px_64px] items-center gap-2.5 p-[12px_0] py-[11px] max-[640px]:min-h-0 max-[640px]:grid-cols-[minmax(0,_1fr)_auto] max-[640px]:gap-3 max-[640px]:p-[13px_0] max-[640px]:py-3.5 max-[380px]:grid-cols-[minmax(0,_1fr)_auto] [@media_(max-width:_1000px)_and_(min-width:_641px)]:grid-cols-[minmax(135px,_1fr)_minmax(165px,_1.2fr)_130px_64px]">
+        <div className="flex min-w-0 items-start gap-1.5 max-[640px]:col-[1] max-[640px]:row-[1] [@media_(max-width:_1000px)_and_(min-width:_641px)]:row-[1_/_3]">
           {watch ? (
             <input
-              className={styles.watchChoice}
+              className="mt-0.5 h-5.5 w-5.5 [flex:0_0_auto] [accent-color:var(--primary)]"
               type="checkbox"
               checked={watched}
               onChange={onToggleWatch}
@@ -195,7 +178,7 @@ function SectionRow({
             />
           ) : null}
           <button
-            className={styles.identity}
+            className="flex min-w-0 cursor-pointer items-start gap-[5px] text-left"
             type="button"
             onClick={() => setExpanded((value) => !value)}
             aria-expanded={expanded}
@@ -206,18 +189,30 @@ function SectionRow({
               `${expanded ? "收起" : "展开"}${componentLabel(section.component, locale)} ${section.section}详情`,
             )}
           >
-            {expanded ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
-            <span>
-              <strong>
+            {expanded ? (
+              <Iconify
+                className="mt-0.5 shrink-0 text-muted-foreground"
+                iconify="lucide:chevron-down"
+                size={15}
+              />
+            ) : (
+              <Iconify
+                className="mt-0.5 shrink-0 text-muted-foreground"
+                iconify="lucide:chevron-right"
+                size={15}
+              />
+            )}
+            <span className="flex min-w-0 flex-col gap-[5px]">
+              <strong className="text-meta font-semibold whitespace-nowrap text-foreground">
                 {componentLabel(section.component, locale)} {section.section}
               </strong>
-              <span className={styles.muted}>
+              <span className="ui-components-catalog-sections-panel-muted filter-match-count overflow-hidden text-meta leading-[1.45] font-normal text-ellipsis whitespace-nowrap text-muted-foreground">
                 #{section.classNumber} · {section.instructionMode}
               </span>
             </span>
           </button>
         </div>
-        <div className={styles.instructors}>
+        <div className="flex min-w-0 flex-col gap-1.5 max-[640px]:col-[1_/_-1] max-[640px]:row-[2] max-[640px]:pl-0">
           {section.instructors.length ? (
             section.instructors.map((instructor) => {
               const isSaved = savedInstructors.has(
@@ -225,10 +220,11 @@ function SectionRow({
               );
               return (
                 <div
-                  className={styles.instructor}
+                  className="relative flex min-w-0 items-center gap-2"
                   key={instructor.email ?? instructor.name}
                 >
                   <InstructorDirectoryIdentity
+                    className="min-w-0 [flex:0_1_auto]"
                     name={instructor.name}
                     email={instructor.email}
                     locale={locale}
@@ -236,7 +232,10 @@ function SectionRow({
                     subject={subject}
                   />
                   <button
-                    className={`${styles.iconButton} ${styles.instructorSave}${isSaved ? ` ${styles.saved}` : ""}`}
+                    className={cn(
+                      `inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center gap-[3px] rounded-[5px] bg-transparent p-0 p-[0_5px] text-meta [color:#96702b] text-muted-foreground [border:1px_solid_transparent] max-[640px]:min-h-7.5 max-[640px]:min-w-7.5 [&:hover]:[border-color:var(--accent-border)] [&:hover]:bg-accent [&:hover]:text-accent-foreground ${isSaved ? "text-primary" : ""}`,
+                      "static h-7 w-auto",
+                    )}
                     type="button"
                     aria-pressed={isSaved}
                     data-analytics-action="instructor_course_favorite"
@@ -261,23 +260,35 @@ function SectionRow({
                     )}
                     onClick={() => onSaveInstructor(instructor)}
                   >
-                    <Star size={14} fill={isSaved ? "currentColor" : "none"} />
+                    <Iconify
+                      iconify="lucide:star"
+                      size={14}
+                      fill={isSaved ? "currentColor" : "none"}
+                    />
                     <span>{text(locale, "Instructor", "教师")}</span>
                   </button>
                 </div>
               );
             })
           ) : (
-            <span className={styles.muted}>
+            <span className="ui-components-catalog-sections-panel-muted filter-match-count text-meta leading-[1.45] font-normal text-muted-foreground">
               {text(locale, "Instructor TBA", "教师待定")}
             </span>
           )}
         </div>
-        <div className={styles.meetings}>
+        <div
+          className={`flex min-w-0 flex-col ${compact ? "flex-wrap" : ""} gap-[5px] text-meta leading-[1.45] tabular-nums max-[640px]:col-[1_/_-1] max-[640px]:row-[3] max-[640px]:gap-[3px] max-[640px]:pl-0 max-[640px]:text-meta [@media_(max-width:_1000px)_and_(min-width:_641px)]:col-[2] [@media_(max-width:_1000px)_and_(min-width:_641px)]:row-[2] [@media_(max-width:_1000px)_and_(min-width:_641px)]:mt-[-5px]`}
+        >
           {section.meetings.length ? (
             section.meetings.map((meeting, index) => (
-              <div className={styles.meeting} key={index}>
+              <div
+                className="flex flex-col gap-0.5 max-[640px]:grid max-[640px]:grid-cols-[minmax(0,_1fr)]"
+                key={index}
+              >
                 <MeetingStrip
+                  timeClassName="max-w-full"
+                  weekClassName="w-full max-w-59.5"
+                  className="min-w-0 flex-wrap items-center"
                   meeting={meeting}
                   instructionMode={section.instructionMode}
                   locale={locale}
@@ -291,7 +302,10 @@ function SectionRow({
                     meeting.location.trim(),
                   )
                 ) ? (
-                  <span className={styles.location} title={meeting.location}>
+                  <span
+                    className="filter-match-count max-w-full overflow-hidden text-meta wrap-anywhere text-ellipsis whitespace-nowrap text-muted-foreground first:text-meta first:font-medium"
+                    title={meeting.location}
+                  >
                     {meeting.location}
                   </span>
                 ) : null}
@@ -299,12 +313,15 @@ function SectionRow({
             ))
           ) : isOnlineMeeting(undefined, section.instructionMode) ? (
             <MeetingStrip
+              timeClassName="max-w-full"
+              weekClassName="w-full max-w-59.5"
+              className="min-w-0 flex-wrap items-center"
               instructionMode={section.instructionMode}
               locale={locale}
               compact
             />
           ) : (
-            <span className={styles.muted}>
+            <span className="ui-components-catalog-sections-panel-muted filter-match-count text-meta leading-[1.45] font-normal text-muted-foreground">
               {text(locale, "Time not posted", "时间未公布")}
             </span>
           )}
@@ -318,7 +335,7 @@ function SectionRow({
             locale={locale}
           />
         </div>
-        <div className={styles.availability}>
+        <div className="flex flex-col items-start gap-[3px] max-[640px]:col-[1_/_-1] max-[640px]:row-[4] max-[640px]:items-start max-[640px]:pt-2 max-[640px]:[border-top:1px_dashed_var(--line)] max-[380px]:col-[1_/_-1] max-[380px]:row-[4] max-[380px]:items-stretch [@media_(max-width:_1000px)_and_(min-width:_641px)]:col-[3] [@media_(max-width:_1000px)_and_(min-width:_641px)]:row-[1_/_3]">
           <SectionAvailabilityView
             section={section}
             locale={locale}
@@ -326,7 +343,7 @@ function SectionRow({
           />
         </div>
         <button
-          className={`${styles.iconButton} ${styles.sectionSave}${saved ? ` ${styles.saved}` : ""}`}
+          className={`inline-flex h-7 w-7 w-auto shrink-0 cursor-pointer items-center justify-center gap-[3px] rounded-[5px] bg-transparent p-0 p-[0_5px] text-meta whitespace-nowrap text-muted-foreground text-primary [border:1px_solid_transparent] max-[640px]:col-[2] max-[640px]:row-[1] max-[640px]:min-h-7.5 max-[640px]:min-w-7.5 max-[640px]:min-w-13 max-[640px]:self-start max-[640px]:border-border max-[380px]:col-[2] [&:hover]:[border-color:var(--accent-border)] [&:hover]:bg-accent [&:hover]:text-accent-foreground [@media_(max-width:_1000px)_and_(min-width:_641px)]:col-[4] [@media_(max-width:_1000px)_and_(min-width:_641px)]:row-[1_/_3] ${saved ? "text-primary" : ""}`}
           type="button"
           aria-pressed={saved}
           data-analytics-action="section_favorite"
@@ -344,59 +361,81 @@ function SectionRow({
           )}
           onClick={onSave}
         >
-          <Bookmark size={16} fill={saved ? "currentColor" : "none"} />
+          <Iconify
+            iconify="lucide:bookmark"
+            size={16}
+            fill={saved ? "currentColor" : "none"}
+          />
           <span>{text(locale, "Section", "班次")}</span>
         </button>
       </div>
       {expanded ? (
-        <div id={detailId} className={styles.rowDetails}>
+        <div
+          id={detailId}
+          className="m-[0_0_10px_20px] p-[13px_14px_15px_21px] [background:var(--subtle-surface)] [border-left:2px_solid_var(--line)] max-[640px]:ml-5 max-[640px]:pl-3"
+        >
           {section.fees?.length ? (
-            <ul className={styles.feeList}>
+            <ul className="m-[0_0_10px] flex flex-wrap gap-[4px_10px] p-0 text-meta leading-[1.6] [color:#805c1b] [list-style:none]">
               {section.fees.map((fee) => (
                 <li key={fee.description}>{fee.description}</li>
               ))}
             </ul>
           ) : null}
-          <dl className={styles.metadata}>
-            <div>
-              <dt>{text(locale, "Session", "学期时段")}</dt>
-              <dd>
+          <dl className="m-0 flex flex-wrap gap-[10px_28px]">
+            <div className="flex flex-col gap-1">
+              <dt className="text-meta text-muted-foreground">
+                {text(locale, "Session", "学期时段")}
+              </dt>
+              <dd className="m-0 text-meta text-secondary-foreground">
                 {section.session ||
                   section.sessionCode ||
                   text(locale, "Not posted", "未公布")}
               </dd>
             </div>
-            <div>
-              <dt>{text(locale, "Class number", "班次编号")}</dt>
-              <dd>{section.classNumber}</dd>
+            <div className="flex flex-col gap-1">
+              <dt className="text-meta text-muted-foreground">
+                {text(locale, "Class number", "班次编号")}
+              </dt>
+              <dd className="m-0 text-meta text-secondary-foreground">
+                {section.classNumber}
+              </dd>
             </div>
-            <div>
-              <dt>
+            <div className="flex flex-col gap-1">
+              <dt className="text-meta text-muted-foreground">
                 {text(locale, "Instruction mode", "授课方式")}
                 <ReferenceInfo topic="instruction-modes" locale={locale} />
               </dt>
-              <dd>
+              <dd className="m-0 text-meta text-secondary-foreground">
                 {section.instructionMode ||
                   text(locale, "Not posted", "未公布")}
               </dd>
             </div>
-            <div>
-              <dt>{text(locale, "Waitlist", "候补")}</dt>
-              <dd>
+            <div className="flex flex-col gap-1">
+              <dt className="text-meta text-muted-foreground">
+                {text(locale, "Waitlist", "候补")}
+              </dt>
+              <dd className="m-0 text-meta text-secondary-foreground">
                 {section.availability?.waitlistTotal ?? "—"} /{" "}
                 {section.availability?.waitlistCapacity ?? "—"}
               </dd>
             </div>
-            <div>
-              <dt>{text(locale, "Course code", "课程代码")}</dt>
-              <dd>{section.courseId || "—"}</dd>
+            <div className="flex flex-col gap-1">
+              <dt className="text-meta text-muted-foreground">
+                {text(locale, "Course code", "课程代码")}
+              </dt>
+              <dd className="m-0 text-meta text-secondary-foreground">
+                {section.courseId || "—"}
+              </dd>
             </div>
           </dl>
           {section.meetings.length ? (
-            <div className={styles.meetingDetails}>
+            <div className="mt-3 flex flex-col gap-[9px] pt-2.5 [border-top:1px_solid_var(--line)]">
               {section.meetings.map((meeting, index) => (
-                <div key={index}>
-                  <strong>
+                <div
+                  className="flex flex-wrap gap-[5px_15px] text-meta text-muted-foreground"
+                  key={index}
+                >
+                  <strong className="font-medium text-secondary-foreground">
                     {meetingLabel(meeting, locale, section.instructionMode)}
                   </strong>
                   <span>
@@ -419,7 +458,6 @@ function SectionRow({
     </li>
   );
 }
-
 export default function SectionsPanel({
   course,
   locale,
@@ -430,6 +468,7 @@ export default function SectionsPanel({
   onRefreshSection = () => {},
   onRefresh = () => {},
   refreshing = false,
+  compact = false,
 }: {
   course: CatalogCourse;
   locale: Locale;
@@ -440,6 +479,7 @@ export default function SectionsPanel({
   onRefreshSection?: (classNumber: string) => void;
   onRefresh?: () => void;
   refreshing?: boolean;
+  compact?: boolean;
 }) {
   const refreshTargets = course.sections.filter(
     (s) => !watch || selected.includes(s.classNumber),
@@ -498,7 +538,6 @@ export default function SectionsPanel({
             `Saved class ${focusClassNumber} is not in the current course listing.`,
             `当前课程列表中未找到收藏的班次 ${focusClassNumber}。`,
           );
-
   useEffect(() => {
     if (!focusClassNumber) return;
     const target = [
@@ -535,38 +574,37 @@ export default function SectionsPanel({
       days: toggleValue(current.days, value),
     }));
   }
-
   return (
-    <div className={styles.root}>
-      <div className={styles.filters}>
-        <div className={styles.filterHeading}>
-          <span>
-            <SlidersHorizontal size={14} />
+    <div className="min-w-0 text-foreground">
+      <div className="rounded-[9px] p-3.5 [background:var(--subtle-surface)] [border:1px_solid_var(--line)] max-[640px]:p-[11px]">
+        <div className="mb-3 flex items-center justify-between gap-3 text-meta font-semibold">
+          <span className="flex items-center gap-[7px]">
+            <Iconify iconify="lucide:sliders-horizontal" size={14} />
             {text(locale, "Refine sections", "筛选班次")}
           </span>
           {activeCount ? (
             <button
-              className={styles.clearButton}
+              className="filter-match-count inline-flex items-center gap-1 text-meta font-medium text-muted-foreground focus-visible:[outline:2px_solid_var(--ring)] focus-visible:outline-offset-[3px]"
               type="button"
               onClick={() => setFilters(emptyFilters())}
             >
-              <X size={13} />
+              <Iconify iconify="lucide:x" size={13} />
               {text(locale, "Clear filters", "清除筛选")} ({activeCount})
             </button>
           ) : null}
         </div>
-        <div className={styles.filterGroups}>
+        <div className="flex flex-wrap gap-[12px_22px] max-[640px]:gap-[10px_15px]">
           {options.components.length ? (
-            <fieldset>
-              <legend>
+            <fieldset className="m-0 min-w-0 border-0 p-0">
+              <legend className="mb-1.5 text-meta font-semibold text-muted-foreground">
                 {text(locale, "Component", "班次类型")}
                 <ReferenceInfo topic="components" locale={locale} />
               </legend>
-              <div className={styles.chips}>
+              <div className="flex flex-wrap gap-[5px]">
                 {options.components.map((component) => (
                   <button
                     type="button"
-                    className={styles.chip}
+                    className="min-h-[29px] cursor-pointer rounded-[5px] bg-white p-[4px_10px] text-meta text-secondary-foreground [border:1px_solid_var(--line)] focus-visible:[outline:2px_solid_var(--ring)] focus-visible:outline-offset-[3px] max-[640px]:p-[4px_8px] [&:hover]:[border-color:var(--ring)] [&[aria-pressed='true']]:border-primary [&[aria-pressed='true']]:bg-accent [&[aria-pressed='true']]:text-accent-foreground"
                     aria-pressed={filters.components.has(component)}
                     data-analytics-action="section_filter"
                     data-analytics-label="component"
@@ -581,16 +619,16 @@ export default function SectionsPanel({
             </fieldset>
           ) : null}
           {options.instructionModes.length ? (
-            <fieldset>
-              <legend>
+            <fieldset className="m-0 min-w-0 border-0 p-0">
+              <legend className="mb-1.5 text-meta font-semibold text-muted-foreground">
                 {text(locale, "Instruction mode", "授课方式")}
                 <ReferenceInfo topic="instruction-modes" locale={locale} />
               </legend>
-              <div className={styles.chips}>
+              <div className="flex flex-wrap gap-[5px]">
                 {options.instructionModes.map((mode) => (
                   <button
                     type="button"
-                    className={styles.chip}
+                    className="min-h-[29px] cursor-pointer rounded-[5px] bg-white p-[4px_10px] text-meta text-secondary-foreground [border:1px_solid_var(--line)] focus-visible:[outline:2px_solid_var(--ring)] focus-visible:outline-offset-[3px] max-[640px]:p-[4px_8px] [&:hover]:[border-color:var(--ring)] [&[aria-pressed='true']]:border-primary [&[aria-pressed='true']]:bg-accent [&[aria-pressed='true']]:text-accent-foreground"
                     aria-pressed={filters.instructionModes.has(mode)}
                     data-analytics-action="section_filter"
                     data-analytics-label="instruction_mode"
@@ -605,13 +643,15 @@ export default function SectionsPanel({
             </fieldset>
           ) : null}
           {options.days.length ? (
-            <fieldset>
-              <legend>{text(locale, "Meeting days", "上课日期")}</legend>
-              <div className={styles.chips}>
+            <fieldset className="m-0 min-w-0 border-0 p-0">
+              <legend className="mb-1.5 text-meta font-semibold text-muted-foreground">
+                {text(locale, "Meeting days", "上课日期")}
+              </legend>
+              <div className="flex flex-wrap gap-[5px]">
                 {options.days.map((day) => (
                   <button
                     type="button"
-                    className={`${styles.chip} ${styles.dayChip}`}
+                    className="min-h-[29px] min-w-9.5 cursor-pointer rounded-[5px] bg-white p-[4px_10px] px-1.5 text-meta text-secondary-foreground [border:1px_solid_var(--line)] focus-visible:[outline:2px_solid_var(--ring)] focus-visible:outline-offset-[3px] max-[640px]:p-[4px_8px] [&:hover]:[border-color:var(--ring)] [&[aria-pressed='true']]:border-primary [&[aria-pressed='true']]:bg-accent [&[aria-pressed='true']]:text-accent-foreground"
                     aria-pressed={filters.days.has(day)}
                     data-analytics-action="section_filter"
                     data-analytics-label="meeting_day"
@@ -629,12 +669,18 @@ export default function SectionsPanel({
         {options.hasTimedMeetings ||
         options.hasLateMeetings ||
         options.hasWeekendMeetings ? (
-          <fieldset className={styles.exclusions}>
-            <legend>{text(locale, "Schedule preferences", "时间偏好")}</legend>
+          <fieldset className="ui-components-catalog-sections-panel-exclusions mt-[13px] mr-0 mb-0 ml-0 flex min-w-0 flex-wrap gap-[8px_18px] border-0 border-t border-border p-0 pt-[11px] max-[640px]:gap-[10px_14px]">
+            <legend className="[float:left] mb-1.5 w-full text-meta font-semibold text-muted-foreground">
+              {text(locale, "Schedule preferences", "时间偏好")}
+            </legend>
             {options.hasTimedMeetings ? (
-              <div className={styles.timePreference}>
-                <label htmlFor={`${id}-early`}>
+              <div className="inline-flex flex-wrap items-center gap-[7px]">
+                <label
+                  className="inline-flex cursor-pointer flex-wrap items-center gap-[7px] text-meta text-secondary-foreground max-[640px]:min-h-[27px]"
+                  htmlFor={`${id}-early`}
+                >
                   <input
+                    className="h-[13px] w-[13px] [accent-color:var(--primary)] focus-visible:[outline:2px_solid_var(--ring)] focus-visible:outline-offset-[3px]"
                     id={`${id}-early`}
                     type="checkbox"
                     checked={filters.excludeEarly}
@@ -662,9 +708,13 @@ export default function SectionsPanel({
               </div>
             ) : null}
             {options.hasTimedMeetings ? (
-              <div className={styles.timePreference}>
-                <label htmlFor={`${id}-late`}>
+              <div className="inline-flex flex-wrap items-center gap-[7px]">
+                <label
+                  className="inline-flex cursor-pointer flex-wrap items-center gap-[7px] text-meta text-secondary-foreground max-[640px]:min-h-[27px]"
+                  htmlFor={`${id}-late`}
+                >
                   <input
+                    className="h-[13px] w-[13px] [accent-color:var(--primary)] focus-visible:[outline:2px_solid_var(--ring)] focus-visible:outline-offset-[3px]"
                     id={`${id}-late`}
                     type="checkbox"
                     checked={filters.excludeLate}
@@ -692,8 +742,12 @@ export default function SectionsPanel({
               </div>
             ) : null}
             {options.hasWeekendMeetings ? (
-              <label htmlFor={`${id}-weekends`}>
+              <label
+                className="inline-flex cursor-pointer flex-wrap items-center gap-[7px] text-meta text-secondary-foreground max-[640px]:min-h-[27px]"
+                htmlFor={`${id}-weekends`}
+              >
                 <input
+                  className="h-[13px] w-[13px] [accent-color:var(--primary)] focus-visible:[outline:2px_solid_var(--ring)] focus-visible:outline-offset-[3px]"
                   id={`${id}-weekends`}
                   type="checkbox"
                   checked={filters.excludeWeekends}
@@ -710,8 +764,9 @@ export default function SectionsPanel({
           </fieldset>
         ) : null}
       </div>
-      <div className={styles.listHeading}>
+      <div className="m-[15px_0_5px] flex items-center justify-between gap-2.5 text-meta max-[640px]:gap-1 max-[380px]:items-start">
         <p
+          className="m-0 font-semibold text-secondary-foreground max-[380px]:pt-[7px] max-[380px]:text-meta"
           role="status"
           aria-live="polite"
           title={
@@ -730,8 +785,11 @@ export default function SectionsPanel({
             `${matchCount} 个符合 · ${course.sections.length - matchCount} 个不符合`,
           )}
         </p>
-        <div className={styles.refreshTools} data-section-refresh-controls>
-          <small>
+        <div
+          className="ml-auto flex [flex:0_0_auto] items-center gap-[7px] max-[380px]:grid max-[380px]:[justify-items:end] max-[380px]:gap-0.5"
+          data-section-refresh-controls
+        >
+          <small className="text-meta whitespace-nowrap text-muted-foreground tabular-nums max-[380px]:row-[2]">
             {text(
               locale,
               `${refreshedCount}/${refreshTargets.length} updated`,
@@ -739,13 +797,19 @@ export default function SectionsPanel({
             )}
           </small>
           <button
+            className="inline-flex min-h-7 items-center justify-center gap-[5px] rounded-[5px] p-[4px_7px] text-meta whitespace-nowrap text-secondary-foreground [border:1px_solid_var(--line)] hover:[border-color:var(--accent-border)] hover:bg-accent focus-visible:[outline:2px_solid_var(--ring)] focus-visible:outline-offset-[3px] disabled:cursor-default disabled:opacity-[0.5] max-[380px]:row-[1]"
             type="button"
             onClick={onRefresh}
             disabled={refreshing || (watch && !selected.length)}
           >
-            <RefreshCw
+            <Iconify
+              iconify="lucide:refresh-cw"
               size={12}
-              className={refreshing ? "spin" : undefined}
+              className={
+                refreshing
+                  ? "[animation:spin_1s_linear_infinite] [@media_(prefers-reduced-motion:_reduce)]:[animation:none]!"
+                  : undefined
+              }
               aria-hidden="true"
             />
             {refreshing
@@ -766,12 +830,16 @@ export default function SectionsPanel({
         </EmptyResult>
       ) : null}
       {course.sections.length ? (
-        <ul className={styles.list} ref={listRef}>
+        <ul
+          className="m-0 p-0 [border-bottom:1px_solid_var(--line)] [list-style:none]"
+          ref={listRef}
+        >
           {rankedSections.map(({ section, matches }) => (
             <SectionRow
               key={section.id}
               section={section}
               locale={locale}
+              compact={compact}
               subject={course.subject}
               matches={matches}
               highlighted={activeCount > 0}
@@ -809,7 +877,7 @@ export default function SectionsPanel({
       )}
       {focusAnnouncement ? (
         <p
-          className={styles.focusAnnouncement}
+          className="filter-match-count m-[8px_0_0] text-meta leading-[1.5] text-muted-foreground"
           role="status"
           aria-live="polite"
         >

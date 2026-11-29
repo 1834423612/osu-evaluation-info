@@ -1,5 +1,5 @@
 "use client";
-import { Star } from "lucide-react";
+import { Iconify } from "@/components/ui/icons";
 import { InstructorDirectoryIdentity } from "@/components/people/people-directory-lookup";
 import { useSyllabusTeachers } from "@/hooks/use-syllabus-teachers";
 import {
@@ -12,18 +12,19 @@ import { usePreferences } from "@/hooks/use-preferences";
 import { nameDotNumberFromEmail } from "@/lib/evaluations/scoring";
 import type { CatalogCourse, CatalogInstructor } from "@/lib/catalog/types";
 import { text, type Locale } from "@/lib/i18n";
-import styles from "./syllabus-section-picker.module.css";
-
+import { cn } from "@/lib/utils";
 function Teacher({
   person,
   course,
   locale,
   data,
+  interactiveClassName,
 }: {
   person: CatalogInstructor;
   course: CatalogCourse;
   locale: Locale;
   data: SyllabusTeacherData | undefined;
+  interactiveClassName?: string;
 }) {
   const { savedInstructors, toggleInstructor } = usePreferences();
   const identity = nameDotNumberFromEmail(person.email);
@@ -35,10 +36,16 @@ function Teacher({
   );
   const insight = data?.rmp;
   return (
-    <div className={styles.teacher} data-syllabus-teacher={person.name}>
-      <div className={styles.teacherInfo}>
-        <div className={styles.teacherName}>
+    <div
+      className="min-w-0 max-[600px]:not-first:border-t max-[600px]:not-first:border-dashed max-[600px]:not-first:border-border max-[600px]:not-first:pt-3"
+      data-syllabus-teacher={person.name}
+    >
+      <div className="grid min-w-0 gap-2">
+        <div className="flex items-start gap-2 text-meta font-semibold text-foreground">
           <InstructorDirectoryIdentity
+            className="flex-1"
+            contentClassName="flex-col items-start gap-1"
+            triggerClassName={interactiveClassName}
             name={person.name}
             email={person.email}
             subject={course.subject}
@@ -48,7 +55,10 @@ function Teacher({
           />
           <button
             type="button"
-            className={styles.teacherSave}
+            className={cn(
+              "inline-flex min-h-7.5 shrink-0 cursor-pointer items-center justify-center gap-1.25 rounded-[5px] border border-[#d4d8de] bg-card px-1.75 py-1 text-meta font-medium whitespace-nowrap text-secondary-foreground hover:bg-secondary hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-pressed:border-[var(--accent-border)] aria-pressed:bg-accent aria-pressed:text-primary",
+              interactiveClassName,
+            )}
             aria-pressed={saved}
             aria-label={text(
               locale,
@@ -57,7 +67,11 @@ function Teacher({
             )}
             onClick={() => toggleInstructor(course, person)}
           >
-            <Star size={12} fill={saved ? "currentColor" : "none"} />
+            <Iconify
+              iconify="lucide:star"
+              size={12}
+              fill={saved ? "currentColor" : "none"}
+            />
             <span>
               {text(
                 locale,
@@ -68,7 +82,7 @@ function Teacher({
           </button>
         </div>
         <div
-          className={styles.scores}
+          className="grid grid-cols-[repeat(3,_minmax(0,_1fr))] gap-1.5"
           aria-label={text(
             locale,
             `Scores for ${person.name}`,
@@ -85,7 +99,7 @@ function Teacher({
             return (
               <span
                 key={source}
-                className={styles.score}
+                className="flex items-baseline justify-center gap-1 rounded-[5px] p-[5px_4px] text-meta text-muted-foreground tabular-nums [background:#fafbfc] [border:1px_solid_var(--line)] [&[data-tone='caution']]:[border-color:var(--accent-border)] [&[data-tone='caution']]:bg-accent [&[data-tone='caution']]:text-primary [&[data-tone='mixed']]:[border-color:#e8d7ad] [&[data-tone='mixed']]:[color:#86600e] [&[data-tone='mixed']]:[background:#fcf7e9] [&[data-tone='positive']]:[border-color:var(--positive-border)] [&[data-tone='positive']]:[color:var(--positive)] [&[data-tone='positive']]:[background:var(--positive-soft)]"
                 data-tone={teacherScoreTone(value)}
                 title={text(
                   locale,
@@ -94,25 +108,28 @@ function Teacher({
                 )}
               >
                 <span>{source}</span>
-                <b>{value == null ? "—" : value.toFixed(2)}</b>
-                <small>/ 5</small>
+                <b className="text-meta font-semibold">
+                  {value == null ? "—" : value.toFixed(2)}
+                </b>
+                <small className="text-meta opacity-80">/ 5</small>
               </span>
             );
           })}
         </div>
         <span
-          className={styles.tags}
+          className="filter-match-count flex flex-wrap items-center gap-1 text-meta leading-[1.5] text-muted-foreground"
           aria-label={text(
             locale,
             `RMP tags for ${person.name}`,
             `${person.name} 的 RMP 评价标签`,
           )}
         >
-          <small>RMP</small>
+          <small className="text-meta">RMP</small>
           {insight?.tags.length ? (
             insight.tags.slice(0, 2).map((tag) => (
               <span
                 key={tag.tag}
+                className="rounded bg-[#f1f3f5] px-1.25 py-0.25 text-secondary-foreground"
                 title={text(
                   locale,
                   `${tag.count} student mentions · Unofficial`,
@@ -123,7 +140,7 @@ function Teacher({
               </span>
             ))
           ) : (
-            <small>
+            <small className="text-meta">
               {identity && insight === undefined
                 ? text(locale, "Loading tags…", "正在读取标签…")
                 : insight?.status === "unavailable" || (identity && !insight)
@@ -141,16 +158,18 @@ export function SyllabusTeachers({
   course,
   locale,
   data,
+  interactiveClassName,
 }: {
   people: CatalogInstructor[];
   course: CatalogCourse;
   locale: Locale;
   data?: SyllabusTeacherMap;
+  interactiveClassName?: string;
 }) {
   const loaded = useSyllabusTeachers(course, people, data === undefined);
   const teachers = data ?? loaded;
   return (
-    <div className={styles.teachers}>
+    <div className="grid grid-cols-[repeat(auto-fit,_minmax(min(240px,_100%),_1fr))] gap-3 p-3 max-[600px]:gap-3 max-[600px]:p-2.5">
       {people.length ? (
         people.map((person) => (
           <Teacher
@@ -159,10 +178,11 @@ export function SyllabusTeachers({
             course={course}
             locale={locale}
             data={teachers[syllabusTeacherKey(person)]}
+            interactiveClassName={interactiveClassName}
           />
         ))
       ) : (
-        <span className={styles.muted}>
+        <span className="filter-match-count text-meta text-muted-foreground">
           {text(locale, "Instructor TBA", "授课教师待定")}
         </span>
       )}

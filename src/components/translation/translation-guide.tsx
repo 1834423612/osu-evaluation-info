@@ -441,13 +441,13 @@ export function TranslationGuide({ locale }: { locale: Locale }) {
       data-translation-popover
       data-detached={placement.detached ? "" : undefined}
       ref={layerRef}
-      className="pointer-events-none fixed [inset:0] z-[135] text-left [font-family:inherit] [&[data-scrolling]_.ui-components-translation-translation-guide-card]:[transition:none] [&[data-scrolling]_.ui-components-translation-translation-guide-spotlight]:[transition:none]"
+      className="group/translation-guide pointer-events-none fixed inset-0 z-[135] text-left [font-family:inherit]"
       onClick={(event) => event.stopPropagation()}
     >
       <span
         aria-hidden="true"
         hidden={placement.detached}
-        className="ui-components-translation-translation-guide-spotlight absolute [animation:ui-components-translation-translation-guide-ring-in_300ms_ease_both] rounded-[9px] [box-shadow:0_0_0_4px_color-mix(in_srgb,_var(--primary)_8%,_transparent)] [background:color-mix(in_srgb,_var(--accent-soft)_20%,_transparent)] [border:1.5px_solid_var(--primary)] [transition:left_320ms_cubic-bezier(0.22,_1,_0.36,_1),_top_320ms_cubic-bezier(0.22,_1,_0.36,_1),_width_320ms_ease,_height_320ms_ease] [@media_(prefers-reduced-motion:_reduce)]:[animation:none] [@media_(prefers-reduced-motion:_reduce)]:[transition:none]"
+        className="absolute [animation:ui-components-translation-translation-guide-ring-in_300ms_ease_both] rounded-[9px] [box-shadow:0_0_0_4px_color-mix(in_srgb,_var(--primary)_8%,_transparent)] [background:color-mix(in_srgb,_var(--accent-soft)_20%,_transparent)] [border:1.5px_solid_var(--primary)] [transition:left_320ms_cubic-bezier(0.22,_1,_0.36,_1),_top_320ms_cubic-bezier(0.22,_1,_0.36,_1),_width_320ms_ease,_height_320ms_ease] group-data-scrolling/translation-guide:transition-none [@media_(prefers-reduced-motion:_reduce)]:[animation:none] [@media_(prefers-reduced-motion:_reduce)]:[transition:none]"
         style={{
           left: placement.left,
           top: placement.top,
@@ -457,7 +457,7 @@ export function TranslationGuide({ locale }: { locale: Locale }) {
       />
       <div
         ref={cardRef}
-        className="ui-components-translation-translation-guide-card pointer-events-auto absolute w-[min(288px,_calc(100vw_-_24px))] max-w-[calc(100%_-_24px)] [animation:ui-components-translation-translation-guide-card-in_280ms_cubic-bezier(0.22,_1,_0.36,_1)_both] rounded-[14px] bg-card text-foreground [box-shadow:0_10px_36px_rgb(49_19_29_/_12%),_0_2px_7px_rgb(49_19_29_/_4%)] [border:1px_solid_var(--accent-border)] [transition:left_320ms_cubic-bezier(0.22,_1,_0.36,_1),_top_320ms_cubic-bezier(0.22,_1,_0.36,_1)] [&::before]:absolute [&::before]:left-[var(--guide-arrow)] [&::before]:h-[9px] [&::before]:w-[9px] [&::before]:bg-card [&::before]:[content:''] [&::before]:[border:solid_var(--accent-border)] [&[data-detached]::before]:hidden [&[data-side='bottom']::before]:top-[-5px] [&[data-side='bottom']::before]:[transform:translateX(-50%)_rotate(45deg)] [&[data-side='bottom']::before]:[border-width:1px_0_0_1px] [&[data-side='top']::before]:bottom-[-5px] [&[data-side='top']::before]:[transform:translateX(-50%)_rotate(45deg)] [&[data-side='top']::before]:[border-width:0_1px_1px_0] [@media_(prefers-reduced-motion:_reduce)]:[animation:none] [@media_(prefers-reduced-motion:_reduce)]:[transition:none]"
+        className="pointer-events-auto absolute w-[min(288px,_calc(100vw_-_24px))] max-w-[calc(100%_-_24px)] [animation:ui-components-translation-translation-guide-card-in_280ms_cubic-bezier(0.22,_1,_0.36,_1)_both] rounded-[14px] bg-card text-foreground [box-shadow:0_10px_36px_rgb(49_19_29_/_12%),_0_2px_7px_rgb(49_19_29_/_4%)] [border:1px_solid_var(--accent-border)] [transition:left_320ms_cubic-bezier(0.22,_1,_0.36,_1),_top_320ms_cubic-bezier(0.22,_1,_0.36,_1)] group-data-scrolling/translation-guide:transition-none [&::before]:absolute [&::before]:left-[var(--guide-arrow)] [&::before]:h-[9px] [&::before]:w-[9px] [&::before]:bg-card [&::before]:[content:''] [&::before]:[border:solid_var(--accent-border)] [&[data-detached]::before]:hidden [&[data-side='bottom']::before]:top-[-5px] [&[data-side='bottom']::before]:[transform:translateX(-50%)_rotate(45deg)] [&[data-side='bottom']::before]:[border-width:1px_0_0_1px] [&[data-side='top']::before]:bottom-[-5px] [&[data-side='top']::before]:[transform:translateX(-50%)_rotate(45deg)] [&[data-side='top']::before]:[border-width:0_1px_1px_0] [@media_(prefers-reduced-motion:_reduce)]:[animation:none] [@media_(prefers-reduced-motion:_reduce)]:[transition:none]"
         data-side={placement.side}
         data-detached={placement.detached ? "" : undefined}
         style={
@@ -482,11 +482,11 @@ export function TranslationGuide({ locale }: { locale: Locale }) {
               {first ? "阅读小提示" : "翻译成功"}
             </span>
             <span
-              className="ml-auto text-meta text-secondary-foreground tabular-nums [&_>_span]:text-muted-foreground"
+              className="ml-auto text-meta text-secondary-foreground tabular-nums"
               aria-label={`第 ${first ? 1 : 2} 步，共 2 步`}
             >
               {first ? "01" : "02"}
-              <span> / 02</span>
+              <span className="text-muted-foreground"> / 02</span>
             </span>
             <button
               type="button"
@@ -497,21 +497,30 @@ export function TranslationGuide({ locale }: { locale: Locale }) {
               <X size={14} />
             </button>
           </div>
-          <div
-            className="[&_>_h2]:m-[7px_0_5px] [&_>_h2]:text-section-title [&_>_h2]:leading-[1.5] [&_>_h2]:font-semibold [&_>_h2]:tracking-[-0.2px] [&_>_h2]:text-foreground [&_>_p]:m-0 [&_>_p]:text-meta [&_>_p]:leading-[1.7] [&_>_p]:text-pretty [&_>_p]:text-muted-foreground"
-            aria-live="polite"
-            aria-atomic="true"
-          >
-            <h2 id={titleId}>{title}</h2>
-            <p id={descriptionId}>{description}</p>
+          <div aria-live="polite" aria-atomic="true">
+            <h2
+              className="mt-1.75 mb-1.25 text-section-title leading-[1.5] font-semibold tracking-[-0.2px] text-foreground"
+              id={titleId}
+            >
+              {title}
+            </h2>
+            <p
+              className="m-0 text-meta leading-[1.7] text-pretty text-muted-foreground"
+              id={descriptionId}
+            >
+              {description}
+            </p>
           </div>
           <div className="mt-3 flex items-center gap-2">
-            <span
-              className="inline-flex [flex:1] gap-1 [&_>_i]:h-[5px] [&_>_i]:w-[5px] [&_>_i]:rounded-[999px] [&_>_i]:bg-border [&_>_i]:[transition:width_220ms_ease,_background_220ms_ease] [&_>_i[data-active='true']]:w-3.5 [&_>_i[data-active='true']]:bg-primary [@media_(prefers-reduced-motion:_reduce)]:[&_>_i]:[transition:none]"
-              aria-hidden="true"
-            >
-              <i data-active={first} />
-              <i data-active={!first} />
+            <span className="inline-flex flex-1 gap-1" aria-hidden="true">
+              <i
+                className="size-1.25 rounded-full bg-border transition-[width,background] duration-220 ease-[ease] data-[active=true]:w-3.5 data-[active=true]:bg-primary motion-reduce:transition-none"
+                data-active={first}
+              />
+              <i
+                className="size-1.25 rounded-full bg-border transition-[width,background] duration-220 ease-[ease] data-[active=true]:w-3.5 data-[active=true]:bg-primary motion-reduce:transition-none"
+                data-active={!first}
+              />
             </span>
             <button
               type="button"
@@ -580,16 +589,18 @@ export function TranslationSettingsGuide({
     );
   return (
     <div
-      className="m-[0_0_5px] flex [animation:ui-components-translation-translation-guide-content-in_220ms_ease_both] items-start gap-[9px] rounded-[7px_7px_0_0] bg-accent p-[11px_8px] [border-bottom:1px_solid_var(--accent-border)] [&_>_span:last-child]:grid [&_>_span:last-child]:gap-1 [&_span_>_span]:text-meta [&_span_>_span]:leading-[1.6] [&_span_>_span]:text-muted-foreground [&_strong]:text-meta [&_strong]:leading-[1.3] [&_strong]:font-semibold [&_strong]:text-foreground [@media_(prefers-reduced-motion:_reduce)]:[animation:none] [@media_(prefers-reduced-motion:_reduce)]:[transition:none]"
+      className="mb-1.25 flex [animation:ui-components-translation-translation-guide-content-in_220ms_ease_both] items-start gap-2.25 rounded-[7px_7px_0_0] border-b border-[var(--accent-border)] bg-accent px-2 py-2.75 motion-reduce:animate-none motion-reduce:transition-none"
       data-translation-settings-guide
       role="status"
     >
       <span className="inline-flex [flex:0_0_auto] text-primary">
         <Settings2 size={15} aria-hidden="true" />
       </span>
-      <span>
-        <strong>让翻译更顺手</strong>
-        <span>
+      <span className="grid gap-1">
+        <strong className="text-meta leading-[1.3] font-semibold text-foreground">
+          让翻译更顺手
+        </strong>
+        <span className="text-meta leading-[1.6] text-muted-foreground">
           自动翻译、词云默认翻译、显示方式和模型，随时可改。词云默认翻译独立控制，初始关闭。
         </span>
       </span>

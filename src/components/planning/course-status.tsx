@@ -9,11 +9,9 @@ import {
   CircleMinus,
   RotateCcw,
   Circle,
-} from "lucide-react";
+} from "@/components/ui/icons";
 import type { PlanCourse } from "@/lib/planning/model";
 import { text, type Locale } from "@/lib/i18n";
-import styles from "./course-status.module.css";
-
 const states = {
   registered: { Icon: Check, en: "Registered", zh: "已注册" },
   "dropped-no-w": {
@@ -37,7 +35,6 @@ const states = {
   repeated: { Icon: RotateCcw, en: "Retake", zh: "重修" },
   remaining: { Icon: Circle, en: "Remaining", zh: "待完成" },
 } as const;
-
 export function CourseStatus({
   status,
   locale,
@@ -59,7 +56,7 @@ export function CourseStatus({
     (manual ? text(locale, "Manual · ", "手动 · ") : "") + text(locale, en, zh);
   return (
     <span
-      className={styles.badge}
+      className="inline-flex w-[fit-content] shrink-0 items-center gap-[5px] rounded-[5px] p-[3px_6px] text-meta leading-[18px] font-medium [color:var(--status-color)] [--status-color:var(--muted)] [background:color-mix(in_srgb,_var(--status-color)_9%,_var(--surface))] [&[data-icon-only='true']]:p-[5px] [&[data-icon-only='true']]:[border:1px_solid_color-mix(in_srgb,_var(--status-color)_45%,_transparent)] [&[data-status='completed']]:[--status-color:var(--positive,_#18866b)] [&[data-status='dropped']]:[--status-color:#7b6385] [&[data-status='dropped-no-w']]:[--status-color:#7b6385] [&[data-status='failed']]:[--status-color:var(--primary)] [&[data-status='in-progress']]:[--status-color:#c56819] [&[data-status='placeholder']]:[--status-color:#946c12] [&[data-status='planned']]:[--status-color:#326cb3] [&[data-status='registered']]:[--status-color:var(--positive,_#18866b)] [&[data-status='remaining']]:[--status-color:var(--accent-foreground)] [&[data-status='repeated']]:[--status-color:#7d56b7] [&[data-status='withdrawn']]:[--status-color:#b54e68] [&[data-status='withdrawn-w']]:[--status-color:#b54e68]"
       data-status={status}
       data-icon-only={iconOnly}
       title={label}

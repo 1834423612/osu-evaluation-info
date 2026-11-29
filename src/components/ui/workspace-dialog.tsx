@@ -91,10 +91,11 @@ export function WorkspaceDialog({
     if (!next) setEdited(false);
     onOpenChange(next);
   };
+  // The caller owns this content slot; normalize only its trailing layout.
   const content = (
     <div
       ref={bindBody}
-      className="min-h-0 overflow-y-auto [overscroll-behavior:contain] p-[22px_28px_28px] [&_>_:last-child]:mb-0 [&_>_button:last-child]:mt-2.5 [&_>_button:last-child]:min-h-11 [&_>_button:last-child]:w-full [@media_(max-width:_600px)]:p-[20px_20px_calc(24px_+_env(safe-area-inset-bottom))]"
+      className="min-h-0 overflow-y-auto [overscroll-behavior:contain] p-[22px_28px_28px] max-[600px]:p-[20px_20px_calc(24px_+_env(safe-area-inset-bottom))] [&_>_:last-child]:mb-0 [&_>_button:last-child]:mt-2.5 [&_>_button:last-child]:min-h-11 [&_>_button:last-child]:w-full"
       onInputCapture={() => {
         if (body.current)
           setEdited(formFingerprint(body.current) !== baseline.current);
@@ -117,7 +118,7 @@ export function WorkspaceDialog({
         <Drawer.Portal>
           <Drawer.Overlay className="fixed [inset:0] z-[8500] [background:rgb(20_16_21_/_35%)] [&[data-state='open']]:[animation:ui-components-ui-workspace-workspace-fade_180ms_ease-out] [@media_(prefers-reduced-motion:_reduce)]:[&[data-state]]:[animation:none]" />
           <Drawer.Content
-            className="rr-block fixed top-[50%] left-[50%] z-[8501] flex max-h-[calc(100dvh_-_40px)] w-[min(560px,_calc(100vw_-_32px))] [transform:translate(-50%,_-50%)] flex-col overflow-clip [overscroll-behavior:contain] rounded-[22px] bg-card p-0 [box-shadow:0_20px_80px_rgb(20_16_21_/_16%)] [border:1px_solid_var(--line)] [&_[data-slot='drawer-grip']]:block [&_[data-slot='drawer-grip']]:h-1 [&_[data-slot='drawer-grip']]:w-9.5 [&_[data-slot='drawer-grip']]:rounded-[4px] [&_[data-slot='drawer-grip']]:bg-border [&_[data-slot='drawer-handle']]:grid [&_[data-slot='drawer-handle']]:h-9 [&_[data-slot='drawer-handle']]:w-full [&_[data-slot='drawer-handle']]:shrink-0 [&_[data-slot='drawer-handle']]:[touch-action:none] [&_[data-slot='drawer-handle']]:[place-items:center] [&_[data-slot='drawer-handle']]:bg-transparent [&_[data-slot='drawer-handle']]:[border:0] [&[data-state='closed']]:[animation:ui-components-ui-workspace-workspace-exit_150ms_ease-in] [&[data-state='open']]:[animation:ui-components-ui-workspace-workspace-enter_240ms_cubic-bezier(0.16,_1,_0.3,_1)] [&[data-wide]]:w-[min(1180px,_calc(100vw_-_48px))] [@media_(max-width:_600px)]:top-auto [@media_(max-width:_600px)]:right-0 [@media_(max-width:_600px)]:bottom-0 [@media_(max-width:_600px)]:left-0 [@media_(max-width:_600px)]:max-h-[calc(92dvh_-_env(safe-area-inset-top))] [@media_(max-width:_600px)]:w-full [@media_(max-width:_600px)]:[transform:none] [@media_(max-width:_600px)]:rounded-[16px_16px_0_0] [@media_(max-width:_600px)]:p-0 [@media_(max-width:_600px)]:[&[data-state]]:[animation:none] [@media_(max-width:_600px)]:[&[data-wide]]:w-full [@media_(prefers-reduced-motion:_reduce)]:[&[data-state]]:[animation:none]"
+            className="rr-block fixed top-[50%] left-[50%] z-[8501] flex max-h-[calc(100dvh_-_40px)] w-[min(560px,_calc(100vw_-_32px))] [transform:translate(-50%,_-50%)] flex-col overflow-clip [overscroll-behavior:contain] rounded-[22px] bg-card p-0 [box-shadow:0_20px_80px_rgb(20_16_21_/_16%)] [border:1px_solid_var(--line)] max-[600px]:top-auto max-[600px]:right-0 max-[600px]:bottom-0 max-[600px]:left-0 max-[600px]:max-h-[calc(92dvh_-_env(safe-area-inset-top))] max-[600px]:w-full max-[600px]:[transform:none] max-[600px]:rounded-[16px_16px_0_0] max-[600px]:p-0 [&[data-state='closed']]:[animation:ui-components-ui-workspace-workspace-exit_150ms_ease-in] [&[data-state='open']]:[animation:ui-components-ui-workspace-workspace-enter_240ms_cubic-bezier(0.16,_1,_0.3,_1)] max-[600px]:[&[data-state]]:[animation:none] [&[data-wide]]:w-[min(1180px,_calc(100vw_-_48px))] max-[600px]:[&[data-wide]]:w-full [@media_(prefers-reduced-motion:_reduce)]:[&[data-state]]:[animation:none]"
             data-analytics-area="workspace_dialog"
             onInteractOutside={(event) => {
               if (closeOnly) event.preventDefault();
@@ -130,15 +131,17 @@ export function WorkspaceDialog({
           >
             {!closeOnly && (
               <DrawerDismissHandle
+                className="grid h-9 w-full shrink-0 touch-none place-items-center border-0 bg-transparent"
+                gripClassName="block h-1 w-9.5 rounded bg-border"
                 label={closeLabel}
                 onDismiss={() => change(false)}
               />
             )}
-            <div className="relative min-w-0 shrink-0 p-[26px_28px_20px] [border-bottom:1px_solid_var(--line)] [&_p]:m-[8px_30px_0_0] [&_p]:wrap-anywhere [@media_(max-width:_600px)]:p-[6px_20px_18px]">
+            <div className="relative min-w-0 shrink-0 p-[26px_28px_20px] [border-bottom:1px_solid_var(--line)] max-[600px]:p-[6px_20px_18px]">
               <Drawer.Title className="m-[0_36px_0_0] text-section-title font-semibold wrap-anywhere">
                 {title}
               </Drawer.Title>
-              <Drawer.Description className="text-control leading-[1.65] text-muted-foreground">
+              <Drawer.Description className="mt-2 mr-7.5 text-control leading-[1.65] wrap-anywhere text-muted-foreground">
                 {description}
               </Drawer.Description>
               <Button
@@ -161,7 +164,7 @@ export function WorkspaceDialog({
       <Dialog.Portal>
         <Dialog.Overlay className="fixed [inset:0] z-[8500] [background:rgb(20_16_21_/_35%)] [&[data-state='open']]:[animation:ui-components-ui-workspace-workspace-fade_180ms_ease-out] [@media_(prefers-reduced-motion:_reduce)]:[&[data-state]]:[animation:none]" />
         <Dialog.Content
-          className="rr-block fixed top-[50%] left-[50%] z-[8501] flex max-h-[calc(100dvh_-_40px)] w-[min(560px,_calc(100vw_-_32px))] [transform:translate(-50%,_-50%)] flex-col overflow-clip [overscroll-behavior:contain] rounded-[22px] bg-card p-0 [box-shadow:0_20px_80px_rgb(20_16_21_/_16%)] [border:1px_solid_var(--line)] [&_[data-slot='drawer-grip']]:block [&_[data-slot='drawer-grip']]:h-1 [&_[data-slot='drawer-grip']]:w-9.5 [&_[data-slot='drawer-grip']]:rounded-[4px] [&_[data-slot='drawer-grip']]:bg-border [&_[data-slot='drawer-handle']]:grid [&_[data-slot='drawer-handle']]:h-9 [&_[data-slot='drawer-handle']]:w-full [&_[data-slot='drawer-handle']]:shrink-0 [&_[data-slot='drawer-handle']]:[touch-action:none] [&_[data-slot='drawer-handle']]:[place-items:center] [&_[data-slot='drawer-handle']]:bg-transparent [&_[data-slot='drawer-handle']]:[border:0] [&[data-state='closed']]:[animation:ui-components-ui-workspace-workspace-exit_150ms_ease-in] [&[data-state='open']]:[animation:ui-components-ui-workspace-workspace-enter_240ms_cubic-bezier(0.16,_1,_0.3,_1)] [&[data-wide]]:w-[min(1180px,_calc(100vw_-_48px))] [@media_(max-width:_600px)]:top-auto [@media_(max-width:_600px)]:right-0 [@media_(max-width:_600px)]:bottom-0 [@media_(max-width:_600px)]:left-0 [@media_(max-width:_600px)]:max-h-[calc(92dvh_-_env(safe-area-inset-top))] [@media_(max-width:_600px)]:w-full [@media_(max-width:_600px)]:[transform:none] [@media_(max-width:_600px)]:rounded-[16px_16px_0_0] [@media_(max-width:_600px)]:p-0 [@media_(max-width:_600px)]:[&[data-state]]:[animation:none] [@media_(max-width:_600px)]:[&[data-wide]]:w-full [@media_(prefers-reduced-motion:_reduce)]:[&[data-state]]:[animation:none]"
+          className="rr-block fixed top-[50%] left-[50%] z-[8501] flex max-h-[calc(100dvh_-_40px)] w-[min(560px,_calc(100vw_-_32px))] [transform:translate(-50%,_-50%)] flex-col overflow-clip [overscroll-behavior:contain] rounded-[22px] bg-card p-0 [box-shadow:0_20px_80px_rgb(20_16_21_/_16%)] [border:1px_solid_var(--line)] max-[600px]:top-auto max-[600px]:right-0 max-[600px]:bottom-0 max-[600px]:left-0 max-[600px]:max-h-[calc(92dvh_-_env(safe-area-inset-top))] max-[600px]:w-full max-[600px]:[transform:none] max-[600px]:rounded-[16px_16px_0_0] max-[600px]:p-0 [&[data-state='closed']]:[animation:ui-components-ui-workspace-workspace-exit_150ms_ease-in] [&[data-state='open']]:[animation:ui-components-ui-workspace-workspace-enter_240ms_cubic-bezier(0.16,_1,_0.3,_1)] max-[600px]:[&[data-state]]:[animation:none] [&[data-wide]]:w-[min(1180px,_calc(100vw_-_48px))] max-[600px]:[&[data-wide]]:w-full [@media_(prefers-reduced-motion:_reduce)]:[&[data-state]]:[animation:none]"
           data-analytics-area="workspace_dialog"
           onInteractOutside={(event) => {
             if (closeOnly) event.preventDefault();
@@ -175,17 +178,19 @@ export function WorkspaceDialog({
         >
           {mobile && (
             <DrawerDismissHandle
+              className="grid h-9 w-full shrink-0 touch-none place-items-center border-0 bg-transparent"
+              gripClassName="block h-1 w-9.5 rounded bg-border"
               label={
                 closeLabel === "关闭" ? "向下拖动关闭" : "Drag down to close"
               }
               onDismiss={() => change(false)}
             />
           )}
-          <div className="relative min-w-0 shrink-0 p-[26px_28px_20px] [border-bottom:1px_solid_var(--line)] [&_p]:m-[8px_30px_0_0] [&_p]:wrap-anywhere [@media_(max-width:_600px)]:p-[6px_20px_18px]">
+          <div className="relative min-w-0 shrink-0 p-[26px_28px_20px] [border-bottom:1px_solid_var(--line)] max-[600px]:p-[6px_20px_18px]">
             <Dialog.Title className="m-[0_36px_0_0] text-section-title font-semibold wrap-anywhere">
               {title}
             </Dialog.Title>
-            <Dialog.Description className="text-control leading-[1.65] text-muted-foreground">
+            <Dialog.Description className="mt-2 mr-7.5 text-control leading-[1.65] wrap-anywhere text-muted-foreground">
               {description}
             </Dialog.Description>
             <Dialog.Close asChild>

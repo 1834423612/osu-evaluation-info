@@ -78,7 +78,7 @@ function SheetContent({
         data-slot="sheet-content"
         data-side={side}
         className={cn(
-          "[@media_(max-width:_600px)]:[&[data-slot='sheet-content']]:[inset:auto_0_0] [@media_(max-width:_600px)]:[&[data-slot='sheet-content']]:h-auto [@media_(max-width:_600px)]:[&[data-slot='sheet-content']]:max-h-[94dvh] [@media_(max-width:_600px)]:[&[data-slot='sheet-content']]:w-full [@media_(max-width:_600px)]:[&[data-slot='sheet-content']]:max-w-none [@media_(max-width:_600px)]:[&[data-slot='sheet-content']]:gap-0 [@media_(max-width:_600px)]:[&[data-slot='sheet-content']]:rounded-[20px_20px_0_0] [@media_(max-width:_600px)]:[&[data-slot='sheet-content']]:pt-0 [@media_(max-width:_600px)]:[&[data-slot='sheet-content'][data-state='closed']]:[animation:ui-components-ui-sheet-mobile-sheet-down_180ms_ease-in] [@media_(max-width:_600px)]:[&[data-slot='sheet-content'][data-state='open']]:[animation:ui-components-ui-sheet-mobile-sheet-up_280ms_cubic-bezier(0.16,_1,_0.3,_1)] [@media_(prefers-reduced-motion:_reduce)]:[&[data-slot='sheet-content'][data-state]]:[animation:none]",
+          "max-[600px]:[&[data-slot='sheet-content']]:[inset:auto_0_0] max-[600px]:[&[data-slot='sheet-content']]:h-auto max-[600px]:[&[data-slot='sheet-content']]:max-h-[94dvh] max-[600px]:[&[data-slot='sheet-content']]:w-full max-[600px]:[&[data-slot='sheet-content']]:max-w-none max-[600px]:[&[data-slot='sheet-content']]:gap-0 max-[600px]:[&[data-slot='sheet-content']]:rounded-[20px_20px_0_0] max-[600px]:[&[data-slot='sheet-content']]:pt-0 max-[600px]:[&[data-slot='sheet-content'][data-state='closed']]:[animation:ui-components-ui-sheet-mobile-sheet-down_180ms_ease-in] max-[600px]:[&[data-slot='sheet-content'][data-state='open']]:[animation:ui-components-ui-sheet-mobile-sheet-up_280ms_cubic-bezier(0.16,_1,_0.3,_1)] [@media_(prefers-reduced-motion:_reduce)]:[&[data-slot='sheet-content'][data-state]]:[animation:none]",
           "data-[state=closed]:animate-out data-[state=open]:animate-in fixed z-50 flex flex-col gap-4 bg-background shadow-lg transition ease-in-out data-[state=closed]:duration-300 data-[state=open]:duration-500",
           side === "right" &&
             "data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right inset-y-0 right-0 h-full w-3/4 max-w-sm border-l",
@@ -92,8 +92,10 @@ function SheetContent({
         )}
         {...props}
       >
-        <div className="hidden [@media_(max-width:_600px)]:block [@media_(max-width:_600px)]:shrink-0 [@media_(max-width:_600px)]:pt-0.5 [@media_(max-width:_600px)]:[&_button]:grid [@media_(max-width:_600px)]:[&_button]:h-7 [@media_(max-width:_600px)]:[&_button]:w-full [@media_(max-width:_600px)]:[&_button]:[touch-action:none] [@media_(max-width:_600px)]:[&_button]:[place-items:center] [@media_(max-width:_600px)]:[&_button]:bg-transparent [@media_(max-width:_600px)]:[&_button]:[border:0] [@media_(max-width:_600px)]:[&_span]:h-1 [@media_(max-width:_600px)]:[&_span]:w-9.5 [@media_(max-width:_600px)]:[&_span]:rounded-[4px] [@media_(max-width:_600px)]:[&_span]:bg-border">
+        <div className="hidden max-[600px]:block max-[600px]:shrink-0 max-[600px]:pt-0.5">
           <DrawerDismissHandle
+            className="h-7"
+            gripClassName="rounded-[4px]"
             label={text(locale, "Drag to close", "拖动关闭")}
             onDismiss={dismiss}
           />

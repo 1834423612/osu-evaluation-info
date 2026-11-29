@@ -266,7 +266,7 @@ export function AuthEntry({
           )}
         </div>
       </aside>
-      <section className="m-auto w-full max-w-122.5 p-[36px_40px] [@media_(max-width:_640px)]:p-[26px_22px] [@media_(max-width:_850px)]:p-[30px_26px]">
+      <section className="m-auto w-full max-w-122.5 p-[36px_40px] max-[850px]:p-[30px_26px] max-[640px]:p-[26px_22px]">
         <div className="mb-7.5 flex rounded-[12px] p-1 [background:var(--subtle-surface)] [border:1px_solid_var(--line)] [&_button]:[flex:1] [&_button]:cursor-pointer [&_button]:rounded-[8px] [&_button]:bg-transparent [&_button]:p-2.5 [&_button]:text-control [&_button]:text-muted-foreground [&_button]:[border:0] [&_button]:[transition:background_160ms,_color_160ms] [&_button:disabled]:cursor-default [&_button:disabled]:opacity-[0.6] [&_button[aria-pressed='true']]:bg-card [&_button[aria-pressed='true']]:font-semibold [&_button[aria-pressed='true']]:text-foreground [&_button[aria-pressed='true']]:[box-shadow:0_2px_8px_#29252a0a] [@media_(prefers-reduced-motion:_reduce)]:[&_button]:[transition:none]">
           <button
             type="button"

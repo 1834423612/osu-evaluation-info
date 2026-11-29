@@ -1,5 +1,5 @@
 "use client";
-import { Bookmark, FolderPen } from "lucide-react";
+import { Iconify } from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
 import { savedScope } from "@/lib/saved/scope";
 import type { CatalogCourse } from "@/lib/catalog/types";
@@ -46,7 +46,11 @@ export function CourseSaveButton({
         else onSave(course);
       }}
     >
-      {saved ? <FolderPen size={15} /> : <Bookmark size={15} />}
+      {saved ? (
+        <Iconify iconify="lucide:folder-pen" size={15} />
+      ) : (
+        <Iconify iconify="lucide:bookmark" size={15} />
+      )}
       {compact ? null : label}
     </Button>
   );

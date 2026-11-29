@@ -1,7 +1,8 @@
 "use client";
+import { cn } from "@/lib/utils";
 import { ChoiceSelect } from "@/components/ui/choice-select";
 import { useState } from "react";
-import { Plus, GitBranch } from "lucide-react";
+import { Iconify } from "@/components/ui/icons";
 import type { Plan } from "@/lib/planning/model";
 import { requirementCoverage } from "@/lib/planning/groups";
 import { requirementProgress } from "@/lib/planning/snapshots";
@@ -11,7 +12,6 @@ import { text, type Locale } from "@/lib/i18n";
 import { isGraduationConstraint } from "@/lib/planning/requirement-search";
 import { RequirementChoices } from "./requirement-choices";
 import { CourseStatus } from "./course-status";
-import styles from "./requirement-map.module.css";
 export function RequirementMap({
   plan,
   locale,
@@ -115,17 +115,45 @@ export function RequirementMap({
                   ? `${r.minimumCourses} ${t("course(s)", "门课程")}`
                   : "";
         return (
-          <li key={r.id}>
+          <li
+            key={r.id}
+            className={cn(
+              "relative pt-2",
+              depth > 0 &&
+                "before:absolute before:top-2 before:left-[-25px] before:h-5.5 before:w-6 before:rounded-bl-xl before:border-b before:border-l before:border-border before:content-[''] last:after:absolute last:after:top-[31px] last:after:bottom-0 last:after:left-[-25px] last:after:w-px last:after:bg-background last:after:content-[''] max-[600px]:before:left-[-13px] max-[600px]:before:w-3 max-[600px]:last:after:left-[-13px]",
+              compact &&
+                depth > 0 &&
+                "before:left-[-13px] before:w-3 last:after:left-[-13px] last:after:bg-card",
+            )}
+          >
             <details
-              className={styles.node}
+              className="overflow-hidden rounded-[10px] bg-card [border:1px_solid_var(--line)] [&[data-depth='0']]:[border-left:3px_solid_#679f97] [&[open]]:pb-2.5"
               open={depth < 1}
               data-depth={Math.min(depth, 3)}
               data-state={status}
             >
-              <summary>
+              <summary
+                className={cn(
+                  compact ? "gap-[7px] p-2" : "gap-2.5 p-[9px_12px]",
+                  "flex min-h-11.5 cursor-pointer items-center rounded-[5px] [border-left:0] [border:0] [list-style:none] hover:[background:color-mix(in_srgb,_var(--primary)_3%,_var(--subtle-surface))] max-[600px]:gap-[7px] max-[600px]:p-2",
+                  "[&::-webkit-details-marker]:hidden [details[open]>&]:rounded-t-[9px] [details[open]>&]:border-b [details[open]>&]:border-border",
+                  depth === 0
+                    ? "bg-[color-mix(in_srgb,#679f97_7%,var(--surface))]"
+                    : depth === 1
+                      ? "bg-[var(--subtle-surface)]"
+                      : "bg-card",
+                )}
+              >
                 <CourseStatus status={status} locale={locale} iconOnly />
-                <span className={styles.nodeTitle}>
-                  <strong>
+                <span className="flex min-w-0 [flex:1] flex-wrap items-center gap-2 max-[600px]:gap-[5px]">
+                  <strong
+                    className={cn(
+                      compact
+                        ? "text-meta"
+                        : "text-control max-[600px]:text-meta",
+                      "leading-[1.5] font-semibold wrap-anywhere",
+                    )}
+                  >
                     {r.title ??
                       (alternatives.length
                         ? alternatives
@@ -134,19 +162,27 @@ export function RequirementMap({
                         : t("Degree requirement", "学业要求"))}
                   </strong>
                   {constraint && (
-                    <span>
+                    <span className="rounded-[4px] bg-card p-[2px_6px] text-meta font-normal text-muted-foreground [border:0]">
                       {constraint}
                       {coverage.count > 0 &&
                         ` · ${coverage.count} ${t("assigned", "已安排")}`}
                     </span>
                   )}
                 </span>
-                <span className={styles.chevron} aria-hidden="true">
+                <span
+                  className="ui-components-planning-requirement-map-chevron text-section-title text-muted-foreground [transition:transform_0.15s] [@media_(prefers-reduced-motion:_reduce)]:[transition:none] [details[open]>summary_&]:rotate-90"
+                  aria-hidden="true"
+                >
                   ›
                 </span>
               </summary>
               {!!alternatives.length && (
-                <div className={styles.courseRows}>
+                <div
+                  className={cn(
+                    "ui-components-planning-requirement-map-courseRows ml-3 grid gap-1.5 p-[8px_0_0_24px] [border-left:1px_solid_var(--line)] max-[600px]:pl-3",
+                    compact && "ml-2.5 pl-3",
+                  )}
+                >
                   {alternatives.map((c) => {
                     const key = `${c.subject} ${c.number}`,
                       fact = facts.get(key),
@@ -154,7 +190,13 @@ export function RequirementMap({
                         fact?.status === "completed" ||
                         fact?.status === "in-progress";
                     return (
-                      <div className={styles.courseRow} key={key}>
+                      <div
+                        className={cn(
+                          "ui-components-planning-requirement-map-courseRow flex min-w-0 items-center gap-2.5 rounded-[5px] bg-card p-[8px_12px] [border:1px_solid_var(--line)] max-[600px]:flex-wrap max-[600px]:p-2",
+                          compact && "flex-wrap gap-1.5 p-[7px]",
+                        )}
+                        key={key}
+                      >
                         <CourseStatus
                           status={fact?.status ?? "remaining"}
                           locale={locale}
@@ -163,12 +205,17 @@ export function RequirementMap({
                         <button
                           onClick={() => inspectCourse?.(c)}
                           disabled={!inspectCourse}
+                          className="inline-flex min-h-8 min-w-0 flex-1 cursor-pointer flex-wrap items-center justify-start gap-[7px] rounded-[6px] border-0 border-border bg-transparent p-0 text-left text-foreground transition-colors hover:bg-[var(--subtle-surface)] disabled:cursor-default disabled:opacity-55"
                         >
-                          <b>{key}</b>
-                          {fact?.title && <span>{fact.title}</span>}
+                          <b className="text-meta font-medium">{key}</b>
+                          {fact?.title && (
+                            <span className="text-meta text-muted-foreground">
+                              {fact.title}
+                            </span>
+                          )}
                         </button>
                         {locked ? (
-                          <small>
+                          <small className="text-meta whitespace-nowrap text-muted-foreground max-[600px]:ml-9">
                             {fact.status === "completed"
                               ? t("Completed", "已完成")
                               : t("In progress", "正在修读")}
@@ -177,8 +224,9 @@ export function RequirementMap({
                           <button
                             aria-label={`${t("Add", "添加")} ${key}`}
                             onClick={() => addCourse(c)}
+                            className="inline-flex min-h-8 cursor-pointer items-center justify-center gap-1.5 rounded-[6px] border border-border bg-transparent px-[9px] py-1.5 text-foreground transition-colors hover:bg-[var(--subtle-surface)] disabled:cursor-default disabled:opacity-55"
                           >
-                            <Plus size={15} />
+                            <Iconify iconify="lucide:plus" size={15} />
                           </button>
                         )}
                       </div>
@@ -187,7 +235,15 @@ export function RequirementMap({
                 </div>
               )}
               {children.length > 0 && (
-                <ol>{branch(r.id, programId, depth + 1)}</ol>
+                <ol
+                  className={cn(
+                    "mr-2.5",
+                    "m-0 mr-2.5 ml-3 list-none border-l-2 border-[color-mix(in_srgb,var(--primary)_20%,var(--line))] p-0 pl-6 max-[600px]:ml-2.5 max-[600px]:pl-3",
+                    compact && "ml-2.5 pl-3",
+                  )}
+                >
+                  {branch(r.id, programId, depth + 1)}
+                </ol>
               )}
               {!children.length &&
                 !alternatives.length &&
@@ -220,25 +276,36 @@ export function RequirementMap({
   }
   return (
     <section
-      className={styles.root}
+      className="min-w-0"
       data-compact={compact}
       data-analytics-area="planning_requirements"
     >
       {!compact && (
-        <div className={styles.heading}>
+        <div className="mb-5.5 flex items-center justify-between">
           <div>
-            <h2>{t("Track your progress", "学业进度")}</h2>
-            <p>
+            <h2 className="m-[0_0_7px] text-section-title tracking-[-0.025em]">
+              {t("Track your progress", "学业进度")}
+            </h2>
+            <p className="m-0 text-control text-muted-foreground">
               {t(
                 "Your imported BDP requirements, organized by program.",
                 "按专业查看导入的 BDP 学业要求。",
               )}
             </p>
           </div>
-          <GitBranch size={30} />
+          <Iconify
+            className="text-muted-foreground"
+            iconify="lucide:git-branch"
+            size={30}
+          />
         </div>
       )}
-      <div className={styles.viewModes}>
+      <div
+        className={cn(
+          "ui-components-planning-requirement-map-viewModes mb-4 flex w-[fit-content] max-w-full flex-wrap gap-1 rounded-[8px] p-1 [background:var(--subtle-surface)]",
+          compact && "w-full",
+        )}
+      >
         {(["official", "planned", "unknown"] as const)
           .filter(
             (value) =>
@@ -251,6 +318,12 @@ export function RequirementMap({
           )
           .map((value) => (
             <button
+              className={cn(
+                "inline-flex min-h-8 cursor-pointer items-center justify-center gap-1.5 rounded-[6px] border border-border bg-transparent px-[9px] py-1.5 text-foreground transition-colors hover:bg-[var(--subtle-surface)] disabled:cursor-default disabled:opacity-55",
+                "p-[8px_14px] text-meta text-muted-foreground [&[aria-pressed=true]]:bg-card [&[aria-pressed=true]]:text-primary [&[aria-pressed=true]]:[box-shadow:0_1px_3px_#0000000d]",
+                compact && "[flex:1] p-[6px_4px] text-meta",
+                compact && "flex-1 p-[6px_4px] text-meta",
+              )}
               key={value}
               aria-pressed={mode === value}
               onClick={() => {
@@ -266,10 +339,16 @@ export function RequirementMap({
             </button>
           ))}
       </div>
-      <div className={styles.toolbar}>
-        <label>
+      <div
+        className={cn(
+          "ui-components-planning-requirement-map-toolbar mb-5 flex flex-wrap items-end justify-between gap-3",
+          compact && "mb-2 gap-2",
+        )}
+      >
+        <label className="grid max-w-150 min-w-0 [flex:1] gap-[7px] text-meta text-muted-foreground">
           {t("Program", "专业")}
           <ChoiceSelect
+            className="max-w-full text-left"
             value={selected}
             onValueChange={(value) => setSelected(value)}
           >
@@ -282,7 +361,7 @@ export function RequirementMap({
           </ChoiceSelect>
         </label>
         <button
-          className={styles.check}
+          className="ui-components-planning-requirement-map-check inline-flex min-h-8 cursor-pointer items-center justify-center gap-1.5 rounded-[6px] border border-border bg-transparent px-[9px] py-1.5 text-meta text-foreground transition-colors [border:1px_solid_var(--line)] hover:bg-[var(--subtle-surface)] disabled:cursor-default disabled:opacity-55 [&[aria-pressed=true]]:text-primary [&[aria-pressed=true]]:[background:color-mix(in_srgb,_var(--primary)_8%,_var(--surface))]"
           aria-pressed={remaining}
           onClick={() => setRemaining(!remaining)}
         >
@@ -292,36 +371,63 @@ export function RequirementMap({
       {rules.length ? (
         activePrograms.map((program) => (
           <div key={program.id}>
-            <div className={styles.program}>
-              <h3>{program.title ?? program.code}</h3>
+            <div
+              className={cn(
+                "ui-components-planning-requirement-map-program p-[14px_0_18px]",
+                compact && "p-[12px_0]",
+              )}
+            >
+              <h3
+                className={cn(
+                  "m-[0_0_6px] text-card-title font-semibold",
+                  compact && "text-card-title",
+                )}
+              >
+                {program.title ?? program.code}
+              </h3>
               {program.declaration === "undeclared" && (
-                <span>{t("Not declared", "目标专业 · 未正式注册")}</span>
+                <span className="mr-3.5 [display:inline-block] text-meta text-muted-foreground">
+                  {t("Not declared", "目标专业 · 未正式注册")}
+                </span>
               )}
               {program.appliedVersion && (
-                <span>Applied Version {program.appliedVersion}</span>
+                <span className="mr-3.5 [display:inline-block] text-meta text-muted-foreground">
+                  Applied Version {program.appliedVersion}
+                </span>
               )}
               {program.catalogTerm && (
-                <span>Catalog Term {program.catalogTerm}</span>
+                <span className="mr-3.5 [display:inline-block] text-meta text-muted-foreground">
+                  Catalog Term {program.catalogTerm}
+                </span>
               )}
             </div>
-            <ol className={styles.tree}>{branch(null, program.id)}</ol>
+            <ol className="ui-components-planning-requirement-map-tree m-0 p-0 [list-style:none]">
+              {branch(null, program.id)}
+            </ol>
           </div>
         ))
       ) : (
-        <div className={styles.empty}>
-          <GitBranch size={32} />
-          <h3>{t("Bring your degree requirements", "导入你的专业要求")}</h3>
-          <p>
+        <div className="p-6 text-center text-muted-foreground">
+          <Iconify className="m-auto" iconify="lucide:git-branch" size={32} />
+          <h3 className="text-card-title text-foreground">
+            {t("Bring your degree requirements", "导入你的专业要求")}
+          </h3>
+          <p className="text-meta leading-[1.6]">
             {t(
               "Import the Official or Planned audit from Track Progress.",
               "从 Track Progress 导入 Official 或 Planned 审核报告。",
             )}
           </p>
-          <button onClick={onReview}>{t("Import reports", "导入报告")}</button>
+          <button
+            onClick={onReview}
+            className="inline-flex min-h-8 cursor-pointer items-center justify-center gap-1.5 rounded-[6px] border border-border bg-transparent px-[9px] py-1.5 text-foreground transition-colors hover:bg-[var(--subtle-surface)] disabled:cursor-default disabled:opacity-55"
+          >
+            {t("Import reports", "导入报告")}
+          </button>
         </div>
       )}
       {!compact && (
-        <p className={styles.note}>
+        <p className="course-credits preview-summary-label helper-text m-[22px_0_0] text-meta leading-[1.7] text-muted-foreground">
           {t(
             "BDP report status reflects the export date. New planning choices do not change your official degree audit.",
             "BDP 状态对应报告导出时的结果。本站新增的课程安排不会修改官方毕业审核。",

@@ -1,7 +1,6 @@
 import Image from "next/image";
 import { brand, type MascotExpression } from "@/lib/brand";
 import { cn } from "@/lib/utils";
-
 export function BrandMascot({
   portrait = false,
   size = 112,
@@ -27,7 +26,7 @@ export function BrandMascot({
       alt=""
       width={size}
       height={size}
-      className={cn("brand-mascot", className)}
+      className={cn("block shrink-0 object-contain", className)}
       data-mascot-expression={portrait ? "portrait" : expression}
       loading={eager ? "eager" : "lazy"}
       unoptimized

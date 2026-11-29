@@ -1,17 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import {
-  Share2,
-  Copy,
-  Check,
-  CalendarDays,
-  Link2,
-  Globe2,
-  Trash2,
-  LoaderCircle,
-  ShieldCheck,
-  ExternalLink,
-} from "lucide-react";
+import { Iconify } from "@/components/ui/icons";
 import { WorkspaceDialog } from "@/components/ui/workspace-dialog";
 import { ChoiceSelect } from "@/components/ui/choice-select";
 import { Button } from "@/components/ui/button";
@@ -27,7 +16,6 @@ import { notify } from "@/lib/notify";
 import type { UserCalendar } from "@/lib/calendar/model";
 import type { Locale } from "@/lib/i18n";
 import type { CalendarShareStatus } from "@/lib/calendar/presentation";
-import styles from "./calendar-share.module.css";
 const categories = ["class", "assignment", "exam", "holiday", "event"];
 const labels = ["课程", "作业", "考试", "假日", "个人日程"];
 type SavedLink = {
@@ -236,25 +224,28 @@ export function CalendarShare({
         dirty={dirty}
         detectFormChanges={false}
       >
-        <div className={styles.root} data-telemetry-private>
+        <div
+          className="grid gap-5 text-foreground max-[600px]:gap-4.5 [&_button:focus-visible]:[outline:2px_solid_var(--primary)] [&_button:focus-visible]:outline-offset-[2px] [&_button:hover]:[filter:brightness(0.98)]"
+          data-telemetry-private
+        >
           <fieldset
-            className={styles.editable}
+            className="m-0 grid min-w-0 gap-5 p-0 [border:0]"
             disabled={busy}
             aria-label={t("Share settings", "分享设置")}
           >
-            <section className={styles.section}>
-              <div className={styles.sectionTitle}>
-                <CalendarDays size={16} />
+            <section className="grid gap-3">
+              <div className="flex items-center gap-[7px] [&_>_small]:ml-auto [&_>_small]:text-meta [&_>_small]:text-muted-foreground [&_>_svg]:shrink-0 [&_>_svg]:[color:#347c75] [&_h3]:m-0 [&_h3]:text-card-title [&_h3]:font-semibold">
+                <Iconify iconify="lucide:calendar-days" size={16} />
                 <h3>{t("Calendars", "分享哪些日历")}</h3>
                 <small>
                   {ids.length} {t("selected", "个已选")}
                 </small>
               </div>
-              <div className={styles.choices}>
+              <div className="grid grid-cols-[repeat(2,_minmax(0,_1fr))] gap-2 max-[600px]:grid-cols-[minmax(0,_1fr)]">
                 {calendars.map((c) => (
                   <button
                     key={c.id}
-                    className={styles.calendar}
+                    className="group/calendar-share-option flex min-w-0 cursor-pointer items-center gap-[9px] rounded-[10px] bg-card p-3 text-left text-foreground [border:1px_solid_var(--line)] [&_>_span:last-child]:min-w-0 [&_small]:mt-1 [&_small]:block [&_small]:text-meta [&_small]:text-muted-foreground [&_strong]:block [&_strong]:text-meta [&_strong]:font-semibold [&_strong]:wrap-anywhere [&[aria-checked='true']]:[border-color:#76aaa1] [&[aria-checked='true']]:[background:color-mix(in_srgb,_#347c75_5%,_var(--surface))]"
                     role="checkbox"
                     aria-checked={ids.includes(c.id)}
                     onClick={() => {
@@ -266,8 +257,10 @@ export function CalendarShare({
                       setDirty(true);
                     }}
                   >
-                    <span className={styles.checkbox}>
-                      {ids.includes(c.id) && <Check size={13} />}
+                    <span className="ui-components-calendar-calendar-share-checkbox grid h-4.5 w-4.5 shrink-0 [place-items:center] rounded-[5px] [border:1px_solid_var(--line)] group-aria-checked/calendar-share-option:border-[#347c75] group-aria-checked/calendar-share-option:bg-[#347c75] group-aria-checked/calendar-share-option:text-white">
+                      {ids.includes(c.id) && (
+                        <Iconify iconify="lucide:check" size={13} />
+                      )}
                     </span>
                     <span>
                       <strong>{c.title}</strong>
@@ -279,7 +272,7 @@ export function CalendarShare({
                 ))}
               </div>
               {!calendars.length && (
-                <p className={styles.hint}>
+                <p className="filter-match-count m-0 text-meta leading-[1.7] text-muted-foreground">
                   {t(
                     "Create a personal calendar first.",
                     "请先创建一个个人日历。",
@@ -287,12 +280,12 @@ export function CalendarShare({
                 </p>
               )}
             </section>
-            <section className={styles.section}>
-              <div className={styles.sectionTitle}>
-                <ShieldCheck size={16} />
+            <section className="grid gap-3">
+              <div className="flex items-center gap-[7px] [&_>_small]:ml-auto [&_>_small]:text-meta [&_>_small]:text-muted-foreground [&_>_svg]:shrink-0 [&_>_svg]:[color:#347c75] [&_h3]:m-0 [&_h3]:text-card-title [&_h3]:font-semibold">
+                <Iconify iconify="lucide:shield-check" size={16} />
                 <h3>{t("Visible content", "允许查看的内容")}</h3>
               </div>
-              <div className={styles.chips}>
+              <div className="flex flex-wrap gap-[7px] [&_button]:inline-flex [&_button]:cursor-pointer [&_button]:items-center [&_button]:gap-[5px] [&_button]:rounded-[7px] [&_button]:bg-card [&_button]:p-[7px_10px] [&_button]:text-meta [&_button]:text-muted-foreground [&_button]:[border:1px_solid_var(--line)] [&_button[aria-checked='true']]:[border-color:#a2c5bd] [&_button[aria-checked='true']]:[color:#28675e] [&_button[aria-checked='true']]:[background:color-mix(in_srgb,_#347c75_6%,_var(--surface))]">
                 {categories.map((kind, index) => (
                   <button
                     key={kind}
@@ -308,22 +301,22 @@ export function CalendarShare({
                     }}
                   >
                     {kinds.includes(kind) ? (
-                      <Check size={13} />
+                      <Iconify iconify="lucide:check" size={13} />
                     ) : (
-                      <span className={styles.unchecked} />
+                      <span className="h-[13px] w-[13px] rounded-[3px] [border:1px_solid_var(--line)]" />
                     )}{" "}
                     {t(kind, labels[index])}
                   </button>
                 ))}
               </div>
-              <p className={styles.hint}>
+              <p className="filter-match-count m-0 text-meta leading-[1.7] text-muted-foreground">
                 {t(
                   "Private subscription addresses are excluded.",
                   "私密订阅来源地址不会出现在分享内容中。",
                 )}
               </p>
             </section>
-            <div className={styles.fields}>
+            <div className="grid grid-cols-[minmax(0,_1fr)_minmax(0,_1fr)] gap-3 max-[600px]:grid-cols-[minmax(0,_1fr)] [&_input]:w-full [&_input]:min-w-0 [&_input]:[flex:1] [&_input]:rounded-[8px] [&_input]:bg-card [&_input]:p-[10px_11px] [&_input]:text-meta [&_input]:text-foreground [&_input]:[border:1px_solid_var(--line)] [&_label]:grid [&_label]:min-w-0 [&_label]:gap-[7px] [&_label]:text-meta [&_label]:text-muted-foreground">
               <label>
                 {t("Public nickname (optional)", "公开昵称（可选）")}
                 <input
@@ -364,21 +357,25 @@ export function CalendarShare({
             data-analytics-action="calendar_share_publish"
           >
             {busy ? (
-              <LoaderCircle size={15} className="spin" />
+              <Iconify
+                iconify="lucide:loader-circle"
+                size={15}
+                className="[animation:spin_1s_linear_infinite] [@media_(prefers-reduced-motion:_reduce)]:[animation:none]!"
+              />
             ) : (
-              <Link2 size={15} />
+              <Iconify iconify="lucide:link2" size={15} />
             )}{" "}
             {busy
               ? t("Publishing…", "正在生成…")
               : t("Create or update link", "生成或更新分享链接")}
           </Button>
           {current && (
-            <section className={styles.result}>
-              <div className={styles.sectionTitle}>
-                <Check size={16} />
+            <section className="grid gap-3 rounded-[12px] p-4 [background:color-mix(in_srgb,_#347c75_4%,_var(--surface))] [border:1px_solid_#a2c5bd]">
+              <div className="flex items-center gap-[7px] [&_>_small]:ml-auto [&_>_small]:text-meta [&_>_small]:text-muted-foreground [&_>_svg]:shrink-0 [&_>_svg]:[color:#347c75] [&_h3]:m-0 [&_h3]:text-card-title [&_h3]:font-semibold">
+                <Iconify iconify="lucide:check" size={16} />
                 <h3>{t("Share link ready", "分享链接已生成")}</h3>
               </div>
-              <div className={styles.copyRow}>
+              <div className="flex min-w-0 items-center gap-2 [&_input]:w-full [&_input]:min-w-0 [&_input]:[flex:1] [&_input]:rounded-[8px] [&_input]:bg-card [&_input]:p-[10px_11px] [&_input]:text-meta [&_input]:text-foreground [&_input]:[border:1px_solid_var(--line)]">
                 <input
                   readOnly
                   value={view(current)}
@@ -390,23 +387,27 @@ export function CalendarShare({
                   size="sm"
                   onClick={() => void copy(view(current))}
                 >
-                  {copied ? <Check size={14} /> : <Copy size={14} />}{" "}
+                  {copied ? (
+                    <Iconify iconify="lucide:check" size={14} />
+                  ) : (
+                    <Iconify iconify="lucide:copy" size={14} />
+                  )}{" "}
                   {copied ? t("Copied", "已复制") : t("Copy", "复制")}
                 </Button>
               </div>
-              <p className={styles.hint}>
+              <p className="filter-match-count m-0 text-meta leading-[1.7] text-muted-foreground">
                 {t(
                   "This subscription URL stays the same as the calendar changes.",
                   "日历更新时沿用同一个订阅地址。",
                 )}
               </p>
-              <div className={styles.actions}>
+              <div className="flex flex-wrap gap-2 [&_a]:inline-flex [&_a]:items-center [&_a]:gap-[5px] [&_a]:rounded-[7px] [&_a]:bg-card [&_a]:p-[7px_9px] [&_a]:text-meta [&_a]:text-foreground [&_a]:no-underline [&_a]:[border:1px_solid_var(--line)] [&_a:focus-visible]:[outline:2px_solid_var(--primary)] [&_a:focus-visible]:outline-offset-[2px] [&_a:hover]:[filter:brightness(0.98)]">
                 <Button
                   variant="outline"
                   size="sm"
                   onClick={() => void copy(feed(current))}
                 >
-                  <Copy size={13} />
+                  <Iconify iconify="lucide:copy" size={13} />
                   {t("Copy subscription URL", "复制订阅地址")}
                 </Button>
                 <a
@@ -414,30 +415,33 @@ export function CalendarShare({
                   rel="noreferrer"
                   href={`https://calendar.google.com/calendar/r?cid=${encodeURIComponent(feed(current))}`}
                 >
-                  Google Calendar <ExternalLink size={12} />
+                  Google Calendar{" "}
+                  <Iconify iconify="lucide:external-link" size={12} />
                 </a>
                 <a
                   target="_blank"
                   rel="noreferrer"
                   href={`https://outlook.live.com/calendar/0/addfromweb?url=${encodeURIComponent(feed(current))}&name=Calendar`}
                 >
-                  Outlook <ExternalLink size={12} />
+                  Outlook <Iconify iconify="lucide:external-link" size={12} />
                 </a>
                 <a href={feed(current).replace(/^https?:/, "webcal:")}>
-                  <Globe2 size={13} />
+                  <Iconify iconify="lucide:globe2" size={13} />
                   {t("System calendar", "系统日历")}
                 </a>
               </div>
             </section>
           )}
-          <section className={styles.section}>
-            <div className={styles.sectionTitle}>
-              <Share2 size={16} />
+          <section className="grid gap-3">
+            <div className="flex items-center gap-[7px] [&_>_small]:ml-auto [&_>_small]:text-meta [&_>_small]:text-muted-foreground [&_>_svg]:shrink-0 [&_>_svg]:[color:#347c75] [&_h3]:m-0 [&_h3]:text-card-title [&_h3]:font-semibold">
+              <Iconify iconify="lucide:share2" size={16} />
               <h3>{t("Existing shares", "已分享日历")}</h3>
               <small>{links.length}</small>
             </div>
             {loading ? (
-              <p className={styles.hint}>{t("Loading…", "正在加载…")}</p>
+              <p className="filter-match-count m-0 text-meta leading-[1.7] text-muted-foreground">
+                {t("Loading…", "正在加载…")}
+              </p>
             ) : failed ? (
               <Button
                 variant="outline"
@@ -451,12 +455,15 @@ export function CalendarShare({
                 {t("Could not load · Retry", "加载失败 · 重试")}
               </Button>
             ) : !links.length ? (
-              <p className={styles.hint}>
+              <p className="filter-match-count m-0 text-meta leading-[1.7] text-muted-foreground">
                 {t("No calendar links yet.", "还没有日历分享链接。")}
               </p>
             ) : (
               links.map((link) => (
-                <div className={styles.shareRow} key={link.id}>
+                <div
+                  className="flex items-center gap-2 rounded-[10px] p-3 [border:1px_solid_var(--line)] [&_>_div]:min-w-0 [&_>_div]:[flex:1] [&_small]:mt-[5px] [&_small]:block [&_small]:text-meta [&_small]:text-muted-foreground [&_strong]:block [&_strong]:text-meta [&_strong]:wrap-anywhere"
+                  key={link.id}
+                >
                   <div>
                     <strong>
                       {link.calendarIds
@@ -492,7 +499,7 @@ export function CalendarShare({
                     aria-label={t("Revoke calendar share", "撤销日历分享")}
                     onClick={() => void revoke(link)}
                   >
-                    <Trash2 size={14} />
+                    <Iconify iconify="lucide:trash2" size={14} />
                   </Button>
                 </div>
               ))

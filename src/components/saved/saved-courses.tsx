@@ -1,15 +1,14 @@
 "use client";
+import { cn } from "@/lib/utils";
 import { FeatureSyncStatus } from "@/components/sync/feature-sync-status";
 import { RmpSavedRemove } from "./rmp-saved-remove";
-
 import {
   SavedWorkspace,
   SavedCardFrame,
   useSavedWorkspace,
 } from "./saved-workspace";
-
 import Link from "next/link";
-import { BookOpen, FileText, GraduationCap, Star, Trash2 } from "lucide-react";
+import { Iconify } from "@/components/ui/icons";
 import { useSavedSyllabi } from "@/hooks/use-saved-syllabi";
 import { syllabusHasUpdate } from "@/lib/syllabus/saved";
 import { SavedSyllabi } from "./saved-syllabi";
@@ -33,10 +32,7 @@ import { text, type Locale } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { CatalogCourse } from "@/lib/catalog/types";
-import styles from "./saved-courses.module.css";
-
 type SavedCourseSummary = SavedInstructor["courses"][number];
-
 function relatedCourse(snapshot: SavedCourseSummary): CatalogCourse {
   const [subject = "", catalogNumber = ""] = snapshot.label.split(/\s+/, 2);
   return {
@@ -60,7 +56,6 @@ function relatedCourse(snapshot: SavedCourseSummary): CatalogCourse {
     sectionsPartial: false,
   };
 }
-
 function courseHref(
   snapshot: {
     id: string;
@@ -86,7 +81,6 @@ function courseHref(
     },
   };
 }
-
 function SavedSectionFacts({
   item,
   locale,
@@ -111,7 +105,6 @@ function SavedSectionFacts({
     />
   );
 }
-
 function SavedCourseFacts({
   snapshot,
   locale,
@@ -131,7 +124,7 @@ function SavedCourseFacts({
       {resolved || (metadata.courseId && snapshot.creditsMin !== undefined) ? (
         <CourseIdentityFacts course={resolved ?? metadata} locale={locale} />
       ) : (
-        <small className={styles.muted}>
+        <small className="filter-match-count text-meta wrap-anywhere text-muted-foreground">
           {text(
             locale,
             error
@@ -144,7 +137,6 @@ function SavedCourseFacts({
     </section>
   );
 }
-
 export function SavedCourses() {
   return (
     <SavedWorkspace>
@@ -194,11 +186,18 @@ function SavedCoursesBody() {
   return (
     <>
       <AppHeader active="saved" />
-      <main className="saved-shell" data-telemetry-private>
-        <div className="page-heading">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="saved-shell explorer-shell page-shell mx-auto w-full max-w-[1480px] flex-1 px-8 pt-9 pb-16 max-sm:px-4 max-sm:pt-6"
+        data-telemetry-private
+      >
+        <div className="page-heading mb-6 flex flex-wrap items-start justify-between gap-5">
           <div>
-            <h1>{text(locale, "Saved items", "我的收藏")}</h1>
-            <p>
+            <h1 className="text-page-title font-semibold">
+              {text(locale, "Saved items", "我的收藏")}
+            </h1>
+            <p className="mt-2 mb-0 max-w-[72ch] text-control text-muted-foreground">
               {text(
                 locale,
                 `${savedCount} saved items`,
@@ -237,35 +236,55 @@ function SavedCoursesBody() {
               )[value],
             )
           }
-          className={styles.tabs}
+          className="min-w-0 gap-4.5"
           data-compact={(compact && selecting) || undefined}
         >
           {hasSaved ? (
             <TabsList
-              className={styles.tabList}
+              className="w-full max-w-full [scrollbar-width:none] justify-start gap-[7px] overflow-x-auto overflow-y-hidden rounded-[0] [-ms-overflow-style:none] [border-bottom:1px_solid_var(--line)] max-[540px]:gap-0 [&::-webkit-scrollbar]:hidden"
               aria-label={text(locale, "Saved categories", "收藏分类")}
             >
-              <TabsTrigger value="courses">
-                <BookOpen size={14} />
+              <TabsTrigger
+                className="[flex:0_0_auto] gap-[7px] p-[0_13px] text-muted-foreground data-[state=active]:text-primary max-[540px]:p-[0_9px] max-[540px]:text-meta"
+                value="courses"
+              >
+                <Iconify iconify="lucide:book-open" size={14} />
                 {text(locale, "Courses", "课程")}
-                <span>{saved.length}</span>
+                <span className="min-w-5 rounded-[10px] bg-secondary p-[1px_5px] text-meta text-secondary-foreground tabular-nums">
+                  {saved.length}
+                </span>
               </TabsTrigger>
-              <TabsTrigger value="sections">
-                <GraduationCap size={14} />
+              <TabsTrigger
+                className="[flex:0_0_auto] gap-[7px] p-[0_13px] text-muted-foreground data-[state=active]:text-primary max-[540px]:p-[0_9px] max-[540px]:text-meta"
+                value="sections"
+              >
+                <Iconify iconify="lucide:graduation-cap" size={14} />
                 {text(locale, "Sections", "班次")}
-                <span>{savedSections.length}</span>
+                <span className="min-w-5 rounded-[10px] bg-secondary p-[1px_5px] text-meta text-secondary-foreground tabular-nums">
+                  {savedSections.length}
+                </span>
               </TabsTrigger>
-              <TabsTrigger value="instructors">
-                <Star size={14} />
+              <TabsTrigger
+                className="[flex:0_0_auto] gap-[7px] p-[0_13px] text-muted-foreground data-[state=active]:text-primary max-[540px]:p-[0_9px] max-[540px]:text-meta"
+                value="instructors"
+              >
+                <Iconify iconify="lucide:star" size={14} />
                 {text(locale, "Instructors", "教师")}
-                <span>{savedInstructors.length}</span>
+                <span className="min-w-5 rounded-[10px] bg-secondary p-[1px_5px] text-meta text-secondary-foreground tabular-nums">
+                  {savedInstructors.length}
+                </span>
               </TabsTrigger>
-              <TabsTrigger value="syllabi">
-                <FileText size={14} />
+              <TabsTrigger
+                className="[flex:0_0_auto] gap-[7px] p-[0_13px] text-muted-foreground data-[state=active]:text-primary max-[540px]:p-[0_9px] max-[540px]:text-meta"
+                value="syllabi"
+              >
+                <Iconify iconify="lucide:file-text" size={14} />
                 {text(locale, "Syllabi", "大纲")}
-                <span>{visibleSyllabi.length}</span>
+                <span className="min-w-5 rounded-[10px] bg-secondary p-[1px_5px] text-meta text-secondary-foreground tabular-nums">
+                  {visibleSyllabi.length}
+                </span>
                 {syllabusUpdates ? (
-                  <b className={styles.syllabusUpdates}>
+                  <b className="text-meta font-semibold text-primary">
                     {text(
                       locale,
                       `${syllabusUpdates} source updates`,
@@ -279,12 +298,18 @@ function SavedCoursesBody() {
           <SavedManager locale={locale} />
           {hasSaved ? (
             <>
-              <TabsContent value="syllabi" className={styles.tabContent}>
+              <TabsContent
+                value="syllabi"
+                className={cn("min-w-0", compact && selecting && "hidden")}
+              >
                 <SavedSyllabi locale={locale} />
               </TabsContent>
-              <TabsContent value="courses" className={styles.tabContent}>
+              <TabsContent
+                value="courses"
+                className={cn("min-w-0", compact && selecting && "hidden")}
+              >
                 {saved.length ? (
-                  <div className="course-list">
+                  <div className="grid gap-4">
                     {saved.map((course) => (
                       <SavedCardFrame
                         key={course.id}
@@ -315,9 +340,12 @@ function SavedCoursesBody() {
                   </EmptyResult>
                 )}
               </TabsContent>
-              <TabsContent value="sections" className={styles.tabContent}>
+              <TabsContent
+                value="sections"
+                className={cn("min-w-0", compact && selecting && "hidden")}
+              >
                 {savedSections.length ? (
-                  <div className={styles.list}>
+                  <div className="grid gap-[11px]">
                     {savedSections.map((item) => (
                       <SavedCardFrame
                         key={item.id}
@@ -325,11 +353,11 @@ function SavedCoursesBody() {
                         title={item.courseLabel}
                         locale={locale}
                       >
-                        <article className={styles.item}>
-                          <div className={styles.itemHeading}>
-                            <div className={styles.itemIdentity}>
+                        <article className="min-w-0 rounded-[7px] bg-white p-[14px_16px] [border:1px_solid_var(--line)] max-[540px]:p-3">
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="grid min-w-0 gap-[3px]">
                               <Link
-                                className={styles.sectionDestination}
+                                className="group/saved-section grid min-w-0 gap-[3px] no-underline"
                                 href={courseHref(
                                   {
                                     id: item.courseId,
@@ -340,14 +368,14 @@ function SavedCoursesBody() {
                                   item.section.classNumber,
                                 )}
                               >
-                                <span className={styles.courseCode}>
+                                <span className="ui-components-saved-saved-courses-courseCode text-meta font-bold text-primary group-hover/saved-section:underline">
                                   {item.courseLabel}
                                 </span>
-                                <strong>
+                                <strong className="text-control text-foreground">
                                   {item.section.component}{" "}
                                   {item.section.section}
                                 </strong>
-                                <span className={styles.muted}>
+                                <span className="filter-match-count text-meta wrap-anywhere text-muted-foreground">
                                   #{item.section.classNumber} · {item.term} ·{" "}
                                   {item.campus}
                                 </span>
@@ -379,16 +407,19 @@ function SavedCoursesBody() {
                                 )
                               }
                             >
-                              <Trash2 />
+                              <Iconify iconify="lucide:trash2" />
                             </Button>
                           </div>
-                          <div className={styles.relatedTitle}>
+                          <div className="filter-match-count mt-[3px] text-meta wrap-anywhere text-muted-foreground">
                             {item.courseTitle}
                           </div>
                           {item.section.instructors.length ? (
-                            <div className={styles.people}>
+                            <div className="mt-2.5 flex flex-wrap gap-[8px_14px]">
                               {item.section.instructors.map((instructor) => (
-                                <div key={instructor.email ?? instructor.name}>
+                                <div
+                                  className="inline-flex min-w-0 items-center gap-2 text-meta text-secondary-foreground"
+                                  key={instructor.email ?? instructor.name}
+                                >
                                   <InstructorDirectoryIdentity
                                     name={instructor.name}
                                     email={instructor.email}
@@ -402,10 +433,11 @@ function SavedCoursesBody() {
                               ))}
                             </div>
                           ) : null}
-                          <div className={styles.meetings}>
+                          <div className="mt-[11px] grid gap-[7px]">
                             {item.section.meetings.length ? (
                               item.section.meetings.map((meeting, index) => (
                                 <MeetingStrip
+                                  className="min-w-0"
                                   key={index}
                                   meeting={meeting}
                                   instructionMode={item.section.instructionMode}
@@ -414,6 +446,7 @@ function SavedCoursesBody() {
                               ))
                             ) : (
                               <MeetingStrip
+                                className="min-w-0"
                                 instructionMode={item.section.instructionMode}
                                 locale={locale}
                               />
@@ -429,9 +462,12 @@ function SavedCoursesBody() {
                   </EmptyResult>
                 )}
               </TabsContent>
-              <TabsContent value="instructors" className={styles.tabContent}>
+              <TabsContent
+                value="instructors"
+                className={cn("min-w-0", compact && selecting && "hidden")}
+              >
                 {savedInstructors.length ? (
-                  <div className={styles.list}>
+                  <div className="grid gap-[11px]">
                     {savedInstructors.map((instructor) => (
                       <SavedCardFrame
                         key={instructor.id}
@@ -439,15 +475,17 @@ function SavedCoursesBody() {
                         title={instructor.name}
                         locale={locale}
                       >
-                        <article className={styles.item}>
-                          <div className={styles.instructorHeading}>
-                            <div className={styles.peopleIdentity}>
+                        <article className="min-w-0 rounded-[7px] bg-white p-[14px_16px] [border:1px_solid_var(--line)] max-[540px]:p-3">
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="inline-flex min-w-0 items-center gap-2 text-meta text-secondary-foreground">
                               {instructor.rmp ? (
-                                <div className={styles.rmpIdentity}>
+                                <div className="grid min-w-0 gap-1.5">
                                   <Link href={`/rmp/${instructor.rmp.id}`}>
-                                    <strong>{instructor.name}</strong>
+                                    <strong className="text-control wrap-anywhere text-foreground">
+                                      {instructor.name}
+                                    </strong>
                                   </Link>
-                                  <span>
+                                  <span className="text-meta wrap-anywhere text-muted-foreground">
                                     RMP #{instructor.rmp.id} ·{" "}
                                     {instructor.rmp.username
                                       ? text(
@@ -461,7 +499,7 @@ function SavedCoursesBody() {
                                           "身份待确认",
                                         )}
                                   </span>
-                                  <small>
+                                  <small className="text-meta wrap-anywhere text-muted-foreground">
                                     {instructor.rmp.department} · RMP{" "}
                                     {instructor.rmp.quality ?? "–"}/5 ·{" "}
                                     {instructor.rmp.reviewCount}{" "}
@@ -486,22 +524,32 @@ function SavedCoursesBody() {
                             {instructor.rmp ? (
                               <RmpSavedRemove instructor={instructor} />
                             ) : (
-                              <span className={styles.relationCount}>
+                              <span className="[flex:0_0_auto] rounded-[5px] p-[4px_7px] text-meta font-semibold [color:#176342] [background:#e9f5ef]">
                                 {instructor.courses.length}{" "}
                                 {text(locale, "courses", "门课程")}
                               </span>
                             )}
                           </div>
-                          <div className={styles.relations}>
+                          <div className="mt-3 grid gap-1.5">
                             {instructor.courses.map((course) => (
-                              <div className={styles.relation} key={course.id}>
-                                <div className={styles.relationInfo}>
-                                  <Link href={courseHref(course)}>
-                                    <span className={styles.courseCode}>
+                              <div
+                                className="flex min-w-0 items-center justify-between gap-2.5 pt-2 [border-top:1px_solid_var(--line)]"
+                                key={course.id}
+                              >
+                                <div className="min-w-0 [flex:1]">
+                                  <Link
+                                    className="grid min-w-0 gap-0.5 no-underline"
+                                    href={courseHref(course)}
+                                  >
+                                    <span className="ui-components-saved-saved-courses-courseCode text-meta font-bold text-primary [&:nth-child(2)]:text-meta [&:nth-child(2)]:wrap-anywhere [&:nth-child(2)]:text-foreground">
                                       {course.label}
                                     </span>
-                                    <span>{course.title}</span>
-                                    <small>{course.term}</small>
+                                    <span className="[&:nth-child(2)]:text-meta [&:nth-child(2)]:wrap-anywhere [&:nth-child(2)]:text-foreground">
+                                      {course.title}
+                                    </span>
+                                    <small className="text-meta text-muted-foreground">
+                                      {course.term}
+                                    </small>
                                   </Link>
                                   <SavedCourseFacts
                                     snapshot={course}
@@ -528,7 +576,7 @@ function SavedCoursesBody() {
                                     )
                                   }
                                 >
-                                  <Trash2 />
+                                  <Iconify iconify="lucide:trash2" />
                                 </Button>
                               </div>
                             ))}
@@ -545,12 +593,12 @@ function SavedCoursesBody() {
               </TabsContent>
             </>
           ) : (
-            <div className="empty-results">
+            <div className="empty-results flex flex-col items-center rounded-[8px] border-border bg-white p-[75px_15px] text-center text-muted-foreground [border:1px_solid_var(--line)] [@media_(prefers-reduced-motion:_no-preference)]:[animation:surface-fade-in_var(--motion-ui)_ease_both]">
               <SceneMascot scene="no-results" size={136} />
-              <h2>
+              <h2 className="m-[20px_0_0] text-section-title text-foreground">
                 {text(locale, "Keep the courses you like", "收藏感兴趣的课程")}
               </h2>
-              <p>
+              <p className="m-[10px_0_20px] text-meta">
                 {text(
                   locale,
                   "Use the bookmark on any course to add it here.",

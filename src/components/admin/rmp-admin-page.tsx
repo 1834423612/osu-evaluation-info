@@ -243,7 +243,7 @@ export function RmpAdminPage({
       <main
         id="main-content"
         tabIndex={-1}
-        className="saved-shell explorer-shell page-shell mx-auto w-full max-w-330 max-w-[1480px] flex-1 px-8 pt-9 pb-16 max-sm:px-4 max-sm:pt-6 [@media_(max-width:_700px)]:p-[28px_14px_50px]"
+        className="saved-shell explorer-shell page-shell mx-auto w-full max-w-330 max-w-[1480px] flex-1 px-8 pt-9 pb-16 max-[700px]:p-[28px_14px_50px] max-sm:px-4 max-sm:pt-6"
       >
         <div className="page-header mb-7 flex flex-wrap items-start justify-between gap-5">
           <div>
@@ -267,10 +267,13 @@ export function RmpAdminPage({
         </div>
         {development || data?.development ? (
           <aside
-            className="mb-5 flex gap-3 rounded-[12px] p-[16px_18px] text-foreground [background:color-mix(in_srgb,_#e0a132_15%,_var(--surface))] [border:2px_solid_var(--warning,_#a15c00)] [&_p]:m-[4px_0_0] [&_p]:text-control [&_svg]:[flex:0_0_auto] [&_svg]:[color:var(--warning,_#a15c00)] [@media_(max-width:_700px)]:p-3"
+            className="mb-5 flex gap-3 rounded-[12px] p-[16px_18px] text-foreground [background:color-mix(in_srgb,_#e0a132_15%,_var(--surface))] [border:2px_solid_var(--warning,_#a15c00)] max-[700px]:p-3"
             role="status"
           >
-            <AlertTriangle size={22} />
+            <AlertTriangle
+              className="[flex:0_0_auto] [color:var(--warning,_#a15c00)]"
+              size={22}
+            />
             <div>
               <strong>
                 {t(
@@ -278,7 +281,7 @@ export function RmpAdminPage({
                   "开发模式 · 管理员认证已放宽",
                 )}
               </strong>
-              <p>
+              <p className="m-[4px_0_0] text-control">
                 {t(
                   "Private network access verified. Decisions are written to the development schema.",
                   "已验证私有网络访问；人工决定写入开发数据库命名空间。",
@@ -297,8 +300,8 @@ export function RmpAdminPage({
           </aside>
         ) : null}
         {error === "forbidden" || (!access.loading && !access.admin) ? (
-          <section className="mb-4 w-full min-w-0 rounded-[18px] bg-card p-6 [border:1px_solid_var(--line)] [&_h2]:m-[0_0_12px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-section-title [&_h2]:font-semibold [@media_(max-width:_600px)]:p-3.5">
-            <h2>
+          <section className="mb-4 w-full min-w-0 rounded-[18px] bg-card p-6 [border:1px_solid_var(--line)] max-[600px]:p-3.5">
+            <h2 className="m-[0_0_12px] flex items-center gap-2 text-section-title font-semibold">
               <LockKeyhole size={18} />
               {t("Administrator access required", "需要管理员权限")}
             </h2>
@@ -326,7 +329,7 @@ export function RmpAdminPage({
         ) : (
           <>
             <form
-              className="flex flex-wrap items-end gap-2.5 rounded-[10px] bg-card p-3.5 [border:1px_solid_var(--line)] [&_input]:min-h-9.5 [&_input]:w-full [&_input]:rounded-[6px] [&_input]:bg-background [&_input]:p-[8px_10px] [&_input]:text-control [&_input]:text-foreground [&_input]:[border:1px_solid_var(--line)] [&_input:focus-visible]:[outline:2px_solid_var(--primary)] [&_input:focus-visible]:outline-offset-[2px] [&_label]:grid [&_label]:min-w-0 [&_label]:[flex:1_1_160px] [&_label]:gap-[5px] [&_label]:text-meta [&_label]:text-muted-foreground [&_label:nth-child(n_+_4)]:[flex:0_1_145px] [@media_(max-width:_700px)]:[&_label]:[flex:1_1_calc(50%_-_10px)] [@media_(max-width:_700px)]:[&_label:nth-child(3)]:[flex-basis:100%] [@media_(max-width:_700px)]:[&_label:nth-child(n_+_4)]:[flex:1_1_calc(50%_-_10px)]"
+              className="flex flex-wrap items-end gap-2.5 rounded-[10px] bg-card p-3.5 [border:1px_solid_var(--line)]"
               onSubmit={(event) => {
                 event.preventDefault();
                 setSelection(new Map());
@@ -351,9 +354,13 @@ export function RmpAdminPage({
                   ],
                 ] as const
               ).map(([key, en, cn]) => (
-                <label key={key}>
+                <label
+                  className="grid min-w-0 [flex:1_1_160px] gap-[5px] text-meta text-muted-foreground max-[700px]:[flex:1_1_calc(50%_-_10px)] max-[700px]:[&:nth-child(3)]:[flex-basis:100%] [&:nth-child(n_+_4)]:[flex:0_1_145px] max-[700px]:[&:nth-child(n_+_4)]:[flex:1_1_calc(50%_-_10px)]"
+                  key={key}
+                >
                   {t(en, cn)}
                   <SearchField
+                    className="min-h-9.5 w-full rounded-[6px] bg-background p-[8px_10px] text-control text-foreground [border:1px_solid_var(--line)] focus-visible:[outline:2px_solid_var(--primary)] focus-visible:outline-offset-[2px]"
                     value={draft[key]}
                     maxLength={
                       key === "keyword" ? 200 : key === "professor" ? 120 : 80
@@ -364,7 +371,7 @@ export function RmpAdminPage({
                   />
                 </label>
               ))}
-              <label>
+              <label className="grid min-w-0 [flex:1_1_160px] gap-[5px] text-meta text-muted-foreground max-[700px]:[flex:1_1_calc(50%_-_10px)] max-[700px]:[&:nth-child(3)]:[flex-basis:100%] [&:nth-child(n_+_4)]:[flex:0_1_145px] max-[700px]:[&:nth-child(n_+_4)]:[flex:1_1_calc(50%_-_10px)]">
                 {t("Status", "状态")}
                 <ChoiceSelect
                   value={draft.status}
@@ -382,7 +389,7 @@ export function RmpAdminPage({
                   ))}
                 </ChoiceSelect>
               </label>
-              <label>
+              <label className="grid min-w-0 [flex:1_1_160px] gap-[5px] text-meta text-muted-foreground max-[700px]:[flex:1_1_calc(50%_-_10px)] max-[700px]:[&:nth-child(3)]:[flex-basis:100%] [&:nth-child(n_+_4)]:[flex:0_1_145px] max-[700px]:[&:nth-child(n_+_4)]:[flex:1_1_calc(50%_-_10px)]">
                 {t("Campus", "校区")}
                 <ChoiceSelect
                   value={draft.campus}
@@ -462,22 +469,23 @@ export function RmpAdminPage({
                 )}
               </p>
             ) : null}
-            <div className="m-[18px_0_10px] flex items-center justify-between gap-3 text-control [&_span]:text-meta [&_span]:text-muted-foreground [@media_(max-width:_700px)]:[&_span]:hidden">
+            <div className="m-[18px_0_10px] flex items-center justify-between gap-3 text-control">
               <strong aria-live="polite">
                 {loading
                   ? t("Loading…", "读取中…")
                   : `${data?.total.toLocaleString() ?? 0} ${t("records", "条记录")}`}
               </strong>
-              <span>
+              <span className="text-meta text-muted-foreground max-[700px]:hidden">
                 {t(
                   "One profile · campus · source label per record",
                   "每条记录对应一个档案、校区与原始标签",
                 )}
               </span>
             </div>
-            <div className="course-credits preview-summary-label helper-text m-[10px_0] flex flex-wrap items-center gap-2.5 text-meta text-muted-foreground [@media_(max-width:_700px)]:[&_button]:min-h-11">
-              <label className="flex min-h-9 cursor-pointer items-center gap-[7px] text-foreground [&_input]:h-4 [&_input]:w-4 [&_input]:[accent-color:var(--primary)] [@media_(max-width:_700px)]:min-h-11">
+            <div className="course-credits preview-summary-label helper-text m-[10px_0] flex flex-wrap items-center gap-2.5 text-meta text-muted-foreground">
+              <label className="flex min-h-9 cursor-pointer items-center gap-[7px] text-foreground max-[700px]:min-h-11">
                 <input
+                  className="h-4 w-4 [accent-color:var(--primary)]"
                   type="checkbox"
                   checked={allSelected}
                   ref={(node) => {
@@ -514,7 +522,11 @@ export function RmpAdminPage({
                 development={development}
               />
               {selectedRows.length ? (
-                <Button variant="ghost" onClick={() => setSelection(new Map())}>
+                <Button
+                  className="max-[700px]:min-h-11"
+                  variant="ghost"
+                  onClick={() => setSelection(new Map())}
+                >
                   {t("Clear selection", "清除选择")}
                 </Button>
               ) : null}
@@ -523,25 +535,37 @@ export function RmpAdminPage({
               className="overflow-x-auto rounded-[10px] [border:1px_solid_var(--line)]"
               aria-busy={loading}
             >
-              <table className="w-full [border-collapse:collapse] bg-card text-control leading-[1.35] [&_small]:block [&_small]:text-meta [&_small]:leading-[1.25] [&_small]:wrap-anywhere [&_small]:text-muted-foreground [&_tbody_tr:hover]:[background:color-mix(in_srgb,_var(--primary)_4%,_var(--surface))] [&_td]:p-[6px_12px] [&_td]:[vertical-align:middle] [&_td]:[border-bottom:1px_solid_var(--line)] [&_td:first-child]:w-[25%] [&_td:last-child]:w-22.5 [&_td:last-child]:text-right [&_td:nth-child(2)]:w-[25%] [&_th]:p-[10px_12px] [&_th]:text-left [&_th]:font-semibold [&_th]:text-muted-foreground [&_th]:[background:var(--surface-alt,_var(--canvas))] [&_th]:[border-bottom:1px_solid_var(--line)] [&_tr:last-child_td]:[border-bottom:0] [@media_(max-width:_700px)]:block [@media_(max-width:_700px)]:w-full! [@media_(max-width:_700px)]:[&_.ui-components-admin-rmp-admin-empty]:col-[1_/_-1] [@media_(max-width:_700px)]:[&_button]:min-h-11 [@media_(max-width:_700px)]:[&_tbody]:block [@media_(max-width:_700px)]:[&_tbody]:w-full! [@media_(max-width:_700px)]:[&_td]:block [@media_(max-width:_700px)]:[&_td]:w-full! [@media_(max-width:_700px)]:[&_td]:min-w-0 [@media_(max-width:_700px)]:[&_td]:p-[4px_12px] [@media_(max-width:_700px)]:[&_td]:[border:0] [@media_(max-width:_700px)]:[&_td:first-child]:col-[1] [@media_(max-width:_700px)]:[&_td:last-child]:col-[2] [@media_(max-width:_700px)]:[&_td:last-child]:row-[3_/_5] [@media_(max-width:_700px)]:[&_td:last-child]:self-end [@media_(max-width:_700px)]:[&_td:nth-child(2)]:col-[1] [@media_(max-width:_700px)]:[&_td:nth-child(3)]:col-[2] [@media_(max-width:_700px)]:[&_td:nth-child(3)]:row-[1_/_3] [@media_(max-width:_700px)]:[&_td:nth-child(3)]:text-right [@media_(max-width:_700px)]:[&_td:nth-child(4)]:col-[1] [@media_(max-width:_700px)]:[&_thead]:hidden [@media_(max-width:_700px)]:[&_tr]:grid [@media_(max-width:_700px)]:[&_tr]:w-full [@media_(max-width:_700px)]:[&_tr]:grid-cols-[minmax(0,_1fr)_auto] [@media_(max-width:_700px)]:[&_tr]:p-[10px_0] [@media_(max-width:_700px)]:[&_tr]:[border-bottom:1px_solid_var(--line)]">
-                <thead>
-                  <tr>
-                    <th>{t("Professor", "教授")}</th>
-                    <th>{t("Source → course", "原始标签 → 课程")}</th>
-                    <th>{t("Status", "状态")}</th>
-                    <th>{t("Evidence", "证据")}</th>
-                    <th>
+              <table className="w-full [border-collapse:collapse] bg-card text-control leading-[1.35] max-[700px]:block max-[700px]:w-full!">
+                <thead className="max-[700px]:hidden">
+                  <tr className="group/rmp-table-row max-[700px]:grid max-[700px]:w-full max-[700px]:grid-cols-[minmax(0,_1fr)_auto] max-[700px]:p-[10px_0] max-[700px]:[border-bottom:1px_solid_var(--line)]">
+                    <th className="p-[10px_12px] text-left font-semibold text-muted-foreground [background:var(--surface-alt,_var(--canvas))] [border-bottom:1px_solid_var(--line)]">
+                      {t("Professor", "教授")}
+                    </th>
+                    <th className="p-[10px_12px] text-left font-semibold text-muted-foreground [background:var(--surface-alt,_var(--canvas))] [border-bottom:1px_solid_var(--line)]">
+                      {t("Source → course", "原始标签 → 课程")}
+                    </th>
+                    <th className="p-[10px_12px] text-left font-semibold text-muted-foreground [background:var(--surface-alt,_var(--canvas))] [border-bottom:1px_solid_var(--line)]">
+                      {t("Status", "状态")}
+                    </th>
+                    <th className="p-[10px_12px] text-left font-semibold text-muted-foreground [background:var(--surface-alt,_var(--canvas))] [border-bottom:1px_solid_var(--line)]">
+                      {t("Evidence", "证据")}
+                    </th>
+                    <th className="p-[10px_12px] text-left font-semibold text-muted-foreground [background:var(--surface-alt,_var(--canvas))] [border-bottom:1px_solid_var(--line)]">
                       <span className="sr-only">{t("Actions", "操作")}</span>
                     </th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody className="max-[700px]:block max-[700px]:w-full!">
                   {(data?.items ?? []).map((row) => (
-                    <tr key={`${row.professorId}:${row.campus}:${row.token}`}>
-                      <td>
-                        <div className="flex min-w-0 items-center gap-2 [&_>_div]:min-w-0 [&_>_div]:wrap-anywhere">
-                          <label className="flex min-h-8 min-w-6 cursor-pointer items-center justify-center [&_input]:h-4 [&_input]:w-4 [&_input]:[accent-color:var(--primary)] [@media_(max-width:_700px)]:min-h-11 [@media_(max-width:_700px)]:min-w-7">
+                    <tr
+                      className="group/rmp-table-row hover:[background:color-mix(in_srgb,_var(--primary)_4%,_var(--surface))] max-[700px]:grid max-[700px]:w-full max-[700px]:grid-cols-[minmax(0,_1fr)_auto] max-[700px]:p-[10px_0] max-[700px]:[border-bottom:1px_solid_var(--line)]"
+                      key={`${row.professorId}:${row.campus}:${row.token}`}
+                    >
+                      <td className="p-[6px_12px] [vertical-align:middle] [border-bottom:1px_solid_var(--line)] group-last/rmp-table-row:border-b-0 first:w-[25%] last:w-22.5 last:text-right max-[700px]:block max-[700px]:w-full! max-[700px]:min-w-0 max-[700px]:p-[4px_12px] max-[700px]:[border:0] max-[700px]:first:col-[1] max-[700px]:last:col-[2] max-[700px]:last:row-[3_/_5] max-[700px]:last:self-end [&:nth-child(2)]:w-[25%] max-[700px]:[&:nth-child(2)]:col-[1] max-[700px]:[&:nth-child(3)]:col-[2] max-[700px]:[&:nth-child(3)]:row-[1_/_3] max-[700px]:[&:nth-child(3)]:text-right max-[700px]:[&:nth-child(4)]:col-[1]">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <label className="flex min-h-8 min-w-6 cursor-pointer items-center justify-center max-[700px]:min-h-11 max-[700px]:min-w-7">
                             <input
+                              className="h-4 w-4 [accent-color:var(--primary)]"
                               type="checkbox"
                               aria-label={t(
                                 `Select ${row.name} ${row.campus} ${row.token}`,
@@ -564,26 +588,28 @@ export function RmpAdminPage({
                               }
                             />
                           </label>
-                          <div>
+                          <div className="min-w-0 wrap-anywhere">
                             <strong>{row.name}</strong>
-                            <small>{row.department}</small>
-                            <small>
+                            <small className="block text-meta leading-[1.25] wrap-anywhere text-muted-foreground">
+                              {row.department}
+                            </small>
+                            <small className="block text-meta leading-[1.25] wrap-anywhere text-muted-foreground">
                               #{row.professorId} · {row.campus}
                             </small>
                           </div>
                         </div>
                       </td>
-                      <td>
+                      <td className="p-[6px_12px] [vertical-align:middle] [border-bottom:1px_solid_var(--line)] group-last/rmp-table-row:border-b-0 first:w-[25%] last:w-22.5 last:text-right max-[700px]:block max-[700px]:w-full! max-[700px]:min-w-0 max-[700px]:p-[4px_12px] max-[700px]:[border:0] max-[700px]:first:col-[1] max-[700px]:last:col-[2] max-[700px]:last:row-[3_/_5] max-[700px]:last:self-end [&:nth-child(2)]:w-[25%] max-[700px]:[&:nth-child(2)]:col-[1] max-[700px]:[&:nth-child(3)]:col-[2] max-[700px]:[&:nth-child(3)]:row-[1_/_3] max-[700px]:[&:nth-child(3)]:text-right max-[700px]:[&:nth-child(4)]:col-[1]">
                         <code>{row.token || "∅"}</code>
                         <span className="[display:inline-block] p-[0_8px] text-muted-foreground">
                           →
                         </span>
                         <strong>{row.courseKey ?? "—"}</strong>
-                        <small>
+                        <small className="block text-meta leading-[1.25] wrap-anywhere text-muted-foreground">
                           {row.reviewCount} {t("reviews", "条评论")}
                         </small>
                       </td>
-                      <td>
+                      <td className="p-[6px_12px] [vertical-align:middle] [border-bottom:1px_solid_var(--line)] group-last/rmp-table-row:border-b-0 first:w-[25%] last:w-22.5 last:text-right max-[700px]:block max-[700px]:w-full! max-[700px]:min-w-0 max-[700px]:p-[4px_12px] max-[700px]:[border:0] max-[700px]:first:col-[1] max-[700px]:last:col-[2] max-[700px]:last:row-[3_/_5] max-[700px]:last:self-end [&:nth-child(2)]:w-[25%] max-[700px]:[&:nth-child(2)]:col-[1] max-[700px]:[&:nth-child(3)]:col-[2] max-[700px]:[&:nth-child(3)]:row-[1_/_3] max-[700px]:[&:nth-child(3)]:text-right max-[700px]:[&:nth-child(4)]:col-[1]">
                         <span
                           className="inline-flex items-center rounded-[20px] p-[3px_8px] text-meta whitespace-nowrap [border:1px_solid_var(--line)] [&[data-state='accepted']]:[background:color-mix(in_srgb,_#20855d_12%,_var(--surface))] [&[data-state='ambiguous']]:[background:color-mix(in_srgb,_#d59a26_12%,_var(--surface))] [&[data-state='bound']]:[background:color-mix(in_srgb,_#20855d_12%,_var(--surface))] [&[data-state='rejected']]:[background:color-mix(in_srgb,_#be3838_12%,_var(--surface))] [&[data-state='unresolved']]:[background:color-mix(in_srgb,_#d59a26_12%,_var(--surface))]"
                           data-state={row.state}
@@ -591,24 +617,25 @@ export function RmpAdminPage({
                           {stateLabel(row.state)}
                         </span>
                         {row.version > 0 ? (
-                          <small>
+                          <small className="block text-meta leading-[1.25] wrap-anywhere text-muted-foreground">
                             v{row.version} · {t("manual", "人工")}
                           </small>
                         ) : null}
                       </td>
-                      <td>
-                        <small>
+                      <td className="p-[6px_12px] [vertical-align:middle] [border-bottom:1px_solid_var(--line)] group-last/rmp-table-row:border-b-0 first:w-[25%] last:w-22.5 last:text-right max-[700px]:block max-[700px]:w-full! max-[700px]:min-w-0 max-[700px]:p-[4px_12px] max-[700px]:[border:0] max-[700px]:first:col-[1] max-[700px]:last:col-[2] max-[700px]:last:row-[3_/_5] max-[700px]:last:self-end [&:nth-child(2)]:w-[25%] max-[700px]:[&:nth-child(2)]:col-[1] max-[700px]:[&:nth-child(3)]:col-[2] max-[700px]:[&:nth-child(3)]:row-[1_/_3] max-[700px]:[&:nth-child(3)]:text-right max-[700px]:[&:nth-child(4)]:col-[1]">
+                        <small className="block text-meta leading-[1.25] wrap-anywhere text-muted-foreground">
                           {row.username
                             ? `${t("Verified identity", "已核实身份")}: ${row.username}`
                             : t("Identity unconfirmed", "身份未核实")}
                         </small>
-                        <small>
+                        <small className="block text-meta leading-[1.25] wrap-anywhere text-muted-foreground">
                           {row.candidates.length}{" "}
                           {t("course candidates", "个课程候选")}
                         </small>
                       </td>
-                      <td>
+                      <td className="p-[6px_12px] [vertical-align:middle] [border-bottom:1px_solid_var(--line)] group-last/rmp-table-row:border-b-0 first:w-[25%] last:w-22.5 last:text-right max-[700px]:block max-[700px]:w-full! max-[700px]:min-w-0 max-[700px]:p-[4px_12px] max-[700px]:[border:0] max-[700px]:first:col-[1] max-[700px]:last:col-[2] max-[700px]:last:row-[3_/_5] max-[700px]:last:self-end [&:nth-child(2)]:w-[25%] max-[700px]:[&:nth-child(2)]:col-[1] max-[700px]:[&:nth-child(3)]:col-[2] max-[700px]:[&:nth-child(3)]:row-[1_/_3] max-[700px]:[&:nth-child(3)]:text-right max-[700px]:[&:nth-child(4)]:col-[1]">
                         <Button
+                          className="max-[700px]:min-h-11"
                           variant="ghost"
                           disabled={opening}
                           onClick={() => void open(row)}
@@ -624,10 +651,10 @@ export function RmpAdminPage({
                     </tr>
                   ))}
                   {!loading && !data?.items.length ? (
-                    <tr>
+                    <tr className="group/rmp-table-row hover:[background:color-mix(in_srgb,_var(--primary)_4%,_var(--surface))] max-[700px]:grid max-[700px]:w-full max-[700px]:grid-cols-[minmax(0,_1fr)_auto] max-[700px]:p-[10px_0] max-[700px]:[border-bottom:1px_solid_var(--line)]">
                       <td
                         colSpan={5}
-                        className="ui-components-admin-rmp-admin-empty p-8! text-center text-muted-foreground"
+                        className="ui-components-admin-rmp-admin-empty p-8! p-[6px_12px] text-center [vertical-align:middle] text-muted-foreground [border-bottom:1px_solid_var(--line)] group-last/rmp-table-row:border-b-0 first:w-[25%] last:w-22.5 last:text-right max-[700px]:col-[1_/_-1] max-[700px]:block max-[700px]:w-full! max-[700px]:min-w-0 max-[700px]:p-[4px_12px] max-[700px]:[border:0] max-[700px]:first:col-[1] max-[700px]:last:col-[2] max-[700px]:last:row-[3_/_5] max-[700px]:last:self-end [&:nth-child(2)]:w-[25%] max-[700px]:[&:nth-child(2)]:col-[1] max-[700px]:[&:nth-child(3)]:col-[2] max-[700px]:[&:nth-child(3)]:row-[1_/_3] max-[700px]:[&:nth-child(3)]:text-right max-[700px]:[&:nth-child(4)]:col-[1]"
                       >
                         {t(
                           "No records match these filters.",
@@ -640,15 +667,16 @@ export function RmpAdminPage({
               </table>
             </div>
             <nav
-              className="mt-3.5 flex items-center justify-end gap-2 text-control [&_>_span]:mr-auto [&_>_span]:text-muted-foreground [@media_(max-width:_700px)]:[&_button]:min-h-11"
+              className="mt-3.5 flex items-center justify-end gap-2 text-control"
               aria-label={t("Result pages", "结果分页")}
             >
-              <span>
+              <span className="mr-auto text-muted-foreground">
                 {t("Page", "第")} {page} /{" "}
                 {Math.max(1, Math.ceil((data?.total ?? 0) / 30))}
                 {zh ? " 页" : ""}
               </span>
               <Button
+                className="max-[700px]:min-h-11"
                 variant="outline"
                 disabled={loading || page === 1}
                 onClick={() => {
@@ -660,6 +688,7 @@ export function RmpAdminPage({
                 {t("Previous", "上一页")}
               </Button>
               <Button
+                className="max-[700px]:min-h-11"
                 variant="outline"
                 disabled={loading || page * 30 >= (data?.total ?? 0)}
                 onClick={() => {
@@ -700,8 +729,8 @@ export function RmpAdminPage({
         detectFormChanges={false}
       >
         {detail ? (
-          <div className="grid min-w-0 gap-5.5 [&_blockquote]:m-[10px_0] [&_blockquote]:pl-3 [&_blockquote]:text-control [&_blockquote]:[border-left:2px_solid_var(--line)] [&_blockquote_p]:m-[6px_0] [&_blockquote_small]:text-meta [&_blockquote_small]:text-muted-foreground [&_h3]:m-[0_0_10px] [&_h3]:text-card-title [&_h3]:font-semibold [&_pre]:max-h-70 [&_pre]:overflow-auto [&_pre]:rounded-[8px] [&_pre]:p-3 [&_pre]:text-meta [&_pre]:wrap-anywhere [&_pre]:whitespace-pre-wrap [&_pre]:[border:1px_solid_var(--line)] [&_summary]:cursor-pointer [&_summary]:text-control [&_summary]:font-semibold [@media_(max-width:_700px)]:[&_button]:min-h-11">
-            <div className="flex flex-wrap items-center gap-2.5 text-control [&_a]:ml-auto [&_a]:inline-flex [&_a]:items-center [&_a]:gap-[5px]">
+          <div className="grid min-w-0 gap-5.5">
+            <div className="flex flex-wrap items-center gap-2.5 text-control">
               <span
                 className="inline-flex items-center rounded-[20px] p-[3px_8px] text-meta whitespace-nowrap [border:1px_solid_var(--line)] [&[data-state='accepted']]:[background:color-mix(in_srgb,_#20855d_12%,_var(--surface))] [&[data-state='ambiguous']]:[background:color-mix(in_srgb,_#d59a26_12%,_var(--surface))] [&[data-state='bound']]:[background:color-mix(in_srgb,_#20855d_12%,_var(--surface))] [&[data-state='rejected']]:[background:color-mix(in_srgb,_#be3838_12%,_var(--surface))] [&[data-state='unresolved']]:[background:color-mix(in_srgb,_#d59a26_12%,_var(--surface))]"
                 data-state={detail.row.state}
@@ -712,6 +741,7 @@ export function RmpAdminPage({
                 {detail.row.campus} · v{detail.row.version}
               </span>
               <a
+                className="ml-auto inline-flex items-center gap-[5px]"
                 href={`https://www.ratemyprofessors.com/professor/${detail.row.professorId}`}
                 target="_blank"
                 rel="noreferrer"
@@ -726,13 +756,18 @@ export function RmpAdminPage({
               )}
             </p>
             <section>
-              <h3>{t("Official teaching evidence", "官方授课证据")}</h3>
+              <h3 className="m-[0_0_10px] text-card-title font-semibold">
+                {t("Official teaching evidence", "官方授课证据")}
+              </h3>
               {detail.teaching.length ? (
-                <div className="grid max-h-55 grid-cols-[repeat(auto-fill,_minmax(170px,_1fr))] gap-1.5 overflow-auto [&_>_div]:rounded-[6px] [&_>_div]:p-2 [&_>_div]:text-control [&_>_div]:[border:1px_solid_var(--line)] [&_small]:block [&_small]:text-meta [&_small]:text-muted-foreground">
+                <div className="grid max-h-55 grid-cols-[repeat(auto-fill,_minmax(170px,_1fr))] gap-1.5 overflow-auto">
                   {detail.teaching.map((fact) => (
-                    <div key={`${fact.source}:${fact.source_record_key}`}>
+                    <div
+                      className="rounded-[6px] p-2 text-control [border:1px_solid_var(--line)]"
+                      key={`${fact.source}:${fact.source_record_key}`}
+                    >
                       <strong>{fact.course_key}</strong>
-                      <small>
+                      <small className="block text-meta text-muted-foreground">
                         {fact.campus_code} · {fact.latest_term} ·{" "}
                         {fact.source === "official_catalog"
                           ? t("Official OSU catalog", "OSU 官方课程目录")
@@ -753,10 +788,13 @@ export function RmpAdminPage({
               )}
             </section>
             <section>
-              <h3>{t("Course candidates", "课程候选")}</h3>
+              <h3 className="m-[0_0_10px] text-card-title font-semibold">
+                {t("Course candidates", "课程候选")}
+              </h3>
               <div className="flex flex-wrap items-center gap-2">
                 {detail.row.candidates.map((course) => (
                   <Button
+                    className="max-[700px]:min-h-11"
                     key={course}
                     variant="outline"
                     onClick={() => {
@@ -772,17 +810,20 @@ export function RmpAdminPage({
                 ) : null}
               </div>
             </section>
-            <section className="grid gap-3 rounded-[10px] p-4 [border:1px_solid_var(--line)] [&_input]:min-h-9.5 [&_input]:w-full [&_input]:rounded-[6px] [&_input]:bg-background [&_input]:p-[8px_10px] [&_input]:text-control [&_input]:text-foreground [&_input]:[border:1px_solid_var(--line)] [&_input:focus-visible]:[outline:2px_solid_var(--primary)] [&_input:focus-visible]:outline-offset-[2px] [&_label]:grid [&_label]:gap-[5px] [&_label]:text-control [&_textarea]:min-h-9.5 [&_textarea]:w-full [&_textarea]:rounded-[6px] [&_textarea]:bg-background [&_textarea]:p-[8px_10px] [&_textarea]:text-control [&_textarea]:text-foreground [&_textarea]:[border:1px_solid_var(--line)] [&_textarea:focus-visible]:[outline:2px_solid_var(--primary)] [&_textarea:focus-visible]:outline-offset-[2px]">
-              <h3>{t("Manual decision", "人工决定")}</h3>
+            <section className="grid gap-3 rounded-[10px] p-4 [border:1px_solid_var(--line)]">
+              <h3 className="m-[0_0_10px] text-card-title font-semibold">
+                {t("Manual decision", "人工决定")}
+              </h3>
               <p className="m-0 text-control text-muted-foreground">
                 {t(
                   `Applies to all ${detail.row.reviewCount} active reviews with this source label for this profile and campus. If the group mixes different courses, leave it ambiguous.`,
                   `此决定作用于该档案、该校区下所有 ${detail.row.reviewCount} 条使用此原始标签的有效评论；若混合了不同课程，请保留歧义。`,
                 )}
               </p>
-              <label>
+              <label className="grid gap-[5px] text-control">
                 {t("Official course code", "官方课程代码")}
                 <SearchField
+                  className="min-h-9.5 w-full rounded-[6px] bg-background p-[8px_10px] text-control text-foreground [border:1px_solid_var(--line)] focus-visible:[outline:2px_solid_var(--primary)] focus-visible:outline-offset-[2px]"
                   value={target}
                   list="rmp-official-courses"
                   onValueChange={(value) => {
@@ -813,9 +854,10 @@ export function RmpAdminPage({
                   ))}
                 </datalist>
               </label>
-              <label>
+              <label className="grid gap-[5px] text-control">
                 {t("Reason (required)", "理由（必填）")}
                 <textarea
+                  className="min-h-9.5 w-full rounded-[6px] bg-background p-[8px_10px] text-control text-foreground [border:1px_solid_var(--line)] focus-visible:[outline:2px_solid_var(--primary)] focus-visible:outline-offset-[2px]"
                   value={reason}
                   minLength={3}
                   maxLength={2000}
@@ -833,12 +875,13 @@ export function RmpAdminPage({
                   setDirty(true);
                 }}
               />
-              <label>
+              <label className="grid gap-[5px] text-control">
                 {t(
                   "Evidence URLs · one HTTPS link per line",
                   "证据链接 · 每行一个 HTTPS 链接",
                 )}
                 <textarea
+                  className="min-h-9.5 w-full rounded-[6px] bg-background p-[8px_10px] text-control text-foreground [border:1px_solid_var(--line)] focus-visible:[outline:2px_solid_var(--primary)] focus-visible:outline-offset-[2px]"
                   value={links}
                   onChange={(event) => {
                     setLinks(event.target.value);
@@ -871,6 +914,7 @@ export function RmpAdminPage({
               ) : null}
               <div className="flex flex-wrap items-center gap-2">
                 <Button
+                  className="max-[700px]:min-h-11"
                   disabled={
                     saving || reason.trim().length < 3 || !target.trim()
                   }
@@ -879,6 +923,7 @@ export function RmpAdminPage({
                   {t("Bind & next", "绑定并处理下一条")}
                 </Button>
                 <Button
+                  className="max-[700px]:min-h-11"
                   variant="outline"
                   disabled={
                     saving || reason.trim().length < 3 || !target.trim()
@@ -888,6 +933,7 @@ export function RmpAdminPage({
                   {t("Bind course", "绑定课程")}
                 </Button>
                 <Button
+                  className="max-[700px]:min-h-11"
                   variant="outline"
                   disabled={saving || reason.trim().length < 3}
                   onClick={() => void decide("unbind")}
@@ -895,6 +941,7 @@ export function RmpAdminPage({
                   {t("Unbind", "解绑")}
                 </Button>
                 <Button
+                  className="max-[700px]:min-h-11"
                   variant="destructive"
                   disabled={saving || reason.trim().length < 3}
                   onClick={() => void decide("reject")}
@@ -903,6 +950,7 @@ export function RmpAdminPage({
                 </Button>
                 {saveError === "conflict" ? (
                   <Button
+                    className="max-[700px]:min-h-11"
                     variant="ghost"
                     onClick={() => void open(detail.row, true)}
                   >
@@ -912,27 +960,39 @@ export function RmpAdminPage({
               </div>
             </section>
             <details>
-              <summary>{t("Resolution evidence", "解析证据")}</summary>
-              <pre>{JSON.stringify(detail.row.evidence, null, 2)}</pre>
+              <summary className="cursor-pointer text-control font-semibold">
+                {t("Resolution evidence", "解析证据")}
+              </summary>
+              <pre className="max-h-70 overflow-auto rounded-[8px] p-3 text-meta wrap-anywhere whitespace-pre-wrap [border:1px_solid_var(--line)]">
+                {JSON.stringify(detail.row.evidence, null, 2)}
+              </pre>
             </details>
             <section>
-              <h3>{t("Source review samples", "原始评论样本")}</h3>
+              <h3 className="m-[0_0_10px] text-card-title font-semibold">
+                {t("Source review samples", "原始评论样本")}
+              </h3>
               {detail.reviews.map((review) => (
-                <blockquote key={review.id}>
-                  <small>
+                <blockquote
+                  className="m-[10px_0] pl-3 text-control [border-left:2px_solid_var(--line)]"
+                  key={review.id}
+                >
+                  <small className="text-meta text-muted-foreground">
                     {review.course} · {review.date ?? "—"} · #{review.id}
                   </small>
-                  <p>{review.comment}</p>
+                  <p className="m-[6px_0]">{review.comment}</p>
                 </blockquote>
               ))}
             </section>
             <details>
-              <summary>
+              <summary className="cursor-pointer text-control font-semibold">
                 {t("Decision audit history", "人工决定审计历史")} (
                 {detail.history.length})
               </summary>
               {detail.history.map((entry) => (
-                <pre key={entry.id}>
+                <pre
+                  className="max-h-70 overflow-auto rounded-[8px] p-3 text-meta wrap-anywhere whitespace-pre-wrap [border:1px_solid_var(--line)]"
+                  key={entry.id}
+                >
                   {JSON.stringify(
                     { recordedAt: entry.recorded_at, ...entry.decision },
                     null,

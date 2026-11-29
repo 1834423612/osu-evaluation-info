@@ -1,15 +1,9 @@
 "use client";
+import { cn } from "@/lib/utils";
 import { ReferenceInfo } from "@/components/reference/reference-info";
-
 import { useEffect, useId, useRef, useState } from "react";
 import { SceneMascot } from "@/components/brand/scene-mascot";
-import {
-  ArrowUpRight,
-  ChevronDown,
-  CircleHelp,
-  Database,
-  ShieldCheck,
-} from "lucide-react";
+import { Iconify } from "@/components/ui/icons";
 import type {
   CourseEvaluationSummary,
   EvaluationMetric,
@@ -22,13 +16,11 @@ import {
 } from "./rating-summary";
 import { InstructorDirectoryIdentity } from "@/components/people/people-directory-lookup";
 import { DataSourceBadge } from "@/components/ui/data-source-badge";
-import styles from "./evaluation-panel.module.css";
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
-
 const copy = {
   en: {
     title: "Student evaluations",
@@ -114,11 +106,9 @@ const copy = {
     unavailableValue: "暂无数据",
   },
 } as const;
-
 function number(value: number, locale: Locale) {
   return value.toLocaleString(locale === "zh" ? "zh-CN" : "en-US");
 }
-
 function TrendChart({
   metric,
   locale,
@@ -175,7 +165,6 @@ function TrendChart({
         : Math.round((index * (points.length - 1)) / (labelCount - 1)),
     ),
   );
-
   useEffect(() => {
     const container = chartRef.current;
     if (!container) return;
@@ -185,12 +174,11 @@ function TrendChart({
     observer.observe(container);
     return () => observer.disconnect();
   }, []);
-
   if (points.length === 0) return null;
-
   return (
-    <div className={styles.chart} ref={chartRef} data-chart>
+    <div className="min-w-0" ref={chartRef} data-chart>
       <svg
+        className="block h-43 w-full [touch-action:pan-y] overflow-visible"
         viewBox={`0 0 ${width} ${height}`}
         role="group"
         aria-label={`${metric.instrument} · ${labels.history}`}
@@ -214,13 +202,13 @@ function TrendChart({
               x2={width - right}
               y1={y(tick)}
               y2={y(tick)}
-              className={styles.chartGrid}
+              className="[stroke:var(--line)] [stroke-width:0.8] [stroke-dasharray:2_5]"
             />
             <text
               x={left - 12}
               y={y(tick) + 4}
               textAnchor="end"
-              className={styles.chartLabel}
+              className="[fill:var(--muted)] [font-family:inherit] text-meta"
             >
               {tick}
             </text>
@@ -231,13 +219,13 @@ function TrendChart({
           x2={width - right}
           y1={height - bottom}
           y2={height - bottom}
-          className={styles.chartAxis}
+          className="[stroke:var(--line)] [stroke-width:1]"
           aria-hidden="true"
         />
         {points.length > 1 ? (
           <polyline
             points={line}
-            className={styles.chartLine}
+            className="[fill:none] [stroke:var(--primary)] [stroke-width:2] [stroke-linecap:round] [stroke-linejoin:round]"
             aria-hidden="true"
           />
         ) : null}
@@ -249,33 +237,33 @@ function TrendChart({
               width={Math.min(24, width - right - Math.max(left, activeX - 12))}
               height={plotHeight}
               rx="5"
-              className={styles.chartActiveBand}
+              className="[fill:color-mix(in_srgb,_var(--primary)_5%,_transparent)]"
             />
             <line
               x1={activeX}
               x2={activeX}
               y1={top}
               y2={height - bottom + 5}
-              className={styles.chartCrosshair}
+              className="[stroke:var(--ring)] [stroke-width:1.25] [stroke-dasharray:4_4] [stroke-linecap:round]"
             />
             <line
               x1={left}
               x2={width - right}
               y1={activeY}
               y2={activeY}
-              className={styles.chartCrosshairHorizontal}
+              className="[stroke:var(--ring)] [stroke-width:0.8] opacity-[0.7] [stroke-dasharray:2_5]"
             />
             <circle
               cx={activeX}
               cy={activeY}
               r="8"
-              className={styles.chartPointHalo}
+              className="[fill:color-mix(in_srgb,_var(--primary)_12%,_transparent)] [stroke:color-mix(in_srgb,_var(--primary)_22%,_transparent)] [stroke-width:1]"
             />
             <circle
               cx={activeX}
               cy={height - bottom}
               r="3"
-              className={styles.chartAxisMarker}
+              className="[fill:var(--primary)] [stroke:white] [stroke-width:1.5]"
             />
           </g>
         ) : null}
@@ -296,7 +284,7 @@ function TrendChart({
                 width={bandRight - bandLeft}
                 height={height - top + 4}
                 rx="5"
-                className={styles.chartHitArea}
+                className="cursor-pointer [fill:transparent] [stroke:transparent] [outline:none] [-webkit-tap-highlight-color:transparent] [&:focus-visible]:[fill:color-mix(in_srgb,_var(--primary)_5%,_transparent)] [&:focus-visible]:[stroke:var(--ring)] [&:focus-visible]:[stroke-width:1] [&:focus-visible]:[outline:none]"
                 tabIndex={0}
                 role="button"
                 data-trend-point={index}
@@ -355,7 +343,7 @@ function TrendChart({
                 cx={pointX}
                 cy={pointY}
                 r={activePoint === index ? 4.5 : 3.5}
-                className={`${styles.chartPoint}${activePoint === index ? ` ${styles.chartPointActive}` : ""}`}
+                className={`pointer-events-none [fill:var(--primary)] [stroke:var(--surface,_#fff)] [stroke-width:1.5] ${activePoint === index ? "[fill:var(--primary)] [stroke:#fff] [stroke-width:2]" : ""}`}
                 pointerEvents="none"
                 aria-hidden="true"
               />
@@ -364,7 +352,7 @@ function TrendChart({
                   x={pointX}
                   y={height - 10}
                   textAnchor="middle"
-                  className={`${styles.chartLabel}${activePoint === index ? ` ${styles.chartLabelActive}` : ""}`}
+                  className={`[fill:var(--muted)] [font-family:inherit] text-meta ${activePoint === index ? "[fill:var(--primary)] font-bold" : ""}`}
                   pointerEvents="none"
                   aria-hidden="true"
                 >
@@ -376,29 +364,33 @@ function TrendChart({
         })}
         {/* SVG paint order keeps the tooltip above every point and hit area. */}
         {active ? (
-          <g
-            className={styles.pointTooltip}
-            pointerEvents="none"
-            aria-hidden="true"
-            data-trend-tooltip
-          >
+          <g pointerEvents="none" aria-hidden="true" data-trend-tooltip>
             <rect
+              className="[fill:var(--ink)] [stroke:var(--secondary-foreground)] [stroke-width:1] [filter:drop-shadow(_0_4px_7px_color-mix(in_srgb,_var(--ink)_25%,_transparent)_)]"
               x={tooltipX}
               y={tooltipY}
               width={tooltipWidth}
               height={tooltipHeight}
               rx="9"
             />
-            <text x={tooltipX + 11} y={tooltipY + 18}>
+            <text
+              className="[fill:white] [font-family:inherit] text-meta font-semibold"
+              x={tooltipX + 11}
+              y={tooltipY + 18}
+            >
               {active.term} · {active.score.toFixed(2)} / 5
             </text>
-            <text x={tooltipX + 11} y={tooltipY + 35}>
+            <text
+              className="[fill:white] [font-family:inherit] text-meta font-semibold"
+              x={tooltipX + 11}
+              y={tooltipY + 35}
+            >
               {number(active.responses, locale)} {labels.responses}
             </text>
             <text
               x={tooltipX + 11}
               y={tooltipY + 50}
-              className={styles.pointTooltipDetail}
+              className="ui-components-evaluations-evaluation-panel-pointTooltipDetail [fill:var(--line)] [font-family:inherit] text-meta font-medium"
             >
               {labels.responseRateShort}:{" "}
               {active.responseRate === null
@@ -410,32 +402,68 @@ function TrendChart({
           </g>
         ) : null}
       </svg>
-      <p className={styles.chartHint} id={`${chartId}-hint`}>
+      <p
+        className="m-[0_0_3px] text-meta leading-[1.6] text-muted-foreground"
+        id={`${chartId}-hint`}
+      >
         {labels.chartHint}
       </p>
-      <Collapsible className={styles.chartDetails}>
-        <CollapsibleTrigger className={styles.disclosureTrigger}>
+      <Collapsible className="mt-2 text-meta text-muted-foreground">
+        <CollapsibleTrigger className="group/evaluation-disclosure inline-flex w-[fit-content] items-center gap-1.5 p-[2px_0] text-left [font-size:inherit] text-muted-foreground [&:focus-visible]:rounded-[2px] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[4px] [&:hover]:text-primary">
           {labels.chartTable}
-          <ChevronDown aria-hidden="true" />
+          <Iconify
+            className="group-data-[state=open]/evaluation-disclosure:[transform:rotate(180deg)] last:h-[13px] last:w-[13px] last:[transition:transform_160ms_ease]"
+            iconify="lucide:chevron-down"
+            aria-hidden="true"
+          />
         </CollapsibleTrigger>
         <CollapsibleContent>
-          <div className={styles.tableScroll}>
-            <table>
+          <div className="mt-2.5 overflow-x-auto">
+            <table className="w-full [border-collapse:collapse] text-left text-meta whitespace-nowrap">
               <thead>
                 <tr>
-                  <th scope="col">{labels.term}</th>
-                  <th scope="col">{labels.score}</th>
-                  <th scope="col">{labels.responses}</th>
-                  <th scope="col">{labels.responseRate}</th>
+                  <th
+                    className="p-[6px_8px] font-medium tabular-nums [border-bottom:1px_solid_var(--line)]"
+                    scope="col"
+                  >
+                    {labels.term}
+                  </th>
+                  <th
+                    className="p-[6px_8px] font-medium tabular-nums [border-bottom:1px_solid_var(--line)]"
+                    scope="col"
+                  >
+                    {labels.score}
+                  </th>
+                  <th
+                    className="p-[6px_8px] font-medium tabular-nums [border-bottom:1px_solid_var(--line)]"
+                    scope="col"
+                  >
+                    {labels.responses}
+                  </th>
+                  <th
+                    className="p-[6px_8px] font-medium tabular-nums [border-bottom:1px_solid_var(--line)]"
+                    scope="col"
+                  >
+                    {labels.responseRate}
+                  </th>
                 </tr>
               </thead>
               <tbody>
                 {points.map((point) => (
                   <tr key={point.term}>
-                    <th scope="row">{point.term}</th>
-                    <td>{point.score.toFixed(2)}</td>
-                    <td>{number(point.responses, locale)}</td>
-                    <td>
+                    <th
+                      className="p-[6px_8px] font-medium tabular-nums [border-bottom:1px_solid_var(--line)]"
+                      scope="row"
+                    >
+                      {point.term}
+                    </th>
+                    <td className="p-[6px_8px] tabular-nums [border-bottom:1px_solid_var(--line)]">
+                      {point.score.toFixed(2)}
+                    </td>
+                    <td className="p-[6px_8px] tabular-nums [border-bottom:1px_solid_var(--line)]">
+                      {number(point.responses, locale)}
+                    </td>
+                    <td className="p-[6px_8px] tabular-nums [border-bottom:1px_solid_var(--line)]">
                       {point.responseRate === null
                         ? "—"
                         : `${point.responseRate.toFixed(0)}%`}
@@ -450,7 +478,6 @@ function TrendChart({
     </div>
   );
 }
-
 function MiniTrend({
   metric,
   locale,
@@ -469,26 +496,31 @@ function MiniTrend({
   });
   return (
     <svg
-      className={styles.miniTrend}
+      className="block h-6 w-21.5 overflow-visible max-[520px]:h-4.5 max-[520px]:w-[57px]"
       viewBox={`0 0 ${width} ${height}`}
       aria-label={`${metric.instrument} ${text(locale, "trend", "趋势")}`}
     >
       {coordinates.length > 1 ? (
         <polyline
+          className="[fill:none] [stroke:var(--ring)] [stroke-width:1.5]"
           points={coordinates.map(({ x, y }) => `${x},${y}`).join(" ")}
         />
       ) : null}
       {coordinates.map(({ x, y, point }) => (
-        <circle key={point.term} cx={x} cy={y} r="2" />
+        <circle
+          className="[fill:var(--primary)]"
+          key={point.term}
+          cx={x}
+          cy={y}
+          r="2"
+        />
       ))}
     </svg>
   );
 }
-
 function gradeTone(score: number) {
   return score >= 4.2 ? "positive" : score <= 3.3 ? "caution" : "mixed";
 }
-
 function instructorDataSortKey(
   instructor: CourseEvaluationSummary["instructors"][number],
 ) {
@@ -497,15 +529,18 @@ function instructorDataSortKey(
     instructor.primary?.lastTermSortKey ?? Number.NEGATIVE_INFINITY,
   );
 }
-
 function MetricPanel({
   metric,
   locale,
   primary,
+  compact = false,
+  separated = false,
 }: {
   metric: EvaluationMetric;
   locale: Locale;
   primary: boolean;
+  compact?: boolean;
+  separated?: boolean;
 }) {
   const labels = copy[locale];
   const stats = [
@@ -522,44 +557,59 @@ function MetricPanel({
   ];
   return (
     <section
-      className={styles.metricPanel}
+      className={`ui-components-evaluations-evaluation-panel-metricPanel min-w-0 ${separated ? "border-t border-border pt-5" : ""}`}
       aria-label={`${metric.instrument} ${labels.title}`}
     >
-      <div className={styles.metricHeading}>
+      <div
+        className={`ui-components-evaluations-evaluation-panel-metricHeading relative ${compact ? "mb-2" : "mb-[13px]"} max-[480px]:gap-[7px]`}
+      >
         <div>
-          <h4>
+          <h4 className="m-0 pr-32.5 text-card-title leading-[1.5] font-semibold">
             {metric.instrument}
             <ReferenceInfo
               topic={metric.instrument === "SEI" ? "sei" : "ssle"}
               locale={locale}
             />
           </h4>
-          <span className={styles.subtle}>{labels[metric.instrument]}</span>
-          <span className={styles.subtle}>
+          <span className="ui-components-evaluations-evaluation-panel-subtle filter-match-count block text-meta leading-[1.6] text-muted-foreground">
+            {labels[metric.instrument]}
+          </span>
+          <span className="ui-components-evaluations-evaluation-panel-subtle filter-match-count block text-meta leading-[1.6] text-muted-foreground">
             {primary ? labels.current : labels.older} · {metric.firstTerm}–
             {metric.lastTerm}
           </span>
         </div>
-        <span className={styles.coverage}>
-          <ShieldCheck size={13} aria-hidden="true" />
+        <span className="course-credits preview-summary-label helper-text absolute top-0.5 right-0 inline-flex items-center gap-1 text-meta whitespace-nowrap text-muted-foreground max-[480px]:text-meta">
+          <Iconify iconify="lucide:shield-check" size={13} aria-hidden="true" />
           {confidenceLabel(metric.confidence, locale)}
         </span>
       </div>
-      <div className={styles.metricOverview}>
+      <div className="mb-[19px] flex items-center justify-between gap-3 max-[480px]:mb-[15px]">
         <div>
-          <div className={styles.bigScore}>
+          <div
+            className={`ui-components-evaluations-evaluation-panel-bigScore ${compact ? "text-section-title" : "text-metric"} leading-[1.2] font-semibold tracking-[0] tabular-nums`}
+          >
             {metric.score.toFixed(2)}
-            <span> / 5</span>
+            <span className="text-control font-normal tracking-[0] text-muted-foreground">
+              {" "}
+              / 5
+            </span>
           </div>
-          <span className={styles.subtle}>{labels.weightedScore}</span>
+          <span className="ui-components-evaluations-evaluation-panel-subtle filter-match-count block text-meta leading-[1.6] text-muted-foreground">
+            {labels.weightedScore}
+          </span>
         </div>
         <EvaluationSignalLabel signal={metric.recommendation} locale={locale} />
       </div>
-      <dl className={styles.stats}>
+      <dl className="m-0 grid grid-cols-[repeat(4,_minmax(0,_1fr))] gap-3 p-[0_0_13px] max-[480px]:gap-2">
         {stats.map((stat) => (
           <div key={stat.label}>
-            <dt>{stat.label}</dt>
-            <dd>{stat.value}</dd>
+            <dt className="text-meta leading-[1.5] text-muted-foreground max-[480px]:text-meta">
+              {stat.label}
+            </dt>
+            <dd className="m-[2px_0_0] text-body leading-[1.8] font-medium tabular-nums max-[480px]:text-control">
+              {stat.value}
+            </dd>
           </div>
         ))}
       </dl>
@@ -567,15 +617,16 @@ function MetricPanel({
     </section>
   );
 }
-
 export function EvaluationPanel({
   summary,
   locale,
   subject,
+  className,
 }: {
   summary?: CourseEvaluationSummary;
   locale: Locale;
   subject?: string;
+  className?: string;
 }) {
   const labels = copy[locale];
   const unavailable = summary?.status === "unavailable";
@@ -602,54 +653,75 @@ export function EvaluationPanel({
           : Number(b.currentlyListed) - Number(a.currentlyListed))
       );
     }) ?? [];
-
   return (
-    <section className={styles.panel} aria-label={labels.title}>
-      <div className={styles.panelHeading}>
-        <h3>
+    <section
+      className={cn(
+        "min-w-0 pt-3 text-control text-foreground [border-top:1px_solid_var(--line)]",
+        className,
+      )}
+      aria-label={labels.title}
+    >
+      <div className="mb-3 flex items-center justify-between gap-3 max-[520px]:gap-1.5">
+        <h3 className="m-0 text-card-title leading-[1.5] font-semibold">
           {labels.title}
           <ReferenceInfo topic="scoring" locale={locale} />
         </h3>
         <DataSourceBadge source="official">
-          <ShieldCheck size={14} aria-hidden="true" />
+          <Iconify iconify="lucide:shield-check" size={14} aria-hidden="true" />
           {text(locale, "Official OSU data", "OSU 官方数据")}
         </DataSourceBadge>
       </div>
-      <p className={styles.courseTotal}>{labels.courseTotal}</p>
+      <p className="m-[0_0_12px] text-meta font-semibold text-secondary-foreground">
+        {labels.courseTotal}
+      </p>
       {!primary ? (
-        <div className={styles.emptyState}>
+        <div className="flex items-start gap-[11px] p-[16px_0] text-muted-foreground">
           <SceneMascot scene="no-results" size={56} />
           <div>
-            <strong>{unavailable ? labels.unavailable : labels.noData}</strong>
-            <p>{labels.noDataDetail}</p>
+            <strong className="block text-control font-medium text-foreground">
+              {unavailable ? labels.unavailable : labels.noData}
+            </strong>
+            <p className="m-[5px_0_0] max-w-125 text-meta leading-[1.7]">
+              {labels.noDataDetail}
+            </p>
           </div>
         </div>
       ) : (
         <>
-          <p className={styles.instrumentNote}>{labels.instruments}</p>
-          <div className={styles.metricList}>
-            {metrics.map((metric) => (
+          <p className="m-[0_0_18px] max-w-155 text-meta leading-[1.6] text-muted-foreground max-[480px]:text-meta">
+            {labels.instruments}
+          </p>
+          <div className="ui-components-evaluations-evaluation-panel-metricList flex flex-col gap-5.5">
+            {metrics.map((metric, index) => (
               <MetricPanel
                 key={metric.instrument}
                 metric={metric}
                 locale={locale}
                 primary={metric.instrument === primary.instrument}
+                separated={index > 0}
               />
             ))}
           </div>
         </>
       )}
       {instructors.length > 0 ? (
-        <section className={styles.instructors} aria-label={labels.instructors}>
-          <h4>{labels.instructors}</h4>
-          <p className={styles.instructorNote}>{labels.unscoredNote}</p>
+        <section
+          className="mt-5 pt-4.5 [border-top:1px_solid_var(--line)]"
+          aria-label={labels.instructors}
+        >
+          <h4 className="m-0 mb-[9px] text-card-title leading-[1.5] font-semibold">
+            {labels.instructors}
+          </h4>
+          <p className="filter-match-count m-[0_0_8px] text-meta leading-[1.6] text-muted-foreground">
+            {labels.unscoredNote}
+          </p>
           {instructors.map((instructor, index) => (
             <Collapsible
-              className={styles.instructorItem}
+              className="[border-bottom:1px_solid_var(--line)]"
               key={`${instructor.email ?? instructor.name}-${index}`}
             >
-              <div className={styles.instructorRow}>
-                <div className={styles.instructorIdentity}>
+              <div className="ui-components-evaluations-evaluation-panel-instructorRow grid w-full grid-cols-[minmax(0,_1fr)_235px] items-center justify-between gap-2.5 p-[12px_0] max-[520px]:grid-cols-[minmax(0,_1fr)] max-[520px]:gap-2">
+                <div className="min-w-0">
                   <InstructorDirectoryIdentity
                     name={instructor.name}
                     email={instructor.email}
@@ -657,7 +729,7 @@ export function EvaluationPanel({
                     subject={subject}
                     locale={locale}
                   />
-                  <span className={styles.subtle}>
+                  <span className="ui-components-evaluations-evaluation-panel-subtle filter-match-count block text-meta leading-[1.6] text-muted-foreground">
                     {instructor.currentlyListed
                       ? labels.currentOffering
                       : labels.pastOffering}
@@ -670,28 +742,31 @@ export function EvaluationPanel({
                   </span>
                 </div>
                 <CollapsibleTrigger
-                  className={styles.instructorRatingsToggle}
+                  className="group/evaluation-instructor grid min-w-0 cursor-pointer grid-cols-[minmax(0,_150px)_60px_15px] items-center gap-2.5 rounded-[7px] bg-transparent p-[3px_0] text-left [border:0] max-[520px]:grid-cols-[minmax(0,_1fr)_60px_14px] max-[520px]:gap-2 max-[520px]:pl-10 [&:focus-visible]:rounded-[7px] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[3px]"
                   aria-label={text(
                     locale,
                     `View ${instructor.name}'s official evaluation trends`,
                     `查看 ${instructor.name} 的官方评价趋势`,
                   )}
                 >
-                  <span className={styles.instructorMetrics}>
+                  <span className="flex flex-col gap-[3px] max-[520px]:col-[1] max-[520px]:row-[1] max-[520px]:flex-row max-[520px]:flex-wrap max-[520px]:gap-2">
                     {(["SSLE", "SEI"] as const).map((instrument) => {
                       const metric = instructor.metrics.find(
                         (item) => item.instrument === instrument,
                       );
                       return (
                         <span
-                          className={styles.instructorMiniMetric}
+                          className="course-credits preview-summary-label helper-text grid grid-cols-[27px_1fr_28px] items-center gap-[5px] text-meta text-muted-foreground max-[520px]:grid-cols-[25px_57px_25px]"
                           key={instrument}
                         >
                           <span>{instrument}</span>
                           {metric ? (
                             <>
                               <MiniTrend metric={metric} locale={locale} />
-                              <strong data-tone={gradeTone(metric.score)}>
+                              <strong
+                                className="text-meta [&[data-tone='caution']]:[color:#b43d3f] [&[data-tone='positive']]:[color:#087549]"
+                                data-tone={gradeTone(metric.score)}
+                              >
                                 {metric.score.toFixed(2)}
                               </strong>
                             </>
@@ -704,31 +779,43 @@ export function EvaluationPanel({
                   </span>
                   {instructor.primary ? (
                     <span
-                      className={styles.instructorScore}
+                      className="flex flex-col gap-0.5 rounded-[6px] bg-secondary p-[5px] text-right text-meta whitespace-nowrap text-secondary-foreground max-[520px]:col-[2] max-[520px]:row-[1] [&[data-tone='caution']]:[color:#b43d3f] [&[data-tone='caution']]:[background:#fff0ed] [&[data-tone='positive']]:[color:#087549] [&[data-tone='positive']]:[background:#e7f6ed]"
                       data-tone={gradeTone(instructor.primary.score)}
                     >
-                      <strong>
+                      <strong className="text-section-title font-semibold tabular-nums">
                         {instructor.primary.score.toFixed(2)}
-                        <small>/5</small>
+                        <small className="ml-0.5 text-meta font-normal text-muted-foreground">
+                          /5
+                        </small>
                       </strong>
                       <span>{instructor.primary.instrument}</span>
                     </span>
                   ) : (
-                    <span className={styles.instructorScore}>—</span>
+                    <span className="flex flex-col gap-0.5 rounded-[6px] bg-secondary p-[5px] text-right text-meta whitespace-nowrap text-secondary-foreground max-[520px]:col-[2] max-[520px]:row-[1] [&[data-tone='caution']]:[color:#b43d3f] [&[data-tone='caution']]:[background:#fff0ed] [&[data-tone='positive']]:[color:#087549] [&[data-tone='positive']]:[background:#e7f6ed]">
+                      —
+                    </span>
                   )}
-                  <ChevronDown aria-hidden="true" />
+                  <Iconify
+                    className="h-[15px] w-[15px] text-muted-foreground [transition:transform_160ms_ease] group-data-[state=open]/evaluation-instructor:[transform:rotate(180deg)] max-[520px]:col-[3] max-[520px]:row-[1]"
+                    iconify="lucide:chevron-down"
+                    aria-hidden="true"
+                  />
                 </CollapsibleTrigger>
               </div>
-              <CollapsibleContent className={styles.instructorDetail}>
+              <CollapsibleContent className="mb-3 rounded-[6px] p-[4px_12px_18px] [background:var(--subtle-surface)]">
                 {instructor.match === "unmatched" ? (
-                  <p className={styles.subtle}>{labels.noInstructorMatch}</p>
+                  <p className="ui-components-evaluations-evaluation-panel-subtle filter-match-count block text-meta leading-[1.6] text-muted-foreground">
+                    {labels.noInstructorMatch}
+                  </p>
                 ) : instructor.metrics.length ? (
-                  <div className={styles.metricList}>
-                    {instructor.metrics.map((metric) => (
+                  <div className="ui-components-evaluations-evaluation-panel-metricList flex flex-col gap-3.5 pt-3">
+                    {instructor.metrics.map((metric, index) => (
                       <MetricPanel
                         key={metric.instrument}
                         metric={metric}
                         locale={locale}
+                        compact
+                        separated={index > 0}
                         primary={
                           metric.instrument === instructor.primary?.instrument
                         }
@@ -736,35 +823,55 @@ export function EvaluationPanel({
                     ))}
                   </div>
                 ) : (
-                  <p className={styles.subtle}>{labels.noInstructorData}</p>
+                  <p className="ui-components-evaluations-evaluation-panel-subtle filter-match-count block text-meta leading-[1.6] text-muted-foreground">
+                    {labels.noInstructorData}
+                  </p>
                 )}
               </CollapsibleContent>
             </Collapsible>
           ))}
         </section>
       ) : null}
-      <Collapsible className={styles.methodology}>
-        <CollapsibleTrigger className={styles.disclosureTrigger}>
-          <CircleHelp size={13} aria-hidden="true" />
+      <Collapsible className="mt-[17px] text-meta leading-[1.7] text-muted-foreground">
+        <CollapsibleTrigger className="group/evaluation-disclosure inline-flex w-[fit-content] items-center gap-1.5 p-[2px_0] text-left [font-size:inherit] text-muted-foreground [&:focus-visible]:rounded-[2px] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[4px] [&:hover]:text-primary">
+          <Iconify
+            className="last:h-[13px] last:w-[13px] last:[transition:transform_160ms_ease]"
+            iconify="lucide:circle-help"
+            size={13}
+            aria-hidden="true"
+          />
           {labels.methodology}
-          <ChevronDown aria-hidden="true" />
+          <Iconify
+            className="group-data-[state=open]/evaluation-disclosure:[transform:rotate(180deg)] last:h-[13px] last:w-[13px] last:[transition:transform_160ms_ease]"
+            iconify="lucide:chevron-down"
+            aria-hidden="true"
+          />
         </CollapsibleTrigger>
         <CollapsibleContent>
-          <p>{labels.methodBody}</p>
+          <p className="m-[9px_0_0] max-w-170">{labels.methodBody}</p>
         </CollapsibleContent>
       </Collapsible>
       {summary ? (
-        <footer className={styles.source}>
-          <span>
-            <Database size={12} aria-hidden="true" />
+        <footer className="mt-[17px] flex flex-wrap gap-[3px_14px] pt-3 text-meta leading-[1.7] text-muted-foreground [border-top:1px_solid_var(--line)] max-[480px]:gap-[2px_10px]">
+          <span className="inline-flex items-center gap-1">
+            <Iconify iconify="lucide:database" size={12} aria-hidden="true" />
             {labels.source}:{" "}
-            <a href={summary.source.url} target="_blank" rel="noreferrer">
+            <a
+              className="inline-flex items-center gap-1 [color:inherit] underline [text-underline-offset:2px] hover:text-primary"
+              href={summary.source.url}
+              target="_blank"
+              rel="noreferrer"
+            >
               {summary.source.provider}
-              <ArrowUpRight size={12} aria-hidden="true" />
+              <Iconify
+                iconify="lucide:arrow-up-right"
+                size={12}
+                aria-hidden="true"
+              />
             </a>
           </span>
           {summary.source.latestTerm ? (
-            <span>
+            <span className="inline-flex items-center gap-1">
               {labels.latest}: {summary.source.latestTerm}
             </span>
           ) : null}
@@ -774,12 +881,13 @@ export function EvaluationPanel({
             </time>
           ) : null}
           {summary.source.coverage ? (
-            <span>{summary.source.coverage}</span>
+            <span className="inline-flex items-center gap-1">
+              {summary.source.coverage}
+            </span>
           ) : null}
         </footer>
       ) : null}
     </section>
   );
 }
-
 export default EvaluationPanel;

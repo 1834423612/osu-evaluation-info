@@ -240,7 +240,7 @@ export function StatisticsPage() {
           </a>
         </div>
         {!access.admin ? (
-          <section className="mb-4 w-full min-w-0 rounded-[18px] bg-card p-6 [border:1px_solid_var(--line)] [&_h2]:m-[0_0_12px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-section-title [&_h2]:font-semibold [@media_(max-width:_600px)]:p-3.5">
+          <section className="mb-4 w-full min-w-0 rounded-[18px] bg-card p-6 [border:1px_solid_var(--line)] max-[600px]:p-3.5 [&_h2]:m-[0_0_12px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-section-title [&_h2]:font-semibold">
             <h2>
               <LockKeyhole size={18} />
               {text(locale, "Administrator access", "管理端访问")}
@@ -267,7 +267,7 @@ export function StatisticsPage() {
           </section>
         ) : (
           <>
-            <section className="mb-4 w-full min-w-0 rounded-[18px] bg-card p-6 [border:1px_solid_var(--line)] [&_h2]:m-[0_0_12px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-section-title [&_h2]:font-semibold [@media_(max-width:_600px)]:p-3.5">
+            <section className="mb-4 w-full min-w-0 rounded-[18px] bg-card p-6 [border:1px_solid_var(--line)] max-[600px]:p-3.5 [&_h2]:m-[0_0_12px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-section-title [&_h2]:font-semibold">
               <div className="flex flex-wrap items-center gap-2">
                 <label className="grid min-w-27.5 gap-[5px] text-meta">
                   {text(locale, "Period", "时间范围")}
@@ -368,7 +368,7 @@ export function StatisticsPage() {
             ) : null}
             {data ? (
               <>
-                <div className="mb-4 grid grid-cols-[repeat(6,_minmax(0,_1fr))] gap-2.5 [&_>_div]:grid [&_>_div]:gap-[7px] [&_>_div]:rounded-[10px] [&_>_div]:bg-card [&_>_div]:p-3.5 [&_>_div]:[border:1px_solid_var(--line)] [&_small]:text-meta [&_small]:text-muted-foreground [&_strong]:text-section-title [&_strong]:tabular-nums [@media_(max-width:_720px)]:grid-cols-[repeat(3,_minmax(0,_1fr))] [@media_(max-width:_720px)]:[&_strong]:text-section-title">
+                <div className="mb-4 grid grid-cols-[repeat(6,_minmax(0,_1fr))] gap-2.5 max-[720px]:grid-cols-[repeat(3,_minmax(0,_1fr))] [&_>_div]:grid [&_>_div]:gap-[7px] [&_>_div]:rounded-[10px] [&_>_div]:bg-card [&_>_div]:p-3.5 [&_>_div]:[border:1px_solid_var(--line)] [&_small]:text-meta [&_small]:text-muted-foreground [&_strong]:text-section-title [&_strong]:tabular-nums max-[720px]:[&_strong]:text-section-title">
                   {Object.entries(metrics).map(([type, label]) => (
                     <div key={type}>
                       <small>{label[zh ? 1 : 0]}</small>
@@ -380,8 +380,8 @@ export function StatisticsPage() {
                     </div>
                   ))}
                 </div>
-                <div className="grid grid-cols-[1fr_1fr] items-start gap-4 [&_>_section]:min-w-0 [@media_(max-width:_720px)]:grid-cols-[1fr] [@media_(max-width:_720px)]:gap-0">
-                  <section className="mb-4 w-full min-w-0 rounded-[18px] bg-card p-6 [border:1px_solid_var(--line)] [&_h2]:m-[0_0_12px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-section-title [&_h2]:font-semibold [@media_(max-width:_600px)]:p-3.5">
+                <div className="grid grid-cols-[1fr_1fr] items-start gap-4 max-[720px]:grid-cols-[1fr] max-[720px]:gap-0 [&_>_section]:min-w-0">
+                  <section className="mb-4 w-full min-w-0 rounded-[18px] bg-card p-6 [border:1px_solid_var(--line)] max-[600px]:p-3.5 [&_h2]:m-[0_0_12px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-section-title [&_h2]:font-semibold">
                     <h2>{text(locale, "Search terms", "搜索词")}</h2>
                     {!data.searches.length ? (
                       empty(text(locale, "No searches", "暂无搜索"))
@@ -398,12 +398,12 @@ export function StatisticsPage() {
                       </ol>
                     )}
                   </section>
-                  <section className="mb-4 w-full min-w-0 rounded-[18px] bg-card p-6 [border:1px_solid_var(--line)] [&_h2]:m-[0_0_12px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-section-title [&_h2]:font-semibold [@media_(max-width:_600px)]:p-3.5">
+                  <section className="mb-4 w-full min-w-0 rounded-[18px] bg-card p-6 [border:1px_solid_var(--line)] max-[600px]:p-3.5 [&_h2]:m-[0_0_12px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-section-title [&_h2]:font-semibold">
                     <h2>{text(locale, "Search results", "搜索结果")}</h2>
                     {!data.outcomes.length ? (
                       empty(text(locale, "No results logged", "暂无结果统计"))
                     ) : (
-                      <dl className="grid gap-0 text-meta [&_>_div]:grid [&_>_div]:grid-cols-[minmax(100px,_1fr)_minmax(0,_2fr)] [&_>_div]:gap-3 [&_>_div]:p-[9px_0] [&_>_div]:wrap-anywhere [&_>_div]:[border-top:1px_solid_var(--line)] [&_dd]:m-0 [&_dt]:text-muted-foreground [@media_(max-width:_720px)]:[&_>_div]:grid-cols-[1fr] [@media_(max-width:_720px)]:[&_>_div]:gap-[5px]">
+                      <dl className="grid gap-0 text-meta [&_>_div]:grid [&_>_div]:grid-cols-[minmax(100px,_1fr)_minmax(0,_2fr)] [&_>_div]:gap-3 [&_>_div]:p-[9px_0] [&_>_div]:wrap-anywhere [&_>_div]:[border-top:1px_solid_var(--line)] max-[720px]:[&_>_div]:grid-cols-[1fr] max-[720px]:[&_>_div]:gap-[5px] [&_dd]:m-0 [&_dt]:text-muted-foreground">
                         {data.outcomes.map((row) => (
                           <div key={row.status}>
                             <dt>
@@ -427,7 +427,7 @@ export function StatisticsPage() {
                       <summary>
                         {text(locale, "Search latency", "搜索耗时")}
                       </summary>
-                      <dl className="grid gap-0 text-meta [&_>_div]:grid [&_>_div]:grid-cols-[minmax(100px,_1fr)_minmax(0,_2fr)] [&_>_div]:gap-3 [&_>_div]:p-[9px_0] [&_>_div]:wrap-anywhere [&_>_div]:[border-top:1px_solid_var(--line)] [&_dd]:m-0 [&_dt]:text-muted-foreground [@media_(max-width:_720px)]:[&_>_div]:grid-cols-[1fr] [@media_(max-width:_720px)]:[&_>_div]:gap-[5px]">
+                      <dl className="grid gap-0 text-meta [&_>_div]:grid [&_>_div]:grid-cols-[minmax(100px,_1fr)_minmax(0,_2fr)] [&_>_div]:gap-3 [&_>_div]:p-[9px_0] [&_>_div]:wrap-anywhere [&_>_div]:[border-top:1px_solid_var(--line)] max-[720px]:[&_>_div]:grid-cols-[1fr] max-[720px]:[&_>_div]:gap-[5px] [&_dd]:m-0 [&_dt]:text-muted-foreground">
                         {(data.latency ?? []).map((row) => (
                           <div key={row.bucket}>
                             <dt>
@@ -453,7 +453,7 @@ export function StatisticsPage() {
                         "分享链接 · 累计",
                       )}
                     </h2>
-                    <dl className="grid gap-0 text-meta [&_>_div]:grid [&_>_div]:grid-cols-[minmax(100px,_1fr)_minmax(0,_2fr)] [&_>_div]:gap-3 [&_>_div]:p-[9px_0] [&_>_div]:wrap-anywhere [&_>_div]:[border-top:1px_solid_var(--line)] [&_dd]:m-0 [&_dt]:text-muted-foreground [@media_(max-width:_720px)]:[&_>_div]:grid-cols-[1fr] [@media_(max-width:_720px)]:[&_>_div]:gap-[5px]">
+                    <dl className="grid gap-0 text-meta [&_>_div]:grid [&_>_div]:grid-cols-[minmax(100px,_1fr)_minmax(0,_2fr)] [&_>_div]:gap-3 [&_>_div]:p-[9px_0] [&_>_div]:wrap-anywhere [&_>_div]:[border-top:1px_solid_var(--line)] max-[720px]:[&_>_div]:grid-cols-[1fr] max-[720px]:[&_>_div]:gap-[5px] [&_dd]:m-0 [&_dt]:text-muted-foreground">
                       {["links", "previews", "opens"].map((key) => (
                         <div key={key}>
                           <dt>
@@ -481,7 +481,7 @@ export function StatisticsPage() {
                     </dl>
                   </section>
                 </div>
-                <section className="mb-4 w-full min-w-0 rounded-[18px] bg-card p-6 [border:1px_solid_var(--line)] [&_h2]:m-[0_0_12px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-section-title [&_h2]:font-semibold [@media_(max-width:_600px)]:p-3.5">
+                <section className="mb-4 w-full min-w-0 rounded-[18px] bg-card p-6 [border:1px_solid_var(--line)] max-[600px]:p-3.5 [&_h2]:m-[0_0_12px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-section-title [&_h2]:font-semibold">
                   <h2>{text(locale, "Pages", "页面")}</h2>
                   {!data.paths.length ? (
                     empty(text(locale, "No page views", "暂无访问"))
@@ -498,7 +498,7 @@ export function StatisticsPage() {
                     </ol>
                   )}
                 </section>
-                <section className="mb-4 w-full min-w-0 rounded-[18px] bg-card p-6 [border:1px_solid_var(--line)] [&_h2]:m-[0_0_12px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-section-title [&_h2]:font-semibold [@media_(max-width:_600px)]:p-3.5">
+                <section className="mb-4 w-full min-w-0 rounded-[18px] bg-card p-6 [border:1px_solid_var(--line)] max-[600px]:p-3.5 [&_h2]:m-[0_0_12px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-section-title [&_h2]:font-semibold">
                   <div className="mb-3 flex items-center justify-between gap-3 [&_h2]:m-0">
                     <h2>{text(locale, "Request context", "请求信息")}</h2>
                     <div className="flex flex-wrap items-center gap-2">
@@ -555,7 +555,7 @@ export function StatisticsPage() {
                               )}
                             </span>
                           </summary>
-                          <dl className="grid gap-0 text-meta [&_>_div]:grid [&_>_div]:grid-cols-[minmax(100px,_1fr)_minmax(0,_2fr)] [&_>_div]:gap-3 [&_>_div]:p-[9px_0] [&_>_div]:wrap-anywhere [&_>_div]:[border-top:1px_solid_var(--line)] [&_dd]:m-0 [&_dt]:text-muted-foreground [@media_(max-width:_720px)]:[&_>_div]:grid-cols-[1fr] [@media_(max-width:_720px)]:[&_>_div]:gap-[5px]">
+                          <dl className="grid gap-0 text-meta [&_>_div]:grid [&_>_div]:grid-cols-[minmax(100px,_1fr)_minmax(0,_2fr)] [&_>_div]:gap-3 [&_>_div]:p-[9px_0] [&_>_div]:wrap-anywhere [&_>_div]:[border-top:1px_solid_var(--line)] max-[720px]:[&_>_div]:grid-cols-[1fr] max-[720px]:[&_>_div]:gap-[5px] [&_dd]:m-0 [&_dt]:text-muted-foreground">
                             {[
                               [
                                 "IP",
@@ -611,7 +611,7 @@ export function StatisticsPage() {
                 </section>
               </>
             ) : null}
-            <section className="mb-4 w-full min-w-0 rounded-[18px] bg-card p-6 [border:1px_solid_var(--line)] [&_h2]:m-[0_0_12px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-section-title [&_h2]:font-semibold [@media_(max-width:_600px)]:p-3.5">
+            <section className="mb-4 w-full min-w-0 rounded-[18px] bg-card p-6 [border:1px_solid_var(--line)] max-[600px]:p-3.5 [&_h2]:m-[0_0_12px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-section-title [&_h2]:font-semibold">
               <div className="mb-3 flex items-center justify-between gap-3 [&_h2]:m-0">
                 <h2>{text(locale, "Diagnostic reports", "诊断报告")}</h2>
                 <small className="text-control leading-[1.65] text-muted-foreground">

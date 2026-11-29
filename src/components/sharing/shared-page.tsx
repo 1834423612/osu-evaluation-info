@@ -6,16 +6,7 @@ import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import type { Route } from "next";
 import { OtpInput } from "@/components/account/otp-input";
-import flow from "@/components/personal/exchange.module.css";
-import {
-  Share2,
-  Copy,
-  FolderOpen,
-  Clock3,
-  UserRound,
-  ChevronRight,
-  Library,
-} from "lucide-react";
+import { Iconify } from "@/components/ui/icons";
 import { AppHeader } from "@/components/layout/app-header";
 import { AppFooter } from "@/components/layout/app-footer";
 import { EmptyResult } from "@/components/brand/empty-result";
@@ -38,8 +29,6 @@ import {
   sharingDate,
   ensureActorSession,
 } from "@/lib/saved/share-links";
-import styles from "@/components/ui/workspace.module.css";
-import gallery from "./shared-gallery.module.css";
 const SharedCourseCard = dynamic(
   () => import("@/components/catalog/course-card").then((m) => m.CourseCard),
   { ssr: false },
@@ -136,38 +125,49 @@ export function SharedPage({ id }: { id?: string }) {
   return (
     <>
       <AppHeader active="saved" />
-      <main className={gallery.page} data-telemetry-private>
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="m-[0_auto] w-full max-w-350 p-[32px_28px_64px] text-foreground max-[800px]:p-[24px_14px_48px]"
+        data-telemetry-private
+      >
         <nav
-          className={gallery.breadcrumb}
+          className="course-credits preview-summary-label helper-text mb-[23px] flex items-center gap-2 text-meta text-muted-foreground [&_a]:[color:inherit] [&_a]:no-underline"
           aria-label={text(locale, "Breadcrumb", "当前位置")}
         >
           <a href="/saved">{text(locale, "Saved items", "我的收藏")}</a>
-          <ChevronRight size={12} />
+          <Iconify iconify="lucide:chevron-right" size={12} />
           <span>{text(locale, "Shared collection", "分享清单")}</span>
         </nav>
-        <div className={snapshot ? gallery.hero : styles.heading}>
+        <div
+          className={
+            snapshot
+              ? "mb-7 flex items-center justify-between gap-6 max-[800px]:mb-5.5 max-[800px]:flex-wrap max-[800px]:items-start max-[800px]:gap-3 [&_:is(button,_a):focus-visible]:[outline:2px_solid_var(--primary)] [&_:is(button,_a):focus-visible]:outline-offset-[2px] [&_h1]:m-[5px_0_9px] [&_h1]:text-page-title [&_h1]:leading-[1.35] [&_h1]:font-semibold [&_h1]:tracking-[-0.025em] [&_h1]:wrap-anywhere max-[800px]:[&_h1]:text-page-title"
+              : "page-header mb-7 flex flex-wrap items-start justify-between gap-5"
+          }
+        >
           {snapshot ? (
-            <div className={gallery.heroIdentity}>
-              <span className={gallery.heroIcon}>
-                <FolderOpen size={28} />
+            <div className="flex min-w-0 items-center gap-4.5 max-[800px]:gap-3 [&_>_div]:min-w-0">
+              <span className="grid h-15.5 w-15.5 shrink-0 [place-items:center] rounded-[16px] text-primary [background:color-mix(in_srgb,_var(--primary)_5%,_var(--surface))] [border:1px_solid_color-mix(in_srgb,_var(--primary)_17%,_var(--line))] max-[800px]:h-11.5 max-[800px]:w-11.5 max-[800px]:rounded-[12px]">
+                <Iconify iconify="lucide:folder-open" size={28} />
               </span>
               <div>
                 <h1>{snapshot.title}</h1>
-                <div className={gallery.meta}>
+                <div className="filter-match-count flex flex-wrap items-center gap-[7px_16px] text-meta text-muted-foreground [&_span]:inline-flex [&_span]:items-center [&_span]:gap-[5px]">
                   <span>
-                    <Library size={12} />
+                    <Iconify iconify="lucide:library" size={12} />
                     {snapshot.items.length} {text(locale, "items", "项内容")} ·{" "}
                     {snapshot.collections?.length ?? 0}{" "}
                     {text(locale, "folders", "个分类")}
                   </span>
                   {snapshot.author?.nickname ? (
                     <span>
-                      <UserRound size={12} />
+                      <Iconify iconify="lucide:user-round" size={12} />
                       {snapshot.author.nickname}
                     </span>
                   ) : null}
                   <span>
-                    <Clock3 size={12} />
+                    <Iconify iconify="lucide:clock3" size={12} />
                     {text(locale, "Expires ", "有效期至 ")}
                     {sharingDate(expiry, locale)}
                   </span>
@@ -202,20 +202,23 @@ export function SharedPage({ id }: { id?: string }) {
                 )
               }
             >
-              <Copy size={14} />
+              <Iconify iconify="lucide:copy" size={14} />
               {text(locale, "Copy link", "复制链接")}
             </Button>
           ) : null}
         </div>
         {notice ? (
-          <p role="status" className={styles.notice}>
+          <p
+            role="status"
+            className="rounded-[8px] p-[12px_14px] text-control wrap-anywhere [background:var(--subtle-surface)] [border:1px_solid_var(--line)]"
+          >
             {notice}
           </p>
         ) : null}
         {!id ? (
-          <section className={flow.codePanel}>
-            <div className={flow.codeIcon}>
-              <Share2 size={24} />
+          <section className="ui-components-personal-exchange-codePanel m-[40px_auto_60px] w-[min(100%,_520px)] rounded-[22px] bg-card p-8.5 [box-shadow:0_10px_40px_#44232c06] [border:1px_solid_var(--line)] max-[600px]:m-[24px_auto] max-[600px]:p-[26px_22px] [&_>_p]:m-[0_0_26px] [&_>_p]:text-control [&_>_p]:leading-[1.8] [&_>_p]:text-muted-foreground [&_form]:grid [&_form]:gap-5 [&_form_>_button]:min-h-11 [&_form_>_button]:w-full [&_form_>_button]:rounded-[10px] [&_h2]:m-[0_0_10px] [&_h2]:text-section-title [&_h2]:font-semibold [&_h2]:tracking-[-0.025em]">
+            <div className="mb-5.5 grid h-12.5 w-12.5 [place-items:center] rounded-[15px] bg-accent text-primary [border:1px_solid_var(--accent-border)]">
+              <Iconify iconify="lucide:share2" size={24} />
             </div>
             <h2>
               {text(
@@ -232,7 +235,7 @@ export function SharedPage({ id }: { id?: string }) {
               )}
             </p>
             <DraftForm
-              className={styles.fields}
+              className="m-[14px_0] grid gap-3 [&_label]:grid [&_label]:gap-1.5 [&_label]:text-control"
               onSubmit={(e) => {
                 e.preventDefault();
                 void resolve();
@@ -245,7 +248,7 @@ export function SharedPage({ id }: { id?: string }) {
                 disabled={busy}
               />
               <Button disabled={busy || code.length !== 6}>
-                <Share2 size={14} />
+                <Iconify iconify="lucide:share2" size={14} />
                 {text(locale, "Open collection", "打开清单")}
               </Button>
             </DraftForm>
@@ -269,7 +272,7 @@ export function SharedPage({ id }: { id?: string }) {
               renderItem={(item) =>
                 item.kind === "course" ? (
                   item.payload.description ? (
-                    <p className={gallery.courseSummary}>
+                    <p className="[display:-webkit-box] overflow-hidden wrap-anywhere [-webkit-box-orient:vertical] [-webkit-line-clamp:2]">
                       {item.payload.description}
                     </p>
                   ) : null
@@ -312,7 +315,7 @@ export function SharedPage({ id }: { id?: string }) {
           </>
         ) : null}
         {course ? (
-          <div className={styles.previewCard}>
+          <div className="hidden">
             <SharedCourseCard
               key={course.id}
               course={course}

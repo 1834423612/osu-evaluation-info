@@ -1,21 +1,11 @@
 "use client";
 import { Popover } from "radix-ui";
 import { useEffect, useId, useRef } from "react";
-import {
-  CalendarDays,
-  Clock3,
-  MapPin,
-  AlignLeft,
-  Pencil,
-  X,
-  ExternalLink,
-  Globe2,
-} from "lucide-react";
+import { Iconify } from "@/components/ui/icons";
 import type { CalendarEvent } from "@/lib/calendar/model";
 import type { Locale } from "@/lib/i18n";
 import { calendarEventWhen } from "@/lib/calendar/presentation";
 import { Button } from "@/components/ui/button";
-import styles from "./event-details.module.css";
 export type CalendarEventPreview = {
   event: CalendarEvent;
   left: number;
@@ -65,7 +55,7 @@ export function EventDetails({
       </Popover.Anchor>
       <Popover.Portal>
         <Popover.Content
-          className={`${styles.panel} rr-block`}
+          className="rr-block z-[220] max-h-[min(_600px,_calc(100dvh_-_40px),_var(--radix-popover-content-available-height)_)] w-[min(430px,_calc(100vw_-_24px))] overflow-auto rounded-[16px] bg-card p-5 text-foreground [box-shadow:0_14px_50px_#16243d26] [border:1px_solid_var(--line)] max-[600px]:max-h-[min(380px,_calc(100dvh_-_32px))] max-[600px]:w-[min(360px,_calc(100vw_-_24px))] max-[600px]:rounded-[12px] max-[600px]:p-3.5 [&_h2]:m-[0_0_20px] [&_h2]:text-section-title [&_h2]:leading-[1.4] [&_h2]:font-semibold [&_h2]:tracking-[-0.02em] [&_h2]:wrap-anywhere max-[600px]:[&_h2]:mb-3 max-[600px]:[&_h2]:text-section-title max-[600px]:[&_h2]:leading-[1.4] [&_header]:mb-3 [&_header]:flex [&_header]:items-center [&_header]:justify-between [&_header]:gap-2.5 max-[600px]:[&_header]:mb-2 [&_header_>_div]:flex [&_header_>_div]:gap-1 max-[600px]:[&_header_button]:h-9 max-[600px]:[&_header_button]:w-9"
           data-telemetry-private
           onOpenAutoFocus={(opening) => {
             opening.preventDefault();
@@ -86,8 +76,8 @@ export function EventDetails({
           {event && (
             <>
               <header>
-                <span className={styles.category}>
-                  <CalendarDays size={13} />
+                <span className="inline-flex items-center gap-[5px] text-meta [color:#347c75] max-[600px]:text-meta">
+                  <Iconify iconify="lucide:calendar-days" size={13} />
                   {
                     {
                       class: zh ? "课程" : "Class",
@@ -110,7 +100,7 @@ export function EventDetails({
                         onClose();
                       }}
                     >
-                      <Pencil size={15} />
+                      <Iconify iconify="lucide:pencil" size={15} />
                     </Button>
                   )}
                   <Popover.Close asChild>
@@ -120,7 +110,7 @@ export function EventDetails({
                       ref={closeButton}
                       aria-label={zh ? "关闭日程详情" : "Close event details"}
                     >
-                      <X size={16} />
+                      <Iconify iconify="lucide:x" size={16} />
                     </Button>
                   </Popover.Close>
                 </div>
@@ -138,16 +128,18 @@ export function EventDetails({
                       onClose();
                     }}
                   >
-                    <Pencil size={14} />
+                    <Iconify iconify="lucide:pencil" size={14} />
                     {zh ? "创建可编辑副本" : "Create editable copy"}
                   </Button>
                 )}
-              <div className={styles.fact}>
-                <Clock3 size={16} />
+              <div className="mt-4 flex min-w-0 items-start gap-3 text-meta leading-[1.7] max-[600px]:mt-2.5 max-[600px]:gap-[9px] max-[600px]:text-meta max-[600px]:leading-[1.5] [&_>_:last-child]:min-w-0 [&_>_:last-child]:wrap-anywhere [&_>_svg]:mt-[3px] [&_>_svg]:shrink-0 [&_>_svg]:text-muted-foreground [&_p]:m-0 [&_p]:max-h-60 [&_p]:overflow-auto [&_p]:whitespace-pre-wrap max-[600px]:[&_p]:max-h-30 [&_small]:mt-[3px] [&_small]:block [&_small]:text-meta [&_small]:text-muted-foreground [&_strong]:block [&_strong]:font-medium">
+                <Iconify iconify="lucide:clock3" size={16} />
                 <div>
                   <strong>{when?.date}</strong>
                   {when?.time && (
-                    <span className={styles.time}>{when.time}</span>
+                    <span className="mt-0.5 block tabular-nums">
+                      {when.time}
+                    </span>
                   )}
                   <small>
                     {event.allDay
@@ -162,14 +154,18 @@ export function EventDetails({
                 </div>
               </div>
               {event.location && (
-                <div className={styles.fact}>
-                  {online ? <Globe2 size={16} /> : <MapPin size={16} />}
+                <div className="mt-4 flex min-w-0 items-start gap-3 text-meta leading-[1.7] max-[600px]:mt-2.5 max-[600px]:gap-[9px] max-[600px]:text-meta max-[600px]:leading-[1.5] [&_>_:last-child]:min-w-0 [&_>_:last-child]:wrap-anywhere [&_>_svg]:mt-[3px] [&_>_svg]:shrink-0 [&_>_svg]:text-muted-foreground [&_p]:m-0 [&_p]:max-h-60 [&_p]:overflow-auto [&_p]:whitespace-pre-wrap max-[600px]:[&_p]:max-h-30 [&_small]:mt-[3px] [&_small]:block [&_small]:text-meta [&_small]:text-muted-foreground [&_strong]:block [&_strong]:font-medium">
+                  {online ? (
+                    <Iconify iconify="lucide:globe2" size={16} />
+                  ) : (
+                    <Iconify iconify="lucide:map-pin" size={16} />
+                  )}
                   <span>{event.location}</span>
                 </div>
               )}
               {event.description && (
-                <div className={styles.fact}>
-                  <AlignLeft size={16} />
+                <div className="mt-4 flex min-w-0 items-start gap-3 text-meta leading-[1.7] max-[600px]:mt-2.5 max-[600px]:gap-[9px] max-[600px]:text-meta max-[600px]:leading-[1.5] [&_>_:last-child]:min-w-0 [&_>_:last-child]:wrap-anywhere [&_>_svg]:mt-[3px] [&_>_svg]:shrink-0 [&_>_svg]:text-muted-foreground [&_p]:m-0 [&_p]:max-h-60 [&_p]:overflow-auto [&_p]:whitespace-pre-wrap max-[600px]:[&_p]:max-h-30 [&_small]:mt-[3px] [&_small]:block [&_small]:text-meta [&_small]:text-muted-foreground [&_strong]:block [&_strong]:font-medium">
+                  <Iconify iconify="lucide:align-left" size={16} />
                   <p>{event.description}</p>
                 </div>
               )}
@@ -178,15 +174,15 @@ export function EventDetails({
                   href={event.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className={styles.link}
+                  className="mt-5 inline-flex items-center gap-1.5 text-meta text-primary max-[600px]:mt-3"
                 >
-                  <ExternalLink size={14} />
+                  <Iconify iconify="lucide:external-link" size={14} />
                   {zh ? "查看原始日程" : "Open original event"}
                 </a>
               )}
             </>
           )}
-          <Popover.Arrow className={styles.arrow} />
+          <Popover.Arrow className="[fill:var(--surface)]" />
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>

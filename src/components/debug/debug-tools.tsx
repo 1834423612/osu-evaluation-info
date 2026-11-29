@@ -1,6 +1,5 @@
 "use client";
 import { ChoiceSelect } from "@/components/ui/choice-select";
-
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { useSavedSyllabi } from "@/hooks/use-saved-syllabi";
@@ -8,7 +7,7 @@ import { checkSavedSyllabi } from "@/lib/syllabus/update-check";
 import { syllabusHasUpdate } from "@/lib/syllabus/saved";
 import { syllabusScrollDiagnostics } from "@/lib/debug/syllabus";
 import { useRouter } from "next/navigation";
-import { Bug, Download, RefreshCw, Wrench, X } from "lucide-react";
+import { Iconify } from "@/components/ui/icons";
 import { debugTools } from "@/lib/debug/client";
 import { type DebugFlags } from "@/lib/debug/flags";
 import { clearDebugResponses } from "@/lib/debug/services";
@@ -22,8 +21,6 @@ import {
 import { usePreferences } from "@/hooks/use-preferences";
 import { text } from "@/lib/i18n";
 import { BuildStamp } from "@/components/layout/build-stamp";
-import styles from "./debug-tools.module.css";
-
 function downloadJSON(name: string, value: unknown) {
   const url = URL.createObjectURL(
     new Blob([JSON.stringify(value, null, 2)], { type: "application/json" }),
@@ -34,7 +31,6 @@ function downloadJSON(name: string, value: unknown) {
   link.click();
   URL.revokeObjectURL(url);
 }
-
 export function DebugTools() {
   const router = useRouter();
   const state = useSyncExternalStore(
@@ -188,7 +184,11 @@ export function DebugTools() {
       window.removeEventListener("pagehide", cancel);
     };
   }, [zh, router]);
-  const switches: { key: keyof DebugFlags; en: string; zh: string }[] = [
+  const switches: {
+    key: keyof DebugFlags;
+    en: string;
+    zh: string;
+  }[] = [
     {
       key: "bypassCache",
       en: "Bypass app / HTTP caches",
@@ -216,7 +216,10 @@ export function DebugTools() {
   const serviceGroups: {
     title: string;
     note: string;
-    items: { key: keyof DebugFlags; label: string }[];
+    items: {
+      key: keyof DebugFlags;
+      label: string;
+    }[];
   }[] = [
     {
       title: text(
@@ -305,17 +308,17 @@ export function DebugTools() {
               ? undefined
               : { bottom: `calc(100dvh - ${sheetTop}px + 6px)` }
           }
-          className={styles.tools}
+          className="pointer-events-auto fixed top-auto right-[max(12px,_env(safe-area-inset-right,_0px))] bottom-[calc(env(safe-area-inset-bottom,_0px)_+_16px)] left-auto z-[150] m-0 flex max-w-[calc(100vw_-_24px)] flex-col-reverse items-end overflow-visible bg-transparent p-0 text-foreground [border:0] [&_[data-choice-select]:focus-visible]:[outline:2px_solid_var(--ring)] [&_[data-choice-select]:focus-visible]:outline-offset-[2px] [&_button:focus-visible]:[outline:2px_solid_var(--ring)] [&_button:focus-visible]:outline-offset-[2px] [&_input:focus-visible]:[outline:2px_solid_var(--ring)] [&_input:focus-visible]:outline-offset-[2px]"
           data-debug-tools
           aria-label={text(locale, "Developer tools", "调试工具")}
         >
-          <div className={styles.launcher}>
+          <div className="flex w-[fit-content] overflow-hidden rounded-[8px] bg-card [box-shadow:0_3px_12px_rgb(25_18_29_/_8%)] [border:1px_solid_var(--line)] [&_>_button]:inline-flex [&_>_button]:min-h-8 [&_>_button]:cursor-pointer [&_>_button]:items-center [&_>_button]:justify-center [&_>_button]:gap-[5px] [&_>_button]:p-[5px_8px] [&_>_button]:text-meta [&_>_button]:text-muted-foreground [&_>_button:hover]:bg-accent [&_>_button:hover]:text-primary">
             <button
               type="button"
               onClick={() => debugTools.toggle()}
               aria-expanded={state.expanded}
             >
-              <Wrench size={15} />
+              <Iconify iconify="lucide:wrench" size={15} />
               DEV
             </button>
             <button
@@ -323,13 +326,13 @@ export function DebugTools() {
               onClick={() => debugTools.hide()}
               aria-label={text(locale, "Hide developer tools", "隐藏调试工具")}
             >
-              <X size={13} />
+              <Iconify iconify="lucide:x" size={13} />
             </button>
           </div>
           {state.expanded ? (
-            <section className={styles.panel}>
+            <section className="mb-1.5 max-h-[min(74dvh,_720px,_calc(100dvh_-_150px))] w-[min(380px,_calc(100vw_-_24px))] overflow-y-auto [overscroll-behavior:contain] rounded-[12px] bg-card p-3.5 [box-shadow:0_12px_36px_rgb(25_18_29_/_14%)] [border:1px_solid_var(--line)] [&_>_header]:mb-3 [&_>_header]:flex [&_>_header]:items-center [&_>_header]:gap-[7px] [&_>_header]:text-meta [&_>_header_>_small]:ml-auto [&_>_header_>_small]:text-meta [&_>_header_>_small]:text-muted-foreground [&_details]:mt-3 [&_details]:text-meta [&_details]:text-muted-foreground [&_form]:grid [&_form]:gap-2 [&_form_>_button]:min-h-8.5 [&_form_>_button]:rounded-[6px] [&_form_>_button]:bg-primary [&_form_>_button]:text-meta [&_form_>_button]:text-white [&_form_>_label]:grid [&_form_>_label]:gap-1.5 [&_form_>_label]:text-meta [&_input[type='password']]:min-h-9 [&_input[type='password']]:w-full [&_input[type='password']]:rounded-[6px] [&_input[type='password']]:p-[6px_9px] [&_input[type='password']]:[border:1px_solid_var(--line)] [&_p]:m-[10px_0] [&_p]:text-meta [&_p]:leading-[1.7] [&_p]:text-muted-foreground [&_summary]:cursor-pointer">
               <header>
-                <Bug size={15} />
+                <Iconify iconify="lucide:bug" size={15} />
                 <strong>{text(locale, "Developer tools", "开发与维护")}</strong>
                 <small>
                   {state.authorized
@@ -396,11 +399,11 @@ export function DebugTools() {
                       "测试状态单独保存，真实收藏不会被删除。",
                     )}
                   </p>
-                  <fieldset className={styles.group}>
+                  <fieldset className="m-[16px_0_0] min-w-0 rounded-[8px] p-[8px_10px] [background:var(--subtle-surface)] [border:1px_solid_var(--line)] [&_>_legend]:p-[0_5px] [&_>_legend]:text-meta [&_>_legend]:font-bold [&_>_p]:m-[5px_0_8px]">
                     <legend>
                       {text(locale, "General & interface", "通用与界面")}
                     </legend>
-                    <div className={styles.switches}>
+                    <div className="grid gap-[3px] p-[7px_0] [border-block:1px_solid_var(--line)] [&_>_label]:flex [&_>_label]:min-h-8 [&_>_label]:cursor-pointer [&_>_label]:items-center [&_>_label]:justify-between [&_>_label]:gap-3 [&_>_label]:text-meta [&_input]:h-[15px] [&_input]:w-[15px] [&_input]:[accent-color:var(--primary)]">
                       {switches.map((item) => (
                         <label key={item.key}>
                           <span>{zh ? item.zh : item.en}</span>
@@ -415,11 +418,11 @@ export function DebugTools() {
                       ))}
                     </div>
                   </fieldset>
-                  <fieldset className={styles.group}>
+                  <fieldset className="m-[16px_0_0] min-w-0 rounded-[8px] p-[8px_10px] [background:var(--subtle-surface)] [border:1px_solid_var(--line)] [&_>_legend]:p-[0_5px] [&_>_legend]:text-meta [&_>_legend]:font-bold [&_>_p]:m-[5px_0_8px]">
                     <legend>
                       {text(locale, "Statistics & diagnostics", "统计与诊断")}
                     </legend>
-                    <div className={styles.buttons}>
+                    <div className="m-[10px_0] flex flex-wrap gap-1.5 [&_>_button]:inline-flex [&_>_button]:min-h-7.5 [&_>_button]:cursor-pointer [&_>_button]:items-center [&_>_button]:gap-[5px] [&_>_button]:rounded-[6px] [&_>_button]:p-[5px_7px] [&_>_button]:text-meta [&_>_button]:[border:1px_solid_var(--line)] [&_>_button:disabled]:cursor-default [&_>_button:disabled]:opacity-[0.5] [&_>_button:hover]:bg-accent">
                       <button
                         type="button"
                         onClick={() => {
@@ -440,7 +443,7 @@ export function DebugTools() {
                       </button>
                     </div>
                   </fieldset>
-                  <fieldset className={styles.group}>
+                  <fieldset className="m-[16px_0_0] min-w-0 rounded-[8px] p-[8px_10px] [background:var(--subtle-surface)] [border:1px_solid_var(--line)] [&_>_legend]:p-[0_5px] [&_>_legend]:text-meta [&_>_legend]:font-bold [&_>_p]:m-[5px_0_8px]">
                     <legend>
                       {text(locale, "Syllabus & scrolling", "教学大纲与滚动")}
                     </legend>
@@ -451,7 +454,7 @@ export function DebugTools() {
                         `${savedSyllabi.length} 份收藏 · ${savedSyllabi.filter(syllabusHasUpdate).length} 份未读更新`,
                       )}
                     </p>
-                    <div className={styles.buttons}>
+                    <div className="m-[10px_0] flex flex-wrap gap-1.5 [&_>_button]:inline-flex [&_>_button]:min-h-7.5 [&_>_button]:cursor-pointer [&_>_button]:items-center [&_>_button]:gap-[5px] [&_>_button]:rounded-[6px] [&_>_button]:p-[5px_7px] [&_>_button]:text-meta [&_>_button]:[border:1px_solid_var(--line)] [&_>_button:disabled]:cursor-default [&_>_button:disabled]:opacity-[0.5] [&_>_button:hover]:bg-accent">
                       <button
                         type="button"
                         disabled={checkingSyllabi}
@@ -526,10 +529,13 @@ export function DebugTools() {
                     </div>
                   </fieldset>
                   {serviceGroups.map((group) => (
-                    <fieldset className={styles.group} key={group.title}>
+                    <fieldset
+                      className="m-[16px_0_0] min-w-0 rounded-[8px] p-[8px_10px] [background:var(--subtle-surface)] [border:1px_solid_var(--line)] [&_>_legend]:p-[0_5px] [&_>_legend]:text-meta [&_>_legend]:font-bold [&_>_p]:m-[5px_0_8px]"
+                      key={group.title}
+                    >
                       <legend>{group.title}</legend>
                       <p>{group.note}</p>
-                      <div className={styles.switches}>
+                      <div className="grid gap-[3px] p-[7px_0] [border-block:1px_solid_var(--line)] [&_>_label]:flex [&_>_label]:min-h-8 [&_>_label]:cursor-pointer [&_>_label]:items-center [&_>_label]:justify-between [&_>_label]:gap-3 [&_>_label]:text-meta [&_input]:h-[15px] [&_input]:w-[15px] [&_input]:[accent-color:var(--primary)]">
                         {group.items.map((item) => (
                           <label key={item.key}>
                             <span>{item.label}</span>
@@ -548,7 +554,7 @@ export function DebugTools() {
                       </div>
                     </fieldset>
                   ))}
-                  <fieldset className={styles.group}>
+                  <fieldset className="m-[16px_0_0] min-w-0 rounded-[8px] p-[8px_10px] [background:var(--subtle-surface)] [border:1px_solid_var(--line)] [&_>_legend]:p-[0_5px] [&_>_legend]:text-meta [&_>_legend]:font-bold [&_>_p]:m-[5px_0_8px]">
                     <legend>
                       {text(locale, "Website updates", "网站更新测试")}
                     </legend>
@@ -559,7 +565,7 @@ export function DebugTools() {
                         "预览常驻提示，不修改真实版本。提示中的刷新按钮仍会重载页面。",
                       )}
                     </p>
-                    <div className={styles.buttons}>
+                    <div className="m-[10px_0] flex flex-wrap gap-1.5 [&_>_button]:inline-flex [&_>_button]:min-h-7.5 [&_>_button]:cursor-pointer [&_>_button]:items-center [&_>_button]:gap-[5px] [&_>_button]:rounded-[6px] [&_>_button]:p-[5px_7px] [&_>_button]:text-meta [&_>_button]:[border:1px_solid_var(--line)] [&_>_button:disabled]:cursor-default [&_>_button:disabled]:opacity-[0.5] [&_>_button:hover]:bg-accent">
                       <button
                         type="button"
                         onClick={() => updateNoticeStore.preview()}
@@ -605,16 +611,20 @@ export function DebugTools() {
                             );
                         }}
                       >
-                        <RefreshCw size={12} aria-hidden="true" />
+                        <Iconify
+                          iconify="lucide:refresh-cw"
+                          size={12}
+                          aria-hidden="true"
+                        />
                         {text(locale, "Check for updates", "立即检查更新")}
                       </button>
                     </div>
                   </fieldset>
-                  <fieldset className={styles.group}>
+                  <fieldset className="m-[16px_0_0] min-w-0 rounded-[8px] p-[8px_10px] [background:var(--subtle-surface)] [border:1px_solid_var(--line)] [&_>_legend]:p-[0_5px] [&_>_legend]:text-meta [&_>_legend]:font-bold [&_>_p]:m-[5px_0_8px]">
                     <legend>
                       {text(locale, "Storage & diagnostics", "存储与诊断")}
                     </legend>
-                    <label className={styles.delay}>
+                    <label className="m-[10px_0] flex items-center justify-between gap-2.5 text-meta [&_[data-choice-select]]:rounded-[5px] [&_[data-choice-select]]:bg-card [&_[data-choice-select]]:p-1 [&_[data-choice-select]]:[border:1px_solid_var(--line)]">
                       {text(locale, "Request delay", "请求延迟")}
                       <ChoiceSelect
                         value={state.flags.latency}
@@ -627,7 +637,7 @@ export function DebugTools() {
                         <option value={2000}>2000 ms</option>
                       </ChoiceSelect>
                     </label>
-                    <div className={styles.buttons}>
+                    <div className="m-[10px_0] flex flex-wrap gap-1.5 [&_>_button]:inline-flex [&_>_button]:min-h-7.5 [&_>_button]:cursor-pointer [&_>_button]:items-center [&_>_button]:gap-[5px] [&_>_button]:rounded-[6px] [&_>_button]:p-[5px_7px] [&_>_button]:text-meta [&_>_button]:[border:1px_solid_var(--line)] [&_>_button:disabled]:cursor-default [&_>_button:disabled]:opacity-[0.5] [&_>_button:hover]:bg-accent">
                       <button
                         onClick={() => {
                           clearDebugResponses();
@@ -652,7 +662,7 @@ export function DebugTools() {
                         {text(locale, "切换中文", "Switch to English")}
                       </button>
                       <button onClick={() => location.reload()}>
-                        <RefreshCw size={12} />
+                        <Iconify iconify="lucide:refresh-cw" size={12} />
                         {text(locale, "Refresh data", "刷新页面与内存数据")}
                       </button>
                       <button onClick={() => router.push("/calendar")}>
@@ -719,7 +729,7 @@ export function DebugTools() {
                           )
                         }
                       >
-                        <Download size={12} />
+                        <Iconify iconify="lucide:download" size={12} />
                         {text(locale, "Export saved data", "导出真实本地备份")}
                       </button>
                       <button
@@ -763,7 +773,7 @@ export function DebugTools() {
                       {text(locale, "Recent requests", "近期请求")} ·{" "}
                       {state.requests.length}
                     </summary>
-                    <ul className={styles.requests}>
+                    <ul className="m-[8px_0_0] grid gap-[5px] p-0 [list-style:none] [&_>_li]:flex [&_>_li]:min-w-0 [&_>_li]:justify-between [&_>_li]:gap-1.5 [&_>_li]:text-meta [&_code]:min-w-0 [&_code]:overflow-hidden [&_code]:text-ellipsis [&_code]:whitespace-nowrap [&_small]:[flex:0_0_auto] [&_small]:text-meta">
                       {state.requests.slice(-8).map((entry, index) => (
                         <li key={index}>
                           <code>
@@ -781,7 +791,10 @@ export function DebugTools() {
         </aside>
       ) : null}
       {state.toast ? (
-        <div className={styles.toast} role="status">
+        <div
+          className="pointer-events-none fixed bottom-[max(20px,_env(safe-area-inset-bottom))] left-[50%] z-[190] max-w-[calc(100vw_-_24px)] [transform:translateX(-50%)] rounded-[999px] p-[9px_16px] text-meta text-white [box-shadow:0_6px_24px_rgb(0_0_0_/_16%)] [background:#302b32]"
+          role="status"
+        >
           {state.toast}
         </div>
       ) : null}

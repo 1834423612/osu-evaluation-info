@@ -45,6 +45,7 @@ import { TRANSLATION_SUCCESS_EVENT } from "@/lib/translation/onboarding";
 import { translationGuide } from "./translation-guide-store";
 import { TranslationSettingsGuide } from "./translation-guide";
 import { browserModel } from "./browser-model-store";
+import { cn } from "@/lib/utils";
 type DisplayMode = "bilingual" | "replace";
 type TranslationStatus =
   "idle" | "queued" | "loading" | "downloading" | "error";
@@ -638,12 +639,12 @@ export function TranslateText({
     status === "loading" || status === "downloading" || status === "queued";
   return (
     <Container
-      className={[
+      className={cn(
         className,
-        "min-w-0 [&[data-compact='true']]:max-w-full [&[data-compact='true']]:items-center [&[data-compact='true']]:gap-[2px_4px] [&[data-compact='true']]:[font-size:inherit] [&[data-compact='true']_.ui-components-translation-translate-text-actionButton]:min-h-5.5 [&[data-compact='true']_.ui-components-translation-translate-text-actionButton]:w-5.5 [&[data-compact='true']_.ui-components-translation-translate-text-actionButton]:min-w-5.5 [&[data-compact='true']_.ui-components-translation-translate-text-actionButton]:p-0.5 [&[data-compact='true']_.ui-components-translation-translate-text-actionButton_>_span]:absolute [&[data-compact='true']_.ui-components-translation-translate-text-actionButton_>_span]:h-[1px] [&[data-compact='true']_.ui-components-translation-translate-text-actionButton_>_span]:w-[1px] [&[data-compact='true']_.ui-components-translation-translate-text-actionButton_>_span]:overflow-hidden [&[data-compact='true']_.ui-components-translation-translate-text-actionButton_>_span]:[clip-path:inset(50%)] [&[data-compact='true']_.ui-components-translation-translate-text-actions]:mt-0 [&[data-compact='true']_.ui-components-translation-translate-text-actions]:inline-flex [&[data-compact='true']_.ui-components-translation-translate-text-actions]:w-auto [&[data-compact='true']_.ui-components-translation-translate-text-actions]:gap-0 [&[data-compact='true']_.ui-components-translation-translate-text-original]:inline [&[data-compact='true']_.ui-components-translation-translate-text-original]:max-w-full [&[data-compact='true']_.ui-components-translation-translate-text-original]:min-w-0 [&[data-compact='true']_.ui-components-translation-translate-text-original]:[font-size:inherit] [&[data-compact='true']_.ui-components-translation-translate-text-original]:wrap-anywhere [&[data-compact='true']_.ui-components-translation-translate-text-replaced]:inline [&[data-compact='true']_.ui-components-translation-translate-text-replaced]:max-w-full [&[data-compact='true']_.ui-components-translation-translate-text-replaced]:min-w-0 [&[data-compact='true']_.ui-components-translation-translate-text-replaced]:[font-size:inherit] [&[data-compact='true']_.ui-components-translation-translate-text-replaced]:wrap-anywhere [&[data-compact='true']_.ui-components-translation-translate-text-settingsButton]:min-h-5.5 [&[data-compact='true']_.ui-components-translation-translate-text-settingsButton]:w-5.5 [&[data-compact='true']_.ui-components-translation-translate-text-settingsButton]:min-w-5.5 [&[data-compact='true']_.ui-components-translation-translate-text-settingsButton]:p-0.5 [&[data-compact='true']_.ui-components-translation-translate-text-sourceBadge]:hidden [&[data-compact='true']_.ui-components-translation-translate-text-translated]:mt-[3px] [&[data-compact='true']_.ui-components-translation-translate-text-translated]:[flex-basis:100%] [&[data-compact='true']_.ui-components-translation-translate-text-translated]:pl-[5px] [&[data-compact='true']_.ui-components-translation-translate-text-translated]:[font-size:inherit] [&[data-preview='true']_.ui-components-translation-translate-text-original]:[display:-webkit-box] [&[data-preview='true']_.ui-components-translation-translate-text-original]:overflow-hidden [&[data-preview='true']_.ui-components-translation-translate-text-original]:[-webkit-box-orient:vertical] [&[data-preview='true']_.ui-components-translation-translate-text-original]:[-webkit-line-clamp:2] [@media_(pointer:_coarse)]:[&[data-compact='true']_.ui-components-translation-translate-text-actionButton]:min-h-7 [@media_(pointer:_coarse)]:[&[data-compact='true']_.ui-components-translation-translate-text-actionButton]:min-w-7 [@media_(pointer:_coarse)]:[&[data-compact='true']_.ui-components-translation-translate-text-settingsButton]:min-h-7 [@media_(pointer:_coarse)]:[&[data-compact='true']_.ui-components-translation-translate-text-settingsButton]:min-w-7",
-      ]
-        .filter(Boolean)
-        .join(" ")}
+        "min-w-0",
+        compact &&
+          "max-w-full items-center gap-x-1 gap-y-0.5 [font-size:inherit]",
+      )}
       data-translation-content
       data-translation-id={contentId}
       ref={contentRef}
@@ -657,13 +658,15 @@ export function TranslateText({
       }}
     >
       {mode === "bilingual" || !showingTranslation ? (
-        <span className="ui-components-translation-translate-text-original block min-w-0 wrap-anywhere whitespace-pre-wrap">
+        <span
+          className={`min-w-0 wrap-anywhere whitespace-pre-wrap ${compact ? "max-w-full [font-size:inherit]" : ""} ${preview ? "line-clamp-2" : compact ? "inline" : "block"}`}
+        >
           {text}
         </span>
       ) : null}
       {showingTranslation && mode === "bilingual" ? (
         <span
-          className="ui-components-translation-translate-text-translated mt-[7px] block min-w-0 pl-[9px] wrap-anywhere whitespace-pre-wrap text-secondary-foreground [border-left:2px_solid_var(--accent-border)]"
+          className={`block min-w-0 border-l-2 border-[var(--accent-border)] wrap-anywhere whitespace-pre-wrap text-secondary-foreground ${compact ? "mt-0.75 basis-full pl-1.25 [font-size:inherit]" : "mt-1.75 pl-2.25"}`}
           lang={pair.targetLanguage}
         >
           {translation}
@@ -671,19 +674,19 @@ export function TranslateText({
       ) : null}
       {showingTranslation && mode === "replace" ? (
         <span
-          className="ui-components-translation-translate-text-replaced block min-w-0 wrap-anywhere whitespace-pre-wrap"
+          className={`min-w-0 wrap-anywhere whitespace-pre-wrap ${compact ? "inline max-w-full [font-size:inherit]" : "block"}`}
           lang={pair.targetLanguage}
         >
           {translation}
         </span>
       ) : null}
       <span
-        className="ui-components-translation-translate-text-actions relative mt-1 flex max-w-full min-w-0 items-center gap-1 [vertical-align:middle]"
+        className={`relative max-w-full min-w-0 items-center align-middle ${compact ? "mt-0 inline-flex w-auto gap-0" : "mt-1 flex gap-1"}`}
         onClick={(event) => event.stopPropagation()}
       >
         <button
           type="button"
-          className="ui-components-translation-translate-text-actionButton inline-flex min-h-[25px] min-w-[27px] [flex:0_0_auto] cursor-pointer items-center justify-center gap-1 rounded-[5px] bg-transparent p-[3px_5px] text-meta leading-[1.3] text-muted-foreground [border:1px_solid_transparent] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px] [&:hover]:[border-color:var(--accent-border)] [&:hover]:bg-accent [&:hover]:text-accent-foreground [@media_(pointer:_coarse)]:min-h-9 [@media_(pointer:_coarse)]:min-w-9"
+          className={`inline-flex shrink-0 cursor-pointer items-center justify-center gap-1 rounded-[5px] border border-transparent bg-transparent text-meta leading-[1.3] text-muted-foreground hover:border-[var(--accent-border)] hover:bg-accent hover:text-accent-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${compact ? "min-h-5.5 w-5.5 min-w-5.5 p-0.5 [@media_(pointer:_coarse)]:min-h-7 [@media_(pointer:_coarse)]:min-w-7" : "min-h-6.25 min-w-6.75 px-1.25 py-0.75 [@media_(pointer:_coarse)]:min-h-9 [@media_(pointer:_coarse)]:min-w-9"}`}
           data-analytics-action="translation_toggle"
           data-translation-action={
             text.trim() && text.length <= MAX_TRANSLATION_LENGTH
@@ -710,9 +713,15 @@ export function TranslateText({
               aria-hidden="true"
             />
           ) : (
-            <Languages size={13} aria-hidden="true" />
+            <Languages className="shrink-0" size={13} aria-hidden="true" />
           )}
-          <span>
+          <span
+            className={
+              compact
+                ? "absolute size-px overflow-hidden [clip-path:inset(50%)]"
+                : undefined
+            }
+          >
             {busy
               ? status === "downloading"
                 ? labels.downloading
@@ -739,7 +748,7 @@ export function TranslateText({
           <DropdownMenu.Trigger asChild>
             <button
               type="button"
-              className="ui-components-translation-translate-text-settingsButton inline-flex min-h-[25px] w-[27px] min-w-[27px] [flex:0_0_auto] cursor-pointer items-center justify-center gap-1 rounded-[5px] bg-transparent p-0 text-muted-foreground [border:1px_solid_transparent] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px] [&:hover]:[border-color:var(--accent-border)] [&:hover]:bg-accent [&:hover]:text-accent-foreground [&[aria-expanded='true']]:[border-color:var(--accent-border)] [&[aria-expanded='true']]:bg-accent [&[aria-expanded='true']]:text-accent-foreground [&[data-auto='true']]:bg-accent [&[data-auto='true']]:text-primary [@media_(pointer:_coarse)]:min-h-9 [@media_(pointer:_coarse)]:min-w-9"
+              className={`inline-flex shrink-0 cursor-pointer items-center justify-center gap-1 rounded-[5px] border border-transparent bg-transparent text-muted-foreground hover:border-[var(--accent-border)] hover:bg-accent hover:text-accent-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-expanded:border-[var(--accent-border)] aria-expanded:bg-accent aria-expanded:text-accent-foreground data-[auto=true]:bg-accent data-[auto=true]:text-primary ${compact ? "min-h-5.5 w-5.5 min-w-5.5 p-0.5 [@media_(pointer:_coarse)]:min-h-7 [@media_(pointer:_coarse)]:min-w-7" : "min-h-6.25 w-6.75 min-w-6.75 p-0 [@media_(pointer:_coarse)]:min-h-9 [@media_(pointer:_coarse)]:min-w-9"}`}
               data-analytics-action="translation_settings_open"
               data-translation-settings
               ref={settingsRef}
@@ -752,7 +761,7 @@ export function TranslateText({
           </DropdownMenu.Trigger>
           <DropdownMenu.Portal container={portalContainer}>
             <DropdownMenu.Content
-              className="grid max-h-[var(--radix-dropdown-menu-content-available-height)] w-[max-content] max-w-[min(270px,_calc(100vw_-_20px))] min-w-[min(238px,_calc(100vw_-_20px))] gap-[3px] overflow-y-auto rounded-[6px] bg-white p-[5px] [box-shadow:0_8px_24px_color-mix(in_srgb,_var(--ink)_14%,_transparent)] [border:1px_solid_var(--line)] [&:has([data-translation-settings-guide])_.ui-components-translation-translate-text-guideHint]:block [&[data-state='open']]:[transform-origin:var(--radix-dropdown-menu-content-transform-origin)] [&[data-state='open']]:[animation:ui-components-translation-translate-text-menu-in_180ms_ease-out] [@media_(prefers-reduced-motion:_reduce)]:[&[data-state='open']]:[animation:none]"
+              className="group/translation-menu grid max-h-[var(--radix-dropdown-menu-content-available-height)] w-max max-w-[min(270px,_calc(100vw_-_20px))] min-w-[min(238px,_calc(100vw_-_20px))] gap-0.75 overflow-y-auto rounded-md border border-border bg-white p-1.25 shadow-[0_8px_24px_color-mix(in_srgb,_var(--ink)_14%,_transparent)] data-[state=open]:origin-[var(--radix-dropdown-menu-content-transform-origin)] data-[state=open]:[animation:ui-components-translation-translate-text-menu-in_180ms_ease-out] motion-reduce:data-[state=open]:animate-none"
               aria-label={labels.settings}
               data-translation-popover
               align="start"
@@ -776,10 +785,12 @@ export function TranslateText({
               >
                 <span>{labels.auto}</span>
                 <span
-                  className="flex h-[17px] w-[29px] [flex:0_0_auto] items-center rounded-[999px] bg-secondary p-0.5 [border:1px_solid_var(--line)] [&_>_span]:h-[11px] [&_>_span]:w-[11px] [&_>_span]:rounded-full [&_>_span]:bg-white [&_>_span]:[box-shadow:0_1px_3px_color-mix(in_srgb,_var(--ink)_20%,_transparent)] [&_>_span]:[transition:transform_160ms_ease] [&[data-checked='true']]:border-primary [&[data-checked='true']]:bg-primary [&[data-checked='true']_>_span]:[transform:translateX(11px)] [@media_(prefers-reduced-motion:_reduce)]:[&_>_span]:[transition:none]"
+                  className="flex h-[17px] w-[29px] [flex:0_0_auto] items-center rounded-[999px] bg-secondary p-0.5 [border:1px_solid_var(--line)] [&[data-checked='true']]:border-primary [&[data-checked='true']]:bg-primary"
                   data-checked={automatic}
                 >
-                  <span />
+                  <span
+                    className={`size-2.75 rounded-full bg-white shadow-[0_1px_3px_color-mix(in_srgb,_var(--ink)_20%,_transparent)] transition-transform duration-160 ease-[ease] motion-reduce:transition-none ${automatic ? "translate-x-2.75" : ""}`}
+                  />
                 </span>
               </DropdownMenu.CheckboxItem>
               <span className="filter-match-count p-[0_7px_4px] text-meta text-muted-foreground">
@@ -798,10 +809,12 @@ export function TranslateText({
               >
                 <span>{labels.autoCloud}</span>
                 <span
-                  className="flex h-[17px] w-[29px] [flex:0_0_auto] items-center rounded-[999px] bg-secondary p-0.5 [border:1px_solid_var(--line)] [&_>_span]:h-[11px] [&_>_span]:w-[11px] [&_>_span]:rounded-full [&_>_span]:bg-white [&_>_span]:[box-shadow:0_1px_3px_color-mix(in_srgb,_var(--ink)_20%,_transparent)] [&_>_span]:[transition:transform_160ms_ease] [&[data-checked='true']]:border-primary [&[data-checked='true']]:bg-primary [&[data-checked='true']_>_span]:[transform:translateX(11px)] [@media_(prefers-reduced-motion:_reduce)]:[&_>_span]:[transition:none]"
+                  className="flex h-[17px] w-[29px] [flex:0_0_auto] items-center rounded-[999px] bg-secondary p-0.5 [border:1px_solid_var(--line)] [&[data-checked='true']]:border-primary [&[data-checked='true']]:bg-primary"
                   data-checked={automaticCloud}
                 >
-                  <span />
+                  <span
+                    className={`size-2.75 rounded-full bg-white shadow-[0_1px_3px_color-mix(in_srgb,_var(--ink)_20%,_transparent)] transition-transform duration-160 ease-[ease] motion-reduce:transition-none ${automaticCloud ? "translate-x-2.75" : ""}`}
+                  />
                 </span>
               </DropdownMenu.CheckboxItem>
               <span className="filter-match-count p-[0_7px_4px] text-meta text-muted-foreground">
@@ -815,21 +828,25 @@ export function TranslateText({
                   if (open) void browserModel.check(pair, true);
                 }}
               >
-                <DropdownMenu.SubTrigger className="flex min-h-[33px] cursor-pointer items-center gap-2 gap-[7px] rounded-[4px] bg-transparent p-[5px_7px] text-left text-meta whitespace-normal text-secondary-foreground [border:0] [&_svg]:[flex:0_0_auto] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px] [&:hover]:bg-accent [&:hover]:text-accent-foreground [&[data-highlighted]]:bg-accent [&[data-highlighted]]:text-accent-foreground [&[data-highlighted]]:[outline:none] [&[data-state='checked']]:bg-accent [&[data-state='checked']]:text-accent-foreground [&[data-state='checked']]:[outline:none] [&[data-state='open']]:bg-accent [&[data-state='open']]:text-accent-foreground [&[data-state='open']]:[outline:none] [@media_(pointer:_coarse)]:min-h-10.5">
-                  <WandSparkles size={13} aria-hidden="true" />
+                <DropdownMenu.SubTrigger className="flex min-h-[33px] cursor-pointer items-center gap-2 gap-[7px] rounded-[4px] bg-transparent p-[5px_7px] text-left text-meta whitespace-normal text-secondary-foreground [border:0] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px] [&:hover]:bg-accent [&:hover]:text-accent-foreground [&[data-highlighted]]:bg-accent [&[data-highlighted]]:text-accent-foreground [&[data-highlighted]]:[outline:none] [&[data-state='checked']]:bg-accent [&[data-state='checked']]:text-accent-foreground [&[data-state='checked']]:[outline:none] [&[data-state='open']]:bg-accent [&[data-state='open']]:text-accent-foreground [&[data-state='open']]:[outline:none] [@media_(pointer:_coarse)]:min-h-10.5">
+                  <WandSparkles
+                    className="shrink-0"
+                    size={13}
+                    aria-hidden="true"
+                  />
                   <span>{labels.model}</span>
                   <span className="filter-match-count ml-auto min-w-0 overflow-hidden text-meta text-ellipsis whitespace-nowrap text-muted-foreground">
                     {selectedModelLabel}
                   </span>
                   <ChevronRight
                     size={12}
-                    className="text-muted-foreground"
+                    className="shrink-0 text-muted-foreground"
                     aria-hidden="true"
                   />
                 </DropdownMenu.SubTrigger>
                 <DropdownMenu.Portal container={portalContainer}>
                   <DropdownMenu.SubContent
-                    className="grid max-h-[var(--radix-dropdown-menu-content-available-height)] w-54.5 w-[max-content] max-w-[min(270px,_calc(100vw_-_20px))] min-w-0 min-w-[min(238px,_calc(100vw_-_20px))] gap-[3px] overflow-y-auto rounded-[6px] bg-white p-[5px] [box-shadow:0_8px_24px_color-mix(in_srgb,_var(--ink)_14%,_transparent)] [border:1px_solid_var(--line)] [&:has([data-translation-settings-guide])_.ui-components-translation-translate-text-guideHint]:block [&[data-state='open']]:[transform-origin:var(--radix-dropdown-menu-content-transform-origin)] [&[data-state='open']]:[animation:ui-components-translation-translate-text-menu-in_180ms_ease-out] [@media_(prefers-reduced-motion:_reduce)]:[&[data-state='open']]:[animation:none]"
+                    className="grid max-h-[var(--radix-dropdown-menu-content-available-height)] w-max max-w-[min(270px,_calc(100vw_-_20px))] min-w-[min(238px,_calc(100vw_-_20px))] gap-0.75 overflow-y-auto rounded-md border border-border bg-white p-1.25 shadow-[0_8px_24px_color-mix(in_srgb,_var(--ink)_14%,_transparent)] data-[state=open]:origin-[var(--radix-dropdown-menu-content-transform-origin)] data-[state=open]:[animation:ui-components-translation-translate-text-menu-in_180ms_ease-out] motion-reduce:data-[state=open]:animate-none"
                     aria-label={labels.model}
                     data-translation-popover
                     data-translation-model-menu
@@ -850,7 +867,7 @@ export function TranslateText({
                             key={value}
                             value={value}
                             textValue={label}
-                            className="flex min-h-11.5 cursor-pointer items-center gap-[9px] rounded-[4px] p-[7px_8px] text-meta text-secondary-foreground [outline:none] [&:hover]:bg-accent [&:hover]:text-accent-foreground [&[data-disabled]]:pointer-events-none [&[data-disabled]]:cursor-not-allowed [&[data-disabled]]:text-muted-foreground [&[data-disabled]_.ui-components-translation-translate-text-modelIcon]:text-muted-foreground [&[data-highlighted]]:bg-accent [&[data-highlighted]]:text-accent-foreground [&[data-highlighted]]:[outline:none] [&[data-state='checked']]:bg-accent [&[data-state='checked']]:text-accent-foreground [&[data-state='checked']]:[outline:none]"
+                            className="flex min-h-11.5 cursor-pointer items-center gap-[9px] rounded-[4px] p-[7px_8px] text-meta text-secondary-foreground [outline:none] [&:hover]:bg-accent [&:hover]:text-accent-foreground [&[data-disabled]]:pointer-events-none [&[data-disabled]]:cursor-not-allowed [&[data-disabled]]:text-muted-foreground [&[data-highlighted]]:bg-accent [&[data-highlighted]]:text-accent-foreground [&[data-highlighted]]:[outline:none] [&[data-state='checked']]:bg-accent [&[data-state='checked']]:text-accent-foreground [&[data-state='checked']]:[outline:none]"
                             data-translation-model={value}
                             disabled={value === "chrome" && localDisabled}
                             onSelect={(event) => {
@@ -860,7 +877,7 @@ export function TranslateText({
                           >
                             <Icon
                               size={15}
-                              className="ui-components-translation-translate-text-modelIcon [flex:0_0_auto] text-primary [&[data-model='chrome']]:[color:#6650a5] [&[data-model='google']]:[color:#285ea8] [&[data-model='ollama']]:[color:#166b50]"
+                              className={`shrink-0 ${value === "chrome" && localDisabled ? "text-muted-foreground" : value === "chrome" ? "text-[#6650a5]" : value === "google" ? "text-[#285ea8]" : value === "ollama" ? "text-[#166b50]" : "text-primary"}`}
                               data-model={value}
                               aria-hidden="true"
                             />
@@ -871,7 +888,11 @@ export function TranslateText({
                               </span>
                             </span>
                             <DropdownMenu.ItemIndicator className="ml-auto [flex:0_0_auto] text-primary">
-                              <Check size={13} aria-hidden="true" />
+                              <Check
+                                className="shrink-0"
+                                size={13}
+                                aria-hidden="true"
+                              />
                             </DropdownMenu.ItemIndicator>
                           </DropdownMenu.RadioItem>
                         ),
@@ -890,7 +911,7 @@ export function TranslateText({
               >
                 <DropdownMenu.RadioItem
                   value="bilingual"
-                  className="flex min-h-[33px] cursor-pointer items-center gap-2 rounded-[4px] bg-transparent p-[5px_7px] text-left text-meta whitespace-normal text-secondary-foreground [border:0] [&_svg]:[flex:0_0_auto] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px] [&:hover]:bg-accent [&:hover]:text-accent-foreground [&[data-highlighted]]:bg-accent [&[data-highlighted]]:text-accent-foreground [&[data-highlighted]]:[outline:none] [&[data-state='checked']]:bg-accent [&[data-state='checked']]:text-accent-foreground [&[data-state='checked']]:[outline:none] [@media_(pointer:_coarse)]:min-h-10.5"
+                  className="flex min-h-[33px] cursor-pointer items-center gap-2 rounded-[4px] bg-transparent p-[5px_7px] text-left text-meta whitespace-normal text-secondary-foreground [border:0] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px] [&:hover]:bg-accent [&:hover]:text-accent-foreground [&[data-highlighted]]:bg-accent [&[data-highlighted]]:text-accent-foreground [&[data-highlighted]]:[outline:none] [&[data-state='checked']]:bg-accent [&[data-state='checked']]:text-accent-foreground [&[data-state='checked']]:[outline:none] [@media_(pointer:_coarse)]:min-h-10.5"
                   data-analytics-action="translation_mode_bilingual"
                   onSelect={(event) => {
                     if (translationGuide.isSettingsGuided(contentId))
@@ -898,13 +919,17 @@ export function TranslateText({
                   }}
                 >
                   {mode === "bilingual" ? (
-                    <Check size={13} aria-hidden="true" />
+                    <Check className="shrink-0" size={13} aria-hidden="true" />
                   ) : (
-                    <WholeWord size={13} aria-hidden="true" />
+                    <WholeWord
+                      className="shrink-0"
+                      size={13}
+                      aria-hidden="true"
+                    />
                   )}
                   <span className="grid gap-[3px]">
                     <span>{labels.bilingual}</span>
-                    <span className="ui-components-translation-translate-text-guideHint filter-match-count hidden text-meta leading-[1.5] text-muted-foreground">
+                    <span className="filter-match-count hidden text-meta leading-[1.5] text-muted-foreground group-has-[[data-translation-settings-guide]]/translation-menu:block">
                       {locale === "zh"
                         ? "原文和译文一起看，方便对照"
                         : "Keep both versions for comparison"}
@@ -913,7 +938,7 @@ export function TranslateText({
                 </DropdownMenu.RadioItem>
                 <DropdownMenu.RadioItem
                   value="replace"
-                  className="flex min-h-[33px] cursor-pointer items-center gap-2 rounded-[4px] bg-transparent p-[5px_7px] text-left text-meta whitespace-normal text-secondary-foreground [border:0] [&_svg]:[flex:0_0_auto] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px] [&:hover]:bg-accent [&:hover]:text-accent-foreground [&[data-highlighted]]:bg-accent [&[data-highlighted]]:text-accent-foreground [&[data-highlighted]]:[outline:none] [&[data-state='checked']]:bg-accent [&[data-state='checked']]:text-accent-foreground [&[data-state='checked']]:[outline:none] [@media_(pointer:_coarse)]:min-h-10.5"
+                  className="flex min-h-[33px] cursor-pointer items-center gap-2 rounded-[4px] bg-transparent p-[5px_7px] text-left text-meta whitespace-normal text-secondary-foreground [border:0] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px] [&:hover]:bg-accent [&:hover]:text-accent-foreground [&[data-highlighted]]:bg-accent [&[data-highlighted]]:text-accent-foreground [&[data-highlighted]]:[outline:none] [&[data-state='checked']]:bg-accent [&[data-state='checked']]:text-accent-foreground [&[data-state='checked']]:[outline:none] [@media_(pointer:_coarse)]:min-h-10.5"
                   data-analytics-action="translation_mode_replace"
                   onSelect={(event) => {
                     if (translationGuide.isSettingsGuided(contentId))
@@ -921,13 +946,17 @@ export function TranslateText({
                   }}
                 >
                   {mode === "replace" ? (
-                    <Check size={13} aria-hidden="true" />
+                    <Check className="shrink-0" size={13} aria-hidden="true" />
                   ) : (
-                    <Languages size={13} aria-hidden="true" />
+                    <Languages
+                      className="shrink-0"
+                      size={13}
+                      aria-hidden="true"
+                    />
                   )}
                   <span className="grid gap-[3px]">
                     <span>{labels.replace}</span>
-                    <span className="ui-components-translation-translate-text-guideHint filter-match-count hidden text-meta leading-[1.5] text-muted-foreground">
+                    <span className="filter-match-count hidden text-meta leading-[1.5] text-muted-foreground group-has-[[data-translation-settings-guide]]/translation-menu:block">
                       {locale === "zh"
                         ? "在原处显示译文，阅读更连贯"
                         : "Read the translation in place"}
@@ -944,12 +973,17 @@ export function TranslateText({
         </DropdownMenu.Root>
         {provider ? (
           <span
-            className="ui-components-translation-translate-text-sourceBadge inline-flex max-w-full min-w-0 [flex:0_1_auto] items-center gap-1 overflow-hidden rounded-[999px] p-[2px_6px] text-meta leading-[1.4] font-medium whitespace-nowrap [color:#285ea8] [background:#eff5fc] [border:1px_solid_#d4e2f6] [&_>_svg]:[flex:0_0_auto] [&[data-source='kjch']]:[border-color:#d0e8dd] [&[data-source='kjch']]:[color:#166b50] [&[data-source='kjch']]:[background:#eff8f4] [&[data-source='local']]:[border-color:#e3daf3] [&[data-source='local']]:[color:#6650a5] [&[data-source='local']]:[background:#f5f2fb]"
+            className={`max-w-full min-w-0 flex-[0_1_auto] items-center gap-1 overflow-hidden rounded-full border border-[#d4e2f6] bg-[#eff5fc] px-1.5 py-0.5 text-meta leading-[1.4] font-medium whitespace-nowrap text-[#285ea8] data-[source=kjch]:border-[#d0e8dd] data-[source=kjch]:bg-[#eff8f4] data-[source=kjch]:text-[#166b50] data-[source=local]:border-[#e3daf3] data-[source=local]:bg-[#f5f2fb] data-[source=local]:text-[#6650a5] ${compact ? "hidden" : "inline-flex"}`}
             data-translation-provider={provider}
             data-source={providerKind}
             title={`${labels.provider}: ${providerLabel}`}
           >
-            <ProviderIcon size={11} strokeWidth={1.8} aria-hidden="true" />
+            <ProviderIcon
+              className="shrink-0"
+              size={11}
+              strokeWidth={1.8}
+              aria-hidden="true"
+            />
             <span className="sr-only">{labels.provider}: </span>
             <span className="min-w-0 overflow-hidden text-ellipsis">
               {providerLabel}

@@ -225,7 +225,7 @@ export function RmpWordCloud({
   return (
     <div
       ref={root}
-      className="relative mt-[9px] min-w-0 [@media_(max-width:_640px)]:[--cloud-scale:0.8]"
+      className="relative mt-[9px] min-w-0 max-[640px]:[--cloud-scale:0.8]"
       data-rmp-cloud
       data-translated={translated ? "true" : undefined}
     >

@@ -1,7 +1,5 @@
 import type { SearchEvidence } from "@/lib/search/types";
 import { text, type Locale } from "@/lib/i18n";
-import styles from "./search-match.module.css";
-
 export function SearchMatch({
   evidence,
   locale,
@@ -18,8 +16,11 @@ export function SearchMatch({
     evidence.fields.includes("description") &&
     !evidence.fields.includes("title");
   return (
-    <div className={styles.match} data-search-match={evidence.mode}>
-      <span className={styles.label}>
+    <div
+      className="flex flex-wrap items-baseline gap-[5px_10px] p-[9px_24px] text-meta leading-[1.6] wrap-anywhere [color:#486452] [background:#f5f8f5] [border-bottom:1px_solid_#e5e8e5] max-[640px]:p-[9px_16px] [&_p]:m-0 [&_p]:w-full [&_p]:text-meta [&_p]:leading-[1.7] [&_p]:text-secondary-foreground"
+      data-search-match={evidence.mode}
+    >
+      <span className="shrink-0 font-semibold">
         {evidence.mode === "relaxed"
           ? text(locale, "Partial match", "部分关键词匹配")
           : evidence.mode === "fuzzy"

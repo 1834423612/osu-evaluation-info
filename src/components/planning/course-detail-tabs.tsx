@@ -14,7 +14,6 @@ import { EnrollmentWatchControl } from "@/components/catalog/enrollment-watch-co
 import { SeatWatchPanel } from "@/components/catalog/seat-watch-panel";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { EvaluationSourcePicker } from "@/components/evaluations/evaluation-source-picker";
-import styles from "./course-detail-tabs.module.css";
 const EvaluationPanel = dynamic(
   () => import("@/components/evaluations/evaluation-panel"),
 );
@@ -22,7 +21,6 @@ const RmpPanel = dynamic(() => import("@/components/rmp/rmp-panel"));
 const SyllabusPanel = dynamic(
   () => import("@/components/syllabus/syllabus-panel"),
 );
-
 export function CourseDetailTabs({
   course,
   locale,
@@ -43,24 +41,42 @@ export function CourseDetailTabs({
   const current = watch.course;
   const t = (en: string, zh: string) => text(locale, en, zh);
   return (
-    <section className={styles.root}>
+    <section className="mt-5 min-w-0 text-meta wrap-anywhere">
       <CourseIdentityFacts course={current} locale={locale} compact />
       <Tabs value={tab} onValueChange={setTab} swipeable>
         <TabsList
-          className={styles.tabs}
+          className="ui-components-planning-course-detail-tabs-tabs m-[12px_0] flex h-auto min-h-9.5 w-full gap-0.5"
           aria-label={t("Course information", "课程信息")}
         >
-          <TabsTrigger value="sections">{t("Sections", "班次")}</TabsTrigger>
-          <TabsTrigger value="ratings">
+          <TabsTrigger
+            className="min-w-0 [flex:1] p-[7px_4px] text-meta"
+            value="sections"
+          >
+            {t("Sections", "班次")}
+          </TabsTrigger>
+          <TabsTrigger
+            className="min-w-0 [flex:1] p-[7px_4px] text-meta"
+            value="ratings"
+          >
             {t("Evaluations", "教学评价")}
           </TabsTrigger>
-          <TabsTrigger value="syllabus">{t("Syllabus", "大纲")}</TabsTrigger>
+          <TabsTrigger
+            className="min-w-0 [flex:1] p-[7px_4px] text-meta"
+            value="syllabus"
+          >
+            {t("Syllabus", "大纲")}
+          </TabsTrigger>
         </TabsList>
-        <TabsContent value="sections">
+        <TabsContent value="sections" className="min-w-0 p-3.5">
           <CourseFees course={current} locale={locale} compact />
-          <div className={styles.attributes}>
+          <div className="m-[10px_0] flex flex-wrap gap-[5px]">
             {current.attributes.map((a) => (
-              <span key={a}>{a}</span>
+              <span
+                className="rounded-[5px] p-[4px_7px] text-meta [background:var(--subtle-surface)]"
+                key={a}
+              >
+                {a}
+              </span>
             ))}
           </div>
           <EnrollmentWatchControl
@@ -91,28 +107,30 @@ export function CourseDetailTabs({
             onRefresh={() => void watch.refresh()}
             refreshing={watch.loading}
             onRefreshSection={(number) => void watch.refreshSection(number)}
+            compact={true}
           />
         </TabsContent>
-        <TabsContent value="ratings">
+        <TabsContent value="ratings" className="min-w-0 p-3.5">
           <Tabs
             value={ratingSource}
             onValueChange={setRatingSource}
-            className="rating-source-tabs"
+            className="rating-source-tabs mt-[15px] min-w-0 gap-4.5"
           >
             <EvaluationSourcePicker course={current} locale={locale} />
-            <TabsContent value="official">
+            <TabsContent value="official" className="min-w-0 p-3.5">
               <EvaluationPanel
                 summary={current.evaluation}
                 locale={locale}
                 subject={current.subject}
+                className="px-0 py-2.5"
               />
             </TabsContent>
-            <TabsContent value="rmp">
+            <TabsContent value="rmp" className="min-w-0 p-3.5">
               <RmpPanel course={current} locale={locale} />
             </TabsContent>
           </Tabs>
         </TabsContent>
-        <TabsContent value="syllabus">
+        <TabsContent value="syllabus" className="min-w-0 p-3.5">
           <SyllabusPanel course={current} locale={locale} />
         </TabsContent>
       </Tabs>

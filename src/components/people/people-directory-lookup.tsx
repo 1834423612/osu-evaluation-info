@@ -1,23 +1,12 @@
 "use client";
 import { SceneMascot } from "@/components/brand/scene-mascot";
-
 import { debugFetch, debugServiceControlled } from "@/lib/debug/services";
-
 import { cacheBypassed } from "@/lib/debug/flags";
 import { browserStorage } from "@/lib/preferences/browser-storage";
-
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Popover } from "radix-ui";
-import {
-  AlertCircle,
-  BriefcaseBusiness,
-  Building2,
-  GraduationCap,
-  Info,
-  LoaderCircle,
-  ShieldCheck,
-  X,
-} from "lucide-react";
+import { Iconify } from "@/components/ui/icons";
+import { cn } from "@/lib/utils";
 import type {
   DirectoryCandidate,
   DirectoryLookupResult,
@@ -35,18 +24,21 @@ import {
 import { directoryRoleBadgeLabel } from "@/lib/people/role-labels";
 import { InstructorAvatar } from "./instructor-avatar";
 import type { Locale } from "@/lib/i18n";
-import styles from "./people-directory-lookup.module.css";
-
-type Props = DirectoryInstructor & { locale: Locale };
+type Props = DirectoryInstructor & {
+  locale: Locale;
+};
 type AvailableDirectoryResult = Extract<
   DirectoryLookupResult,
-  { status: "available" }
-> & { lookupSubject?: string };
+  {
+    status: "available";
+  }
+> & {
+  lookupSubject?: string;
+};
 type StoredDirectoryResult = {
   verifiedAt: string;
   result: AvailableDirectoryResult;
 };
-
 const STORAGE_KEY = "course-atlas:people-directory:v3";
 const LOCAL_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const INCOMPLETE_LOCAL_TTL_MS = 30 * 60 * 1000;
@@ -67,7 +59,6 @@ const attempts = new Map<string, number>();
 const requestQueue: Array<() => void> = [];
 let activeRequests = 0;
 let nextRequestTimer: ReturnType<typeof setTimeout> | null = null;
-
 function runNextRequest() {
   if (activeRequests >= 2 || !requestQueue.length || nextRequestTimer) return;
   const start = requestQueue.shift()!;
@@ -78,13 +69,11 @@ function runNextRequest() {
     runNextRequest();
   }, 350);
 }
-
 function completeResult(result: AvailableDirectoryResult) {
   return result.results.some(
     (person) => person.roles.length > 0 || person.appointments.length > 0,
   );
 }
-
 function resultIsFresh(result: AvailableDirectoryResult, subject?: string) {
   if (
     !completeResult(result) &&
@@ -96,16 +85,14 @@ function resultIsFresh(result: AvailableDirectoryResult, subject?: string) {
     ? LOCAL_TTL_MS
     : INCOMPLETE_LOCAL_TTL_MS;
   const age = Date.now() - Date.parse(result.verifiedAt ?? "");
-  return age >= -60_000 && age < maxAge;
+  return age >= -60000 && age < maxAge;
 }
-
 function subscribe(callback: () => void) {
   listeners.add(callback);
   return () => {
     listeners.delete(callback);
   };
 }
-
 function publish(identity: string, result: AvailableDirectoryResult) {
   cachedResults.delete(identity);
   cachedResults.set(identity, result);
@@ -113,7 +100,6 @@ function publish(identity: string, result: AvailableDirectoryResult) {
     cachedResults.delete(cachedResults.keys().next().value!);
   listeners.forEach((listener) => listener());
 }
-
 function useCachedResult(identity: string | null, subject?: string) {
   const result = useSyncExternalStore(
     subscribe,
@@ -132,7 +118,6 @@ function useCachedResult(identity: string | null, subject?: string) {
   }, [identity, subject]);
   return result;
 }
-
 const roleLabels: Record<Locale, Record<DirectoryRole, string>> = {
   en: {
     professor: "Professor",
@@ -153,7 +138,6 @@ const roleLabels: Record<Locale, Record<DirectoryRole, string>> = {
     employee: "OSU 雇员",
   },
 };
-
 function roleLabel(
   role: DirectoryRole,
   person: DirectoryCandidate,
@@ -168,7 +152,6 @@ function roleLabel(
   }
   return roleLabels[locale][role];
 }
-
 function isDirectoryCandidate(value: unknown): value is DirectoryCandidate {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
   const candidate = value as Partial<DirectoryCandidate>;
@@ -193,7 +176,6 @@ function isDirectoryCandidate(value: unknown): value is DirectoryCandidate {
     )
   );
 }
-
 function isAvailableResult(value: unknown): value is AvailableDirectoryResult {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
   const result = value as Partial<AvailableDirectoryResult>;
@@ -214,7 +196,6 @@ function isAvailableResult(value: unknown): value is AvailableDirectoryResult {
     result.results.every(isDirectoryCandidate)
   );
 }
-
 function queryKey(term: string, fallbackName?: string, subject?: string) {
   return JSON.stringify([
     term.trim().toLocaleLowerCase(),
@@ -222,7 +203,6 @@ function queryKey(term: string, fallbackName?: string, subject?: string) {
     subject?.toUpperCase() ?? "",
   ]);
 }
-
 function readLocal(
   identity: string,
   subject?: string,
@@ -239,7 +219,7 @@ function readLocal(
       !record ||
       !isAvailableResult(record.result) ||
       !resultIsFresh(record.result, subject) ||
-      Date.parse(record.verifiedAt) > Date.now() + 60_000 ||
+      Date.parse(record.verifiedAt) > Date.now() + 60000 ||
       record.verifiedAt !== record.result.verifiedAt ||
       record.result.stale
     )
@@ -249,7 +229,6 @@ function readLocal(
     return null;
   }
 }
-
 function writeLocal(
   identity: string,
   result: AvailableDirectoryResult,
@@ -284,7 +263,6 @@ function writeLocal(
     // Private browsing and storage quotas should not prevent verification.
   }
 }
-
 function lookup(
   term: string,
   fallbackName: string | undefined,
@@ -304,7 +282,7 @@ function lookup(
           ...(fallbackName ? { fallbackName } : {}),
           ...(subject ? { subject } : {}),
         }),
-        signal: AbortSignal.timeout(30_000),
+        signal: AbortSignal.timeout(30000),
       })
         .then(async (response): Promise<DirectoryLookupResult> => {
           if (!response.ok)
@@ -331,7 +309,6 @@ function lookup(
   inFlight.set(key, request);
   return request;
 }
-
 function verifiedIdentity(props: DirectoryInstructor) {
   return (
     props.email
@@ -340,7 +317,6 @@ function verifiedIdentity(props: DirectoryInstructor) {
       .toLocaleLowerCase() ?? null
   );
 }
-
 function detailRows(
   person: DirectoryCandidate,
   roles: DirectoryRole[],
@@ -384,7 +360,6 @@ function detailRows(
     });
   return rows;
 }
-
 /** Share the same verified identities and bounded queue with syllabus filters. */
 export async function readInstructorDirectory(props: DirectoryInstructor) {
   const identity = verifiedIdentity(props);
@@ -411,12 +386,20 @@ export async function readInstructorDirectory(props: DirectoryInstructor) {
     writeLocal(identity, next, props.subject);
   return person;
 }
-
 export function InstructorDirectoryIdentity({
   size = 30,
   showUnknownLabel = false,
+  className,
+  contentClassName,
+  triggerClassName,
   ...props
-}: Props & { size?: number; showUnknownLabel?: boolean }) {
+}: Props & {
+  size?: number;
+  showUnknownLabel?: boolean;
+  className?: string;
+  contentClassName?: string;
+  triggerClassName?: string;
+}) {
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<DirectoryLookupResult | null>(null);
@@ -438,7 +421,6 @@ export function InstructorDirectoryIdentity({
     effectiveResult?.status === "available"
       ? selectDirectoryCandidate(effectiveResult.results, props)
       : null;
-
   async function verify() {
     if (
       (effectiveResult?.status === "available" &&
@@ -472,7 +454,6 @@ export function InstructorDirectoryIdentity({
       setLoading(false);
     }
   }
-
   useEffect(() => {
     const element = triggerRef.current;
     if (!element || !term || (cached && resultIsFresh(cached, subject))) return;
@@ -480,7 +461,7 @@ export function InstructorDirectoryIdentity({
     const key = queryKey(term, fallbackName, subject);
     let timer: ReturnType<typeof setTimeout> | null = null;
     const request = () => {
-      if (!alive || Date.now() - (attempts.get(key) ?? 0) < 30_000) return;
+      if (!alive || Date.now() - (attempts.get(key) ?? 0) < 30000) return;
       attempts.set(key, Date.now());
       while (attempts.size > MAX_LOCAL_RECORDS)
         attempts.delete(attempts.keys().next().value!);
@@ -524,7 +505,6 @@ export function InstructorDirectoryIdentity({
       observer.disconnect();
     };
   }, [term, fallbackName, subject, identity, cached, name, email]);
-
   const roles = person ? visibleDirectoryRoles(person.roles) : [];
   const compactRoles = person ? compactDirectoryRoles(person) : [];
   const roleCaption = compactRoles
@@ -533,7 +513,6 @@ export function InstructorDirectoryIdentity({
   const visibleRoles = compactRoles.slice(0, 1);
   const additionalRoles = compactRoles.length - visibleRoles.length;
   const checked = Boolean(person && effectiveResult?.status === "available");
-
   return (
     <Popover.Root
       open={open}
@@ -547,13 +526,27 @@ export function InstructorDirectoryIdentity({
         }
       }}
     >
-      <div className={styles.identity} data-directory-identity>
+      <div
+        className={cn(
+          "flex w-full min-w-0 items-center gap-[7px] rounded-[7px] bg-transparent p-0 text-left [color:inherit] [border:0]",
+          className,
+        )}
+        data-directory-identity
+      >
         <InstructorAvatar name={props.name} email={props.email} size={size} />
-        <span className={styles.identityName}>
+        <span
+          className={cn(
+            "grid min-w-0 [flex:1_1_auto] gap-[3px] text-meta leading-[1.35] [&_>_span:first-child]:wrap-anywhere",
+            contentClassName,
+          )}
+        >
           <span>{props.name}</span>
           <Popover.Trigger asChild>
             <button
-              className={`${styles.roleTrigger} ${checked && roleCaption ? styles.role : styles.unknown}`}
+              className={cn(
+                `min-h-5 cursor-pointer gap-1 [transition:background-color_var(--motion-fast,_120ms)_ease,_border-color_var(--motion-fast,_120ms)_ease] [&_svg]:pointer-events-none [&_svg]:[flex:0_0_auto] [&_svg]:opacity-[0.7] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[3px] [&:hover]:[border-color:var(--accent-border)] [&:hover]:bg-accent [&[aria-expanded='true']]:[border-color:var(--accent-border)] [&[aria-expanded='true']]:bg-accent ${checked && roleCaption ? "inline-flex w-[fit-content] max-w-full items-center overflow-hidden rounded-[5px] bg-secondary p-[2px_6px] text-left text-meta leading-[1.35] font-semibold whitespace-nowrap text-secondary-foreground [border:1px_solid_var(--line)] [&[data-role-tone='assistant']]:[border-color:#ead6a7] [&[data-role-tone='assistant']]:[color:#76500b] [&[data-role-tone='assistant']]:[background:#fbf5e5] [&[data-role-tone='emeritus']]:[border-color:#d1d9e5] [&[data-role-tone='emeritus']]:[color:#555f73] [&[data-role-tone='emeritus']]:[background:#f0f4f9] [&[data-role-tone='faculty']]:[border-color:#bde3cc] [&[data-role-tone='faculty']]:[color:#285c42] [&[data-role-tone='faculty']]:[background:#eef9f1] [&[data-role-tone='research']]:[border-color:#d9cbea] [&[data-role-tone='research']]:[color:#5b4482] [&[data-role-tone='research']]:[background:#f5effb]" : "inline-flex w-[fit-content] max-w-full items-center rounded-[5px] p-[2px_6px] text-meta leading-[1.35] font-medium whitespace-nowrap text-muted-foreground [background:var(--muted-surface)] [border:1px_solid_var(--line)]"}`,
+                triggerClassName,
+              )}
               data-directory-role-trigger
               data-analytics-action="directory_identity_check"
               data-role={compactRoles[0]?.category}
@@ -569,7 +562,7 @@ export function InstructorDirectoryIdentity({
               aria-expanded={open}
             >
               {checked && roleCaption ? (
-                <span className={styles.roleLabels}>
+                <span className="block min-w-0 overflow-hidden text-ellipsis whitespace-nowrap">
                   {visibleRoles.map((role) => (
                     <span key={role.label.en}>
                       {directoryRoleBadgeLabel(role, props.locale)}
@@ -592,12 +585,19 @@ export function InstructorDirectoryIdentity({
                 </span>
               ) : null}
               {additionalRoles > 0 ? (
-                <span className={styles.moreRoles}>+{additionalRoles}</span>
+                <span className="[flex:0_0_auto] text-meta tabular-nums">
+                  +{additionalRoles}
+                </span>
               ) : null}
               {loading ? (
-                <LoaderCircle size={11} className="spin" aria-hidden="true" />
+                <Iconify
+                  iconify="lucide:loader-circle"
+                  size={11}
+                  className="[animation:spin_1s_linear_infinite] [@media_(prefers-reduced-motion:_reduce)]:[animation:none]!"
+                  aria-hidden="true"
+                />
               ) : (
-                <Info size={11} aria-hidden="true" />
+                <Iconify iconify="lucide:info" size={11} aria-hidden="true" />
               )}
             </button>
           </Popover.Trigger>
@@ -605,7 +605,7 @@ export function InstructorDirectoryIdentity({
       </div>
       <Popover.Portal container={portalContainer}>
         <Popover.Content
-          className={styles.popover}
+          className="relative z-[90] max-h-[min(440px,_var(--radix-popover-content-available-height,_440px))] w-[min(310px,_calc(100vw_-_24px))] [animation:ui-components-people-people-directory-lookup-popover-enter_120ms_ease-out] overflow-y-auto [overscroll-behavior:contain] rounded-[8px] bg-white p-[13px_34px_12px_13px] text-foreground [box-shadow:0_12px_34px_color-mix(in_srgb,_var(--ink)_20%,_transparent)] [outline:none] [border:1px_solid_var(--line)] [@media_(prefers-reduced-motion:_reduce)]:[animation:none]"
           data-directory-popover
           side="bottom"
           align="start"
@@ -613,16 +613,33 @@ export function InstructorDirectoryIdentity({
           collisionPadding={10}
           onOpenAutoFocus={(event) => event.preventDefault()}
         >
-          <Popover.Arrow className={styles.arrow} />
-          <div className={styles.popoverHeader}>
+          <Popover.Arrow className="[fill:white] [stroke:var(--line)] [stroke-width:1px]" />
+          <div className="flex items-center gap-[7px] pb-[9px] text-meta text-secondary-foreground [border-bottom:1px_solid_var(--line)] [&_svg]:[flex:0_0_auto]">
             {person ? (
-              <ShieldCheck size={15} aria-hidden="true" />
+              <Iconify
+                iconify="lucide:shield-check"
+                size={15}
+                aria-hidden="true"
+              />
             ) : loading ? (
-              <LoaderCircle size={15} className="spin" aria-hidden="true" />
+              <Iconify
+                iconify="lucide:loader-circle"
+                size={15}
+                className="[animation:spin_1s_linear_infinite] [@media_(prefers-reduced-motion:_reduce)]:[animation:none]!"
+                aria-hidden="true"
+              />
             ) : effectiveResult?.status === "unavailable" ? (
-              <AlertCircle size={15} aria-hidden="true" />
+              <Iconify
+                iconify="lucide:alert-circle"
+                size={15}
+                aria-hidden="true"
+              />
             ) : (
-              <ShieldCheck size={15} aria-hidden="true" />
+              <Iconify
+                iconify="lucide:shield-check"
+                size={15}
+                aria-hidden="true"
+              />
             )}
             <strong>
               {person
@@ -642,24 +659,46 @@ export function InstructorDirectoryIdentity({
             <SceneMascot scene="no-results" size={44} />
           ) : null}
           {person ? (
-            <div className={styles.details}>
+            <div className="grid gap-2 pt-2.5">
               {detailRows(person, roles, props.locale).map((row) => (
-                <div className={styles.detailRow} key={row.key}>
+                <div
+                  className="flex min-w-0 items-start gap-2 text-meta leading-[1.4] text-secondary-foreground [&_span]:min-w-0 [&_span]:wrap-anywhere [&_svg]:mt-[1px] [&_svg]:[flex:0_0_auto] [&_svg]:text-muted-foreground"
+                  key={row.key}
+                >
                   {row.icon === "student" ? (
-                    <GraduationCap size={15} aria-hidden="true" />
+                    <Iconify
+                      iconify="lucide:graduation-cap"
+                      size={15}
+                      aria-hidden="true"
+                    />
                   ) : row.icon === "appointment" ? (
-                    <BriefcaseBusiness size={14} aria-hidden="true" />
+                    <Iconify
+                      iconify="lucide:briefcase-business"
+                      size={14}
+                      aria-hidden="true"
+                    />
                   ) : row.icon === "department" ? (
-                    <Building2 size={14} aria-hidden="true" />
+                    <Iconify
+                      iconify="lucide:building2"
+                      size={14}
+                      aria-hidden="true"
+                    />
                   ) : (
-                    <Info size={15} aria-hidden="true" />
+                    <Iconify
+                      iconify="lucide:info"
+                      size={15}
+                      aria-hidden="true"
+                    />
                   )}
                   <span>{row.label}</span>
                 </div>
               ))}
             </div>
           ) : (
-            <p className={styles.status} role={loading ? "status" : undefined}>
+            <p
+              className="filter-match-count m-[10px_0_0] text-meta leading-[1.5] text-muted-foreground"
+              role={loading ? "status" : undefined}
+            >
               {loading
                 ? props.locale === "zh"
                   ? "正在查询 OSU 官方人员目录…"
@@ -678,7 +717,7 @@ export function InstructorDirectoryIdentity({
             </p>
           )}
           {person && effectiveResult?.status === "available" ? (
-            <p className={styles.source}>
+            <p className="filter-match-count m-[10px_0_0] text-meta leading-[1.4] text-muted-foreground">
               {effectiveResult.stale
                 ? props.locale === "zh"
                   ? "暂时使用已核验的缓存资料"
@@ -701,19 +740,17 @@ export function InstructorDirectoryIdentity({
                 </a>
               ) : null}
               {effectiveResult.verifiedAt
-                ? ` · ${new Date(effectiveResult.verifiedAt).toLocaleDateString(
-                    props.locale === "zh" ? "zh-CN" : "en-US",
-                  )}`
+                ? ` · ${new Date(effectiveResult.verifiedAt).toLocaleDateString(props.locale === "zh" ? "zh-CN" : "en-US")}`
                 : ""}
             </p>
           ) : null}
           <Popover.Close asChild>
             <button
               type="button"
-              className={styles.closeButton}
+              className="absolute top-[7px] right-[7px] grid h-6.5 w-6.5 [place-items:center] rounded-[5px] bg-transparent text-muted-foreground [border:0] [&_svg]:h-[15px] [&_svg]:w-[15px] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[1px] [&:hover]:bg-accent [&:hover]:text-accent-foreground"
               aria-label={props.locale === "zh" ? "关闭" : "Close"}
             >
-              <X aria-hidden="true" />
+              <Iconify iconify="lucide:x" aria-hidden="true" />
             </button>
           </Popover.Close>
         </Popover.Content>
@@ -721,15 +758,13 @@ export function InstructorDirectoryIdentity({
     </Popover.Root>
   );
 }
-
 export function InstructorDirectoryBadge(props: Props) {
   return (
-    <span className={styles.unknown}>
+    <span className="inline-flex w-[fit-content] max-w-full items-center rounded-[5px] p-[2px_6px] text-meta leading-[1.35] font-medium whitespace-nowrap text-muted-foreground [background:var(--muted-surface)] [border:1px_solid_var(--line)]">
       {props.locale === "zh" ? "身份未核验" : "Unverified identity"}
     </span>
   );
 }
-
 export function InstructorDirectoryDetails(_props: Props) {
   void _props;
   return null;

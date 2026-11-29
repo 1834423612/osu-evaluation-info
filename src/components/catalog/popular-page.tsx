@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import type { Route } from "next";
 import { useSearchParams } from "next/navigation";
-import { Star, ArrowUpRight, RefreshCw, Sparkles } from "lucide-react";
+import { Iconify } from "@/components/ui/icons";
 import { AppHeader } from "@/components/layout/app-header";
 import { AppFooter } from "@/components/layout/app-footer";
 import { Button } from "@/components/ui/button";
@@ -18,8 +18,6 @@ import type {
 } from "@/lib/user-data/statistics";
 import { text } from "@/lib/i18n";
 import { sharingDate } from "@/lib/saved/share-links";
-import styles from "@/components/ui/workspace.module.css";
-import flow from "@/components/personal/exchange.module.css";
 export function PopularPage() {
   const {
       locale,
@@ -103,12 +101,16 @@ export function PopularPage() {
   return (
     <>
       <AppHeader active="popular" />
-      <main className={styles.shell}>
-        <div className={styles.heading}>
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="saved-shell explorer-shell page-shell mx-auto w-full max-w-[1480px] flex-1 px-8 pt-9 pb-16 max-sm:px-4 max-sm:pt-6"
+      >
+        <div className="page-header mb-7 flex flex-wrap items-start justify-between gap-5">
           <div>
-            <h1 className={styles.pageTitle}>
-              <Sparkles size={22} />
-              {text(locale, "Discover your next class", "发现下一门好课")}
+            <h1 className="m-0 text-page-title font-semibold">
+              <Iconify iconify="lucide:sparkles" size={22} />
+              {text(locale, "Popular courses", "发现好课")}
             </h1>
             <p>
               {text(
@@ -126,17 +128,17 @@ export function PopularPage() {
               setRetry((x) => x + 1);
             }}
           >
-            <RefreshCw size={14} />
+            <Iconify iconify="lucide:refresh-cw" size={14} />
             {text(locale, "Refresh", "刷新")}
           </Button>
         </div>
-        <section className={styles.panel}>
-          <label className={flow.subjectFilter}>
-            <span className={styles.muted}>
+        <section className="mb-4 w-full min-w-0 rounded-[18px] bg-card p-6 [border:1px_solid_var(--line)] max-[600px]:p-3.5">
+          <label className="flex flex-wrap items-center gap-3">
+            <span className="text-control leading-[1.65] text-muted-foreground">
               {text(locale, "Subject", "学科")}
             </span>
             <select
-              className={styles.input}
+              className="min-h-10.5 w-auto min-w-45 rounded-[8px] bg-card p-[9px_12px] text-control text-foreground [border:1px_solid_var(--line)] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px]"
               value={subject}
               onChange={(e) => {
                 setSubject(e.target.value);
@@ -153,7 +155,11 @@ export function PopularPage() {
               ))}
             </select>
           </label>
-          <div className={styles.panelHeading + " " + styles.popularHeading}>
+          <div
+            className={
+              "mb-3 flex items-center justify-between gap-3" + " " + "flex-wrap"
+            }
+          >
             <Tabs value={kind} onValueChange={chooseKind}>
               <TabsList>
                 <TabsTrigger value="course">
@@ -168,7 +174,7 @@ export function PopularPage() {
               </TabsList>
             </Tabs>
             {data ? (
-              <small className={styles.muted}>
+              <small className="text-control leading-[1.65] text-muted-foreground">
                 {sharingDate(data.asOf, locale)}
               </small>
             ) : null}
@@ -176,7 +182,10 @@ export function PopularPage() {
           {loading ? (
             <p role="status">{text(locale, "Loading…", "正在读取…")}</p>
           ) : error ? (
-            <p role="status" className={styles.notice}>
+            <p
+              role="status"
+              className="rounded-[8px] p-[12px_14px] text-control wrap-anywhere [background:var(--subtle-surface)] [border:1px_solid_var(--line)]"
+            >
               {text(
                 locale,
                 "Recommendations are unavailable. Retry later.",
@@ -192,26 +201,38 @@ export function PopularPage() {
               )}
             </EmptyResult>
           ) : (
-            <ul className={flow.discoverGrid}>
+            <ul className="m-[24px_0] grid grid-cols-[repeat(2,_minmax(0,_1fr))] gap-3.5 p-0 [list-style:none] max-[600px]:grid-cols-[1fr] max-[600px]:gap-2.5">
               {data.items.map((item) => {
                 const body = (
                   <>
-                    <div className={flow.discoverTop}>
-                      <span>
+                    <div className="flex w-full items-center gap-2.5">
+                      <span className="min-w-0 [flex:1]">
                         {item.course ? (
-                          <small className={flow.discoverCode}>
+                          <small className="mb-[9px] block text-meta font-semibold tracking-[0.07em] text-primary">
                             {item.course.subject} {item.course.catalogNumber}
                           </small>
                         ) : null}
-                        <strong>{item.course?.title ?? item.label}</strong>
+                        <strong
+                          className={
+                            item.course
+                              ? "block text-body leading-[1.6] font-semibold wrap-anywhere"
+                              : undefined
+                          }
+                        >
+                          {item.course?.title ?? item.label}
+                        </strong>
                       </span>
-                      <ArrowUpRight size={16} />
+                      <Iconify
+                        className={item.course ? undefined : "shrink-0"}
+                        iconify="lucide:arrow-up-right"
+                        size={16}
+                      />
                     </div>
-                    <div className={flow.discoverBottom}>
-                      <span>{item.context}</span>
+                    <div className="filter-match-count mt-4 flex items-center gap-2.5 text-meta text-muted-foreground">
+                      <span className="first:[flex:1]">{item.context}</span>
                       {item.course?.evaluation?.primary ? (
-                        <span className={flow.discoverRating}>
-                          <Star size={12} />
+                        <span className="inline-flex items-center gap-1 rounded-[7px] p-[4px_7px] text-meta tabular-nums [border:1px_solid_var(--line)] first:[flex:1]">
+                          <Iconify iconify="lucide:star" size={12} />
                           {item.course.evaluation.primary.score.toFixed(1)} / 5
                           · {item.course.evaluation.primary.instrument}
                         </span>
@@ -223,14 +244,14 @@ export function PopularPage() {
                   <li key={item.key}>
                     {item.course ? (
                       <button
-                        className={flow.discoverItem}
+                        className="flex min-h-34 w-full min-w-0 flex-col justify-between rounded-[16px] bg-card p-5.5 text-left text-foreground [border:1px_solid_var(--line)] [transition:border-color_180ms,_box-shadow_180ms,_transform_180ms] max-[600px]:min-h-30 max-[600px]:p-4.5 [&:hover]:[transform:translateY(-2px)] [&:hover]:[border-color:var(--accent-border)] [&:hover]:[box-shadow:0_7px_24px_#5a1d2a07] [@media_(prefers-reduced-motion:_reduce)]:[transition:none] [@media_(prefers-reduced-motion:_reduce)]:[&:hover]:[transform:none]"
                         onClick={() => open(item)}
                       >
                         {body}
                       </button>
                     ) : (
                       <Link
-                        className={styles.popularItem}
+                        className="flex w-full min-w-0 items-center gap-3 rounded-[9px] bg-card p-3.5 text-left text-foreground [border:1px_solid_var(--line)] max-[420px]:flex-wrap max-[420px]:gap-2 max-[420px]:p-[12px_10px] [&:hover]:[background:var(--subtle-surface)]"
                         href={(item.href ?? "/rmp") as Route}
                       >
                         {body}
@@ -241,7 +262,7 @@ export function PopularPage() {
               })}
             </ul>
           )}
-          <small className={styles.muted}>
+          <small className="text-control leading-[1.65] text-muted-foreground">
             {text(
               locale,
               "Explore a suggestion to check its latest course details.",
@@ -250,7 +271,7 @@ export function PopularPage() {
           </small>
         </section>
         {selected?.course ? (
-          <div className={styles.previewCard}>
+          <div className="hidden">
             <CourseCard
               key={selected.key}
               course={selected.course}

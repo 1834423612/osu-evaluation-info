@@ -1,10 +1,9 @@
 "use client";
 import { useState } from "react";
 import { Popover } from "radix-ui";
-import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
+import { Iconify } from "@/components/ui/icons";
 import { ChoiceSelect } from "@/components/ui/choice-select";
 import type { Locale } from "@/lib/i18n";
-import styles from "./calendar-forms.module.css";
 export function DateField({
   value,
   onChange,
@@ -49,10 +48,10 @@ export function DateField({
         <button
           type="button"
           disabled={disabled}
-          className={styles.dateTrigger}
+          className="ui-components-calendar-calendar-forms-dateTrigger inline-flex min-h-10 w-full cursor-pointer items-center justify-start gap-1.5 rounded-[8px] border border-border bg-card px-[11px] py-2 text-control text-foreground tabular-nums focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-55"
           aria-label={label}
         >
-          <CalendarDays size={14} />
+          <Iconify iconify="lucide:calendar-days" size={14} />
           {value}
         </button>
       </Popover.Trigger>
@@ -60,17 +59,17 @@ export function DateField({
         <Popover.Content
           sideOffset={6}
           collisionPadding={8}
-          className={`${styles.datePicker} rr-block`}
+          className="rr-block z-[8505] w-[min(300px,_calc(100vw_-_24px))] rounded-[12px] bg-card p-2.5 text-foreground [box-shadow:0_12px_30px_#0002] [border:1px_solid_var(--line)]"
           data-telemetry-private
           aria-label={label}
         >
-          <div className={styles.dateHeading}>
+          <div className="mb-2 grid grid-cols-[28px_minmax(0,_1fr)_minmax(0,_1fr)_28px] items-center gap-1 [&_>_[role='combobox']]:w-full [&_>_[role='combobox']]:text-meta [&_>_button]:min-w-0 [&_>_button]:cursor-pointer [&_>_button]:rounded-[6px] [&_>_button]:bg-card [&_>_button]:p-[5px] [&_>_button]:text-foreground [&_>_button]:[border:1px_solid_var(--line)]">
             <button
               type="button"
               aria-label={locale === "zh" ? "上个月" : "Previous month"}
               onClick={() => move(-1)}
             >
-              <ChevronLeft size={14} />
+              <Iconify iconify="lucide:chevron-left" size={14} />
             </button>
             <ChoiceSelect
               aria-label={locale === "zh" ? "月份" : "Month"}
@@ -104,10 +103,10 @@ export function DateField({
               aria-label={locale === "zh" ? "下个月" : "Next month"}
               onClick={() => move(1)}
             >
-              <ChevronRight size={14} />
+              <Iconify iconify="lucide:chevron-right" size={14} />
             </button>
           </div>
-          <div className={styles.dateDays}>
+          <div className="grid grid-cols-[repeat(7,_minmax(0,_1fr))] gap-0.5 [&_button]:[aspect-ratio:1] [&_button]:cursor-pointer [&_button]:rounded-[6px] [&_button]:bg-card [&_button]:text-meta [&_button]:text-foreground [&_button]:[border:1px_solid_transparent] [&_button:focus-visible]:[outline:2px_solid_var(--primary)] [&_button:focus-visible]:outline-offset-[1px] [&_button:hover]:border-border [&_button:hover]:[background:var(--subtle-surface)] [&_button[aria-pressed='true']]:border-primary [&_button[aria-pressed='true']]:bg-primary [&_button[aria-pressed='true']]:text-white [&_button[data-outside='true']]:text-muted-foreground [&_button[data-outside='true']]:opacity-[0.55] [&_small]:p-[5px_0] [&_small]:text-center [&_small]:text-meta [&_small]:text-muted-foreground">
             {weekdays.map((day, index) => (
               <small key={index}>{day}</small>
             ))}

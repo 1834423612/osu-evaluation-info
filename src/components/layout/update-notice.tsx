@@ -1,16 +1,13 @@
 "use client";
-
 import { useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
-import { ArrowUpCircle, RefreshCw, X } from "lucide-react";
+import { Iconify } from "@/components/ui/icons";
 import { text, type Locale } from "@/lib/i18n";
 import { buildInfoStore } from "@/lib/layout/build-info-client";
 import {
   availableUpdate,
   updateNoticeStore,
 } from "@/lib/layout/update-notice-client";
-import styles from "./update-notice.module.css";
-
 export function UpdateNotice({ locale }: { locale: Locale }) {
   const build = useSyncExternalStore(
     buildInfoStore.subscribe,
@@ -27,17 +24,21 @@ export function UpdateNotice({ locale }: { locale: Locale }) {
   if (!preview && (!release || release.sha === state.dismissed)) return null;
   return createPortal(
     <aside
-      className={styles.notice}
+      className="fixed top-[calc(env(safe-area-inset-top,_0px)_+_12px)] left-[50%] z-[180] grid w-[min(620px,_calc(100%_-_24px))] [transform:translateX(-50%)] [animation:ui-components-layout-update-notice-enter_220ms_ease-out] grid-cols-[32px_minmax(0,_1fr)_auto_36px] items-center gap-3 rounded-[14px] bg-card p-3 text-foreground [box-shadow:0_8px_32px_rgb(49_25_34_/_14%)] [border:1px_solid_#e7d9dc] max-[480px]:grid-cols-[28px_minmax(0,_1fr)_auto_36px] max-[480px]:gap-2 max-[480px]:p-2.5 max-[360px]:grid-cols-[28px_minmax(0,_1fr)_36px] max-[360px]:gap-[7px_8px] [&_button:focus-visible]:[outline:2px_solid_var(--ring)] [&_button:focus-visible]:outline-offset-[3px] [@media_(prefers-reduced-motion:_reduce)]:[animation:none]"
       aria-label={text(locale, "Website update", "网站更新")}
       data-update-notice
       data-update-preview={preview || undefined}
       data-floating-obstacle
     >
-      <span className={styles.icon}>
-        <ArrowUpCircle size={20} aria-hidden="true" />
+      <span className="grid h-8 w-8 [place-items:center] rounded-[10px] bg-accent text-primary max-[480px]:h-7 max-[480px]:w-7 max-[360px]:col-[1] max-[360px]:row-[1] max-[360px]:self-start">
+        <Iconify
+          iconify="lucide:arrow-up-circle"
+          size={20}
+          aria-hidden="true"
+        />
       </span>
       <div
-        className={styles.copy}
+        className="min-w-0 max-[360px]:col-[2] max-[360px]:row-[1] [&_p]:m-[2px_0_0] [&_p]:[display:-webkit-box] [&_p]:overflow-hidden [&_p]:text-meta [&_p]:leading-[1.5] [&_p]:wrap-anywhere [&_p]:text-muted-foreground [&_p]:[-webkit-box-orient:vertical] [&_p]:[-webkit-line-clamp:2] [&_small]:rounded-[4px] [&_small]:bg-accent [&_small]:p-[1px_5px] [&_small]:text-meta [&_small]:font-medium [&_small]:text-primary [&_strong]:flex [&_strong]:items-center [&_strong]:gap-[7px] [&_strong]:text-control [&_strong]:leading-[1.6] [&_strong]:font-semibold"
         role="status"
         aria-live="polite"
         aria-atomic="true"
@@ -63,15 +64,15 @@ export function UpdateNotice({ locale }: { locale: Locale }) {
       </div>
       <button
         type="button"
-        className={styles.refresh}
+        className="inline-flex min-h-9 cursor-pointer items-center justify-center gap-1.5 rounded-[8px] bg-primary p-[7px_12px] text-meta font-semibold whitespace-nowrap text-white [transition:filter_160ms_ease] max-[480px]:min-h-10 max-[480px]:px-2.5 max-[360px]:col-[2] max-[360px]:row-[2] max-[360px]:[justify-self:start] [&:hover]:[filter:brightness(1.12)] [@media_(prefers-reduced-motion:_reduce)]:[transition:none]"
         onClick={() => window.location.reload()}
       >
-        <RefreshCw size={14} aria-hidden="true" />
+        <Iconify iconify="lucide:refresh-cw" size={14} aria-hidden="true" />
         {text(locale, "Refresh", "刷新")}
       </button>
       <button
         type="button"
-        className={styles.close}
+        className="grid h-9 w-9 cursor-pointer [place-items:center] rounded-[8px] text-muted-foreground max-[480px]:h-10 max-[360px]:col-[3] max-[360px]:row-[1] max-[360px]:self-start [&:hover]:bg-accent [&:hover]:text-primary"
         aria-label={text(locale, "Dismiss update notice", "关闭更新提示")}
         onClick={() =>
           preview
@@ -79,7 +80,7 @@ export function UpdateNotice({ locale }: { locale: Locale }) {
             : release && updateNoticeStore.dismiss(release.sha)
         }
       >
-        <X size={17} aria-hidden="true" />
+        <Iconify iconify="lucide:x" size={17} aria-hidden="true" />
       </button>
     </aside>,
     document.body,

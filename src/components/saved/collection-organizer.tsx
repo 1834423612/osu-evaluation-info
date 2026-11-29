@@ -4,7 +4,7 @@ import { CollectionIconPicker } from "./collection-icon-picker";
 import { collectionTagGroups } from "@/lib/saved/tag-presets";
 import { browserUuid } from "@/lib/uuid";
 import { useState } from "react";
-import { Folder, FolderPlus, Pencil, Trash2, RotateCcw } from "lucide-react";
+import { Iconify } from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -22,9 +22,6 @@ import {
 } from "@/lib/saved/collections";
 import type { SavedCollection } from "@/lib/saved/collection-schema";
 import { text, type Locale } from "@/lib/i18n";
-import styles from "./collections.module.css";
-import shared from "@/components/ui/workspace.module.css";
-
 export function CollectionOrganizer({
   locale,
   collections,
@@ -104,15 +101,18 @@ export function CollectionOrganizer({
     }
   }
   return (
-    <div className={styles.organizer} data-creation={creationOnly || undefined}>
+    <div
+      className="mt-4.5 flex flex-wrap items-center gap-2.5 py-4 [border-block:1px_solid_var(--line)] max-[600px]:p-[11px] [&[data-creation]]:mt-0 [&[data-creation]]:p-[0_0_4px] [&[data-creation]]:[border:0]"
+      data-creation={creationOnly || undefined}
+    >
       {!creationOnly ? (
-        <div className={styles.collectionChips}>
+        <div className="flex max-w-full min-w-0 flex-nowrap items-center gap-[7px] overflow-x-auto [overscroll-behavior-x:contain] pb-[5px] [&_button]:flex [&_button]:min-h-9 [&_button]:max-w-57.5 [&_button]:shrink-0 [&_button]:cursor-pointer [&_button]:items-center [&_button]:gap-[7px] [&_button]:rounded-[9px] [&_button]:bg-card [&_button]:p-[7px_10px] [&_button]:text-meta [&_button]:text-muted-foreground [&_button]:[border:1px_solid_var(--line)] [&_button_>_span:last-child]:shrink-0 [&_button_>_span:last-child]:text-meta [&_button_>_span:last-child]:tabular-nums [&_button[aria-pressed='true']]:[border-color:var(--accent-border)] [&_button[aria-pressed='true']]:bg-accent [&_button[aria-pressed='true']]:text-accent-foreground [&_svg]:shrink-0 [&::-webkit-scrollbar]:hidden">
           <button
             type="button"
             aria-pressed={active === "all"}
             onClick={() => onActive("all")}
           >
-            <Folder size={13} />
+            <Iconify iconify="lucide:folder" size={13} />
             {text(locale, "All favorites", "全部收藏")}
             <span>{counts.get("all") ?? 0}</span>
           </button>
@@ -124,7 +124,10 @@ export function CollectionOrganizer({
               onClick={() => onActive(group.id)}
             >
               <CollectionIcon icon={group.icon} size={14} />
-              <span className={styles.collectionName} title={group.name}>
+              <span
+                className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap"
+                title={group.name}
+              >
                 {group.name}
               </span>
               <span>{counts.get(group.id) ?? 0}</span>
@@ -132,9 +135,12 @@ export function CollectionOrganizer({
           ))}
         </div>
       ) : null}
-      <div className={styles.heading}>
-        <label className={styles.selectLabel} hidden>
-          <Folder size={16} />
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <label
+          className="course-credits preview-summary-label helper-text grid max-w-107.5 min-w-[min(100%,_220px)] [flex:1] grid-cols-[16px_1fr] items-center gap-[7px] text-meta text-muted-foreground max-[600px]:max-w-none [&_>_button]:col-[1_/_-1] [&_>_button]:w-full [&_>_button]:bg-card [&_>_button]:text-foreground [&[hidden]]:hidden"
+          hidden
+        >
+          <Iconify iconify="lucide:folder" size={16} />
           <span>{text(locale, "Collection", "收藏分组")}</span>
           <Select value={current?.id ?? "all"} onValueChange={onActive}>
             <SelectTrigger aria-label={text(locale, "Collection", "收藏分组")}>
@@ -155,29 +161,29 @@ export function CollectionOrganizer({
             </SelectContent>
           </Select>
         </label>
-        <div className={shared.tools}>
+        <div className="flex flex-wrap items-center gap-2">
           <Button variant="outline" onClick={() => begin()}>
-            <FolderPlus size={15} />
+            <Iconify iconify="lucide:folder-plus" size={15} />
             {text(locale, "New collection", "新建分组")}
           </Button>
           {current && !creationOnly ? (
             <Button variant="ghost" onClick={() => begin(current)}>
-              <Pencil size={14} />
+              <Iconify iconify="lucide:pencil" size={14} />
               {text(locale, "Edit collection", "编辑分组")}
             </Button>
           ) : null}
         </div>
       </div>
       {!creationOnly && current?.tags.length ? (
-        <div className={styles.tags}>
+        <div className="mt-2.5 flex flex-wrap gap-1.5 [&_span]:rounded-[6px] [&_span]:p-[3px_7px] [&_span]:text-meta [&_span]:wrap-anywhere [&_span]:text-muted-foreground [&_span]:[border:1px_solid_var(--line)]">
           {current.tags.map((tag) => (
             <span key={tag}>#{tag}</span>
           ))}
         </div>
       ) : null}
       {removed ? (
-        <div className={shared.actions}>
-          <span className={shared.muted}>
+        <div className="mt-3.5 flex flex-wrap items-center gap-2">
+          <span className="text-control leading-[1.65] text-muted-foreground">
             {text(
               locale,
               "Collection removed; favorites kept.",
@@ -199,13 +205,16 @@ export function CollectionOrganizer({
               )
             }
           >
-            <RotateCcw size={14} />
+            <Iconify iconify="lucide:rotate-ccw" size={14} />
             {text(locale, "Undo", "撤销")}
           </Button>
         </div>
       ) : null}
       {!draft && notice ? (
-        <p role="status" className={shared.notice}>
+        <p
+          role="status"
+          className="rounded-[8px] p-[12px_14px] text-control wrap-anywhere [background:var(--subtle-surface)] [border:1px_solid_var(--line)]"
+        >
           {notice}
         </p>
       ) : null}
@@ -263,7 +272,7 @@ export function CollectionOrganizer({
             }}
           >
             {!base && draft.members.length ? (
-              <p className={shared.notice}>
+              <p className="rounded-[8px] p-[12px_14px] text-control wrap-anywhere [background:var(--subtle-surface)] [border:1px_solid_var(--line)]">
                 {text(
                   locale,
                   `Add ${draft.members.length} selected items to this collection.`,
@@ -271,13 +280,13 @@ export function CollectionOrganizer({
                 )}
               </p>
             ) : null}
-            <div className={shared.fields}>
+            <div className="m-[14px_0] grid gap-3 [&_label]:grid [&_label]:gap-1.5 [&_label]:text-control">
               <label>
                 {text(locale, "Name", "名称")}
                 <input
                   autoFocus
                   required
-                  className={shared.input}
+                  className="min-h-10.5 w-full rounded-[8px] bg-card p-[9px_12px] text-control text-foreground [border:1px_solid_var(--line)] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px]"
                   maxLength={60}
                   value={draft.name}
                   onChange={(e) => setDraft({ ...draft, name: e.target.value })}
@@ -285,9 +294,9 @@ export function CollectionOrganizer({
               </label>
               <label>
                 {text(locale, "Your tags", "自定义标签")}
-                <div className={styles.customTagRow}>
+                <div className="flex items-center gap-2 [&_input]:min-w-0 [&_input]:[flex:1]">
                   <input
-                    className={shared.input}
+                    className="min-h-10.5 w-full rounded-[8px] bg-card p-[9px_12px] text-control text-foreground [border:1px_solid_var(--line)] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px]"
                     maxLength={24}
                     value={customTag}
                     disabled={busy || chosenTags.length >= 12}
@@ -316,7 +325,7 @@ export function CollectionOrganizer({
                     {text(locale, "Add", "添加")}
                   </Button>
                 </div>
-                <div className={styles.selectedTags}>
+                <div className="flex flex-wrap gap-[5px] [&_button]:inline-flex [&_button]:max-w-full [&_button]:cursor-pointer [&_button]:items-center [&_button]:gap-[7px] [&_button]:rounded-[6px] [&_button]:bg-accent [&_button]:p-[4px_7px] [&_button]:text-meta [&_button]:wrap-anywhere [&_button]:text-accent-foreground [&_button]:[border:1px_solid_var(--accent-border)]">
                   {chosenTags.map((tag) => (
                     <button
                       type="button"
@@ -337,7 +346,7 @@ export function CollectionOrganizer({
                     </button>
                   ))}
                 </div>
-                <small className={shared.muted}>
+                <small className="text-control leading-[1.65] text-muted-foreground">
                   {text(
                     locale,
                     "Up to 12 tags, 24 characters each.",
@@ -346,7 +355,7 @@ export function CollectionOrganizer({
                 </small>
               </label>
             </div>
-            <div className={styles.tagSuggestions}>
+            <div className="my-4.5 [&_a]:text-meta [&_a]:leading-[1.7] [&_a]:text-muted-foreground [&_button]:cursor-pointer [&_button]:rounded-[6px] [&_button]:bg-card [&_button]:p-[4px_7px] [&_button]:text-meta [&_button]:leading-[1.5] [&_button]:text-muted-foreground [&_button]:[border:1px_solid_var(--line)] [&_button:disabled]:opacity-[0.45] [&_button[aria-pressed='true']]:[border-color:var(--accent-border)] [&_button[aria-pressed='true']]:bg-accent [&_button[aria-pressed='true']]:text-accent-foreground [&_h3]:m-[14px_0_8px] [&_h3]:text-card-title [&_h3]:font-semibold [&_p]:text-meta [&_p]:leading-[1.7] [&_p]:text-muted-foreground [&_section_>_div]:flex [&_section_>_div]:flex-wrap [&_section_>_div]:gap-[5px]">
               <p>
                 {text(
                   locale,
@@ -405,11 +414,14 @@ export function CollectionOrganizer({
               onChange={(icon) => setDraft({ ...draft, icon })}
             />
             {notice ? (
-              <p role="status" className={shared.notice}>
+              <p
+                role="status"
+                className="rounded-[8px] p-[12px_14px] text-control wrap-anywhere [background:var(--subtle-surface)] [border:1px_solid_var(--line)]"
+              >
                 {notice}
               </p>
             ) : null}
-            <div className={shared.actions}>
+            <div className="mt-3.5 flex flex-wrap items-center gap-2">
               <Button type="submit" disabled={busy || !draft.name.trim()}>
                 {text(locale, "Save collection", "保存分组")}
               </Button>
@@ -420,13 +432,13 @@ export function CollectionOrganizer({
                   disabled={busy}
                   onClick={() => setConfirmDelete(true)}
                 >
-                  <Trash2 size={14} />
+                  <Iconify iconify="lucide:trash2" size={14} />
                   {text(locale, "Delete collection", "删除分组")}
                 </Button>
               ) : null}
             </div>
             {confirmDelete && base ? (
-              <div className={shared.notice}>
+              <div className="rounded-[8px] p-[12px_14px] text-control wrap-anywhere [background:var(--subtle-surface)] [border:1px_solid_var(--line)]">
                 <p>
                   {text(
                     locale,

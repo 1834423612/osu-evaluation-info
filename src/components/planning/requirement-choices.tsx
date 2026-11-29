@@ -1,7 +1,7 @@
 "use client";
 import { SearchField } from "@/components/ui/search-field";
 import { useEffect, useRef, useState } from "react";
-import { Plus } from "lucide-react";
+import { Iconify } from "@/components/ui/icons";
 import subjectVocabulary from "../../../data/planning/subjects.json";
 import { sampleReferenceReader } from "@/lib/planning/public-samples";
 import type { CatalogCourse } from "@/lib/catalog/types";
@@ -10,7 +10,6 @@ import { requirementCatalogFilter } from "@/lib/planning/requirement-search";
 import { fetchCatalogResource } from "@/lib/catalog/browser-transport";
 import { text, type Locale } from "@/lib/i18n";
 import { usePlanningCatalog } from "./course-catalog";
-import styles from "./requirement-choices.module.css";
 const subjectReference = sampleReferenceReader(subjectVocabulary.subjects);
 export function RequirementChoices({
   title,
@@ -138,13 +137,16 @@ export function RequirementChoices({
   }
   useEffect(() => () => request.current?.abort(), []);
   return (
-    <div ref={anchor} className={styles.list}>
+    <div ref={anchor} className="mt-3 grid min-w-0 gap-2">
       {!mapped && (
-        <div className={styles.browse}>
-          <strong>{t("Related program subjects", "专业相关科目")}</strong>
-          <div className={styles.subjects}>
+        <div className="m-[8px_0] flex flex-wrap gap-[7px]">
+          <strong className="w-full text-meta font-medium text-muted-foreground">
+            {t("Related program subjects", "专业相关科目")}
+          </strong>
+          <div className="flex flex-wrap gap-[5px]">
             {suggestions.map((value) => (
               <button
+                className="inline-flex min-h-8 cursor-pointer items-center justify-center gap-1.5 rounded-[5px] border border-border bg-card p-[5px_7px] text-meta text-foreground transition-colors [border:1px_solid_var(--line)] hover:bg-[var(--subtle-surface)] focus-visible:[outline:2px_solid_var(--primary)] focus-visible:outline-offset-[2px] disabled:cursor-default disabled:opacity-55 [&[aria-pressed=true]]:[border-color:#83afa5] [&[aria-pressed=true]]:[color:#286e60] [&[aria-pressed=true]]:[background:color-mix(in_srgb,_#83afa5_8%,_var(--surface))]"
                 key={value}
                 aria-pressed={subject === value}
                 onClick={() => setSubject(value)}
@@ -154,6 +156,7 @@ export function RequirementChoices({
             ))}
             {!!suggestions.length && (
               <button
+                className="inline-flex min-h-8 cursor-pointer items-center justify-center gap-1.5 rounded-[5px] border border-border bg-card p-[5px_7px] text-meta text-foreground transition-colors [border:1px_solid_var(--line)] hover:bg-[var(--subtle-surface)] focus-visible:[outline:2px_solid_var(--primary)] focus-visible:outline-offset-[2px] disabled:cursor-default disabled:opacity-55"
                 aria-expanded={browseAll}
                 onClick={() => setBrowseAll(!browseAll)}
               >
@@ -164,13 +167,13 @@ export function RequirementChoices({
           {(!suggestions.length || browseAll) && (
             <>
               <SearchField
-                className={styles.subjectQuery}
+                className="w-full min-w-0 rounded-[6px] bg-card p-[8px_10px] text-meta text-foreground [border:1px_solid_var(--line)]"
                 aria-label={t("Find a catalog subject", "查找目录科目")}
                 placeholder={t("Subject code or name", "科目代码或名称")}
                 value={subjectQuery}
                 onChange={(event) => setSubjectQuery(event.target.value)}
               />
-              <div className={styles.subjects}>
+              <div className="flex flex-wrap gap-[5px]">
                 {subjectVocabulary.subjects
                   .filter((row) =>
                     `${row.code} ${row.title}`
@@ -180,6 +183,7 @@ export function RequirementChoices({
                   .slice(0, 12)
                   .map((row) => (
                     <button
+                      className="inline-flex min-h-8 cursor-pointer items-center justify-center gap-1.5 rounded-[5px] border border-border bg-card p-[5px_7px] text-meta text-foreground transition-colors [border:1px_solid_var(--line)] hover:bg-[var(--subtle-surface)] focus-visible:[outline:2px_solid_var(--primary)] focus-visible:outline-offset-[2px] disabled:cursor-default disabled:opacity-55 [&[aria-pressed=true]]:[border-color:#83afa5] [&[aria-pressed=true]]:[color:#286e60] [&[aria-pressed=true]]:[background:color-mix(in_srgb,_#83afa5_8%,_var(--surface))]"
                       key={row.code}
                       title={row.title}
                       aria-pressed={subject === row.code}
@@ -197,35 +201,49 @@ export function RequirementChoices({
         const code = { subject: c.subject, number: c.catalogNumber },
           id = `${c.subject} ${c.catalogNumber}`;
         return (
-          <div key={c.id} className={styles.row}>
+          <div
+            key={c.id}
+            className="ui-components-planning-requirement-choices-row grid grid-cols-[minmax(0,_1fr)_auto_34px] items-center gap-3 rounded-[8px] bg-card p-[10px_12px] [border:1px_solid_var(--line)] max-[420px]:grid-cols-[minmax(0,_1fr)_auto_34px] max-[420px]:gap-2 max-[420px]:p-2.5"
+          >
             <button
-              className={styles.course}
+              className="ui-components-planning-requirement-choices-course grid min-h-8 min-w-0 cursor-pointer items-center justify-start [justify-items:start] gap-1 rounded-[6px] border border-border bg-transparent p-0 text-left text-foreground transition-colors [border:0] hover:bg-[var(--subtle-surface)] focus-visible:[outline:2px_solid_var(--primary)] focus-visible:outline-offset-[2px] disabled:cursor-default disabled:opacity-[1]"
               disabled={!inspect}
               onClick={() => inspect?.(code)}
             >
-              <b>
-                {id} <span aria-hidden="true">↗</span>
+              <b className="text-meta font-semibold whitespace-nowrap text-foreground">
+                {id}{" "}
+                <span
+                  className="text-meta leading-[1.5] wrap-anywhere text-muted-foreground"
+                  aria-hidden="true"
+                >
+                  ↗
+                </span>
               </b>
-              <span>{c.title}</span>
+              <span className="text-meta leading-[1.5] wrap-anywhere text-muted-foreground">
+                {c.title}
+              </span>
             </button>
-            <small>
+            <small className="text-meta whitespace-nowrap text-muted-foreground tabular-nums">
               {c.creditsMin}
               {c.creditsMax !== c.creditsMin ? `–${c.creditsMax}` : ""}{" "}
               {t("credits", "学分")}
             </small>
             <button
-              className={styles.add}
+              className="ui-components-planning-requirement-choices-add inline-flex h-8.5 min-h-8 w-8.5 cursor-pointer items-center justify-center gap-1.5 rounded-[7px] border border-border bg-transparent p-0 text-foreground transition-colors [background:var(--subtle-surface)] [border:1px_solid_var(--line)] hover:bg-[var(--subtle-surface)] focus-visible:[outline:2px_solid_var(--primary)] focus-visible:outline-offset-[2px] hover:enabled:border-primary hover:enabled:text-primary hover:enabled:[background:color-mix(in_srgb,_var(--primary)_6%,_var(--surface))] disabled:cursor-default disabled:opacity-55"
               disabled={unavailable.includes(id)}
               onClick={() => add(code)}
               aria-label={`${t("Add", "添加")} ${id}`}
             >
-              <Plus size={15} />
+              <Iconify iconify="lucide:plus" size={15} />
             </button>
           </div>
         );
       })}
       {visible && !current && (
-        <p role="status">
+        <p
+          className="m-0 text-meta leading-[1.6] text-muted-foreground"
+          role="status"
+        >
           {mapped
             ? t("Loading eligible courses…", "正在加载符合此项要求的课程…")
             : t("Loading related courses…", "正在加载专业相关课程…")}
@@ -233,6 +251,7 @@ export function RequirementChoices({
       )}
       {current?.error && (
         <button
+          className="inline-flex min-h-8 cursor-pointer items-center justify-center gap-1.5 rounded-[6px] border border-border bg-transparent px-[9px] py-1.5 text-foreground transition-colors hover:bg-[var(--subtle-surface)] focus-visible:[outline:2px_solid_var(--primary)] focus-visible:outline-offset-[2px] disabled:cursor-default disabled:opacity-55"
           onClick={() =>
             current.cursor ? void more() : setAttempt((n) => n + 1)
           }
@@ -241,7 +260,7 @@ export function RequirementChoices({
         </button>
       )}
       {current && !current.error && !current.courses.length && (
-        <p className={styles.ruleNote}>
+        <p className="filter-match-count m-0 text-meta leading-[1.6] text-muted-foreground">
           {current.mapped
             ? t(
                 "No matching classes in this campus and catalog term.",
@@ -254,7 +273,11 @@ export function RequirementChoices({
         </p>
       )}
       {current?.cursor && (
-        <button disabled={current.loading} onClick={() => void more()}>
+        <button
+          className="inline-flex min-h-8 cursor-pointer items-center justify-center gap-1.5 rounded-[6px] border border-border bg-transparent px-[9px] py-1.5 text-foreground transition-colors hover:bg-[var(--subtle-surface)] focus-visible:[outline:2px_solid_var(--primary)] focus-visible:outline-offset-[2px] disabled:cursor-default disabled:opacity-55"
+          disabled={current.loading}
+          onClick={() => void more()}
+        >
           {current.loading
             ? t("Loading…", "加载中…")
             : mapped

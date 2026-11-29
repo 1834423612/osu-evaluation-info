@@ -341,7 +341,7 @@ function SavedManagerBody({ locale }: { locale: Locale }) {
   const actionKeys = new Set(displayItems.map(itemKey));
   const filterControls = (
     <div
-      className="m-[14px_0] grid grid-cols-[minmax(0,_1fr)_150px_180px] gap-2.5 [&_button]:w-full [&_label]:grid [&_label]:min-w-0 [&_label]:gap-1.5 [&_label]:text-meta [&_label]:text-muted-foreground [@media_(max-width:_600px)]:grid-cols-[1fr_1fr] [@media_(max-width:_600px)]:[&_>_label:first-child]:col-[1_/_-1]"
+      className="m-[14px_0] grid grid-cols-[minmax(0,_1fr)_150px_180px] gap-2.5 max-[600px]:grid-cols-[1fr_1fr] max-[600px]:[&_>_label:first-child]:col-[1_/_-1] [&_button]:w-full [&_label]:grid [&_label]:min-w-0 [&_label]:gap-1.5 [&_label]:text-meta [&_label]:text-muted-foreground"
       data-draft-ignore
     >
       <label>
@@ -440,7 +440,7 @@ function SavedManagerBody({ locale }: { locale: Locale }) {
                   />
                 </div>
               ) : null}
-              <div className="flex min-w-0 items-center gap-3 rounded-[9px] bg-card p-[12px_14px] [border:1px_solid_var(--line)] [&_a]:min-w-0 [&_a]:[flex:1] [&_a]:[color:inherit] [&_a]:no-underline [&_button]:shrink-0 [&_small]:mt-[5px] [&_small]:block [&_small]:text-meta [&_small]:text-muted-foreground [&_strong]:block [&_strong]:text-control [&_strong]:wrap-anywhere [@media_(max-width:_600px)]:gap-[9px] [@media_(max-width:_600px)]:p-3">
+              <div className="flex min-w-0 items-center gap-3 rounded-[9px] bg-card p-[12px_14px] [border:1px_solid_var(--line)] max-[600px]:gap-[9px] max-[600px]:p-3 [&_a]:min-w-0 [&_a]:[flex:1] [&_a]:[color:inherit] [&_a]:no-underline [&_button]:shrink-0 [&_small]:mt-[5px] [&_small]:block [&_small]:text-meta [&_small]:text-muted-foreground [&_strong]:block [&_strong]:text-control [&_strong]:wrap-anywhere">
                 <label className="flex min-w-0 [flex:1] cursor-pointer items-center gap-3 [&_+_a]:inline-flex [&_+_a]:min-h-11 [&_+_a]:min-w-11 [&_+_a]:[flex:0_0_auto] [&_+_a]:items-center [&_+_a]:justify-center [&_+_a]:p-2.5">
                   <input
                     type="checkbox"
@@ -795,7 +795,7 @@ function SavedManagerBody({ locale }: { locale: Locale }) {
             selected={actionKeys}
           />
           {filterControls}
-          <div className="m-[12px_0] flex flex-wrap items-center gap-2 p-[10px_0] [border-block:1px_solid_var(--line)] [&_>_button[role='combobox']]:w-[min(100%,_240px)] [&_>_label]:[flex:1_0_165px] [&_>_label]:whitespace-nowrap [@media_(max-width:_600px)]:[&_>_button]:grow-[1]">
+          <div className="m-[12px_0] flex flex-wrap items-center gap-2 p-[10px_0] [border-block:1px_solid_var(--line)] max-[600px]:[&_>_button]:grow-[1] [&_>_button[role='combobox']]:w-[min(100%,_240px)] [&_>_label]:[flex:1_0_165px] [&_>_label]:whitespace-nowrap">
             <SelectionCheckbox
               keys={displayItems.map(itemKey)}
               selected={selected}
@@ -899,7 +899,7 @@ function SavedManagerBody({ locale }: { locale: Locale }) {
         </WorkspaceDialog>
       ) : null}
       {backup ? (
-        <section className="mb-4 w-full min-w-0 rounded-[18px] bg-card p-6 [border:1px_solid_var(--line)] [&_h2]:m-[0_0_12px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-section-title [&_h2]:font-semibold [@media_(max-width:_600px)]:p-3.5">
+        <section className="mb-4 w-full min-w-0 rounded-[18px] bg-card p-6 [border:1px_solid_var(--line)] max-[600px]:p-3.5 [&_h2]:m-[0_0_12px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-section-title [&_h2]:font-semibold">
           <h2>{text(locale, "Restore private backup", "恢复私人备份")}</h2>
           <p className="text-control leading-[1.65] text-muted-foreground">
             {text(

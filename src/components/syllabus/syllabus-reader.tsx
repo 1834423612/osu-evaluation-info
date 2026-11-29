@@ -1,8 +1,7 @@
 "use client";
-
 import { useEffect, useRef, useState } from "react";
 import { EmptyResult } from "@/components/brand/empty-result";
-import { ExternalLink, LoaderCircle } from "lucide-react";
+import { Iconify } from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
 import { DataSourceBadge } from "@/components/ui/data-source-badge";
 import { text, type Locale } from "@/lib/i18n";
@@ -21,8 +20,6 @@ import { SyllabusHighlights } from "./syllabus-highlights";
 import { SyllabusDownload } from "./syllabus-download";
 import { SyllabusTranslation } from "./syllabus-translation";
 import { SyllabusViewer, type SyllabusViewerHandle } from "./syllabus-viewer";
-import styles from "./syllabus.module.css";
-
 export function SyllabusReader({
   entry,
   locale,
@@ -63,10 +60,12 @@ export function SyllabusReader({
       });
     return () => controller.abort();
   }, [code, termId, entityId, classNumber, retry]);
-
   if (error)
     return (
-      <div className={styles.notice} role="status">
+      <div
+        className="m-[12px_0] rounded-[8px] p-[12px_14px] text-meta leading-[1.7] text-secondary-foreground [background:var(--subtle-surface)] [border:1px_solid_var(--line)] [&_p]:m-[0_0_10px]"
+        role="status"
+      >
         <EmptyResult layout="stack" size={56}>
           <p>
             {error === "restricted"
@@ -88,7 +87,7 @@ export function SyllabusReader({
                   )}
           </p>
         </EmptyResult>
-        <div className={styles.actions}>
+        <div className="flex flex-wrap items-center gap-3 [&_a]:inline-flex [&_a]:items-center [&_a]:gap-1 [&_a]:text-primary">
           <Button
             variant="outline"
             size="sm"
@@ -105,23 +104,29 @@ export function SyllabusReader({
             rel="noopener noreferrer"
           >
             {text(locale, "Open official syllabus", "打开官方大纲")}
-            <ExternalLink size={13} />
+            <Iconify iconify="lucide:external-link" size={13} />
           </a>
         </div>
       </div>
     );
   if (!result)
     return (
-      <p className={styles.loading} role="status">
-        <LoaderCircle size={16} className="spin" />
+      <p
+        className="flex items-center gap-2 p-[20px_0] text-control text-muted-foreground"
+        role="status"
+      >
+        <Iconify
+          iconify="lucide:loader-circle"
+          size={16}
+          className="[animation:spin_1s_linear_infinite] [@media_(prefers-reduced-motion:_reduce)]:[animation:none]!"
+        />
         {text(locale, "Loading syllabus…", "正在获取教学大纲…")}
       </p>
     );
-
   return (
-    <div className={styles.reader}>
+    <div className="min-w-0 rounded-[10px] p-3 [border:1px_solid_var(--line)]">
       <SyllabusRevisionHistory code={code} locale={locale} />
-      <div className={styles.sourceLine}>
+      <div className="filter-match-count m-[4px_0_12px] flex flex-wrap items-center gap-[7px_10px] text-meta text-muted-foreground [&_a]:ml-auto [&_a]:inline-flex [&_a]:min-h-7.5 [&_a]:items-center [&_a]:gap-1 [&_a]:text-primary">
         <DataSourceBadge
           source={result.source === "backup" ? "sync" : "official"}
         >
@@ -156,12 +161,12 @@ export function SyllabusReader({
           rel="noopener noreferrer"
         >
           {text(locale, "View source", "官方原文")}
-          <ExternalLink size={12} />
+          <Iconify iconify="lucide:external-link" size={12} />
         </a>
       </div>
       <SyllabusUpdateNotice result={result} locale={locale} />
       {result.source === "backup" ? (
-        <p className={styles.notice}>
+        <p className="m-[12px_0] rounded-[8px] p-[12px_14px] text-meta leading-[1.7] text-secondary-foreground [background:var(--subtle-surface)] [border:1px_solid_var(--line)] [&_p]:m-[0_0_10px]">
           {text(
             locale,
             "Live data is unavailable. This archive may differ from the latest published version.",
@@ -170,7 +175,7 @@ export function SyllabusReader({
         </p>
       ) : null}
       {result.data.entry.hasUploads ? (
-        <p className={styles.notice}>
+        <p className="m-[12px_0] rounded-[8px] p-[12px_14px] text-meta leading-[1.7] text-secondary-foreground [background:var(--subtle-surface)] [border:1px_solid_var(--line)] [&_p]:m-[0_0_10px]">
           {text(
             locale,
             "Additional uploaded files are available on the official page.",

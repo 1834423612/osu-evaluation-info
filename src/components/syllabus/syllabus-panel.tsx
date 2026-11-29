@@ -1,11 +1,10 @@
 "use client";
-
 import { useEffect, useState } from "react";
 import { useSyllabusDocuments } from "@/hooks/use-syllabus-documents";
 import { selectReadableSyllabus } from "@/lib/syllabus/selection";
 import { useSyllabusScroll } from "@/hooks/use-syllabus-scroll";
 import { HistoricalSyllabi } from "./historical-syllabi";
-import { ExternalLink, LoaderCircle } from "lucide-react";
+import { Iconify } from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
 import type { CatalogCourse } from "@/lib/catalog/types";
 import { text, type Locale } from "@/lib/i18n";
@@ -18,8 +17,6 @@ import {
 import type { SyllabusEntry, SyllabusResult } from "@/lib/syllabus/types";
 import { SyllabusReader } from "./syllabus-reader";
 import { SyllabusSectionPicker } from "./syllabus-section-picker";
-import styles from "./syllabus.module.css";
-
 export default function SyllabusPanel({
   course,
   locale,
@@ -37,7 +34,6 @@ export default function SyllabusPanel({
   const [error, setError] = useState(false);
   const [retry, setRetry] = useState(0);
   const [selected, setSelected] = useState("");
-
   useEffect(() => {
     const controller = new AbortController();
     syllabusClient
@@ -53,7 +49,6 @@ export default function SyllabusPanel({
       });
     return () => controller.abort();
   }, [subject, catalogNumber, termCode, retry]);
-
   const classNumbers = course.sections.map((section) => section.classNumber);
   const matchedClass = (entry: SyllabusEntry) =>
     matchedCatalogClassNumber(
@@ -83,11 +78,17 @@ export default function SyllabusPanel({
     );
     return section ? [{ entry, section }] : [];
   });
-
   return (
-    <div ref={scrollRef} className={styles.panel} data-syllabus-reader>
+    <div
+      ref={scrollRef}
+      className="ui-components-syllabus-syllabus-panel min-w-0 p-[6px_0_20px]"
+      data-syllabus-reader
+    >
       {error ? (
-        <div className={styles.notice} role="status">
+        <div
+          className="m-[12px_0] rounded-[8px] p-[12px_14px] text-meta leading-[1.7] text-secondary-foreground [background:var(--subtle-surface)] [border:1px_solid_var(--line)] [&_p]:m-[0_0_10px]"
+          role="status"
+        >
           <p>
             {text(
               locale,
@@ -107,8 +108,15 @@ export default function SyllabusPanel({
           </Button>
         </div>
       ) : !result ? (
-        <p className={styles.loading} role="status">
-          <LoaderCircle size={16} className="spin" />
+        <p
+          className="flex items-center gap-2 p-[20px_0] text-control text-muted-foreground"
+          role="status"
+        >
+          <Iconify
+            iconify="lucide:loader-circle"
+            size={16}
+            className="[animation:spin_1s_linear_infinite] [@media_(prefers-reduced-motion:_reduce)]:[animation:none]!"
+          />
           {text(
             locale,
             "Finding syllabi for this term…",
@@ -147,15 +155,22 @@ export default function SyllabusPanel({
           {chosen ? (
             <SyllabusReader key={chosen.code} entry={chosen} locale={locale} />
           ) : checking ? (
-            <p className={styles.loading} role="status">
-              <LoaderCircle size={16} className="spin" />
+            <p
+              className="flex items-center gap-2 p-[20px_0] text-control text-muted-foreground"
+              role="status"
+            >
+              <Iconify
+                iconify="lucide:loader-circle"
+                size={16}
+                className="[animation:spin_1s_linear_infinite] [@media_(prefers-reduced-motion:_reduce)]:[animation:none]!"
+              />
               {text(locale, "Checking published syllabi…", "正在核验可用大纲…")}
             </p>
           ) : null}
         </>
       )}
       {course.sectionsPartial ? (
-        <p className={styles.caption}>
+        <p className="filter-match-count m-[10px_0] text-meta leading-[1.65] text-muted-foreground">
           {text(
             locale,
             "Only currently loaded class sections are matched. Refresh class sections to check the complete course.",
@@ -164,16 +179,16 @@ export default function SyllabusPanel({
         </p>
       ) : null}
       <a
-        className={styles.libraryLink}
+        className="mt-3 inline-flex min-h-10 items-center gap-1.5 text-meta text-primary"
         href={officialSyllabusUrl()}
         target="_blank"
         rel="noopener noreferrer"
       >
         {text(locale, "Browse the official syllabus library", "浏览官方大纲库")}{" "}
-        <ExternalLink size={13} />
+        <Iconify iconify="lucide:external-link" size={13} />
       </a>
       {result?.source === "backup" ? (
-        <p className={styles.caption}>
+        <p className="filter-match-count m-[10px_0] text-meta leading-[1.65] text-muted-foreground">
           {text(
             locale,
             "Section matches come from an archived index.",

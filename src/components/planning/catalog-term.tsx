@@ -9,10 +9,12 @@ export function CatalogTermSelect({
   value,
   onChange,
   locale,
+  className,
 }: {
   value: string;
   onChange: (value: string) => void;
   locale: Locale;
+  className?: string;
 }) {
   const [terms, setTerms] = useState<CatalogTerm[]>([]);
   useEffect(() => {
@@ -29,6 +31,7 @@ export function CatalogTermSelect({
   }, []);
   return (
     <ChoiceSelect
+      className={className}
       aria-label={text(locale, "Catalog term", "课程目录学期")}
       value={value}
       onValueChange={onChange}

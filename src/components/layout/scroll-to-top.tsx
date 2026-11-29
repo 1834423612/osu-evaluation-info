@@ -1,8 +1,7 @@
 "use client";
-
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { ArrowUp } from "lucide-react";
+import { Iconify } from "@/components/ui/icons";
 import { type Locale, text } from "@/lib/i18n";
 import {
   placeCornerControl,
@@ -10,11 +9,8 @@ import {
   scrollPageToTop,
   type FloatingRect,
 } from "@/lib/layout/scroll-to-top";
-import styles from "./scroll-to-top.module.css";
-
 const OBSTACLES =
   '.app-header, .site-footer a, .footer-disclaimer, .course-pagination, [data-floating-obstacle], [data-translation-guide-target], [data-translation-guide] [role="region"], .action-toast, [data-language-notice], [data-debug-tools], [data-translation-popover][role="menu"], [data-radix-popper-content-wrapper]';
-
 export function ScrollToTop({ locale }: { locale: Locale }) {
   const [placement, setPlacement] = useState<{
     x: number;
@@ -55,7 +51,10 @@ export function ScrollToTop({ locale }: { locale: Locale }) {
             '[role="dialog"][aria-modal="true"], [data-translation-download], [data-slot="drawer-content"][data-state="open"], [data-slot="sheet-content"][data-state="open"]',
           ),
         ].some(visible);
-      let next: { x: number; y: number } | null = null;
+      let next: {
+        x: number;
+        y: number;
+      } | null = null;
       if (window.scrollY > metrics.scrollThreshold && !modal) {
         const elements = new Set<Element>(
           [...document.querySelectorAll(OBSTACLES)].filter(visible),
@@ -208,7 +207,7 @@ export function ScrollToTop({ locale }: { locale: Locale }) {
   return createPortal(
     <button
       type="button"
-      className={styles.button}
+      className="fixed z-[100] grid h-10.5 w-10.5 [transform-origin:top_left] [animation:ui-components-layout-scroll-to-top-appear_160ms_ease-out_both] cursor-pointer [place-items:center] rounded-full bg-card text-primary [box-shadow:0_4px_18px_rgb(36_24_30_/_10%)] [border:1px_solid_var(--line)] [transition:background-color_160ms_ease,_box-shadow_160ms_ease] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[3px] [&:hover]:bg-accent [&:hover]:[box-shadow:0_5px_20px_rgb(36_24_30_/_16%)] [@media_(prefers-reduced-motion:_reduce)]:[animation:none] [@media_(prefers-reduced-motion:_reduce)]:[transition:none]"
       data-scroll-top
       aria-label={text(locale, "Back to top", "返回顶部")}
       title={text(locale, "Back to top", "返回顶部")}
@@ -219,7 +218,7 @@ export function ScrollToTop({ locale }: { locale: Locale }) {
         transform: `scale(${placement.inverseScale})`,
       }}
     >
-      <ArrowUp size={18} aria-hidden="true" />
+      <Iconify iconify="lucide:arrow-up" size={18} aria-hidden="true" />
     </button>,
     document.body,
   );

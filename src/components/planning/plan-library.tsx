@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { Plus, Pencil, Trash2, ChevronDown, Check } from "lucide-react";
+import { Iconify } from "@/components/ui/icons";
 import { DropdownMenu } from "radix-ui";
 import { Button } from "@/components/ui/button";
 import { ChoiceSelect } from "@/components/ui/choice-select";
@@ -9,7 +9,6 @@ import { browserUuid } from "@/lib/uuid";
 import { text, type Locale } from "@/lib/i18n";
 import { createScenario } from "@/lib/planning/scenarios";
 import type { Plan } from "@/lib/planning/model";
-import styles from "./plan-tools.module.css";
 export function PlanLibrary({
   workspace,
   update,
@@ -62,9 +61,13 @@ export function PlanLibrary({
   }
   return (
     <>
-      <div className={styles.library} data-plan-library data-telemetry-private>
-        <div className={styles.libraryDesktop}>
-          <label className={styles.picker}>
+      <div
+        className="mb-4.5 flex flex-wrap items-center gap-3.5 p-[18px_0] [border-block:1px_solid_var(--line)] max-[600px]:items-stretch [&_p]:m-0 [&_p]:max-w-[48ch] [&_p]:[flex:1] [&_p]:text-meta [&_p]:text-muted-foreground max-[600px]:[&_p]:[flex-basis:100%]"
+        data-plan-library
+        data-telemetry-private
+      >
+        <div className="contents max-[600px]:hidden">
+          <label className="grid min-w-[min(260px,_100%)] gap-1.5 text-meta max-[600px]:w-full">
             <strong>{t("Workspace", "规划工作区")}</strong>
             <ChoiceSelect
               value={active ?? "personal"}
@@ -95,7 +98,7 @@ export function PlanLibrary({
                   "个人学业记录与学期安排",
                 )}
           </p>
-          <div className={styles.actions}>
+          <div className="flex flex-wrap items-center gap-2">
             <Button
               variant="outline"
               aria-label={t("New independent plan", "新建独立方案")}
@@ -106,8 +109,8 @@ export function PlanLibrary({
                 setMode("new");
               }}
             >
-              <Plus size={15} />
-              <span className={styles.newPlanLabel}>
+              <Iconify iconify="lucide:plus" size={15} />
+              <span className="max-[600px]:hidden">
                 {t("New plan", "新建方案")}
               </span>
             </Button>
@@ -124,7 +127,7 @@ export function PlanLibrary({
                     setMode("rename");
                   }}
                 >
-                  <Pencil size={15} />
+                  <Iconify iconify="lucide:pencil" size={15} />
                 </Button>
                 <Button
                   variant="ghost"
@@ -136,29 +139,29 @@ export function PlanLibrary({
                     setMode("delete");
                   }}
                 >
-                  <Trash2 size={15} />
+                  <Iconify iconify="lucide:trash2" size={15} />
                 </Button>
               </>
             ) : null}
           </div>
         </div>
-        <div className={styles.libraryMobile}>
+        <div className="hidden min-w-0 max-[600px]:flex max-[600px]:w-full max-[600px]:items-center max-[600px]:gap-0.5">
           <DropdownMenu.Root modal>
             <DropdownMenu.Trigger asChild>
               <button
-                className={`${styles.navButton} ${styles.planTrigger}`}
+                className="inline-flex min-h-8 min-w-0 [flex:1] cursor-pointer items-center gap-[5px] rounded-[6px] bg-card p-[5px_6px] text-meta text-foreground [border:0] [&_>_span]:min-w-0 [&_>_span]:overflow-hidden [&_>_span]:text-left [&_>_span]:text-ellipsis [&_>_span]:whitespace-nowrap [&_>_svg]:shrink-0"
                 disabled={disabled}
                 aria-label={t("Choose planning workspace", "选择规划工作区")}
               >
                 <span>
                   {current?.title ?? t("My academic plan", "我的学业规划")}
                 </span>
-                <ChevronDown size={13} />
+                <Iconify iconify="lucide:chevron-down" size={13} />
               </button>
             </DropdownMenu.Trigger>
             <DropdownMenu.Portal>
               <DropdownMenu.Content
-                className={styles.navMenu}
+                className="z-[8500] max-h-[min(280px,_var(--radix-dropdown-menu-content-available-height))] w-[min(260px,_calc(100vw_-_24px))] overflow-y-auto rounded-[9px] bg-card p-[5px] text-meta text-foreground [box-shadow:0_8px_24px_color-mix(in_srgb,_var(--ink)_16%,_transparent)] [border:1px_solid_var(--line)]"
                 align="start"
                 sideOffset={8}
                 collisionPadding={12}
@@ -179,13 +182,13 @@ export function PlanLibrary({
                   ].map((item) => (
                     <DropdownMenu.RadioItem
                       key={item.id}
-                      className={styles.navItem}
+                      className="flex min-h-8 cursor-pointer items-center gap-[7px] rounded-[5px] p-[6px_8px] leading-[1.4] [outline:none] [&_>_span:last-child]:overflow-hidden [&_>_span:last-child]:text-ellipsis [&_>_span:last-child]:whitespace-nowrap [&[data-disabled]]:pointer-events-none [&[data-disabled]]:opacity-[0.45] [&[data-highlighted]]:[background:var(--subtle-surface)] [&[data-state='checked']]:font-semibold [&[data-state='checked']]:text-primary"
                       value={item.id}
                       title={item.title}
                     >
-                      <span className={styles.menuIndicator}>
+                      <span className="w-3.5 shrink-0">
                         <DropdownMenu.ItemIndicator>
-                          <Check size={13} />
+                          <Iconify iconify="lucide:check" size={13} />
                         </DropdownMenu.ItemIndicator>
                       </span>
                       <span>{item.title}</span>
@@ -194,9 +197,9 @@ export function PlanLibrary({
                 </DropdownMenu.RadioGroup>
                 {current ? (
                   <>
-                    <DropdownMenu.Separator className={styles.menuSeparator} />
+                    <DropdownMenu.Separator className="m-[4px_0] h-[1px] bg-border" />
                     <DropdownMenu.Item
-                      className={styles.navItem}
+                      className="flex min-h-8 cursor-pointer items-center gap-[7px] rounded-[5px] p-[6px_8px] leading-[1.4] [outline:none] [&_>_span:last-child]:overflow-hidden [&_>_span:last-child]:text-ellipsis [&_>_span:last-child]:whitespace-nowrap [&[data-disabled]]:pointer-events-none [&[data-disabled]]:opacity-[0.45] [&[data-highlighted]]:[background:var(--subtle-surface)] [&[data-state='checked']]:font-semibold [&[data-state='checked']]:text-primary"
                       onSelect={() =>
                         setTimeout(() => {
                           setName(current.title);
@@ -205,11 +208,11 @@ export function PlanLibrary({
                         }, 0)
                       }
                     >
-                      <Pencil size={13} />
+                      <Iconify iconify="lucide:pencil" size={13} />
                       {t("Rename this plan", "重命名这个规划")}
                     </DropdownMenu.Item>
                     <DropdownMenu.Item
-                      className={styles.navItem}
+                      className="flex min-h-8 cursor-pointer items-center gap-[7px] rounded-[5px] p-[6px_8px] leading-[1.4] [outline:none] [&_>_span:last-child]:overflow-hidden [&_>_span:last-child]:text-ellipsis [&_>_span:last-child]:whitespace-nowrap [&[data-disabled]]:pointer-events-none [&[data-disabled]]:opacity-[0.45] [&[data-highlighted]]:[background:var(--subtle-surface)] [&[data-state='checked']]:font-semibold [&[data-state='checked']]:text-primary"
                       onSelect={() =>
                         setTimeout(() => {
                           setError("");
@@ -217,7 +220,7 @@ export function PlanLibrary({
                         }, 0)
                       }
                     >
-                      <Trash2 size={13} />
+                      <Iconify iconify="lucide:trash2" size={13} />
                       {t("Delete this plan", "删除这个规划")}
                     </DropdownMenu.Item>
                   </>
@@ -226,7 +229,7 @@ export function PlanLibrary({
             </DropdownMenu.Portal>
           </DropdownMenu.Root>
           <button
-            className={`${styles.navButton} ${styles.addPlan}`}
+            className="inline-flex min-h-8 w-7.5 shrink-0 cursor-pointer items-center justify-center gap-[5px] rounded-[6px] bg-card p-[5px_6px] text-meta text-foreground text-primary [border:0] [&_>_svg]:shrink-0"
             disabled={disabled || (workspace.scenarios?.length ?? 0) >= 20}
             aria-label={t("New independent plan", "新建独立方案")}
             onClick={() => {
@@ -235,7 +238,7 @@ export function PlanLibrary({
               setMode("new");
             }}
           >
-            <Plus size={15} />
+            <Iconify iconify="lucide:plus" size={15} />
           </button>
         </div>
       </div>
@@ -265,7 +268,7 @@ export function PlanLibrary({
         closeLabel={t("Close", "关闭")}
       >
         <form
-          className={styles.form}
+          className="grid gap-4.5 p-5 max-[600px]:p-4 [&_:where(input,_button,_a):focus-visible]:[outline:2px_solid_var(--primary)] [&_:where(input,_button,_a):focus-visible]:outline-offset-[3px] [&_:where(input:not([type='checkbox']),_select)]:min-h-10 [&_:where(input:not([type='checkbox']),_select)]:w-full [&_:where(input:not([type='checkbox']),_select)]:min-w-0 [&_:where(input:not([type='checkbox']),_select)]:rounded-[8px] [&_:where(input:not([type='checkbox']),_select)]:bg-card [&_:where(input:not([type='checkbox']),_select)]:p-[10px_12px] [&_:where(input:not([type='checkbox']),_select)]:text-foreground [&_:where(input:not([type='checkbox']),_select)]:[border:1px_solid_var(--line)] [&_label]:grid [&_label]:gap-[7px] [&_label]:text-control [&_p]:m-0 [&_p]:text-control [&_p]:leading-[1.6] [&_p]:text-muted-foreground"
           onSubmit={(event) => {
             event.preventDefault();
             save();
@@ -286,7 +289,7 @@ export function PlanLibrary({
             <p>{current?.title}</p>
           )}
           {error ? <p role="alert">{error}</p> : null}
-          <div className={styles.actions}>
+          <div className="flex flex-wrap items-center gap-2">
             <Button
               type="button"
               variant="outline"

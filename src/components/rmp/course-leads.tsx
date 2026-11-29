@@ -1,12 +1,11 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
-import { AlertTriangle, ArrowUpRight } from "lucide-react";
+import { Iconify } from "@/components/ui/icons";
 import { useRmpResource } from "@/hooks/use-rmp-resource";
 import { text, type Locale } from "@/lib/i18n";
 import type { RmpCourseLeads } from "@/lib/rmp/course-leads";
 import { rating } from "./library-shared";
-import styles from "./course-leads.module.css";
 export function CourseRmpLeads({
   query,
   locale,
@@ -20,7 +19,7 @@ export function CourseRmpLeads({
   );
   return (
     <section
-      className={styles.section}
+      className="mt-5.5 pt-4.5 [border-top:1px_solid_var(--line)] [&_>_header]:flex [&_>_header]:items-center [&_>_header]:justify-between [&_>_header]:gap-2.5 [&_a]:inline-flex [&_a]:items-center [&_a]:gap-1 [&_a]:text-meta [&_a]:[color:#446e60] [&_a:focus-visible]:[outline:2px_solid_var(--ring)] [&_a:focus-visible]:outline-offset-[3px] [&_button:focus-visible]:[outline:2px_solid_var(--ring)] [&_button:focus-visible]:outline-offset-[3px] [&_h4]:m-0 [&_h4]:text-card-title [&_h4]:font-semibold [&_h4_small]:ml-[7px] [&_h4_small]:text-card-title [&_h4_small]:text-muted-foreground"
       data-rmp-leads
       aria-label={text(locale, "Other course reviews", "其他课程评价")}
     >
@@ -31,10 +30,10 @@ export function CourseRmpLeads({
         </h4>
         <Link href="/rmp" target="_blank">
           {text(locale, "Faculty library", "教师库")}
-          <ArrowUpRight size={12} />
+          <Iconify iconify="lucide:arrow-up-right" size={12} />
         </Link>
       </header>
-      <p className={styles.note}>
+      <p className="m-[8px_0_12px] text-meta leading-[1.7] text-muted-foreground [&_button]:underline">
         {text(
           locale,
           "Course labels match; identity or official teaching history is unconfirmed. These ratings stay separate.",
@@ -42,11 +41,17 @@ export function CourseRmpLeads({
         )}
       </p>
       {loading ? (
-        <p className={styles.note} role="status">
+        <p
+          className="m-[8px_0_12px] text-meta leading-[1.7] text-muted-foreground [&_button]:underline"
+          role="status"
+        >
           {text(locale, "Checking saved profiles…", "正在查找其他档案…")}
         </p>
       ) : error ? (
-        <p className={styles.note} role="alert">
+        <p
+          className="m-[8px_0_12px] text-meta leading-[1.7] text-muted-foreground [&_button]:underline"
+          role="alert"
+        >
           {text(
             locale,
             "Could not load related profiles.",
@@ -55,7 +60,7 @@ export function CourseRmpLeads({
           <button onClick={retry}>{text(locale, "Retry", "重试")}</button>
         </p>
       ) : !data?.profiles.length ? (
-        <p className={styles.note}>
+        <p className="m-[8px_0_12px] text-meta leading-[1.7] text-muted-foreground [&_button]:underline">
           {text(
             locale,
             "No other course-labeled profiles.",
@@ -64,21 +69,25 @@ export function CourseRmpLeads({
         </p>
       ) : null}
       {data?.profiles.map((p) => (
-        <article className={styles.card} key={p.id} data-rmp-lead={p.id}>
-          <div className={styles.title}>
+        <article
+          className="mt-2.5 rounded-[8px] p-[13px] [background:#fffcf6] [border:1px_solid_#e6d8bd]"
+          key={p.id}
+          data-rmp-lead={p.id}
+        >
+          <div className="flex flex-wrap items-center gap-[7px_10px] [&_>_span]:inline-flex [&_>_span]:items-center [&_>_span]:gap-1 [&_>_span]:rounded-[4px] [&_>_span]:p-[3px_5px] [&_>_span]:text-meta [&_>_span]:[color:#875c23] [&_>_span]:[background:#fff0d3] [&_strong]:text-control [&_strong]:font-semibold [&_strong]:wrap-anywhere">
             <strong>{p.name}</strong>
             <span>
-              <AlertTriangle size={11} />
+              <Iconify iconify="lucide:alert-triangle" size={11} />
               {p.username
                 ? text(locale, "Teaching link unconfirmed", "任课关联待确认")
                 : text(locale, "Identity unconfirmed", "身份待确认")}
             </span>
           </div>
-          <p className={styles.department}>
+          <p className="filter-match-count m-[7px_0] text-meta wrap-anywhere text-muted-foreground">
             {p.department} · {p.campuses.join(" / ")}
             {p.username ? ` · ${p.username}` : ""}
           </p>
-          <div className={styles.scores}>
+          <div className="m-[10px_0_12px] flex flex-wrap gap-[7px_14px] text-meta text-secondary-foreground [&_b]:ml-1 [&_b]:text-control">
             <span>
               {text(locale, "RMP course · All time", "RMP 本课程 · 历年")}{" "}
               <b>{rating(p.courseQuality)}</b>/5
@@ -91,7 +100,7 @@ export function CourseRmpLeads({
               {p.courseReviewCount} {text(locale, "reviews", "条评价")}
             </span>
           </div>
-          <div className={styles.links}>
+          <div className="flex flex-wrap items-center gap-[7px_10px] pt-2.5 [border-top:1px_solid_#e9dfcd] [&_>_span]:text-meta [&_>_span]:text-muted-foreground [&_a]:text-meta [&_a]:wrap-anywhere">
             <span>{text(locale, "RMP labels", "RMP 标注")}</span>
             {p.courseLabels.map((code) => (
               <Link
@@ -101,19 +110,19 @@ export function CourseRmpLeads({
                 rel="noopener"
               >
                 {code}
-                <ArrowUpRight size={11} />
+                <Iconify iconify="lucide:arrow-up-right" size={11} />
               </Link>
             ))}
             <Link href={`/rmp/${p.id}`} target="_blank" rel="noopener">
               {text(locale, "All course reviews", "全部课程评价")}
-              <ArrowUpRight size={11} />
+              <Iconify iconify="lucide:arrow-up-right" size={11} />
             </Link>
           </div>
         </article>
       ))}
       {data && (offset > 0 || data.nextOffset !== null) ? (
         <nav
-          className={styles.pagination}
+          className="mt-3 flex justify-center gap-[15px] text-meta [&_button]:rounded-[5px] [&_button]:p-[6px_9px] [&_button]:[border:1px_solid_var(--line)] [&_button:disabled]:opacity-[0.4]"
           aria-label={text(locale, "Other profile pages", "其他档案分页")}
         >
           <button

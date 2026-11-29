@@ -10,7 +10,6 @@ import {
 import { text, type Locale } from "@/lib/i18n";
 import { browserUuid } from "@/lib/uuid";
 import { programTemplate } from "@/lib/planning/template";
-import styles from "./planning.module.css";
 type Props = {
   plan: Plan;
   locale: Locale;
@@ -122,11 +121,11 @@ export function SourceReview({ plan, locale, update }: Props) {
         const progress = requirementProgress(plan, r.id);
         return (
           <div
-            className={styles.semester}
+            className="my-6"
             key={r.id}
             style={{ marginInlineStart: Math.min(depth, 3) * 12 }}
           >
-            <div className={styles.semesterHeading}>
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-3 [&_h2]:m-0 [&_h2]:text-section-title [&_h3]:m-0">
               <strong>
                 {t("Requirement", "要求")} {index + 1}
                 {r.page ? ` · ${t("page", "页")} ${r.page}` : ""}
@@ -145,8 +144,8 @@ export function SourceReview({ plan, locale, update }: Props) {
                 )}
               </span>
             </div>
-            <div className={styles.panel}>
-              <label className={styles.allocation}>
+            <div className="surface-panel grid gap-4 rounded-xl border border-border bg-card p-5 max-sm:p-4">
+              <label className="grid gap-3 border-b border-border pb-4 last:border-0 last:pb-0">
                 <input
                   type="checkbox"
                   checked={r.hierarchyReviewed === true}
@@ -161,8 +160,8 @@ export function SourceReview({ plan, locale, update }: Props) {
                   "我已对照来源核对本规则及其上级",
                 )}
               </label>
-              <div className={styles.meta}>
-                <label className={styles.field}>
+              <div className="flex flex-wrap gap-x-4 gap-y-2 text-control text-muted-foreground">
+                <label className="[&_input]:control-input [&_textarea]:control-input [&_select]:control-input grid min-w-0 gap-1.5 text-control [&_label]:font-medium">
                   {t("Rule", "规则")}
                   <ChoiceSelect
                     value={r.kind}
@@ -189,7 +188,7 @@ export function SourceReview({ plan, locale, update }: Props) {
                     ))}
                   </ChoiceSelect>
                 </label>
-                <label className={styles.field}>
+                <label className="[&_input]:control-input [&_textarea]:control-input [&_select]:control-input grid min-w-0 gap-1.5 text-control [&_label]:font-medium">
                   {t("Minimum credits", "最低学分")}
                   <input
                     type="number"
@@ -204,7 +203,7 @@ export function SourceReview({ plan, locale, update }: Props) {
                     }
                   />
                 </label>
-                <label className={styles.field}>
+                <label className="[&_input]:control-input [&_textarea]:control-input [&_select]:control-input grid min-w-0 gap-1.5 text-control [&_label]:font-medium">
                   {t("Minimum courses", "最低课程数")}
                   <input
                     type="number"
@@ -228,7 +227,7 @@ export function SourceReview({ plan, locale, update }: Props) {
                     .join(" / ")}
                 </p>
               )}
-              <label className={styles.field}>
+              <label className="[&_input]:control-input [&_textarea]:control-input [&_select]:control-input grid min-w-0 gap-1.5 text-control [&_label]:font-medium">
                 {t("Allocate a reviewed course", "分配已核对课程")}
                 <ChoiceSelect
                   value=""
@@ -269,7 +268,10 @@ export function SourceReview({ plan, locale, update }: Props) {
                 .map((a) => {
                   const c = courses.find((c) => c.id === a.courseId);
                   return (
-                    <label className={styles.allocation} key={a.courseId}>
+                    <label
+                      className="grid gap-3 border-b border-border pb-4 last:border-0 last:pb-0"
+                      key={a.courseId}
+                    >
                       <input
                         type="checkbox"
                         checked={a.confirmed}
@@ -300,7 +302,7 @@ export function SourceReview({ plan, locale, update }: Props) {
                     </label>
                   );
                 })}
-              <div className={styles.actions}>
+              <div className="mt-4 flex flex-wrap items-center gap-2 [&_button]:min-h-10 [&_button]:rounded-md [&_button]:border [&_button]:border-border [&_button]:bg-card [&_button]:px-3 [&_button]:py-2 [&_button]:text-control hover:[&_button]:bg-muted">
                 <button onClick={() => addRequirement(program, r.id)}>
                   {t("Add child rule", "添加子条件")}
                 </button>
@@ -317,7 +319,7 @@ export function SourceReview({ plan, locale, update }: Props) {
       });
   }
   return (
-    <section className={styles.review}>
+    <section className="mt-4 max-h-96 overflow-auto rounded-lg border border-border bg-muted/40 p-4 text-control leading-relaxed wrap-anywhere whitespace-pre-wrap">
       <h2>{t("Sources, programs & requirements", "来源、项目与要求")}</h2>
       <p>
         {t(
@@ -358,12 +360,12 @@ export function SourceReview({ plan, locale, update }: Props) {
         </button>
       )}
       {plan.documents.map((d, index) => (
-        <details className={styles.semester} key={d.id} open>
-          <summary className={styles.semesterHeading}>
+        <details className="my-6" key={d.id} open>
+          <summary className="mb-3 flex flex-wrap items-center justify-between gap-3 [&_h2]:m-0 [&_h2]:text-section-title [&_h3]:m-0">
             {t("Source", "来源")} {index + 1} · {d.source} · {d.auditMode}
           </summary>
-          <div className={styles.panel}>
-            <label className={styles.field}>
+          <div className="surface-panel grid gap-4 rounded-xl border border-border bg-card p-5 max-sm:p-4">
+            <label className="[&_input]:control-input [&_textarea]:control-input [&_select]:control-input grid min-w-0 gap-1.5 text-control [&_label]:font-medium">
               {t("Source audit mode", "来源审核模式")}
               <ChoiceSelect
                 value={d.auditMode}
@@ -386,7 +388,7 @@ export function SourceReview({ plan, locale, update }: Props) {
                 <option value="planned">Planned</option>
               </ChoiceSelect>
             </label>
-            <div className={styles.actions}>
+            <div className="mt-4 flex flex-wrap items-center gap-2 [&_button]:min-h-10 [&_button]:rounded-md [&_button]:border [&_button]:border-border [&_button]:bg-card [&_button]:px-3 [&_button]:py-2 [&_button]:text-control hover:[&_button]:bg-muted">
               <button onClick={() => addProgram(d.id)}>
                 {t("Add program", "添加项目")}
               </button>
@@ -409,12 +411,15 @@ export function SourceReview({ plan, locale, update }: Props) {
             {plan.programs
               .filter((p) => p.documentId === d.id)
               .map((p, i) => (
-                <div className={styles.review} key={p.id}>
+                <div
+                  className="mt-4 max-h-96 overflow-auto rounded-lg border border-border bg-muted/40 p-4 text-control leading-relaxed wrap-anywhere whitespace-pre-wrap"
+                  key={p.id}
+                >
                   <h3>
                     {t("Program", "项目")} {i + 1}
                   </h3>
-                  <div className={styles.meta}>
-                    <label className={styles.field}>
+                  <div className="flex flex-wrap gap-x-4 gap-y-2 text-control text-muted-foreground">
+                    <label className="[&_input]:control-input [&_textarea]:control-input [&_select]:control-input grid min-w-0 gap-1.5 text-control [&_label]:font-medium">
                       {t(
                         "Program code (no personal names)",
                         "项目代码（请勿输入姓名）",
@@ -429,7 +434,7 @@ export function SourceReview({ plan, locale, update }: Props) {
                         }
                       />
                     </label>
-                    <label className={styles.field}>
+                    <label className="[&_input]:control-input [&_textarea]:control-input [&_select]:control-input grid min-w-0 gap-1.5 text-control [&_label]:font-medium">
                       {t("Declaration", "申报状态")}
                       <ChoiceSelect
                         value={p.declaration}
@@ -448,7 +453,7 @@ export function SourceReview({ plan, locale, update }: Props) {
                         </option>
                       </ChoiceSelect>
                     </label>
-                    <label className={styles.field}>
+                    <label className="[&_input]:control-input [&_textarea]:control-input [&_select]:control-input grid min-w-0 gap-1.5 text-control [&_label]:font-medium">
                       {t("Applied Version", "适用要求版本")}
                       <input
                         value={p.appliedVersion ?? ""}
@@ -460,7 +465,7 @@ export function SourceReview({ plan, locale, update }: Props) {
                         }
                       />
                     </label>
-                    <label className={styles.field}>
+                    <label className="[&_input]:control-input [&_textarea]:control-input [&_select]:control-input grid min-w-0 gap-1.5 text-control [&_label]:font-medium">
                       {t("Catalog Term", "目录学期")}
                       <input
                         value={p.catalogTerm ?? ""}
@@ -472,7 +477,7 @@ export function SourceReview({ plan, locale, update }: Props) {
                         }
                       />
                     </label>
-                    <label className={styles.field}>
+                    <label className="[&_input]:control-input [&_textarea]:control-input [&_select]:control-input grid min-w-0 gap-1.5 text-control [&_label]:font-medium">
                       {t(
                         "Remaining credits for this program",
                         "此项目剩余学分",
@@ -497,8 +502,8 @@ export function SourceReview({ plan, locale, update }: Props) {
                   <button onClick={() => addRequirement(p, null)}>
                     {t("Add requirement", "添加要求")}
                   </button>
-                  <div className={styles.templateExport}>
-                    <label className={styles.allocation}>
+                  <div className="surface-panel mt-6 grid gap-4 rounded-xl border border-border bg-card p-5">
+                    <label className="grid gap-3 border-b border-border pb-4 last:border-0 last:pb-0">
                       <input
                         type="checkbox"
                         checked={templateOptIn === p.id}

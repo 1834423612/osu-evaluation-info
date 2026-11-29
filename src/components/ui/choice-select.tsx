@@ -26,6 +26,7 @@ type Props = Omit<
   defaultValue?: string | number;
   onValueChange?: (value: string) => void;
   required?: boolean;
+  valueClassName?: string;
   children: ReactNode;
 };
 /** Shared styled choices with native form submission and Radix keyboard navigation. */
@@ -38,6 +39,7 @@ export function ChoiceSelect({
   disabled,
   children,
   className,
+  valueClassName,
   ...props
 }: Props) {
   const emptyValue = "__choice_empty__";
@@ -82,12 +84,17 @@ export function ChoiceSelect({
         disabled={disabled}
         data-choice-select
         className={cn(
-          "w-full min-w-0 bg-card text-left text-foreground [box-shadow:none] [&_>_span:first-child]:overflow-hidden [&_>_span:first-child]:text-ellipsis [&_>_span:first-child]:whitespace-nowrap [&:hover]:[border-color:#b3c6bf]",
+          "w-full min-w-0 bg-card text-left text-foreground [box-shadow:none] hover:border-[#b3c6bf]",
           className,
         )}
         ref={bindTrigger}
       >
-        <SelectValue />
+        <SelectValue
+          className={cn(
+            "overflow-hidden text-ellipsis whitespace-nowrap",
+            valueClassName,
+          )}
+        />
       </SelectTrigger>
       <SelectContent
         position="popper"
