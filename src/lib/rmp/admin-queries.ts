@@ -43,12 +43,13 @@ export function adminListSQL() {
       OR course_key=ANY($8::text[])
       OR EXISTS(SELECT 1 FROM jsonb_array_elements_text(candidates) candidate WHERE candidate.value=ANY($8::text[])))
       AND ($2='' OR concat_ws(' ',first_name,last_name,name_dot_number,professor_id::text) ILIKE '%'||$2||'%' ESCAPE '\\')
-      AND ($3='all' OR state=$3) AND ($4='ALL' OR campus_code=$4)
+      AND ($3='all' OR ($3='pending' AND state IN ('ambiguous','unresolved','stale')) OR state=$3) AND ($4='ALL' OR campus_code=$4)
       AND ($5='' OR concat_ws(' ',department,evidence::text,manual_reason) ILIKE '%'||$5||'%' ESCAPE '\\'
         OR EXISTS(SELECT 1 FROM osu_rmp.review rv WHERE rv.professor_id=r.professor_id
           AND osu_rmp.review_course_token(rv.class_name)=r.raw_course_token AND rv.comment ILIKE '%'||$5||'%' ESCAPE '\\'))
-  ), page AS (SELECT * FROM matching ORDER BY professor_id,campus_code,raw_course_token LIMIT $6 OFFSET $7)
-  SELECT (SELECT count(*)::int FROM matching) total,coalesce(jsonb_agg(to_jsonb(items) ORDER BY "professorId"::bigint,campus,token),'[]'::jsonb) items
+  ), prioritized AS (SELECT *,CASE WHEN state IN ('bound','accepted') THEN 2 WHEN state IN ('unbound','rejected') THEN 1 ELSE 0 END work_order FROM matching
+  ), page AS (SELECT * FROM prioritized ORDER BY work_order,professor_id,campus_code,raw_course_token LIMIT $6 OFFSET $7)
+  SELECT (SELECT count(*)::int FROM matching) total,coalesce(jsonb_agg(to_jsonb(items)-'work_order' ORDER BY work_order,"professorId"::bigint,campus,token),'[]'::jsonb) items
   FROM (SELECT ${adminRowFields},(SELECT count(*)::int FROM osu_rmp.review rv WHERE rv.professor_id=page.professor_id AND rv.active
-    AND osu_rmp.review_course_token(rv.class_name)=page.raw_course_token) AS "reviewCount",${adminSourceFingerprint("page")} AS "sourceFingerprint" FROM page) items`;
+    AND osu_rmp.review_course_token(rv.class_name)=page.raw_course_token) AS "reviewCount",${adminSourceFingerprint("page")} AS "sourceFingerprint",work_order FROM page) items`;
 }

@@ -74,6 +74,16 @@ test("admin filters combine course, professor, keyword, status and campus with s
   result = await search(["", "", "all", "ALL", "", 30, 30]);
   assert.equal(result.total, 2);
   assert.deepEqual(result.items, []);
+  await db.exec(`UPDATE osu_rmp.course_identity_match SET state='accepted',course_key='MATH1131' WHERE professor_id=1;
+    UPDATE osu_rmp.course_identity_match SET state='unresolved',course_key=NULL WHERE professor_id=2;`);
+  result = await search(["", "", "all", "ALL", "", 1, 0]);
+  assert.equal(
+    result.items[0].professorId,
+    "2",
+    "pending work precedes bound profiles across page boundaries",
+  );
+  result = await search(["", "", "all", "ALL", "", 1, 1]);
+  assert.equal(result.items[0].professorId, "1");
 });
 test("administration input rejects unbounded, injected and inconsistent decisions", () => {
   for (const input of [

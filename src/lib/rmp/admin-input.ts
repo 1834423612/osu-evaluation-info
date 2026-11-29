@@ -6,6 +6,7 @@ export const adminFiltersSchema = z.object({
   status: z
     .enum([
       "all",
+      "pending",
       "accepted",
       "ambiguous",
       "unresolved",

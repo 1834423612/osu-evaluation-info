@@ -144,6 +144,15 @@ try {
         const request = route.request(),
           url = new URL(request.url());
         let value;
+        if (url.pathname === "/api/account/access")
+          return route.fulfill({
+            json: {
+              admin: true,
+              development: true,
+              accountId: null,
+              expiresAt: null,
+            },
+          });
         if (url.pathname === "/api/auth/get-session")
           return route.fulfill({ json: null });
         if (url.pathname === "/api/admin/rmp/batch") {
@@ -316,6 +325,16 @@ try {
       assert.equal(copied[0], token);
       assert.equal(copied[1], base + "/api/admin/rmp/assistance/job/" + jobId);
       assert.equal(copied[1].includes(token), false);
+      await panel
+        .getByRole("button", {
+          name: zh ? "复制 AI 查证指令" : "Copy AI instructions",
+          exact: true,
+        })
+        .click();
+      const prompt = await page.evaluate(() => window.testCopies.at(-1));
+      assert.ok(prompt.includes("Follow nextOffset until null"));
+      assert.ok(prompt.includes("human approval"));
+      assert.ok(prompt.includes("kind=profile, reviews, or courses"));
       assert.equal(
         await page.evaluate(
           (token) => JSON.stringify(localStorage).includes(token),

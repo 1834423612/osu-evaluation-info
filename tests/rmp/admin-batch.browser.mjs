@@ -44,7 +44,11 @@ const second = {
   username: null,
 };
 let active;
+let activeCase;
 async function setup(locale, width, conflict = false) {
+  console.log(
+    `Checking RMP batch ${locale} ${width} ${typeof conflict === "string" ? conflict : conflict ? "version conflict" : "success"}`,
+  );
   const context = await browser.newContext({
     viewport: { width, height: 900 },
     isMobile: width < 700,
@@ -59,82 +63,112 @@ async function setup(locale, width, conflict = false) {
     errors = [],
     writes = [];
   active = page;
+  const postResponses = [];
+  activeCase = { locale, width, conflict, writes, postResponses };
+  page.on("response", async (response) => {
+    if (new URL(response.url()).pathname.endsWith("/api/admin/rmp/batch")) {
+      postResponses.push({
+        status: response.status(),
+        body: await response.json().catch(() => null),
+      });
+    }
+  });
+  await page.route("**/api/account/access", (route) =>
+    route.fulfill({
+      json: {
+        admin: true,
+        development: true,
+        accountId: null,
+        expiresAt: null,
+      },
+    }),
+  );
   let rows = [{ ...first }, { ...second }];
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.route("**/api/admin/rmp**", async (route) => {
-    const request = route.request(),
-      url = new URL(request.url());
-    let body;
-    if (url.pathname.endsWith("/batch") && request.method() === "POST") {
-      const input = request.postDataJSON();
-      writes.push(input);
-      assert.equal(input.confirmed, true);
-      assert.equal(input.items.length, 2);
-      assert(
-        input.items.every((item) =>
-          /^[a-f0-9]{64}$/.test(item.recordFingerprint),
-        ),
-      );
-      if (conflict) {
-        await route.fulfill({
-          status: 409,
-          contentType: "application/json",
-          body: JSON.stringify({
-            error: "batch_conflict",
-            issues: [
-              {
-                professorId: "123",
-                campus: "COL",
-                token: "1131",
-                code: "version_conflict",
-                actualVersion: 1,
-              },
-            ],
-          }),
-        });
-        return;
-      }
-      rows = rows.map((row) => {
-        const item = input.items.find(
-          (item) => item.professorId === row.professorId,
+  await page.route(
+    (url) =>
+      url.origin === new URL(base).origin &&
+      (url.pathname === "/api/admin/rmp" ||
+        url.pathname.startsWith("/api/admin/rmp/")),
+    async (route) => {
+      const request = route.request(),
+        url = new URL(request.url());
+      let body;
+      if (url.pathname.endsWith("/batch") && request.method() === "POST") {
+        const input = request.postDataJSON();
+        writes.push(input);
+        assert.equal(input.confirmed, true);
+        assert.equal(input.items.length, 2);
+        assert(
+          input.items.every((item) =>
+            /^[a-f0-9]{64}$/.test(item.recordFingerprint),
+          ),
         );
-        return {
-          ...row,
-          state: "bound",
-          courseKey: item.courseKey,
-          version: row.version + 1,
+        if (conflict && (conflict !== "invalid" || writes.length === 1)) {
+          await route.fulfill({
+            status: 409,
+            contentType: "application/json",
+            body: JSON.stringify({
+              error:
+                conflict === "invalid" ? "batch_invalid" : "batch_conflict",
+              issues: [
+                {
+                  professorId: "123",
+                  campus: "COL",
+                  token: "1131",
+                  code:
+                    conflict === "invalid"
+                      ? "unknown_official_course"
+                      : "version_conflict",
+                  actualVersion: 1,
+                },
+              ],
+            }),
+          });
+          return;
+        }
+        rows = rows.map((row) => {
+          const item = input.items.find(
+            (item) => item.professorId === row.professorId,
+          );
+          return {
+            ...row,
+            state: "bound",
+            courseKey: item.courseKey,
+            version: row.version + 1,
+          };
+        });
+        body = {
+          items: rows.map((row) => ({
+            professorId: row.professorId,
+            campus: row.campus,
+            token: row.token,
+            version: row.version,
+          })),
         };
+      } else if (url.pathname.endsWith("/assistance"))
+        body = { jobs: [], development: true };
+      else if (url.searchParams.get("access") === "1")
+        body = {
+          authorized: true,
+          development: true,
+          developmentCourseView: true,
+        };
+      else
+        body = {
+          items: rows,
+          total: 2,
+          page: 1,
+          pageSize: 30,
+          development: true,
+        };
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(body),
       });
-      body = {
-        items: rows.map((row) => ({
-          professorId: row.professorId,
-          campus: row.campus,
-          token: row.token,
-          version: row.version,
-        })),
-      };
-    } else if (url.pathname.endsWith("/assistance"))
-      body = { jobs: [], development: true };
-    else if (url.searchParams.get("access") === "1")
-      body = {
-        authorized: true,
-        development: true,
-        developmentCourseView: true,
-      };
-    else
-      body = {
-        items: rows,
-        total: 2,
-        page: 1,
-        pageSize: 30,
-        development: true,
-      };
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify(body),
-    });
-  });
+    },
+  );
   await page.goto(base + "/admin/rmp", { waitUntil: "domcontentloaded" });
   await page
     .getByRole("button", {
@@ -217,7 +251,31 @@ async function setup(locale, width, conflict = false) {
     ),
   );
   await apply.click();
-  if (conflict) {
+  if (conflict === "invalid") {
+    await dialog.getByRole("alert").waitFor();
+    await dialog
+      .getByRole("button", { name: "Back to edit", exact: true })
+      .click();
+    await dialog
+      .getByLabel("Shared target course", { exact: true })
+      .fill("CSE2221");
+    await dialog
+      .getByRole("button", { name: "Fill action & target", exact: true })
+      .click();
+    await review.click();
+    await dialog
+      .getByRole("checkbox", { name: /I reviewed all 2 groups/ })
+      .check();
+    assert.equal(
+      await apply.isDisabled(),
+      false,
+      "a corrected bulk target clears ordinary validation issues",
+    );
+    await apply.click();
+    await dialog.waitFor({ state: "hidden" });
+    assert.equal(writes.length, 2);
+    assert.ok(writes[1].items.every((item) => item.courseKey === "CSE2221"));
+  } else if (conflict) {
     await dialog.getByRole("alert").waitFor();
     assert(
       (await dialog.getByRole("alert").innerText()).includes(
@@ -225,13 +283,21 @@ async function setup(locale, width, conflict = false) {
       ),
     );
     assert(await apply.isDisabled());
+    assert.equal(
+      writes.length,
+      1,
+      "a version conflict cannot submit a second batch",
+    );
   } else {
     await dialog.waitFor({ state: "hidden" });
+    assert.equal(writes.length, 1, "confirmation submits one batch only");
     assert.equal(writes[0].items[0].courseKey, "MATH1131");
     assert.equal(writes[0].items[1].courseKey, "BIOLOGY1100");
     await page
       .getByText(
-        locale === "zh" ? "0 条当前页记录已选" : "0 selected on this page",
+        locale === "zh"
+          ? "0 条跨页记录已选 · 最多 100 条"
+          : "0 selected across pages · maximum 100",
         { exact: true },
       )
       .waitFor();
@@ -254,7 +320,9 @@ async function setup(locale, width, conflict = false) {
       .click();
     await page
       .getByText(
-        locale === "zh" ? "0 条当前页记录已选" : "0 selected on this page",
+        locale === "zh"
+          ? "0 条跨页记录已选 · 最多 100 条"
+          : "0 selected across pages · maximum 100",
         { exact: true },
       )
       .waitFor();
@@ -266,10 +334,12 @@ try {
   for (const locale of ["en", "zh"])
     for (const width of [320, 390, 768, 1440]) await setup(locale, width);
   await setup("en", 390, true);
+  await setup("en", 390, "invalid");
   console.log(
-    "RMP batch browser: current-page selection, unique-only prefill, editable templates, per-row targets, second confirmation, scope preview, conflict rollback, filter reset; en/zh × 320/390/768/1440 passed.",
+    "RMP batch browser: page selection, unique-only prefill, editable templates, per-row targets, second confirmation, scope preview, conflict rollback, corrected bulk-target retry, filter reset; en/zh × 320/390/768/1440 plus both recovery cases passed.",
   );
 } catch (error) {
+  console.error("RMP batch failure context", JSON.stringify(activeCase));
   if (active && !active.isClosed()) {
     await active.screenshot({ path: `${output}/failed.png`, fullPage: true });
     console.error((await active.locator("body").innerText()).slice(-5000));

@@ -53,74 +53,91 @@ try {
         filters = [],
         writes = [];
       active = page;
+      let adminAllowed = true;
+      await page.route("**/api/account/access", (route) =>
+        route.fulfill({
+          json: {
+            admin: adminAllowed,
+            development: adminAllowed,
+            accountId: null,
+            expiresAt: null,
+          },
+        }),
+      );
       let row = { ...original };
       page.on("pageerror", (error) => errors.push(error.message));
-      await page.route("**/api/admin/rmp**", async (route) => {
-        const req = route.request(),
-          url = new URL(req.url());
-        let body;
-        if (req.method() === "POST") {
-          const input = req.postDataJSON();
-          writes.push(input);
-          row = {
-            ...row,
-            version: row.version + 1,
-            state: "bound",
-            courseKey: input.courseKey,
-            manualReason: input.reason,
-          };
-          body = { version: row.version };
-        } else if (url.pathname.endsWith("/assistance"))
-          body = { jobs: [], development: true };
-        else if (url.searchParams.get("access") === "1")
-          body = {
-            authorized: true,
-            development: true,
-            developmentCourseView: true,
-          };
-        else if (url.searchParams.has("catalog"))
-          body = {
-            items: [{ key: "MATH1131", title: "Calculus" }],
-            development: true,
-          };
-        else if (url.searchParams.has("professorId"))
-          body = {
-            row,
-            teaching: [
-              {
-                source: "official_catalog",
-                source_record_key: "1272:COL:1234",
-                course_key: "MATH1151",
-                latest_term: "1272",
-                campus_code: "COL",
-              },
-            ],
-            reviews: [
-              {
-                id: "456",
-                course: "1131",
-                comment: "Clear explanations of proofs.",
-                date: "2025-09-14",
-              },
-            ],
-            history: [],
-          };
-        else {
-          filters.push(url.searchParams);
-          body = {
-            items: [row],
-            total: 61,
-            page: Number(url.searchParams.get("page") ?? 1),
-            pageSize: 30,
-            development: true,
-          };
-        }
-        await route.fulfill({
-          status: 200,
-          contentType: "application/json",
-          body: JSON.stringify(body),
-        });
-      });
+      await page.route(
+        (url) =>
+          url.origin === new URL(base).origin &&
+          (url.pathname === "/api/admin/rmp" ||
+            url.pathname.startsWith("/api/admin/rmp/")),
+        async (route) => {
+          const req = route.request(),
+            url = new URL(req.url());
+          let body;
+          if (req.method() === "POST") {
+            const input = req.postDataJSON();
+            writes.push(input);
+            row = {
+              ...row,
+              version: row.version + 1,
+              state: "bound",
+              courseKey: input.courseKey,
+              manualReason: input.reason,
+            };
+            body = { version: row.version };
+          } else if (url.pathname.endsWith("/assistance"))
+            body = { jobs: [], development: true };
+          else if (url.searchParams.get("access") === "1")
+            body = {
+              authorized: true,
+              development: true,
+              developmentCourseView: true,
+            };
+          else if (url.searchParams.has("catalog"))
+            body = {
+              items: [{ key: "MATH1131", title: "Calculus" }],
+              development: true,
+            };
+          else if (url.searchParams.has("professorId"))
+            body = {
+              row,
+              teaching: [
+                {
+                  source: "official_catalog",
+                  source_record_key: "1272:COL:1234",
+                  course_key: "MATH1151",
+                  latest_term: "1272",
+                  campus_code: "COL",
+                },
+              ],
+              reviews: [
+                {
+                  id: "456",
+                  course: "1131",
+                  comment: "Clear explanations of proofs.",
+                  date: "2025-09-14",
+                },
+              ],
+              history: [],
+            };
+          else {
+            filters.push(url.searchParams);
+            body = {
+              items: [row],
+              total: 61,
+              page: Number(url.searchParams.get("page") ?? 1),
+              pageSize: 30,
+              development: true,
+            };
+          }
+          await route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify(body),
+          });
+        },
+      );
       await page.goto(base + "/admin/rmp", { waitUntil: "domcontentloaded" });
       await page
         .getByText(
@@ -210,6 +227,39 @@ try {
         .waitFor();
       assert.equal(writes[0].expectedVersion, 0);
       assert.equal(writes[0].courseKey, "MATH1131");
+      if (width === 1440) {
+        adminAllowed = false;
+        await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+        await dialog.waitFor({ state: "hidden" });
+        await page
+          .getByText(
+            locale === "zh"
+              ? "需要管理员权限"
+              : "Administrator access required",
+            { exact: true },
+          )
+          .waitFor();
+        assert.equal(
+          await page
+            .getByRole("checkbox", {
+              name: locale === "zh" ? "选择当前页" : "Select current page",
+              exact: true,
+            })
+            .count(),
+          0,
+        );
+        adminAllowed = true;
+        await page
+          .getByRole("button", {
+            name: locale === "zh" ? "检查权限" : "Check access",
+            exact: true,
+          })
+          .click();
+        // Access hides the editor without discarding its saved detail. Once
+        // granted again it reopens; Radix keeps background Preview controls
+        // out of the accessibility tree while that editor is open.
+        await dialog.waitFor();
+      }
       await dialog
         .getByRole("button", {
           name: locale === "zh" ? "关闭" : "Close",
@@ -230,15 +280,30 @@ try {
     }),
     lockedPage = await locked.newPage();
   active = lockedPage;
+  await lockedPage.route("**/api/account/access", (route) =>
+    route.fulfill({
+      json: {
+        admin: false,
+        development: false,
+        accountId: null,
+        expiresAt: null,
+      },
+    }),
+  );
   await locked.addInitScript(() =>
     localStorage.setItem("course-atlas:translation-guide:v1", "done"),
   );
-  await lockedPage.route("**/api/admin/rmp**", (route) =>
-    route.fulfill({
-      status: 403,
-      contentType: "application/json",
-      body: JSON.stringify({ error: "forbidden" }),
-    }),
+  await lockedPage.route(
+    (url) =>
+      url.origin === new URL(base).origin &&
+      (url.pathname === "/api/admin/rmp" ||
+        url.pathname.startsWith("/api/admin/rmp/")),
+    (route) =>
+      route.fulfill({
+        status: 403,
+        contentType: "application/json",
+        body: JSON.stringify({ error: "forbidden" }),
+      }),
   );
   await lockedPage.route("**/api/debug/session", (route) =>
     route.fulfill({
@@ -253,22 +318,30 @@ try {
   );
   await lockedPage.goto(base + "/admin/rmp", { waitUntil: "domcontentloaded" });
   await lockedPage
-    .getByRole("button", { name: "Unlock administrator tools", exact: true })
-    .click();
-  await lockedPage.getByLabel("Maintenance key", { exact: true }).waitFor();
+    .getByText("Administrator access required", { exact: true })
+    .waitFor();
   assert.equal(
     await lockedPage
-      .getByLabel("Maintenance key", { exact: true })
-      .getAttribute("type"),
-    "password",
+      .getByRole("link", { name: "Account", exact: true })
+      .getAttribute("href"),
+    "/account",
   );
+  assert.equal(
+    await lockedPage
+      .getByRole("button", { name: "Unlock administrator tools", exact: true })
+      .count(),
+    0,
+  );
+  await lockedPage
+    .getByRole("button", { name: "Check access", exact: true })
+    .click();
   await lockedPage.screenshot({
     path: `${output}/admin-access-390.png`,
     fullPage: true,
   });
   await locked.close();
   console.log(
-    "RMP admin browser: filters, pagination, grouped evidence, manual save, dev warning, unlock discovery; en/zh at 320/390/768/1440px passed.",
+    "RMP admin browser: filters, pagination, grouped evidence, manual save, dev warning, account-role access gate; en/zh at 320/390/768/1440px passed.",
   );
 } catch (error) {
   if (active && !active.isClosed()) {

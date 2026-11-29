@@ -10,7 +10,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ExternalLink,
-} from "lucide-react";
+} from "@/components/ui/icons";
 import { AppHeader } from "@/components/layout/app-header";
 import { AppFooter } from "@/components/layout/app-footer";
 import { Button } from "@/components/ui/button";
@@ -21,16 +21,15 @@ import { RmpBatchPanel } from "./rmp-batch-panel";
 import { RmpAssistancePanel } from "./rmp-assistance-panel";
 import { RmpReasonTemplates } from "./rmp-reason-templates";
 import { usePreferences } from "@/hooks/use-preferences";
-import { debugTools } from "@/lib/debug/client";
+import { useAdminAccess } from "@/hooks/use-admin-access";
 import type {
   RmpAdminRow,
   RmpAdminDetail,
   RmpAdminResult,
 } from "@/lib/rmp/admin-types";
-import ui from "@/components/ui/workspace.module.css";
-import styles from "./rmp-admin.module.css";
 const statuses = {
   all: ["All states", "全部状态"],
+  pending: ["Needs review", "待核对"],
   accepted: ["Automatic match", "自动匹配"],
   ambiguous: ["Ambiguous", "有歧义"],
   unresolved: ["Unresolved", "未解析"],
@@ -55,13 +54,16 @@ export function RmpAdminPage({
   const { locale } = usePreferences(),
     zh = locale === "zh",
     t = (en: string, cn: string) => (zh ? cn : en);
+  const access = useAdminAccess();
   const { page: initialPage, ...initialFields } = initialFilters;
   const [draft, setDraft] = useState(initialFields),
     [filters, setFilters] = useState(initialFields),
     [page, setPage] = useState(initialPage),
     [retry, setRetry] = useState(0);
   const [development, setDevelopment] = useState(false);
-  const [selection, setSelection] = useState<Set<string>>(() => new Set());
+  const [selection, setSelection] = useState<Map<string, RmpAdminRow>>(
+    () => new Map(),
+  );
   const [developmentCourseView, setDevelopmentCourseView] = useState(false);
   const [data, setData] = useState<RmpAdminResult | null>(null),
     [loading, setLoading] = useState(true),
@@ -75,14 +77,19 @@ export function RmpAdminPage({
   const [saving, setSaving] = useState(false),
     [saveError, setSaveError] = useState(""),
     [catalog, setCatalog] = useState<
-      { key: string; title: string; source?: string; term?: string | null }[]
+      {
+        key: string;
+        title: string;
+        source?: string;
+        term?: string | null;
+      }[]
     >([]);
   useEffect(() => {
     const controller = new AbortController();
-    void read<{ development: boolean; developmentCourseView?: boolean }>(
-      "/api/admin/rmp?access=1",
-      controller.signal,
-    )
+    void read<{
+      development: boolean;
+      developmentCourseView?: boolean;
+    }>("/api/admin/rmp?access=1", controller.signal)
       .then((access) => {
         if (!controller.signal.aborted) {
           setDevelopment(access.development);
@@ -111,14 +118,19 @@ export function RmpAdminPage({
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [filters, page, retry]);
+  }, [filters, page, retry, access.admin]);
   useEffect(() => {
     if (!detail || target.trim().length < 2) {
       return;
     }
     const controller = new AbortController(),
       timer = setTimeout(() => {
-        void read<{ items: { key: string; title: string }[] }>(
+        void read<{
+          items: {
+            key: string;
+            title: string;
+          }[];
+        }>(
           "/api/admin/rmp?catalog=" +
             encodeURIComponent(target) +
             "&campus=" +
@@ -158,7 +170,7 @@ export function RmpAdminPage({
       setOpening(false);
     }
   }
-  async function decide(action: "bind" | "unbind" | "reject") {
+  async function decide(action: "bind" | "unbind" | "reject", advance = false) {
     if (!detail || saving) return;
     setSaving(true);
     setSaveError("");
@@ -190,8 +202,23 @@ export function RmpAdminPage({
       setDirty(false);
       setReason("");
       setLinks("");
-      await open(detail.row);
-      setSelection(new Set());
+      if (advance) {
+        const index =
+          data?.items.findIndex((row) => rowKey(row) === rowKey(detail.row)) ??
+          -1;
+        const next = data?.items
+          .slice(index + 1)
+          .find(
+            (row) => !["bound", "accepted", "rejected"].includes(row.state),
+          );
+        if (next) await open(next);
+        else setDetail(null);
+      } else await open(detail.row);
+      setSelection((old) => {
+        const next = new Map(old);
+        next.delete(rowKey(detail.row));
+        return next;
+      });
       setRetry((value) => value + 1);
     } catch (e) {
       setSaveError(e instanceof Error ? e.message : "unavailable");
@@ -202,22 +229,25 @@ export function RmpAdminPage({
   const stateLabel = (state: string) =>
     statuses[state as keyof typeof statuses]?.[zh ? 1 : 0] ?? state;
   const refresh = () => {
-    setSelection(new Set());
+    setSelection(new Map());
     setLoading(true);
     setRetry((value) => value + 1);
   };
-  const selectedRows = (data?.items ?? []).filter((row) =>
-    selection.has(rowKey(row)),
-  );
+  const selectedRows = [...selection.values()];
   const allSelected =
-    !!data?.items.length && selectedRows.length === data.items.length;
+    !!data?.items.length &&
+    data.items.every((row) => selection.has(rowKey(row)));
   return (
     <>
       <AppHeader active="rmp" />
-      <main className={`${ui.shell} ${styles.shell}`}>
-        <div className={ui.heading}>
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="saved-shell explorer-shell page-shell mx-auto w-full max-w-330 max-w-[1480px] flex-1 px-8 pt-9 pb-16 max-sm:px-4 max-sm:pt-6 [@media_(max-width:_700px)]:p-[28px_14px_50px]"
+      >
+        <div className="page-header mb-7 flex flex-wrap items-start justify-between gap-5">
           <div>
-            <h1 className={ui.pageTitle}>
+            <h1 className="m-0 text-page-title font-semibold">
               <Database size={22} />
               {t("RMP reconciliation", "RMP 数据核对")}
             </h1>
@@ -228,7 +258,7 @@ export function RmpAdminPage({
               )}
             </p>
           </div>
-          <div className={ui.tools}>
+          <div className="flex flex-wrap items-center gap-2">
             <Link href="/admin/users">
               {t("Accounts & permissions", "账号与权限")}
             </Link>
@@ -236,7 +266,10 @@ export function RmpAdminPage({
           </div>
         </div>
         {development || data?.development ? (
-          <aside className={styles.warning} role="status">
+          <aside
+            className="mb-5 flex gap-3 rounded-[12px] p-[16px_18px] text-foreground [background:color-mix(in_srgb,_#e0a132_15%,_var(--surface))] [border:2px_solid_var(--warning,_#a15c00)] [&_p]:m-[4px_0_0] [&_p]:text-control [&_svg]:[flex:0_0_auto] [&_svg]:[color:var(--warning,_#a15c00)] [@media_(max-width:_700px)]:p-3"
+            role="status"
+          >
             <AlertTriangle size={22} />
             <div>
               <strong>
@@ -263,26 +296,29 @@ export function RmpAdminPage({
             </div>
           </aside>
         ) : null}
-        {error === "forbidden" ? (
-          <section className={ui.panel}>
+        {error === "forbidden" || (!access.loading && !access.admin) ? (
+          <section className="mb-4 w-full min-w-0 rounded-[18px] bg-card p-6 [border:1px_solid_var(--line)] [&_h2]:m-[0_0_12px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-section-title [&_h2]:font-semibold [@media_(max-width:_600px)]:p-3.5">
             <h2>
               <LockKeyhole size={18} />
               {t("Administrator access required", "需要管理员权限")}
             </h2>
             <p>
               {t(
-                "Sign in with a verified account holding an active administrator role within the last 30 minutes, then unlock administrator tools.",
-                "请使用已验证且获授权的管理员账号在 30 分钟内重新登录，再解锁管理工具。",
+                "Sign in with a verified administrator account. Permission changes apply to your current session.",
+                "请使用已验证的管理员账号登录。权限变更会应用于当前会话。",
               )}
             </p>
-            <div className={ui.tools}>
+            <div className="flex flex-wrap items-center gap-2">
               <Button asChild variant="outline">
                 <a href="/account">{t("Account", "账号")}</a>
               </Button>
-              <Button onClick={() => debugTools.open()}>
-                {t("Unlock administrator tools", "解锁管理工具")}
-              </Button>
-              <Button variant="ghost" onClick={refresh}>
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  access.refresh();
+                  refresh();
+                }}
+              >
                 {t("Check access", "检查权限")}
               </Button>
             </div>
@@ -290,10 +326,10 @@ export function RmpAdminPage({
         ) : (
           <>
             <form
-              className={styles.filters}
+              className="flex flex-wrap items-end gap-2.5 rounded-[10px] bg-card p-3.5 [border:1px_solid_var(--line)] [&_input]:min-h-9.5 [&_input]:w-full [&_input]:rounded-[6px] [&_input]:bg-background [&_input]:p-[8px_10px] [&_input]:text-control [&_input]:text-foreground [&_input]:[border:1px_solid_var(--line)] [&_input:focus-visible]:[outline:2px_solid_var(--primary)] [&_input:focus-visible]:outline-offset-[2px] [&_label]:grid [&_label]:min-w-0 [&_label]:[flex:1_1_160px] [&_label]:gap-[5px] [&_label]:text-meta [&_label]:text-muted-foreground [&_label:nth-child(n_+_4)]:[flex:0_1_145px] [@media_(max-width:_700px)]:[&_label]:[flex:1_1_calc(50%_-_10px)] [@media_(max-width:_700px)]:[&_label:nth-child(3)]:[flex-basis:100%] [@media_(max-width:_700px)]:[&_label:nth-child(n_+_4)]:[flex:1_1_calc(50%_-_10px)]"
               onSubmit={(event) => {
                 event.preventDefault();
-                setSelection(new Set());
+                setSelection(new Map());
                 setLoading(true);
                 setFilters({ ...draft });
                 setPage(1);
@@ -379,15 +415,54 @@ export function RmpAdminPage({
                 <RefreshCw size={16} />
               </Button>
             </form>
+            <div
+              className="my-3 flex flex-wrap items-center gap-2"
+              aria-label={t("Review queue", "核对队列")}
+            >
+              {(
+                ["all", "pending", "ambiguous", "unresolved", "bound"] as const
+              ).map((status) => (
+                <Button
+                  key={status}
+                  variant={filters.status === status ? "default" : "outline"}
+                  size="sm"
+                  aria-pressed={filters.status === status}
+                  onClick={() => {
+                    const next = { ...draft, status };
+                    setDraft(next);
+                    setFilters(next);
+                    setPage(1);
+                    setLoading(true);
+                    setSelection(new Map());
+                    window.history.replaceState(
+                      null,
+                      "",
+                      "?" + new URLSearchParams(next),
+                    );
+                  }}
+                >
+                  {stateLabel(status)}
+                </Button>
+              ))}
+              <span className="course-credits preview-summary-label helper-text text-meta text-muted-foreground">
+                {t(
+                  "Pending first · bound records last",
+                  "待处理在前 · 已绑定在后",
+                )}
+              </span>
+            </div>
             {error ? (
-              <p role="alert" className={ui.notice}>
+              <p
+                role="alert"
+                className="rounded-[8px] p-[12px_14px] text-control wrap-anywhere [background:var(--subtle-surface)] [border:1px_solid_var(--line)]"
+              >
                 {t(
                   "Data unavailable. Check the RMP administration migration and database connection.",
                   "数据暂不可用，请检查 RMP 管理迁移和数据库连接。",
                 )}
               </p>
             ) : null}
-            <div className={styles.listHeader}>
+            <div className="m-[18px_0_10px] flex items-center justify-between gap-3 text-control [&_span]:text-meta [&_span]:text-muted-foreground [@media_(max-width:_700px)]:[&_span]:hidden">
               <strong aria-live="polite">
                 {loading
                   ? t("Loading…", "读取中…")
@@ -400,30 +475,38 @@ export function RmpAdminPage({
                 )}
               </span>
             </div>
-            <div className={styles.selectionBar}>
-              <label className={styles.selectPage}>
+            <div className="course-credits preview-summary-label helper-text m-[10px_0] flex flex-wrap items-center gap-2.5 text-meta text-muted-foreground [@media_(max-width:_700px)]:[&_button]:min-h-11">
+              <label className="flex min-h-9 cursor-pointer items-center gap-[7px] text-foreground [&_input]:h-4 [&_input]:w-4 [&_input]:[accent-color:var(--primary)] [@media_(max-width:_700px)]:min-h-11">
                 <input
                   type="checkbox"
                   checked={allSelected}
                   ref={(node) => {
                     if (node)
                       node.indeterminate =
-                        selectedRows.length > 0 && !allSelected;
+                        !!data?.items.some((row) =>
+                          selection.has(rowKey(row)),
+                        ) && !allSelected;
                   }}
                   disabled={loading || !data?.items.length}
                   onChange={(event) =>
-                    setSelection(
-                      event.target.checked
-                        ? new Set((data?.items ?? []).map(rowKey))
-                        : new Set(),
-                    )
+                    setSelection((old) => {
+                      const next = new Map(old);
+                      for (const row of data?.items ?? []) {
+                        if (!event.target.checked) next.delete(rowKey(row));
+                        else if (next.size < 100) next.set(rowKey(row), row);
+                      }
+                      return next;
+                    })
                   }
                 />
                 {t("Select current page", "选择当前页")}
               </label>
               <span aria-live="polite">
                 {selectedRows.length}{" "}
-                {t("selected on this page", "条当前页记录已选")}
+                {t(
+                  "selected across pages · maximum 100",
+                  "条跨页记录已选 · 最多 100 条",
+                )}
               </span>
               <RmpBatchPanel
                 selected={selectedRows}
@@ -431,13 +514,16 @@ export function RmpAdminPage({
                 development={development}
               />
               {selectedRows.length ? (
-                <Button variant="ghost" onClick={() => setSelection(new Set())}>
+                <Button variant="ghost" onClick={() => setSelection(new Map())}>
                   {t("Clear selection", "清除选择")}
                 </Button>
               ) : null}
             </div>
-            <div className={styles.tableWrap} aria-busy={loading}>
-              <table className={styles.table}>
+            <div
+              className="overflow-x-auto rounded-[10px] [border:1px_solid_var(--line)]"
+              aria-busy={loading}
+            >
+              <table className="w-full [border-collapse:collapse] bg-card text-control leading-[1.35] [&_small]:block [&_small]:text-meta [&_small]:leading-[1.25] [&_small]:wrap-anywhere [&_small]:text-muted-foreground [&_tbody_tr:hover]:[background:color-mix(in_srgb,_var(--primary)_4%,_var(--surface))] [&_td]:p-[6px_12px] [&_td]:[vertical-align:middle] [&_td]:[border-bottom:1px_solid_var(--line)] [&_td:first-child]:w-[25%] [&_td:last-child]:w-22.5 [&_td:last-child]:text-right [&_td:nth-child(2)]:w-[25%] [&_th]:p-[10px_12px] [&_th]:text-left [&_th]:font-semibold [&_th]:text-muted-foreground [&_th]:[background:var(--surface-alt,_var(--canvas))] [&_th]:[border-bottom:1px_solid_var(--line)] [&_tr:last-child_td]:[border-bottom:0] [@media_(max-width:_700px)]:block [@media_(max-width:_700px)]:w-full! [@media_(max-width:_700px)]:[&_.ui-components-admin-rmp-admin-empty]:col-[1_/_-1] [@media_(max-width:_700px)]:[&_button]:min-h-11 [@media_(max-width:_700px)]:[&_tbody]:block [@media_(max-width:_700px)]:[&_tbody]:w-full! [@media_(max-width:_700px)]:[&_td]:block [@media_(max-width:_700px)]:[&_td]:w-full! [@media_(max-width:_700px)]:[&_td]:min-w-0 [@media_(max-width:_700px)]:[&_td]:p-[4px_12px] [@media_(max-width:_700px)]:[&_td]:[border:0] [@media_(max-width:_700px)]:[&_td:first-child]:col-[1] [@media_(max-width:_700px)]:[&_td:last-child]:col-[2] [@media_(max-width:_700px)]:[&_td:last-child]:row-[3_/_5] [@media_(max-width:_700px)]:[&_td:last-child]:self-end [@media_(max-width:_700px)]:[&_td:nth-child(2)]:col-[1] [@media_(max-width:_700px)]:[&_td:nth-child(3)]:col-[2] [@media_(max-width:_700px)]:[&_td:nth-child(3)]:row-[1_/_3] [@media_(max-width:_700px)]:[&_td:nth-child(3)]:text-right [@media_(max-width:_700px)]:[&_td:nth-child(4)]:col-[1] [@media_(max-width:_700px)]:[&_thead]:hidden [@media_(max-width:_700px)]:[&_tr]:grid [@media_(max-width:_700px)]:[&_tr]:w-full [@media_(max-width:_700px)]:[&_tr]:grid-cols-[minmax(0,_1fr)_auto] [@media_(max-width:_700px)]:[&_tr]:p-[10px_0] [@media_(max-width:_700px)]:[&_tr]:[border-bottom:1px_solid_var(--line)]">
                 <thead>
                   <tr>
                     <th>{t("Professor", "教授")}</th>
@@ -453,8 +539,8 @@ export function RmpAdminPage({
                   {(data?.items ?? []).map((row) => (
                     <tr key={`${row.professorId}:${row.campus}:${row.token}`}>
                       <td>
-                        <div className={styles.profileCell}>
-                          <label className={styles.selectionBox}>
+                        <div className="flex min-w-0 items-center gap-2 [&_>_div]:min-w-0 [&_>_div]:wrap-anywhere">
+                          <label className="flex min-h-8 min-w-6 cursor-pointer items-center justify-center [&_input]:h-4 [&_input]:w-4 [&_input]:[accent-color:var(--primary)] [@media_(max-width:_700px)]:min-h-11 [@media_(max-width:_700px)]:min-w-7">
                             <input
                               type="checkbox"
                               aria-label={t(
@@ -462,12 +548,16 @@ export function RmpAdminPage({
                                 `选择 ${row.name} ${row.campus} ${row.token}`,
                               )}
                               checked={selection.has(rowKey(row))}
-                              disabled={loading}
+                              disabled={
+                                loading ||
+                                (selection.size >= 100 &&
+                                  !selection.has(rowKey(row)))
+                              }
                               onChange={(event) =>
                                 setSelection((old) => {
-                                  const next = new Set(old);
+                                  const next = new Map(old);
                                   if (event.target.checked)
-                                    next.add(rowKey(row));
+                                    next.set(rowKey(row), row);
                                   else next.delete(rowKey(row));
                                   return next;
                                 })
@@ -485,14 +575,19 @@ export function RmpAdminPage({
                       </td>
                       <td>
                         <code>{row.token || "∅"}</code>
-                        <span className={styles.arrow}>→</span>
+                        <span className="[display:inline-block] p-[0_8px] text-muted-foreground">
+                          →
+                        </span>
                         <strong>{row.courseKey ?? "—"}</strong>
                         <small>
                           {row.reviewCount} {t("reviews", "条评论")}
                         </small>
                       </td>
                       <td>
-                        <span className={styles.badge} data-state={row.state}>
+                        <span
+                          className="inline-flex items-center rounded-[20px] p-[3px_8px] text-meta whitespace-nowrap [border:1px_solid_var(--line)] [&[data-state='accepted']]:[background:color-mix(in_srgb,_#20855d_12%,_var(--surface))] [&[data-state='ambiguous']]:[background:color-mix(in_srgb,_#d59a26_12%,_var(--surface))] [&[data-state='bound']]:[background:color-mix(in_srgb,_#20855d_12%,_var(--surface))] [&[data-state='rejected']]:[background:color-mix(in_srgb,_#be3838_12%,_var(--surface))] [&[data-state='unresolved']]:[background:color-mix(in_srgb,_#d59a26_12%,_var(--surface))]"
+                          data-state={row.state}
+                        >
                           {stateLabel(row.state)}
                         </span>
                         {row.version > 0 ? (
@@ -520,12 +615,20 @@ export function RmpAdminPage({
                         >
                           {t("Preview", "预览")}
                         </Button>
+                        <RmpBatchPanel
+                          selected={[row]}
+                          onApplied={refresh}
+                          compact
+                        />
                       </td>
                     </tr>
                   ))}
                   {!loading && !data?.items.length ? (
                     <tr>
-                      <td colSpan={5} className={styles.empty}>
+                      <td
+                        colSpan={5}
+                        className="ui-components-admin-rmp-admin-empty p-8! text-center text-muted-foreground"
+                      >
                         {t(
                           "No records match these filters.",
                           "没有符合筛选的记录。",
@@ -537,7 +640,7 @@ export function RmpAdminPage({
               </table>
             </div>
             <nav
-              className={styles.pagination}
+              className="mt-3.5 flex items-center justify-end gap-2 text-control [&_>_span]:mr-auto [&_>_span]:text-muted-foreground [@media_(max-width:_700px)]:[&_button]:min-h-11"
               aria-label={t("Result pages", "结果分页")}
             >
               <span>
@@ -550,7 +653,6 @@ export function RmpAdminPage({
                 disabled={loading || page === 1}
                 onClick={() => {
                   setLoading(true);
-                  setSelection(new Set());
                   setPage((n) => n - 1);
                 }}
               >
@@ -562,7 +664,6 @@ export function RmpAdminPage({
                 disabled={loading || page * 30 >= (data?.total ?? 0)}
                 onClick={() => {
                   setLoading(true);
-                  setSelection(new Set());
                   setPage((n) => n + 1);
                 }}
               >
@@ -580,7 +681,7 @@ export function RmpAdminPage({
       </main>
       <AppFooter />
       <WorkspaceDialog
-        open={!!detail}
+        open={!!detail && access.admin}
         onOpenChange={(open) => {
           if (!open) setDetail(null);
         }}
@@ -599,9 +700,12 @@ export function RmpAdminPage({
         detectFormChanges={false}
       >
         {detail ? (
-          <div className={styles.detail}>
-            <div className={styles.detailHeader}>
-              <span className={styles.badge} data-state={detail.row.state}>
+          <div className="grid min-w-0 gap-5.5 [&_blockquote]:m-[10px_0] [&_blockquote]:pl-3 [&_blockquote]:text-control [&_blockquote]:[border-left:2px_solid_var(--line)] [&_blockquote_p]:m-[6px_0] [&_blockquote_small]:text-meta [&_blockquote_small]:text-muted-foreground [&_h3]:m-[0_0_10px] [&_h3]:text-card-title [&_h3]:font-semibold [&_pre]:max-h-70 [&_pre]:overflow-auto [&_pre]:rounded-[8px] [&_pre]:p-3 [&_pre]:text-meta [&_pre]:wrap-anywhere [&_pre]:whitespace-pre-wrap [&_pre]:[border:1px_solid_var(--line)] [&_summary]:cursor-pointer [&_summary]:text-control [&_summary]:font-semibold [@media_(max-width:_700px)]:[&_button]:min-h-11">
+            <div className="flex flex-wrap items-center gap-2.5 text-control [&_a]:ml-auto [&_a]:inline-flex [&_a]:items-center [&_a]:gap-[5px]">
+              <span
+                className="inline-flex items-center rounded-[20px] p-[3px_8px] text-meta whitespace-nowrap [border:1px_solid_var(--line)] [&[data-state='accepted']]:[background:color-mix(in_srgb,_#20855d_12%,_var(--surface))] [&[data-state='ambiguous']]:[background:color-mix(in_srgb,_#d59a26_12%,_var(--surface))] [&[data-state='bound']]:[background:color-mix(in_srgb,_#20855d_12%,_var(--surface))] [&[data-state='rejected']]:[background:color-mix(in_srgb,_#be3838_12%,_var(--surface))] [&[data-state='unresolved']]:[background:color-mix(in_srgb,_#d59a26_12%,_var(--surface))]"
+                data-state={detail.row.state}
+              >
                 {stateLabel(detail.row.state)}
               </span>
               <span>
@@ -615,7 +719,7 @@ export function RmpAdminPage({
                 RMP <ExternalLink size={14} />
               </a>
             </div>
-            <p className={styles.boundary}>
+            <p className="m-0 p-3 text-control text-muted-foreground [background:var(--surface-alt,_var(--canvas))] [border-left:3px_solid_var(--line)]">
               {t(
                 "Course-label inference does not verify an official teaching assignment. Identity and official teaching evidence are shown separately.",
                 "课程标签推断不代表官方授课关系。身份与官方授课证据分别展示。",
@@ -624,7 +728,7 @@ export function RmpAdminPage({
             <section>
               <h3>{t("Official teaching evidence", "官方授课证据")}</h3>
               {detail.teaching.length ? (
-                <div className={styles.facts}>
+                <div className="grid max-h-55 grid-cols-[repeat(auto-fill,_minmax(170px,_1fr))] gap-1.5 overflow-auto [&_>_div]:rounded-[6px] [&_>_div]:p-2 [&_>_div]:text-control [&_>_div]:[border:1px_solid_var(--line)] [&_small]:block [&_small]:text-meta [&_small]:text-muted-foreground">
                   {detail.teaching.map((fact) => (
                     <div key={`${fact.source}:${fact.source_record_key}`}>
                       <strong>{fact.course_key}</strong>
@@ -650,7 +754,7 @@ export function RmpAdminPage({
             </section>
             <section>
               <h3>{t("Course candidates", "课程候选")}</h3>
-              <div className={ui.tools}>
+              <div className="flex flex-wrap items-center gap-2">
                 {detail.row.candidates.map((course) => (
                   <Button
                     key={course}
@@ -668,9 +772,9 @@ export function RmpAdminPage({
                 ) : null}
               </div>
             </section>
-            <section className={styles.decision}>
+            <section className="grid gap-3 rounded-[10px] p-4 [border:1px_solid_var(--line)] [&_input]:min-h-9.5 [&_input]:w-full [&_input]:rounded-[6px] [&_input]:bg-background [&_input]:p-[8px_10px] [&_input]:text-control [&_input]:text-foreground [&_input]:[border:1px_solid_var(--line)] [&_input:focus-visible]:[outline:2px_solid_var(--primary)] [&_input:focus-visible]:outline-offset-[2px] [&_label]:grid [&_label]:gap-[5px] [&_label]:text-control [&_textarea]:min-h-9.5 [&_textarea]:w-full [&_textarea]:rounded-[6px] [&_textarea]:bg-background [&_textarea]:p-[8px_10px] [&_textarea]:text-control [&_textarea]:text-foreground [&_textarea]:[border:1px_solid_var(--line)] [&_textarea:focus-visible]:[outline:2px_solid_var(--primary)] [&_textarea:focus-visible]:outline-offset-[2px]">
               <h3>{t("Manual decision", "人工决定")}</h3>
-              <p className={styles.scope}>
+              <p className="m-0 text-control text-muted-foreground">
                 {t(
                   `Applies to all ${detail.row.reviewCount} active reviews with this source label for this profile and campus. If the group mixes different courses, leave it ambiguous.`,
                   `此决定作用于该档案、该校区下所有 ${detail.row.reviewCount} 条使用此原始标签的有效评论；若混合了不同课程，请保留歧义。`,
@@ -750,7 +854,10 @@ export function RmpAdminPage({
                 </p>
               ) : null}
               {saveError ? (
-                <p role="alert" className={ui.notice}>
+                <p
+                  role="alert"
+                  className="rounded-[8px] p-[12px_14px] text-control wrap-anywhere [background:var(--subtle-surface)] [border:1px_solid_var(--line)]"
+                >
                   {saveError === "conflict"
                     ? t(
                         "Another administrator changed this record. Reload and review the new version before saving.",
@@ -762,8 +869,17 @@ export function RmpAdminPage({
                       )}
                 </p>
               ) : null}
-              <div className={ui.tools}>
+              <div className="flex flex-wrap items-center gap-2">
                 <Button
+                  disabled={
+                    saving || reason.trim().length < 3 || !target.trim()
+                  }
+                  onClick={() => void decide("bind", true)}
+                >
+                  {t("Bind & next", "绑定并处理下一条")}
+                </Button>
+                <Button
+                  variant="outline"
                   disabled={
                     saving || reason.trim().length < 3 || !target.trim()
                   }
