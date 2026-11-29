@@ -642,6 +642,7 @@ export function TranslateText({
       className={cn(
         className,
         "min-w-0",
+        preview && "grid-cols-[minmax(0,1fr)_auto] items-center gap-x-1",
         compact &&
           "max-w-full items-center gap-x-1 gap-y-0.5 [font-size:inherit]",
       )}
@@ -651,7 +652,12 @@ export function TranslateText({
       data-preview={preview ? "true" : undefined}
       data-compact={compact ? "true" : undefined}
       style={{
-        display: compact ? "inline-flex" : "block",
+        display:
+          preview && status !== "error" && !provider
+            ? "grid"
+            : compact
+              ? "inline-flex"
+              : "block",
         flexWrap: compact ? "wrap" : undefined,
         overflow: "visible",
         WebkitLineClamp: "unset",
@@ -659,14 +665,14 @@ export function TranslateText({
     >
       {mode === "bilingual" || !showingTranslation ? (
         <span
-          className={`min-w-0 wrap-anywhere whitespace-pre-wrap ${compact ? "max-w-full [font-size:inherit]" : ""} ${preview ? "line-clamp-2" : compact ? "inline" : "block"}`}
+          className={`${preview ? "col-start-1" : ""} min-w-0 wrap-anywhere whitespace-pre-wrap ${compact ? "max-w-full [font-size:inherit]" : ""} ${preview ? (showingTranslation && mode === "bilingual" ? "line-clamp-1" : "line-clamp-2") : compact ? "inline" : "block"}`}
         >
           {text}
         </span>
       ) : null}
       {showingTranslation && mode === "bilingual" ? (
         <span
-          className={`block min-w-0 border-l-2 border-[var(--accent-border)] wrap-anywhere whitespace-pre-wrap text-secondary-foreground ${compact ? "mt-0.75 basis-full pl-1.25 [font-size:inherit]" : "mt-1.75 pl-2.25"}`}
+          className={`${preview ? "col-start-1 line-clamp-1" : "block"} min-w-0 border-l-2 border-[var(--accent-border)] wrap-anywhere whitespace-pre-wrap text-secondary-foreground ${compact ? "mt-0.75 basis-full pl-1.25 [font-size:inherit]" : "mt-1.75 pl-2.25"}`}
           lang={pair.targetLanguage}
         >
           {translation}
@@ -674,14 +680,14 @@ export function TranslateText({
       ) : null}
       {showingTranslation && mode === "replace" ? (
         <span
-          className={`min-w-0 wrap-anywhere whitespace-pre-wrap ${compact ? "inline max-w-full [font-size:inherit]" : "block"}`}
+          className={`${preview ? "col-start-1" : ""} min-w-0 wrap-anywhere whitespace-pre-wrap ${preview ? "line-clamp-2" : compact ? "inline max-w-full [font-size:inherit]" : "block"}`}
           lang={pair.targetLanguage}
         >
           {translation}
         </span>
       ) : null}
       <span
-        className={`relative max-w-full min-w-0 items-center align-middle ${compact ? "mt-0 inline-flex w-auto gap-0" : "mt-1 flex gap-1"}`}
+        className={`relative max-w-full min-w-0 items-center align-middle ${preview ? "col-start-2 row-start-1" : ""} ${compact ? "mt-0 inline-flex w-auto gap-0" : "mt-1 flex gap-1"}`}
         onClick={(event) => event.stopPropagation()}
       >
         <button
@@ -717,7 +723,7 @@ export function TranslateText({
           )}
           <span
             className={
-              compact
+              compact || preview
                 ? "absolute size-px overflow-hidden [clip-path:inset(50%)]"
                 : undefined
             }

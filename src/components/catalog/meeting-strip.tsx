@@ -1,7 +1,10 @@
 import { cn } from "@/lib/utils";
 import { Iconify } from "@/components/ui/icons";
 import type { CatalogMeeting } from "@/lib/catalog/types";
-import { isOnlineMeeting } from "@/lib/catalog/presentation";
+import {
+  isOnlineMeeting,
+  unpostedMeetingLabel,
+} from "@/lib/catalog/presentation";
 import { text, type Locale } from "@/lib/i18n";
 const DAYS = {
   en: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
@@ -57,7 +60,7 @@ export function MeetingStrip({
           aria-label={
             days.length
               ? days.map((day) => FULL_DAYS[locale][day]).join(", ")
-              : text(locale, "No scheduled meeting days", "无固定上课日期")
+              : text(locale, "Days not posted", "上课日未公布")
           }
         >
           {DAYS[locale].map((label, i) => (
@@ -98,9 +101,7 @@ export function MeetingStrip({
         )}
         {meeting?.startTime
           ? `${meeting.startTime} – ${meeting.endTime ?? "?"}`
-          : online
-            ? text(locale, "Online class", "线上课")
-            : text(locale, "Time TBA", "时间待定")}
+          : unpostedMeetingLabel(locale, instructionMode ?? "", meeting)}
       </span>
       {!compact && meeting?.location ? (
         <span className="meeting-location flex items-center gap-1.5 text-control leading-[1.4] font-semibold text-secondary-foreground max-[640px]:text-control max-[540px]:w-full">

@@ -21,7 +21,10 @@ import {
 } from "@/lib/catalog/section-filters";
 import { usePreferences } from "@/hooks/use-preferences";
 import { nameDotNumberFromEmail } from "@/lib/evaluations/scoring";
-import { isOnlineMeeting } from "@/lib/catalog/presentation";
+import {
+  isOnlineMeeting,
+  unpostedMeetingLabel,
+} from "@/lib/catalog/presentation";
 import { text, type Locale } from "@/lib/i18n";
 import {
   Select,
@@ -108,9 +111,7 @@ function meetingLabel(
   );
   const time = meeting.startTime
     ? `${meeting.startTime}–${meeting.endTime ?? "?"}`
-    : isOnlineMeeting(meeting, instructionMode)
-      ? text(locale, "Online class", "线上课")
-      : text(locale, "Time TBA", "时间待定");
+    : unpostedMeetingLabel(locale, instructionMode, meeting);
   return `${days.join(locale === "zh" ? "、" : "/")} ${time}`.trim();
 }
 function instructorIdentity(instructor: CatalogInstructor) {
@@ -157,13 +158,13 @@ function SectionRow({
   const detailId = useId();
   return (
     <li
-      className={`min-w-0 ${compact ? "p-2.5" : ""} rounded-[7px] px-2 [border-left:3px_solid_transparent] [border-top:1px_solid_var(--line)] [transition:opacity_150ms_ease] [&[data-saved-focus='true']]:relative [&[data-saved-focus='true']]:z-[1] [&[data-saved-focus='true']]:[scroll-margin-block:24px] [&[data-saved-focus='true']]:rounded-[6px] [&[data-saved-focus='true']]:[outline:2px_solid_#b76b13] [&[data-saved-focus='true']]:outline-offset-[3px] [&[data-saved-focus='true']]:[background:#fff9ed] [&[data-saved-focus='true']]:[transition:outline-color_180ms_ease,_background-color_180ms_ease] ${matches ? (highlighted ? "[border-left-color:#15a286] [background:#edf8f7]" : "") : "opacity-[0.48] [&:focus-within]:opacity-[0.8]"}`}
+      className={`@container/section min-w-0 ${compact ? "p-2.5" : ""} rounded-[7px] px-2 [border-left:3px_solid_transparent] [border-top:1px_solid_var(--line)] [transition:opacity_150ms_ease] [&[data-saved-focus='true']]:relative [&[data-saved-focus='true']]:z-[1] [&[data-saved-focus='true']]:[scroll-margin-block:24px] [&[data-saved-focus='true']]:rounded-[6px] [&[data-saved-focus='true']]:[outline:2px_solid_#b76b13] [&[data-saved-focus='true']]:outline-offset-[3px] [&[data-saved-focus='true']]:[background:#fff9ed] [&[data-saved-focus='true']]:[transition:outline-color_180ms_ease,_background-color_180ms_ease] ${matches ? (highlighted ? "[border-left-color:#15a286] [background:#edf8f7]" : "") : "opacity-[0.48] [&:focus-within]:opacity-[0.8]"}`}
       data-matches={matches}
       data-class-number={section.classNumber}
       data-saved-focus={savedFocus ? "true" : undefined}
     >
-      <div className="grid min-h-18.5 grid-cols-[minmax(130px,_0.9fr)_minmax(165px,_1.1fr)_minmax(150px,_1fr)_130px_64px] items-center gap-2.5 p-[12px_0] py-[11px] max-[640px]:min-h-0 max-[640px]:grid-cols-[minmax(0,_1fr)_auto] max-[640px]:gap-3 max-[640px]:p-[13px_0] max-[640px]:py-3.5 max-[380px]:grid-cols-[minmax(0,_1fr)_auto] [@media_(max-width:_1000px)_and_(min-width:_641px)]:grid-cols-[minmax(135px,_1fr)_minmax(165px,_1.2fr)_130px_64px]">
-        <div className="flex min-w-0 items-start gap-1.5 max-[640px]:col-[1] max-[640px]:row-[1] [@media_(max-width:_1000px)_and_(min-width:_641px)]:row-[1_/_3]">
+      <div className="grid min-h-18.5 grid-cols-[minmax(130px,_0.9fr)_minmax(165px,_1.1fr)_minmax(150px,_1fr)_130px_64px] items-center gap-2.5 p-[12px_0] py-[11px] @max-[640px]/section:min-h-0 @max-[640px]/section:grid-cols-[minmax(0,_1fr)_auto] @max-[640px]/section:gap-3 @max-[640px]/section:p-[13px_0] @max-[640px]/section:py-3.5 @max-[380px]/section:grid-cols-[minmax(0,_1fr)_auto] @min-[640px]/section:@max-[850px]/section:grid-cols-[minmax(135px,_1fr)_minmax(165px,_1.2fr)_130px_64px]">
+        <div className="flex min-w-0 items-start gap-1.5 @max-[640px]/section:col-[1] @max-[640px]/section:row-[1] @min-[640px]/section:@max-[850px]/section:row-[1_/_3]">
           {watch ? (
             <input
               className="mt-0.5 h-5.5 w-5.5 [flex:0_0_auto] [accent-color:var(--primary)]"
@@ -212,7 +213,7 @@ function SectionRow({
             </span>
           </button>
         </div>
-        <div className="flex min-w-0 flex-col gap-1.5 max-[640px]:col-[1_/_-1] max-[640px]:row-[2] max-[640px]:pl-0">
+        <div className="flex min-w-0 flex-col gap-1.5 @max-[640px]/section:col-[1_/_-1] @max-[640px]/section:row-[2] @max-[640px]/section:pl-0">
           {section.instructors.length ? (
             section.instructors.map((instructor) => {
               const isSaved = savedInstructors.has(
@@ -233,7 +234,7 @@ function SectionRow({
                   />
                   <button
                     className={cn(
-                      `inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center gap-[3px] rounded-[5px] bg-transparent p-0 p-[0_5px] text-meta [color:#96702b] text-muted-foreground [border:1px_solid_transparent] max-[640px]:min-h-7.5 max-[640px]:min-w-7.5 [&:hover]:[border-color:var(--accent-border)] [&:hover]:bg-accent [&:hover]:text-accent-foreground ${isSaved ? "text-primary" : ""}`,
+                      `inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center gap-[3px] rounded-[5px] bg-transparent p-0 p-[0_5px] text-meta [color:#96702b] text-muted-foreground [border:1px_solid_transparent] @max-[640px]/section:min-h-7.5 @max-[640px]/section:min-w-7.5 [&:hover]:[border-color:var(--accent-border)] [&:hover]:bg-accent [&:hover]:text-accent-foreground ${isSaved ? "text-primary" : ""}`,
                       "static h-7 w-auto",
                     )}
                     type="button"
@@ -277,12 +278,12 @@ function SectionRow({
           )}
         </div>
         <div
-          className={`flex min-w-0 flex-col ${compact ? "flex-wrap" : ""} gap-[5px] text-meta leading-[1.45] tabular-nums max-[640px]:col-[1_/_-1] max-[640px]:row-[3] max-[640px]:gap-[3px] max-[640px]:pl-0 max-[640px]:text-meta [@media_(max-width:_1000px)_and_(min-width:_641px)]:col-[2] [@media_(max-width:_1000px)_and_(min-width:_641px)]:row-[2] [@media_(max-width:_1000px)_and_(min-width:_641px)]:mt-[-5px]`}
+          className={`flex min-w-0 flex-col ${compact ? "flex-wrap" : ""} gap-[5px] text-meta leading-[1.45] tabular-nums @max-[640px]/section:col-[1_/_-1] @max-[640px]/section:row-[3] @max-[640px]/section:gap-[3px] @max-[640px]/section:pl-0 @max-[640px]/section:text-meta @min-[640px]/section:@max-[850px]/section:col-[2] @min-[640px]/section:@max-[850px]/section:row-[2] @min-[640px]/section:@max-[850px]/section:mt-[-5px]`}
         >
           {section.meetings.length ? (
             section.meetings.map((meeting, index) => (
               <div
-                className="flex flex-col gap-0.5 max-[640px]:grid max-[640px]:grid-cols-[minmax(0,_1fr)]"
+                className="flex flex-col gap-0.5 @max-[640px]/section:grid @max-[640px]/section:grid-cols-[minmax(0,_1fr)]"
                 key={index}
               >
                 <MeetingStrip
@@ -322,7 +323,7 @@ function SectionRow({
             />
           ) : (
             <span className="ui-components-catalog-sections-panel-muted filter-match-count text-meta leading-[1.45] font-normal text-muted-foreground">
-              {text(locale, "Time not posted", "时间未公布")}
+              {unpostedMeetingLabel(locale, section.instructionMode)}
             </span>
           )}
           <FeePills
@@ -335,7 +336,7 @@ function SectionRow({
             locale={locale}
           />
         </div>
-        <div className="flex flex-col items-start gap-[3px] max-[640px]:col-[1_/_-1] max-[640px]:row-[4] max-[640px]:items-start max-[640px]:pt-2 max-[640px]:[border-top:1px_dashed_var(--line)] max-[380px]:col-[1_/_-1] max-[380px]:row-[4] max-[380px]:items-stretch [@media_(max-width:_1000px)_and_(min-width:_641px)]:col-[3] [@media_(max-width:_1000px)_and_(min-width:_641px)]:row-[1_/_3]">
+        <div className="flex flex-col items-start gap-[3px] @max-[640px]/section:col-[1_/_-1] @max-[640px]/section:row-[4] @max-[640px]/section:items-start @max-[640px]/section:pt-2 @max-[640px]/section:[border-top:1px_dashed_var(--line)] @max-[380px]/section:col-[1_/_-1] @max-[380px]/section:row-[4] @max-[380px]/section:items-stretch @min-[640px]/section:@max-[850px]/section:col-[3] @min-[640px]/section:@max-[850px]/section:row-[1_/_3]">
           <SectionAvailabilityView
             section={section}
             locale={locale}
@@ -343,7 +344,7 @@ function SectionRow({
           />
         </div>
         <button
-          className={`inline-flex h-7 w-7 w-auto shrink-0 cursor-pointer items-center justify-center gap-[3px] rounded-[5px] bg-transparent p-0 p-[0_5px] text-meta whitespace-nowrap text-muted-foreground text-primary [border:1px_solid_transparent] max-[640px]:col-[2] max-[640px]:row-[1] max-[640px]:min-h-7.5 max-[640px]:min-w-7.5 max-[640px]:min-w-13 max-[640px]:self-start max-[640px]:border-border max-[380px]:col-[2] [&:hover]:[border-color:var(--accent-border)] [&:hover]:bg-accent [&:hover]:text-accent-foreground [@media_(max-width:_1000px)_and_(min-width:_641px)]:col-[4] [@media_(max-width:_1000px)_and_(min-width:_641px)]:row-[1_/_3] ${saved ? "text-primary" : ""}`}
+          className={`inline-flex h-7 w-7 w-auto shrink-0 cursor-pointer items-center justify-center gap-[3px] rounded-[5px] bg-transparent p-0 p-[0_5px] text-meta whitespace-nowrap text-muted-foreground text-primary [border:1px_solid_transparent] @max-[640px]/section:col-[2] @max-[640px]/section:row-[1] @max-[640px]/section:min-h-7.5 @max-[640px]/section:min-w-7.5 @max-[640px]/section:min-w-13 @max-[640px]/section:self-start @max-[640px]/section:border-border @max-[380px]/section:col-[2] @min-[640px]/section:@max-[850px]/section:col-[4] @min-[640px]/section:@max-[850px]/section:row-[1_/_3] [&:hover]:[border-color:var(--accent-border)] [&:hover]:bg-accent [&:hover]:text-accent-foreground ${saved ? "text-primary" : ""}`}
           type="button"
           aria-pressed={saved}
           data-analytics-action="section_favorite"
@@ -372,7 +373,7 @@ function SectionRow({
       {expanded ? (
         <div
           id={detailId}
-          className="m-[0_0_10px_20px] p-[13px_14px_15px_21px] [background:var(--subtle-surface)] [border-left:2px_solid_var(--line)] max-[640px]:ml-5 max-[640px]:pl-3"
+          className="m-[0_0_10px_20px] p-[13px_14px_15px_21px] [background:var(--subtle-surface)] [border-left:2px_solid_var(--line)] @max-[640px]/section:ml-5 @max-[640px]/section:pl-3"
         >
           {section.fees?.length ? (
             <ul className="m-[0_0_10px] flex flex-wrap gap-[4px_10px] p-0 text-meta leading-[1.6] [color:#805c1b] [list-style:none]">

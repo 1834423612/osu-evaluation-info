@@ -68,12 +68,50 @@ export function RatingSummary({
   summary,
   locale,
   className,
+  compact = false,
 }: {
   summary?: CourseEvaluationSummary;
   locale: Locale;
   className?: string;
+  compact?: boolean;
 }) {
   const labels = evaluationLabels[locale];
+  if (compact) {
+    const metrics = summary?.metrics?.length
+      ? summary.metrics
+      : summary?.primary
+        ? [summary.primary]
+        : [];
+    return (
+      <span className="grid gap-0.5 text-meta text-muted-foreground">
+        {metrics.length ? (
+          metrics.map((metric) => (
+            <span key={metric.instrument} className="tabular-nums">
+              {metric.instrument}{" "}
+              <strong className="text-foreground">
+                {metric.score.toFixed(2)} / 5
+              </strong>{" "}
+              ·{" "}
+              {metric.responseCount.toLocaleString(
+                locale === "zh" ? "zh-CN" : "en-US",
+              )}{" "}
+              {labels.responses} · {metric.lastTerm}
+            </span>
+          ))
+        ) : (
+          <span>
+            {!summary
+              ? locale === "zh"
+                ? "评价尚未加载"
+                : "Evaluations not loaded"
+              : summary.status === "unavailable"
+                ? labels.unavailable
+                : labels.noData}
+          </span>
+        )}
+      </span>
+    );
+  }
   if (!summary?.primary) {
     return (
       <div

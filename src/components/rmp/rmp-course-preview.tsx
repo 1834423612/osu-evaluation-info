@@ -15,6 +15,7 @@ export function RmpCoursePreview({
   course: CatalogCourse;
   locale: Locale;
 }) {
+  const [cloudOpen, setCloudOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<{
     key: string;
@@ -66,11 +67,7 @@ export function RmpCoursePreview({
   const insight = state?.key === key ? state.value : null;
   const difficulty = insight?.difficulty ?? null;
   return (
-    <div
-      className="min-w-0 p-[12px_24px_14px] [border-top:1px_solid_var(--line)] max-[640px]:p-[11px_16px_13px]"
-      ref={ref}
-      data-rmp-preview
-    >
+    <div className="mt-1 min-w-0" ref={ref} data-rmp-preview>
       <div className="filter-match-count flex flex-wrap items-center justify-between gap-[5px_10px] text-meta text-muted-foreground [&_>_span:first-child]:inline-flex [&_>_span:first-child]:items-center [&_>_span:first-child]:gap-[5px] [&_>_span:first-child]:font-semibold [&_>_span:first-child]:text-secondary-foreground [&_small]:text-meta [&_small]:font-normal [&_small]:text-muted-foreground">
         <span>
           <Iconify
@@ -87,7 +84,13 @@ export function RmpCoursePreview({
               : insight.matchedInstructorCount}{" "}
             {insight.identityBasis === "unconfirmed"
               ? text(locale, "profiles", "份档案")
-              : text(locale, "instructors", "位教师")}{" "}
+              : text(
+                  locale,
+                  insight.matchedInstructorCount === 1
+                    ? "instructor"
+                    : "instructors",
+                  "位教师",
+                )}{" "}
             · {insight.reviewCount} {text(locale, "reviews", "条评价")}
           </span>
         ) : null}
@@ -111,71 +114,101 @@ export function RmpCoursePreview({
               )}
             </p>
           ) : null}
-          {insight.identityBasis !== "unconfirmed" ? (
+          {insight.identityBasis === "verified" &&
+            typeof insight.quality === "number" &&
+            insight.qualityCount > 0 && (
+              <p className="text-meta">
+                {text(locale, "Quality", "教学质量")}{" "}
+                <strong>{insight.quality.toFixed(1)} / 5</strong> ·{" "}
+                {text(
+                  locale,
+                  `${insight.qualityCount} ratings · 2 years`,
+                  `近两年 ${insight.qualityCount} 条评分`,
+                )}
+              </p>
+            )}
+          {insight.identityBasis === "verified" &&
+          difficulty !== null &&
+          insight.difficultyCount > 0 ? (
             <div
-              className="mt-[9px] flex flex-wrap items-center gap-1.5 text-meta text-secondary-foreground [&_>_strong]:text-control [&_>_strong]:[color:#7655a1] [&_>_strong]:tabular-nums [&_small]:text-meta [&_small]:font-normal [&_small]:text-muted-foreground [&[data-period='historical']_>_small]:[color:#8a651d]"
+              className="text-meta text-muted-foreground"
               data-period={insight.difficultyPeriod}
             >
-              <Iconify iconify="lucide:gauge" size={13} aria-hidden="true" />
-              <span>{text(locale, "Difficulty", "课程难度")}</span>
-              <strong>
-                {difficulty === null ? "—" : difficulty.toFixed(1)}
-                <small> / 5</small>
-              </strong>
-              <span
-                className="block h-1 w-[65px] overflow-hidden rounded-[3px] [background:#eee7f4] [&_>_i]:block [&_>_i]:h-full [&_>_i]:rounded-[inherit] [&_>_i]:[background:#9375b3]"
-                aria-hidden="true"
-              >
-                <i
-                  style={{
-                    width: `${difficulty === null ? 0 : ((difficulty - 1) / 4) * 100}%`,
-                  }}
-                />
-              </span>
-              <small>
-                {difficulty === null
-                  ? text(locale, "No recent ratings", "暂无近期评分")
-                  : insight.difficultyPeriod === "historical"
-                    ? text(
-                        locale,
-                        `${insight.difficultyCount} all-time · May be outdated`,
-                        `${insight.difficultyCount} 条历史 · 可能过时`,
-                      )
-                    : text(
-                        locale,
-                        `${insight.difficultyCount} ratings · 2 years`,
-                        `近两年 ${insight.difficultyCount} 条`,
-                      )}
-              </small>
+              {text(locale, "Difficulty", "课程难度")}{" "}
+              <strong className="text-foreground">
+                {difficulty.toFixed(1)} / 5
+              </strong>{" "}
+              ·{" "}
+              {insight.difficultyPeriod === "historical"
+                ? text(
+                    locale,
+                    `${insight.difficultyCount} all-time · May be outdated`,
+                    `${insight.difficultyCount} 条历史 · 可能过时`,
+                  )
+                : text(
+                    locale,
+                    `${insight.difficultyCount} ratings · 2 years`,
+                    `近两年 ${insight.difficultyCount} 条`,
+                  )}
             </div>
           ) : null}
           {insight.tags.length ? (
-            <RmpWordCloud tags={insight.tags} locale={locale} seed={key} />
+            <div className="mt-1">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-2">
+                <p className="text-meta font-medium">
+                  {text(locale, "Common feedback", "常见反馈")}
+                </p>
+                <button
+                  type="button"
+                  aria-expanded={cloudOpen}
+                  onClick={() => setCloudOpen(!cloudOpen)}
+                  className="inline-flex min-h-7 items-center text-meta text-primary hover:underline"
+                >
+                  {cloudOpen
+                    ? text(locale, "Hide word cloud", "收起词云")
+                    : text(locale, "Full word cloud", "完整词云")}
+                </button>
+              </div>
+              <ul className="mt-1 flex flex-wrap gap-1">
+                {insight.tags.slice(0, 4).map(({ tag, count }) => (
+                  <li
+                    key={tag}
+                    className="rounded bg-secondary px-1.5 py-0.5 text-meta wrap-anywhere"
+                    title={text(
+                      locale,
+                      `${count} mentions`,
+                      `提及 ${count} 次`,
+                    )}
+                  >
+                    {tag}
+                  </li>
+                ))}
+              </ul>
+              {cloudOpen && (
+                <RmpWordCloud tags={insight.tags} locale={locale} seed={key} />
+              )}
+            </div>
           ) : insight.identityBasis !== "unconfirmed" ? (
             <p className="filter-match-count m-[7px_0_0] text-meta leading-[1.6] text-muted-foreground">
               {text(locale, "No review tags yet", "暂无评价标签")}
             </p>
           ) : null}
-          <p className="filter-match-count m-[7px_0_0] text-meta leading-[1.6] text-muted-foreground">
-            {text(
-              locale,
-              "Student opinions · Not official OSU evaluations",
-              "学生主观评价 · 非 OSU 官方教学评价",
-            )}
-          </p>
         </>
       ) : (
         <div className="filter-match-count m-[7px_0_0] text-meta leading-[1.6] text-muted-foreground">
-          {state?.key !== key
-            ? text(locale, "Loading student voices…", "正在汇总学生评价…")
-            : insight?.status === "unavailable" ||
-                (state?.key === key && state.value === null)
-              ? text(
-                  locale,
-                  "RMP reviews are temporarily unavailable",
-                  "RMP 评价暂不可用",
-                )
-              : text(locale, "No course reviews yet", "暂无课程评价")}
+          <span>
+            {" "}
+            {state?.key !== key
+              ? text(locale, "Loading student voices…", "正在汇总学生评价…")
+              : insight?.status === "unavailable" ||
+                  (state?.key === key && state.value === null)
+                ? text(
+                    locale,
+                    "RMP reviews are temporarily unavailable",
+                    "RMP 评价暂不可用",
+                  )
+                : text(locale, "No course reviews yet", "暂无课程评价")}
+          </span>
           {state?.key === key && insight?.status !== "unavailable" ? (
             <Link
               className="mt-1.5 block w-[fit-content] text-meta text-primary underline [text-underline-offset:3px]"
