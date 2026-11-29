@@ -116,6 +116,7 @@ async function run({ entry: [name, path, expected], width, height, locale }) {
       try {
         await page
           .getByText(expected, { exact: false })
+          .filter({ visible: true })
           .first()
           .waitFor({ timeout: 8500 });
       } catch {

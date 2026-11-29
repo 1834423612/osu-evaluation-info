@@ -33,7 +33,7 @@ export const states = [
   [
     "account-guest",
     "/account",
-    /Sign in to your account|登录账号|登录你的账号|登录账户|登录你的账户/i,
+    /Welcome back|欢迎回来|Sign in to your account|登录账号/i,
   ],
   [
     "permission-denied",
