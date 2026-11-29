@@ -140,3 +140,17 @@ File paths are relative to `src/components/`. daisyUI 5 uses the `d-` prefix wit
 ### Course and translation controls
 
 Preview one real section, prioritizing sections with published days and both start and end times. Break ties by section number, class number and ID. Keep the week strip and time together for each meeting. Group additional dates only when the section, days, times and location match. Other sections expand separately. Pair the instructor name with the directory photo or initials. Center the three course-detail tabs and let source choices grow to fit their text. Translation settings use control-sized titles with 12/18 descriptions. Bilibili model names and marks share the accessible brand pink.
+
+### Release course card and shared selection controls
+
+Search and saved courses use the v1.9.0 reading order. The desktop header puts course identity, credits and a two-line description beside the 176px official score rail. A full-width band contains the RMP scope, sample and word cloud. The muted footer groups instructor avatars, a real section, its weekdays and time. Phone layouts wrap at natural height. Word weights express frequency and alternative sections stay separate.
+
+| Control | Shared file | Live surfaces | Variant and retained behavior |
+| --- | --- | --- | --- |
+| Content tabs | `ui/tabs.tsx` | Course and planner details, RMP faculty periods, saved, syllabus, popular and admin reports | shadcn New York Radix Tabs. Course tabs center as a group, source choices have a sample line, and the course dialog retains swipe navigation. |
+| Single and multiple choices | `ui/toggle-group.tsx`, `ui/toggle.tsx` | RMP library and admin, section filters, sign-in, collection icons, sharing, planner tools, history and syllabus | Controlled single values and multi-select sets. Labels and counts wrap at their intrinsic width. Receiver filters use the spaced outline variant. |
+| Settings | `ui/switch.tsx`, `ui/radio-group.tsx` | All-day events, simulation preferences, calendar icon and color | Shared focus, disabled and keyboard behavior. Colors have a name and selection mark. |
+| Week strip | `catalog/meeting-strip.tsx`, `catalog/sections-panel.tsx` | Course and planner section details | A 188 × 20px informational strip. Days use metadata type, time has priority and long locations wrap. Interactive filters keep their own touch targets. |
+| Translation model choice | `translation/translate-text.tsx` | Header, course and feedback translation | An inline Radix radio group in the menu supports pointer, touch and keyboard selection on both desktop and mobile. Bilibili keeps its brand mark and color. |
+
+Timetables retain true event geometry. Drag ordering, weighted feedback, syllabus navigation and translation keep their domain components. Faculty statistics and degree progress use prefixed daisyUI stat and radial-progress.
