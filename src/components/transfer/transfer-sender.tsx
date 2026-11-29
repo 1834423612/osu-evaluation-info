@@ -43,6 +43,7 @@ export function TransferSender({
   title?: string;
 }) {
   const [picked, setPicked] = useState(new Set<string>());
+  const [initialKeys, setInitialKeys] = useState<Set<string>>(new Set());
   const [open, setOpen] = useState(false),
     [snapshot, setSnapshot] = useState<SavedSnapshot | null>(null),
     [requestId, setRequestId] = useState(""),
@@ -52,6 +53,10 @@ export function TransferSender({
     [attempted, setAttempted] = useState(false),
     [notice, setNotice] = useState(""),
     [pairs, setPairs] = useState<TransferSummary["pairs"]>([]);
+  const changed =
+    expiry !== "3600" ||
+    picked.size !== initialKeys.size ||
+    [...picked].some((key) => !initialKeys.has(key));
   useEffect(() => {
     if (!open || !created) return;
     let active = true;
@@ -89,14 +94,15 @@ export function TransferSender({
         title?.trim() || text(locale, "Favorites transfer", "收藏转存"),
       );
       if (scopeKeys) s.items = s.items.filter((x) => scopeKeys.has(itemKey(x)));
-      setPicked(
-        new Set(
-          s.items
-            .filter((x) => !selected?.size || selected.has(itemKey(x)))
-            .map(itemKey),
-        ),
-      );
       if (!s.items.length) throw Error();
+      const keys = new Set(
+        s.items
+          .filter((item) => !selected?.size || selected.has(itemKey(item)))
+          .map(itemKey),
+      );
+      setInitialKeys(keys);
+      setPicked(keys);
+      setExpiry("3600");
       setSnapshot(s);
       setRequestId(browserRequestId());
       setCreated(null);
@@ -153,6 +159,8 @@ export function TransferSender({
       {notice && !open ? <small role="status">{notice}</small> : null}
       <WorkspaceDialog
         guard={!created}
+        dirty={changed}
+        detectFormChanges={false}
         open={open}
         onOpenChange={setOpen}
         title={text(locale, "Transfer to another device", "转存到其他设备")}

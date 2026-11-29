@@ -99,6 +99,7 @@ try {
     await dialog
       .getByRole("button", { name: t("Cancel", "取消"), exact: true })
       .click();
+    await dialog.waitFor({ state: "hidden" });
     assert.equal(
       await p
         .getByRole("button", {
