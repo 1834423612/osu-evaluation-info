@@ -90,6 +90,10 @@ const tags = [
   },
 ].sort((a, b) => b.count - a.count);
 const insight = {
+  identityBasis: "verified",
+  quality: 4.2,
+  qualityCount: 67,
+  profileCount: 2,
   status: "available",
   tags,
   difficulty: 3.4,
@@ -1306,11 +1310,16 @@ try {
     const titleSize = await heading.evaluate((element) =>
       parseFloat(getComputedStyle(element).fontSize),
     );
-    assert.equal(titleSize, width <= 640 ? 28 : 30);
+    assert.equal(titleSize, width < 640 ? 24 : 28);
     const termBox = await page.locator(".term-control").boundingBox();
     const titleBox = await heading.boundingBox();
     assert.ok(termBox.x >= 0 && termBox.x + termBox.width <= width + 1);
-    assert.ok(termBox.y >= titleBox.y);
+    assert(
+      termBox.y >= titleBox.y + titleBox.height - 1 ||
+        (titleBox.y + titleBox.height <= termBox.y + termBox.height + 1 &&
+          termBox.x >= titleBox.x + titleBox.width - 1),
+      "The term control fits beside or below the page title",
+    );
     assert.ok((await release.boundingBox()).width <= 261);
     assert.equal(
       await page.locator("footer [data-open-source]").getAttribute("href"),
@@ -1341,6 +1350,11 @@ try {
       ).text();
       assert(html.includes("<title>WahO! | OSU Course Atlas</title>"));
     }
+    await page
+      .locator("[data-rmp-preview]")
+      .getByText(/^(Full word cloud|完整词云)$/)
+      .first()
+      .click();
     const cloud = page.locator("[data-rmp-cloud]").first();
     await cloud.locator("[data-cloud-word]").first().waitFor();
     assert.equal(await cloud.locator("button").count(), 1);
@@ -1653,6 +1667,11 @@ try {
       touch: true,
       fail: true,
     });
+    await page
+      .locator("[data-rmp-preview]")
+      .getByText(/^(Full word cloud|完整词云)$/)
+      .first()
+      .click();
     const cloud = page.locator("[data-rmp-cloud]").first();
     await cloud.locator("[data-cloud-word]").first().waitFor();
     await cloud.locator("button").click();

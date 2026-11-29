@@ -224,7 +224,7 @@ try {
         .click();
       await page.locator('[role="option"][data-choice-value="7"]').click();
       await page
-        .getByRole("textbox", {
+        .getByRole("searchbox", {
           name: locale === "zh" ? "课程" : "Course",
           exact: true,
         })

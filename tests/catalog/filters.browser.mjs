@@ -68,6 +68,17 @@ try {
     page.on("pageerror", (error) => errors.push(error.message));
     await page.route("**/*", async (route) => {
       const url = new URL(route.request().url());
+      if (url.pathname === "/api/auth/get-session")
+        return route.fulfill({ json: null });
+      if (url.pathname === "/api/account/access")
+        return route.fulfill({
+          json: {
+            admin: false,
+            development: false,
+            accountId: null,
+            expiresAt: null,
+          },
+        });
       if (
         url.origin === new URL(base).origin &&
         !url.pathname.startsWith("/api/")
@@ -98,8 +109,8 @@ try {
       });
     });
     await page.goto(`${base}/?term=1272`, { waitUntil: "networkidle" });
-    if (width < 1100)
-      await page.getByRole("button", { name: "筛选", exact: true }).click();
+    if (width < 1024)
+      await page.getByRole("button", { name: /^筛选(?: \(\d+\))?$/ }).click();
     const facet = page.locator('[data-filter-facet="subject"]:visible');
     await facet.waitFor();
     const borders = await facet.evaluate((node) =>
