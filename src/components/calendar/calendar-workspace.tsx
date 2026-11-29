@@ -10,7 +10,6 @@ import {
   useSyncExternalStore,
   useMemo,
   useCallback,
-  type CSSProperties,
 } from "react";
 import {
   Iconify,
@@ -26,12 +25,13 @@ import {
   subscribePlanningScope,
 } from "@/lib/planning/client-sync";
 import { usePlanningWorkspace } from "@/components/planning/use-planning-workspace";
+import { AppShell } from "@/components/layout/app-shell";
 import { AppHeader } from "@/components/layout/app-header";
 import { AppFooter } from "@/components/layout/app-footer";
 import { WorkspaceDialog } from "@/components/ui/workspace-dialog";
 import { ChoiceSelect } from "@/components/ui/choice-select";
 import { Button } from "@/components/ui/button";
-import { CalendarPreview } from "./calendar-preview";
+import { CalendarAgendaRow } from "./calendar-agenda-row";
 import { CalendarShare } from "./calendar-share";
 import { CalendarWeek } from "./calendar-week";
 import { CalendarMonth } from "./calendar-month";
@@ -589,15 +589,6 @@ export function CalendarWorkspace() {
   const officialEvents = selected?.includeAcademic
     ? academicEvents(academic)
     : [];
-  const eventDate = (event: CalendarEvent) =>
-    event.allDay
-      ? event.start
-      : new Intl.DateTimeFormat("en-CA", {
-          timeZone: "America/New_York",
-          year: "numeric",
-          month: "2-digit",
-          day: "2-digit",
-        }).format(new Date(event.start));
   const rangeStart =
     officialSelected && view !== "week" ? week.slice(0, 7) + "-01" : weekStart;
   const rangeEnd =
@@ -654,7 +645,7 @@ export function CalendarWorkspace() {
   return (
     <>
       <AppHeader />
-      <main
+      <AppShell
         id="main-content"
         tabIndex={-1}
         className="ui-components-calendar-calendar-root rr-block m-auto w-full max-w-370 p-[30px_24px_60px] text-foreground max-[800px]:p-[22px_12px] [&[data-simulation='true']]:pt-5 [&[data-simulation='true']]:pb-5 max-[800px]:[&[data-simulation='true']]:pt-4"
@@ -860,9 +851,9 @@ export function CalendarWorkspace() {
                 <div
                   key={c.id}
                   className={cn(
-                    "ui-components-calendar-calendar-calendar group/calendar-card relative w-full min-w-0 shrink-0 overflow-hidden rounded-[12px] bg-card text-left [--card-action-size:28px] [--card-gap:7px] [--card-meta-height:40px] [--card-padding:12px] [--card-preview-height:68px] [--card-title-height:36px] [border:1px_solid_var(--line)] max-[800px]:flex-[0_0_170px] max-[800px]:[--card-gap:6px] max-[800px]:[--card-meta-height:40px] max-[800px]:[--card-padding:10px] max-[800px]:[--card-preview-height:65px] [&[data-active='true']]:[border-color:var(--calendar-color,_var(--primary))] [&[data-active='true']]:[background:color-mix(_in_srgb,_var(--calendar-color,_var(--primary))_4%,_var(--surface)_)] [&[data-color='amber']]:[--calendar-color:#b0883a] [&[data-color='blue']]:[--calendar-color:#4784bb] [&[data-color='mint']]:[--calendar-color:#398675] [&[data-color='rose']]:[--calendar-color:#bd5777] [&[data-color='violet']]:[--calendar-color:#8b69b0] [&[data-official='true']]:[border-color:color-mix(in_srgb,_#398675_30%,_var(--line))] [@media_(hover:_none),_(pointer:_coarse)]:[--card-action-size:44px] [@media_(hover:_none),_(pointer:_coarse)]:[--card-meta-height:40px]",
+                    "ui-components-calendar-calendar-calendar group/calendar-card relative w-full min-w-0 shrink-0 overflow-hidden rounded-[12px] bg-card text-left [--card-action-size:28px] [--card-gap:7px] [--card-padding:12px] [border:1px_solid_var(--line)] max-[800px]:flex-[0_0_min(330px,95%)] max-[800px]:[--card-gap:6px] max-[800px]:[--card-padding:10px] [&[data-active='true']]:[border-color:var(--calendar-color,_var(--primary))] [&[data-active='true']]:[background:color-mix(_in_srgb,_var(--calendar-color,_var(--primary))_4%,_var(--surface)_)] [&[data-color='amber']]:[--calendar-color:#b0883a] [&[data-color='blue']]:[--calendar-color:#4784bb] [&[data-color='mint']]:[--calendar-color:#398675] [&[data-color='rose']]:[--calendar-color:#bd5777] [&[data-color='violet']]:[--calendar-color:#8b69b0] [&[data-official='true']]:[border-color:color-mix(in_srgb,_#398675_30%,_var(--line))] [@media_(hover:_none),_(pointer:_coarse)]:[--card-action-size:44px] [@media_(hover:_none),_(pointer:_coarse)]:[--card-meta-height:40px]",
                     !official &&
-                      "grid grid-cols-[minmax(0,_1fr)_calc(var(--card-action-size)_+_8px)]",
+                      "grid grid-cols-[minmax(0,_1fr)_calc(var(--card-action-size)_*_3_+_16px)] max-[360px]:grid-cols-[minmax(0,_1fr)_100px]",
                   )}
                   data-calendar-id={c.id}
                   data-active={c.id === selected?.id}
@@ -872,7 +863,7 @@ export function CalendarWorkspace() {
                   <Button
                     variant="outline"
                     type="button"
-                    className="ui-components-calendar-calendar-calendarSelect grid h-auto w-full min-w-0 cursor-pointer grid-cols-[minmax(0,_1fr)] grid-rows-[var(--card-title-height)_var(--card-preview-height)_var(--card-meta-height)] items-stretch justify-stretch gap-[var(--card-gap)] rounded-[inherit] border-0 bg-transparent p-[var(--card-padding)] text-left text-meta whitespace-normal text-inherit no-underline hover:bg-[color-mix(in_srgb,var(--calendar-color,var(--primary))_5%,transparent)] focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-primary"
+                    className="ui-components-calendar-calendar-calendarSelect grid h-auto w-full min-w-0 cursor-pointer grid-cols-[minmax(0,_1fr)] content-center items-stretch justify-stretch gap-[var(--card-gap)] rounded-[inherit] border-0 bg-transparent p-[var(--card-padding)] text-left text-meta whitespace-normal text-inherit no-underline hover:bg-[color-mix(in_srgb,var(--calendar-color,var(--primary))_5%,transparent)] focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-primary"
                     aria-pressed={c.id === selected?.id}
                     onClick={() => {
                       setSelectedId(c.id);
@@ -903,7 +894,10 @@ export function CalendarWorkspace() {
                   >
                     <strong className="m-0 flex min-w-0 items-center gap-1.5 text-control leading-[1.3]">
                       <Icon
-                        className={cn("shrink-0", official && "text-[#398675]")}
+                        className={cn(
+                          "shrink-0 text-[var(--calendar-color)]",
+                          official && "text-[#398675]",
+                        )}
                         size={14}
                         aria-hidden="true"
                       />
@@ -924,7 +918,6 @@ export function CalendarWorkspace() {
                         </span>
                       )}
                     </strong>
-                    <CalendarPreview events={items} />
                     <small className="m-0 min-w-0 overflow-hidden text-meta leading-[1.35] whitespace-normal text-muted-foreground">
                       {items.length} {t("events", "个日程")} ·{" "}
                       {official ? (
@@ -944,7 +937,7 @@ export function CalendarWorkspace() {
                   </Button>
                   {!official && (
                     <div
-                      className="ui-components-calendar-calendar-cardActions flex min-w-0 flex-col items-center justify-center gap-1 p-1 [@media_(hover:_hover)_and_(pointer:_fine)]:pointer-events-none [@media_(hover:_hover)_and_(pointer:_fine)]:opacity-[0] [@media_(hover:_hover)_and_(pointer:_fine)]:group-focus-within/calendar-card:pointer-events-auto [@media_(hover:_hover)_and_(pointer:_fine)]:group-focus-within/calendar-card:opacity-100 [@media_(hover:_hover)_and_(pointer:_fine)]:group-hover/calendar-card:pointer-events-auto [@media_(hover:_hover)_and_(pointer:_fine)]:group-hover/calendar-card:opacity-100"
+                      className="ui-components-calendar-calendar-cardActions flex max-[360px]:grid max-[360px]:grid-cols-2 min-w-0 items-center justify-center gap-1 p-1 [@media_(hover:_hover)_and_(pointer:_fine)]:pointer-events-none [@media_(hover:_hover)_and_(pointer:_fine)]:opacity-[0] [@media_(hover:_hover)_and_(pointer:_fine)]:group-focus-within/calendar-card:pointer-events-auto [@media_(hover:_hover)_and_(pointer:_fine)]:group-focus-within/calendar-card:opacity-100 [@media_(hover:_hover)_and_(pointer:_fine)]:group-hover/calendar-card:pointer-events-auto [@media_(hover:_hover)_and_(pointer:_fine)]:group-hover/calendar-card:opacity-100"
                       role="group"
                       aria-label={t("Calendar actions", "日历操作")}
                     >
@@ -1324,44 +1317,13 @@ export function CalendarWorkspace() {
                     {visible
                       .sort((a, b) => a.start.localeCompare(b.start))
                       .map((event, index) => (
-                        <Button
-                          variant="outline"
+                        <CalendarAgendaRow
                           key={event.id + index}
-                          className="m-[5px_0] block w-full cursor-pointer items-center justify-center gap-1.5 rounded-[8px] border border-border bg-card p-2! px-3 py-2 text-left! text-meta leading-[1.5] wrap-anywhere text-inherit no-underline [background:color-mix(_in_srgb,_var(--event-color,_#326fa4)_10%,_var(--surface)_)]! [border:1px_solid_color-mix(in_srgb,_var(--event-color,_#326fa4)_40%,_var(--line))]! hover:border-[color-mix(in_srgb,var(--primary)_35%,var(--line))] hover:bg-[var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-primary max-[800px]:p-[5px]!"
-                          data-category={event.category}
-                          style={
-                            {
-                              "--event-color": colors[event.id],
-                            } as CSSProperties
-                          }
-                          onClick={(click) =>
-                            previewEvent(event, click.currentTarget)
-                          }
-                        >
-                          <strong className="block text-meta">
-                            {event.title}
-                          </strong>
-                          <small className="mt-1 flex items-center gap-1 text-meta text-muted-foreground">
-                            <Iconify iconify="lucide:clock3" size={11} />
-                            {eventDate(event)} ·{" "}
-                            {event.allDay
-                              ? t("All day", "全天")
-                              : new Intl.DateTimeFormat(
-                                  locale === "zh" ? "zh-CN" : "en-US",
-                                  {
-                                    timeZone: "America/New_York",
-                                    hour: "2-digit",
-                                    minute: "2-digit",
-                                  },
-                                ).format(new Date(event.start))}
-                          </small>
-                          {event.location && (
-                            <small className="mt-1 flex items-center gap-1 text-meta text-muted-foreground">
-                              <Iconify iconify="lucide:map-pin" size={11} />
-                              {event.location}
-                            </small>
-                          )}
-                        </Button>
+                          event={event}
+                          color={colors[event.id]}
+                          locale={locale}
+                          onEvent={previewEvent}
+                        />
                       ))}
                   </div>
                 )}
@@ -1732,7 +1694,7 @@ export function CalendarWorkspace() {
             />
           )}
         </WorkspaceDialog>
-      </main>
+      </AppShell>
       <EventDetails
         preview={eventPreview}
         locale={locale}

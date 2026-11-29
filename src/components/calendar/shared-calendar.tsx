@@ -2,6 +2,7 @@
 import { useActionNotice } from "@/hooks/use-action-notice";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
+import { AppShell } from "@/components/layout/app-shell";
 import { AppHeader } from "@/components/layout/app-header";
 import { AppFooter } from "@/components/layout/app-footer";
 import { usePreferences } from "@/hooks/use-preferences";
@@ -13,7 +14,6 @@ import { usePlanningWorkspace } from "@/components/planning/use-planning-workspa
 import { calendarSchema, type UserCalendar } from "@/lib/calendar/model";
 import { browserUuid } from "@/lib/uuid";
 import { linkCapability } from "@/lib/saved/share-links";
-import { CalendarPreview } from "./calendar-preview";
 import { CalendarWeek } from "./calendar-week";
 const shift = (date: string, days: number) =>
   new Date(Date.parse(date + "T12:00:00Z") + days * 86400000)
@@ -43,7 +43,9 @@ export function SharedCalendar() {
       };
     } | null>(null),
     [message, setMessage] = useActionNotice(),
-    [loadError, setLoadError] = useState(""),
+    [loadError, setLoadError] = useState<"missing" | "unavailable" | null>(
+      null,
+    ),
     [selected, setSelected] = useState<string[]>([]);
   useEffect(() => {
     const c = new AbortController(),
@@ -51,9 +53,7 @@ export function SharedCalendar() {
       id = url.searchParams.get("id"),
       token = id ? linkCapability("calendar", id) : undefined;
     if (!token || !id) {
-      queueMicrotask(() =>
-        setLoadError(t("Calendar unavailable", "日历不可用")),
-      );
+      queueMicrotask(() => setLoadError("missing"));
       return;
     }
     fetch("/api/calendar/public?" + new URLSearchParams({ id, key: token }), {
@@ -82,19 +82,15 @@ export function SharedCalendar() {
         setSelected(calendars.map((calendar: UserCalendar) => calendar.id));
       })
       .catch(() => {
-        if (!c.signal.aborted)
-          setLoadError(
-            t("Calendar unavailable or expired", "日历不可用或已过期"),
-          );
+        if (!c.signal.aborted) setLoadError("unavailable");
       });
     return () => c.abort();
     // The capability belongs to this page URL. Locale changes do not repeat requests.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   return (
     <>
       <AppHeader />
-      <main
+      <AppShell
         id="main-content"
         tabIndex={-1}
         className="ui-components-calendar-calendar-root rr-block m-auto w-full max-w-370 p-[30px_24px_60px] text-foreground max-[800px]:p-[22px_12px] [&[data-simulation='true']]:pt-5 [&[data-simulation='true']]:pb-5 max-[800px]:[&[data-simulation='true']]:pt-4"
@@ -112,46 +108,48 @@ export function SharedCalendar() {
               </p>
             )}
           </div>
-          <button
-            className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-[8px] border border-border bg-card px-3 py-2 text-meta text-inherit no-underline hover:border-[color-mix(in_srgb,var(--primary)_35%,var(--line))] hover:bg-[var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-primary"
-            disabled={!ready || !selected.length || !data}
-            onClick={async () => {
-              if (!data) return;
-              if (
-                (plan.schedule.calendars?.length ?? 0) + selected.length >
-                40
-              ) {
-                setMessage(
-                  t(
-                    "The calendar limit is 40. Remove an unused calendar before copying.",
-                    "最多保存 40 个日历，请先移除不用的日历。",
-                  ),
-                );
-                return;
-              }
-              const copies = data.calendars
-                .filter((calendar) => selected.includes(calendar.id))
-                .map((calendar) => ({
-                  ...calendar,
-                  id: browserUuid(),
-                  updatedAt: new Date().toISOString(),
+          {!!data?.calendars.length && (
+            <button
+              className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-[8px] border border-border bg-card px-3 py-2 text-meta text-inherit no-underline hover:border-[color-mix(in_srgb,var(--primary)_35%,var(--line))] hover:bg-[var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-primary"
+              disabled={!ready || !selected.length || !data}
+              onClick={async () => {
+                if (!data) return;
+                if (
+                  (plan.schedule.calendars?.length ?? 0) + selected.length >
+                  40
+                ) {
+                  setMessage(
+                    t(
+                      "The calendar limit is 40. Remove an unused calendar before copying.",
+                      "最多保存 40 个日历，请先移除不用的日历。",
+                    ),
+                  );
+                  return;
+                }
+                const copies = data.calendars
+                  .filter((calendar) => selected.includes(calendar.id))
+                  .map((calendar) => ({
+                    ...calendar,
+                    id: browserUuid(),
+                    updatedAt: new Date().toISOString(),
+                  }));
+                setPlan((plan) => ({
+                  ...plan,
+                  schedule: {
+                    ...plan.schedule,
+                    calendars: [...(plan.schedule.calendars ?? []), ...copies],
+                  },
                 }));
-              setPlan((plan) => ({
-                ...plan,
-                schedule: {
-                  ...plan.schedule,
-                  calendars: [...(plan.schedule.calendars ?? []), ...copies],
-                },
-              }));
-              if (await persist())
-                setMessage(t("Calendars copied", "已复制日历"));
-              else setMessage(t("Storage unavailable", "存储暂不可用"));
-            }}
-          >
-            {t("Copy selected calendars", "复制选中的日历")}
-          </button>
+                if (await persist())
+                  setMessage(t("Calendars copied", "已复制日历"));
+                else setMessage(t("Storage unavailable", "存储暂不可用"));
+              }}
+            >
+              {t("Copy selected calendars", "复制选中的日历")}
+            </button>
+          )}
         </header>
-        {!account && (
+        {data && !account && (
           <p>
             {t(
               "Sign in to sync your calendars across devices.",
@@ -160,68 +158,121 @@ export function SharedCalendar() {
             <Link href="/account">{t("Account", "登录 / 注册")}</Link>
           </p>
         )}
-        <p role="status">{loadError || message}</p>
-        <div className="ui-components-calendar-calendar-layout grid h-[clamp(440px,_calc(100dvh_-_280px),_1000px)] min-h-0 grid-cols-[250px_minmax(0,_1fr)] items-stretch gap-6 max-[800px]:h-auto max-[800px]:grid-cols-[minmax(0,_1fr)] max-[800px]:gap-3.5">
-          <aside className="grid min-h-0 [scrollbar-width:thin] [scrollbar-color:var(--line)_transparent] [grid-auto-rows:max-content] gap-2.5 overflow-y-auto [overscroll-behavior:contain] p-[2px_5px_2px_2px] content-[start] max-[800px]:static max-[800px]:flex max-[800px]:items-start max-[800px]:overflow-x-auto max-[800px]:overflow-y-hidden max-[800px]:pb-[5px]">
-            {data?.calendars.map((calendar) => (
-              <section
-                className="ui-components-calendar-calendar-calendar relative w-full min-w-0 shrink-0 overflow-hidden rounded-[12px] bg-card text-left [border:1px_solid_var(--line)] max-[800px]:flex-[0_0_170px]"
-                key={calendar.id}
-              >
-                <button
-                  className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-[8px] border border-border bg-card px-3 py-2 text-meta text-inherit no-underline hover:border-[color-mix(in_srgb,var(--primary)_35%,var(--line))] hover:bg-[var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-primary"
-                  role="checkbox"
-                  aria-checked={selected.includes(calendar.id)}
-                  onClick={() =>
-                    setSelected(
-                      selected.includes(calendar.id)
-                        ? selected.filter((id) => id !== calendar.id)
-                        : [...selected, calendar.id],
+        {!data ? (
+          <section className="max-w-xl rounded-xl border border-border bg-card p-6">
+            <p role="status">
+              {loadError === "missing"
+                ? t(
+                    "The sharing link is incomplete. Open the full link from its owner.",
+                    "分享链接不完整，请打开分享者提供的完整链接。",
+                  )
+                : loadError
+                  ? t(
+                      "This calendar is unavailable. Its link may have expired or been revoked.",
+                      "无法查看此日历，分享链接可能已过期或被撤销。",
                     )
-                  }
-                >
-                  {selected.includes(calendar.id) ? "✓" : "+"} {calendar.title}
-                </button>
-                <CalendarPreview events={calendar.events} />
-                <p>{calendar.description}</p>
-              </section>
-            ))}
-          </aside>
-          <section className="ui-components-calendar-calendar-content min-h-0 min-w-0 [scrollbar-width:thin] [scrollbar-color:var(--line)_transparent] [scrollbar-gutter:stable] overflow-auto [overscroll-behavior:contain] rounded-[14px] bg-card p-5 [border:1px_solid_var(--line)] max-[800px]:max-h-[max(440px,_calc(100dvh_-_180px))] max-[800px]:p-3">
-            <div className="ui-components-calendar-calendar-toolbar mb-4.5 flex flex-wrap items-center justify-between gap-2.5">
-              <div className="ui-components-calendar-calendar-actions flex flex-wrap gap-2">
-                <button
-                  className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-[8px] border border-border bg-card px-3 py-2 text-meta text-inherit no-underline hover:border-[color-mix(in_srgb,var(--primary)_35%,var(--line))] hover:bg-[var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-primary"
-                  onClick={() => setWeek(shift(week, -7))}
-                >
-                  {t("Previous week", "上一周")}
-                </button>
-                <span>{week}</span>
-                <button
-                  className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-[8px] border border-border bg-card px-3 py-2 text-meta text-inherit no-underline hover:border-[color-mix(in_srgb,var(--primary)_35%,var(--line))] hover:bg-[var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-primary"
-                  onClick={() => setWeek(shift(week, 7))}
-                >
-                  {t("Next week", "下一周")}
-                </button>
-              </div>
-            </div>
-            <CalendarWeek
-              locale={locale}
-              dates={Array.from({ length: 7 }, (_, i) => shift(week, i))}
-              events={
-                data?.calendars
-                  .filter((calendar) => selected.includes(calendar.id))
-                  .flatMap((calendar) =>
-                    calendar.events.map((event) => ({
-                      ...event,
-                      id: JSON.stringify([calendar.id, event.id]),
-                    })),
-                  ) ?? []
-              }
-            />
+                  : t("Loading shared calendars…", "正在加载分享的日历…")}
+            </p>
+            {loadError && (
+              <Link
+                className="mt-3 inline-flex min-h-11 items-center font-semibold text-primary underline"
+                href="/calendar"
+              >
+                {t("Go to my calendar", "返回我的日历")}
+              </Link>
+            )}
           </section>
-        </div>
-      </main>
+        ) : !data.calendars.length ? (
+          <section className="max-w-xl rounded-xl border border-border bg-card p-6">
+            <p>{t("No calendars in this share.", "此分享中没有日历。")}</p>
+            <Link
+              className="mt-3 inline-flex min-h-11 items-center text-primary underline"
+              href="/calendar"
+            >
+              {t("Go to my calendar", "返回我的日历")}
+            </Link>
+          </section>
+        ) : (
+          <>
+            <p role="status">{message}</p>
+            <div className="ui-components-calendar-calendar-layout grid h-[clamp(440px,_calc(100dvh_-_280px),_1000px)] min-h-0 grid-cols-[250px_minmax(0,_1fr)] items-stretch gap-6 max-[800px]:h-auto max-[800px]:grid-cols-[minmax(0,_1fr)] max-[800px]:gap-3.5">
+              <aside className="grid min-h-0 [scrollbar-width:thin] [scrollbar-color:var(--line)_transparent] [grid-auto-rows:max-content] gap-2.5 overflow-y-auto [overscroll-behavior:contain] p-[2px_5px_2px_2px] content-[start] max-[800px]:static max-[800px]:flex max-[800px]:items-start max-[800px]:overflow-x-auto max-[800px]:overflow-y-hidden max-[800px]:pb-[5px]">
+                {data?.calendars.map((calendar) => (
+                  <section
+                    className="ui-components-calendar-calendar-calendar relative w-full min-w-0 shrink-0 overflow-hidden rounded-[12px] bg-card text-left [border:1px_solid_var(--line)] max-[800px]:flex-[0_0_170px]"
+                    key={calendar.id}
+                  >
+                    <label className="flex min-h-11 cursor-pointer items-start gap-2 p-3 text-control">
+                      <input
+                        type="checkbox"
+                        className="mt-0.5 size-5 shrink-0 accent-primary"
+                        checked={selected.includes(calendar.id)}
+                        onChange={(event) =>
+                          setSelected((current) =>
+                            event.target.checked
+                              ? [...current, calendar.id]
+                              : current.filter((id) => id !== calendar.id),
+                          )
+                        }
+                      />
+                      <span className="min-w-0 wrap-anywhere">
+                        <strong>{calendar.title}</strong>
+                        {calendar.description && (
+                          <small className="block text-meta text-muted-foreground">
+                            {calendar.description}
+                          </small>
+                        )}
+                      </span>
+                    </label>
+                  </section>
+                ))}
+              </aside>
+              <section className="ui-components-calendar-calendar-content min-h-0 min-w-0 [scrollbar-width:thin] [scrollbar-color:var(--line)_transparent] [scrollbar-gutter:stable] overflow-auto [overscroll-behavior:contain] rounded-[14px] bg-card p-5 [border:1px_solid_var(--line)] max-[800px]:max-h-[max(440px,_calc(100dvh_-_180px))] max-[800px]:p-3">
+                <div className="ui-components-calendar-calendar-toolbar mb-4.5 flex flex-wrap items-center justify-between gap-2.5">
+                  <div className="ui-components-calendar-calendar-actions flex flex-wrap gap-2">
+                    <button
+                      className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-[8px] border border-border bg-card px-3 py-2 text-meta text-inherit no-underline hover:border-[color-mix(in_srgb,var(--primary)_35%,var(--line))] hover:bg-[var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-primary"
+                      onClick={() => setWeek(shift(week, -7))}
+                    >
+                      {t("Previous week", "上一周")}
+                    </button>
+                    <span>{week}</span>
+                    <button
+                      className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-[8px] border border-border bg-card px-3 py-2 text-meta text-inherit no-underline hover:border-[color-mix(in_srgb,var(--primary)_35%,var(--line))] hover:bg-[var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-primary"
+                      onClick={() => setWeek(shift(week, 7))}
+                    >
+                      {t("Next week", "下一周")}
+                    </button>
+                  </div>
+                </div>
+                {data.calendars.every((calendar) => !calendar.events.length) ? (
+                  <p className="py-8 text-center text-muted-foreground">
+                    {t(
+                      "These calendars have no events.",
+                      "这些日历中还没有日程。",
+                    )}
+                  </p>
+                ) : (
+                  <CalendarWeek
+                    locale={locale}
+                    dates={Array.from({ length: 7 }, (_, i) => shift(week, i))}
+                    events={
+                      data?.calendars
+                        .filter((calendar) => selected.includes(calendar.id))
+                        .flatMap((calendar) =>
+                          calendar.events.map((event) => ({
+                            ...event,
+                            id: JSON.stringify([calendar.id, event.id]),
+                          })),
+                        ) ?? []
+                    }
+                  />
+                )}
+              </section>
+            </div>
+          </>
+        )}
+      </AppShell>
       <AppFooter />
     </>
   );

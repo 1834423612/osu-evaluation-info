@@ -95,25 +95,30 @@ async function verifyShareLifecycle() {
       expiresAt: "2000-01-01T00:00:00Z",
     },
   ];
-  let holdNextList = false,
-    heldRead = null,
+  const heldReads = [];
+  let holdList = false,
     readReady = null;
   const pauseList = () => {
-    holdNextList = true;
+    holdList = true;
     return new Promise((resolve) => {
       readReady = resolve;
     });
   };
   const releaseList = async () => {
-    assert.ok(heldRead, "the delayed list request was observed");
-    const held = heldRead;
-    heldRead = null;
+    assert.ok(heldReads.length, "the delayed list request was observed");
+    holdList = false;
     const response = page.waitForResponse(
       (response) =>
         response.request().method() === "GET" &&
         new URL(response.url()).pathname === "/api/calendar/links",
     );
-    await held.route.fulfill({ json: { links: held.snapshot } });
+    await Promise.all(
+      heldReads
+        .splice(0)
+        .map(({ route, snapshot }) =>
+          route.fulfill({ json: { links: snapshot } }),
+        ),
+    );
     await (await response).finished();
     await page.evaluate(
       () =>
@@ -167,9 +172,8 @@ async function verifyShareLifecycle() {
     if (url.pathname === "/api/calendar/links") {
       if (request.method() === "GET") {
         const snapshot = structuredClone(serverLinks);
-        if (holdNextList) {
-          holdNextList = false;
-          heldRead = { route, snapshot };
+        if (holdList) {
+          heldReads.push({ route, snapshot });
           readReady?.();
           return;
         }
@@ -397,7 +401,9 @@ async function verifyShareLifecycle() {
       .catch(() => {});
     throw error;
   } finally {
-    if (heldRead) await heldRead.route.abort().catch(() => {});
+    await Promise.all(
+      heldReads.map(({ route }) => route.abort().catch(() => {})),
+    );
     await context.close();
   }
 }
@@ -874,41 +880,30 @@ try {
       );
       await page.reload({ waitUntil: "domcontentloaded" });
       const currentTitle = () => content.locator("h2").first().innerText();
-      const previewsVisible = () =>
-        sidebar.evaluate((node) =>
-          [...node.children].every((card) => {
-            const preview = card.querySelector('div[aria-hidden="true"]');
-            if (!preview || getComputedStyle(preview).display === "none")
-              return false;
-            const cardBox = card.getBoundingClientRect();
-            const previewBox = preview.getBoundingClientRect();
-            const title = card.querySelector('strong > span:not([role="img"])');
-            const titleBox = title?.getBoundingClientRect();
-            const metadata = card.querySelector("small");
-            return (
-              previewBox.height >= 40 &&
-              previewBox.top >= cardBox.top &&
-              previewBox.bottom <= cardBox.bottom &&
-              previewBox.left >= cardBox.left &&
-              previewBox.right <= cardBox.right &&
-              (!titleBox || titleBox.bottom <= previewBox.top) &&
-              (!metadata || metadata.scrollHeight <= metadata.clientHeight)
-            );
-          }),
-        );
+      const compactSources = () =>
+        sidebar
+          .locator("[data-calendar-id]")
+          .evaluateAll((cards) =>
+            cards.every(
+              (card) =>
+                card.getBoundingClientRect().height < 130 &&
+                card.querySelector("strong") &&
+                card.querySelector("small"),
+            ),
+          );
       await sidebar
         .getByRole("button", { name: /^Empty personal calendar/ })
         .click();
       assert.equal(
-        await previewsVisible(),
+        await compactSources(),
         true,
-        "all mixed-source thumbnails show for a personal selection",
+        "all mixed sources use compact rows",
       );
       await sidebar.getByRole("button", { name: /^Saved timetable 1/ }).click();
       assert.equal(
-        await previewsVisible(),
+        await compactSources(),
         true,
-        "selecting a simulation keeps every source thumbnail",
+        "simulation sources stay compact",
       );
       await page.keyboard.press("ArrowRight");
       assert.equal(
@@ -922,9 +917,9 @@ try {
         .getByRole("button", { name: /^Mixed combined calendar/ })
         .click();
       assert.equal(
-        await previewsVisible(),
+        await compactSources(),
         true,
-        "combined selection keeps every thumbnail",
+        "combined sources stay compact",
       );
       await sidebar.getByRole("button", { name: /^Saved timetable 1/ }).click();
       const fitWeek = content.locator('[data-fit="true"]');
