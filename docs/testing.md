@@ -700,3 +700,13 @@ Translation onboarding uses the exact guest-session/access responses and real to
 | `scripts/search/migrate.mjs` | `node --env-file-if-exists=.env.local scripts/search/migrate.mjs --after-query-release`; writes additive CONCURRENTLY indexes and can create pg_trgm. Deploy the new set-based query first. |
 
 These tools require `DATABASE_URL`; none calls an external AI service. The first two can consume real database resources even though their transactions are read-only. Migration is an operator action and is not part of `pnpm test`. Read [search operations](search-operations.md) for safe deployment order, partial-index handling and dated local benchmarks. Measurements and equal sample hit counts do not guarantee production latency or complete semantic equivalence.
+
+## Route comparison and transfer drafts
+
+Run `USER_DATA_TEST_BASE_URL=http://localhost:3436 USER_DATA_SCREENSHOT_DIR=.cache/transfer-draft node tests/user-data/transfer-draft.browser.mjs` to check dismissal of pristine, reverted and edited transfer drafts at 390 and 1440 pixels. The test intercepts APIs, seeds temporary favorites, writes screenshots locally and needs a local server and Playwright Chromium.
+
+Run `CALENDAR_TEST_BASE_URL=http://localhost:3436 CALENDAR_SCREENSHOT_DIR=.cache/calendar-review node tests/calendar/agenda-and-sharing.browser.mjs` to exercise planning semester focus, long agenda titles and locations, shared-calendar selection, missing and expired links, and empty events at 390 pixels in both languages. The script requires a loopback server and Playwright Chromium, intercepts browser APIs, seeds synthetic browser storage and writes local screenshots.
+
+`NAV_TEST_BASE_URL=http://localhost:3436 node tests/layout/browser-zoom.browser.mjs` measures native 200% browser zoom through an isolated Chromium extension and disposable profile. Set `PLAYWRIGHT_MODULE` and `PLAYWRIGHT_CHROMIUM_EXECUTABLE` to Playwright and a full Chromium executable. The test uses local fixtures, checks the rendered UI and does not write application data.
+
+`NAV_TEST_BASE_URL=http://localhost:3436 NAV_TEST_OUTPUT=.cache/component-contracts node tests/layout/component-contracts.browser.mjs` measures navigation wrapping at 1024 pixels in both languages, the filter Sheet close target, reference contents at 360 pixels and account subheading hierarchy. It uses loopback fixtures and Chromium, reads rendered geometry and writes local evidence.

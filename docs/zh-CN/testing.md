@@ -693,3 +693,13 @@ BILIBILI_TRANSLATION_TEST=1 node --test tests/translation/bilibili-api.integrati
 | `scripts/search/migrate.mjs` | `node --env-file-if-exists=.env.local scripts/search/migrate.mjs --after-query-release`；增量写 CONCURRENTLY 索引，可创建 pg_trgm，必须先部署集合查询。 |
 
 工具需要 `DATABASE_URL`，均不调用外部 AI 服务。前两项虽只读，仍会占用真实数据库资源；迁移属于运维操作，不在 `pnpm test` 中。安全顺序、部分索引处理与带日期本地基准见[搜索运维](search-operations.md)。测量和样本命中数相同不保证生产耗时或完整语义等价。
+
+## 路由对照与转存草稿
+
+运行 `USER_DATA_TEST_BASE_URL=http://localhost:3436 USER_DATA_SCREENSHOT_DIR=.cache/transfer-draft node tests/user-data/transfer-draft.browser.mjs`，可在 390 和 1440 像素下检查关闭未修改、改后还原和已修改的转存草稿。测试拦截 API，在临时浏览器中写入收藏，在本地保存截图，需要本地服务和 Playwright Chromium。
+
+运行 `CALENDAR_TEST_BASE_URL=http://localhost:3436 CALENDAR_SCREENSHOT_DIR=.cache/calendar-review node tests/calendar/agenda-and-sharing.browser.mjs`，在 390 像素中英文界面检查规划的学期焦点、日程长标题与地点、共享日历选择、缺失与过期链接和无日程状态。脚本需要回环地址服务和 Playwright Chromium，拦截浏览器 API，在浏览器存储中写入模拟数据，并保存本地截图。
+
+`NAV_TEST_BASE_URL=http://localhost:3436 node tests/layout/browser-zoom.browser.mjs` 使用隔离的 Chromium 扩展和一次性浏览器配置测量原生 200% 浏览器缩放。通过 `PLAYWRIGHT_MODULE` 和 `PLAYWRIGHT_CHROMIUM_EXECUTABLE` 指定 Playwright 和完整 Chromium 程序。测试使用本地模拟数据，检查渲染后的界面，不写入应用数据。
+
+`NAV_TEST_BASE_URL=http://localhost:3436 NAV_TEST_OUTPUT=.cache/component-contracts node tests/layout/component-contracts.browser.mjs` 测量中英文 1024 像素导航换行、筛选 Sheet 关闭目标、360 像素参考目录和账号子标题层级。需要回环地址的模拟数据和 Chromium，读取实际布局并在本地保存证据。
