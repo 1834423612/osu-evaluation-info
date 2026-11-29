@@ -10,6 +10,7 @@ const merge = extendTailwindMerge({
             "page-title",
             "section-title",
             "card-title",
+            "course-title",
             "body",
             "control",
             "meta",

@@ -35,7 +35,7 @@ export function AdminMenu({ locale }: { locale: Locale }) {
           aria-label={text(locale, "Administration", "管理后台")}
         >
           <Iconify iconify="lucide:shield-check" size={18} />
-          <span className="max-lg:sr-only">
+          <span className="max-xl:sr-only">
             {text(locale, "Manage", "管理")}
           </span>
         </Button>

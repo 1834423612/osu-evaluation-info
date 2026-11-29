@@ -15,16 +15,14 @@ export function PageHeader({
   return (
     <header
       className={cn(
-        "page-header mb-7 flex flex-wrap items-start justify-between gap-5",
+        "page-header mb-4 flex flex-wrap items-end justify-between gap-x-5 gap-y-2 border-b border-border pb-3 sm:mb-5",
         className,
       )}
     >
       <div className="max-w-[72ch] min-w-0">
-        <h1 className="text-page-title font-semibold max-sm:text-[1.75rem]">
-          {title}
-        </h1>
+        <h1 className="text-page-title font-semibold">{title}</h1>
         {description ? (
-          <p className="mt-2 mb-0 text-control text-muted-foreground">
+          <p className="mt-1 mb-0 text-control text-muted-foreground">
             {description}
           </p>
         ) : null}

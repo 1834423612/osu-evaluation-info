@@ -190,3 +190,6 @@ docs/rmp-data-comparison-*.json
 .impeccable/
 .taste-skill/
 .next-refactor/
+
+# Restore the project skill from skills-lock.json.
+/.agents/skills/daisyui/

@@ -3,6 +3,13 @@
 @import "../styles/browser-base.css";
 @import "../styles/interactions.css";
 
+@plugin "daisyui" {
+  themes: false;
+  prefix: d-;
+  include: stat, radialprogress;
+  logs: false;
+}
+
 @theme inline {
   --font-sans:
     -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans SC",
@@ -30,7 +37,7 @@
   --color-warning: #865619;
   --color-warning-soft: #fff8e8;
   --text-page-title: var(--type-page-title);
-  --text-page-title--line-height: 1.25;
+  --text-page-title--line-height: var(--type-page-leading);
   --text-page-title--font-weight: 600;
   --text-section-title: 1.25rem;
   --text-section-title--line-height: 1.4;
@@ -39,11 +46,13 @@
   --text-card-title--line-height: 1.5;
   --text-card-title--font-weight: 600;
   --text-body: 1rem;
-  --text-body--line-height: 1.65;
-  --text-control: 0.875rem;
-  --text-control--line-height: 1.5;
+  --text-body--line-height: 1.625rem;
+  --text-course-title: 1.125rem;
+  --text-course-title--line-height: 1.625rem;
+  --text-control: var(--type-interface);
+  --text-control--line-height: var(--type-interface-leading);
   --text-meta: 0.8125rem;
-  --text-meta--line-height: 1.5;
+  --text-meta--line-height: 1.125rem;
   --text-chart-code: 0.5rem;
   --text-chart-code--line-height: 1;
   --text-chart-code-dense: 0.4375rem;
@@ -60,18 +69,32 @@
 }
 
 :root {
-  --type-page-title: 1.875rem;
+  --type-page-title: 1.75rem;
+  --type-page-leading: 2.25rem;
+  --type-interface: 0.875rem;
+  --type-interface-leading: 1.375rem;
+  --nav-surface: #232326;
+  --nav-ink: #fafafa;
+  --nav-muted: #dedee2;
+  --nav-selected: #424247;
+  --nav-focus: #ff8095;
+  --color-base-100: var(--surface);
+  --color-base-200: var(--subtle-surface);
+  --color-base-300: var(--line);
+  --color-base-content: var(--ink);
+  --radius-box: var(--radius-lg);
+  --border: 1px;
   --primary: #ba0c2f;
-  --ink: #1e293b;
-  --muted: #566477;
-  --placeholder: #697586;
-  --line: #dce2e9;
-  --canvas: #f5f7fa;
+  --ink: #202024;
+  --muted: #53535c;
+  --placeholder: #66666e;
+  --line: #d9d9df;
+  --canvas: #f4f4f5;
   --surface: #fff;
-  --secondary: #edf0f4;
-  --secondary-foreground: #3e4b5d;
-  --muted-surface: #eef1f5;
-  --subtle-surface: #f8fafc;
+  --secondary: #efeff1;
+  --secondary-foreground: #414147;
+  --muted-surface: #f1f1f3;
+  --subtle-surface: #fafafa;
   --accent: #ba0c2f;
   --accent-foreground: #a20b2a;
   --accent-soft: #fff1f3;
@@ -95,7 +118,7 @@
     color-scheme: light;
   }
   body {
-    @apply m-0 flex min-h-dvh flex-col bg-background font-sans text-body text-foreground antialiased;
+    @apply m-0 flex min-h-dvh flex-col bg-background font-sans text-control text-foreground antialiased;
   }
   h1 {
     @apply m-0 text-page-title font-semibold tracking-[-0.025em] text-balance;
@@ -161,8 +184,11 @@
   }
 }
 
-@media (max-width: 640px) {
+@media (width < 40rem) {
   :root {
-    --type-page-title: 1.75rem;
+    --type-page-title: 1.5rem;
+    --type-page-leading: 2rem;
+    --type-interface: 0.9375rem;
+    --type-interface-leading: 1.5rem;
   }
 }

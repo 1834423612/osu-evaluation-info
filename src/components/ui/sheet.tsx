@@ -79,7 +79,7 @@ function SheetContent({
         data-side={side}
         className={cn(
           "max-[600px]:[&[data-slot='sheet-content']]:[inset:auto_0_0] max-[600px]:[&[data-slot='sheet-content']]:h-auto max-[600px]:[&[data-slot='sheet-content']]:max-h-[94dvh] max-[600px]:[&[data-slot='sheet-content']]:w-full max-[600px]:[&[data-slot='sheet-content']]:max-w-none max-[600px]:[&[data-slot='sheet-content']]:gap-0 max-[600px]:[&[data-slot='sheet-content']]:rounded-[20px_20px_0_0] max-[600px]:[&[data-slot='sheet-content']]:pt-0 max-[600px]:[&[data-slot='sheet-content'][data-state='closed']]:[animation:ui-components-ui-sheet-mobile-sheet-down_180ms_ease-in] max-[600px]:[&[data-slot='sheet-content'][data-state='open']]:[animation:ui-components-ui-sheet-mobile-sheet-up_280ms_cubic-bezier(0.16,_1,_0.3,_1)] [@media_(prefers-reduced-motion:_reduce)]:[&[data-slot='sheet-content'][data-state]]:[animation:none]",
-          "data-[state=closed]:animate-out data-[state=open]:animate-in fixed z-50 flex flex-col gap-4 bg-background shadow-lg transition ease-in-out data-[state=closed]:duration-300 data-[state=open]:duration-500",
+          "data-[state=closed]:animate-out data-[state=open]:animate-in fixed z-50 flex flex-col gap-4 bg-card shadow-lg transition ease-in-out data-[state=closed]:duration-300 data-[state=open]:duration-500",
           side === "right" &&
             "data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right inset-y-0 right-0 h-full w-3/4 max-w-sm border-l",
           side === "left" &&
@@ -102,9 +102,9 @@ function SheetContent({
         </div>
         {children}
         {showCloseButton && (
-          <SheetPrimitive.Close className="absolute top-4 right-4 rounded-xs opacity-70 ring-offset-background transition-opacity hover:opacity-100 disabled:pointer-events-none data-[state=open]:bg-secondary">
+          <SheetPrimitive.Close className="absolute top-1 right-1 inline-grid size-11 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground disabled:pointer-events-none">
             <Iconify iconify="lucide:x-icon" className="size-4" />
-            <span className="sr-only">Close</span>
+            <span className="sr-only">{text(locale, "Close", "关闭")}</span>
           </SheetPrimitive.Close>
         )}
       </SheetPrimitive.Content>
@@ -115,7 +115,7 @@ function SheetHeader({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="sheet-header"
-      className={cn("flex flex-col gap-1.5 p-4", className)}
+      className={cn("flex flex-col gap-1.5 p-4 pr-14", className)}
       {...props}
     />
   );

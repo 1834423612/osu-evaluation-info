@@ -119,15 +119,15 @@ export function AppHeader({
       <DebugTools />
       <SyllabusUpdateMonitor />
       <ScrollToTop locale={locale} />
-      <header className="app-header sticky top-0 z-50 h-20 shrink-0 border-b border-border bg-card max-sm:h-28">
+      <header className="app-header sticky top-0 z-50 h-16 shrink-0 bg-[var(--nav-surface)] text-foreground [--accent-foreground:var(--nav-ink)] [--accent-soft:var(--nav-selected)] [--ink:var(--nav-ink)] [--line:#53535a] [--muted-surface:var(--nav-selected)] [--muted:var(--nav-muted)] [--primary:var(--nav-focus)] [--ring:var(--nav-focus)] [--secondary:var(--nav-selected)] [--surface:var(--nav-surface)] max-md:h-24">
         <div
           className={
-            "header-inner mx-auto flex h-full w-full max-w-[1480px] items-center gap-8 px-8 max-lg:gap-5 max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:grid-rows-[60px_44px] max-sm:gap-x-2 max-sm:gap-y-0 max-sm:px-4"
+            "header-inner mx-auto flex h-full w-full max-w-[1480px] items-center gap-4 px-6 max-md:grid max-md:grid-cols-[minmax(0,1fr)_auto] max-md:grid-rows-[52px_44px] max-md:gap-x-2 max-md:gap-y-0 max-md:px-4 xl:gap-6 xl:px-8"
           }
         >
           <Link
             href="/"
-            className="brand flex shrink-0 items-center gap-2.5 text-[22px] font-bold text-foreground no-underline max-sm:col-start-1 max-sm:row-start-1 max-sm:gap-1.5"
+            className="brand flex shrink-0 items-center gap-2.5 text-section-title font-bold text-foreground no-underline max-md:col-start-1 max-md:row-start-1 max-md:gap-1.5"
             data-debug-logo=""
             aria-label={text(
               locale,
@@ -138,31 +138,31 @@ export function AppHeader({
             <BrandMascot
               portrait
               size={48}
-              className="size-11 shrink-0 max-sm:size-9"
+              className="size-11 shrink-0 max-md:size-9"
               eager
             />
             <span>
               <BrandWordmark locale={locale} />
-              <span className="brand-school mt-1 block text-meta leading-tight font-normal tracking-normal text-muted-foreground max-lg:hidden">
+              <span className="brand-school mt-1 block text-meta leading-tight font-normal tracking-normal text-muted-foreground max-xl:hidden">
                 {text(locale, "OSU COURSES & RATINGS", "OSU 课程与教授评分")}
               </span>
             </span>
           </Link>
           <nav
-            className="main-nav flex h-full items-center gap-5 max-lg:gap-3 max-sm:col-span-2 max-sm:row-start-2 max-sm:justify-around max-sm:gap-2"
+            className="main-nav flex h-full items-center gap-1 max-md:col-span-2 max-md:row-start-2 max-md:justify-around max-md:gap-2 xl:gap-3"
             aria-label={text(locale, "Main navigation", "主导航")}
           >
             <ExploreMenu locale={locale} page={current} />
             <Link
               href="/planning"
-              className="nav-item hidden min-h-11 items-center justify-center gap-2 rounded-md px-2 text-control font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground aria-[current=page]:text-primary lg:inline-flex"
+              className="nav-item hidden min-h-11 items-center justify-center gap-2 rounded-md px-2 text-control font-medium whitespace-nowrap text-muted-foreground transition-colors hover:bg-muted hover:text-foreground aria-[current=page]:text-primary lg:inline-flex"
               aria-current={current === "planning" ? "page" : undefined}
             >
               {text(locale, "Planning", "学期规划")}
             </Link>
             <Link
               href="/calendar"
-              className="nav-item hidden min-h-11 items-center justify-center gap-2 rounded-md px-2 text-control font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground aria-[current=page]:text-primary xl:inline-flex"
+              className="nav-item hidden min-h-11 items-center justify-center gap-2 rounded-md px-2 text-control font-medium whitespace-nowrap text-muted-foreground transition-colors hover:bg-muted hover:text-foreground aria-[current=page]:text-primary xl:inline-flex"
               aria-current={current === "calendar" ? "page" : undefined}
             >
               {text(locale, "Calendar", "日程")}
@@ -193,21 +193,21 @@ export function AppHeader({
               }
             />{" "}
           </nav>
-          <div className="header-actions ml-auto flex items-center gap-2 max-sm:col-start-2 max-sm:row-start-1 max-sm:gap-0.5">
+          <div className="header-actions ml-auto flex items-center gap-2 max-md:col-start-2 max-md:row-start-1 max-md:gap-0.5">
             <AdminMenu locale={locale} />
             <PageShare locale={locale} compact />
             <ResourcesMenu locale={locale} page={current} />
             <Button
               variant="outline"
               size="sm"
-              className="min-h-10 rounded-md border-border px-2.5 text-control"
+              className="min-h-10 px-2.5"
               data-analytics-action="locale_switch"
               onClick={() => setLocale(locale === "en" ? "zh" : "en")}
               aria-label={text(locale, "Switch to Chinese", "切换到英文")}
               title={text(locale, "Switch to Chinese", "切换到英文")}
             >
               <Iconify
-                className="max-lg:hidden"
+                className="max-xl:hidden"
                 iconify="lucide:languages"
                 data-icon="inline-start"
                 aria-hidden="true"

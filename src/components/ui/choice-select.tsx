@@ -84,7 +84,7 @@ export function ChoiceSelect({
         disabled={disabled}
         data-choice-select
         className={cn(
-          "w-full min-w-0 bg-card text-left text-foreground [box-shadow:none] hover:border-[#b3c6bf]",
+          "w-full min-w-0 bg-card text-left text-foreground [box-shadow:none] hover:border-muted-foreground/50",
           className,
         )}
         ref={bindTrigger}

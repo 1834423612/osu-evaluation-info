@@ -26,12 +26,7 @@ export function AppFooter() {
           )}
         >
           <BrandMascot portrait size={28} />
-          <span className="footer-brand-copy flex min-w-0 flex-col items-start gap-0.5">
-            <BrandWordmark locale={locale} />
-            <span className="max-w-70 text-meta leading-snug text-muted-foreground">
-              {brand.slogan[locale].join(locale === "zh" ? "" : " ")}
-            </span>
-          </span>
+          <BrandWordmark locale={locale} />
         </Link>
       </div>
       <div className="col-start-2 row-start-1 min-w-0 justify-self-end max-[350px]:col-start-1 max-[350px]:row-start-2 max-[350px]:justify-self-start">
