@@ -294,7 +294,7 @@ export function CalendarWeek({
                         className={cn(
                           "ui-components-calendar-calendar-week-courseCode block w-full min-w-0 shrink-0 text-left leading-none wrap-anywhere text-clip [-webkit-line-clamp:unset] [@container_calendar-event_(min-width:_82px)_and_(min-height:_58px)]:hidden",
                           lanes === 2
-                            ? "text-chart-code-dense"
+                            ? "pt-px text-chart-code-dense"
                             : "text-chart-code",
                           event.start === event.end &&
                             "overflow-hidden text-ellipsis whitespace-nowrap",

@@ -4,7 +4,7 @@ import test from "node:test";
 import { servePublicRatings } from "./public-ratings.mjs";
 import { fixtureResponse } from "./fixtures.mjs";
 
-async function query(method, url, body, upstream, headers = {}) {
+async function query(method, url, body, upstream, headers = {}, options) {
   const req = Readable.from(body ? [Buffer.from(JSON.stringify(body))] : []);
   Object.assign(req, {
     method,
@@ -24,7 +24,10 @@ async function query(method, url, body, upstream, headers = {}) {
       this.body = JSON.parse(data);
     },
   };
-  return { handled: await servePublicRatings(req, res, upstream), ...res };
+  return {
+    handled: await servePublicRatings(req, res, upstream, options),
+    ...res,
+  };
 }
 
 test("public course identifiers only; original keys remain local", async () => {
@@ -171,4 +174,30 @@ test("fixture course, missing control and independent source failures", () => {
     lookup("/api/rmp/course", "1151", "rmp-unavailable").json.status,
     "unavailable",
   );
+});
+
+test("optional catalog reader forwards public GET filters without browser credentials", async () => {
+  let calls = 0;
+  const upstream = async (url, options) => {
+    calls++;
+    assert.equal(url.origin, "https://osu-course.kjch.net");
+    assert.equal(url.searchParams.get("q"), "math 1151");
+    assert.equal(url.searchParams.get("private"), null);
+    assert.equal(options.headers.Cookie, undefined);
+    assert.equal(options.headers.authorization, undefined);
+    return Response.json({ courses: [] });
+  };
+  const path = "/api/catalog/search?q=math+1151&term=1268&private=ignore";
+  assert.equal((await query("GET", path, undefined, upstream)).handled, false);
+  assert.equal(
+    (await query("POST", path, {}, upstream, {}, { publicCatalog: true }))
+      .status,
+    405,
+  );
+  assert.equal(
+    (await query("GET", path, undefined, upstream, {}, { publicCatalog: true }))
+      .status,
+    200,
+  );
+  assert.equal(calls, 1);
 });

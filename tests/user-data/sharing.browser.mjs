@@ -89,7 +89,7 @@ try {
       .fill(tag + (publicCode ? " public" : " private"));
     if (publicCode)
       await dialog
-        .getByRole("button", { name: "Link + code", exact: true })
+        .getByRole("radio", { name: "Link + code", exact: true })
         .click();
     await dialog.getByRole("combobox").click();
     await page.getByRole("option", { name: "1 hour", exact: true }).click();

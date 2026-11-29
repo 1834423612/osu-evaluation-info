@@ -437,14 +437,14 @@ try {
       exact: true,
     });
     await weekDetails
-      .getByRole("button", {
+      .getByRole("radio", {
         name: t("Choose a week", "查看某一周"),
         exact: true,
       })
       .click();
     assert.equal(await dialog.getByLabel(/CSE 4444.*17:00–18:00/).count(), 0);
     await weekDetails
-      .getByRole("button", {
+      .getByRole("radio", {
         name: t("All teaching weeks", "全部教学周"),
         exact: true,
       })
@@ -643,7 +643,7 @@ try {
     );
     if (width <= 850)
       await dialog
-        .getByRole("button", {
+        .getByRole("radio", {
           name: t("Sections & preferences", "班次与偏好"),
           exact: true,
         })
@@ -697,7 +697,7 @@ try {
     await weekDetails.waitFor({ state: "hidden" });
     if (width <= 850)
       await dialog
-        .getByRole("button", {
+        .getByRole("radio", {
           name: t("Sections & preferences", "班次与偏好"),
           exact: true,
         })
@@ -734,7 +734,7 @@ try {
     );
     if (width <= 850)
       await dialog
-        .getByRole("button", {
+        .getByRole("radio", {
           name: t("Sections & preferences", "班次与偏好"),
           exact: true,
         })

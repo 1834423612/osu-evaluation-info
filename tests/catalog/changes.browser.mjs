@@ -201,7 +201,7 @@ try {
       await page.waitForURL((u) => !u.searchParams.has("cursor"));
       await page.locator('[data-course-update="added"]').waitFor();
       await page
-        .getByRole("button", {
+        .getByRole("radio", {
           name: locale === "zh" ? "内容调整 1" : "Changed 1",
           exact: true,
         })

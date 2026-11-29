@@ -199,7 +199,10 @@ try {
       const ambiguous = queue.getByRole("radio", {
         name: locale === "zh" ? "有歧义" : "Ambiguous",
       });
-      assert(await ambiguous.evaluate((el) => el === document.activeElement));
+      await page.waitForFunction(
+        (element) => element === document.activeElement,
+        await ambiguous.elementHandle(),
+      );
       await page.keyboard.press("Space");
       await page.waitForFunction(
         () =>
@@ -345,9 +348,10 @@ try {
       },
     }),
   );
-  await locked.addInitScript(() =>
-    localStorage.setItem("course-atlas:translation-guide:v1", "done"),
-  );
+  await locked.addInitScript(() => {
+    localStorage.setItem("course-atlas:locale:v1", "en");
+    localStorage.setItem("course-atlas:translation-guide:v1", "done");
+  });
   await lockedPage.route(
     (url) =>
       url.origin === new URL(base).origin &&

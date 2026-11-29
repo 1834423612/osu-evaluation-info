@@ -141,7 +141,7 @@ try {
       .click();
     await dialog.waitFor({ state: "hidden" });
     await p.reload();
-    await manager.getByRole("button", { name: /Updated term/ }).click();
+    await manager.getByRole("radio", { name: /Updated term/ }).click();
     assert.equal(await p.locator(".course-card").count(), 1);
     await button(t("Edit collection", "编辑分组")).click();
     dialog = p.getByRole("dialog");

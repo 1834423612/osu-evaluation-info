@@ -261,14 +261,32 @@ try {
       assert(hint.fits);
     }
     console.log(width, language, JSON.stringify(descriptions));
-    await page
-      .locator("[data-translation-popover]")
-      .screenshot({
-        path: `${output}/translation-options-${width}-${language}.png`,
-      });
+    await page.locator("[data-translation-popover]").screenshot({
+      path: `${output}/translation-options-${width}-${language}.png`,
+    });
     const modelTrigger = page.getByRole("menuitem", {
       name: /^(翻译模型|Translation model)/,
     });
+    if (width >= 600) {
+      await modelTrigger.focus();
+      await page.keyboard.press("ArrowRight");
+      await page.waitForFunction(() =>
+        document.activeElement?.matches(
+          '[data-translation-model][aria-checked="true"]',
+        ),
+      );
+      await page.keyboard.press("ArrowLeft");
+      assert.equal(await modelTrigger.getAttribute("aria-expanded"), "false");
+      assert(
+        await modelTrigger.evaluate((node) => document.activeElement === node),
+      );
+      await page.keyboard.press("Enter");
+      await page.locator("[data-translation-model-menu]").waitFor();
+      await page.keyboard.press("Escape");
+      assert(
+        await modelTrigger.evaluate((node) => document.activeElement === node),
+      );
+    }
     if (width < 600) await modelTrigger.tap();
     else await modelTrigger.click();
     const nine = page.locator('[data-translation-model="bilibili-9b"]');

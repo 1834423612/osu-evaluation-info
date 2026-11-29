@@ -4,7 +4,7 @@ import { mkdtemp, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { it } from "node:test";
 import * as comparison from "../../scripts/catalog/diagnostics.mjs";
 
@@ -47,10 +47,9 @@ it("compares immutable section identities by term/class, distinguishing changes 
 
 it("reproduces an official page without a database and emits field comparisons for rejected records", async () => {
   const directory = await mkdtemp(join(tmpdir(), "catalog-inspection-"));
-  const script = new URL(
-    "../../scripts/catalog/inspect-official.mjs",
-    import.meta.url,
-  ).pathname;
+  const script = fileURLToPath(
+    new URL("../../scripts/catalog/inspect-official.mjs", import.meta.url),
+  );
   try {
     const preload = join(directory, "fetch.mjs");
     await writeFile(
@@ -63,7 +62,15 @@ it("reproduces an official page without a database and emits field comparisons f
     await assert.rejects(
       promisify(execFile)(
         process.execPath,
-        ["--import", preload, script, "--term", "1272", "--subject", "math"],
+        [
+          "--import",
+          pathToFileURL(preload).href,
+          script,
+          "--term",
+          "1272",
+          "--subject",
+          "math",
+        ],
         {
           env: { ...process.env, DATABASE_URL: "invalid-and-must-not-be-used" },
         },
@@ -123,7 +130,7 @@ it("finds a current class's archived identity outside the requested campus using
       process.execPath,
       [
         "--import",
-        preload,
+        pathToFileURL(preload).href,
         script,
         "--term",
         "1272",

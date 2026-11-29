@@ -465,7 +465,7 @@ try {
         fullPage: true,
       });
       await dialog
-        .getByRole("button", { name: "逐行差异", exact: true })
+        .getByRole("radio", { name: "逐行差异", exact: true })
         .click();
       await dialog.getByRole("region", { name: "逐行修改对比" }).waitFor();
       await dialog
@@ -710,7 +710,7 @@ try {
       previous + 20,
     atBoundary,
   );
-  await page.getByRole("button", { name: "清爽阅读", exact: true }).click();
+  await page.getByRole("radio", { name: "清爽阅读", exact: true }).click();
   const reading = page.getByRole("region", {
     name: "清爽阅读正文",
     exact: true,
@@ -728,7 +728,7 @@ try {
       previous - 20,
     readingBefore,
   );
-  await page.getByRole("button", { name: "官方版式", exact: true }).click();
+  await page.getByRole("radio", { name: "官方版式", exact: true }).click();
   // Dev tools must stay clickable and keyboard-focusable while the course modal is open.
   await page
     .locator("[data-debug-tools]")

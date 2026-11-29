@@ -1,3 +1,4 @@
+import { parseCatalogSearch } from "../../src/lib/catalog/official-client.ts";
 import { parseEvaluationBatch } from "../../src/lib/evaluations/batch-input.ts";
 import { normalizeRmpInput } from "../../src/lib/rmp/input.ts";
 import { parseRmpPreviewBatch } from "../../src/lib/rmp/insights.ts";
@@ -18,12 +19,21 @@ const methods = new Map([
 ]);
 const publicEmail = /^[a-z][a-z0-9_-]*\.\d+@(?:buckeyemail\.)?osu\.edu$/i;
 
-export async function servePublicRatings(req, res, fetchPublic = fetch) {
+export async function servePublicRatings(
+  req,
+  res,
+  fetchPublic = fetch,
+  { publicCatalog = false } = {},
+) {
   const local = new URL(req.url, "http://localhost");
   const profile = /^\/api\/rmp\/professors\/[1-9]\d{0,17}$/.test(
     local.pathname,
   );
-  const allowed = profile ? ["GET"] : methods.get(local.pathname);
+  const catalogRead =
+    publicCatalog &&
+    ["/api/catalog/subjects", "/api/catalog/search"].includes(local.pathname);
+  const allowed =
+    profile || catalogRead ? ["GET"] : methods.get(local.pathname);
   if (!allowed) return false;
   function send(status, value) {
     res.writeHead(status, {
@@ -75,6 +85,26 @@ export async function servePublicRatings(req, res, fetchPublic = fetch) {
       });
       options.headers["Content-Type"] = "application/json";
       options.body = JSON.stringify({ courses });
+    } else if (catalogRead) {
+      const { q, term, campus, subject, page, limit, sort, cursor, filters } =
+        parseCatalogSearch(local.searchParams);
+      if (term) upstream.searchParams.set("term", term);
+      if (local.pathname.endsWith("/search")) {
+        if (!q.trim() || q.length > 300 || (cursor && cursor.length > 4096))
+          throw new Error();
+        for (const [key, value] of Object.entries({
+          q,
+          campus,
+          subject,
+          page,
+          limit,
+          sort,
+          cursor,
+          ...filters,
+        })) {
+          if (value != null) upstream.searchParams.set(key, String(value));
+        }
+      }
     } else if (local.pathname === library) {
       const filters = parseRmpLibraryInput(local.searchParams);
       if (filters.query) upstream.searchParams.set("q", filters.query);
