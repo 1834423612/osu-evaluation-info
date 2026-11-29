@@ -8,6 +8,9 @@ export default defineConfig([
   globalIgnores([
     ".next/**",
     ".next-rmp-dev/**",
+    ".next-refactor/**",
+    ".impeccable/**",
+    ".taste-skill/**",
     "node_modules/**",
     "data/raw/**",
     ".planning-cache/**",
