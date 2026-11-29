@@ -51,6 +51,8 @@ try {
     page.on("pageerror", (e) => errors.push(e.message));
     await page.route("**/api/**", (route) => {
       const url = new URL(route.request().url());
+      if (url.pathname === "/api/auth/get-session")
+        return route.fulfill({ json: null });
       if (
         url.pathname.startsWith("/api/rmp/") ||
         url.pathname === "/api/build-info"
@@ -106,7 +108,8 @@ try {
       .getByRole("tab", { name: "教学评价与趋势", exact: true })
       .click();
     await page
-      .getByRole("tab", { name: "RMP · 学生评论", exact: true })
+      .getByRole("tablist", { name: "评价来源", exact: true })
+      .getByRole("tab", { name: /RMP/ })
       .click();
     const leads = page.locator('[data-analytics-area="rmp_reviews"]');
     const card = leads.locator('[data-professor-id="1117448"]');
