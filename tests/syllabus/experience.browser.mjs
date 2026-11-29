@@ -542,7 +542,7 @@ try {
   );
   const secondCard = page.locator('[data-syllabus-card="example124"]');
   const choices = page.locator("[data-native-syllabus-scroll]");
-  const coursePanel = page.locator(".course-detail-panel");
+  const coursePanel = page.locator(".course-detail-panel [data-scroll-panel]");
   await choices.evaluate((node) => {
     node.scrollTop = 0;
   });
@@ -624,7 +624,7 @@ try {
   assert(
     await tabs.evaluate((node) => node.scrollHeight <= node.clientHeight + 1),
   );
-  const panel = page.locator(".course-detail-panel");
+  const panel = page.locator(".course-detail-panel [data-scroll-panel]");
   const highlights = page.getByRole("region", {
     name: "大纲速览",
     exact: true,
@@ -658,7 +658,9 @@ try {
   await page.mouse.wheel(0, 180);
   await page.waitForFunction(
     (previous) =>
-      document.querySelector(".course-detail-panel").scrollTop > previous + 50,
+      document.querySelector(".course-detail-panel [data-scroll-panel]")
+        .scrollTop >
+      previous + 50,
     before,
   );
   const iframe = page.locator("[data-syllabus-viewer] iframe");
@@ -703,7 +705,9 @@ try {
   await page.mouse.wheel(0, 140);
   await page.waitForFunction(
     (previous) =>
-      document.querySelector(".course-detail-panel").scrollTop > previous + 20,
+      document.querySelector(".course-detail-panel [data-scroll-panel]")
+        .scrollTop >
+      previous + 20,
     atBoundary,
   );
   await page.getByRole("button", { name: "清爽阅读", exact: true }).click();
@@ -719,7 +723,9 @@ try {
   await page.mouse.wheel(0, -100);
   await page.waitForFunction(
     (previous) =>
-      document.querySelector(".course-detail-panel").scrollTop < previous - 20,
+      document.querySelector(".course-detail-panel [data-scroll-panel]")
+        .scrollTop <
+      previous - 20,
     readingBefore,
   );
   await page.getByRole("button", { name: "官方版式", exact: true }).click();
@@ -1077,6 +1083,12 @@ try {
   const prefPage = preferences.page;
   await prefPage.goto(`${base}/saved`, { waitUntil: "networkidle" });
   await prefPage.getByText("课程描述译文", { exact: true }).waitFor();
+  const expandFeedback = () =>
+    prefPage
+      .locator("[data-rmp-preview] button[aria-expanded=false]")
+      .first()
+      .click();
+  await expandFeedback();
   const cloud = prefPage.locator("[data-rmp-cloud]").first();
   await cloud.locator('[data-cloud-word][data-original="Caring"]').waitFor();
   assert.equal(await cloud.getAttribute("data-translated"), null);
@@ -1101,6 +1113,7 @@ try {
     "true",
   );
   await prefPage.reload({ waitUntil: "networkidle" });
+  await expandFeedback();
   await prefPage.locator("[data-translation-settings]").first().click();
   assert.equal(
     await prefPage
