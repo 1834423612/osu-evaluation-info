@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { Iconify } from "@/components/ui/icons";
+import { AppShell } from "@/components/layout/app-shell";
 import { AppHeader } from "@/components/layout/app-header";
 import { AppFooter } from "@/components/layout/app-footer";
 import { Button } from "@/components/ui/button";
@@ -91,7 +92,7 @@ export function SharedPlan({ id }: { id: string }) {
   return (
     <>
       <AppHeader active="planning" />
-      <main
+      <AppShell
         id="main-content"
         tabIndex={-1}
         className={
@@ -117,10 +118,7 @@ export function SharedPlan({ id }: { id: string }) {
                   t("courses", "门课程") +
                   " · " +
                   sharingDate(expiry, locale)
-                : t(
-                    "Preview the semesters, then save your own editable copy.",
-                    "先预览学期安排，再转存为可编辑的独立方案。",
-                  )}
+                : null}
             </p>
           </div>
           {snapshot ? (
@@ -154,12 +152,20 @@ export function SharedPlan({ id }: { id: string }) {
           </p>
         ) : null}
         {error ? (
-          <p role="alert">
-            {t(
-              "This link expired, was revoked, or is missing its access key. Open the complete original link.",
-              "链接已过期、已撤销，或缺少访问密钥，请使用原始完整链接。",
-            )}
-          </p>
+          <section className="max-w-xl rounded-xl border border-border bg-card p-6">
+            <p role="alert">
+              {t(
+                "This link expired, was revoked, or is missing its access key. Open the complete original link.",
+                "链接已过期、已撤销，或缺少访问密钥，请使用原始完整链接。",
+              )}
+            </p>
+            <a
+              className="mt-2 inline-flex min-h-11 items-center font-semibold text-primary underline"
+              href="/planning"
+            >
+              {t("Go to my semester plan", "返回我的学期规划")}
+            </a>
+          </section>
         ) : snapshot ? (
           <div className="grid grid-cols-[repeat(auto-fit,_minmax(min(290px,_100%),_1fr))] items-start gap-4.5">
             {snapshot.semesters.map((semester) => {
@@ -245,7 +251,7 @@ export function SharedPlan({ id }: { id: string }) {
             {t("Loading shared plan…", "正在读取分享的规划…")}
           </p>
         )}
-      </main>
+      </AppShell>
       <AppFooter />
     </>
   );

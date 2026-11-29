@@ -469,6 +469,7 @@ try {
         async () => workspacePicker().click(),
         showTools,
       ].entries()) {
+        await underlying.scrollIntoViewIfNeeded();
         const bounds = await underlying.boundingBox();
         assert.ok(
           bounds && bounds.y >= 0 && bounds.y + bounds.height <= height,
@@ -569,6 +570,23 @@ try {
         exact: true,
       })
       .click();
+    const checkGeometry = async (checkbox) => {
+      assert.ok(
+        await checkbox.evaluate((input) => {
+          const box = input.getBoundingClientRect();
+          const label = input.closest("label");
+          const copy = label.querySelector("span").getBoundingClientRect();
+          return (
+            label.getBoundingClientRect().height >= 44 &&
+            box.width >= 16 &&
+            box.right <= copy.left &&
+            Math.abs(box.top - copy.top) < 12
+          );
+        }),
+        "checkbox sits at the leading edge of its labelled touch target",
+      );
+    };
+    await checkGeometry(importing.getByRole("checkbox"));
     assert.equal(await importing.getByRole("checkbox").isChecked(), false);
     await importing
       .getByRole("button", {
@@ -705,6 +723,7 @@ try {
     assert.equal(await sharing.getByRole("checkbox").count(), 1);
     assert.equal(await sharing.getByRole("checkbox").isChecked(), true);
     assert.equal(await sharing.getByRole("checkbox").isDisabled(), true);
+    await checkGeometry(sharing.getByRole("checkbox"));
     assert.equal(
       await sharing
         .getByRole("button", {

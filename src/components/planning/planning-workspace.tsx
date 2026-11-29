@@ -4,8 +4,15 @@ import { FeatureSyncStatus } from "@/components/sync/feature-sync-status";
 import { trackUmamiEvent } from "@/components/analytics/umami-analytics";
 import { ChoiceSelect } from "@/components/ui/choice-select";
 import { Button } from "@/components/ui/button";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import {
+  type CSSProperties,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import dynamic from "next/dynamic";
+import { DropdownMenu } from "radix-ui";
 import {
   Iconify,
   FileUp,
@@ -13,6 +20,7 @@ import {
   GitBranch,
   BookOpen,
 } from "@/components/ui/icons";
+import { AppShell } from "@/components/layout/app-shell";
 import { AppHeader } from "@/components/layout/app-header";
 import { AppFooter } from "@/components/layout/app-footer";
 import { usePreferences } from "@/hooks/use-preferences";
@@ -267,64 +275,66 @@ function PlanningWorkspaceBody({ account }: { account: string | null }) {
         data-analytics-area="planning"
       >
         <AppHeader active="planning" />
-        <main
-          id="main-content"
-          tabIndex={-1}
-          className="mx-auto w-full max-w-[1600px] px-8 pt-9 pb-16 max-sm:px-4 max-sm:pt-6"
-        >
-          <header className="page-header mb-7 flex flex-wrap items-start justify-between gap-5 [&_h1]:m-0 [&_h1]:text-page-title [&_p]:mt-2 [&_p]:mb-0 [&_p]:max-w-[72ch] [&_p]:text-control [&_p]:text-muted-foreground">
-            <div>
-              <h1>{t("Semester planning", "学期规划")}</h1>
-              <p>
-                {t(
-                  "Build semester plans and compare possible timetables.",
-                  "安排学期课程，比较可行的班次与时间表。",
-                )}
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center justify-end gap-2 max-[700px]:justify-start">
-              <div className="flex [flex-basis:100%] items-center justify-end gap-2.5 max-[700px]:flex-wrap max-[700px]:justify-start [&_>_span]:flex [&_>_span]:items-center [&_>_span]:gap-[5px] [&_>_span]:text-meta [&_>_span]:text-muted-foreground">
-                <FeatureSyncStatus feature="planning" locale={locale} />
-                <span>
-                  <Iconify iconify="lucide:shield-check" size={15} />
-                  {storageError
-                    ? t("Local save unavailable", "本地保存不可用")
-                    : saved === fingerprint
-                      ? t("Saved on this device", "已自动保存到此设备")
-                      : t("Private workspace", "私密工作区")}
-                </span>
-              </div>
-              <Button
-                variant="outline"
-                data-analytics-action="planning_backup_export"
-                onClick={exportBackup}
-                disabled={!ready}
-              >
-                <Iconify iconify="lucide:download" size={16} />
-                {t("Export backup", "导出备份")}
-              </Button>
-              <Button
-                variant="outline"
-                disabled={!ready || busy}
-                data-analytics-action="planning_backup_import"
-                onClick={() => backupInput.current?.click()}
-              >
-                <FileUp size={16} />
-                {t("Import backup", "导入备份")}
-              </Button>
-              <Button
-                variant="outline"
-                className=""
-                data-analytics-action="planning_pdf_import"
-                disabled={busy}
-                onClick={() => {
-                  profile.current = null;
-                  fileInput.current?.click();
-                }}
-              >
-                <FileUp size={16} />
-                {busy ? progress : t("Import BDP PDFs", "导入 BDP PDF")}
-              </Button>
+        <AppShell id="main-content" tabIndex={-1} className="max-w-[1600px]">
+          <header className="mb-4 flex flex-wrap items-center justify-between gap-2">
+            <h1 className="m-0 text-page-title">
+              {t("Semester planning", "学期规划")}
+            </h1>
+            <DropdownMenu.Root>
+              <DropdownMenu.Trigger asChild>
+                <Button variant="outline">
+                  <Iconify iconify="lucide:folder-input" size={16} />
+                  {t("Backup and import", "备份与导入")}
+                  <Iconify iconify="lucide:chevron-down" size={14} />
+                </Button>
+              </DropdownMenu.Trigger>
+              <DropdownMenu.Portal>
+                <DropdownMenu.Content
+                  align="end"
+                  sideOffset={5}
+                  collisionPadding={12}
+                  className="z-[8500] grid min-w-48 rounded-md border border-border bg-card p-1 text-control shadow-md [&_[data-disabled]]:opacity-50 [&_[data-highlighted]]:bg-muted [&_[role=menuitem]]:flex [&_[role=menuitem]]:min-h-11 [&_[role=menuitem]]:items-center [&_[role=menuitem]]:gap-2 [&_[role=menuitem]]:rounded-sm [&_[role=menuitem]]:px-3"
+                >
+                  <DropdownMenu.Item
+                    data-analytics-action="planning_backup_export"
+                    disabled={!ready}
+                    onSelect={exportBackup}
+                  >
+                    <Iconify iconify="lucide:download" size={16} />
+                    {t("Export backup", "导出备份")}
+                  </DropdownMenu.Item>
+                  <DropdownMenu.Item
+                    data-analytics-action="planning_backup_import"
+                    disabled={!ready || busy}
+                    onSelect={() => backupInput.current?.click()}
+                  >
+                    <FileUp size={16} />
+                    {t("Import backup", "导入备份")}
+                  </DropdownMenu.Item>
+                  <DropdownMenu.Item
+                    data-analytics-action="planning_pdf_import"
+                    disabled={busy}
+                    onSelect={() => {
+                      profile.current = null;
+                      fileInput.current?.click();
+                    }}
+                  >
+                    <FileUp size={16} />
+                    {busy ? progress : t("Import BDP PDFs", "导入 BDP PDF")}
+                  </DropdownMenu.Item>
+                </DropdownMenu.Content>
+              </DropdownMenu.Portal>
+            </DropdownMenu.Root>
+            <div className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 text-meta text-muted-foreground [&_>span]:inline-flex [&_>span]:items-center [&_>span]:gap-1">
+              <FeatureSyncStatus feature="planning" locale={locale} />
+              <span>
+                <Iconify iconify="lucide:shield-check" size={15} />
+                {storageError
+                  ? t("Local save unavailable", "本地保存不可用")
+                  : saved === fingerprint
+                    ? t("Saved on this device", "已自动保存到此设备")
+                    : t("Private workspace", "私密工作区")}
+              </span>
             </div>
           </header>
           <PlanningToolbar
@@ -461,11 +471,34 @@ function PlanningWorkspaceBody({ account }: { account: string | null }) {
             </div>
           </nav>
           {!!rows.length && tab === "board" && (
-            <section
-              className="mb-6.5 rounded-[10px] bg-card p-[18px_20px] [border:1px_solid_var(--line)] max-[700px]:p-3.5"
+            <details
+              className="mb-3 rounded-lg border border-border bg-card px-3 py-1"
               aria-label={t("Plan overview", "规划概览")}
             >
-              <div className="mb-4.5 grid gap-[9px]">
+              <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 text-control font-semibold">
+                <span
+                  aria-hidden="true"
+                  className="d-radial-progress text-primary"
+                  style={
+                    {
+                      "--value": Math.round(
+                        (100 * counts.completed) / rows.length,
+                      ),
+                      "--size": "2rem",
+                      "--thickness": "3px",
+                    } as CSSProperties
+                  }
+                >
+                  <BookOpen size={14} />
+                </span>
+                {t("Plan overview", "规划概览")}
+                <span className="ms-auto text-meta font-normal text-muted-foreground">
+                  {counts.completed}/{rows.length}{" "}
+                  {t("courses completed", "门课程已完成")}
+                </span>
+                <Iconify iconify="lucide:chevron-down" size={16} />
+              </summary>
+              <div className="my-4 grid gap-[9px]">
                 {Array.from(
                   plan.programs
                     .filter((p) => p.code)
@@ -575,7 +608,7 @@ function PlanningWorkspaceBody({ account }: { account: string | null }) {
                   </span>
                 ))}
               </div>
-            </section>
+            </details>
           )}
           {tab === "board" && (
             <SemesterBoard
@@ -706,7 +739,7 @@ function PlanningWorkspaceBody({ account }: { account: string | null }) {
               )}
             </div>
           )}
-        </main>
+        </AppShell>
         <WorkspaceDialog
           open={backup !== null}
           onOpenChange={(open) => {

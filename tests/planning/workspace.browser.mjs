@@ -121,7 +121,13 @@ try {
   await page
     .getByRole("heading", { name: "Semester planning", exact: true })
     .waitFor();
-  await page.getByLabel("Import BDP reports", { exact: true }).setInputFiles({
+  await page.getByText("Saved on this device", { exact: true }).waitFor();
+  await page.getByRole("button", { name: "Backup and import" }).click();
+  const choosingFile = page.waitForEvent("filechooser");
+  await page.getByRole("menuitem", { name: "Import BDP PDFs" }).click();
+  await (
+    await choosingFile
+  ).setFiles({
     name: "private-student.pdf",
     mimeType: "application/pdf",
     buffer: syntheticPdf(),
@@ -223,9 +229,10 @@ try {
     saved,
     "discarding a scenario draft does not mutate the saved plan",
   );
+  await page.getByText("Backup and import", { exact: true }).click();
   const download = page.waitForEvent("download");
   await page
-    .getByRole("button", { name: "Export backup", exact: true })
+    .getByRole("menuitem", { name: "Export backup", exact: true })
     .click();
   const backup = await download;
   assert.equal(backup.suggestedFilename(), "course-atlas-plan.json");

@@ -35,6 +35,7 @@ import {
   addPlanningCourse,
   semesterLabel,
   nextSemester,
+  currentSemester,
   type BoardCourse,
   semesterCampus,
   planningCampuses,
@@ -394,6 +395,7 @@ export function SemesterBoard({
   const terms = [
     ...new Set([
       ...defaultTerms,
+      currentSemester(),
       ...plan.schedule.terms,
       ...(plan.schedule.groups ?? []).flatMap((g) =>
         g.term ? [g.term.replace(/ /g, "")] : [],
@@ -507,6 +509,7 @@ export function SemesterBoard({
       ),
     ),
   ].sort();
+  const currentTerm = currentSemester();
   const yearGroups = [
     ...(rows.some((r) => r.term === "unassigned") ||
     plan.schedule.groups?.some((g) => !g.term)
@@ -522,6 +525,17 @@ export function SemesterBoard({
       ),
     })),
   ];
+  if (narrow) {
+    yearGroups.sort(
+      (a, b) =>
+        Number(b.terms.includes(currentTerm)) -
+        Number(a.terms.includes(currentTerm)),
+    );
+    for (const group of yearGroups)
+      group.terms.sort(
+        (a, b) => Number(b === currentTerm) - Number(a === currentTerm),
+      );
+  }
   function move(id: string, term: string) {
     try {
       const next = placeCourse(plan, id, term === "unassigned" ? null : term);
@@ -792,12 +806,6 @@ export function SemesterBoard({
               <h2 className="m-[0_0_6px] text-section-title font-semibold tracking-[-0.025em] max-[600px]:text-section-title">
                 {t("Your semester plan", "我的学期规划")}
               </h2>
-              <p className="m-0 text-meta text-muted-foreground max-[600px]:max-w-57.5">
-                {t(
-                  "Arrange courses here. Keep requirements and course details beside your plan.",
-                  "直接安排课程，随时查看旁边的学业要求与先修条件。",
-                )}
-              </p>
             </div>
             <button
               className="ui-components-planning-semester-board-primary inline-flex min-h-8 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-[6px] border border-border bg-transparent p-[6px_9px] text-meta text-foreground transition-colors [border:1px_solid_var(--line)] [transition:background-color_0.16s,_box-shadow_0.16s] hover:bg-[var(--subtle-surface)] hover:[background:var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-default disabled:opacity-[0.55] [@media_(prefers-reduced-motion:_reduce)]:[transition:none]"
@@ -985,6 +993,49 @@ export function SemesterBoard({
                               />
                             </div>
 
+                            <PlanningCatalogProvider
+                              campus={semesterCampus(plan, term)}
+                              term={context.term}
+                            >
+                              <div className="grid gap-2">
+                                <SemesterGroups
+                                  plan={plan}
+                                  term={term}
+                                  terms={terms}
+                                  locale={locale}
+                                  choose={chooseRequirement}
+                                  update={update}
+                                />
+                                {group.map((row, i) => (
+                                  <CourseCard
+                                    key={row.course.id ?? i}
+                                    row={row}
+                                    locale={locale}
+                                    terms={terms}
+                                    move={move}
+                                    inspect={(code) => {
+                                      if (term !== "unassigned")
+                                        setTargetTerm(term);
+                                      inspect(code);
+                                    }}
+                                    loaded={loaded}
+                                    remove={remove}
+                                    choose={choose}
+                                    annotate={(id, status) =>
+                                      update((p) =>
+                                        setCourseUserStatus(p, id, status),
+                                      )
+                                    }
+                                  />
+                                ))}
+                                {!group.length && (
+                                  <div className="course-credits preview-summary-label helper-text p-[24px_10px] text-center text-meta text-muted-foreground">
+                                    {t("Drop courses here", "拖入课程到此学期")}
+                                  </div>
+                                )}
+                              </div>
+                            </PlanningCatalogProvider>
+
                             {term !== "unassigned" && (
                               <div className="ui-components-planning-semester-board-termOptions mb-2.5 flex items-center justify-between gap-2 rounded-[7px] bg-card p-0 text-primary [background:color-mix(in_srgb,_var(--primary)_6%,_var(--surface))] [border:1px_solid_color-mix(in_srgb,_var(--primary)_25%,_var(--line))]">
                                 <Iconify
@@ -1077,48 +1128,6 @@ export function SemesterBoard({
                                 )}
                               </small>
                             )}
-                            <PlanningCatalogProvider
-                              campus={semesterCampus(plan, term)}
-                              term={context.term}
-                            >
-                              <div className="grid gap-2">
-                                <SemesterGroups
-                                  plan={plan}
-                                  term={term}
-                                  terms={terms}
-                                  locale={locale}
-                                  choose={chooseRequirement}
-                                  update={update}
-                                />
-                                {group.map((row, i) => (
-                                  <CourseCard
-                                    key={row.course.id ?? i}
-                                    row={row}
-                                    locale={locale}
-                                    terms={terms}
-                                    move={move}
-                                    inspect={(code) => {
-                                      if (term !== "unassigned")
-                                        setTargetTerm(term);
-                                      inspect(code);
-                                    }}
-                                    loaded={loaded}
-                                    remove={remove}
-                                    choose={choose}
-                                    annotate={(id, status) =>
-                                      update((p) =>
-                                        setCourseUserStatus(p, id, status),
-                                      )
-                                    }
-                                  />
-                                ))}
-                                {!group.length && (
-                                  <div className="course-credits preview-summary-label helper-text p-[24px_10px] text-center text-meta text-muted-foreground">
-                                    {t("Drop courses here", "拖入课程到此学期")}
-                                  </div>
-                                )}
-                              </div>
-                            </PlanningCatalogProvider>
                             {term !== "unassigned" && (
                               <button
                                 className="mt-[9px] inline-flex min-h-8 w-full cursor-pointer items-center justify-center gap-1.5 rounded-[6px] border border-border bg-transparent p-[6px_9px] text-meta text-foreground transition-colors [border:1px_solid_var(--line)] [transition:background-color_0.16s,_box-shadow_0.16s] hover:bg-[var(--subtle-surface)] hover:[background:var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-default disabled:opacity-[0.55] [@media_(prefers-reduced-motion:_reduce)]:[transition:none]"
