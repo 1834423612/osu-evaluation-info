@@ -1,4 +1,5 @@
 "use client";
+import { Button } from "@/components/ui/button";
 import { Stat } from "@/components/ui/workspace-panel";
 import { AppShell } from "@/components/layout/app-shell";
 
@@ -62,7 +63,9 @@ export function RmpProfilePage({
         ) : error ? (
           <p role="alert">
             {text(locale, "Profile unavailable.", "档案暂不可用。")}{" "}
-            <button onClick={retry}>{text(locale, "Retry", "重试")}</button>
+            <Button variant="link" size="sm" onClick={retry}>
+              {text(locale, "Retry", "重试")}
+            </Button>
           </p>
         ) : null}
         {data && profile ? (
@@ -214,13 +217,10 @@ export function RmpProfilePage({
                         text(locale, "Course unspecified", "未注明课程")}{" "}
                     <small>{data.total}</small>
                   </h2>
-                  <button
-                    className="inline-flex min-h-10 items-center gap-2 rounded-md border border-border bg-card px-3 text-control"
-                    onClick={retry}
-                  >
+                  <Button variant="outline" onClick={retry}>
                     <Iconify iconify="lucide:refresh-cw" size={13} />
                     {text(locale, "Reload", "重新读取")}
-                  </button>
+                  </Button>
                 </div>
                 <p className="course-credits preview-summary-label helper-text text-meta leading-[1.7] text-muted-foreground">
                   {text(

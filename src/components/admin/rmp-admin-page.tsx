@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/icons";
 import { AppHeader } from "@/components/layout/app-header";
 import { AppFooter } from "@/components/layout/app-footer";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Button } from "@/components/ui/button";
 import { SearchField } from "@/components/ui/search-field";
 import { ChoiceSelect } from "@/components/ui/choice-select";
@@ -416,35 +417,44 @@ export function RmpAdminPage({
                 <RefreshCw size={16} />
               </Button>
             </form>
-            <div
-              className="my-3 flex flex-wrap items-center gap-2"
-              aria-label={t("Review queue", "核对队列")}
-            >
-              {(
-                ["all", "pending", "ambiguous", "unresolved", "bound"] as const
-              ).map((status) => (
-                <Button
-                  key={status}
-                  variant={filters.status === status ? "default" : "outline"}
-                  size="sm"
-                  aria-pressed={filters.status === status}
-                  onClick={() => {
-                    const next = { ...draft, status };
-                    setDraft(next);
-                    setFilters(next);
-                    setPage(1);
-                    setLoading(true);
-                    setSelection(new Map());
-                    window.history.replaceState(
-                      null,
-                      "",
-                      "?" + new URLSearchParams(next),
-                    );
-                  }}
-                >
-                  {stateLabel(status)}
-                </Button>
-              ))}
+            <div className="my-3 flex flex-wrap items-center gap-2">
+              <ToggleGroup
+                type="single"
+                value={filters.status}
+                onValueChange={(status) => {
+                  if (!Object.hasOwn(statuses, status)) return;
+                  const next = {
+                    ...draft,
+                    status: status as AdminFilters["status"],
+                  };
+                  setDraft(next);
+                  setFilters(next);
+                  setPage(1);
+                  setLoading(true);
+                  setSelection(new Map());
+                  window.history.replaceState(
+                    null,
+                    "",
+                    "?" + new URLSearchParams(next),
+                  );
+                }}
+                className="max-w-full flex-wrap"
+                aria-label={t("Review queue", "核对队列")}
+              >
+                {(
+                  [
+                    "all",
+                    "pending",
+                    "ambiguous",
+                    "unresolved",
+                    "bound",
+                  ] as const
+                ).map((status) => (
+                  <ToggleGroupItem key={status} value={status}>
+                    {stateLabel(status)}
+                  </ToggleGroupItem>
+                ))}
+              </ToggleGroup>
               <span className="course-credits preview-summary-label helper-text text-meta text-muted-foreground">
                 {t(
                   "Pending first · bound records last",

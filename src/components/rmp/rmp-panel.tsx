@@ -1,5 +1,7 @@
 "use client";
 import Link from "next/link";
+import { Button } from "@/components/ui/button";
+import { Toggle } from "@/components/ui/toggle";
 import { debugFetch } from "@/lib/debug/services";
 import { useEffect, useRef, useState } from "react";
 import { Iconify } from "@/components/ui/icons";
@@ -168,8 +170,9 @@ export default function RmpPanel({
             "RMP data is temporarily unavailable.",
             "RMP 数据暂时无法读取。",
           )}{" "}
-          <button
-            className="text-primary underline"
+          <Button
+            variant="link"
+            size="sm"
             type="button"
             data-analytics-action="rmp_retry"
             onClick={() => {
@@ -178,7 +181,7 @@ export default function RmpPanel({
             }}
           >
             {text(locale, "Retry", "重试")}
-          </button>
+          </Button>
         </p>
       ) : null}
       {summary && summary.status !== "unavailable" ? (
@@ -218,33 +221,23 @@ export default function RmpPanel({
             <Tabs
               key={`${course.id}:${query}`}
               defaultValue={groups.current.length ? "current" : "history"}
-              className="mt-4 gap-0"
+              className="mt-4"
             >
               <TabsList
-                className="grid h-auto w-full grid-cols-[repeat(2,_minmax(0,_1fr))] rounded-[8px] p-1 [background:var(--subtle-surface)] [border:1px_solid_var(--line)]"
+                className="max-w-full"
                 aria-label={text(
                   locale,
                   "RMP instructor groups",
                   "RMP 教师分区",
                 )}
               >
-                <TabsTrigger
-                  className="h-auto min-h-9 min-w-0 p-[7px_9px] text-meta whitespace-normal"
-                  value="current"
-                >
+                <TabsTrigger value="current">
                   {text(locale, "This term’s teachers", "本学期教师")}
-                  <span className="text-meta text-muted-foreground tabular-nums">
-                    {groups.current.length}
-                  </span>
+                  <span className="tabular-nums">{groups.current.length}</span>
                 </TabsTrigger>
-                <TabsTrigger
-                  className="h-auto min-h-9 min-w-0 p-[7px_9px] text-meta whitespace-normal"
-                  value="history"
-                >
+                <TabsTrigger value="history">
                   {text(locale, "Historical reviews", "历史评价")}
-                  <span className="text-meta text-muted-foreground tabular-nums">
-                    {groups.history.length}
-                  </span>
+                  <span className="tabular-nums">{groups.history.length}</span>
                 </TabsTrigger>
               </TabsList>
               {(["current", "history"] as const).map((period) => (
@@ -730,20 +723,23 @@ function InstructorReviews({
                     "Couldn't load this page.",
                     "暂时无法加载这一页评论。",
                   )}
-                  <button
-                    className="cursor-pointer text-accent-foreground underline focus-visible:[outline:2px_solid_var(--ring)] focus-visible:outline-offset-[2px]"
+                  <Button
+                    variant="link"
+                    size="sm"
                     type="button"
                     data-analytics-action="rmp_review_retry"
                     onClick={() => void loadPage(pageIndex)}
                   >
                     {text(locale, "Retry", "重试")}
-                  </button>
+                  </Button>
                 </p>
               ) : null}
             </div>
             {!showAllReviews && instructor.reviewCount > reviews.length ? (
-              <button
-                className="m-[10px_0_2px] inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-[6px] bg-accent p-[7px_10px] text-meta font-semibold text-accent-foreground [border:1px_solid_var(--accent-border)] [transition:border-color_160ms_ease,_background_160ms_ease] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px] [&:hover]:[border-color:var(--ring)] [&:hover]:[background:var(--accent-selection)]"
+              <Button
+                variant="outline"
+                size="sm"
+                className="mt-2"
                 type="button"
                 data-analytics-action="rmp_reviews_expand"
                 onClick={() => {
@@ -765,11 +761,13 @@ function InstructorReviews({
                   size={15}
                   aria-hidden="true"
                 />
-              </button>
+              </Button>
             ) : null}
             {showAllReviews ? (
-              <button
-                className="m-[10px_0_2px] inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-[6px] bg-accent p-[7px_10px] text-meta font-semibold text-accent-foreground [border:1px_solid_var(--accent-border)] [transition:border-color_160ms_ease,_background_160ms_ease] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px] [&:hover]:[border-color:var(--ring)] [&:hover]:[background:var(--accent-selection)]"
+              <Button
+                variant="outline"
+                size="sm"
+                className="mt-2"
                 type="button"
                 data-analytics-action="rmp_reviews_collapse"
                 onClick={() => {
@@ -783,12 +781,13 @@ function InstructorReviews({
                   size={15}
                   aria-hidden="true"
                 />
-              </button>
+              </Button>
             ) : null}
             {showAllReviews && pageCount > 1 ? (
               <div className="flex flex-wrap items-center justify-between gap-[7px] pt-3 max-[480px]:gap-1">
-                <button
-                  className="inline-flex min-h-8 items-center justify-center gap-1.5 rounded-[5px] p-[5px_8px] text-meta font-semibold text-secondary-foreground [background:var(--subtle-surface)] [border:1px_solid_var(--line)] focus-visible:[outline:2px_solid_var(--ring)] focus-visible:outline-offset-[2px] disabled:cursor-default disabled:opacity-[0.6] max-[480px]:gap-[3px] max-[480px]:p-[5px_6px] max-[480px]:text-meta"
+                <Button
+                  variant="outline"
+                  size="sm"
                   type="button"
                   data-analytics-action="rmp_review_page_previous"
                   onClick={() => void loadPage(pageIndex - 1)}
@@ -798,7 +797,7 @@ function InstructorReviews({
                 >
                   <Iconify iconify="lucide:chevron-left" size={14} />
                   <span>{text(locale, "Previous", "上一页")}</span>
-                </button>
+                </Button>
                 <nav
                   className="flex [flex:1_1_auto] items-center justify-center gap-1 max-[480px]:gap-0.5"
                   aria-label={text(locale, "Review pages", "评论页码")}
@@ -813,8 +812,11 @@ function InstructorReviews({
                         …
                       </span>
                     ) : (
-                      <button
-                        className="inline-flex min-h-8 items-center justify-center gap-1.5 rounded-[5px] p-[5px_8px] text-meta font-semibold text-secondary-foreground [background:var(--subtle-surface)] [border:1px_solid_var(--line)] focus-visible:[outline:2px_solid_var(--ring)] focus-visible:outline-offset-[2px] disabled:cursor-default disabled:opacity-[0.6] max-[480px]:min-w-7 max-[480px]:p-[4px_5px] [&[aria-current='page']]:border-primary [&[aria-current='page']]:bg-primary [&[aria-current='page']]:text-white [&[aria-current='page']]:[box-shadow:0_2px_7px_color-mix(in_srgb,_var(--primary)_20%,_transparent)]"
+                      <Button
+                        variant={
+                          slot.page === pageIndex ? "secondary" : "ghost"
+                        }
+                        size="icon-sm"
                         key={slot.key}
                         type="button"
                         data-analytics-action="rmp_review_page_select"
@@ -830,15 +832,16 @@ function InstructorReviews({
                         disabled={loadingPage || slot.page === pageIndex}
                       >
                         {slot.page + 1}
-                      </button>
+                      </Button>
                     ),
                   )}
                 </nav>
                 <span className="filter-match-count text-center text-meta text-muted-foreground tabular-nums max-[480px]:hidden">
                   {pageIndex + 1} / {pageCount}
                 </span>
-                <button
-                  className="inline-flex min-h-8 items-center justify-center gap-1.5 rounded-[5px] p-[5px_8px] text-meta font-semibold text-secondary-foreground [background:var(--subtle-surface)] [border:1px_solid_var(--line)] focus-visible:[outline:2px_solid_var(--ring)] focus-visible:outline-offset-[2px] disabled:cursor-default disabled:opacity-[0.6] max-[480px]:gap-[3px] max-[480px]:p-[5px_6px] max-[480px]:text-meta"
+                <Button
+                  variant="outline"
+                  size="sm"
                   type="button"
                   data-analytics-action="rmp_review_page_next"
                   onClick={() => void loadPage(pageIndex + 1)}
@@ -856,7 +859,7 @@ function InstructorReviews({
                     <Iconify iconify="lucide:chevron-right" size={14} />
                   )}
                   <span>{text(locale, "Next", "下一页")}</span>
-                </button>
+                </Button>
               </div>
             ) : null}
             {showAllReviews && !loadingPage && reviews.length ? (
@@ -895,12 +898,13 @@ function InstructorEmail({
 }) {
   const [visible, setVisible] = useState(false);
   return (
-    <button
-      className="m-0 inline-flex min-h-7 max-w-full cursor-pointer items-center gap-[5px] rounded-[5px] p-[4px_7px] text-left text-meta leading-[1.5] text-primary [background:var(--subtle-surface)] [border:1px_solid_var(--line)] max-[480px]:min-h-8 [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px]"
-      type="button"
+    <Toggle
+      variant="outline"
+      size="sm"
+      className="h-auto max-w-full whitespace-normal"
       data-analytics-action="instructor_email_reveal"
-      aria-pressed={visible}
-      onClick={() => setVisible((value) => !value)}
+      pressed={visible}
+      onPressedChange={setVisible}
     >
       <Iconify
         className="[flex:0_0_auto]"
@@ -913,6 +917,6 @@ function InstructorEmail({
           ? `${username}@osu.edu`
           : text(locale, "Show OSU email", "显示 OSU 邮箱")}
       </span>
-    </button>
+    </Toggle>
   );
 }

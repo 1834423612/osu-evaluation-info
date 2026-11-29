@@ -53,12 +53,17 @@ try {
       );
       const views = page.locator("[data-rmp-library-view]");
       assert.equal(await views.getAttribute("data-rmp-library-view"), "grid");
-      await page
-        .getByRole("button", {
-          name: locale === "zh" ? "列表视图" : "List view",
-          exact: true,
-        })
-        .click();
+      const grid = page.getByRole("radio", {
+        name: locale === "zh" ? "网格视图" : "Grid view",
+      });
+      const list = page.getByRole("radio", {
+        name: locale === "zh" ? "列表视图" : "List view",
+      });
+      await grid.focus();
+      await page.keyboard.press("ArrowRight");
+      assert(await list.evaluate((node) => node === document.activeElement));
+      await page.keyboard.press("Space");
+      assert.equal(await list.getAttribute("aria-checked"), "true");
       assert.equal(await views.getAttribute("data-rmp-library-view"), "list");
       await page.reload({ waitUntil: "domcontentloaded" });
       await cards.first().waitFor();
@@ -68,7 +73,7 @@ try {
         fullPage: true,
       });
       await page
-        .getByRole("button", {
+        .getByRole("radio", {
           name: locale === "zh" ? "网格视图" : "Grid view",
           exact: true,
         })

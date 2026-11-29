@@ -183,6 +183,28 @@ try {
         ),
         `${locale}/${width} page overflow`,
       );
+      const queue = page.getByRole("radiogroup", {
+        name: locale === "zh" ? "核对队列" : "Review queue",
+      });
+      const pending = queue.getByRole("radio", {
+        name: locale === "zh" ? "待核对" : "Needs review",
+      });
+      await pending.focus();
+      await page.keyboard.press("Space");
+      await page.waitForFunction(
+        () => new URLSearchParams(location.search).get("status") === "pending",
+      );
+      assert.equal(await pending.getAttribute("aria-checked"), "true");
+      await page.keyboard.press("ArrowRight");
+      const ambiguous = queue.getByRole("radio", {
+        name: locale === "zh" ? "有歧义" : "Ambiguous",
+      });
+      assert(await ambiguous.evaluate((el) => el === document.activeElement));
+      await page.keyboard.press("Space");
+      await page.waitForFunction(
+        () =>
+          new URLSearchParams(location.search).get("status") === "ambiguous",
+      );
       const fields = page.locator("form input[data-search-field]");
       await fields.nth(0).fill("MATH1131");
       await fields.nth(1).fill("field.1");

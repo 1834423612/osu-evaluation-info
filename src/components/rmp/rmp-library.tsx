@@ -1,4 +1,5 @@
 "use client";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Button } from "@/components/ui/button";
 import { FilterBar } from "@/components/ui/workspace-panel";
 import { AppShell } from "@/components/layout/app-shell";
@@ -174,7 +175,7 @@ export function RmpLibrary({
           </label>
           <Button type="submit">{text(locale, "Search", "搜索")}</Button>
         </FilterBar>
-        <div className="ui-components-rmp-library-toolbar my-5 flex flex-wrap items-center justify-between gap-3 text-control text-muted-foreground [&_button]:inline-flex [&_button]:min-h-10 [&_button]:items-center [&_button]:gap-2 [&_button]:rounded-md [&_button]:border [&_button]:border-border [&_button]:bg-card [&_button]:px-3 [&_button]:text-control [&_h2]:m-0 [&_h2]:text-card-title [&_h2]:text-foreground">
+        <div className="my-5 flex flex-wrap items-center justify-between gap-3 text-control text-muted-foreground">
           <span>
             {data
               ? text(
@@ -185,31 +186,31 @@ export function RmpLibrary({
               : "RMP"}
           </span>
           <div className="flex flex-wrap items-center gap-3">
-            <div
-              className="flex gap-0.5 rounded-[7px] p-[3px] [background:var(--subtle-surface)] [border:1px_solid_var(--line)] [&_button]:min-h-7.5 [&_button]:rounded-[4px] [&_button]:p-[5px_8px] [&_button]:text-muted-foreground [&_button:focus-visible]:[outline:2px_solid_var(--ring)] [&_button:focus-visible]:outline-offset-[3px] [&_button[aria-pressed='true']]:bg-card [&_button[aria-pressed='true']]:text-foreground [&_button[aria-pressed='true']]:[box-shadow:0_1px_3px_#301a1812]"
-              role="group"
+            <ToggleGroup
+              type="single"
+              value={view}
+              onValueChange={(value) => {
+                if (value === "grid" || value === "list") saveView(value);
+              }}
               aria-label={text(locale, "Display", "显示方式")}
             >
-              <button
-                type="button"
-                aria-pressed={view === "grid"}
-                onClick={() => saveView("grid")}
+              <ToggleGroupItem
+                value="grid"
                 aria-label={text(locale, "Grid view", "网格视图")}
               >
                 <Iconify iconify="lucide:layout-grid" size={14} />
                 <span>{text(locale, "Grid", "网格")}</span>
-              </button>
-              <button
-                type="button"
-                aria-pressed={view === "list"}
-                onClick={() => saveView("list")}
+              </ToggleGroupItem>
+              <ToggleGroupItem
+                value="list"
                 aria-label={text(locale, "List view", "列表视图")}
               >
                 <Iconify iconify="lucide:list" size={14} />
                 <span>{text(locale, "List", "列表")}</span>
-              </button>
-            </div>
-            <button
+              </ToggleGroupItem>
+            </ToggleGroup>
+            <Button
+              variant="outline"
               type="button"
               onClick={retry}
               aria-label={text(
@@ -220,7 +221,7 @@ export function RmpLibrary({
             >
               <Iconify iconify="lucide:refresh-cw" size={13} />
               {text(locale, "Reload", "重新读取")}
-            </button>
+            </Button>
           </div>
         </div>
         {loading ? (
@@ -230,7 +231,9 @@ export function RmpLibrary({
         ) : error ? (
           <p role="alert">
             {text(locale, "Could not load RMP data.", "RMP 数据暂不可用。")}{" "}
-            <button onClick={retry}>{text(locale, "Retry", "重试")}</button>
+            <Button variant="link" size="sm" onClick={retry}>
+              {text(locale, "Retry", "重试")}
+            </Button>
           </p>
         ) : data && !data.profiles.length ? (
           <EmptyResult layout="stack">

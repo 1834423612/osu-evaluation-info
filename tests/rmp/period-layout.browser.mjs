@@ -408,6 +408,20 @@ try {
       assert.equal(await current.getAttribute("aria-selected"), "true");
       assert((await current.innerText()).includes("2"));
       assert((await history.innerText()).includes("2"));
+      const boxes = await periods.evaluate((node) => {
+        const { left, right } = node.getBoundingClientRect();
+        return [...node.querySelectorAll('[role="tab"]')].map((tab) => {
+          const bounds = tab.getBoundingClientRect();
+          return {
+            contained: bounds.left >= left - 1 && bounds.right <= right + 1,
+            fits: tab.scrollWidth <= tab.clientWidth + 1,
+          };
+        });
+      });
+      assert(
+        boxes.every((box) => box.contained && box.fits),
+        JSON.stringify({ locale, width, boxes }),
+      );
       const verified = panel.locator('[data-professor-id="1001"]'),
         pending = panel.locator('[data-professor-id="1002"]');
       await pending.waitFor();
@@ -468,7 +482,14 @@ try {
       await page.screenshot({
         path: `${output}/details-${locale}-${width}.png`,
       });
-      await history.click();
+      await current.focus();
+      await page.keyboard.press("ArrowRight");
+      await history.locator("xpath=self::*[@aria-selected='true']").waitFor();
+      assert(await history.evaluate((node) => node === document.activeElement));
+      assert.equal(
+        await history.getAttribute("aria-controls"),
+        await panel.getByRole("tabpanel").getAttribute("id"),
+      );
       const past = panel.locator('[data-professor-id="1003"]');
       await past.waitFor();
       assert(
