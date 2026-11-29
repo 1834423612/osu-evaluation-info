@@ -1,13 +1,10 @@
 "use client";
-
 import { debugServiceControlled } from "@/lib/debug/services";
-
 import { browserStorage } from "@/lib/preferences/browser-storage";
 import {
   WORD_CLOUD_AUTO_KEY,
   readWordCloudAuto,
 } from "@/lib/translation/word-cloud-preference";
-
 import {
   useCallback,
   useEffect,
@@ -28,17 +25,18 @@ import {
   Sparkles,
   WandSparkles,
   WholeWord,
-} from "lucide-react";
+} from "@/components/ui/icons";
 import type { Locale } from "@/lib/i18n";
 import {
   MAX_TRANSLATION_LENGTH,
+  TRANSLATION_MODELS,
   translationAction,
   translationLanguagePair,
   type TranslationModel,
 } from "@/lib/translation/service";
-import styles from "./translate-text.module.css";
 import {
   requestTextTranslation,
+  readTranslationGlossary,
   translationCacheKey as cacheKey,
   type DisplayTranslation,
 } from "@/lib/translation/text-client";
@@ -47,24 +45,20 @@ import { TRANSLATION_SUCCESS_EVENT } from "@/lib/translation/onboarding";
 import { translationGuide } from "./translation-guide-store";
 import { TranslationSettingsGuide } from "./translation-guide";
 import { browserModel } from "./browser-model-store";
-
 type DisplayMode = "bilingual" | "replace";
 type TranslationStatus =
   "idle" | "queued" | "loading" | "downloading" | "error";
 const MODE_KEY = "course-atlas:translation-mode:v1";
 const AUTO_KEY = "course-atlas:translation-auto:v1";
 const MODEL_KEY = "course-atlas:translation-model:v1";
-const MODELS = ["auto", "chrome", "ollama", "google"] as const;
 const MODE_EVENT = "course-atlas:translation-mode";
 let memoryMode: DisplayMode | null = null;
 let memoryAuto: boolean | null = null;
 let memoryCloudAuto: boolean | null = null;
 let memoryModel: TranslationModel | null = null;
-
 function isTranslationModel(value: unknown): value is TranslationModel {
-  return MODELS.some((model) => model === value);
+  return TRANSLATION_MODELS.some((model) => model === value);
 }
-
 /** Read a validated model preference with an in-memory fallback when storage is blocked. */
 function getStoredModel(): TranslationModel {
   if (memoryModel) return memoryModel;
@@ -75,11 +69,9 @@ function getStoredModel(): TranslationModel {
     return "auto";
   }
 }
-
 function isDisplayMode(value: unknown): value is DisplayMode {
   return value === "bilingual" || value === "replace";
 }
-
 /** Keep display preferences usable when browser storage is unavailable. */
 function getStoredMode(): DisplayMode {
   if (memoryMode) return memoryMode;
@@ -90,7 +82,6 @@ function getStoredMode(): DisplayMode {
     return "bilingual";
   }
 }
-
 /** Default automatic translation to off unless this device has explicitly enabled it. */
 function getStoredAuto() {
   if (memoryAuto !== null) return memoryAuto;
@@ -107,7 +98,6 @@ function getStoredCloudAuto() {
     return false;
   }
 }
-
 /** Synchronize translation preferences across mounted snippets and browser tabs. */
 function subscribeToMode(callback: () => void) {
   const onStorage = () => {
@@ -124,21 +114,17 @@ function subscribeToMode(callback: () => void) {
     window.removeEventListener("storage", onStorage);
   };
 }
-
 function getServerMode(): DisplayMode {
   return "bilingual";
 }
-
 function subscribeToCompactMenus(callback: () => void) {
   const media = window.matchMedia("(max-width: 600px)");
   media.addEventListener("change", callback);
   return () => media.removeEventListener("change", callback);
 }
-
 function getCompactMenus() {
   return window.matchMedia("(max-width: 600px)").matches;
 }
-
 /** Read the same live model and auto preference without changing display settings. */
 export function useTranslationPreferences() {
   const model = useSyncExternalStore(
@@ -158,7 +144,6 @@ export function useTranslationPreferences() {
   );
   return { model, automatic, automaticCloud };
 }
-
 /** Translate a snippet with shared work, per-model results and visibility-aware automatic retries. */
 export function TranslateText({
   text,
@@ -249,7 +234,6 @@ export function TranslateText({
     value: TranslationStatus;
   } | null>(null);
   const status = statusState?.key === key ? statusState.value : "idle";
-
   useEffect(() => {
     activeKeyRef.current = key;
     retryRef.current.reset();
@@ -258,11 +242,9 @@ export function TranslateText({
       activeKeyRef.current = null;
     };
   }, [key]);
-
   useEffect(() => {
     automaticRef.current = automatic;
   }, [automatic]);
-
   const translate = useCallback(
     async (manual = true, selectedModel = model) => {
       const requestKey = cacheKey(text, pair.targetLanguage, selectedModel);
@@ -364,7 +346,26 @@ export function TranslateText({
     },
     [contentId, locale, model, pair.sourceLanguage, pair.targetLanguage, text],
   );
-
+  async function showCachedTranslation() {
+    const requestKey = key;
+    setStatusState({ key: requestKey, value: "loading" });
+    const glossary = await readTranslationGlossary(true);
+    if (activeKeyRef.current !== requestKey) return;
+    if (
+      translationState?.key !== requestKey ||
+      translationState.value.glossaryVersion !== glossary.version
+    ) {
+      void translate();
+      return;
+    }
+    setVisible(true);
+    setStatusState({ key: requestKey, value: "idle" });
+    window.dispatchEvent(
+      new CustomEvent(TRANSLATION_SUCCESS_EVENT, {
+        detail: { contentId, manual: true },
+      }),
+    );
+  }
   useEffect(() => {
     if (
       !automatic ||
@@ -378,7 +379,6 @@ export function TranslateText({
     }, retryRef.current.remaining());
     return () => clearTimeout(timer);
   }, [automatic, localAvailability, model, status, translate]);
-
   useEffect(() => {
     const content = contentRef.current;
     if (!content || !automatic) return;
@@ -406,7 +406,6 @@ export function TranslateText({
       observer.disconnect();
     };
   }, [automatic, key, localAvailability, model, translate]);
-
   function chooseMode(next: DisplayMode) {
     if (!translationGuide.isSettingsGuided(contentId)) setMenuOpen(false);
     memoryMode = next;
@@ -417,7 +416,6 @@ export function TranslateText({
     }
     window.dispatchEvent(new Event(MODE_EVENT));
   }
-
   function toggleAutomatic() {
     memoryAuto = !automatic;
     try {
@@ -438,7 +436,6 @@ export function TranslateText({
     if (!translationGuide.isSettingsGuided(contentId)) setMenuOpen(false);
     window.dispatchEvent(new Event(MODE_EVENT));
   }
-
   async function chooseModel(value: string) {
     setModelMenuOpen(false);
     if (!isTranslationModel(value)) return;
@@ -478,7 +475,6 @@ export function TranslateText({
     if (visible || status !== "idle" || value === "chrome")
       void translate(true, value);
   }
-
   const labels =
     locale === "zh"
       ? {
@@ -564,6 +560,24 @@ export function TranslateText({
       icon: LaptopMinimal,
     },
     {
+      value: "bilibili-35b",
+      label: "Index-Translate-35B-A3B",
+      hint:
+        locale === "zh"
+          ? "Bilibili · 故障时自动切换"
+          : "Bilibili · Automatic failover",
+      icon: Languages,
+    },
+    {
+      value: "bilibili-9b",
+      label: "Index-Translate-9B",
+      hint:
+        locale === "zh"
+          ? "Bilibili · 故障时自动切换"
+          : "Bilibili · Automatic failover",
+      icon: Languages,
+    },
+    {
       value: "ollama",
       label: "kjch ai service",
       hint: "HY-MT1.5 · 1.8B",
@@ -584,14 +598,23 @@ export function TranslateText({
   const translation = translatedResult?.translation ?? null;
   const showingTranslation = visible && translation !== null;
   const provider = showingTranslation ? translatedResult?.provider : null;
-  const providerKind =
-    provider === "ollama" ? "kjch" : provider === "chrome" ? "local" : "google";
-  const providerLabel =
-    provider === "ollama"
-      ? "kjch ai service"
+  const providerKind = provider?.startsWith("bilibili-")
+    ? "bilibili"
+    : provider === "ollama"
+      ? "kjch"
       : provider === "chrome"
-        ? labels.localProvider
-        : labels.googleProvider;
+        ? "local"
+        : "google";
+  const providerLabel =
+    provider === "bilibili-35b"
+      ? "Bilibili · Index-Translate-35B-A3B"
+      : provider === "bilibili-9b"
+        ? "Bilibili · Index-Translate-9B"
+        : provider === "ollama"
+          ? "kjch ai service"
+          : provider === "chrome"
+            ? labels.localProvider
+            : labels.googleProvider;
   const ProviderIcon =
     provider === "ollama"
       ? Sparkles
@@ -613,10 +636,14 @@ export function TranslateText({
           : labels.translate;
   const busy =
     status === "loading" || status === "downloading" || status === "queued";
-
   return (
     <Container
-      className={[className, styles.content].filter(Boolean).join(" ")}
+      className={[
+        className,
+        "min-w-0 [&[data-compact='true']]:max-w-full [&[data-compact='true']]:items-center [&[data-compact='true']]:gap-[2px_4px] [&[data-compact='true']]:[font-size:inherit] [&[data-compact='true']_.ui-components-translation-translate-text-actionButton]:min-h-5.5 [&[data-compact='true']_.ui-components-translation-translate-text-actionButton]:w-5.5 [&[data-compact='true']_.ui-components-translation-translate-text-actionButton]:min-w-5.5 [&[data-compact='true']_.ui-components-translation-translate-text-actionButton]:p-0.5 [&[data-compact='true']_.ui-components-translation-translate-text-actionButton_>_span]:absolute [&[data-compact='true']_.ui-components-translation-translate-text-actionButton_>_span]:h-[1px] [&[data-compact='true']_.ui-components-translation-translate-text-actionButton_>_span]:w-[1px] [&[data-compact='true']_.ui-components-translation-translate-text-actionButton_>_span]:overflow-hidden [&[data-compact='true']_.ui-components-translation-translate-text-actionButton_>_span]:[clip-path:inset(50%)] [&[data-compact='true']_.ui-components-translation-translate-text-actions]:mt-0 [&[data-compact='true']_.ui-components-translation-translate-text-actions]:inline-flex [&[data-compact='true']_.ui-components-translation-translate-text-actions]:w-auto [&[data-compact='true']_.ui-components-translation-translate-text-actions]:gap-0 [&[data-compact='true']_.ui-components-translation-translate-text-original]:inline [&[data-compact='true']_.ui-components-translation-translate-text-original]:max-w-full [&[data-compact='true']_.ui-components-translation-translate-text-original]:min-w-0 [&[data-compact='true']_.ui-components-translation-translate-text-original]:[font-size:inherit] [&[data-compact='true']_.ui-components-translation-translate-text-original]:wrap-anywhere [&[data-compact='true']_.ui-components-translation-translate-text-replaced]:inline [&[data-compact='true']_.ui-components-translation-translate-text-replaced]:max-w-full [&[data-compact='true']_.ui-components-translation-translate-text-replaced]:min-w-0 [&[data-compact='true']_.ui-components-translation-translate-text-replaced]:[font-size:inherit] [&[data-compact='true']_.ui-components-translation-translate-text-replaced]:wrap-anywhere [&[data-compact='true']_.ui-components-translation-translate-text-settingsButton]:min-h-5.5 [&[data-compact='true']_.ui-components-translation-translate-text-settingsButton]:w-5.5 [&[data-compact='true']_.ui-components-translation-translate-text-settingsButton]:min-w-5.5 [&[data-compact='true']_.ui-components-translation-translate-text-settingsButton]:p-0.5 [&[data-compact='true']_.ui-components-translation-translate-text-sourceBadge]:hidden [&[data-compact='true']_.ui-components-translation-translate-text-translated]:mt-[3px] [&[data-compact='true']_.ui-components-translation-translate-text-translated]:[flex-basis:100%] [&[data-compact='true']_.ui-components-translation-translate-text-translated]:pl-[5px] [&[data-compact='true']_.ui-components-translation-translate-text-translated]:[font-size:inherit] [&[data-preview='true']_.ui-components-translation-translate-text-original]:[display:-webkit-box] [&[data-preview='true']_.ui-components-translation-translate-text-original]:overflow-hidden [&[data-preview='true']_.ui-components-translation-translate-text-original]:[-webkit-box-orient:vertical] [&[data-preview='true']_.ui-components-translation-translate-text-original]:[-webkit-line-clamp:2] [@media_(pointer:_coarse)]:[&[data-compact='true']_.ui-components-translation-translate-text-actionButton]:min-h-7 [@media_(pointer:_coarse)]:[&[data-compact='true']_.ui-components-translation-translate-text-actionButton]:min-w-7 [@media_(pointer:_coarse)]:[&[data-compact='true']_.ui-components-translation-translate-text-settingsButton]:min-h-7 [@media_(pointer:_coarse)]:[&[data-compact='true']_.ui-components-translation-translate-text-settingsButton]:min-w-7",
+      ]
+        .filter(Boolean)
+        .join(" ")}
       data-translation-content
       data-translation-id={contentId}
       ref={contentRef}
@@ -630,25 +657,33 @@ export function TranslateText({
       }}
     >
       {mode === "bilingual" || !showingTranslation ? (
-        <span className={styles.original}>{text}</span>
+        <span className="ui-components-translation-translate-text-original block min-w-0 wrap-anywhere whitespace-pre-wrap">
+          {text}
+        </span>
       ) : null}
       {showingTranslation && mode === "bilingual" ? (
-        <span className={styles.translated} lang={pair.targetLanguage}>
+        <span
+          className="ui-components-translation-translate-text-translated mt-[7px] block min-w-0 pl-[9px] wrap-anywhere whitespace-pre-wrap text-secondary-foreground [border-left:2px_solid_var(--accent-border)]"
+          lang={pair.targetLanguage}
+        >
           {translation}
         </span>
       ) : null}
       {showingTranslation && mode === "replace" ? (
-        <span className={styles.replaced} lang={pair.targetLanguage}>
+        <span
+          className="ui-components-translation-translate-text-replaced block min-w-0 wrap-anywhere whitespace-pre-wrap"
+          lang={pair.targetLanguage}
+        >
           {translation}
         </span>
       ) : null}
       <span
-        className={styles.actions}
+        className="ui-components-translation-translate-text-actions relative mt-1 flex max-w-full min-w-0 items-center gap-1 [vertical-align:middle]"
         onClick={(event) => event.stopPropagation()}
       >
         <button
           type="button"
-          className={styles.actionButton}
+          className="ui-components-translation-translate-text-actionButton inline-flex min-h-[25px] min-w-[27px] [flex:0_0_auto] cursor-pointer items-center justify-center gap-1 rounded-[5px] bg-transparent p-[3px_5px] text-meta leading-[1.3] text-muted-foreground [border:1px_solid_transparent] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px] [&:hover]:[border-color:var(--accent-border)] [&:hover]:bg-accent [&:hover]:text-accent-foreground [@media_(pointer:_coarse)]:min-h-9 [@media_(pointer:_coarse)]:min-w-9"
           data-analytics-action="translation_toggle"
           data-translation-action={
             text.trim() && text.length <= MAX_TRANSLATION_LENGTH
@@ -660,12 +695,7 @@ export function TranslateText({
             if (event.detail > 1) return;
             if (showingTranslation) setVisible(false);
             else if (translation !== null) {
-              setVisible(true);
-              window.dispatchEvent(
-                new CustomEvent(TRANSLATION_SUCCESS_EVENT, {
-                  detail: { contentId, manual: true },
-                }),
-              );
+              void showCachedTranslation();
             } else void translate();
           }}
           disabled={busy}
@@ -676,7 +706,7 @@ export function TranslateText({
           {busy ? (
             <LoaderCircle
               size={13}
-              className={styles.busyIcon}
+              className="[animation:ui-components-translation-translate-text-turn_900ms_linear_infinite] [@media_(prefers-reduced-motion:_reduce)]:[animation:none]"
               aria-hidden="true"
             />
           ) : (
@@ -709,7 +739,7 @@ export function TranslateText({
           <DropdownMenu.Trigger asChild>
             <button
               type="button"
-              className={styles.settingsButton}
+              className="ui-components-translation-translate-text-settingsButton inline-flex min-h-[25px] w-[27px] min-w-[27px] [flex:0_0_auto] cursor-pointer items-center justify-center gap-1 rounded-[5px] bg-transparent p-0 text-muted-foreground [border:1px_solid_transparent] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px] [&:hover]:[border-color:var(--accent-border)] [&:hover]:bg-accent [&:hover]:text-accent-foreground [&[aria-expanded='true']]:[border-color:var(--accent-border)] [&[aria-expanded='true']]:bg-accent [&[aria-expanded='true']]:text-accent-foreground [&[data-auto='true']]:bg-accent [&[data-auto='true']]:text-primary [@media_(pointer:_coarse)]:min-h-9 [@media_(pointer:_coarse)]:min-w-9"
               data-analytics-action="translation_settings_open"
               data-translation-settings
               ref={settingsRef}
@@ -722,7 +752,7 @@ export function TranslateText({
           </DropdownMenu.Trigger>
           <DropdownMenu.Portal container={portalContainer}>
             <DropdownMenu.Content
-              className={styles.modeMenu}
+              className="grid max-h-[var(--radix-dropdown-menu-content-available-height)] w-[max-content] max-w-[min(270px,_calc(100vw_-_20px))] min-w-[min(238px,_calc(100vw_-_20px))] gap-[3px] overflow-y-auto rounded-[6px] bg-white p-[5px] [box-shadow:0_8px_24px_color-mix(in_srgb,_var(--ink)_14%,_transparent)] [border:1px_solid_var(--line)] [&:has([data-translation-settings-guide])_.ui-components-translation-translate-text-guideHint]:block [&[data-state='open']]:[transform-origin:var(--radix-dropdown-menu-content-transform-origin)] [&[data-state='open']]:[animation:ui-components-translation-translate-text-menu-in_180ms_ease-out] [@media_(prefers-reduced-motion:_reduce)]:[&[data-state='open']]:[animation:none]"
               aria-label={labels.settings}
               data-translation-popover
               align="start"
@@ -734,7 +764,7 @@ export function TranslateText({
             >
               <TranslationSettingsGuide contentId={contentId} />
               <DropdownMenu.CheckboxItem
-                className={styles.autoChoice}
+                className="flex min-h-[35px] cursor-pointer items-center justify-between gap-4 rounded-[4px] bg-transparent p-[6px_7px] text-meta text-secondary-foreground [border:0] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px] [&:hover]:bg-accent [&[data-highlighted]]:bg-accent [&[data-highlighted]]:text-accent-foreground [&[data-highlighted]]:[outline:none] [@media_(pointer:_coarse)]:min-h-10.5"
                 data-analytics-action="translation_auto_toggle"
                 aria-label={labels.auto}
                 checked={automatic}
@@ -745,13 +775,18 @@ export function TranslateText({
                 onCheckedChange={toggleAutomatic}
               >
                 <span>{labels.auto}</span>
-                <span className={styles.switchTrack} data-checked={automatic}>
+                <span
+                  className="flex h-[17px] w-[29px] [flex:0_0_auto] items-center rounded-[999px] bg-secondary p-0.5 [border:1px_solid_var(--line)] [&_>_span]:h-[11px] [&_>_span]:w-[11px] [&_>_span]:rounded-full [&_>_span]:bg-white [&_>_span]:[box-shadow:0_1px_3px_color-mix(in_srgb,_var(--ink)_20%,_transparent)] [&_>_span]:[transition:transform_160ms_ease] [&[data-checked='true']]:border-primary [&[data-checked='true']]:bg-primary [&[data-checked='true']_>_span]:[transform:translateX(11px)] [@media_(prefers-reduced-motion:_reduce)]:[&_>_span]:[transition:none]"
+                  data-checked={automatic}
+                >
                   <span />
                 </span>
               </DropdownMenu.CheckboxItem>
-              <span className={styles.menuHint}>{labels.autoHint}</span>
+              <span className="filter-match-count p-[0_7px_4px] text-meta text-muted-foreground">
+                {labels.autoHint}
+              </span>
               <DropdownMenu.CheckboxItem
-                className={styles.autoChoice}
+                className="flex min-h-[35px] cursor-pointer items-center justify-between gap-4 rounded-[4px] bg-transparent p-[6px_7px] text-meta text-secondary-foreground [border:0] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px] [&:hover]:bg-accent [&[data-highlighted]]:bg-accent [&[data-highlighted]]:text-accent-foreground [&[data-highlighted]]:[outline:none] [@media_(pointer:_coarse)]:min-h-10.5"
                 data-translation-cloud-auto
                 aria-label={labels.autoCloud}
                 checked={automaticCloud}
@@ -763,14 +798,16 @@ export function TranslateText({
               >
                 <span>{labels.autoCloud}</span>
                 <span
-                  className={styles.switchTrack}
+                  className="flex h-[17px] w-[29px] [flex:0_0_auto] items-center rounded-[999px] bg-secondary p-0.5 [border:1px_solid_var(--line)] [&_>_span]:h-[11px] [&_>_span]:w-[11px] [&_>_span]:rounded-full [&_>_span]:bg-white [&_>_span]:[box-shadow:0_1px_3px_color-mix(in_srgb,_var(--ink)_20%,_transparent)] [&_>_span]:[transition:transform_160ms_ease] [&[data-checked='true']]:border-primary [&[data-checked='true']]:bg-primary [&[data-checked='true']_>_span]:[transform:translateX(11px)] [@media_(prefers-reduced-motion:_reduce)]:[&_>_span]:[transition:none]"
                   data-checked={automaticCloud}
                 >
                   <span />
                 </span>
               </DropdownMenu.CheckboxItem>
-              <span className={styles.menuHint}>{labels.autoCloudHint}</span>
-              <DropdownMenu.Separator className={styles.menuDivider} />
+              <span className="filter-match-count p-[0_7px_4px] text-meta text-muted-foreground">
+                {labels.autoCloudHint}
+              </span>
+              <DropdownMenu.Separator className="m-[2px_3px] h-[1px] bg-border" />
               <DropdownMenu.Sub
                 open={modelMenuOpen}
                 onOpenChange={(open) => {
@@ -778,23 +815,21 @@ export function TranslateText({
                   if (open) void browserModel.check(pair, true);
                 }}
               >
-                <DropdownMenu.SubTrigger
-                  className={`${styles.modeChoice} ${styles.modelTrigger}`}
-                >
+                <DropdownMenu.SubTrigger className="flex min-h-[33px] cursor-pointer items-center gap-2 gap-[7px] rounded-[4px] bg-transparent p-[5px_7px] text-left text-meta whitespace-normal text-secondary-foreground [border:0] [&_svg]:[flex:0_0_auto] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px] [&:hover]:bg-accent [&:hover]:text-accent-foreground [&[data-highlighted]]:bg-accent [&[data-highlighted]]:text-accent-foreground [&[data-highlighted]]:[outline:none] [&[data-state='checked']]:bg-accent [&[data-state='checked']]:text-accent-foreground [&[data-state='checked']]:[outline:none] [&[data-state='open']]:bg-accent [&[data-state='open']]:text-accent-foreground [&[data-state='open']]:[outline:none] [@media_(pointer:_coarse)]:min-h-10.5">
                   <WandSparkles size={13} aria-hidden="true" />
                   <span>{labels.model}</span>
-                  <span className={styles.modelValue}>
+                  <span className="filter-match-count ml-auto min-w-0 overflow-hidden text-meta text-ellipsis whitespace-nowrap text-muted-foreground">
                     {selectedModelLabel}
                   </span>
                   <ChevronRight
                     size={12}
-                    className={styles.submenuArrow}
+                    className="text-muted-foreground"
                     aria-hidden="true"
                   />
                 </DropdownMenu.SubTrigger>
                 <DropdownMenu.Portal container={portalContainer}>
                   <DropdownMenu.SubContent
-                    className={`${styles.modeMenu} ${styles.modelMenu}`}
+                    className="grid max-h-[var(--radix-dropdown-menu-content-available-height)] w-54.5 w-[max-content] max-w-[min(270px,_calc(100vw_-_20px))] min-w-0 min-w-[min(238px,_calc(100vw_-_20px))] gap-[3px] overflow-y-auto rounded-[6px] bg-white p-[5px] [box-shadow:0_8px_24px_color-mix(in_srgb,_var(--ink)_14%,_transparent)] [border:1px_solid_var(--line)] [&:has([data-translation-settings-guide])_.ui-components-translation-translate-text-guideHint]:block [&[data-state='open']]:[transform-origin:var(--radix-dropdown-menu-content-transform-origin)] [&[data-state='open']]:[animation:ui-components-translation-translate-text-menu-in_180ms_ease-out] [@media_(prefers-reduced-motion:_reduce)]:[&[data-state='open']]:[animation:none]"
                     aria-label={labels.model}
                     data-translation-popover
                     data-translation-model-menu
@@ -815,7 +850,7 @@ export function TranslateText({
                             key={value}
                             value={value}
                             textValue={label}
-                            className={styles.modelChoice}
+                            className="flex min-h-11.5 cursor-pointer items-center gap-[9px] rounded-[4px] p-[7px_8px] text-meta text-secondary-foreground [outline:none] [&:hover]:bg-accent [&:hover]:text-accent-foreground [&[data-disabled]]:pointer-events-none [&[data-disabled]]:cursor-not-allowed [&[data-disabled]]:text-muted-foreground [&[data-disabled]_.ui-components-translation-translate-text-modelIcon]:text-muted-foreground [&[data-highlighted]]:bg-accent [&[data-highlighted]]:text-accent-foreground [&[data-highlighted]]:[outline:none] [&[data-state='checked']]:bg-accent [&[data-state='checked']]:text-accent-foreground [&[data-state='checked']]:[outline:none]"
                             data-translation-model={value}
                             disabled={value === "chrome" && localDisabled}
                             onSelect={(event) => {
@@ -825,17 +860,17 @@ export function TranslateText({
                           >
                             <Icon
                               size={15}
-                              className={styles.modelIcon}
+                              className="ui-components-translation-translate-text-modelIcon [flex:0_0_auto] text-primary [&[data-model='chrome']]:[color:#6650a5] [&[data-model='google']]:[color:#285ea8] [&[data-model='ollama']]:[color:#166b50]"
                               data-model={value}
                               aria-hidden="true"
                             />
-                            <span className={styles.modelCopy}>
+                            <span className="grid min-w-0 gap-[3px] leading-[1.35]">
                               <span>{label}</span>
-                              <span className={styles.modelHint}>{hint}</span>
+                              <span className="filter-match-count text-meta text-muted-foreground">
+                                {hint}
+                              </span>
                             </span>
-                            <DropdownMenu.ItemIndicator
-                              className={styles.modelCheck}
-                            >
+                            <DropdownMenu.ItemIndicator className="ml-auto [flex:0_0_auto] text-primary">
                               <Check size={13} aria-hidden="true" />
                             </DropdownMenu.ItemIndicator>
                           </DropdownMenu.RadioItem>
@@ -845,9 +880,9 @@ export function TranslateText({
                   </DropdownMenu.SubContent>
                 </DropdownMenu.Portal>
               </DropdownMenu.Sub>
-              <DropdownMenu.Separator className={styles.menuDivider} />
+              <DropdownMenu.Separator className="m-[2px_3px] h-[1px] bg-border" />
               <DropdownMenu.RadioGroup
-                className={styles.modeChoices}
+                className="grid gap-[3px]"
                 value={mode}
                 onValueChange={(value) => {
                   if (isDisplayMode(value)) chooseMode(value);
@@ -855,7 +890,7 @@ export function TranslateText({
               >
                 <DropdownMenu.RadioItem
                   value="bilingual"
-                  className={styles.modeChoice}
+                  className="flex min-h-[33px] cursor-pointer items-center gap-2 rounded-[4px] bg-transparent p-[5px_7px] text-left text-meta whitespace-normal text-secondary-foreground [border:0] [&_svg]:[flex:0_0_auto] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px] [&:hover]:bg-accent [&:hover]:text-accent-foreground [&[data-highlighted]]:bg-accent [&[data-highlighted]]:text-accent-foreground [&[data-highlighted]]:[outline:none] [&[data-state='checked']]:bg-accent [&[data-state='checked']]:text-accent-foreground [&[data-state='checked']]:[outline:none] [@media_(pointer:_coarse)]:min-h-10.5"
                   data-analytics-action="translation_mode_bilingual"
                   onSelect={(event) => {
                     if (translationGuide.isSettingsGuided(contentId))
@@ -867,9 +902,9 @@ export function TranslateText({
                   ) : (
                     <WholeWord size={13} aria-hidden="true" />
                   )}
-                  <span className={styles.modeCopy}>
+                  <span className="grid gap-[3px]">
                     <span>{labels.bilingual}</span>
-                    <span className={styles.guideHint}>
+                    <span className="ui-components-translation-translate-text-guideHint filter-match-count hidden text-meta leading-[1.5] text-muted-foreground">
                       {locale === "zh"
                         ? "原文和译文一起看，方便对照"
                         : "Keep both versions for comparison"}
@@ -878,7 +913,7 @@ export function TranslateText({
                 </DropdownMenu.RadioItem>
                 <DropdownMenu.RadioItem
                   value="replace"
-                  className={styles.modeChoice}
+                  className="flex min-h-[33px] cursor-pointer items-center gap-2 rounded-[4px] bg-transparent p-[5px_7px] text-left text-meta whitespace-normal text-secondary-foreground [border:0] [&_svg]:[flex:0_0_auto] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px] [&:hover]:bg-accent [&:hover]:text-accent-foreground [&[data-highlighted]]:bg-accent [&[data-highlighted]]:text-accent-foreground [&[data-highlighted]]:[outline:none] [&[data-state='checked']]:bg-accent [&[data-state='checked']]:text-accent-foreground [&[data-state='checked']]:[outline:none] [@media_(pointer:_coarse)]:min-h-10.5"
                   data-analytics-action="translation_mode_replace"
                   onSelect={(event) => {
                     if (translationGuide.isSettingsGuided(contentId))
@@ -890,9 +925,9 @@ export function TranslateText({
                   ) : (
                     <Languages size={13} aria-hidden="true" />
                   )}
-                  <span className={styles.modeCopy}>
+                  <span className="grid gap-[3px]">
                     <span>{labels.replace}</span>
-                    <span className={styles.guideHint}>
+                    <span className="ui-components-translation-translate-text-guideHint filter-match-count hidden text-meta leading-[1.5] text-muted-foreground">
                       {locale === "zh"
                         ? "在原处显示译文，阅读更连贯"
                         : "Read the translation in place"}
@@ -909,18 +944,23 @@ export function TranslateText({
         </DropdownMenu.Root>
         {provider ? (
           <span
-            className={styles.sourceBadge}
+            className="ui-components-translation-translate-text-sourceBadge inline-flex max-w-full min-w-0 [flex:0_1_auto] items-center gap-1 overflow-hidden rounded-[999px] p-[2px_6px] text-meta leading-[1.4] font-medium whitespace-nowrap [color:#285ea8] [background:#eff5fc] [border:1px_solid_#d4e2f6] [&_>_svg]:[flex:0_0_auto] [&[data-source='kjch']]:[border-color:#d0e8dd] [&[data-source='kjch']]:[color:#166b50] [&[data-source='kjch']]:[background:#eff8f4] [&[data-source='local']]:[border-color:#e3daf3] [&[data-source='local']]:[color:#6650a5] [&[data-source='local']]:[background:#f5f2fb]"
             data-translation-provider={provider}
             data-source={providerKind}
             title={`${labels.provider}: ${providerLabel}`}
           >
             <ProviderIcon size={11} strokeWidth={1.8} aria-hidden="true" />
             <span className="sr-only">{labels.provider}: </span>
-            <span className={styles.sourceText}>{providerLabel}</span>
+            <span className="min-w-0 overflow-hidden text-ellipsis">
+              {providerLabel}
+            </span>
           </span>
         ) : null}
         {status === "error" ? (
-          <span className={`${styles.status} ${styles.error}`} role="status">
+          <span
+            className="filter-match-count ml-1 [display:inline-block] min-w-0 text-meta leading-[1.4] [color:#9b3c42] text-muted-foreground"
+            role="status"
+          >
             {model === "auto" ? labels.unavailable : labels.selectedUnavailable}
           </span>
         ) : null}

@@ -202,7 +202,7 @@ test("browser manual bursts serialize, deduplicate and abandon obsolete queued r
   assert.ok(!texts.includes("obsolete"));
 });
 
-test("automatic spillover finishes on Google while NAS is still running", async () => {
+test("automatic bursts visit the server before Google while another server request is running", async () => {
   const held = deferred(),
     started = deferred();
   let nasDone = false,
@@ -212,6 +212,7 @@ test("automatic spillover finishes on Google while NAS is still running", async 
     if (url === "/api/translate") {
       nasCalls++;
       started.resolve();
+      if (nasCalls > 1) return Response.json({ version: 1, results: [] });
       await held.promise;
       nasDone = true;
       const { items } = JSON.parse(init.body);
@@ -243,7 +244,7 @@ test("automatic spillover finishes on Google while NAS is still running", async 
     ["second", "third", "fourth"].map((text) => client.request(text, "zh-CN")),
   );
   assert.equal(nasDone, false);
-  assert.equal(nasCalls, 1);
+  assert.equal(nasCalls, 4);
   assert.equal(googleCalls, 3);
   assert.ok(other.every((result) => result.provider !== "ollama"));
   held.resolve();

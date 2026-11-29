@@ -82,7 +82,7 @@ export function createTranslationUsage(write: UsageWriter, now = Date.now) {
 export const UPSERT_TRANSLATION_USAGE_SQL = `
   INSERT INTO osu_translation.usage_daily
     (day, provider, source, target, outcome, requests, input_characters, total_duration_ms, max_duration_ms)
-  SELECT day::date, provider, CASE WHEN provider='ollama' THEN 'server' WHEN provider='gateway' THEN 'application' ELSE 'browser_reported' END, target, outcome, count, characters, "durationMs", "maxDurationMs"
+  SELECT day::date, provider, CASE WHEN provider IN ('bilibili-35b','bilibili-9b','ollama') THEN 'server' WHEN provider='gateway' THEN 'application' ELSE 'browser_reported' END, target, outcome, count, characters, "durationMs", "maxDurationMs"
   FROM jsonb_to_recordset($1::jsonb) AS x(
     day text, provider text, target text, outcome text, count bigint,
     characters bigint, "durationMs" bigint, "maxDurationMs" integer)

@@ -10,6 +10,14 @@ import {
   parseManagementArgs,
 } from "../../scripts/translation/manage.mjs";
 
+async function providerStatus(store, provider = "ollama") {
+  const row = (await store.status()).find(
+    (entry) => entry.provider === provider,
+  );
+  assert.ok(row, `Provider status must include ${provider}.`);
+  return row;
+}
+
 test(
   "database state coordinates workers, fences late outcomes, survives restart and isolates browser observations",
   {
@@ -91,17 +99,21 @@ test(
         ).rows[0],
         configuration,
       );
-      const beforeBadProbe = (await one.status())[0];
+      const beforeBadProbe = await providerStatus(one);
       await assert.rejects(
         two.manage("ollama", "retry", {}, "wrong-shell-config"),
         /differs from the website/,
       );
-      assert.deepEqual((await one.status())[0], beforeBadProbe);
+      assert.deepEqual(await providerStatus(one), beforeBadProbe);
       await two.manage("ollama", "retry");
-      const draining = (await two.status())[0];
+      const draining = await providerStatus(two);
       assert.equal(draining.availability, "busy");
       assert.equal(draining.active_requests, "1");
       assert.equal(draining.draining_requests, "1");
+      assert.equal(
+        (await providerStatus(two, "bilibili-35b")).availability,
+        "unconfigured",
+      );
       assert.equal(
         (await two.claim("ollama", randomUUID(), "en", 10)).availability,
         "busy",
@@ -119,7 +131,7 @@ test(
         (await one.status()).find((row) => row.provider === "ollama").health,
         "unknown",
       );
-      assert.equal((await one.status())[0].active_requests, "0");
+      assert.equal((await providerStatus(one)).active_requests, "0");
       const lost = randomUUID();
       await one.claim("ollama", lost, "en", 10);
       await pool.query(
@@ -215,14 +227,14 @@ test(
         },
         true,
       );
-      const beforeSuccess = (await one.status())[0];
+      const beforeSuccess = await providerStatus(one);
       await two.finish(
         "ollama",
         siblingSuccess,
         { success: true, reason: "success", durationMs: 10 },
         true,
       );
-      const afterSuccess = (await one.status())[0];
+      const afterSuccess = await providerStatus(one);
       assert.equal(afterSuccess.health, "cooldown");
       assert.equal(
         afterSuccess.next_retry_at.getTime(),
@@ -246,7 +258,12 @@ test(
           .timeout_ms,
         2000,
       );
-      assert.equal((await two.status())[0].provider, "ollama");
+      assert.deepEqual(
+        (await two.status())
+          .filter((row) => row.execution === "server")
+          .map((row) => row.provider),
+        ["bilibili-35b", "bilibili-9b", "ollama"],
+      );
       const slow = randomUUID();
       await one.claim("ollama", slow, "en", 10);
       await one.finish(

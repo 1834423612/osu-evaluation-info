@@ -61,9 +61,21 @@ export function parseManagementArgs(args) {
     else provider = value;
   }
   provider ??= "ollama";
-  if (!["ollama", "dict-chrome-ex", "clients5", "gtx"].includes(provider))
+  if (
+    ![
+      "ollama",
+      "bilibili-35b",
+      "bilibili-9b",
+      "dict-chrome-ex",
+      "clients5",
+      "gtx",
+    ].includes(provider)
+  )
     throw Error(`Unknown provider: ${provider}.`);
-  if (provider !== "ollama" && !["history", "attempts"].includes(command))
+  if (
+    !["ollama", "bilibili-35b", "bilibili-9b"].includes(provider) &&
+    !["history", "attempts"].includes(command)
+  )
     throw Error(
       "Google is browser-local: it has no global failure or global retry switch. Inspect browser_provider_state instead.",
     );
@@ -101,12 +113,22 @@ export async function executeManagement(
   const { command, provider, policy } = options;
   let probeSummary;
   if (["sync-config", "probe"].includes(command)) {
-    const providers = createTranslationProviders(environment);
-    const registration = serverProviderRegistration(providers, environment);
+    const providers = createTranslationProviders(environment).filter(
+      (node) => node.id === provider,
+    );
+    const registration = serverProviderRegistration(
+      providers,
+      environment,
+      provider,
+    );
     if (command === "sync-config") await store.register(registration);
     if (command === "probe") {
       if (!registration.configured)
-        throw Error("A valid local NAS configuration is required to probe.");
+        throw Error(
+          provider === "ollama"
+            ? "A valid local NAS configuration is required to probe."
+            : "Enable Bilibili translation before probing this model.",
+        );
       await store.manage(provider, "retry", {}, registration.configHash);
       const usage = createDatabaseTranslationUsage(environment);
       const gateway = createTranslationGateway(
@@ -117,15 +139,18 @@ export async function executeManagement(
         [registration],
         { registerProviders: false },
       );
-      const result = await gateway.translate({
-        id: "operator-probe",
-        text: "Hello, professor.",
-        target: "zh-CN",
-      });
+      const result = await gateway.translate(
+        {
+          id: "operator-probe",
+          text: "Hello, professor.",
+          target: "zh-CN",
+        },
+        { mode: provider },
+      );
       await usage.flush(true);
       probeSummary = {
         status: result.status,
-        provider: "ollama",
+        provider,
         durationMs: result.durationMs,
       };
     }

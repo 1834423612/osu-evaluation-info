@@ -1,5 +1,4 @@
 "use client";
-
 import {
   useEffect,
   useId,
@@ -10,7 +9,13 @@ import {
 import type { CSSProperties, MouseEvent } from "react";
 import { createPortal } from "react-dom";
 import { DropdownMenu } from "radix-ui";
-import { ArrowRight, Check, Languages, Settings2, X } from "lucide-react";
+import {
+  ArrowRight,
+  Check,
+  Languages,
+  Settings2,
+  X,
+} from "@/components/ui/icons";
 import type { Locale } from "@/lib/i18n";
 import {
   TRANSLATION_GUIDE_KEY,
@@ -18,8 +23,6 @@ import {
 } from "@/lib/translation/onboarding";
 import { translationGuide } from "./translation-guide-store";
 import { useGuideExitGuard } from "./use-guide-exit-guard";
-import styles from "./translation-guide.module.css";
-
 type Placement = {
   step: "translate" | "settings";
   target: HTMLButtonElement;
@@ -37,7 +40,6 @@ type Placement = {
   detached: boolean;
   contentId: string;
 };
-
 function portalOrigin(container: HTMLElement) {
   for (
     let node: HTMLElement | null = container;
@@ -62,7 +64,6 @@ function portalOrigin(container: HTMLElement) {
   }
   return { left: 0, top: 0 };
 }
-
 /** A single unobtrusive coachmark shared by all visible translation controls. */
 export function TranslationGuide({ locale }: { locale: Locale }) {
   const guide = useSyncExternalStore(
@@ -81,12 +82,14 @@ export function TranslationGuide({ locale }: { locale: Locale }) {
   const canExit = useGuideExitGuard(
     `${guide?.step}:${placement?.contentId}:${placement?.detached}`,
   );
-
   useEffect(() => {
     translationGuide.activate(locale);
     const onSuccess = (event: Event) => {
       const detail = (
-        event as CustomEvent<{ contentId: string; manual: boolean }>
+        event as CustomEvent<{
+          contentId: string;
+          manual: boolean;
+        }>
       ).detail;
       if (detail) translationGuide.translated(detail.contentId, detail.manual);
     };
@@ -101,7 +104,6 @@ export function TranslationGuide({ locale }: { locale: Locale }) {
       window.removeEventListener("storage", onStorage);
     };
   }, [locale]);
-
   useEffect(() => {
     if (!guide || guide.step === "preferences") return;
     const step = guide.step;
@@ -119,7 +121,6 @@ export function TranslationGuide({ locale }: { locale: Locale }) {
     let preferred: HTMLButtonElement | null = null;
     let revealed = false;
     let scrollingLayer: HTMLDivElement | null = null;
-
     function clearHighlight() {
       if (!highlighted) return;
       highlighted.removeAttribute("data-translation-guide-target");
@@ -128,7 +129,6 @@ export function TranslationGuide({ locale }: { locale: Locale }) {
       else highlighted.setAttribute("aria-describedby", previousDescription);
       highlighted = null;
     }
-
     function visible(button: HTMLButtonElement) {
       const rect = button.getBoundingClientRect();
       const viewport = window.visualViewport;
@@ -153,7 +153,6 @@ export function TranslationGuide({ locale }: { locale: Locale }) {
           Boolean(hit.closest("[data-translation-guide]")))
       );
     }
-
     function measure() {
       frame = 0;
       if (document.visibilityState === "hidden") return;
@@ -303,7 +302,6 @@ export function TranslationGuide({ locale }: { locale: Locale }) {
           : next,
       );
     }
-
     function schedule() {
       if (!frame) frame = requestAnimationFrame(measure);
     }
@@ -380,7 +378,6 @@ export function TranslationGuide({ locale }: { locale: Locale }) {
       document.removeEventListener("transitionend", onMotionEnd, true);
     };
   }, [guide, descriptionId]);
-
   useEffect(() => {
     const card = cardRef.current;
     if (!card) return;
@@ -388,7 +385,6 @@ export function TranslationGuide({ locale }: { locale: Locale }) {
     observer.observe(card);
     return () => observer.disconnect();
   }, [placement?.container, guide?.step]);
-
   if (!guide || guide.step === "preferences" || !placement) return null;
   const first = guide.step === "translate";
   const busy = placement.step !== guide.step || (first && placement.busy);
@@ -396,7 +392,6 @@ export function TranslationGuide({ locale }: { locale: Locale }) {
   const description = first
     ? "点击「翻译」，查看这段内容的译文。"
     : "点击右侧设置，可开启自动翻译、选择原处替换或并列显示，以及切换模型。";
-
   function activateTarget(event: MouseEvent<HTMLButtonElement>) {
     if (event.detail > 1) return;
     const intent = event.detail > 0 ? pointerIntentRef.current : placement;
@@ -434,27 +429,25 @@ export function TranslationGuide({ locale }: { locale: Locale }) {
         }),
       );
   }
-
   function dismissGuide(event: MouseEvent<HTMLButtonElement>) {
     if (!canExit(event)) return;
     if (cardRef.current?.contains(document.activeElement))
       placement?.target.focus({ preventScroll: true });
     translationGuide.dismiss();
   }
-
   return createPortal(
     <div
       data-translation-guide
       data-translation-popover
       data-detached={placement.detached ? "" : undefined}
       ref={layerRef}
-      className={styles.layer}
+      className="pointer-events-none fixed [inset:0] z-[135] text-left [font-family:inherit] [&[data-scrolling]_.ui-components-translation-translation-guide-card]:[transition:none] [&[data-scrolling]_.ui-components-translation-translation-guide-spotlight]:[transition:none]"
       onClick={(event) => event.stopPropagation()}
     >
       <span
         aria-hidden="true"
         hidden={placement.detached}
-        className={styles.spotlight}
+        className="ui-components-translation-translation-guide-spotlight absolute [animation:ui-components-translation-translation-guide-ring-in_300ms_ease_both] rounded-[9px] [box-shadow:0_0_0_4px_color-mix(in_srgb,_var(--primary)_8%,_transparent)] [background:color-mix(in_srgb,_var(--accent-soft)_20%,_transparent)] [border:1.5px_solid_var(--primary)] [transition:left_320ms_cubic-bezier(0.22,_1,_0.36,_1),_top_320ms_cubic-bezier(0.22,_1,_0.36,_1),_width_320ms_ease,_height_320ms_ease] [@media_(prefers-reduced-motion:_reduce)]:[animation:none] [@media_(prefers-reduced-motion:_reduce)]:[transition:none]"
         style={{
           left: placement.left,
           top: placement.top,
@@ -464,7 +457,7 @@ export function TranslationGuide({ locale }: { locale: Locale }) {
       />
       <div
         ref={cardRef}
-        className={styles.card}
+        className="ui-components-translation-translation-guide-card pointer-events-auto absolute w-[min(288px,_calc(100vw_-_24px))] max-w-[calc(100%_-_24px)] [animation:ui-components-translation-translation-guide-card-in_280ms_cubic-bezier(0.22,_1,_0.36,_1)_both] rounded-[14px] bg-card text-foreground [box-shadow:0_10px_36px_rgb(49_19_29_/_12%),_0_2px_7px_rgb(49_19_29_/_4%)] [border:1px_solid_var(--accent-border)] [transition:left_320ms_cubic-bezier(0.22,_1,_0.36,_1),_top_320ms_cubic-bezier(0.22,_1,_0.36,_1)] [&::before]:absolute [&::before]:left-[var(--guide-arrow)] [&::before]:h-[9px] [&::before]:w-[9px] [&::before]:bg-card [&::before]:[content:''] [&::before]:[border:solid_var(--accent-border)] [&[data-detached]::before]:hidden [&[data-side='bottom']::before]:top-[-5px] [&[data-side='bottom']::before]:[transform:translateX(-50%)_rotate(45deg)] [&[data-side='bottom']::before]:[border-width:1px_0_0_1px] [&[data-side='top']::before]:bottom-[-5px] [&[data-side='top']::before]:[transform:translateX(-50%)_rotate(45deg)] [&[data-side='top']::before]:[border-width:0_1px_1px_0] [@media_(prefers-reduced-motion:_reduce)]:[animation:none] [@media_(prefers-reduced-motion:_reduce)]:[transition:none]"
         data-side={placement.side}
         data-detached={placement.detached ? "" : undefined}
         style={
@@ -479,14 +472,17 @@ export function TranslationGuide({ locale }: { locale: Locale }) {
         aria-labelledby={titleId}
         lang="zh-CN"
       >
-        <div key={guide.step} className={styles.cardContent}>
-          <div className={styles.topline}>
-            <span className={styles.eyebrow}>
+        <div
+          key={guide.step}
+          className="[animation:ui-components-translation-translation-guide-content-in_220ms_ease_both] p-[12px_14px] [@media_(prefers-reduced-motion:_reduce)]:[animation:none] [@media_(prefers-reduced-motion:_reduce)]:[transition:none]"
+        >
+          <div className="flex min-h-5.5 items-center gap-2">
+            <span className="inline-flex items-center gap-[5px] text-meta font-semibold text-primary">
               {first ? <Languages size={13} /> : <Check size={13} />}{" "}
               {first ? "阅读小提示" : "翻译成功"}
             </span>
             <span
-              className={styles.counter}
+              className="ml-auto text-meta text-secondary-foreground tabular-nums [&_>_span]:text-muted-foreground"
               aria-label={`第 ${first ? 1 : 2} 步，共 2 步`}
             >
               {first ? "01" : "02"}
@@ -494,32 +490,39 @@ export function TranslationGuide({ locale }: { locale: Locale }) {
             </span>
             <button
               type="button"
-              className={styles.close}
+              className="m-[-4px_-6px_-4px_0] inline-flex h-6.5 w-6.5 cursor-pointer items-center justify-center rounded-[6px] bg-transparent text-muted-foreground [border:0] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[3px] [&:hover]:bg-secondary [&:hover]:text-foreground [@media_(pointer:_coarse)]:-mt-1.5 [@media_(pointer:_coarse)]:-mb-1.5 [@media_(pointer:_coarse)]:h-9 [@media_(pointer:_coarse)]:w-9"
               aria-label="跳过翻译引导"
               onClick={dismissGuide}
             >
               <X size={14} />
             </button>
           </div>
-          <div className={styles.copy} aria-live="polite" aria-atomic="true">
+          <div
+            className="[&_>_h2]:m-[7px_0_5px] [&_>_h2]:text-section-title [&_>_h2]:leading-[1.5] [&_>_h2]:font-semibold [&_>_h2]:tracking-[-0.2px] [&_>_h2]:text-foreground [&_>_p]:m-0 [&_>_p]:text-meta [&_>_p]:leading-[1.7] [&_>_p]:text-pretty [&_>_p]:text-muted-foreground"
+            aria-live="polite"
+            aria-atomic="true"
+          >
             <h2 id={titleId}>{title}</h2>
             <p id={descriptionId}>{description}</p>
           </div>
-          <div className={styles.footer}>
-            <span className={styles.dots} aria-hidden="true">
+          <div className="mt-3 flex items-center gap-2">
+            <span
+              className="inline-flex [flex:1] gap-1 [&_>_i]:h-[5px] [&_>_i]:w-[5px] [&_>_i]:rounded-[999px] [&_>_i]:bg-border [&_>_i]:[transition:width_220ms_ease,_background_220ms_ease] [&_>_i[data-active='true']]:w-3.5 [&_>_i[data-active='true']]:bg-primary [@media_(prefers-reduced-motion:_reduce)]:[&_>_i]:[transition:none]"
+              aria-hidden="true"
+            >
               <i data-active={first} />
               <i data-active={!first} />
             </span>
             <button
               type="button"
-              className={styles.skip}
+              className="filter-match-count min-h-7.5 cursor-pointer rounded-[7px] bg-transparent p-[5px_7px] text-meta text-muted-foreground [border:0] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[3px] [&:hover]:bg-secondary [@media_(pointer:_coarse)]:min-h-10"
               onClick={dismissGuide}
             >
               跳过
             </button>
             <button
               type="button"
-              className={styles.primary}
+              className="ui-components-translation-translation-guide-primary inline-flex min-h-10 cursor-pointer items-center justify-center gap-1.5 rounded-[7px] border border-primary bg-primary px-2.5 py-[5px] text-control leading-[1.5] font-medium text-primary-foreground transition-[background-color,transform] duration-[160ms] ease-in-out [&:active]:[transform:translateY(1px)] [&:disabled]:[cursor:wait] [&:disabled]:opacity-[0.65] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[3px] [&:hover]:bg-accent-foreground [@media_(prefers-reduced-motion:_reduce)]:[transition:none]"
               disabled={busy}
               onPointerDown={() => {
                 pointerIntentRef.current = placement;
@@ -542,7 +545,6 @@ export function TranslationGuide({ locale }: { locale: Locale }) {
     placement.container,
   );
 }
-
 /** Explain the real settings in place, without adding a second overlay. */
 export function TranslationSettingsGuide({
   contentId,
@@ -564,7 +566,7 @@ export function TranslationSettingsGuide({
       <DropdownMenu.Item asChild onSelect={(event) => event.preventDefault()}>
         <button
           type="button"
-          className={styles.done}
+          className="ui-components-translation-translation-guide-done m-[6px_5px_4px] inline-flex min-h-10 cursor-pointer items-center justify-center gap-1.5 [justify-self:end] rounded-[7px] border border-primary bg-primary px-2.5 py-[5px] text-control leading-[1.5] font-medium text-primary-foreground transition-[background-color,transform] duration-[160ms] ease-in-out [&:active]:[transform:translateY(1px)] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[3px] [&:hover]:bg-accent-foreground [@media_(prefers-reduced-motion:_reduce)]:[transition:none]"
           onClick={(event) => {
             if (!canExit(event)) return;
             translationGuide.completeSettings(contentId);
@@ -578,11 +580,11 @@ export function TranslationSettingsGuide({
     );
   return (
     <div
-      className={styles.menuIntro}
+      className="m-[0_0_5px] flex [animation:ui-components-translation-translation-guide-content-in_220ms_ease_both] items-start gap-[9px] rounded-[7px_7px_0_0] bg-accent p-[11px_8px] [border-bottom:1px_solid_var(--accent-border)] [&_>_span:last-child]:grid [&_>_span:last-child]:gap-1 [&_span_>_span]:text-meta [&_span_>_span]:leading-[1.6] [&_span_>_span]:text-muted-foreground [&_strong]:text-meta [&_strong]:leading-[1.3] [&_strong]:font-semibold [&_strong]:text-foreground [@media_(prefers-reduced-motion:_reduce)]:[animation:none] [@media_(prefers-reduced-motion:_reduce)]:[transition:none]"
       data-translation-settings-guide
       role="status"
     >
-      <span className={styles.menuIcon}>
+      <span className="inline-flex [flex:0_0_auto] text-primary">
         <Settings2 size={15} aria-hidden="true" />
       </span>
       <span>

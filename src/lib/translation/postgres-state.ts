@@ -333,9 +333,10 @@ export function createPostgresTranslationState(
       ).rows;
     },
     async prune() {
-      await transaction("ollama", async (record, _row, _client, now) =>
-        expireProviderLeases(record, now),
-      );
+      for (const id of ["bilibili-35b", "bilibili-9b", "ollama"])
+        await transaction(id, async (record, _row, _client, now) =>
+          expireProviderLeases(record, now),
+        );
       await pool.query(
         `DELETE FROM ${table("browser_provider_state")} WHERE observed_at < now()-interval '1 day'`,
       );

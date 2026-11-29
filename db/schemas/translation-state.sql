@@ -2,7 +2,7 @@
 CREATE SCHEMA IF NOT EXISTS osu_translation;
 
 CREATE TABLE IF NOT EXISTS osu_translation.provider_nodes (
-  id text PRIMARY KEY CHECK (id IN ('ollama','dict-chrome-ex','clients5','gtx')),
+  id text PRIMARY KEY CHECK (id IN ('bilibili-35b','bilibili-9b','ollama','dict-chrome-ex','clients5','gtx')),
   display_name text NOT NULL,
   execution text NOT NULL CHECK (execution IN ('server','browser')),
   enabled boolean,
@@ -17,13 +17,22 @@ CREATE TABLE IF NOT EXISTS osu_translation.provider_nodes (
   UNIQUE (id,execution),
   CHECK ((execution='server' AND enabled IS NOT NULL) OR (execution='browser' AND enabled IS NULL))
 );
+-- Upgrade the existing constraint before inserting the new nodes.
+ALTER TABLE osu_translation.provider_nodes DROP CONSTRAINT IF EXISTS provider_nodes_id_check;
+ALTER TABLE osu_translation.provider_nodes ADD CONSTRAINT provider_nodes_id_check
+  CHECK (id IN ('bilibili-35b','bilibili-9b','ollama','dict-chrome-ex','clients5','gtx'));
 INSERT INTO osu_translation.provider_nodes
   (id,display_name,execution,enabled,configured,priority,timeout_ms,slow_ms,cooldown_ms,max_concurrency)
-VALUES ('ollama','NAS · Ollama','server',true,false,10,6000,2500,30000,1),
-       ('dict-chrome-ex','Google · dict-chrome-ex','browser',NULL,true,20,2500,2000,5000,2),
-       ('clients5','Google · clients5','browser',NULL,true,30,2500,2000,5000,2),
-       ('gtx','Google · gtx','browser',NULL,true,40,2500,2000,5000,2)
+VALUES ('bilibili-35b','Bilibili · Index-Translate-35B-A3B','server',true,false,10,5000,4000,30000,2),
+       ('bilibili-9b','Bilibili · Index-Translate-9B','server',true,false,20,4000,3500,30000,2),
+       ('ollama','NAS · Ollama','server',true,false,30,6000,2500,30000,1),
+       ('dict-chrome-ex','Google · dict-chrome-ex','browser',NULL,true,40,2500,2000,5000,2),
+       ('clients5','Google · clients5','browser',NULL,true,50,2500,2000,5000,2),
+       ('gtx','Google · gtx','browser',NULL,true,60,2500,2000,5000,2)
 ON CONFLICT (id) DO NOTHING;
+UPDATE osu_translation.provider_nodes SET priority=CASE id
+  WHEN 'bilibili-35b' THEN 10 WHEN 'bilibili-9b' THEN 20 WHEN 'ollama' THEN 30
+  WHEN 'dict-chrome-ex' THEN 40 WHEN 'clients5' THEN 50 WHEN 'gtx' THEN 60 END;
 
 CREATE TABLE IF NOT EXISTS osu_translation.provider_state (
   provider_id text PRIMARY KEY,
@@ -47,7 +56,9 @@ CREATE TABLE IF NOT EXISTS osu_translation.provider_state (
   CHECK (next_retry_at IS NULL OR next_retry_at <= updated_at + interval '5 minutes')
 );
 INSERT INTO osu_translation.provider_state(provider_id,phase,reason)
-VALUES ('ollama','unconfigured','not_configured') ON CONFLICT DO NOTHING;
+VALUES ('bilibili-35b','unconfigured','not_configured'),
+       ('bilibili-9b','unconfigured','not_configured'),
+       ('ollama','unconfigured','not_configured') ON CONFLICT DO NOTHING;
 
 CREATE TABLE IF NOT EXISTS osu_translation.provider_attempts (
   id uuid PRIMARY KEY,
@@ -108,7 +119,7 @@ COMMENT ON TABLE osu_translation.browser_provider_state IS '匿名页面会话�
 
 CREATE TABLE IF NOT EXISTS osu_translation.usage_daily (
   day date NOT NULL,
-  provider text NOT NULL CHECK (provider IN ('ollama','dict-chrome-ex','clients5','gtx','gateway')),
+  provider text NOT NULL CHECK (provider IN ('bilibili-35b','bilibili-9b','ollama','dict-chrome-ex','clients5','gtx','gateway')),
   source text NOT NULL CHECK (source IN ('server','browser_reported','application')),
   target text NOT NULL CHECK (target IN ('en','zh-CN')),
   outcome text NOT NULL CHECK (outcome IN ('success','failure','timeout','busy','circuit','cache','shared','unavailable')),
@@ -117,9 +128,19 @@ CREATE TABLE IF NOT EXISTS osu_translation.usage_daily (
   total_duration_ms bigint NOT NULL CHECK (total_duration_ms >= 0),
   max_duration_ms integer NOT NULL CHECK (max_duration_ms BETWEEN 0 AND 60000),
   PRIMARY KEY(day,provider,source,target,outcome),
-  CHECK ((provider='ollama' AND source='server') OR (provider='gateway' AND source='application') OR
+  CONSTRAINT usage_daily_provider_source_check CHECK ((provider IN ('bilibili-35b','bilibili-9b','ollama') AND source='server') OR (provider='gateway' AND source='application') OR
          (provider IN ('dict-chrome-ex','clients5','gtx') AND source='browser_reported'))
 );
+ALTER TABLE osu_translation.usage_daily DROP CONSTRAINT IF EXISTS usage_daily_provider_check;
+ALTER TABLE osu_translation.usage_daily ADD CONSTRAINT usage_daily_provider_check
+  CHECK (provider IN ('bilibili-35b','bilibili-9b','ollama','dict-chrome-ex','clients5','gtx','gateway'));
+-- The incumbent table-level provider/source check had a generated name.
+ALTER TABLE osu_translation.usage_daily DROP CONSTRAINT IF EXISTS usage_daily_check;
+ALTER TABLE osu_translation.usage_daily DROP CONSTRAINT IF EXISTS usage_daily_provider_source_check;
+ALTER TABLE osu_translation.usage_daily ADD CONSTRAINT usage_daily_provider_source_check
+  CHECK ((provider IN ('bilibili-35b','bilibili-9b','ollama') AND source='server') OR
+         (provider='gateway' AND source='application') OR
+         (provider IN ('dict-chrome-ex','clients5','gtx') AND source='browser_reported'));
 COMMENT ON TABLE osu_translation.usage_daily IS '新统计，明确区分服务端实际调用、浏览器自报与网站调度决策。与节点当前状态分离。';
 
 CREATE OR REPLACE VIEW osu_translation.v_provider_status AS

@@ -9,8 +9,10 @@ import {
   createPostgresTranslationState,
   createTranslationStatePool,
 } from "./postgres-state.ts";
-import { serverProviderRegistration } from "./registration.ts";
+import { serverProviderRegistrations } from "./registration.ts";
 import { saveBrowserProviderStates } from "./browser-state.ts";
+import { createAcademicGlossaryStore } from "./glossary-store.ts";
+import { DEFAULT_ACADEMIC_GLOSSARY } from "./glossary.ts";
 
 /** Share provider coordination and usage reporting for both translation API routes. */
 function createRuntime() {
@@ -25,15 +27,37 @@ function createRuntime() {
   const store = persistentState
     ? persistentState
     : createMemoryTranslationState();
+  const glossaryStore = statePool
+    ? createAcademicGlossaryStore(statePool)
+    : null;
+  let lastGlossary = DEFAULT_ACADEMIC_GLOSSARY;
+  let glossaryRead: Promise<typeof lastGlossary> | null = null;
+  function readGlossary() {
+    if (!glossaryStore) return Promise.resolve(lastGlossary);
+    // Share simultaneous reads only. A subsequent request sees operator updates immediately.
+    glossaryRead ??= glossaryStore
+      .read()
+      .then((snapshot) => {
+        lastGlossary = snapshot;
+        return snapshot;
+      })
+      .catch(() => lastGlossary)
+      .finally(() => {
+        glossaryRead = null;
+      });
+    return glossaryRead;
+  }
   const gateway = createTranslationGateway(
     providers,
     usage.observe,
     Date.now,
     store,
-    [serverProviderRegistration(providers)],
+    serverProviderRegistrations(providers),
+    { glossary: readGlossary },
   );
   let lastMaintenance = -Infinity;
   return {
+    readGlossary,
     handle: createTranslationHandler(
       gateway.translateBatch,
       Date.now,
@@ -58,8 +82,8 @@ function createRuntime() {
 }
 
 const shared = globalThis as typeof globalThis & {
-  osuTranslationRuntimeV5?: ReturnType<typeof createRuntime>;
+  osuTranslationRuntimeV6?: ReturnType<typeof createRuntime>;
 };
 /** Share NAS permits, circuit state and bounded caches across requests and dev reloads. */
-export const translationRuntime = (shared.osuTranslationRuntimeV5 ??=
+export const translationRuntime = (shared.osuTranslationRuntimeV6 ??=
   createRuntime());

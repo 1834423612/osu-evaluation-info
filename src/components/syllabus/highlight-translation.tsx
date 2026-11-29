@@ -1,8 +1,11 @@
 "use client";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Languages, LoaderCircle } from "lucide-react";
+import { Iconify } from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
-import { requestTextTranslation } from "@/lib/translation/text-client";
+import {
+  requestTextTranslation,
+  readTranslationGlossary,
+} from "@/lib/translation/text-client";
 import { translateSyllabus } from "@/lib/syllabus/translation";
 import type { TranslationModel } from "@/lib/translation/service";
 import { translationLanguagePair } from "@/lib/translation/service";
@@ -11,7 +14,6 @@ import { syllabusSectionBody } from "@/lib/syllabus/insights";
 import type { SyllabusSection } from "@/lib/syllabus/content";
 import type { SyllabusDocument } from "@/lib/syllabus/types";
 import { text, type Locale } from "@/lib/i18n";
-import styles from "./syllabus-highlights.module.css";
 export function HighlightTranslation({
   document,
   model,
@@ -26,6 +28,7 @@ export function HighlightTranslation({
   children: ReactNode;
 }) {
   const [html, setHtml] = useState("");
+  const [glossaryVersion, setGlossaryVersion] = useState<string | null>(null);
   const [visible, setVisible] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -33,8 +36,8 @@ export function HighlightTranslation({
   useEffect(() => () => job.current?.abort(), []);
   async function translate() {
     if (busy) return;
-    if (html) {
-      setVisible((value) => !value);
+    if (html && visible) {
+      setVisible(false);
       return;
     }
     const controller = new AbortController();
@@ -43,6 +46,12 @@ export function HighlightTranslation({
     setFailed(false);
     const target = translationLanguagePair(section.text).targetLanguage;
     try {
+      const glossary = await readTranslationGlossary(true);
+      if (controller.signal.aborted) return;
+      if (html && glossaryVersion === glossary.version) {
+        setVisible(true);
+        return;
+      }
       const result = await translateSyllabus(
         {
           ...document,
@@ -56,16 +65,19 @@ export function HighlightTranslation({
             },
           ],
         },
-        async (source) =>
-          (
-            await requestTextTranslation(
-              source,
-              model,
-              true,
-              { canStart: () => !controller.signal.aborted },
-              target,
-            )
-          ).translation,
+        async (source, context) => {
+          const result = await requestTextTranslation(
+            source,
+            model,
+            true,
+            { canStart: () => !controller.signal.aborted },
+            target,
+            context,
+          );
+          if (result.glossaryVersion !== glossary.version)
+            throw Error("Academic glossary changed during translation.");
+          return result.translation;
+        },
         { mode: "bilingual", target, signal: controller.signal },
       );
       if (!controller.signal.aborted) {
@@ -75,6 +87,7 @@ export function HighlightTranslation({
           ),
         );
         setVisible(true);
+        setGlossaryVersion(glossary.version);
       }
     } catch {
       if (!controller.signal.aborted) setFailed(true);
@@ -84,7 +97,7 @@ export function HighlightTranslation({
   }
   return (
     <>
-      <div className={styles.translationTools}>
+      <div className="sticky -top-3.5 z-[1] mb-[5px] flex flex-wrap items-center gap-2 py-[3px_8px] [background:var(--subtle-surface)] [&_small]:text-meta [&_small]:text-muted-foreground">
         <Button
           size="sm"
           variant="ghost"
@@ -92,9 +105,13 @@ export function HighlightTranslation({
           onClick={() => void translate()}
         >
           {busy ? (
-            <LoaderCircle size={13} className="spin" />
+            <Iconify
+              iconify="lucide:loader-circle"
+              size={13}
+              className="[animation:spin_1s_linear_infinite] [@media_(prefers-reduced-motion:_reduce)]:[animation:none]!"
+            />
           ) : (
-            <Languages size={13} />
+            <Iconify iconify="lucide:languages" size={13} />
           )}
           {text(
             locale,
@@ -135,7 +152,7 @@ export function HighlightTranslation({
       </div>
       {visible ? (
         <div
-          className={styles.sourceBody}
+          className="text-control leading-[1.8] wrap-anywhere text-secondary-foreground [&_:is(td,_th)]:p-[6px_8px] [&_:is(td,_th)]:[border:1px_solid_var(--line)] [&_:is(ul,_ol)]:pl-5 [&_:is(ul,_ol)]:[list-style:revert] [&_a]:text-primary [&_a]:underline [&_p]:m-[0_0_9px] [&_table]:block [&_table]:max-w-full [&_table]:[border-collapse:collapse] [&_table]:overflow-x-auto"
           dangerouslySetInnerHTML={{ __html: html }}
         />
       ) : (

@@ -1,9 +1,7 @@
 "use client";
-
 import { debugServiceControlled } from "@/lib/debug/services";
-
 import { useEffect, useRef, useState } from "react";
-import { Languages, LoaderCircle } from "lucide-react";
+import { Iconify } from "@/components/ui/icons";
 import { text, type Locale } from "@/lib/i18n";
 import {
   CLOUD_COLORS,
@@ -11,18 +9,22 @@ import {
   cloudWordAngle,
   packWordCloud,
 } from "@/lib/rmp/word-cloud";
-import { requestTextTranslation } from "@/lib/translation/text-client";
+import {
+  requestTextTranslation,
+  readTranslationGlossary,
+} from "@/lib/translation/text-client";
 import { translationLanguagePair } from "@/lib/translation/service";
 import { useTranslationPreferences } from "@/components/translation/translate-text";
 import { browserModel } from "@/components/translation/browser-model-store";
-import styles from "./rmp-word-cloud.module.css";
-
 export function RmpWordCloud({
   tags,
   locale,
   seed,
 }: {
-  tags: { tag: string; count: number }[];
+  tags: {
+    tag: string;
+    count: number;
+  }[];
   locale: Locale;
   seed: string;
 }) {
@@ -45,6 +47,7 @@ export function RmpWordCloud({
     error?: boolean;
     visible?: boolean;
     automatic?: boolean;
+    glossaryVersion?: string;
   } | null>(null);
   const [layout, setLayout] = useState<ReturnType<typeof packWordCloud> | null>(
     null,
@@ -59,7 +62,6 @@ export function RmpWordCloud({
   const counts = tags.map((tag) => tag.count);
   const fontSize = (count: number) =>
     `calc(11px + ${cloudFontSize(count, counts) - 11}px * var(--cloud-scale, 1))`;
-
   useEffect(() => {
     currentKey.current = key;
     generation.current++;
@@ -68,7 +70,6 @@ export function RmpWordCloud({
       currentKey.current = "";
     };
   }, [key]);
-
   useEffect(() => {
     const element = root.current,
       measurements = measure.current;
@@ -104,7 +105,6 @@ export function RmpWordCloud({
     // The serialized inputs cover content changes without rerunning on identical tag arrays.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [labelsKey, sourceKey, seed]);
-
   async function translate(manual = true) {
     if (pending.current) {
       if (
@@ -117,12 +117,8 @@ export function RmpWordCloud({
         pending.current = false;
       } else return;
     }
-    if (active?.words) {
-      if (!manual) {
-        if (!active.visible) setState({ ...active, visible: true });
-        return;
-      }
-      setState({ ...active, visible: !active.visible, automatic: false });
+    if (manual && active?.words && active.visible) {
+      setState({ ...active, visible: false, automatic: false });
       return;
     }
     pending.current = true;
@@ -133,6 +129,18 @@ export function RmpWordCloud({
       (manual || automaticRef.current);
     setState({ key, busy: true, automatic: !manual });
     try {
+      const glossary = await readTranslationGlossary(manual);
+      if (!isCurrent()) return;
+      if (active?.words && active.glossaryVersion === glossary.version) {
+        // Reusing visible manual words preserves their explicit display.
+        setState({
+          ...active,
+          visible: true,
+          busy: false,
+          automatic: !manual && (!active.visible || active.automatic === true),
+        });
+        return;
+      }
       let chosen = model;
       const pairs = [
         ...new Map(
@@ -175,11 +183,19 @@ export function RmpWordCloud({
             manual,
             { canStart: isCurrent },
           );
+          if (result.glossaryVersion !== glossary.version)
+            throw Error("Academic glossary changed during translation.");
           return result.translation;
         }),
       );
       if (isCurrent())
-        setState({ key, words, visible: true, automatic: !manual });
+        setState({
+          key,
+          words,
+          visible: true,
+          automatic: !manual,
+          glossaryVersion: glossary.version,
+        });
     } catch {
       if (isCurrent()) {
         setState({ key, error: true });
@@ -206,15 +222,14 @@ export function RmpWordCloud({
     observer.observe(element);
     return () => observer.disconnect();
   }, [automaticCloud, key]);
-
   return (
     <div
       ref={root}
-      className={styles.root}
+      className="relative mt-[9px] min-w-0 [@media_(max-width:_640px)]:[--cloud-scale:0.8]"
       data-rmp-cloud
       data-translated={translated ? "true" : undefined}
     >
-      <div className={styles.toolbar}>
+      <div className="filter-match-count flex items-center justify-between gap-2 text-meta text-muted-foreground [&_button]:inline-flex [&_button]:min-h-7.5 [&_button]:cursor-pointer [&_button]:items-center [&_button]:justify-center [&_button]:gap-1 [&_button]:rounded-[5px] [&_button]:p-[3px_5px] [&_button]:text-meta [&_button]:text-secondary-foreground [&_button]:[border:1px_solid_transparent] [&_button:disabled]:[cursor:progress] [&_button:disabled]:opacity-[0.65] [&_button:focus-visible]:[outline:2px_solid_var(--ring)] [&_button:focus-visible]:outline-offset-[2px] [&_button:hover]:bg-accent [&_button:hover]:text-primary">
         <span>
           {text(locale, "Bigger words · more mentions", "词越大，提及越多")}
         </span>
@@ -231,9 +246,13 @@ export function RmpWordCloud({
           title={text(locale, "Translate tags in place", "词云统一原位翻译")}
         >
           {active?.busy ? (
-            <LoaderCircle size={12} className={styles.spinner} />
+            <Iconify
+              iconify="lucide:loader-circle"
+              size={12}
+              className="[animation:ui-components-rmp-rmp-word-cloud-spin_900ms_linear_infinite] [@media_(prefers-reduced-motion:_reduce)]:[animation:none]"
+            />
           ) : (
-            <Languages size={12} />
+            <Iconify iconify="lucide:languages" size={12} />
           )}
           {active?.busy
             ? text(locale, "Translating…", "翻译中…")
@@ -244,11 +263,15 @@ export function RmpWordCloud({
                 : text(locale, "Translate tags", "翻译词云")}
         </button>
       </div>
-      <div ref={measure} className={styles.measure} aria-hidden="true">
+      <div
+        ref={measure}
+        className="pointer-events-none [visibility:hidden] absolute [inset:30px_0_auto] grid h-0 grid-cols-[minmax(0,_1fr)] [justify-items:start] overflow-hidden [&_>_span]:block [&_>_span]:w-[max-content] [&_>_span]:max-w-[min(360px,_calc(100%_-_18px))]"
+        aria-hidden="true"
+      >
         {tags.map((item, index) => (
           <span
             key={item.tag}
-            className={styles.word}
+            className="text-center [font-family:inherit] leading-[1.14] font-semibold wrap-anywhere whitespace-normal"
             style={{
               fontSize: fontSize(item.count),
             }}
@@ -258,7 +281,7 @@ export function RmpWordCloud({
         ))}
       </div>
       <ul
-        className={styles.cloud}
+        className="relative m-0 w-full overflow-clip p-0 [list-style:none] [transition:height_260ms_ease] [&_>_li]:absolute [&_>_li]:m-0 [&_>_li]:block [&_>_li]:[transform-origin:center] [&_>_li]:p-0 [&_>_li]:[transition:left_300ms_ease,_top_300ms_ease] [@media_(prefers-reduced-motion:_reduce)]:[transition:none] [@media_(prefers-reduced-motion:_reduce)]:[&_>_li]:[transition:none]"
         style={{ height: layout?.height ?? 120 }}
         aria-label={text(locale, "Student review word cloud", "学生评价词云")}
         aria-busy={!!active?.busy}
@@ -268,7 +291,7 @@ export function RmpWordCloud({
           return (
             <li
               key={item.tag}
-              className={styles.word}
+              className="text-center [font-family:inherit] leading-[1.14] font-semibold wrap-anywhere whitespace-normal"
               data-cloud-word
               data-count={item.count}
               data-original={item.tag}
@@ -294,7 +317,10 @@ export function RmpWordCloud({
         })}
       </ul>
       {active?.error ? (
-        <p className={styles.error} role="status">
+        <p
+          className="filter-match-count m-[3px_0_0] text-meta text-muted-foreground"
+          role="status"
+        >
           {text(
             locale,
             "Translation unavailable. Original tags are preserved.",

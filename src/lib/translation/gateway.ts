@@ -20,6 +20,10 @@ import {
 import { TranslationProviderError } from "./provider-error.ts";
 import type { HealthPhase, HealthReason } from "./health.ts";
 import { createTranslationQueue } from "./queue.ts";
+import {
+  DEFAULT_ACADEMIC_GLOSSARY,
+  type AcademicGlossary,
+} from "./glossary.ts";
 
 export type TranslationObservation = {
   provider: Exclude<TranslationProvider, "chrome"> | "gateway";
@@ -72,6 +76,7 @@ export function createTranslationGateway(
     limit?: number;
     pollMs?: number;
     registerProviders?: boolean;
+    glossary?: () => Promise<AcademicGlossary>;
   } = {},
 ) {
   const queueWaitMs = queueOptions.waitMs ?? TRANSLATION_QUEUE_WAIT_MS;
@@ -105,10 +110,25 @@ export function createTranslationGateway(
     item: TranslationItem,
     manual = false,
     deadline = 0,
+    mode: TranslationRequestOptions["mode"] = "auto",
+    glossary: AcademicGlossary = DEFAULT_ACADEMIC_GLOSSARY,
   ): Promise<Translated> {
     await initialize();
     let retryAfterMs = Infinity;
-    for (const node of nodes) {
+    const ordered =
+      mode === "ollama"
+        ? nodes.filter((node) => node.id === "ollama")
+        : mode === "bilibili-9b"
+          ? [
+              ...nodes.filter((node) => node.id === mode),
+              ...nodes.filter((node) => node.id !== mode),
+            ]
+          : nodes;
+    const inferenceDeadline =
+      (manual ? Math.max(Date.now(), deadline) : Date.now()) +
+      TRANSLATION_DEADLINE_MS;
+    for (const node of ordered) {
+      if (Date.now() >= inferenceDeadline) break;
       const attemptId = randomUUID();
       const claim = () =>
         stateStore.claim(
@@ -170,12 +190,15 @@ export function createTranslationGateway(
         const translation = await withDeadline(
           (signal) => {
             const operation = Promise.resolve().then(() =>
-              node.translate(item, signal),
+              node.translate(item, signal, glossary),
             );
             void operation.then(onSettled, onSettled);
             return operation;
           },
-          Math.min(decision.policy.timeoutMs, TRANSLATION_DEADLINE_MS),
+          Math.max(
+            1,
+            Math.min(decision.policy.timeoutMs, inferenceDeadline - Date.now()),
+          ),
         );
         const accepted = await stateStore.finish(
           node.id,
@@ -249,7 +272,37 @@ export function createTranslationGateway(
     const metadata = { id: item.id, target: item.target };
     if (!parseTranslationBatch({ items: [item] }))
       return { ...metadata, status: "unavailable", durationMs: 0 };
+    let glossary: AcademicGlossary;
+    try {
+      glossary = queueOptions.glossary
+        ? await queueOptions.glossary()
+        : DEFAULT_ACADEMIC_GLOSSARY;
+    } catch {
+      return {
+        ...metadata,
+        status: "unavailable",
+        durationMs: Math.max(0, now() - started),
+        retryAfterMs: 5000,
+      };
+    }
     const key = createHash("sha256")
+      .update(
+        JSON.stringify([
+          options.mode === "ollama"
+            ? ["ollama"]
+            : options.mode === "bilibili-9b"
+              ? [
+                  "bilibili-9b",
+                  ...nodes
+                    .filter((node) => node.id !== "bilibili-9b")
+                    .map((node) => node.id),
+                ]
+              : nodes.map((node) => node.id),
+          glossary.version,
+          item.context ?? null,
+        ]),
+      )
+      .update("\0")
       .update(item.target)
       .update("\0")
       .update(item.text)
@@ -291,14 +344,28 @@ export function createTranslationGateway(
         }
         if (options.mode === "ollama" && Date.now() >= deadline)
           throw new TranslationUnavailableError(1000);
-        return route(item, options.mode === "ollama", deadline);
+        return route(
+          item,
+          options.mode === "ollama",
+          deadline,
+          options.mode,
+          glossary,
+        );
       };
       operation = (options.mode === "ollama" ? manualQueue.run(work) : work())
         .then((result) => {
           if (!queuedCacheHit && !options.bypassCache) {
             cache.set(key, {
               result,
-              expires: now() + 7 * 24 * 60 * 60 * 1000,
+              expires:
+                now() +
+                (options.mode !== "ollama" &&
+                result.provider !==
+                  (options.mode === "bilibili-9b"
+                    ? "bilibili-9b"
+                    : nodes[0]?.id)
+                  ? 30_000
+                  : 7 * 24 * 60 * 60 * 1000),
             });
             while (cache.size > 512) cache.delete(cache.keys().next().value!);
           }

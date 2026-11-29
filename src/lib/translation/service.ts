@@ -1,10 +1,20 @@
 export type TranslationTarget = "zh-CN" | "en";
 export type GoogleTranslationProvider = "dict-chrome-ex" | "clients5" | "gtx";
+export type ServerTranslationProvider =
+  "ollama" | "bilibili-35b" | "bilibili-9b";
 export type TranslationProvider =
-  "chrome" | "ollama" | GoogleTranslationProvider;
-export type TranslationModel = "auto" | "chrome" | "ollama" | "google";
+  "chrome" | ServerTranslationProvider | GoogleTranslationProvider;
+export const TRANSLATION_MODELS = [
+  "auto",
+  "chrome",
+  "bilibili-35b",
+  "bilibili-9b",
+  "ollama",
+  "google",
+] as const;
+export type TranslationModel = (typeof TRANSLATION_MODELS)[number];
 export type TranslationRequestOptions = {
-  mode?: "auto" | "ollama";
+  mode?: "auto" | ServerTranslationProvider;
   bypassCache?: boolean;
 };
 export type TranslationDisplayMode = "bilingual" | "replace";
@@ -36,7 +46,39 @@ export type TranslationItem = {
   id: string;
   text: string;
   target: TranslationTarget;
+  context?: TranslationContext;
 };
+export type TranslationContext = {
+  kind: "course" | "syllabus" | "student-review";
+  course?: string;
+  term?: string;
+};
+
+export function parseTranslationContext(
+  value: unknown,
+): TranslationContext | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const { kind, course, term } = value as TranslationContext;
+  if (
+    !["course", "syllabus", "student-review"].includes(kind) ||
+    Object.keys(value).some(
+      (key) => !["kind", "course", "term"].includes(key),
+    ) ||
+    [course, term].some(
+      (text) =>
+        text !== undefined &&
+        (typeof text !== "string" ||
+          text.length > 160 ||
+          /[\u0000-\u001f\u007f]/u.test(text)),
+    )
+  )
+    return null;
+  return {
+    kind,
+    ...(course ? { course: course.trim() } : {}),
+    ...(term ? { term: term.trim() } : {}),
+  };
+}
 export type TranslationResult = {
   id: string;
   target: TranslationTarget;
@@ -69,7 +111,9 @@ export function parseTranslationBatch(
   let characters = 0;
   for (const item of items) {
     if (!item || typeof item !== "object" || Array.isArray(item)) return null;
-    const { id, text, target } = item;
+    const { id, text, target, context } = item;
+    const validatedContext =
+      context === undefined ? undefined : parseTranslationContext(context);
     if (
       typeof id !== "string" ||
       !/^[a-zA-Z0-9_-]{1,64}$/.test(id) ||
@@ -77,13 +121,19 @@ export function parseTranslationBatch(
       typeof text !== "string" ||
       !text.trim() ||
       text.length > MAX_TRANSLATION_LENGTH ||
-      (target !== "en" && target !== "zh" && target !== "zh-CN")
+      (target !== "en" && target !== "zh" && target !== "zh-CN") ||
+      validatedContext === null
     )
       return null;
     characters += text.length;
     if (characters > MAX_TRANSLATION_BATCH_LENGTH) return null;
     ids.add(id);
-    result.push({ id, text, target: target === "zh" ? "zh-CN" : target });
+    result.push({
+      id,
+      text,
+      target: target === "zh" ? "zh-CN" : target,
+      ...(validatedContext ? { context: validatedContext } : {}),
+    });
   }
   return result;
 }
@@ -182,6 +232,25 @@ export function parseTranslationResponse(
     )
       return null;
     translation = result.response.trim();
+  } else if (provider === "bilibili-35b" || provider === "bilibili-9b") {
+    if (!payload || typeof payload !== "object" || Array.isArray(payload))
+      return null;
+    const choices = (payload as { choices?: unknown }).choices;
+    if (!Array.isArray(choices) || choices.length !== 1) return null;
+    const choice = choices[0];
+    if (
+      choice?.finish_reason !== "stop" ||
+      typeof choice.message?.content !== "string"
+    )
+      return null;
+    translation = choice.message.content.trim();
+    if (translation!.includes("</think>"))
+      translation = translation!
+        .split("</think>")
+        .slice(1)
+        .join("</think>")
+        .trim();
+    if (/<\/?think\b/i.test(translation!)) return null;
   } else {
     translation = translatedTextFromPayload(payload, provider);
   }

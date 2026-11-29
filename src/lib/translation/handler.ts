@@ -69,7 +69,12 @@ export function createTranslationHandler(
     }
     const items = parseTranslationBatch(payload);
     const mode = (payload as { mode?: unknown } | null)?.mode ?? "auto";
-    if (!items || (mode !== "auto" && mode !== "ollama"))
+    if (
+      !items ||
+      !["auto", "ollama", "bilibili-35b", "bilibili-9b"].includes(
+        mode as string,
+      )
+    )
       return response(
         { error: "Valid text and target languages are required." },
         400,
@@ -81,7 +86,7 @@ export function createTranslationHandler(
       );
     try {
       const results = await translateBatch(items, {
-        mode,
+        mode: mode as TranslationRequestOptions["mode"],
         ...(bypassCache(request) ? { bypassCache: true } : {}),
       });
       const legacy = !(payload as { items?: unknown }).items;

@@ -16,11 +16,13 @@ import {
   type TranslationModel,
   type TranslationResult,
   type TranslationTarget,
+  type TranslationContext,
+  type TranslationRequestOptions,
 } from "./service.ts";
 
 type Success = Extract<TranslationResult, { status: "translated" }>;
 
-/** One NAS lane per device; Google work never waits behind its HTTP response. */
+/** Bilibili and NAS route on the server before browser Google; explicit NAS work has its own queue. */
 export function createRemoteTranslationClient(
   fetcher: typeof fetch = fetch,
   delayMs = 25,
@@ -42,7 +44,6 @@ export function createRemoteTranslationClient(
   >();
   let nextId = 0;
   let nasRunning = 0;
-  let manualPending = 0;
 
   /** Discard queued work only after all of its consumers become irrelevant. */
   function checkCurrent(callbacks: RequestCallbacks) {
@@ -66,12 +67,13 @@ export function createRemoteTranslationClient(
   /** Reserve the device NAS lane and validate the complete server response. */
   async function nas(
     item: TranslationItem,
-    manual: boolean,
+    mode: TranslationRequestOptions["mode"],
     callbacks: RequestCallbacks,
   ) {
+    const manual = mode === "ollama";
     checkCurrent(callbacks);
     callbacks.onStarted?.();
-    // Reserve before yielding so a burst immediately uses the other lanes.
+    // Track server traffic while an explicit NAS request waits for the device lane.
     nasRunning++;
     try {
       if (delayMs > 0)
@@ -85,7 +87,7 @@ export function createRemoteTranslationClient(
             cache: "no-store",
             body: JSON.stringify({
               items: [item],
-              mode: manual ? "ollama" : "auto",
+              mode,
             }),
             signal,
           });
@@ -127,7 +129,9 @@ export function createRemoteTranslationClient(
         value?.status === "translated" &&
         value.target === item.target &&
         typeof value.translation === "string" &&
-        value.provider === "ollama" &&
+        ["ollama", "bilibili-35b", "bilibili-9b"].includes(
+          value.provider ?? "",
+        ) &&
         ["miss", "hit", "shared"].includes(value.cache ?? "") &&
         typeof value.durationMs === "number" &&
         Number.isFinite(value.durationMs) &&
@@ -146,24 +150,16 @@ export function createRemoteTranslationClient(
     }
   }
 
-  /** Spill into browser providers while NAS is occupied, then wait for NAS if needed. */
+  /** Every automatic request checks server routing before using browser Google. */
   async function automatic(
     item: TranslationItem,
     callbacks: RequestCallbacks,
+    mode: TranslationRequestOptions["mode"] = "auto",
   ): Promise<Success> {
-    if (nasRunning > 0 || manualPending > 0) {
-      try {
-        return await google(item, callbacks);
-      } catch (error) {
-        // If Google is unavailable, wait for NAS rather than fail purely due to load.
-        if (error instanceof Error && error.name === "AbortError") throw error;
-        return manualNas(item, callbacks);
-      }
-    }
     let retryAfterMs = 5000;
     let plan: unknown;
     try {
-      const result = await nas(item, false, callbacks);
+      const result = await nas(item, mode, callbacks);
       if ("status" in result) return result;
       retryAfterMs = result.retryAfterMs;
       plan = result.plan;
@@ -176,6 +172,13 @@ export function createRemoteTranslationClient(
       return await google(item, callbacks, plan);
     } catch (error) {
       if (error instanceof Error && error.name === "AbortError") throw error;
+      // If all online fallbacks fail, a busy NAS can still finish queued work.
+      try {
+        return await manualNas(item, callbacks);
+      } catch (queuedError) {
+        if (queuedError instanceof Error && queuedError.name === "AbortError")
+          throw queuedError;
+      }
       throw new TranslationUnavailableError(
         Math.min(
           retryAfterMs,
@@ -189,22 +192,17 @@ export function createRemoteTranslationClient(
 
   /** Serialize explicit NAS work without treating queue pressure as provider failure. */
   function manualNas(item: TranslationItem, callbacks: RequestCallbacks) {
-    manualPending++;
-    return nasQueue
-      .run(async () => {
-        // An automatic NAS request may already own the device's lane.
-        if (nasRunning > 0) callbacks.onQueued?.();
-        while (nasRunning > 0) {
-          checkCurrent(callbacks);
-          await new Promise((resolve) => setTimeout(resolve, 50));
-        }
-        const result = await nas(item, true, callbacks);
-        if ("status" in result) return result;
-        throw new TranslationUnavailableError(result.retryAfterMs);
-      }, callbacks.onQueued)
-      .finally(() => {
-        manualPending--;
-      });
+    return nasQueue.run(async () => {
+      // An automatic NAS request may already own the device's lane.
+      if (nasRunning > 0) callbacks.onQueued?.();
+      while (nasRunning > 0) {
+        checkCurrent(callbacks);
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+      const result = await nas(item, "ollama", callbacks);
+      if ("status" in result) return result;
+      throw new TranslationUnavailableError(result.retryAfterMs);
+    }, callbacks.onQueued);
   }
 
   /** Deduplicate by model, language and source while retaining every consumer's relevance. */
@@ -213,16 +211,25 @@ export function createRemoteTranslationClient(
     target: TranslationTarget,
     model: Exclude<TranslationModel, "chrome"> = "auto",
     callbacks: RequestCallbacks = {},
+    context?: TranslationContext,
+    glossaryVersion = "",
   ): Promise<Success> {
-    const key = `${model}\0${target}\0${text}`;
+    const key = `${model}\0${target}\0${text}\0${JSON.stringify(context ?? null)}\0${glossaryVersion}`;
     const existing = pending.get(key);
     if (existing) {
       existing.consumers.add(callbacks);
       return existing.promise;
     }
-    const item = { id: String(nextId++), text, target };
+    const item = {
+      id: String(nextId++),
+      text,
+      target,
+      ...(context ? { context } : {}),
+    };
     if (
-      !["auto", "ollama", "google"].includes(model) ||
+      !["auto", "ollama", "google", "bilibili-35b", "bilibili-9b"].includes(
+        model,
+      ) ||
       !parseTranslationBatch({ items: [item] }) ||
       pending.size >= 200
     )
@@ -233,7 +240,7 @@ export function createRemoteTranslationClient(
         ? google(item, consumers)
         : model === "ollama"
           ? manualNas(item, consumers)
-          : automatic(item, consumers)
+          : automatic(item, consumers, model)
     ).finally(() => pending.delete(key));
     pending.set(key, { promise: operation, consumers });
     return operation;

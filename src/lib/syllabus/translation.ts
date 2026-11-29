@@ -1,5 +1,6 @@
 import { parseDocument, DomUtils } from "htmlparser2";
 import type { SyllabusDocument } from "./types.ts";
+import type { TranslationContext } from "../translation/service.ts";
 export type SyllabusTranslationMode = "replace" | "bilingual";
 export function splitSyllabusText(text: string, max = 3800) {
   const chunks: string[] = [];
@@ -36,7 +37,7 @@ const blockTags = new Set([
 ]);
 export async function translateSyllabus(
   source: SyllabusDocument,
-  translate: (text: string) => Promise<string>,
+  translate: (text: string, context: TranslationContext) => Promise<string>,
   options: {
     mode: SyllabusTranslationMode;
     target: "en" | "zh-CN";
@@ -44,6 +45,17 @@ export async function translateSyllabus(
     onProgress?: (done: number, total: number) => void;
   },
 ) {
+  const context: TranslationContext = {
+    kind: "syllabus",
+    course:
+      `${source.entry?.subject ?? ""} ${source.entry?.catalogNumber ?? ""} ${source.entry?.title ?? ""}`
+        .trim()
+        .slice(0, 160)
+        .replace(/[\u0000-\u001f\u007f]/gu, " "),
+    term: source.entry?.termName
+      ?.slice(0, 160)
+      .replace(/[\u0000-\u001f\u007f]/gu, " "),
+  };
   const documents = source.components.map((component) =>
     parseDocument(component.officialHtml ?? component.html),
   );
@@ -120,7 +132,7 @@ export async function translateSyllabus(
       const parts: string[] = [];
       for (const chunk of splitSyllabusText(original)) {
         options.signal.throwIfAborted();
-        parts.push(await translate(chunk));
+        parts.push(await translate(chunk, context));
       }
       options.signal.throwIfAborted();
       const translated =

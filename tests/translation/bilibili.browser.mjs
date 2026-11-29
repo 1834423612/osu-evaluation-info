@@ -1,0 +1,368 @@
+import assert from "node:assert/strict";
+import { DEFAULT_ACADEMIC_GLOSSARY } from "../../src/lib/translation/glossary.ts";
+const { chromium } = await import(
+  process.env.PLAYWRIGHT_MODULE ?? "playwright"
+);
+const browser = await chromium.launch({
+  headless: true,
+  executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE,
+  args: ["--no-sandbox"],
+});
+const base = process.env.GUIDE_TEST_BASE_URL ?? "http://localhost:3000";
+const course = {
+  id: "translation-fixture",
+  courseId: "001234",
+  subject: "PSYCH",
+  subjectName: "Psychology",
+  catalogNumber: "1100",
+  title: "Introduction to Psychology",
+  description:
+    "The professor offers extra credit during office hours. Extra credit adds bonus points to your course grade.",
+  creditsMin: 3,
+  creditsMax: 3,
+  campus: "Columbus",
+  campusCode: "col",
+  term: "Spring 2027",
+  termCode: "1272",
+  academicCareer: "Undergraduate",
+  attributes: [],
+  sections: [
+    {
+      id: "fixture-section",
+      classNumber: "12345",
+      section: "0010",
+      component: "LEC",
+      instructionMode: "P",
+      enrollmentStatus: "Open",
+      enrollmentTotal: 10,
+      waitlistTotal: 0,
+      session: "Regular",
+      sessionCode: "1",
+      instructors: [],
+      meetings: [],
+    },
+  ],
+  sectionsPartial: false,
+};
+const syllabusEntry = {
+  code: "glossary123",
+  entityId: "8b896204-936a-41f3-8fc8-f0a0e63c7ee9",
+  termId: "97895acd-b121-469b-a6bc-1bd0b9059f69",
+  termName: "Spring 2027",
+  termCode: "1272",
+  subject: "PSYCH",
+  catalogNumber: "1100",
+  classNumber: "12345",
+  sectionIdentifier: "0010",
+  title: "Introduction to Psychology",
+  subtitle: "",
+  visibility: "general_public",
+  hasUploads: false,
+};
+const syllabusDocument = {
+  entry: syllabusEntry,
+  snapshotId: "6edc5037-bd43-4e05-8f95-d08385a3976f",
+  modifiedAt: "2026-11-01T10:00:00Z",
+  components: [
+    {
+      id: "c69b8e20-e448-435d-bc41-64d5e0987c9e",
+      type: "text",
+      order: 0,
+      locale: "en-US",
+      html: "<h2>Grading</h2><p>Extra credit adds bonus points to your course grade.</p>",
+    },
+  ],
+};
+const catalog = {
+  courses: [course],
+  page: 1,
+  nextCursor: null,
+  hasMore: false,
+  totalItems: 1,
+  matchedSections: 1,
+  totalCourses: 1,
+  totalPages: 1,
+  capped: false,
+  filters: [],
+  terms: [{ code: "1272", label: "Spring 2027" }],
+  source: "fixture",
+  fetchedAt: new Date().toISOString(),
+  evaluationStatus: "unavailable",
+};
+try {
+  for (const width of [1440, 390]) {
+    const context = await browser.newContext({
+      viewport: { width, height: 1000 },
+      locale: "zh-CN",
+      hasTouch: width < 600,
+      isMobile: width < 600,
+    });
+    await context.addInitScript(() => {
+      localStorage.setItem("course-atlas:locale:v1", "zh");
+      localStorage.setItem("course-atlas:translation-guide:v1", "done");
+      localStorage.setItem("course-atlas:translation-model:v1", "auto");
+      delete window.Translator;
+    });
+    const page = await context.newPage();
+    page.setDefaultTimeout(12000);
+    const errors = [],
+      modes = [];
+    let glossaryRevision = 0;
+    const translatedTerm = () =>
+      ["额外加分", "课程加分", "教学加分", "奖励加分"][glossaryRevision];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await context.route("**/*", (route) =>
+      new URL(route.request().url()).origin === new URL(base).origin
+        ? route.continue()
+        : route.abort(),
+    );
+    await page.route("**/api/**", (route) => {
+      const path = new URL(route.request().url()).pathname;
+      if (path === "/api/auth/get-session")
+        return route.fulfill({ json: null });
+      if (path === "/api/account/access")
+        return route.fulfill({
+          json: {
+            admin: false,
+            development: false,
+            accountId: null,
+            expiresAt: null,
+          },
+        });
+      if (path === "/api/catalog") return route.fulfill({ json: catalog });
+      if (path === "/api/catalog/course")
+        return route.fulfill({
+          json: {
+            course,
+            sourceMode: "mirror",
+            snapshotAt: "2026-11-01T00:00:00Z",
+          },
+        });
+      if (path === "/api/catalog/facets")
+        return route.fulfill({ json: { filters: [] } });
+      if (path === "/api/rmp/summaries") {
+        const { courses } = route.request().postDataJSON();
+        return route.fulfill({
+          json: {
+            summaries: Object.fromEntries(
+              courses.map(({ id }) => [
+                id,
+                {
+                  status: "available",
+                  identityBasis: "verified",
+                  profileCount: 1,
+                  tags: [{ tag: "extra credit", count: 3 }],
+                  difficulty: 2,
+                  quality: 4,
+                  qualityCount: 3,
+                  difficultyCount: 3,
+                  difficultyPeriod: "recent",
+                  reviewCount: 3,
+                  matchedInstructorCount: 1,
+                  requestedInstructorCount: 1,
+                  recentSince: "2024-01-01",
+                },
+              ]),
+            ),
+          },
+        });
+      }
+      if (path === "/api/translate/glossary")
+        return route.fulfill({
+          json: {
+            ...DEFAULT_ACADEMIC_GLOSSARY,
+            revision: glossaryRevision,
+            version: `academic-v1:${glossaryRevision}`,
+            entries: [{ en: "extra credit", zh: translatedTerm() }],
+          },
+        });
+      if (path === "/api/syllabus") {
+        const resource = new URL(route.request().url()).searchParams.get(
+          "resource",
+        );
+        return route.fulfill({
+          json: {
+            source: "official-relay",
+            fetchedAt: "2026-11-01T00:00:00Z",
+            data:
+              resource === "terms"
+                ? []
+                : resource === "entries"
+                  ? [syllabusEntry]
+                  : syllabusDocument,
+          },
+        });
+      }
+      if (path === "/api/syllabus/revisions")
+        return route.fulfill({ json: { revisions: [], data: [] } });
+      if (path === "/api/translate") {
+        const { items, mode } = route.request().postDataJSON();
+        modes.push(mode);
+        return route.fulfill({
+          json: {
+            version: 1,
+            results: items.map(({ id, target, text }) => ({
+              id,
+              target,
+              status: "translated",
+              provider: "bilibili-35b",
+              translation:
+                text === "extra credit"
+                  ? translatedTerm()
+                  : `教授在答疑时间提供${translatedTerm()}机会。`,
+              cache: "miss",
+              durationMs: 1,
+            })),
+          },
+        });
+      }
+      return route.fulfill({ json: {} });
+    });
+    await page.goto(base, { waitUntil: "networkidle" });
+    const control = page.locator("[data-translation-settings]").first();
+    await control.scrollIntoViewIfNeeded();
+    if (width < 600) await control.tap();
+    else await control.click();
+    const modelTrigger = page.getByRole("menuitem", { name: /^翻译模型/ });
+    if (width < 600) await modelTrigger.tap();
+    else await modelTrigger.click();
+    const nine = page.locator('[data-translation-model="bilibili-9b"]');
+    await nine.waitFor();
+    assert.equal(
+      await page.locator('[data-translation-model="bilibili-35b"]').count(),
+      1,
+    );
+    const menu = page.locator("[data-translation-model-menu]");
+    const bounds = await menu.boundingBox();
+    assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= width + 1);
+    const overflow = await menu.evaluate(
+      (element) => element.scrollWidth > element.clientWidth + 1,
+    );
+    assert.equal(overflow, false);
+    await menu.evaluate(async (element) => {
+      await Promise.all(
+        element
+          .getAnimations()
+          .map((animation) => animation.finished.catch(() => undefined)),
+      );
+    });
+    await page.screenshot({ path: `/tmp/bilibili-model-menu-${width}.png` });
+    if (width < 600) await nine.tap();
+    else await nine.click();
+    assert.equal(
+      await page.evaluate(() =>
+        localStorage.getItem("course-atlas:translation-model:v1"),
+      ),
+      "bilibili-9b",
+    );
+    await page.locator("[data-translation-action]").first().click();
+    const provider = page
+      .locator('[data-translation-provider="bilibili-35b"]')
+      .first();
+    await provider.waitFor();
+    assert.match(await provider.textContent(), /Bilibili.*35B/);
+    assert.deepEqual(modes, ["bilibili-9b"]);
+    const cloud = page.locator("[data-rmp-cloud]").first();
+    const cloudButton = cloud.locator("[data-rmp-cloud-translate]");
+    await cloudButton.click();
+    await cloud
+      .locator("[data-cloud-word]")
+      .filter({ hasText: "额外加分" })
+      .waitFor();
+    // The same mounted control must retranslate after an operator updates terminology.
+    glossaryRevision = 1;
+    await cloudButton.click();
+    await cloudButton.click();
+    await cloud
+      .locator("[data-cloud-word]")
+      .filter({ hasText: "课程加分" })
+      .waitFor();
+    await page.locator("[data-translation-action]").first().click();
+    await page.locator("[data-translation-action]").first().click();
+    await page
+      .getByText("教授在答疑时间提供课程加分机会。", { exact: true })
+      .waitFor();
+    assert.deepEqual(modes, [
+      "bilibili-9b",
+      "bilibili-9b",
+      "bilibili-9b",
+      "bilibili-9b",
+    ]);
+    await page.locator("[data-translation-action]").first().click();
+    await page.locator("[data-translation-action]").first().click();
+    await page.locator("[data-translation-visible]").first().waitFor();
+    assert.equal(
+      modes.length,
+      4,
+      "unchanged glossary reuses the displayed result",
+    );
+    if (width === 1440) {
+      await page
+        .getByRole("button", { name: "教学大纲", exact: true })
+        .first()
+        .click();
+      const highlights = page.getByRole("region", { name: "大纲速览" });
+      const sectionButton = highlights.getByRole("button", {
+        name: "翻译此分区",
+        exact: true,
+      });
+      await sectionButton.click();
+      await highlights
+        .getByText("教授在答疑时间提供课程加分机会。", { exact: true })
+        .first()
+        .waitFor();
+      glossaryRevision = 2;
+      await highlights
+        .getByRole("button", { name: "查看原文", exact: true })
+        .click();
+      await highlights
+        .getByRole("button", { name: "查看译文", exact: true })
+        .click();
+      await highlights
+        .getByText("教授在答疑时间提供教学加分机会。", { exact: true })
+        .first()
+        .waitFor();
+      await page
+        .getByRole("button", { name: "展开大纲翻译", exact: true })
+        .click();
+      const fullButton = page.getByRole("button", {
+        name: "翻译全文",
+        exact: true,
+      });
+      await page
+        .getByRole("combobox", { name: /^翻译服务/ })
+        .selectOption("bilibili-9b");
+      const fullDocumentStart = modes.length;
+      await fullButton.click();
+      const frame = page.frameLocator("[data-syllabus-viewer] iframe");
+      await frame
+        .getByText("教授在答疑时间提供教学加分机会。", { exact: true })
+        .first()
+        .waitFor();
+      glossaryRevision = 3;
+      await fullButton.click();
+      await frame
+        .getByText("教授在答疑时间提供奖励加分机会。", { exact: true })
+        .first()
+        .waitFor();
+      assert.ok(
+        modes.length > fullDocumentStart,
+        "document translation reaches the chosen provider",
+      );
+      assert.ok(
+        modes.slice(fullDocumentStart).every((mode) => mode === "bilibili-9b"),
+        JSON.stringify(modes.slice(fullDocumentStart)),
+      );
+      console.log(
+        "PASS syllabus sections and document regenerate after live glossary changes without a reload or model change",
+      );
+    }
+    assert.deepEqual(errors, []);
+    console.log(
+      `PASS ${width}px: both models fit; 9B preference persists; actual 35B failover source is visible`,
+    );
+    await context.close();
+  }
+} finally {
+  await browser.close();
+}

@@ -42,7 +42,14 @@ export const STORAGE_RULES: Record<string, Rule> = {
   "translation-model": {
     version: 1,
     kind: "setting",
-    allowed: ["auto", "chrome", "ollama", "google"],
+    allowed: [
+      "auto",
+      "chrome",
+      "bilibili-35b",
+      "bilibili-9b",
+      "ollama",
+      "google",
+    ],
   },
   "translation-guide": {
     version: 1,

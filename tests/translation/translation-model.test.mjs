@@ -46,7 +46,7 @@ test("manual NAS failures never fall back and cannot merge with automatic reques
   assert.equal(nas.status, "rejected");
   assert.equal(nas.reason.retryAfterMs, 1500);
   assert.equal(fallback.value.provider, "dict-chrome-ex");
-  assert.equal(batches.length, 1);
+  assert.equal(batches.length, 2);
   assert.equal(batches[0].length, 1);
 });
 

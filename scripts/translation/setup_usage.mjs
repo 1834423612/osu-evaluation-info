@@ -33,9 +33,15 @@ if (!connectionString) {
         "utf8",
       ),
     );
+    await client.query(
+      await readFile(
+        new URL("../../db/schemas/translation-glossary.sql", import.meta.url),
+        "utf8",
+      ),
+    );
     await client.query("COMMIT");
     console.log(
-      "Installed translation provider state, attempts, transitions, browser observations and management views; existing usage history retained.",
+      "Installed translation providers, academic glossary, attempts, transitions, browser observations and management views; existing usage history retained.",
     );
   } catch (error) {
     await client.query("ROLLBACK").catch(() => undefined);

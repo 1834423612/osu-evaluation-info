@@ -1,11 +1,16 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createTranslationGateway } from "../../src/lib/translation/gateway.ts";
-import { createTranslationProviders } from "../../src/lib/translation/providers.ts";
+import { createTranslationProviders as createAllTranslationProviders } from "../../src/lib/translation/providers.ts";
 import {
   parseTranslationBatch,
   parseTranslationResponse,
 } from "../../src/lib/translation/service.ts";
+const createTranslationProviders = (environment, fetcher) =>
+  createAllTranslationProviders(
+    { ...environment, BILIBILI_TRANSLATION_ENABLED: "false" },
+    fetcher,
+  );
 
 const item = (text = "Hello", target = "zh-CN", id = "one") => ({
   id,
@@ -58,11 +63,10 @@ test("NAS requests use configured model, target prompt, Access headers and non-s
   assert.equal(calls[0].init.redirect, "manual");
   assert.equal(calls[0].body.model, "hy-mt-fixed:latest");
   assert.equal(calls[0].body.stream, false);
-  assert.match(
-    calls[0].body.prompt,
-    /^将以下文本翻译为简体中文.*不要额外解释：\n\nHello$/,
-  );
-  assert.match(calls[1].body.prompt, /^将以下文本翻译为英文.*\n\n你好$/);
+  assert.match(calls[0].body.prompt, /^将以下文本翻译为简体中文.*不要额外解释/);
+  assert.match(calls[0].body.prompt, /SOURCE_JSON="Hello"/);
+  assert.match(calls[1].body.prompt, /^将以下文本翻译为英文/);
+  assert.match(calls[1].body.prompt, /SOURCE_JSON="你好"/);
 });
 
 test("server defaults to HY-MT and never requests Google after NAS failure", async () => {
