@@ -63,35 +63,30 @@ async function context(width, local = false) {
 }
 async function expectPost(page, pathEndsWith, expectedStatus, action) {
   const label = "POST " + pathEndsWith + (action ? " (" + action + ")" : "");
-  // A new local route may compile and hydrate before its first client request.
-  const request = await page
-    .waitForRequest(
-      (candidate) =>
-        new URL(candidate.url()).pathname.endsWith(pathEndsWith) &&
-        candidate.method() === "POST" &&
-        (!action || candidate.postDataJSON()?.action === action),
-      { timeout: 90000 },
-    )
-    .catch((error) => {
-      throw new Error(label + " was not sent", { cause: error });
-    });
-  let timer;
+  const matches = (request) =>
+    new URL(request.url()).pathname.endsWith(pathEndsWith) &&
+    request.method() === "POST" &&
+    (!action || request.postDataJSON()?.action === action);
+  let sent = false;
+  const onRequest = (request) => {
+    if (matches(request)) sent = true;
+  };
+  page.on("request", onRequest);
   try {
-    const response = await Promise.race([
-      request.response(),
-      new Promise((_, reject) => {
-        timer = setTimeout(
-          () =>
-            reject(new Error(label + " received no response in 30 seconds")),
-          30000,
+    // Cold route hydration happens before this POST. A navigation can also
+    // cancel a keepalive POST while a subsequent request completes the event.
+    const response = await page
+      .waitForResponse((r) => matches(r.request()), { timeout: 90000 })
+      .catch((error) => {
+        throw new Error(
+          label + (sent ? " never returned a response" : " was not sent"),
+          { cause: error },
         );
-      }),
-    ]);
-    assert(response, label + " failed before receiving a response");
+      });
     assert.equal(response.status(), expectedStatus, label);
     return response;
   } finally {
-    clearTimeout(timer);
+    page.off("request", onRequest);
   }
 }
 function eventWait(page, action) {
