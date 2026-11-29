@@ -344,7 +344,16 @@ export function TranslateText({
         pendingKeysRef.current.delete(requestKey);
       }
     },
-    [contentId, locale, model, pair.sourceLanguage, pair.targetLanguage, text],
+    [
+      contentId,
+      locale,
+      model,
+      pair.sourceLanguage,
+      pair.targetLanguage,
+      setTranslationState,
+      setVisible,
+      text,
+    ],
   );
   async function showCachedTranslation() {
     const requestKey = key;
