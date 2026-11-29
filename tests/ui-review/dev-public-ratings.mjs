@@ -14,7 +14,13 @@ const server = http.createServer(async (req, res) => {
     res.end();
   }
 });
-const app = next({ dev: true, hostname, port, httpServer: server });
+const app = next({
+  dev: true,
+  webpack: true,
+  hostname,
+  port,
+  httpServer: server,
+});
 await app.prepare();
 const handle = app.getRequestHandler();
 server.listen(port, hostname, () =>
