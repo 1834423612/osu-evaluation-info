@@ -129,7 +129,7 @@ course.sections.push(
   {
     ...firstSection,
     id: "async",
-    section: "0030",
+    section: "0001",
     classNumber: "33333",
     instructionMode: "Online asynchronous",
     meetings: [],
@@ -150,6 +150,10 @@ firstSection.meetings.push(
     endTime: "12:05",
     location: "Laboratory",
   },
+);
+firstSection.instructors.push(
+  { name: "Rowan Herrera" },
+  { name: "Morgan Patel" },
 );
 const facets = [
   {
@@ -376,12 +380,6 @@ try {
           .first()
           .isVisible(),
       );
-      assert(
-        await card
-          .getByText("14:00–15:20", { exact: false })
-          .first()
-          .isVisible(),
-      );
       await card.locator("[data-rmp-preview]").scrollIntoViewIfNeeded();
       await card.getByText("Tough grader", { exact: true }).waitFor();
       assert.match(
@@ -409,13 +407,20 @@ try {
           .getByText("AM", { exact: true })
           .isVisible(),
       );
-      assert(
-        await card
-          .locator('[data-summary-section="alternative"]')
-          .getByRole("img", { name: t("Tue, Thu", "周二, 周四"), exact: true })
-          .isVisible(),
-      );
-      const dates = section.locator("summary");
+      const roster = section
+        .locator("summary")
+        .filter({ hasText: t("+1 more instructor", "另有 1 位教师") });
+      const thirdInstructor = section.getByText("Morgan Patel", {
+        exact: true,
+      });
+      assert.equal(await thirdInstructor.isVisible(), false);
+      await roster.focus();
+      await page.keyboard.press("Enter");
+      assert(await thirdInstructor.isVisible());
+      await page.keyboard.press("Enter");
+      const dates = section
+        .locator("summary")
+        .filter({ hasText: t("+1 date range", "+1 个日期范围") });
       assert.match(await dates.innerText(), /\+1/);
       await dates.focus();
       await page.keyboard.press("Enter");
@@ -426,8 +431,19 @@ try {
       );
       await page.keyboard.press("Enter");
       const more = card.locator(".preview-schedule > details > summary");
+      assert.match(await more.innerText(), /\+2/);
+      assert.equal(
+        await card.locator('[data-summary-section="alternative"]').isVisible(),
+        false,
+      );
       await more.focus();
       await page.keyboard.press("Enter");
+      assert(
+        await card
+          .locator('[data-summary-section="alternative"]')
+          .getByRole("img", { name: t("Tue, Thu", "周二, 周四"), exact: true })
+          .isVisible(),
+      );
       assert(
         await card
           .getByText(t("Asynchronous online", "线上异步"), { exact: true })
