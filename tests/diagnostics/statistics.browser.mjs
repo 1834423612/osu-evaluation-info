@@ -29,7 +29,8 @@ try {
       (locale) => localStorage.setItem("course-atlas:locale:v1", locale),
       locale,
     );
-    let calls = 0;
+    let calls = 0,
+      roleAllowed = authorized;
     await c.route("**/*", (r) => {
       const u = new URL(r.request().url());
       if (u.origin !== base.origin || u.pathname.startsWith("/_vercel"))
@@ -42,9 +43,37 @@ try {
             expiresAt: Date.now() + 3600000,
           },
         });
+      if (u.pathname === "/api/auth/get-session")
+        return r.fulfill({
+          json: {
+            user: {
+              id: "statistics-admin",
+              name: "Statistics admin",
+              email: "statistics@example.test",
+              emailVerified: true,
+            },
+            session: {
+              id: "statistics-session",
+              userId: "statistics-admin",
+              token: "fixture-only",
+              createdAt: new Date(Date.now() - 2 * 86400000).toISOString(),
+              updatedAt: new Date().toISOString(),
+              expiresAt: new Date(Date.now() + 86400000).toISOString(),
+            },
+          },
+        });
+      if (u.pathname === "/api/account/access")
+        return r.fulfill({
+          json: {
+            admin: roleAllowed,
+            development: false,
+            accountId: "statistics-admin",
+            expiresAt: Date.now() + 86400000,
+          },
+        });
       if (u.pathname.startsWith("/api/admin/")) {
         calls++;
-        if (!authorized)
+        if (!roleAllowed)
           return r.fulfill({ status: 403, json: { error: "forbidden" } });
         if (u.pathname === "/api/admin/analytics")
           return r.fulfill({
@@ -82,7 +111,16 @@ try {
           return r.fulfill({
             json: {
               verification: "browser_reported",
-              payload: { results: [{ id: "tz", value: "UTC" }] },
+              payload: {
+                results: [
+                  {
+                    id: "tz",
+                    status: "available",
+                    source: "browser",
+                    value: "UTC",
+                  },
+                ],
+              },
               observed_context: [],
             },
           });
@@ -116,14 +154,14 @@ try {
     await p.goto(new URL("/admin/statistics", base).href);
     if (!authorized) {
       await p
-        .getByRole("button", { name: "Unlock developer tools", exact: true })
+        .getByRole("button", { name: "Check access", exact: true })
         .waitFor();
       assert.equal(calls, 0);
       await c.close();
       continue;
     }
     await p.getByText("calclus 1151", { exact: true }).waitFor();
-    await p.getByText("en-US · America/New_York", { exact: true }).click();
+    await p.locator("summary").filter({ hasText: "America/New_York" }).click();
     await p.getByText("192.0.2.10", { exact: true }).waitFor();
     assert.equal(
       await p.evaluate(() => document.documentElement.scrollWidth > innerWidth),
@@ -135,6 +173,11 @@ try {
     });
     await p.getByRole("button", { name: /12 (readings|项数据)/ }).click();
     await p.getByRole("dialog").waitFor();
+    await p.getByRole("dialog").getByText("UTC", { exact: true }).waitFor();
+    await p
+      .getByRole("dialog")
+      .getByRole("button", { name: "JSON", exact: true })
+      .click();
     await p
       .getByRole("dialog")
       .getByText(/browser_reported/)
@@ -144,6 +187,22 @@ try {
       false,
     );
     await p.screenshot({ path: out + "/report-" + width + ".png" });
+    roleAllowed = false;
+    await p.evaluate(() =>
+      window.dispatchEvent(new Event("waho:admin-access")),
+    );
+    await p.getByRole("dialog").waitFor({ state: "hidden" });
+    await p
+      .getByRole("button", {
+        name: locale === "zh" ? "检查权限" : "Check access",
+        exact: true,
+      })
+      .waitFor();
+    assert.equal(
+      await p.getByText("calclus 1151", { exact: true }).count(),
+      0,
+      "revoked roles hide cached analytics",
+    );
     await c.close();
   }
   assert.deepEqual(errors, []);

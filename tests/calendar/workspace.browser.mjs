@@ -356,7 +356,7 @@ async function verifyShareLifecycle() {
     await page.waitForFunction(
       () =>
         !document.querySelector(
-          '[data-calendar-id="sharing-owned"] [role="img"]',
+          '[data-calendar-id="sharing-owned"] [role="img"][aria-label="Shared calendar"]',
         ),
     );
     assert.equal(
@@ -406,6 +406,10 @@ const calendarViewports = [
   [1440, 900, "en"],
   [768, 1024, "en"],
   [390, 844, "zh"],
+  [389, 740, "zh"],
+  [384, 740, "en"],
+  [380, 740, "zh"],
+  [376, 740, "en"],
   [375, 693, "zh"],
   [320, 740, "en"],
 ];
@@ -553,15 +557,19 @@ try {
           "narrow sources scroll horizontally",
         );
       }
+      // A tall Chromium full-page capture resets mobile pointer media to fine.
+      // Keep phone artifacts within the viewport so touch checks use the device.
       await page.screenshot({
         path: resolve(out, `calendar-${width}.png`),
-        fullPage: true,
+        fullPage: width > 600,
         animations: "disabled",
       });
       await dense.click();
       assert.equal(
         await dense.evaluate((node) => {
-          const caption = node.querySelector("small").getBoundingClientRect();
+          const caption = node
+            .querySelector("[data-calendar-overlap-action]")
+            .getBoundingClientRect();
           const button = node.getBoundingClientRect();
           return (
             caption.bottom <= button.bottom + 1 &&
@@ -620,9 +628,10 @@ try {
             detailLayout.height < height * 0.6,
             "mobile event details stay compact",
           );
-          assert.ok(
-            detailLayout.titleSize <= 18,
-            "mobile details use a restrained title scale",
+          assert.equal(
+            detailLayout.titleSize,
+            20,
+            "mobile event dialogs use the shared section-title scale",
           );
           assert.equal(
             (detailLayout.text.match(/Jan 12|1月12日/g) ?? []).length,
@@ -650,7 +659,7 @@ try {
       );
       await page.screenshot({
         path: resolve(out, `overlaps-${width}.png`),
-        fullPage: true,
+        fullPage: width > 600,
         animations: "disabled",
       });
       await content
@@ -694,7 +703,7 @@ try {
         .click();
       await page.screenshot({
         path: resolve(out, `reminders-${width}.png`),
-        fullPage: true,
+        fullPage: width > 600,
         animations: "disabled",
       });
       await settings
@@ -920,6 +929,72 @@ try {
       await sidebar.getByRole("button", { name: /^Saved timetable 1/ }).click();
       const fitWeek = content.locator('[data-fit="true"]');
       await fitWeek.waitFor();
+      const eventGeometry = await fitWeek.evaluate((element) =>
+        [...element.querySelectorAll("[data-lanes]")].map((node) => {
+          const box = node.getBoundingClientRect();
+          const column = node.parentElement;
+          return {
+            label: node.getAttribute("aria-label") ?? node.textContent,
+            position: getComputedStyle(node).position,
+            offset: box.top - column.getBoundingClientRect().top,
+            requestedOffset:
+              (parseFloat(node.style.top) / 100) * column.clientHeight,
+            height: box.height,
+            requestedHeight:
+              (parseFloat(node.style.height) / 100) * column.clientHeight,
+          };
+        }),
+      );
+      assert.ok(
+        eventGeometry.length >= 3 &&
+          eventGeometry.every(
+            (event) =>
+              event.position === "absolute" &&
+              Math.abs(event.offset - event.requestedOffset) <= 1 &&
+              Math.abs(event.height - event.requestedHeight) <= 1,
+          ),
+        `saved events retain actual time positions and duration at ${width}px: ${JSON.stringify(eventGeometry)}`,
+      );
+      const axisGeometry = await fitWeek.evaluate((element) => {
+        const box = element.getBoundingClientRect();
+        const axis = element.querySelector(
+          ".ui-components-calendar-calendar-week-grid > div:first-child",
+        );
+        return {
+          left: box.left,
+          right: box.right,
+          top: box.top,
+          bottom: box.bottom,
+          ticks: [...axis.querySelectorAll("span")]
+            .filter((node) => getComputedStyle(node).display !== "none")
+            .map((node) => {
+              const range = document.createRange();
+              range.selectNodeContents(node);
+              const glyph = range.getBoundingClientRect();
+              return {
+                text: node.textContent,
+                fontSize: getComputedStyle(node).fontSize,
+                left: glyph.left,
+                right: glyph.right,
+                top: glyph.top,
+                bottom: glyph.bottom,
+              };
+            }),
+        };
+      });
+      assert.ok(
+        axisGeometry.ticks.length >= 2 &&
+          axisGeometry.ticks.every(
+            (tick, index) =>
+              tick.fontSize === "13px" &&
+              tick.left >= axisGeometry.left &&
+              tick.right <= axisGeometry.right &&
+              tick.top >= axisGeometry.top &&
+              tick.bottom <= axisGeometry.bottom &&
+              (index === 0 || axisGeometry.ticks[index - 1].bottom <= tick.top),
+          ),
+        `13px saved-week axis glyphs must fit without overlap at ${width}px: ${JSON.stringify(axisGeometry)}`,
+      );
       if (width <= 600) {
         const labels = fitWeek.locator("[data-compact-code]");
         assert.ok((await labels.count()) >= 3);
@@ -1017,7 +1092,7 @@ try {
         }
         await page.screenshot({
           path: resolve(out, `narrow-overlap-${width}.png`),
-          fullPage: true,
+          fullPage: width > 600,
           animations: "disabled",
         });
         await sidebar
@@ -1043,9 +1118,10 @@ try {
       }
       assert.equal(await frame.getByText("07:00", { exact: true }).count(), 1);
       assert.equal(await frame.getByText("20:00", { exact: true }).count(), 1);
+      // Phone controls may scroll into view; compare the scale in the document.
       const firstScale = await frame
         .getByText("07:00", { exact: true })
-        .boundingBox();
+        .evaluate((node) => node.getBoundingClientRect().y + window.scrollY);
       await content
         .getByRole("button", { name: t("Next week", "下一周"), exact: true })
         .click();
@@ -1058,9 +1134,9 @@ try {
       );
       const secondScale = await frame
         .getByText("07:00", { exact: true })
-        .boundingBox();
+        .evaluate((node) => node.getBoundingClientRect().y + window.scrollY);
       assert.ok(
-        Math.abs(firstScale.y - secondScale.y) <= 1,
+        Math.abs(firstScale - secondScale) <= 1,
         "alternative switching keeps the same hour positions",
       );
       await page.keyboard.press("ArrowLeft");
@@ -1323,7 +1399,7 @@ try {
       assert.equal(await sidebar.locator('[data-official="true"]').count(), 3);
       await page.screenshot({
         path: resolve(out, `saved-timetable-${width}.png`),
-        fullPage: true,
+        fullPage: width > 600,
         animations: "disabled",
       });
       await sidebar
@@ -1361,7 +1437,7 @@ try {
       await page
         .screenshot({
           path: resolve(out, `failure-${width}.png`),
-          fullPage: true,
+          fullPage: width > 600,
           animations: "disabled",
         })
         .catch(() => {});

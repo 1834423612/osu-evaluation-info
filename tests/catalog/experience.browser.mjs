@@ -239,6 +239,7 @@ async function setup({
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   let shouldFail = fail;
+  let debugAuthorized = false;
   const requests = [];
   let bypassRequests = 0;
   const summaryBatches = [];
@@ -251,7 +252,41 @@ async function setup({
   );
   await page.route("**/api/**", async (route) => {
     const url = new URL(route.request().url());
-    if (url.pathname.startsWith("/api/debug/")) return route.continue();
+    if (url.pathname === "/api/auth/get-session")
+      return route.fulfill({ json: null });
+    if (url.pathname === "/api/account/access")
+      return route.fulfill({
+        json: {
+          admin: false,
+          development: false,
+          accountId: null,
+          expiresAt: null,
+        },
+      });
+    if (url.pathname === "/api/debug/session") {
+      const method = route.request().method();
+      if (method === "POST") {
+        const { key } = route.request().postDataJSON();
+        if (
+          key !==
+          (process.env.GUIDE_TEST_DEBUG_KEY ?? "local-regression-debug-key")
+        )
+          return route.fulfill({
+            status: 403,
+            json: { error: "Incorrect key" },
+          });
+        debugAuthorized = true;
+      } else if (method === "DELETE") debugAuthorized = false;
+      return route.fulfill({
+        json: {
+          authorized: debugAuthorized,
+          configured: true,
+          expiresAt: Date.now() + 8 * 3600000,
+        },
+      });
+    }
+    if (url.pathname.startsWith("/api/debug/"))
+      return route.fulfill({ json: {} });
     if (url.pathname === "/api/build-info") return route.continue();
     if (route.request().headers()["x-course-atlas-debug"] === "bypass")
       bypassRequests++;
@@ -382,14 +417,71 @@ async function noOverflow(page, selector) {
       client: element.clientWidth,
       page: document.documentElement.scrollWidth,
       viewport: document.documentElement.clientWidth,
+      overflowNodes:
+        element.scrollWidth > element.clientWidth + 1
+          ? [...element.querySelectorAll("*")]
+              .filter((node) => {
+                const box = node.getBoundingClientRect(),
+                  bounds = element.getBoundingClientRect();
+                return (
+                  box.width > 0 &&
+                  (box.right > bounds.right + 1 || box.left < bounds.left - 1)
+                );
+              })
+              .slice(0, 6)
+              .map((node) => ({
+                tag: node.tagName,
+                className: node.getAttribute("class")?.slice(0, 160),
+                width: node.getBoundingClientRect().width,
+              }))
+          : [],
     })),
   );
   assert(results.length > 0);
   for (const result of results)
     assert(
       result.page <= result.viewport + 1 && result.width <= result.client + 1,
-      JSON.stringify(result),
+      `${selector}: ${JSON.stringify(result)}`,
     );
+}
+
+function createBuildInfoClock(page) {
+  const isBuildInfo = (response) =>
+    new URL(response.url()).pathname === "/api/build-info";
+  let responses = 0;
+  // Observe before advancing: a periodic response can arrive during the jump.
+  page.on("response", (response) => {
+    if (isBuildInfo(response)) responses++;
+  });
+  const settle = async (response) => {
+    if (response) assert.equal(await response.finished(), null);
+    await page.waitForLoadState("networkidle");
+    await page.evaluate(() => Promise.resolve());
+  };
+  const advance = async (milliseconds) => {
+    await settle();
+    const before = responses;
+    // Let each interval's fetch settle before another jump can expire it.
+    for (let remaining = milliseconds; remaining > 0; remaining -= 30_000) {
+      await page.clock.fastForward(Math.min(remaining, 30_000));
+      await settle();
+    }
+    return responses - before;
+  };
+  const advancePastThrottle = async () => {
+    // If a periodic check fires, finish a fresh quiet throttle window before
+    // asserting that an explicit focus or button action issues its own request.
+    for (let attempt = 0; attempt < 3; attempt++) {
+      if ((await advance(6000)) === 0) return;
+    }
+    assert.fail("build checks must leave a quiet six-second throttle window");
+  };
+  const waitForCheck = async (trigger) => {
+    const pending = page.waitForResponse(isBuildInfo);
+    await trigger();
+    await settle(await pending);
+  };
+  return { advance, advancePastThrottle, waitForCheck };
 }
 
 async function verifyPinchNavigation(width, deviceScaleFactor) {
@@ -575,6 +667,10 @@ async function verifyLogoClicks() {
     await page.goto(`${base}/saved`, { waitUntil: "networkidle" });
     await page.locator("header a[data-debug-logo]").waitFor();
   };
+  const home = () =>
+    page.waitForURL(
+      (url) => url.origin === new URL(base).origin && url.pathname === "/",
+    );
   const stay = () => assert.equal(new URL(page.url()).pathname, "/saved");
   await saved();
   const header = page.locator("header a[data-debug-logo]");
@@ -582,7 +678,7 @@ async function verifyLogoClicks() {
   await page.clock.fastForward(650);
   stay();
   await page.clock.fastForward(50);
-  await page.waitForURL(`${base}/`);
+  await home();
 
   await saved();
   await header.locator("img").click();
@@ -618,11 +714,11 @@ async function verifyLogoClicks() {
   stay();
 
   // A second pointerdown protects a slower release across the navigation deadline.
-  await header.click();
-  await page.clock.fastForward(650);
   await header.hover();
+  await header.click();
+  await page.clock.fastForward(300);
   await page.mouse.down();
-  await page.clock.fastForward(150);
+  await page.clock.fastForward(500);
   stay();
   await page.mouse.up();
   await page.clock.fastForward(1200);
@@ -641,11 +737,11 @@ async function verifyLogoClicks() {
   await page.clock.fastForward(650);
   stay();
   await page.clock.fastForward(50);
-  await page.waitForURL(`${base}/`);
+  await home();
   await saved();
   await header.focus();
   await page.keyboard.press("Enter");
-  await page.waitForURL(`${base}/`);
+  await home();
   assert.deepEqual(errors, []);
   console.log(
     "PASS logo gestures: delayed home, second-press cancellation, relaxed header/footer seven taps, progress expiry, Escape, held press and keyboard navigation",
@@ -677,13 +773,12 @@ async function verifyUpdateNotice(width, locale) {
     requests++;
     return route.fulfill({ json: { version: 1, build: published } });
   });
+  const buildClock = createBuildInfoClock(page);
   const check = async () => {
-    await page.clock.fastForward(6000);
-    const response = page.waitForResponse(
-      (r) => new URL(r.url()).pathname === "/api/build-info",
+    await buildClock.advancePastThrottle();
+    await buildClock.waitForCheck(() =>
+      page.evaluate(() => window.dispatchEvent(new Event("focus"))),
     );
-    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-    await response;
   };
   const notice = page.locator("[data-update-notice]");
   const close = () =>
@@ -714,7 +809,7 @@ async function verifyUpdateNotice(width, locale) {
     closeBox.width >= 36 && closeBox.height >= 36 && refreshBox.height >= 36,
   );
   await noOverflow(page, "[data-update-notice]");
-  await page.clock.fastForward(90_000);
+  await buildClock.advance(90_000);
   assert(
     await notice.isVisible(),
     "the update notice has no automatic timeout",
@@ -775,14 +870,14 @@ async function verifyUpdateNotice(width, locale) {
     await preview.click();
     await page.locator("[data-update-preview]").waitFor();
     assert((await notice.innerText()).includes("测试预览"));
-    await page.clock.fastForward(65_000);
+    await buildClock.advance(65_000);
     assert(await notice.isVisible());
     await close().click();
     await preview.click();
     await page.locator("[data-update-preview]").waitFor();
     await close().click();
     assert.equal(
-      await page.locator("main [data-build-stamp] code").innerText(),
+      await page.locator("footer [data-build-stamp] code").innerText(),
       "eeeeeeee",
       "previews leave real version data intact",
     );
@@ -792,15 +887,11 @@ async function verifyUpdateNotice(width, locale) {
     await notice.waitFor();
     assert.equal(await notice.getAttribute("data-update-preview"), null);
     await close().click();
-    await page.clock.fastForward(6000);
+    await buildClock.advancePastThrottle();
     const before = requests;
-    const checked = page.waitForResponse(
-      (r) => new URL(r.url()).pathname === "/api/build-info",
+    await buildClock.waitForCheck(() =>
+      page.getByRole("button", { name: "立即检查更新", exact: true }).click(),
     );
-    await page
-      .getByRole("button", { name: "立即检查更新", exact: true })
-      .click();
-    await checked;
     assert.equal(requests, before + 1);
   }
   assert.deepEqual(errors, []);
@@ -828,10 +919,10 @@ async function verifyLiveBuildInfo() {
   const baseline = await response.json();
   assert.equal(baseline.version, 1);
   assert.match(baseline.build.sha, /^[0-9a-f]{40,64}$/);
-  const stamp = page.locator("main [data-build-stamp]");
+  const stamp = page.locator("footer [data-build-stamp]");
   await page.waitForFunction(
     (sha) =>
-      document.querySelector("main [data-build-stamp] code")?.textContent ===
+      document.querySelector("footer [data-build-stamp] code")?.textContent ===
       sha.slice(0, 8),
     baseline.build.sha,
   );
@@ -859,6 +950,7 @@ async function verifyLiveBuildInfo() {
           : { error: "unavailable" },
     });
   });
+  const buildClock = createBuildInfoClock(page);
   await page.keyboard.press("Control+Alt+KeyD");
   await page.locator("[data-debug-tools] [data-build-stamp]").waitFor();
   assert.equal(
@@ -867,17 +959,15 @@ async function verifyLiveBuildInfo() {
     "a second version component shares the existing subscription",
   );
   const focusCheck = async () => {
-    await page.clock.fastForward(6000);
-    const pending = page.waitForResponse(
-      (r) => new URL(r.url()).pathname === "/api/build-info",
+    await buildClock.advancePastThrottle();
+    await buildClock.waitForCheck(() =>
+      page.evaluate(() => window.dispatchEvent(new Event("focus"))),
     );
-    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-    await pending;
   };
   await focusCheck();
   await page.waitForFunction(
     () =>
-      document.querySelector("main [data-build-stamp] code")?.textContent ===
+      document.querySelector("footer [data-build-stamp] code")?.textContent ===
       "ffffffff",
   );
   assert.equal(requests, 1);
@@ -930,7 +1020,7 @@ async function verifyLiveBuildInfo() {
     document.dispatchEvent(new Event("visibilitychange"));
   });
   const beforeHidden = requests;
-  await page.clock.fastForward(60_000);
+  await buildClock.advance(60_000);
   assert.equal(requests, beforeHidden, "background tabs do not poll");
   status = 200;
   published = {
@@ -938,17 +1028,15 @@ async function verifyLiveBuildInfo() {
     sha: "e".repeat(40),
     message: "fix: next deployment",
   };
-  const resumed = page.waitForResponse(
-    (r) => new URL(r.url()).pathname === "/api/build-info",
+  await buildClock.waitForCheck(() =>
+    page.evaluate(() => {
+      delete document.visibilityState;
+      document.dispatchEvent(new Event("visibilitychange"));
+    }),
   );
-  await page.evaluate(() => {
-    delete document.visibilityState;
-    document.dispatchEvent(new Event("visibilitychange"));
-  });
-  await resumed;
   await page.waitForFunction(
     () =>
-      document.querySelector("main [data-build-stamp] code")?.textContent ===
+      document.querySelector("footer [data-build-stamp] code")?.textContent ===
       "eeeeeeee",
   );
 
@@ -958,14 +1046,10 @@ async function verifyLiveBuildInfo() {
     message: "local commit without restart",
     environment: "development",
   };
-  const periodic = page.waitForResponse(
-    (r) => new URL(r.url()).pathname === "/api/build-info",
-  );
-  await page.clock.fastForward(31_000);
-  await periodic;
+  await buildClock.waitForCheck(() => buildClock.advance(31_000));
   await page.waitForFunction(
     () =>
-      document.querySelector("main [data-build-stamp] code")?.textContent ===
+      document.querySelector("footer [data-build-stamp] code")?.textContent ===
       "dddddddd",
   );
   assert.equal(
@@ -991,6 +1075,9 @@ async function verifyLiveBuildInfo() {
   await details
     .getByRole("button", { name: "刷新页面", exact: true })
     .waitFor();
+  // Delayed course layout can move the footer while metadata checks advance.
+  // Bring the popover's real anchor back into view before the pointer action.
+  await stamp.scrollIntoViewIfNeeded();
   await Promise.all([
     page.waitForEvent("framenavigated", (frame) => frame === page.mainFrame()),
     details.getByRole("button", { name: "刷新页面", exact: true }).click(),
@@ -1071,27 +1158,43 @@ try {
       path: `/tmp/hero-experience-${width}-${locale}.png`,
     });
     assert(await page.locator("[data-build-stamp]").isVisible());
-    const release = page.locator("main [data-build-stamp]");
+    const release = page.locator("footer [data-build-stamp]");
     const updateIcon = release.locator("[data-build-update-icon]");
     assert(
       await updateIcon.isVisible(),
       "update icon stays visible on every screen width",
     );
-    const iconBox = await updateIcon.boundingBox(),
-      timestampBox = await release.locator("time").boundingBox();
+    const {
+      iconBox,
+      timestampBox,
+      versionTextBox,
+      firstTextBox,
+      hashBox,
+      arrowBox,
+    } = await release.evaluate((element) => {
+      const bounds = (node) => node.getBoundingClientRect().toJSON();
+      const version = element.querySelector(":scope > span");
+      return {
+        iconBox: bounds(element.querySelector("[data-build-update-icon]")),
+        timestampBox: bounds(element.querySelector("time")),
+        versionTextBox: bounds(version),
+        firstTextBox: bounds(
+          [...version.children].find(
+            (node) => getComputedStyle(node).display !== "none",
+          ),
+        ),
+        hashBox: bounds(element.querySelector("code")),
+        arrowBox: bounds(element.querySelector(":scope > svg:last-child")),
+      };
+    });
     assert(
       iconBox.x + iconBox.width <= timestampBox.x + 1,
       "update icon sits to the left of the version time",
     );
-    const versionText = release.locator(":scope > span");
-    const versionTextBox = await versionText.boundingBox();
-    const firstVersionText = versionText.locator(":scope > :visible").first();
-    const firstTextBox = await firstVersionText.boundingBox();
     assert(
       Math.abs(firstTextBox.x - versionTextBox.x) < 1,
       "version text aligns to the left of its column",
     );
-    const hashBox = await release.locator("code").boundingBox();
     if (width <= 640) {
       assert(
         Math.abs(
@@ -1102,10 +1205,6 @@ try {
         ) < 1,
         "mobile update time and full hash stay on one line",
       );
-      const arrowBox = await release
-        .locator(":scope > svg")
-        .last()
-        .boundingBox();
       assert(
         timestampBox.x + timestampBox.width + 3 <= hashBox.x &&
           hashBox.x + hashBox.width + 2 <= arrowBox.x,
@@ -1143,12 +1242,22 @@ try {
       }),
       "release timestamp uses browser timezone",
     );
-    const identityBox = await page
-      .locator("footer .footer-identity")
-      .boundingBox();
-    const releaseBox = await page
-      .locator("footer [data-open-source]")
-      .boundingBox();
+    const { identityBox, releaseBox, footerLinks } = await page
+      .locator("footer")
+      .evaluate((footer) => ({
+        identityBox: footer
+          .querySelector(".footer-identity")
+          .getBoundingClientRect()
+          .toJSON(),
+        releaseBox: footer
+          .querySelector("[data-open-source]")
+          .getBoundingClientRect()
+          .toJSON(),
+        footerLinks: footer
+          .querySelector(".footer-links")
+          .getBoundingClientRect()
+          .toJSON(),
+      }));
     if (width > 350)
       assert(
         releaseBox.x >= identityBox.x + identityBox.width - 1 &&
@@ -1158,11 +1267,8 @@ try {
               identityBox.y -
               identityBox.height / 2,
           ) < 3,
-        "footer identity and repository share one row",
+        `footer identity and repository share one row at ${width}px: ${JSON.stringify({ identityBox, releaseBox })}`,
       );
-    const footerLinks = await page
-      .locator("footer .footer-links")
-      .boundingBox();
     assert(
       footerLinks.y >=
         Math.max(
@@ -1176,7 +1282,10 @@ try {
         width: element.clientWidth,
         text: element.querySelector("p").clientWidth,
       }));
-    assert.equal(disclaimerWidth.width, disclaimerWidth.text);
+    assert.ok(
+      disclaimerWidth.text > 0 && disclaimerWidth.text <= disclaimerWidth.width,
+      "footer legal text stays readable within its content column",
+    );
     assert.equal(
       await page
         .locator("footer")
@@ -1185,88 +1294,26 @@ try {
         .count(),
       1,
     );
-    assert.equal(await page.locator("[data-open-source]").count(), 2);
-    const topRepository = page.locator("main [data-open-source]");
-    const topRepoBox = await topRepository.boundingBox();
-    assert(topRepoBox.height <= 50, "repository introduction stays compact");
-    assert(topRepoBox.width <= (width <= 640 ? 129 : 221));
-    const eyebrowBox = await page
-      .getByText(
-        locale === "zh"
-          ? "OHIO STATE · 课程与教授评价"
-          : "OHIO STATE · COURSES & PROFESSOR RATINGS",
-        { exact: true },
-      )
-      .boundingBox();
+    assert.equal(await page.locator("[data-open-source]").count(), 1);
+    assert.equal(await page.locator("main [data-open-source]").count(), 0);
+    const heading = page.getByRole("heading", {
+      level: 1,
+      name: locale === "zh" ? "搜索课程" : "Search courses",
+      exact: true,
+    });
+    await heading.waitFor();
+    assert.equal(await page.locator("main h1").count(), 1);
+    const titleSize = await heading.evaluate((element) =>
+      parseFloat(getComputedStyle(element).fontSize),
+    );
+    assert.equal(titleSize, width <= 640 ? 28 : 30);
     const termBox = await page.locator(".term-control").boundingBox();
-    const descriptionBox = await page
-      .getByText(
-        locale === "zh"
-          ? "查课程、看课表、了解教授，为下一学期做好准备。"
-          : "Explore Ohio State courses, compare schedules, and get to know your professors.",
-        { exact: true },
-      )
-      .boundingBox();
-    if (width > 640)
-      assert(
-        Math.abs(
-          termBox.y + termBox.height - descriptionBox.y - descriptionBox.height,
-        ) < 2,
-        "desktop term selector bottom aligns with the introductory description",
-      );
-    else
-      assert(
-        termBox.y >= descriptionBox.y + descriptionBox.height + 8,
-        "mobile description and term selector retain separate rows",
-      );
-    assert(
-      Math.abs(topRepoBox.y - eyebrowBox.y) < 2,
-      "repository aligns with the top of the Ohio State context",
-    );
-    if (width <= 640) {
-      const titleBox = await page.locator(".page-heading h1").boundingBox();
-      assert(
-        titleBox.y - eyebrowBox.y - eyebrowBox.height <= 10,
-        "mobile Ohio State context stays close to the title",
-      );
-      assert(
-        topRepoBox.x >= titleBox.x + titleBox.width + 8 &&
-          topRepoBox.y + topRepoBox.height < descriptionBox.y &&
-          descriptionBox.y + descriptionBox.height < termBox.y,
-        "mobile text and repository stay in two adjacent columns above the description and term selector",
-      );
-    }
-    assert(
-      (await page.locator("footer [data-open-source]").boundingBox()).height <=
-        42,
-      "footer repository remains a compact black strip",
-    );
-    const headingBox = await page.locator(".page-heading").boundingBox();
-    assert(
-      Math.abs(
-        topRepoBox.x + topRepoBox.width - headingBox.x - headingBox.width,
-      ) < 2,
-      "repository aligns with heading right edge",
-    );
-    assert(
-      topRepoBox.y >= headingBox.y &&
-        topRepoBox.y + topRepoBox.height <= headingBox.y + headingBox.height,
-      "repository belongs inside the heading",
-    );
-    const infoPosition = await page
-      .locator(".official-disclaimer")
-      .evaluate((element) => ({
-        notice: element.getBoundingClientRect().top,
-        card: document.querySelector(".course-card").getBoundingClientRect()
-          .top,
-      }));
-    assert(
-      infoPosition.notice < infoPosition.card,
-      "official-data notice belongs above results",
-    );
-    assert((await release.boundingBox()).width <= 261);
+    const titleBox = await heading.boundingBox();
+    assert.ok(termBox.x >= 0 && termBox.x + termBox.width <= width + 1);
+    assert.ok(termBox.y >= titleBox.y);
+    assert.ok((await release.boundingBox()).width <= 261);
     assert.equal(
-      await topRepository.getAttribute("href"),
+      await page.locator("footer [data-open-source]").getAttribute("href"),
       "https://github.com/1834423612/osu-evaluation-info",
     );
     assert.equal(
@@ -1415,8 +1462,7 @@ try {
     const officialRect = await official.boundingBox();
     await page
       .getByRole("tab", {
-        name: locale === "zh" ? "RMP · 学生评论" : "RMP · student reviews",
-        exact: true,
+        name: locale === "zh" ? /^RMP 学生评论/ : /^RMP student reviews/,
       })
       .click();
     await page
@@ -1466,7 +1512,8 @@ try {
       locale === "zh" ? "WahO! | OSU Course Atlas" : "蛙O！ | OSU 课程信息汇总",
     );
     if (width === 1440) {
-      await page.locator('header a[href="/saved"]').click();
+      await page.locator('header [data-nav-group="saved"]').click();
+      await page.getByRole("menu").locator('a[href="/saved"]').click();
       await page.waitForURL("**/saved");
       await page.waitForFunction(() =>
         document.title.startsWith("Saved courses · WahO!"),

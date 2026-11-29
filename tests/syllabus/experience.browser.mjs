@@ -210,7 +210,7 @@ async function setup(width = 1440, seed = false, locale = "zh") {
           data:
             resource === "entries"
               ? [document.entry, secondEntry]
-              : resource === "terms"
+              : resource === "terms" || resource === "references"
                 ? []
                 : url.searchParams.get("code") === secondEntry.code
                   ? { ...currentDocument, entry: secondEntry }
@@ -333,9 +333,40 @@ async function openCourse(page) {
     .waitFor();
   await page.locator("[data-syllabus-viewer] iframe").waitFor();
 }
+// The official preview intentionally disallows scripts. Evaluate each observation
+// from Node: frame.waitForFunction cannot rely on sandboxed RAF callbacks.
+async function waitForFrameScroll(frame, minimum) {
+  const deadline = Date.now() + 15000;
+  let top = 0;
+  while (Date.now() < deadline) {
+    top = await frame.evaluate(() => document.scrollingElement.scrollTop);
+    if (top > minimum) return top;
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+  assert.fail(`Expected native iframe scrollTop > ${minimum}; observed ${top}`);
+}
 async function savedData(page) {
-  return page.evaluate(() =>
-    JSON.parse(localStorage.getItem("course-atlas:saved-syllabi:v1") ?? "[]"),
+  return page.evaluate(() => {
+    const workspace = JSON.parse(
+      localStorage.getItem("course-atlas:saved-workspace:v1") ?? "null",
+    );
+    return JSON.parse(
+      workspace?.records?.["course-atlas:saved-syllabi:v1"] ??
+        localStorage.getItem("course-atlas:saved-syllabi:v1") ??
+        "[]",
+    );
+  });
+}
+async function waitForSavedAcknowledgement(page, snapshotId) {
+  const deadline = Date.now() + 15000;
+  let acknowledgement;
+  while (Date.now() < deadline) {
+    acknowledgement = (await savedData(page))[0]?.acknowledged;
+    if (acknowledgement?.snapshotId === snapshotId) return;
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+  assert.fail(
+    `Acknowledgement was not persisted: ${JSON.stringify(acknowledgement)}`,
   );
 }
 try {
@@ -499,7 +530,7 @@ try {
       .locator('[data-tone="positive"]')
       .first()
       .evaluate((node) => getComputedStyle(node).color),
-    "rgb(53, 112, 74)",
+    "rgb(40, 99, 71)",
   );
   assert.equal(
     await first
@@ -573,6 +604,11 @@ try {
   await first
     .getByRole("button", { name: "收藏教师 Miranda Holmes", exact: true })
     .click();
+  await first
+    .locator(
+      '[data-syllabus-teacher="Miranda Holmes"] button[aria-pressed="true"]',
+    )
+    .waitFor({ state: "attached" });
   assert.match(
     await first.locator('[data-syllabus-teacher="Miranda Holmes"]').innerText(),
     /已收藏教师/,
@@ -580,6 +616,9 @@ try {
   await first
     .getByRole("button", { name: "收藏大纲 #15115", exact: true })
     .click();
+  await first
+    .getByRole("button", { name: "取消收藏大纲 #15115", exact: true })
+    .waitFor();
   assert.equal((await savedData(page)).length, 1);
   const tabs = page.getByRole("tablist", { name: "大纲重点", exact: true });
   assert(
@@ -638,13 +677,18 @@ try {
     previewBox.x + previewBox.width / 2,
     Math.min(850, previewBox.y + 160),
   );
+  // Finish the preceding outer-panel wheel gesture before starting one in the frame.
+  await page.waitForTimeout(200);
   const previewBefore = await panel.evaluate((node) => node.scrollTop);
   await page.mouse.wheel(0, 240);
-  await frame.waitForFunction(() => document.scrollingElement.scrollTop > 300);
+  const firstFrameScroll = await waitForFrameScroll(frame, 300);
   assert.equal(await panel.evaluate((node) => node.scrollTop), previewBefore);
   await page.waitForTimeout(200);
   await page.mouse.wheel(0, 40);
-  await frame.waitForFunction(() => document.scrollingElement.scrollTop > 340);
+  const secondFrameScroll = await waitForFrameScroll(frame, 340);
+  console.log(
+    `Iframe native wheel: 100 -> ${firstFrameScroll} -> ${secondFrameScroll}; outer panel stays at ${previewBefore}`,
+  );
   await page.waitForTimeout(200);
   await panel.evaluate((node) => {
     node.scrollTop = Math.max(0, node.scrollHeight - node.clientHeight - 100);
@@ -812,6 +856,10 @@ try {
     await page.getByRole("tab", { name: /大纲/ }).click();
     await page.locator('[data-open-syllabus="example123"]').click();
     await page.getByRole("button", { name: "标为已读", exact: true }).click();
+    await waitForSavedAcknowledgement(
+      page,
+      "6edc5037-bd43-4e05-8f95-d08385a3976a",
+    );
     assert.equal(syllabusHasUpdate((await savedData(page))[0]), false);
     assert(
       await page.evaluate(
@@ -896,7 +944,7 @@ try {
       );
       await touch.detach();
       await page.goto(base, { waitUntil: "networkidle" });
-      await page.getByRole("button", { name: "筛选", exact: true }).click();
+      await page.getByRole("button", { name: /^筛选(?:\s*\(\d+\))?$/ }).click();
       await page
         .locator("[data-debug-tools]")
         .getByRole("button", { name: "DEV", exact: true })
@@ -1079,13 +1127,48 @@ try {
   await prefPage
     .getByRole("menuitemcheckbox", { name: "默认翻译词云", exact: true })
     .click();
+  await prefPage.waitForFunction(
+    () =>
+      document
+        .querySelector("[data-rmp-cloud]")
+        ?.getAttribute("data-translated") === "true",
+  );
   assert.equal(await cloud.getAttribute("data-translated"), "true");
   await prefPage.locator("[data-translation-settings]").first().click();
   await prefPage
     .getByRole("menuitemcheckbox", { name: "默认翻译词云", exact: true })
     .click();
+  await prefPage.waitForFunction(
+    () =>
+      document
+        .querySelector("[data-rmp-cloud]")
+        ?.getAttribute("data-translated") === "true",
+  );
   assert.equal(await cloud.getAttribute("data-translated"), "true");
   assert.equal(preferences.errors.length, 0, preferences.errors.join("\n"));
+  await cloud.getByRole("button", { name: "显示原文", exact: true }).click();
+  await cloud.getByRole("button", { name: "翻译词云", exact: true }).waitFor();
+  assert.equal(await cloud.getAttribute("data-translated"), null);
+  await prefPage.locator("[data-translation-settings]").first().click();
+  await prefPage
+    .getByRole("menuitemcheckbox", { name: "默认翻译词云", exact: true })
+    .click();
+  await prefPage.waitForFunction(
+    () =>
+      document
+        .querySelector("[data-rmp-cloud]")
+        ?.getAttribute("data-translated") === "true",
+  );
+  await prefPage.locator("[data-translation-settings]").first().click();
+  await prefPage
+    .getByRole("menuitemcheckbox", { name: "默认翻译词云", exact: true })
+    .click();
+  await cloud.getByRole("button", { name: "翻译词云", exact: true }).waitFor();
+  assert.equal(
+    await cloud.getAttribute("data-translated"),
+    null,
+    "auto redisplay of hidden cached words still follows the auto preference",
+  );
   console.log(
     "Translation: legacy text-auto keeps clouds off; explicit cloud opt-in persists and manual translation remains independent",
   );

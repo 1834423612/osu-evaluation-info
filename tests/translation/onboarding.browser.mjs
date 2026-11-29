@@ -90,6 +90,17 @@ async function setup({
   const requests = [];
   await page.route("**/api/**", async (route) => {
     const url = new URL(route.request().url());
+    if (url.pathname === "/api/auth/get-session")
+      return route.fulfill({ json: null });
+    if (url.pathname === "/api/account/access")
+      return route.fulfill({
+        json: {
+          admin: false,
+          development: false,
+          accountId: null,
+          expiresAt: null,
+        },
+      });
     if (url.pathname === "/api/catalog") {
       if (loading) await new Promise((resolve) => setTimeout(resolve, 900));
       return route.fulfill({ json: catalog });
@@ -302,10 +313,30 @@ try {
     assert(await page.locator("[data-translation-settings-guide]").isVisible());
     await page.getByRole("menuitemradio", { name: "仅显示译文" }).click();
     assert(await page.locator("[data-translation-settings-guide]").isVisible());
-    await page.getByRole("menuitem", { name: /^翻译模型/ }).click();
-    await page.locator('[data-translation-model="auto"]').click();
-    assert(await page.locator("[data-translation-settings-guide]").isVisible());
-    assert.equal(await storage(page), "settings");
+    for (const [model, name] of [
+      ["bilibili-35b", /^Index-Translate-35B-A3B/],
+      ["bilibili-9b", /^Index-Translate-9B/],
+      ["auto", /^自动/],
+    ]) {
+      const trigger = page.getByRole("menuitem", { name: /^翻译模型/ });
+      // Native touch avoids mouse hover opening and closing the overlapping
+      // phone submenu before its simulated click is released.
+      if (mobile) await trigger.tap();
+      else await trigger.click();
+      const option = page.getByRole("menuitemradio", { name });
+      if (mobile) await option.tap();
+      else await option.click();
+      assert.equal(
+        await page.evaluate(() =>
+          localStorage.getItem("course-atlas:translation-model:v1"),
+        ),
+        model,
+      );
+      assert(
+        await page.locator("[data-translation-settings-guide]").isVisible(),
+      );
+      assert.equal(await storage(page), "settings");
+    }
     await page.waitForTimeout(400);
     await page
       .getByRole("menuitem", { name: "知道了", exact: true })

@@ -44,6 +44,7 @@ try {
   for (const width of [1440, 390]) {
     const context = await browser.newContext({
         viewport: { width, height: 950 },
+        serviceWorkers: "block",
       }),
       errors = [],
       queries = [];
@@ -52,6 +53,10 @@ try {
         localStorage.setItem(key, JSON.stringify(plan));
         localStorage.setItem("course-atlas:locale:v1", "en");
         localStorage.setItem("course-atlas:translation-guide:v1", "done");
+        Object.defineProperty(navigator, "doNotTrack", {
+          value: "1",
+          configurable: true,
+        });
       },
       { plan, key: PLAN_STORAGE_KEY },
     );
@@ -60,6 +65,15 @@ try {
       if (u.origin !== new URL(base).origin) return route.abort();
       if (u.pathname === "/api/auth/get-session")
         return route.fulfill({ json: null });
+      if (u.pathname === "/api/account/access")
+        return route.fulfill({
+          json: {
+            admin: false,
+            development: false,
+            accountId: null,
+            expiresAt: null,
+          },
+        });
       if (u.pathname === "/api/catalog/course") {
         const found = variants.find(
           (c) => c.catalogNumber === u.searchParams.get("catalog"),
@@ -96,10 +110,18 @@ try {
       }
       if (u.pathname === "/api/evaluations")
         return route.fulfill({ json: { summaries: {} } });
-      if (u.pathname.startsWith("/api/"))
+      if (
+        u.pathname.startsWith("/api/") ||
+        /^\/(?:_vercel|ingest)\//.test(u.pathname)
+      )
         return route.fulfill({
           status: 503,
           json: { error: "Isolated course search fixture" },
+        });
+      if (!["GET", "HEAD"].includes(route.request().method()))
+        return route.fulfill({
+          status: 503,
+          body: "Fixture blocks non-read requests",
         });
       return route.continue();
     });

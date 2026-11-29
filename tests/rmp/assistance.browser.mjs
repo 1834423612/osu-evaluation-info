@@ -12,6 +12,35 @@ const base = process.env.RMP_TEST_BASE_URL ?? "http://127.0.0.1:3103",
   output = process.env.RMP_TEST_OUTPUT ?? "/tmp/osu-rmp-assistance-qa";
 await mkdir(output, { recursive: true });
 let active;
+async function isolateBrowser(context) {
+  await context.route("**/*", (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin !== new URL(base).origin) return route.abort();
+    if (url.pathname === "/api/auth/get-session")
+      return route.fulfill({ json: null });
+    if (
+      url.pathname.startsWith("/api/") ||
+      /^\/(?:_vercel|ingest)\//.test(url.pathname)
+    )
+      return route.fulfill({
+        status: 503,
+        json: { error: "Isolated RMP browser fixture" },
+      });
+    if (!["GET", "HEAD"].includes(route.request().method()))
+      return route.fulfill({
+        status: 503,
+        body: "Fixture blocks non-read requests",
+      });
+    return route.continue();
+  });
+  await context.addInitScript(() => {
+    Object.defineProperty(navigator, "doNotTrack", {
+      value: "1",
+      configurable: true,
+    });
+  });
+}
+
 const jobId = "11111111-1111-4111-8111-111111111111",
   proposalId = "22222222-2222-4222-8222-222222222222",
   fingerprint = "a".repeat(64),
@@ -64,10 +93,12 @@ try {
       console.log(`Checking AI assistance ${locale} ${width}`);
       const context = await browser.newContext({
         viewport: { width, height: 1000 },
+        serviceWorkers: "block",
         reducedMotion: "reduce",
         isMobile: width < 700,
         hasTouch: width < 700,
       });
+      await isolateBrowser(context);
       await context.addInitScript((locale) => {
         localStorage.setItem("course-atlas:locale:v1", locale);
         localStorage.setItem("course-atlas:translation-guide:v1", "done");

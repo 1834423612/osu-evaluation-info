@@ -427,22 +427,31 @@ try {
       element.dataset.timeEnd,
     ]);
     assert.equal(await dialog.getByLabel(/CSE 4444.*17:00–18:00/).count(), 1);
-    await frame.locator("summary").click();
-    await frame
+    const weekDetailsTrigger = frame.getByRole("button", {
+      name: t("Teaching week details", "教学周与时间详情"),
+      exact: true,
+    });
+    await weekDetailsTrigger.click();
+    const weekDetails = page.getByRole("dialog", {
+      name: t("Teaching week details", "教学周与时间详情"),
+      exact: true,
+    });
+    await weekDetails
       .getByRole("button", {
         name: t("Choose a week", "查看某一周"),
         exact: true,
       })
       .click();
     assert.equal(await dialog.getByLabel(/CSE 4444.*17:00–18:00/).count(), 0);
-    await frame
+    await weekDetails
       .getByRole("button", {
         name: t("All teaching weeks", "全部教学周"),
         exact: true,
       })
       .click();
     assert.equal(await dialog.getByLabel(/CSE 4444.*17:00–18:00/).count(), 1);
-    await frame.locator("summary").click();
+    await weekDetailsTrigger.click();
+    await weekDetails.waitFor({ state: "hidden" });
     const next = options.getByRole("button", {
       name: t("Next timetable", "下一种时间表"),
     });
@@ -513,8 +522,37 @@ try {
     });
     const fitted = await grid.evaluate((element) => {
       const bounds = element.getBoundingClientRect();
+      const ticks = [...element.querySelectorAll("[data-axis-tick]")]
+        .filter((node) => getComputedStyle(node).display !== "none")
+        .map((node) => {
+          const range = document.createRange();
+          range.selectNodeContents(node);
+          return {
+            ...range.getBoundingClientRect().toJSON(),
+            fontSize: getComputedStyle(node).fontSize,
+          };
+        });
       return {
         scroll: element.scrollHeight - element.clientHeight,
+        axisLabelsFit:
+          ticks.length >= 2 &&
+          ticks.every(
+            (tick) =>
+              tick.fontSize === "13px" &&
+              tick.left >= bounds.left &&
+              tick.right <= bounds.right &&
+              tick.top >= bounds.top &&
+              tick.bottom <= bounds.bottom + 1,
+          ),
+        axisLabelsSeparated: ticks.every(
+          (tick, index) => index === 0 || ticks[index - 1].bottom <= tick.top,
+        ),
+        lastTimeVisible: (() => {
+          const range = document.createRange();
+          range.selectNodeContents(element.querySelector('[data-edge="last"]'));
+          const label = range.getBoundingClientRect();
+          return label.top >= bounds.top && label.bottom <= bounds.bottom + 1;
+        })(),
         visible: [...element.querySelectorAll("button")].every((button) => {
           const block = button.getBoundingClientRect();
           return block.top >= bounds.top && block.bottom <= bounds.bottom + 1;
@@ -527,7 +565,12 @@ try {
       };
     });
     assert.ok(
-      fitted.visible && fitted.scroll <= 1 && fitted.parentScroll <= 1,
+      fitted.visible &&
+        fitted.axisLabelsFit &&
+        fitted.axisLabelsSeparated &&
+        fitted.lastTimeVisible &&
+        fitted.scroll <= 1 &&
+        fitted.parentScroll <= 1,
       `whole timetable must fit at ${width}px: ${JSON.stringify(fitted)}`,
     );
     if (width === 1440) {
@@ -535,8 +578,23 @@ try {
         .locator('button[data-availability="open"]')
         .first()
         .evaluate((button) => ({
-          time: getComputedStyle(button.querySelector('[class*="blockTime"]'))
-            .display,
+          time: getComputedStyle(
+            button.querySelector("[data-simulation-event-time]"),
+          ).display,
+          fits: (() => {
+            const range = document.createRange();
+            range.selectNodeContents(
+              button.querySelector("[data-simulation-event-time]"),
+            );
+            const text = range.getBoundingClientRect();
+            const bounds = button.getBoundingClientRect();
+            return (
+              text.top >= bounds.top &&
+              text.bottom <= bounds.bottom + 1 &&
+              text.left >= bounds.left &&
+              text.right <= bounds.right + 1
+            );
+          })(),
           width: button.clientWidth,
           height: button.clientHeight,
         }));
@@ -544,6 +602,10 @@ try {
         detail.time,
         "none",
         `desktop event keeps exact time: ${JSON.stringify(detail)}`,
+      );
+      assert.ok(
+        detail.fits,
+        "desktop exact-time text must fit inside its event",
       );
     }
     const colors = await dialog
@@ -625,12 +687,14 @@ try {
       true,
       "failed reads replace previously open seats with unknown",
     );
-    await frame.locator("summary").click();
+    await weekDetailsTrigger.click();
+    await weekDetails.waitFor();
     assert.match(
-      await frame.innerText(),
+      await weekDetails.innerText(),
       /Waitlist available · 0 seats · 3\/10|可候补 · 余位 0 · 3\/10/,
     );
-    await frame.locator("summary").click();
+    await weekDetailsTrigger.click();
+    await weekDetails.waitFor({ state: "hidden" });
     if (width <= 850)
       await dialog
         .getByRole("button", {

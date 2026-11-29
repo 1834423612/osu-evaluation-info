@@ -253,11 +253,7 @@ test("root collectors cover every route and planning portals retain replay maski
   );
   assert.match(select, /privateOptions && "rr-block"/);
   const dialog = await read("components/ui/workspace-dialog.tsx");
-  assert.equal(
-    (dialog.match(/className=\{`\$\{styles.dialog\} rr-block`\}/g) ?? [])
-      .length,
-    2,
-  );
+  assert.equal((dialog.match(/className="rr-block\s/g) ?? []).length, 2);
   for (const file of [
     "planning-workspace",
     "semester-board",

@@ -183,6 +183,17 @@ try {
           },
         });
       }
+      if (url.pathname === "/api/auth/get-session")
+        return route.fulfill({ json: null });
+      if (url.pathname === "/api/account/access")
+        return route.fulfill({
+          json: {
+            admin: false,
+            development: false,
+            accountId: null,
+            expiresAt: null,
+          },
+        });
       const resource = {
         "/api/catalog": "catalog",
         "/api/catalog/facets": "facets",

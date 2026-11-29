@@ -11,6 +11,35 @@ const browser = await chromium.launch({
 const base = process.env.RMP_TEST_BASE_URL ?? "http://localhost:3102",
   output = process.env.RMP_TEST_OUTPUT ?? "/tmp/osu-rmp-admin-qa";
 await mkdir(output, { recursive: true });
+async function isolateBrowser(context) {
+  await context.route("**/*", (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin !== new URL(base).origin) return route.abort();
+    if (url.pathname === "/api/auth/get-session")
+      return route.fulfill({ json: null });
+    if (
+      url.pathname.startsWith("/api/") ||
+      /^\/(?:_vercel|ingest)\//.test(url.pathname)
+    )
+      return route.fulfill({
+        status: 503,
+        json: { error: "Isolated RMP browser fixture" },
+      });
+    if (!["GET", "HEAD"].includes(route.request().method()))
+      return route.fulfill({
+        status: 503,
+        body: "Fixture blocks non-read requests",
+      });
+    return route.continue();
+  });
+  await context.addInitScript(() => {
+    Object.defineProperty(navigator, "doNotTrack", {
+      value: "1",
+      configurable: true,
+    });
+  });
+}
+
 const original = {
   professorId: "123",
   name: "Sam Field",
@@ -40,10 +69,12 @@ try {
     for (const width of [320, 390, 768, 1440]) {
       const context = await browser.newContext({
         viewport: { width, height: 900 },
+        serviceWorkers: "block",
         isMobile: width < 700,
         hasTouch: width < 700,
         reducedMotion: "reduce",
       });
+      await isolateBrowser(context);
       await context.addInitScript((locale) => {
         localStorage.setItem("course-atlas:locale:v1", locale);
         localStorage.setItem("course-atlas:translation-guide:v1", "done");
@@ -277,9 +308,11 @@ try {
     }
   const locked = await browser.newContext({
       viewport: { width: 390, height: 900 },
+      serviceWorkers: "block",
     }),
     lockedPage = await locked.newPage();
   active = lockedPage;
+  await isolateBrowser(locked);
   await lockedPage.route("**/api/account/access", (route) =>
     route.fulfill({
       json: {
