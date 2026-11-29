@@ -44,7 +44,10 @@ export function CourseSearchHelp({
   );
   const [error, setError] = useState("");
   return (
-    <div className="my-3 space-y-3 text-body" data-course-search-help>
+    <div
+      className="min-w-0 flex-auto space-y-2 text-body has-[details[open]]:basis-full"
+      data-course-search-help
+    >
       {parsed?.filters.length ? (
         <div
           className="flex flex-wrap gap-2"
@@ -81,8 +84,8 @@ export function CourseSearchHelp({
           ))}
         </div>
       ) : null}
-      <details className="surface-panel rounded-xl border border-border bg-card px-4 py-3">
-        <summary className="flex min-h-6 cursor-pointer items-center gap-2 text-control font-medium text-foreground">
+      <details className="group rounded-md open:border open:border-border open:bg-card open:p-3">
+        <summary className="flex min-h-10 cursor-pointer items-center gap-2 text-control font-medium text-foreground">
           <Iconify
             iconify="lucide:sliders-horizontal"
             size={16}

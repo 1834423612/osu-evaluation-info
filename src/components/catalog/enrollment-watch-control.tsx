@@ -14,6 +14,7 @@ import {
 } from "@/hooks/use-preferences";
 import { text, type Locale } from "@/lib/i18n";
 export function EnrollmentWatchControl({
+  compact = false,
   enabled,
   intervalSeconds,
   locale,
@@ -23,6 +24,7 @@ export function EnrollmentWatchControl({
   toggleClassName,
   frequencyClassName,
 }: {
+  compact?: boolean;
   enabled: boolean;
   intervalSeconds: EnrollmentWatchInterval;
   locale: Locale;
@@ -38,6 +40,9 @@ export function EnrollmentWatchControl({
     <div
       className={cn(
         "enrollment-watch-control flex w-[fit-content] max-w-full min-w-0 flex-wrap items-center gap-[8px_14px] text-foreground max-[600px]:[order:1] max-[600px]:w-full max-[600px]:[flex:1_1_100%] max-[600px]:justify-between",
+        compact &&
+          !enabled &&
+          "w-auto gap-1 max-[600px]:order-none max-[600px]:w-auto max-[600px]:flex-none",
         className,
       )}
     >
@@ -62,7 +67,11 @@ export function EnrollmentWatchControl({
             {text(locale, "Seat watch", "抢课模式")}
           </strong>
           <small
-            className="text-meta leading-[1.45] text-muted-foreground max-[600px]:max-w-70"
+            className={
+              compact && !enabled
+                ? "sr-only"
+                : "text-meta leading-[1.45] text-muted-foreground max-[600px]:max-w-70"
+            }
             id={hintId}
           >
             {enabled

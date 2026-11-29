@@ -1,5 +1,6 @@
 "use client";
 import { CourseSearchHelp } from "./course-search-help";
+import { AppShell } from "@/components/layout/app-shell";
 import { PageHeader } from "@/components/ui/page-header";
 import { SearchField } from "@/components/ui/search-field";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -450,22 +451,13 @@ export function CourseExplorer() {
     <>
       <AppHeader />
       <SharedCourseFallback courses={courses} />
-      <main
-        id="main-content"
-        tabIndex={-1}
-        className="saved-shell explorer-shell page-shell mx-auto w-full max-w-[1480px] flex-1 px-8 pt-9 pb-16 max-sm:px-4 max-sm:pt-6"
-      >
+      <AppShell className="saved-shell explorer-shell">
         <PageHeader
           title={text(locale, "Search courses", "搜索课程")}
-          description={text(
-            locale,
-            "Find Ohio State classes, compare sections, and review syllabi.",
-            "查询 OSU 课程、比较班次与查看教学大纲。",
-          )}
           actions={
             <>
-              <div className="term-control flex min-w-44 flex-col gap-1.5 [&_[data-slot=select-trigger]]:min-h-10 [&_label]:text-control [&_label]:font-medium [&_label]:text-muted-foreground">
-                <label htmlFor="term-select">
+              <div className="term-control flex min-w-0 flex-col gap-1.5 [&_[data-slot=select-trigger]]:min-h-10 [&_label]:text-control [&_label]:font-medium [&_label]:text-muted-foreground">
+                <label className="sr-only" htmlFor="term-select">
                   {text(locale, "Academic term", "开课学期")}
                 </label>
                 <Select
@@ -527,16 +519,9 @@ export function CourseExplorer() {
           </span>
           <Button type="submit">{text(locale, "Search", "搜索")}</Button>
         </form>
-        <CourseSearchHelp
-          key={searchParams.get("q") ?? ""}
-          locale={locale}
-          query={searchParams.get("q") ?? ""}
-          onSearch={chooseSearch}
-        />
-        <div className="catalog-campus-context mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-control text-muted-foreground [&_[data-slot=select-trigger]]:min-h-9 [&_[data-slot=select-trigger]]:w-auto [&_label]:font-medium [&_small]:ml-auto [&_small]:text-meta max-sm:[&_small]:hidden [&_svg]:size-4">
-          <Iconify iconify="lucide:map-pin" size={19} aria-hidden="true" />
-          <label htmlFor="search-campus">
-            {text(locale, "Search campus", "当前查询校区")}
+        <div className="catalog-campus-context mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 text-control text-muted-foreground [&_[data-slot=select-trigger]]:min-h-9 [&_[data-slot=select-trigger]]:w-auto [&_label]:font-medium [&_small]:ml-auto [&_small]:text-meta max-sm:[&_small]:hidden [&_svg]:size-4">
+          <label className="sr-only" htmlFor="search-campus">
+            {text(locale, "Search campus", "查询校区")}
           </label>
           <Select
             value={selectedCampus}
@@ -548,7 +533,7 @@ export function CourseExplorer() {
             <SelectContent>
               {campusOptions.map((campus) => (
                 <SelectItem key={campus.value} value={campus.value}>
-                  {campus.en} · {campus.zh}
+                  {locale === "zh" ? campus.zh : campus.en}
                 </SelectItem>
               ))}
               <SelectItem value="all">
@@ -556,24 +541,23 @@ export function CourseExplorer() {
               </SelectItem>
             </SelectContent>
           </Select>
-          <small>
-            {text(
-              locale,
-              "Filters saved on this device",
-              "已记住此设备的筛选设置",
-            )}
-          </small>
+          <CourseSearchHelp
+            key={searchParams.get("q") ?? ""}
+            locale={locale}
+            query={searchParams.get("q") ?? ""}
+            onSearch={chooseSearch}
+          />
         </div>
         <RecentSearches locale={locale} />
-        <div className="workspace-layout mt-6 grid grid-cols-[280px_minmax(0,1fr)] items-start gap-6 max-lg:grid-cols-1">
+        <div className="workspace-layout mt-4 grid grid-cols-[minmax(254px,260px)_minmax(0,1fr)] items-start gap-4 max-lg:grid-cols-1">
           <aside className="desktop-filters surface-panel sticky top-24 max-h-[calc(100dvh-7rem)] overflow-y-auto rounded-xl border border-border bg-card p-4 max-lg:hidden">
             {filters}
           </aside>
           <section
-            className="results-area"
+            className="results-area min-w-0"
             aria-label={text(locale, "Course results", "课程结果")}
           >
-            <div className="results-toolbar mb-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="results-toolbar mb-2 flex flex-wrap items-center justify-between gap-3">
               <div className="result-summary flex flex-wrap items-center gap-[7px] gap-y-[5px] text-control text-muted-foreground max-[600px]:[flex:1_1_100%] max-[600px]:gap-[6px_12px] max-[540px]:gap-[6px_12px] [&_strong]:text-section-title [&_strong]:font-semibold [&_strong]:tracking-[0] [&_strong]:text-foreground">
                 <span className="result-count inline-flex items-baseline gap-[5px] whitespace-nowrap">
                   <strong>
@@ -612,7 +596,7 @@ export function CourseExplorer() {
                   {campusLabel}
                 </span>
               </div>
-              <div className="result-controls flex flex-wrap items-center gap-2.5 max-[600px]:w-full max-[600px]:justify-end max-[540px]:gap-2 max-[640px]:[&_button]:min-h-9.5 max-[640px]:[&_button]:text-meta max-[540px]:[&_button]:h-[29px] max-[540px]:[&_button]:p-[0_9px] max-[540px]:[&_button]:text-meta">
+              <div className="result-controls flex min-w-0 flex-wrap items-center gap-2.5 max-[540px]:gap-2 max-[640px]:[&_button]:min-h-9.5 max-[640px]:[&_button]:text-meta max-[540px]:[&_button]:p-[0_9px] max-[540px]:[&_button]:text-meta">
                 <Sheet>
                   <SheetTrigger asChild>
                     <Button
@@ -694,6 +678,7 @@ export function CourseExplorer() {
                   </SelectContent>
                 </Select>
                 <EnrollmentWatchControl
+                  compact
                   enabled={enrollmentWatch}
                   intervalSeconds={enrollmentWatchInterval}
                   locale={locale}
@@ -703,7 +688,7 @@ export function CourseExplorer() {
               </div>
             </div>
             {activeFilters.length ? (
-              <div className="active-filters mb-4.5 flex min-w-0 flex-wrap gap-2">
+              <div className="active-filters mb-2 flex min-w-0 flex-wrap gap-2">
                 {activeFilters.map(([key, value]) => (
                   <button
                     className="inline-flex min-h-9 max-w-full items-center gap-2 rounded-md border border-[var(--accent-border)] bg-accent px-2.5 py-1.5 text-left text-meta wrap-anywhere text-accent-foreground hover:border-primary focus-visible:outline-ring"
@@ -748,11 +733,9 @@ export function CourseExplorer() {
             ) : null}
             <div className="results-context course-credits preview-summary-label helper-text mb-3 flex items-center justify-between gap-3 text-meta text-muted-foreground">
               <span className="offerings-label flex flex-wrap items-baseline gap-[3px] [&_>_small]:text-meta [&_>_small]:font-normal">
-                {text(locale, "CURRENT OFFERINGS", "当前开课信息")}
                 {!loading && result?.fetchedAt ? (
                   <small>
                     {" "}
-                    ·{" "}
                     {text(
                       locale,
                       result.sourceMode !== "official" ? "Synced" : "Fetched",
@@ -985,7 +968,7 @@ export function CourseExplorer() {
             ) : null}
           </section>
         </div>
-      </main>
+      </AppShell>
       <AppFooter />
     </>
   );

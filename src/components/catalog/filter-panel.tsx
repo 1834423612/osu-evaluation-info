@@ -294,7 +294,7 @@ export function FilterPanel({
   }
   return (
     <div className={cn("min-w-0 p-0", className)} data-filter-panel>
-      <div className="filters-title mb-5 flex min-w-0 items-center justify-between gap-2 text-card-title font-semibold text-foreground">
+      <div className="filters-title mb-3 flex min-w-0 items-center justify-between gap-2 text-card-title font-semibold text-foreground">
         <span className="flex min-w-0 items-center gap-2">
           <SlidersHorizontal className="size-4 shrink-0" aria-hidden="true" />
           {text(locale, "All filters", "全部筛选")}
@@ -314,7 +314,7 @@ export function FilterPanel({
           <Iconify iconify="lucide:rotate-ccw" className="size-4" />
         </Button>
       </div>
-      <div className="grid gap-6">
+      <div className="grid gap-4">
         {ordered.map((facet) => {
           const items =
             facet.slug === "campus" ? campusItems(facet) : facet.items;
@@ -332,10 +332,6 @@ export function FilterPanel({
             />
           );
         })}
-      </div>
-      <div className="filter-footnote mt-5 flex items-start gap-2 border-t border-border pt-4 text-meta leading-relaxed text-muted-foreground">
-        <span className="mt-1.5 size-[7px] shrink-0 rounded-full bg-primary" />
-        {text(locale, "Ohio State class search", "俄亥俄州立大学官方课程")}
       </div>
     </div>
   );
