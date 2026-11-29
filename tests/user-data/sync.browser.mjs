@@ -23,14 +23,20 @@ const user = {
 };
 let seq = 0,
   calls = 0,
-  failNext = false;
+  dropTitle = null,
+  lostOperation = null,
+  lostAtLoad = 0;
+const trace = [],
+  devices = [],
+  replayedOperations = [];
 const cloud = new Map(),
   receipts = new Map();
 async function device(width, seed) {
   const context = await browser.newContext({
     viewport: { width, height: 1000 },
   });
-  let signedIn = true;
+  let signedIn = true,
+    loads = 0;
   await context.addInitScript(
     ({ seed, item }) => {
       localStorage.setItem("course-atlas:locale:v1", "en");
@@ -69,9 +75,24 @@ async function device(width, seed) {
       url = new URL(req.url());
     if (url.origin !== origin.origin || url.pathname.startsWith("/_vercel/"))
       return route.abort();
+    if (req.isNavigationRequest() && url.pathname === "/account") loads++;
     const json = (x, status = 200) => route.fulfill({ status, json: x });
     if (url.pathname === "/api/account/status")
       return json({ enabled: true, email: true, passkey: true });
+    if (url.pathname === "/api/account/access")
+      return json({
+        admin: false,
+        development: false,
+        accountId: null,
+        expiresAt: null,
+      });
+    if (url.pathname === "/api/account/devices") return json({ devices: [] });
+    if (url.pathname === "/api/planning/backup")
+      return json({ accountId: user.id, version: 0, plan: null });
+    if (url.pathname === "/api/telemetry")
+      return json({
+        receipts: (req.postDataJSON()?.events ?? []).map((event) => event.id),
+      });
     if (url.pathname === "/api/auth/get-session")
       return json(
         signedIn
@@ -96,9 +117,21 @@ async function device(width, seed) {
     if (url.pathname === "/api/sync") {
       calls++;
       const body = req.postDataJSON();
+      trace.push({
+        width,
+        request: calls,
+        cursor: body.cursor,
+        operations: body.operations.map(({ id, key, item }) => ({
+          id,
+          key,
+          title: item?.payload?.title,
+        })),
+      });
       assert.equal(body.accountId, user.id);
       const results = [];
       for (const op of body.operations) {
+        if (op.id === lostOperation?.id && loads > lostAtLoad)
+          replayedOperations.push(structuredClone(op));
         if (receipts.has(op.id)) {
           results.push(receipts.get(op.id));
           continue;
@@ -122,8 +155,23 @@ async function device(width, seed) {
         receipts.set(op.id, r);
         results.push(r);
       }
-      if (failNext) {
-        failNext = false;
+      const lost =
+        width === 390 && dropTitle
+          ? body.operations.find((op) => op.item?.payload?.title === dropTitle)
+          : null;
+      if (lost) {
+        lostOperation = structuredClone(lost);
+        lostAtLoad = loads;
+        dropTitle = null;
+        return route.abort();
+      }
+      // Keep this device's acknowledgement unavailable until its reload. Other
+      // devices' empty polls must never consume the injected response loss.
+      if (
+        width === 390 &&
+        loads <= lostAtLoad &&
+        body.operations.some((op) => op.id === lostOperation?.id)
+      ) {
         return route.abort();
       }
       return json({
@@ -135,20 +183,17 @@ async function device(width, seed) {
         receipts: results,
       });
     }
+    if (url.pathname.startsWith("/api/"))
+      return json({ error: "isolated_sync_fixture" }, 503);
     return route.continue();
   });
   const page = await context.newPage();
+  devices.push({ width, page });
   return { context, page };
 }
 async function setup(page) {
   await page.goto(new URL("/account", origin).href);
-  await page.getByRole("button", { name: "Set up sync", exact: true }).click();
-  const dialog = page.getByRole("dialog");
-  await dialog
-    .getByRole("button", { name: "Merge & enable sync", exact: true })
-    .click();
-  await dialog.waitFor({ state: "hidden" });
-  await page.getByRole("button", { name: "Pause", exact: true }).waitFor();
+  await page.getByRole("button", { name: "Sync now", exact: true }).waitFor();
 }
 async function count(page) {
   return page.evaluate((id) => {
@@ -160,6 +205,38 @@ async function count(page) {
           .length
       : 0;
   }, user.id);
+}
+async function syncState(page) {
+  return page.evaluate(async (id) => {
+    const request = indexedDB.open("waho-user-data");
+    const db = await new Promise((resolve, reject) => {
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    return new Promise((resolve, reject) => {
+      const query = db.transaction("sync").objectStore("sync").get(id);
+      query.onsuccess = () => {
+        resolve(query.result);
+        db.close();
+      };
+      query.onerror = () => {
+        reject(query.error);
+        db.close();
+      };
+    });
+  }, user.id);
+}
+async function waitForSyncState(page, predicate, message) {
+  const deadline = Date.now() + 15000;
+  let state;
+  while (Date.now() < deadline) {
+    state = await syncState(page);
+    if (state && predicate(state)) return state;
+    await page.waitForTimeout(50);
+  }
+  assert.fail(
+    `${message}: ${JSON.stringify({ outbox: state?.outbox, conflicts: state?.conflicts, cursor: state?.cursor })}`,
+  );
 }
 try {
   const a = await device(1440, true),
@@ -209,31 +286,51 @@ try {
       { id: user.id, title },
     );
   }
-  failNext = true;
+  dropTitle = "Saved after lost response";
   await changeTitle(b.page, "Saved after lost response");
   await b.page
     .getByText("Waiting to retry · pending changes are kept.", { exact: true })
     .waitFor();
   const failedSeq = seq;
+  assert.ok(
+    lostOperation,
+    "the injected response loss applies to the edited item, not an empty poll",
+  );
+  const persistedOperation = (await syncState(b.page)).outbox[0];
+  assert.deepEqual(
+    persistedOperation,
+    lostOperation,
+    "the unacknowledged operation is durable before reload",
+  );
   await b.page.reload();
   await b.page.getByRole("button", { name: "Sync now", exact: true }).waitFor();
-  await b.page.waitForFunction(async (id) => {
-    const db = await new Promise((r) => {
-      const q = indexedDB.open("waho-user-data");
-      q.onsuccess = () => r(q.result);
-    });
-    return await new Promise((r) => {
-      const q = db.transaction("sync").objectStore("sync").get(id);
-      q.onsuccess = () => r(q.result?.outbox.length === 0);
-    });
-  }, user.id);
+  await waitForSyncState(
+    b.page,
+    (state) => state.outbox.length === 0,
+    "reload must acknowledge the durable operation",
+  );
   assert.equal(
     seq,
     failedSeq,
     "replay of the lost acknowledgement must not create a second version",
   );
+  assert.ok(
+    replayedOperations.length > 0,
+    "reload retries the durable operation",
+  );
+  for (const operation of replayedOperations)
+    assert.deepEqual(
+      operation,
+      lostOperation,
+      "reload preserves the exact operation id and payload",
+    );
   // An offline edit and a cloud edit based on the same revision require a visible choice.
   await b.page.getByRole("button", { name: "Pause", exact: true }).click();
+  await waitForSyncState(
+    b.page,
+    (state) => !state.enabled,
+    "pause must persist before editing or navigation",
+  );
   const cloudEdit = structuredClone(cloud.get(key).item);
   cloudEdit.payload.title = "Updated on another device";
   cloud.set(key, { key, item: cloudEdit, version: ++seq });
@@ -244,7 +341,7 @@ try {
   await b.page
     .getByRole("heading", { name: "Choose a version", exact: true })
     .waitFor();
-  await b.page.getByText("Compare versions", { exact: true }).click();
+  await b.page.getByText("Title", { exact: true }).waitFor();
   await b.page.screenshot({
     path: output + "/phone-conflict.png",
     fullPage: true,
@@ -255,6 +352,11 @@ try {
     .waitFor({ state: "hidden" });
 
   await b.page.getByRole("button", { name: "Pause", exact: true }).click();
+  await waitForSyncState(
+    b.page,
+    (state) => !state.enabled,
+    "pause must persist before editing or navigation",
+  );
   const collectionKey = "collection:a2222222-2222-4222-8222-222222222222",
     folderEdit = structuredClone(cloud.get(collectionKey).item);
   folderEdit.payload.name = "Cloud collection name";
@@ -276,7 +378,7 @@ try {
   await b.page
     .getByRole("button", { name: "Keep both collections", exact: true })
     .waitFor();
-  await b.page.getByText("Compare versions", { exact: true }).click();
+  await b.page.getByText("Name", { exact: true }).waitFor();
   await b.page.screenshot({
     path: output + "/phone-collection-conflict.png",
     fullPage: true,
@@ -288,24 +390,15 @@ try {
     .getByRole("heading", { name: "Choose a version", exact: true })
     .waitFor({ state: "hidden" });
   await b.page.getByRole("button", { name: "Sync now", exact: true }).click();
-  await b.page.waitForFunction(async (id) => {
-    const db = await new Promise((resolve) => {
-      const req = indexedDB.open("waho-user-data");
-      req.onsuccess = () => resolve(req.result);
-    });
-    return new Promise((resolve) => {
-      const req = db.transaction("sync").objectStore("sync").get(id);
-      req.onsuccess = () => {
-        resolve(
-          req.result?.outbox.length === 0 &&
-            Object.values(req.result.baseline).filter(
-              (x) => x.item?.kind === "collection",
-            ).length === 2,
-        );
-        db.close();
-      };
-    });
-  }, user.id);
+  await waitForSyncState(
+    b.page,
+    (state) =>
+      state.outbox.length === 0 &&
+      Object.values(state.baseline).filter(
+        (record) => record.item?.kind === "collection",
+      ).length === 2,
+    "both collection versions must reach the cloud",
+  );
   const folders = [...cloud.values()]
     .filter((x) => x.item?.kind === "collection")
     .map((x) => x.item.payload.name)
@@ -316,9 +409,19 @@ try {
     "Device collection name (copy)",
   ]);
   await b.page.getByRole("button", { name: "Pause", exact: true }).click();
+  await waitForSyncState(
+    b.page,
+    (state) => !state.enabled,
+    "pause must persist before editing or navigation",
+  );
   await b.page.goto(new URL("/saved", origin).href);
   await b.page.getByRole("button", { name: "Manage", exact: true }).click();
-  await b.page.getByRole("button", { name: /Select results/ }).click();
+  await b.page
+    .getByRole("checkbox", { name: "Select this view (1)", exact: true })
+    .check();
+  await b.page
+    .getByRole("button", { name: "Organize selection", exact: true })
+    .click();
   await b.page.getByRole("button", { name: "Remove (1)", exact: true }).click();
   await b.page.getByText("1 removed", { exact: true }).waitFor();
   assert.equal(await count(b.page), 0);
@@ -327,23 +430,22 @@ try {
   await b.page
     .getByRole("button", { name: "Resume sync", exact: true })
     .click();
-  await b.page.waitForFunction(async (id) => {
-    const db = await new Promise((r) => {
-      const q = indexedDB.open("waho-user-data");
-      q.onsuccess = () => r(q.result);
-    });
-    return await new Promise((r) => {
-      const q = db.transaction("sync").objectStore("sync").get(id);
-      q.onsuccess = () => r(q.result?.outbox.length === 0);
-    });
-  }, user.id);
+  await waitForSyncState(
+    b.page,
+    (state) => state.outbox.length === 0 && state.baseline[key]?.item === null,
+    "resuming must acknowledge the paused deletion",
+  );
   await a.page.getByRole("button", { name: "Sync now", exact: true }).click();
-  await a.page.waitForTimeout(300);
+  await waitForSyncState(
+    a.page,
+    (state) => state.baseline[key]?.item === null,
+    "the other device must receive the deletion",
+  );
   assert.equal(await count(a.page), 0);
   assert.equal([...cloud.values()][0].item, null);
   // Signing out reveals the untouched guest snapshot; the account copy remains isolated.
   await a.page.getByRole("button", { name: "Sign out", exact: true }).click();
-  await a.page.getByRole("heading", { name: "Continue by email" }).waitFor();
+  await a.page.getByRole("textbox", { name: "Email", exact: true }).waitFor();
   await a.page.goto(new URL("/saved", origin).href);
   await a.page
     .getByRole("heading", { name: /Saved|favorites/i })
@@ -363,6 +465,31 @@ try {
   console.log(
     "Two-device merge, bounded polling, paused deletion, resume, guest isolation and responsive layouts passed (auth and sync mocked)",
   );
+} catch (error) {
+  console.error(JSON.stringify(trace.slice(-15), null, 2));
+  for (const { width, page } of devices) {
+    console.error(
+      "DEVICE",
+      width,
+      (await page.locator("body").innerText()).slice(0, 4500),
+    );
+    console.error(
+      await page.evaluate(async (id) => {
+        const request = indexedDB.open("waho-user-data");
+        const db = await new Promise((resolve) => {
+          request.onsuccess = () => resolve(request.result);
+        });
+        return new Promise((resolve) => {
+          const query = db.transaction("sync").objectStore("sync").get(id);
+          query.onsuccess = () => {
+            resolve(query.result);
+            db.close();
+          };
+        });
+      }, user.id),
+    );
+  }
+  throw error;
 } finally {
   await browser.close();
 }

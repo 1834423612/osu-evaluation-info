@@ -1,16 +1,19 @@
 "use client";
 import { SyncFeatureSettings } from "./sync-feature-settings";
+import { SyncConflicts } from "./sync-conflicts";
 import { syncPlanning } from "@/lib/planning/client-sync";
 import { useActionNotice } from "@/hooks/use-action-notice";
 import { useEffect, useState } from "react";
-import { Cloud, RefreshCw, Pause, Check, AlertCircle } from "lucide-react";
+import {
+  Cloud,
+  RefreshCw,
+  Pause,
+  Check,
+  AlertCircle,
+} from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
 import { WorkspaceDialog } from "@/components/ui/workspace-dialog";
 import { text, type Locale } from "@/lib/i18n";
-import {
-  syncItemTitle as itemTitle,
-  syncItemContext as itemContext,
-} from "@/lib/sync/items";
 import type { SyncState } from "@/lib/sync/model";
 import {
   readSyncState,
@@ -22,7 +25,6 @@ import {
   SYNC_EVENT,
   type MergePreview,
 } from "@/lib/sync/client";
-import styles from "@/components/ui/workspace.module.css";
 export function SyncPanel({
   accountId,
   locale,
@@ -88,19 +90,19 @@ export function SyncPanel({
   }
   const initialized = state?.initialized;
   return (
-    <section className={styles.panel}>
-      <div className={styles.panelHeading}>
+    <section className="mb-4 w-full min-w-0 rounded-[18px] bg-card p-6 [border:1px_solid_var(--line)] [&_h2]:m-[0_0_12px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-section-title [&_h2]:font-semibold [@media_(max-width:_600px)]:p-3.5">
+      <div className="mb-3 flex items-center justify-between gap-3 [&_h2]:m-0">
         <h2>
           <Cloud size={18} />
           {text(locale, "Cloud sync", "云端同步")}
         </h2>
-        <span className={styles.badge}>
+        <span className="ui-components-ui-workspace-badge course-credits preview-summary-label helper-text inline-flex items-center gap-[5px] rounded-[20px] p-[4px_9px] text-meta text-muted-foreground [border:1px_solid_var(--line)]">
           {state?.enabled
             ? text(locale, "On", "已开启")
             : text(locale, "Off", "已关闭")}
         </span>
       </div>
-      <p className={styles.muted}>
+      <p className="text-control leading-[1.65] text-muted-foreground">
         {initialized
           ? text(
               locale,
@@ -122,7 +124,7 @@ export function SyncPanel({
         </small>
       ) : null}
       <SyncFeatureSettings state={state} account={accountId} locale={locale} />
-      <div className={styles.actions}>
+      <div className="mt-3.5 flex flex-wrap items-center gap-2">
         {!state?.enabled || state.needsReview ? (
           <Button
             variant="outline"
@@ -187,13 +189,16 @@ export function SyncPanel({
           </Button>
         ) : null}
         {state?.outbox.length ? (
-          <span className={styles.badge}>
+          <span className="ui-components-ui-workspace-badge course-credits preview-summary-label helper-text inline-flex items-center gap-[5px] rounded-[20px] p-[4px_9px] text-meta text-muted-foreground [border:1px_solid_var(--line)]">
             {state.outbox.length + text(locale, " pending", " 项待同步")}
           </span>
         ) : null}
       </div>
       {state?.problem && !notice ? (
-        <p role="status" className={styles.notice}>
+        <p
+          role="status"
+          className="rounded-[8px] p-[12px_14px] text-control wrap-anywhere [background:var(--subtle-surface)] [border:1px_solid_var(--line)]"
+        >
           {text(
             locale,
             state.problem === "offline"
@@ -214,12 +219,15 @@ export function SyncPanel({
         </p>
       ) : null}
       {notice ? (
-        <p role="status" className={styles.notice}>
+        <p
+          role="status"
+          className="rounded-[8px] p-[12px_14px] text-control wrap-anywhere [background:var(--subtle-surface)] [border:1px_solid_var(--line)]"
+        >
           {notice}
         </p>
       ) : null}
       {state?.needsReview ? (
-        <p className={styles.notice}>
+        <p className="rounded-[8px] p-[12px_14px] text-control wrap-anywhere [background:var(--subtle-surface)] [border:1px_solid_var(--line)]">
           <AlertCircle size={14} />
           {text(
             locale,
@@ -229,106 +237,14 @@ export function SyncPanel({
         </p>
       ) : null}
       {state?.conflicts.length ? (
-        <div>
-          <h3>{text(locale, "Choose a version", "选择保留的版本")}</h3>
-          <ul className={styles.list}>
-            {state.conflicts.map((c) => (
-              <li key={c.key} className={styles.row + " " + styles.conflict}>
-                <AlertCircle size={16} />
-                <span>
-                  <strong>
-                    {c.local
-                      ? itemTitle(c.local)
-                      : c.remote.item
-                        ? itemTitle(c.remote.item)
-                        : c.key}
-                  </strong>
-                  <small>
-                    {text(locale, "This device: ", "本机：") +
-                      (c.local
-                        ? text(locale, "saved", "已收藏")
-                        : text(locale, "removed", "已移除")) +
-                      " · " +
-                      text(locale, "Cloud: ", "云端：") +
-                      (c.remote.item
-                        ? text(locale, "saved", "已收藏")
-                        : text(locale, "removed", "已移除"))}
-                  </small>
-                </span>
-                <div className={styles.actions}>
-                  {c.local?.kind === "collection" ? (
-                    <Button
-                      variant="outline"
-                      disabled={busy}
-                      onClick={() =>
-                        void run(() => chooseConflict(accountId, c.key, "both"))
-                      }
-                    >
-                      {text(locale, "Keep both collections", "保留两个分组")}
-                    </Button>
-                  ) : null}
-                  <Button
-                    variant="outline"
-                    disabled={busy}
-                    onClick={() =>
-                      void run(() => chooseConflict(accountId, c.key, "local"))
-                    }
-                  >
-                    {text(locale, "Keep device", "保留本机")}
-                  </Button>
-                  <Button
-                    variant="outline"
-                    disabled={busy}
-                    onClick={() =>
-                      void run(() => chooseConflict(accountId, c.key, "cloud"))
-                    }
-                  >
-                    {text(locale, "Use cloud", "使用云端")}
-                  </Button>
-                </div>
-                <details className={styles.comparison}>
-                  <summary>
-                    {text(locale, "Compare versions", "比较版本")}
-                  </summary>
-                  <div>
-                    <strong>{text(locale, "This device", "本机")}</strong>
-                    <p>
-                      {c.local
-                        ? itemTitle(c.local)
-                        : text(locale, "Removed", "已移除")}
-                    </p>
-                    {c.local ? <small>{itemContext(c.local)}</small> : null}
-                    {c.local?.kind === "collection" ? (
-                      <ul className={styles.memberComparison}>
-                        {c.local.payload.members.map((key) => (
-                          <li key={key}>{key}</li>
-                        ))}
-                      </ul>
-                    ) : null}
-                  </div>
-                  <div>
-                    <strong>{text(locale, "Cloud", "云端")}</strong>
-                    <p>
-                      {c.remote.item
-                        ? itemTitle(c.remote.item)
-                        : text(locale, "Removed", "已移除")}
-                    </p>
-                    {c.remote.item ? (
-                      <small>{itemContext(c.remote.item)}</small>
-                    ) : null}
-                    {c.remote.item?.kind === "collection" ? (
-                      <ul className={styles.memberComparison}>
-                        {c.remote.item.payload.members.map((key) => (
-                          <li key={key}>{key}</li>
-                        ))}
-                      </ul>
-                    ) : null}
-                  </div>
-                </details>
-              </li>
-            ))}
-          </ul>
-        </div>
+        <SyncConflicts
+          conflicts={state.conflicts}
+          locale={locale}
+          disabled={busy}
+          onChoose={(key, choice) =>
+            void run(() => chooseConflict(accountId, key, choice))
+          }
+        />
       ) : null}
       <WorkspaceDialog
         closeLabel={text(locale, "Close", "关闭")}
@@ -345,12 +261,12 @@ export function SyncPanel({
       >
         {preview ? (
           <>
-            <div className={styles.grid}>
-              <div className={styles.panel}>
+            <div className="grid grid-cols-[repeat(auto-fit,_minmax(min(100%,_290px),_1fr))] items-start gap-4">
+              <div className="mb-4 w-full min-w-0 rounded-[18px] bg-card p-6 [border:1px_solid_var(--line)] [&_h2]:m-[0_0_12px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-section-title [&_h2]:font-semibold [@media_(max-width:_600px)]:p-3.5">
                 <strong>{preview.outgoing}</strong>
                 <p>{text(locale, "Device-only items", "仅本机有的项目")}</p>
               </div>
-              <div className={styles.panel}>
+              <div className="mb-4 w-full min-w-0 rounded-[18px] bg-card p-6 [border:1px_solid_var(--line)] [&_h2]:m-[0_0_12px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-section-title [&_h2]:font-semibold [@media_(max-width:_600px)]:p-3.5">
                 <strong>{preview.incoming}</strong>
                 <p>{text(locale, "Cloud-only items", "仅云端有的项目")}</p>
               </div>
@@ -359,7 +275,7 @@ export function SyncPanel({
               {preview.conflicts +
                 text(locale, " items need a choice", " 项需要选择版本")}
             </p>
-            <div className={styles.actions}>
+            <div className="mt-3.5 flex flex-wrap items-center gap-2">
               <Button
                 disabled={busy}
                 onClick={() =>

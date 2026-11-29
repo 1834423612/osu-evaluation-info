@@ -9,7 +9,7 @@ import {
   RefreshCw,
   CircleCheck,
   Settings2,
-} from "lucide-react";
+} from "@/components/ui/icons";
 import { authClient } from "@/lib/auth/client";
 import { SYNC_EVENT, readSyncState, syncCycle } from "@/lib/sync/client";
 import type { SyncState } from "@/lib/sync/model";
@@ -27,7 +27,6 @@ import { readSyncItems } from "@/lib/sync/workspace";
 import { Button } from "@/components/ui/button";
 import { text, type Locale } from "@/lib/i18n";
 import { notify } from "@/lib/notify";
-import styles from "./feature-sync-status.module.css";
 export function FeatureSyncStatus({
   feature,
   locale,
@@ -148,7 +147,7 @@ export function FeatureSyncStatus({
         <Button
           variant="outline"
           size="sm"
-          className={styles.trigger}
+          className="course-credits preview-summary-label helper-text relative bg-card text-meta text-muted-foreground [&_i]:absolute [&_i]:top-[-3px] [&_i]:right-[-3px] [&_i]:h-[7px] [&_i]:w-[7px] [&_i]:rounded-full [&_i]:[box-shadow:0_0_0_2px_var(--surface)] [&_i]:[background:#c59032] [&[data-conflict='true']]:[border-color:#c9a866] [&[data-conflict='true']]:[color:#966516] [&[data-conflict='true']]:[background:color-mix(in_srgb,_#c9a866_8%,_var(--surface))]"
           data-conflict={conflict || undefined}
           aria-label={label}
           data-analytics-action="sync_status_open"
@@ -160,7 +159,7 @@ export function FeatureSyncStatus({
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Content
-          className={styles.panel}
+          className="z-[230] w-[min(340px,_calc(100vw_-_24px))] rounded-[14px] bg-card p-4.5 text-meta text-foreground [box-shadow:0_12px_40px_#17212f20] [border:1px_solid_var(--line)] [&_>_strong]:flex [&_>_strong]:items-center [&_>_strong]:gap-2 [&_>_strong]:text-control [&_p]:m-[10px_0] [&_p]:leading-[1.7] [&_p]:text-muted-foreground [&_small]:block [&_small]:text-meta [&_small]:text-muted-foreground"
           sideOffset={8}
           collisionPadding={12}
           align="end"
@@ -191,7 +190,7 @@ export function FeatureSyncStatus({
             </small>
           )}
           {feature !== "favorites" && plan?.conflict && account && (
-            <div className={styles.conflicts}>
+            <div className="mt-3 grid gap-2 pt-3 [border-top:1px_solid_var(--line)]">
               <span>
                 {plan.conflict.paths.length} {t("conflicting fields", "处冲突")}
               </span>
@@ -225,7 +224,7 @@ export function FeatureSyncStatus({
               ))}
             </div>
           )}
-          <div className={styles.actions}>
+          <div className="mt-3.5 flex flex-wrap gap-2">
             {enabled && !conflict && (
               <Button
                 variant="outline"
@@ -233,7 +232,14 @@ export function FeatureSyncStatus({
                 disabled={busy}
                 onClick={() => void retry()}
               >
-                <RefreshCw size={13} className={busy ? "spin" : undefined} />
+                <RefreshCw
+                  size={13}
+                  className={
+                    busy
+                      ? "[animation:spin_1s_linear_infinite] [@media_(prefers-reduced-motion:_reduce)]:[animation:none]!"
+                      : undefined
+                  }
+                />
                 {t("Sync now", "立即同步")}
               </Button>
             )}
@@ -244,7 +250,7 @@ export function FeatureSyncStatus({
               </Link>
             </Button>
           </div>
-          <Popover.Arrow className={styles.arrow} />
+          <Popover.Arrow className="[fill:var(--surface)]" />
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>

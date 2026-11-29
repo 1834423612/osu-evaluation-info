@@ -1,0 +1,251 @@
+"use client";
+import { useState } from "react";
+import { AlertCircle, ChevronDown } from "@/components/ui/icons";
+import { Button } from "@/components/ui/button";
+import { text, type Locale } from "@/lib/i18n";
+import { syncItemTitle } from "@/lib/sync/items";
+import {
+  syncItemDifferences,
+  type SyncDifference,
+} from "@/lib/sync/differences";
+import type { SyncConflict } from "@/lib/sync/model";
+const fields: Record<string, [string, string]> = {
+  saved: ["Saved status", "收藏状态"],
+  kind: ["Type", "类型"],
+  name: ["Name", "名称"],
+  title: ["Title", "标题"],
+  description: ["Description", "说明"],
+  icon: ["Icon", "图标"],
+  tags: ["Tags", "标签"],
+  members: ["Collection members", "分类成员"],
+  sections: ["Sections", "班级"],
+  section: ["Section", "班级"],
+  meetings: ["Meetings", "上课安排"],
+  instructors: ["Instructors", "教师"],
+  courses: ["Courses", "课程"],
+  startTime: ["Start time", "开始时间"],
+  endTime: ["End time", "结束时间"],
+  startDate: ["Start date", "开始日期"],
+  endDate: ["End date", "结束日期"],
+  days: ["Weekdays", "星期"],
+  location: ["Location", "地点"],
+  classNumber: ["Class number", "班号"],
+  component: ["Component", "教学形式"],
+  instructionMode: ["Instruction mode", "授课方式"],
+  session: ["Session", "学期阶段"],
+  campus: ["Campus", "校区"],
+  term: ["Term", "学期"],
+  email: ["Email", "邮箱"],
+  creditsMin: ["Minimum credits", "最低学分"],
+  creditsMax: ["Maximum credits", "最高学分"],
+  academicCareer: ["Academic career", "学业层次"],
+  attributes: ["Attributes", "课程属性"],
+  acknowledged: ["Acknowledged version", "已确认版本"],
+  latest: ["Latest version", "最新版本"],
+  checkedAt: ["Last checked", "最近检查时间"],
+  savedAt: ["Saved at", "收藏时间"],
+  modifiedAt: ["Modified at", "修改时间"],
+  snapshotId: ["Snapshot", "快照"],
+  entry: ["Syllabus", "课程大纲"],
+  course: ["Course", "课程"],
+  archive: ["Archive", "归档"],
+  rmp: ["RMP profile", "RMP 资料"],
+  id: ["ID", "标识"],
+};
+function fieldLabel(path: string[], locale: Locale) {
+  return path
+    .map((key) => (fields[key] ? text(locale, ...fields[key]) : key))
+    .join(" · ");
+}
+function valueLabel(value: unknown, locale: Locale, saved: boolean): string {
+  if (typeof value === "boolean")
+    return saved
+      ? value
+        ? text(locale, "Saved", "已收藏")
+        : text(locale, "Removed", "已移除")
+      : value
+        ? text(locale, "Yes", "是")
+        : text(locale, "No", "否");
+  if (value == null) return text(locale, "Not set", "未设置");
+  if (value === "") return text(locale, "Empty", "空白");
+  if (Array.isArray(value))
+    return value.length
+      ? value.map((entry) => valueLabel(entry, locale, false)).join("\n")
+      : text(locale, "None", "无");
+  if (typeof value === "object") return JSON.stringify(value, null, 2);
+  return String(value);
+}
+function Difference({
+  difference,
+  locale,
+}: {
+  difference: SyncDifference;
+  locale: Locale;
+}) {
+  return (
+    <div className="min-w-0 space-y-2 border-t border-border py-3">
+      <p className="text-control font-semibold text-foreground">
+        {fieldLabel(difference.path, locale)}
+      </p>
+      <dl className="grid min-w-0 gap-3 sm:grid-cols-2">
+        {(["local", "cloud"] as const).map((side) => (
+          <div key={side} className="min-w-0 rounded-lg bg-muted/50 p-3">
+            <dt className="mb-1 text-meta font-medium text-muted-foreground">
+              {side === "local"
+                ? text(locale, "This device", "本机")
+                : text(locale, "Cloud", "云端")}
+              {difference.listDifference
+                ? text(locale, " · only in this version", " · 此版本独有")
+                : ""}
+            </dt>
+            <dd className="max-h-40 overflow-auto text-body [overflow-wrap:anywhere] break-words whitespace-pre-wrap text-foreground">
+              {valueLabel(
+                difference[side],
+                locale,
+                difference.path[0] === "saved",
+              )}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  );
+}
+function Conflict({
+  conflict,
+  locale,
+  disabled,
+  onChoose,
+}: {
+  conflict: SyncConflict;
+  locale: Locale;
+  disabled: boolean;
+  onChoose: (key: string, choice: "local" | "cloud" | "both") => void;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const item = conflict.local ?? conflict.remote.item;
+  const differences = syncItemDifferences(conflict.local, conflict.remote.item);
+  const visible = expanded ? differences : differences.slice(0, 2);
+  return (
+    <article className="min-w-0 space-y-3 border-t border-border py-5">
+      <div className="flex items-start gap-2">
+        <AlertCircle
+          className="mt-0.5 shrink-0 text-primary"
+          size={18}
+          aria-hidden="true"
+        />
+        <div className="min-w-0">
+          <h4 className="text-card-title [overflow-wrap:anywhere] break-words text-foreground">
+            {item ? syncItemTitle(item) : conflict.key}
+          </h4>
+          <p className="course-credits preview-summary-label helper-text mt-1 text-meta text-muted-foreground">
+            {text(
+              locale,
+              `${differences.length} changed fields`,
+              `${differences.length} 处字段不同`,
+            )}
+          </p>
+        </div>
+      </div>
+      <div className="max-h-[32rem] min-w-0 overflow-y-auto overscroll-contain">
+        {visible.map((difference) => (
+          <Difference
+            key={difference.path.join(".")}
+            difference={difference}
+            locale={locale}
+          />
+        ))}
+      </div>
+      {differences.length > 2 ? (
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => setExpanded(!expanded)}
+        >
+          <ChevronDown size={14} className={expanded ? "rotate-180" : ""} />
+          {expanded
+            ? text(locale, "Show fewer fields", "收起字段")
+            : text(
+                locale,
+                `Compare all ${differences.length} fields`,
+                `查看全部 ${differences.length} 处差异`,
+              )}
+        </Button>
+      ) : null}
+      <div className="flex flex-wrap gap-2">
+        <Button
+          variant="outline"
+          disabled={disabled}
+          onClick={() => onChoose(conflict.key, "local")}
+        >
+          {text(locale, "Keep device", "保留本机")}
+        </Button>
+        <Button
+          variant="outline"
+          disabled={disabled}
+          onClick={() => onChoose(conflict.key, "cloud")}
+        >
+          {text(locale, "Use cloud", "使用云端")}
+        </Button>
+        {conflict.local?.kind === "collection" &&
+        conflict.remote.item?.kind === "collection" ? (
+          <Button
+            variant="ghost"
+            disabled={disabled}
+            onClick={() => onChoose(conflict.key, "both")}
+          >
+            {text(locale, "Keep both collections", "保留两个分类")}
+          </Button>
+        ) : null}
+      </div>
+    </article>
+  );
+}
+export function SyncConflicts({
+  conflicts,
+  locale,
+  disabled,
+  onChoose,
+}: {
+  conflicts: SyncConflict[];
+  locale: Locale;
+  disabled: boolean;
+  onChoose: (key: string, choice: "local" | "cloud" | "both") => void;
+}) {
+  const [limit, setLimit] = useState(3);
+  return (
+    <section
+      className="mt-6 min-w-0"
+      aria-label={text(locale, "Sync conflicts", "同步冲突")}
+    >
+      <h3 className="mb-2 text-section-title text-foreground">
+        {text(locale, "Choose a version", "选择保留的版本")}
+      </h3>
+      <p className="mb-3 text-body text-muted-foreground">
+        {text(
+          locale,
+          `${conflicts.length} items have different changes. Compare the changed fields before choosing.`,
+          `${conflicts.length} 项改动不一致，请比较字段后选择。`,
+        )}
+      </p>
+      {conflicts.slice(0, limit).map((conflict) => (
+        <Conflict
+          key={conflict.key}
+          conflict={conflict}
+          locale={locale}
+          disabled={disabled}
+          onChoose={onChoose}
+        />
+      ))}
+      {conflicts.length > limit ? (
+        <Button variant="outline" onClick={() => setLimit(limit + 3)}>
+          {text(
+            locale,
+            `Show more (${conflicts.length - limit} remaining)`,
+            `继续查看（剩余 ${conflicts.length - limit} 项）`,
+          )}
+        </Button>
+      ) : null}
+    </section>
+  );
+}

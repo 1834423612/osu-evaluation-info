@@ -1,13 +1,18 @@
 "use client";
 import { useState } from "react";
-import { Bookmark, CalendarDays, Route, Check, Pause } from "lucide-react";
+import {
+  Bookmark,
+  CalendarDays,
+  Route,
+  Check,
+  Pause,
+} from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
 import { syncFeatures, type SyncFeature } from "@/lib/sync/features";
 import { setFeatureSync } from "@/lib/sync/client";
 import type { SyncState } from "@/lib/sync/model";
 import { text, type Locale } from "@/lib/i18n";
 import { notify } from "@/lib/notify";
-import styles from "./sync-feature-settings.module.css";
 export function SyncFeatureSettings({
   state,
   account,
@@ -40,8 +45,14 @@ export function SyncFeatureSettings({
     },
   ];
   return (
-    <div className={styles.root}>
-      <p>
+    <fieldset
+      className="mt-5 min-w-0 space-y-1 border-0 p-0"
+      disabled={!state?.enabled || busy}
+    >
+      <legend className="mb-1 text-control font-semibold text-foreground">
+        {text(locale, "Sync on this device", "此设备的同步内容")}
+      </legend>
+      <p className="pb-3 text-body text-muted-foreground">
         {text(
           locale,
           "Choose what this device syncs. Pausing keeps existing data on both sides.",
@@ -49,15 +60,25 @@ export function SyncFeatureSettings({
         )}
       </p>
       {features.map(({ key, en, zh, Icon }) => (
-        <div className={styles.row} key={key}>
-          <Icon size={17} />
-          <span>{text(locale, en, zh)}</span>
+        <div
+          className="flex min-w-0 items-center gap-3 border-t border-border py-3"
+          key={key}
+        >
+          <Icon
+            size={18}
+            className="shrink-0 text-muted-foreground"
+            aria-hidden="true"
+          />
+          <span className="min-w-0 flex-1 text-body font-medium break-words text-foreground">
+            {text(locale, en, zh)}
+          </span>
           <Button
             role="switch"
             aria-checked={settings[key]}
             aria-label={text(locale, en, zh)}
             variant="outline"
             size="sm"
+            className="min-w-24 shrink-0"
             disabled={!state?.enabled || busy}
             onClick={async () => {
               setBusy(true);
@@ -84,6 +105,6 @@ export function SyncFeatureSettings({
           </Button>
         </div>
       ))}
-    </div>
+    </fieldset>
   );
 }

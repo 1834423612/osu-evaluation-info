@@ -1,0 +1,59 @@
+import type { SyncItem } from "./items.ts";
+import { sameItem } from "./protocol.ts";
+
+export type SyncDifference = {
+  path: string[];
+  local: unknown;
+  cloud: unknown;
+  listDifference?: boolean;
+};
+
+export function syncItemDifferences(
+  local: SyncItem | null,
+  cloud: SyncItem | null,
+): SyncDifference[] {
+  if (!local || !cloud)
+    return local === cloud
+      ? []
+      : [{ path: ["saved"], local: !!local, cloud: !!cloud }];
+  const differences: SyncDifference[] = [];
+  function visit(a: unknown, b: unknown, path: string[]) {
+    if (sameItem(a, b)) return;
+    if (Array.isArray(a) && Array.isArray(b)) {
+      if ((path[0] === "members" || path[0] === "tags") && path.length === 1) {
+        const own = new Set(a),
+          remote = new Set(b);
+        const localOnly = a.filter((value) => !remote.has(value));
+        const cloudOnly = b.filter((value) => !own.has(value));
+        if (localOnly.length || cloudOnly.length)
+          differences.push({
+            path,
+            local: localOnly,
+            cloud: cloudOnly,
+            listDifference: true,
+          });
+        else differences.push({ path, local: a, cloud: b });
+      } else if (
+        [...a, ...b].every((value) => !value || typeof value !== "object")
+      ) {
+        differences.push({ path, local: a, cloud: b });
+      } else {
+        for (let index = 0; index < Math.max(a.length, b.length); index++)
+          visit(a[index], b[index], [...path, String(index + 1)]);
+      }
+      return;
+    }
+    if (a && b && typeof a === "object" && typeof b === "object") {
+      const own = a as Record<string, unknown>,
+        remote = b as Record<string, unknown>;
+      for (const key of new Set([...Object.keys(own), ...Object.keys(remote)]))
+        visit(own[key], remote[key], [...path, key]);
+      return;
+    }
+    differences.push({ path, local: a, cloud: b });
+  }
+  if (local.kind !== cloud.kind)
+    differences.push({ path: ["kind"], local: local.kind, cloud: cloud.kind });
+  visit(local.payload, cloud.payload, []);
+  return differences;
+}
