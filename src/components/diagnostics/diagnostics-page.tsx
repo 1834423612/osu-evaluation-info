@@ -1,4 +1,8 @@
 "use client";
+import { PageHeader } from "@/components/ui/page-header";
+import { WorkspacePanel, StateNotice } from "@/components/ui/workspace-panel";
+import { AppShell } from "@/components/layout/app-shell";
+
 import { SearchField } from "@/components/ui/search-field";
 import { browserUuid } from "@/lib/uuid";
 import { useEffect, useRef, useState } from "react";
@@ -154,33 +158,24 @@ export function DiagnosticsPage() {
   return (
     <>
       <AppHeader active="diagnostics" />
-      <main
-        id="main-content"
-        tabIndex={-1}
-        className="saved-shell explorer-shell page-shell mx-auto w-full max-w-[1480px] flex-1 px-8 pt-9 pb-16 max-sm:px-4 max-sm:pt-6"
-      >
-        <div className="page-header mb-7 flex flex-wrap items-start justify-between gap-5">
-          <div>
-            <h1 className="m-0 text-page-title font-semibold">
-              <Iconify iconify="lucide:activity" size={22} />
-              {text(locale, "Browser diagnostics", "浏览器诊断")}
-            </h1>
-            <p>
-              {text(
-                locale,
-                "Read locally. Review selected results before sending.",
-                "本机检测，选好项目后预览并提交。",
-              )}
-            </p>
-          </div>
-          <a
-            href="/admin/statistics"
-            className="text-control leading-[1.65] text-muted-foreground"
-          >
-            {text(locale, "Admin statistics", "管理统计")}
-          </a>
-        </div>
-        <section className="mb-4 w-full min-w-0 rounded-[18px] bg-card p-6 [border:1px_solid_var(--line)] max-[600px]:p-3.5 [&_h2]:m-[0_0_12px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-section-title [&_h2]:font-semibold">
+      <AppShell className="saved-shell explorer-shell">
+        <PageHeader
+          title={text(locale, "Browser diagnostics", "浏览器诊断")}
+          description={text(
+            locale,
+            "Read locally. Review selected results before sending.",
+            "本机检测，选好项目后预览并提交。",
+          )}
+          actions={
+            <a
+              href="/admin/statistics"
+              className="text-control leading-[1.65] text-muted-foreground"
+            >
+              {text(locale, "Admin statistics", "管理统计")}
+            </a>
+          }
+        />
+        <WorkspacePanel>
           <div className="mt-3.5 flex flex-wrap items-center gap-2">
             <label className="flex items-center gap-[0.55rem] text-control [&_input]:h-4 [&_input]:w-4 [&_input]:[flex:none] [&_input]:[accent-color:var(--primary)]">
               <input
@@ -231,8 +226,8 @@ export function DiagnosticsPage() {
             {Object.keys(results).length} / {registry.length} · {available}{" "}
             {text(locale, "read", "项已读取")}
           </div>
-        </section>
-        <section className="mb-4 w-full min-w-0 rounded-[18px] bg-card p-6 [border:1px_solid_var(--line)] max-[600px]:p-3.5 [&_h2]:m-[0_0_12px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-section-title [&_h2]:font-semibold">
+        </WorkspacePanel>
+        <WorkspacePanel>
           <div className="mb-[0.55rem] flex flex-wrap items-center gap-[0.5rem] max-[640px]:[&_>_*]:max-w-full">
             <label className="flex max-w-100 [flex:1_1_180px] items-center gap-[0.4rem] max-[640px]:max-w-none">
               <Iconify iconify="lucide:search" size={15} />
@@ -406,7 +401,7 @@ export function DiagnosticsPage() {
               );
             })
           )}
-        </section>
+        </WorkspacePanel>
         <input
           ref={file}
           className="hidden"
@@ -441,14 +436,7 @@ export function DiagnosticsPage() {
             }
           }}
         />
-        {message && !report ? (
-          <p
-            role="status"
-            className="rounded-[8px] p-[12px_14px] text-control wrap-anywhere [background:var(--subtle-surface)] [border:1px_solid_var(--line)]"
-          >
-            {message}
-          </p>
-        ) : null}
+        {message && !report ? <StateNotice>{message}</StateNotice> : null}
         <small className="text-control leading-[1.65] text-muted-foreground">
           {text(locale, "Probe inventory adapted from", "检测清单参考")}{" "}
           <a
@@ -492,16 +480,9 @@ export function DiagnosticsPage() {
               )}
             </Button>
           </div>
-          {message ? (
-            <p
-              role="status"
-              className="rounded-[8px] p-[12px_14px] text-control wrap-anywhere [background:var(--subtle-surface)] [border:1px_solid_var(--line)]"
-            >
-              {message}
-            </p>
-          ) : null}
+          {message ? <StateNotice>{message}</StateNotice> : null}
         </WorkspaceDialog>
-      </main>
+      </AppShell>
       <AppFooter />
     </>
   );

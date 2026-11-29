@@ -1,4 +1,8 @@
 "use client";
+import { PageHeader } from "@/components/ui/page-header";
+import { StateNotice } from "@/components/ui/workspace-panel";
+import { AppShell } from "@/components/layout/app-shell";
+
 import { SearchField } from "@/components/ui/search-field";
 import { useActionNotice } from "@/hooks/use-action-notice";
 import { useState, useSyncExternalStore, useMemo } from "react";
@@ -92,60 +96,50 @@ export function HistoryPage() {
   return (
     <>
       <AppHeader />
-      <main
-        id="main-content"
-        tabIndex={-1}
-        className="saved-shell explorer-shell page-shell mx-auto w-full max-w-[1480px] flex-1 px-8 pt-9 pb-16 max-sm:px-4 max-sm:pt-6"
-        data-telemetry-private
-      >
-        <div className="page-header mb-7 flex flex-wrap items-start justify-between gap-5">
-          <div>
-            <h1>{text(locale, "Recent activity", "最近记录")}</h1>
-            <p>
-              {text(locale, "On this device · 90 days", "保存在此设备 · 90 天")}
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              variant="outline"
-              disabled={!entries.length}
-              onClick={exportHistory}
-            >
-              <Iconify iconify="lucide:download" size={14} />
-              {text(locale, "Export history", "导出记录")}
-            </Button>
-            <Button
-              variant="outline"
-              aria-pressed={enabled}
-              onClick={() => setHistoryEnabled(!enabled)}
-            >
-              {text(
-                locale,
-                enabled ? "History on" : "History off",
-                enabled ? "记录已开启" : "记录已关闭",
-              )}
-            </Button>
-            <Button
-              variant="outline"
-              disabled={!entries.length}
-              onClick={() => {
-                setNotice("");
-                setClearOpen(true);
-              }}
-            >
-              <Iconify iconify="lucide:trash2" size={14} />
-              {text(locale, "Clear", "清空")}
-            </Button>
-          </div>
-        </div>
-        {notice ? (
-          <p
-            className="rounded-[8px] p-[12px_14px] text-control wrap-anywhere [background:var(--subtle-surface)] [border:1px_solid_var(--line)]"
-            role="status"
-          >
-            {notice}
-          </p>
-        ) : null}
+      <AppShell className="saved-shell explorer-shell" data-telemetry-private>
+        <PageHeader
+          title={text(locale, "Recent activity", "最近记录")}
+          description={text(
+            locale,
+            "On this device · 90 days",
+            "保存在此设备 · 90 天",
+          )}
+          actions={
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant="outline"
+                disabled={!entries.length}
+                onClick={exportHistory}
+              >
+                <Iconify iconify="lucide:download" size={14} />
+                {text(locale, "Export history", "导出记录")}
+              </Button>
+              <Button
+                variant="outline"
+                aria-pressed={enabled}
+                onClick={() => setHistoryEnabled(!enabled)}
+              >
+                {text(
+                  locale,
+                  enabled ? "History on" : "History off",
+                  enabled ? "记录已开启" : "记录已关闭",
+                )}
+              </Button>
+              <Button
+                variant="outline"
+                disabled={!entries.length}
+                onClick={() => {
+                  setNotice("");
+                  setClearOpen(true);
+                }}
+              >
+                <Iconify iconify="lucide:trash2" size={14} />
+                {text(locale, "Clear", "清空")}
+              </Button>
+            </div>
+          }
+        />
+        {notice ? <StateNotice>{notice}</StateNotice> : null}
         <div className="mt-9 grid grid-cols-[210px_minmax(0,_1fr)] items-start gap-10.5 max-[700px]:mt-6 max-[700px]:block">
           <aside className="sticky top-25 grid [scrollbar-width:none] gap-1.5 max-[700px]:static max-[700px]:mb-5 max-[700px]:flex max-[700px]:gap-[5px] max-[700px]:overflow-auto [&_button]:flex [&_button]:cursor-pointer [&_button]:items-center [&_button]:gap-2.5 [&_button]:rounded-[10px] [&_button]:bg-transparent [&_button]:p-[13px_14px] [&_button]:text-control [&_button]:text-muted-foreground [&_button]:[border:1px_solid_transparent] max-[700px]:[&_button]:gap-[7px] max-[700px]:[&_button]:p-2.5 max-[700px]:[&_button]:text-meta max-[700px]:[&_button]:whitespace-nowrap [&_button_small]:text-meta [&_button_small]:opacity-[0.7] [&_button_span]:[flex:1] [&_button_span]:text-left [&_button[aria-pressed='true']]:[border-color:var(--accent-border)] [&_button[aria-pressed='true']]:bg-accent [&_button[aria-pressed='true']]:text-accent-foreground [&_p]:p-[12px_14px] [&_p]:text-meta [&_p]:leading-[1.9] [&_p]:text-muted-foreground max-[700px]:[&_p]:hidden [&::-webkit-scrollbar]:hidden">
             <span className="course-credits preview-summary-label helper-text m-[0_14px_12px] text-meta tracking-[0.1em] text-muted-foreground max-[700px]:hidden">
@@ -363,7 +357,7 @@ export function HistoryPage() {
             </Button>
           </div>
         </WorkspaceDialog>
-      </main>
+      </AppShell>
       <AppFooter />
     </>
   );

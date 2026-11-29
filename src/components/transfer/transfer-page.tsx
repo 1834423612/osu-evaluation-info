@@ -1,4 +1,8 @@
 "use client";
+import { PageHeader } from "@/components/ui/page-header";
+import { WorkspacePanel, StateNotice } from "@/components/ui/workspace-panel";
+import { AppShell } from "@/components/layout/app-shell";
+
 import { DraftForm } from "@/components/forms/draft-guard";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
@@ -188,42 +192,24 @@ export function TransferPage({ id }: { id?: string }) {
   return (
     <>
       <AppHeader />
-      <main
-        id="main-content"
-        tabIndex={-1}
-        className="saved-shell explorer-shell page-shell mx-auto w-full max-w-[1480px] flex-1 px-8 pt-9 pb-16 max-sm:px-4 max-sm:pt-6"
-      >
-        <div className="page-header mb-7 flex flex-wrap items-start justify-between gap-5">
-          <div>
-            <h1>{text(locale, "Temporary transfer", "临时转存")}</h1>
-            <p>
-              {text(
-                locale,
-                "Send selected favorites between devices",
-                "在设备间转存所选收藏",
-              )}
-            </p>
-          </div>
-          {!id ? <TransferSender locale={locale} /> : null}
-        </div>
-        {notice ? (
-          <p
-            className="rounded-[8px] p-[12px_14px] text-control wrap-anywhere [background:var(--subtle-surface)] [border:1px_solid_var(--line)]"
-            role="status"
-          >
-            {notice}
-          </p>
-        ) : null}
+      <AppShell width="form" className="saved-shell explorer-shell">
+        <PageHeader
+          title={text(locale, "Temporary transfer", "临时转存")}
+          description={text(
+            locale,
+            "Send selected favorites between devices",
+            "在设备间转存所选收藏",
+          )}
+          actions={<> {!id ? <TransferSender locale={locale} /> : null} </>}
+        />
+        {notice ? <StateNotice>{notice}</StateNotice> : null}
         {!id ? (
           <div className="grid grid-cols-[360px_minmax(0,_1fr)] items-start gap-6 max-[800px]:grid-cols-[1fr]">
-            <section className="m-0 w-[min(100%,_520px)] rounded-[22px] border border-border bg-card p-6.5 shadow-[0_10px_40px_#44232c06] max-[800px]:w-full max-[800px]:max-w-none">
-              <div className="mb-5.5 grid h-12.5 w-12.5 [place-items:center] rounded-[15px] bg-accent text-primary [border:1px_solid_var(--accent-border)]">
-                <Iconify iconify="lucide:arrow-right-left" size={24} />
-              </div>
+            <section className="min-w-0 rounded-lg border border-border bg-card p-4 sm:p-5">
               <h2 className="mb-2.5 text-section-title font-semibold tracking-[-0.025em]">
-                {text(locale, "Pick up your favorites", "接续你的收藏")}
+                {text(locale, "Receive a transfer", "接收转存")}
               </h2>
-              <p className="mb-6.5 text-control leading-[1.8] text-muted-foreground">
+              <p className="mb-4 text-control text-muted-foreground">
                 {text(
                   locale,
                   "Enter the code shown on the sending device. No file or account needed.",
@@ -266,7 +252,7 @@ export function TransferPage({ id }: { id?: string }) {
                 </Button>
               </DraftForm>
             </section>
-            <section className="mb-4 w-full min-w-0 rounded-[18px] bg-card p-6 [border:1px_solid_var(--line)] max-[600px]:p-3.5">
+            <WorkspacePanel>
               <h2 className="mb-3 flex items-center gap-2 text-section-title font-semibold">
                 {text(
                   locale,
@@ -275,16 +261,13 @@ export function TransferPage({ id }: { id?: string }) {
                 )}
               </h2>
               {loadError ? (
-                <p
-                  className="rounded-[8px] p-[12px_14px] text-control wrap-anywhere [background:var(--subtle-surface)] [border:1px_solid_var(--line)]"
-                  role="status"
-                >
+                <StateNotice>
                   {text(
                     locale,
                     "Sent transfers could not be refreshed. Retry when online.",
                     "暂无法刷新已发出的转存，请联网后重试。",
                   )}
-                </p>
+                </StateNotice>
               ) : null}
               {!rows.length && !loadError ? (
                 <EmptyResult layout="stack" size={56}>
@@ -437,14 +420,14 @@ export function TransferPage({ id }: { id?: string }) {
                   </div>
                 ))
               )}
-            </section>
+            </WorkspacePanel>
           </div>
         ) : completed ? (
-          <section className="mb-4 w-full min-w-0 rounded-[18px] bg-card p-6 [border:1px_solid_var(--line)] max-[600px]:p-3.5">
+          <WorkspacePanel>
             <a href="/saved">
               {text(locale, "Open saved favorites", "查看收藏")}
             </a>
-          </section>
+          </WorkspacePanel>
         ) : pendingAck ? (
           <Button
             disabled={busy}
@@ -462,7 +445,7 @@ export function TransferPage({ id }: { id?: string }) {
             onImported={() => void acknowledge(claim.claim)}
           />
         ) : (
-          <section className="mb-4 w-full min-w-0 rounded-[18px] bg-card p-6 [border:1px_solid_var(--line)] max-[600px]:p-3.5">
+          <WorkspacePanel>
             {pair ? (
               <>
                 <strong className="my-2 block text-section-title tracking-[0.15em] tabular-nums">
@@ -501,9 +484,9 @@ export function TransferPage({ id }: { id?: string }) {
             >
               {text(locale, "Receive favorites", "接收收藏")}
             </Button>
-          </section>
+          </WorkspacePanel>
         )}
-      </main>
+      </AppShell>
       <AppFooter />
     </>
   );

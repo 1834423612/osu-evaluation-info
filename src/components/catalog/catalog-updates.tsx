@@ -1,4 +1,8 @@
 "use client";
+import { FilterBar } from "@/components/ui/workspace-panel";
+import { PageHeader } from "@/components/ui/page-header";
+import { AppShell } from "@/components/layout/app-shell";
+
 import { SearchField } from "@/components/ui/search-field";
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -201,34 +205,28 @@ export function CatalogUpdates({ query }: { query: string }) {
   return (
     <>
       <AppHeader active="updates" />
-      <main
-        id="main-content"
-        tabIndex={-1}
-        className="saved-shell explorer-shell page-shell mx-auto w-full max-w-[1480px] flex-1 px-8 pt-9 pb-16 max-sm:px-4 max-sm:pt-6"
-      >
-        <header className="flex items-center justify-between gap-6 pb-6.5 max-[480px]:flex-col max-[480px]:items-start max-[480px]:gap-3.5 [&_h1]:m-[10px_0] [&_h1]:text-page-title [&_h1]:leading-[1.2] max-[480px]:[&_h1]:text-page-title [&_p]:m-0 [&_p]:text-control [&_p]:leading-[1.6] [&_p]:text-muted-foreground">
-          <div>
-            <h1>{text(locale, "Course updates", "课程更新")}</h1>
-            <p>
-              {text(
-                locale,
-                "New offerings and changes to courses and sections.",
-                "新增开课、课程资料与班次调整。",
-              )}
-            </p>
-          </div>
-          <a
-            className="flex shrink-0 items-center gap-[5px] text-meta [color:#386a5d]"
-            href="https://registrar.osu.edu/staff-resources/class-catalog-and-space/circulating-forms-archive/"
-            target="_blank"
-            rel="noreferrer"
-          >
-            {text(locale, "Official course approvals", "官方课程审批档案")}
-            <Iconify iconify="lucide:arrow-up-right" size={14} />
-          </a>
-        </header>
-        <form
-          className="grid grid-cols-[1.2fr_1fr_1fr_1.4fr_auto] gap-3 rounded-[12px] bg-card p-4.5 [border:1px_solid_var(--line)] max-[760px]:grid-cols-[repeat(2,_minmax(0,_1fr))] max-[480px]:gap-3 max-[480px]:p-3.5 [&_[data-choice-select]]:h-9 [&_[data-choice-select]]:w-full [&_[data-choice-select]]:min-w-0 [&_[data-choice-select]]:rounded-[6px] [&_[data-choice-select]]:bg-card [&_[data-choice-select]]:p-[7px_10px] [&_[data-choice-select]]:text-meta [&_[data-choice-select]]:[border:1px_solid_var(--line)] [&_input:not([type='hidden'])]:h-9 [&_input:not([type='hidden'])]:w-full [&_input:not([type='hidden'])]:min-w-0 [&_input:not([type='hidden'])]:rounded-[6px] [&_input:not([type='hidden'])]:bg-card [&_input:not([type='hidden'])]:p-[7px_10px] [&_input:not([type='hidden'])]:text-meta [&_input:not([type='hidden'])]:[border:1px_solid_var(--line)] [&_label]:grid [&_label]:min-w-0 [&_label]:gap-[7px] [&_label]:text-meta [&_label]:text-secondary-foreground [&_label]:content-[start]"
+      <AppShell className="saved-shell explorer-shell">
+        <PageHeader
+          title={text(locale, "Course updates", "课程更新")}
+          description={text(
+            locale,
+            "New offerings and changes to courses and sections.",
+            "新增开课、课程资料与班次调整。",
+          )}
+          actions={
+            <a
+              className="flex shrink-0 items-center gap-[5px] text-meta [color:#386a5d]"
+              href="https://registrar.osu.edu/staff-resources/class-catalog-and-space/circulating-forms-archive/"
+              target="_blank"
+              rel="noreferrer"
+            >
+              {text(locale, "Official course approvals", "官方课程审批档案")}
+              <Iconify iconify="lucide:arrow-up-right" size={14} />
+            </a>
+          }
+        />
+        <FilterBar
+          className="grid-cols-1 sm:grid-cols-2 lg:grid-cols-[1.2fr_1fr_1fr_1.4fr_auto]"
           key={query}
           onSubmit={(event) => {
             event.preventDefault();
@@ -294,7 +292,7 @@ export function CatalogUpdates({ query }: { query: string }) {
           >
             {text(locale, "Apply", "筛选")}
           </button>
-        </form>
+        </FilterBar>
         <div className="m-[20px_0] grid grid-cols-[repeat(4,_minmax(0,_1fr))] gap-3 max-[760px]:grid-cols-[repeat(2,_minmax(0,_1fr))] [&_button]:flex [&_button]:items-center [&_button]:justify-between [&_button]:gap-2 [&_button]:rounded-[9px] [&_button]:bg-card [&_button]:p-[13px] [&_button]:text-left [&_button]:text-meta [&_button]:text-muted-foreground [&_button]:[border:1px_solid_var(--line)] [&_button[aria-pressed='true']]:[border-color:#9ebdb0] [&_button[aria-pressed='true']]:[color:#295c4c] [&_button[aria-pressed='true']]:[background:#eff6f2] [&_strong]:text-section-title [&_strong]:leading-[1] [&_strong]:text-foreground [&_strong]:tabular-nums">
           {CHANGE_KINDS.map((k) => (
             <button
@@ -449,7 +447,7 @@ export function CatalogUpdates({ query }: { query: string }) {
             {timestamp(data.latestCheck, locale)}
           </p>
         ) : null}
-      </main>
+      </AppShell>
       <AppFooter />
     </>
   );

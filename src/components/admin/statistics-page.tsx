@@ -1,13 +1,13 @@
 "use client";
+import { Stat } from "@/components/ui/workspace-panel";
+import { PageHeader } from "@/components/ui/page-header";
+import { WorkspacePanel, StateNotice } from "@/components/ui/workspace-panel";
+import { AppShell } from "@/components/layout/app-shell";
+
 import { ReportDetail } from "./report-detail";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import {
-  BarChart3,
-  RefreshCw,
-  Download,
-  LockKeyhole,
-} from "@/components/ui/icons";
+import { RefreshCw, Download, LockKeyhole } from "@/components/ui/icons";
 import { AppHeader } from "@/components/layout/app-header";
 import { AppFooter } from "@/components/layout/app-footer";
 import { Button } from "@/components/ui/button";
@@ -213,34 +213,25 @@ export function StatisticsPage() {
   return (
     <>
       <AppHeader active="diagnostics" />
-      <main
-        id="main-content"
-        tabIndex={-1}
-        className="saved-shell explorer-shell page-shell mx-auto w-full max-w-[1480px] flex-1 px-8 pt-9 pb-16 max-sm:px-4 max-sm:pt-6"
-      >
-        <div className="page-header mb-7 flex flex-wrap items-start justify-between gap-5">
-          <div>
-            <h1 className="m-0 text-page-title font-semibold">
-              <BarChart3 size={22} />
-              {text(locale, "Site statistics", "网站统计")}
-            </h1>
-            <p>
-              {text(
-                locale,
-                "First-party events and submitted diagnostics",
-                "本站事件与主动提交的诊断报告",
-              )}
-            </p>
-          </div>
-          <a
-            className="text-control leading-[1.65] text-muted-foreground"
-            href="/diagnostics"
-          >
-            {text(locale, "Browser diagnostics", "浏览器诊断")}
-          </a>
-        </div>
+      <AppShell className="saved-shell explorer-shell">
+        <PageHeader
+          title={text(locale, "Site statistics", "网站统计")}
+          description={text(
+            locale,
+            "First-party events and submitted diagnostics",
+            "本站事件与主动提交的诊断报告",
+          )}
+          actions={
+            <a
+              className="text-control leading-[1.65] text-muted-foreground"
+              href="/diagnostics"
+            >
+              {text(locale, "Browser diagnostics", "浏览器诊断")}
+            </a>
+          }
+        />
         {!access.admin ? (
-          <section className="mb-4 w-full min-w-0 rounded-[18px] bg-card p-6 [border:1px_solid_var(--line)] max-[600px]:p-3.5 [&_h2]:m-[0_0_12px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-section-title [&_h2]:font-semibold">
+          <WorkspacePanel>
             <h2>
               <LockKeyhole size={18} />
               {text(locale, "Administrator access", "管理端访问")}
@@ -264,10 +255,10 @@ export function StatisticsPage() {
                 {text(locale, "Check access", "检查权限")}
               </Button>
             </div>
-          </section>
+          </WorkspacePanel>
         ) : (
           <>
-            <section className="mb-4 w-full min-w-0 rounded-[18px] bg-card p-6 [border:1px_solid_var(--line)] max-[600px]:p-3.5 [&_h2]:m-[0_0_12px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-section-title [&_h2]:font-semibold">
+            <WorkspacePanel>
               <div className="flex flex-wrap items-center gap-2">
                 <label className="grid min-w-27.5 gap-[5px] text-meta">
                   {text(locale, "Period", "时间范围")}
@@ -347,12 +338,9 @@ export function StatisticsPage() {
                   {text(locale, "Daily totals use UTC.", "按 UTC 日期汇总。")}
                 </p>
               ) : null}
-            </section>
+            </WorkspacePanel>
             {error ? (
-              <p
-                className="rounded-[8px] p-[12px_14px] text-control wrap-anywhere [background:var(--subtle-surface)] [border:1px_solid_var(--line)]"
-                role="status"
-              >
+              <StateNotice>
                 {text(
                   locale,
                   error === "forbidden"
@@ -362,26 +350,25 @@ export function StatisticsPage() {
                     ? "管理权限已变更，请检查账号权限。"
                     : "统计暂不可用，请检查数据库迁移和连接。",
                 )}
-              </p>
+              </StateNotice>
             ) : loading && !data ? (
               <p role="status">{text(locale, "Loading…", "正在读取…")}</p>
             ) : null}
             {data ? (
               <>
-                <div className="mb-4 grid grid-cols-[repeat(6,_minmax(0,_1fr))] gap-2.5 max-[720px]:grid-cols-[repeat(3,_minmax(0,_1fr))] [&_>_div]:grid [&_>_div]:gap-[7px] [&_>_div]:rounded-[10px] [&_>_div]:bg-card [&_>_div]:p-3.5 [&_>_div]:[border:1px_solid_var(--line)] [&_small]:text-meta [&_small]:text-muted-foreground [&_strong]:text-section-title [&_strong]:tabular-nums max-[720px]:[&_strong]:text-section-title">
+                <dl className="d-stats mb-4 grid grid-flow-row grid-cols-3 overflow-visible rounded-lg border border-border bg-card md:grid-cols-6">
                   {Object.entries(metrics).map(([type, label]) => (
-                    <div key={type}>
-                      <small>{label[zh ? 1 : 0]}</small>
-                      <strong>
-                        {Number(
-                          data.totals.find((r) => r.type === type)?.count ?? 0,
-                        ).toLocaleString(locale)}
-                      </strong>
-                    </div>
+                    <Stat
+                      key={type}
+                      label={label[zh ? 1 : 0]}
+                      value={Number(
+                        data.totals.find((r) => r.type === type)?.count ?? 0,
+                      ).toLocaleString(locale)}
+                    />
                   ))}
-                </div>
+                </dl>
                 <div className="grid grid-cols-[1fr_1fr] items-start gap-4 max-[720px]:grid-cols-[1fr] max-[720px]:gap-0 [&_>_section]:min-w-0">
-                  <section className="mb-4 w-full min-w-0 rounded-[18px] bg-card p-6 [border:1px_solid_var(--line)] max-[600px]:p-3.5 [&_h2]:m-[0_0_12px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-section-title [&_h2]:font-semibold">
+                  <WorkspacePanel>
                     <h2>{text(locale, "Search terms", "搜索词")}</h2>
                     {!data.searches.length ? (
                       empty(text(locale, "No searches", "暂无搜索"))
@@ -397,8 +384,8 @@ export function StatisticsPage() {
                         ))}
                       </ol>
                     )}
-                  </section>
-                  <section className="mb-4 w-full min-w-0 rounded-[18px] bg-card p-6 [border:1px_solid_var(--line)] max-[600px]:p-3.5 [&_h2]:m-[0_0_12px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-section-title [&_h2]:font-semibold">
+                  </WorkspacePanel>
+                  <WorkspacePanel>
                     <h2>{text(locale, "Search results", "搜索结果")}</h2>
                     {!data.outcomes.length ? (
                       empty(text(locale, "No results logged", "暂无结果统计"))
@@ -479,9 +466,9 @@ export function StatisticsPage() {
                         </div>
                       ))}
                     </dl>
-                  </section>
+                  </WorkspacePanel>
                 </div>
-                <section className="mb-4 w-full min-w-0 rounded-[18px] bg-card p-6 [border:1px_solid_var(--line)] max-[600px]:p-3.5 [&_h2]:m-[0_0_12px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-section-title [&_h2]:font-semibold">
+                <WorkspacePanel>
                   <h2>{text(locale, "Pages", "页面")}</h2>
                   {!data.paths.length ? (
                     empty(text(locale, "No page views", "暂无访问"))
@@ -497,8 +484,8 @@ export function StatisticsPage() {
                       ))}
                     </ol>
                   )}
-                </section>
-                <section className="mb-4 w-full min-w-0 rounded-[18px] bg-card p-6 [border:1px_solid_var(--line)] max-[600px]:p-3.5 [&_h2]:m-[0_0_12px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-section-title [&_h2]:font-semibold">
+                </WorkspacePanel>
+                <WorkspacePanel>
                   <div className="mb-3 flex items-center justify-between gap-3 [&_h2]:m-0">
                     <h2>{text(locale, "Request context", "请求信息")}</h2>
                     <div className="flex flex-wrap items-center gap-2">
@@ -608,10 +595,10 @@ export function StatisticsPage() {
                       ))}
                     </div>
                   )}
-                </section>
+                </WorkspacePanel>
               </>
             ) : null}
-            <section className="mb-4 w-full min-w-0 rounded-[18px] bg-card p-6 [border:1px_solid_var(--line)] max-[600px]:p-3.5 [&_h2]:m-[0_0_12px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-section-title [&_h2]:font-semibold">
+            <WorkspacePanel>
               <div className="mb-3 flex items-center justify-between gap-3 [&_h2]:m-0">
                 <h2>{text(locale, "Diagnostic reports", "诊断报告")}</h2>
                 <small className="text-control leading-[1.65] text-muted-foreground">
@@ -687,7 +674,7 @@ export function StatisticsPage() {
                   </Button>
                 ) : null}
               </div>
-            </section>
+            </WorkspacePanel>
           </>
         )}
         <WorkspaceDialog
@@ -709,7 +696,7 @@ export function StatisticsPage() {
             {text(locale, "Download JSON", "下载 JSON")}
           </Button>
         </WorkspaceDialog>
-      </main>
+      </AppShell>
       <AppFooter />
     </>
   );

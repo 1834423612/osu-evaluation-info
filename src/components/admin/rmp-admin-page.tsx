@@ -1,9 +1,12 @@
 "use client";
+import { PageHeader } from "@/components/ui/page-header";
+import { WorkspacePanel } from "@/components/ui/workspace-panel";
+import { AppShell } from "@/components/layout/app-shell";
+
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import type { AdminFilters } from "@/lib/rmp/admin-input";
 import {
-  Database,
   AlertTriangle,
   LockKeyhole,
   RefreshCw,
@@ -240,31 +243,22 @@ export function RmpAdminPage({
   return (
     <>
       <AppHeader active="rmp" />
-      <main
-        id="main-content"
-        tabIndex={-1}
-        className="saved-shell explorer-shell page-shell mx-auto w-full max-w-330 max-w-[1480px] flex-1 px-8 pt-9 pb-16 max-[700px]:p-[28px_14px_50px] max-sm:px-4 max-sm:pt-6"
-      >
-        <div className="page-header mb-7 flex flex-wrap items-start justify-between gap-5">
-          <div>
-            <h1 className="m-0 text-page-title font-semibold">
-              <Database size={22} />
-              {t("RMP reconciliation", "RMP 数据核对")}
-            </h1>
-            <p>
-              {t(
-                "Review course labels and their evidence",
-                "核对课程标签及其证据",
-              )}
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Link href="/admin/users">
-              {t("Accounts & permissions", "账号与权限")}
-            </Link>
-            <Link href="/rmp">{t("Browse RMP", "浏览 RMP")}</Link>
-          </div>
-        </div>
+      <AppShell className="saved-shell explorer-shell">
+        <PageHeader
+          title={t("RMP reconciliation", "RMP 数据核对")}
+          description={t(
+            "Review course labels and their evidence",
+            "核对课程标签及其证据",
+          )}
+          actions={
+            <div className="flex flex-wrap items-center gap-2">
+              <Link href="/admin/users">
+                {t("Accounts & permissions", "账号与权限")}
+              </Link>
+              <Link href="/rmp">{t("Browse RMP", "浏览 RMP")}</Link>
+            </div>
+          }
+        />
         {development || data?.development ? (
           <aside
             className="mb-5 flex gap-3 rounded-[12px] p-[16px_18px] text-foreground [background:color-mix(in_srgb,_#e0a132_15%,_var(--surface))] [border:2px_solid_var(--warning,_#a15c00)] max-[700px]:p-3"
@@ -300,7 +294,7 @@ export function RmpAdminPage({
           </aside>
         ) : null}
         {error === "forbidden" || (!access.loading && !access.admin) ? (
-          <section className="mb-4 w-full min-w-0 rounded-[18px] bg-card p-6 [border:1px_solid_var(--line)] max-[600px]:p-3.5">
+          <WorkspacePanel>
             <h2 className="m-[0_0_12px] flex items-center gap-2 text-section-title font-semibold">
               <LockKeyhole size={18} />
               {t("Administrator access required", "需要管理员权限")}
@@ -325,7 +319,7 @@ export function RmpAdminPage({
                 {t("Check access", "检查权限")}
               </Button>
             </div>
-          </section>
+          </WorkspacePanel>
         ) : (
           <>
             <form
@@ -707,7 +701,7 @@ export function RmpAdminPage({
             />
           </>
         )}
-      </main>
+      </AppShell>
       <AppFooter />
       <WorkspaceDialog
         open={!!detail && access.admin}

@@ -1,4 +1,8 @@
 "use client";
+import { Button } from "@/components/ui/button";
+import { FilterBar } from "@/components/ui/workspace-panel";
+import { AppShell } from "@/components/layout/app-shell";
+
 import { SearchField } from "@/components/ui/search-field";
 import { AdminShortcut } from "@/components/admin/admin-menu";
 import { PageHeader } from "@/components/ui/page-header";
@@ -87,11 +91,7 @@ export function RmpLibrary({
   return (
     <>
       <AppHeader active="rmp" />
-      <main
-        id="main-content"
-        tabIndex={-1}
-        className="saved-shell explorer-shell page-shell mx-auto w-full max-w-[1480px] flex-1 px-8 pt-9 pb-16 max-sm:px-4 max-sm:pt-6"
-      >
+      <AppShell className="saved-shell explorer-shell">
         <PageHeader
           title={text(locale, "RMP faculty library", "RMP 教师库")}
           description={text(
@@ -107,8 +107,8 @@ export function RmpLibrary({
             />
           }
         />
-        <form
-          className="surface-panel grid grid-cols-[minmax(200px,1fr)_168px_168px_auto] items-end gap-4 rounded-xl border border-border bg-card p-5 max-md:grid-cols-2 max-sm:grid-cols-1 [&_[data-choice-select]]:min-h-10 [&_input]:min-h-10 [&_input]:w-full [&_input]:min-w-0 [&_input]:rounded-md [&_input]:border [&_input]:border-border [&_input]:px-3 [&_input]:text-control [&_label]:grid [&_label]:min-w-0 [&_label]:gap-1.5 [&_label]:text-control [&_label]:font-medium"
+        <FilterBar
+          className="grid-cols-1 sm:grid-cols-2 lg:grid-cols-[minmax(200px,1fr)_168px_168px_auto]"
           key={`${query}:${campus}:${identity}`}
           onSubmit={(event) => {
             event.preventDefault();
@@ -172,13 +172,8 @@ export function RmpLibrary({
               </option>
             </ChoiceSelect>
           </label>
-          <button
-            type="submit"
-            className="inline-flex min-h-10 items-center justify-center gap-2 rounded-md bg-primary px-5 py-2 text-control font-medium text-white hover:bg-primary/90 disabled:opacity-50"
-          >
-            {text(locale, "Search", "搜索")}
-          </button>
-        </form>
+          <Button type="submit">{text(locale, "Search", "搜索")}</Button>
+        </FilterBar>
         <div className="ui-components-rmp-library-toolbar my-5 flex flex-wrap items-center justify-between gap-3 text-control text-muted-foreground [&_button]:inline-flex [&_button]:min-h-10 [&_button]:items-center [&_button]:gap-2 [&_button]:rounded-md [&_button]:border [&_button]:border-border [&_button]:bg-card [&_button]:px-3 [&_button]:text-control [&_h2]:m-0 [&_h2]:text-card-title [&_h2]:text-foreground">
           <span>
             {data
@@ -386,7 +381,7 @@ export function RmpLibrary({
             )}
           </nav>
         ) : null}
-      </main>
+      </AppShell>
       <AppFooter />
     </>
   );

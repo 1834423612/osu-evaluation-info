@@ -1,4 +1,7 @@
 "use client";
+import { Stat } from "@/components/ui/workspace-panel";
+import { AppShell } from "@/components/layout/app-shell";
+
 import { RmpSaveButton } from "./rmp-save-button";
 import { ChoiceSelect } from "@/components/ui/choice-select";
 import Link from "next/link";
@@ -14,7 +17,6 @@ import type { RmpProfileDetail } from "@/lib/rmp/library-types";
 import {
   RmpIdentityBadge,
   profileInitials,
-  ratingTone,
   RmpProfileSource,
   RmpLibraryReviewCard,
   rating,
@@ -45,14 +47,10 @@ export function RmpProfilePage({
   return (
     <>
       <AppHeader active="rmp" />
-      <main
-        id="main-content"
-        tabIndex={-1}
-        className="saved-shell explorer-shell page-shell mx-auto w-full max-w-[1480px] flex-1 px-8 pt-9 pb-16 max-sm:px-4 max-sm:pt-6"
-      >
+      <AppShell className="saved-shell explorer-shell">
         <Link
           href="/rmp"
-          className="mb-5.5 inline-flex items-center gap-1.5 text-meta [color:#446e60]"
+          className="mb-3 inline-flex min-h-8 items-center gap-1.5 text-meta text-muted-foreground hover:text-primary"
         >
           <Iconify iconify="lucide:arrow-left" size={14} />
           {text(locale, "RMP faculty library", "RMP 教师库")}
@@ -69,7 +67,7 @@ export function RmpProfilePage({
         ) : null}
         {data && profile ? (
           <>
-            <header className="flex items-center justify-between gap-6 rounded-[13px] bg-card p-6 [border:1px_solid_var(--line)] max-[900px]:flex-col max-[900px]:items-start max-[900px]:gap-4.5 max-[650px]:p-[17px]">
+            <header className="flex flex-col items-start justify-between gap-3 border-b border-border pb-4 lg:flex-row lg:items-center">
               <div className="flex min-w-0 items-start gap-3.5 max-[650px]:gap-2.5">
                 <span
                   className="mt-1 grid h-13.5 w-13.5 [flex:0_0_auto] [place-items:center] rounded-full bg-accent text-card-title font-semibold text-accent-foreground [border:1px_solid_var(--accent-border)] max-[650px]:h-10 max-[650px]:w-10 max-[650px]:text-control"
@@ -81,7 +79,7 @@ export function RmpProfilePage({
                   <span className="flex flex-wrap items-center gap-[7px] text-meta font-semibold tracking-[0.04em] text-accent-foreground">
                     {profile.campuses.join(" / ")} · {profile.department}
                   </span>
-                  <h1 className="m-[10px_0] text-page-title leading-[1.3] font-bold wrap-anywhere max-[650px]:text-page-title">
+                  <h1 className="my-1 text-page-title font-semibold wrap-anywhere">
                     {profile.name}
                   </h1>
                   <div className="course-credits preview-summary-label helper-text flex flex-wrap items-center gap-2 text-meta text-muted-foreground">
@@ -102,44 +100,22 @@ export function RmpProfilePage({
                   </div>
                 </div>
               </div>
-              <div className="grid min-w-0 grid-cols-[repeat(3,_minmax(0,_1fr))] gap-5 rounded-[9px] p-[15px_18px] [background:var(--subtle-surface)] [border:1px_solid_var(--line)] max-[900px]:gap-7 max-[650px]:w-full max-[650px]:min-w-0 max-[650px]:gap-3 max-[650px]:p-3">
-                <div
-                  className="group/rmp-profile-score grid gap-1.5"
-                  data-tone={ratingTone(profile.quality)}
-                >
-                  <span className="text-meta text-muted-foreground">
-                    {text(locale, "RMP overall", "RMP 原站均分")}
-                  </span>
-                  <b className="text-section-title font-semibold tabular-nums group-data-[tone=caution]/rmp-profile-score:text-accent-foreground group-data-[tone=positive]/rmp-profile-score:[color:#327454] max-[650px]:text-section-title">
-                    {rating(profile.quality)}
-                    <small className="text-meta text-muted-foreground">
-                      /5
-                    </small>
-                  </b>
-                </div>
-                <div
-                  className="group/rmp-profile-score grid gap-1.5"
-                  data-tone={ratingTone(profile.difficulty, true)}
-                >
-                  <span className="text-meta text-muted-foreground">
-                    {text(locale, "Difficulty", "难度")}
-                  </span>
-                  <b className="text-section-title font-semibold tabular-nums group-data-[tone=caution]/rmp-profile-score:text-accent-foreground group-data-[tone=positive]/rmp-profile-score:[color:#327454] max-[650px]:text-section-title">
-                    {rating(profile.difficulty)}
-                    <small className="text-meta text-muted-foreground">
-                      /5
-                    </small>
-                  </b>
-                </div>
-                <div className="group/rmp-profile-score grid gap-1.5">
-                  <span className="text-meta text-muted-foreground">
-                    {text(locale, "Would take again", "愿意再选")}
-                  </span>
-                  <b className="text-section-title font-semibold tabular-nums group-data-[tone=caution]/rmp-profile-score:text-accent-foreground group-data-[tone=positive]/rmp-profile-score:[color:#327454] max-[650px]:text-section-title">
-                    {percentage(profile.wouldTakeAgain)}
-                  </b>
-                </div>
-              </div>
+              <dl className="d-stats grid w-full grid-flow-row grid-cols-3 overflow-visible rounded-lg border border-border bg-card lg:w-auto">
+                <Stat
+                  label={text(locale, "RMP overall", "RMP 原站均分")}
+                  value={rating(profile.quality)}
+                  unit={profile.quality !== null ? "/5" : undefined}
+                />
+                <Stat
+                  label={text(locale, "Difficulty", "难度")}
+                  value={rating(profile.difficulty)}
+                  unit={profile.difficulty !== null ? "/5" : undefined}
+                />
+                <Stat
+                  label={text(locale, "Would take again", "愿意再选")}
+                  value={percentage(profile.wouldTakeAgain)}
+                />
+              </dl>
             </header>
             <p
               className="m-[14px_0_18px] block rounded-[7px] p-[10px_13px] text-meta leading-[1.7] [color:#7b6131] [background:#fffaf0] [border:1px_solid_#e8d8af] max-[650px]:text-meta [&[data-tone='neutral']]:border-border [&[data-tone='neutral']]:text-muted-foreground [&[data-tone='neutral']]:[background:var(--subtle-surface)]"
@@ -349,7 +325,7 @@ export function RmpProfilePage({
             </div>
           </>
         ) : null}
-      </main>
+      </AppShell>
       <AppFooter />
     </>
   );

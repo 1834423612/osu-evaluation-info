@@ -12,10 +12,6 @@ import {
   Fingerprint,
   ArrowRight,
   LoaderCircle,
-  ShieldCheck,
-  BookOpen,
-  Bookmark,
-  Cloud,
   Eye,
   EyeOff,
   Mail,
@@ -24,7 +20,6 @@ import {
 import { authErrorMessage } from "@/lib/auth/errors";
 import { authClient } from "@/lib/auth/client";
 import { Button } from "@/components/ui/button";
-import { BrandMascot } from "@/components/brand/brand-mascot";
 import { text, type Locale } from "@/lib/i18n";
 import { OtpInput } from "./otp-input";
 type Mode = "password" | "passkey" | "register" | "email" | "reset";
@@ -226,48 +221,11 @@ export function AuthEntry({
   }
   return (
     <div
-      className="surface-panel mx-auto my-4 grid min-h-[560px] max-w-5xl grid-cols-[0.9fr_1.1fr] overflow-hidden rounded-xl border border-border bg-card max-md:grid-cols-1"
+      className="surface-panel mx-auto max-w-lg rounded-lg border border-border bg-card"
       data-telemetry-private
     >
-      <aside className="flex flex-col justify-between gap-6 bg-muted/50 p-8 max-md:hidden [&_h2]:m-0 [&_h2]:text-section-title [&_p]:mt-3 [&_p]:max-w-[38ch] [&_p]:text-body [&_p]:leading-relaxed [&_p]:text-muted-foreground">
-        <h2>
-          {text(locale, "Your courses and plans", "课程与规划，随时可用。")}
-        </h2>
-        <p>
-          {text(
-            locale,
-            "Sign in to sync saved courses, timetables and calendars across your devices.",
-            "登录后，在不同设备间同步收藏、学期规划与日历。",
-          )}
-        </p>
-        <div className="flex [flex:1] flex-col items-center justify-center py-7">
-          <BrandMascot size={164} expression="belly-laugh" eager />
-          <div className="flex w-full max-w-72 items-center gap-3 rounded-lg border border-border bg-card p-4 text-primary [&_small]:mt-1 [&_small]:block [&_small]:text-meta [&_small]:text-muted-foreground [&_span]:text-control [&_span]:font-medium">
-            <BookOpen size={18} />
-            <span>
-              {text(locale, "Your next great class", "下一门心仪好课")}
-              <small>
-                {text(
-                  locale,
-                  "Saved, organized, ready.",
-                  "收藏妥当，随时出发。",
-                )}
-              </small>
-            </span>
-            <Bookmark size={17} />
-          </div>
-        </div>
-        <div className="course-credits preview-summary-label helper-text flex items-center gap-[9px] text-meta text-muted-foreground">
-          <Cloud size={16} />
-          {text(
-            locale,
-            "One account. Your favorites, everywhere.",
-            "一个账号，随处接续你的收藏。",
-          )}
-        </div>
-      </aside>
-      <section className="m-auto w-full max-w-122.5 p-[36px_40px] max-[850px]:p-[30px_26px] max-[640px]:p-[26px_22px]">
-        <div className="mb-7.5 flex rounded-[12px] p-1 [background:var(--subtle-surface)] [border:1px_solid_var(--line)] [&_button]:[flex:1] [&_button]:cursor-pointer [&_button]:rounded-[8px] [&_button]:bg-transparent [&_button]:p-2.5 [&_button]:text-control [&_button]:text-muted-foreground [&_button]:[border:0] [&_button]:[transition:background_160ms,_color_160ms] [&_button:disabled]:cursor-default [&_button:disabled]:opacity-[0.6] [&_button[aria-pressed='true']]:bg-card [&_button[aria-pressed='true']]:font-semibold [&_button[aria-pressed='true']]:text-foreground [&_button[aria-pressed='true']]:[box-shadow:0_2px_8px_#29252a0a] [@media_(prefers-reduced-motion:_reduce)]:[&_button]:[transition:none]">
+      <section className="p-4 sm:p-6">
+        <div className="mb-4 flex rounded-lg p-1 [background:var(--subtle-surface)] [border:1px_solid_var(--line)] [&_button]:[flex:1] [&_button]:cursor-pointer [&_button]:rounded-[8px] [&_button]:bg-transparent [&_button]:p-2.5 [&_button]:text-control [&_button]:text-muted-foreground [&_button]:[border:0] [&_button]:[transition:background_160ms,_color_160ms] [&_button:disabled]:cursor-default [&_button:disabled]:opacity-[0.6] [&_button[aria-pressed='true']]:bg-card [&_button[aria-pressed='true']]:font-semibold [&_button[aria-pressed='true']]:text-foreground [&_button[aria-pressed='true']]:[box-shadow:0_2px_8px_#29252a0a] [@media_(prefers-reduced-motion:_reduce)]:[&_button]:[transition:none]">
           <button
             type="button"
             aria-pressed={mode !== "register"}
@@ -286,31 +244,28 @@ export function AuthEntry({
           </button>
         </div>
         <div className="mb-6.5 [&_h2]:m-[0_0_9px] [&_h2]:text-section-title [&_h2]:font-bold [&_h2]:tracking-[-0.025em] [&_p]:m-0 [&_p]:text-control [&_p]:leading-[1.7] [&_p]:text-muted-foreground">
-          <span className="mb-4.5 grid h-11.5 w-11.5 [place-items:center] rounded-[14px] bg-accent text-primary [border:1px_solid_var(--accent-border)]">
-            <ShieldCheck size={23} />
-          </span>
-          <h2>
+          <h1 className="mb-2 text-page-title">
             {text(
               locale,
               mode === "register"
-                ? "Make yourself at home"
+                ? "Create an account"
                 : mode === "reset"
-                  ? "A fresh start"
-                  : "Welcome back",
+                  ? "Reset your password"
+                  : "Sign in to your account",
               mode === "register"
-                ? "开启你的课程收藏"
+                ? "创建账号"
                 : mode === "reset"
                   ? "重置登录密码"
-                  : "欢迎回来",
+                  : "登录账号",
             )}
-          </h2>
+          </h1>
           <p>
             {text(
               locale,
               sent
                 ? "Enter the code sent to your email."
                 : mode === "register"
-                  ? "Keep your plans close, on every device."
+                  ? "Register with your email address."
                   : mode === "passkey"
                     ? "Email + device passkey. No password."
                     : mode === "reset"
@@ -321,7 +276,7 @@ export function AuthEntry({
               sent
                 ? "输入邮件中的验证码。"
                 : mode === "register"
-                  ? "在每台设备上，接续你的选课计划。"
+                  ? "使用邮箱注册账号。"
                   : mode === "passkey"
                     ? "邮箱 + 设备通行密钥，无需密码。"
                     : mode === "reset"
@@ -380,7 +335,7 @@ export function AuthEntry({
             e.preventDefault();
             void run(submit);
           }}
-          className="grid gap-4.5 [&_input]:min-h-11.5 [&_input]:w-full [&_input]:rounded-[10px] [&_input]:bg-card [&_input]:p-[11px_13px] [&_input]:text-control [&_input]:text-foreground [&_input]:[border:1px_solid_var(--line)] [&_input]:[transition:border-color_150ms,_box-shadow_150ms] [&_input:disabled]:text-muted-foreground [&_input:disabled]:[background:var(--subtle-surface)] [&_input:focus-visible]:[outline:2px_solid_var(--ring)] [&_input:focus-visible]:outline-offset-[3px] [&_label]:grid [&_label]:gap-2 [&_label]:text-meta [&_label]:font-medium [&_label]:text-secondary-foreground [@media_(prefers-reduced-motion:_reduce)]:[&_input]:[transition:none]"
+          className="grid gap-4.5 [&_input:not([type=checkbox])]:min-h-11.5 [&_input:not([type=checkbox])]:w-full [&_input:not([type=checkbox])]:rounded-[10px] [&_input:not([type=checkbox])]:bg-card [&_input:not([type=checkbox])]:p-[11px_13px] [&_input:not([type=checkbox])]:text-control [&_input:not([type=checkbox])]:text-foreground [&_input:not([type=checkbox])]:[border:1px_solid_var(--line)] [&_input:not([type=checkbox])]:[transition:border-color_150ms,_box-shadow_150ms] [&_input:disabled]:text-muted-foreground [&_input:disabled]:[background:var(--subtle-surface)] [&_input:focus-visible]:[outline:2px_solid_var(--ring)] [&_input:focus-visible]:outline-offset-[3px] [&_label:not([data-consent])]:grid [&_label:not([data-consent])]:gap-2 [&_label:not([data-consent])]:text-meta [&_label:not([data-consent])]:font-medium [&_label:not([data-consent])]:text-secondary-foreground [@media_(prefers-reduced-motion:_reduce)]:[&_input:not([type=checkbox])]:[transition:none]"
           aria-busy={busy}
         >
           {mode === "register" ? (
@@ -484,8 +439,9 @@ export function AuthEntry({
               disabled={busy}
             />
           ) : null}
-          <label className="flex! items-start gap-[9px]! text-meta! leading-[1.8] font-normal! [&_a]:text-primary [&_a]:underline [&_a]:[text-underline-offset:3px] [&_input]:mt-[3px] [&_input]:h-4 [&_input]:min-h-4 [&_input]:w-4 [&_input]:shrink-0 [&_input]:p-0 [&_input]:[accent-color:var(--primary)]">
+          <label data-consent className="grid grid-cols-[1rem_minmax(0,1fr)] items-start gap-2 text-meta leading-normal text-secondary-foreground [&_a]:text-primary [&_a]:underline [&_a]:underline-offset-2">
             <input
+              className="mt-0.5 size-4 accent-primary"
               type="checkbox"
               checked={accepted}
               onChange={(e) => setAccepted(e.target.checked)}

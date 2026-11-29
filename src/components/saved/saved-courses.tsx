@@ -1,4 +1,7 @@
 "use client";
+import { PageHeader } from "@/components/ui/page-header";
+import { AppShell } from "@/components/layout/app-shell";
+
 import { cn } from "@/lib/utils";
 import { FeatureSyncStatus } from "@/components/sync/feature-sync-status";
 import { RmpSavedRemove } from "./rmp-saved-remove";
@@ -186,27 +189,16 @@ function SavedCoursesBody() {
   return (
     <>
       <AppHeader active="saved" />
-      <main
-        id="main-content"
-        tabIndex={-1}
-        className="saved-shell explorer-shell page-shell mx-auto w-full max-w-[1480px] flex-1 px-8 pt-9 pb-16 max-sm:px-4 max-sm:pt-6"
-        data-telemetry-private
-      >
-        <div className="page-heading mb-6 flex flex-wrap items-start justify-between gap-5">
-          <div>
-            <h1 className="text-page-title font-semibold">
-              {text(locale, "Saved items", "我的收藏")}
-            </h1>
-            <p className="mt-2 mb-0 max-w-[72ch] text-control text-muted-foreground">
-              {text(
-                locale,
-                `${savedCount} saved items`,
-                `${savedCount} 个收藏`,
-              )}
-            </p>
-          </div>
-          <FeatureSyncStatus feature="favorites" locale={locale} />
-        </div>
+      <AppShell className="saved-shell explorer-shell" data-telemetry-private>
+        <PageHeader
+          title={text(locale, "Saved items", "我的收藏")}
+          description={text(
+            locale,
+            `${savedCount} saved items`,
+            `${savedCount} 个收藏`,
+          )}
+          actions={<FeatureSyncStatus feature="favorites" locale={locale} />}
+        />
         <Tabs
           value={
             kind !== "all"
@@ -613,7 +605,7 @@ function SavedCoursesBody() {
             </div>
           )}
         </Tabs>
-      </main>
+      </AppShell>
       <AppFooter />
     </>
   );

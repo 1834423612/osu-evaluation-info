@@ -1,7 +1,11 @@
 "use client";
+import { PageHeader } from "@/components/ui/page-header";
+import { WorkspacePanel } from "@/components/ui/workspace-panel";
+import { AppShell } from "@/components/layout/app-shell";
+
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Users, LockKeyhole, AlertTriangle } from "@/components/ui/icons";
+import { LockKeyhole, AlertTriangle } from "@/components/ui/icons";
 import { AppHeader } from "@/components/layout/app-header";
 import { AppFooter } from "@/components/layout/app-footer";
 import { Button } from "@/components/ui/button";
@@ -131,29 +135,22 @@ export function AdminUsersPage() {
   return (
     <>
       <AppHeader active="rmp" />
-      <main
-        id="main-content"
-        tabIndex={-1}
-        className="saved-shell explorer-shell page-shell rr-block mx-auto w-full max-w-275 max-w-[1480px] flex-1 px-8 pt-9 pb-16 max-sm:px-4 max-sm:pt-6"
+      <AppShell
+        className="saved-shell explorer-shell rr-block"
         data-telemetry-private
       >
-        <div className="page-header mb-7 flex flex-wrap items-start justify-between gap-5">
-          <div>
-            <h1 className="m-0 text-page-title font-semibold">
-              <Users size={22} />
-              {t("Accounts & permissions", "账号与权限")}
-            </h1>
-            <p>
-              {t(
-                "Manage administrator roles for existing accounts.",
-                "管理已有账号的管理员权限。",
-              )}
-            </p>
-          </div>
-          <Link href="/admin/rmp">
-            {t("RMP reconciliation", "RMP 数据核对")}
-          </Link>
-        </div>
+        <PageHeader
+          title={t("Accounts & permissions", "账号与权限")}
+          description={t(
+            "Manage administrator roles for existing accounts.",
+            "管理已有账号的管理员权限。",
+          )}
+          actions={
+            <Link href="/admin/rmp">
+              {t("RMP reconciliation", "RMP 数据核对")}
+            </Link>
+          }
+        />
         {data?.development && (
           <aside
             className="mb-5 flex items-center gap-2.5 rounded-[10px] p-3.5 [color:#61440d] [background:#fff8e9] [border:1px_solid_#b27824] [&_p]:m-0 [&_svg]:shrink-0"
@@ -169,7 +166,7 @@ export function AdminUsersPage() {
           </aside>
         )}
         {error === "forbidden" || (!access.loading && !access.admin) ? (
-          <section className="mb-4 w-full min-w-0 rounded-[18px] bg-card p-6 [border:1px_solid_var(--line)] max-[600px]:p-3.5 [&_h2]:m-[0_0_12px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-section-title [&_h2]:font-semibold">
+          <WorkspacePanel>
             <h2>
               <LockKeyhole size={18} />
               {t("Administrator access required", "需要管理员权限")}
@@ -194,7 +191,7 @@ export function AdminUsersPage() {
                 {t("Check access", "检查权限")}
               </Button>
             </div>
-          </section>
+          </WorkspacePanel>
         ) : (
           <>
             <form
@@ -255,7 +252,7 @@ export function AdminUsersPage() {
                             <td>
                               {user.verified ? t("Yes", "是") : t("No", "否")}
                             </td>
-                            <td>
+                            <td className="whitespace-nowrap">
                               {user.admin
                                 ? t("Administrator", "管理员")
                                 : t("User", "用户")}
@@ -436,7 +433,7 @@ export function AdminUsersPage() {
             </Button>
           </div>
         </WorkspaceDialog>
-      </main>
+      </AppShell>
       <AppFooter />
     </>
   );
