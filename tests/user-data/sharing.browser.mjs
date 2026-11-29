@@ -61,14 +61,41 @@ async function context(width, local = false) {
   );
   return c;
 }
+async function expectPost(page, pathEndsWith, expectedStatus, action) {
+  const label = "POST " + pathEndsWith + (action ? " (" + action + ")" : "");
+  // A new local route may compile and hydrate before its first client request.
+  const request = await page
+    .waitForRequest(
+      (candidate) =>
+        new URL(candidate.url()).pathname.endsWith(pathEndsWith) &&
+        candidate.method() === "POST" &&
+        (!action || candidate.postDataJSON()?.action === action),
+      { timeout: 90000 },
+    )
+    .catch((error) => {
+      throw new Error(label + " was not sent", { cause: error });
+    });
+  let timer;
+  try {
+    const response = await Promise.race([
+      request.response(),
+      new Promise((_, reject) => {
+        timer = setTimeout(
+          () =>
+            reject(new Error(label + " received no response in 30 seconds")),
+          30000,
+        );
+      }),
+    ]);
+    assert(response, label + " failed before receiving a response");
+    assert.equal(response.status(), expectedStatus, label);
+    return response;
+  } finally {
+    clearTimeout(timer);
+  }
+}
 function eventWait(page, action) {
-  return page.waitForResponse(
-    (response) =>
-      response.url().endsWith("/events") &&
-      response.request().method() === "POST" &&
-      response.request().postDataJSON()?.action === action &&
-      response.ok(),
-  );
+  return expectPost(page, "/events", 200, action);
 }
 try {
   owner = await context(390, true);
@@ -105,17 +132,13 @@ try {
           await route.abort("connectionfailed");
         } else await route.continue();
       });
-    const response = page.waitForResponse(
-      (r) =>
-        r.url().endsWith("/api/shares") &&
-        r.request().method() === "POST" &&
-        r.status() === 201,
-    );
+    let response = interrupt ? null : expectPost(page, "/api/shares", 201);
     await dialog
       .getByRole("button", { name: "Create share · 4 items", exact: true })
       .click();
     if (interrupt) {
       await dialog.getByRole("status").waitFor();
+      response = expectPost(page, "/api/shares", 201);
       await dialog
         .getByRole("button", { name: "Retry same share", exact: true })
         .click();
