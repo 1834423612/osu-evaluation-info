@@ -26,6 +26,7 @@ export function MeetingStrip({
   meeting,
   locale,
   compact = false,
+  detail = false,
   instructionMode,
   className,
   timeClassName,
@@ -34,6 +35,7 @@ export function MeetingStrip({
   meeting?: CatalogMeeting;
   locale: Locale;
   compact?: boolean;
+  detail?: boolean;
   instructionMode?: string;
   className?: string;
   timeClassName?: string;
@@ -44,9 +46,9 @@ export function MeetingStrip({
   return (
     <div
       className={cn(
-        compact
-          ? "meeting-strip compact flex flex-wrap items-center gap-2.5 text-control [&.compact]:min-w-0 [&.compact]:[flex:1] [&.compact]:gap-2 max-[640px]:[&.compact]:flex-wrap max-[640px]:[&.compact]:gap-y-[5px]"
-          : "meeting-strip flex flex-wrap items-center gap-2.5 text-control [&.compact]:min-w-0 [&.compact]:[flex:1] [&.compact]:gap-2 max-[640px]:[&.compact]:flex-wrap max-[640px]:[&.compact]:gap-y-[5px]",
+        "meeting-strip flex min-w-0 flex-wrap items-center gap-2.5 text-control",
+        compact && "compact flex-1 gap-2 max-[640px]:gap-y-[5px]",
+        detail && "gap-x-2 gap-y-1",
         className,
       )}
     >
@@ -54,6 +56,7 @@ export function MeetingStrip({
         <div
           className={cn(
             "week-strip grid w-full max-w-59.5 shrink-0 grid-cols-[repeat(7,_minmax(0,_1fr))] gap-[3px]",
+            detail && "w-[min(100%,11.75rem)] max-w-full gap-px",
             weekClassName,
           )}
           role="img"
@@ -66,11 +69,16 @@ export function MeetingStrip({
           {DAYS[locale].map((label, i) => (
             <span
               key={i}
-              className={
-                days.includes(i)
-                  ? "day filter-match-count active flex h-[25px] w-auto min-w-0 items-center justify-center rounded-[4px] bg-secondary text-meta leading-[1] font-semibold text-muted-foreground [border:1px_solid_var(--line)] max-[600px]:text-meta max-[380px]:text-meta [&.active]:border-primary [&.active]:bg-primary [&.active]:font-bold [&.active]:text-white [&.active]:[box-shadow:0_2px_5px_color-mix(in_srgb,_var(--primary)_15%,_transparent)]"
-                  : "day filter-match-count flex h-[25px] w-auto min-w-0 items-center justify-center rounded-[4px] bg-secondary text-meta leading-[1] font-semibold text-muted-foreground [border:1px_solid_var(--line)] max-[600px]:text-meta max-[380px]:text-meta [&.active]:border-primary [&.active]:bg-primary [&.active]:font-bold [&.active]:text-white [&.active]:[box-shadow:0_2px_5px_color-mix(in_srgb,_var(--primary)_15%,_transparent)]"
-              }
+              className={cn(
+                "day flex min-w-0 items-center justify-center leading-none",
+                detail
+                  ? "h-5 rounded-sm text-[12px] text-muted-foreground"
+                  : "filter-match-count h-[25px] rounded-[4px] border border-border bg-secondary text-meta font-semibold text-muted-foreground",
+                days.includes(i) &&
+                  (detail
+                    ? "active bg-accent font-semibold text-accent-foreground"
+                    : "active border-primary bg-primary font-bold text-white shadow-[0_2px_5px_color-mix(in_srgb,_var(--primary)_15%,_transparent)]"),
+              )}
               aria-hidden="true"
             >
               {label}
@@ -81,6 +89,8 @@ export function MeetingStrip({
       <span
         className={cn(
           "meeting-time flex items-center gap-[5px] text-control leading-[1.4] font-semibold whitespace-nowrap text-primary tabular-nums max-[640px]:text-control",
+          detail &&
+            "order-first text-[13px] leading-[18px] font-semibold whitespace-normal text-foreground [&_svg]:text-muted-foreground",
           timeClassName,
         )}
       >

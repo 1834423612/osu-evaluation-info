@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils";
 import { ReferenceInfo } from "@/components/reference/reference-info";
 import { EmptyResult } from "@/components/brand/empty-result";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Iconify } from "@/components/ui/icons";
 import type {
   CatalogFee,
@@ -16,7 +17,6 @@ import { FeePills } from "./course-facts";
 import {
   getSectionFilterOptions,
   rankSectionsForFilters,
-  type ComponentKind,
   type SectionFilterState,
 } from "@/lib/catalog/section-filters";
 import { usePreferences } from "@/hooks/use-preferences";
@@ -53,12 +53,7 @@ function emptyFilters(): SectionFilterState {
     lateCutoffMinute: 18 * 60,
   };
 }
-function toggleValue<T>(values: ReadonlySet<T>, value: T) {
-  const next = new Set(values);
-  if (next.has(value)) next.delete(value);
-  else next.add(value);
-  return next;
-}
+
 function componentLabel(value: string, locale: Locale) {
   return value.trim() || text(locale, "Section", "班次");
 }
@@ -163,8 +158,8 @@ function SectionRow({
       data-class-number={section.classNumber}
       data-saved-focus={savedFocus ? "true" : undefined}
     >
-      <div className="grid min-h-18.5 grid-cols-[minmax(130px,_0.9fr)_minmax(165px,_1.1fr)_minmax(150px,_1fr)_130px_64px] items-center gap-2.5 p-[12px_0] py-[11px] @max-[640px]/section:min-h-0 @max-[640px]/section:grid-cols-[minmax(0,_1fr)_auto] @max-[640px]/section:gap-3 @max-[640px]/section:p-[13px_0] @max-[640px]/section:py-3.5 @max-[380px]/section:grid-cols-[minmax(0,_1fr)_auto] @min-[640px]/section:@max-[850px]/section:grid-cols-[minmax(135px,_1fr)_minmax(165px,_1.2fr)_130px_64px]">
-        <div className="flex min-w-0 items-start gap-1.5 @max-[640px]/section:col-[1] @max-[640px]/section:row-[1] @min-[640px]/section:@max-[850px]/section:row-[1_/_3]">
+      <div className="grid min-h-18.5 grid-cols-[minmax(130px,_0.9fr)_minmax(165px,_1.1fr)_minmax(150px,_1fr)_130px_64px] items-start gap-x-3 gap-y-2 py-3 @max-[640px]/section:min-h-0 @max-[640px]/section:grid-cols-[minmax(0,_1fr)_auto] @max-[640px]/section:gap-x-2 @max-[640px]/section:gap-y-2 @max-[640px]/section:py-3 @max-[380px]/section:grid-cols-[minmax(0,_1fr)_auto] @min-[640px]/section:@max-[850px]/section:grid-cols-[minmax(150px,_1fr)_minmax(174px,_1.05fr)_minmax(105px,0.62fr)_auto]">
+        <div className="flex min-w-0 items-start gap-1.5 @max-[640px]/section:col-[1] @max-[640px]/section:row-[1] @min-[640px]/section:@max-[850px]/section:col-start-1 @min-[640px]/section:@max-[850px]/section:row-start-1">
           {watch ? (
             <input
               className="mt-0.5 h-5.5 w-5.5 [flex:0_0_auto] [accent-color:var(--primary)]"
@@ -203,17 +198,17 @@ function SectionRow({
                 size={15}
               />
             )}
-            <span className="flex min-w-0 flex-col gap-[5px]">
-              <strong className="text-meta font-semibold whitespace-nowrap text-foreground">
+            <span className="flex min-w-0 flex-col gap-0.5">
+              <strong className="text-control font-semibold wrap-anywhere text-foreground">
                 {componentLabel(section.component, locale)} {section.section}
               </strong>
-              <span className="ui-components-catalog-sections-panel-muted filter-match-count overflow-hidden text-meta leading-[1.45] font-normal text-ellipsis whitespace-nowrap text-muted-foreground">
+              <span className="text-meta leading-[18px] wrap-anywhere text-muted-foreground">
                 #{section.classNumber} · {section.instructionMode}
               </span>
             </span>
           </button>
         </div>
-        <div className="flex min-w-0 flex-col gap-1.5 @max-[640px]/section:col-[1_/_-1] @max-[640px]/section:row-[2] @max-[640px]/section:pl-0">
+        <div className="flex min-w-0 flex-col gap-1.5 @max-[640px]/section:col-[1_/_-1] @max-[640px]/section:row-[2] @min-[640px]/section:@max-[850px]/section:col-start-1 @min-[640px]/section:@max-[850px]/section:row-start-2">
           {section.instructors.length ? (
             section.instructors.map((instructor) => {
               const isSaved = savedInstructors.has(
@@ -225,7 +220,8 @@ function SectionRow({
                   key={instructor.email ?? instructor.name}
                 >
                   <InstructorDirectoryIdentity
-                    className="min-w-0 [flex:0_1_auto]"
+                    className="min-w-0 flex-1"
+                    contentClassName="[&>span:first-child]:font-medium [&>span:first-child]:text-foreground"
                     name={instructor.name}
                     email={instructor.email}
                     locale={locale}
@@ -278,7 +274,7 @@ function SectionRow({
           )}
         </div>
         <div
-          className={`flex min-w-0 flex-col ${compact ? "flex-wrap" : ""} gap-[5px] text-meta leading-[1.45] tabular-nums @max-[640px]/section:col-[1_/_-1] @max-[640px]/section:row-[3] @max-[640px]/section:gap-[3px] @max-[640px]/section:pl-0 @max-[640px]/section:text-meta @min-[640px]/section:@max-[850px]/section:col-[2] @min-[640px]/section:@max-[850px]/section:row-[2] @min-[640px]/section:@max-[850px]/section:mt-[-5px]`}
+          className={`flex min-w-0 flex-col ${compact ? "flex-wrap" : ""} gap-2 text-meta leading-[1.45] tabular-nums @max-[640px]/section:col-[1_/_-1] @max-[640px]/section:row-[3] @max-[640px]/section:gap-2 @max-[640px]/section:pl-0 @max-[640px]/section:text-meta @min-[640px]/section:@max-[850px]/section:col-[2] @min-[640px]/section:@max-[850px]/section:row-[1_/_3]`}
         >
           {section.meetings.length ? (
             section.meetings.map((meeting, index) => (
@@ -287,9 +283,7 @@ function SectionRow({
                 key={index}
               >
                 <MeetingStrip
-                  timeClassName="max-w-full"
-                  weekClassName="w-full max-w-59.5"
-                  className="min-w-0 flex-wrap items-center"
+                  detail
                   meeting={meeting}
                   instructionMode={section.instructionMode}
                   locale={locale}
@@ -304,7 +298,7 @@ function SectionRow({
                   )
                 ) ? (
                   <span
-                    className="filter-match-count max-w-full overflow-hidden text-meta wrap-anywhere text-ellipsis whitespace-nowrap text-muted-foreground first:text-meta first:font-medium"
+                    className="max-w-full text-meta leading-[18px] wrap-anywhere text-muted-foreground"
                     title={meeting.location}
                   >
                     {meeting.location}
@@ -314,9 +308,7 @@ function SectionRow({
             ))
           ) : isOnlineMeeting(undefined, section.instructionMode) ? (
             <MeetingStrip
-              timeClassName="max-w-full"
-              weekClassName="w-full max-w-59.5"
-              className="min-w-0 flex-wrap items-center"
+              detail
               instructionMode={section.instructionMode}
               locale={locale}
               compact
@@ -557,24 +549,6 @@ export default function SectionsPanel({
       .querySelector<HTMLButtonElement>("button")
       ?.focus({ preventScroll: true });
   }, [course.id, course.sections, focusClassNumber]);
-  function toggleComponent(value: ComponentKind) {
-    setFilters((current) => ({
-      ...current,
-      components: toggleValue(current.components, value),
-    }));
-  }
-  function toggleMode(value: string) {
-    setFilters((current) => ({
-      ...current,
-      instructionModes: toggleValue(current.instructionModes, value),
-    }));
-  }
-  function toggleDay(value: number) {
-    setFilters((current) => ({
-      ...current,
-      days: toggleValue(current.days, value),
-    }));
-  }
   return (
     <div className="min-w-0 text-foreground">
       <div className="rounded-[9px] p-3.5 [background:var(--subtle-surface)] [border:1px_solid_var(--line)] max-[640px]:p-[11px]">
@@ -601,22 +575,37 @@ export default function SectionsPanel({
                 {text(locale, "Component", "班次类型")}
                 <ReferenceInfo topic="components" locale={locale} />
               </legend>
-              <div className="flex flex-wrap gap-[5px]">
+              <ToggleGroup
+                type="multiple"
+                size="sm"
+                variant="outline"
+                spacing={1}
+                aria-label={text(locale, "Component", "班次类型")}
+                className="flex max-w-full flex-wrap justify-start"
+                value={[...filters.components]}
+                onValueChange={(values) =>
+                  setFilters((current) => ({
+                    ...current,
+                    components: new Set(
+                      options.components.filter((component) =>
+                        values.includes(component),
+                      ),
+                    ),
+                  }))
+                }
+              >
                 {options.components.map((component) => (
-                  <button
-                    type="button"
-                    className="min-h-[29px] cursor-pointer rounded-[5px] bg-white p-[4px_10px] text-meta text-secondary-foreground [border:1px_solid_var(--line)] focus-visible:[outline:2px_solid_var(--ring)] focus-visible:outline-offset-[3px] max-[640px]:p-[4px_8px] [&:hover]:[border-color:var(--ring)] [&[aria-pressed='true']]:border-primary [&[aria-pressed='true']]:bg-accent [&[aria-pressed='true']]:text-accent-foreground"
-                    aria-pressed={filters.components.has(component)}
+                  <ToggleGroupItem
+                    key={component}
+                    value={String(component)}
                     data-analytics-action="section_filter"
                     data-analytics-label="component"
                     data-analytics-value={component}
-                    onClick={() => toggleComponent(component)}
-                    key={component}
                   >
                     {componentLabel(component, locale)}
-                  </button>
+                  </ToggleGroupItem>
                 ))}
-              </div>
+              </ToggleGroup>
             </fieldset>
           ) : null}
           {options.instructionModes.length ? (
@@ -625,22 +614,33 @@ export default function SectionsPanel({
                 {text(locale, "Instruction mode", "授课方式")}
                 <ReferenceInfo topic="instruction-modes" locale={locale} />
               </legend>
-              <div className="flex flex-wrap gap-[5px]">
+              <ToggleGroup
+                type="multiple"
+                size="sm"
+                variant="outline"
+                spacing={1}
+                aria-label={text(locale, "Instruction mode", "授课方式")}
+                className="flex max-w-full flex-wrap justify-start"
+                value={[...filters.instructionModes]}
+                onValueChange={(values) =>
+                  setFilters((current) => ({
+                    ...current,
+                    instructionModes: new Set(values),
+                  }))
+                }
+              >
                 {options.instructionModes.map((mode) => (
-                  <button
-                    type="button"
-                    className="min-h-[29px] cursor-pointer rounded-[5px] bg-white p-[4px_10px] text-meta text-secondary-foreground [border:1px_solid_var(--line)] focus-visible:[outline:2px_solid_var(--ring)] focus-visible:outline-offset-[3px] max-[640px]:p-[4px_8px] [&:hover]:[border-color:var(--ring)] [&[aria-pressed='true']]:border-primary [&[aria-pressed='true']]:bg-accent [&[aria-pressed='true']]:text-accent-foreground"
-                    aria-pressed={filters.instructionModes.has(mode)}
+                  <ToggleGroupItem
+                    key={mode}
+                    value={String(mode)}
                     data-analytics-action="section_filter"
                     data-analytics-label="instruction_mode"
                     data-analytics-value={mode}
-                    onClick={() => toggleMode(mode)}
-                    key={mode}
                   >
                     {mode}
-                  </button>
+                  </ToggleGroupItem>
                 ))}
-              </div>
+              </ToggleGroup>
             </fieldset>
           ) : null}
           {options.days.length ? (
@@ -648,22 +648,33 @@ export default function SectionsPanel({
               <legend className="mb-1.5 text-meta font-semibold text-muted-foreground">
                 {text(locale, "Meeting days", "上课日期")}
               </legend>
-              <div className="flex flex-wrap gap-[5px]">
+              <ToggleGroup
+                type="multiple"
+                size="sm"
+                variant="outline"
+                spacing={1}
+                aria-label={text(locale, "Meeting days", "上课日期")}
+                className="flex max-w-full flex-wrap justify-start"
+                value={[...filters.days].map(String)}
+                onValueChange={(values) =>
+                  setFilters((current) => ({
+                    ...current,
+                    days: new Set(values.map(Number)),
+                  }))
+                }
+              >
                 {options.days.map((day) => (
-                  <button
-                    type="button"
-                    className="min-h-[29px] min-w-9.5 cursor-pointer rounded-[5px] bg-white p-[4px_10px] px-1.5 text-meta text-secondary-foreground [border:1px_solid_var(--line)] focus-visible:[outline:2px_solid_var(--ring)] focus-visible:outline-offset-[3px] max-[640px]:p-[4px_8px] [&:hover]:[border-color:var(--ring)] [&[aria-pressed='true']]:border-primary [&[aria-pressed='true']]:bg-accent [&[aria-pressed='true']]:text-accent-foreground"
-                    aria-pressed={filters.days.has(day)}
+                  <ToggleGroupItem
+                    key={day}
+                    value={String(day)}
                     data-analytics-action="section_filter"
                     data-analytics-label="meeting_day"
                     data-analytics-value={DAYS[locale][day]}
-                    onClick={() => toggleDay(day)}
-                    key={day}
                   >
                     {DAYS[locale][day]}
-                  </button>
+                  </ToggleGroupItem>
                 ))}
-              </div>
+              </ToggleGroup>
             </fieldset>
           ) : null}
         </div>
