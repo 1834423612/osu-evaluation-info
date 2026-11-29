@@ -2,7 +2,7 @@
 import { SearchField } from "@/components/ui/search-field";
 import { browserUuid } from "@/lib/uuid";
 import { useEffect, useRef, useState } from "react";
-import { Activity, Download, Play, Square, Send, Search } from "lucide-react";
+import { Iconify } from "@/components/ui/icons";
 import { AppHeader } from "@/components/layout/app-header";
 import { AppFooter } from "@/components/layout/app-footer";
 import { Button } from "@/components/ui/button";
@@ -20,8 +20,6 @@ import {
 } from "@/lib/diagnostics/protocol";
 import { runDiagnostics, runProbe } from "@/lib/diagnostics/runner";
 import { readJpegExif } from "@/lib/diagnostics/exif";
-import styles from "./diagnostics.module.css";
-import ui from "@/components/ui/workspace.module.css";
 const groups: Record<string, string> = {
   Network: "网络",
   "Network exits": "网络出口",
@@ -156,11 +154,15 @@ export function DiagnosticsPage() {
   return (
     <>
       <AppHeader active="diagnostics" />
-      <main className={ui.shell}>
-        <div className={ui.heading}>
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="saved-shell explorer-shell page-shell mx-auto w-full max-w-[1480px] flex-1 px-8 pt-9 pb-16 max-sm:px-4 max-sm:pt-6"
+      >
+        <div className="page-header mb-7 flex flex-wrap items-start justify-between gap-5">
           <div>
-            <h1 className={ui.pageTitle}>
-              <Activity size={22} />
+            <h1 className="m-0 text-page-title font-semibold">
+              <Iconify iconify="lucide:activity" size={22} />
               {text(locale, "Browser diagnostics", "浏览器诊断")}
             </h1>
             <p>
@@ -171,13 +173,16 @@ export function DiagnosticsPage() {
               )}
             </p>
           </div>
-          <a href="/admin/statistics" className={ui.muted}>
+          <a
+            href="/admin/statistics"
+            className="text-control leading-[1.65] text-muted-foreground"
+          >
             {text(locale, "Admin statistics", "管理统计")}
           </a>
         </div>
-        <section className={ui.panel}>
-          <div className={ui.actions}>
-            <label className={styles.option}>
+        <section className="mb-4 w-full min-w-0 rounded-[18px] bg-card p-6 [border:1px_solid_var(--line)] [&_h2]:m-[0_0_12px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-section-title [&_h2]:font-semibold [@media_(max-width:_600px)]:p-3.5">
+          <div className="mt-3.5 flex flex-wrap items-center gap-2">
+            <label className="flex items-center gap-[0.55rem] text-control [&_input]:h-4 [&_input]:w-4 [&_input]:[flex:none] [&_input]:[accent-color:var(--primary)]">
               <input
                 type="checkbox"
                 checked={advanced}
@@ -186,7 +191,7 @@ export function DiagnosticsPage() {
               />
               {text(locale, "Device & fingerprint probes", "设备与指纹检测")}
             </label>
-            <label className={styles.option}>
+            <label className="flex items-center gap-[0.55rem] text-control [&_input]:h-4 [&_input]:w-4 [&_input]:[flex:none] [&_input]:[accent-color:var(--primary)]">
               <input
                 type="checkbox"
                 checked={network}
@@ -196,7 +201,7 @@ export function DiagnosticsPage() {
               {text(locale, "Network probes", "网络检测")}
             </label>
             <Button disabled={running} onClick={() => void run()}>
-              <Play size={14} />
+              <Iconify iconify="lucide:play" size={14} />
               {text(locale, "Run diagnostics", "开始检测")}
             </Button>
             {running ? (
@@ -207,29 +212,32 @@ export function DiagnosticsPage() {
                   setRunning(false);
                 }}
               >
-                <Square size={14} />
+                <Iconify iconify="lucide:square" size={14} />
                 {text(locale, "Stop", "停止")}
               </Button>
             ) : null}
           </div>
-          <p className={ui.muted}>
+          <p className="text-control leading-[1.65] text-muted-foreground">
             {text(
               locale,
               "Location, sensors and files run separately. Fingerprints are estimates, not account identifiers.",
               "定位、传感器和文件需单独运行；指纹结果仅用于诊断。",
             )}
           </p>
-          <div role="status" className={styles.progress}>
+          <div
+            role="status"
+            className="course-credits preview-summary-label helper-text mt-[0.6rem] text-meta text-muted-foreground tabular-nums"
+          >
             {Object.keys(results).length} / {registry.length} · {available}{" "}
             {text(locale, "read", "项已读取")}
           </div>
         </section>
-        <section className={ui.panel}>
-          <div className={styles.toolbar}>
-            <label className={styles.search}>
-              <Search size={15} />
+        <section className="mb-4 w-full min-w-0 rounded-[18px] bg-card p-6 [border:1px_solid_var(--line)] [&_h2]:m-[0_0_12px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-section-title [&_h2]:font-semibold [@media_(max-width:_600px)]:p-3.5">
+          <div className="mb-[0.55rem] flex flex-wrap items-center gap-[0.5rem] [@media_(max-width:_640px)]:[&_>_*]:max-w-full">
+            <label className="flex max-w-100 [flex:1_1_180px] items-center gap-[0.4rem] [@media_(max-width:_640px)]:max-w-none">
+              <Iconify iconify="lucide:search" size={15} />
               <SearchField
-                className={ui.input}
+                className="min-h-10.5 w-full rounded-[8px] bg-card p-[9px_12px] text-control text-foreground [border:1px_solid_var(--line)] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px]"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder={text(locale, "Find a probe", "查找检测项")}
@@ -276,7 +284,7 @@ export function DiagnosticsPage() {
               disabled={!selected.size || running}
               onClick={preview}
             >
-              <Send size={14} />
+              <Iconify iconify="lucide:send" size={14} />
               {text(
                 locale,
                 `Review (${selected.size})`,
@@ -284,7 +292,7 @@ export function DiagnosticsPage() {
               )}
             </Button>
           </div>
-          <small className={ui.muted}>
+          <small className="text-control leading-[1.65] text-muted-foreground">
             {text(
               locale,
               "Bulk selection excludes IP, local addresses, location, sensors and photo metadata.",
@@ -301,7 +309,7 @@ export function DiagnosticsPage() {
               if (!rows.length) return null;
               return (
                 <details
-                  className={styles.group}
+                  className="mt-[1rem] overflow-clip rounded-[10px] [border:1px_solid_var(--line)] [&_>_summary]:flex [&_>_summary]:cursor-pointer [&_>_summary]:items-center [&_>_summary]:justify-between [&_>_summary]:p-[0.7rem_0.85rem] [&_>_summary]:text-control [&_>_summary]:[background:var(--subtle-surface)] [&_>_summary_span]:text-meta [&_>_summary_span]:text-muted-foreground"
                   key={group}
                   open={expandAll || !!query || group === "Locale"}
                 >
@@ -317,10 +325,10 @@ export function DiagnosticsPage() {
                       return (
                         <article
                           key={row.id}
-                          className={styles.row}
+                          className="grid grid-cols-[minmax(160px,_1fr)_minmax(0,_2fr)_auto] items-start gap-[1rem] p-[0.8rem] [border-top:1px_solid_var(--line)] [@media_(max-width:_640px)]:grid-cols-[minmax(0,_1fr)_auto] [@media_(max-width:_640px)]:gap-[0.6rem]"
                           data-probe={row.id}
                         >
-                          <label className={styles.select}>
+                          <label className="flex items-center gap-[0.55rem] text-control [&_code]:text-meta [&_code]:text-muted-foreground [&_input]:h-4 [&_input]:w-4 [&_input]:[flex:none] [&_input]:[accent-color:var(--primary)] [&_span]:flex [&_span]:min-w-0 [&_span]:flex-col [&_span]:gap-[0.2rem]">
                             <input
                               type="checkbox"
                               disabled={!result || running}
@@ -346,9 +354,9 @@ export function DiagnosticsPage() {
                               <code>{row.id}</code>
                             </span>
                           </label>
-                          <div className={styles.reading}>
+                          <div className="grid min-w-0 gap-[0.35rem] [&_details]:min-w-0 [&_details]:text-meta [&_pre]:m-[0.4rem_0_0] [&_pre]:rounded-[8px] [&_pre]:p-[0.7rem] [&_pre]:wrap-anywhere [&_pre]:whitespace-pre-wrap [&_pre]:[background:var(--subtle-surface)] [&_pre]:[border:1px_solid_var(--line)] [&_pre]:[font:0.72rem/1.6_var(--font-mono,_monospace)] [&_small]:text-meta [&_small]:wrap-anywhere [&_small]:text-muted-foreground [&_summary]:cursor-pointer [&_summary]:text-foreground [@media_(max-width:_640px)]:col-[1/-1] [@media_(max-width:_640px)]:row-[2]">
                             <span
-                              className={styles.status}
+                              className="w-[fit-content] rounded-[5px] p-[0.15rem_0.4rem] text-meta text-muted-foreground [border:1px_solid_var(--line)] [&[data-status='available']]:text-foreground [&[data-status='available']]:[background:var(--subtle-surface)]"
                               data-status={status}
                             >
                               {statuses[status][zh ? 1 : 0]}
@@ -369,7 +377,7 @@ export function DiagnosticsPage() {
                               <small>{zh ? row.note.zh : row.note.en}</small>
                             ) : null}
                           </div>
-                          <div className={styles.rowAction}>
+                          <div className="[justify-self:end] [@media_(max-width:_640px)]:col-[2] [@media_(max-width:_640px)]:row-[1]">
                             {category === "permission" || row.id === "agent" ? (
                               <Button
                                 size="sm"
@@ -401,7 +409,7 @@ export function DiagnosticsPage() {
         </section>
         <input
           ref={file}
-          className={styles.file}
+          className="hidden"
           type="file"
           accept="image/jpeg"
           aria-label={text(locale, "Read JPEG metadata", "读取 JPEG 元数据")}
@@ -434,11 +442,14 @@ export function DiagnosticsPage() {
           }}
         />
         {message && !report ? (
-          <p role="status" className={ui.notice}>
+          <p
+            role="status"
+            className="rounded-[8px] p-[12px_14px] text-control wrap-anywhere [background:var(--subtle-surface)] [border:1px_solid_var(--line)]"
+          >
             {message}
           </p>
         ) : null}
-        <small className={ui.muted}>
+        <small className="text-control leading-[1.65] text-muted-foreground">
           {text(locale, "Probe inventory adapted from", "检测清单参考")}{" "}
           <a
             href="https://github.com/yt1988/who-are-you"
@@ -462,15 +473,15 @@ export function DiagnosticsPage() {
           )}
           closeLabel={text(locale, "Close", "关闭")}
         >
-          <pre className={styles.report}>
+          <pre className="m-[0.4rem_0_0] max-h-[48dvh] overflow-auto rounded-[8px] p-[0.7rem] wrap-anywhere whitespace-pre-wrap [background:var(--subtle-surface)] [border:1px_solid_var(--line)] [font:0.72rem/1.6_var(--font-mono,_monospace)]">
             {report ? JSON.stringify(report, null, 2) : ""}
           </pre>
-          <div className={ui.actions}>
+          <div className="mt-3.5 flex flex-wrap items-center gap-2">
             <Button
               variant="outline"
               onClick={() => report && download(report)}
             >
-              <Download size={14} />
+              <Iconify iconify="lucide:download" size={14} />
               {text(locale, "Download JSON", "下载 JSON")}
             </Button>
             <Button disabled={sending || sent} onClick={() => void submit()}>
@@ -482,7 +493,10 @@ export function DiagnosticsPage() {
             </Button>
           </div>
           {message ? (
-            <p role="status" className={ui.notice}>
+            <p
+              role="status"
+              className="rounded-[8px] p-[12px_14px] text-control wrap-anywhere [background:var(--subtle-surface)] [border:1px_solid_var(--line)]"
+            >
               {message}
             </p>
           ) : null}

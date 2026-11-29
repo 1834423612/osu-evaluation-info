@@ -1,12 +1,12 @@
 import { z } from "zod";
-import { debugAuthorized } from "@/lib/debug/server";
+import { authorizeAdminRequest } from "@/lib/auth/admin";
 import { analyticsOverview } from "@/lib/user-data/statistics";
 import { checkBudget } from "@/lib/user-data/rate-limit";
-import { userJson, userRoute, UserDataError } from "@/lib/user-data/http";
+import { userJson, userRoute } from "@/lib/user-data/http";
 export const runtime = "nodejs";
 export async function GET(request: Request) {
   return userRoute(async () => {
-    if (!debugAuthorized(request)) throw new UserDataError("forbidden", 403);
+    await authorizeAdminRequest(request);
     const url = new URL(request.url),
       days = z.coerce
         .number()

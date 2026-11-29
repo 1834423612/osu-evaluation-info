@@ -6,6 +6,7 @@ export type AdminAccess = {
   actor: string;
   development: boolean;
   userId?: string;
+  expiresAt?: number;
 };
 export async function authorizeAdminRequest(
   request: Request,
@@ -27,7 +28,11 @@ export async function authorizeAdminRequest(
     role,
   );
   if (!access) throw new UserDataError("forbidden", 403);
-  return { ...access, userId: account!.user.id };
+  return {
+    ...access,
+    userId: account!.user.id,
+    expiresAt: new Date(account!.session.expiresAt).getTime(),
+  };
 }
 export function assertAdminOrigin(request: Request, access: AdminAccess) {
   if (!access.development) {

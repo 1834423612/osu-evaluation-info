@@ -4,7 +4,6 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { registry } from "@/lib/diagnostics/protocol";
 import { text, type Locale } from "@/lib/i18n";
-import styles from "./statistics.module.css";
 type Reading = {
   id: string;
   status: string;
@@ -23,7 +22,9 @@ export function ReportDetail({
     [query, setQuery] = useState("");
   const report = detail as {
     id?: string;
-    payload?: { results?: Reading[] };
+    payload?: {
+      results?: Reading[];
+    };
     observed_context?: Reading[];
   };
   const readings = Array.isArray(report?.payload?.results)
@@ -32,7 +33,7 @@ export function ReportDetail({
   const known = readings.filter((x) => x.status === "available").length;
   return (
     <>
-      <div className={styles.detailTabs}>
+      <div className="mb-4 flex items-center gap-[7px]">
         <Button
           size="sm"
           variant={mode === "visual" ? "secondary" : "ghost"}
@@ -51,10 +52,12 @@ export function ReportDetail({
         </Button>
       </div>
       {mode === "json" ? (
-        <pre className={styles.report}>{JSON.stringify(detail, null, 2)}</pre>
+        <pre className="max-h-[55dvh] overflow-auto rounded-[8px] p-3 wrap-anywhere whitespace-pre-wrap [background:var(--subtle-surface)] [border:1px_solid_var(--line)] [font:11px/1.6_monospace]">
+          {JSON.stringify(detail, null, 2)}
+        </pre>
       ) : (
         <>
-          <div className={styles.reportMetrics}>
+          <div className="mb-4 grid grid-cols-[repeat(3,_minmax(0,_1fr))] gap-2 [&_span]:grid [&_span]:gap-[5px] [&_span]:rounded-[9px] [&_span]:p-3 [&_span]:text-meta [&_span]:text-muted-foreground [&_span]:[background:var(--subtle-surface)] [&_span]:[border:1px_solid_var(--line)] [&_strong]:text-section-title [&_strong]:text-foreground">
             <span>
               <strong>{readings.length}</strong>
               {text(locale, "Readings", "检查项")}
@@ -68,7 +71,7 @@ export function ReportDetail({
               {text(locale, "Other states", "其他状态")}
             </span>
           </div>
-          <label className={styles.detailSearch}>
+          <label className="course-credits preview-summary-label helper-text grid gap-1.5 text-meta text-muted-foreground [&_input]:rounded-[8px] [&_input]:bg-card [&_input]:p-[9px] [&_input]:text-control [&_input]:text-foreground [&_input]:[border:1px_solid_var(--line)]">
             {text(locale, "Find a field", "查找字段")}
             <SearchField
               type="search"
@@ -87,8 +90,8 @@ export function ReportDetail({
             },
           ].map((section) => (
             <section key={section.title}>
-              <h3 className={styles.detailSection}>{section.title}</h3>
-              <div className={styles.readingGrid}>
+              <h3 className="m-[22px_0_12px] text-control">{section.title}</h3>
+              <div className="grid grid-cols-[repeat(2,_minmax(0,_1fr))] gap-[9px] [&_article]:min-w-0 [&_article]:rounded-[10px] [&_article]:p-3 [&_article]:[border:1px_solid_var(--line)] [&_header]:flex [&_header]:flex-wrap [&_header]:items-center [&_header]:justify-between [&_header]:gap-1.5 [&_header_span]:text-meta [&_header_span]:text-muted-foreground [&_header_span[data-available='true']]:[color:#386a5d] [&_p]:m-[9px_0] [&_p]:max-h-40 [&_p]:overflow-auto [&_p]:wrap-anywhere [&_p]:whitespace-pre-wrap [&_p]:[font:11px/1.7_monospace] [&_small]:block [&_small]:text-meta [&_small]:leading-[1.5] [&_small]:wrap-anywhere [&_small]:text-muted-foreground [&_strong]:text-meta [@media_(max-width:_600px)]:grid-cols-[1fr]">
                 {section.rows
                   .filter((row) =>
                     [

@@ -1,7 +1,13 @@
 "use client";
 import { ReportDetail } from "./report-detail";
-import { useEffect, useState, useSyncExternalStore } from "react";
-import { BarChart3, RefreshCw, Download, LockKeyhole } from "lucide-react";
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import {
+  BarChart3,
+  RefreshCw,
+  Download,
+  LockKeyhole,
+} from "@/components/ui/icons";
 import { AppHeader } from "@/components/layout/app-header";
 import { AppFooter } from "@/components/layout/app-footer";
 import { Button } from "@/components/ui/button";
@@ -9,11 +15,9 @@ import { ChoiceSelect } from "@/components/ui/choice-select";
 import { WorkspaceDialog } from "@/components/ui/workspace-dialog";
 import { EmptyResult } from "@/components/brand/empty-result";
 import { usePreferences } from "@/hooks/use-preferences";
-import { debugTools } from "@/lib/debug/client";
+import { useAdminAccess } from "@/hooks/use-admin-access";
 import { text } from "@/lib/i18n";
 import { sharingDate } from "@/lib/saved/share-links";
-import ui from "@/components/ui/workspace.module.css";
-import styles from "./statistics.module.css";
 type Context = {
   id: string;
   user_agent: string;
@@ -37,14 +41,33 @@ type Context = {
 };
 type Overview = {
   asOf: string;
-  totals: { type: string; count: string }[];
-  searches: { query: string; submissions: string }[];
-  outcomes: { status: string; count: string }[];
-  paths: { path: string; views: string }[];
+  totals: {
+    type: string;
+    count: string;
+  }[];
+  searches: {
+    query: string;
+    submissions: string;
+  }[];
+  outcomes: {
+    status: string;
+    count: string;
+  }[];
+  paths: {
+    path: string;
+    views: string;
+  }[];
   contexts: Context[];
   contextsNext?: string | null;
-  latency?: { bucket: string; count: string }[];
-  pageLinks: { links: string; previews: string; opens: string };
+  latency?: {
+    bucket: string;
+    count: string;
+  }[];
+  pageLinks: {
+    links: string;
+    previews: string;
+    opens: string;
+  };
 };
 type Reports = {
   items: {
@@ -82,11 +105,7 @@ async function json<T>(path: string, signal?: AbortSignal): Promise<T> {
 export function StatisticsPage() {
   const { locale } = usePreferences(),
     zh = locale === "zh",
-    debug = useSyncExternalStore(
-      debugTools.subscribe,
-      debugTools.getSnapshot,
-      debugTools.getServerSnapshot,
-    );
+    access = useAdminAccess();
   const [days, setDays] = useState("7"),
     [environment, setEnvironment] = useState(
       process.env.NODE_ENV === "production" ? "production" : "development",
@@ -100,11 +119,14 @@ export function StatisticsPage() {
     [reportLoading, setReportLoading] = useState(false),
     [contextLoading, setContextLoading] = useState(false),
     [contextPages, setContextPages] = useState<
-      { contexts: Context[]; contextsNext?: string | null }[]
+      {
+        contexts: Context[];
+        contextsNext?: string | null;
+      }[]
     >([]),
     [reportPages, setReportPages] = useState<Reports[]>([]);
   useEffect(() => {
-    if (!debug.authorized) return;
+    if (!access.admin) return;
     const c = new AbortController();
     void Promise.all([
       json<Overview>(
@@ -129,7 +151,7 @@ export function StatisticsPage() {
         if (!c.signal.aborted) setLoading(false);
       });
     return () => c.abort();
-  }, [debug.authorized, days, environment, retry]);
+  }, [access.admin, days, environment, retry]);
   async function moreReports() {
     if (!reports?.next) return;
     setReportLoading(true);
@@ -149,7 +171,10 @@ export function StatisticsPage() {
     if (!data?.contextsNext) return;
     setContextLoading(true);
     try {
-      const page = await json<{ items: Context[]; next: string | null }>(
+      const page = await json<{
+        items: Context[];
+        next: string | null;
+      }>(
         "/api/admin/analytics/contexts?" +
           new URLSearchParams({ environment, before: data.contextsNext }),
       );
@@ -188,10 +213,14 @@ export function StatisticsPage() {
   return (
     <>
       <AppHeader active="diagnostics" />
-      <main className={ui.shell}>
-        <div className={ui.heading}>
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="saved-shell explorer-shell page-shell mx-auto w-full max-w-[1480px] flex-1 px-8 pt-9 pb-16 max-sm:px-4 max-sm:pt-6"
+      >
+        <div className="page-header mb-7 flex flex-wrap items-start justify-between gap-5">
           <div>
-            <h1 className={ui.pageTitle}>
+            <h1 className="m-0 text-page-title font-semibold">
               <BarChart3 size={22} />
               {text(locale, "Site statistics", "网站统计")}
             </h1>
@@ -203,25 +232,44 @@ export function StatisticsPage() {
               )}
             </p>
           </div>
-          <a className={ui.muted} href="/diagnostics">
+          <a
+            className="text-control leading-[1.65] text-muted-foreground"
+            href="/diagnostics"
+          >
             {text(locale, "Browser diagnostics", "浏览器诊断")}
           </a>
         </div>
-        {!debug.authorized ? (
-          <section className={ui.panel}>
+        {!access.admin ? (
+          <section className="mb-4 w-full min-w-0 rounded-[18px] bg-card p-6 [border:1px_solid_var(--line)] [&_h2]:m-[0_0_12px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-section-title [&_h2]:font-semibold [@media_(max-width:_600px)]:p-3.5">
             <h2>
               <LockKeyhole size={18} />
               {text(locale, "Administrator access", "管理端访问")}
             </h2>
-            <Button variant="outline" onClick={() => debugTools.open()}>
-              {text(locale, "Unlock developer tools", "解锁调试工具")}
-            </Button>
+            <p className="text-control leading-[1.65] text-muted-foreground">
+              {text(
+                locale,
+                "Sign in with a verified administrator account.",
+                "请使用已验证的管理员账号登录。",
+              )}
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button asChild variant="outline">
+                <Link href="/account">{text(locale, "Account", "账号")}</Link>
+              </Button>
+              <Button
+                variant="ghost"
+                disabled={access.loading}
+                onClick={access.refresh}
+              >
+                {text(locale, "Check access", "检查权限")}
+              </Button>
+            </div>
           </section>
         ) : (
           <>
-            <section className={ui.panel}>
-              <div className={ui.tools}>
-                <label className={styles.filter}>
+            <section className="mb-4 w-full min-w-0 rounded-[18px] bg-card p-6 [border:1px_solid_var(--line)] [&_h2]:m-[0_0_12px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-section-title [&_h2]:font-semibold [@media_(max-width:_600px)]:p-3.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="grid min-w-27.5 gap-[5px] text-meta">
                   {text(locale, "Period", "时间范围")}
                   <ChoiceSelect
                     value={days}
@@ -243,7 +291,7 @@ export function StatisticsPage() {
                     ))}
                   </ChoiceSelect>
                 </label>
-                <label className={styles.filter}>
+                <label className="grid min-w-27.5 gap-[5px] text-meta">
                   {text(locale, "Environment", "环境")}
                   <ChoiceSelect
                     value={environment}
@@ -294,21 +342,24 @@ export function StatisticsPage() {
                 </Button>
               </div>
               {data ? (
-                <p className={ui.muted}>
+                <p className="text-control leading-[1.65] text-muted-foreground">
                   {sharingDate(data.asOf, locale)} ·{" "}
                   {text(locale, "Daily totals use UTC.", "按 UTC 日期汇总。")}
                 </p>
               ) : null}
             </section>
             {error ? (
-              <p className={ui.notice} role="status">
+              <p
+                className="rounded-[8px] p-[12px_14px] text-control wrap-anywhere [background:var(--subtle-surface)] [border:1px_solid_var(--line)]"
+                role="status"
+              >
                 {text(
                   locale,
                   error === "forbidden"
-                    ? "Session expired. Unlock developer tools again."
+                    ? "Administrator access changed. Check your account permissions."
                     : "Statistics are unavailable. Check migrations and database access.",
                   error === "forbidden"
-                    ? "会话已过期，请重新解锁调试工具。"
+                    ? "管理权限已变更，请检查账号权限。"
                     : "统计暂不可用，请检查数据库迁移和连接。",
                 )}
               </p>
@@ -317,7 +368,7 @@ export function StatisticsPage() {
             ) : null}
             {data ? (
               <>
-                <div className={styles.metrics}>
+                <div className="mb-4 grid grid-cols-[repeat(6,_minmax(0,_1fr))] gap-2.5 [&_>_div]:grid [&_>_div]:gap-[7px] [&_>_div]:rounded-[10px] [&_>_div]:bg-card [&_>_div]:p-3.5 [&_>_div]:[border:1px_solid_var(--line)] [&_small]:text-meta [&_small]:text-muted-foreground [&_strong]:text-section-title [&_strong]:tabular-nums [@media_(max-width:_720px)]:grid-cols-[repeat(3,_minmax(0,_1fr))] [@media_(max-width:_720px)]:[&_strong]:text-section-title">
                   {Object.entries(metrics).map(([type, label]) => (
                     <div key={type}>
                       <small>{label[zh ? 1 : 0]}</small>
@@ -329,13 +380,13 @@ export function StatisticsPage() {
                     </div>
                   ))}
                 </div>
-                <div className={styles.columns}>
-                  <section className={ui.panel}>
+                <div className="grid grid-cols-[1fr_1fr] items-start gap-4 [&_>_section]:min-w-0 [@media_(max-width:_720px)]:grid-cols-[1fr] [@media_(max-width:_720px)]:gap-0">
+                  <section className="mb-4 w-full min-w-0 rounded-[18px] bg-card p-6 [border:1px_solid_var(--line)] [&_h2]:m-[0_0_12px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-section-title [&_h2]:font-semibold [@media_(max-width:_600px)]:p-3.5">
                     <h2>{text(locale, "Search terms", "搜索词")}</h2>
                     {!data.searches.length ? (
                       empty(text(locale, "No searches", "暂无搜索"))
                     ) : (
-                      <ol className={styles.ranking}>
+                      <ol className="m-0 max-h-80 overflow-auto [overscroll-behavior:contain] p-0 [list-style:none] [&_code]:[word-break:break-all] [&_li]:flex [&_li]:items-start [&_li]:justify-between [&_li]:gap-3 [&_li]:p-[9px_0] [&_li]:text-meta [&_li]:wrap-anywhere [&_li]:[border-top:1px_solid_var(--line)] [&_strong]:[flex:none] [&_strong]:tabular-nums">
                         {data.searches.map((row) => (
                           <li key={row.query}>
                             <span>{row.query}</span>
@@ -347,12 +398,12 @@ export function StatisticsPage() {
                       </ol>
                     )}
                   </section>
-                  <section className={ui.panel}>
+                  <section className="mb-4 w-full min-w-0 rounded-[18px] bg-card p-6 [border:1px_solid_var(--line)] [&_h2]:m-[0_0_12px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-section-title [&_h2]:font-semibold [@media_(max-width:_600px)]:p-3.5">
                     <h2>{text(locale, "Search results", "搜索结果")}</h2>
                     {!data.outcomes.length ? (
                       empty(text(locale, "No results logged", "暂无结果统计"))
                     ) : (
-                      <dl className={styles.facts}>
+                      <dl className="grid gap-0 text-meta [&_>_div]:grid [&_>_div]:grid-cols-[minmax(100px,_1fr)_minmax(0,_2fr)] [&_>_div]:gap-3 [&_>_div]:p-[9px_0] [&_>_div]:wrap-anywhere [&_>_div]:[border-top:1px_solid_var(--line)] [&_dd]:m-0 [&_dt]:text-muted-foreground [@media_(max-width:_720px)]:[&_>_div]:grid-cols-[1fr] [@media_(max-width:_720px)]:[&_>_div]:gap-[5px]">
                         {data.outcomes.map((row) => (
                           <div key={row.status}>
                             <dt>
@@ -372,11 +423,11 @@ export function StatisticsPage() {
                         ))}
                       </dl>
                     )}
-                    <details className={styles.latency}>
+                    <details className="mt-4 text-meta [&_summary]:cursor-pointer [&_summary]:text-muted-foreground">
                       <summary>
                         {text(locale, "Search latency", "搜索耗时")}
                       </summary>
-                      <dl className={styles.facts}>
+                      <dl className="grid gap-0 text-meta [&_>_div]:grid [&_>_div]:grid-cols-[minmax(100px,_1fr)_minmax(0,_2fr)] [&_>_div]:gap-3 [&_>_div]:p-[9px_0] [&_>_div]:wrap-anywhere [&_>_div]:[border-top:1px_solid_var(--line)] [&_dd]:m-0 [&_dt]:text-muted-foreground [@media_(max-width:_720px)]:[&_>_div]:grid-cols-[1fr] [@media_(max-width:_720px)]:[&_>_div]:gap-[5px]">
                         {(data.latency ?? []).map((row) => (
                           <div key={row.bucket}>
                             <dt>
@@ -395,14 +446,14 @@ export function StatisticsPage() {
                         ))}
                       </dl>
                     </details>
-                    <h2 className={styles.subheading}>
+                    <h2 className="mt-6!">
                       {text(
                         locale,
                         "Attributed links · all time",
                         "分享链接 · 累计",
                       )}
                     </h2>
-                    <dl className={styles.facts}>
+                    <dl className="grid gap-0 text-meta [&_>_div]:grid [&_>_div]:grid-cols-[minmax(100px,_1fr)_minmax(0,_2fr)] [&_>_div]:gap-3 [&_>_div]:p-[9px_0] [&_>_div]:wrap-anywhere [&_>_div]:[border-top:1px_solid_var(--line)] [&_dd]:m-0 [&_dt]:text-muted-foreground [@media_(max-width:_720px)]:[&_>_div]:grid-cols-[1fr] [@media_(max-width:_720px)]:[&_>_div]:gap-[5px]">
                       {["links", "previews", "opens"].map((key) => (
                         <div key={key}>
                           <dt>
@@ -430,12 +481,12 @@ export function StatisticsPage() {
                     </dl>
                   </section>
                 </div>
-                <section className={ui.panel}>
+                <section className="mb-4 w-full min-w-0 rounded-[18px] bg-card p-6 [border:1px_solid_var(--line)] [&_h2]:m-[0_0_12px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-section-title [&_h2]:font-semibold [@media_(max-width:_600px)]:p-3.5">
                   <h2>{text(locale, "Pages", "页面")}</h2>
                   {!data.paths.length ? (
                     empty(text(locale, "No page views", "暂无访问"))
                   ) : (
-                    <ol className={styles.ranking}>
+                    <ol className="m-0 max-h-80 overflow-auto [overscroll-behavior:contain] p-0 [list-style:none] [&_code]:[word-break:break-all] [&_li]:flex [&_li]:items-start [&_li]:justify-between [&_li]:gap-3 [&_li]:p-[9px_0] [&_li]:text-meta [&_li]:wrap-anywhere [&_li]:[border-top:1px_solid_var(--line)] [&_strong]:[flex:none] [&_strong]:tabular-nums">
                       {data.paths.map((row) => (
                         <li key={row.path}>
                           <code>{row.path}</code>
@@ -447,10 +498,10 @@ export function StatisticsPage() {
                     </ol>
                   )}
                 </section>
-                <section className={ui.panel}>
-                  <div className={ui.panelHeading}>
+                <section className="mb-4 w-full min-w-0 rounded-[18px] bg-card p-6 [border:1px_solid_var(--line)] [&_h2]:m-[0_0_12px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-section-title [&_h2]:font-semibold [@media_(max-width:_600px)]:p-3.5">
+                  <div className="mb-3 flex items-center justify-between gap-3 [&_h2]:m-0">
                     <h2>{text(locale, "Request context", "请求信息")}</h2>
-                    <div className={ui.tools}>
+                    <div className="flex flex-wrap items-center gap-2">
                       <Button
                         size="sm"
                         variant="ghost"
@@ -467,7 +518,7 @@ export function StatisticsPage() {
                       >
                         {text(locale, "Previous", "上一页")}
                       </Button>
-                      <span className={ui.muted}>
+                      <span className="text-control leading-[1.65] text-muted-foreground">
                         {contextPages.length + 1}
                       </span>
                       <Button
@@ -480,7 +531,7 @@ export function StatisticsPage() {
                       </Button>
                     </div>
                   </div>
-                  <p className={ui.muted}>
+                  <p className="text-control leading-[1.65] text-muted-foreground">
                     {text(
                       locale,
                       "100 sessions per page, within 7 days. Network sources distinguish trusted ingress and browser-reported public IP.",
@@ -490,7 +541,7 @@ export function StatisticsPage() {
                   {!data.contexts.length ? (
                     empty(text(locale, "No request context", "暂无请求信息"))
                   ) : (
-                    <div className={styles.contexts}>
+                    <div className="max-h-110 overflow-auto [overscroll-behavior:contain] rounded-[10px] p-[0_13px] [border:1px_solid_var(--line)] [&_>_details]:p-[11px_0] [&_>_details]:[border-top:1px_solid_var(--line)] [&_summary]:flex [&_summary]:cursor-pointer [&_summary]:flex-wrap [&_summary]:justify-between [&_summary]:gap-3 [&_summary]:text-meta [&_summary_>_span:last-child]:text-muted-foreground">
                       {data.contexts.map((row) => (
                         <details key={row.id}>
                           <summary>
@@ -504,7 +555,7 @@ export function StatisticsPage() {
                               )}
                             </span>
                           </summary>
-                          <dl className={styles.facts}>
+                          <dl className="grid gap-0 text-meta [&_>_div]:grid [&_>_div]:grid-cols-[minmax(100px,_1fr)_minmax(0,_2fr)] [&_>_div]:gap-3 [&_>_div]:p-[9px_0] [&_>_div]:wrap-anywhere [&_>_div]:[border-top:1px_solid_var(--line)] [&_dd]:m-0 [&_dt]:text-muted-foreground [@media_(max-width:_720px)]:[&_>_div]:grid-cols-[1fr] [@media_(max-width:_720px)]:[&_>_div]:gap-[5px]">
                             {[
                               [
                                 "IP",
@@ -560,14 +611,14 @@ export function StatisticsPage() {
                 </section>
               </>
             ) : null}
-            <section className={ui.panel}>
-              <div className={ui.panelHeading}>
+            <section className="mb-4 w-full min-w-0 rounded-[18px] bg-card p-6 [border:1px_solid_var(--line)] [&_h2]:m-[0_0_12px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-section-title [&_h2]:font-semibold [@media_(max-width:_600px)]:p-3.5">
+              <div className="mb-3 flex items-center justify-between gap-3 [&_h2]:m-0">
                 <h2>{text(locale, "Diagnostic reports", "诊断报告")}</h2>
-                <small className={ui.muted}>
+                <small className="text-control leading-[1.65] text-muted-foreground">
                   {text(locale, "7-day retention", "保留 7 天")}
                 </small>
               </div>
-              <p className={ui.muted}>
+              <p className="text-control leading-[1.65] text-muted-foreground">
                 {text(
                   locale,
                   "Client values are unverified. Server-observed fields appear separately in each report.",
@@ -577,7 +628,7 @@ export function StatisticsPage() {
               {!reports?.items.length ? (
                 empty(text(locale, "No submitted reports", "暂无提交报告"))
               ) : (
-                <ul className={styles.reports}>
+                <ul className="m-0 max-h-110 overflow-auto [overscroll-behavior:contain] rounded-[10px] p-0 [border:1px_solid_var(--line)] [list-style:none] [&_button]:flex [&_button]:w-full [&_button]:cursor-pointer [&_button]:justify-between [&_button]:gap-3 [&_button]:p-[13px] [&_button]:text-left [&_button]:text-meta [&_button]:[border-top:1px_solid_var(--line)] [&_button_>_span]:min-w-0 [&_button_>_span_>_small]:[display:inline-block] [&_button_>_span_>_small]:text-meta [&_button_>_span_>_strong]:mr-2 [&_button_>_span_>_strong]:[display:inline-block] [&_button_>_span_>_strong]:[font-family:monospace] [&_button_>_span_>_strong]:text-primary [&_small]:text-muted-foreground">
                   {reports.items.map((row) => (
                     <li key={row.id}>
                       <button
@@ -587,7 +638,7 @@ export function StatisticsPage() {
                         <span>
                           <strong>{row.id.slice(0, 8)}</strong>
                           <small>{sharingDate(row.created_at, locale)}</small>
-                          <span className={styles.reportSummary}>
+                          <span className="mt-[7px] flex flex-wrap gap-[5px] [&_>_span]:max-w-57.5 [&_>_span]:overflow-hidden [&_>_span]:rounded-[5px] [&_>_span]:p-[2px_5px] [&_>_span]:text-meta [&_>_span]:text-ellipsis [&_>_span]:whitespace-nowrap [&_>_span]:text-muted-foreground [&_>_span]:[border:1px_solid_var(--line)]">
                             {Object.entries(row.summary ?? {})
                               .filter(([key]) =>
                                 ["os", "browser", "ip", "tz"].includes(key),
@@ -609,7 +660,7 @@ export function StatisticsPage() {
                   ))}
                 </ul>
               )}
-              <div className={ui.actions}>
+              <div className="mt-3.5 flex flex-wrap items-center gap-2">
                 <Button
                   variant="ghost"
                   disabled={!reportPages.length || reportLoading}
@@ -623,7 +674,9 @@ export function StatisticsPage() {
                 >
                   {text(locale, "Previous", "上一页")}
                 </Button>
-                <span className={ui.muted}>{reportPages.length + 1}</span>
+                <span className="text-control leading-[1.65] text-muted-foreground">
+                  {reportPages.length + 1}
+                </span>
                 {reports?.next ? (
                   <Button
                     disabled={reportLoading}
@@ -638,7 +691,7 @@ export function StatisticsPage() {
           </>
         )}
         <WorkspaceDialog
-          open={detail !== null}
+          open={detail !== null && access.admin}
           onOpenChange={(open) => {
             if (!open) setDetail(null);
           }}

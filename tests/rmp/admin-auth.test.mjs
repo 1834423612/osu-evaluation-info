@@ -2,7 +2,6 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { signIngressProof } from "../../scripts/rmp/dev-ingress-proof.mjs";
 import { rmpAdminAccess } from "../../src/lib/rmp/admin-auth.ts";
-import { signDebugSession, DEBUG_COOKIE } from "../../src/lib/debug/server.ts";
 
 const secret = "f".repeat(64),
   now = Date.now();
@@ -94,24 +93,28 @@ test("development bypass requires a signed socket proof; Host and forwarded head
     null,
   );
 });
-test("a database administrator role cannot bypass account freshness, verification or the second unlock", () => {
-  const env = { NODE_ENV: "production", DEV_DEBUG_KEY: secret };
+test("a verified database administrator keeps access for the full unexpired account session without a debug key", () => {
+  const env = { NODE_ENV: "production" };
   const account = {
     user: {
       id: "admin",
       email: "any-verified-account@example.edu",
       emailVerified: true,
     },
-    session: { createdAt: new Date(now) },
+    session: {
+      createdAt: new Date(now - 2 * 86400000),
+      expiresAt: new Date(now + 86400000),
+    },
   };
-  const req = request("example.edu", {
-    cookie: DEBUG_COOKIE + "=" + signDebugSession(now + 10000, secret),
-  });
+  const req = request("example.edu");
   assert.equal(
     rmpAdminAccess(req, account, env, now, true)?.actor,
     "account:admin",
   );
-  assert.equal(rmpAdminAccess(request(), account, env, now, true), null);
+  assert.equal(
+    rmpAdminAccess(request(), account, env, now, true)?.actor,
+    "account:admin",
+  );
   assert.equal(
     rmpAdminAccess(
       req,
@@ -125,7 +128,7 @@ test("a database administrator role cannot bypass account freshness, verificatio
   assert.equal(
     rmpAdminAccess(
       req,
-      { ...account, session: { createdAt: new Date(now - 1800001) } },
+      { ...account, session: { ...account.session, expiresAt: new Date(now) } },
       env,
       now,
       true,
@@ -135,7 +138,10 @@ test("a database administrator role cannot bypass account freshness, verificatio
   assert.equal(
     rmpAdminAccess(
       req,
-      { ...account, session: { createdAt: new Date(now + 1001) } },
+      {
+        ...account,
+        session: { ...account.session, createdAt: new Date(now + 1001) },
+      },
       env,
       now,
       true,
@@ -157,18 +163,18 @@ test("machine research tokens cannot use human admin access even on a verified d
   });
   assert.equal(rmpAdminAccess(req, null, env, now), null);
 });
-test("production requires a current role, verified recent account and the existing administrator unlock", () => {
+test("role revocation, invalid sessions and unverified accounts immediately remove administrator access", () => {
   const env = {
     NODE_ENV: "production",
-    DEV_DEBUG_KEY: secret,
   };
   const account = {
     user: { id: "admin-id", email: "admin@example.edu", emailVerified: true },
-    session: { createdAt: new Date(now) },
+    session: {
+      createdAt: new Date(now - 3600000),
+      expiresAt: new Date(now + 86400000),
+    },
   };
-  const req = request("example.edu", {
-    cookie: DEBUG_COOKIE + "=" + signDebugSession(now + 10000, secret),
-  });
+  const req = request("example.edu");
   assert.equal(
     rmpAdminAccess(req, account, env, now, true)?.actor,
     "account:admin-id",
@@ -197,7 +203,7 @@ test("production requires a current role, verified recent account and the existi
   assert.equal(
     rmpAdminAccess(
       req,
-      { ...account, session: { createdAt: new Date(now - 1800001) } },
+      { ...account, session: { ...account.session, expiresAt: "invalid" } },
       env,
       now,
     ),

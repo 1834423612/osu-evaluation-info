@@ -20,14 +20,13 @@ import {
   EyeOff,
   Mail,
   KeyRound,
-} from "lucide-react";
+} from "@/components/ui/icons";
 import { authErrorMessage } from "@/lib/auth/errors";
 import { authClient } from "@/lib/auth/client";
 import { Button } from "@/components/ui/button";
 import { BrandMascot } from "@/components/brand/brand-mascot";
 import { text, type Locale } from "@/lib/i18n";
 import { OtpInput } from "./otp-input";
-import styles from "./account.module.css";
 type Mode = "password" | "passkey" | "register" | "email" | "reset";
 export function AuthEntry({
   locale,
@@ -75,14 +74,21 @@ export function AuthEntry({
     setNotice("");
     setVisible(false);
   }
-  async function run(action: () => Promise<{ error?: unknown } | void>) {
+  async function run(
+    action: () => Promise<{
+      error?: unknown;
+    } | void>,
+  ) {
     if (busy) return;
     setBusy(true);
     setNotice("");
     try {
       const result = await action();
       if (result?.error) {
-        const error = result.error as { status?: number; code?: string };
+        const error = result.error as {
+          status?: number;
+          code?: string;
+        };
         if (error.status === 429 || error.code === "TOO_MANY_REQUESTS")
           setCooldown(60);
         setNotice(authErrorMessage(locale, result.error));
@@ -219,26 +225,24 @@ export function AuthEntry({
     return result;
   }
   return (
-    <div className={styles.authLayout} data-telemetry-private>
-      <aside className={styles.authStory}>
-        <span className={styles.eyebrow}>YOUR NEXT SEMESTER, TOGETHER</span>
-        <h1>
-          {text(
-            locale,
-            "A little planning.\nA better semester.",
-            "把心仪课程，\n留给下个学期。",
-          )}
-        </h1>
+    <div
+      className="surface-panel mx-auto my-4 grid min-h-[560px] max-w-5xl grid-cols-[0.9fr_1.1fr] overflow-hidden rounded-xl border border-border bg-card max-md:grid-cols-1"
+      data-telemetry-private
+    >
+      <aside className="flex flex-col justify-between gap-6 bg-muted/50 p-8 max-md:hidden [&_h2]:m-0 [&_h2]:text-section-title [&_p]:mt-3 [&_p]:max-w-[38ch] [&_p]:text-body [&_p]:leading-relaxed [&_p]:text-muted-foreground">
+        <h2>
+          {text(locale, "Your courses and plans", "课程与规划，随时可用。")}
+        </h2>
         <p>
           {text(
             locale,
-            "Your courses, teachers and plans. Always within reach.",
-            "收藏课程、了解教授，让每一次选课更从容。",
+            "Sign in to sync saved courses, timetables and calendars across your devices.",
+            "登录后，在不同设备间同步收藏、学期规划与日历。",
           )}
         </p>
-        <div className={styles.storyScene}>
+        <div className="flex [flex:1] flex-col items-center justify-center py-7">
           <BrandMascot size={164} expression="belly-laugh" eager />
-          <div className={styles.storyCard}>
+          <div className="flex w-full max-w-72 items-center gap-3 rounded-lg border border-border bg-card p-4 text-primary [&_small]:mt-1 [&_small]:block [&_small]:text-meta [&_small]:text-muted-foreground [&_span]:text-control [&_span]:font-medium">
             <BookOpen size={18} />
             <span>
               {text(locale, "Your next great class", "下一门心仪好课")}
@@ -253,7 +257,7 @@ export function AuthEntry({
             <Bookmark size={17} />
           </div>
         </div>
-        <div className={styles.storyFoot}>
+        <div className="course-credits preview-summary-label helper-text flex items-center gap-[9px] text-meta text-muted-foreground">
           <Cloud size={16} />
           {text(
             locale,
@@ -262,8 +266,8 @@ export function AuthEntry({
           )}
         </div>
       </aside>
-      <section className={styles.authCard}>
-        <div className={styles.authTabs}>
+      <section className="m-auto w-full max-w-122.5 p-[36px_40px] [@media_(max-width:_640px)]:p-[26px_22px] [@media_(max-width:_850px)]:p-[30px_26px]">
+        <div className="mb-7.5 flex rounded-[12px] p-1 [background:var(--subtle-surface)] [border:1px_solid_var(--line)] [&_button]:[flex:1] [&_button]:cursor-pointer [&_button]:rounded-[8px] [&_button]:bg-transparent [&_button]:p-2.5 [&_button]:text-control [&_button]:text-muted-foreground [&_button]:[border:0] [&_button]:[transition:background_160ms,_color_160ms] [&_button:disabled]:cursor-default [&_button:disabled]:opacity-[0.6] [&_button[aria-pressed='true']]:bg-card [&_button[aria-pressed='true']]:font-semibold [&_button[aria-pressed='true']]:text-foreground [&_button[aria-pressed='true']]:[box-shadow:0_2px_8px_#29252a0a] [@media_(prefers-reduced-motion:_reduce)]:[&_button]:[transition:none]">
           <button
             type="button"
             aria-pressed={mode !== "register"}
@@ -281,8 +285,8 @@ export function AuthEntry({
             {text(locale, "Create account", "注册")}
           </button>
         </div>
-        <div className={styles.authHeading}>
-          <span className={styles.authIcon}>
+        <div className="mb-6.5 [&_h2]:m-[0_0_9px] [&_h2]:text-section-title [&_h2]:font-bold [&_h2]:tracking-[-0.025em] [&_p]:m-0 [&_p]:text-control [&_p]:leading-[1.7] [&_p]:text-muted-foreground">
+          <span className="mb-4.5 grid h-11.5 w-11.5 [place-items:center] rounded-[14px] bg-accent text-primary [border:1px_solid_var(--accent-border)]">
             <ShieldCheck size={23} />
           </span>
           <h2>
@@ -330,7 +334,7 @@ export function AuthEntry({
         </div>
         {mode !== "register" && mode !== "reset" ? (
           <div
-            className={styles.loginMethods}
+            className="m-[0_0_22px] grid grid-cols-[repeat(3,_minmax(0,_1fr))] gap-1.5 [&_button]:flex [&_button]:min-h-11 [&_button]:cursor-pointer [&_button]:items-center [&_button]:justify-center [&_button]:gap-1.5 [&_button]:rounded-[10px] [&_button]:bg-card [&_button]:p-[8px_4px] [&_button]:text-meta [&_button]:text-muted-foreground [&_button]:[border:1px_solid_var(--line)] [&_button]:[transition:background_160ms,_border-color_160ms,_color_160ms] [&_button:disabled]:cursor-default [&_button:disabled]:opacity-[0.6] [&_button:focus-visible]:[outline:2px_solid_var(--ring)] [&_button:focus-visible]:outline-offset-[3px] [&_button[aria-pressed='true']]:[border-color:var(--accent-border)] [&_button[aria-pressed='true']]:bg-accent [&_button[aria-pressed='true']]:font-semibold [&_button[aria-pressed='true']]:text-accent-foreground [@media_(prefers-reduced-motion:_reduce)]:[&_button]:[transition:none]"
             role="group"
             aria-label={text(locale, "Sign-in method", "登录方式")}
           >
@@ -376,7 +380,7 @@ export function AuthEntry({
             e.preventDefault();
             void run(submit);
           }}
-          className={styles.authForm}
+          className="grid gap-4.5 [&_input]:min-h-11.5 [&_input]:w-full [&_input]:rounded-[10px] [&_input]:bg-card [&_input]:p-[11px_13px] [&_input]:text-control [&_input]:text-foreground [&_input]:[border:1px_solid_var(--line)] [&_input]:[transition:border-color_150ms,_box-shadow_150ms] [&_input:disabled]:text-muted-foreground [&_input:disabled]:[background:var(--subtle-surface)] [&_input:focus-visible]:[outline:2px_solid_var(--ring)] [&_input:focus-visible]:outline-offset-[3px] [&_label]:grid [&_label]:gap-2 [&_label]:text-meta [&_label]:font-medium [&_label]:text-secondary-foreground [@media_(prefers-reduced-motion:_reduce)]:[&_input]:[transition:none]"
           aria-busy={busy}
         >
           {mode === "register" ? (
@@ -420,7 +424,7 @@ export function AuthEntry({
                 mode === "reset" ? "New password" : "Password",
                 mode === "reset" ? "新密码" : "密码",
               )}
-              <div className={styles.passwordField}>
+              <div className="relative [&_button]:absolute [&_button]:top-[3px] [&_button]:right-[3px] [&_button]:grid [&_button]:h-10 [&_button]:w-10 [&_button]:cursor-pointer [&_button]:[place-items:center] [&_button]:rounded-[8px] [&_button]:bg-transparent [&_button]:text-muted-foreground [&_button]:[border:0] [&_input]:pr-11.5">
                 <input
                   type={visible ? "text" : "password"}
                   autoComplete={
@@ -453,7 +457,7 @@ export function AuthEntry({
             </label>
           ) : null}
           {mode === "passkey" ? (
-            <div className={styles.passkeyHint}>
+            <div className="flex items-center gap-3 rounded-[12px] p-[15px] text-primary [background:var(--subtle-surface)] [border:1px_solid_var(--line)] [&_small]:mt-[5px] [&_small]:block [&_small]:text-meta [&_small]:leading-[1.6] [&_small]:font-normal [&_small]:text-muted-foreground [&_span]:text-control [&_span]:font-medium [&_span]:text-foreground">
               <Fingerprint size={22} aria-hidden="true" />
               <span>
                 {text(
@@ -480,7 +484,7 @@ export function AuthEntry({
               disabled={busy}
             />
           ) : null}
-          <label className={styles.policyConsent}>
+          <label className="flex! items-start gap-[9px]! text-meta! leading-[1.8] font-normal! [&_a]:text-primary [&_a]:underline [&_a]:[text-underline-offset:3px] [&_input]:mt-[3px] [&_input]:h-4 [&_input]:min-h-4 [&_input]:w-4 [&_input]:shrink-0 [&_input]:p-0 [&_input]:[accent-color:var(--primary)]">
             <input
               type="checkbox"
               checked={accepted}
@@ -504,13 +508,16 @@ export function AuthEntry({
             </span>
           </label>
           {notice ? (
-            <p role="status" className={styles.authNotice}>
+            <p
+              role="status"
+              className="m-0 rounded-[10px] bg-accent p-[12px_14px] text-meta leading-[1.7] text-accent-foreground"
+            >
               {notice}
             </p>
           ) : null}
           <Button
             type="submit"
-            className={styles.fullButton}
+            className="min-h-11.5 w-full rounded-[11px] text-control"
             disabled={
               busy ||
               !accepted ||
@@ -523,7 +530,10 @@ export function AuthEntry({
             }
           >
             {busy ? (
-              <LoaderCircle size={17} className={styles.spin} />
+              <LoaderCircle
+                size={17}
+                className="[animation:ui-components-account-account-account-spin_800ms_linear_infinite] [@media_(prefers-reduced-motion:_reduce)]:[animation:none]"
+              />
             ) : mode === "passkey" ? (
               <Fingerprint size={18} />
             ) : null}
@@ -562,7 +572,7 @@ export function AuthEntry({
             )}
             {!busy ? <ArrowRight size={16} /> : null}
           </Button>
-          <div className={styles.authLinks}>
+          <div className="flex justify-between gap-3 [&_button]:min-h-7.5 [&_button]:cursor-pointer [&_button]:bg-transparent [&_button]:p-[3px_0] [&_button]:text-meta [&_button]:text-muted-foreground [&_button]:[border:0] [&_button:disabled]:cursor-default [&_button:disabled]:opacity-[0.55] [&_button:hover]:text-primary">
             {sent ? (
               <>
                 <button
@@ -610,7 +620,7 @@ export function AuthEntry({
           </div>
         </DraftForm>
         {!emailEnabled ? (
-          <p className={styles.authNotice}>
+          <p className="m-0 rounded-[10px] bg-accent p-[12px_14px] text-meta leading-[1.7] text-accent-foreground">
             {text(
               locale,
               "Email is unavailable. Existing passwords and passkeys still work.",
@@ -618,7 +628,7 @@ export function AuthEntry({
             )}
           </p>
         ) : null}
-        <details className={styles.recovery}>
+        <details className="filter-match-count mt-[25px] pt-4.5 text-meta text-muted-foreground [border-top:1px_solid_var(--line)] [&_form]:mt-3.5 [&_form]:grid [&_form]:gap-3 [&_input]:min-h-11.5 [&_input]:w-full [&_input]:rounded-[10px] [&_input]:bg-card [&_input]:p-[11px_13px] [&_input]:text-control [&_input]:text-foreground [&_input]:[border:1px_solid_var(--line)] [&_input]:[transition:border-color_150ms,_box-shadow_150ms] [&_input:focus-visible]:[outline:2px_solid_var(--ring)] [&_input:focus-visible]:outline-offset-[3px] [&_label]:grid [&_label]:gap-2 [&_label]:text-meta [&_label]:font-medium [&_label]:text-secondary-foreground [&_summary]:cursor-pointer">
           <summary>{text(locale, "Use a recovery code", "使用恢复码")}</summary>
           <DraftForm
             onSubmit={(e) => {

@@ -1,8 +1,7 @@
 import { validIngressProof } from "../../../scripts/rmp/dev-ingress-proof.mjs";
-import { debugSessionToken, validDebugSession } from "../debug/server.ts";
 type AdminAccount = {
   user: { id: string; email: string; emailVerified: boolean };
-  session: { createdAt: Date | string };
+  session: { createdAt: Date | string; expiresAt: Date | string };
 } | null;
 export function rmpResearchTokenSupplied(request: Request) {
   return /waho-rmp-ai_/i.test(request.headers.get("authorization") ?? "");
@@ -28,13 +27,14 @@ export function rmpAdminAccess(
   )
     return { actor: "development:private-network", development: true };
   const created = account ? new Date(account.session.createdAt).getTime() : NaN;
+  const expires = account ? new Date(account.session.expiresAt).getTime() : NaN;
   if (
     !account?.user.emailVerified ||
     !accountIsAdmin ||
     !Number.isFinite(created) ||
     created > now + 1000 ||
-    now - created > 30 * 60_000 ||
-    !validDebugSession(debugSessionToken(request), env.DEV_DEBUG_KEY ?? "", now)
+    !Number.isFinite(expires) ||
+    expires <= now
   )
     return null;
   return { actor: "account:" + account.user.id, development: false };

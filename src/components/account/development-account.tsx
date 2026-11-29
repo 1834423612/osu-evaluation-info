@@ -7,7 +7,7 @@ import {
   RefreshCw,
   UploadCloud,
   FlaskConical,
-} from "lucide-react";
+} from "@/components/ui/icons";
 import { DraftForm } from "@/components/forms/draft-guard";
 import { Button } from "@/components/ui/button";
 import { syncCycle, readSyncState } from "@/lib/sync/client";
@@ -17,8 +17,6 @@ import {
   pullDevelopmentAccount,
 } from "@/lib/development/client";
 import { text, type Locale } from "@/lib/i18n";
-import layout from "./development-account.module.css";
-import styles from "@/components/ui/workspace.module.css";
 type Status = {
   development: boolean;
   productionOrigin?: string | null;
@@ -26,7 +24,10 @@ type Status = {
   label?: string;
   pulledAt?: string;
   conflicts?: string[];
-  grants?: { id: string; expires_at: string }[];
+  grants?: {
+    id: string;
+    expires_at: string;
+  }[];
 };
 type Preview = {
   preview: string;
@@ -136,7 +137,7 @@ export function DevelopmentAccount({
   return (
     <section
       id="development-account"
-      className={`${styles.panel} ${layout.panel} rr-block`}
+      className="rr-block mb-4 grid w-full min-w-0 gap-4 rounded-[18px] bg-card p-6 [border:1px_solid_var(--line)] [&_:is(input,_button)]:min-w-0 [&_>_div]:min-w-0 [&_>_span]:[justify-self:start] [&_[role='status']:empty]:hidden [&_form]:grid [&_form]:gap-3 [&_h2]:m-0 [&_h2]:m-[0_0_12px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-section-title [&_h2]:font-semibold [&_label]:grid [&_label]:gap-2 [&_label]:text-meta [&_p]:m-0 [@media_(max-width:_600px)]:gap-3.5 [@media_(max-width:_600px)]:p-3.5 [@media_(max-width:_600px)]:p-4.5"
       data-telemetry-private
       data-analytics-area="development_account"
     >
@@ -146,10 +147,10 @@ export function DevelopmentAccount({
       </h2>
       {status.development ? (
         <>
-          <span className={styles.badge}>
+          <span className="ui-components-ui-workspace-badge course-credits preview-summary-label helper-text inline-flex items-center gap-[5px] rounded-[20px] p-[4px_9px] text-meta text-muted-foreground [border:1px_solid_var(--line)]">
             {t("Development account", "开发账号")}
           </span>
-          <p className={styles.muted}>
+          <p className="text-control leading-[1.65] text-muted-foreground">
             {status.linked
               ? t("Linked to ", "已关联生产账号：") + status.label
               : t(
@@ -164,13 +165,13 @@ export function DevelopmentAccount({
                 void action({ action: "bind", pairing });
               }}
             >
-              <label className={styles.fields}>
+              <label className="m-[14px_0] grid gap-3 [&_label]:grid [&_label]:gap-1.5 [&_label]:text-control">
                 {t("Production pairing credential", "生产账号配对凭据")}
                 <input
                   type="password"
                   autoComplete="off"
                   required
-                  className={styles.input}
+                  className="min-h-10.5 w-full rounded-[8px] bg-card p-[9px_12px] text-control text-foreground [border:1px_solid_var(--line)] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px]"
                   value={pairing}
                   onChange={(event) => setPairing(event.target.value)}
                 />
@@ -190,7 +191,7 @@ export function DevelopmentAccount({
             </DraftForm>
           ) : (
             <>
-              <div className={styles.tools}>
+              <div className="flex flex-wrap items-center gap-2">
                 <Button
                   variant="outline"
                   disabled={busy}
@@ -215,7 +216,7 @@ export function DevelopmentAccount({
                   {t("Unlink", "解除关联")}
                 </Button>
               </div>
-              <p className={styles.muted}>
+              <p className="text-control leading-[1.65] text-muted-foreground">
                 {t(
                   "Automatic pull only. Production writes require a current, conflict-free preview.",
                   "仅自动拉取。回写生产库需要当前有效且无冲突的手动预览。",
@@ -224,7 +225,7 @@ export function DevelopmentAccount({
             </>
           )}
           {preview && (
-            <div className={layout.preview}>
+            <div className="grid gap-3 rounded-[12px] p-4 text-meta leading-[1.7] [background:color-mix(in_srgb,_#b98c43_5%,_var(--surface))] [border:1px_solid_color-mix(in_srgb,_#b98c43_35%,_var(--line))] [&_>_strong]:flex [&_>_strong]:items-center [&_>_strong]:gap-[7px] [&_>_strong]:text-control [&_details]:text-meta [&_details]:text-muted-foreground [&_details_li]:wrap-anywhere [&_li]:rounded-[4px] [&_li]:bg-card [&_li]:p-[7px_10px] [&_li]:[border-left:3px_solid_#bd8a37] [&_ul]:m-0 [&_ul]:grid [&_ul]:gap-1.5 [&_ul]:p-0 [&_ul]:[list-style:none] [@media_(max-width:_600px)]:p-3">
               <strong>{t("Merge preview", "合并预览")}</strong>
               <p>
                 {preview.favorites} {t("saved records", "个收藏及分组")} ·{" "}
@@ -292,7 +293,7 @@ export function DevelopmentAccount({
         </>
       ) : (
         <>
-          <p className={styles.muted}>
+          <p className="text-control leading-[1.65] text-muted-foreground">
             {t(
               "Pair a development account for private planning and saved-data testing. Credentials expire after 30 days.",
               "为开发账号配对，私密同步规划与收藏用于测试。配对凭据 30 天后失效。",
@@ -305,12 +306,12 @@ export function DevelopmentAccount({
             {t("Create pairing credential", "生成配对凭据")}
           </Button>
           {issued && (
-            <label className={styles.fields}>
+            <label className="m-[14px_0] grid gap-3 [&_label]:grid [&_label]:gap-1.5 [&_label]:text-control">
               {t("Copy once to your development account", "复制到开发账号")}
               <input
                 readOnly
                 value={issued}
-                className={styles.input}
+                className="min-h-10.5 w-full rounded-[8px] bg-card p-[9px_12px] text-control text-foreground [border:1px_solid_var(--line)] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px]"
                 autoComplete="off"
                 onFocus={(event) => event.target.select()}
               />
@@ -333,7 +334,10 @@ export function DevelopmentAccount({
             </label>
           )}
           {status.grants?.map((grant) => (
-            <div className={styles.row} key={grant.id}>
+            <div
+              className="flex min-w-0 items-center gap-3 rounded-[9px] bg-card p-[12px_14px] [border:1px_solid_var(--line)] [&_a]:min-w-0 [&_a]:[flex:1] [&_a]:[color:inherit] [&_a]:no-underline [&_button]:shrink-0 [&_small]:mt-[5px] [&_small]:block [&_small]:text-meta [&_small]:text-muted-foreground [&_strong]:block [&_strong]:text-control [&_strong]:wrap-anywhere [@media_(max-width:_600px)]:gap-[9px] [@media_(max-width:_600px)]:p-3"
+              key={grant.id}
+            >
               <span>
                 {t("Pairing expires ", "配对到期 ")}
                 {new Date(grant.expires_at).toLocaleDateString(

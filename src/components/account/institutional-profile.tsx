@@ -1,13 +1,11 @@
 "use client";
 import { useActionNotice } from "@/hooks/use-action-notice";
 import { useEffect, useState } from "react";
-import { Mail, ShieldCheck } from "lucide-react";
+import { Mail, ShieldCheck } from "@/components/ui/icons";
 import { DraftForm } from "@/components/forms/draft-guard";
 import { Button } from "@/components/ui/button";
 import { OtpInput } from "./otp-input";
 import { text, type Locale } from "@/lib/i18n";
-import ui from "@/components/ui/workspace.module.css";
-import styles from "./account.module.css";
 type Profile = {
   display_name: string;
   show_name: boolean;
@@ -123,12 +121,12 @@ export function InstitutionalProfile({ locale }: { locale: Locale }) {
     }
   }
   return (
-    <section className={ui.panel}>
+    <section className="mb-4 w-full min-w-0 rounded-[18px] bg-card p-6 [border:1px_solid_var(--line)] [&_h2]:m-[0_0_12px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-section-title [&_h2]:font-semibold [@media_(max-width:_600px)]:p-3.5">
       <h2>
         <Mail size={18} />
         {text(locale, "School email & public identity", "学校邮箱与公开身份")}
       </h2>
-      <p className={styles.sectionIntro}>
+      <p className="m-[-6px_0_20px] text-control leading-[1.7] text-muted-foreground">
         {text(
           locale,
           "School-email verification is required for on-site contributions. It does not connect a university account.",
@@ -136,7 +134,7 @@ export function InstitutionalProfile({ locale }: { locale: Locale }) {
         )}
       </p>
       {data?.institution.verified ? (
-        <div className={styles.verifiedMail}>
+        <div className="flex items-center gap-2.5 rounded-[10px] p-3 text-primary [border:1px_solid_var(--line)] [&_small]:mt-[5px] [&_small]:block [&_small]:text-meta [&_small]:wrap-anywhere [&_small]:text-muted-foreground [&_span]:min-w-0 [&_strong]:block [&_strong]:text-meta">
           <ShieldCheck size={17} />
           <span>
             <strong>{text(locale, "Email verified", "邮箱已验证")}</strong>
@@ -161,11 +159,11 @@ export function InstitutionalProfile({ locale }: { locale: Locale }) {
             );
           }}
         >
-          <div className={ui.fields}>
+          <div className="m-[14px_0] grid gap-3 [&_label]:grid [&_label]:gap-1.5 [&_label]:text-control">
             <label>
               {text(locale, "OSU / OSUMC email", "OSU／OSUMC 邮箱")}
               <input
-                className={ui.input}
+                className="min-h-10.5 w-full rounded-[8px] bg-card p-[9px_12px] text-control text-foreground [border:1px_solid_var(--line)] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px]"
                 type="email"
                 required
                 autoComplete="email"
@@ -185,7 +183,7 @@ export function InstitutionalProfile({ locale }: { locale: Locale }) {
               autoFocus
             />
           ) : null}
-          <div className={ui.actions}>
+          <div className="mt-3.5 flex flex-wrap items-center gap-2">
             <Button
               variant="outline"
               disabled={busy || !data || (!sent && cooldown > 0)}
@@ -223,7 +221,7 @@ export function InstitutionalProfile({ locale }: { locale: Locale }) {
       {data ? (
         <DraftForm
           key={"profile" + revision}
-          className={styles.publicProfile}
+          className="mt-5 grid gap-3 pt-4.5 [border-top:1px_solid_var(--line)] [&_>_label]:grid [&_>_label]:gap-[7px] [&_>_label]:text-meta [&_h3]:m-0 [&_h3]:text-card-title [&_p]:m-0 [&_p]:text-meta [&_p]:leading-[1.7] [&_p]:text-muted-foreground"
           onSubmit={(e) => {
             e.preventDefault();
             void submit({ action: "profile", ...profile });
@@ -240,7 +238,7 @@ export function InstitutionalProfile({ locale }: { locale: Locale }) {
           <label>
             {text(locale, "Optional public name", "可选公开姓名")}
             <input
-              className={ui.input}
+              className="min-h-10.5 w-full rounded-[8px] bg-card p-[9px_12px] text-control text-foreground [border:1px_solid_var(--line)] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px]"
               value={profile.display_name}
               maxLength={60}
               onChange={(e) =>
@@ -248,7 +246,7 @@ export function InstitutionalProfile({ locale }: { locale: Locale }) {
               }
             />
           </label>
-          <div className={styles.privacyChoices}>
+          <div className="flex flex-wrap gap-3.5 [&_input]:h-4 [&_input]:w-4 [&_input]:[accent-color:var(--primary)] [&_label]:flex [&_label]:items-center [&_label]:gap-[7px] [&_label]:text-meta">
             {(
               [
                 ["show_name", "Name", "姓名"],
@@ -274,7 +272,10 @@ export function InstitutionalProfile({ locale }: { locale: Locale }) {
         </DraftForm>
       ) : null}
       {notice ? (
-        <p className={ui.notice} role="status">
+        <p
+          className="rounded-[8px] p-[12px_14px] text-control wrap-anywhere [background:var(--subtle-surface)] [border:1px_solid_var(--line)]"
+          role="status"
+        >
           {notice}
         </p>
       ) : null}

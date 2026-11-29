@@ -1,16 +1,14 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Users, LockKeyhole, AlertTriangle } from "lucide-react";
+import { Users, LockKeyhole, AlertTriangle } from "@/components/ui/icons";
 import { AppHeader } from "@/components/layout/app-header";
 import { AppFooter } from "@/components/layout/app-footer";
 import { Button } from "@/components/ui/button";
 import { SearchField } from "@/components/ui/search-field";
 import { WorkspaceDialog } from "@/components/ui/workspace-dialog";
 import { usePreferences } from "@/hooks/use-preferences";
-import { debugTools } from "@/lib/debug/client";
-import ui from "@/components/ui/workspace.module.css";
-import styles from "./admin-users.module.css";
+import { useAdminAccess, refreshAdminAccess } from "@/hooks/use-admin-access";
 type User = {
   id: string;
   name: string;
@@ -36,6 +34,7 @@ type Data = {
   development: boolean;
 };
 export function AdminUsersPage() {
+  const access = useAdminAccess();
   const { locale } = usePreferences();
   const t = (en: string, zh: string) => (locale === "zh" ? zh : en);
   const [search, setSearch] = useState(""),
@@ -82,7 +81,7 @@ export function AdminUsersPage() {
         if (!c.signal.aborted) setLoading(false);
       });
     return () => c.abort();
-  }, [query, page, auditPage, retry]);
+  }, [query, page, auditPage, retry, access.admin]);
   const reload = () => {
     setLoading(true);
     setRetry((n) => n + 1);
@@ -106,6 +105,7 @@ export function AdminUsersPage() {
       setTarget(null);
       setReason("");
       setNotice(t("Permissions updated.", "权限已更新。"));
+      refreshAdminAccess();
       reload();
     } catch (e) {
       setNotice(
@@ -131,10 +131,15 @@ export function AdminUsersPage() {
   return (
     <>
       <AppHeader active="rmp" />
-      <main className={`${ui.shell} ${styles.shell} rr-block`} data-telemetry-private>
-        <div className={ui.heading}>
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="saved-shell explorer-shell page-shell rr-block mx-auto w-full max-w-275 max-w-[1480px] flex-1 px-8 pt-9 pb-16 max-sm:px-4 max-sm:pt-6"
+        data-telemetry-private
+      >
+        <div className="page-header mb-7 flex flex-wrap items-start justify-between gap-5">
           <div>
-            <h1 className={ui.pageTitle}>
+            <h1 className="m-0 text-page-title font-semibold">
               <Users size={22} />
               {t("Accounts & permissions", "账号与权限")}
             </h1>
@@ -150,7 +155,10 @@ export function AdminUsersPage() {
           </Link>
         </div>
         {data?.development && (
-          <aside className={styles.warning} role="status">
+          <aside
+            className="mb-5 flex items-center gap-2.5 rounded-[10px] p-3.5 [color:#61440d] [background:#fff8e9] [border:1px_solid_#b27824] [&_p]:m-0 [&_svg]:shrink-0"
+            role="status"
+          >
             <AlertTriangle size={20} />
             <p>
               {t(
@@ -160,26 +168,29 @@ export function AdminUsersPage() {
             </p>
           </aside>
         )}
-        {error === "forbidden" ? (
-          <section className={ui.panel}>
+        {error === "forbidden" || (!access.loading && !access.admin) ? (
+          <section className="mb-4 w-full min-w-0 rounded-[18px] bg-card p-6 [border:1px_solid_var(--line)] [&_h2]:m-[0_0_12px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-section-title [&_h2]:font-semibold [@media_(max-width:_600px)]:p-3.5">
             <h2>
               <LockKeyhole size={18} />
               {t("Administrator access required", "需要管理员权限")}
             </h2>
             <p>
               {t(
-                "Use a verified administrator account, sign in again within 30 minutes, then unlock administrator tools.",
-                "请使用已验证的管理员账号在 30 分钟内重新登录，再解锁管理工具。",
+                "Sign in with a verified administrator account. Permission changes apply to your current session.",
+                "请使用已验证的管理员账号登录。权限变更会应用于当前会话。",
               )}
             </p>
-            <div className={styles.actions}>
+            <div className="mt-4 flex flex-wrap gap-2">
               <Button asChild variant="outline">
                 <Link href="/account">{t("Account", "账号")}</Link>
               </Button>
-              <Button onClick={() => debugTools.open()}>
-                {t("Unlock administrator tools", "解锁管理工具")}
-              </Button>
-              <Button variant="ghost" onClick={reload}>
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  access.refresh();
+                  reload();
+                }}
+              >
                 {t("Check access", "检查权限")}
               </Button>
             </div>
@@ -187,7 +198,7 @@ export function AdminUsersPage() {
         ) : (
           <>
             <form
-              className={styles.search}
+              className="m-[20px_0] flex items-center gap-2 [&_>_:first-child]:min-w-0 [&_>_:first-child]:[flex:1] [@media_(max-width:_600px)]:flex-wrap [@media_(max-width:_600px)]:[&_>_:first-child]:[flex-basis:100%]"
               onSubmit={(event) => {
                 event.preventDefault();
                 setPage(1);
@@ -220,11 +231,11 @@ export function AdminUsersPage() {
             ) : (
               data && (
                 <>
-                  <p className={styles.count}>
+                  <p className="m-[16px_0_8px] text-control text-muted-foreground">
                     {data.total} {t("accounts", "个账号")}
                   </p>
-                  <div className={styles.tableWrap}>
-                    <table className={styles.table}>
+                  <div className="overflow-x-auto rounded-[10px] bg-card [border:1px_solid_var(--line)]">
+                    <table className="w-full [border-collapse:collapse] text-left text-control [&_td]:p-3 [&_td]:[vertical-align:top] [&_td]:wrap-anywhere [&_td]:[border-top:1px_solid_var(--line)] [&_td_p]:m-[4px_0_0] [&_td_small]:mt-1 [&_td_small]:block [&_td_small]:text-meta [&_td_small]:text-muted-foreground [&_td_span]:block [&_th]:p-[10px_12px] [&_th]:text-meta [&_th]:whitespace-nowrap [&_th]:text-muted-foreground [&_th]:[background:var(--subtle-surface)] [@media_(max-width:_600px)]:min-w-132.5">
                       <thead>
                         <tr>
                           <th>{t("Account", "账号")}</th>
@@ -270,12 +281,12 @@ export function AdminUsersPage() {
                       </tbody>
                     </table>
                     {!data.items.length && (
-                      <p className={styles.empty}>
+                      <p className="m-0 p-5 text-control text-muted-foreground">
                         {t("No matching accounts.", "未找到匹配账号。")}
                       </p>
                     )}
                   </div>
-                  <div className={styles.pagination}>
+                  <div className="m-[12px_0] flex flex-wrap items-center justify-end gap-3 text-meta [@media_(max-width:_600px)]:justify-between [@media_(max-width:_600px)]:gap-2 [@media_(max-width:_600px)]:[&_button]:h-auto [@media_(max-width:_600px)]:[&_button]:min-h-11 [@media_(max-width:_600px)]:[&_button]:min-w-0 [@media_(max-width:_600px)]:[&_button]:[flex:1] [@media_(max-width:_600px)]:[&_button]:whitespace-normal">
                     <Button
                       variant="outline"
                       disabled={page === 1}
@@ -301,11 +312,11 @@ export function AdminUsersPage() {
                       {t("Next", "下一页")}
                     </Button>
                   </div>
-                  <h2 className={styles.auditTitle}>
+                  <h2 className="m-[32px_0_12px] text-card-title font-semibold">
                     {t("Permission audit", "权限审计")}
                   </h2>
-                  <div className={styles.tableWrap}>
-                    <table className={styles.table}>
+                  <div className="overflow-x-auto rounded-[10px] bg-card [border:1px_solid_var(--line)]">
+                    <table className="w-full [border-collapse:collapse] text-left text-control [&_td]:p-3 [&_td]:[vertical-align:top] [&_td]:wrap-anywhere [&_td]:[border-top:1px_solid_var(--line)] [&_td_p]:m-[4px_0_0] [&_td_small]:mt-1 [&_td_small]:block [&_td_small]:text-meta [&_td_small]:text-muted-foreground [&_td_span]:block [&_th]:p-[10px_12px] [&_th]:text-meta [&_th]:whitespace-nowrap [&_th]:text-muted-foreground [&_th]:[background:var(--subtle-surface)] [@media_(max-width:_600px)]:min-w-132.5">
                       <thead>
                         <tr>
                           <th>{t("Time & account", "时间与账号")}</th>
@@ -338,7 +349,7 @@ export function AdminUsersPage() {
                       </tbody>
                     </table>
                     {!data.audit.length && (
-                      <p className={styles.empty}>
+                      <p className="m-0 p-5 text-control text-muted-foreground">
                         {t(
                           "No permission changes recorded.",
                           "尚无权限变更记录。",
@@ -346,7 +357,7 @@ export function AdminUsersPage() {
                       </p>
                     )}
                   </div>
-                  <div className={styles.pagination}>
+                  <div className="m-[12px_0] flex flex-wrap items-center justify-end gap-3 text-meta [@media_(max-width:_600px)]:justify-between [@media_(max-width:_600px)]:gap-2 [@media_(max-width:_600px)]:[&_button]:h-auto [@media_(max-width:_600px)]:[&_button]:min-h-11 [@media_(max-width:_600px)]:[&_button]:min-w-0 [@media_(max-width:_600px)]:[&_button]:[flex:1] [@media_(max-width:_600px)]:[&_button]:whitespace-normal">
                     <Button
                       variant="outline"
                       disabled={auditPage === 1}
@@ -375,7 +386,7 @@ export function AdminUsersPage() {
           </>
         )}
         <WorkspaceDialog
-          open={!!target}
+          open={!!target && access.admin}
           onOpenChange={(open) => {
             if (!open && !saving) setTarget(null);
           }}
@@ -387,8 +398,10 @@ export function AdminUsersPage() {
           description={target ? `${target.name} · ${target.email}` : ""}
           closeLabel={t("Close", "关闭")}
         >
-          <p className={styles.accountId}>{target?.id}</p>
-          <label className={styles.reason}>
+          <p className="course-credits preview-summary-label helper-text m-[0_0_16px] text-meta leading-[1.7] wrap-anywhere text-muted-foreground">
+            {target?.id}
+          </p>
+          <label className="grid gap-2 text-control [&_textarea]:w-full [&_textarea]:[resize:vertical] [&_textarea]:rounded-[8px] [&_textarea]:bg-card [&_textarea]:p-2.5 [&_textarea]:text-foreground [&_textarea]:[border:1px_solid_var(--line)] [&_textarea:focus-visible]:[outline:2px_solid_var(--ring)] [&_textarea:focus-visible]:outline-offset-[2px]">
             {t("Reason", "理由")}
             <textarea
               value={reason}
@@ -398,14 +411,14 @@ export function AdminUsersPage() {
               rows={3}
             />
           </label>
-          <p className={styles.hint}>
+          <p className="course-credits preview-summary-label helper-text text-meta leading-[1.7] wrap-anywhere text-muted-foreground">
             {t(
               "Record a reason of at least 8 characters. Revocations apply to the next request.",
               "请记录至少 8 个字符的理由。撤销将在下一次请求生效。",
             )}
           </p>
           {notice && <p role="alert">{notice}</p>}
-          <div className={styles.actions}>
+          <div className="mt-4 flex flex-wrap gap-2">
             <Button
               disabled={saving || reason.trim().length < 8}
               onClick={changeRole}

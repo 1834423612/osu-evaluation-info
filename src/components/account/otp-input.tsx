@@ -1,6 +1,5 @@
 "use client";
 import { useId, useRef, useEffect } from "react";
-import styles from "./account.module.css";
 export function OtpInput({
   value,
   onChange,
@@ -20,9 +19,12 @@ export function OtpInput({
     if (autoFocus && !disabled) input.current?.focus();
   }, [autoFocus, disabled]);
   return (
-    <div className={styles.otpField}>
+    <div className="grid gap-2.5 [&_>_label]:text-meta">
       <label htmlFor={id}>{label}</label>
-      <div className={styles.otp} data-complete={value.length === 6}>
+      <div
+        className="relative [&_>_div]:grid [&_>_div]:grid-cols-[repeat(6,_minmax(0,_1fr))] [&_>_div]:gap-2 [&_input]:absolute [&_input]:[inset:0] [&_input]:z-[1] [&_input]:h-full [&_input]:w-full [&_input]:text-body [&_input]:text-transparent [&_input]:[caret-color:transparent] [&_input]:opacity-[0.01] [&_span]:grid [&_span]:h-12.5 [&_span]:[place-items:center] [&_span]:rounded-[9px] [&_span]:text-section-title [&_span]:font-semibold [&_span]:tabular-nums [&_span]:[background:var(--subtle-surface)] [&_span]:[border:1px_solid_var(--line)] [&_span]:[transition:border-color_180ms,_box-shadow_180ms] [&:focus-within_span[data-active='true']]:border-primary [&:focus-within_span[data-active='true']]:bg-card [&:focus-within_span[data-active='true']]:[box-shadow:0_0_0_3px_var(--accent-soft)] [&[data-complete='true']_span]:[border-color:var(--accent-border)] [@media_(prefers-reduced-motion:_reduce)]:[&_span]:[transition:none]"
+        data-complete={value.length === 6}
+      >
         <input
           ref={input}
           id={id}

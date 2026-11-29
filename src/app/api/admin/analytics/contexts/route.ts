@@ -1,12 +1,12 @@
 import { z } from "zod";
-import { debugAuthorized } from "@/lib/debug/server";
+import { authorizeAdminRequest } from "@/lib/auth/admin";
 import { analyticsContexts } from "@/lib/user-data/statistics";
-import { userJson, userRoute, UserDataError } from "@/lib/user-data/http";
+import { userJson, userRoute } from "@/lib/user-data/http";
 import { checkBudget } from "@/lib/user-data/rate-limit";
 export const runtime = "nodejs";
 export async function GET(request: Request) {
   return userRoute(async () => {
-    if (!debugAuthorized(request)) throw new UserDataError("forbidden", 403);
+    await authorizeAdminRequest(request);
     const url = new URL(request.url),
       environment = z
         .enum(["production", "development", "staging", "all"])

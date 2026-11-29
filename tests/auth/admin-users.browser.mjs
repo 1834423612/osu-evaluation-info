@@ -82,6 +82,15 @@ try {
       const url = new URL(route.request().url());
       if (url.pathname === "/api/auth/get-session")
         return route.fulfill({ json: null });
+      if (url.pathname === "/api/account/access")
+        return route.fulfill({
+          json: {
+            admin: !forbidden,
+            development: !forbidden,
+            accountId: null,
+            expiresAt: null,
+          },
+        });
       if (url.pathname === "/api/admin/users") {
         if (forbidden)
           return route.fulfill({ status: 403, json: { error: "forbidden" } });
@@ -211,6 +220,19 @@ try {
       })
       .waitFor();
     assert.equal(errors.length, 0, errors.join("\n"));
+    forbidden = true;
+    await page.evaluate(() =>
+      window.dispatchEvent(new Event("waho:admin-access")),
+    );
+    await page.getByRole("dialog").waitFor({ state: "hidden" });
+    await page
+      .getByText("Administrator access required", { exact: true })
+      .waitFor();
+    assert.equal(
+      await page.getByText("admin@example.test", { exact: true }).count(),
+      0,
+      "revoked role hides cached account data",
+    );
     await context.close();
     const denied = await browser.newContext({
       viewport: { width, height: 1000 },
