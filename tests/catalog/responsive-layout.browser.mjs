@@ -12,12 +12,45 @@ const browser = await chromium.launch({
   executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE,
   args: ["--no-sandbox"],
 });
+const metric = {
+  instrument: "SSLE",
+  score: 4.42,
+  unadjustedScore: 4.42,
+  responseCount: 26,
+  invitedCount: 40,
+  responseRate: 65,
+  sectionCount: 1,
+  termCount: 1,
+  firstTerm: "Spring 2026",
+  lastTerm: "Spring 2026",
+  lastTermSortKey: 1262,
+  weightedResponseCount: 26,
+  confidence: "limited",
+  recommendation: "positive",
+  trend: [
+    {
+      term: "Spring 2026",
+      sortKey: 1262,
+      score: 4.42,
+      responses: 26,
+      sections: 1,
+      responseRate: 65,
+    },
+  ],
+};
 const evaluation = {
-  status: "no-data",
-  primary: null,
-  metrics: [],
+  status: "available",
+  primary: metric,
+  metrics: [metric],
   instructors: [],
-  source: { importedAt: null },
+  source: {
+    provider: "OSU",
+    url: "https://registrar.osu.edu/",
+    mode: "postgres",
+    importedAt: "2026-11-29T00:00:00Z",
+    latestTerm: "Spring 2026",
+    coverage: null,
+  },
   methodologyVersion: "response-decay-v1",
 };
 const course = {
@@ -77,6 +110,31 @@ course.sections = [
     ],
   },
 ];
+const firstSection = course.sections[0];
+course.sections.push(
+  {
+    ...firstSection,
+    id: "alternative",
+    section: "0020",
+    classNumber: "22222",
+    meetings: [
+      {
+        ...firstSection.meetings[0],
+        days: [1, 3],
+        startTime: "14:00",
+        endTime: "15:20",
+      },
+    ],
+  },
+  {
+    ...firstSection,
+    id: "async",
+    section: "0030",
+    classNumber: "33333",
+    instructionMode: "Online asynchronous",
+    meetings: [],
+  },
+);
 const facets = [
   {
     slug: "subject",
@@ -131,7 +189,7 @@ const catalog = {
   terms: [{ code: "1272", label: "Spring 2027" }],
   source: "fixture",
   fetchedAt: "2026-11-29T00:00:00Z",
-  evaluationStatus: "unavailable",
+  evaluationStatus: "available",
 };
 const records = [];
 let active;
@@ -154,7 +212,8 @@ try {
   for (const locale of ["en", "zh"])
     for (const [width, height] of [
       ...[
-        320, 390, 600, 768, 800, 801, 900, 1000, 1001, 1023, 1024, 1280, 1440,
+        320, 360, 390, 540, 541, 600, 639, 640, 768, 800, 801, 900, 1000, 1001,
+        1023, 1024, 1280, 1440, 1920,
       ].map((w) => [w, 900]),
       [844, 390],
     ].filter(
@@ -172,6 +231,7 @@ try {
       });
       await context.addInitScript((locale) => {
         localStorage.setItem("course-atlas:locale:v1", locale);
+        localStorage.setItem("course-atlas:translation-model:v1", "ollama");
         localStorage.setItem("course-atlas:translation-guide:v1", "done");
       }, locale);
       const page = await context.newPage();
@@ -220,11 +280,45 @@ try {
           return route.fulfill({
             json: { summaries: { [course.id]: evaluation } },
           });
+        if (url.pathname === "/api/translate") {
+          const { items } = route.request().postDataJSON();
+          return route.fulfill({
+            json: {
+              version: 1,
+              results: items.map((item) => ({
+                id: item.id,
+                target: item.target,
+                status: "translated",
+                provider: "ollama",
+                cache: "miss",
+                durationMs: 1,
+                translation: "课程说明，包含软件组件以及团队项目。".repeat(30),
+              })),
+            },
+          });
+        }
         if (url.pathname === "/api/rmp/summaries")
           return route.fulfill({
             json: {
               summaries: {
-                [course.id]: { status: "no-data", reviewCount: 0, tags: [] },
+                0: {
+                  status: "available",
+                  identityBasis: "verified",
+                  matchedInstructorCount: 1,
+                  reviewCount: 11,
+                  quality: 4,
+                  qualityCount: 7,
+                  difficulty: 3,
+                  difficultyCount: 5,
+                  difficultyPeriod: "historical",
+                  tags: [
+                    "Clear grading",
+                    "Tough grader",
+                    "Group projects",
+                    "Accessible",
+                    "Reading",
+                  ].map((tag, i) => ({ tag, count: 5 - i })),
+                },
               },
             },
           });
@@ -247,6 +341,95 @@ try {
           document.documentElement.lang === (locale === "zh" ? "zh-CN" : "en"),
         locale,
       );
+      const card = page.locator(".course-card").first();
+      const opener = card.getByRole("button", {
+        name: course.title,
+        exact: true,
+      });
+      await opener.waitFor();
+      assert.deepEqual(
+        await opener.evaluate((n) => {
+          const s = getComputedStyle(n);
+          return [s.textAlign, s.fontSize, s.lineHeight];
+        }),
+        ["left", "18px", "26px"],
+      );
+      assert(
+        await card
+          .getByText("09:10–10:05", { exact: false })
+          .first()
+          .isVisible(),
+      );
+      assert(
+        await card
+          .getByText("14:00–15:20", { exact: false })
+          .first()
+          .isVisible(),
+      );
+      await card.locator("[data-rmp-preview]").scrollIntoViewIfNeeded();
+      await card.getByText("Tough grader", { exact: true }).waitFor();
+      assert.match(
+        await card.locator(".rating-trigger").innerText(),
+        /SSLE.*4.42.*26/s,
+      );
+      const more = card.locator(".preview-schedule summary");
+      await more.focus();
+      await page.keyboard.press("Enter");
+      assert(
+        await card
+          .getByText(t("Asynchronous online", "线上异步"), { exact: true })
+          .isVisible(),
+      );
+      await page.keyboard.press("Enter");
+      assert.equal(await page.getByRole("dialog").count(), 0);
+      const cloud = card
+        .locator("[data-rmp-preview] button[aria-expanded]")
+        .first();
+      await cloud.focus();
+      await page.keyboard.press("Enter");
+      await page.keyboard.press("Enter");
+      assert.equal(await page.getByRole("dialog").count(), 0);
+      if (
+        [
+          320, 360, 390, 540, 541, 600, 639, 640, 768, 1024, 1440, 1920,
+        ].includes(width) ||
+        height === 390
+      ) {
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await page.screenshot({
+          path: resolve(output, `search-${locale}-${width}-${height}.png`),
+        });
+      }
+      if (width === 390 || width === 1440) {
+        const preview = card.locator("[data-preview]");
+        const action = preview.locator("[data-translation-action]");
+        assert.equal(
+          await preview
+            .locator(":scope > span")
+            .first()
+            .evaluate((n) => getComputedStyle(n).webkitLineClamp),
+          "2",
+        );
+        await action.click();
+        await preview.locator("[lang]").waitFor();
+        assert.equal(
+          await preview
+            .locator("[lang]")
+            .evaluate((n) => getComputedStyle(n).webkitLineClamp),
+          "1",
+        );
+        await preview.locator("[data-translation-settings]").click();
+        await page
+          .locator('[data-analytics-action="translation_mode_replace"]')
+          .click();
+        assert.equal(
+          await preview
+            .locator("[lang]")
+            .evaluate((n) => getComputedStyle(n).webkitLineClamp),
+          "2",
+        );
+        assert(await action.isVisible());
+      }
       const trigger = page.locator(".mobile-filter-trigger"),
         aside = page.locator(".desktop-filters");
       assert.equal(
@@ -327,6 +510,15 @@ try {
         .getByRole("dialog")
         .filter({ has: page.locator(".course-details") });
       await dialog.waitFor();
+      await page.waitForFunction(() => {
+        const dialog = document.querySelector("[role=dialog]");
+        if (!dialog) return false;
+        const r = dialog.getBoundingClientRect();
+        return (
+          r.right <= document.documentElement.clientWidth + 1 &&
+          r.bottom <= window.innerHeight + 1
+        );
+      });
       const details = await bounds(dialog);
       if (width <= 800) {
         const handle = dialog.locator(
@@ -387,6 +579,18 @@ try {
           titleBounds.right <= details.right + 1,
         "long course title must stay inside the detail panel",
       );
+      if (width === 390 || width === 1440) {
+        const ratingsTab = dialog.getByRole("tab", {
+          name: t("Evaluations & trends", "教学评价与趋势"),
+          exact: true,
+        });
+        await ratingsTab.focus();
+        await page.keyboard.press("Enter");
+        await dialog.getByRole("tab", { name: /OSU/ }).waitFor();
+        await page.screenshot({
+          path: resolve(output, `ratings-${locale}-${width}.png`),
+        });
+      }
       const syllabusTab = dialog.getByRole("tab", {
         name: t("Syllabus", "教学大纲"),
         exact: true,
@@ -459,6 +663,87 @@ try {
         await dialog.waitFor({ state: "hidden" });
         await client.detach();
       }
+      if (width === 390 || width === 1440) {
+        await dialog
+          .getByRole("button", {
+            name: t("Close course details", "关闭课程详情"),
+            exact: true,
+          })
+          .click();
+        await dialog.waitFor({ state: "hidden" });
+        await page.waitForFunction(() =>
+          document.activeElement?.matches(
+            '[data-analytics-action="course_open"]',
+          ),
+        );
+        const normal = {
+          ...course,
+          title: "Software Components",
+          description:
+            "Component-based software design, implementation and testing.",
+          attributes: [],
+          sections: course.sections.slice(0, 1),
+        };
+        const pending = {
+          ...normal,
+          id: "pending",
+          catalogNumber: "2222",
+          title: "Program Design",
+          sections: [],
+          sectionsPartial: true,
+        };
+        const tba = {
+          ...normal,
+          id: "tba",
+          catalogNumber: "2223",
+          title: "Program Analysis",
+          sections: [{ ...firstSection, meetings: [] }],
+        };
+        await page.route("**/api/catalog?*", (route) =>
+          route.fulfill({
+            json: {
+              ...catalog,
+              totalCourses: 3,
+              courses: [normal, pending, tba],
+            },
+          }),
+        );
+        await page.goto(base + "/?filters=1&term=1272&campus=col", {
+          waitUntil: "networkidle",
+        });
+        await page
+          .getByRole("button", { name: normal.title, exact: true })
+          .waitFor();
+        await page
+          .locator("[data-rmp-preview]")
+          .first()
+          .scrollIntoViewIfNeeded();
+        await page.getByText("Tough grader", { exact: true }).first().waitFor();
+        assert(
+          await page
+            .getByText(t("Sections not loaded", "班次尚未加载"), {
+              exact: true,
+            })
+            .isVisible(),
+        );
+        assert(
+          await page
+            .getByText(t("Time TBA", "时间待定"), { exact: true })
+            .isVisible(),
+        );
+        await page.evaluate(() =>
+          window.scrollTo({ top: 0, behavior: "instant" }),
+        );
+        await page.screenshot({
+          path: resolve(output, `normal-search-${locale}-${width}.png`),
+        });
+        await page
+          .locator(".course-card")
+          .first()
+          .screenshot({
+            path: resolve(output, `normal-summary-${locale}-${width}.png`),
+          });
+      }
       await context.close();
       active = null;
     }
@@ -471,6 +756,23 @@ try {
     console.error(
       await active.evaluate(() => ({
         url: location.href,
+        viewport: [
+          window.innerWidth,
+          document.documentElement.scrollWidth,
+          document.documentElement.clientWidth,
+        ],
+        outside: [...document.querySelectorAll("body *")]
+          .filter(
+            (n) =>
+              n.getBoundingClientRect().right >
+              document.documentElement.clientWidth + 1,
+          )
+          .map((n) => [
+            n.tagName,
+            String(n.className).slice(0, 65),
+            n.getBoundingClientRect().right,
+          ])
+          .slice(0, 40),
         text: document.body.innerText.slice(-1000),
       })),
     );
