@@ -122,12 +122,16 @@ function Tabs({
   );
 }
 const tabsListVariants = cva(
-  "group/tabs-list inline-flex w-fit items-center justify-center rounded-lg p-[3px] text-muted-foreground group-data-[orientation=horizontal]/tabs:h-9 group-data-[orientation=vertical]/tabs:h-fit group-data-[orientation=vertical]/tabs:flex-col data-[variant=line]:rounded-none",
+  "group/tabs-list inline-flex w-fit items-center justify-center rounded-lg p-[3px] text-muted-foreground group-data-[orientation=vertical]/tabs:h-fit group-data-[orientation=vertical]/tabs:flex-col data-[variant=line]:rounded-none",
   {
     variants: {
       variant: {
-        default: "bg-muted",
-        line: "gap-1 bg-transparent",
+        default: "bg-muted group-data-[orientation=horizontal]/tabs:h-9",
+        line: "gap-1 bg-transparent group-data-[orientation=horizontal]/tabs:h-9",
+        navigation:
+          "w-full min-w-0 justify-center gap-1 rounded-none bg-transparent p-0 sm:gap-2",
+        sources:
+          "grid w-full max-w-md grid-cols-2 items-stretch gap-2 self-center rounded-none bg-transparent p-0",
       },
     },
     defaultVariants: {
@@ -135,6 +139,11 @@ const tabsListVariants = cva(
     },
   },
 );
+type ListVariant = NonNullable<
+  VariantProps<typeof tabsListVariants>["variant"]
+>;
+const ListAppearance = React.createContext<ListVariant>("default");
+
 function TabsList({
   className,
   variant = "default",
@@ -142,18 +151,21 @@ function TabsList({
 }: React.ComponentProps<typeof TabsPrimitive.List> &
   VariantProps<typeof tabsListVariants>) {
   return (
-    <TabsPrimitive.List
-      data-slot="tabs-list"
-      data-variant={variant}
-      className={cn(tabsListVariants({ variant }), className)}
-      {...props}
-    />
+    <ListAppearance.Provider value={variant ?? "default"}>
+      <TabsPrimitive.List
+        data-slot="tabs-list"
+        data-variant={variant}
+        className={cn(tabsListVariants({ variant }), className)}
+        {...props}
+      />
+    </ListAppearance.Provider>
   );
 }
 function TabsTrigger({
   className,
   ...props
 }: React.ComponentProps<typeof TabsPrimitive.Trigger>) {
+  const appearance = React.useContext(ListAppearance);
   return (
     <TabsPrimitive.Trigger
       data-slot="tabs-trigger"
@@ -163,6 +175,10 @@ function TabsTrigger({
         "group-data-[variant=line]/tabs-list:bg-transparent group-data-[variant=line]/tabs-list:data-[state=active]:bg-transparent dark:group-data-[variant=line]/tabs-list:data-[state=active]:border-transparent dark:group-data-[variant=line]/tabs-list:data-[state=active]:bg-transparent",
         "data-[state=active]:bg-card data-[state=active]:text-foreground dark:data-[state=active]:border-input dark:data-[state=active]:bg-input/30 dark:data-[state=active]:text-foreground",
         "after:absolute after:bg-foreground after:opacity-0 after:transition-opacity group-data-[orientation=horizontal]/tabs:after:inset-x-0 group-data-[orientation=horizontal]/tabs:after:bottom-[-5px] group-data-[orientation=horizontal]/tabs:after:h-0.5 group-data-[orientation=vertical]/tabs:after:inset-y-0 group-data-[orientation=vertical]/tabs:after:-right-1 group-data-[orientation=vertical]/tabs:after:w-0.5 group-data-[variant=line]/tabs-list:data-[state=active]:after:opacity-100",
+        appearance === "navigation" &&
+          "h-auto min-h-11 min-w-0 flex-initial rounded-none border-0 px-1.5 py-1.5 text-center leading-snug whitespace-normal text-muted-foreground after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-primary data-[state=active]:bg-transparent data-[state=active]:text-primary data-[state=active]:shadow-none data-[state=active]:after:opacity-100 sm:px-3",
+        appearance === "sources" &&
+          "grid h-auto min-h-11 min-w-0 grid-cols-[auto_minmax(0,1fr)] content-center items-center gap-x-1.5 gap-y-0.5 rounded-md border-border bg-muted/40 px-2 py-1.5 text-left whitespace-normal text-muted-foreground data-[state=active]:border-primary/30 data-[state=active]:bg-accent data-[state=active]:text-accent-foreground data-[state=active]:shadow-none",
         className,
       )}
       {...props}

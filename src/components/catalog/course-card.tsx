@@ -407,34 +407,22 @@ export function CourseCard({
           })
         }
       >
-        <div className="detail-tabs-row sticky top-0 z-[1] mb-[17px] flex items-center gap-3 [border-bottom-color:var(--line)] bg-white [border-bottom:1px_solid_var(--line)] max-[640px]:gap-[5px]">
+        <div className="detail-tabs-row sticky top-0 z-[1] mb-3 border-b border-border bg-card">
           <TabsList
-            className="detail-tabs h-auto min-h-11 w-full justify-start gap-4.5 rounded-none bg-transparent p-0 group-data-[orientation=horizontal]/tabs:h-auto max-sm:gap-2"
-            variant="line"
+            className="detail-tabs"
+            variant="navigation"
             aria-label={text(locale, "Course details", "课程详情")}
           >
-            <TabsTrigger
-              value="sections"
-              className="h-auto min-h-11.5 flex-none rounded-none border-b-2 border-transparent px-0.5 pt-3 pb-[11px] text-control text-muted-foreground group-data-[variant=line]/tabs-list:after:bottom-0 group-data-[variant=line]/tabs-list:after:bg-primary data-[state=active]:text-primary max-sm:min-h-11 max-sm:px-0 max-sm:text-meta"
-            >
+            <TabsTrigger value="sections">
               {text(locale, "Class sections", "开课班次")}
             </TabsTrigger>
-            <TabsTrigger
-              value="ratings"
-              className="h-auto min-h-11.5 flex-none rounded-none border-b-2 border-transparent px-0.5 pt-3 pb-[11px] text-control text-muted-foreground group-data-[variant=line]/tabs-list:after:bottom-0 group-data-[variant=line]/tabs-list:after:bg-primary data-[state=active]:text-primary max-sm:min-h-11 max-sm:px-0 max-sm:text-meta"
-            >
+            <TabsTrigger value="ratings">
               {text(locale, "Evaluations & trends", "教学评价与趋势")}
             </TabsTrigger>
-            <TabsTrigger
-              value="syllabus"
-              className="h-auto min-h-11.5 flex-none rounded-none border-b-2 border-transparent px-0.5 pt-3 pb-[11px] text-control text-muted-foreground group-data-[variant=line]/tabs-list:after:bottom-0 group-data-[variant=line]/tabs-list:after:bg-primary data-[state=active]:text-primary max-sm:min-h-11 max-sm:px-0 max-sm:text-meta"
-            >
+            <TabsTrigger value="syllabus">
               {text(locale, "Syllabus", "教学大纲")}
             </TabsTrigger>
           </TabsList>
-          <span className="detail-term filter-match-count ml-auto [flex:0_0_auto] text-meta text-muted-foreground max-[640px]:hidden max-[540px]:hidden">
-            {localizedTerm(course.term, locale)}
-          </span>
         </div>
         <TabsContent className="min-w-0" value="sections">
           <div
@@ -603,7 +591,7 @@ export function CourseCard({
             <Tabs
               value={ratingSource}
               onValueChange={setRatingSource}
-              className="rating-source-tabs mt-[15px] min-w-0 gap-4.5"
+              className="rating-source-tabs mt-3 min-w-0 gap-4"
             >
               <EvaluationSourcePicker course={current} locale={locale} />
               <TabsContent className="min-w-0" value="official">

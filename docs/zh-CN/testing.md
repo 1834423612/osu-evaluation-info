@@ -703,3 +703,5 @@ BILIBILI_TRANSLATION_TEST=1 node --test tests/translation/bilibili-api.integrati
 `NAV_TEST_BASE_URL=http://localhost:3436 node tests/layout/browser-zoom.browser.mjs` 使用隔离的 Chromium 扩展和一次性浏览器配置测量原生 200% 浏览器缩放。通过 `PLAYWRIGHT_MODULE` 和 `PLAYWRIGHT_CHROMIUM_EXECUTABLE` 指定 Playwright 和完整 Chromium 程序。测试使用本地模拟数据，检查渲染后的界面，不写入应用数据。
 
 `NAV_TEST_BASE_URL=http://localhost:3436 NAV_TEST_OUTPUT=.cache/component-contracts node tests/layout/component-contracts.browser.mjs` 测量中英文 1024 像素导航换行、筛选 Sheet 关闭目标、360 像素参考目录和账号子标题层级。需要回环地址的模拟数据和 Chromium，读取实际布局并在本地保存证据。
+
+运行 `BASE_URL=http://localhost:3438 EVALUATION_TABS_OUTPUT=.cache/evaluation-tabs node tests/catalog/evaluation-tabs.browser.mjs`。测试使用隔离 fixture，检查 320、390、600、768、1024、1440px 的中英文详情标签组居中、来源卡片与正文边界及键盘切换。
