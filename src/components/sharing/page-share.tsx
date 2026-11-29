@@ -42,6 +42,23 @@ export function PageShare({
   const title = course
     ? course.subject + " " + course.catalogNumber + " · " + course.title
     : undefined;
+  async function shareOnDevice(link: string, current: number) {
+    try {
+      await navigator.share({ title: title ?? document.title, url: link });
+      if (generation.current === current) setOpen(false);
+    } catch (error) {
+      if (generation.current !== current) return;
+      if (error instanceof Error && error.name === "AbortError") setOpen(false);
+      else
+        setNotice(
+          text(
+            locale,
+            "Choose Share on device or copy the link.",
+            "可使用设备分享或复制链接。",
+          ),
+        );
+    }
+  }
   async function publish() {
     const current = ++generation.current;
     setBusy(true);
@@ -80,6 +97,10 @@ export function PageShare({
       } catch {}
       if (current !== generation.current) return;
       setUrl(link);
+      if (typeof navigator.share === "function") {
+        await shareOnDevice(link, current);
+        return;
+      }
       const copied = await copyLink(link);
       if (current !== generation.current) return;
       setCopied(copied);
@@ -180,6 +201,17 @@ export function PageShare({
               )}
             </Button>
           </div>
+          {typeof navigator !== "undefined" &&
+            typeof navigator.share === "function" && (
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={busy || !url}
+                onClick={() => void shareOnDevice(url, generation.current)}
+              >
+                {text(locale, "Share on device", "使用设备分享")}
+              </Button>
+            )}
           {notice ? <small role="status">{notice}</small> : null}
           <Popover.Arrow className="[fill:var(--surface)]" />
         </Popover.Content>

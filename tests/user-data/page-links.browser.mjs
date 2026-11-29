@@ -78,7 +78,9 @@ try {
     const id = (await r.json()).id;
     ids.add(id);
     await source.waitForFunction(() => !!window.__copied);
-    return { id, url: await source.evaluate(() => window.__copied) };
+    const url = await source.evaluate(() => window.__copied);
+    await source.keyboard.press("Escape");
+    return { id, url };
   }
   const course = await share("Share course");
   assert.equal((await share("Share course")).id, course.id);
@@ -122,6 +124,7 @@ try {
     Object.defineProperty(navigator, "share", {
       configurable: true,
       value: async () => {
+        window.__nativeShare = true;
         throw new DOMException("Cancelled", "AbortError");
       },
     });
@@ -129,7 +132,8 @@ try {
   await source
     .getByRole("button", { name: "Share this page", exact: true })
     .click();
-  await source.waitForTimeout(700);
+  await source.waitForFunction(() => window.__nativeShare === true);
+  await source.locator("[data-page-share]").waitFor({ state: "hidden" });
   assert.equal(await source.evaluate(() => window.__copied), "");
   assert.equal(
     await source.getByRole("dialog").count(),
