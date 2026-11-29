@@ -1,4 +1,5 @@
 "use client";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { CollectionIcon } from "./collection-icon";
 import { CollectionIconPicker } from "./collection-icon-picker";
 import { collectionTagGroups } from "@/lib/saved/tag-presets";
@@ -106,23 +107,24 @@ export function CollectionOrganizer({
       data-creation={creationOnly || undefined}
     >
       {!creationOnly ? (
-        <div className="flex max-w-full min-w-0 flex-nowrap items-center gap-[7px] overflow-x-auto [overscroll-behavior-x:contain] pb-[5px] [&_button]:flex [&_button]:min-h-9 [&_button]:max-w-57.5 [&_button]:shrink-0 [&_button]:cursor-pointer [&_button]:items-center [&_button]:gap-[7px] [&_button]:rounded-[9px] [&_button]:bg-card [&_button]:p-[7px_10px] [&_button]:text-meta [&_button]:text-muted-foreground [&_button]:[border:1px_solid_var(--line)] [&_button_>_span:last-child]:shrink-0 [&_button_>_span:last-child]:text-meta [&_button_>_span:last-child]:tabular-nums [&_button[aria-pressed='true']]:[border-color:var(--accent-border)] [&_button[aria-pressed='true']]:bg-accent [&_button[aria-pressed='true']]:text-accent-foreground [&_svg]:shrink-0 [&::-webkit-scrollbar]:hidden">
-          <button
-            type="button"
-            aria-pressed={active === "all"}
-            onClick={() => onActive("all")}
-          >
+        <ToggleGroup
+          type="single"
+          value={active}
+          onValueChange={(next) => {
+            if (next) onActive(next);
+          }}
+          aria-label={text(locale, "Collection", "收藏分组")}
+          size="sm"
+          spacing={1}
+          variant="outline"
+        >
+          <ToggleGroupItem value="all">
             <Iconify iconify="lucide:folder" size={13} />
             {text(locale, "All favorites", "全部收藏")}
             <span>{counts.get("all") ?? 0}</span>
-          </button>
+          </ToggleGroupItem>
           {collections.map((group) => (
-            <button
-              key={group.id}
-              type="button"
-              aria-pressed={group.id === active}
-              onClick={() => onActive(group.id)}
-            >
+            <ToggleGroupItem value={group.id} key={group.id}>
               <CollectionIcon icon={group.icon} size={14} />
               <span
                 className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap"
@@ -131,9 +133,9 @@ export function CollectionOrganizer({
                 {group.name}
               </span>
               <span>{counts.get(group.id) ?? 0}</span>
-            </button>
+            </ToggleGroupItem>
           ))}
-        </div>
+        </ToggleGroup>
       ) : null}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <label

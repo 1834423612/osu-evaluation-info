@@ -1,4 +1,5 @@
 "use client";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useActionNotice } from "@/hooks/use-action-notice";
 import { authClient } from "@/lib/auth/client";
 import { useEffect, useState } from "react";
@@ -287,15 +288,17 @@ function SharedManagementBody({ locale }: { locale: Locale }) {
                   <Iconify iconify="lucide:refresh-cw" size={13} />
                   {text(locale, "Refresh", "刷新")}
                 </Button>
-                <div className="flex flex-wrap items-center gap-2">
+                <ToggleGroup
+                  type="single"
+                  value={filter}
+                  onValueChange={(next) => {
+                    if (next === "active" || next === "all") setFilter(next);
+                  }}
+                  aria-label={text(locale, "Share status", "分享状态")}
+                  size="sm"
+                >
                   {(["active", "all"] as const).map((value) => (
-                    <Button
-                      key={value}
-                      size="sm"
-                      variant={filter === value ? "secondary" : "ghost"}
-                      aria-pressed={filter === value}
-                      onClick={() => setFilter(value)}
-                    >
+                    <ToggleGroupItem value={value} key={value}>
                       {text(
                         locale,
                         value === "active" ? "Active" : "All shares",
@@ -311,9 +314,9 @@ function SharedManagementBody({ locale }: { locale: Locale }) {
                                 Date.parse(row.expires_at) > now)),
                         ).length
                       }
-                    </Button>
+                    </ToggleGroupItem>
                   ))}
-                </div>
+                </ToggleGroup>
               </div>
               {loading ? (
                 <p className="text-control leading-[1.65] text-muted-foreground">

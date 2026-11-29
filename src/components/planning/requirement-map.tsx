@@ -1,4 +1,6 @@
 "use client";
+import { Toggle } from "@/components/ui/toggle";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { cn } from "@/lib/utils";
 import { ChoiceSelect } from "@/components/ui/choice-select";
 import { useState } from "react";
@@ -300,11 +302,18 @@ export function RequirementMap({
           />
         </div>
       )}
-      <div
-        className={cn(
-          "ui-components-planning-requirement-map-viewModes mb-4 flex w-[fit-content] max-w-full flex-wrap gap-1 rounded-[8px] p-1 [background:var(--subtle-surface)]",
-          compact && "w-full",
-        )}
+      <ToggleGroup
+        type="single"
+        value={mode}
+        onValueChange={(next) => {
+          if (next === "official" || next === "planned" || next === "unknown") {
+            setMode(next);
+            setSelected("");
+          }
+        }}
+        aria-label={t("Requirement type", "要求类型")}
+        className={compact ? "w-full" : undefined}
+        size="sm"
       >
         {(["official", "planned", "unknown"] as const)
           .filter(
@@ -317,28 +326,15 @@ export function RequirementMap({
               ),
           )
           .map((value) => (
-            <button
-              className={cn(
-                "inline-flex min-h-8 cursor-pointer items-center justify-center gap-1.5 rounded-[6px] border border-border bg-transparent px-[9px] py-1.5 text-foreground transition-colors hover:bg-[var(--subtle-surface)] disabled:cursor-default disabled:opacity-55",
-                "p-[8px_14px] text-meta text-muted-foreground [&[aria-pressed=true]]:bg-card [&[aria-pressed=true]]:text-primary [&[aria-pressed=true]]:[box-shadow:0_1px_3px_#0000000d]",
-                compact && "[flex:1] p-[6px_4px] text-meta",
-                compact && "flex-1 p-[6px_4px] text-meta",
-              )}
-              key={value}
-              aria-pressed={mode === value}
-              onClick={() => {
-                setMode(value);
-                setSelected("");
-              }}
-            >
+            <ToggleGroupItem value={value} key={value}>
               {value === "official"
                 ? t("Official", "Official · 正式要求")
                 : value === "planned"
                   ? t("Planned", "Planned · 规划要求")
                   : t("Other reports", "其他报告")}
-            </button>
+            </ToggleGroupItem>
           ))}
-      </div>
+      </ToggleGroup>
       <div
         className={cn(
           "ui-components-planning-requirement-map-toolbar mb-5 flex flex-wrap items-end justify-between gap-3",
@@ -360,13 +356,14 @@ export function RequirementMap({
             ))}
           </ChoiceSelect>
         </label>
-        <button
-          className="ui-components-planning-requirement-map-check inline-flex min-h-8 cursor-pointer items-center justify-center gap-1.5 rounded-[6px] border border-border bg-transparent px-[9px] py-1.5 text-meta text-foreground transition-colors [border:1px_solid_var(--line)] hover:bg-[var(--subtle-surface)] disabled:cursor-default disabled:opacity-55 [&[aria-pressed=true]]:text-primary [&[aria-pressed=true]]:[background:color-mix(in_srgb,_var(--primary)_8%,_var(--surface))]"
-          aria-pressed={remaining}
-          onClick={() => setRemaining(!remaining)}
+        <Toggle
+          pressed={remaining}
+          onPressedChange={setRemaining}
+          size="sm"
+          variant="outline"
         >
           {t("Hide completed", "隐藏已完成")}
-        </button>
+        </Toggle>
       </div>
       {rules.length ? (
         activePrograms.map((program) => (

@@ -1,4 +1,5 @@
 "use client";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { SearchField } from "@/components/ui/search-field";
 import { useDraftGuard } from "@/components/forms/draft-guard";
 import { authClient } from "@/lib/auth/client";
@@ -310,9 +311,18 @@ export function CollectionImport({
             />
           </label>
         </div>
-        <div
-          className="flex flex-wrap gap-1.5 p-[0_0_14px] [border-bottom:1px_solid_var(--line)] max-[800px]:flex-nowrap max-[800px]:gap-0.5 max-[800px]:overflow-x-auto"
+        <ToggleGroup
+          type="single"
+          value={kind}
+          onValueChange={(next) => {
+            if (next) {
+              setKind(next);
+              setLimit(40);
+            }
+          }}
           aria-label={text(locale, "Content types", "内容类型")}
+          size="sm"
+          className="my-3"
         >
           {["all", "course", "section", "instructor", "syllabus"].map(
             (value) => {
@@ -327,15 +337,7 @@ export function CollectionImport({
                         ? FileText
                         : FolderOpen;
               return (
-                <button
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-[7px] border border-transparent bg-transparent px-2.5 py-1.75 text-meta text-muted-foreground hover:bg-card hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary aria-pressed:border-border aria-pressed:bg-card aria-pressed:text-primary aria-pressed:shadow-[0_1px_3px_#00000006] max-[800px]:shrink-0 max-[800px]:px-2"
-                  key={value}
-                  aria-pressed={kind === value}
-                  onClick={() => {
-                    setKind(value);
-                    setLimit(40);
-                  }}
-                >
+                <ToggleGroupItem value={value} key={value}>
                   <Icon size={14} />
                   {value === "all"
                     ? text(locale, "All", "全部")
@@ -350,11 +352,11 @@ export function CollectionImport({
                       ).length
                     }
                   </small>
-                </button>
+                </ToggleGroupItem>
               );
             },
           )}
-        </div>
+        </ToggleGroup>
         <div className="flex min-w-0 items-center gap-3 p-[12px_0] max-[800px]:flex-wrap max-[800px]:gap-2">
           <SelectionCheckbox
             className="m-0 gap-1.75 text-meta"

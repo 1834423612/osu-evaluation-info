@@ -1,4 +1,5 @@
 "use client";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useEffect, useState } from "react";
 import { Iconify } from "@/components/ui/icons";
 import { WorkspaceDialog } from "@/components/ui/workspace-dialog";
@@ -228,27 +229,23 @@ export function SyllabusRevisionHistory({
                   {categories.join(t(" · ", " · "))}
                 </p>
               )}
-              <div
-                className="flex flex-wrap items-center gap-2 [&_>_button:last-child:nth-child(3)]:ml-auto"
-                role="group"
-                aria-label={t("Comparison view", "对比视图")}
-              >
-                <Button
+              <div className="my-3 flex flex-wrap items-center gap-2">
+                <ToggleGroup
+                  type="single"
+                  value={mode}
+                  onValueChange={(next) => {
+                    if (next === "document" || next === "lines") setMode(next);
+                  }}
+                  aria-label={t("Comparison view", "对比视图")}
                   size="sm"
-                  variant={mode === "document" ? "default" : "outline"}
-                  aria-pressed={mode === "document"}
-                  onClick={() => setMode("document")}
                 >
-                  {t("Document", "文档")}
-                </Button>
-                <Button
-                  size="sm"
-                  variant={mode === "lines" ? "default" : "outline"}
-                  aria-pressed={mode === "lines"}
-                  onClick={() => setMode("lines")}
-                >
-                  {t("Line diff", "逐行差异")}
-                </Button>
+                  <ToggleGroupItem value="document">
+                    {t("Document", "文档")}
+                  </ToggleGroupItem>
+                  <ToggleGroupItem value="lines">
+                    {t("Line diff", "逐行差异")}
+                  </ToggleGroupItem>
+                </ToggleGroup>
                 {mode === "lines" && (
                   <Button
                     size="sm"

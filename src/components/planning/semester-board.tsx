@@ -1,4 +1,5 @@
 "use client";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { cn } from "@/lib/utils";
 import { SearchField } from "@/components/ui/search-field";
 import { useActionNotice } from "@/hooks/use-action-notice";
@@ -588,9 +589,20 @@ export function SemesterBoard({
         </div>
       </div>
       <>
-        <div
-          className="m-[0_-16px_16px] flex p-[0_12px] [border-bottom:1px_solid_var(--line)] max-[1050px]:mx-0 max-[1050px]:p-0"
+        <ToggleGroup
+          type="single"
+          value={panel}
+          onValueChange={(next) => {
+            if (
+              next === "requirements" ||
+              next === "search" ||
+              next === "suggestions"
+            )
+              setPanel(next);
+          }}
           aria-label={t("Planning tools", "选课工具")}
+          className="my-3 w-full"
+          size="sm"
         >
           {(
             [
@@ -607,17 +619,12 @@ export function SemesterBoard({
               },
             ] as const
           ).map(({ id, title, Icon }) => (
-            <button
-              key={id}
-              className="inline-flex min-h-8 [flex:1] cursor-pointer items-center justify-center gap-1.5 rounded-[0] border border-x-0! border-t-0! border-border bg-transparent p-[10px_4px] text-meta whitespace-nowrap text-foreground transition-colors [border-bottom:2px_solid_transparent] [border:1px_solid_var(--line)] [transition:background-color_0.16s,_box-shadow_0.16s] hover:bg-[var(--subtle-surface)] hover:[background:var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-default disabled:opacity-[0.55] [&[aria-pressed=true]]:[border-bottom-color:var(--primary)] [&[aria-pressed=true]]:text-primary [@media_(prefers-reduced-motion:_reduce)]:[transition:none]"
-              aria-pressed={panel === id}
-              onClick={() => setPanel(id)}
-            >
+            <ToggleGroupItem value={id} key={id}>
               <Icon size={15} />
               {title}
-            </button>
+            </ToggleGroupItem>
           ))}
-        </div>
+        </ToggleGroup>
         {panel === "requirements" && (
           <RequirementMap
             plan={plan}

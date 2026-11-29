@@ -55,16 +55,12 @@ export function SyllabusHighlights({
           </span>
         </div>
         <TabsList
-          className="h-auto min-h-10 w-full [scrollbar-width:none] justify-start gap-4.5 overflow-x-auto overflow-y-hidden rounded-[0] bg-transparent p-[0_16px] [border-bottom:1px_solid_var(--line)] group-data-[orientation=horizontal]/tabs:h-auto max-[600px]:gap-3.5"
-          variant="line"
+          className="mx-3 my-2 self-start"
+
           aria-label={text(locale, "Syllabus highlights", "大纲重点")}
         >
           {highlights.map((section) => (
-            <TabsTrigger
-              key={section.id}
-              value={section.id}
-              className="h-auto min-h-10 flex-none gap-1.5 px-0 py-2 text-meta text-muted-foreground group-data-[variant=line]/tabs-list:after:bottom-0 data-[state=active]:text-primary"
-            >
+            <TabsTrigger key={section.id} value={section.id}>
               {section.category === "schedule" ? (
                 <Iconify iconify="lucide:calendar-days" size={14} />
               ) : section.category === "grading" ? (

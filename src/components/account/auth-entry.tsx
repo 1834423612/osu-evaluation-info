@@ -1,4 +1,5 @@
 "use client";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useActionNotice } from "@/hooks/use-action-notice";
 import Link from "next/link";
 import { POLICY_VERSION } from "@/content/legal/policy";
@@ -225,24 +226,23 @@ export function AuthEntry({
       data-telemetry-private
     >
       <section className="p-4 sm:p-6">
-        <div className="mb-4 flex rounded-lg p-1 [background:var(--subtle-surface)] [border:1px_solid_var(--line)] [&_button]:[flex:1] [&_button]:cursor-pointer [&_button]:rounded-[8px] [&_button]:bg-transparent [&_button]:p-2.5 [&_button]:text-control [&_button]:text-muted-foreground [&_button]:[border:0] [&_button]:[transition:background_160ms,_color_160ms] [&_button:disabled]:cursor-default [&_button:disabled]:opacity-[0.6] [&_button[aria-pressed='true']]:bg-card [&_button[aria-pressed='true']]:font-semibold [&_button[aria-pressed='true']]:text-foreground [&_button[aria-pressed='true']]:[box-shadow:0_2px_8px_#29252a0a] [@media_(prefers-reduced-motion:_reduce)]:[&_button]:[transition:none]">
-          <button
-            type="button"
-            aria-pressed={mode !== "register"}
-            disabled={busy}
-            onClick={() => change("password")}
-          >
+        <ToggleGroup
+          type="single"
+          value={mode === "register" ? "register" : "password"}
+          onValueChange={(next) => {
+            if (next === "register" || next === "password") change(next);
+          }}
+          aria-label={text(locale, "Account access", "账号入口")}
+          className="mb-4 w-full"
+          disabled={busy}
+        >
+          <ToggleGroupItem value="password">
             {text(locale, "Sign in", "登录")}
-          </button>
-          <button
-            type="button"
-            aria-pressed={mode === "register"}
-            disabled={busy}
-            onClick={() => change("register")}
-          >
+          </ToggleGroupItem>
+          <ToggleGroupItem value="register">
             {text(locale, "Create account", "注册")}
-          </button>
-        </div>
+          </ToggleGroupItem>
+        </ToggleGroup>
         <div className="mb-6.5 [&_h2]:m-[0_0_9px] [&_h2]:text-section-title [&_h2]:font-bold [&_h2]:tracking-[-0.025em] [&_p]:m-0 [&_p]:text-control [&_p]:leading-[1.7] [&_p]:text-muted-foreground">
           <h1 className="mb-2 text-page-title">
             {text(
@@ -288,10 +288,17 @@ export function AuthEntry({
           </p>
         </div>
         {mode !== "register" && mode !== "reset" ? (
-          <div
-            className="m-[0_0_22px] grid grid-cols-[repeat(3,_minmax(0,_1fr))] gap-1.5 [&_button]:flex [&_button]:min-h-11 [&_button]:cursor-pointer [&_button]:items-center [&_button]:justify-center [&_button]:gap-1.5 [&_button]:rounded-[10px] [&_button]:bg-card [&_button]:p-[8px_4px] [&_button]:text-meta [&_button]:text-muted-foreground [&_button]:[border:1px_solid_var(--line)] [&_button]:[transition:background_160ms,_border-color_160ms,_color_160ms] [&_button:disabled]:cursor-default [&_button:disabled]:opacity-[0.6] [&_button:focus-visible]:[outline:2px_solid_var(--ring)] [&_button:focus-visible]:outline-offset-[3px] [&_button[aria-pressed='true']]:[border-color:var(--accent-border)] [&_button[aria-pressed='true']]:bg-accent [&_button[aria-pressed='true']]:font-semibold [&_button[aria-pressed='true']]:text-accent-foreground [@media_(prefers-reduced-motion:_reduce)]:[&_button]:[transition:none]"
-            role="group"
+          <ToggleGroup
+            type="single"
+            value={mode}
+            onValueChange={(next) => {
+              if (next === "password" || next === "passkey" || next === "email")
+                change(next);
+            }}
             aria-label={text(locale, "Sign-in method", "登录方式")}
+            className="mb-4 w-full"
+            disabled={busy}
+            size="sm"
           >
             {(
               [
@@ -312,18 +319,12 @@ export function AuthEntry({
                 },
               ] as const
             ).map(({ value, label, Icon }) => (
-              <button
-                key={value}
-                type="button"
-                aria-pressed={mode === value}
-                disabled={busy}
-                onClick={() => change(value)}
-              >
+              <ToggleGroupItem value={value} key={value}>
                 <Icon size={16} aria-hidden="true" />
                 {label}
-              </button>
+              </ToggleGroupItem>
             ))}
-          </div>
+          </ToggleGroup>
         ) : null}
         <DraftForm
           guard={
@@ -335,7 +336,7 @@ export function AuthEntry({
             e.preventDefault();
             void run(submit);
           }}
-          className="grid gap-4.5 [&_input:not([type=checkbox])]:min-h-11.5 [&_input:not([type=checkbox])]:w-full [&_input:not([type=checkbox])]:rounded-[10px] [&_input:not([type=checkbox])]:bg-card [&_input:not([type=checkbox])]:p-[11px_13px] [&_input:not([type=checkbox])]:text-control [&_input:not([type=checkbox])]:text-foreground [&_input:not([type=checkbox])]:[border:1px_solid_var(--line)] [&_input:not([type=checkbox])]:[transition:border-color_150ms,_box-shadow_150ms] [&_input:disabled]:text-muted-foreground [&_input:disabled]:[background:var(--subtle-surface)] [&_input:focus-visible]:[outline:2px_solid_var(--ring)] [&_input:focus-visible]:outline-offset-[3px] [&_label:not([data-consent])]:grid [&_label:not([data-consent])]:gap-2 [&_label:not([data-consent])]:text-meta [&_label:not([data-consent])]:font-medium [&_label:not([data-consent])]:text-secondary-foreground [@media_(prefers-reduced-motion:_reduce)]:[&_input:not([type=checkbox])]:[transition:none]"
+          className="grid gap-4.5 [&_input:disabled]:text-muted-foreground [&_input:disabled]:[background:var(--subtle-surface)] [&_input:focus-visible]:[outline:2px_solid_var(--ring)] [&_input:focus-visible]:outline-offset-[3px] [&_input:not([type=checkbox])]:min-h-11.5 [&_input:not([type=checkbox])]:w-full [&_input:not([type=checkbox])]:rounded-[10px] [&_input:not([type=checkbox])]:bg-card [&_input:not([type=checkbox])]:p-[11px_13px] [&_input:not([type=checkbox])]:text-control [&_input:not([type=checkbox])]:text-foreground [&_input:not([type=checkbox])]:[border:1px_solid_var(--line)] [&_input:not([type=checkbox])]:[transition:border-color_150ms,_box-shadow_150ms] [&_label:not([data-consent])]:grid [&_label:not([data-consent])]:gap-2 [&_label:not([data-consent])]:text-meta [&_label:not([data-consent])]:font-medium [&_label:not([data-consent])]:text-secondary-foreground [@media_(prefers-reduced-motion:_reduce)]:[&_input:not([type=checkbox])]:[transition:none]"
           aria-busy={busy}
         >
           {mode === "register" ? (
@@ -439,7 +440,10 @@ export function AuthEntry({
               disabled={busy}
             />
           ) : null}
-          <label data-consent className="grid grid-cols-[1rem_minmax(0,1fr)] items-start gap-2 text-meta leading-normal text-secondary-foreground [&_a]:text-primary [&_a]:underline [&_a]:underline-offset-2">
+          <label
+            data-consent
+            className="grid grid-cols-[1rem_minmax(0,1fr)] items-start gap-2 text-meta leading-normal text-secondary-foreground [&_a]:text-primary [&_a]:underline [&_a]:underline-offset-2"
+          >
             <input
               className="mt-0.5 size-4 accent-primary"
               type="checkbox"

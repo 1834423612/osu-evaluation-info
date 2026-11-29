@@ -1,4 +1,5 @@
 "use client";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { SearchField } from "@/components/ui/search-field";
 import { useState } from "react";
 import { Iconify } from "@/components/ui/icons";
@@ -53,25 +54,25 @@ export function CollectionIconPicker({
         )}
         aria-label={text(locale, "Find collection icon", "查找分组图标")}
       />
-      <div
-        className="mt-2.5 flex flex-wrap gap-1.5 [&_button]:min-h-9 [&_button]:rounded-[20px] [&_button]:bg-card [&_button]:p-[7px_10px] [&_button]:text-meta [&_button]:text-secondary-foreground [&_button]:[border:1px_solid_var(--line)] [&_button:focus-visible]:[outline:2px_solid_var(--ring)] [&_button:focus-visible]:outline-offset-[2px] [&_button[aria-pressed='true']]:[border-color:var(--accent-border)] [&_button[aria-pressed='true']]:bg-accent [&_button[aria-pressed='true']]:text-accent-foreground"
-        role="group"
+      <ToggleGroup
+        type="single"
+        value={category}
+        onValueChange={(next) => {
+          if (next) setCategory(next);
+        }}
         aria-label={text(locale, "Icon category", "图标类别")}
+        size="sm"
+        spacing={1}
       >
         {[
           { id: "all", en: "All", zh: "全部" },
           ...collectionIconCategories,
         ].map((item) => (
-          <button
-            type="button"
-            key={item.id}
-            aria-pressed={category === item.id}
-            onClick={() => setCategory(item.id)}
-          >
+          <ToggleGroupItem value={item.id} key={item.id}>
             {text(locale, item.en, item.zh)}
-          </button>
+          </ToggleGroupItem>
         ))}
-      </div>
+      </ToggleGroup>
       <p
         className="m-[10px_0_4px] text-meta leading-[1.6] text-muted-foreground"
         role="status"
@@ -82,20 +83,25 @@ export function CollectionIconPicker({
           `${icons.length} 个图标 · 可离线使用`,
         )}
       </p>
-      <div
-        className="grid max-h-60 grid-cols-[repeat(auto-fill,_minmax(44px,_1fr))] gap-2 overflow-y-auto [overscroll-behavior:contain] p-[6px_3px] [&_button]:relative [&_button]:grid [&_button]:[aspect-ratio:1] [&_button]:min-h-11 [&_button]:cursor-pointer [&_button]:[place-items:center] [&_button]:rounded-[10px] [&_button]:bg-card [&_button]:text-secondary-foreground [&_button]:[border:1px_solid_var(--line)] [&_button:disabled]:cursor-default [&_button:disabled]:opacity-[0.55] [&_button:focus-visible]:[outline:2px_solid_var(--ring)] [&_button:focus-visible]:outline-offset-[2px] [&_button:hover]:border-muted-foreground [&_button:hover]:bg-secondary [&_button[aria-pressed='true']]:bg-accent [&_button[aria-pressed='true']]:text-accent-foreground [&_button[aria-pressed='true']]:[border:2px_solid_var(--accent-foreground)]"
-        role="group"
+      <ToggleGroup
+        type="single"
+        value={selected.id}
+        onValueChange={(next) => {
+          if (next) onChange(next);
+        }}
         aria-label={text(locale, "Choose icon", "选择图标")}
+        spacing={1}
+        variant="outline"
+        disabled={disabled}
+        className="grid max-h-48 w-full grid-cols-[repeat(auto-fill,minmax(44px,1fr))] overflow-y-auto p-1"
       >
         {icons.map((icon) => (
-          <button
-            type="button"
+          <ToggleGroupItem
+            value={icon.id}
             key={icon.id}
+            className="relative min-h-11 px-0"
             title={text(locale, icon.label, icon.zh)}
             aria-label={text(locale, icon.label, icon.zh)}
-            aria-pressed={selected.id === icon.id}
-            disabled={disabled}
-            onClick={() => onChange(icon.id)}
           >
             <CollectionIcon icon={icon.id} size={22} />
             {selected.id === icon.id ? (
@@ -106,9 +112,9 @@ export function CollectionIconPicker({
                 aria-hidden="true"
               />
             ) : null}
-          </button>
+          </ToggleGroupItem>
         ))}
-      </div>
+      </ToggleGroup>
       {!icons.length ? (
         <p className="m-[10px_0_4px] text-meta leading-[1.6] text-muted-foreground">
           {text(

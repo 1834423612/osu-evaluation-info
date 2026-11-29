@@ -1,5 +1,6 @@
 "use client";
-import { cn } from "@/lib/utils";
+import { Switch } from "@/components/ui/switch";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import {
   useEffect,
   useMemo,
@@ -473,23 +474,25 @@ export function SemesterSimulation({
           {codes.length} {t("courses", "门课程")}
         </span>
       </div>
-      <div className="ui-components-planning-semester-simulation-mobileTabs hidden max-[850px]:row-[2] max-[850px]:mb-2.5 max-[850px]:flex max-[850px]:gap-1.5 max-[850px]:rounded-[9px] max-[850px]:border max-[850px]:border-border max-[850px]:bg-[var(--subtle-surface)] max-[850px]:p-1">
-        <button
-          className="inline-flex cursor-pointer items-center gap-1.5 rounded-[7px] border border-border bg-card px-2.5 py-[7px] text-control text-foreground hover:bg-[var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-default disabled:opacity-50 max-[850px]:flex-1 max-[850px]:justify-center max-[850px]:border-transparent max-[850px]:bg-transparent max-[850px]:aria-pressed:border-border max-[850px]:aria-pressed:bg-card max-[850px]:aria-pressed:text-primary"
+      <ToggleGroup
+        type="single"
+        value={view}
+        onValueChange={(next) => {
+          if (next) setView(next);
+        }}
+        aria-label={t("Simulation view", "排课视图")}
+        className="row-[2] mb-2.5 w-full min-[851px]:hidden"
+      >
+        <ToggleGroupItem
+          value="settings"
           aria-label={t("Sections & preferences", "班次与偏好")}
-          aria-pressed={view === "settings"}
-          onClick={() => setView("settings")}
         >
           {t("Sections", "班次偏好")}
-        </button>
-        <button
-          className="inline-flex cursor-pointer items-center gap-1.5 rounded-[7px] border border-border bg-card px-2.5 py-[7px] text-control text-foreground hover:bg-[var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-default disabled:opacity-50 max-[850px]:flex-1 max-[850px]:justify-center max-[850px]:border-transparent max-[850px]:bg-transparent max-[850px]:aria-pressed:border-border max-[850px]:aria-pressed:bg-card max-[850px]:aria-pressed:text-primary"
-          aria-pressed={view === "result"}
-          onClick={() => setView("result")}
-        >
+        </ToggleGroupItem>
+        <ToggleGroupItem value="result">
           {t("Timetable", "时间表")}
-        </button>
-      </div>
+        </ToggleGroupItem>
+      </ToggleGroup>
       <div className="row-[3] grid min-h-0 grid-cols-[minmax(250px,_300px)_minmax(0,_1fr)] gap-5 max-[850px]:grid-cols-[1fr] max-[850px]:gap-0">
         <section
           className="min-h-0 min-w-0 [scrollbar-width:thin] [scrollbar-color:var(--line)_transparent] [scrollbar-gutter:stable] overflow-y-auto [overscroll-behavior:contain] pr-2.5 max-[850px]:grid max-[850px]:grid-cols-[repeat(2,_minmax(0,_1fr))] max-[850px]:items-start max-[850px]:gap-2.5 max-[520px]:grid-cols-[1fr] max-[850px]:[&[data-mobile-hidden='true']]:hidden"
@@ -497,33 +500,15 @@ export function SemesterSimulation({
           aria-label={t("Simulation settings", "模拟排课设置")}
         >
           <div className="mb-4 flex flex-wrap items-stretch gap-3 rounded-[9px] p-3 [background:var(--subtle-surface)] [border:1px_solid_var(--line)] max-[850px]:m-0">
-            <button
-              type="button"
-              role="switch"
-              aria-checked={preferences.compact}
-              className="ui-components-planning-semester-simulation-compactToggle inline-flex w-full cursor-pointer items-center justify-between gap-1.5 rounded-[7px] border-0 border-border bg-transparent p-0 text-meta text-foreground hover:bg-transparent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-default disabled:opacity-50"
-              onClick={() =>
-                preference({ ...preferences, compact: !preferences.compact })
-              }
-            >
-              <span>
-                {t("Keep classes close together", "尽量连排，减少空档")}
-              </span>
-              <span
-                className={cn(
-                  "ui-components-planning-semester-simulation-switchTrack inline-flex h-4.5 w-7.5 shrink-0 items-center rounded-[12px] bg-border p-0.5",
-                  preferences.compact && "bg-primary",
-                )}
-                aria-hidden="true"
-              >
-                <i
-                  className={cn(
-                    "size-3.5 rounded-full bg-card [transition:transform_160ms_ease] motion-reduce:transition-none",
-                    preferences.compact && "[transform:translateX(12px)]",
-                  )}
-                />
-              </span>
-            </button>
+            <label className="flex min-h-11 w-full items-center justify-between gap-3 text-control">
+              {t("Keep classes close together", "尽量连排，减少空档")}
+              <Switch
+                checked={preferences.compact}
+                onCheckedChange={(compact) =>
+                  preference({ ...preferences, compact })
+                }
+              />
+            </label>
             <label className="flex w-full items-center justify-between gap-2 text-meta">
               {t("Travel buffer", "课间缓冲")}
               <ChoiceSelect

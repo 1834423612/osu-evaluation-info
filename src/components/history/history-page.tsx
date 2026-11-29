@@ -1,4 +1,5 @@
 "use client";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { PageHeader } from "@/components/ui/page-header";
 import { StateNotice } from "@/components/ui/workspace-panel";
 import { AppShell } from "@/components/layout/app-shell";
@@ -141,50 +142,60 @@ export function HistoryPage() {
         />
         {notice ? <StateNotice>{notice}</StateNotice> : null}
         <div className="mt-9 grid grid-cols-[210px_minmax(0,_1fr)] items-start gap-10.5 max-[700px]:mt-6 max-[700px]:block">
-          <aside className="sticky top-25 grid [scrollbar-width:none] gap-1.5 max-[700px]:static max-[700px]:mb-5 max-[700px]:flex max-[700px]:gap-[5px] max-[700px]:overflow-auto [&_button]:flex [&_button]:cursor-pointer [&_button]:items-center [&_button]:gap-2.5 [&_button]:rounded-[10px] [&_button]:bg-transparent [&_button]:p-[13px_14px] [&_button]:text-control [&_button]:text-muted-foreground [&_button]:[border:1px_solid_transparent] max-[700px]:[&_button]:gap-[7px] max-[700px]:[&_button]:p-2.5 max-[700px]:[&_button]:text-meta max-[700px]:[&_button]:whitespace-nowrap [&_button_small]:text-meta [&_button_small]:opacity-[0.7] [&_button_span]:[flex:1] [&_button_span]:text-left [&_button[aria-pressed='true']]:[border-color:var(--accent-border)] [&_button[aria-pressed='true']]:bg-accent [&_button[aria-pressed='true']]:text-accent-foreground [&_p]:p-[12px_14px] [&_p]:text-meta [&_p]:leading-[1.9] [&_p]:text-muted-foreground max-[700px]:[&_p]:hidden [&::-webkit-scrollbar]:hidden">
+          <aside className="sticky top-25 grid gap-2 max-[700px]:static max-[700px]:mb-4 [&_p]:text-meta [&_p]:text-muted-foreground max-[700px]:[&_p]:hidden">
             <span className="course-credits preview-summary-label helper-text m-[0_14px_12px] text-meta tracking-[0.1em] text-muted-foreground max-[700px]:hidden">
               {text(locale, "YOUR ACTIVITY", "我的记录")}
             </span>
-            {(["all", "search", "course"] as const).map((value) => (
-              <button
-                type="button"
-                key={value}
-                aria-pressed={kind === value}
-                onClick={() => {
-                  setKind(value);
+            <ToggleGroup
+              type="single"
+              value={kind}
+              size="sm"
+              className="w-full min-[701px]:flex-col"
+              aria-label={text(locale, "Activity type", "记录类型")}
+              onValueChange={(next) => {
+                if (next === "all" || next === "course" || next === "search") {
+                  setKind(next);
                   setSelected(new Set());
-                }}
-              >
-                {value === "search" ? (
-                  <Iconify iconify="lucide:search" size={16} />
-                ) : value === "course" ? (
-                  <Iconify iconify="lucide:book-open" size={16} />
-                ) : (
-                  <Iconify iconify="lucide:clock3" size={16} />
-                )}
-                <span>
-                  {text(
-                    locale,
-                    value === "all"
-                      ? "All activity"
-                      : value === "search"
-                        ? "Searches"
-                        : "Viewed courses",
-                    value === "all"
-                      ? "全部记录"
-                      : value === "search"
-                        ? "搜索记录"
-                        : "浏览课程",
+                }
+              }}
+            >
+              {(["all", "search", "course"] as const).map((value) => (
+                <ToggleGroupItem
+                  key={value}
+                  value={value}
+                  className="justify-start"
+                >
+                  {value === "search" ? (
+                    <Iconify iconify="lucide:search" size={16} />
+                  ) : value === "course" ? (
+                    <Iconify iconify="lucide:book-open" size={16} />
+                  ) : (
+                    <Iconify iconify="lucide:clock3" size={16} />
                   )}
-                </span>
-                <small>
-                  {
-                    entries.filter((x) => value === "all" || x.kind === value)
-                      .length
-                  }
-                </small>
-              </button>
-            ))}
+                  <span className="flex-1 text-left">
+                    {text(
+                      locale,
+                      value === "all"
+                        ? "All activity"
+                        : value === "search"
+                          ? "Searches"
+                          : "Viewed courses",
+                      value === "all"
+                        ? "全部记录"
+                        : value === "search"
+                          ? "搜索记录"
+                          : "浏览课程",
+                    )}
+                  </span>
+                  <small className="text-meta tabular-nums">
+                    {
+                      entries.filter((x) => value === "all" || x.kind === value)
+                        .length
+                    }
+                  </small>
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
             <p>
               {text(
                 locale,

@@ -1,4 +1,5 @@
 "use client";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { cn } from "@/lib/utils";
 import {
   useEffect,
@@ -8,7 +9,6 @@ import {
   type CSSProperties,
 } from "react";
 import { Popover } from "radix-ui";
-import { Button } from "@/components/ui/button";
 import {
   Iconify,
   MapPin,
@@ -191,28 +191,23 @@ export function SimulationTimetable({
               className="z-[8505] max-h-[min(420px,_var(--radix-popover-content-available-height))] w-[min(650px,_calc(100vw_-_32px))] [scrollbar-width:thin] overflow-auto [overscroll-behavior:contain] rounded-[10px] bg-card p-3 text-meta text-foreground [box-shadow:0_8px_22px_rgb(20_16_21_/_12%)] [border:1px_solid_var(--line)]"
             >
               {!!weeks.length && (
-                <div className="flex flex-wrap gap-1.5">
-                  <Button
-                    className="aria-pressed:border-primary aria-pressed:text-primary"
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    aria-pressed={!week}
-                    onClick={() => setSelectedWeek("")}
-                  >
+                <ToggleGroup
+                  type="single"
+                  value={week ? "one" : "all"}
+                  onValueChange={(next) => {
+                    if (next === "one") setSelectedWeek(week || weeks[0]);
+                    else if (next === "all") setSelectedWeek("");
+                  }}
+                  aria-label={t("Week selection", "教学周选择")}
+                  size="sm"
+                >
+                  <ToggleGroupItem value="all">
                     {t("All teaching weeks", "全部教学周")}
-                  </Button>
-                  <Button
-                    className="aria-pressed:border-primary aria-pressed:text-primary"
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    aria-pressed={!!week}
-                    onClick={() => setSelectedWeek(week || weeks[0])}
-                  >
+                  </ToggleGroupItem>
+                  <ToggleGroupItem value="one">
                     {t("Choose a week", "查看某一周")}
-                  </Button>
-                </div>
+                  </ToggleGroupItem>
+                </ToggleGroup>
               )}
               {!week && (
                 <p className="text-meta leading-[1.5]">

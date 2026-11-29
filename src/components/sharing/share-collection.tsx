@@ -1,4 +1,5 @@
 "use client";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { notify } from "@/lib/notify";
 import { ShareFolderPicker } from "./share-folder-picker";
 import { useState } from "react";
@@ -282,26 +283,25 @@ export function ShareCollection({
                   }
                 />
               </label>
-              <div className="grid grid-cols-[1fr_1fr] gap-1.5 [&_button]:px-2 [&_button]:text-meta [&_button]:[border:1px_solid_var(--line)] [&_button[aria-pressed='true']]:[border-color:color-mix(in_srgb,_var(--primary)_45%,_var(--line))] [&_button[aria-pressed='true']]:text-primary [&_button[aria-pressed='true']]:[background:color-mix(in_srgb,_var(--primary)_7%,_var(--surface))]">
-                <Button
-                  variant="outline"
-                  disabled={attempted}
-                  aria-pressed={visibility === "link"}
-                  onClick={() => setVisibility("link")}
-                >
+              <ToggleGroup
+                type="single"
+                value={visibility}
+                onValueChange={(next) => {
+                  if (next === "link" || next === "public") setVisibility(next);
+                }}
+                aria-label={text(locale, "Sharing method", "分享方式")}
+                disabled={attempted}
+                className="w-full"
+              >
+                <ToggleGroupItem value="link">
                   <Iconify iconify="lucide:link2" size={14} />
                   {text(locale, "Link", "分享链接")}
-                </Button>
-                <Button
-                  variant="outline"
-                  disabled={attempted}
-                  aria-pressed={visibility === "public"}
-                  onClick={() => setVisibility("public")}
-                >
+                </ToggleGroupItem>
+                <ToggleGroupItem value="public">
                   <Iconify iconify="lucide:share2" size={14} />
                   {text(locale, "Link + code", "链接与分享码")}
-                </Button>
-              </div>
+                </ToggleGroupItem>
+              </ToggleGroup>
               {visibility === "public" ? (
                 <small>
                   {text(

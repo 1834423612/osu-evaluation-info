@@ -233,46 +233,34 @@ function SavedCoursesBody() {
         >
           {hasSaved ? (
             <TabsList
-              className="w-full max-w-full [scrollbar-width:none] justify-start gap-[7px] overflow-x-auto overflow-y-hidden rounded-[0] [-ms-overflow-style:none] [border-bottom:1px_solid_var(--line)] max-[540px]:gap-0 [&::-webkit-scrollbar]:hidden"
+              className="grid w-full grid-cols-2 sm:flex sm:w-fit"
               aria-label={text(locale, "Saved categories", "收藏分类")}
             >
-              <TabsTrigger
-                className="[flex:0_0_auto] gap-[7px] p-[0_13px] text-muted-foreground data-[state=active]:text-primary max-[540px]:p-[0_9px] max-[540px]:text-meta"
-                value="courses"
-              >
+              <TabsTrigger value="courses">
                 <Iconify iconify="lucide:book-open" size={14} />
                 {text(locale, "Courses", "课程")}
-                <span className="min-w-5 rounded-[10px] bg-secondary p-[1px_5px] text-meta text-secondary-foreground tabular-nums">
+                <span className="text-meta font-normal text-muted-foreground tabular-nums">
                   {saved.length}
                 </span>
               </TabsTrigger>
-              <TabsTrigger
-                className="[flex:0_0_auto] gap-[7px] p-[0_13px] text-muted-foreground data-[state=active]:text-primary max-[540px]:p-[0_9px] max-[540px]:text-meta"
-                value="sections"
-              >
+              <TabsTrigger value="sections">
                 <Iconify iconify="lucide:graduation-cap" size={14} />
                 {text(locale, "Sections", "班次")}
-                <span className="min-w-5 rounded-[10px] bg-secondary p-[1px_5px] text-meta text-secondary-foreground tabular-nums">
+                <span className="text-meta font-normal text-muted-foreground tabular-nums">
                   {savedSections.length}
                 </span>
               </TabsTrigger>
-              <TabsTrigger
-                className="[flex:0_0_auto] gap-[7px] p-[0_13px] text-muted-foreground data-[state=active]:text-primary max-[540px]:p-[0_9px] max-[540px]:text-meta"
-                value="instructors"
-              >
+              <TabsTrigger value="instructors">
                 <Iconify iconify="lucide:star" size={14} />
                 {text(locale, "Instructors", "教师")}
-                <span className="min-w-5 rounded-[10px] bg-secondary p-[1px_5px] text-meta text-secondary-foreground tabular-nums">
+                <span className="text-meta font-normal text-muted-foreground tabular-nums">
                   {savedInstructors.length}
                 </span>
               </TabsTrigger>
-              <TabsTrigger
-                className="[flex:0_0_auto] gap-[7px] p-[0_13px] text-muted-foreground data-[state=active]:text-primary max-[540px]:p-[0_9px] max-[540px]:text-meta"
-                value="syllabi"
-              >
+              <TabsTrigger value="syllabi">
                 <Iconify iconify="lucide:file-text" size={14} />
                 {text(locale, "Syllabi", "大纲")}
-                <span className="min-w-5 rounded-[10px] bg-secondary p-[1px_5px] text-meta text-secondary-foreground tabular-nums">
+                <span className="text-meta font-normal text-muted-foreground tabular-nums">
                   {visibleSyllabi.length}
                 </span>
                 {syllabusUpdates ? (

@@ -1,4 +1,5 @@
 "use client";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { FilterBar } from "@/components/ui/workspace-panel";
 import { PageHeader } from "@/components/ui/page-header";
 import { AppShell } from "@/components/layout/app-shell";
@@ -293,20 +294,29 @@ export function CatalogUpdates({ query }: { query: string }) {
             {text(locale, "Apply", "筛选")}
           </button>
         </FilterBar>
-        <div className="m-[20px_0] grid grid-cols-[repeat(4,_minmax(0,_1fr))] gap-3 max-[760px]:grid-cols-[repeat(2,_minmax(0,_1fr))] [&_button]:flex [&_button]:items-center [&_button]:justify-between [&_button]:gap-2 [&_button]:rounded-[9px] [&_button]:bg-card [&_button]:p-[13px] [&_button]:text-left [&_button]:text-meta [&_button]:text-muted-foreground [&_button]:[border:1px_solid_var(--line)] [&_button[aria-pressed='true']]:[border-color:#9ebdb0] [&_button[aria-pressed='true']]:[color:#295c4c] [&_button[aria-pressed='true']]:[background:#eff6f2] [&_strong]:text-section-title [&_strong]:leading-[1] [&_strong]:text-foreground [&_strong]:tabular-nums">
+        <ToggleGroup
+          type="single"
+          spacing={2}
+          variant="outline"
+          value={kind === "all" ? "" : kind}
+          onValueChange={(next) => change("kind", next || "all")}
+          aria-label={text(locale, "Change type", "变更类型")}
+          className="my-5 grid w-full grid-cols-2 min-[761px]:grid-cols-4"
+        >
           {CHANGE_KINDS.map((k) => (
-            <button
+            <ToggleGroupItem
               key={k}
-              type="button"
-              aria-pressed={kind === k}
+              value={k}
               data-kind={k}
-              onClick={() => change("kind", kind === k ? "all" : k)}
+              className="justify-between"
             >
               <span>{text(locale, labels[k][0], labels[k][1])}</span>
-              <strong>{data?.counts[k] ?? "—"}</strong>
-            </button>
+              <strong className="text-group-title tabular-nums">
+                {data?.counts[k] ?? "—"}
+              </strong>
+            </ToggleGroupItem>
           ))}
-        </div>
+        </ToggleGroup>
         <div className="filter-match-count flex flex-wrap items-center justify-between gap-4 text-meta text-muted-foreground max-[480px]:items-start [&_button]:flex [&_button]:min-h-7.5 [&_button]:items-center [&_button]:gap-[5px] [&_button]:text-meta [&_button]:[color:#386a5d]">
           <span>
             {text(
