@@ -98,6 +98,20 @@ function SectionSchedule({
   locale: Locale;
 }) {
   const groups = meetingGroups(section);
+  const renderInstructor = (
+    person: CatalogSection["instructors"][number],
+    index: number,
+  ) => (
+    <li
+      key={person.email ?? `${person.name}-${index}`}
+      className="inline-flex min-w-0 items-center gap-1.5 text-muted-foreground"
+    >
+      <span className="inline-flex shrink-0 whitespace-nowrap">
+        <InstructorAvatar name={person.name} email={person.email} size={24} />
+      </span>
+      <span>{person.name}</span>
+    </li>
+  );
   return (
     <li
       className="min-w-0 text-meta wrap-anywhere"
@@ -171,22 +185,22 @@ function SectionSchedule({
           aria-label={text(locale, "Section instructors", "班次教师")}
           className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1"
         >
-          {section.instructors.map((person, index) => (
-            <li
-              key={person.email ?? `${person.name}-${index}`}
-              className="inline-flex min-w-0 items-center gap-1.5 text-muted-foreground"
-            >
-              <span className="inline-flex shrink-0 whitespace-nowrap">
-                <InstructorAvatar
-                  name={person.name}
-                  email={person.email}
-                  size={24}
-                />
-              </span>
-              <span>{person.name}</span>
-            </li>
-          ))}
+          {section.instructors.slice(0, 2).map(renderInstructor)}
         </ul>
+      )}
+      {section.instructors.length > 2 && (
+        <details>
+          <summary className="w-fit cursor-pointer py-1 text-meta text-primary">
+            {text(
+              locale,
+              `+${section.instructors.length - 2} more ${section.instructors.length === 3 ? "instructor" : "instructors"}`,
+              `另有 ${section.instructors.length - 2} 位教师`,
+            )}
+          </summary>
+          <ul className="grid gap-1">
+            {section.instructors.slice(2).map(renderInstructor)}
+          </ul>
+        </details>
       )}
     </li>
   );
@@ -199,13 +213,19 @@ export function MeetingPreview({
   course: CatalogCourse;
   locale: Locale;
 }) {
+  const hasPostedTime = (section: CatalogSection) =>
+    section.meetings.some(
+      (meeting) =>
+        meeting.days.length > 0 && meeting.startTime && meeting.endTime,
+    );
   const sections = [...course.sections].sort(
     (a, b) =>
+      Number(hasPostedTime(b)) - Number(hasPostedTime(a)) ||
       a.section.localeCompare(b.section, "en", { numeric: true }) ||
       a.classNumber.localeCompare(b.classNumber, "en", { numeric: true }) ||
       a.id.localeCompare(b.id, "en"),
   );
-  const count = Math.min(sections.length, 2);
+  const count = 1;
   const render = (section: CatalogSection) => (
     <SectionSchedule key={section.id} section={section} locale={locale} />
   );
