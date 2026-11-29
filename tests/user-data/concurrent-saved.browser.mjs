@@ -30,8 +30,7 @@ const courses = [
 try {
   await context.addInitScript((courses) => {
     const nativeSet = Storage.prototype.setItem,
-      nativeGet = Storage.prototype.getItem,
-      nativeRemove = Storage.prototype.removeItem;
+      nativeGet = Storage.prototype.getItem;
     if (!nativeGet.call(localStorage, "qa:seeded")) {
       nativeSet.call(localStorage, "course-atlas:locale:v1", "en");
       nativeSet.call(
@@ -41,8 +40,8 @@ try {
       );
       nativeSet.call(localStorage, "qa:seeded", "1");
     }
-    const tab = crypto.randomUUID(),
-      seen = new WeakSet();
+    const seen = new WeakSet();
+    window.__qaSavedTransactions = [];
     let active = false;
     window.__qaSavedViolations = [];
     window.__qaSavedWrites = 0;
@@ -63,24 +62,16 @@ try {
           set: (fn) => {
             handler = fn;
             eventSetter.call(req, function (event) {
-              const owner = nativeGet.call(
-                localStorage,
-                "qa:active-saved-writer",
-              );
-              if (owner && owner !== tab)
-                window.__qaSavedViolations.push(
-                  "overlapping saved transactions",
-                );
-              nativeSet.call(localStorage, "qa:active-saved-writer", tab);
+              const start = performance.timeOrigin + performance.now();
               active = true;
               try {
                 return fn.call(this, event);
               } finally {
                 active = false;
-                if (
-                  nativeGet.call(localStorage, "qa:active-saved-writer") === tab
-                )
-                  nativeRemove.call(localStorage, "qa:active-saved-writer");
+                window.__qaSavedTransactions.push({
+                  start,
+                  end: performance.timeOrigin + performance.now(),
+                });
               }
             });
           },
@@ -135,9 +126,26 @@ try {
     });
   for (let round = 0; round < 8; round++) {
     await Promise.all([
-      a.getByRole("button", { name: "Unsave MATH 1151", exact: true }).click(),
-      b.getByRole("button", { name: "Unsave MATH 1152", exact: true }).click(),
+      a
+        .getByRole("button", {
+          name: "Edit saved folders · MATH 1151",
+          exact: true,
+        })
+        .click(),
+      b
+        .getByRole("button", {
+          name: "Edit saved folders · MATH 1152",
+          exact: true,
+        })
+        .click(),
     ]);
+    await Promise.all(
+      [a, b].map((p) =>
+        p
+          .getByRole("button", { name: "Remove from favorites", exact: true })
+          .click(),
+      ),
+    );
     await Promise.all([
       a.getByRole("button", { name: "Undo", exact: true }).waitFor(),
       b.getByRole("button", { name: "Undo", exact: true }).waitFor(),
@@ -149,14 +157,33 @@ try {
     ]);
     await Promise.all([
       a
-        .getByRole("button", { name: "Unsave MATH 1151", exact: true })
+        .getByRole("button", {
+          name: "Edit saved folders · MATH 1151",
+          exact: true,
+        })
         .waitFor(),
       b
-        .getByRole("button", { name: "Unsave MATH 1152", exact: true })
+        .getByRole("button", {
+          name: "Edit saved folders · MATH 1152",
+          exact: true,
+        })
         .waitFor(),
     ]);
     assert.deepEqual(await ids(), courses.map((c) => c.id).sort());
   }
+  // A localStorage ownership marker can be stale in the other renderer. Compare
+  // actual callback intervals on the browser's shared monotonic timeline.
+  const [left, right] = await Promise.all(
+    [a, b].map((p) => p.evaluate(() => window.__qaSavedTransactions)),
+  );
+  assert.ok(left.length >= 16 && right.length >= 16);
+  for (const first of left)
+    for (const second of right)
+      assert.ok(
+        first.end <= second.start || second.end <= first.start,
+        "saved mutation callbacks must not overlap across tabs: " +
+          JSON.stringify({ first, second }),
+      );
   for (const p of [a, b]) {
     assert.deepEqual(await p.evaluate(() => window.__qaSavedViolations), []);
     assert.ok(await p.evaluate(() => window.__qaSavedWrites >= 16));

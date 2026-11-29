@@ -8,7 +8,12 @@ import { useDraftGuard } from "@/components/forms/draft-guard";
 import { browserUuid } from "@/lib/uuid";
 import { savedScope } from "@/lib/saved/scope";
 import { readCollections, editCollections } from "@/lib/saved/collections";
-import { readLocalItems, removeLocalItems } from "@/lib/saved/local";
+import { notifySaveFailure } from "@/lib/saved/capacity";
+import {
+  readLocalItems,
+  removeLocalItems,
+  restoreLocalRemoval,
+} from "@/lib/saved/local";
 import { itemKey } from "@/lib/saved/exchange";
 import { withSavedMutation } from "@/lib/saved/mutations";
 import type { SavedCollection } from "@/lib/saved/collection-schema";
@@ -288,8 +293,22 @@ export function SaveCollectionPicker() {
                   if (item.scope !== savedScope()) throw Error();
                   return removeLocalItems(new Set([item.key]));
                 });
-                if (!result) throw Error();
+                if (!result.keys.length || item.scope !== savedScope()) return;
                 if (session === generation.current) setItem(null);
+                window.dispatchEvent(
+                  new CustomEvent("course-atlas:toast", {
+                    detail: {
+                      added: false,
+                      label: item.title,
+                      undo: () =>
+                        withSavedMutation(() => {
+                          if (item.scope !== savedScope())
+                            throw Error("account_changed");
+                          restoreLocalRemoval(result);
+                        }).catch(notifySaveFailure),
+                    },
+                  }),
+                );
               } catch {
                 if (session === generation.current)
                   setNotice(

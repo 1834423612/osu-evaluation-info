@@ -1,4 +1,5 @@
 "use client";
+import { SavedCapacityError } from "./capacity.ts";
 import { browserStorage } from "../preferences/browser-storage.ts";
 import { PREFERENCES_EVENT } from "../preferences/locale.ts";
 import { backupSchema, type LocalBackup } from "./backup-schema.ts";
@@ -73,9 +74,7 @@ function commit(
       prior = before.filter((x) => x.kind === kind),
       incoming = next.filter((x) => x.kind === kind);
     if (incoming.length > limits[i] && incoming.length > prior.length)
-      throw new Error(
-        "Saved-item limit reached. Select fewer items or export a backup.",
-      );
+      throw new SavedCapacityError(limits[i]);
     const oldIds = new Set(prior.map(itemKey));
     const merged = mergeSavedDelta(
       JSON.stringify(prior.map((x) => x.payload)),

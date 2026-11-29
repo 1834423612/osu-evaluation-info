@@ -42,8 +42,14 @@ try {
   const p = await c.newPage();
   await p.goto(new URL("/saved", base).href);
   await p
-    .getByRole("button", { name: "Unsave MATH 1151", exact: true })
+    .getByRole("button", {
+      name: "Edit saved folders · MATH 1151",
+      exact: true,
+    })
     .first()
+    .click();
+  await p
+    .getByRole("button", { name: "Remove from favorites", exact: true })
     .click();
   await p.getByRole("button", { name: "Undo", exact: true }).waitFor();
   await p.evaluate((course) => {
@@ -90,6 +96,9 @@ try {
     window.dispatchEvent(new Event("course-atlas:preferences"));
   });
   await p.getByRole("button", { name: "Export", exact: true }).click();
+  await p
+    .getByRole("button", { name: "Download collection", exact: true })
+    .click();
   await p.getByText("No items to export.", { exact: true }).waitFor();
   assert.equal(downloads, 0);
   console.log(
