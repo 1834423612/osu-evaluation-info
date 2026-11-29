@@ -49,6 +49,43 @@ export function parseCourseQuery(input: string): CourseQuery {
     throw new CourseQueryError("Too many search filters (maximum 12).");
   return { text, filters };
 }
+/** The visual builder emits the same bounded syntax accepted by every entry point. */
+export function formatCourseQuery(query: CourseQuery): string {
+  const result = [
+    query.text.trim(),
+    ...query.filters.map(({ field, value }) => {
+      if (/["\r\n]/.test(value))
+        throw new CourseQueryError(
+          "Filter values cannot contain quotes or line breaks.",
+        );
+      const cleaned = value.trim();
+      return `${field}:${/\s/.test(cleaned) ? `"${cleaned}"` : cleaned}`;
+    }),
+  ]
+    .filter(Boolean)
+    .join(" ");
+  parseCourseQuery(result);
+  return result;
+}
+export function setCourseQueryFilter(
+  input: string,
+  field: CourseQueryField,
+  value: string,
+): string {
+  const query = parseCourseQuery(input),
+    index = query.filters.findIndex((filter) => filter.field === field),
+    replacement = value.trim() ? [{ field, value: value.trim() }] : [];
+  if (index < 0) query.filters.push(...replacement);
+  else query.filters.splice(index, 1, ...replacement);
+  return formatCourseQuery(query);
+}
+export function removeCourseQueryFilter(input: string, index: number): string {
+  const query = parseCourseQuery(input);
+  if (!Number.isInteger(index) || index < 0 || index >= query.filters.length)
+    throw new CourseQueryError("Unknown search filter.");
+  query.filters.splice(index, 1);
+  return formatCourseQuery(query);
+}
 const normalize = (value: string) =>
   plainText(value)
     .normalize("NFKC")

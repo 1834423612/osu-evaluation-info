@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { publicUrl } from "./curriculum.ts";
+import { createLocalTextIndex } from "../search/local-text.ts";
 const code = z
   .object({
     subject: z.string().regex(/^[A-Z][A-Z&]{1,11}$/),
@@ -80,6 +81,35 @@ export type DocumentSummary = Omit<PublicDocument, "courseReferences"> & {
   courseCount: number;
 };
 export type DirectoryResponse = ReturnType<typeof queryDirectory>;
+type DirectoryIndex = {
+  search: ReturnType<typeof createLocalTextIndex<PublicDocument>>;
+  programs: Map<string, CurriculumDirectory["programs"][number]>;
+};
+const directoryIndexes = new WeakMap<CurriculumDirectory, DirectoryIndex>();
+function directoryIndex(directory: CurriculumDirectory) {
+  let index = directoryIndexes.get(directory);
+  if (index) return index;
+  const programs = new Map(
+    directory.programs.map((program) => [program.id, program]),
+  );
+  index = {
+    programs,
+    search: createLocalTextIndex(directory.documents, (document) => [
+      document.title,
+      document.url,
+      ...document.effectiveTerms,
+      ...document.appliedVersions,
+      ...document.programIds.flatMap((id) => {
+        const program = programs.get(id);
+        return program
+          ? [program.name, program.college, program.category ?? ""]
+          : [];
+      }),
+    ]),
+  };
+  directoryIndexes.set(directory, index);
+  return index;
+}
 export function queryDirectory(
   directory: CurriculumDirectory,
   input: URLSearchParams,
@@ -105,24 +135,17 @@ export function queryDirectory(
     (kind && !["sample-plan", "requirements", "source"].includes(kind))
   )
     throw Error("Invalid filters");
-  const docs = directory.documents.filter(
+  const index = directoryIndex(directory),
+    matches = index.search.search(q),
+    relevance = new Map(
+      matches.map((document, position) => [document.id, position]),
+    );
+  const docs = matches.filter(
     (d) =>
-      (!q ||
-        (
-          d.title +
-          " " +
-          d.url +
-          " " +
-          d.effectiveTerms.join(" ") +
-          " " +
-          d.appliedVersions.join(" ")
-        )
-          .toLowerCase()
-          .includes(q)) &&
       (!program || d.programIds.includes(program)) &&
       (!college ||
-        d.programIds.some((id) =>
-          directory.programs.some((p) => p.id === id && p.college === college),
+        d.programIds.some(
+          (id) => index.programs.get(id)?.college === college,
         )) &&
       (!year || d.academicYears.includes(year)) &&
       (!version ||
@@ -134,6 +157,7 @@ export function queryDirectory(
   const priority = { "sample-plan": 0, requirements: 1, source: 2 };
   docs.sort(
     (a, b) =>
+      (q ? relevance.get(a.id)! - relevance.get(b.id)! : 0) ||
       priority[a.documentKind] - priority[b.documentKind] ||
       Number(!a.courseReferences.length) - Number(!b.courseReferences.length) ||
       a.title.localeCompare(b.title),

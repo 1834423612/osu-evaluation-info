@@ -104,4 +104,24 @@ test("library course search retains profile-only mappings and applies campus-sco
     ["1"],
     "review-only exact fallback remains searchable",
   );
+  await db.exec(`INSERT INTO osu_rmp.professor(legacy_id,first_name,last_name,department,num_ratings) VALUES
+    (2,'Sam','Fieldwork','Mathematics',500),(3,'Other','Teacher','Sam Field',1000);
+    INSERT INTO osu_rmp.professor_school VALUES(2,1),(3,1);`);
+  const ranked = await db.query(rmpServingSQL(LIBRARY_SEARCH_SQL), [
+    "COL",
+    "all",
+    ["sam", "field"],
+    24,
+    0,
+  ]);
+  assert.equal(
+    ranked.rows[0].id,
+    "1",
+    "an exact person name outranks popular substring or department matches",
+  );
+  assert.equal(
+    ranked.rows.length,
+    3,
+    "all matching source profiles remain reachable",
+  );
 });

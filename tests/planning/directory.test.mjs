@@ -78,3 +78,38 @@ test("college and requirement-term filters retain association boundaries", () =>
     );
   }
 });
+
+test("directory search indexes associated program and college names with independent words", () => {
+  const fixture = {
+    ...directory,
+    programs: [
+      {
+        id: "p",
+        name: "Mechanical Engineering",
+        college: "College of Engineering",
+      },
+    ],
+    documents: [
+      {
+        ...directory.documents[0],
+        id: "d",
+        title: "Sample Plan",
+        url: "https://example.test/plan",
+        programIds: ["p"],
+      },
+      {
+        ...directory.documents[0],
+        id: "other",
+        title: "Engineering notes",
+        url: "https://example.test/other",
+        programIds: [],
+      },
+    ],
+  };
+  const result = queryDirectory(
+    fixture,
+    new URLSearchParams({ q: "engineering mechanical" }),
+  );
+  assert.equal(result.total, 1);
+  assert.equal(result.documents[0].id, "d");
+});

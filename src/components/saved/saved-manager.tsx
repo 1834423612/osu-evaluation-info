@@ -7,14 +7,20 @@ import { SelectionCheckbox } from "./selection-checkbox";
 import { TransferSender } from "@/components/transfer/transfer-sender";
 import { SharedManagement } from "@/components/sharing/shared-management";
 import { ShareCollection } from "@/components/sharing/share-collection";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  useMemo,
+} from "react";
+import { createSavedSearchIndex } from "@/lib/saved/search";
 import { CollectionOrganizer } from "./collection-organizer";
 import {
   readCollections,
   assignCollection,
   editCollections,
 } from "@/lib/saved/collections";
-
 import {
   Select,
   SelectTrigger,
@@ -22,16 +28,8 @@ import {
   SelectContent,
   SelectItem,
 } from "@/components/ui/select";
-import layout from "./collections.module.css";
 import { savedScope } from "@/lib/saved/scope";
-import {
-  Download,
-  Upload,
-  SlidersHorizontal,
-  Trash2,
-  RotateCcw,
-  ExternalLink,
-} from "lucide-react";
+import { Iconify } from "@/components/ui/icons";
 import type { Route } from "next";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -57,7 +55,6 @@ import {
   type ExchangeItem,
   type SavedSnapshot,
 } from "@/lib/saved/exchange";
-import styles from "@/components/ui/workspace.module.css";
 import { parseLocalBackup, type LocalBackup } from "@/lib/saved/backup-schema";
 export function SavedManager({ locale }: { locale: Locale }) {
   const scope = useSyncExternalStore(
@@ -224,23 +221,22 @@ function SavedManagerBody({ locale }: { locale: Locale }) {
         ],
     ),
   ]);
+  const textIndex = useMemo(
+    () => createSavedSearchIndex(items, collections),
+    [items, collections],
+  );
+  const textMatches = useMemo(
+    () => new Set(textIndex.search(query)),
+    [textIndex, query],
+  );
   const filtered = items
     .filter((item) => {
-      const key = itemKey(item),
-        search = [
-          itemTitle(item),
-          itemContext(item),
-          ...collections
-            .filter((x) => x.members.includes(key))
-            .flatMap((x) => [x.name, ...x.tags]),
-        ]
-          .join(" ")
-          .toLocaleLowerCase();
+      const key = itemKey(item);
       return (
         (!scopeKeys || scopeKeys.has(key)) &&
         ((open ? managementKind : kind) === "all" ||
           (open ? managementKind : kind) === item.kind) &&
-        search.includes(query.toLocaleLowerCase().trim())
+        textMatches.has(item)
       );
     })
     .sort((a, b) =>
@@ -344,11 +340,14 @@ function SavedManagerBody({ locale }: { locale: Locale }) {
     : filtered;
   const actionKeys = new Set(displayItems.map(itemKey));
   const filterControls = (
-    <div className={layout.filters} data-draft-ignore>
+    <div
+      className="m-[14px_0] grid grid-cols-[minmax(0,_1fr)_150px_180px] gap-2.5 [&_button]:w-full [&_label]:grid [&_label]:min-w-0 [&_label]:gap-1.5 [&_label]:text-meta [&_label]:text-muted-foreground [@media_(max-width:_600px)]:grid-cols-[1fr_1fr] [@media_(max-width:_600px)]:[&_>_label:first-child]:col-[1_/_-1]"
+      data-draft-ignore
+    >
       <label>
         {text(locale, "Find saved items or tags", "查找收藏或标签")}
         <SearchField
-          className={styles.input}
+          className="min-h-10.5 w-full rounded-[8px] bg-card p-[9px_12px] text-control text-foreground [border:1px_solid_var(--line)] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px]"
           type="search"
           value={query}
           onChange={(e) => {
@@ -409,7 +408,7 @@ function SavedManagerBody({ locale }: { locale: Locale }) {
   );
   const itemRows = (
     <>
-      <ul className={styles.list}>
+      <ul className="m-[14px_0] grid gap-2 p-0 [list-style:none]">
         {displayItems.slice(0, limit).map((item, index) => {
           const key = itemKey(item),
             href = itemHref(item);
@@ -428,11 +427,11 @@ function SavedManagerBody({ locale }: { locale: Locale }) {
             )
             .map(itemKey);
           return (
-            <li className={layout.manageItem} key={key}>
+            <li className="[list-style:none]" key={key}>
               {index === 0 ||
               displayItems[index - 1].kind !== item.kind ||
               itemSubject(displayItems[index - 1], locale) !== subject ? (
-                <div className={layout.subjectHeading}>
+                <div className="p-[14px_4px_9px] text-meta font-semibold text-muted-foreground">
                   <SelectionCheckbox
                     keys={subjectKeys}
                     selected={selected}
@@ -441,11 +440,11 @@ function SavedManagerBody({ locale }: { locale: Locale }) {
                   />
                 </div>
               ) : null}
-              <div className={styles.row}>
-                <label className={styles.pick}>
+              <div className="flex min-w-0 items-center gap-3 rounded-[9px] bg-card p-[12px_14px] [border:1px_solid_var(--line)] [&_a]:min-w-0 [&_a]:[flex:1] [&_a]:[color:inherit] [&_a]:no-underline [&_button]:shrink-0 [&_small]:mt-[5px] [&_small]:block [&_small]:text-meta [&_small]:text-muted-foreground [&_strong]:block [&_strong]:text-control [&_strong]:wrap-anywhere [@media_(max-width:_600px)]:gap-[9px] [@media_(max-width:_600px)]:p-3">
+                <label className="flex min-w-0 [flex:1] cursor-pointer items-center gap-3 [&_+_a]:inline-flex [&_+_a]:min-h-11 [&_+_a]:min-w-11 [&_+_a]:[flex:0_0_auto] [&_+_a]:items-center [&_+_a]:justify-center [&_+_a]:p-2.5">
                   <input
                     type="checkbox"
-                    className={styles.checkbox}
+                    className="h-4.5 w-4.5 shrink-0 [accent-color:var(--primary,_#ba0c2f)]"
                     checked={selected.has(key)}
                     onChange={() =>
                       setSelected((current) => {
@@ -461,7 +460,7 @@ function SavedManagerBody({ locale }: { locale: Locale }) {
                     <small>
                       {itemKindName(item.kind, locale)} · {itemContext(item)}
                     </small>
-                    <span className={layout.rowTags}>
+                    <span className="mt-1.5 flex flex-wrap gap-[5px] [&_span]:max-w-full [&_span]:min-w-0 [&_span]:overflow-hidden [&_span]:rounded-[5px] [&_span]:p-[2px_5px] [&_span]:text-meta [&_span]:text-ellipsis [&_span]:whitespace-nowrap [&_span]:text-muted-foreground [&_span]:[border:1px_solid_var(--line)]">
                       {collections
                         .filter((x) => x.members.includes(key))
                         .map((x) => (
@@ -477,7 +476,7 @@ function SavedManagerBody({ locale }: { locale: Locale }) {
                     href={href as Route}
                     aria-label={text(locale, "Open item", "打开项目")}
                   >
-                    <ExternalLink size={15} />
+                    <Iconify iconify="lucide:external-link" size={15} />
                   </Link>
                 ) : null}
               </div>
@@ -493,12 +492,8 @@ function SavedManagerBody({ locale }: { locale: Locale }) {
     </>
   );
   return (
-    <section
-      className={layout.manager}
-      data-telemetry-private
-      data-saved-manager
-    >
-      <div className={styles.tools}>
+    <section className="mb-5.5" data-telemetry-private data-saved-manager>
+      <div className="flex flex-wrap items-center gap-2">
         <ShareCollection
           locale={locale}
           selected={selected}
@@ -507,15 +502,15 @@ function SavedManagerBody({ locale }: { locale: Locale }) {
         />
         <SharedManagement locale={locale} />
         <Button variant="outline" aria-pressed={selecting} onClick={manage}>
-          <SlidersHorizontal size={14} />
+          <Iconify iconify="lucide:sliders-horizontal" size={14} />
           {text(locale, "Manage", "管理")}
         </Button>
         <Button variant="outline" onClick={() => setExchange("export")}>
-          <Download size={14} />
+          <Iconify iconify="lucide:download" size={14} />
           {text(locale, "Export", "导出")}
         </Button>
         <Button variant="outline" onClick={() => setExchange("import")}>
-          <Upload size={14} />
+          <Iconify iconify="lucide:upload" size={14} />
           {text(locale, "Import", "导入")}
         </Button>
         <input
@@ -551,8 +546,11 @@ function SavedManagerBody({ locale }: { locale: Locale }) {
         />
       </div>
       {notice ? (
-        <div className={styles.actions}>
-          <span className={styles.notice} role="status">
+        <div className="mt-3.5 flex flex-wrap items-center gap-2">
+          <span
+            className="rounded-[8px] p-[12px_14px] text-control wrap-anywhere [background:var(--subtle-surface)] [border:1px_solid_var(--line)]"
+            role="status"
+          >
             {notice}
           </span>
           {undo ? (
@@ -579,7 +577,7 @@ function SavedManagerBody({ locale }: { locale: Locale }) {
                 }
               }}
             >
-              <RotateCcw size={14} />
+              <Iconify iconify="lucide:rotate-ccw" size={14} />
               {text(locale, "Undo", "撤销")}
             </Button>
           ) : null}
@@ -594,7 +592,7 @@ function SavedManagerBody({ locale }: { locale: Locale }) {
         selected={selected}
       />
       {selecting ? (
-        <div className={layout.selectionBar}>
+        <div className="mt-3.5 flex flex-wrap items-center gap-2 rounded-[12px] bg-accent p-[10px_14px] text-meta [border:1px_solid_var(--accent-border)] [&_>_label]:[flex:0_0_auto] [&_>_label]:whitespace-nowrap [&_>_span]:mr-auto [&_>_span]:font-semibold [&_>_span]:text-primary">
           <span>
             {selected.size} {text(locale, "selected", "项已选")}
           </span>
@@ -666,13 +664,13 @@ function SavedManagerBody({ locale }: { locale: Locale }) {
         )}
         closeLabel={text(locale, "Close", "关闭")}
       >
-        <div className={layout.exchangeOptions}>
+        <div className="grid gap-4 [&_h3]:m-[0_0_8px] [&_h3]:text-card-title [&_p]:m-[0_0_6px] [&_p]:text-meta [&_p]:leading-[1.8] [&_p]:text-muted-foreground [&_section]:flex [&_section]:min-w-0 [&_section]:flex-col [&_section]:items-stretch [&_section]:gap-2.5 [&_section]:rounded-[14px] [&_section]:p-4.5 [&_section]:[background:var(--subtle-surface)] [&_section]:[border:1px_solid_var(--line)]">
           {exchange === "export" ? (
             <>
-              <label className={layout.titleField}>
+              <label className="course-credits preview-summary-label helper-text grid gap-2 text-meta text-muted-foreground">
                 {text(locale, "Collection title", "清单标题")}
                 <input
-                  className={styles.input}
+                  className="min-h-10.5 w-full rounded-[8px] bg-card p-[9px_12px] text-control text-foreground [border:1px_solid_var(--line)] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px]"
                   value={title}
                   maxLength={80}
                   onChange={(e) => setTitle(e.target.value)}
@@ -689,11 +687,11 @@ function SavedManagerBody({ locale }: { locale: Locale }) {
                   )}
                 </p>
                 <Button variant="outline" onClick={exportItems}>
-                  <Download size={14} />
+                  <Iconify iconify="lucide:download" size={14} />
                   {text(locale, "Download collection", "下载收藏清单")}
                 </Button>
                 <Button variant="outline" onClick={exportBackup}>
-                  <Download size={14} />
+                  <Iconify iconify="lucide:download" size={14} />
                   {text(locale, "Full private backup", "完整私人备份")}
                 </Button>
               </section>
@@ -732,7 +730,7 @@ function SavedManagerBody({ locale }: { locale: Locale }) {
                     setExchange(null);
                   }}
                 >
-                  <Upload size={14} />
+                  <Iconify iconify="lucide:upload" size={14} />
                   {text(locale, "Choose a file", "选择文件")}
                 </Button>
               </section>
@@ -761,7 +759,7 @@ function SavedManagerBody({ locale }: { locale: Locale }) {
         </div>
       </WorkspaceDialog>
       {selecting && compact ? (
-        <section className={layout.compactPanel}>
+        <section className="mt-4 rounded-[14px] bg-card p-4 [border:1px_solid_var(--line)]">
           {filterControls}
           {itemRows}
         </section>
@@ -797,7 +795,7 @@ function SavedManagerBody({ locale }: { locale: Locale }) {
             selected={actionKeys}
           />
           {filterControls}
-          <div className={layout.bulk}>
+          <div className="m-[12px_0] flex flex-wrap items-center gap-2 p-[10px_0] [border-block:1px_solid_var(--line)] [&_>_button[role='combobox']]:w-[min(100%,_240px)] [&_>_label]:[flex:1_0_165px] [&_>_label]:whitespace-nowrap [@media_(max-width:_600px)]:[&_>_button]:grow-[1]">
             <SelectionCheckbox
               keys={displayItems.map(itemKey)}
               selected={selected}
@@ -877,12 +875,15 @@ function SavedManagerBody({ locale }: { locale: Locale }) {
                 disabled={!actionKeys.size || mutating}
                 onClick={remove}
               >
-                <Trash2 size={14} />
+                <Iconify iconify="lucide:trash2" size={14} />
                 {text(locale, "Remove", "移除")} ({actionKeys.size})
               </Button>
             ) : null}
           </div>
-          <p className={layout.summary} role="status">
+          <p
+            className="course-credits preview-summary-label helper-text m-[12px_0_0] text-meta text-muted-foreground"
+            role="status"
+          >
             {text(locale, "Showing ", "显示 ") +
               displayItems.length +
               " / " +
@@ -890,7 +891,7 @@ function SavedManagerBody({ locale }: { locale: Locale }) {
               text(locale, " selected", " 项已选")}
           </p>
           {!displayItems.length ? (
-            <p className={styles.muted}>
+            <p className="text-control leading-[1.65] text-muted-foreground">
               {text(locale, "No saved items match.", "没有符合条件的收藏。")}
             </p>
           ) : null}
@@ -898,16 +899,16 @@ function SavedManagerBody({ locale }: { locale: Locale }) {
         </WorkspaceDialog>
       ) : null}
       {backup ? (
-        <section className={styles.panel}>
+        <section className="mb-4 w-full min-w-0 rounded-[18px] bg-card p-6 [border:1px_solid_var(--line)] [&_h2]:m-[0_0_12px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-section-title [&_h2]:font-semibold [@media_(max-width:_600px)]:p-3.5">
           <h2>{text(locale, "Restore private backup", "恢复私人备份")}</h2>
-          <p className={styles.muted}>
+          <p className="text-control leading-[1.65] text-muted-foreground">
             {text(
               locale,
               "Merge into this workspace. Existing items and collection names are kept; members and tags are combined.",
               "合并到当前收藏。保留已有项目和分组名称，合并成员与标签。",
             )}
           </p>
-          <div className={styles.tools}>
+          <div className="flex flex-wrap items-center gap-2">
             <Button
               disabled={mutating}
               onClick={async () => {
@@ -949,7 +950,7 @@ function SavedManagerBody({ locale }: { locale: Locale }) {
         </section>
       ) : null}
       {preview ? (
-        <div className={styles.actions}>
+        <div className="mt-3.5 flex flex-wrap items-center gap-2">
           <Button variant="ghost" onClick={() => setPreview(null)}>
             {text(locale, "Close import", "关闭导入")}
           </Button>

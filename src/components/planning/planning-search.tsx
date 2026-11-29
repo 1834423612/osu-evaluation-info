@@ -1,7 +1,7 @@
 "use client";
 import { SearchField } from "@/components/ui/search-field";
 import { useEffect, useRef, useState } from "react";
-import { Plus, Search, Info } from "lucide-react";
+import { Iconify } from "@/components/ui/icons";
 import { searchCatalogWithRelated } from "@/lib/catalog/search-client";
 import { CourseSearchHelp } from "@/components/catalog/course-search-help";
 import type { CatalogCourse } from "@/lib/catalog/types";
@@ -9,8 +9,6 @@ import { creditLabel } from "@/lib/planning/course-catalog";
 import { text, type Locale } from "@/lib/i18n";
 import { requirementSearch } from "@/lib/planning/requirement-search";
 import { usePlanningCatalog } from "./course-catalog";
-import styles from "./semester-board.module.css";
-
 type PlanningSearchProps = {
   locale: Locale;
   unavailable?: string[];
@@ -19,7 +17,6 @@ type PlanningSearchProps = {
   inspect: (code: { subject: string; number: string }) => void;
   add: (code: { subject: string; number: string }) => void;
 };
-
 export function PlanningSearch(props: PlanningSearchProps) {
   const context = usePlanningCatalog();
   const [query, setQuery] = useState(
@@ -36,7 +33,6 @@ export function PlanningSearch(props: PlanningSearchProps) {
     />
   );
 }
-
 function ScopedPlanningSearch({
   locale,
   inspect,
@@ -64,8 +60,8 @@ function ScopedPlanningSearch({
     // Each catalog scope remounts results and retries the preserved query.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  async function search() {
-    if (!query.trim() && !category) return;
+  async function search(value = query) {
+    if (!value.trim() && !category) return;
     request.current?.abort();
     const controller = new AbortController();
     request.current = controller;
@@ -76,7 +72,7 @@ function ScopedPlanningSearch({
       const data = await searchCatalogWithRelated(
         "/api/catalog?" +
           new URLSearchParams({
-            q: query.trim(),
+            q: value.trim(),
             term: context.term,
             campus: context.campus.toLowerCase(),
             limit: "12",
@@ -109,11 +105,14 @@ function ScopedPlanningSearch({
     }
   }
   return (
-    <div className={styles.searchPanel} data-analytics-area="planning_search">
+    <div
+      className="[&_>_p[role='status']]:text-meta [&_>_p[role='status']]:text-muted-foreground [&_>_p[role='status']:empty]:hidden [&_form]:mb-3.5 [&_form]:flex [&_form]:items-center [&_form]:gap-1 [&_form]:rounded-[0] [&_form]:bg-card [&_form]:p-[3px_4px_3px_12px] [&_form]:[border-bottom:1px_solid_var(--line)] [&_form]:[border:0] [&_form_button]:shrink-0 [&_form_button]:[background:var(--subtle-surface)] [&_form_input]:w-full [&_form_input]:min-w-0 [&_form_input]:bg-transparent [&_form_input]:p-[6px_0] [&_form_input]:text-control [&_form_input]:text-foreground [&_form_input]:[outline:0] [&_form_input]:[border:0] [&_form:focus-within]:border-primary [&_form:focus-within]:[box-shadow:0_1px_0_var(--primary)]"
+      data-analytics-area="planning_search"
+    >
       {scoped && (
         <nav
           aria-label={t("Search path", "搜索路径")}
-          className={styles.searchBreadcrumbs}
+          className="mb-2.5 flex min-w-0 items-baseline gap-2 text-meta [&_[aria-current]]:overflow-hidden [&_[aria-current]]:text-ellipsis [&_[aria-current]]:whitespace-nowrap [&_button]:cursor-pointer [&_button]:bg-transparent [&_button]:p-[4px_0] [&_button]:whitespace-nowrap [&_button]:text-primary [&_button]:[border:0]"
         >
           <button
             type="button"
@@ -135,18 +134,22 @@ function ScopedPlanningSearch({
         </nav>
       )}
       {requirementLabel && scoped && (
-        <p className={styles.requirementFilter}>
+        <p className="mb-3 rounded-[7px] p-2.5 text-meta [background:var(--subtle-surface)]">
           {t("Replacing requirement", "替换要求占位项")} · {requirementLabel}
         </p>
       )}
-      {category && <p className={styles.requirementFilter}>{category}</p>}
+      {category && (
+        <p className="mb-3 rounded-[7px] p-2.5 text-meta [background:var(--subtle-surface)]">
+          {category}
+        </p>
+      )}
       <form
         onSubmit={(e) => {
           e.preventDefault();
           void search();
         }}
       >
-        <Search size={16} aria-hidden="true" />
+        <Iconify iconify="lucide:search" size={16} aria-hidden="true" />
         <SearchField
           aria-label={t("Course code or keyword", "课号或关键词")}
           value={query}
@@ -158,21 +161,32 @@ function ScopedPlanningSearch({
           {t("Search", "搜索")}
         </button>
       </form>
-      <CourseSearchHelp locale={locale} />
+      <CourseSearchHelp
+        key={query}
+        locale={locale}
+        query={query}
+        onSearch={(next) => {
+          setQuery(next);
+          void search(next);
+        }}
+      />
       <p role="status">
         {searching ? t("Searching catalog…", "正在查询目录…") : message}
       </p>
       {results.map((c) => (
-        <article key={c.id} className={styles.searchResult}>
+        <article
+          key={c.id}
+          className="flex items-center justify-between gap-2 p-[10px_0] [border-bottom:1px_solid_var(--line)] [&_.ui-components-planning-semester-board-resultTitle]:grid [&_.ui-components-planning-semester-board-resultTitle]:min-w-0 [&_.ui-components-planning-semester-board-resultTitle]:justify-start [&_.ui-components-planning-semester-board-resultTitle]:gap-1 [&_.ui-components-planning-semester-board-resultTitle]:bg-transparent [&_.ui-components-planning-semester-board-resultTitle]:p-0 [&_.ui-components-planning-semester-board-resultTitle]:text-left [&_.ui-components-planning-semester-board-resultTitle]:[border:0] [&_>_div]:flex [&_>_div]:shrink-0 [&_>_div]:items-center [&_>_div]:gap-1.5 [&_>_div]:text-meta [&_>_div]:text-muted-foreground"
+        >
           <button
-            className={styles.resultTitle}
+            className="ui-components-planning-semester-board-resultTitle [&_span]:text-meta [&_span]:leading-[1.45] [&_span]:text-muted-foreground [&_strong]:inline-flex [&_strong]:items-center [&_strong]:gap-[5px] [&_strong]:text-meta"
             onClick={() =>
               inspect({ subject: c.subject, number: c.catalogNumber })
             }
           >
             <strong>
               {c.subject} {c.catalogNumber}{" "}
-              <Info size={12} aria-hidden="true" />
+              <Iconify iconify="lucide:info" size={12} aria-hidden="true" />
             </strong>
             <span>{c.title}</span>
           </button>
@@ -189,7 +203,7 @@ function ScopedPlanningSearch({
                 add({ subject: c.subject, number: c.catalogNumber })
               }
             >
-              <Plus size={16} />
+              <Iconify iconify="lucide:plus" size={16} />
               {unavailable.includes(`${c.subject} ${c.catalogNumber}`)
                 ? t("On record", "已有修读记录")
                 : t("Add", "添加")}
@@ -198,7 +212,7 @@ function ScopedPlanningSearch({
         </article>
       ))}
       {!results.length && !searching && (
-        <p className={styles.helper}>
+        <p className="course-credits preview-summary-label helper-text text-meta leading-[1.6] text-muted-foreground">
           {t(
             "Search by prefix, course number or title. Select a result for prerequisites and course details.",
             "可搜索课程前缀、课号或名称。选择结果可查看先修与课程详情。",

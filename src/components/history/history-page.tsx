@@ -1,10 +1,11 @@
 "use client";
 import { SearchField } from "@/components/ui/search-field";
 import { useActionNotice } from "@/hooks/use-action-notice";
-import { useState, useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore, useMemo } from "react";
+import { createLocalTextIndex } from "@/lib/search/local-text";
 import Link from "next/link";
 import type { Route } from "next";
-import { Clock3, Search, BookOpen, Trash2, Download } from "lucide-react";
+import { Iconify } from "@/components/ui/icons";
 import { AppHeader } from "@/components/layout/app-header";
 import { AppFooter } from "@/components/layout/app-footer";
 import { EmptyResult } from "@/components/brand/empty-result";
@@ -20,8 +21,6 @@ import {
   editHistory,
 } from "@/lib/history/store";
 import type { HistoryEntry } from "@/lib/history/model";
-import styles from "@/components/ui/workspace.module.css";
-import layout from "./history.module.css";
 import { SelectionCheckbox } from "@/components/saved/selection-checkbox";
 const empty: HistoryEntry[] = [];
 export function HistoryPage() {
@@ -37,10 +36,17 @@ export function HistoryPage() {
     [query, setQuery] = useState(""),
     [clearOpen, setClearOpen] = useState(false),
     [notice, setNotice] = useActionNotice();
+  const textIndex = useMemo(
+    () =>
+      createLocalTextIndex(entries, (entry) => [entry.title, entry.context]),
+    [entries],
+  );
+  const textMatches = useMemo(
+    () => new Set(textIndex.search(query)),
+    [textIndex, query],
+  );
   const visible = entries.filter(
-    (x) =>
-      (kind === "all" || x.kind === kind) &&
-      (x.title + x.context).toLowerCase().includes(query.toLowerCase()),
+    (x) => (kind === "all" || x.kind === kind) && textMatches.has(x),
   );
   const groups = new Map<string, HistoryEntry[]>();
   for (const item of visible) {
@@ -86,21 +92,26 @@ export function HistoryPage() {
   return (
     <>
       <AppHeader />
-      <main className={styles.shell} data-telemetry-private>
-        <div className={styles.heading}>
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="saved-shell explorer-shell page-shell mx-auto w-full max-w-[1480px] flex-1 px-8 pt-9 pb-16 max-sm:px-4 max-sm:pt-6"
+        data-telemetry-private
+      >
+        <div className="page-header mb-7 flex flex-wrap items-start justify-between gap-5">
           <div>
             <h1>{text(locale, "Recent activity", "最近记录")}</h1>
             <p>
               {text(locale, "On this device · 90 days", "保存在此设备 · 90 天")}
             </p>
           </div>
-          <div className={styles.tools}>
+          <div className="flex flex-wrap items-center gap-2">
             <Button
               variant="outline"
               disabled={!entries.length}
               onClick={exportHistory}
             >
-              <Download size={14} />
+              <Iconify iconify="lucide:download" size={14} />
               {text(locale, "Export history", "导出记录")}
             </Button>
             <Button
@@ -122,19 +133,22 @@ export function HistoryPage() {
                 setClearOpen(true);
               }}
             >
-              <Trash2 size={14} />
+              <Iconify iconify="lucide:trash2" size={14} />
               {text(locale, "Clear", "清空")}
             </Button>
           </div>
         </div>
         {notice ? (
-          <p className={styles.notice} role="status">
+          <p
+            className="rounded-[8px] p-[12px_14px] text-control wrap-anywhere [background:var(--subtle-surface)] [border:1px_solid_var(--line)]"
+            role="status"
+          >
             {notice}
           </p>
         ) : null}
-        <div className={layout.historyLayout}>
-          <aside className={layout.sidebar}>
-            <span className={layout.sideLabel}>
+        <div className="mt-9 grid grid-cols-[210px_minmax(0,_1fr)] items-start gap-10.5 [@media_(max-width:_700px)]:mt-6 [@media_(max-width:_700px)]:block">
+          <aside className="sticky top-25 grid [scrollbar-width:none] gap-1.5 [&_button]:flex [&_button]:cursor-pointer [&_button]:items-center [&_button]:gap-2.5 [&_button]:rounded-[10px] [&_button]:bg-transparent [&_button]:p-[13px_14px] [&_button]:text-control [&_button]:text-muted-foreground [&_button]:[border:1px_solid_transparent] [&_button_small]:text-meta [&_button_small]:opacity-[0.7] [&_button_span]:[flex:1] [&_button_span]:text-left [&_button[aria-pressed='true']]:[border-color:var(--accent-border)] [&_button[aria-pressed='true']]:bg-accent [&_button[aria-pressed='true']]:text-accent-foreground [&_p]:p-[12px_14px] [&_p]:text-meta [&_p]:leading-[1.9] [&_p]:text-muted-foreground [&::-webkit-scrollbar]:hidden [@media_(max-width:_700px)]:static [@media_(max-width:_700px)]:mb-5 [@media_(max-width:_700px)]:flex [@media_(max-width:_700px)]:gap-[5px] [@media_(max-width:_700px)]:overflow-auto [@media_(max-width:_700px)]:[&_button]:gap-[7px] [@media_(max-width:_700px)]:[&_button]:p-2.5 [@media_(max-width:_700px)]:[&_button]:text-meta [@media_(max-width:_700px)]:[&_button]:whitespace-nowrap [@media_(max-width:_700px)]:[&_p]:hidden">
+            <span className="course-credits preview-summary-label helper-text m-[0_14px_12px] text-meta tracking-[0.1em] text-muted-foreground [@media_(max-width:_700px)]:hidden">
               {text(locale, "YOUR ACTIVITY", "我的记录")}
             </span>
             {(["all", "search", "course"] as const).map((value) => (
@@ -148,11 +162,11 @@ export function HistoryPage() {
                 }}
               >
                 {value === "search" ? (
-                  <Search size={16} />
+                  <Iconify iconify="lucide:search" size={16} />
                 ) : value === "course" ? (
-                  <BookOpen size={16} />
+                  <Iconify iconify="lucide:book-open" size={16} />
                 ) : (
-                  <Clock3 size={16} />
+                  <Iconify iconify="lucide:clock3" size={16} />
                 )}
                 <span>
                   {text(
@@ -185,9 +199,9 @@ export function HistoryPage() {
               )}
             </p>
           </aside>
-          <section className={layout.timeline}>
-            <label className={layout.search}>
-              <Search size={17} />
+          <section className="min-w-0">
+            <label className="flex items-center gap-3 rounded-[13px] bg-card p-[13px_16px] text-muted-foreground [border:1px_solid_var(--line)] [&_input]:w-full [&_input]:min-w-0 [&_input]:bg-transparent [&_input]:text-control [&_input]:text-foreground [&_input]:[outline:none] [&_input]:[border:0] [&:focus-within]:[outline:2px_solid_var(--ring)] [&:focus-within]:outline-offset-[3px]">
+              <Iconify iconify="lucide:search" size={17} />
               <SearchField
                 type="search"
                 value={query}
@@ -201,7 +215,7 @@ export function HistoryPage() {
               />
             </label>
             {visible.length ? (
-              <div className={layout.selection}>
+              <div className="filter-match-count flex min-h-13.5 items-center justify-between px-2 text-meta text-muted-foreground">
                 <SelectionCheckbox
                   keys={visible.map((x) => x.id)}
                   selected={selected}
@@ -222,14 +236,17 @@ export function HistoryPage() {
                     size="sm"
                     onClick={() => void removeSelected()}
                   >
-                    <Trash2 size={13} />
+                    <Iconify iconify="lucide:trash2" size={13} />
                     {text(locale, "Delete selected", "删除所选")}
                   </Button>
                 ) : null}
               </div>
             ) : null}
             {[...groups].map(([day, items]) => (
-              <section key={day} className={layout.day}>
+              <section
+                key={day}
+                className="m-[8px_0_30px] [&_a]:min-w-0 [&_a]:[flex:1] [&_h2]:m-0 [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2.5 [&_h2]:p-[13px_8px] [&_h2]:text-section-title [&_h2]:font-semibold [&_h2]:[border-bottom:1px_solid_var(--line)] [&_h2_span]:text-section-title [&_h2_span]:font-normal [&_h2_span]:text-muted-foreground [&_li]:flex [&_li]:items-center [&_li]:gap-3.5 [&_li]:rounded-[10px] [&_li]:p-[12px_8px] [&_li]:[transition:background_150ms] [&_li:hover]:[background:var(--subtle-surface)] [&_li[data-selected='true']]:bg-accent [&_small]:mt-[5px] [&_small]:block [&_small]:text-meta [&_small]:wrap-anywhere [&_small]:text-muted-foreground [&_strong]:text-control [&_strong]:font-medium [&_strong]:wrap-anywhere [&_time]:w-14.5 [&_time]:shrink-0 [&_time]:text-meta [&_time]:text-muted-foreground [&_time]:tabular-nums [&_ul]:m-[6px_0_0] [&_ul]:p-0 [&_ul]:[list-style:none] [@media_(max-width:_700px)]:[&_li]:gap-[9px] [@media_(max-width:_700px)]:[&_time]:w-[47px]"
+              >
                 <h2>
                   {day}
                   <span>{items.length}</span>
@@ -239,7 +256,7 @@ export function HistoryPage() {
                     <li key={item.id} data-selected={selected.has(item.id)}>
                       <input
                         type="checkbox"
-                        className={styles.checkbox}
+                        className="h-4.5 w-4.5 shrink-0 [accent-color:var(--primary,_#ba0c2f)]"
                         aria-label={
                           text(locale, "Select ", "选择 ") + item.title
                         }
@@ -259,11 +276,11 @@ export function HistoryPage() {
                           { hour: "2-digit", minute: "2-digit" },
                         )}
                       </time>
-                      <span className={layout.kindIcon}>
+                      <span className="grid h-8 w-8 shrink-0 [place-items:center] rounded-[10px] bg-card text-muted-foreground [border:1px_solid_var(--line)] [@media_(max-width:_700px)]:hidden">
                         {item.kind === "search" ? (
-                          <Search size={16} />
+                          <Iconify iconify="lucide:search" size={16} />
                         ) : (
-                          <BookOpen size={16} />
+                          <Iconify iconify="lucide:book-open" size={16} />
                         )}
                       </span>
                       <Link href={item.href as Route}>
@@ -293,7 +310,7 @@ export function HistoryPage() {
                             );
                         }}
                       >
-                        <Trash2 size={14} />
+                        <Iconify iconify="lucide:trash2" size={14} />
                       </Button>
                     </li>
                   ))}
@@ -302,7 +319,7 @@ export function HistoryPage() {
             ))}
             {!visible.length ? (
               <EmptyResult layout="stack">
-                <Clock3 size={20} />
+                <Iconify iconify="lucide:clock3" size={20} />
                 {text(
                   locale,
                   query
@@ -325,7 +342,7 @@ export function HistoryPage() {
           )}
           closeLabel={text(locale, "Close", "关闭")}
         >
-          <div className={styles.actions}>
+          <div className="mt-3.5 flex flex-wrap items-center gap-2">
             <Button
               onClick={async () => {
                 if (await editHistory(() => [])) setClearOpen(false);
