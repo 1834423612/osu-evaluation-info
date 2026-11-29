@@ -1,5 +1,4 @@
 "use client";
-import { cn } from "@/lib/utils";
 import { confirmDiscard } from "@/components/forms/draft-guard";
 import { recordCourseOpen } from "@/lib/telemetry/client";
 import { CourseSaveButton } from "@/components/saved/course-save-button";
@@ -390,11 +389,7 @@ export function CourseCard({
       id={detailId}
       ref={scrollPanelRef}
       data-scroll-panel
-      className={cn(
-        "course-details min-w-0 border-0 p-0",
-        isMobile &&
-          "min-h-0 flex-1 [touch-action:pan-y] overflow-y-auto [overscroll-behavior-y:contain] pb-[max(24px,_env(safe-area-inset-bottom))] [-webkit-overflow-scrolling:touch]",
-      )}
+      className="course-details min-h-0 min-w-0 flex-1 touch-pan-y overflow-y-auto pb-[max(16px,env(safe-area-inset-bottom))]"
     >
       <Tabs
         value={tab ?? "sections"}
@@ -837,7 +832,7 @@ export function CourseCard({
                 <DrawerTitle className="mt-[5px] text-section-title leading-[1.3] wrap-anywhere text-foreground max-[640px]:text-section-title">
                   {current.title || `${course.subject} ${course.catalogNumber}`}
                 </DrawerTitle>
-                <DrawerDescription className="mt-[7px] text-control leading-[1.5] text-muted-foreground max-[640px]:text-meta">
+                <DrawerDescription className="sr-only">
                   {text(
                     locale,
                     "Section times, instructors, enrollment, and historical evaluations.",
@@ -883,7 +878,7 @@ export function CourseCard({
         >
           <SheetContent
             side="right"
-            className={`course-detail-panel ${tab === "syllabus" ? "w-[min(1120px,_96vw)]" : "w-[min(760px,_91vw)]"} max-w-none gap-0 overflow-y-auto [border-left-color:var(--line)] bg-white p-[0_26px_28px]`}
+            className={`course-detail-panel ${tab === "syllabus" ? "w-[min(1120px,_96vw)]" : "w-[min(760px,_91vw)]"} max-w-none gap-0 overflow-hidden [border-left-color:var(--line)] bg-white p-[0_26px_28px]`}
             showCloseButton={false}
             aria-describedby={`${detailId}-description`}
             onCloseAutoFocus={(event) => {
@@ -913,7 +908,7 @@ export function CourseCard({
                 event.preventDefault();
             }}
           >
-            <SheetHeader className="course-detail-header relative m-[0_-26px_14px] flex flex-row items-start justify-between gap-4.5 bg-white p-[25px_26px_18px] text-left [border-bottom:1px_solid_var(--line)]">
+            <SheetHeader className="course-detail-header relative m-[0_-26px_4px] flex max-h-[36dvh] shrink-0 flex-row items-start justify-between gap-4.5 overflow-y-auto bg-white p-[14px_26px_10px] text-left [border-bottom:1px_solid_var(--line)]">
               <div className="min-w-0">
                 <span className="course-detail-eyeline block max-w-full text-meta leading-[1.5] font-bold wrap-anywhere text-primary">
                   {courseDetailEyeline(current, locale)}
@@ -922,7 +917,7 @@ export function CourseCard({
                   {current.title || `${course.subject} ${course.catalogNumber}`}
                 </SheetTitle>
                 <SheetDescription
-                  className="mt-[7px] text-control leading-[1.5] text-muted-foreground max-[640px]:text-meta"
+                  className="sr-only"
                   id={`${detailId}-description`}
                 >
                   {text(
