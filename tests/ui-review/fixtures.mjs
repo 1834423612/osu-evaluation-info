@@ -1,3 +1,4 @@
+import { aggregateRmpInsights } from "../../src/lib/rmp/insights.ts";
 import { instructorPhotoPlan } from "../../src/lib/people/photo.ts";
 import { snapshot } from "../user-data/fixtures.mjs";
 
@@ -162,7 +163,6 @@ const routes = {
   "/api/catalog": catalog,
   "/api/catalog/facets": { filters: facets },
   "/api/catalog/course": { course, sourceMode: "official", fetchedAt: date },
-  "/api/rmp/course": rmpSummary,
   "/api/catalog/sections": {
     course,
     sections: course.sections,
@@ -362,20 +362,86 @@ export function fixtureResponse(url, scenario, input) {
     };
   if (path === "/api/syllabus")
     body = syllabusResponse(url.searchParams.get("resource"));
-  if (path === "/api/evaluations")
+  const isFixtureCourse = (subject, catalog, campus) =>
+    subject === course.subject &&
+    catalog === course.catalogNumber &&
+    (!campus || campus === "COL");
+  const detailMatch = isFixtureCourse(
+    url.searchParams.get("subject"),
+    url.searchParams.get("catalog"),
+    url.searchParams.get("campus"),
+  );
+  const emptyOfficial = {
+    ...evaluation,
+    status: "no-data",
+    primary: null,
+    metrics: [],
+    instructors: [],
+  };
+  const emptyRmp = {
+    ...rmpSummary,
+    status: "no-data",
+    requestedInstructorCount: 0,
+    matchedInstructorCount: 0,
+    instructors: [],
+  };
+  const emptyInsight = aggregateRmpInsights(emptyRmp);
+  if (path === "/api/evaluations") {
+    const official = (matched) =>
+      scenario === "official-unavailable"
+        ? { ...emptyOfficial, status: "unavailable" }
+        : matched
+          ? evaluation
+          : emptyOfficial;
+    if (!input?.courses && scenario === "official-unavailable")
+      return { status: 503, json: official(detailMatch) };
     body = input?.courses
       ? {
           summaries: Object.fromEntries(
-            input.courses.map(({ id }) => [id, evaluation]),
+            input.courses.map((c) => [
+              c.id,
+              official(
+                isFixtureCourse(c.subject, c.catalogNumber, c.campusCode),
+              ),
+            ]),
           ),
         }
-      : evaluation;
+      : official(detailMatch);
+  }
   if (path === "/api/rmp/summaries")
     body = {
       summaries: Object.fromEntries(
-        (input?.courses ?? []).map(({ id }) => [id, insight]),
+        (input?.courses ?? []).map((c) => [
+          c.id,
+          scenario === "rmp-unavailable"
+            ? { ...emptyInsight, status: "unavailable" }
+            : isFixtureCourse(c.subject, c.catalogNumber, c.campus)
+              ? insight
+              : emptyInsight,
+        ]),
       ),
     };
+  if (path === "/api/rmp/course")
+    body =
+      scenario === "rmp-unavailable"
+        ? { ...emptyRmp, status: "unavailable" }
+        : detailMatch
+          ? rmpSummary
+          : emptyRmp;
+  if (path === "/api/rmp/course/leads")
+    body = { profiles: [], total: 0, nextOffset: null };
+  if (path === "/api/rmp/course/reviews") {
+    const offset = Number(url.searchParams.get("offset") ?? 0);
+    const items =
+      detailMatch && url.searchParams.get("professor") === profile.id
+        ? reviews
+        : [];
+    body = {
+      reviews: items.slice(offset, offset + 6),
+      total: items.length,
+      nextOffset: offset + 6 < items.length ? offset + 6 : null,
+    };
+  }
   if (scenario === "calendar-empty" && path === "/api/calendar/public")
     body = { calendars: [], author: { nickname: user.name } };
   if (path === "/api/auth/get-session")
