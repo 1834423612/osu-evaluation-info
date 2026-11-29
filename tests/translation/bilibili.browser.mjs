@@ -1,3 +1,4 @@
+import { mkdir } from "node:fs/promises";
 import assert from "node:assert/strict";
 import { DEFAULT_ACADEMIC_GLOSSARY } from "../../src/lib/translation/glossary.ts";
 const { chromium } = await import(
@@ -9,6 +10,8 @@ const browser = await chromium.launch({
   args: ["--no-sandbox"],
 });
 const base = process.env.GUIDE_TEST_BASE_URL ?? "http://localhost:3000";
+const output = process.env.TRANSLATION_TEST_OUTPUT ?? "/tmp";
+await mkdir(output, { recursive: true });
 const course = {
   id: "translation-fixture",
   courseId: "001234",
@@ -90,19 +93,24 @@ const catalog = {
   evaluationStatus: "unavailable",
 };
 try {
-  for (const width of [1440, 390]) {
+  for (const [width, language] of [
+    [1440, "zh"],
+    [390, "zh"],
+    [320, "en"],
+    [1440, "en"],
+  ]) {
     const context = await browser.newContext({
       viewport: { width, height: 1000 },
       locale: "zh-CN",
       hasTouch: width < 600,
       isMobile: width < 600,
     });
-    await context.addInitScript(() => {
-      localStorage.setItem("course-atlas:locale:v1", "zh");
+    await context.addInitScript((language) => {
+      localStorage.setItem("course-atlas:locale:v1", language);
       localStorage.setItem("course-atlas:translation-guide:v1", "done");
       localStorage.setItem("course-atlas:translation-model:v1", "auto");
       delete window.Translator;
-    });
+    }, language);
     const page = await context.newPage();
     page.setDefaultTimeout(12000);
     const errors = [],
@@ -223,7 +231,44 @@ try {
     await control.scrollIntoViewIfNeeded();
     if (width < 600) await control.tap();
     else await control.click();
-    const modelTrigger = page.getByRole("menuitem", { name: /^翻译模型/ });
+    const descriptions = await page
+      .locator("[data-translation-popover] [role=menuitemcheckbox]")
+      .evaluateAll((rows) =>
+        rows.map((row) => {
+          const hint = row.nextElementSibling;
+          const titleStyle = getComputedStyle(row);
+          const hintStyle = getComputedStyle(hint);
+          return {
+            text: hint.textContent,
+            titleSize: parseFloat(titleStyle.fontSize),
+            titleColor: titleStyle.color,
+            hintSize: parseFloat(hintStyle.fontSize),
+            hintColor: hintStyle.color,
+            leading: hintStyle.lineHeight,
+            fits: hint.scrollWidth <= hint.clientWidth + 1,
+          };
+        }),
+      );
+    assert.equal(descriptions.length, 2);
+    for (const hint of descriptions) {
+      assert(
+        hint.hintSize >= 12 &&
+          hint.hintSize <= 13 &&
+          hint.hintSize < hint.titleSize,
+      );
+      assert.equal(hint.leading, "18px");
+      assert.notEqual(hint.hintColor, hint.titleColor);
+      assert(hint.fits);
+    }
+    console.log(width, language, JSON.stringify(descriptions));
+    await page
+      .locator("[data-translation-popover]")
+      .screenshot({
+        path: `${output}/translation-options-${width}-${language}.png`,
+      });
+    const modelTrigger = page.getByRole("menuitem", {
+      name: /^(翻译模型|Translation model)/,
+    });
     if (width < 600) await modelTrigger.tap();
     else await modelTrigger.click();
     const nine = page.locator('[data-translation-model="bilibili-9b"]');
@@ -246,7 +291,31 @@ try {
           .map((animation) => animation.finished.catch(() => undefined)),
       );
     });
-    await page.screenshot({ path: `/tmp/bilibili-model-menu-${width}.png` });
+    for (const option of [
+      nine,
+      page.locator('[data-translation-model="bilibili-35b"]'),
+    ]) {
+      const svg = option.locator("svg").first();
+      assert.equal(
+        await svg.locator("path").getAttribute("fill"),
+        "currentColor",
+      );
+      assert.equal(
+        await svg.evaluate((el) => getComputedStyle(el).color),
+        "rgb(163, 47, 98)",
+      );
+      assert.equal(
+        await option
+          .locator("span")
+          .filter({ hasText: /^Index-Translate-[^·]+$/ })
+          .last()
+          .evaluate((el) => getComputedStyle(el).color),
+        "rgb(163, 47, 98)",
+      );
+    }
+    await page.screenshot({
+      path: `${output}/bilibili-model-menu-${width}-${language}.png`,
+    });
     if (width < 600) await nine.tap();
     else await nine.click();
     assert.equal(
@@ -255,6 +324,19 @@ try {
       ),
       "bilibili-9b",
     );
+    await control.click();
+    assert.equal(
+      await modelTrigger
+        .locator("svg")
+        .first()
+        .evaluate((el) => getComputedStyle(el).color),
+      "rgb(163, 47, 98)",
+    );
+    await page.keyboard.press("Escape");
+    if (language === "en") {
+      await context.close();
+      continue;
+    }
     await page.locator("[data-translation-action]").first().click();
     const provider = page
       .locator('[data-translation-provider="bilibili-35b"]')

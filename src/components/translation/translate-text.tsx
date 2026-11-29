@@ -16,6 +16,7 @@ import {
 import type { ElementType } from "react";
 import { DropdownMenu } from "radix-ui";
 import {
+  Bilibili,
   Check,
   ChevronRight,
   Languages,
@@ -567,7 +568,7 @@ export function TranslateText({
         locale === "zh"
           ? "Bilibili · 故障时自动切换"
           : "Bilibili · Automatic failover",
-      icon: Languages,
+      icon: Bilibili,
     },
     {
       value: "bilibili-9b",
@@ -576,7 +577,7 @@ export function TranslateText({
         locale === "zh"
           ? "Bilibili · 故障时自动切换"
           : "Bilibili · Automatic failover",
-      icon: Languages,
+      icon: Bilibili,
     },
     {
       value: "ollama",
@@ -591,6 +592,7 @@ export function TranslateText({
       icon: Languages,
     },
   ];
+  const selectedBilibili = model.startsWith("bilibili-");
   const selectedModelLabel = modelOptions.find(
     (option) => option.value === model,
   )!.label;
@@ -617,11 +619,13 @@ export function TranslateText({
             ? labels.localProvider
             : labels.googleProvider;
   const ProviderIcon =
-    provider === "ollama"
-      ? Sparkles
-      : provider === "chrome"
-        ? LaptopMinimal
-        : Languages;
+    providerKind === "bilibili"
+      ? Bilibili
+      : provider === "ollama"
+        ? Sparkles
+        : provider === "chrome"
+          ? LaptopMinimal
+          : Languages;
   const action = translationAction(
     mode,
     showingTranslation,
@@ -657,12 +661,14 @@ export function TranslateText({
         >
           <Icon
             size={15}
-            className={`shrink-0 ${value === "chrome" && localDisabled ? "text-muted-foreground" : value === "chrome" ? "text-[#6650a5]" : value === "google" ? "text-[#285ea8]" : value === "ollama" ? "text-[#166b50]" : "text-primary"}`}
+            className={`shrink-0 ${Icon === Bilibili ? "text-[#a32f62]" : value === "chrome" && localDisabled ? "text-muted-foreground" : value === "chrome" ? "text-[#6650a5]" : value === "google" ? "text-[#285ea8]" : value === "ollama" ? "text-[#166b50]" : "text-primary"}`}
             data-model={value}
             aria-hidden="true"
           />
           <span className="grid min-w-0 gap-[3px] leading-[1.35]">
-            <span>{label}</span>
+            <span className={Icon === Bilibili ? "text-[#a32f62]" : undefined}>
+              {label}
+            </span>
             <span className="filter-match-count text-meta text-muted-foreground">
               {hint}
             </span>
@@ -817,7 +823,7 @@ export function TranslateText({
             >
               <TranslationSettingsGuide contentId={contentId} />
               <DropdownMenu.CheckboxItem
-                className="flex min-h-[35px] cursor-pointer items-center justify-between gap-4 rounded-[4px] bg-transparent p-[6px_7px] text-meta text-secondary-foreground [border:0] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px] [&:hover]:bg-accent [&[data-highlighted]]:bg-accent [&[data-highlighted]]:text-accent-foreground [&[data-highlighted]]:[outline:none] [@media_(pointer:_coarse)]:min-h-10.5"
+                className="flex min-h-[35px] cursor-pointer items-center justify-between gap-4 rounded-[4px] bg-transparent p-[6px_7px] text-control font-medium text-secondary-foreground [border:0] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px] [&:hover]:bg-accent [&[data-highlighted]]:bg-accent [&[data-highlighted]]:text-accent-foreground [&[data-highlighted]]:[outline:none] [@media_(pointer:_coarse)]:min-h-10.5"
                 data-analytics-action="translation_auto_toggle"
                 aria-label={labels.auto}
                 checked={automatic}
@@ -837,11 +843,11 @@ export function TranslateText({
                   />
                 </span>
               </DropdownMenu.CheckboxItem>
-              <span className="filter-match-count p-[0_7px_4px] text-meta text-muted-foreground">
+              <span className="px-[7px] pb-1 text-[12px] leading-[18px] text-muted-foreground">
                 {labels.autoHint}
               </span>
               <DropdownMenu.CheckboxItem
-                className="flex min-h-[35px] cursor-pointer items-center justify-between gap-4 rounded-[4px] bg-transparent p-[6px_7px] text-meta text-secondary-foreground [border:0] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px] [&:hover]:bg-accent [&[data-highlighted]]:bg-accent [&[data-highlighted]]:text-accent-foreground [&[data-highlighted]]:[outline:none] [@media_(pointer:_coarse)]:min-h-10.5"
+                className="flex min-h-[35px] cursor-pointer items-center justify-between gap-4 rounded-[4px] bg-transparent p-[6px_7px] text-control font-medium text-secondary-foreground [border:0] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px] [&:hover]:bg-accent [&[data-highlighted]]:bg-accent [&[data-highlighted]]:text-accent-foreground [&[data-highlighted]]:[outline:none] [@media_(pointer:_coarse)]:min-h-10.5"
                 data-translation-cloud-auto
                 aria-label={labels.autoCloud}
                 checked={automaticCloud}
@@ -861,7 +867,7 @@ export function TranslateText({
                   />
                 </span>
               </DropdownMenu.CheckboxItem>
-              <span className="filter-match-count p-[0_7px_4px] text-meta text-muted-foreground">
+              <span className="px-[7px] pb-1 text-[12px] leading-[18px] text-muted-foreground">
                 {labels.autoCloudHint}
               </span>
               <DropdownMenu.Separator className="m-[2px_3px] h-[1px] bg-border" />
@@ -886,13 +892,22 @@ export function TranslateText({
                     : {})}
                   className="flex min-h-[33px] cursor-pointer items-center gap-2 gap-[7px] rounded-[4px] bg-transparent p-[5px_7px] text-left text-meta whitespace-normal text-secondary-foreground [border:0] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px] [&:hover]:bg-accent [&:hover]:text-accent-foreground [&[data-highlighted]]:bg-accent [&[data-highlighted]]:text-accent-foreground [&[data-highlighted]]:[outline:none] [&[data-state='checked']]:bg-accent [&[data-state='checked']]:text-accent-foreground [&[data-state='checked']]:[outline:none] [&[data-state='open']]:bg-accent [&[data-state='open']]:text-accent-foreground [&[data-state='open']]:[outline:none] [@media_(pointer:_coarse)]:min-h-10.5"
                 >
-                  <WandSparkles
-                    className="shrink-0"
-                    size={13}
-                    aria-hidden="true"
-                  />
-                  <span>{labels.model}</span>
-                  <span className="filter-match-count ml-auto min-w-0 overflow-hidden text-meta text-ellipsis whitespace-nowrap text-muted-foreground">
+                  {selectedBilibili ? (
+                    <Bilibili size={15} className="shrink-0 text-[#a32f62]" />
+                  ) : (
+                    <WandSparkles
+                      className="shrink-0"
+                      size={13}
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span className="shrink-0">{labels.model}</span>
+                  <span
+                    className={cn(
+                      "ml-auto min-w-0 text-right text-meta wrap-anywhere text-muted-foreground",
+                      selectedBilibili && "text-[#a32f62]",
+                    )}
+                  >
                     {selectedModelLabel}
                   </span>
                   <ChevronRight
@@ -1001,7 +1016,7 @@ export function TranslateText({
         </DropdownMenu.Root>
         {provider ? (
           <span
-            className={`max-w-full min-w-0 flex-[0_1_auto] items-center gap-1 overflow-hidden rounded-full border border-[#d4e2f6] bg-[#eff5fc] px-1.5 py-0.5 text-meta leading-[1.4] font-medium whitespace-nowrap text-[#285ea8] data-[source=kjch]:border-[#d0e8dd] data-[source=kjch]:bg-[#eff8f4] data-[source=kjch]:text-[#166b50] data-[source=local]:border-[#e3daf3] data-[source=local]:bg-[#f5f2fb] data-[source=local]:text-[#6650a5] ${compact ? "hidden" : "inline-flex"}`}
+            className={`max-w-full min-w-0 flex-[0_1_auto] items-center gap-1 overflow-hidden rounded-full border border-[#d4e2f6] bg-[#eff5fc] px-1.5 py-0.5 text-meta leading-[1.4] font-medium whitespace-nowrap text-[#285ea8] data-[source=bilibili]:border-[#eacbd9] data-[source=bilibili]:bg-[#fff4f8] data-[source=bilibili]:text-[#a32f62] data-[source=kjch]:border-[#d0e8dd] data-[source=kjch]:bg-[#eff8f4] data-[source=kjch]:text-[#166b50] data-[source=local]:border-[#e3daf3] data-[source=local]:bg-[#f5f2fb] data-[source=local]:text-[#6650a5] ${compact ? "hidden" : "inline-flex"}`}
             data-translation-provider={provider}
             data-source={providerKind}
             title={`${labels.provider}: ${providerLabel}`}
