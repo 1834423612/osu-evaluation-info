@@ -45,16 +45,24 @@ try {
       .evaluateAll((nodes) =>
         nodes.map((n) => {
           const walker = document.createTreeWalker(n, NodeFilter.SHOW_TEXT);
-          const lines = new Set();
+          const fragments = [];
           while (walker.nextNode()) {
             if (!walker.currentNode.textContent.trim()) continue;
             const range = document.createRange();
             range.selectNodeContents(walker.currentNode);
             for (const box of range.getClientRects())
-              if (box.width > 0) lines.add(Math.round(box.top));
+              if (box.width > 0)
+                fragments.push({ top: box.top, bottom: box.bottom });
           }
           const b = n.getBoundingClientRect();
-          return { label: n.innerText, lines: lines.size, right: b.right };
+          // A smaller badge can sit on the same visual row with a different baseline.
+          const top = Math.max(...fragments.map((part) => part.top));
+          const bottom = Math.min(...fragments.map((part) => part.bottom));
+          return {
+            label: n.innerText,
+            oneRow: fragments.length > 0 && bottom > top,
+            right: b.right,
+          };
         }),
       );
     await page.screenshot({ path: join(dest, "nav-" + locale + "-1024.png") });
@@ -104,9 +112,7 @@ try {
     assert(r.close.width >= 44 && r.close.height >= 44);
     assert(r.returned);
     assert(r.nav.every((n) => n.right <= 1025));
-    // The saved count has a different typographic baseline. Measure the label's own lines.
-    for (const link of r.nav.filter((n) => !/[0-9]/.test(n.label)))
-      assert.equal(link.lines, 1, JSON.stringify(link));
+    for (const link of r.nav) assert(link.oneRow, JSON.stringify(link));
   }
 } finally {
   await browser.close();
