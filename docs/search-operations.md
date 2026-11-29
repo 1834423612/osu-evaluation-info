@@ -48,4 +48,18 @@ A local warm development comparison during November 28–29, 2026, using the sam
 | Name search | 1470 ms | 92 ms |
 | Course search | 11694 ms | 94 ms |
 
-Hit counts matched for these samples. These are dated local measurements, not production response-time guarantees. The pre-release production query still requires deployment; a local query improvement or partially installed indexes do not establish that the live site is fixed. Verify fresh plans and behavior after release.
+Hit counts matched for these samples. These are historical local measurements, not production response-time guarantees. The production verification below is a separate observation with its own deployment and index state.
+
+## Recorded production verification — November 29, 2026
+
+Production commit `34aac990a7222add8467bfaf8ef93335e9b5a242` reached READY, and the custom domain reported that same SHA before the guarded migration ran. The migration then retained four valid supporting indexes and created the two review GIN indexes; all six were valid afterward. The read-only audit passed.
+
+The audit recorded one SQL execution sample for each query. Subsequent HTTP searches all returned 200 with profile results and the same totals observed before migration:
+
+| Query | SQL execution sample | HTTP hit count at verification |
+| --- | ---: | ---: |
+| Empty library search | 120.568 ms | 9436 |
+| Name search | 99.256 ms | 57 |
+| Course search | 128.409 ms | 52 |
+
+These are dated single observations, not medians, HTTP response times or future latency guarantees. Data, caches, load and query plans can change. Other installations must follow the deployment-before-index order above. Rolling back to the earlier correlated query requires reviewing plans and the review GIN index state first because that combination can produce a much slower plan.

@@ -25,7 +25,7 @@ Documentation or Release-display-only edits can update the relevant text without
 
 The existing `v1.0.0` and `v1.1.5` tags and release records are retained. Missing labels `v1.1.0`–`v1.1.4` are not evidence of published releases. Subsequent milestones follow main-branch integration order, including merged feature branches. Historical commits retain their original package metadata.
 
-Eight subsequent Release records were reconstructed on November 26, 2026. Code dates below use `America/New_York`; GitHub publication timestamps record the actual time the records were created. These entries summarize source changes, without claiming that every historical checkout was retested or deployed on its code date. The next compatible feature release is being prepared as `1.9.0`; build SHA and build time remain the deployment identifiers.
+Eight subsequent Release records were reconstructed on November 26, 2026. Code dates below use `America/New_York`; GitHub publication timestamps record the actual time the records were created. These entries summarize source changes, without claiming that every historical checkout was retested or deployed on its code date. The current milestone is `1.9.0`; build SHA and build time remain the deployment identifiers.
 
 ## Timeline
 
@@ -42,13 +42,11 @@ Eight subsequent Release records were reconstructed on November 26, 2026. Code d
 | [v1.7.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.7.0) | 2026-11-23 | `31f380a`     | Independent plans and timetable controls            |
 | [v1.7.1](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.7.1) | 2026-11-26 | `v1.7.1`      | November 25 catalog fixes and release metadata      |
 | [v1.8.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.8.0) | 2026-11-26 | `v1.8.0` | Course workspace clarity and audited RMP administration |
-| `v1.9.0` (in preparation) | Pending | `v1.9.0` | Consistent interfaces, academic translation and search |
+| [v1.9.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.9.0) | 2026-11-29 | `v1.9.0` | Consistent interfaces, academic translation and search |
 
-The v1.9.0 row names the planned tag boundary; publication and deployment remain pending.
+## v1.9.0 — Consistent interfaces, translation and search
 
-## v1.9.0 — Consistent interfaces, translation and search (in preparation)
-
-This compatible feature release preserves existing saved-data/import-export formats and existing HTTP contracts. The release target is `1.9.0`; final checks, the published tag and exact-commit deployment must be verified before marking it released.
+This compatible feature milestone preserves existing saved-data/import-export formats and existing HTTP contracts. On November 29, 2026, the production deployment of commit `34aac990a7222add8467bfaf8ef93335e9b5a242` reached READY and the custom domain reported that same commit.
 
 - A shared visual system with system fonts, Scarlet accents, consistent heading/control sizes and responsive workspaces. Tailwind utilities live directly on elements; shared headers, buttons and Iconify keep common controls consistent.
 - Visual exact-field query editing and removable conditions, local saved-item search, and a set-based RMP faculty-library query with separately guarded index installation.
@@ -67,13 +65,13 @@ Deploy and verify the new set-based RMP query **before** running:
 node --env-file-if-exists=.env.local scripts/search/migrate.mjs --after-query-release
 ```
 
-The pre-release index rehearsal left four valid supporting indexes; the two review GIN indexes were deferred because they made the previous correlated query choose a bad plan. Rebuild them through the guarded migration only after the query deployment. See [search operations](search-operations.md) for concurrent-index effects, read-only diagnostics and dated local samples. These preparations do not establish that the live site already serves the faster query.
+For the November 29 rollout, the guarded migration ran only after the new query deployment was verified. The four supporting indexes and two newly created review GIN indexes were all valid, and the read-only audit passed. Empty/name/course HTTP searches were rechecked after migration: all returned 200, positive profile results and unchanged recorded totals of 9436/57/52. See [search operations](search-operations.md) for the dated SQL samples and migration effects. Before rolling back to the earlier correlated query, review plans and the review GIN index state: that query can choose a much slower plan with those indexes.
 
 See [translation operations](translation-operations.md), [administrator roles](admin-roles.md), [AI assistance](rmp/assistance.md) and [testing](testing.md) for setup and verification. Translation initialization for this rollout is complete following a full-schema backup and archive-decode verification. Other installations still require the documented migration.
 
-### Verification snapshot before publication
+### Verification
 
-These checks describe the release candidate. The published tag and deployed commit SHA will identify the released code; publication and production deployment remain pending.
+Local release checks and the November 29 production checks are recorded separately. The production facts below apply to the verified commit above.
 
 | Check | Recorded result |
 | --- | --- |
@@ -86,9 +84,12 @@ These checks describe the release candidate. The published tag and deployed comm
 | RMP administration | Latest administrator 8 plus access-gate checks, batch 10 and assistance 6 passed |
 | Other browser coverage | Onboarding 5, syllabus, planning/search and workspace checks passed |
 | Calendar and sharing | All nine viewports (1440/768/390/389/384/380/376/375/320 px), sharing and the saved preview at 320 px passed |
-| Remaining gates | Push, exact-commit deployment, the last two review GIN indexes and publication |
+| Production pages and search | Eight pages and the Tailwind bundle passed; empty/name/course RMP searches passed before and after migration; PSYCH 1100 returned one course for each of `mns` and `col` |
+| Production terminology and translation | Public glossary returned 27 terms with `no-store`; a real 9B synthetic request translated `extra credit` as `额外加分` |
+| Unauthenticated access | Devices/calendar/planning returned 401; RMP administration, administrator users and AI access returned 403 |
+| Production index audit | All six indexes valid; read-only audit passed. One SQL sample per query: empty 120.568 ms, name 99.256 ms, course 128.409 ms |
 
-Conditional skips remain unexecuted cases. The release stays **in preparation** until the remaining gates and post-deployment evidence are complete. Local measurements do not guarantee production latency.
+The default JavaScript/Python commands skipped 35 cases in total (33/2); those skips were unexecuted in those runs and are not passes. Separately executed database/live opt-ins are listed above. SQL timings are individual observed samples, not latency guarantees.
 
 ## v1.8.0 — Workspace clarity and RMP administration
 
