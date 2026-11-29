@@ -759,7 +759,10 @@ function SavedManagerBody({ locale }: { locale: Locale }) {
         </div>
       </WorkspaceDialog>
       {selecting && compact ? (
-        <section className="mt-4 rounded-[14px] bg-card p-4 [border:1px_solid_var(--line)]">
+        <section
+          aria-label={text(locale, "Compact favorites", "简略收藏列表")}
+          className="mt-4 rounded-[14px] bg-card p-4 [border:1px_solid_var(--line)]"
+        >
           {filterControls}
           {itemRows}
         </section>

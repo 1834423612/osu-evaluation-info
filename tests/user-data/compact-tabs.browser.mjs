@@ -73,7 +73,9 @@ try {
     await categories.waitFor();
     await button(t("Manage", "管理")).click();
     await button(t("Compact list", "简略列表")).click();
-    const compact = manager.locator('section[class*="compactPanel"]');
+    const compact = manager.getByRole("region", {
+      name: t("Compact favorites", "简略收藏列表"),
+    });
     await compact.waitFor();
     for (const name of [
       t("Courses", "课程"),
@@ -87,11 +89,8 @@ try {
       assert.ok(navigationBox && resultsBox);
       assert.ok(navigationBox.y + navigationBox.height <= resultsBox.y);
       assert.equal(
-        await p.evaluate(() => {
+        await compact.evaluate((results) => {
           const tabs = document.querySelector('[role="tablist"]');
-          const results = document.querySelector(
-            'section[class*="compactPanel"]',
-          );
           return !!(
             tabs.compareDocumentPosition(results) &
             Node.DOCUMENT_POSITION_FOLLOWING
