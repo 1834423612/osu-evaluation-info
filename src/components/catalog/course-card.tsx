@@ -667,7 +667,12 @@ export function CourseCard({
               <span className="course-code shrink-0 text-control font-semibold tracking-normal whitespace-nowrap text-primary">
                 {course.subject} {course.catalogNumber}
               </span>
-              <CourseIdentityFacts course={current} locale={locale} compact />
+              <CourseIdentityFacts
+                course={current}
+                locale={locale}
+                compact
+                showCourseId={false}
+              />
               <PageShare locale={locale} course={current} compact />
               <CourseSaveButton
                 course={current}

@@ -1,6 +1,11 @@
 import { unpostedMeetingLabel } from "@/lib/catalog/presentation";
+import { InstructorAvatar } from "@/components/people/instructor-avatar";
 import type { ReactNode } from "react";
-import type { CatalogCourse, CatalogSection } from "@/lib/catalog/types";
+import type {
+  CatalogCourse,
+  CatalogMeeting,
+  CatalogSection,
+} from "@/lib/catalog/types";
 import { localizedTerm, text, type Locale } from "@/lib/i18n";
 
 export function CourseSummary({
@@ -25,6 +30,66 @@ export function CourseSummary({
   );
 }
 
+const weekdays = {
+  en: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
+  zh: ["周一", "周二", "周三", "周四", "周五", "周六", "周日"],
+};
+const dayMarks = {
+  en: ["M", "Tu", "W", "Th", "F", "Sa", "Su"],
+  zh: ["一", "二", "三", "四", "五", "六", "日"],
+};
+
+function MeetingDays({ days, locale }: { days: number[]; locale: Locale }) {
+  if (!days.length) return null;
+  return (
+    <span
+      role="img"
+      aria-label={weekdays[locale]
+        .filter((_, i) => days.includes(i))
+        .join(", ")}
+      className="inline-grid grid-cols-7 gap-px"
+    >
+      {dayMarks[locale].map((label, index) => (
+        <span
+          key={index}
+          aria-hidden="true"
+          data-active={days.includes(index)}
+          className="inline-flex h-5 min-w-4 items-center justify-center rounded-sm text-meta leading-none text-muted-foreground data-[active=true]:bg-accent data-[active=true]:font-bold data-[active=true]:text-primary data-[active=true]:underline data-[active=true]:underline-offset-2"
+        >
+          {label}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+function dateRange(meeting: CatalogMeeting) {
+  if (!meeting.startDate && !meeting.endDate) return "";
+  return meeting.startDate && meeting.startDate === meeting.endDate
+    ? meeting.startDate
+    : [meeting.startDate ?? "?", meeting.endDate ?? "?"].join(" – ");
+}
+
+function meetingGroups(section: CatalogSection) {
+  // Only identical day/time/location records within this section can share a date disclosure.
+  const groups = new Map<
+    string,
+    { meeting: CatalogMeeting; dates: Set<string> }
+  >();
+  for (const meeting of section.meetings) {
+    const key = JSON.stringify([
+      [...new Set(meeting.days)].sort((a, b) => a - b),
+      meeting.startTime,
+      meeting.endTime,
+      meeting.location,
+    ]);
+    const group = groups.get(key) ?? { meeting, dates: new Set<string>() };
+    group.dates.add(dateRange(meeting));
+    groups.set(key, group);
+  }
+  return [...groups.values()];
+}
+
 function SectionSchedule({
   section,
   locale,
@@ -32,51 +97,96 @@ function SectionSchedule({
   section: CatalogSection;
   locale: Locale;
 }) {
-  const days =
-    locale === "zh"
-      ? ["周一", "周二", "周三", "周四", "周五", "周六", "周日"]
-      : ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+  const groups = meetingGroups(section);
   return (
-    <li className="min-w-0 text-meta wrap-anywhere">
-      <div className="font-semibold">
-        {[
-          section.component,
-          section.section || section.classNumber || section.id,
-          section.instructionMode,
-        ]
-          .filter(Boolean)
-          .join(" · ")}
+    <li
+      className="min-w-0 text-meta wrap-anywhere"
+      data-summary-section={section.id}
+    >
+      <div className="flex flex-wrap items-baseline gap-x-1.5">
+        <strong>
+          {[
+            section.component,
+            section.section || section.classNumber || section.id,
+          ]
+            .filter(Boolean)
+            .join(" ")}
+        </strong>
+        <span className="text-muted-foreground">{section.instructionMode}</span>
       </div>
-      {section.meetings.length ? (
-        section.meetings.map((meeting, index) => (
-          <div key={index} className="tabular-nums">
-            {[
-              meeting.days.map((day) => days[day]).join("/"),
-              meeting.startTime || meeting.endTime
-                ? [meeting.startTime ?? "?", meeting.endTime ?? "?"].join("–")
-                : unpostedMeetingLabel(
-                    locale,
-                    section.instructionMode,
-                    meeting,
-                  ),
-            ]
-              .filter(Boolean)
-              .join(" ")}
-            {(meeting.startDate || meeting.endDate) && (
-              <span className="ml-1 text-muted-foreground">
-                {" "}
-                {[meeting.startDate ?? "?", meeting.endDate ?? "?"].join(" – ")}
+      {groups.length ? (
+        groups.map(({ meeting, dates }, index) => {
+          const [firstDate, ...otherDates] = [...dates].filter(Boolean).sort();
+          return (
+            <div
+              key={index}
+              className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 tabular-nums"
+            >
+              <MeetingDays days={meeting.days} locale={locale} />
+              <span className="font-medium">
+                {meeting.startTime || meeting.endTime
+                  ? [meeting.startTime ?? "?", meeting.endTime ?? "?"].join("–")
+                  : unpostedMeetingLabel(
+                      locale,
+                      section.instructionMode,
+                      meeting,
+                    )}
               </span>
-            )}
-          </div>
-        ))
+              {firstDate && (
+                <span className="text-muted-foreground">{firstDate}</span>
+              )}
+              {firstDate && dates.has("") && (
+                <span className="text-muted-foreground">
+                  {text(
+                    locale,
+                    "Additional dates not posted",
+                    "另有日期未公布",
+                  )}
+                </span>
+              )}
+              {otherDates.length > 0 && (
+                <details className="text-meta">
+                  <summary className="cursor-pointer text-primary">
+                    {text(
+                      locale,
+                      `+${otherDates.length} ${otherDates.length === 1 ? "date range" : "date ranges"}`,
+                      `+${otherDates.length} 个日期范围`,
+                    )}
+                  </summary>
+                  <ul>
+                    {otherDates.map((date) => (
+                      <li key={date}>{date}</li>
+                    ))}
+                  </ul>
+                </details>
+              )}
+            </div>
+          );
+        })
       ) : (
-        <div>{unpostedMeetingLabel(locale, section.instructionMode)}</div>
+        <p>{unpostedMeetingLabel(locale, section.instructionMode)}</p>
       )}
       {section.instructors.length > 0 && (
-        <span className="text-muted-foreground">
-          {section.instructors.map((i) => i.name).join(", ")}
-        </span>
+        <ul
+          aria-label={text(locale, "Section instructors", "班次教师")}
+          className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1"
+        >
+          {section.instructors.map((person, index) => (
+            <li
+              key={person.email ?? `${person.name}-${index}`}
+              className="inline-flex min-w-0 items-center gap-1.5 text-muted-foreground"
+            >
+              <span className="inline-flex shrink-0 whitespace-nowrap">
+                <InstructorAvatar
+                  name={person.name}
+                  email={person.email}
+                  size={24}
+                />
+              </span>
+              <span>{person.name}</span>
+            </li>
+          ))}
+        </ul>
       )}
     </li>
   );
@@ -112,8 +222,8 @@ export function MeetingPreview({
               <summary className="w-fit cursor-pointer py-1 text-meta text-primary">
                 {text(
                   locale,
-                  `Other sections (${sections.length - count})`,
-                  `其余班次（${sections.length - count}）`,
+                  `+${sections.length - count} ${sections.length - count === 1 ? "section" : "sections"}`,
+                  `+${sections.length - count} 个班次`,
                 )}
               </summary>
               <ul className="grid gap-2">

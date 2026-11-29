@@ -68,32 +68,17 @@ export function RmpCoursePreview({
   const difficulty = insight?.difficulty ?? null;
   return (
     <div className="mt-1 min-w-0" ref={ref} data-rmp-preview>
-      <div className="filter-match-count flex flex-wrap items-center justify-between gap-[5px_10px] text-meta text-muted-foreground [&_>_span:first-child]:inline-flex [&_>_span:first-child]:items-center [&_>_span:first-child]:gap-[5px] [&_>_span:first-child]:font-semibold [&_>_span:first-child]:text-secondary-foreground [&_small]:text-meta [&_small]:font-normal [&_small]:text-muted-foreground">
-        <span>
-          <Iconify
-            iconify="lucide:message-circle"
-            size={12}
-            aria-hidden="true"
-          />
-          RMP <small>{text(locale, "Student voices", "学生评价")}</small>
-        </span>
-        {insight?.status === "available" ? (
-          <span className="filter-match-count text-meta font-normal text-muted-foreground">
-            {insight.identityBasis === "unconfirmed"
-              ? insight.profileCount
-              : insight.matchedInstructorCount}{" "}
-            {insight.identityBasis === "unconfirmed"
-              ? text(locale, "profiles", "份档案")
-              : text(
-                  locale,
-                  insight.matchedInstructorCount === 1
-                    ? "instructor"
-                    : "instructors",
-                  "位教师",
-                )}{" "}
-            · {insight.reviewCount} {text(locale, "reviews", "条评价")}
+      <div className="flex flex-wrap items-baseline gap-x-2 text-meta">
+        <strong>RMP</strong>
+        {insight?.status === "available" && (
+          <span className="text-muted-foreground">
+            {text(
+              locale,
+              `${insight.reviewCount} ${insight.reviewCount === 1 ? "review" : "reviews"}`,
+              `${insight.reviewCount} 条评价`,
+            )}
           </span>
-        ) : null}
+        )}
       </div>
       {insight?.status === "available" ? (
         <>
@@ -170,7 +155,7 @@ export function RmpCoursePreview({
                 </button>
               </div>
               <ul className="mt-1 flex flex-wrap gap-1">
-                {insight.tags.slice(0, 4).map(({ tag, count }) => (
+                {insight.tags.slice(0, 3).map(({ tag, count }) => (
                   <li
                     key={tag}
                     className="rounded bg-secondary px-1.5 py-0.5 text-meta wrap-anywhere"

@@ -135,6 +135,22 @@ course.sections.push(
     meetings: [],
   },
 );
+// The same section repeats its lecture pattern on a later date and also has a separate lab meeting.
+firstSection.meetings[0].endDate = "2027-02-12";
+firstSection.meetings.push(
+  {
+    ...firstSection.meetings[0],
+    startDate: "2027-03-01",
+    endDate: "2027-04-02",
+  },
+  {
+    ...firstSection.meetings[0],
+    days: [5],
+    startTime: "11:10",
+    endTime: "12:05",
+    location: "Laboratory",
+  },
+);
 const facets = [
   {
     slug: "subject",
@@ -372,7 +388,44 @@ try {
         await card.locator(".rating-trigger").innerText(),
         /SSLE.*4.42.*26/s,
       );
-      const more = card.locator(".preview-schedule summary");
+      const section = card.locator(
+        '[data-summary-section="responsive-section"]',
+      );
+      const lecture = section.getByRole("img", {
+        name: t("Mon, Wed, Fri", "周一, 周三, 周五"),
+        exact: true,
+      });
+      assert.equal(await lecture.locator("[data-active]").count(), 7);
+      assert.equal(await lecture.locator("[data-active=true]").count(), 3);
+      assert(
+        await section
+          .getByRole("img", { name: t("Sat", "周六"), exact: true })
+          .isVisible(),
+      );
+      assert(await section.getByText("11:10–12:05").isVisible());
+      assert(
+        await section
+          .getByRole("list", { name: t("Section instructors", "班次教师") })
+          .getByText("AM", { exact: true })
+          .isVisible(),
+      );
+      assert(
+        await card
+          .locator('[data-summary-section="alternative"]')
+          .getByRole("img", { name: t("Tue, Thu", "周二, 周四"), exact: true })
+          .isVisible(),
+      );
+      const dates = section.locator("summary");
+      assert.match(await dates.innerText(), /\+1/);
+      await dates.focus();
+      await page.keyboard.press("Enter");
+      assert(
+        await section
+          .getByText("2027-03-01 – 2027-04-02", { exact: true })
+          .isVisible(),
+      );
+      await page.keyboard.press("Enter");
+      const more = card.locator(".preview-schedule > details > summary");
       await more.focus();
       await page.keyboard.press("Enter");
       assert(
