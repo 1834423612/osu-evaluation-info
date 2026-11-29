@@ -10,23 +10,26 @@ import { localizedTerm, text, type Locale } from "@/lib/i18n";
 
 export function CourseSummary({
   identity,
+  official,
   feedback,
   meetings,
 }: {
   identity: ReactNode;
+  official: ReactNode;
   feedback: ReactNode;
   meetings: ReactNode;
 }) {
   return (
-    <div className="course-main grid min-w-0 gap-2 px-4 py-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)_minmax(0,1fr)] lg:p-5">
-      <div className="min-w-0 sm:max-lg:col-span-2">{identity}</div>
-      <div className="min-w-0 border-t border-border pt-2 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-4">
-        {feedback}
+    <>
+      <div className="course-main grid min-w-0 gap-3 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_11rem] sm:gap-5 sm:px-5 sm:py-4">
+        {identity}
+        {official}
       </div>
-      <div className="min-w-0 border-t border-border pt-2 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-4">
+      {feedback}
+      <div className="course-preview grid min-w-0 gap-1 border-t border-border bg-[var(--subtle-surface)] px-4 py-2.5 sm:px-5">
         {meetings}
       </div>
-    </div>
+    </>
   );
 }
 
@@ -34,11 +37,6 @@ const weekdays = {
   en: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
   zh: ["周一", "周二", "周三", "周四", "周五", "周六", "周日"],
 };
-const dayMarks = {
-  en: ["M", "Tu", "W", "Th", "F", "Sa", "Su"],
-  zh: ["一", "二", "三", "四", "五", "六", "日"],
-};
-
 function MeetingDays({ days, locale }: { days: number[]; locale: Locale }) {
   if (!days.length) return null;
   return (
@@ -47,14 +45,14 @@ function MeetingDays({ days, locale }: { days: number[]; locale: Locale }) {
       aria-label={weekdays[locale]
         .filter((_, i) => days.includes(i))
         .join(", ")}
-      className="inline-grid grid-cols-7 gap-px"
+      className="preview-week grid w-full max-w-md grid-cols-7 gap-1"
     >
-      {dayMarks[locale].map((label, index) => (
+      {weekdays[locale].map((label, index) => (
         <span
           key={index}
           aria-hidden="true"
           data-active={days.includes(index)}
-          className="inline-flex h-5 min-w-4 items-center justify-center rounded-sm text-meta leading-none text-muted-foreground data-[active=true]:bg-accent data-[active=true]:font-bold data-[active=true]:text-primary data-[active=true]:underline data-[active=true]:underline-offset-2"
+          className="preview-day inline-flex min-h-6 min-w-0 items-center justify-center rounded-md border border-border bg-secondary text-meta font-medium text-muted-foreground data-[active=true]:border-primary data-[active=true]:bg-accent data-[active=true]:font-bold data-[active=true]:text-primary data-[active=true]:shadow-[inset_0_2px_0_var(--primary)]"
         >
           {label}
         </span>
@@ -107,14 +105,14 @@ function SectionSchedule({
       className="inline-flex min-w-0 items-center gap-1.5 text-muted-foreground"
     >
       <span className="inline-flex shrink-0 whitespace-nowrap">
-        <InstructorAvatar name={person.name} email={person.email} size={24} />
+        <InstructorAvatar name={person.name} email={person.email} size={30} />
       </span>
       <span>{person.name}</span>
     </li>
   );
   return (
     <li
-      className="min-w-0 text-meta wrap-anywhere"
+      className="grid min-w-0 gap-y-0.5 text-meta wrap-anywhere"
       data-summary-section={section.id}
     >
       <div className="flex flex-wrap items-baseline gap-x-1.5">
@@ -183,7 +181,7 @@ function SectionSchedule({
       {section.instructors.length > 0 && (
         <ul
           aria-label={text(locale, "Section instructors", "班次教师")}
-          className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1"
+          className="order-first flex flex-wrap items-center gap-x-3 gap-y-1"
         >
           {section.instructors.slice(0, 2).map(renderInstructor)}
         </ul>
@@ -209,8 +207,10 @@ function SectionSchedule({
 export function MeetingPreview({
   course,
   locale,
+  availability,
 }: {
   course: CatalogCourse;
+  availability: ReactNode;
   locale: Locale;
 }) {
   const hasPostedTime = (section: CatalogSection) =>
@@ -231,9 +231,12 @@ export function MeetingPreview({
   );
   return (
     <section className="preview-schedule grid gap-1">
-      <h3 className="text-control font-semibold">
-        {localizedTerm(course.term, locale)}
-      </h3>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-2">
+        <h3 className="text-control font-semibold">
+          {localizedTerm(course.term, locale)}
+        </h3>
+        {availability}
+      </div>
       {sections.length ? (
         <>
           <ul className="grid gap-2">{sections.slice(0, count).map(render)}</ul>

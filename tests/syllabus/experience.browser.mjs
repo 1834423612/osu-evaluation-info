@@ -1083,12 +1083,6 @@ try {
   const prefPage = preferences.page;
   await prefPage.goto(`${base}/saved`, { waitUntil: "networkidle" });
   await prefPage.getByText("课程描述译文", { exact: true }).waitFor();
-  const expandFeedback = () =>
-    prefPage
-      .locator("[data-rmp-preview] button[aria-expanded=false]")
-      .first()
-      .click();
-  await expandFeedback();
   const cloud = prefPage.locator("[data-rmp-cloud]").first();
   await cloud.locator('[data-cloud-word][data-original="Caring"]').waitFor();
   assert.equal(await cloud.getAttribute("data-translated"), null);
@@ -1113,7 +1107,6 @@ try {
     "true",
   );
   await prefPage.reload({ waitUntil: "networkidle" });
-  await expandFeedback();
   await prefPage.locator("[data-translation-settings]").first().click();
   assert.equal(
     await prefPage

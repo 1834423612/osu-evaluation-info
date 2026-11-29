@@ -381,10 +381,12 @@ try {
           .isVisible(),
       );
       await card.locator("[data-rmp-preview]").scrollIntoViewIfNeeded();
-      await card.getByText("Tough grader", { exact: true }).waitFor();
+      await card
+        .locator('[data-cloud-word][data-original="Tough grader"]')
+        .waitFor();
       assert.match(
         await card.locator(".rating-trigger").innerText(),
-        /SSLE.*4.42.*26/s,
+        /4.42.*SSLE.*26/s,
       );
       const section = card.locator(
         '[data-summary-section="responsive-section"]',
@@ -451,13 +453,19 @@ try {
       );
       await page.keyboard.press("Enter");
       assert.equal(await page.getByRole("dialog").count(), 0);
-      const cloud = card
-        .locator("[data-rmp-preview] button[aria-expanded]")
-        .first();
-      await cloud.focus();
-      await page.keyboard.press("Enter");
-      await page.keyboard.press("Enter");
-      assert.equal(await page.getByRole("dialog").count(), 0);
+      const cloud = card.locator("[data-rmp-cloud]");
+      assert.equal(await cloud.count(), 1);
+      const [identity, official, feedback, footer] = await Promise.all([
+        bounds(card.locator(".course-content")),
+        bounds(card.locator(".rating-trigger")),
+        bounds(card.locator("[data-rmp-preview]")),
+        bounds(card.locator(".course-preview")),
+      ]);
+      assert(feedback.y >= Math.max(identity.bottom, official.bottom) - 1);
+      assert(footer.y >= feedback.bottom - 1);
+      assert(feedback.width >= (await bounds(card)).width - 3);
+      if (width >= 640) assert(official.x >= identity.right - 1);
+      else assert(official.y >= identity.bottom - 1);
       if (
         [
           320, 360, 390, 540, 541, 600, 639, 640, 768, 1024, 1440, 1920,
@@ -787,7 +795,10 @@ try {
           .locator("[data-rmp-preview]")
           .first()
           .scrollIntoViewIfNeeded();
-        await page.getByText("Tough grader", { exact: true }).first().waitFor();
+        await page
+          .locator('[data-cloud-word][data-original="Tough grader"]')
+          .first()
+          .waitFor();
         assert(
           await page
             .getByText(t("Sections not loaded", "班次尚未加载"), {

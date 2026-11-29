@@ -15,7 +15,6 @@ export function RmpCoursePreview({
   course: CatalogCourse;
   locale: Locale;
 }) {
-  const [cloudOpen, setCloudOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<{
     key: string;
@@ -67,9 +66,18 @@ export function RmpCoursePreview({
   const insight = state?.key === key ? state.value : null;
   const difficulty = insight?.difficulty ?? null;
   return (
-    <div className="mt-1 min-w-0" ref={ref} data-rmp-preview>
-      <div className="flex flex-wrap items-baseline gap-x-2 text-meta">
-        <strong>RMP</strong>
+    <div
+      className="min-w-0 border-t border-border px-4 py-2 sm:px-5"
+      ref={ref}
+      data-rmp-preview
+    >
+      <div className="flex flex-wrap items-baseline justify-between gap-x-2 text-meta">
+        <strong className="inline-flex items-center gap-1">
+          <Iconify iconify="lucide:message-circle" size={13} /> RMP{" "}
+          <span className="font-normal text-muted-foreground">
+            {text(locale, "Student voices", "学生评价")}
+          </span>
+        </strong>
         {insight?.status === "available" && (
           <span className="text-muted-foreground">
             {text(
@@ -116,14 +124,23 @@ export function RmpCoursePreview({
           difficulty !== null &&
           insight.difficultyCount > 0 ? (
             <div
-              className="text-meta text-muted-foreground"
+              className="flex flex-wrap items-center gap-x-1.5 text-meta text-muted-foreground"
               data-period={insight.difficultyPeriod}
             >
+              <Iconify iconify="lucide:gauge" size={13} />{" "}
               {text(locale, "Difficulty", "课程难度")}{" "}
               <strong className="text-foreground">
                 {difficulty.toFixed(1)} / 5
               </strong>{" "}
-              ·{" "}
+              <span
+                aria-hidden="true"
+                className="h-1 w-14 overflow-hidden rounded bg-secondary"
+              >
+                <span
+                  className="block h-full bg-[#9375b3]"
+                  style={{ width: `${((difficulty - 1) / 4) * 100}%` }}
+                />
+              </span>
               {insight.difficultyPeriod === "historical"
                 ? text(
                     locale,
@@ -138,41 +155,7 @@ export function RmpCoursePreview({
             </div>
           ) : null}
           {insight.tags.length ? (
-            <div className="mt-1">
-              <div className="flex flex-wrap items-baseline justify-between gap-x-2">
-                <p className="text-meta font-medium">
-                  {text(locale, "Common feedback", "常见反馈")}
-                </p>
-                <button
-                  type="button"
-                  aria-expanded={cloudOpen}
-                  onClick={() => setCloudOpen(!cloudOpen)}
-                  className="inline-flex min-h-7 items-center text-meta text-primary hover:underline"
-                >
-                  {cloudOpen
-                    ? text(locale, "Hide word cloud", "收起词云")
-                    : text(locale, "Full word cloud", "完整词云")}
-                </button>
-              </div>
-              <ul className="mt-1 flex flex-wrap gap-1">
-                {insight.tags.slice(0, 3).map(({ tag, count }) => (
-                  <li
-                    key={tag}
-                    className="rounded bg-secondary px-1.5 py-0.5 text-meta wrap-anywhere"
-                    title={text(
-                      locale,
-                      `${count} mentions`,
-                      `提及 ${count} 次`,
-                    )}
-                  >
-                    {tag}
-                  </li>
-                ))}
-              </ul>
-              {cloudOpen && (
-                <RmpWordCloud tags={insight.tags} locale={locale} seed={key} />
-              )}
-            </div>
+            <RmpWordCloud tags={insight.tags} locale={locale} seed={key} />
           ) : insight.identityBasis !== "unconfirmed" ? (
             <p className="filter-match-count m-[7px_0_0] text-meta leading-[1.6] text-muted-foreground">
               {text(locale, "No review tags yet", "暂无评价标签")}

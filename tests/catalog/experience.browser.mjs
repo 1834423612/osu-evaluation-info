@@ -1350,11 +1350,6 @@ try {
       ).text();
       assert(html.includes("<title>WahO! | OSU Course Atlas</title>"));
     }
-    await page
-      .locator("[data-rmp-preview]")
-      .getByText(/^(Full word cloud|完整词云)$/)
-      .first()
-      .click();
     const cloud = page.locator("[data-rmp-cloud]").first();
     await cloud.locator("[data-cloud-word]").first().waitFor();
     assert.equal(await cloud.locator("button").count(), 1);
@@ -1667,11 +1662,6 @@ try {
       touch: true,
       fail: true,
     });
-    await page
-      .locator("[data-rmp-preview]")
-      .getByText(/^(Full word cloud|完整词云)$/)
-      .first()
-      .click();
     const cloud = page.locator("[data-rmp-cloud]").first();
     await cloud.locator("[data-cloud-word]").first().waitFor();
     await cloud.locator("button").click();

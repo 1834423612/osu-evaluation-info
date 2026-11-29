@@ -280,11 +280,6 @@ try {
   await page.getByLabel("课程与筛选项", { exact: true }).waitFor();
   await page.reload({ waitUntil: "networkidle" }); // capture the normalized, current tab responses after authorization
   await page.getByRole("button", { name: "DEV", exact: true }).click();
-  await page
-    .locator("[data-rmp-preview]")
-    .getByText(/^(Full word cloud|完整词云)$/)
-    .first()
-    .click();
   const cloud = page.locator("[data-rmp-cloud]").first();
   await cloud.locator("button").click();
   await cloud.locator('[data-cloud-word][lang="zh-CN"]').waitFor();
@@ -311,11 +306,6 @@ try {
     0,
     "paused services do not discover endpoints or contact upstream after reload",
   );
-  await page
-    .locator("[data-rmp-preview]")
-    .getByText(/^(Full word cloud|完整词云)$/)
-    .first()
-    .click();
   await page.locator("[data-rmp-cloud]").first().locator("button").click();
   await page.locator('[data-cloud-word][lang="zh-CN"]').waitFor();
   assert.equal(

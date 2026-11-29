@@ -344,10 +344,6 @@ try {
     await provider.waitFor();
     assert.match(await provider.textContent(), /Bilibili.*35B/);
     assert.deepEqual(modes, ["bilibili-9b"]);
-    await page
-      .locator("[data-rmp-preview] button[aria-expanded=false]")
-      .first()
-      .click();
     const cloud = page.locator("[data-rmp-cloud]").first();
     const cloudButton = cloud.locator("[data-rmp-cloud-translate]");
     await cloudButton.click();

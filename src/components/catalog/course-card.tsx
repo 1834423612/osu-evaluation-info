@@ -144,7 +144,7 @@ function SeatAvailabilityPreview({
     else if (section.availability?.isOpen === false) closed++;
   }
   return (
-    <div className="course-preview mt-1">
+    <div className="seat-preview text-muted-foreground">
       <div
         className="preview-availability flex flex-col gap-1 text-meta font-semibold [grid-area:availability]"
         aria-label={text(locale, "Enrollment availability", "选课情况")}
@@ -737,42 +737,46 @@ export function CourseCard({
             </div>
           </div>
         }
-        feedback={
-          <>
-            <button
-              className="group/course-rating rating-trigger flex w-full flex-wrap items-baseline gap-x-2 gap-y-0.5 text-left"
-              onClick={() => void openTab("ratings")}
-              aria-expanded={Boolean(tab)}
-              aria-haspopup="dialog"
-              aria-controls={tab ? detailId : undefined}
-              aria-label={text(
-                locale,
-                "Show historical course evaluations",
-                "查看课程历史评价",
-              )}
-            >
-              <span className="rating-caption inline-flex items-center gap-1 text-meta font-semibold">
-                {text(locale, "OSU evaluations", "OSU 教学评价")}
-                <Iconify iconify="lucide:arrow-up-right" size={13} />
-              </span>
-              <RatingSummary
-                summary={current.evaluation}
-                locale={locale}
-                compact
-              />
-            </button>
-            <RmpCoursePreview course={current} locale={locale} />
-          </>
-        }
-        meetings={
-          <>
-            <MeetingPreview course={current} locale={locale} />
-            <SeatAvailabilityPreview
-              course={current}
+        official={
+          <button
+            className="group/course-rating rating-trigger grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 border-t border-border pt-2 text-left sm:flex sm:flex-col sm:items-start sm:justify-center sm:border-t-0 sm:border-l sm:pt-0 sm:pl-4"
+            onClick={() => void openTab("ratings")}
+            aria-expanded={Boolean(tab)}
+            aria-haspopup="dialog"
+            aria-controls={tab ? detailId : undefined}
+            aria-label={text(
+              locale,
+              "Show historical course evaluations",
+              "查看课程历史评价",
+            )}
+          >
+            <span className="rating-caption col-start-1 text-meta font-semibold text-muted-foreground">
+              {text(locale, "COURSE EVALUATIONS", "课程历史评价")}
+            </span>
+            <RatingSummary
+              summary={current.evaluation}
               locale={locale}
-              paused={seatChecks.paused}
+              className="col-start-1 row-start-2"
             />
-          </>
+            <span className="rating-detail-link col-start-2 row-span-2 row-start-1 inline-flex items-center gap-1 text-meta text-primary sm:mt-1">
+              {text(locale, "Ratings & trends", "评价与趋势")}{" "}
+              <Iconify iconify="lucide:arrow-up-right" size={12} />
+            </span>
+          </button>
+        }
+        feedback={<RmpCoursePreview course={current} locale={locale} />}
+        meetings={
+          <MeetingPreview
+            course={current}
+            locale={locale}
+            availability={
+              <SeatAvailabilityPreview
+                course={current}
+                locale={locale}
+                paused={seatChecks.paused}
+              />
+            }
+          />
         }
       />
       {isMobile ? (
