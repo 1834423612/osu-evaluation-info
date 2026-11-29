@@ -77,15 +77,19 @@ try {
   await page.goto(new URL("/saved", base).href, {
     waitUntil: "domcontentloaded",
   });
+  await page.locator(".course-card").first().waitFor();
   async function create(publicCode, interrupt = false) {
-    await page.getByRole("button", { name: "Share", exact: true }).click();
+    await page
+      .getByRole("button", { name: "Choose sharing contents", exact: true })
+      .click();
     const dialog = page.getByRole("dialog");
+    await dialog.getByRole("checkbox", { name: /^Share all of/ }).check();
     await dialog
-      .getByLabel("Collection name", { exact: true })
+      .getByLabel("Share title", { exact: true })
       .fill(tag + (publicCode ? " public" : " private"));
     if (publicCode)
       await dialog
-        .getByRole("button", { name: "Public 6-digit code", exact: true })
+        .getByRole("button", { name: "Link + code", exact: true })
         .click();
     await dialog.getByRole("combobox").click();
     await page.getByRole("option", { name: "1 hour", exact: true }).click();
@@ -108,12 +112,12 @@ try {
         r.status() === 201,
     );
     await dialog
-      .getByRole("button", { name: "Create share", exact: true })
+      .getByRole("button", { name: "Create share · 4 items", exact: true })
       .click();
     if (interrupt) {
       await dialog.getByRole("status").waitFor();
       await dialog
-        .getByRole("button", { name: "Create share", exact: true })
+        .getByRole("button", { name: "Retry same share", exact: true })
         .click();
     }
     const data = await (await response).json();
@@ -134,7 +138,10 @@ try {
         publicCode ? "create-public-phone.png" : "create-private-phone.png",
       ),
     });
-    await dialog.getByRole("button", { name: "Close", exact: true }).click();
+    await dialog
+      .getByRole("button", { name: "Close", exact: true })
+      .last()
+      .click();
     return { id: data.id, url, code: data.code };
   }
   const published = await create(true),
