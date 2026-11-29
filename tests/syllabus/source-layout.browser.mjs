@@ -77,6 +77,8 @@ try {
           url.pathname === "/api/build-info"
         )
           return route.continue();
+        if (url.pathname === "/api/auth/get-session")
+          return route.fulfill({ contentType: "application/json", body: "null" });
         if (url.pathname === "/api/catalog/course")
           return route.fulfill({ json: payload });
         if (
