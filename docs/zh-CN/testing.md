@@ -682,7 +682,7 @@ BILIBILI_TRANSLATION_TEST=1 node --test tests/translation/bilibili-api.integrati
 
 `node --test tests/layout/classnames.test.mjs` 检查语义字号与前景色合并、字号覆盖及响应式变体，不需要数据库或外部请求；需 Node.js 和已安装依赖。
 
-`node tests/catalog/responsive-layout.browser.mjs` 检查中英文筛选入口在 800／801／1023／1024px 边界的可达性、筛选标签与数量分离、长课程标题、普通／大纲详情宽度及短横屏视口。手机检查还验证抽屉拖动区保持全宽透明、标题对齐，并使用原生 CDP 触屏事件下拖关闭。用 `SEARCH_TEST_BASE_URL` 指向运行中的测试应用；需要 Playwright，可选 `PLAYWRIGHT_MODULE`／`PLAYWRIGHT_CHROMIUM_EXECUTABLE`。`SEARCH_QA_DIR` 指定本地截图／报告目录，`RESPONSIVE_TEST_WIDTH` 可只选择一个宽度。接口响应均模拟，仅改变隔离浏览器状态和本地产物，不写入生产记录。
+`node tests/catalog/responsive-layout.browser.mjs` 检查中英文筛选入口在 800／801／1023／1024px 边界的可达性、筛选标签与数量分离、长课程标题、普通／大纲详情宽度及短横屏视口。540／541／600／639／640px 用例覆盖课程摘要布局切换。测试数据分别提供 SSLE 回答数量、RMP 教学质量与难度评分数量，以及评论总数。键盘检查覆盖卡内排课与词云展开、详情标签以及关闭后的焦点恢复。390px 和 1440px 用例检查双语与替换译文的预览行数，并区分班次未加载、线上异步和时间待定。手机检查还验证抽屉拖动区保持全宽透明、标题对齐，并使用原生 CDP 触屏事件下拖关闭。用 `SEARCH_TEST_BASE_URL` 指向运行中的测试应用；需要 Playwright，可选 `PLAYWRIGHT_MODULE`／`PLAYWRIGHT_CHROMIUM_EXECUTABLE`。`SEARCH_QA_DIR` 指定本地截图／报告目录，`RESPONSIVE_TEST_WIDTH` 可只选择一个宽度。接口响应均模拟，仅改变隔离浏览器状态和本地产物，不写入生产记录。
 
 ### 搜索数据库工具
 
