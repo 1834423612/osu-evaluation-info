@@ -919,6 +919,35 @@ try {
       `workspaces ${width}px: publication scope, capability cleanup and account copy passed`,
     );
   }
+  const boundary = await createContext(640, 900, "en");
+  try {
+    await boundary.page.goto(new URL("/planning", base).href);
+    await boundary.page
+      .getByRole("button", { name: "MATH 1151", exact: true })
+      .first()
+      .waitFor();
+    for (const width of [639, 640, 767, 768]) {
+      await boundary.page.setViewportSize({ width, height: 900 });
+      await boundary.page.evaluate(() =>
+        scrollTo({ top: 1000, behavior: "instant" }),
+      );
+      const toolbar = boundary.page.locator(
+        '[aria-label="Planning tools"][data-stuck="true"]',
+      );
+      await toolbar.waitFor();
+      const gap = await toolbar.evaluate(
+        (node) =>
+          node.getBoundingClientRect().top -
+          document.querySelector(".app-header").getBoundingClientRect().bottom,
+      );
+      assert.ok(
+        gap >= 0 && gap <= 8,
+        "sticky toolbar clears navigation at " + width + "px: " + gap + "px",
+      );
+    }
+  } finally {
+    await boundary.context.close();
+  }
 } finally {
   await browser.close();
 }
