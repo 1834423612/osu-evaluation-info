@@ -176,7 +176,7 @@ try {
     await p.getByRole("dialog").getByText("UTC", { exact: true }).waitFor();
     await p
       .getByRole("dialog")
-      .getByRole("button", { name: "JSON", exact: true })
+      .getByRole("tab", { name: "JSON", exact: true })
       .click();
     await p
       .getByRole("dialog")

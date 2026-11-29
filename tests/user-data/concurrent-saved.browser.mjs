@@ -169,6 +169,15 @@ try {
         })
         .waitFor(),
     ]);
+    // Undo remains visible while the previous toast exits. Start the next
+    // deletion only when each tab can acknowledge it with a fresh toast.
+    await Promise.all(
+      [a, b].map((page) =>
+        page.getByRole("button", { name: "Undo", exact: true }).waitFor({
+          state: "hidden",
+        }),
+      ),
+    );
     assert.deepEqual(await ids(), courses.map((c) => c.id).sort());
   }
   // A localStorage ownership marker can be stale in the other renderer. Compare
