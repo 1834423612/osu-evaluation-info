@@ -1,4 +1,4 @@
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { resolve, join } from "node:path";
 import { createHash } from "node:crypto";
 import { date, isolate } from "./fixtures.mjs";
@@ -22,6 +22,33 @@ const browser = await chromium.launch({
   executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE,
   args: ["--no-sandbox"],
 });
+const fixtureHash = createHash("sha256");
+for (const file of [
+  "./fixtures.mjs",
+  "./catalog-fixtures.mjs",
+  "./routes.mjs",
+  "../user-data/fixtures.mjs",
+]) {
+  fixtureHash
+    .update(file)
+    .update(await readFile(new URL(file, import.meta.url)));
+}
+await writeFile(
+  join(root, "run.json"),
+  JSON.stringify(
+    {
+      origin,
+      mode,
+      revision: process.env.REVIEW_REVISION ?? null,
+      browser: browser.version(),
+      fixedTime: date,
+      timezone: "America/New_York",
+      fixtureSha256: fixtureHash.digest("hex"),
+    },
+    null,
+    2,
+  ),
+);
 const rows = [],
   jobs = [];
 for (const entry of mode === "states" ? states : routes) {
@@ -161,9 +188,6 @@ async function run({ entry: [name, path, expected], width, height, locale }) {
     await page
       .waitForLoadState("networkidle", { timeout: 3500 })
       .catch(() => {});
-    await page.addStyleTag({
-      content: "nextjs-portal{display:none!important}",
-    });
     Object.assign(
       record,
       await page.evaluate(() => {
@@ -270,6 +294,7 @@ async function run({ entry: [name, path, expected], width, height, locale }) {
   );
 }
 try {
+  if (!jobs.length) throw Error("No matching route examples");
   await Promise.all(
     Array.from(
       { length: Number(process.env.REVIEW_WORKERS ?? 2) },

@@ -10,6 +10,14 @@ if (!outputPath)
 const read = async (directory) =>
   JSON.parse(await readFile(join(directory, "manifest.json"), "utf8"));
 const [before, after] = await Promise.all([read(beforePath), read(afterPath)]);
+const [baseRun, newRun] = await Promise.all(
+  [beforePath, afterPath].map(async (directory) =>
+    JSON.parse(await readFile(join(directory, "run.json"), "utf8")),
+  ),
+);
+for (const key of ["fixtureSha256", "browser", "fixedTime", "timezone", "mode"])
+  if (!baseRun[key] || baseRun[key] !== newRun[key])
+    throw Error("Unmatched review configuration: " + key);
 const key = (row) => [row.name, row.width, row.height, row.locale].join("/");
 const previous = new Map(before.map((row) => [key(row), row]));
 if (
