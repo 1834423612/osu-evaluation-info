@@ -156,6 +156,17 @@ async function setup({
   const requests = [];
   await page.route("**/api/**", async (route) => {
     const url = new URL(route.request().url());
+    if (url.pathname === "/api/auth/get-session")
+      return route.fulfill({ json: null });
+    if (url.pathname === "/api/account/access")
+      return route.fulfill({
+        json: {
+          admin: false,
+          development: false,
+          accountId: null,
+          expiresAt: null,
+        },
+      });
     if (url.pathname === "/api/catalog") {
       if (loading) await new Promise((resolve) => setTimeout(resolve, 900));
       return route.fulfill({ json: catalog });

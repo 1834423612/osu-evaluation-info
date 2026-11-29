@@ -637,6 +637,43 @@ export function TranslateText({
           : labels.translate;
   const busy =
     status === "loading" || status === "downloading" || status === "queued";
+  const ModelTrigger = compactMenus
+    ? DropdownMenu.Item
+    : DropdownMenu.SubTrigger;
+  const modelChoices = (
+    <DropdownMenu.RadioGroup value={model} onValueChange={chooseModel}>
+      {modelOptions.map(({ value, label, hint, icon: Icon }) => (
+        <DropdownMenu.RadioItem
+          key={value}
+          value={value}
+          textValue={label}
+          className="flex min-h-11.5 cursor-pointer items-center gap-[9px] rounded-[4px] p-[7px_8px] text-meta text-secondary-foreground [outline:none] [&:hover]:bg-accent [&:hover]:text-accent-foreground [&[data-disabled]]:pointer-events-none [&[data-disabled]]:cursor-not-allowed [&[data-disabled]]:text-muted-foreground [&[data-highlighted]]:bg-accent [&[data-highlighted]]:text-accent-foreground [&[data-highlighted]]:[outline:none] [&[data-state='checked']]:bg-accent [&[data-state='checked']]:text-accent-foreground [&[data-state='checked']]:[outline:none]"
+          data-translation-model={value}
+          disabled={value === "chrome" && localDisabled}
+          onSelect={(event) => {
+            if (translationGuide.isSettingsGuided(contentId))
+              event.preventDefault();
+          }}
+        >
+          <Icon
+            size={15}
+            className={`shrink-0 ${value === "chrome" && localDisabled ? "text-muted-foreground" : value === "chrome" ? "text-[#6650a5]" : value === "google" ? "text-[#285ea8]" : value === "ollama" ? "text-[#166b50]" : "text-primary"}`}
+            data-model={value}
+            aria-hidden="true"
+          />
+          <span className="grid min-w-0 gap-[3px] leading-[1.35]">
+            <span>{label}</span>
+            <span className="filter-match-count text-meta text-muted-foreground">
+              {hint}
+            </span>
+          </span>
+          <DropdownMenu.ItemIndicator className="ml-auto [flex:0_0_auto] text-primary">
+            <Check className="shrink-0" size={13} aria-hidden="true" />
+          </DropdownMenu.ItemIndicator>
+        </DropdownMenu.RadioItem>
+      ))}
+    </DropdownMenu.RadioGroup>
+  );
   return (
     <Container
       className={cn(
@@ -748,6 +785,7 @@ export function TranslateText({
               );
             if (open) translationGuide.openSettings(contentId);
             else translationGuide.closeSettings(contentId);
+            if (!open) setModelMenuOpen(false);
             setMenuOpen(open);
           }}
         >
@@ -834,7 +872,20 @@ export function TranslateText({
                   if (open) void browserModel.check(pair, true);
                 }}
               >
-                <DropdownMenu.SubTrigger className="flex min-h-[33px] cursor-pointer items-center gap-2 gap-[7px] rounded-[4px] bg-transparent p-[5px_7px] text-left text-meta whitespace-normal text-secondary-foreground [border:0] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px] [&:hover]:bg-accent [&:hover]:text-accent-foreground [&[data-highlighted]]:bg-accent [&[data-highlighted]]:text-accent-foreground [&[data-highlighted]]:[outline:none] [&[data-state='checked']]:bg-accent [&[data-state='checked']]:text-accent-foreground [&[data-state='checked']]:[outline:none] [&[data-state='open']]:bg-accent [&[data-state='open']]:text-accent-foreground [&[data-state='open']]:[outline:none] [@media_(pointer:_coarse)]:min-h-10.5">
+                <ModelTrigger
+                  aria-expanded={modelMenuOpen}
+                  {...(compactMenus
+                    ? {
+                        onSelect: (event: Pick<Event, "preventDefault">) => {
+                          event.preventDefault();
+                          setModelMenuOpen(!modelMenuOpen);
+                          if (!modelMenuOpen)
+                            void browserModel.check(pair, true);
+                        },
+                      }
+                    : {})}
+                  className="flex min-h-[33px] cursor-pointer items-center gap-2 gap-[7px] rounded-[4px] bg-transparent p-[5px_7px] text-left text-meta whitespace-normal text-secondary-foreground [border:0] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px] [&:hover]:bg-accent [&:hover]:text-accent-foreground [&[data-highlighted]]:bg-accent [&[data-highlighted]]:text-accent-foreground [&[data-highlighted]]:[outline:none] [&[data-state='checked']]:bg-accent [&[data-state='checked']]:text-accent-foreground [&[data-state='checked']]:[outline:none] [&[data-state='open']]:bg-accent [&[data-state='open']]:text-accent-foreground [&[data-state='open']]:[outline:none] [@media_(pointer:_coarse)]:min-h-10.5"
+                >
                   <WandSparkles
                     className="shrink-0"
                     size={13}
@@ -849,63 +900,34 @@ export function TranslateText({
                     className="shrink-0 text-muted-foreground"
                     aria-hidden="true"
                   />
-                </DropdownMenu.SubTrigger>
-                <DropdownMenu.Portal container={portalContainer}>
-                  <DropdownMenu.SubContent
-                    className="grid max-h-[var(--radix-dropdown-menu-content-available-height)] w-max max-w-[min(270px,_calc(100vw_-_20px))] min-w-[min(238px,_calc(100vw_-_20px))] gap-0.75 overflow-y-auto rounded-md border border-border bg-white p-1.25 shadow-[0_8px_24px_color-mix(in_srgb,_var(--ink)_14%,_transparent)] data-[state=open]:origin-[var(--radix-dropdown-menu-content-transform-origin)] data-[state=open]:[animation:ui-components-translation-translate-text-menu-in_180ms_ease-out] motion-reduce:data-[state=open]:animate-none"
-                    aria-label={labels.model}
-                    data-translation-popover
-                    data-translation-model-menu
-                    // Overlap the parent on phones so every option stays in view.
-                    sideOffset={compactMenus ? -218 : 6}
-                    alignOffset={-5}
-                    collisionPadding={10}
-                    sticky="always"
-                    onClick={(event) => event.stopPropagation()}
-                  >
-                    <DropdownMenu.RadioGroup
-                      value={model}
-                      onValueChange={chooseModel}
+                </ModelTrigger>
+                {compactMenus ? (
+                  modelMenuOpen && (
+                    <div
+                      data-translation-model-menu
+                      className="grid gap-1 border-l border-border pl-2"
+                      aria-label={labels.model}
                     >
-                      {modelOptions.map(
-                        ({ value, label, hint, icon: Icon }) => (
-                          <DropdownMenu.RadioItem
-                            key={value}
-                            value={value}
-                            textValue={label}
-                            className="flex min-h-11.5 cursor-pointer items-center gap-[9px] rounded-[4px] p-[7px_8px] text-meta text-secondary-foreground [outline:none] [&:hover]:bg-accent [&:hover]:text-accent-foreground [&[data-disabled]]:pointer-events-none [&[data-disabled]]:cursor-not-allowed [&[data-disabled]]:text-muted-foreground [&[data-highlighted]]:bg-accent [&[data-highlighted]]:text-accent-foreground [&[data-highlighted]]:[outline:none] [&[data-state='checked']]:bg-accent [&[data-state='checked']]:text-accent-foreground [&[data-state='checked']]:[outline:none]"
-                            data-translation-model={value}
-                            disabled={value === "chrome" && localDisabled}
-                            onSelect={(event) => {
-                              if (translationGuide.isSettingsGuided(contentId))
-                                event.preventDefault();
-                            }}
-                          >
-                            <Icon
-                              size={15}
-                              className={`shrink-0 ${value === "chrome" && localDisabled ? "text-muted-foreground" : value === "chrome" ? "text-[#6650a5]" : value === "google" ? "text-[#285ea8]" : value === "ollama" ? "text-[#166b50]" : "text-primary"}`}
-                              data-model={value}
-                              aria-hidden="true"
-                            />
-                            <span className="grid min-w-0 gap-[3px] leading-[1.35]">
-                              <span>{label}</span>
-                              <span className="filter-match-count text-meta text-muted-foreground">
-                                {hint}
-                              </span>
-                            </span>
-                            <DropdownMenu.ItemIndicator className="ml-auto [flex:0_0_auto] text-primary">
-                              <Check
-                                className="shrink-0"
-                                size={13}
-                                aria-hidden="true"
-                              />
-                            </DropdownMenu.ItemIndicator>
-                          </DropdownMenu.RadioItem>
-                        ),
-                      )}
-                    </DropdownMenu.RadioGroup>
-                  </DropdownMenu.SubContent>
-                </DropdownMenu.Portal>
+                      {modelChoices}
+                    </div>
+                  )
+                ) : (
+                  <DropdownMenu.Portal container={portalContainer}>
+                    <DropdownMenu.SubContent
+                      className="grid max-h-[var(--radix-dropdown-menu-content-available-height)] w-max max-w-[min(270px,_calc(100vw_-_20px))] min-w-[min(238px,_calc(100vw_-_20px))] gap-0.75 overflow-y-auto rounded-md border border-border bg-white p-1.25 shadow-[0_8px_24px_color-mix(in_srgb,_var(--ink)_14%,_transparent)] data-[state=open]:origin-[var(--radix-dropdown-menu-content-transform-origin)] data-[state=open]:[animation:ui-components-translation-translate-text-menu-in_180ms_ease-out] motion-reduce:data-[state=open]:animate-none"
+                      aria-label={labels.model}
+                      data-translation-popover
+                      data-translation-model-menu
+                      sideOffset={6}
+                      alignOffset={-5}
+                      collisionPadding={10}
+                      sticky="always"
+                      onClick={(event) => event.stopPropagation()}
+                    >
+                      {modelChoices}
+                    </DropdownMenu.SubContent>
+                  </DropdownMenu.Portal>
+                )}
               </DropdownMenu.Sub>
               <DropdownMenu.Separator className="m-[2px_3px] h-[1px] bg-border" />
               <DropdownMenu.RadioGroup
