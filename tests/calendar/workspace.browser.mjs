@@ -1173,6 +1173,19 @@ try {
         .getByRole("button", { name: t("Close", "关闭"), exact: true })
         .last()
         .click();
+      // The closing dialog returns focus to Edit after its exit animation.
+      // Exercise the native fields once they can retain keyboard focus.
+      await page
+        .getByRole("dialog", { includeHidden: true })
+        .waitFor({ state: "detached" });
+      const editCalendar = content.getByRole("button", {
+        name: t("Edit", "编辑"),
+        exact: true,
+      });
+      await page.waitForFunction(
+        (opener) => document.activeElement === opener,
+        await editCalendar.elementHandle(),
+      );
       for (const tag of ["input", "textarea", "select", "div"]) {
         await page.evaluate((tag) => {
           const field = document.createElement(tag);

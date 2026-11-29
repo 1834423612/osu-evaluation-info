@@ -152,7 +152,7 @@ try {
     await page.keyboard.press("Enter");
     await page.getByRole("dialog", { name: title }).waitFor();
     await page.keyboard.press("Escape");
-    assert.ok(await row.evaluate((node) => node === document.activeElement));
+    await row.locator(":scope:focus").waitFor();
     for (const id of ["missing", "expired", "empty", "valid"]) {
       await page.goto(
         new URL(
