@@ -705,3 +705,5 @@ BILIBILI_TRANSLATION_TEST=1 node --test tests/translation/bilibili-api.integrati
 `NAV_TEST_BASE_URL=http://localhost:3436 NAV_TEST_OUTPUT=.cache/component-contracts node tests/layout/component-contracts.browser.mjs` 测量中英文 1024 像素导航换行、筛选 Sheet 关闭目标、360 像素参考目录和账号子标题层级。需要回环地址的模拟数据和 Chromium，读取实际布局并在本地保存证据。
 
 运行 `BASE_URL=http://localhost:3438 EVALUATION_TABS_OUTPUT=.cache/evaluation-tabs node tests/catalog/evaluation-tabs.browser.mjs`。测试使用隔离 fixture，检查 320、390、600、768、1024、1440px 的中英文详情标签组居中、来源卡片与正文边界及键盘切换。
+
+运行 `node --test tests/ui-review/public-ratings.test.mjs` 检查本地只读评价桥接的请求边界。配置隔离数据库后，`node tests/ui-review/dev-public-ratings.mjs 3436` 启动使用公开课程评价的本机开发入口。可用该入口运行 `tests/rmp/course.browser.mjs` 与 `tests/rmp/course-leads.browser.mjs` 对照真实课程记录。
