@@ -3,18 +3,19 @@ name: WahO!
 description: 清晰的双语 OSU 选课工作区。
 colors:
   scarlet: "#ba0c2f"
-  canvas: "#f5f7fa"
+  navigation: "#232326"
+  canvas: "#f4f4f5"
   surface: "#ffffff"
-  ink: "#1e293b"
-  muted: "#566477"
-  line: "#dce2e9"
+  ink: "#202024"
+  muted: "#53535c"
+  line: "#d9d9df"
   accent-soft: "#fff1f3"
   success: "#286347"
 typography:
   page-title:
-    fontSize: "1.875rem"
+    fontSize: "1.75rem"
     fontWeight: 600
-    lineHeight: 1.25
+    lineHeight: "2.25rem"
   section-title:
     fontSize: "1.25rem"
     fontWeight: 600
@@ -23,15 +24,18 @@ typography:
     fontSize: "1rem"
     fontWeight: 600
     lineHeight: 1.5
+  course-title:
+    fontSize: "1.125rem"
+    lineHeight: "1.625rem"
   body:
     fontSize: "1rem"
-    lineHeight: 1.65
+    lineHeight: "1.625rem"
   control:
     fontSize: "0.875rem"
-    lineHeight: 1.5
+    lineHeight: "1.375rem"
   meta:
     fontSize: "0.8125rem"
-    lineHeight: 1.5
+    lineHeight: "1.125rem"
   chart-code:
     fontSize: "0.5rem"
     lineHeight: 1
@@ -60,7 +64,7 @@ WahO! 帮助读者搜索、比较和整理课程信息。工作界面以清晰�
 
 ## Colors
 
-使用 `bg-background`、`bg-card`、`text-foreground`、`text-muted-foreground`、`border-border` 等 Tailwind 主题工具类。画布为冷灰 `#f5f7fa`，表面为白色，主文字 `#1e293b`、次要文字 `#566477`、边框 `#dce2e9`。主要操作、当前导航与焦点环使用 Scarlet `#ba0c2f`，浅强调底色 `#fff1f3`。成功绿 `#286347`、警告色与危险色只表达有意义的状态，同时提供文字或图标，不能仅用颜色暗示教师身份已确认。
+使用 `bg-background`、`bg-card`、`text-foreground`、`text-muted-foreground`、`border-border` 等 Tailwind 主题工具类。画布为中性灰 `#f4f4f5`，表面为白色，主文字 `#202024`、次要文字 `#53535c`、边框 `#d9d9df`。内容区主操作与焦点使用深红 `#ba0c2f`，炭灰导航使用浅色高对比度焦点，浅强调底色 `#fff1f3`。成功绿 `#286347`、警告色与危险色只表达有意义的状态，同时提供文字或图标，不能仅用颜色暗示教师身份已确认。
 
 ## Typography
 
@@ -68,12 +72,13 @@ WahO! 帮助读者搜索、比较和整理课程信息。工作界面以清晰�
 
 | 层级 | 工具类 | 大小 | 用途 |
 | --- | --- | --- | --- |
-| 页面标题 | `text-page-title` | 30 px；宽度不超过 640 px 时 28 px | 每页一个主要 `h1` |
-| 区块标题 | `text-section-title` | 20 px | `h2` 与主要工作区分区 |
-| 卡片标题 | `text-card-title` | 16 px | `h3`、卡片与更小标题 |
-| 阅读正文 | `text-body` | 16 px | 解释、来源正文与表单内容 |
-| 控件 | `text-control` | 14 px | 按钮、导航与紧凑标签 |
-| 元信息 | `text-meta` | 13 px | 日期、数量与次要事实 |
+| 页面标题 | `text-page-title` | 28/36 px；640 px 以下 24/32 px | 每页一个主要 `h1` |
+| 区块标题 | `text-section-title` | 20/28 px | `h2` 与主要工作区分区 |
+| 卡片标题 | `text-card-title` | 16/24 px | `h3`、卡片与更小标题 |
+| 课程长标题 | `text-course-title` | 18/26 px | 标题触发器继承字号，可左对齐换行 |
+| 阅读正文 | `text-body` | 16/26 px | 长文与来源正文 |
+| 控件 | `text-control` | 14/22 px；手机 15/24 px | 界面正文、按钮与导航 |
+| 元信息 | `text-meta` | 13/18 px | 日期、数量与次要事实 |
 | 受限图表课程代码 | `text-chart-code`、`text-chart-code-dense` | 8 px；双列重叠时 7 px | 仅用于按真实时长绘制的周图单元格完整课程代码 |
 
 使用共享字号层级，不要靠任意缩小文字压缩拥挤页面。数字比较使用等宽数字，双语标签优先换行。
@@ -100,7 +105,7 @@ WahO! 帮助读者搜索、比较和整理课程信息。工作界面以清晰�
 - 使用 [Button](src/components/ui/button.tsx) 和现有输入、选择、对话框、抽屉组件。变体在组件自身实现内统一状态、焦点、禁用行为与尺寸。
 - 在[类名合并器](src/lib/utils.ts)把语义字号注册为字体大小，前景色不能移除 `text-control`、`text-meta` 等字号角色。
 - 使用 [Iconify](src/components/ui/icons.tsx)，常用图标随应用打包，额外的 `collection:name` 可按需加载。装饰图标对辅助技术隐藏；仅靠图标表达意义的控件提供可访问名称。
-- 来源、时间与不确定性影响判断时要显示。翻译控件显示真正返回结果的提供方，包括自动回退后的来源。
+- 来源、时间与不确定性影响判断时要显示。翻译设置保留服务商选择，摘要优先保留可读内容、实际失败和恢复操作。
 - 冲突审核显示变化字段、两侧值与明确选择，长比较限制在可滚动区域。
 - 同一公共目的地在可见页头链接和展开菜单中只出现一次；规划与日历通过互补断点在直达链接和菜单之间切换。课程筛选桌面栏与移动入口使用同一断点，详情面板保留受视口约束的阅读宽度。
 
@@ -112,3 +117,18 @@ WahO! 帮助读者搜索、比较和整理课程信息。工作界面以清晰�
 - 双语使用简短具体的事实、状态与操作标签，避免装饰性眉题、重复来源解释、实现术语与常规宣传段落；保留必要运行状态和可采取行动的错误。
 - 提供可见标签、语义标题、键盘操作、焦点提示、关联错误与足够对比度。翻译失败保留原文，未完成表单受到保护。
 - 在桌面和手机宽度检查修改页面，覆盖键盘焦点、双语长文本与加载／错误状态。见[测试说明](docs/zh-CN/testing.md)与[界面动效](docs/zh-CN/design/interface-motion.md)。
+
+## 组件采用表
+
+文件路径相对于 `src/components/`。daisyUI 5 使用 `d-` 前缀，关闭主题，只加载 `stat` 与 `radialprogress`。展示组件的表面、边界、文字与项目令牌共用。使用 `npx skills install --frozen-lockfile -a codex` 可从项目锁文件复原官方技能。
+
+| 控件 | 共享实现 | 实际页面 | 变体与例外 |
+| --- | --- | --- | --- |
+| 主内容与页标题 | `layout/app-shell.tsx`、`ui/page-header.tsx` | 课程、规划、日历、账号、管理、法律、指南、404 | 工作区、表单与阅读宽度。教师与登录账号的身份头部保留人物信息与专属操作。 |
+| 筛选与字段 | `ui/workspace-panel.tsx`、`ui/search-field.tsx`、`ui/choice-select.tsx`、`ui/select.tsx` | 教师库、课程更新、课程查询和热门学科 | 筛选表单提交或选项即时生效。课程筛选面板还显示已选条件，手机使用 Sheet。 |
+| 按钮与菜单 | `ui/button.tsx`、`layout/resources-menu.tsx` | 主导航、账号、收藏与管理 | 主次操作、描边、透明、危险操作和链接。菜单行支持 Radix 键盘导航。 |
+| 弹层与标签页 | `ui/workspace-dialog.tsx`、`ui/sheet.tsx`、`ui/drawer.tsx`、`ui/tabs.tsx` | 课程详情、收藏分类、分享、转存、规划与账号 | 按任务和视口选择对话框、侧栏或底部抽屉。分享 Popover 与翻译菜单保留业务操作。转存草稿比较已选项目键与有效期。 |
+| 课程摘要 | `catalog/course-summary.tsx`、`catalog/course-card.tsx`、`evaluations/rating-summary.tsx`、`rmp/rmp-course-preview.tsx`、`translation/translate-text.tsx` | 课程探索和已收藏课程 | 分区展示课程、反馈、排课。保留同一班次的多段 meeting 和日期范围，官方评价与 RMP 各自注明口径，展开后可查阅来源详情。 |
+| 日程与规划进度 | `calendar/calendar-agenda-row.tsx`、`planning/planning-workspace.tsx` | 日程清单与规划概览 | 日程行按内容增高。带前缀的 daisyUI 环形进度对应已完成课程数，旁边有文字数值。周课表按真实时长绘制。 |
+| 统计数值 | `ui/workspace-panel.tsx` | 教师档案与后台统计 | 带前缀的 daisyUI stat 包含标签、数值与可选单位。未知评分显示缺失，事件统计允许实际零值。 |
+| 内容与状态 | `ui/workspace-panel.tsx`、`ui/page-status.tsx`、`brand/empty-result.tsx`、`ui/skeleton.tsx` | 诊断、管理、转存、404、页面错误、课程与教师搜索 | 行内状态和失败、结果列表空态、整页恢复或加载骨架。权限不足、链接不完整与过期使用对应业务文案。 |
