@@ -27,6 +27,12 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - Publish the tag at the verified commit after it is on the main branch. Verify the remote tag, Release name, body and Latest selection before reporting completion.
 - Published version tags keep their original commit targets. Documentation or Release-display-only edits do not require a new software version; update the relevant documentation or Release metadata instead.
 
+## Design system routing
+
+- Read `PRODUCT.md` and `DESIGN.md` before changing product UI; keep their Simplified Chinese counterparts aligned when changing durable guidance.
+- Put Tailwind utility classes directly on rendered elements' `className`. Shared component variants belong inside that component; do not add `*.styles.ts`, exported style dictionaries, cross-file class maps, CSS Modules or feature stylesheets for component appearance.
+- Global CSS is for theme tokens, base/reset rules and CSS-only animation, scrolling or print/document behavior. Use shared `PageHeader`, `Button` and Iconify primitives, the documented type scale and concrete bilingual copy.
+
 ## Product copy
 
 - Use short, concrete labels for state, facts and actions in both languages.

@@ -107,7 +107,7 @@ Windows 测试进程无法解析 Linux 包链接时，`FONT_TEST_DOCUMENT_FILE` 
 
 三个浏览器脚本需要已启动的本地应用，以及上文的 Playwright／Chromium 配置。它们使用独立浏览器上下文，全部 API 请求均为模拟响应，只写入合成浏览器存储和截图产物，不写生产数据或请求外部来源。地址与输出变量见上表；workspaces 使用的输出变量与模拟排课不同。
 
-只检查某个日历布局时，可将 `CALENDAR_TEST_WIDTH` 设为 `320`、`375`、`390`、`768` 或 `1440`。完整验收时不设置此变量，以执行五个尺寸；模拟登录的分享生命周期仍会执行。
+只检查某个日历布局时，可将 `CALENDAR_TEST_WIDTH` 设为 `320`、`375`、`376`、`380`、`384`、`389`、`390`、`768` 或 `1440`。完整验收时不设置此变量，以执行九个尺寸；检查实际事件位置和时长、时间标签可读性，以及窄屏断点附近课程代码的完整字符边界。模拟登录的分享生命周期仍会执行。
 
 ```sh
 node tests/calendar/workspace.browser.mjs
@@ -605,7 +605,7 @@ PGLITE_MODULE=/absolute/path/to/pglite/dist/index.js node --test tests/search/pr
 | `tests/auth/admin-roles-postgres.integration.test.mjs` | 可选的真实 PostgreSQL 锁、并发撤销最后管理员、等待锁期间撤销操作人权限。设置 `ADMIN_ROLES_DATABASE_TEST=1`；只创建并清理隔离临时 schema，不在应用命名空间给真实用户授权。 |
 | `tests/calendar/no-class-days.test.mjs` | 官方停课标记、日历校验、日期型节假日结束边界。 |
 | `tests/gestures/tab-swipe.test.mjs` | 已注册可见标签的顺序、滑动方向和不应触发滑动的目标。 |
-| `tests/rmp/admin-auth.test.mjs` | 生产账号、即时角色、近期会话和二次解锁；生产不允许开发绕过。 |
+| `tests/rmp/admin-auth.test.mjs` | 有效站点会话、已验证账号、当前角色和机器令牌拒绝；开发入口保持隔离。 |
 | `tests/rmp/dev-ingress.test.mjs` | 真实 HTTP socket 签名、替换伪造请求头、签名过期和可信内网范围。 |
 | `tests/rmp/admin-decisions.test.mjs` | 人工覆盖、过期写入冲突、审计保留、事务回滚、重建后人工决定仍有效；使用 PGlite。 |
 | `tests/rmp/admin-list.test.mjs` | 组合筛选校验与有上限的分页。 |
@@ -635,3 +635,61 @@ PGLITE_MODULE=/absolute/path/to/pglite/dist/index.js node --test tests/search/pr
 | `tests/planning/search.browser.mjs` | 桌面和手机的小数点课程候选、明确选择、返回整体搜索的面包屑与规划高级搜索。 |
 
 `tests/planning/simulation.browser.mjs` 还会在班次全部完成前观察进度变化，检查足够宽的课程块确实显示准确时间，并继续覆盖余位刷新、排课方案切换、保存和响应式布局。`tests/syllabus/experience.browser.mjs` 增加文档/逐行切换、语义表格、颜色可区分、零文字变化说明和手机焦点/布局检查。
+
+## 界面、账号与翻译更新检查
+
+下列新增 `*.test.mjs` 默认通过 `pnpm test` 运行，显式选择的真实外部检查除外。普通单元／SQL 测试使用合成数据、注入传输或一次性内存 PGlite，不修改生产账号、RMP 映射或术语记录。`glossary-command` 创建临时本地输入文件；浏览器脚本独立运行，使用受控应用 API。
+
+| 脚本 | 用途 |
+| --- | --- |
+| `tests/auth/devices.test.mjs` | PGlite 检查会话全期有效设备、归属校验、token 不外发及可选归属地失败隔离。 |
+| `tests/auth/account-session.browser.mjs` | 旧有效会话、通行密钥／设备错误隔离、实时管理员权限和有界字段比较，并保留分类元数据。 |
+| `tests/rmp/admin-draft.test.mjs` | 批量目标修正后清除对应校验错误，保留证据和版本冲突。 |
+| `tests/rmp/assistance-sources.test.mjs` | 任务组来源范围、严格公开字段白名单、完整评论／课程介绍分页、过期来源与隐私边界。 |
+| `tests/search/local-text.test.mjs` | 一次规范化、重音、词序变化、紧凑课程代码与每快照一次字段提取。 |
+| `tests/search/query-builder.test.mjs` | 可视字段编辑和移除标签保留关键词、精确条件与查询上限。 |
+| `tests/search/query-builder.browser.mjs` | 受控 API 下检查双语字段、验证、条件标签及桌面／手机溢出。 |
+| `tests/translation/academic-glossary.test.mjs` | 学术术语辨义、双向匹配、有界验证、提示词数据边界和按版本失效的网关缓存。 |
+| `tests/translation/bilibili.test.mjs` | 模拟传输检查固定官方地址／模型、优先模型回退、输出验证和冷却／限流。 |
+| `tests/translation/bilibili-api.integration.test.mjs` | 设置 BILIBILI_TRANSLATION_TEST=1 后，向两个 Bilibili 模型发送合成大学文本的真实调用。 |
+| `tests/translation/bilibili.browser.mjs` | 模拟 API 检查两模型选项、偏好持久化、实际回退来源及缓存片段／全文大纲术语刷新。 |
+| `tests/translation/glossary-client.test.mjs` | 公开快照有界读取、合并并发、版本单调、强制刷新和保留最近有效术语表。 |
+| `tests/translation/glossary-command.test.mjs` | 注入存储检查 seed/show、本地文件验证与 apply、文件上限及修订保留。 |
+| `tests/translation/glossary-store.test.mjs` | PGlite 检查翻译域 JSONB 快照、修订零内置内容和乐观锁原子替换。 |
+| `tests/translation/text-priority.test.mjs` | 已就绪本机翻译不等待在线术语元数据启动，在线回退保留当前术语。 |
+| `tests/user-data/saved-search.test.mjs` | 私有本机项目／分类／标签索引及成员变化后的刷新。 |
+| `tests/user-data/sync-differences.test.mjs` | 嵌套变化字段、false／空／删除值和分类成员／标签差异，不改变同步修改规则。 |
+
+在仓库根目录运行关联单元／SQL 或独立浏览器检查：
+
+```sh
+node --test tests/auth/devices.test.mjs tests/user-data/sync-differences.test.mjs tests/user-data/saved-search.test.mjs
+node --test tests/search/local-text.test.mjs tests/search/query-builder.test.mjs tests/rmp/admin-draft.test.mjs tests/rmp/assistance-sources.test.mjs
+node --test --test-isolation=none tests/translation/*.test.mjs
+USER_DATA_TEST_BASE_URL="$TEST_ORIGIN" node tests/auth/account-session.browser.mjs
+SEARCH_TEST_BASE_URL="$TEST_ORIGIN" node tests/search/query-builder.browser.mjs
+GUIDE_TEST_BASE_URL="$TEST_ORIGIN" node tests/translation/bilibili.browser.mjs
+BILIBILI_TRANSLATION_TEST=1 node --test tests/translation/bilibili-api.integration.test.mjs
+```
+
+将 `TEST_ORIGIN` 设为运行中的测试应用。浏览器脚本需要 Playwright，可选 `PLAYWRIGHT_MODULE`／`PLAYWRIGHT_CHROMIUM_EXECUTABLE`。账号脚本接受 `USER_DATA_SCREENSHOT_DIR`；查询编辑器和 Bilibili 脚本保存本地截图证据。模拟翻译请求不调用真实模型；上面的 Bilibili 集成开关会发外部请求，仅发送合成学术文本。跳过项不算已执行。
+
+既有 `tests/rmp/admin-auth.test.mjs` 现覆盖完整有效会话授权、已验证账号、当前角色与机器令牌拒绝。`tests/rmp/library-overlay.test.mjs` 在集合查询改写后继续通过真实 PGlite SQL 校验匹配和人工覆盖语义。`tests/rmp/admin-batch.browser.mjs` 还检查批量目标修正后的错误；`tests/rmp/assistance.browser.mjs` 检查复制研究指令和来源清单。`tests/user-data/sync.browser.mjs` 保留同步与分类事务覆盖。这些是验证范围，不代表当前发布已通过每个脚本。
+
+课程体验检查覆盖任务标题、页脚紧凑版本详情和当前导航分组。调试授权采用夹具模拟，包含错误密钥拒绝，不解锁真实维护端点。日历检查使用共享对话框标题字号，并在受限图表单元格校验完整课程代码与逐字边界。大纲检查读取正式收藏工作区、等待持久化确认，并由父测试进程轮询沙箱 frame 状态，同时使用真实滚轮与触摸输入。
+
+翻译引导使用准确的访客会话／权限响应，并在手机模型子菜单发送真实触摸点击。除滚动、重试与显式完成外，还验证两个 Bilibili 选项和自动模式持久保存，且不会提前完成引导。它仅修改隔离浏览器偏好，翻译请求全部模拟。
+
+`node --test tests/layout/classnames.test.mjs` 检查语义字号与前景色合并、字号覆盖及响应式变体，不需要数据库或外部请求；需 Node.js 和已安装依赖。
+
+`node tests/catalog/responsive-layout.browser.mjs` 检查中英文筛选入口在 800／801／1023／1024px 边界的可达性、筛选标签与数量分离、长课程标题、普通／大纲详情宽度及短横屏视口。手机检查还验证抽屉拖动区保持全宽透明、标题对齐，并使用原生 CDP 触屏事件下拖关闭。用 `SEARCH_TEST_BASE_URL` 指向运行中的测试应用；需要 Playwright，可选 `PLAYWRIGHT_MODULE`／`PLAYWRIGHT_CHROMIUM_EXECUTABLE`。`SEARCH_QA_DIR` 指定本地截图／报告目录，`RESPONSIVE_TEST_WIDTH` 可只选择一个宽度。接口响应均模拟，仅改变隔离浏览器状态和本地产物，不写入生产记录。
+
+### 搜索数据库工具
+
+| 脚本 | 运行与影响 |
+| --- | --- |
+| `scripts/search/audit.mjs` | `node --env-file-if-exists=.env.local scripts/search/audit.mjs REPORT_FILE`；需要已有数据库，以只读事务执行 EXPLAIN ANALYZE，仅写本地报告。 |
+| `scripts/search/benchmark.mjs` | `node --env-file-if-exists=.env.local scripts/search/benchmark.mjs`；可选基线模块与报告文件参数，只读比较数据库并写本地报告。 |
+| `scripts/search/migrate.mjs` | `node --env-file-if-exists=.env.local scripts/search/migrate.mjs --after-query-release`；增量写 CONCURRENTLY 索引，可创建 pg_trgm，必须先部署集合查询。 |
+
+工具需要 `DATABASE_URL`，均不调用外部 AI 服务。前两项虽只读，仍会占用真实数据库资源；迁移属于运维操作，不在 `pnpm test` 中。安全顺序、部分索引处理与带日期本地基准见[搜索运维](search-operations.md)。测量和样本命中数相同不保证生产耗时或完整语义等价。

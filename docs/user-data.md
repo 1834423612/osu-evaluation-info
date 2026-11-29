@@ -22,13 +22,19 @@ Install PostgreSQL client tools matching or newer than the server. Preview with 
 
 Two custom-format archives share one exported PostgreSQL snapshot: personal-data/analytics/diagnostic tables and authentication tables. Authentication tables are excluded from the first archive, so they appear only once. The tool fully decodes both archives without restoring them, records SHA-256 digests and row counts, and restricts file permissions. Credentials pass through child environment variables, never command arguments. Output stays in the ignored `.cache/user-data-backups/` directory; copy it to protected backup storage before changing hosts.
 
-This is a user/account backup; official catalog, syllabus, evaluation and RMP data are separate. Archive readability is not a restore drill. Test restoration in an isolated database and preserve server secrets before a production rollback.
+This is a user/account backup; official catalog, syllabus, evaluation, RMP and translation data need separate domain backups. Include `osu_translation.academic_glossary` with translation state and usage; see [translation operations](translation-operations.md). Archive readability is not a restore drill. Test restoration in an isolated database and preserve server secrets before a production rollback.
 
 ## Sign in on another device
 
 Registration collects a display name, email, password and email verification code. Sign-in offers password, passkey and email-code methods in that order, with password selected by default; existing accounts created by email code do not have a password until one is set. Passkey sign-in asks for email and device verification, without a password. The server checks that the verified credential belongs to the entered, verified email before creating a session. Password sign-in errors offer the passwordless alternatives; setting or resetting a password requires email verification. Codes use one accessible input with six visual cells, paste support and browser autofill. A verified account can add passkeys and ten recovery codes. A passkey provider may synchronize credentials between devices; browsers supporting cross-device authentication can offer a phone/QR option. Email sign-in works independently of passkey availability. This site does not require a particular authenticator platform.
 
 Email codes expire after five minutes and permit three attempts. The UI enforces a 60-second resend cooldown. PostgreSQL budgets enforce one message per email per minute, six per hour, 30 per network source per hour, and 1,000 globally per hour; authentication also limits verification attempts and source requests. Missing trusted IP metadata uses a shared fallback budget. Throttled responses include `Retry-After`. Passwords require 8–128 characters. Recovery codes are single-use, expire after one year, and are shown only when generated; generating a new set invalidates the previous set. Store the downloaded codes outside the browser. The account page shows passkey creation times in the browser’s local time zone, device/browser information, network IP and approximate network location when available, and permits revoking another device. Browser model information is shown only when the browser supplies it.
+
+## Device sessions
+
+`GET /api/account/devices` is available throughout a valid site session, including sessions older than 30 minutes. It lists that account's active sessions and excludes expired sessions and other accounts. Session bearer tokens stay server-side. Device revocation submits only a session ID; the server resolves the owned token and retains the authentication library's sensitive-action checks.
+
+Passkey and device lists load independently. Failure to list passkeys, or an unavailable optional network-location lookup, does not hide active device sessions. Each account section reports its own error.
 
 ## Server setup
 
@@ -59,6 +65,8 @@ Missing SMTP disables sending codes; adding environment values is not proof of s
 Signing in does not upload or replace favorites. **Set up sync** previews local-only, cloud-only and conflicting items; **Merge & enable sync** opts in. **Merge once** stops after that merge and its conflict choices finish. **Pause** keeps account favorites on the device and stops further upload. Signing out shows the separate guest collection; account copies remain under their own local namespace for the next sign-in.
 
 The server uses per-item versions, account cursors, deletion tombstones and idempotent operation IDs. Independent additions merge. Concurrent changes to the same item require **Keep device** or **Use cloud**. A deletion is a versioned change, so an offline edit cannot silently resurrect it. Syllabus notification acknowledgements travel as exact revision data.
+
+Conflict review compares changed fields and shows device/cloud values, including empty, removed and false values. Collection members and tags identify values present only on each side. Initially three conflicts and two changed fields per item are shown; explicit controls reveal further items/fields, with bounded scrolling for long content. These comparisons help choose the whole item version; they do not introduce automatic field-by-field merges. **Keep both collections** retains the existing collection behavior. All four favorite categories and collection metadata still commit atomically through the saved workspace transaction.
 
 The client persists its outbox in IndexedDB before sending. It debounces changes, polls visible pages every 30 seconds, retries after connectivity returns and backs off failures. An IndexedDB lease coordinates sync across tabs; requests name their expected account and the API checks it against the authenticated session. A response for another account cannot be applied. If the server reports an expired reconciliation cursor, the device retains its changes and asks for a reviewed merge.
 

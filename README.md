@@ -2,7 +2,7 @@
 
 Hop into better classes. Leap toward your degree.
 
-[Documentation](docs/README.md) · [Testing](docs/testing.md) · [简体中文](README.zh-CN.md)
+[Documentation](docs/README.md) · [Testing](docs/testing.md) · [Design system](DESIGN.md) · [Product](PRODUCT.md) · [简体中文](README.zh-CN.md)
 
 A responsive, bilingual course explorer built with Next.js App Router, React, TypeScript, Tailwind CSS, and shadcn/ui primitives.
 
@@ -34,7 +34,7 @@ pnpm build
 pnpm start
 ```
 
-CSS is checked by `pnpm lint:css`; paired documentation, links and the test inventory by `pnpm lint:docs`. Both run as part of `pnpm lint`. Keep each selector in a single rule per scope, with one declaration per property. Put base styles before conditional overrides; media queries, interaction states, and keyframes remain separate scopes. CSS Modules isolate component class names, so the same local name in different modules is safe. Reuse shared UI components for repeated visual elements such as data-source badges, and avoid broad descendant rules that override their typography or colors.
+CSS is checked by `pnpm lint:css`; paired documentation, links and the test inventory by `pnpm lint:docs`. Both run as part of `pnpm lint`. Read [the design system](DESIGN.md) before changing UI. Put Tailwind utility classes directly on rendered elements, keeping shared variants inside their component. Global CSS is limited to tokens, base rules and CSS-only animation, scrolling or print/document needs. Do not add `*.styles.ts`, cross-file class maps or CSS Modules for component appearance. Reuse shared `PageHeader`, `Button` and Iconify components.
 
 ## Refresh the complete catalog
 
@@ -64,12 +64,12 @@ Course cards and details include term- and section-matched Simple Syllabus docum
 - `src/app`: pages `/`, `/rmp`, `/rmp/[id]`, `/saved`, `/reference`, `/methodology`, and API route handlers.
 - `src/components/catalog`: course search, cards, section/week views, and filters.
 - `src/components/layout` and `src/components/brand`: shared navigation, footer, notifications, and mascot.
-- `src/components/evaluations`, `people`, `rmp`, `saved`, and `translation`: feature components with colocated CSS modules.
+- `src/components/evaluations`, `people`, `rmp`, `saved`, and `translation`: feature components styled directly with Tailwind utilities.
 - `src/components/ui`: the shadcn primitives used by the app.
 - `src/hooks/use-preferences.ts`: versioned device-local language and saved-course snapshots.
 - `src/lib/catalog`: official service adapter, typed data contracts, and bounded snapshot browsing.
 - `src/lib/evaluations`: database aggregates, exact faculty identity matching, and versioned scoring policy.
-- `src/lib/translation`: on-demand Chrome/NAS/Google adapters, batch transport, load-aware fallback, and daily usage aggregates; no separate process is required.
+- `src/lib/translation`: on-demand Chrome/Bilibili/NAS/Google adapters, batch transport, load-aware fallback, and daily usage aggregates; no separate process is required.
 - `public/brand`: only the images actively served by the app; paths are centralized in `src/lib/brand.ts`. Next.js browser and Apple icon entry files live in `src/app`.
 - `scripts/brand`: favicon/ICO conversion and social-card generation. Complete source artwork and unused exports live in the separate `../OSU_MilkyFrog_Assets` master kit; they are not needed to run or build the website.
 - `scripts/{catalog,evaluations,people,rmp}`: maintenance tools grouped by data source; `scripts/dev.mjs` starts development.
@@ -89,6 +89,7 @@ Search and filters are stored in the URL. Heavy evaluation charts load on demand
 - [Legacy SQLite supplements](docs/rmp/supplement.md)
 - [Umami analytics, replays, and heatmaps](docs/analytics/umami.md)
 - [Official course content and instructor photos](docs/catalog/content-and-photos.md)
+- [Search controls, read-only diagnostics and index migration order](docs/search-operations.md)
 - [Translation configuration, fallback, and usage statistics](docs/translation.md)
 - [Translation node states, recovery, and management commands](docs/translation-operations.md)
 

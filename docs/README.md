@@ -7,6 +7,7 @@ Run commands from the repository root. English is the default; the Chinese tree 
 ## Start here
 
 - [Testing](testing.md)
+- [Search controls and operations](search-operations.md)
 - [Releases and versioning](releases.md)
 - [Accounts, favorites and sharing](user-data.md)
 - [Database-backed administrator roles](admin-roles.md)
@@ -62,6 +63,9 @@ Run commands from the repository root. English is the default; the Chinese tree 
 - [RMP collection comparison — November 3, 2026](rmp/collection-comparison-2026-11-03.md)
 
 ## Design
+
+- [Product facts](../PRODUCT.md)
+- [Design system and inline styling rules](../DESIGN.md)
 
 - [WahO! branding](design/branding.md)
 - [Interface motion](design/interface-motion.md)

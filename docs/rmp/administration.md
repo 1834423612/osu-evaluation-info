@@ -27,7 +27,7 @@ pnpm account:migrate --production --output "$REPORT_DIR/account-migration.sql"
 pnpm account:migrate --production --apply
 ```
 
-Production access requires an existing verified account, a current database administrator role, a login session created within 30 minutes and the existing maintenance-key unlock. The locked page links to Account and Unlock administrator tools. There is no email allowlist and no first-user-wins behavior. [Administrator roles](../admin-roles.md) documents controlled first-user grants, account management, revocation and audit.
+Production access requires a valid site login session, an existing verified account and a current database administrator role. The page links to Account when sign-in is needed. Each server request rechecks the live role; the interface refreshes on focus/visibility and every 15 seconds while visible. Debug and maintenance tools retain separate key-based checks. There is no email allowlist or first-user-wins behavior. [Administrator roles](../admin-roles.md) covers controlled initial grants, account management, revocation and audit.
 
 For local development:
 

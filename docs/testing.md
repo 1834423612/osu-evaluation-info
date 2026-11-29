@@ -107,7 +107,7 @@ Each row identifies the script's primary check. Open the file for fixtures, exac
 
 The seven `.test.mjs` files above run through `pnpm test` or individually with `node --test <script>`. They use controlled local inputs and no network service. The sharing integration test runs migrations and permission/expiry/quota checks in an in-memory PGlite database; it needs no external database or opt-in flag. The workflow diagnostic test creates and removes temporary log/summary files. The other unit tests use in-memory storage without persistent writes.
 
-For a focused calendar layout check, set `CALENDAR_TEST_WIDTH` to `320`, `375`, `390`, `768` or `1440`. Leave it unset for all five viewports. The mocked authenticated sharing lifecycle still runs.
+For a focused calendar layout check, set `CALENDAR_TEST_WIDTH` to `320`, `375`, `376`, `380`, `384`, `389`, `390`, `768` or `1440`. Leave it unset for all nine viewports. Checks include physical event positions and durations, readable time labels and complete course-code glyph bounds near narrow-screen breakpoints. The mocked authenticated sharing lifecycle still runs.
 
 The three browser scripts require a running local app and the shared Playwright/Chromium configuration described above. They use separate browser contexts and mock every API request; they write synthetic browser storage and screenshot artifacts, without production writes or external-source requests. Configure their base URL and output variables from the table above; the workspaces output variable differs from the simulation output variable.
 
@@ -612,7 +612,7 @@ The default JavaScript suite includes these additional rules and real SQL checks
 | `tests/auth/admin-roles-postgres.integration.test.mjs` | Opt-in real PostgreSQL locks, concurrent final-admin revocation and actor-role recheck while waiting. Set `ADMIN_ROLES_DATABASE_TEST=1`; it creates and removes an isolated temporary schema, without granting roles in application namespaces. |
 | `tests/calendar/no-class-days.test.mjs` | Official no-class metadata, calendar validation and exclusive date-only holiday boundaries. |
 | `tests/gestures/tab-swipe.test.mjs` | Registered visible tab order, gesture direction and non-swipe targets. |
-| `tests/rmp/admin-auth.test.mjs` | Production account, current role, recent session and second unlock; no production dev bypass. |
+| `tests/rmp/admin-auth.test.mjs` | Valid site session, verified account, current role and machine-token rejection; development ingress remains isolated. |
 | `tests/rmp/dev-ingress.test.mjs` | Real HTTP socket proof, header replacement, HMAC expiry and private-network ranges. |
 | `tests/rmp/admin-decisions.test.mjs` | Manual overlays, rejection of stale writes, audit retention, transaction rollback and schema rebuild persistence in PGlite. |
 | `tests/rmp/admin-list.test.mjs` | Validated combined filters and bounded pagination. |
@@ -642,3 +642,61 @@ Browser scripts use controlled API fixtures and existing local browser tooling; 
 | `tests/planning/search.browser.mjs` | Published decimal choices, explicit variant selection, return-to-all-search breadcrumb and advanced planning search on desktop/mobile. |
 
 `tests/planning/simulation.browser.mjs` additionally observes progress before all section reads complete and verifies that a sufficiently wide event retains its exact time. It continues to cover refreshed seat states, schedule alternatives, saved groups and responsive fitting. `tests/syllabus/experience.browser.mjs` additionally checks rendered/line comparison, semantic tables, color distinction, zero-text explanations and mobile focus/layout.
+
+## Interface, account and translation modernization checks
+
+The following additions run with `pnpm test` when named `*.test.mjs`, except explicitly gated live cases. Ordinary unit/SQL cases use synthetic data, injected transports or disposable in-memory PGlite; they do not alter production accounts, RMP mappings or glossary records. `glossary-command` creates temporary local input files. Browser scripts are standalone and use controlled application APIs.
+
+| Script | Purpose |
+| --- | --- |
+| `tests/auth/devices.test.mjs` | Active sessions throughout session lifetime, owner-only revocation lookup, token exclusion and optional-location failure isolation in PGlite. |
+| `tests/auth/account-session.browser.mjs` | Old active sessions, independent passkey/device errors, live administrator access and bounded field comparisons while preserving collection metadata. |
+| `tests/rmp/admin-draft.test.mjs` | Corrected bulk targets clear validation errors while retaining evidence and version conflicts. |
+| `tests/rmp/assistance-sources.test.mjs` | Job-group source scope, strict public field allowlists, complete paginated comments/course descriptions, stale sources and privacy boundaries. |
+| `tests/search/local-text.test.mjs` | One-time normalization, accents, reordered words, compact course codes and field extraction once per snapshot. |
+| `tests/search/query-builder.test.mjs` | Visual field edits and chip removal preserve existing keywords, exact clauses and query bounds. |
+| `tests/search/query-builder.browser.mjs` | English/Chinese builder fields, validation, chips and overflow across phone and desktop widths using controlled APIs. |
+| `tests/translation/academic-glossary.test.mjs` | Academic term disambiguation, bidirectional matching, bounded validation, prompt-data boundaries and version-sensitive gateway caches. |
+| `tests/translation/bilibili.test.mjs` | Fixed official endpoint/model requests, preferred-model failover, output validation and cooldown/rate-limit handling with mock transport. |
+| `tests/translation/bilibili-api.integration.test.mjs` | Opt-in real calls to both Bilibili models with synthetic university text; set BILIBILI_TRANSLATION_TEST=1. |
+| `tests/translation/bilibili.browser.mjs` | Both model options, persisted preference, actual failover-source labels and glossary refresh for cached snippets/full syllabi with mocked APIs. |
+| `tests/translation/glossary-client.test.mjs` | Bounded public snapshot reads, request deduplication, monotonic versions, forced refresh and retention of the last valid glossary. |
+| `tests/translation/glossary-command.test.mjs` | Seed/show/local-file validation and apply commands, file bounds and revision-preserving edits using injected storage. |
+| `tests/translation/glossary-store.test.mjs` | Translation-domain JSONB snapshots, revision-zero seed and atomic optimistic replacements in PGlite. |
+| `tests/translation/text-priority.test.mjs` | Ready on-device translation starts without waiting for online glossary metadata; online fallback retains current terminology. |
+| `tests/user-data/saved-search.test.mjs` | Private local item/collection/tag indexing and refresh after collection membership changes. |
+| `tests/user-data/sync-differences.test.mjs` | Nested changed fields, false/empty/deleted values and collection member/tag differences without altering sync mutation rules. |
+
+Run related unit/SQL checks or standalone browser scripts from the repository root:
+
+```sh
+node --test tests/auth/devices.test.mjs tests/user-data/sync-differences.test.mjs tests/user-data/saved-search.test.mjs
+node --test tests/search/local-text.test.mjs tests/search/query-builder.test.mjs tests/rmp/admin-draft.test.mjs tests/rmp/assistance-sources.test.mjs
+node --test --test-isolation=none tests/translation/*.test.mjs
+USER_DATA_TEST_BASE_URL="$TEST_ORIGIN" node tests/auth/account-session.browser.mjs
+SEARCH_TEST_BASE_URL="$TEST_ORIGIN" node tests/search/query-builder.browser.mjs
+GUIDE_TEST_BASE_URL="$TEST_ORIGIN" node tests/translation/bilibili.browser.mjs
+BILIBILI_TRANSLATION_TEST=1 node --test tests/translation/bilibili-api.integration.test.mjs
+```
+
+Set `TEST_ORIGIN` to the running test application; browser scripts need Playwright and optionally `PLAYWRIGHT_MODULE`/`PLAYWRIGHT_CHROMIUM_EXECUTABLE`. The account browser script accepts `USER_DATA_SCREENSHOT_DIR`. Query-builder and Bilibili scripts save local visual evidence. Their mocked translation requests do not call live models. The Bilibili integration opt-in above does make external requests and sends only synthetic academic text; skips are unexecuted checks.
+
+The existing `tests/rmp/admin-auth.test.mjs` now covers full valid-session authorization, verified accounts, current roles and rejection of machine tokens. `tests/rmp/library-overlay.test.mjs` continues to check matching/manual-overlay semantics against real PGlite SQL after the set-based query rewrite. `tests/rmp/admin-batch.browser.mjs` also checks corrected bulk target errors; `tests/rmp/assistance.browser.mjs` checks copied research instructions and source-manifest disclosure. `tests/user-data/sync.browser.mjs` retains sync and collection transaction coverage. These are verification scopes, not a claim that the current release passed every script.
+
+Catalog experience checks cover task headings, compact footer build details and current navigation groups. Debug authorization is mocked, including wrong-key rejection; this fixture does not unlock real maintenance endpoints. Calendar checks use the shared dialog-title scale and preserve complete course codes and glyph bounds in constrained chart cells. Syllabus checks read the canonical saved workspace, await durable acknowledgements and poll sandboxed frame state from the parent test process while exercising real wheel and touch input.
+
+Translation onboarding uses the exact guest-session/access responses and real touch taps on mobile model submenus. It verifies both Bilibili choices and Auto persist without prematurely completing the guide, alongside scrolling, retry and explicit-completion checks. It changes only isolated browser preferences and mocks translation requests.
+
+`node --test tests/layout/classnames.test.mjs` checks that semantic type roles survive foreground-color merging, size overrides and responsive variants. It needs Node.js and installed dependencies, with no database or external requests.
+
+`node tests/catalog/responsive-layout.browser.mjs` checks English/Chinese filter availability at 800/801/1023/1024px boundaries, filter label/count separation, long course titles, normal/syllabus detail widths and a short landscape viewport. Mobile checks also verify the full-width transparent drawer handle, title alignment and native CDP touch-drag dismissal. Set `SEARCH_TEST_BASE_URL` to a running test application; Playwright and optional `PLAYWRIGHT_MODULE`/`PLAYWRIGHT_CHROMIUM_EXECUTABLE` are required. `SEARCH_QA_DIR` chooses local screenshots/reports; optional `RESPONSIVE_TEST_WIDTH` selects a width. API responses are mocked and only isolated browser state and local artifacts change. It does not write production records.
+
+### Search database tools
+
+| Script | How to run and effects |
+| --- | --- |
+| `scripts/search/audit.mjs` | `node --env-file-if-exists=.env.local scripts/search/audit.mjs REPORT_FILE`; needs existing database data, uses a read-only transaction and EXPLAIN ANALYZE, writes only a local report. |
+| `scripts/search/benchmark.mjs` | `node --env-file-if-exists=.env.local scripts/search/benchmark.mjs`; optional baseline module and report-file arguments, read-only database comparisons and local report output. |
+| `scripts/search/migrate.mjs` | `node --env-file-if-exists=.env.local scripts/search/migrate.mjs --after-query-release`; writes additive CONCURRENTLY indexes and can create pg_trgm. Deploy the new set-based query first. |
+
+These tools require `DATABASE_URL`; none calls an external AI service. The first two can consume real database resources even though their transactions are read-only. Migration is an operator action and is not part of `pnpm test`. Read [search operations](search-operations.md) for safe deployment order, partial-index handling and dated local benchmarks. Measurements and equal sample hit counts do not guarantee production latency or complete semantic equivalence.

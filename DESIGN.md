@@ -1,0 +1,118 @@
+---
+name: WahO!
+description: A clear bilingual workspace for OSU course decisions.
+colors:
+  scarlet: "#ba0c2f"
+  canvas: "#f5f7fa"
+  surface: "#ffffff"
+  ink: "#1e293b"
+  muted: "#566477"
+  line: "#dce2e9"
+  accent-soft: "#fff1f3"
+  success: "#286347"
+typography:
+  page-title:
+    fontSize: "1.875rem"
+    fontWeight: 600
+    lineHeight: 1.25
+  section-title:
+    fontSize: "1.25rem"
+    fontWeight: 600
+    lineHeight: 1.4
+  card-title:
+    fontSize: "1rem"
+    fontWeight: 600
+    lineHeight: 1.5
+  body:
+    fontSize: "1rem"
+    lineHeight: 1.65
+  control:
+    fontSize: "0.875rem"
+    lineHeight: 1.5
+  meta:
+    fontSize: "0.8125rem"
+    lineHeight: 1.5
+  chart-code:
+    fontSize: "0.5rem"
+    lineHeight: 1
+  chart-code-dense:
+    fontSize: "0.4375rem"
+    lineHeight: 1
+rounded:
+  sm: "6px"
+  md: "8px"
+  lg: "12px"
+  xl: "16px"
+spacing:
+  unit: "4px"
+  small: "8px"
+  medium: "16px"
+  large: "24px"
+---
+
+# WahO! design system
+
+English · [简体中文](DESIGN.zh-CN.md) · [Product](PRODUCT.md) · [Documentation](docs/README.md)
+
+## Overview
+
+WahO! helps readers search, compare and organize course information. Its working interface prioritizes readable data, familiar controls and stable layouts. Scarlet provides a consistent accent; the mascot stays secondary to the task. Product facts and source boundaries live in [PRODUCT.md](PRODUCT.md).
+
+This guide is normative for new and changed interfaces. The runtime tokens in [globals.css](src/app/globals.css) are the implementation source of truth; update this guide and its Chinese counterpart when changing them.
+
+## Colors
+
+Use `bg-background`, `bg-card`, `text-foreground`, `text-muted-foreground`, `border-border` and related Tailwind theme utilities. The canvas is cool gray `#f5f7fa`, surfaces are white, primary text is `#1e293b`, secondary text is `#566477`, and borders are `#dce2e9`. Primary actions, active navigation and focus rings use Scarlet `#ba0c2f`. The soft accent is `#fff1f3`.
+
+Reserve success green `#286347`, warning and destructive colors for meaningful states. Pair color with text or an icon. Preserve source identities and warning semantics; color alone must not imply a confirmed instructor match.
+
+## Typography
+
+Use the system stack defined by `--font-sans`: `-apple-system`, `BlinkMacSystemFont`, `Segoe UI`, `Noto Sans SC`, `Microsoft YaHei`, Arial, sans-serif. Do not introduce a separate display font. Official syllabus rendering and exported documents retain their own source and print rules.
+
+| Role | Utility | Size | Use |
+| --- | --- | --- | --- |
+| Page heading | `text-page-title` | 30 px; 28 px at widths up to 640 px | One primary `h1` per page |
+| Section heading | `text-section-title` | 20 px | `h2` and major workspace sections |
+| Card heading | `text-card-title` | 16 px | `h3`, card titles and smaller headings |
+| Reading text | `text-body` | 16 px | Explanations, source text and form content |
+| Controls | `text-control` | 14 px | Buttons, navigation and compact labels |
+| Metadata | `text-meta` | 13 px | Dates, counts and secondary facts |
+| Constrained chart codes | `text-chart-code`, `text-chart-code-dense` | 8 px; 7 px for two lanes | Complete course codes inside true-duration week-grid cells only |
+
+Use the shared scale rather than arbitrary sizes to compress a crowded screen. Keep numerical comparisons aligned with tabular figures. Let bilingual labels wrap before shrinking text.
+
+The constrained chart roles are limited to spatial data labels. Week views also provide a readable 13 px course legend and full accessible event names and details. Do not use these small roles for controls, reading text or the only presentation of an event's identity.
+
+## Layout
+
+Use a 4 px spacing rhythm, normally 8, 12, 16, 24 and 32 px. Keep headings, toolbars and primary content aligned. Use one page header with actions beside it on wide screens and wrapped below it on phones. Use existing workspace containers rather than independent section widths.
+
+Use flexible grids, `min-w-0`, wrapping controls and bounded overflow for long data. On phones, keep the key identity and action visible and open details in an accessible dialog or sheet. Tables, comparisons, calendars and source documents may scroll within bounded regions. Avoid page-wide horizontal overflow. Place empty, loading and error states where results appear, with the relevant next action.
+
+## Elevation & Depth
+
+Surfaces use borders and tonal separation. Reserve panel and popover shadows for overlapping sheets, menus and dialogs; do not make every row a raised card. Use shared 120/180/220 ms motion timings where movement explains state. Respect reduced motion and preserve native scrolling.
+
+## Shapes
+
+Use the shared 6/8/12/16 px radius scale. Controls normally use 8 px corners, panels 12–16 px. Pills communicate compact state or grouping; they do not replace headings. Keep borders quiet and consistent.
+
+## Components
+
+- Use [PageHeader and SectionHeading](src/components/ui/page-header.tsx) for heading semantics and spacing. Optional descriptions must add information.
+- Use [Button](src/components/ui/button.tsx) and existing shared input, choice, dialog and sheet components. Variants define consistent states, focus, disabled behavior and sizing inside the component.
+- Keep semantic type roles registered as font sizes in [the class merger](src/lib/utils.ts). A foreground color must not remove `text-control`, `text-meta` or another size role.
+- Use [Iconify](src/components/ui/icons.tsx). Common icons are bundled; additional `collection:name` icons can load on demand. Hide decorative icons from assistive technology and label controls whose meaning depends on an icon.
+- Show actual source, age and uncertainty where they affect decisions. Translation controls identify the provider that returned the result, including failover.
+- Conflict review shows changed fields, side-by-side values and explicit choices. Long comparisons stay within bounded scrolling regions.
+- A public destination appears once among visible header links and expanded menus. Complementary breakpoints move planning and calendar between direct links and their menu. Course filters use one shared breakpoint for the desktop column and mobile trigger; detail panels retain a viewport-bounded reading width.
+
+## Do's and Don'ts
+
+- Put Tailwind utility classes directly in each rendered element's `className`. Compose conditional utilities there. Shared component variants may remain inside their own component implementation.
+- Do not create `*.styles.ts`, exported style dictionaries, cross-file class maps, CSS Modules or feature stylesheets for component appearance. Do not hide component styling behind semantic CSS selectors.
+- Global CSS is limited to `@theme` tokens, base/reset rules and CSS-only keyframes, scrolling or print/document output. A stable test or interaction hook must not become a second styling system.
+- Use short, concrete English and Simplified Chinese labels for facts, states and actions. Avoid decorative eyebrow text, repeated source explanations, implementation jargon and routine promotional copy. Keep necessary operational status and actionable errors.
+- Provide visible labels, semantic headings, keyboard operation, focus indicators, associated errors and adequate contrast. Keep source text on translation failure and protect unfinished forms.
+- Verify desktop and phone widths, keyboard focus, long bilingual text and relevant loading/error states. See [testing](docs/testing.md) and [interface motion](docs/design/interface-motion.md).

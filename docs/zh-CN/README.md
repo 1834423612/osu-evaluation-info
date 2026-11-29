@@ -7,6 +7,7 @@
 ## 从这里开始
 
 - [测试说明](testing.md)
+- [搜索控件与运维](search-operations.md)
 - [Release 与版本管理](releases.md)
 - [账号、收藏与分享](user-data.md)
 - [数据库管理员角色与授权](admin-roles.md)
@@ -62,6 +63,9 @@
 - [RMP 采集与数据库对比：2026-11-03](rmp/collection-comparison-2026-11-03.md)
 
 ## 设计与品牌
+
+- [产品事实](../../PRODUCT.zh-CN.md)
+- [设计系统与元素内样式规则](../../DESIGN.zh-CN.md)
 
 - [品牌资源与元数据](design/branding.md)
 - [界面动效与焦点](design/interface-motion.md)

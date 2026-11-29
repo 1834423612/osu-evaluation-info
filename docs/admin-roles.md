@@ -4,7 +4,7 @@
 
 Administrators are existing front-end accounts with an `admin` role in the identity database. `/admin/users` searches accounts by name, email or exact account ID and shows role changes with the operator, reason and time. `/admin/rmp` uses the same role check.
 
-Production access requires a verified account, a sign-in within the previous 30 minutes, a current database administrator role and the existing administrator unlock. Roles are read on every request. Revocation takes effect on the next request, including requests using an existing session. Production writes require a same-origin JSON request.
+Production access requires a valid site session, a verified account and a current database administrator role. Roles are read on every server request, so revocation takes effect on the next request using any existing session. The interface refreshes access on focus, visibility changes and every 15 seconds while visible, and also clears access at session expiry. Production writes require a same-origin JSON request. Debug and maintenance routes retain their separate key-based authorization.
 
 ## Initialize and grant the first administrator
 

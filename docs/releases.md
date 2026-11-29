@@ -25,7 +25,7 @@ Documentation or Release-display-only edits can update the relevant text without
 
 The existing `v1.0.0` and `v1.1.5` tags and release records are retained. Missing labels `v1.1.0`–`v1.1.4` are not evidence of published releases. Subsequent milestones follow main-branch integration order, including merged feature branches. Historical commits retain their original package metadata.
 
-Eight subsequent Release records were reconstructed on November 26, 2026. Code dates below use `America/New_York`; GitHub publication timestamps record the actual time the records were created. These entries summarize source changes, without claiming that every historical checkout was retested or deployed on its code date. The current `package.json` version is `1.8.0`; build SHA and build time remain the deployment identifiers.
+Eight subsequent Release records were reconstructed on November 26, 2026. Code dates below use `America/New_York`; GitHub publication timestamps record the actual time the records were created. These entries summarize source changes, without claiming that every historical checkout was retested or deployed on its code date. The next compatible feature release is being prepared as `1.9.0`; build SHA and build time remain the deployment identifiers.
 
 ## Timeline
 
@@ -42,6 +42,53 @@ Eight subsequent Release records were reconstructed on November 26, 2026. Code d
 | [v1.7.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.7.0) | 2026-11-23 | `31f380a`     | Independent plans and timetable controls            |
 | [v1.7.1](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.7.1) | 2026-11-26 | `v1.7.1`      | November 25 catalog fixes and release metadata      |
 | [v1.8.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.8.0) | 2026-11-26 | `v1.8.0` | Course workspace clarity and audited RMP administration |
+| `v1.9.0` (in preparation) | Pending | `v1.9.0` | Consistent interfaces, academic translation and search |
+
+The v1.9.0 row names the planned tag boundary; publication and deployment remain pending.
+
+## v1.9.0 — Consistent interfaces, translation and search (in preparation)
+
+This compatible feature release preserves existing saved-data/import-export formats and existing HTTP contracts. The release target is `1.9.0`; final checks, the published tag and exact-commit deployment must be verified before marking it released.
+
+- A shared visual system with system fonts, Scarlet accents, consistent heading/control sizes and responsive workspaces. Tailwind utilities live directly on elements; shared headers, buttons and Iconify keep common controls consistent.
+- Visual exact-field query editing and removable conditions, local saved-item search, and a set-based RMP faculty-library query with separately guarded index installation.
+- Administrator access follows the valid site session, verified account and live database role. Device sessions remain visible throughout the session; passkey errors are independent. Sync review compares changed fields in bounded panels while preserving existing atomic item/collection writes.
+- Bilibili Index-Translate-35B-A3B and 9B join translation routing ahead of the configured NAS and browser Google. Preferred Bilibili choices permit failover and display the actual returned source. Each provider keeps independent admission and cooldowns.
+- A versioned university glossary in the translation domain, with validated local JSON operations, optimistic revision updates, public read-only snapshots and version-aware translation caches.
+- Scoped, expiring, revocable AI job tokens can read complete paginated public profile/review/published-course sources. Copied research instructions require original-source checks; only explicit human approval can persist mappings.
+
+### Operator prerequisites
+
+Back up affected domains, including the whole `osu_translation` schema and its new glossary, and keep restorable RMP/identity backups. Run `pnpm db:translation:init` before the new adapters serve traffic; it upgrades old CHECK constraints and installs the glossary. Existing administrator grants remain database-managed; no new account receives automatic authority. Debug and maintenance authorization remain separate.
+
+Deploy and verify the new set-based RMP query **before** running:
+
+```sh
+node --env-file-if-exists=.env.local scripts/search/migrate.mjs --after-query-release
+```
+
+The pre-release index rehearsal left four valid supporting indexes; the two review GIN indexes were deferred because they made the previous correlated query choose a bad plan. Rebuild them through the guarded migration only after the query deployment. See [search operations](search-operations.md) for concurrent-index effects, read-only diagnostics and dated local samples. These preparations do not establish that the live site already serves the faster query.
+
+See [translation operations](translation-operations.md), [administrator roles](admin-roles.md), [AI assistance](rmp/assistance.md) and [testing](testing.md) for setup and verification. Translation initialization for this rollout is complete following a full-schema backup and archive-decode verification. Other installations still require the documented migration.
+
+### Verification snapshot before publication
+
+These checks describe the release candidate. The published tag and deployed commit SHA will identify the released code; publication and production deployment remain pending.
+
+| Check | Recorded result |
+| --- | --- |
+| JavaScript suite | 843 total: 810 passed, 33 conditional skips, 0 failures |
+| Python suite | 110 total: 108 passed, 2 skips |
+| Lint, types and production build | Passed |
+| Database and live translation | RMP database 19, translation database 2 and real Bilibili synthetic requests 2 passed |
+| Navigation and rendering | 72 visual captures and 150 navigation visits, including exact breakpoint checks, passed |
+| Course interactions | 28 English/Chinese filter, detail and syllabus cases, including native drawer dragging, passed |
+| RMP administration | Latest administrator 8 plus access-gate checks, batch 10 and assistance 6 passed |
+| Other browser coverage | Onboarding 5, syllabus, planning/search and workspace checks passed |
+| Calendar and sharing | All nine viewports (1440/768/390/389/384/380/376/375/320 px), sharing and the saved preview at 320 px passed |
+| Remaining gates | Push, exact-commit deployment, the last two review GIN indexes and publication |
+
+Conditional skips remain unexecuted cases. The release stays **in preparation** until the remaining gates and post-deployment evidence are complete. Local measurements do not guarantee production latency.
 
 ## v1.8.0 — Workspace clarity and RMP administration
 

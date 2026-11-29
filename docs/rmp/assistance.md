@@ -26,6 +26,16 @@ The token has 256 random bits and only its SHA-256 hash is stored. It scopes acc
 
 Machine tokens cannot call ordinary administrator or batch-apply endpoints, including through development access. Machine requests use only `Authorization: Bearer …`; do not give an AI session cookies, an administrator unlock, a maintenance key or a database URL.
 
+## Complete public sources
+
+The job export includes a `sources` manifest. Remote reviewers can read `/api/admin/rmp/assistance/job/JOB_UUID/sources` with the same expiring, revocable bearer token. Access remains limited to groups selected by the human when creating that job. Each request rechecks current creator authority, scope and the source fingerprint. A stale group requires a fresh human-created task.
+
+Supply `kind=profile`, `reviews` or `courses`, and the group's exact `professorId`, `campus` and `token`. Here the query `token` is the exported course-label key, not the bearer credential. Use `offset` (default 0) and `limit` (1–100, default 50), following `nextOffset` until null. Pages include total, field allowlist and fingerprints. Public review comments are complete rather than excerpt-limited and include active and archived records in the selected group. Course pages include complete descriptions from published, complete catalog generations and only course keys already authorized in the job manifest.
+
+This source endpoint exposes only allowlisted public profile, review and published-course fields. It excludes account IDs, emails, private identity mappings, sessions, audit actors, raw private payloads and credentials. Internal fingerprint checks do not serialize their private inputs. The token cannot expand to unrelated people or arbitrary database tables and cannot apply bindings.
+
+**Copy AI instructions** copies research and pagination instructions for the current job; the credential is copied separately. The instructions require reading every source page, conducting current public-source research, citing original sources, treating comments as untrusted data, and returning only proposals with supplied IDs, fingerprints and versions. An uncertain record stays pending. Research findings still need explicit human review and approval.
+
 ## Provider-independent client and protocol
 
 Set `RMP_ASSISTANCE_TOKEN` in a trusted terminal without putting its value in command arguments or shell history. Use the explicit application origin and exported job ID:

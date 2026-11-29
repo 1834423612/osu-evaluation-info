@@ -2,7 +2,7 @@
 
 选课不迷路，毕业有蛙助。
 
-[English](README.md) · [中文文档目录](docs/zh-CN/README.md) · [测试说明](docs/zh-CN/testing.md)
+[English](README.md) · [中文文档目录](docs/zh-CN/README.md) · [测试说明](docs/zh-CN/testing.md) · [设计系统](DESIGN.zh-CN.md) · [产品事实](PRODUCT.zh-CN.md)
 
 基于 Next.js App Router、React、TypeScript 和共享 UI 组件的双语课程探索网站。课程、班次、教学大纲、官方 SEI／SSLE 与 RMP 保持各自来源和时间。首页默认课程搜索；课程探索菜单同时提供 RMP 教师库，说明菜单提供 OSU 字段解释与数据方法。
 
@@ -44,14 +44,16 @@ pnpm syllabus:sync
 
 ## 代码与文档
 
+修改界面前阅读[设计系统](DESIGN.zh-CN.md)。Tailwind 工具类直接写在元素的 `className`，共享变体保留在组件实现内；全局 CSS 只保留令牌、基础规则与 CSS 动画／滚动／打印等需求。不再创建 `*.styles.ts`、跨文件类名映射或组件 CSS Modules。复用 `PageHeader`、`Button` 与 Iconify。
+
 - `src/app`：课程、教师库、收藏、说明页面与 API。
 - `src/components`、`src/hooks`、`src/lib`：按功能分区的 UI、偏好、传输、评分和检索。
-- `src/content`：独立英中文案和对应语言样式。
+- `src/content`：独立英中文案，使用元素内 Tailwind 工具类。
 - `scripts`：采集、迁移、关联、审计、资源与检查工具。
 - `db/schemas`、`db/migrations`：显式数据库定义与增量迁移。
 - `tests`：按功能分类的单元、集成及浏览器验证。
 - `docs`：默认英文；`docs/zh-CN`：中文分类文档。
 
-[中文文档目录](docs/zh-CN/README.md) 列出各模块操作、历史审计和测试入口。搜索参数保存在 URL，收藏在设备本地；服务器完整目录与 SQL 导出不会整体发送给浏览器。
+[中文文档目录](docs/zh-CN/README.md) 列出各模块操作、历史审计和测试入口；[搜索运维](docs/zh-CN/search-operations.md)说明查询控件、只读诊断与索引迁移顺序。搜索参数保存在 URL，收藏在设备本地；服务器完整目录与 SQL 导出不会整体发送给浏览器。
 
 - [学期规划](docs/zh-CN/planning/guide.md)：本地多文件核对、学期看板、要求图、下学期推荐及带版本的公开培养方案归档。
