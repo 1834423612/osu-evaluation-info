@@ -26,7 +26,10 @@ const remote = createRemoteTranslationClient(
   createBrowserUsageReporter(),
 );
 const glossary = createBrowserGlossaryClient((...args) => fetch(...args));
-export const readTranslationGlossary = (force = false) => glossary.read(force);
+export const readTranslationGlossary = (force = false) =>
+  debugServiceValue("translation", "academic-glossary", () =>
+    glossary.read(force),
+  );
 export function translationCacheKey(
   source: string,
   target: TranslationTarget,
