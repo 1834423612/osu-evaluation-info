@@ -13,13 +13,11 @@ export function CourseIdentityFacts({
   course,
   locale,
   compact = false,
-  showCourseId = true,
   className,
 }: {
   course: CatalogCourse;
   locale: Locale;
   compact?: boolean;
-  showCourseId?: boolean;
   className?: string;
 }) {
   const [copied, setCopied] = useState(false);
@@ -47,7 +45,7 @@ export function CourseIdentityFacts({
         />
         {credits} {text(locale, "credits", "学分")}
       </span>
-      {showCourseId && ids ? (
+      {ids ? (
         <button
           className={`ui-components-catalog-course-facts-factChip inline-flex min-w-0 cursor-pointer items-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${compact ? "min-h-5 gap-[3px] rounded-none border-0 bg-transparent p-0" : "min-h-6.5 gap-[5px] rounded-[6px] border border-border p-[3px_7px] [background:var(--subtle-surface)] hover:[border-color:var(--accent-border)] hover:bg-accent"}`}
           type="button"
@@ -89,7 +87,7 @@ export function CourseIdentityFacts({
             />
           )}
         </button>
-      ) : showCourseId && !compact ? (
+      ) : !compact ? (
         <span className="text-meta">
           {text(locale, "Code loading…", "课程代码加载中…")}
         </span>

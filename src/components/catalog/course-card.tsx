@@ -407,7 +407,7 @@ export function CourseCard({
           })
         }
       >
-        <div className="detail-tabs-row sticky top-0 z-[1] mb-3 border-b border-border bg-card">
+        <div className="detail-tabs-row sticky top-0 z-[1] mb-3 flex justify-center bg-card py-1.5">
           <TabsList
             className="detail-tabs"
             variant="navigation"
@@ -655,12 +655,7 @@ export function CourseCard({
               <span className="course-code shrink-0 text-control font-semibold tracking-normal whitespace-nowrap text-primary">
                 {course.subject} {course.catalogNumber}
               </span>
-              <CourseIdentityFacts
-                course={current}
-                locale={locale}
-                compact
-                showCourseId={false}
-              />
+              <CourseIdentityFacts course={current} locale={locale} compact />
               <PageShare locale={locale} course={current} compact />
               <CourseSaveButton
                 course={current}
