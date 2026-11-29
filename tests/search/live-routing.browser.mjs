@@ -70,6 +70,11 @@ try {
       const url = new URL(route.request().url());
       if (
         url.origin === new URL(base).origin &&
+        url.pathname === "/api/auth/get-session"
+      )
+        return route.fulfill({ json: null });
+      if (
+        url.origin === new URL(base).origin &&
         !url.pathname.startsWith("/api/")
       )
         return route.continue();

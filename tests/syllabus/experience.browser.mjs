@@ -850,7 +850,11 @@ try {
     await page
       .getByRole("button", { name: "暂时保留提醒", exact: true })
       .click();
-    await page.getByRole("button", { name: "Close", exact: true }).click();
+    await page
+      .getByRole("dialog")
+      .last()
+      .getByRole("button", { name: "关闭", exact: true })
+      .click();
     assert(syllabusHasUpdate((await savedData(page))[0]));
     await page.reload({ waitUntil: "networkidle" });
     await page.getByRole("tab", { name: /大纲/ }).click();
@@ -871,7 +875,11 @@ try {
       fullPage: true,
     });
     if (width === 390) {
-      await page.getByRole("button", { name: "Close", exact: true }).click();
+      await page
+        .getByRole("dialog")
+        .last()
+        .getByRole("button", { name: "关闭", exact: true })
+        .click();
       await page.getByRole("tab", { name: /^课程/ }).click();
       await page.getByRole("button", { name: "教学大纲", exact: true }).click();
       const outer = page.locator(".course-detail-drawer > .course-details");

@@ -1,0 +1,113 @@
+import assert from "node:assert/strict";
+import { mkdir, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { isolate } from "../ui-review/fixtures.mjs";
+import { localOrigin } from "../ui-review/routes.mjs";
+
+const { chromium } = await import(
+  process.env.PLAYWRIGHT_MODULE ?? "playwright"
+);
+const origin = localOrigin(
+  process.env.NAV_TEST_BASE_URL ?? "http://localhost:3000",
+);
+const dest = process.env.NAV_TEST_OUTPUT ?? ".cache/component-contracts";
+await mkdir(dest, { recursive: true });
+const browser = await chromium.launch({
+  executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE,
+});
+const rows = [];
+try {
+  for (const locale of ["en", "zh"]) {
+    const ctx = await browser.newContext({
+      viewport: { width: 1024, height: 768 },
+      reducedMotion: "reduce",
+    });
+    await isolate(ctx, origin, "account", locale, new Set());
+    const page = await ctx.newPage();
+    await page.goto(origin + "/account");
+    const security = page.locator("#security");
+    await security
+      .getByText(locale === "zh" ? "通行密钥" : "Passkeys", { exact: true })
+      .first()
+      .waitFor({ state: "attached" });
+    const headings = await security
+      .locator("h2,h3")
+      .evaluateAll((nodes) =>
+        nodes.map((n) => [
+          n.tagName,
+          getComputedStyle(n).fontSize,
+          n.textContent.trim(),
+        ]),
+      );
+    const header = page.locator("header.app-header");
+    const nav = await header
+      .locator(".main-nav > a:visible,.main-nav > button:visible")
+      .evaluateAll((nodes) =>
+        nodes.map((n) => {
+          const walker = document.createTreeWalker(n, NodeFilter.SHOW_TEXT);
+          const lines = new Set();
+          while (walker.nextNode()) {
+            if (!walker.currentNode.textContent.trim()) continue;
+            const range = document.createRange();
+            range.selectNodeContents(walker.currentNode);
+            for (const box of range.getClientRects())
+              if (box.width > 0) lines.add(Math.round(box.top));
+          }
+          const b = n.getBoundingClientRect();
+          return { label: n.innerText, lines: lines.size, right: b.right };
+        }),
+      );
+    await page.screenshot({ path: join(dest, "nav-" + locale + "-1024.png") });
+    await security.scrollIntoViewIfNeeded();
+    await page.screenshot({
+      path: join(dest, "security-" + locale + "-1024.png"),
+    });
+    await page.setViewportSize({ width: 360, height: 800 });
+    await page.goto(origin + "/reference");
+    const directory = page.locator("main nav").first();
+    const tracks = await directory.evaluate(
+      (n) => getComputedStyle(n).gridTemplateColumns,
+    );
+    await page.screenshot({
+      path: join(dest, "reference-" + locale + "-360.png"),
+    });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(origin);
+    const filters = page.locator("[data-slot=sheet-trigger]:visible").first();
+    await filters.focus();
+    await page.keyboard.press("Enter");
+    const panel = page.locator("[data-slot=sheet-content]");
+    const close = panel.getByRole("button", { name: /^(Close|关闭)$/ });
+    const box = await close.boundingBox();
+    await page.screenshot({
+      path: join(dest, "filters-" + locale + "-390.png"),
+    });
+    await page.keyboard.press("Escape");
+    await panel.waitFor({ state: "hidden" });
+    const returned = await filters.evaluate(
+      (n) => n === document.activeElement,
+    );
+    rows.push({ locale, headings, nav, tracks, close: box, returned });
+    await ctx.close();
+  }
+  await writeFile(join(dest, "geometry.json"), JSON.stringify(rows, null, 2));
+  for (const r of rows) {
+    assert.deepEqual(
+      r.headings.map(([tag, size]) => [tag, size]),
+      [
+        ["H2", "20px"],
+        ["H3", "16px"],
+        ["H3", "16px"],
+      ],
+    );
+    assert.equal(r.tracks.trim().split(/\s+/).length, 1);
+    assert(r.close.width >= 44 && r.close.height >= 44);
+    assert(r.returned);
+    assert(r.nav.every((n) => n.right <= 1025));
+    // The saved count has a different typographic baseline. Measure the label's own lines.
+    for (const link of r.nav.filter((n) => !/[0-9]/.test(n.label)))
+      assert.equal(link.lines, 1, JSON.stringify(link));
+  }
+} finally {
+  await browser.close();
+}
