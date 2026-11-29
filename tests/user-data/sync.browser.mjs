@@ -415,6 +415,8 @@ try {
     "pause must persist before editing or navigation",
   );
   await b.page.goto(new URL("/saved", origin).href);
+  await b.page.getByText("Sync paused", { exact: true }).waitFor();
+  await b.page.locator(".course-card").first().waitFor();
   await b.page.getByRole("button", { name: "Manage", exact: true }).click();
   await b.page
     .getByRole("checkbox", { name: "Select this view (1)", exact: true })
