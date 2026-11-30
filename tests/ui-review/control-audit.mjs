@@ -133,7 +133,21 @@ async function activate(page, c) {
     await target.press("ArrowRight", { timeout: 1200 });
     return { focused, operation: "keyboard arrow" };
   }
-  await target.click({ timeout: 1600, noWaitAfter: true });
+  const destination = c.href ? new URL(c.href, page.url()) : null;
+  const followsDocument =
+    destination &&
+    destination.origin === origin &&
+    destination.pathname !== new URL(page.url()).pathname &&
+    !(await target.getAttribute("target"));
+  await target.click({ timeout: 2500 });
+  if (followsDocument) {
+    await page
+      .waitForURL((url) => url.pathname === destination.pathname, {
+        timeout: 2500,
+        waitUntil: "domcontentloaded",
+      })
+      .catch(() => {});
+  }
   return { focused, operation: "activate" };
 }
 function signature(s) {
@@ -207,13 +221,24 @@ async function job({ entry: [name, path, routeExpected], width }) {
           (x.reason === "requires personal/authentication data" &&
             JSON.parse(x.key)[5] === "email"),
       );
-      if (!current.length) return;
-      const seen = new Set(done.actions.map((x) => x.key));
+      const retries =
+        process.env.REVIEW_RETRY_FAILED === "1"
+          ? done.actions.filter((a) => a.status === "failed")
+          : [];
+      if (!current.length && !retries.length) return;
+      if (retries.length) {
+        report.previousFailures = [
+          ...(report.previousFailures || []),
+          ...retries,
+        ];
+        report.actions = done.actions.filter((a) => a.status !== "failed");
+      }
+      const seen = new Set(report.actions.map((x) => x.key));
       const previouslyExcluded = new Set(current);
       report.excluded = done.excluded.filter(
         (ref) => !previouslyExcluded.has(ref),
       );
-      for (const ref of current) {
+      for (const ref of [...retries, ...current]) {
         if (seen.has(ref.key)) {
           report.excluded.push({
             ...ref,
