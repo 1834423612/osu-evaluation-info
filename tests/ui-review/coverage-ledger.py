@@ -59,6 +59,7 @@ catalog_tests = completed(args.catalog_recovery)
 release_tests = completed(args.release_notice)
 file_tests = {(r["revision"],r["name"],r["width"]) for r in completed(args.inputs) if r.get("accept") == ".json"}
 rows = []
+failed_attempts = []
 total = Counter()
 reasons = Counter()
 all_families = []
@@ -70,6 +71,25 @@ for f in sorted(args.controls.glob("*/coverage.json")):
     roots = {c["key"] for c in data["states"][0]["controls"]}
     occurrences = Counter(c["key"] for state in data["states"] for c in state["controls"])
     actions = {a["key"]: a for a in data["actions"]}
+    for attempt in [*data.get("previousFailures", []), *data["actions"]]:
+        if attempt["status"] != "failed":
+            continue
+        error = attempt.get("error", "")
+        diagnostics = re.sub(r"\x1b\[[0-9;]*m", "", attempt.get("diagnostics", ""))
+        text = error + "\n" + diagnostics
+        reason = next((label for pattern, label in (
+            ("strict mode violation", "ambiguous locator"),
+            ("intercepts pointer", "pointer obstructed"),
+            ("not attached", "detached during rerender"),
+            ("Execution context was destroyed", "document changed during observation"),
+            ("unavailable when replaying", "earlier replay step unavailable"),
+            ("Missing target", "target missing in replayed state"),
+            ("Timeout", "actionability timeout"),
+        ) if pattern.lower() in text.lower()), "other error")
+        failed_attempts.append(dict(job=f.parent.name, revision=data["revision"], key=attempt["key"],
+            sourceState=attempt["state"], chain=json.dumps(attempt["chain"],ensure_ascii=False),
+            attemptReason=reason,error=error,diagnostics=diagnostics,
+            latestRawOutcome=actions.get(attempt["key"],{}).get("status","no final action")))
     excluded = defaultdict(set)
     for x in data["excluded"]:
         excluded[x["key"]].add(x["reason"])
@@ -150,6 +170,11 @@ for f in sorted(args.controls.glob("*/coverage.json")):
         writer.writeheader();writer.writerows(records)
 result=dict(jobs=len(rows),states=sum(r["states"] for r in rows),occurrences=sum(r["occurrences"] for r in rows),
             counts=summary(total),businessCounts=summary(business_total),tagFieldFamilies=all_families,exclusions=dict(reasons.most_common()),routes=rows)
+if failed_attempts:
+    with (args.output/"failed-attempts.csv").open("w", newline="") as stream:
+        csv_writer = csv.DictWriter(stream, fieldnames=list(failed_attempts[0]))
+        csv_writer.writeheader()
+        csv_writer.writerows(failed_attempts)
 (args.output/"summary.json").write_text(json.dumps(result,ensure_ascii=False,indent=2))
 markup=['<!doctype html><meta charset="utf-8"><title>Control ledger / 控件记录</title><style>body{font:16px/1.5 system-ui;max-width:78rem;margin:2rem auto;padding:0 1rem}table{border-collapse:collapse}td,th{text-align:left;padding:.3rem;border-bottom:1px solid #bbb}pre{white-space:pre-wrap}</style><h1>Control ledger / 控件记录</h1>',
         '<p>Each route and viewport counts one identity once. Initial and nested columns are disjoint. Occurrences retain every appearance. Replayed failures retain the original records in coverage.json.</p>',
@@ -161,6 +186,8 @@ for r in rows:
     name=r["job"]
     cells=[name,r["states"],r["occurrences"],sum(r["counts"]["initial"].values()),sum(r["counts"]["nested"].values())]
     markup.append("<tr>"+"".join("<td>"+html.escape(str(c))+"</td>" for c in cells)+f'<td><a href="{name}.csv">CSV</a> · <a href="{name}.json">JSON</a></td></tr>')
+if failed_attempts:
+    markup.append('</table><p><a href="failed-attempts.csv">Original failures and replay outcomes / 原始失败及复测结果</a></p><table>')
 markup+=['</table><h2>Exclusions / 未触发原因</h2><pre>',html.escape(json.dumps(result["exclusions"],ensure_ascii=False,indent=2)),'</pre>']
 (args.output/"index.html").write_text("".join(markup))
 print(result["jobs"],result["states"],result["occurrences"],result["counts"])
