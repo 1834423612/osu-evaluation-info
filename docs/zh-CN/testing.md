@@ -225,6 +225,7 @@ node tests/planning/workspaces.browser.mjs
 | [tests/reference/experience.browser.mjs](../../tests/reference/experience.browser.mjs)       | 浏览器 | 完整页面操作、响应式布局与滚动 |
 | [tests/reference/methodology.browser.mjs](../../tests/reference/methodology.browser.mjs)     | 浏览器 | 数据方法文章的语言和布局       |
 | [tests/reference/nested-drawer.browser.mjs](../../tests/reference/nested-drawer.browser.mjs) | 浏览器 | 课程内二级说明抽屉的视口和焦点 |
+| [tests/reference/dialog-actions.browser.mjs](../../tests/reference/dialog-actions.browser.mjs) | 浏览器 | 普通课程和规划弹层内的真实点击、参考链接、焦点恢复及撤回收藏 |
 
 ### rmp
 

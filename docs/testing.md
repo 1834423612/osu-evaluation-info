@@ -227,6 +227,7 @@ node tests/planning/workspaces.browser.mjs
 | [tests/reference/experience.browser.mjs](../tests/reference/experience.browser.mjs)       | Browser | Responsive interaction and feature flow |
 | [tests/reference/methodology.browser.mjs](../tests/reference/methodology.browser.mjs)     | Browser | Methodology checks                      |
 | [tests/reference/nested-drawer.browser.mjs](../tests/reference/nested-drawer.browser.mjs) | Browser | Nested drawer checks                    |
+| [tests/reference/dialog-actions.browser.mjs](../tests/reference/dialog-actions.browser.mjs) | Browser | Trusted clicks, reference links, focus restoration and Undo across course and planning dialogs |
 
 ### rmp
 
