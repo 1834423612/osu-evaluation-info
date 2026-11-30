@@ -429,39 +429,69 @@ try {
       const section = card.locator(
         '[data-summary-section="responsive-section"]',
       );
+      const cardWidth = (await bounds(card)).width - 2;
       const lecture = section.getByRole("img", {
-        name: t("Mon, Wed, Fri", "周一, 周三, 周五"),
+        name: t("Monday, Wednesday, Friday", "星期一、星期三、星期五"),
         exact: true,
       });
       assert.equal(await lecture.locator("[data-active]").count(), 7);
       assert.equal(await lecture.locator("[data-active=true]").count(), 3);
-      assert(
+      assert.equal(
         await section
-          .getByRole("img", { name: t("Sat", "周六"), exact: true })
+          .getByRole("img", { name: t("Saturday", "星期六"), exact: true })
+          .isVisible(),
+        cardWidth >= 640,
+      );
+      const roster = card.locator(".preview-instructor-group");
+      assert.equal(await roster.locator(".preview-avatar").count(), 3);
+      assert(
+        await roster
+          .getByText(t("3 instructors", "3 位教师"), { exact: true })
           .isVisible(),
       );
-      assert(await section.getByText("11:10–12:05").isVisible());
+      const cells = card.locator("[data-seat-distribution] > [data-seat-tone]");
+      assert.equal(await cells.count(), 3);
       assert(
-        await section
-          .getByRole("list", { name: t("Section instructors", "班次教师") })
-          .getByText("AM", { exact: true })
-          .isVisible(),
+        await cells.evaluateAll((nodes) =>
+          nodes.every((node) => {
+            const box = node.getBoundingClientRect();
+            return box.width === box.height && box.width > 0;
+          }),
+        ),
+        "each loaded section occupies one square",
       );
-      const roster = section
-        .locator("summary")
-        .filter({ hasText: t("+1 more instructor", "另有 1 位教师") });
-      const thirdInstructor = section.getByText("Morgan Patel", {
-        exact: true,
-      });
-      assert.equal(await thirdInstructor.isVisible(), false);
-      await roster.focus();
-      await page.keyboard.press("Enter");
-      assert(await thirdInstructor.isVisible());
-      await page.keyboard.press("Enter");
+      if (width === 390 || width === 1440) {
+        await card.locator(".preview-availability").click();
+        await page
+          .getByRole("tab", {
+            name: t("Class sections", "开课班次"),
+            selected: true,
+          })
+          .waitFor();
+        await page.goBack();
+        await page.getByRole("dialog").waitFor({ state: "hidden" });
+        await card
+          .getByRole("button", {
+            name: t("RMP student reviews", "RMP 学生评价"),
+            exact: true,
+          })
+          .click();
+        await page
+          .getByRole("tab", {
+            name: t("Evaluations & trends", "教学评价与趋势"),
+            selected: true,
+          })
+          .waitFor();
+        assert.equal(
+          new URL(page.url()).searchParams.get("ratingSource"),
+          "rmp",
+        );
+        await page.goBack();
+        await page.getByRole("dialog").waitFor({ state: "hidden" });
+      }
       const dates = section
         .locator("summary")
         .filter({ hasText: t("+1 date range", "+1 个日期范围") });
-      assert.match(await dates.innerText(), /\+1/);
       await dates.focus();
       await page.keyboard.press("Enter");
       assert(
@@ -470,18 +500,22 @@ try {
           .isVisible(),
       );
       await page.keyboard.press("Enter");
-      const more = card.locator(".preview-schedule > details > summary");
-      assert.match(await more.innerText(), /\+2/);
+      const more = card.locator(".preview-schedule button[aria-expanded]");
+      assert.match(await more.innerText(), cardWidth >= 640 ? /\+2/ : /\+3/);
       assert.equal(
-        await card.locator('[data-summary-section="alternative"]').isVisible(),
-        false,
+        await card.locator('[data-summary-section="alternative"]').count(),
+        0,
       );
       await more.focus();
       await page.keyboard.press("Enter");
+      assert(await section.getByText("11:10–12:05").isVisible());
       assert(
         await card
           .locator('[data-summary-section="alternative"]')
-          .getByRole("img", { name: t("Tue, Thu", "周二, 周四"), exact: true })
+          .getByRole("img", {
+            name: t("Tuesday, Thursday", "星期二、星期四"),
+            exact: true,
+          })
           .isVisible(),
       );
       assert(
@@ -493,25 +527,27 @@ try {
       assert.equal(await page.getByRole("dialog").count(), 0);
       const cloud = card.locator("[data-rmp-cloud]");
       assert.equal(await cloud.count(), 1);
-      const [identity, official, feedback, footer] = await Promise.all([
-        bounds(card.locator(".course-content")),
-        bounds(card.locator(".rating-trigger")),
-        bounds(card.locator("[data-rmp-preview]")),
-        bounds(card.locator(".course-preview")),
-      ]);
-      const cardWidth = (await bounds(card)).width - 2;
-      assert(feedback.y >= official.bottom - 1);
-      if (cardWidth >= 860) {
+      const [identity, official, feedback, rosterArea, schedule] =
+        await Promise.all([
+          bounds(card.locator(".course-content")),
+          bounds(card.locator(".rating-trigger")),
+          bounds(card.locator("[data-rmp-preview]")),
+          bounds(card.locator(".course-preview")),
+          bounds(card.locator(".preview-schedule")),
+        ]);
+      assert(
+        official.y >= identity.bottom - 1 && feedback.y >= official.bottom - 1,
+      );
+      assert(schedule.y >= Math.max(rosterArea.bottom, feedback.bottom) - 1);
+      if (cardWidth >= 640) {
         assert(
-          footer.x >= identity.right - 1 && official.x >= footer.right - 1,
-        );
-      } else if (cardWidth >= 640) {
-        assert(
-          footer.y >= identity.bottom - 1 && official.x >= footer.right - 1,
+          rosterArea.x >= official.right &&
+            Math.abs(rosterArea.y - official.y) <= 2,
         );
       } else {
         assert(
-          footer.y >= identity.bottom - 1 && official.y >= footer.bottom - 1,
+          rosterArea.y >= feedback.bottom - 1,
+          "roster follows feedback on narrow cards",
         );
       }
       assert.equal(await cloud.locator("[data-cloud-word]").count(), 4);

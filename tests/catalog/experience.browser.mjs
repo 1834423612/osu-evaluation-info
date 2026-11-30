@@ -1121,7 +1121,10 @@ try {
     assert(code.height < 26, "course number must fit on one line");
     const rating = await page.locator(".rating-trigger").first().boundingBox();
     const caption = await page.locator(".rating-caption").first().boundingBox();
-    assert(Math.abs(rating.x - caption.x) < (width < 640 ? 2 : 23));
+    assert(
+      Math.abs(rating.x - caption.x) <= 16,
+      "official source label aligns within the score panel padding",
+    );
     for (const fee of await page
       .locator(".course-card .course-fee-preview")
       .all()) {

@@ -16,7 +16,7 @@ import {
   useCourseVisible,
   useSectionAvailability,
 } from "@/hooks/use-section-availability";
-import { hasOfficialAvailability } from "@/lib/catalog/availability";
+import { SectionOverview } from "./section-overview";
 import type { CatalogCourse } from "@/lib/catalog/types";
 import { courseAcademicCareerLabel } from "@/lib/catalog/presentation";
 import { localizedCampus, localizedTerm, text, type Locale } from "@/lib/i18n";
@@ -110,86 +110,6 @@ function courseDetailEyeline(course: CatalogCourse, locale: Locale) {
     courseAcademicCareerLabel(course, locale),
     localizedTerm(course.term, locale),
   ].join(" · ");
-}
-function SeatAvailabilityPreview({
-  course,
-  locale,
-  paused,
-}: {
-  course: CatalogCourse;
-  locale: Locale;
-  paused: boolean;
-}) {
-  const available = hasOfficialAvailability(course);
-  let open = 0;
-  let closed = 0;
-  let waiting = 0;
-  const checked = course.sections.filter(
-    (section) => section.availability,
-  ).length;
-  const checking = course.sections.some(
-    (section) =>
-      section.availabilityState === "loading" ||
-      section.availabilityState === "queued",
-  );
-  const failed = course.sections.some(
-    (section) => section.availabilityState === "error",
-  );
-  for (const section of course.sections) {
-    if (
-      section.availability &&
-      /wait/i.test(section.availability.enrollmentStatus)
-    )
-      waiting++;
-    else if (section.availability?.isOpen === true) open++;
-    else if (section.availability?.isOpen === false) closed++;
-  }
-  return (
-    <div className="seat-preview text-muted-foreground">
-      <div
-        className="preview-availability flex flex-col gap-1 text-meta font-semibold [grid-area:availability]"
-        aria-label={text(locale, "Enrollment availability", "选课情况")}
-      >
-        {!available ? (
-          <span>
-            {paused
-              ? text(locale, "Checks paused", "空位查询已暂停")
-              : checking
-                ? text(locale, "Checking seats…", "正在查询空位…")
-                : text(locale, "Seats not checked", "空位待查询")}
-          </span>
-        ) : null}
-        {open ? (
-          <span className="rounded-[5px] p-[3px_7px] [color:#087b5a] [background:#e6f8f0]">
-            {open} {text(locale, "open", "可选")}
-          </span>
-        ) : null}
-        {closed ? (
-          <span className="rounded-[5px] p-[3px_7px] [color:#b63848] [background:#fff0f2]">
-            {closed} {text(locale, "full", "已满")}
-          </span>
-        ) : null}
-        {waiting ? (
-          <span className="rounded-[5px] p-[3px_7px] [color:#805c1b] [background:#fff0cd]">
-            {waiting} {text(locale, "waitlisted", "候补")}
-          </span>
-        ) : null}
-        {checked ? (
-          <small className="text-meta text-muted-foreground">
-            {text(
-              locale,
-              `${checked}/${course.sections.length} checked`,
-              `${checked}/${course.sections.length} 已核验`,
-            )}
-            {paused ? text(locale, " · paused", " · 已暂停") : ""}
-            {failed
-              ? text(locale, " · some checks failed", " · 部分更新失败")
-              : ""}
-          </small>
-        ) : null}
-      </div>
-    </div>
-  );
 }
 export function CourseCard({
   course,
@@ -303,6 +223,7 @@ export function CourseCard({
   function openTab(
     next: "sections" | "ratings" | "syllabus",
     keepOpen = false,
+    source?: "official" | "rmp",
   ) {
     if (!tab && document.activeElement instanceof HTMLElement)
       detailOpener.current = document.activeElement;
@@ -314,10 +235,14 @@ export function CourseCard({
     if (tab && nextTab !== tab && !confirmDiscard()) return;
     const params = new URLSearchParams(window.location.search);
     const needsHistoryEntry =
-      params.get("course") !== course.id || params.get("detailTab") !== nextTab;
+      params.get("course") !== course.id ||
+      params.get("detailTab") !== nextTab ||
+      (source !== undefined &&
+        (params.get("ratingSource") ?? "official") !== source);
     params.set("course", course.id);
     params.set("detailTab", nextTab);
     if (nextTab !== "ratings") params.delete("ratingSource");
+    else if (source) params.set("ratingSource", source);
     if (needsHistoryEntry) {
       const query = params.toString();
       const currentDepth =
@@ -655,21 +580,29 @@ export function CourseCard({
       <CourseSummary
         identity={
           <div className="course-content min-w-0">
-            <div className="course-eyeline mb-1 flex min-h-5 flex-wrap items-center gap-x-2 gap-y-1">
-              <span className="course-code shrink-0 text-control font-semibold tracking-normal whitespace-nowrap text-primary">
-                {course.subject} {course.catalogNumber}
-              </span>
-              <CourseIdentityFacts course={current} locale={locale} compact />
-              <PageShare locale={locale} course={current} compact />
-              <CourseSaveButton
-                course={current}
-                saved={saved}
-                locale={locale}
-                onSave={onSave}
-                compact
-              />
+            <div className="course-eyeline flex min-w-0 items-start justify-between gap-x-2">
+              <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 pt-1">
+                <span className="course-code text-control font-bold tracking-normal whitespace-nowrap text-primary">
+                  {course.subject} {course.catalogNumber}
+                </span>
+                {current.term && (
+                  <span className="border-l border-border pl-2 text-meta font-medium text-muted-foreground">
+                    {localizedTerm(current.term, locale)}
+                  </span>
+                )}
+              </div>
+              <div className="flex shrink-0 items-center gap-1">
+                <PageShare locale={locale} course={current} compact />
+                <CourseSaveButton
+                  course={current}
+                  saved={saved}
+                  locale={locale}
+                  onSave={onSave}
+                  compact
+                />
+              </div>
             </div>
-            <h2 className="mt-0 mb-1 text-left @min-[640px]/course:mt-1 @min-[640px]/course:mb-2 text-course-title font-semibold text-foreground">
+            <h2 className="mt-0 mb-1 text-left text-course-title font-semibold text-foreground">
               <button
                 className="block w-full text-left wrap-anywhere [font:inherit] focus-visible:outline-2 focus-visible:outline-ring"
                 data-analytics-action="course_open"
@@ -686,19 +619,28 @@ export function CourseCard({
             <TranslateText
               text={current.description}
               locale={locale}
-              className="course-description mt-0 mb-1 text-control leading-snug text-muted-foreground"
+              className="course-description mt-0 mb-2 text-control leading-snug text-muted-foreground"
               preview
             />
-            <div className="course-meta flex flex-wrap items-center gap-x-2 gap-y-0.5 text-meta text-muted-foreground">
+            <div className="course-meta flex flex-wrap items-center gap-x-3 gap-y-1 text-meta text-muted-foreground">
+              <CourseIdentityFacts
+                course={current}
+                locale={locale}
+                compact
+                className="flex-none"
+              />
               <span className="inline-flex items-center gap-1.5">
                 <Iconify
                   className="size-3.5"
-                  iconify="lucide:graduation-cap"
+                  iconify="lucide:book-open"
                   size={13}
                 />
                 {courseAcademicCareerLabel(current, locale)}
               </span>
-              <CampusLabel value={course.campusCode || course.campus} locale={locale} />
+              <CampusLabel
+                value={course.campusCode || course.campus}
+                locale={locale}
+              />
               {course.attributes.slice(0, 1).map((attribute) => (
                 <Badge
                   className="max-w-full whitespace-normal"
@@ -731,9 +673,9 @@ export function CourseCard({
         }
         official={
           <button
-            className="group/course-rating rating-trigger grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-2 gap-y-0.5 text-left @min-[640px]/course:grid-cols-1"
-            onClick={() => void openTab("ratings")}
-            aria-expanded={Boolean(tab)}
+            type="button"
+            className="rating-trigger group grid min-w-0 gap-1.5 rounded-lg bg-muted px-3 py-2.5 text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+            onClick={() => openTab("ratings", true, "official")}
             aria-haspopup="dialog"
             aria-controls={tab ? detailId : undefined}
             aria-label={text(
@@ -742,34 +684,44 @@ export function CourseCard({
               "查看课程历史评价",
             )}
           >
-            <span className="rating-caption inline-flex items-center gap-1 text-meta font-semibold text-foreground">
-              {text(locale, "OSU evaluations", "OSU 教学评价")}
+            <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span className="rating-caption inline-flex items-center gap-1.5 text-control font-semibold">
+                <Iconify
+                  iconify="lucide:landmark"
+                  size={16}
+                  aria-hidden="true"
+                />
+                {text(locale, "OSU evaluations", "OSU 教学评价")}
+              </span>
+              <span className="rating-detail-link inline-flex items-center gap-1 text-meta text-primary group-hover:underline">
+                {text(locale, "Ratings & trends", "评价与趋势")}
+                <Iconify iconify="lucide:arrow-up-right" size={13} />
+              </span>
             </span>
-            <RatingSummary
-              summary={current.evaluation}
-              locale={locale}
-              className="col-span-full gap-0.5 @max-[640px]/course:flex @max-[640px]/course:flex-wrap @max-[640px]/course:items-baseline @max-[640px]/course:gap-x-2"
-            />
-            <span className="rating-detail-link col-start-2 row-start-1 @min-[640px]/course:col-auto @min-[640px]/course:row-auto inline-flex w-fit items-center gap-1 text-meta text-primary">
-              {text(locale, "Ratings & trends", "评价与趋势")}{" "}
-              <Iconify iconify="lucide:arrow-up-right" size={12} />
-            </span>
+            <RatingSummary summary={current.evaluation} locale={locale} />
           </button>
         }
-        feedback={<RmpCoursePreview course={current} locale={locale} />}
-        meetings={
-          <MeetingPreview
+        feedback={
+          <RmpCoursePreview
             course={current}
             locale={locale}
-            availability={
-              <SeatAvailabilityPreview
-                course={current}
-                locale={locale}
-                paused={seatChecks.paused}
-              />
-            }
+            onOpen={() => openTab("ratings", true, "rmp")}
           />
         }
+        overview={
+          <SectionOverview
+            course={current}
+            locale={locale}
+            paused={seatChecks.paused}
+            snapshotAt={
+              detailSource?.mode === "mirror"
+                ? detailSource.snapshotAt
+                : current.archive?.snapshotAt
+            }
+            onOpen={() => openTab("sections", true)}
+          />
+        }
+        meetings={<MeetingPreview course={current} locale={locale} />}
       />
       {isMobile ? (
         <Drawer

@@ -227,7 +227,7 @@ export function RmpWordCloud({
   return (
     <div
       ref={root}
-      className="relative min-w-0 @max-[640px]/course:grid @max-[640px]/course:grid-cols-[minmax(0,1fr)_auto] @max-[640px]/course:items-center @max-[640px]/course:gap-x-2 @max-[640px]/course:[&>ul]:col-span-full @max-[640px]/course:[&>p]:col-span-full max-[640px]:[--cloud-scale:0.8]"
+      className="relative grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 max-[640px]:[--cloud-scale:0.8] [&>p]:col-span-full [&>ul]:col-span-full"
       data-rmp-cloud
       data-translated={translated ? "true" : undefined}
     >
@@ -258,13 +258,15 @@ export function RmpWordCloud({
           ) : (
             <Iconify iconify="lucide:languages" size={12} />
           )}
-          {active?.busy
-            ? text(locale, "Translating…", "翻译中…")
-            : translated
-              ? text(locale, "Show original", "显示原文")
-              : active?.error
-                ? text(locale, "Retry translation", "重试翻译")
-                : text(locale, "Translate tags", "翻译词云")}
+          <span className="@max-[400px]/course:sr-only">
+            {active?.busy
+              ? text(locale, "Translating…", "翻译中…")
+              : translated
+                ? text(locale, "Show original", "显示原文")
+                : active?.error
+                  ? text(locale, "Retry translation", "重试翻译")
+                  : text(locale, "Translate tags", "翻译词云")}
+          </span>
         </button>
       </div>
       {expanded ? (
@@ -342,7 +344,7 @@ export function RmpWordCloud({
             .map(({ item, index }) => (
               <li
                 key={item.tag}
-                className="rounded bg-muted px-1.5 py-0.5 text-meta text-foreground"
+                className="rounded-md border border-border/70 bg-muted/40 px-2 py-0.5 text-meta text-foreground"
                 data-cloud-word
                 data-original={item.tag}
                 data-count={item.count}
@@ -363,7 +365,7 @@ export function RmpWordCloud({
         aria-controls={tagsId}
         aria-expanded={expanded}
         onClick={() => setExpanded(!expanded)}
-        className="mt-1 inline-flex min-h-7 @max-[640px]/course:col-start-2 @max-[640px]/course:row-start-1 @max-[640px]/course:mt-0 items-center text-meta text-primary hover:underline"
+        className="col-start-2 row-start-1 inline-flex min-h-7 items-center text-meta text-primary hover:underline"
       >
         {expanded
           ? text(locale, "Collapse word cloud", "收起词云")

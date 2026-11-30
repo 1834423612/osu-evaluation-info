@@ -5,7 +5,7 @@ import type {
   EvaluationConfidence,
   EvaluationSignal,
 } from "@/lib/evaluations/types";
-import type { Locale } from "@/lib/i18n";
+import { localizedTerm, type Locale } from "@/lib/i18n";
 export const evaluationLabels = {
   en: {
     positive: "Positive signal",
@@ -76,76 +76,74 @@ export function RatingSummary({
   const labels = evaluationLabels[locale];
   if (!summary?.primary) {
     return (
-      <div
-        className={cn(
-          "course-credits preview-summary-label helper-text flex flex-col items-start gap-1 text-meta text-muted-foreground",
-          className,
-        )}
-      >
-        <span
-          className="text-section-title leading-[1.1] font-medium text-muted-foreground"
-          aria-hidden="true"
-        >
-          —
-        </span>
-        <span>
-          {!summary
-            ? locale === "zh"
-              ? "评价尚未加载"
-              : "Evaluations not loaded"
-            : summary.status === "unavailable"
-              ? labels.unavailable
-              : labels.noData}
-        </span>
-      </div>
+      <span className={cn("text-meta text-muted-foreground", className)}>
+        {!summary
+          ? locale === "zh"
+            ? "评价尚未加载"
+            : "Evaluations not loaded"
+          : summary.status === "unavailable"
+            ? labels.unavailable
+            : labels.noData}
+      </span>
     );
   }
-  const metric = summary.primary;
+  const metrics = [
+    summary.primary,
+    ...(summary.metrics ?? []).filter(
+      (metric) => metric.instrument !== summary.primary!.instrument,
+    ),
+  ];
   return (
-    <div
-      className={cn(
-        "grid min-w-0 justify-items-start gap-0.5 text-foreground",
-        className,
-      )}
+    <span
+      className={cn("grid min-w-0 gap-1", className)}
+      title={labels.weighting}
     >
-      <div
-        className="flex items-baseline gap-[5px] whitespace-nowrap"
-        title={labels.weighting}
-      >
-        <span className="text-section-title leading-tight font-semibold tabular-nums">
-          {metric.score.toFixed(2)}
-        </span>
-        <span className="course-credits preview-summary-label helper-text text-meta text-muted-foreground">
-          / 5
-        </span>
-        <span className="ml-[3px] text-meta font-semibold tracking-[0] text-muted-foreground">
-          {metric.instrument}
-        </span>
-      </div>
-      <span className="course-credits preview-summary-label helper-text text-meta leading-[1.4] text-muted-foreground">
-        {metric.responseCount.toLocaleString(
-          locale === "zh" ? "zh-CN" : "en-US",
-        )}{" "}
-        {locale === "en" && metric.responseCount === 1 ? "response" : labels.responses}
-        <span aria-hidden="true"> · </span>
-        {metric.lastTerm}
-      </span>
-      {summary.metrics
-        ?.filter((item) => item.instrument !== metric.instrument)
-        .map((item) => (
+      {metrics.map((metric, index) => {
+        const period = [
+          ...new Set([metric.firstTerm, metric.lastTerm].filter(Boolean)),
+        ]
+          .map((term) => localizedTerm(term, locale))
+          .join(" – ");
+        return (
           <span
-            className="text-meta text-muted-foreground"
-            key={item.instrument}
+            key={metric.instrument}
+            className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5"
           >
-            {item.instrument} <strong>{item.score.toFixed(2)} / 5</strong> ·{" "}
-            {item.responseCount.toLocaleString(
-              locale === "zh" ? "zh-CN" : "en-US",
-            )}{" "}
-            {locale === "en" && item.responseCount === 1 ? "response" : labels.responses} · {item.lastTerm}
+            <span className="inline-flex items-baseline gap-1">
+              <strong
+                className={cn(
+                  "font-semibold tabular-nums",
+                  index
+                    ? "text-control text-muted-foreground"
+                    : "text-page-title leading-none tracking-tight",
+                )}
+              >
+                {metric.score.toFixed(2)}
+              </strong>
+              <span className="text-meta text-muted-foreground">/ 5</span>
+              <span className="ml-1 text-meta font-semibold">
+                {metric.instrument}
+              </span>
+            </span>
+            <span className="text-meta text-muted-foreground">
+              {metric.responseCount.toLocaleString(
+                locale === "zh" ? "zh-CN" : "en-US",
+              )}{" "}
+              {locale === "en" && metric.responseCount === 1
+                ? "response"
+                : labels.responses}
+              {period && ` · ${period}`}
+            </span>
+            {!index && (
+              <EvaluationSignalLabel
+                signal={metric.recommendation}
+                locale={locale}
+              />
+            )}
           </span>
-        ))}
-      <EvaluationSignalLabel signal={metric.recommendation} locale={locale} />
-    </div>
+        );
+      })}
+    </span>
   );
 }
 export default RatingSummary;
