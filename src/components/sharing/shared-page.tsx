@@ -176,9 +176,7 @@ export function SharedPage({ id }: { id?: string }) {
                   {sharingDate(expiry, locale)}
                 </span>
               </span>
-            ) : id ? (
-              text(locale, "Choose what to save", "选择需要转存的项目")
-            ) : (
+            ) : id ? undefined : (
               text(locale, "Open a public share code", "打开公开分享码")
             )
           }

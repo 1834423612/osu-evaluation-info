@@ -301,8 +301,8 @@ export function CollectionImport({
               }}
               placeholder={text(
                 locale,
-                "Find a course or teacher…",
-                "查找课程或教师…",
+                "Find an item…",
+                "查找分享项…",
               )}
               aria-label={text(
                 locale,
