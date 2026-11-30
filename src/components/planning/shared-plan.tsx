@@ -7,7 +7,7 @@ import { AppFooter } from "@/components/layout/app-footer";
 import { Button } from "@/components/ui/button";
 import { usePreferences } from "@/hooks/use-preferences";
 import { authClient } from "@/lib/auth/client";
-import { text } from "@/lib/i18n";
+import { countLabel, text } from "@/lib/i18n";
 import { browserUuid } from "@/lib/uuid";
 import { emptyPlan } from "@/lib/planning/model";
 import {
@@ -109,13 +109,24 @@ export function SharedPlan({ id }: { id: string }) {
             </h1>
             <p>
               {snapshot
-                ? snapshot.semesters.length +
-                  " " +
-                  t("semesters", "个学期") +
+                ? countLabel(
+                    locale,
+                    snapshot.semesters.length,
+                    "semester",
+                    "semesters",
+                    "个学期",
+                  ) +
                   " · " +
-                  snapshot.semesters.reduce((n, s) => n + s.courses.length, 0) +
-                  " " +
-                  t("courses", "门课程") +
+                  countLabel(
+                    locale,
+                    snapshot.semesters.reduce(
+                      (n, s) => n + s.courses.length,
+                      0,
+                    ),
+                    "course",
+                    "courses",
+                    "门课程",
+                  ) +
                   " · " +
                   sharingDate(expiry, locale)
                 : null}
@@ -188,8 +199,15 @@ export function SharedPlan({ id }: { id: string }) {
                   <header>
                     <h2>{semesterLabel(semester.term, locale)}</h2>
                     <p>
-                      {campus} · {semester.courses.length}{" "}
-                      {t("courses", "门课程")} · {known} {t("credits", "学分")}
+                      {campus} ·{" "}
+                      {countLabel(
+                        locale,
+                        semester.courses.length,
+                        "course",
+                        "courses",
+                        "门课程",
+                      )}{" "}
+                      · {countLabel(locale, known, "credit", "credits", "学分")}
                       {unknown
                         ? " + " + unknown + " " + t("unconfirmed", "门待确认")
                         : ""}

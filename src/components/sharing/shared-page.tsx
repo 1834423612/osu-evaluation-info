@@ -19,7 +19,7 @@ import { MeetingStrip } from "@/components/catalog/meeting-strip";
 import { Button } from "@/components/ui/button";
 import { CollectionImport } from "./collection-import";
 import { usePreferences } from "@/hooks/use-preferences";
-import { text } from "@/lib/i18n";
+import { countLabel, text } from "@/lib/i18n";
 import {
   snapshotSchema,
   itemHref,
@@ -148,9 +148,21 @@ export function SharedPage({ id }: { id?: string }) {
               <span className="flex flex-wrap items-center gap-x-3 gap-y-1 [&>span]:inline-flex [&>span]:items-center [&>span]:gap-1">
                 <span>
                   <Iconify iconify="lucide:library" size={12} />
-                  {snapshot.items.length} {text(locale, "items", "项内容")} ·{" "}
-                  {snapshot.collections?.length ?? 0}{" "}
-                  {text(locale, "folders", "个分类")}
+                  {countLabel(
+                    locale,
+                    snapshot.items.length,
+                    "item",
+                    "items",
+                    "项内容",
+                  )}{" "}
+                  ·{" "}
+                  {countLabel(
+                    locale,
+                    snapshot.collections?.length ?? 0,
+                    "folder",
+                    "folders",
+                    "个分类",
+                  )}
                 </span>
                 {snapshot.author?.nickname ? (
                   <span>

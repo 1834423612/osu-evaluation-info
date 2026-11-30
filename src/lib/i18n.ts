@@ -3,6 +3,17 @@ export function text(locale: Locale, en: string, zh: string) {
   return locale === "zh" ? zh : en;
 }
 
+/** English count labels inflect while Chinese keeps the same measure word. */
+export function countLabel(
+  locale: Locale,
+  count: number,
+  singular: string,
+  plural: string,
+  chinese: string,
+) {
+  return `${count} ${text(locale, count === 1 ? singular : plural, chinese)}`;
+}
+
 export const campusOptions = [
   { value: "col", en: "Columbus", zh: "哥伦布" },
   { value: "lma", en: "Lima", zh: "利马" },

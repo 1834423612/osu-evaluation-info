@@ -31,7 +31,7 @@ import {
 import { useCourseDetails } from "@/hooks/use-course-details";
 import { useCourseVisible } from "@/hooks/use-section-availability";
 import { CourseIdentityFacts } from "@/components/catalog/course-facts";
-import { text, type Locale } from "@/lib/i18n";
+import { countLabel, text, type Locale } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { CatalogCourse } from "@/lib/catalog/types";
@@ -194,7 +194,7 @@ function SavedCoursesBody() {
           title={text(locale, "Saved items", "我的收藏")}
           description={text(
             locale,
-            `${savedCount} saved items`,
+            `${savedCount} saved ${savedCount === 1 ? "item" : "items"}`,
             `${savedCount} 个收藏`,
           )}
           actions={<FeatureSyncStatus feature="favorites" locale={locale} />}
@@ -514,8 +514,13 @@ function SavedCoursesBody() {
                               <RmpSavedRemove instructor={instructor} />
                             ) : (
                               <span className="[flex:0_0_auto] rounded-[5px] p-[4px_7px] text-meta font-semibold [color:#176342] [background:#e9f5ef]">
-                                {instructor.courses.length}{" "}
-                                {text(locale, "courses", "门课程")}
+                                {countLabel(
+                                  locale,
+                                  instructor.courses.length,
+                                  "course",
+                                  "courses",
+                                  "门课程",
+                                )}
                               </span>
                             )}
                           </div>

@@ -10,7 +10,7 @@ import {
 } from "@/components/ui/icons";
 import type { UserCalendar } from "@/lib/calendar/model";
 import { availableSourceIds } from "@/lib/calendar/model";
-import type { Locale } from "@/lib/i18n";
+import { countLabel, type Locale } from "@/lib/i18n";
 import { ReminderSettings } from "./reminder-settings";
 const icons = {
   calendar: CalendarDays,
@@ -236,7 +236,13 @@ export function CalendarSettings({
                             "Official source · updates automatically",
                             "官方来源 · 自动更新",
                           )
-                        : `${calendar.events.length} ${t("events", "项日程")}`}
+                        : countLabel(
+                            locale,
+                            calendar.events.length,
+                            "event",
+                            "events",
+                            "项日程",
+                          )}
                     </small>
                   </span>
                 </label>

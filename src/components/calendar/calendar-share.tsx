@@ -14,7 +14,7 @@ import { syncFeatures } from "@/lib/sync/features";
 import { copyLink } from "@/lib/saved/share-links";
 import { notify } from "@/lib/notify";
 import type { UserCalendar } from "@/lib/calendar/model";
-import type { Locale } from "@/lib/i18n";
+import { countLabel, type Locale } from "@/lib/i18n";
 import type { CalendarShareStatus } from "@/lib/calendar/presentation";
 const categories = ["class", "assignment", "exam", "holiday", "event"];
 const labels = ["课程", "作业", "考试", "假日", "个人日程"];
@@ -265,7 +265,13 @@ export function CalendarShare({
                     <span>
                       <strong>{c.title}</strong>
                       <small>
-                        {c.events.length} {t("events", "个日程")}
+                        {countLabel(
+                          locale,
+                          c.events.length,
+                          "event",
+                          "events",
+                          "个日程",
+                        )}
                       </small>
                     </span>
                   </button>

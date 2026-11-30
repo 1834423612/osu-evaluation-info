@@ -142,7 +142,9 @@ export function SavedSyllabi({ locale }: { locale: Locale }) {
         <p className="mb-2.5 text-meta text-primary" role="status">
           {text(
             locale,
-            `${unread} saved syllabi have source updates`,
+            unread === 1
+              ? "1 saved syllabus has a source update"
+              : `${unread} saved syllabi have source updates`,
             `${unread} 份收藏大纲的来源版本有更新`,
           )}
         </p>

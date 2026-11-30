@@ -1,4 +1,5 @@
 "use client";
+import { countLabel } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { EventDetails, type CalendarEventPreview } from "./event-details";
 import { useActionNotice } from "@/hooks/use-action-notice";
@@ -877,7 +878,14 @@ export function CalendarWorkspace() {
                       )}
                     </strong>
                     <small className="m-0 min-w-0 overflow-hidden text-meta leading-[1.35] whitespace-normal text-muted-foreground">
-                      {items.length} {t("events", "个日程")} ·{" "}
+                      {countLabel(
+                        locale,
+                        items.length,
+                        "event",
+                        "events",
+                        "个日程",
+                      )}{" "}
+                      ·{" "}
                       {official ? (
                         <span className="inline-flex items-center gap-1 rounded-[5px] p-[3px_6px] text-meta [color:#398675] [background:color-mix(in_srgb,_#398675_7%,_var(--surface))]">
                           {t("Official", "官方")}
@@ -1317,7 +1325,7 @@ export function CalendarWorkspace() {
               {academicStatus === "loading"
                 ? t("Loading dates…", "正在加载日期…")
                 : academicStatus === "ready"
-                  ? `${academic.length} ${t("dates", "项日期")}${academicUpdated ? " · " + t("Updated ", "更新于 ") + new Intl.DateTimeFormat(locale === "zh" ? "zh-CN" : "en-US", { month: "short", day: "numeric" }).format(new Date(academicUpdated)) : ""}`
+                  ? `${countLabel(locale, academic.length, "date", "dates", "项日期")}${academicUpdated ? " · " + t("Updated ", "更新于 ") + new Intl.DateTimeFormat(locale === "zh" ? "zh-CN" : "en-US", { month: "short", day: "numeric" }).format(new Date(academicUpdated)) : ""}`
                   : t("Dates unavailable", "日期暂不可用")}
             </small>
             {academicStatus === "error" || academicStatus === "empty" ? (
