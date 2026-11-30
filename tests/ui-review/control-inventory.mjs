@@ -1,0 +1,172 @@
+// Executed inside the page. Keep occurrence records even when one activation
+// represents repeated controls with the same accessible identity.
+export function inventoryControls() {
+  const selector = [
+    "a[href]",
+    "button",
+    "input:not([type=hidden])",
+    "select",
+    "textarea",
+    "summary",
+    "[contenteditable=true]",
+    "[tabindex]",
+    ...[
+      "button",
+      "tab",
+      "option",
+      "checkbox",
+      "radio",
+      "switch",
+      "link",
+      "combobox",
+      "menuitem",
+      "menuitemcheckbox",
+      "menuitemradio",
+      "slider",
+      "spinbutton",
+      "treeitem",
+    ].map((role) => '[role="' + role + '"]'),
+  ].join(",");
+  const clean = (text) => (text ?? "").replace(/\s+/g, " ").trim();
+  const rect = (box) => ({
+    x: +box.x.toFixed(1),
+    y: +box.y.toFixed(1),
+    w: +box.width.toFixed(1),
+    h: +box.height.toFixed(1),
+  });
+  const nodes = [...document.querySelectorAll(selector)];
+  const controls = [];
+  for (const [index, el] of nodes.entries()) {
+    if (
+      !el.checkVisibility({ visibilityProperty: true }) ||
+      !el.getClientRects().length
+    )
+      continue;
+    const box = el.getBoundingClientRect();
+    if (box.width <= 0 || box.height <= 0) continue;
+    const tag = el.localName,
+      type = el.getAttribute("type") || "";
+    const implicit = {
+      a: "link",
+      button: "button",
+      textarea: "textbox",
+      select: "combobox",
+      summary: "disclosure",
+      input:
+        {
+          checkbox: "checkbox",
+          radio: "radio",
+          range: "slider",
+          number: "spinbutton",
+          submit: "button",
+          button: "button",
+        }[type] ?? "textbox",
+    };
+    const role =
+      el.getAttribute("role") ||
+      implicit[tag] ||
+      (el.isContentEditable ? "textbox" : "focusable");
+    const label =
+      clean(
+        el
+          .getAttribute("aria-labelledby")
+          ?.split(/\s+/)
+          .map((id) => document.getElementById(id)?.textContent)
+          .join(" "),
+      ) ||
+      clean(el.getAttribute("aria-label")) ||
+      clean([...(el.labels ?? [])].map((n) => n.textContent).join(" ")) ||
+      clean(el.innerText) ||
+      clean(el.querySelector("img[alt]")?.alt) ||
+      clean(el.getAttribute("title")) ||
+      (role === "button" ? clean(el.getAttribute("value")) : "") ||
+      clean(el.getAttribute("placeholder"));
+    const scope = el.closest(
+      '[role="dialog"],[role="alertdialog"],[role="menu"],[role="listbox"],[role="tabpanel"],header,footer,main,nav',
+    );
+    const region = scope?.getAttribute("role") || scope?.localName || "page";
+    const href = el.getAttribute("href") ?? "";
+    const action = el.getAttribute("data-analytics-action") ?? "";
+    const key = JSON.stringify([region, role, label, href, action, type]);
+    const style = getComputedStyle(el);
+    const attrs = {};
+    for (const name of [
+      "aria-expanded",
+      "aria-pressed",
+      "aria-checked",
+      "aria-selected",
+      "aria-current",
+      "aria-haspopup",
+      "data-state",
+      "data-slot",
+    ])
+      if (el.hasAttribute(name)) attrs[name] = el.getAttribute(name);
+    const disabled =
+      !!el.disabled || el.getAttribute("aria-disabled") === "true";
+    const issues = [];
+    if (!label && role !== "focusable")
+      issues.push("no name from DOM labels, text, title or placeholder");
+    if (
+      (box.left < -1 || box.right > innerWidth + 1) &&
+      !el.closest('[class*="overflow-x"]')
+    )
+      issues.push("outside viewport horizontally");
+    if (box.width < 24 || box.height < 24)
+      issues.push("target below 24 CSS px; spacing requires review");
+    const centerX = box.left + box.width / 2,
+      centerY = box.top + box.height / 2;
+    const top = document.elementFromPoint(centerX, centerY);
+    if (
+      top &&
+      !el.contains(top) &&
+      !top.contains(el) &&
+      !el.closest("[inert],[aria-hidden=true]")
+    )
+      issues.push("center covered by " + top.localName);
+    controls.push({
+      index,
+      key,
+      role,
+      tag,
+      type,
+      label,
+      region,
+      href,
+      action,
+      attrs,
+      disabled,
+      inert: !!el.closest("[inert],[aria-hidden=true]"),
+      tabIndex: el.tabIndex,
+      box: rect(box),
+      css: {
+        font: style.fontSize,
+        line: style.lineHeight,
+        color: style.color,
+        background: style.backgroundColor,
+        display: style.display,
+        overflow: style.overflow,
+        textOverflow: style.textOverflow,
+        whiteSpace: style.whiteSpace,
+      },
+      clippedWidth: Math.max(0, el.scrollWidth - el.clientWidth),
+      issues,
+    });
+    el.dataset.reviewControl = String(index);
+  }
+  return {
+    url: location.pathname + location.search,
+    pageWidth: document.documentElement.scrollWidth,
+    viewport: innerWidth,
+    focus:
+      document.activeElement?.getAttribute("data-review-control") ??
+      document.activeElement?.localName,
+    overlays: [
+      ...document.querySelectorAll(
+        '[role="dialog"],[role="alertdialog"],[role="menu"],[role="listbox"]',
+      ),
+    ]
+      .filter((el) => el.getClientRects().length)
+      .map((el) => el.getAttribute("role")),
+    controls,
+  };
+}

@@ -1,0 +1,354 @@
+import { createHash } from "node:crypto";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { join, resolve } from "node:path";
+import { date, isolate } from "./fixtures.mjs";
+import { localOrigin, routes, states } from "./routes.mjs";
+import { inventoryControls } from "./control-inventory.mjs";
+
+const [source, directory, filter = "", widths = "390,1440"] =
+  process.argv.slice(2);
+if (!source || !directory || !process.env.REVIEW_REVISION)
+  throw Error(
+    "Use REVIEW_REVISION=sha node control-audit.mjs LOCAL_URL OUTPUT [route,...] [width,...]",
+  );
+const origin = localOrigin(source),
+  root = resolve(directory);
+const maxDepth = 5,
+  maxActions = Number(process.env.REVIEW_ACTION_LIMIT || 200);
+const hash = (value) => createHash("sha256").update(value).digest("hex");
+const { chromium } = await import(
+  process.env.PLAYWRIGHT_MODULE ?? "playwright"
+);
+const browser = await chromium.launch({
+  executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE,
+  args: ["--no-sandbox"],
+});
+const fixtureFiles = [
+  "./fixtures.mjs",
+  "./catalog-fixtures.mjs",
+  "./routes.mjs",
+  "../user-data/fixtures.mjs",
+];
+const fixtureHash = hash(
+  Buffer.concat(
+    await Promise.all(
+      fixtureFiles.map((file) => readFile(new URL(file, import.meta.url))),
+    ),
+  ),
+);
+await mkdir(root, { recursive: true });
+const scenarios = [...routes, ...states].filter(
+  ([name]) => !filter || filter.split(",").includes(name),
+);
+const queue = scenarios.flatMap((entry) =>
+  widths.split(",").map((w) => ({ entry, width: Number(w) })),
+);
+const frame = (page) =>
+  page.evaluate(
+    () =>
+      new Promise((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(resolve)),
+      ),
+  );
+function exclusion(c) {
+  if (c.inert) return "inert or aria-hidden subtree";
+  if (c.disabled) return "disabled in this state";
+  if (c.role === "focusable")
+    return "focus region without a distinct activating role";
+  if (c.href) {
+    const url = new URL(c.href, origin);
+    if (url.origin !== origin) return "external link; destination recorded";
+    if (url.pathname.startsWith("/api/")) return "direct API or download link";
+  }
+  if (c.type === "file") return "requires a reviewer-selected file";
+  if (["password", "email", "tel"].includes(c.type))
+    return "requires personal/authentication data";
+  if (/sign in with|passkey|authenticate with/i.test(c.label))
+    return "browser or provider authentication";
+  return "";
+}
+async function activate(page, c) {
+  const target = page.locator('[data-review-control="' + c.index + '"]');
+  await target.scrollIntoViewIfNeeded({ timeout: 1200 });
+  await target.focus({ timeout: 1200 });
+  const focused = await target.evaluate(
+    (el) =>
+      el === document.activeElement || el.contains(document.activeElement),
+  );
+  if (c.tag === "select") {
+    const value = await target.evaluate(
+      (el) =>
+        [...el.options].find((o) => !o.disabled && o.value !== el.value)?.value,
+    );
+    if (value === undefined)
+      return { focused, operation: "focus; single available option" };
+    await target.selectOption(value, { timeout: 1400 });
+    return { focused, operation: "select alternative" };
+  }
+  if (c.role === "textbox" || c.role === "spinbutton") {
+    if (await target.evaluate((el) => el.readOnly))
+      return { focused, operation: "focus read-only field" };
+    const value =
+      {
+        date: "2026-11-23",
+        time: "10:30",
+        number: "2",
+        "datetime-local": "2026-11-23T10:30",
+        month: "2026-11",
+        week: "2026-W47",
+        url: "http://localhost/",
+      }[c.type] ?? "review";
+    await target.fill(value, { timeout: 1500 });
+    return { focused, operation: "fill synthetic value" };
+  }
+  if (c.type === "color" || c.role === "slider") {
+    await target.press("ArrowRight", { timeout: 1200 });
+    return { focused, operation: "keyboard arrow" };
+  }
+  await target.click({ timeout: 1600, noWaitAfter: true });
+  return { focused, operation: "activate" };
+}
+function signature(s) {
+  return hash(
+    JSON.stringify([
+      s.url,
+      s.overlays,
+      s.controls.map((c) => [c.key, c.attrs, c.disabled]),
+    ]),
+  );
+}
+async function job({ entry: [name, path, expected], width }) {
+  const dest = join(root, name + "-" + width);
+  await mkdir(dest); // A run never silently updates previous evidence.
+  const report = {
+    name,
+    path: path.split("#")[0],
+    width,
+    revision: process.env.REVIEW_REVISION,
+    fixtureHash,
+    browser: browser.version(),
+    states: [],
+    actions: [],
+    excluded: [],
+    errors: [],
+    unconfigured: [],
+  };
+  const unhandled = new Set(),
+    work = [],
+    scheduled = new Set(),
+    snapshots = new Map();
+  const checkpoints = new Set();
+  let seq = 0;
+  function enqueue(snapshot, chain, previousKeys = new Set()) {
+    const seen = new Set();
+    for (const c of snapshot.controls) {
+      if (previousKeys.has(c.key)) continue;
+      if (seen.has(c.key)) continue;
+      seen.add(c.key);
+      const ref = { state: snapshot.id, key: c.key, chain: [...chain, c.key] };
+      const why = exclusion(c);
+      if (why) {
+        report.excluded.push({ ...ref, reason: why });
+        continue;
+      }
+      // Shared application chrome gets one complete exercise per viewport.
+      if (
+        ["header", "footer", "nav"].includes(c.region) &&
+        name !== "home" &&
+        chain.length === 0
+      ) {
+        if (c.region === "header" || c.region === "footer") {
+          report.excluded.push({
+            ...ref,
+            reason: "site chrome; representative on home",
+          });
+          continue;
+        }
+      }
+      if (chain.length >= maxDepth) {
+        report.excluded.push({
+          ...ref,
+          reason: "exploration depth " + maxDepth,
+        });
+        continue;
+      }
+      const identity = JSON.stringify([
+        c.key,
+        snapshot.overlays,
+        chain.length ? chain[chain.length - 1] : null,
+      ]);
+      if (scheduled.has(identity)) {
+        report.excluded.push({
+          ...ref,
+          reason: "equivalent control in the same immediate parent state",
+        });
+        continue;
+      }
+      scheduled.add(identity);
+      work.push(ref);
+    }
+  }
+  async function snap(page, chain) {
+    const s = await page.evaluate(inventoryControls);
+    const id = signature(s);
+    if (snapshots.has(id)) return snapshots.get(id);
+    s.id = "s" + String(seq++).padStart(4, "0");
+    s.chain = chain;
+    const nesting =
+      s.overlays.length ||
+      (chain.length && s.controls.some((c) => c.region === "tabpanel"));
+    if (!chain.length || nesting || chain.length === 1) {
+      const shot = await page.screenshot({
+        animations: "disabled",
+        timeout: 6000,
+      });
+      const digest = hash(shot);
+      s.screenshot = digest.slice(0, 16) + ".png";
+      if (!checkpoints.has(digest)) {
+        await writeFile(join(dest, s.screenshot), shot);
+        checkpoints.add(digest);
+      }
+    }
+    snapshots.set(id, s);
+    report.states.push(s);
+    return s;
+  }
+  async function visit(chain, run) {
+    const context = await browser.newContext({
+      viewport: { width, height: width < 768 ? 844 : 900 },
+      locale: "en-US",
+      timezoneId: "America/New_York",
+      hasTouch: width < 768,
+      serviceWorkers: "block",
+      reducedMotion: "reduce",
+      colorScheme: "light",
+      acceptDownloads: false,
+    });
+    try {
+      await isolate(context, origin, name, "en", unhandled);
+      const page = await context.newPage();
+      const requests = [];
+      page.on("request", (r) => {
+        const u = new URL(r.url());
+        if (u.origin === origin && u.pathname.startsWith("/api/"))
+          requests.push([r.method(), u.pathname]);
+      });
+      page.on("pageerror", (err) => report.errors.push(err.message));
+      page.on("dialog", (dialog) => dialog.dismiss().catch(() => {}));
+      await page.clock.setFixedTime(new Date(date));
+      await page.goto(origin + path, { waitUntil: "load", timeout: 20000 });
+      await page.locator("main").first().waitFor({ timeout: 5000 });
+      if (["transfer-receive", "transfer-claimed"].includes(name)) {
+        await page
+          .getByRole("button", { name: /Receive favorites|接收收藏/ })
+          .click({ timeout: 2000 });
+      }
+      if (expected)
+        await page
+          .getByText(expected, { exact: false })
+          .filter({ visible: true })
+          .first()
+          .waitFor({ timeout: 2500 })
+          .catch(() => {
+            if (!report.errors.includes("missing route fixture sentinel"))
+              report.errors.push("missing route fixture sentinel");
+          });
+      await frame(page);
+      let last;
+      for (const key of chain) {
+        const s = await page.evaluate(inventoryControls),
+          control = s.controls.find((c) => c.key === key);
+        if (!control) throw Error("Control unavailable when replaying " + key);
+        last = await activate(page, control);
+        await frame(page);
+      }
+      return await run(page, requests, last);
+    } finally {
+      await context.close();
+    }
+  }
+  try {
+    await visit([], async (page) => enqueue(await snap(page, []), []));
+    while (work.length && report.actions.length < maxActions) {
+      const ref = work.shift();
+      try {
+        const parent = report.states.find((s) => s.id === ref.state);
+        await visit(ref.chain.slice(0, -1), async (page, requests) => {
+          const current = await page.evaluate(inventoryControls),
+            target = current.controls.find((c) => c.key === ref.key);
+          if (!target) throw Error("Missing target on replay");
+          const before = await page.locator("body").innerText(),
+            n = requests.length;
+          const interaction = await activate(page, target);
+          await frame(page);
+          const next = await snap(page, ref.chain);
+          const changed =
+            next.id !== parent.id ||
+            (await page.locator("body").innerText()) !== before;
+          report.actions.push({
+            ...ref,
+            ...interaction,
+            after: next.id,
+            requests: requests.slice(n),
+            status: changed
+              ? "observed change"
+              : "activated; no state change observed",
+          });
+          if (
+            next.url === current.url ||
+            next.url.split("?")[0] === current.url.split("?")[0]
+          )
+            enqueue(
+              next,
+              ref.chain,
+              new Set(current.controls.map((c) => c.key)),
+            );
+        });
+      } catch (e) {
+        report.actions.push({
+          ...ref,
+          status: "failed",
+          error: e.message.split("\n")[0],
+        });
+      }
+      if (report.actions.length % 20 === 0)
+        await writeFile(
+          join(dest, "progress.json"),
+          JSON.stringify({
+            actions: report.actions.length,
+            queued: work.length,
+            states: seq,
+          }),
+        );
+    }
+    report.excluded.push(
+      ...work.map((x) => ({
+        ...x,
+        reason: "per-route action budget " + maxActions,
+      })),
+    );
+  } catch (e) {
+    report.errors.push(e.message);
+  }
+  report.unconfigured = [...unhandled];
+  await writeFile(join(dest, "coverage.json"), JSON.stringify(report));
+  console.log(
+    name,
+    width,
+    report.states.length,
+    report.actions.length,
+    report.excluded.length,
+  );
+}
+try {
+  await Promise.all(
+    Array.from(
+      { length: Number(process.env.REVIEW_WORKERS || 2) },
+      async () => {
+        while (queue.length) await job(queue.shift());
+      },
+    ),
+  );
+} finally {
+  await browser.close();
+}
