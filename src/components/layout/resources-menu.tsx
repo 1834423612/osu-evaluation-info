@@ -276,7 +276,7 @@ function NavigationMenu({
   return (
     <DropdownMenu.Root>
       <DropdownMenu.Trigger
-        className={`inline-flex min-h-11 items-center gap-1.5 rounded-md px-2 text-control font-medium whitespace-nowrap text-muted-foreground transition-colors hover:bg-muted hover:text-foreground data-[active=true]:text-primary data-[state=open]:bg-accent max-md:gap-1 max-md:px-1 ${primary ? "h-11 min-w-0 border-0 data-[active=true]:bg-accent data-[active=true]:text-primary max-md:flex-auto max-md:justify-center" : "max-xl:size-11 max-xl:justify-center max-xl:p-0"}`}
+        className={`group inline-flex min-h-11 items-center gap-1.5 rounded-md px-2 text-control font-medium whitespace-nowrap text-muted-foreground transition-colors hover:bg-muted hover:text-foreground data-[active=true]:text-primary data-[state=open]:bg-accent max-md:gap-1 max-md:px-1 ${primary ? "h-11 min-w-0 border-0 data-[active=true]:bg-accent data-[active=true]:text-primary max-md:flex-auto max-md:justify-center" : "max-xl:size-11 max-xl:justify-center max-xl:p-0"}`}
         data-active={selected}
         data-nav-group={group}
         aria-current={selected ? "true" : undefined}
@@ -345,9 +345,10 @@ function NavigationMenu({
           </span>
         ) : null}
         <Iconify
-          className={primary ? "size-3 max-sm:hidden" : "size-3 max-xl:hidden"}
+          className={`size-3.5 shrink-0 transition-transform group-data-[state=open]:rotate-180 motion-reduce:transition-none ${primary ? "" : "max-xl:hidden"}`}
           iconify="lucide:chevron-down"
-          size={12}
+          size={14}
+          strokeWidth={2.25}
           aria-hidden="true"
         />
       </DropdownMenu.Trigger>

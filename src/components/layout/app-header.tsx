@@ -159,6 +159,7 @@ export function AppHeader({
               className="nav-item hidden min-h-11 items-center justify-center gap-2 rounded-md px-2 text-control font-medium whitespace-nowrap text-muted-foreground transition-colors hover:bg-muted hover:text-foreground aria-[current=page]:text-primary lg:inline-flex"
               aria-current={current === "planning" ? "page" : undefined}
             >
+              <Iconify iconify="lucide:book-open" size={15} aria-hidden="true" />
               {text(locale, "Planning", "学期规划")}
             </Link>
             <Link
@@ -166,6 +167,7 @@ export function AppHeader({
               className="nav-item hidden min-h-11 items-center justify-center gap-2 rounded-md px-2 text-control font-medium whitespace-nowrap text-muted-foreground transition-colors hover:bg-muted hover:text-foreground aria-[current=page]:text-primary xl:inline-flex"
               aria-current={current === "calendar" ? "page" : undefined}
             >
+              <Iconify iconify="lucide:calendar-days" size={15} aria-hidden="true" />
               {text(locale, "Calendar", "日程")}
             </Link>
             <SavedMenu locale={locale} page={current} count={savedCount} />

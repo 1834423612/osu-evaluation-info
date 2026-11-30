@@ -52,16 +52,27 @@ async function auditDestinations(page, header, locale, width) {
     );
     locations.set(route, location);
   };
-  for (const href of await header
-    .locator("nav.main-nav a[href]:visible")
-    .evaluateAll((nodes) => nodes.map((node) => node.getAttribute("href"))))
-    record(href, "primary navigation");
+  for (const link of await header.locator("nav.main-nav a[href]:visible").all()) {
+    record(await link.getAttribute("href"), "primary navigation");
+    assert.equal(await link.getAttribute("aria-haspopup"), null);
+    assert.equal(await link.locator('svg[aria-hidden="true"]:visible').count(), 1);
+  }
   for (const group of ["explore", "saved", "personal", "guides"]) {
     const trigger = header.locator(`[data-nav-group="${group}"]`);
+    const disclosure = trigger.locator("svg").last();
+    assert.equal(await trigger.getAttribute("aria-expanded"), "false");
+    if (group !== "guides") assert(await disclosure.isVisible());
     await trigger.focus();
     await page.keyboard.press("ArrowDown");
     const menu = page.getByRole("menu");
     await menu.waitFor();
+    assert.equal(await trigger.getAttribute("aria-expanded"), "true");
+    if (group !== "guides") {
+      await page.waitForFunction((group) => {
+        const chevron = document.querySelector(`header [data-nav-group="${group}"] svg:last-child`);
+        return chevron && getComputedStyle(chevron).rotate === "180deg";
+      }, group);
+    }
     for (const href of await menu
       .locator("a[href]:visible")
       .evaluateAll((nodes) => nodes.map((node) => node.getAttribute("href"))))
@@ -138,6 +149,17 @@ try {
         localStorage.setItem("course-atlas:locale:v1", locale);
         localStorage.setItem("course-atlas:translation-guide:v1", "done");
       }, locale);
+      // The header writes the document language on mount, even when the SSR
+      // locale is already correct. Observe that write before activating menus.
+      await context.addInitScript(() => {
+        const observer = new MutationObserver((records) => {
+          if (records.some((record) => record.target === document.documentElement)) {
+            document.documentElement.dataset.navTestHydrated = "true";
+            observer.disconnect();
+          }
+        });
+        observer.observe(document, { subtree: true, attributes: true, attributeFilter: ["lang"] });
+      });
       const page = await context.newPage();
       active = page;
       const errors = [];
@@ -190,6 +212,7 @@ try {
         await page.goto(base + path, { waitUntil: "networkidle" });
         await page.waitForFunction(
           (locale) =>
+            document.documentElement.dataset.navTestHydrated === "true" &&
             document.documentElement.lang ===
             (locale === "zh" ? "zh-CN" : "en"),
           locale,
