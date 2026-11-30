@@ -191,3 +191,112 @@ export function inventoryControls() {
     controls,
   };
 }
+
+// Record the browser's roles and names alongside the DOM-walk labels. Native
+// controls and React click handlers can differ from author-supplied ARIA roles.
+export async function accessibilityTree(page, controls) {
+  const cdp = await page.context().newCDPSession(page);
+  try {
+    const snapshot = await cdp.send("DOMSnapshot.captureSnapshot", {
+      computedStyles: [],
+    });
+    const { nodes: axNodes } = await cdp.send("Accessibility.getFullAXTree");
+    const axByBackend = new Map(
+      axNodes
+        .filter((n) => n.backendDOMNodeId)
+        .map((n) => [n.backendDOMNodeId, n]),
+    );
+    const { nodes, layout } = snapshot.documents[0];
+    const strings = snapshot.strings;
+    const indexed = new Map(controls.map((c) => [c.index, c]));
+    const domControl = new Map();
+    const boxes = new Map(
+      layout.nodeIndex.map((index, i) => [index, layout.bounds[i]]),
+    );
+    for (let i = 0; i < nodes.attributes.length; i++) {
+      const attrs = nodes.attributes[i] || [];
+      for (let a = 0; a < attrs.length; a += 2) {
+        if (strings[attrs[a]] === "data-review-control") {
+          const control = indexed.get(Number(strings[attrs[a + 1]]));
+          if (control) domControl.set(i, control);
+        }
+      }
+    }
+    const shape = (ax) =>
+      ax
+        ? {
+            ignored: ax.ignored,
+            role: ax.role?.value,
+            name: ax.name?.value,
+            description: ax.description?.value,
+            properties: Object.fromEntries(
+              (ax.properties || [])
+                .filter((p) =>
+                  [
+                    "focusable",
+                    "disabled",
+                    "expanded",
+                    "checked",
+                    "selected",
+                    "pressed",
+                  ].includes(p.name),
+                )
+                .map((p) => [p.name, p.value?.value]),
+            ),
+          }
+        : null;
+    const computed = [...domControl].map(([i, c]) => ({
+      key: c.key,
+      index: c.index,
+      authorLabel: c.label,
+      accessibility: shape(axByBackend.get(nodes.backendNodeId[i])),
+    }));
+    const interactive = new Set([
+      "button",
+      "link",
+      "textbox",
+      "searchbox",
+      "combobox",
+      "radio",
+      "checkbox",
+      "switch",
+      "tab",
+      "menuitem",
+      "menuitemradio",
+      "menuitemcheckbox",
+      "option",
+      "slider",
+      "spinbutton",
+      "treeitem",
+      "DisclosureTriangle",
+    ]);
+    const pointerIndices = new Set(nodes.isClickable?.index || []);
+    const additional = [];
+    for (let i = 0; i < nodes.backendNodeId.length; i++) {
+      if (domControl.has(i)) continue;
+      const box = boxes.get(i);
+      if (!box || box[2] <= 0 || box[3] <= 0) continue;
+      const ax = axByBackend.get(nodes.backendNodeId[i]);
+      if (
+        !pointerIndices.has(i) &&
+        (!ax || ax.ignored || !interactive.has(ax.role?.value))
+      )
+        continue;
+      let ancestor = nodes.parentIndex[i];
+      while (ancestor >= 0 && !domControl.has(ancestor))
+        ancestor = nodes.parentIndex[ancestor];
+      const owner = domControl.get(ancestor);
+      additional.push({
+        tag: strings[nodes.nodeName[i]],
+        box,
+        pointerHandler: pointerIndices.has(i),
+        accessibility: shape(ax),
+        ancestorControl: owner?.key || null,
+        ancestorRole: owner?.role || null,
+      });
+    }
+    return { url: new URL(page.url()).pathname, computed, additional };
+  } finally {
+    await cdp.detach();
+  }
+}

@@ -4,7 +4,7 @@ import { join, resolve } from "node:path";
 import { fixtureMarker } from "./ready.mjs";
 import { date, isolate } from "./fixtures.mjs";
 import { localOrigin, routes, states } from "./routes.mjs";
-import { inventoryControls } from "./control-inventory.mjs";
+import { inventoryControls, accessibilityTree } from "./control-inventory.mjs";
 
 const [source, directory, filter = "", widths = "390,1440"] =
   process.argv.slice(2);
@@ -65,6 +65,13 @@ const frame = (page) =>
 function activationIdentity(key) {
   const identity = JSON.parse(key);
   const [region, role, label] = identity;
+  if (region === "listbox" && role === "option" && /^(?:[01]\d|2[0-3]):(?:00|15|30|45)$/.test(label)) {
+    // Keep boundary hours and each selectable quarter-hour step. The raw option
+    // name and every occurrence still belong to the per-state inventory.
+    const [hour, minute] = label.split(":");
+    identity[2] = ["00", "12", "23"].includes(hour) ? label : "time option :" + minute;
+    return JSON.stringify(identity);
+  }
   if (region === "dialog" && role === "textbox") {
     const name = ["Your tags", "自定义标签"].find((text) =>
       label.startsWith(text),
@@ -227,6 +234,23 @@ async function job({ entry: [name, path, routeExpected], width }) {
         previous.width !== width)
     )
       throw Error("Mismatched checkpoint " + dest);
+    if (done && process.env.REVIEW_AX_ONLY === "1") {
+      await visit([], async (page) => {
+        const observed = await page.evaluate(inventoryControls);
+        const tree = await accessibilityTree(page, observed.controls);
+        await writeFile(
+          join(dest, "accessibility.json"),
+          JSON.stringify({
+            revision: done.revision,
+            width,
+            fixtureHash,
+            browser: browser.version(),
+            ...tree,
+          }),
+        );
+      });
+      return;
+    }
     if (done && process.env.REVIEW_FILL_SHOTS === "1") {
       report = done;
       for (const state of report.states) {
