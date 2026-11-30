@@ -49,7 +49,7 @@ export function PlanningToolbar({
       />
       <div
         ref={root}
-        className="sticky top-[4.25rem] z-[35] m-[0_auto_22px] max-w-295 min-w-0 rounded-[10px] bg-card p-[10px_12px] [border:1px_solid_var(--line)] max-[600px]:mb-3.5 max-[600px]:max-w-full max-[600px]:rounded-[8px] max-[600px]:p-[3px_5px] max-md:top-[6.25rem] [&[data-stuck]]:[border-color:color-mix(in_srgb,_var(--primary)_42%,_var(--line))] [&[data-stuck]]:[box-shadow:0_8px_26px_color-mix(in_srgb,_var(--ink)_12%,_transparent)]"
+        className="sticky top-15 z-[35] m-[0_auto_22px] max-w-295 min-w-0 rounded-[10px] bg-card p-[10px_12px] [border:1px_solid_var(--line)] max-[600px]:mb-3.5 max-[600px]:max-w-full max-[600px]:rounded-[8px] max-[600px]:p-[3px_5px] [&[data-stuck]]:[border-color:color-mix(in_srgb,_var(--primary)_42%,_var(--line))] [&[data-stuck]]:[box-shadow:0_8px_26px_color-mix(in_srgb,_var(--ink)_12%,_transparent)]"
         data-stuck={stuck || undefined}
         role="region"
         aria-label={text(locale, "Planning tools", "规划工具栏")}
