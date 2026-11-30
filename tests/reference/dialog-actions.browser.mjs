@@ -104,6 +104,75 @@ try {
         await opener.elementHandle(),
         { timeout: 3500 },
       );
+      if (route === "saved" && width === 390) {
+        let requests = 0;
+        await context.route("**/api/shares", (request) => {
+          requests++;
+          return request.fulfill({
+            status: 503,
+            json: { error: "unavailable" },
+          });
+        });
+        const links = page.getByRole("button", {
+          name: "Shared links",
+          exact: true,
+        });
+        await links.click();
+        const manager = page.getByRole("dialog", {
+          name: "Shared collections",
+        });
+        const notice = manager
+          .getByRole("status")
+          .filter({ hasText: "Sharing service unavailable." });
+        await notice.waitFor();
+        const handle = manager.getByRole("button", { name: "Drag to close" });
+        const centerHits = (locator) =>
+          locator.evaluate((element) => {
+            const rect = element.getBoundingClientRect();
+            return element.contains(
+              document.elementFromPoint(
+                rect.x + rect.width / 2,
+                rect.y + rect.height / 2,
+              ),
+            );
+          });
+        await handle.click({ trial: true, timeout: 3000 });
+        assert(
+          await centerHits(handle),
+          "toast must not intercept the drag handle",
+        );
+        assert(
+          await centerHits(
+            manager.getByRole("button", { name: "Close", exact: true }),
+          ),
+        );
+        const refresh = manager.getByRole("button", {
+          name: "Refresh",
+          exact: true,
+        });
+        await refresh.click();
+        assert(requests >= 2);
+        await notice
+          .getByRole("button", { name: "Dismiss", exact: true })
+          .click();
+        await notice.waitFor({ state: "hidden" });
+        await refresh.click();
+        await notice.waitFor();
+        await page.screenshot({
+          path: join(output, "saved-sharing-unavailable-390.png"),
+        });
+        const bounds = await handle.boundingBox();
+        const x = bounds.x + bounds.width / 2,
+          y = bounds.y + bounds.height / 2;
+        await page.mouse.move(x, y);
+        await page.mouse.down();
+        await page.mouse.move(x, y + 95, { steps: 8 });
+        await page.mouse.up();
+        await manager.waitFor({ state: "hidden" });
+        console.log(
+          "saved 390 shared-links 503: refresh, dismiss, drag and close hit target passed",
+        );
+      }
       assert.deepEqual(errors, []);
       await context.close();
       console.log(
