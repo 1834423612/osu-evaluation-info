@@ -136,10 +136,12 @@ export function SharedPlan({ id }: { id: string }) {
           {snapshot ? (
             <div className="flex flex-wrap items-center gap-2">
               {copied ? (
-                <a href={"/planning?plan=" + copied}>
-                  {t("Open my plan", "打开我的方案")}{" "}
-                  <Iconify iconify="lucide:arrow-right" size={14} />
-                </a>
+                <Button asChild size="sm" variant="outline">
+                  <a href={"/planning?plan=" + copied}>
+                    {t("Open my plan", "打开我的方案")}
+                    <Iconify iconify="lucide:arrow-right" size={14} aria-hidden="true" />
+                  </a>
+                </Button>
               ) : account && session?.user.id === account ? (
                 <Button disabled={busy} onClick={() => void copy()}>
                   <Iconify iconify="lucide:copy" size={15} />

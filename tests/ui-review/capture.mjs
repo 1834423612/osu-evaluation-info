@@ -165,10 +165,27 @@ async function run({
             name: /Save to my account|一键转存至我的账号/,
           })
           .click({ timeout: 12000 });
-        await page
-          .getByRole("link", { name: /Open my plan|打开我的方案/ })
-          .waitFor();
+        const savedPlan = page.getByRole("link", { name: /Open my plan|打开我的方案/ });
+        await savedPlan.waitFor();
+        const inline = await savedPlan.evaluate((link) => {
+          const range = document.createRange();
+          range.selectNodeContents(link.firstChild);
+          const label = range.getBoundingClientRect();
+          const icon = link.querySelector("svg").getBoundingClientRect();
+          return label.right <= icon.left + 1 && icon.top < label.bottom && label.top < icon.bottom;
+        });
+        if (!inline) record.issues.push("Saved plan link wraps the arrow below its label");
       } else if (name === "calendar-shared") {
+        if (width >= 768) {
+          const clock = page.locator(".ui-components-calendar-calendar-week-eventTime:visible").first();
+          await clock.waitFor();
+          const fits = await clock.evaluate((node) => {
+            const time = node.getBoundingClientRect();
+            const cell = node.closest(".ui-components-calendar-calendar-week-event").getBoundingClientRect();
+            return node.scrollWidth <= node.clientWidth + 1 && time.bottom <= cell.bottom + 1 && time.right <= cell.right + 1;
+          });
+          if (!fits) record.issues.push("A visible time range extends beyond the week event");
+        }
         const selection = page.getByRole("checkbox", { name: /Study group/ });
         if (!(await selection.isChecked())) await selection.click();
         await page

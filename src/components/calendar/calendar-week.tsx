@@ -77,12 +77,18 @@ export function CalendarWeek({
     { length: (end - start) / 60 + 1 },
     (_, index) => start + index * 60,
   );
-  const time = (value: string) =>
-    new Intl.DateTimeFormat(locale === "zh" ? "zh-CN" : "en-US", {
-      timeZone: "America/New_York",
-      hour: "numeric",
-      minute: "2-digit",
-    }).format(new Date(value));
+  const clock = new Intl.DateTimeFormat(locale === "zh" ? "zh-CN" : "en-US", {
+    timeZone: "America/New_York",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+  const gridClock = new Intl.DateTimeFormat(locale === "zh" ? "zh-CN" : "en-US", {
+    timeZone: "America/New_York",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  });
+  const time = (value: string) => clock.format(new Date(value));
   return (
     <div
       className="min-w-0 data-[fit=true]:flex data-[fit=true]:h-full data-[fit=true]:min-h-0 data-[fit=true]:flex-1 data-[fit=true]:flex-col max-[600px]:data-[mobile-page-flow=true]:h-auto"
@@ -274,11 +280,15 @@ export function CalendarWeek({
                 const editable = !!onEvent;
                 const courseCode = compactCourseCode(event.title);
                 const numberStart = courseCode?.search(/\d/) ?? 0;
+                const startTime = gridClock.format(new Date(event.start));
+                const endTime = gridClock.format(new Date(event.end));
+                const fullRange = clock.formatRange(new Date(event.start), new Date(event.end));
+                const eventLabel = [event.title, fullRange, event.location].filter(Boolean).join(", ");
                 const content = (
                   <>
                     <strong
                       className={cn(
-                        "ui-components-calendar-calendar-week-eventTitle w-full min-w-0 shrink-0 overflow-hidden text-left text-meta leading-[1.4] [overflow-wrap:normal] text-ellipsis [-webkit-box-orient:vertical] [-webkit-line-clamp:2] [@container_calendar-event_(min-width:_82px)_and_(min-height:_112px)]:block [@container_calendar-event_(min-width:_82px)_and_(min-height:_112px)]:[-webkit-line-clamp:unset]",
+                        "ui-components-calendar-calendar-week-eventTitle w-full min-w-0 shrink-0 overflow-hidden text-left text-meta leading-[1.4] [overflow-wrap:normal] text-ellipsis [-webkit-box-orient:vertical] [-webkit-line-clamp:1] [@container_calendar-event_(min-height:_66px)]:[-webkit-line-clamp:2] [@container_calendar-event_(min-width:_82px)_and_(min-height:_112px)]:block [@container_calendar-event_(min-width:_82px)_and_(min-height:_112px)]:[-webkit-line-clamp:unset]",
                         courseCode
                           ? "hidden [@container_calendar-event_(min-width:_82px)_and_(min-height:_58px)_and_(height_<_112px)]:[display:-webkit-box]"
                           : "[display:-webkit-box]",
@@ -306,10 +316,11 @@ export function CalendarWeek({
                         {courseCode.slice(numberStart)}
                       </strong>
                     )}
-                    <span className="ui-components-calendar-calendar-week-eventTime hidden max-w-full min-w-0 shrink-0 items-center gap-[3px] text-left text-meta leading-[1.4] text-muted-foreground [@container_calendar-event_(min-width:_55px)_and_(min-height:_26px)]:flex">
-                      <Iconify iconify="lucide:clock3" size={10} />
-                      {time(event.start)}
-                      {event.end !== event.start ? "–" + time(event.end) : ""}
+                    <span className="ui-components-calendar-calendar-week-eventTime hidden max-w-full min-w-0 shrink-0 items-center whitespace-nowrap text-meta leading-[1.4] tabular-nums text-muted-foreground [@container_calendar-event_(min-width:_48px)_and_(min-height:_42px)]:inline-flex">
+                      {startTime}
+                      {event.end !== event.start && (
+                        <span className="hidden [@container_calendar-event_(min-width:_90px)]:inline">–{endTime}</span>
+                      )}
                     </span>
                     {event.location && (
                       <span className="ui-components-calendar-calendar-week-eventLocation hidden max-w-full min-w-0 shrink-0 items-center gap-[3px] text-left text-meta leading-[1.4] text-muted-foreground [@container_calendar-event_(min-width:_82px)_and_(min-height:_88px)]:flex">
@@ -344,8 +355,8 @@ export function CalendarWeek({
                     data-lanes={lanes}
                     data-online={online}
                     data-point={event.start === event.end || undefined}
-                    title={`${event.title}\n${time(event.start)}–${time(event.end)}\n${event.location}`}
-                    aria-label={`${event.title}, ${time(event.start)}–${time(event.end)}${event.location ? ", " + event.location : ""}`}
+                    title={eventLabel}
+                    aria-label={eventLabel}
                     style={position}
                     onClick={(click) => onEvent?.(event, click.currentTarget)}
                   >
@@ -358,6 +369,9 @@ export function CalendarWeek({
                     data-category={event.category}
                     data-lanes={lanes}
                     data-online={online}
+                    role="group"
+                    title={eventLabel}
+                    aria-label={eventLabel}
                     data-point={event.start === event.end || undefined}
                     style={position}
                   >
