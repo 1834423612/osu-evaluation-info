@@ -161,3 +161,7 @@ The calendar pairs the source list with the active calendar canvas. The semester
 | Translation model choice | `translation/translate-text.tsx` | Header, course and feedback translation | An inline Radix radio group in the menu supports pointer, touch and keyboard selection on both desktop and mobile. Bilibili keeps its brand mark and color. |
 
 Timetables retain true event geometry. Drag ordering, weighted feedback, syllabus navigation and translation keep their domain components. Faculty statistics and degree progress use prefixed daisyUI stat and radial-progress.
+
+Course descriptions place translation actions on the next line. The title has a visible detail affordance and the card surface opens the same detail view. Source summaries keep their sample sizes next to their scores. The feedback key distinguishes praise, caution, mixed and descriptive tag mentions. Expanded schedules show six arrangements per page, with direct range selection. Disclosure icons sit beside their current value. The footer’s update popover pairs the timestamp with a daisyUI badge for the short build identifier. Closing a sticky navigation menu restores focus at the current scroll position.
+
+The semester simulation keeps the term, campus and course count on one aligned row. Before generation, the weekly timetable prompt sits beside the preferences and courses in the same workspace. After generation, narrow screens can switch between settings and the timetable. The planning workspace uses shared hover, keyboard-focus and disabled states.

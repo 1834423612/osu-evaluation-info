@@ -131,6 +131,8 @@ Missing counts remain null; known zeroes remain visible. Waitlist capacity missi
 from the API does not hide a known waitlist total. Remaining seats are never inferred
 from room capacity. Waitlist remaining is explicitly capacity minus total.
 
+Exact-match and saved previews reuse full, unfiltered course rosters for 15 minutes. Up to 40 courses and one million serialized characters are retained locally, keyed by term, campus, subject and catalog number. Opening details updates the roster. Ratings and seat availability are fetched independently.
+
 The per-browser seat queue allows at most two concurrent reads, one start per
 500 ms, 80 queued jobs, 20-second timeouts and shared in-flight reads. Upstream 429
 responses back off this queue using Retry-After. There is no server live-seat queue

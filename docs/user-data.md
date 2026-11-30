@@ -147,3 +147,5 @@ Optional `--plan /private/path/plan.json` validates a JSON planning export as we
 ## Sync controls and status
 
 Account settings control cloud sync for this device globally and separately for favorites/folders, academic plans, and calendars/subscriptions. Pausing preserves existing cloud and local data. Planning and calendars share a backup envelope; uploads preserve the paused domain from the current cloud version, while downloads preserve its local edits. A concurrent edit to the same field pauses planning sync for an explicit local/cloud choice. Favorite conflicts keep their existing item-level review flow. Page status controls show local-only, paused, pending, synced and attention states; account-action feedback uses the global timed toast. Device settings and remembered folders remain account-scoped in browser storage.
+
+Open the sync status control on Saved, Planning or Calendar to review that category on the current page. For conflicting changes, compare the affected item and field with its device and cloud values before choosing a version. Other categories keep their pending decisions. Account settings also provide device-wide controls.
