@@ -54,10 +54,21 @@ try {
         ),
         `${locale} ${width}: no horizontal overflow`,
       );
-      const nav = page.getByRole("navigation", {
-        name: locale === "zh" ? "浏览说明" : "Explore the guide",
-      });
-      await nav.locator('a[href="#sei"]').click();
+      const navigationLabel =
+        locale === "zh" ? "浏览说明" : "Explore the guide";
+      const selectTopic = async (id) => {
+        if (width < 768) {
+          await page
+            .getByRole("combobox", { name: navigationLabel })
+            .selectOption(id);
+        } else {
+          await page
+            .getByRole("navigation", { name: navigationLabel })
+            .locator(`a[href="#${id}"]`)
+            .click();
+        }
+      };
+      await selectTopic("sei");
       await page.locator('[data-reference-content="sei"]').waitFor();
       assert.equal(
         await page
@@ -67,7 +78,7 @@ try {
           .count(),
         10,
       );
-      await nav.locator('a[href="#scoring"]').click();
+      await selectTopic("scoring");
       await page.locator("details > summary").click();
       assert(await page.getByRole("math").isVisible());
       await page.screenshot({
