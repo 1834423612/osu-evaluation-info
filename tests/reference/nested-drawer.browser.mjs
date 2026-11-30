@@ -150,8 +150,10 @@ try {
           { exact: true },
         )
         .waitFor();
+      const filters = page.locator("[data-section-filter-disclosure]");
+      await filters.locator("summary").click();
       for (const topic of ["components", "instruction-modes"]) {
-        const trigger = page
+        const trigger = filters
           .locator(`[data-reference-info="${topic}"]`)
           .first();
         await trigger.click();
