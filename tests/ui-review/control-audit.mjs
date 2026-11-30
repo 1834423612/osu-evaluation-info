@@ -534,6 +534,7 @@ async function job({ entry: [name, path, routeExpected], width }) {
           ...ref,
           status: "failed",
           error: e.message.split("\n")[0],
+          diagnostics: e.message.split("\n").slice(1, 26).join("\n"),
         });
       }
       if (report.actions.length % 10 === 0) await checkpoint();
