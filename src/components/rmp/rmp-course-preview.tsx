@@ -67,7 +67,7 @@ export function RmpCoursePreview({
   const difficulty = insight?.difficulty ?? null;
   return (
     <div
-      className="min-w-0 border-t border-border px-4 py-2 sm:px-5"
+      className="grid min-w-0 gap-1 border-t border-border pt-2"
       ref={ref}
       data-rmp-preview
     >

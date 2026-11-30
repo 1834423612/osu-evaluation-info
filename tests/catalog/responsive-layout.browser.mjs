@@ -461,11 +461,35 @@ try {
         bounds(card.locator("[data-rmp-preview]")),
         bounds(card.locator(".course-preview")),
       ]);
-      assert(feedback.y >= Math.max(identity.bottom, official.bottom) - 1);
-      assert(footer.y >= feedback.bottom - 1);
-      assert(feedback.width >= (await bounds(card)).width - 3);
-      if (width >= 640) assert(official.x >= identity.right - 1);
-      else assert(official.y >= identity.bottom - 1);
+      const cardWidth = (await bounds(card)).width - 2;
+      assert(feedback.y >= official.bottom - 1);
+      if (cardWidth >= 860) {
+        assert(
+          footer.x >= identity.right - 1 && official.x >= footer.right - 1,
+        );
+      } else if (cardWidth >= 640) {
+        assert(
+          footer.y >= identity.bottom - 1 && official.x >= footer.right - 1,
+        );
+      } else {
+        assert(
+          footer.y >= identity.bottom - 1 && official.y >= footer.bottom - 1,
+        );
+      }
+      assert.equal(await cloud.locator("[data-cloud-word]").count(), 4);
+      await cloud.locator("button[aria-expanded]").click();
+      assert.equal(await cloud.locator("[data-cloud-word]").count(), 5);
+      await cloud.locator("button[aria-expanded]").click();
+      const gridButton = page.getByRole("radio", {
+        name: t("Course grid", "课程网格"),
+      });
+      await gridButton.click();
+      assert(
+        await page.locator('[data-course-results-view="grid"]').isVisible(),
+      );
+      await page
+        .getByRole("radio", { name: t("Course list", "课程列表") })
+        .click();
       if (
         [
           320, 360, 390, 540, 541, 600, 639, 640, 768, 1024, 1440, 1920,
@@ -507,25 +531,12 @@ try {
         );
         assert(await action.isVisible());
       }
-      const trigger = page.locator(".mobile-filter-trigger"),
-        aside = page.locator(".desktop-filters");
-      assert.equal(
-        await trigger.isVisible(),
-        width < 1024,
-        `${locale}/${width}: filter entry breakpoint`,
-      );
-      assert.equal(
-        await aside.isVisible(),
-        width >= 1024,
-        `${locale}/${width}: desktop filter breakpoint`,
-      );
-      if (width < 1024) {
-        if (touch) await trigger.tap();
-        else await trigger.click();
-        await page.locator(".mobile-filter-sheet").waitFor();
-      }
-      const filterSurface =
-        width < 1024 ? page.locator(".mobile-filter-sheet") : aside;
+      const trigger = page.locator(".mobile-filter-trigger");
+      assert(await trigger.isVisible());
+      if (touch) await trigger.tap();
+      else await trigger.click();
+      const filterSurface = page.locator(".mobile-filter-sheet");
+      await filterSurface.waitFor();
       const panel = filterSurface.locator("[data-filter-panel]");
       const filterBounds = await bounds(panel);
       assert(
@@ -567,7 +578,7 @@ try {
       if (touch) await option.tap();
       else await option.click();
       await page.waitForURL((url) => url.searchParams.get("subject") === "CSE");
-      if (width < 1024) {
+      {
         await page.keyboard.press("Escape");
         await page.locator(".mobile-filter-sheet").waitFor({ state: "hidden" });
         await page.waitForFunction(

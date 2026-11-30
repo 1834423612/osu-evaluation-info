@@ -1143,6 +1143,7 @@ try {
           metaBottom: meta.bottom,
           contentRight: content.getBoundingClientRect().right,
           rmpTop: rmp.top,
+          rmpLeft: rmp.left,
         };
       });
       assert(
@@ -1151,8 +1152,9 @@ try {
         "fees align below course level and campus",
       );
       assert(
-        rects.right <= rects.contentRight + 1 && rects.bottom < rects.rmpTop,
-        "fees stay within the course information area above RMP",
+        rects.right <= rects.contentRight + 1 &&
+          (rects.bottom < rects.rmpTop || rects.right <= rects.rmpLeft),
+        "fees stay within course identity and never overlap student feedback",
       );
     }
     assert(await page.locator(".offerings-label small").isVisible());
@@ -1352,7 +1354,8 @@ try {
     }
     const cloud = page.locator("[data-rmp-cloud]").first();
     await cloud.locator("[data-cloud-word]").first().waitFor();
-    assert.equal(await cloud.locator("button").count(), 1);
+    await cloud.locator("button[aria-expanded]").click();
+    assert.equal(await cloud.locator("[data-rmp-cloud-translate]").count(), 1);
     assert.equal(await cloud.locator("li button").count(), 0);
     const styles = await cloud
       .locator("[data-cloud-word]")
@@ -1365,7 +1368,7 @@ try {
       );
     assert.equal(new Set(styles.map((word) => word.color)).size, styles.length);
     assert(styles[0].size > styles.at(-1).size + (width <= 640 ? 11 : 15));
-    await cloud.locator("button").evaluate((button) => {
+    await cloud.locator("[data-rmp-cloud-translate]").evaluate((button) => {
       button.click();
       button.click();
     });
@@ -1664,7 +1667,7 @@ try {
     });
     const cloud = page.locator("[data-rmp-cloud]").first();
     await cloud.locator("[data-cloud-word]").first().waitFor();
-    await cloud.locator("button").click();
+    await cloud.locator("[data-rmp-cloud-translate]").click();
     await cloud.getByRole("status").waitFor();
     assert.equal(
       await cloud.locator("[data-cloud-word]").first().innerText(),
@@ -1672,9 +1675,9 @@ try {
     );
     assert.equal(await cloud.getAttribute("data-translated"), null);
     succeed();
-    await cloud.locator("button").click();
+    await cloud.locator("[data-rmp-cloud-translate]").click();
     await cloud.locator('[data-cloud-word][lang="zh-CN"]').first().waitFor();
-    await cloud.locator("button").click();
+    await cloud.locator("[data-rmp-cloud-translate]").click();
     assert.equal(
       await cloud.locator("[data-cloud-word]").first().innerText(),
       "Lots of homework",

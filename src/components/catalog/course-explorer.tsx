@@ -40,6 +40,7 @@ import { SharedCourseFallback } from "./shared-course-fallback";
 import { CourseCard } from "./course-card";
 import { EnrollmentWatchControl } from "./enrollment-watch-control";
 import { Button } from "@/components/ui/button";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Select,
@@ -165,6 +166,7 @@ export function CourseExplorer() {
   } = usePreferences();
   const [result, setResult] = useState<CatalogResponse | null>(null);
   const [courses, setCourses] = useState<CatalogCourse[]>([]);
+  const [view, setView] = useState<"list" | "grid">("list");
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState(false);
@@ -442,6 +444,7 @@ export function CourseExplorer() {
   );
   const selectedTerm = searchParams.get("term") ?? result?.terms[0]?.code ?? "";
   const count = result?.matchedSections ?? result?.totalItems;
+  const courseCount = result?.totalCourses ?? courses.length;
   const selectedCampus = searchParams.get("campus") ?? "col";
   const campusLabel =
     selectedCampus === "all"
@@ -491,86 +494,87 @@ export function CourseExplorer() {
             </>
           }
         />
-        <form
-          className="search-bar surface-panel flex items-center gap-3 rounded-xl border border-border bg-card p-2.5 transition-colors focus-within:border-primary max-sm:gap-2 [&_>svg]:ml-2 [&_>svg]:shrink-0 [&_>svg]:text-muted-foreground [&_button]:h-11 [&_button]:px-6 max-sm:[&_button]:px-4 [&_input]:min-h-11 [&_input]:min-w-0 [&_input]:flex-1 [&_input]:border-0 [&_input]:bg-transparent [&_input]:px-1 [&_input]:text-body [&_input]:outline-none"
-          onSubmit={(event) => {
-            event.preventDefault();
-            const value = String(
-              new FormData(event.currentTarget).get("q") ?? "",
-            ).trim();
-            chooseSearch(value);
-          }}
-        >
-          <Iconify iconify="lucide:search" size={20} />
-          <SearchField
-            key={searchParams.get("q") ?? ""}
-            name="q"
-            type="search"
-            aria-label={text(locale, "Search courses", "搜索课程")}
-            placeholder={text(
-              locale,
-              "Search a course, subject, or topic…",
-              "搜索课程编号、学科或关键词…",
-            )}
-            defaultValue={searchParams.get("q") ?? ""}
-          />
-          <span className="search-shortcut mr-[5px] flex h-[23px] w-[23px] items-center justify-center rounded-[4px] [color:var(--placeholder)] [border:1px_solid_var(--line)] max-[540px]:hidden">
-            ↵
-          </span>
-          <Button type="submit">{text(locale, "Search", "搜索")}</Button>
-        </form>
-        <div className="catalog-campus-context mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 text-control text-muted-foreground [&_[data-slot=select-trigger]]:min-h-9 [&_[data-slot=select-trigger]]:w-auto [&_label]:font-medium [&_small]:ml-auto [&_small]:text-meta max-sm:[&_small]:hidden [&_svg]:size-4">
-          <label className="sr-only" htmlFor="search-campus">
-            {text(locale, "Search campus", "查询校区")}
-          </label>
-          <Select
-            value={selectedCampus}
-            onValueChange={(value) => updateParam("campus", value)}
+        <div className="grid min-w-0 items-center gap-2 lg:grid-cols-[minmax(0,1fr)_auto]">
+          <form
+            className="search-bar flex min-w-0 items-center gap-2 rounded-lg border border-border bg-card p-1.5 transition-colors focus-within:border-primary max-sm:gap-2 [&_>svg]:ml-2 [&_>svg]:shrink-0 [&_>svg]:text-muted-foreground [&_button]:h-11 [&_button]:px-6 max-sm:[&_button]:px-4 [&_input]:min-h-11 [&_input]:min-w-0 [&_input]:flex-1 [&_input]:border-0 [&_input]:bg-transparent [&_input]:px-1 [&_input]:text-body [&_input]:outline-none"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const value = String(
+                new FormData(event.currentTarget).get("q") ?? "",
+              ).trim();
+              chooseSearch(value);
+            }}
           >
-            <SelectTrigger id="search-campus">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {campusOptions.map((campus) => (
-                <SelectItem key={campus.value} value={campus.value}>
-                  {locale === "zh" ? campus.zh : campus.en}
+            <Iconify iconify="lucide:search" size={20} />
+            <SearchField
+              key={searchParams.get("q") ?? ""}
+              name="q"
+              type="search"
+              aria-label={text(locale, "Search courses", "搜索课程")}
+              placeholder={text(locale, "Course or topic…", "课程或关键词…")}
+              defaultValue={searchParams.get("q") ?? ""}
+            />
+            <span className="search-shortcut mr-[5px] flex h-[23px] w-[23px] items-center justify-center rounded-[4px] [color:var(--placeholder)] [border:1px_solid_var(--line)] max-[540px]:hidden">
+              ↵
+            </span>
+            <Button type="submit">{text(locale, "Search", "搜索")}</Button>
+          </form>
+          <div className="catalog-campus-context flex flex-wrap items-center gap-x-3 gap-y-2 text-control text-muted-foreground [&_[data-slot=select-trigger]]:min-h-9 [&_[data-slot=select-trigger]]:w-auto [&_label]:font-medium [&_small]:ml-auto [&_small]:text-meta max-sm:[&_small]:hidden [&_svg]:size-4">
+            <label className="sr-only" htmlFor="search-campus">
+              {text(locale, "Search campus", "查询校区")}
+            </label>
+            <Select
+              value={selectedCampus}
+              onValueChange={(value) => updateParam("campus", value)}
+            >
+              <SelectTrigger id="search-campus">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {campusOptions.map((campus) => (
+                  <SelectItem key={campus.value} value={campus.value}>
+                    {locale === "zh" ? campus.zh : campus.en}
+                  </SelectItem>
+                ))}
+                <SelectItem value="all">
+                  {text(locale, "All campuses", "全部校区")}
                 </SelectItem>
-              ))}
-              <SelectItem value="all">
-                {text(locale, "All campuses", "全部校区")}
-              </SelectItem>
-            </SelectContent>
-          </Select>
-          <CourseSearchHelp
-            key={searchParams.get("q") ?? ""}
-            locale={locale}
-            query={searchParams.get("q") ?? ""}
-            onSearch={chooseSearch}
-          />
+              </SelectContent>
+            </Select>
+            <CourseSearchHelp
+              key={searchParams.get("q") ?? ""}
+              locale={locale}
+              query={searchParams.get("q") ?? ""}
+              onSearch={chooseSearch}
+            />
+          </div>
         </div>
         <RecentSearches locale={locale} />
-        <div className="workspace-layout mt-4 grid grid-cols-[minmax(254px,260px)_minmax(0,1fr)] items-start gap-4 max-lg:grid-cols-1">
-          <aside className="desktop-filters surface-panel sticky top-24 max-h-[calc(100dvh-7rem)] overflow-y-auto rounded-xl border border-border bg-card p-4 max-lg:hidden">
-            {filters}
-          </aside>
+        <div className="workspace-layout mt-5 min-w-0">
           <section
             className="results-area min-w-0"
             aria-label={text(locale, "Course results", "课程结果")}
           >
-            <div className="results-toolbar mb-2 flex flex-wrap items-center justify-between gap-3">
+            <div className="results-toolbar mb-3 flex flex-wrap items-center justify-between gap-3">
               <div className="result-summary flex flex-wrap items-center gap-[7px] gap-y-[5px] text-control text-muted-foreground max-[600px]:[flex:1_1_100%] max-[600px]:gap-[6px_12px] max-[540px]:gap-[6px_12px] [&_strong]:text-section-title [&_strong]:font-semibold [&_strong]:tracking-[0] [&_strong]:text-foreground">
                 <span className="result-count inline-flex items-baseline gap-[5px] whitespace-nowrap">
                   <strong>
-                    {loading
-                      ? "…"
-                      : (
-                          result?.totalCourses ?? courses.length
-                        ).toLocaleString()}
+                    {loading ? "…" : courseCount.toLocaleString()}
                   </strong>
                   <span>
                     {result?.totalCourses === null
-                      ? text(locale, "courses on this page", "门课程（本页）")
-                      : text(locale, "courses", "门课程")}
+                      ? text(
+                          locale,
+                          courseCount === 1
+                            ? "course on this page"
+                            : "courses on this page",
+                          "门课程（本页）",
+                        )
+                      : text(
+                          locale,
+                          courseCount === 1 ? "course" : "courses",
+                          "门课程",
+                        )}
                   </span>
                 </span>
                 <span className="count-divider m-[0_4px] h-[11px] w-[1px] bg-border max-[540px]:hidden" />
@@ -588,7 +592,13 @@ export function CourseExplorer() {
                         ? "+"
                         : ""}
                     </strong>
-                    <span>{text(locale, "class results", "条班次结果")}</span>
+                    <span>
+                      {text(
+                        locale,
+                        count === 1 ? "class result" : "class results",
+                        "条班次结果",
+                      )}
+                    </span>
                   </span>
                 )}
                 <span className="count-divider m-[0_4px] h-[11px] w-[1px] bg-border max-[540px]:hidden" />
@@ -597,10 +607,33 @@ export function CourseExplorer() {
                 </span>
               </div>
               <div className="result-controls flex min-w-0 flex-wrap items-center gap-2.5 max-[540px]:gap-2 max-[640px]:[&_button]:min-h-9.5 max-[640px]:[&_button]:text-meta max-[540px]:[&_button]:p-[0_9px] max-[540px]:[&_button]:text-meta">
+                <ToggleGroup
+                  type="single"
+                  value={view}
+                  aria-label={text(locale, "Results layout", "结果布局")}
+                  onValueChange={(value) => {
+                    if (value === "list" || value === "grid") setView(value);
+                  }}
+                >
+                  <ToggleGroupItem
+                    value="list"
+                    aria-label={text(locale, "Course list", "课程列表")}
+                    title={text(locale, "Course list", "课程列表")}
+                  >
+                    <Iconify iconify="lucide:list" size={15} />
+                  </ToggleGroupItem>
+                  <ToggleGroupItem
+                    value="grid"
+                    aria-label={text(locale, "Course grid", "课程网格")}
+                    title={text(locale, "Course grid", "课程网格")}
+                  >
+                    <Iconify iconify="lucide:layout-grid" size={15} />
+                  </ToggleGroupItem>
+                </ToggleGroup>
                 <Sheet>
                   <SheetTrigger asChild>
                     <Button
-                      className="mobile-filter-trigger hidden max-lg:inline-flex max-sm:min-h-11 max-sm:text-control"
+                      className="mobile-filter-trigger inline-flex max-sm:min-h-11 max-sm:text-control"
                       variant="outline"
                       size="sm"
                     >
@@ -813,7 +846,26 @@ export function CourseExplorer() {
                 ))}
               </div>
             ) : courses.length ? (
-              <div className="grid gap-4">
+              <div
+                data-course-results-view={view}
+                className={
+                  view === "list"
+                    ? "@container/list overflow-clip rounded-lg border border-border bg-card [&_.course-card]:rounded-none [&_.course-card]:border-0 [&_.course-card+.course-card]:border-t"
+                    : "grid grid-cols-[repeat(auto-fill,minmax(min(100%,25rem),1fr))] items-start gap-3"
+                }
+              >
+                {view === "list" && (
+                  <div
+                    aria-hidden="true"
+                    className="hidden grid-cols-[minmax(0,1.16fr)_minmax(0,1fr)_minmax(0,1fr)] gap-6 border-b border-border bg-muted/55 px-5 py-2 text-meta font-medium text-muted-foreground @min-[860px]/list:grid"
+                  >
+                    <span>{text(locale, "Course", "课程")}</span>
+                    <span>
+                      {text(locale, "Sections & times", "班次与时间")}
+                    </span>
+                    <span>{text(locale, "Student feedback", "学生反馈")}</span>
+                  </div>
+                )}
                 {courses.map((course) => (
                   <CourseCard
                     key={course.id}

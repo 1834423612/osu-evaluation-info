@@ -20,16 +20,18 @@ export function CourseSummary({
   meetings: ReactNode;
 }) {
   return (
-    <>
-      <div className="course-main grid min-w-0 gap-3 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_11rem] sm:gap-5 sm:px-5 sm:py-4">
+    <div className="course-main grid min-w-0 gap-4 p-4 @min-[640px]/course:grid-cols-2 @min-[860px]/course:grid-cols-[minmax(0,1.16fr)_minmax(0,1fr)_minmax(0,1fr)] @min-[860px]/course:gap-6 @min-[860px]/course:px-5">
+      <div className="min-w-0 @min-[640px]/course:@max-[860px]/course:col-span-2">
         {identity}
-        {official}
       </div>
-      {feedback}
-      <div className="course-preview grid min-w-0 gap-1 border-t border-border bg-[var(--subtle-surface)] px-4 py-2.5 sm:px-5">
+      <div className="course-preview min-w-0 border-t border-border pt-3 @min-[640px]/course:border-t-0 @min-[640px]/course:pt-0">
         {meetings}
       </div>
-    </>
+      <div className="course-feedback grid min-w-0 content-start gap-2 border-t border-border pt-3 @min-[640px]/course:border-t-0 @min-[640px]/course:pt-0">
+        {official}
+        {feedback}
+      </div>
+    </div>
   );
 }
 
@@ -45,14 +47,14 @@ function MeetingDays({ days, locale }: { days: number[]; locale: Locale }) {
       aria-label={weekdays[locale]
         .filter((_, i) => days.includes(i))
         .join(", ")}
-      className="preview-week grid w-full max-w-md grid-cols-7 gap-1"
+      className="preview-week inline-grid max-w-full grid-cols-7 gap-0.5"
     >
       {weekdays[locale].map((label, index) => (
         <span
           key={index}
           aria-hidden="true"
           data-active={days.includes(index)}
-          className="preview-day inline-flex min-h-6 min-w-0 items-center justify-center rounded-md border border-border bg-secondary text-meta font-medium text-muted-foreground data-[active=true]:border-primary data-[active=true]:bg-accent data-[active=true]:font-bold data-[active=true]:text-primary data-[active=true]:shadow-[inset_0_2px_0_var(--primary)]"
+          className="preview-day inline-flex min-h-6 min-w-0 items-center justify-center rounded px-1 text-meta text-muted-foreground data-[active=true]:bg-accent data-[active=true]:font-semibold data-[active=true]:text-primary data-[active=true]:underline data-[active=true]:underline-offset-2"
         >
           {label}
         </span>

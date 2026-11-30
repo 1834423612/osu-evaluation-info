@@ -1,6 +1,6 @@
 "use client";
 import { debugServiceControlled } from "@/lib/debug/services";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Iconify } from "@/components/ui/icons";
 import { text, type Locale } from "@/lib/i18n";
 import {
@@ -28,6 +28,8 @@ export function RmpWordCloud({
   locale: Locale;
   seed: string;
 }) {
+  const tagsId = useId();
+  const [expanded, setExpanded] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const measure = useRef<HTMLDivElement>(null);
   const generation = useRef(0);
@@ -104,7 +106,7 @@ export function RmpWordCloud({
     };
     // The serialized inputs cover content changes without rerunning on identical tag arrays.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [labelsKey, sourceKey, seed]);
+  }, [labelsKey, sourceKey, seed, expanded]);
   async function translate(manual = true) {
     if (pending.current) {
       if (
@@ -225,13 +227,15 @@ export function RmpWordCloud({
   return (
     <div
       ref={root}
-      className="relative mt-[9px] min-w-0 max-[640px]:[--cloud-scale:0.8]"
+      className="relative min-w-0 max-[640px]:[--cloud-scale:0.8]"
       data-rmp-cloud
       data-translated={translated ? "true" : undefined}
     >
       <div className="filter-match-count flex items-center justify-between gap-2 text-meta text-muted-foreground [&_button]:inline-flex [&_button]:min-h-7.5 [&_button]:cursor-pointer [&_button]:items-center [&_button]:justify-center [&_button]:gap-1 [&_button]:rounded-[5px] [&_button]:p-[3px_5px] [&_button]:text-meta [&_button]:text-secondary-foreground [&_button]:[border:1px_solid_transparent] [&_button:disabled]:[cursor:progress] [&_button:disabled]:opacity-[0.65] [&_button:focus-visible]:[outline:2px_solid_var(--ring)] [&_button:focus-visible]:outline-offset-[2px] [&_button:hover]:bg-accent [&_button:hover]:text-primary">
         <span>
-          {text(locale, "Bigger words · more mentions", "词越大，提及越多")}
+          {expanded
+            ? text(locale, "Bigger words · more mentions", "词越大，提及越多")
+            : text(locale, "Common feedback", "常见反馈")}
         </span>
         <button
           type="button"
@@ -263,59 +267,108 @@ export function RmpWordCloud({
                 : text(locale, "Translate tags", "翻译词云")}
         </button>
       </div>
-      <div
-        ref={measure}
-        className="pointer-events-none [visibility:hidden] absolute [inset:30px_0_auto] grid h-0 grid-cols-[minmax(0,_1fr)] [justify-items:start] overflow-hidden [&_>_span]:block [&_>_span]:w-[max-content] [&_>_span]:max-w-[min(360px,_calc(100%_-_18px))]"
-        aria-hidden="true"
-      >
-        {tags.map((item, index) => (
-          <span
-            key={item.tag}
-            className="text-center [font-family:inherit] leading-[1.14] font-semibold wrap-anywhere whitespace-normal"
-            style={{
-              fontSize: fontSize(item.count),
-            }}
+      {expanded ? (
+        <>
+          <div
+            ref={measure}
+            className="pointer-events-none [visibility:hidden] absolute [inset:30px_0_auto] grid h-0 grid-cols-[minmax(0,_1fr)] [justify-items:start] overflow-hidden [&_>_span]:block [&_>_span]:w-[max-content] [&_>_span]:max-w-[min(360px,_calc(100%_-_18px))]"
+            aria-hidden="true"
           >
-            {labels[index]}
-          </span>
-        ))}
-      </div>
-      <ul
-        className="relative m-0 w-full overflow-clip p-0 [list-style:none] [transition:height_260ms_ease] [&_>_li]:absolute [&_>_li]:m-0 [&_>_li]:block [&_>_li]:[transform-origin:center] [&_>_li]:p-0 [&_>_li]:[transition:left_300ms_ease,_top_300ms_ease] [@media_(prefers-reduced-motion:_reduce)]:[transition:none] [@media_(prefers-reduced-motion:_reduce)]:[&_>_li]:[transition:none]"
-        style={{ height: layout?.height ?? 120 }}
-        aria-label={text(locale, "Student review word cloud", "学生评价词云")}
-        aria-busy={!!active?.busy}
+            {tags.map((item, index) => (
+              <span
+                key={item.tag}
+                className="text-center [font-family:inherit] leading-[1.14] font-semibold wrap-anywhere whitespace-normal"
+                style={{
+                  fontSize: fontSize(item.count),
+                }}
+              >
+                {labels[index]}
+              </span>
+            ))}
+          </div>
+          <ul
+            className="relative m-0 w-full overflow-clip p-0 [list-style:none] [transition:height_260ms_ease] [&_>_li]:absolute [&_>_li]:m-0 [&_>_li]:block [&_>_li]:[transform-origin:center] [&_>_li]:p-0 [&_>_li]:[transition:left_300ms_ease,_top_300ms_ease] [@media_(prefers-reduced-motion:_reduce)]:[transition:none] [@media_(prefers-reduced-motion:_reduce)]:[&_>_li]:[transition:none]"
+            id={tagsId}
+            style={{ height: layout?.height ?? 120 }}
+            aria-label={text(
+              locale,
+              "Student review word cloud",
+              "学生评价词云",
+            )}
+            aria-busy={!!active?.busy}
+          >
+            {tags.map((item, index) => {
+              const box = layout?.words[index];
+              return (
+                <li
+                  key={item.tag}
+                  className="text-center [font-family:inherit] leading-[1.14] font-semibold wrap-anywhere whitespace-normal"
+                  data-cloud-word
+                  data-count={item.count}
+                  data-original={item.tag}
+                  lang={
+                    translated
+                      ? translationLanguagePair(item.tag).targetLanguage
+                      : undefined
+                  }
+                  title={`${item.tag} · ${item.count} ${text(locale, "mentions", "次提及")}`}
+                  style={{
+                    color: CLOUD_COLORS[index % CLOUD_COLORS.length],
+                    fontSize: fontSize(item.count),
+                    left: box?.x,
+                    top: box?.y,
+                    width: box?.width,
+                    visibility: box ? "visible" : "hidden",
+                    transform: `translate(-50%, -50%) rotate(${box?.angle ?? 0}deg)`,
+                  }}
+                >
+                  {labels[index]}
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      ) : (
+        <ul
+          id={tagsId}
+          aria-busy={!!active?.busy}
+          className="flex flex-wrap gap-1"
+          aria-label={text(locale, "Common student feedback", "学生常见反馈")}
+        >
+          {tags
+            .map((item, index) => ({ item, index }))
+            .sort((a, b) => b.item.count - a.item.count || a.index - b.index)
+            .slice(0, 4)
+            .map(({ item, index }) => (
+              <li
+                key={item.tag}
+                className="rounded bg-muted px-1.5 py-0.5 text-meta text-foreground"
+                data-cloud-word
+                data-original={item.tag}
+                data-count={item.count}
+                title={`${item.tag} · ${item.count} ${text(locale, "mentions", "次提及")}`}
+                lang={
+                  translated
+                    ? translationLanguagePair(item.tag).targetLanguage
+                    : undefined
+                }
+              >
+                {labels[index]}
+              </li>
+            ))}
+        </ul>
+      )}
+      <button
+        type="button"
+        aria-controls={tagsId}
+        aria-expanded={expanded}
+        onClick={() => setExpanded(!expanded)}
+        className="mt-1 inline-flex min-h-7 items-center text-meta text-primary hover:underline"
       >
-        {tags.map((item, index) => {
-          const box = layout?.words[index];
-          return (
-            <li
-              key={item.tag}
-              className="text-center [font-family:inherit] leading-[1.14] font-semibold wrap-anywhere whitespace-normal"
-              data-cloud-word
-              data-count={item.count}
-              data-original={item.tag}
-              lang={
-                translated
-                  ? translationLanguagePair(item.tag).targetLanguage
-                  : undefined
-              }
-              title={`${item.tag} · ${item.count} ${text(locale, "mentions", "次提及")}`}
-              style={{
-                color: CLOUD_COLORS[index % CLOUD_COLORS.length],
-                fontSize: fontSize(item.count),
-                left: box?.x,
-                top: box?.y,
-                width: box?.width,
-                visibility: box ? "visible" : "hidden",
-                transform: `translate(-50%, -50%) rotate(${box?.angle ?? 0}deg)`,
-              }}
-            >
-              {labels[index]}
-            </li>
-          );
-        })}
-      </ul>
+        {expanded
+          ? text(locale, "Collapse word cloud", "收起词云")
+          : text(locale, "Full word cloud", "完整词云")}
+      </button>
       {active?.error ? (
         <p
           className="filter-match-count m-[3px_0_0] text-meta text-muted-foreground"

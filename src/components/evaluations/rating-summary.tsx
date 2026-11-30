@@ -104,7 +104,7 @@ export function RatingSummary({
   return (
     <div
       className={cn(
-        "flex min-w-0 flex-col items-start gap-[5px] text-foreground",
+        "grid min-w-0 justify-items-start gap-0.5 text-foreground",
         className,
       )}
     >
@@ -112,7 +112,7 @@ export function RatingSummary({
         className="flex items-baseline gap-[5px] whitespace-nowrap"
         title={labels.weighting}
       >
-        <span className="text-metric leading-[1.1] font-semibold tracking-[0] tabular-nums max-[480px]:text-section-title">
+        <span className="text-section-title leading-tight font-semibold tabular-nums">
           {metric.score.toFixed(2)}
         </span>
         <span className="course-credits preview-summary-label helper-text text-meta text-muted-foreground">

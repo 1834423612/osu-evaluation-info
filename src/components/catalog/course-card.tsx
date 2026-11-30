@@ -620,7 +620,7 @@ export function CourseCard({
   return (
     <article
       ref={cardRef}
-      className="course-card surface-panel overflow-hidden rounded-xl border border-border bg-card transition-colors hover:border-primary/30"
+      className="course-card @container/course min-w-0 rounded-lg border border-border bg-card transition-colors hover:border-primary/30"
       data-analytics-label="course_card"
       data-analytics-value={`${course.subject} ${course.catalogNumber}`}
       tabIndex={0}
@@ -734,7 +734,7 @@ export function CourseCard({
         }
         official={
           <button
-            className="group/course-rating rating-trigger grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 border-t border-border pt-2 text-left sm:flex sm:flex-col sm:items-start sm:justify-center sm:border-t-0 sm:border-l sm:pt-0 sm:pl-4"
+            className="group/course-rating rating-trigger grid min-w-0 gap-0.5 text-left"
             onClick={() => void openTab("ratings")}
             aria-expanded={Boolean(tab)}
             aria-haspopup="dialog"
@@ -745,15 +745,15 @@ export function CourseCard({
               "查看课程历史评价",
             )}
           >
-            <span className="rating-caption col-start-1 text-meta font-semibold text-muted-foreground">
-              {text(locale, "COURSE EVALUATIONS", "课程历史评价")}
+            <span className="rating-caption inline-flex items-center gap-1 text-meta font-semibold text-foreground">
+              {text(locale, "OSU evaluations", "OSU 教学评价")}
             </span>
             <RatingSummary
               summary={current.evaluation}
               locale={locale}
-              className="col-start-1 row-start-2"
+              className="gap-0.5"
             />
-            <span className="rating-detail-link col-start-2 row-span-2 row-start-1 inline-flex items-center gap-1 text-meta text-primary sm:mt-1">
+            <span className="rating-detail-link inline-flex w-fit items-center gap-1 text-meta text-primary">
               {text(locale, "Ratings & trends", "评价与趋势")}{" "}
               <Iconify iconify="lucide:arrow-up-right" size={12} />
             </span>

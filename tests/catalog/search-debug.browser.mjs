@@ -281,7 +281,7 @@ try {
   await page.reload({ waitUntil: "networkidle" }); // capture the normalized, current tab responses after authorization
   await page.getByRole("button", { name: "DEV", exact: true }).click();
   const cloud = page.locator("[data-rmp-cloud]").first();
-  await cloud.locator("button").click();
+  await cloud.locator("[data-rmp-cloud-translate]").click();
   await cloud.locator('[data-cloud-word][lang="zh-CN"]').waitFor();
   await page.getByRole("button", { name: "DEV", exact: true }).click();
   for (const label of [
@@ -306,7 +306,11 @@ try {
     0,
     "paused services do not discover endpoints or contact upstream after reload",
   );
-  await page.locator("[data-rmp-cloud]").first().locator("button").click();
+  await page
+    .locator("[data-rmp-cloud]")
+    .first()
+    .locator("[data-rmp-cloud-translate]")
+    .click();
   await page.locator('[data-cloud-word][lang="zh-CN"]').waitFor();
   assert.equal(
     requests.filter((u) => u.pathname.startsWith("/api/")).length,
