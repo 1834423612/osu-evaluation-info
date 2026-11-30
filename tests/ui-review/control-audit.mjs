@@ -286,6 +286,17 @@ async function job({ entry: [name, path, routeExpected], width }) {
           await visit(state.chain, async (page) => {
             const observed = await readState(page);
             if (signature(observed) !== signature(state)) {
+              const beforeControls = new Map(state.controls.map((c) => [c.key, JSON.stringify(c.attrs)]));
+              const afterControls = new Map(observed.controls.map((c) => [c.key, JSON.stringify(c.attrs)]));
+              state.replayDifference = {
+                url: [state.url, observed.url],
+                overlays: [state.overlays, observed.overlays],
+                contentDigestChanged: state.contentDigest !== observed.contentDigest,
+                removed: [...beforeControls.keys()].filter((k) => !afterControls.has(k)),
+                added: [...afterControls.keys()].filter((k) => !beforeControls.has(k)),
+                changedAttributes: [...beforeControls].filter(([k, v]) => afterControls.has(k) && afterControls.get(k) !== v)
+                  .map(([k, v]) => ({key:k, before:JSON.parse(v), after:JSON.parse(afterControls.get(k))})),
+              };
               await screenshot(page, observed);
               state.differentReplayScreenshot = observed.screenshot;
               throw Error("Replayed control state differs from original");
