@@ -20,6 +20,7 @@ import {
   GitBranch,
   BookOpen,
 } from "@/components/ui/icons";
+import { PageHeader } from "@/components/ui/page-header";
 import { AppShell } from "@/components/layout/app-shell";
 import { AppHeader } from "@/components/layout/app-header";
 import { AppFooter } from "@/components/layout/app-footer";
@@ -276,67 +277,69 @@ function PlanningWorkspaceBody({ account }: { account: string | null }) {
       >
         <AppHeader active="planning" />
         <AppShell id="main-content" tabIndex={-1} className="max-w-[1600px]">
-          <header className="mb-4 flex flex-wrap items-center justify-between gap-2">
-            <h1 className="m-0 text-page-title">
-              {t("Semester planning", "学期规划")}
-            </h1>
-            <DropdownMenu.Root>
-              <DropdownMenu.Trigger asChild>
-                <Button variant="outline">
-                  <Iconify iconify="lucide:folder-input" size={16} />
-                  {t("Backup and import", "备份与导入")}
-                  <Iconify iconify="lucide:chevron-down" size={14} />
-                </Button>
-              </DropdownMenu.Trigger>
-              <DropdownMenu.Portal>
-                <DropdownMenu.Content
-                  align="end"
-                  sideOffset={5}
-                  collisionPadding={12}
-                  className="z-[8500] grid min-w-48 rounded-md border border-border bg-card p-1 text-control shadow-md [&_[data-disabled]]:opacity-50 [&_[data-highlighted]]:bg-muted [&_[role=menuitem]]:flex [&_[role=menuitem]]:min-h-11 [&_[role=menuitem]]:items-center [&_[role=menuitem]]:gap-2 [&_[role=menuitem]]:rounded-sm [&_[role=menuitem]]:px-3"
-                >
-                  <DropdownMenu.Item
-                    data-analytics-action="planning_backup_export"
-                    disabled={!ready}
-                    onSelect={exportBackup}
-                  >
-                    <Iconify iconify="lucide:download" size={16} />
-                    {t("Export backup", "导出备份")}
-                  </DropdownMenu.Item>
-                  <DropdownMenu.Item
-                    data-analytics-action="planning_backup_import"
-                    disabled={!ready || busy}
-                    onSelect={() => backupInput.current?.click()}
-                  >
-                    <FileUp size={16} />
-                    {t("Import backup", "导入备份")}
-                  </DropdownMenu.Item>
-                  <DropdownMenu.Item
-                    data-analytics-action="planning_pdf_import"
-                    disabled={busy}
-                    onSelect={() => {
-                      profile.current = null;
-                      fileInput.current?.click();
-                    }}
-                  >
-                    <FileUp size={16} />
-                    {busy ? progress : t("Import BDP PDFs", "导入 BDP PDF")}
-                  </DropdownMenu.Item>
-                </DropdownMenu.Content>
-              </DropdownMenu.Portal>
-            </DropdownMenu.Root>
-            <div className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 text-meta text-muted-foreground [&_>span]:inline-flex [&_>span]:items-center [&_>span]:gap-1">
-              <FeatureSyncStatus feature="planning" locale={locale} />
-              <span>
-                <Iconify iconify="lucide:shield-check" size={15} />
-                {storageError
-                  ? t("Local save unavailable", "本地保存不可用")
-                  : saved === fingerprint
-                    ? t("Saved on this device", "已自动保存到此设备")
-                    : t("Private workspace", "私密工作区")}
+          <PageHeader
+            title={t("Semester planning", "学期规划")}
+            description={
+              <span className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 text-meta text-muted-foreground [&_>span]:inline-flex [&_>span]:items-center [&_>span]:gap-1">
+                <FeatureSyncStatus feature="planning" locale={locale} />
+                <span>
+                  <Iconify iconify="lucide:shield-check" size={15} />
+                  {storageError
+                    ? t("Local save unavailable", "本地保存不可用")
+                    : saved === fingerprint
+                      ? t("Saved on this device", "已自动保存到此设备")
+                      : t("Private workspace", "私密工作区")}
+                </span>
               </span>
-            </div>
-          </header>
+            }
+            actions={
+              <DropdownMenu.Root>
+                <DropdownMenu.Trigger asChild>
+                  <Button variant="outline">
+                    <Iconify iconify="lucide:folder-input" size={16} />
+                    {t("Backup and import", "备份与导入")}
+                    <Iconify iconify="lucide:chevron-down" size={14} />
+                  </Button>
+                </DropdownMenu.Trigger>
+                <DropdownMenu.Portal>
+                  <DropdownMenu.Content
+                    align="end"
+                    sideOffset={5}
+                    collisionPadding={12}
+                    className="z-[8500] grid min-w-48 rounded-md border border-border bg-card p-1 text-control shadow-md [&_[data-disabled]]:opacity-50 [&_[data-highlighted]]:bg-muted [&_[role=menuitem]]:flex [&_[role=menuitem]]:min-h-11 [&_[role=menuitem]]:items-center [&_[role=menuitem]]:gap-2 [&_[role=menuitem]]:rounded-sm [&_[role=menuitem]]:px-3"
+                  >
+                    <DropdownMenu.Item
+                      data-analytics-action="planning_backup_export"
+                      disabled={!ready}
+                      onSelect={exportBackup}
+                    >
+                      <Iconify iconify="lucide:download" size={16} />
+                      {t("Export backup", "导出备份")}
+                    </DropdownMenu.Item>
+                    <DropdownMenu.Item
+                      data-analytics-action="planning_backup_import"
+                      disabled={!ready || busy}
+                      onSelect={() => backupInput.current?.click()}
+                    >
+                      <FileUp size={16} />
+                      {t("Import backup", "导入备份")}
+                    </DropdownMenu.Item>
+                    <DropdownMenu.Item
+                      data-analytics-action="planning_pdf_import"
+                      disabled={busy}
+                      onSelect={() => {
+                        profile.current = null;
+                        fileInput.current?.click();
+                      }}
+                    >
+                      <FileUp size={16} />
+                      {busy ? progress : t("Import BDP PDFs", "导入 BDP PDF")}
+                    </DropdownMenu.Item>
+                  </DropdownMenu.Content>
+                </DropdownMenu.Portal>
+              </DropdownMenu.Root>
+            }
+          />
           <PlanningToolbar
             title={
               workspace.plan.scenarios?.find((s) => s.id === activePlan)
@@ -481,11 +484,11 @@ function PlanningWorkspaceBody({ account }: { account: string | null }) {
                   className="d-radial-progress text-primary"
                   style={
                     {
-                      "--value": Math.round(
+                      "--d-value": Math.round(
                         (100 * counts.completed) / rows.length,
                       ),
-                      "--size": "2rem",
-                      "--thickness": "3px",
+                      "--d-size": "2rem",
+                      "--d-thickness": "3px",
                     } as CSSProperties
                   }
                 >

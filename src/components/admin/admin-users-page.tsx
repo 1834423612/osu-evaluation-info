@@ -193,9 +193,9 @@ export function AdminUsersPage() {
             </div>
           </WorkspacePanel>
         ) : (
-          <>
+          <section className="rounded-xl border border-border bg-card p-3 sm:p-4">
             <form
-              className="m-[20px_0] flex items-center gap-2 max-[600px]:flex-wrap [&_>_:first-child]:min-w-0 [&_>_:first-child]:[flex:1] max-[600px]:[&_>_:first-child]:[flex-basis:100%]"
+              className="mb-3 flex items-center gap-2 rounded-lg border border-border bg-card p-3 max-[600px]:flex-wrap [&_>_:first-child]:min-w-0 [&_>_:first-child]:[flex:1] max-[600px]:[&_>_:first-child]:[flex-basis:100%]"
               onSubmit={(event) => {
                 event.preventDefault();
                 setPage(1);
@@ -380,7 +380,7 @@ export function AdminUsersPage() {
                 </>
               )
             )}
-          </>
+          </section>
         )}
         <WorkspaceDialog
           open={!!target && access.admin}

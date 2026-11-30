@@ -228,12 +228,12 @@ function SavedCoursesBody() {
               )[value],
             )
           }
-          className="min-w-0 gap-4.5"
+          className="min-w-0 gap-3 rounded-xl border border-border bg-card p-4 max-sm:p-2"
           data-compact={(compact && selecting) || undefined}
         >
           {hasSaved ? (
             <TabsList
-              className="grid w-full grid-cols-2 sm:flex sm:w-fit"
+              className="grid w-full grid-cols-2 sm:flex sm:justify-start"
               aria-label={text(locale, "Saved categories", "收藏分类")}
             >
               <TabsTrigger value="courses">
@@ -264,7 +264,7 @@ function SavedCoursesBody() {
                   {visibleSyllabi.length}
                 </span>
                 {syllabusUpdates ? (
-                  <b className="text-meta font-semibold text-primary">
+                  <b className="text-meta font-semibold text-primary max-sm:sr-only">
                     {text(
                       locale,
                       `${syllabusUpdates} source updates`,
@@ -275,6 +275,15 @@ function SavedCoursesBody() {
               </TabsTrigger>
             </TabsList>
           ) : null}
+          {syllabusUpdates > 0 && (
+            <p className="text-meta text-primary sm:hidden">
+              {text(
+                locale,
+                `${syllabusUpdates} syllabus source updates`,
+                `${syllabusUpdates} 份大纲来源有更新`,
+              )}
+            </p>
+          )}
           <SavedManager locale={locale} />
           {hasSaved ? (
             <>

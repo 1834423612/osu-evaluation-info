@@ -804,11 +804,11 @@ export function SemesterBoard({
     >
       <LayoutGroup>
         <section
-          className="min-w-0"
+          className="min-w-0 rounded-xl border border-border bg-card"
           data-analytics-area="planning_board"
           aria-label={t("Semester planner", "学期规划看板")}
         >
-          <div className="mb-4.5 flex items-center justify-between gap-3.5 max-[600px]:items-start">
+          <div className="flex items-center justify-between gap-3.5 border-b border-border px-4 py-3 max-[600px]:items-start">
             <div>
               <h2 className="m-[0_0_6px] text-section-title font-semibold tracking-[-0.025em] max-[600px]:text-section-title">
                 {t("Your semester plan", "我的学期规划")}
@@ -829,8 +829,8 @@ export function SemesterBoard({
               {t("Add courses", "添加课程")}
             </button>
           </div>
-          <div className="grid grid-cols-[minmax(0,_1fr)_minmax(330px,_30%)] items-start gap-6 max-[1050px]:grid-cols-[minmax(0,_1fr)]">
-            <div className="min-w-0">
+          <div className="grid grid-cols-[minmax(0,_1fr)_minmax(330px,_30%)] items-start max-[1050px]:grid-cols-[minmax(0,_1fr)]">
+            <div className="@container/terms min-w-0 bg-muted/30 p-4 max-sm:p-2">
               <div className="mb-5 flex items-center gap-2">
                 <label className="flex min-w-0 [flex:1] items-center gap-2 rounded-[8px] bg-card p-[0_12px] text-muted-foreground [border:1px_solid_var(--line)] [&:focus-within]:border-primary [&:focus-within]:[box-shadow:0_0_0_2px_color-mix(in_srgb,_var(--primary)_15%,_transparent)]">
                   <Search size={16} />
@@ -902,7 +902,7 @@ export function SemesterBoard({
                         {t("courses", "门课程")}
                       </span>
                     </header>
-                    <div className="grid grid-cols-[repeat(2,_minmax(0,_1fr))] items-start gap-3.5 max-[600px]:grid-cols-[1fr] min-[1500px]:grid-cols-[repeat(3,_minmax(0,_1fr))]">
+                    <div className="grid grid-cols-1 items-start gap-3 @min-[600px]/terms:grid-cols-2 @min-[960px]/terms:grid-cols-3">
                       {yearTerms.map((term) => {
                         const group = rows.filter((r) => r.term === term);
                         const ranges = new Map<string, Set<string>>();
@@ -1351,7 +1351,7 @@ export function SemesterBoard({
               </WorkspaceDialog>
             ) : (
               <aside
-                className="sticky top-[var(--planning-tools-offset,_96px)] max-h-[calc(100dvh_-_100px)] overflow-y-auto [overscroll-behavior:contain] rounded-[10px] bg-card [border:1px_solid_var(--line)]"
+                className="sticky top-[var(--planning-tools-offset,_96px)] max-h-[calc(100dvh_-_100px)] overflow-y-auto [overscroll-behavior:contain] border-l border-border bg-card"
                 aria-label={t("Course planning tools", "选课辅助工具")}
               >
                 <PlanningCatalogProvider

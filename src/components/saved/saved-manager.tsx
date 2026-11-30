@@ -492,7 +492,11 @@ function SavedManagerBody({ locale }: { locale: Locale }) {
     </>
   );
   return (
-    <section className="mb-5.5" data-telemetry-private data-saved-manager>
+    <section
+      className="border-b border-border pb-3"
+      data-telemetry-private
+      data-saved-manager
+    >
       <div className="flex flex-wrap items-center gap-2">
         <ShareCollection
           locale={locale}

@@ -206,7 +206,7 @@ export function CatalogUpdates({ query }: { query: string }) {
   return (
     <>
       <AppHeader active="updates" />
-      <AppShell className="saved-shell explorer-shell">
+      <AppShell className="saved-shell explorer-shell @container/updates">
         <PageHeader
           title={text(locale, "Course updates", "课程更新")}
           description={text(
@@ -227,7 +227,7 @@ export function CatalogUpdates({ query }: { query: string }) {
           }
         />
         <FilterBar
-          className="grid-cols-1 sm:grid-cols-2 lg:grid-cols-[1.2fr_1fr_1fr_1.4fr_auto]"
+          className="grid-cols-1 @min-[520px]/updates:grid-cols-2 @min-[820px]/updates:grid-cols-[1.2fr_1fr_1fr_1.4fr_auto]"
           key={query}
           onSubmit={(event) => {
             event.preventDefault();

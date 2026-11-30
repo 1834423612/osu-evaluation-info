@@ -199,6 +199,9 @@ export function SharedPage({ id }: { id?: string }) {
         {notice ? <StateNotice>{notice}</StateNotice> : null}
         {!id ? (
           <WorkspacePanel className="max-w-lg">
+            <h2 className="text-section-title font-semibold">
+              {text(locale, "Open a shared collection", "打开分享收藏")}
+            </h2>
             <p className="text-control text-muted-foreground">
               {text(
                 locale,

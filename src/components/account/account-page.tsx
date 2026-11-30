@@ -303,7 +303,7 @@ function AccountWorkspace() {
                 {text(locale, "Sign out", "退出登录")}
               </Button>
             </div>
-            <div className="grid grid-cols-[200px_minmax(0,_1fr)] items-start gap-7.5 max-[850px]:grid-cols-[160px_minmax(0,_1fr)] max-[850px]:gap-4.5 max-[640px]:block">
+            <div className="grid grid-cols-[minmax(160px,18%)_minmax(0,_1fr)] items-start gap-4 rounded-xl border border-border bg-muted/30 p-3 max-[850px]:grid-cols-[160px_minmax(0,_1fr)] max-[850px]:gap-4.5 max-[640px]:block">
               <nav
                 className="sticky top-24 grid gap-[5px] max-[640px]:static max-[640px]:m-[0_0_24px] max-[640px]:flex max-[640px]:overflow-x-auto max-[640px]:pb-2 max-[640px]:[border-bottom:1px_solid_var(--line)] [&_a]:flex [&_a]:items-center [&_a]:gap-2.5 [&_a]:rounded-[10px] [&_a]:p-[12px_14px] [&_a]:text-control [&_a]:text-muted-foreground max-[640px]:[&_a]:p-2.5 max-[640px]:[&_a]:whitespace-nowrap [&_a:hover]:bg-accent [&_a:hover]:text-primary"
                 aria-label={text(locale, "Account sections", "账号设置")}

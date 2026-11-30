@@ -28,7 +28,7 @@ export function LegalPage({
     <>
       <AppHeader />
       <AppShell
-        width="reading"
+        width="workspace"
         className="saved-shell explorer-shell"
         lang={locale === "zh" ? "zh-CN" : "en"}
       >
@@ -69,23 +69,46 @@ export function LegalPage({
         <p className="my-3 text-body leading-[1.625rem] text-secondary-foreground">
           {content.intro}
         </p>
-        <article className="mt-5 max-w-[72ch] rounded-lg border border-border bg-card p-4 sm:p-6">
-          {content.sections.map((section, index) => (
-            <section key={section.title} className="my-7 first:mt-0 last:mb-0">
-              <h2 className="mt-0 mb-3 text-section-title font-semibold">
-                {index + 1}. {section.title}
-              </h2>
-              {section.paragraphs.map((p) => (
-                <p
-                  key={p}
-                  className="my-3 text-body leading-[1.625rem] text-secondary-foreground"
-                >
-                  {p}
-                </p>
-              ))}
-            </section>
-          ))}
-        </article>
+        <div className="my-5 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(12rem,22%)]">
+          <article className="min-w-0 rounded-lg border border-border bg-card p-4 sm:p-6">
+            {content.sections.map((section, index) => (
+              <section
+                id={`notice-section-${index + 1}`}
+                key={section.title}
+                className="my-7 scroll-mt-24 first:mt-0 last:mb-0"
+              >
+                <h2 className="mt-0 mb-3 text-section-title font-semibold">
+                  {index + 1}. {section.title}
+                </h2>
+                {section.paragraphs.map((p) => (
+                  <p
+                    key={p}
+                    className="my-3 text-body leading-[1.625rem] text-secondary-foreground"
+                  >
+                    {p}
+                  </p>
+                ))}
+              </section>
+            ))}
+          </article>
+          <nav
+            aria-label={text(locale, "On this page", "本页目录")}
+            className="sticky top-24 hidden gap-1 border-l border-border pl-4 lg:grid"
+          >
+            <strong className="mb-2 text-meta text-muted-foreground">
+              {text(locale, "On this page", "本页目录")}
+            </strong>
+            {content.sections.map((section, index) => (
+              <a
+                className="rounded-md px-2 py-1.5 text-control hover:bg-muted"
+                key={section.title}
+                href={`#notice-section-${index + 1}`}
+              >
+                {section.title}
+              </a>
+            ))}
+          </nav>
+        </div>
         <div className="flex flex-wrap gap-4.5 pt-5.5 text-meta text-primary [border-top:1px_solid_var(--line)]">
           <a href="https://kjch.net/" target="_blank" rel="noreferrer">
             {text(locale, "Contact maintainer", "联系维护者")}

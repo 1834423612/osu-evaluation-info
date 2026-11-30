@@ -123,7 +123,7 @@ export function PopularPage() {
             </Button>
           }
         />
-        <WorkspacePanel>
+        <WorkspacePanel className="@container/ranking">
           <label className="flex flex-wrap items-center gap-3">
             <span className="text-control leading-[1.65] text-muted-foreground">
               {text(locale, "Subject", "学科")}
@@ -232,7 +232,7 @@ export function PopularPage() {
                   <li key={item.key}>
                     {item.course ? (
                       <button
-                        className="grid w-full min-w-0 gap-2 py-3 text-left hover:bg-muted sm:grid-cols-[minmax(0,1fr)_minmax(12rem,0.5fr)] sm:items-center"
+                        className="grid w-full min-w-0 gap-2 py-3 text-left hover:bg-muted @min-[560px]/ranking:grid-cols-[minmax(0,1fr)_minmax(12rem,0.5fr)] @min-[560px]/ranking:items-center"
                         onClick={() => open(item)}
                       >
                         {body}

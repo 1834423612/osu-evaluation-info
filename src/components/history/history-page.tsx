@@ -141,7 +141,7 @@ export function HistoryPage() {
           }
         />
         {notice ? <StateNotice>{notice}</StateNotice> : null}
-        <div className="mt-9 grid grid-cols-[210px_minmax(0,_1fr)] items-start gap-10.5 max-[700px]:mt-6 max-[700px]:block">
+        <div className="mt-5 grid grid-cols-[minmax(160px,18%)_minmax(0,_1fr)] items-start gap-5 rounded-xl border border-border bg-card p-4 max-[700px]:block max-[700px]:p-2">
           <aside className="sticky top-25 grid gap-2 max-[700px]:static max-[700px]:mb-4 [&_p]:text-meta [&_p]:text-muted-foreground max-[700px]:[&_p]:hidden">
             <span className="course-credits preview-summary-label helper-text m-[0_14px_12px] text-meta tracking-[0.1em] text-muted-foreground max-[700px]:hidden">
               {text(locale, "YOUR ACTIVITY", "我的记录")}

@@ -25,6 +25,7 @@ import {
   subscribePlanningScope,
 } from "@/lib/planning/client-sync";
 import { usePlanningWorkspace } from "@/components/planning/use-planning-workspace";
+import { PageHeader } from "@/components/ui/page-header";
 import { AppShell } from "@/components/layout/app-shell";
 import { AppHeader } from "@/components/layout/app-header";
 import { AppFooter } from "@/components/layout/app-footer";
@@ -648,86 +649,79 @@ export function CalendarWorkspace() {
       <AppShell
         id="main-content"
         tabIndex={-1}
-        className="ui-components-calendar-calendar-root rr-block m-auto w-full max-w-370 p-[30px_24px_60px] text-foreground max-[800px]:p-[22px_12px] [&[data-simulation='true']]:pt-5 [&[data-simulation='true']]:pb-5 max-[800px]:[&[data-simulation='true']]:pt-4"
+        className="ui-components-calendar-calendar-root rr-block text-foreground [&[data-simulation='true']]:pt-5 [&[data-simulation='true']]:pb-5 max-[800px]:[&[data-simulation='true']]:pt-4"
         data-telemetry-private
         data-analytics-area="calendar"
         data-simulation={simulationSelected || undefined}
       >
-        <header
+        <PageHeader
           className={cn(
-            "ui-components-calendar-calendar-top mb-6 flex flex-wrap items-center justify-between gap-4",
+            "ui-components-calendar-calendar-top",
             simulationSelected && "mb-3",
           )}
-        >
-          <div>
-            <h1 className="mt-0 mb-2 flex items-center gap-2.5 text-page-title tracking-[-0.025em]">
-              <CalendarDays size={26} /> {t("My calendars", "我的日程")}
-            </h1>
-            <p
-              className={cn(
-                "m-0 text-control text-muted-foreground",
-                simulationSelected && "hidden",
-              )}
-            >
-              {t(
-                "Classes, deadlines and academic dates",
-                "课程、作业截止与学校重要日期",
-              )}
-            </p>
-          </div>
-          <div className="ui-components-calendar-calendar-actions flex flex-wrap gap-2">
-            <FeatureSyncStatus feature="calendars" locale={locale} />
-            <Button
-              className={cn(
-                "inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-[8px] border border-border bg-card px-3 py-2 text-meta text-inherit no-underline hover:border-[color-mix(in_srgb,var(--primary)_35%,var(--line))] hover:bg-[var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-primary",
-                simulationSelected &&
-                  "max-[800px]:px-2 max-[800px]:py-1.5 max-[800px]:text-meta",
-              )}
-              variant="outline"
-              onClick={() => setCreating(true)}
-              disabled={!ready}
-            >
-              <Iconify iconify="lucide:plus" size={15} />
-              {t("New calendar", "新建日历")}
-            </Button>
-            <Button
-              className={cn(
-                "inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-[8px] border border-border bg-card px-3 py-2 text-meta text-inherit no-underline hover:border-[color-mix(in_srgb,var(--primary)_35%,var(--line))] hover:bg-[var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-primary",
-                simulationSelected &&
-                  "max-[800px]:px-2 max-[800px]:py-1.5 max-[800px]:text-meta",
-              )}
-              variant="outline"
-              onClick={() => upload.current?.click()}
-            >
-              <Iconify iconify="lucide:upload" size={15} />
-              {t("Import ICS", "导入 ICS")}
-            </Button>
-            <Button
-              className={cn(
-                "inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-[8px] border border-border bg-card px-3 py-2 text-meta text-inherit no-underline hover:border-[color-mix(in_srgb,var(--primary)_35%,var(--line))] hover:bg-[var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-primary",
-                simulationSelected &&
-                  "max-[800px]:px-2 max-[800px]:py-1.5 max-[800px]:text-meta",
-              )}
-              variant="outline"
-              onClick={() => setFeed(true)}
-            >
-              <Iconify iconify="lucide:link2" size={15} />
-              {t("Subscribe", "订阅日历")}
-            </Button>
-            <Button
-              className={cn(
-                "inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-[8px] border border-border bg-card px-3 py-2 text-meta text-inherit no-underline hover:border-[color-mix(in_srgb,var(--primary)_35%,var(--line))] hover:bg-[var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-primary",
-                simulationSelected &&
-                  "max-[800px]:px-2 max-[800px]:py-1.5 max-[800px]:text-meta",
-              )}
-              variant="outline"
-              onClick={() => create("combined")}
-            >
-              <Iconify iconify="lucide:layers" size={15} />
-              {t("Combine", "组合日历")}
-            </Button>
-          </div>
-        </header>
+          title={t("My calendars", "我的日程")}
+          description={
+            !simulationSelected &&
+            t(
+              "Classes, deadlines and academic dates",
+              "课程、作业截止与学校重要日期",
+            )
+          }
+          actions={
+            <div className="ui-components-calendar-calendar-actions flex flex-wrap gap-2">
+              <FeatureSyncStatus feature="calendars" locale={locale} />
+              <Button
+                className={cn(
+                  "inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-[8px] border border-border bg-card px-3 py-2 text-meta text-inherit no-underline hover:border-[color-mix(in_srgb,var(--primary)_35%,var(--line))] hover:bg-[var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-primary",
+                  simulationSelected &&
+                    "max-[800px]:px-2 max-[800px]:py-1.5 max-[800px]:text-meta",
+                )}
+                variant="outline"
+                onClick={() => setCreating(true)}
+                disabled={!ready}
+              >
+                <Iconify iconify="lucide:plus" size={15} />
+                {t("New calendar", "新建日历")}
+              </Button>
+              <Button
+                className={cn(
+                  "inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-[8px] border border-border bg-card px-3 py-2 text-meta text-inherit no-underline hover:border-[color-mix(in_srgb,var(--primary)_35%,var(--line))] hover:bg-[var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-primary",
+                  simulationSelected &&
+                    "max-[800px]:px-2 max-[800px]:py-1.5 max-[800px]:text-meta",
+                )}
+                variant="outline"
+                onClick={() => upload.current?.click()}
+              >
+                <Iconify iconify="lucide:upload" size={15} />
+                {t("Import ICS", "导入 ICS")}
+              </Button>
+              <Button
+                className={cn(
+                  "inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-[8px] border border-border bg-card px-3 py-2 text-meta text-inherit no-underline hover:border-[color-mix(in_srgb,var(--primary)_35%,var(--line))] hover:bg-[var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-primary",
+                  simulationSelected &&
+                    "max-[800px]:px-2 max-[800px]:py-1.5 max-[800px]:text-meta",
+                )}
+                variant="outline"
+                onClick={() => setFeed(true)}
+              >
+                <Iconify iconify="lucide:link2" size={15} />
+                {t("Subscribe", "订阅日历")}
+              </Button>
+              <Button
+                className={cn(
+                  "inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-[8px] border border-border bg-card px-3 py-2 text-meta text-inherit no-underline hover:border-[color-mix(in_srgb,var(--primary)_35%,var(--line))] hover:bg-[var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-primary",
+                  simulationSelected &&
+                    "max-[800px]:px-2 max-[800px]:py-1.5 max-[800px]:text-meta",
+                )}
+                variant="outline"
+                onClick={() => create("combined")}
+              >
+                <Iconify iconify="lucide:layers" size={15} />
+                {t("Combine", "组合日历")}
+              </Button>
+            </div>
+          }
+        />
         <input
           className="focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-primary"
           hidden
@@ -788,51 +782,15 @@ export function CalendarWorkspace() {
               : message}
           </p>
         )}
-        {!simulationSelected && (
-          <div className="mb-4.5 flex flex-wrap items-center gap-2 rounded-[10px] bg-card p-[12px_14px] text-meta [border:1px_solid_var(--line)]">
-            <ShieldCheck className="shrink-0 text-[#398675]" size={15} />
-            <span>
-              {t("Official calendar", "官方校历")} · OSU University Registrar
-            </span>
-            <small className="text-meta text-muted-foreground">
-              {academicStatus === "loading"
-                ? t("Loading dates…", "正在加载日期…")
-                : academicStatus === "ready"
-                  ? `${academic.length} ${t("dates", "项日期")}${academicUpdated ? " · " + t("Updated ", "更新于 ") + new Intl.DateTimeFormat(locale === "zh" ? "zh-CN" : "en-US", { month: "short", day: "numeric" }).format(new Date(academicUpdated)) : ""}`
-                  : t("Dates unavailable", "日期暂不可用")}
-            </small>
-            {academicStatus === "error" || academicStatus === "empty" ? (
-              <Button
-                className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-[8px] border border-border bg-card px-3 py-2 text-meta text-inherit no-underline hover:border-[color-mix(in_srgb,var(--primary)_35%,var(--line))] hover:bg-[var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-primary"
-                variant="outline"
-                onClick={() => {
-                  setAcademicStatus("loading");
-                  setAcademicRetry((value) => value + 1);
-                }}
-              >
-                {t("Retry", "重新加载")}
-              </Button>
-            ) : null}
-            <a
-              className="ml-auto inline-flex items-center gap-1 text-primary no-underline"
-              href="https://registrar.osu.edu/academic-calendar/"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              {t("View source", "查看来源")}
-              <Iconify iconify="lucide:external-link" size={12} />
-            </a>
-          </div>
-        )}
         <div
           className={cn(
-            "ui-components-calendar-calendar-layout grid h-[clamp(440px,_calc(100dvh_-_280px),_1000px)] min-h-0 grid-cols-[250px_minmax(0,_1fr)] items-stretch gap-6 max-[800px]:h-auto max-[800px]:grid-cols-[minmax(0,_1fr)] max-[800px]:gap-3.5",
+            "ui-components-calendar-calendar-layout grid h-[clamp(440px,_calc(100dvh_-_280px),_1000px)] min-h-0 grid-cols-[clamp(216px,21%,272px)_minmax(0,_1fr)] items-stretch overflow-hidden rounded-xl border border-border bg-card max-[800px]:h-auto max-[800px]:grid-cols-[minmax(0,_1fr)] max-[800px]:gap-0",
             simulationSelected &&
               "h-[clamp(440px,_calc(100dvh_-_180px),_1000px)]",
           )}
         >
           <aside
-            className="grid min-h-0 [scrollbar-width:thin] [scrollbar-color:var(--line)_transparent] [grid-auto-rows:max-content] gap-2.5 overflow-y-auto [overscroll-behavior:contain] p-[2px_5px_2px_2px] content-[start] max-[800px]:static max-[800px]:flex max-[800px]:items-start max-[800px]:overflow-x-auto max-[800px]:overflow-y-hidden max-[800px]:pb-[5px]"
+            className="grid min-h-0 [scrollbar-width:thin] [scrollbar-color:var(--line)_transparent] [grid-auto-rows:max-content] gap-2 overflow-y-auto [overscroll-behavior:contain] border-r border-border bg-muted/35 p-2 content-[start] max-[800px]:static max-[800px]:flex max-[800px]:items-start max-[800px]:overflow-x-auto max-[800px]:overflow-y-hidden max-[800px]:border-r-0 max-[800px]:border-b max-[800px]:pb-[5px]"
             aria-label={t("Calendars", "日历清单")}
           >
             {calendars.map((c) => {
@@ -851,7 +809,7 @@ export function CalendarWorkspace() {
                 <div
                   key={c.id}
                   className={cn(
-                    "ui-components-calendar-calendar-calendar group/calendar-card relative w-full min-w-0 shrink-0 overflow-hidden rounded-[12px] bg-card text-left [--card-action-size:28px] [--card-gap:7px] [--card-padding:12px] [border:1px_solid_var(--line)] max-[800px]:flex-[0_0_min(330px,95%)] max-[800px]:[--card-gap:6px] max-[800px]:[--card-padding:10px] [&[data-active='true']]:[border-color:var(--calendar-color,_var(--primary))] [&[data-active='true']]:[background:color-mix(_in_srgb,_var(--calendar-color,_var(--primary))_4%,_var(--surface)_)] [&[data-color='amber']]:[--calendar-color:#b0883a] [&[data-color='blue']]:[--calendar-color:#4784bb] [&[data-color='mint']]:[--calendar-color:#398675] [&[data-color='rose']]:[--calendar-color:#bd5777] [&[data-color='violet']]:[--calendar-color:#8b69b0] [&[data-official='true']]:[border-color:color-mix(in_srgb,_#398675_30%,_var(--line))] [@media_(hover:_none),_(pointer:_coarse)]:[--card-action-size:44px] [@media_(hover:_none),_(pointer:_coarse)]:[--card-meta-height:40px]",
+                    "ui-components-calendar-calendar-calendar group/calendar-card relative w-full min-w-0 shrink-0 overflow-hidden rounded-lg bg-card text-left [--card-action-size:28px] [--card-gap:7px] [--card-padding:12px] [border:1px_solid_var(--line)] max-[800px]:flex-[0_0_min(330px,95%)] max-[800px]:[--card-gap:6px] max-[800px]:[--card-padding:10px] [&[data-active='true']]:[border-color:var(--calendar-color,_var(--primary))] [&[data-active='true']]:[background:color-mix(_in_srgb,_var(--calendar-color,_var(--primary))_4%,_var(--surface)_)] [&[data-color='amber']]:[--calendar-color:#b0883a] [&[data-color='blue']]:[--calendar-color:#4784bb] [&[data-color='mint']]:[--calendar-color:#398675] [&[data-color='rose']]:[--calendar-color:#bd5777] [&[data-color='violet']]:[--calendar-color:#8b69b0] [&[data-official='true']]:[border-color:color-mix(in_srgb,_#398675_30%,_var(--line))] [@media_(hover:_none),_(pointer:_coarse)]:[--card-action-size:44px] [@media_(hover:_none),_(pointer:_coarse)]:[--card-meta-height:40px]",
                     !official &&
                       "grid grid-cols-[minmax(0,_1fr)_calc(var(--card-action-size)_*_3_+_16px)] max-[360px]:grid-cols-[minmax(0,_1fr)_100px]",
                   )}
@@ -937,7 +895,7 @@ export function CalendarWorkspace() {
                   </Button>
                   {!official && (
                     <div
-                      className="ui-components-calendar-calendar-cardActions flex max-[360px]:grid max-[360px]:grid-cols-2 min-w-0 items-center justify-center gap-1 p-1 [@media_(hover:_hover)_and_(pointer:_fine)]:pointer-events-none [@media_(hover:_hover)_and_(pointer:_fine)]:opacity-[0] [@media_(hover:_hover)_and_(pointer:_fine)]:group-focus-within/calendar-card:pointer-events-auto [@media_(hover:_hover)_and_(pointer:_fine)]:group-focus-within/calendar-card:opacity-100 [@media_(hover:_hover)_and_(pointer:_fine)]:group-hover/calendar-card:pointer-events-auto [@media_(hover:_hover)_and_(pointer:_fine)]:group-hover/calendar-card:opacity-100"
+                      className="ui-components-calendar-calendar-cardActions flex min-w-0 items-center justify-center gap-1 p-1 max-[360px]:grid max-[360px]:grid-cols-2 [@media_(hover:_hover)_and_(pointer:_fine)]:pointer-events-none [@media_(hover:_hover)_and_(pointer:_fine)]:opacity-[0] [@media_(hover:_hover)_and_(pointer:_fine)]:group-focus-within/calendar-card:pointer-events-auto [@media_(hover:_hover)_and_(pointer:_fine)]:group-focus-within/calendar-card:opacity-100 [@media_(hover:_hover)_and_(pointer:_fine)]:group-hover/calendar-card:pointer-events-auto [@media_(hover:_hover)_and_(pointer:_fine)]:group-hover/calendar-card:opacity-100"
                       role="group"
                       aria-label={t("Calendar actions", "日历操作")}
                     >
@@ -991,16 +949,23 @@ export function CalendarWorkspace() {
           </aside>
           <section
             ref={contentRef}
-            className="ui-components-calendar-calendar-content min-h-0 min-w-0 [scrollbar-width:thin] [scrollbar-color:var(--line)_transparent] [scrollbar-gutter:stable] overflow-auto [overscroll-behavior:contain] rounded-[14px] bg-card p-5 [border:1px_solid_var(--line)] max-[800px]:max-h-[max(440px,_calc(100dvh_-_180px))] max-[800px]:p-3 max-[800px]:data-[simulation=true]:h-[max(520px,_calc(100dvh_-_310px))] max-[800px]:data-[simulation=true]:max-h-none max-[600px]:data-[simulation=true]:h-auto [&[data-simulation='true']]:flex [&[data-simulation='true']]:flex-col [&[data-simulation='true']]:overflow-hidden [&[data-simulation='true']]:p-3"
+            className="ui-components-calendar-calendar-content min-h-0 min-w-0 [scrollbar-width:thin] [scrollbar-color:var(--line)_transparent] [scrollbar-gutter:stable] overflow-auto [overscroll-behavior:contain] bg-card p-4 max-[800px]:max-h-[max(440px,_calc(100dvh_-_180px))] max-[800px]:p-3 max-[800px]:data-[simulation=true]:h-[max(520px,_calc(100dvh_-_310px))] max-[800px]:data-[simulation=true]:max-h-none max-[600px]:data-[simulation=true]:h-auto [&[data-simulation='true']]:flex [&[data-simulation='true']]:flex-col [&[data-simulation='true']]:overflow-hidden [&[data-simulation='true']]:p-3"
             data-simulation={
               (simulationSelected && view === "week") || undefined
             }
           >
-            {selected ? (
+            {!ready ? (
+              <p
+                role="status"
+                className="p-4 text-control text-muted-foreground"
+              >
+                {t("Loading calendars…", "正在读取日历…")}
+              </p>
+            ) : selected ? (
               <>
                 <div
                   className={cn(
-                    "ui-components-calendar-calendar-toolbar mb-4.5 flex flex-wrap items-center justify-between gap-2.5",
+                    "ui-components-calendar-calendar-toolbar mb-3 flex flex-wrap items-center justify-between gap-2.5 border-b border-border pb-3",
                     simulationSelected && view === "week" && "mb-2 shrink-0",
                   )}
                 >
@@ -1032,7 +997,7 @@ export function CalendarWorkspace() {
                       {selected.description}
                     </p>
                   </div>
-                  <div className="ui-components-calendar-calendar-actions flex flex-wrap gap-2">
+                  <div className="ui-components-calendar-calendar-actions flex flex-wrap gap-2 max-[800px]:[&_button]:min-w-10">
                     {!officialSelected && (
                       <Button
                         className={cn(
@@ -1064,7 +1029,9 @@ export function CalendarWorkspace() {
                         }}
                       >
                         <Iconify iconify="lucide:pencil" size={13} />
-                        {t("Edit", "编辑")}
+                        <span className="max-[800px]:sr-only">
+                          {t("Edit", "编辑")}
+                        </span>
                       </Button>
                     )}
                     <Button
@@ -1078,7 +1045,9 @@ export function CalendarWorkspace() {
                       onClick={download}
                     >
                       <Iconify iconify="lucide:download" size={13} />
-                      {t("Export", "导出")}
+                      <span className="max-[800px]:sr-only">
+                        {t("Export", "导出")}
+                      </span>
                     </Button>
                     {selected.feedUrl && (
                       <Button
@@ -1338,6 +1307,42 @@ export function CalendarWorkspace() {
             )}
           </section>
         </div>
+        {!simulationSelected && (
+          <div className="mt-3 flex flex-wrap items-center gap-2 rounded-[10px] bg-card p-[12px_14px] text-meta [border:1px_solid_var(--line)]">
+            <ShieldCheck className="shrink-0 text-[#398675]" size={15} />
+            <span>
+              {t("Official calendar", "官方校历")} · OSU University Registrar
+            </span>
+            <small className="text-meta text-muted-foreground">
+              {academicStatus === "loading"
+                ? t("Loading dates…", "正在加载日期…")
+                : academicStatus === "ready"
+                  ? `${academic.length} ${t("dates", "项日期")}${academicUpdated ? " · " + t("Updated ", "更新于 ") + new Intl.DateTimeFormat(locale === "zh" ? "zh-CN" : "en-US", { month: "short", day: "numeric" }).format(new Date(academicUpdated)) : ""}`
+                  : t("Dates unavailable", "日期暂不可用")}
+            </small>
+            {academicStatus === "error" || academicStatus === "empty" ? (
+              <Button
+                className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-[8px] border border-border bg-card px-3 py-2 text-meta text-inherit no-underline hover:border-[color-mix(in_srgb,var(--primary)_35%,var(--line))] hover:bg-[var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-primary"
+                variant="outline"
+                onClick={() => {
+                  setAcademicStatus("loading");
+                  setAcademicRetry((value) => value + 1);
+                }}
+              >
+                {t("Retry", "重新加载")}
+              </Button>
+            ) : null}
+            <a
+              className="ml-auto inline-flex items-center gap-1 text-primary no-underline"
+              href="https://registrar.osu.edu/academic-calendar/"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {t("View source", "查看来源")}
+              <Iconify iconify="lucide:external-link" size={12} />
+            </a>
+          </div>
+        )}
         <WorkspaceDialog
           open={creating}
           onOpenChange={setCreating}

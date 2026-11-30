@@ -71,10 +71,23 @@ try {
     });
     await p.goto(new URL("/popular", base).href);
     await p.getByRole("button", { name: /MATH 1151/ }).waitFor();
-    assert.equal(
-      await p.locator('[data-nav-group="explore"]').getAttribute("data-active"),
-      "true",
-    );
+    if (width < 1024) {
+      await p
+        .getByRole("button", {
+          name: locale === "zh" ? "打开导航" : "Open navigation",
+          exact: true,
+        })
+        .click();
+    }
+    const navigation =
+      width < 1024 ? p.getByRole("dialog") : p.locator("[data-desktop-rail]");
+    await navigation
+      .locator('[data-nav-page="popular"][aria-current="page"]')
+      .waitFor({ state: "visible" });
+    if (width < 1024) {
+      await p.keyboard.press("Escape");
+      await navigation.waitFor({ state: "hidden" });
+    }
     assert.equal(
       await p.evaluate(() => document.documentElement.scrollWidth > innerWidth),
       false,

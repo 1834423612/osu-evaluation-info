@@ -213,7 +213,7 @@ export function StatisticsPage() {
   return (
     <>
       <AppHeader active="diagnostics" />
-      <AppShell className="saved-shell explorer-shell">
+      <AppShell className="saved-shell explorer-shell @container/analytics">
         <PageHeader
           title={text(locale, "Site statistics", "网站统计")}
           description={text(
@@ -356,7 +356,7 @@ export function StatisticsPage() {
             ) : null}
             {data ? (
               <>
-                <dl className="d-stats mb-4 grid grid-flow-row grid-cols-3 overflow-visible rounded-lg border border-border bg-card md:grid-cols-6">
+                <dl className="d-stats mb-4 grid grid-flow-row grid-cols-2 overflow-visible rounded-lg border border-border bg-card @min-[440px]/analytics:grid-cols-3 @min-[840px]/analytics:grid-cols-6">
                   {Object.entries(metrics).map(([type, label]) => (
                     <Stat
                       key={type}
@@ -367,7 +367,7 @@ export function StatisticsPage() {
                     />
                   ))}
                 </dl>
-                <div className="grid grid-cols-[1fr_1fr] items-start gap-4 max-[720px]:grid-cols-[1fr] max-[720px]:gap-0 [&_>_section]:min-w-0">
+                <div className="grid grid-cols-1 items-start gap-0 @min-[720px]/analytics:grid-cols-2 @min-[720px]/analytics:gap-4 [&_>_section]:min-w-0">
                   <WorkspacePanel>
                     <h2>{text(locale, "Search terms", "搜索词")}</h2>
                     {!data.searches.length ? (

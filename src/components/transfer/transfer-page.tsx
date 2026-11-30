@@ -192,7 +192,10 @@ export function TransferPage({ id }: { id?: string }) {
   return (
     <>
       <AppHeader />
-      <AppShell width="form" className="saved-shell explorer-shell">
+      <AppShell
+        width="form"
+        className="saved-shell explorer-shell @container/receiver"
+      >
         <PageHeader
           title={text(locale, "Temporary transfer", "临时转存")}
           description={text(
@@ -204,7 +207,7 @@ export function TransferPage({ id }: { id?: string }) {
         />
         {notice ? <StateNotice>{notice}</StateNotice> : null}
         {!id ? (
-          <div className="grid grid-cols-[360px_minmax(0,_1fr)] items-start gap-6 max-[800px]:grid-cols-[1fr]">
+          <div className="grid grid-cols-1 items-start gap-3 @min-[680px]/receiver:grid-cols-2">
             <section className="min-w-0 rounded-lg border border-border bg-card p-4 sm:p-5">
               <h2 className="mb-2.5 text-section-title font-semibold tracking-[-0.025em]">
                 {text(locale, "Receive a transfer", "接收转存")}
