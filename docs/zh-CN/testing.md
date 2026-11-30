@@ -357,13 +357,17 @@ node tests/planning/workspaces.browser.mjs
 | [tests/user-data/sync-model.test.mjs](../../tests/user-data/sync-model.test.mjs)                               | Unit        | 请求期间改动、删除冲突、游标过期和账号存储键                                                                                                                                                                                |
 | [tests/user-data/sync.integration.test.mjs](../../tests/user-data/sync.integration.test.mjs)                   | Integration | 真实 SQL 验证版本、重试、并发冲突、删除、账号隔离和过期合并                                                                                                                                                                 |
 | [tests/user-data/sync.browser.mjs](../../tests/user-data/sync.browser.mjs)                                     | Browser     | 模拟认证与同步；双设备、响应丢失与刷新、冲突、暂停恢复和游客隔离                                                                                                                                                            |
+| [tests/user-data/sync-initialization.browser.mjs](../../tests/user-data/sync-initialization.browser.mjs) | 浏览器 | 使用隔离的登录账号验证延迟返回的自动初始化、仅合并一次及手动暂停 |
 
 ```sh
 USER_DATA_INTEGRATION=1 node --test tests/user-data/*.integration.test.mjs
 node tests/analytics/replay.browser.mjs
 node tests/user-data/sync.browser.mjs
+node tests/user-data/sync-initialization.browser.mjs
 ALLOW_SERVER_WRITES=1 node tests/user-data/sharing.browser.mjs
 ```
+
+初始化测试暂缓第一次自动同步响应，待账号页完成一次合并或用户暂停同步后再返回。测试核对界面按钮和持久化设置，并验证新设备的正常自动初始化。用 `USER_DATA_TEST_BASE_URL` 指向本地运行的应用，`USER_DATA_SCREENSHOT_DIR` 指定截图目录（默认 `/tmp/osu-sync-initialization`）。API 请求使用模拟响应，写入限于隔离浏览器和本地截图目录。
 
 临时转存测试使用与分享测试相同的数据库和浏览器开关；浏览器测试创建并最终撤销测试转存，保留审计行。
 

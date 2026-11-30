@@ -145,7 +145,7 @@ export async function previewMerge(accountId: string): Promise<MergePreview> {
 export async function enableSync(
   accountId: string,
   preview: MergePreview,
-  once = false,
+  mode: "enable" | "once" | "initialize" = "enable",
 ) {
   assertAuthenticatedAccount(accountId);
   if (debugFlag("factory")) throw new Error("simulation");
@@ -156,8 +156,13 @@ export async function enableSync(
   try {
     const previous = await readSyncState(accountId);
     assertAuthenticatedAccount(accountId);
+    // The preview can finish after another tab or the account panel has initialized and paused sync.
+    // Only an explicit choice can enable an already initialized workspace.
+    if (mode === "initialize" && previous.initialized) return;
+    const once = mode === "once";
     if (previous.initialized && !previous.needsReview) {
       await updateSyncState(accountId, (s) => {
+        assertAuthenticatedAccount(accountId);
         s.enabled = true;
         s.once = once;
       });

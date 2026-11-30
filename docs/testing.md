@@ -359,13 +359,17 @@ Fixture files such as `tests/syllabus/fixtures.mjs` and HTML samples support the
 | [tests/user-data/sync-model.test.mjs](../tests/user-data/sync-model.test.mjs)                               | Unit        | In-flight edits, deletion conflicts, cursor expiry and account workspace keys                                                                                                                                                                                                                              |
 | [tests/user-data/sync.integration.test.mjs](../tests/user-data/sync.integration.test.mjs)                   | Integration | Real SQL versioning, replay, concurrent conflicts, deletion, ownership and stale reconciliation                                                                                                                                                                                                            |
 | [tests/user-data/sync.browser.mjs](../tests/user-data/sync.browser.mjs)                                     | Browser     | Mocked auth/sync; two independent devices, lost response/reload, conflicts, pause/resume and guest isolation                                                                                                                                                                                               |
+| [tests/user-data/sync-initialization.browser.mjs](../tests/user-data/sync-initialization.browser.mjs) | Browser | Delayed automatic initialization, one-time merge and explicit pause using an isolated signed-in account |
 
 ```sh
 USER_DATA_INTEGRATION=1 node --test tests/user-data/*.integration.test.mjs
 node tests/analytics/replay.browser.mjs
 node tests/user-data/sync.browser.mjs
+node tests/user-data/sync-initialization.browser.mjs
 ALLOW_SERVER_WRITES=1 node tests/user-data/sharing.browser.mjs
 ```
+
+The initialization test holds the first automatic sync response while the account panel completes a one-time merge or pauses sync. It checks both the displayed action and the persisted setting after releasing the response, plus normal automatic setup on a new device. Set `USER_DATA_TEST_BASE_URL` to a running local app and `USER_DATA_SCREENSHOT_DIR` for screenshots (default `/tmp/osu-sync-initialization`). API requests use fixtures and writes stay in the isolated browser profiles and local screenshot directory.
 
 Temporary transfer tests use the sharing database/browser flags. The browser test creates synthetic transfers and revokes them in cleanup, retaining audit rows.
 

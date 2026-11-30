@@ -42,7 +42,9 @@ export function SyncProvider() {
       try {
         let state = await readSyncState(accountId);
         if (!state.initialized) {
-          await enableSync(accountId, await previewMerge(accountId));
+          const preview = await previewMerge(accountId);
+          if (stopped) return;
+          await enableSync(accountId, preview, "initialize");
           state = await readSyncState(accountId);
         }
         if (stopped) return;

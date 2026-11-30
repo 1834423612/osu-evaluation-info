@@ -294,7 +294,7 @@ export function SyncPanel({
                 disabled={busy}
                 onClick={() =>
                   void run(async () => {
-                    await enableSync(accountId, preview, true);
+                    await enableSync(accountId, preview, "once");
                     setPreview(null);
                     await syncCycle(accountId);
                   })
