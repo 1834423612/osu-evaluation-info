@@ -38,6 +38,9 @@ const fixtureHash = hash(
   ),
 );
 await mkdir(root, { recursive: true });
+const rootPlan = process.env.REVIEW_ROOT_PLAN
+  ? JSON.parse(await readFile(process.env.REVIEW_ROOT_PLAN, "utf8"))
+  : null;
 const scenarios = [...routes, ...states].filter(
   ([name]) => !filter || filter.split(",").includes(name),
 );
@@ -208,6 +211,8 @@ function signature(s) {
   );
 }
 async function job({ entry: [name, path, routeExpected], width }) {
+  const plan = rootPlan?.[name + "-" + width];
+  if (rootPlan && !plan?.root.length) return;
   const expected = fixtureMarker(name, routeExpected);
   const dest = join(root, name + "-" + width);
   const resume = process.env.REVIEW_RESUME === "1";
@@ -238,6 +243,7 @@ async function job({ entry: [name, path, routeExpected], width }) {
     work = [],
     scheduled = new Set(),
     snapshots = new Map();
+  for (const key of plan?.alreadyActivated || []) scheduled.add(activationIdentity(key, name));
   const checkpoints = new Set();
   let seq = 0;
   if (resume) {
@@ -407,7 +413,8 @@ async function job({ entry: [name, path, routeExpected], width }) {
         continue;
       }
       // Shared application chrome gets one complete exercise per viewport.
-      if (c.chrome && name !== "home" && chain.length === 0) {
+      if (plan && !chain.length && !plan.root.includes(c.key)) continue;
+      if (!plan && c.chrome && name !== "home" && chain.length === 0) {
         report.excluded.push({
           ...ref,
           reason: "site chrome; representative on home",

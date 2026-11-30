@@ -97,7 +97,7 @@ export function inventoryControls() {
           .join(" "),
       ) ||
       "";
-    const chrome = !!el.closest("header,footer,[data-slot=sidebar]");
+    const chrome = !!el.closest("header,footer,[data-slot=sidebar]") && !el.closest("main, [role=main]");
     const href = el.getAttribute("href") ?? "";
     const action = el.getAttribute("data-analytics-action") ?? "";
     const key = JSON.stringify([
