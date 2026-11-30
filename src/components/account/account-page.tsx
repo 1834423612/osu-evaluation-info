@@ -416,7 +416,21 @@ function AccountWorkspace() {
                   id="sync"
                   className="[scroll-margin-top:100px] [&_h2]:m-[4px_0_18px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-[9px] [&_h2]:text-section-title"
                 >
-                  <SyncPanel accountId={session.user.id} locale={locale} />
+                  {session.user.emailVerified ? (
+                    <SyncPanel
+                      key={session.user.id}
+                      accountId={session.user.id}
+                      locale={locale}
+                    />
+                  ) : (
+                    <p>
+                      {text(
+                        locale,
+                        "Verify your email to sync this device.",
+                        "验证邮箱后即可同步此设备。",
+                      )}
+                    </p>
+                  )}
                   <DevelopmentAccount
                     account={session.user.id}
                     locale={locale}

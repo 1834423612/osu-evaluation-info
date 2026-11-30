@@ -21,7 +21,9 @@ import {
   acceptResponse,
   resolveConflict,
   initializeMerge,
-  mergeConflictCount,
+  mergePreviewConflicts,
+  type SyncConflict,
+  type SyncState,
 } from "./model.ts";
 import { sameItem, syncResponseSchema, type SyncResponse } from "./protocol.ts";
 export const SYNC_EVENT = "course-atlas:sync-change";
@@ -116,7 +118,7 @@ export type MergePreview = {
   local: SyncItem[];
   incoming: number;
   outgoing: number;
-  conflicts: number;
+  conflicts: SyncConflict[];
 };
 export async function previewMerge(accountId: string): Promise<MergePreview> {
   assertAuthenticatedAccount(accountId);
@@ -139,13 +141,13 @@ export async function previewMerge(accountId: string): Promise<MergePreview> {
     outgoing: local.filter(
       (x) => !response.records.some((r) => r.key === itemKey(x)),
     ).length,
-    conflicts: mergeConflictCount(state, response, local),
+    conflicts: mergePreviewConflicts(state, response, local),
   };
 }
 export async function enableSync(
   accountId: string,
   preview: MergePreview,
-  mode: "enable" | "once" | "initialize" = "enable",
+  mode: "enable" | "once" | "initialize" | "favorites" = "enable",
 ) {
   assertAuthenticatedAccount(accountId);
   if (debugFlag("factory")) throw new Error("simulation");
@@ -159,12 +161,19 @@ export async function enableSync(
     // The preview can finish after another tab or the account panel has initialized and paused sync.
     // Only an explicit choice can enable an already initialized workspace.
     if (mode === "initialize" && previous.initialized) return;
-    const once = mode === "once";
+    function applyChoice(state: SyncState) {
+      if (mode === "favorites") {
+        state.features = state.enabled
+          ? { ...syncFeatures(state), favorites: true }
+          : { favorites: true, planning: false, calendars: false };
+      }
+      state.enabled = true;
+      state.once = mode === "once";
+    }
     if (previous.initialized && !previous.needsReview) {
       await updateSyncState(accountId, (s) => {
         assertAuthenticatedAccount(accountId);
-        s.enabled = true;
-        s.once = once;
+        applyChoice(s);
       });
       return;
     }
@@ -207,11 +216,11 @@ export async function enableSync(
     });
     await updateSyncState(accountId, (s) => {
       validAccount(accountId);
+      applyChoice(s);
       const merged = initializeMerge(s, preview.response, readSyncItems(), () =>
         browserUuid(),
       );
       applySyncedItems(() => replaceSyncItems(merged));
-      s.once = once;
     });
   } finally {
     await release(accountId, token);
@@ -230,6 +239,13 @@ export async function setFeatureSync(
 ) {
   validAccount(accountId);
   await updateSyncState(accountId, (state) => {
+    validAccount(accountId);
+    if (!state.initialized) throw new Error("sync_uninitialized");
+    if (enabled && !state.enabled) {
+      state.features = { favorites: false, planning: false, calendars: false };
+      state.enabled = true;
+      state.once = false;
+    }
     state.features = { ...syncFeatures(state), [feature]: enabled };
   });
   changed();
@@ -237,7 +253,7 @@ export async function setFeatureSync(
 }
 export async function chooseConflict(
   accountId: string,
-  key: string,
+  expected: SyncConflict,
   choice: "local" | "cloud" | "both",
 ) {
   validAccount(accountId);
@@ -246,8 +262,20 @@ export async function chooseConflict(
   try {
     await updateSyncState(accountId, (s) => {
       validAccount(accountId);
+      if (!s.enabled || !syncFeatures(s).favorites)
+        throw new Error("sync_paused");
+      const items = readSyncItems();
+      const conflict = s.conflicts.find((row) => row.key === expected.key);
+      const local =
+        items.find((item) => itemKey(item) === expected.key) ?? null;
+      if (
+        !conflict ||
+        !sameItem(conflict.remote, expected.remote) ||
+        !sameItem(local, expected.local)
+      )
+        throw new Error("conflict_changed");
       applySyncedItems(() =>
-        replaceSyncItems(resolveConflict(s, key, choice, readSyncItems())),
+        replaceSyncItems(resolveConflict(s, expected.key, choice, items)),
       );
       captureChanges(s, readSyncItems(), () => browserUuid());
     });

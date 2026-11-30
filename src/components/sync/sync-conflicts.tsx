@@ -3,13 +3,30 @@ import { useState } from "react";
 import { AlertCircle, ChevronDown } from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
 import { text, type Locale } from "@/lib/i18n";
-import { syncItemTitle } from "@/lib/sync/items";
+import { syncItemTitle, syncItemContext } from "@/lib/sync/items";
 import {
   syncItemDifferences,
   type SyncDifference,
 } from "@/lib/sync/differences";
 import type { SyncConflict } from "@/lib/sync/model";
 const fields: Record<string, [string, string]> = {
+  plan: ["Plan", "规划"],
+  planning: ["Planning", "学业规划"],
+  favorites: ["Favorites", "收藏"],
+  appliedVersion: ["Program version", "培养方案版本"],
+  programs: ["Programs", "专业"],
+  semesters: ["Semesters", "学期"],
+  schedule: ["Schedule", "日程"],
+  calendars: ["Calendars", "日历"],
+  events: ["Events", "事件"],
+  requirements: ["Requirements", "要求"],
+  scenarios: ["Plans", "方案"],
+  placements: ["Course placements", "课程安排"],
+  allocations: ["Requirement assignments", "要求分配"],
+  start: ["Start", "开始"],
+  end: ["End", "结束"],
+  credits: ["Credits", "学分"],
+  status: ["Status", "状态"],
   saved: ["Saved status", "收藏状态"],
   kind: ["Type", "类型"],
   name: ["Name", "名称"],
@@ -50,6 +67,8 @@ const fields: Record<string, [string, string]> = {
   course: ["Course", "课程"],
   archive: ["Archive", "归档"],
   rmp: ["RMP profile", "RMP 资料"],
+  order: ["Order", "顺序"],
+  campuses: ["Campuses", "校区"],
   id: ["ID", "标识"],
 };
 function fieldLabel(path: string[], locale: Locale) {
@@ -62,38 +81,54 @@ function valueLabel(value: unknown, locale: Locale, saved: boolean): string {
     return saved
       ? value
         ? text(locale, "Saved", "已收藏")
-        : text(locale, "Removed", "已移除")
+        : text(locale, "Not saved", "未收藏")
       : value
         ? text(locale, "Yes", "是")
         : text(locale, "No", "否");
-  if (value == null) return text(locale, "Not set", "未设置");
+  if (value === undefined)
+    return text(locale, "Absent from this version", "此版本无此项");
+  if (value === null) return text(locale, "Not set", "未设置");
   if (value === "") return text(locale, "Empty", "空白");
   if (Array.isArray(value))
     return value.length
       ? value.map((entry) => valueLabel(entry, locale, false)).join("\n")
       : text(locale, "None", "无");
-  if (typeof value === "object") return JSON.stringify(value, null, 2);
+  if (typeof value === "object") {
+    const entries = Object.entries(value).filter(([key]) => key !== "id");
+    return entries
+      .map(
+        ([key, entry]) =>
+          `${fieldLabel([key], locale)} · ${valueLabel(entry, locale, false)}`,
+      )
+      .join("\n");
+  }
   return String(value);
 }
-function Difference({
+export function Difference({
   difference,
   locale,
+  sideLabels,
 }: {
   difference: SyncDifference;
   locale: Locale;
+  sideLabels?: { local: string; cloud: string };
 }) {
   return (
     <div className="min-w-0 space-y-2 border-t border-border py-3">
-      <p className="text-control font-semibold text-foreground">
+      <p
+        className="text-control font-semibold text-foreground"
+        title={difference.recordKeys?.join(" / ")}
+      >
         {fieldLabel(difference.path, locale)}
       </p>
       <dl className="grid min-w-0 gap-3 sm:grid-cols-2">
         {(["local", "cloud"] as const).map((side) => (
           <div key={side} className="min-w-0 rounded-lg bg-muted/50 p-3">
             <dt className="mb-1 text-meta font-medium text-muted-foreground">
-              {side === "local"
-                ? text(locale, "This device", "本机")
-                : text(locale, "Cloud", "云端")}
+              {sideLabels?.[side] ??
+                (side === "local"
+                  ? text(locale, "This device", "本机")
+                  : text(locale, "Cloud", "云端"))}
               {difference.listDifference
                 ? text(locale, " · only in this version", " · 此版本独有")
                 : ""}
@@ -120,7 +155,10 @@ function Conflict({
   conflict: SyncConflict;
   locale: Locale;
   disabled: boolean;
-  onChoose: (key: string, choice: "local" | "cloud" | "both") => void;
+  onChoose?: (
+    conflict: SyncConflict,
+    choice: "local" | "cloud" | "both",
+  ) => void;
 }) {
   const [expanded, setExpanded] = useState(false);
   const item = conflict.local ?? conflict.remote.item;
@@ -136,8 +174,22 @@ function Conflict({
         />
         <div className="min-w-0">
           <h4 className="text-card-title [overflow-wrap:anywhere] break-words text-foreground">
-            {item ? syncItemTitle(item) : conflict.key}
+            {item
+              ? syncItemTitle(item)
+              : text(locale, "Saved item", "收藏项目")}
           </h4>
+          <p
+            className="mt-1 text-meta break-words text-muted-foreground"
+            title={conflict.key}
+          >
+            {[
+              item?.kind === "collection"
+                ? text(locale, "Collection", "收藏夹")
+                : item && syncItemContext(item),
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
           <p className="course-credits preview-summary-label helper-text mt-1 text-meta text-muted-foreground">
             {text(
               locale,
@@ -172,32 +224,34 @@ function Conflict({
               )}
         </Button>
       ) : null}
-      <div className="flex flex-wrap gap-2">
-        <Button
-          variant="outline"
-          disabled={disabled}
-          onClick={() => onChoose(conflict.key, "local")}
-        >
-          {text(locale, "Keep device", "保留本机")}
-        </Button>
-        <Button
-          variant="outline"
-          disabled={disabled}
-          onClick={() => onChoose(conflict.key, "cloud")}
-        >
-          {text(locale, "Use cloud", "使用云端")}
-        </Button>
-        {conflict.local?.kind === "collection" &&
-        conflict.remote.item?.kind === "collection" ? (
+      {onChoose && (
+        <div className="flex flex-wrap gap-2">
           <Button
-            variant="ghost"
+            variant="outline"
             disabled={disabled}
-            onClick={() => onChoose(conflict.key, "both")}
+            onClick={() => onChoose(conflict, "local")}
           >
-            {text(locale, "Keep both collections", "保留两个分类")}
+            {text(locale, "Keep device", "保留本机")}
           </Button>
-        ) : null}
-      </div>
+          <Button
+            variant="outline"
+            disabled={disabled}
+            onClick={() => onChoose(conflict, "cloud")}
+          >
+            {text(locale, "Use cloud", "使用云端")}
+          </Button>
+          {conflict.local?.kind === "collection" &&
+          conflict.remote.item?.kind === "collection" ? (
+            <Button
+              variant="ghost"
+              disabled={disabled}
+              onClick={() => onChoose(conflict, "both")}
+            >
+              {text(locale, "Keep both collections", "保留两个分类")}
+            </Button>
+          ) : null}
+        </div>
+      )}
     </article>
   );
 }
@@ -210,16 +264,22 @@ export function SyncConflicts({
   conflicts: SyncConflict[];
   locale: Locale;
   disabled: boolean;
-  onChoose: (key: string, choice: "local" | "cloud" | "both") => void;
+  onChoose?: (
+    conflict: SyncConflict,
+    choice: "local" | "cloud" | "both",
+  ) => void;
 }) {
   const [limit, setLimit] = useState(3);
   return (
     <section
       className="mt-6 min-w-0"
+      data-telemetry-private
       aria-label={text(locale, "Sync conflicts", "同步冲突")}
     >
       <h3 className="mb-2 text-section-title text-foreground">
-        {text(locale, "Choose a version", "选择保留的版本")}
+        {onChoose
+          ? text(locale, "Choose a version", "选择保留的版本")
+          : text(locale, "Conflicting changes", "冲突改动")}
       </h3>
       <p className="mb-3 text-body text-muted-foreground">
         {text(

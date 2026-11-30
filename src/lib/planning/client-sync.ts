@@ -11,7 +11,12 @@ import { withSavedMutation } from "../saved/mutations.ts";
 import { assertAuthenticatedAccount } from "../saved/scope.ts";
 import { readSyncState } from "../sync/database.ts";
 import { syncFeatures, type SyncFeatures } from "../sync/features.ts";
-import { projectSyncPlan, planConflicts } from "./sync-selection.ts";
+import {
+  projectSyncPlan,
+  planConflicts,
+  planDomainFeatures,
+  domainConflictDifferences,
+} from "./sync-selection.ts";
 export const PLANNING_EVENT = "course-atlas:planning-change";
 export const PLANNING_SCOPE_EVENT = "course-atlas:planning-scope";
 let scope: string | null = null;
@@ -117,24 +122,44 @@ function genericPlan(plan: Plan) {
   }
   return planSchema.parse(result);
 }
-const inFlight = new Map<string, Promise<void>>();
-export function syncPlanning(account: string): Promise<void> {
+type PlanDomain = "planning" | "calendars";
+const inFlight = new Map<
+  string,
+  { domain?: PlanDomain; work: Promise<void> }
+>();
+export function syncPlanning(
+  account: string,
+  domain?: PlanDomain,
+): Promise<void> {
   const current = inFlight.get(account);
-  if (current) return current;
-  const operation = runPlanningSync(account).finally(() => {
-    if (inFlight.get(account) === operation) inFlight.delete(account);
+  if (current) {
+    if (current.domain === domain) return current.work;
+    return current.work
+      .catch(() => {})
+      .then(() => syncPlanning(account, domain));
+  }
+  const work = runPlanningSync(account, domain).finally(() => {
+    if (inFlight.get(account)?.work === work) inFlight.delete(account);
   });
-  inFlight.set(account, operation);
-  return operation;
+  inFlight.set(account, { domain, work });
+  return work;
 }
-async function runPlanningSync(account: string) {
+async function runPlanningSync(account: string, domain?: PlanDomain) {
   assertAuthenticatedAccount(account);
   const preferences = await readSyncState(account),
-    features = syncFeatures(preferences);
-  if (!preferences.enabled || (!features.planning && !features.calendars))
+    enabledFeatures = syncFeatures(preferences);
+  if (
+    !preferences.enabled ||
+    (domain && !enabledFeatures[domain]) ||
+    (!enabledFeatures.planning && !enabledFeatures.calendars)
+  )
     return;
   try {
-    await synchronizePlanning(account, features);
+    await synchronizePlanning(
+      account,
+      domain ? planDomainFeatures(domain) : enabledFeatures,
+      enabledFeatures,
+    );
   } catch (error) {
     await withSavedMutation(() => {
       assertAuthenticatedAccount(account);
@@ -148,7 +173,28 @@ async function runPlanningSync(account: string) {
     throw error;
   }
 }
-async function synchronizePlanning(account: string, features: SyncFeatures) {
+function pendingPlanConflict(
+  state: PlanningState,
+  remote: Plan | null,
+  version: number,
+  features: SyncFeatures,
+) {
+  const paths = state.base
+    ? planConflicts(
+        state.base,
+        projectSyncPlan(state.plan, state.base, features),
+        projectSyncPlan(remote, state.base, features),
+      )
+    : [];
+  return paths.length
+    ? { remote, version, paths: [...new Set(paths)] }
+    : undefined;
+}
+async function synchronizePlanning(
+  account: string,
+  features: SyncFeatures,
+  enabledFeatures: SyncFeatures,
+) {
   assertAuthenticatedAccount(account);
   const response = await fetch("/api/planning/backup", {
     cache: "no-store",
@@ -158,31 +204,41 @@ async function synchronizePlanning(account: string, features: SyncFeatures) {
   const remote = await response.json();
   if (remote.accountId !== account) throw Error("account_changed");
   assertAuthenticatedAccount(account);
+  const latestPreferences = await readSyncState(account);
+  if (
+    !latestPreferences.enabled ||
+    JSON.stringify(syncFeatures(latestPreferences)) !==
+      JSON.stringify(enabledFeatures)
+  )
+    return;
+  const remotePlan = remote.plan ? planSchema.parse(remote.plan) : null;
+  let blocked = false;
   let prepared: PlanningState;
   prepared = await withSavedMutation(() => {
     assertAuthenticatedAccount(account);
     const local = planningState(account);
-    const remotePlan = remote.plan ? planSchema.parse(remote.plan) : null;
     const transfer = projectSyncPlan(local.plan, local.base, features);
     const received = projectSyncPlan(remotePlan, local.base, features);
     const paths = local.base
       ? planConflicts(local.base, transfer, received)
       : [];
     if (paths.length) {
+      blocked = true;
       const next: PlanningState = {
         ...local,
         problem: "conflict",
-        conflict: {
-          remote: remotePlan,
-          version: remote.version,
-          paths: [...new Set(paths)],
-        },
+        conflict: pendingPlanConflict(
+          local,
+          remotePlan,
+          remote.version,
+          enabledFeatures,
+        ),
       };
       commit(account, next);
       return next;
     }
     const merged = reconcilePlans(local.base, transfer, received);
-    const next = {
+    const next: PlanningState = {
       ...local,
       plan: projectSyncPlan(merged, local.plan, features),
       base: received,
@@ -192,18 +248,25 @@ async function synchronizePlanning(account: string, features: SyncFeatures) {
       conflict: undefined,
       syncedAt: new Date().toISOString(),
     };
+    next.conflict = pendingPlanConflict(
+      next,
+      remotePlan,
+      remote.version,
+      enabledFeatures,
+    );
+    if (next.conflict) next.problem = "conflict";
     commit(account, next);
     return next;
   });
   notify();
-  if (prepared.conflict) return;
+  if (blocked) return;
   const sent = projectSyncPlan(prepared.plan, prepared.cloud ?? null, features);
   if (JSON.stringify(sent) !== JSON.stringify(prepared.cloud ?? null)) {
     const latestPreferences = await readSyncState(account);
     if (
       !latestPreferences.enabled ||
       JSON.stringify(syncFeatures(latestPreferences)) !==
-        JSON.stringify(features)
+        JSON.stringify(enabledFeatures)
     )
       return;
     const put = await fetch("/api/planning/backup", {
@@ -242,6 +305,13 @@ async function synchronizePlanning(account: string, features: SyncFeatures) {
         version: saved.version,
         syncedAt: new Date().toISOString(),
       };
+      next.conflict = pendingPlanConflict(
+        next,
+        savedPlan,
+        saved.version,
+        enabledFeatures,
+      );
+      next.problem = next.conflict ? "conflict" : undefined;
       commit(account, next);
       return next;
     });
@@ -287,35 +357,56 @@ async function synchronizePlanning(account: string, features: SyncFeatures) {
 }
 export async function resolvePlanningConflict(
   account: string,
+  domain: PlanDomain,
   choice: "local" | "cloud",
+  expected: {
+    version: number;
+    differences: ReturnType<typeof domainConflictDifferences>;
+  },
 ) {
   const preferences = await readSyncState(account);
+  if (!preferences.enabled || !syncFeatures(preferences)[domain])
+    throw Error("sync_paused");
   await withSavedMutation(() => {
     assertAuthenticatedAccount(account);
-    const local = planningState(account),
-      conflict = local.conflict;
-    if (!conflict) return;
-    commit(account, {
+    const local = planningState(account);
+    const conflict = local.conflict;
+    if (
+      !conflict ||
+      conflict.version !== expected.version ||
+      JSON.stringify(
+        domainConflictDifferences(
+          local.base,
+          local.plan,
+          conflict.remote,
+          domain,
+        ),
+      ) !== JSON.stringify(expected.differences)
+    )
+      throw Error("conflict_changed");
+    const mask = planDomainFeatures(domain);
+    const device = projectSyncPlan(local.plan, local.base, mask);
+    const remote = projectSyncPlan(conflict.remote, local.base, mask);
+    const merged =
+      choice === "local"
+        ? reconcilePlans(local.base, device, remote)
+        : reconcilePlans(local.base, remote, device);
+    const next: PlanningState = {
       ...local,
-      plan:
-        choice === "cloud"
-          ? projectSyncPlan(
-              conflict.remote,
-              local.plan,
-              syncFeatures(preferences),
-            )
-          : local.plan,
-      base: projectSyncPlan(
-        conflict.remote,
-        local.base,
-        syncFeatures(preferences),
-      ),
+      plan: projectSyncPlan(merged, local.plan, mask),
+      base: remote,
       cloud: conflict.remote,
       version: conflict.version,
-      conflict: undefined,
-      problem: undefined,
-    });
+    };
+    next.conflict = pendingPlanConflict(
+      next,
+      conflict.remote,
+      conflict.version,
+      syncFeatures(preferences),
+    );
+    next.problem = next.conflict ? "conflict" : undefined;
+    commit(account, next);
   });
   notify();
-  requestPlanningSync();
+  await syncPlanning(account, domain);
 }

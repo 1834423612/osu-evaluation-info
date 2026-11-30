@@ -9,6 +9,7 @@ import {
   planningState,
   syncPlanning,
 } from "@/lib/planning/client-sync";
+import { domainConflictDifferences } from "@/lib/planning/sync-selection";
 import { readSyncState } from "@/lib/sync/client";
 import { syncFeatures } from "@/lib/sync/features";
 import { copyLink } from "@/lib/saved/share-links";
@@ -119,9 +120,19 @@ export function CalendarShare({
       if (!state.enabled || !syncFeatures(state).calendars)
         throw Error("sync_paused");
       if (!(await persist())) throw Error("storage");
-      await syncPlanning(account);
+      await syncPlanning(account, "calendars");
       if (session !== generation.current) return;
-      if (planningState(account).conflict) throw Error("conflict");
+      const current = planningState(account);
+      if (
+        current.conflict &&
+        domainConflictDifferences(
+          current.base,
+          current.plan,
+          current.conflict.remote,
+          "calendars",
+        ).length
+      )
+        throw Error("conflict");
       const response = await fetch("/api/calendar/links", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -155,13 +166,13 @@ export function CalendarShare({
             )
           : code === "sync_paused"
             ? t(
-                "Enable calendar sync in Account before sharing.",
-                "请先在账号设置中开启日历同步。",
+                "Open Calendar sync on this page and resume syncing before sharing.",
+                "请打开本页的日历同步，恢复同步后再分享。",
               )
             : code === "conflict"
               ? t(
-                  "Resolve the calendar sync conflict first.",
-                  "请先处理日历同步冲突。",
+                  "Open Calendar sync on this page to compare the conflicting changes before sharing.",
+                  "请打开本页的日历同步，核对冲突改动后再分享。",
                 )
               : t(
                   "Could not publish. Check sign-in and calendar sync, then retry.",

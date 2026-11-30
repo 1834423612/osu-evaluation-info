@@ -7,6 +7,7 @@ import { addPlanningCourse } from "../../src/lib/planning/workspace.ts";
 import {
   projectSyncPlan,
   planConflicts,
+  domainConflictDifferences,
 } from "../../src/lib/planning/sync-selection.ts";
 const calendar = (title) =>
   calendarSchema.parse({
@@ -149,4 +150,70 @@ test("identical subscription refreshes merge their freshness metadata without bl
   assert.deepEqual(planConflicts(base, local, remote), [
     "plan.schedule.calendars[].title",
   ]);
+});
+
+test("conflict comparisons identify each changed record and preserve an actual deletion", () => {
+  const base = fixture("Study calendar", "COL");
+  const calendar = base.schedule.calendars[0];
+  calendar.events = ["event-1", "event-2"].map((id) => ({
+    id,
+    title: "Study",
+    start: "2027-01-04",
+    end: "2027-01-04",
+    allDay: true,
+    category: "event",
+    description: "",
+    location: "Hall",
+  }));
+  const local = structuredClone(base),
+    cloud = structuredClone(base);
+  local.schedule.campuses.Spring2027 = "LMA";
+  cloud.schedule.campuses.Spring2027 = "MNS";
+  local.schedule.calendars[0].events[0].location = "Library";
+  cloud.schedule.calendars[0].events[0].location = "Classroom";
+  local.schedule.calendars[0].events.pop();
+  cloud.schedule.calendars[0].events[1].title = "Review";
+  const rows = domainConflictDifferences(base, local, cloud, "calendars");
+  assert.deepEqual(
+    rows.map((row) => row.path),
+    [
+      [
+        "plan",
+        "schedule",
+        "calendars",
+        "Study calendar",
+        "events",
+        "Study",
+        "location",
+      ],
+      ["plan", "schedule", "calendars", "Study calendar", "events", "Review"],
+    ],
+  );
+  assert.deepEqual(
+    rows.map((row) => row.recordKeys),
+    [
+      ["calendar", "event-1"],
+      ["calendar", "event-2"],
+    ],
+  );
+  assert.deepEqual(
+    rows.map((row) => row.local),
+    ["Library", undefined],
+  );
+  assert.deepEqual(
+    rows.map((row) => row.cloud),
+    ["Classroom", cloud.schedule.calendars[0].events[1]],
+  );
+  assert.deepEqual(
+    domainConflictDifferences(base, local, cloud, "planning").map((row) => [
+      row.fieldPath,
+      row.local,
+      row.cloud,
+    ]),
+    [["plan.schedule.campuses.Spring2027", "LMA", "MNS"]],
+  );
+  assert.deepEqual(
+    domainConflictDifferences(null, local, cloud, "calendars"),
+    [],
+  );
 });
