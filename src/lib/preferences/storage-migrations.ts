@@ -5,6 +5,7 @@ type Store = Pick<
 type Rule = {
   version: number;
   kind: "array" | "object" | "setting" | "cache";
+  timestampField?: "fetchedAt";
   allowed?: readonly string[];
 };
 export const STORAGE_RULES: Record<string, Rule> = {
@@ -55,6 +56,12 @@ export const STORAGE_RULES: Record<string, Rule> = {
     version: 1,
     kind: "setting",
     allowed: ["settings", "done"],
+  },
+  "course-roster": { version: 1, kind: "cache", timestampField: "fetchedAt" },
+  "section-availability": {
+    version: 1,
+    kind: "cache",
+    timestampField: "fetchedAt",
   },
   "people-directory": { version: 3, kind: "cache" },
 };
@@ -140,7 +147,9 @@ export function migrateBrowserStorage(storage: Store, now = Date.now()) {
           }
           for (const [id, record] of Object.entries(cached)) {
             const at = object(record)
-              ? Date.parse(String(record.verifiedAt ?? ""))
+              ? Date.parse(
+                  String(record[rule.timestampField ?? "verifiedAt"] ?? ""),
+                )
               : NaN;
             if (
               !Number.isFinite(at) ||

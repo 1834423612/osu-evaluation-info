@@ -7,6 +7,10 @@ import {
   validAvailabilityQuery,
 } from "../../src/lib/catalog/section-availability.ts";
 import { feesForCampus } from "../../src/lib/catalog/fees.ts";
+import {
+  createAvailabilityCache,
+  PREVIEW_SEAT_TTL,
+} from "../../src/lib/catalog/availability-cache.ts";
 import { createAvailabilityStore } from "../../src/lib/catalog/availability-store.ts";
 import { watchIntervalMs } from "../../src/lib/catalog/watch-selection.ts";
 const query = {
@@ -227,4 +231,66 @@ test("a cancelled loader cannot overwrite a new queued read or a later successfu
   await newer;
   assert.equal(store.entryFor(section, course).state, "ready");
   assert.equal(store.merge(course).sections[0].enrollmentTotal, 45);
+});
+
+test("previews share verified counts across reloads until expiry; detail reads replace them", async () => {
+  const memory = new Map();
+  const disk = () => ({
+    getItem: (k) => memory.get(k) ?? null,
+    setItem: (k, v) => memory.set(k, v),
+  });
+  let now = Date.now(),
+    calls = 0,
+    fail = false;
+  const fetcher = async () => {
+    calls++;
+    return fail
+      ? new Response("", { status: 503 })
+      : Response.json({
+          availability: normalizeSectionAvailability(
+            payload(40 + calls),
+            new Date(now).toISOString(),
+          ),
+        });
+  };
+  const reload = () =>
+    createAvailabilityStore(
+      fetcher,
+      createAvailabilityCache(disk, () => now),
+    );
+  const first = reload();
+  await Promise.all([
+    first.read(query, { preview: true }),
+    first.read(query, { preview: true }),
+  ]);
+  const reloaded = reload();
+  assert.equal(
+    (await reloaded.read(query, { preview: true })).enrollmentTotal,
+    41,
+  );
+  assert.equal(reloaded.entryFor(section, course).state, "ready");
+  assert.equal(calls, 1);
+  assert.equal((await reloaded.read(query)).enrollmentTotal, 42);
+  assert.equal(
+    (await reload().read(query, { preview: true })).enrollmentTotal,
+    42,
+  );
+  now += PREVIEW_SEAT_TTL;
+  fail = true;
+  await assert.rejects(reloaded.read(query, { preview: true }));
+  assert.equal(reloaded.entryFor(section, course).state, "error");
+  fail = false;
+  assert.equal(
+    (await reload().read(query, { preview: true })).enrollmentTotal,
+    44,
+  );
+  await reload().read(
+    { ...query, courseOfferingNumber: "2" },
+    { preview: true },
+  );
+  assert.equal(
+    calls,
+    5,
+    "same section code from a different course offering is a separate read",
+  );
 });
