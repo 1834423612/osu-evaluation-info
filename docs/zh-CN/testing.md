@@ -369,6 +369,7 @@ ALLOW_SERVER_WRITES=1 node tests/user-data/sharing.browser.mjs
 | ------------------------------------------------------------------------------------------------------ | ----------- | --------------------------------------------------------------------------- |
 | [tests/user-data/transfers.integration.test.mjs](../../tests/user-data/transfers.integration.test.mjs) | Integration | 真实 SQL 的配对确认、权限、并发租约、过期、幂等完成和只读访问               |
 | [tests/user-data/transfers.browser.mjs](../../tests/user-data/transfers.browser.mjs)                   | Browser     | 真实接口的双浏览器配对、部分导入、刷新恢复、确认响应丢失及 320/390 像素布局 |
+| [tests/user-data/transfer-recovery.browser.mjs](../../tests/user-data/transfer-recovery.browser.mjs) | Browser | 终态转存链接、可重试错误及 390／1440 像素中英文法律正文行宽 |
 
 页面分享浏览器测试使用 `ALLOW_SERVER_WRITES=1`，创建测试公开链接并在结束时通过所有者接口删除；课程来源请求和外部统计被拦截。数据库测试使用 `USER_DATA_INTEGRATION=1` 和临时 schema，开关及目标地址与其他分享测试一致。
 
