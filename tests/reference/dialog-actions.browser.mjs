@@ -134,7 +134,9 @@ try {
         const empty = manager.getByText("No shared links yet.", {
           exact: true,
         });
-        const totals = manager.locator("span > strong");
+        const totals = manager
+          .locator("span > strong")
+          .filter({ hasText: /^\d+$/ });
         await manager.getByText("Loading…", { exact: true }).waitFor();
         assert.equal(await empty.count(), 0);
         assert.equal(await totals.count(), 0);
@@ -235,6 +237,65 @@ try {
       );
     }
   }
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 900 },
+    reducedMotion: "reduce",
+  });
+  await isolate(context, base, "saved", "zh", new Set());
+  let shares = null;
+  await context.route("**/api/shares", (route) =>
+    route.fulfill(
+      shares === null
+        ? { status: 503, json: { error: "unavailable" } }
+        : { json: { shares } },
+    ),
+  );
+  const page = await context.newPage();
+  await page.goto(base + "/saved");
+  await page.getByRole("button", { name: "已分享链接", exact: true }).click();
+  const manager = page.getByRole("dialog", { name: "已分享的清单" });
+  await manager.getByText("无法读取分享链接，请刷新重试。").waitFor();
+  await page.screenshot({
+    path: join(output, "saved-sharing-unavailable-zh-390.png"),
+  });
+  const refresh = manager.getByRole("button", { name: "刷新", exact: true });
+  shares = [];
+  await refresh.click();
+  await manager.getByText("还没有分享链接。").waitFor();
+  await page.screenshot({
+    path: join(output, "saved-sharing-empty-zh-390.png"),
+  });
+  shares = [
+    {
+      id: "fixture-share",
+      title: "学习小组",
+      visibility: "link",
+      opens: 7,
+      previews: 9,
+      imports: 2,
+      revoked_at: null,
+      expires_at: null,
+    },
+  ];
+  await refresh.click();
+  await manager.getByText("学习小组", { exact: true }).waitFor();
+  shares = null;
+  await refresh.click();
+  await manager.getByText("刷新失败，当前显示上次读取的分享链接。").waitFor();
+  assert.deepEqual(
+    await manager
+      .locator("span > strong")
+      .filter({ hasText: /^\d+$/ })
+      .allTextContents(),
+    ["1", "7", "2"],
+  );
+  await page.screenshot({
+    path: join(output, "saved-sharing-stale-zh-390.png"),
+  });
+  await context.close();
+  console.log(
+    "saved 390 Chinese initial error, retry, confirmed empty, retained snapshot passed",
+  );
 } finally {
   await browser.close();
 }
