@@ -494,6 +494,12 @@ export function CourseExplorer() {
   const selectedTerm = searchParams.get("term") ?? result?.terms[0]?.code ?? "";
   const count = result?.matchedSections ?? result?.totalItems;
   const courseCount = result?.totalCourses ?? courses.length;
+  const hydrateSingleCourse =
+    result?.totalCourses === 1 &&
+    courses.length === 1 &&
+    result.searchInfo?.kind === "course" &&
+    !searchParams.get("q")?.includes(":") &&
+    activeFilters.every(([key]) => key === "campus" || key === "subject");
   const selectedCampus = searchParams.get("campus") ?? "col";
   const campusLabel =
     selectedCampus === "all"
@@ -924,28 +930,19 @@ export function CourseExplorer() {
               <div
                 data-course-results-view={view}
                 className={
-                  view === "list"
-                    ? "@container/list overflow-clip rounded-lg border border-border bg-card [&_.course-card]:rounded-none [&_.course-card]:border-0 [&_.course-card+.course-card]:border-t"
-                    : "overflow-clip rounded-lg border border-border bg-card @max-[50.75rem]/results:[&_.course-card]:rounded-none @max-[50.75rem]/results:[&_.course-card]:border-0 @max-[50.75rem]/results:[&_.course-card+.course-card]:border-t @min-[50.75rem]/results:grid @min-[50.75rem]/results:grid-cols-[repeat(auto-fill,minmax(25rem,1fr))] @min-[50.75rem]/results:items-start @min-[50.75rem]/results:gap-3 @min-[50.75rem]/results:overflow-visible @min-[50.75rem]/results:border-0 @min-[50.75rem]/results:bg-transparent"
+                  view === "grid"
+                    ? "grid min-w-0 gap-3 sm:gap-4 @min-[50.75rem]/results:grid-cols-[repeat(auto-fill,minmax(25rem,1fr))] @min-[50.75rem]/results:items-start"
+                    : "grid min-w-0 grid-cols-1 gap-3 sm:gap-4"
                 }
               >
-                {view === "list" && (
-                  <div
-                    aria-hidden="true"
-                    className="hidden grid-cols-[minmax(0,1.16fr)_minmax(0,1fr)_minmax(0,1fr)] gap-6 border-b border-border bg-muted/55 px-5 py-2 text-meta font-medium text-muted-foreground @min-[860px]/list:grid"
-                  >
-                    <span>{text(locale, "Course", "课程")}</span>
-                    <span>
-                      {text(locale, "Sections & times", "班次与时间")}
-                    </span>
-                    <span>{text(locale, "Student feedback", "学生反馈")}</span>
-                  </div>
-                )}
                 {courses.map((course) => (
                   <CourseCard
                     key={course.id}
                     course={course}
                     showSearchMatch
+                    refreshPreview={
+                      hydrateSingleCourse && course.sectionsPartial
+                    }
                     locale={locale}
                     saved={saved.some((item) => item.id === course.id)}
                     enrollmentWatch={enrollmentWatch}
