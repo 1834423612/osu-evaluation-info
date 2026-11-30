@@ -497,7 +497,7 @@ export function CourseExplorer() {
         />
         <div className="grid min-w-0 items-center gap-2 lg:grid-cols-[minmax(0,1fr)_auto]">
           <form
-            className="search-bar flex min-w-0 items-center gap-2 rounded-lg border border-border bg-card p-1.5 transition-colors focus-within:border-primary max-sm:gap-2 [&_>svg]:ml-2 [&_>svg]:shrink-0 [&_>svg]:text-muted-foreground [&_button]:h-11 [&_button]:px-6 max-sm:[&_button]:px-4 [&_input]:min-h-11 [&_input]:min-w-0 [&_input]:flex-1 [&_input]:border-0 [&_input]:bg-transparent [&_input]:px-1 [&_input]:text-body [&_input]:outline-none"
+            className="search-bar flex min-w-0 items-center gap-2 rounded-lg border border-border bg-card p-1.5 transition-colors focus-within:border-primary max-sm:gap-2 [&_>svg]:ml-2 [&_>svg]:shrink-0 [&_>svg]:text-muted-foreground [&_button]:h-11 [&_button]:px-6 max-sm:[&_button]:h-9 max-sm:[&_button]:px-3 [&_input]:min-h-11 [&_input]:min-w-0 [&_input]:flex-1 [&_input]:border-0 [&_input]:bg-transparent [&_input]:px-1 [&_input]:text-control sm:[&_input]:text-body [&_input]:outline-none max-sm:[&_input]:min-h-9"
             onSubmit={(event) => {
               event.preventDefault();
               const value = String(

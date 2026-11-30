@@ -236,7 +236,7 @@ export function DiagnosticsPage() {
               <label className="flex max-w-100 [flex:1_1_180px] items-center gap-[0.4rem] max-[640px]:max-w-none">
                 <Iconify iconify="lucide:search" size={15} />
                 <SearchField
-                  className="min-h-10.5 w-full rounded-[8px] bg-card p-[9px_12px] text-control text-foreground [border:1px_solid_var(--line)] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px]"
+                  appearance="field"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder={text(locale, "Find a probe", "查找检测项")}

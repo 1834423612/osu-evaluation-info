@@ -104,7 +104,7 @@ export function ChoiceSelect({
         align="start"
         portalContainer={portal}
         className={cn(
-          "z-[8510] w-[var(--radix-select-trigger-width)] max-w-[calc(100vw-24px)] min-w-32 rounded-lg border-border bg-card shadow-popover [&_[data-highlighted]]:bg-muted [&_[data-slot=select-item]]:min-h-10 [&_[data-slot=select-item]]:text-control [&_[data-slot=select-item]]:whitespace-normal [&_[data-state=checked]]:font-medium [&_[data-state=checked]]:text-primary",
+          "z-[8510] w-[var(--radix-select-trigger-width)] max-w-[calc(100vw-24px)] min-w-32 rounded-lg border-border bg-card shadow-popover [&_[data-highlighted]]:bg-muted [&_[data-slot=select-item]]:min-h-10 max-sm:[&_[data-slot=select-item]]:min-h-9 max-sm:[&_[data-slot=select-item]]:text-[0.8125rem] [&_[data-slot=select-item]]:text-control [&_[data-slot=select-item]]:whitespace-normal [&_[data-state=checked]]:font-medium [&_[data-state=checked]]:text-primary",
           privateOptions && "rr-block",
         )}
         collisionPadding={10}

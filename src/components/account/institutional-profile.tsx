@@ -1,4 +1,5 @@
 "use client";
+import { Input } from "@/components/ui/input";
 import { useActionNotice } from "@/hooks/use-action-notice";
 import { useEffect, useState } from "react";
 import { Mail, ShieldCheck } from "@/components/ui/icons";
@@ -162,8 +163,7 @@ export function InstitutionalProfile({ locale }: { locale: Locale }) {
           <div className="m-[14px_0] grid gap-3 [&_label]:grid [&_label]:gap-1.5 [&_label]:text-control">
             <label>
               {text(locale, "OSU / OSUMC email", "OSU／OSUMC 邮箱")}
-              <input
-                className="min-h-10.5 w-full rounded-[8px] bg-card p-[9px_12px] text-control text-foreground [border:1px_solid_var(--line)] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px]"
+              <Input
                 type="email"
                 required
                 autoComplete="email"
@@ -237,8 +237,7 @@ export function InstitutionalProfile({ locale }: { locale: Locale }) {
           </p>
           <label>
             {text(locale, "Optional public name", "可选公开姓名")}
-            <input
-              className="min-h-10.5 w-full rounded-[8px] bg-card p-[9px_12px] text-control text-foreground [border:1px_solid_var(--line)] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px]"
+            <Input
               value={profile.display_name}
               maxLength={60}
               onChange={(e) =>

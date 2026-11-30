@@ -40,7 +40,7 @@ export function CollectionIconPicker({
         </span>
       </div>
       <SearchField
-        className="min-h-10.5 w-full rounded-[8px] bg-card p-[9px_12px] text-control text-foreground [border:1px_solid_var(--line)] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px]"
+        appearance="field"
         type="search"
         value={query}
         onChange={(event) => setQuery(event.target.value)}

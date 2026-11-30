@@ -1,4 +1,5 @@
 "use client";
+import { Input } from "@/components/ui/input";
 import { useActionNotice } from "@/hooks/use-action-notice";
 import { useEffect, useState } from "react";
 import {
@@ -167,11 +168,10 @@ export function DevelopmentAccount({
             >
               <label className="m-[14px_0] grid gap-3 [&_label]:grid [&_label]:gap-1.5 [&_label]:text-control">
                 {t("Production pairing credential", "生产账号配对凭据")}
-                <input
+                <Input
                   type="password"
                   autoComplete="off"
                   required
-                  className="min-h-10.5 w-full rounded-[8px] bg-card p-[9px_12px] text-control text-foreground [border:1px_solid_var(--line)] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px]"
                   value={pairing}
                   onChange={(event) => setPairing(event.target.value)}
                 />
@@ -308,10 +308,9 @@ export function DevelopmentAccount({
           {issued && (
             <label className="m-[14px_0] grid gap-3 [&_label]:grid [&_label]:gap-1.5 [&_label]:text-control">
               {t("Copy once to your development account", "复制到开发账号")}
-              <input
+              <Input
                 readOnly
                 value={issued}
-                className="min-h-10.5 w-full rounded-[8px] bg-card p-[9px_12px] text-control text-foreground [border:1px_solid_var(--line)] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px]"
                 autoComplete="off"
                 onFocus={(event) => event.target.select()}
               />

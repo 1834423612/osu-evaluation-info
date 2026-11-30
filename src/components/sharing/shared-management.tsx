@@ -1,4 +1,5 @@
 "use client";
+import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useActionNotice } from "@/hooks/use-action-notice";
 import { authClient } from "@/lib/auth/client";
@@ -297,8 +298,7 @@ function SharedManagementBody({ locale }: { locale: Locale }) {
                     "Select and copy this link",
                     "请选择并复制此链接",
                   )}
-                  <input
-                    className="min-h-10.5 w-full rounded-[8px] bg-card p-[9px_12px] text-control text-foreground [border:1px_solid_var(--line)] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px]"
+                  <Input
                     value={manualUrl}
                     readOnly
                     onFocus={(e) => e.target.select()}

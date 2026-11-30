@@ -81,7 +81,8 @@ Use the system stack defined by `--font-sans`: `-apple-system`, `BlinkMacSystemF
 | Card heading | `text-card-title` | 16/24 px | `h3`, card titles and smaller headings |
 | Long course heading | `text-course-title` | 18/26 px | Left-aligned wrapping title trigger |
 | Reading text | `text-body` | 16/26 px | Long prose and source text |
-| Controls | `text-control` | 14/22 px, 15/24 on phones | Interface text, actions and navigation |
+| Interface copy | `text-control` | 14/22 px on desktop, 15/24 on phones | List content and short paragraphs |
+| Actions and fields | `text-control` | 14/22 px on desktop. On phones, actions use 13/18 px and editable text uses 14/20 px | Single-line actions, menus, selectors and text fields. Heading triggers inherit their heading type. |
 | Metadata | `text-meta` | 13/18 px | Dates, counts and secondary facts |
 | Constrained chart codes | `text-chart-code`, `text-chart-code-dense` | 8 px; 7 px for two lanes | Complete course codes inside true-duration week-grid cells only |
 

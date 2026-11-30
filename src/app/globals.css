@@ -198,4 +198,12 @@
     --type-interface: 0.9375rem;
     --type-interface-leading: 1.5rem;
   }
+  :where(button, [role="button"], [role="combobox"], [role="menuitem"], [role="option"], [data-slot="button"], select) {
+    --type-interface: 0.8125rem;
+    --type-interface-leading: 1.125rem;
+  }
+  :where(input, textarea) {
+    --type-interface: 0.875rem;
+    --type-interface-leading: 1.25rem;
+  }
 }

@@ -1,4 +1,5 @@
 "use client";
+import { Input, Textarea } from "@/components/ui/input";
 import { WorkspacePanel, StateNotice } from "@/components/ui/workspace-panel";
 import { AppShell } from "@/components/layout/app-shell";
 
@@ -373,8 +374,7 @@ function AccountWorkspace() {
                     <div className="m-[14px_0] grid gap-3 [&_label]:grid [&_label]:gap-1.5 [&_label]:text-control">
                       <label>
                         {text(locale, "Display name", "昵称")}
-                        <input
-                          className="min-h-10.5 w-full rounded-[8px] bg-card p-[9px_12px] text-control text-foreground [border:1px_solid_var(--line)] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px]"
+                        <Input
                           value={profileName}
                           placeholder={session.user.name}
                           onChange={(e) => setProfileName(e.target.value)}
@@ -522,8 +522,7 @@ function AccountWorkspace() {
                       <div className="m-[14px_0] grid gap-3 [&_label]:grid [&_label]:gap-1.5 [&_label]:text-control">
                         <label>
                           {text(locale, "Passkey name", "密钥名称")}
-                          <input
-                            className="min-h-10.5 w-full rounded-[8px] bg-card p-[9px_12px] text-control text-foreground [border:1px_solid_var(--line)] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px]"
+                          <Input
                             value={keyName}
                             maxLength={60}
                             onChange={(e) => setKeyName(e.target.value)}
@@ -595,8 +594,7 @@ function AccountWorkspace() {
                               "Current password (if set)",
                               "当前密码（已设置时填写）",
                             )}
-                            <input
-                              className="min-h-10.5 w-full rounded-[8px] bg-card p-[9px_12px] text-control text-foreground [border:1px_solid_var(--line)] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px]"
+                            <Input
                               type="password"
                               autoComplete="current-password"
                               value={oldPassword}
@@ -609,8 +607,7 @@ function AccountWorkspace() {
                               "New password · at least 8 characters",
                               "新密码 · 至少 8 个字符",
                             )}
-                            <input
-                              className="min-h-10.5 w-full rounded-[8px] bg-card p-[9px_12px] text-control text-foreground [border:1px_solid_var(--line)] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px]"
+                            <Input
                               type="password"
                               autoComplete="new-password"
                               value={password}
@@ -660,8 +657,7 @@ function AccountWorkspace() {
                         </Button>
                         {codes.length ? (
                           <>
-                            <textarea
-                              className="min-h-10.5 w-full rounded-[8px] bg-card p-[9px_12px] text-control text-foreground [border:1px_solid_var(--line)] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px]"
+                            <Textarea
                               readOnly
                               rows={10}
                               value={codes.join("\n")}

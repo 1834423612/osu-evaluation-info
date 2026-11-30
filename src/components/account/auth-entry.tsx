@@ -1,4 +1,5 @@
 "use client";
+import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useActionNotice } from "@/hooks/use-action-notice";
 import Link from "next/link";
@@ -336,13 +337,13 @@ export function AuthEntry({
             e.preventDefault();
             void run(submit);
           }}
-          className="grid gap-4.5 [&_input:disabled]:text-muted-foreground [&_input:disabled]:[background:var(--subtle-surface)] [&_input:focus-visible]:[outline:2px_solid_var(--ring)] [&_input:focus-visible]:outline-offset-[3px] [&_input:not([type=checkbox])]:min-h-11.5 [&_input:not([type=checkbox])]:w-full [&_input:not([type=checkbox])]:rounded-[10px] [&_input:not([type=checkbox])]:bg-card [&_input:not([type=checkbox])]:p-[11px_13px] [&_input:not([type=checkbox])]:text-control [&_input:not([type=checkbox])]:text-foreground [&_input:not([type=checkbox])]:[border:1px_solid_var(--line)] [&_input:not([type=checkbox])]:[transition:border-color_150ms,_box-shadow_150ms] [&_label:not([data-consent])]:grid [&_label:not([data-consent])]:gap-2 [&_label:not([data-consent])]:text-meta [&_label:not([data-consent])]:font-medium [&_label:not([data-consent])]:text-secondary-foreground [@media_(prefers-reduced-motion:_reduce)]:[&_input:not([type=checkbox])]:[transition:none]"
+          className="grid gap-4.5 [&_input:disabled]:text-muted-foreground [&_input:disabled]:[background:var(--subtle-surface)] [&_input:focus-visible]:[outline:2px_solid_var(--ring)] [&_input:focus-visible]:outline-offset-[3px] sm:[&_input:not([type=checkbox])]:min-h-11.5 [&_input:not([type=checkbox])]:w-full [&_input:not([type=checkbox])]:rounded-[10px] [&_input:not([type=checkbox])]:bg-card sm:[&_input:not([type=checkbox])]:p-[11px_13px] [&_input:not([type=checkbox])]:text-control [&_input:not([type=checkbox])]:text-foreground [&_input:not([type=checkbox])]:[border:1px_solid_var(--line)] [&_input:not([type=checkbox])]:[transition:border-color_150ms,_box-shadow_150ms] [&_label:not([data-consent])]:grid [&_label:not([data-consent])]:gap-2 [&_label:not([data-consent])]:text-meta [&_label:not([data-consent])]:font-medium [&_label:not([data-consent])]:text-secondary-foreground [@media_(prefers-reduced-motion:_reduce)]:[&_input:not([type=checkbox])]:[transition:none]"
           aria-busy={busy}
         >
           {mode === "register" ? (
             <label>
               {text(locale, "Display name", "昵称")}
-              <input
+              <Input
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 required
@@ -359,7 +360,7 @@ export function AuthEntry({
           ) : null}
           <label>
             {text(locale, "Email", "邮箱")}
-            <input
+            <Input
               type="email"
               autoComplete="username"
               name="email"
@@ -381,7 +382,7 @@ export function AuthEntry({
                 mode === "reset" ? "新密码" : "密码",
               )}
               <div className="relative [&_button]:absolute [&_button]:top-[3px] [&_button]:right-[3px] [&_button]:grid [&_button]:h-10 [&_button]:w-10 [&_button]:cursor-pointer [&_button]:[place-items:center] [&_button]:rounded-[8px] [&_button]:bg-transparent [&_button]:text-muted-foreground [&_button]:[border:0] [&_input]:pr-11.5">
-                <input
+                <Input
                   type={visible ? "text" : "password"}
                   autoComplete={
                     mode === "password" ? "current-password" : "new-password"
@@ -588,7 +589,7 @@ export function AuthEntry({
             )}
           </p>
         ) : null}
-        <details className="filter-match-count mt-[25px] pt-4.5 text-meta text-muted-foreground [border-top:1px_solid_var(--line)] [&_form]:mt-3.5 [&_form]:grid [&_form]:gap-3 [&_input]:min-h-11.5 [&_input]:w-full [&_input]:rounded-[10px] [&_input]:bg-card [&_input]:p-[11px_13px] [&_input]:text-control [&_input]:text-foreground [&_input]:[border:1px_solid_var(--line)] [&_input]:[transition:border-color_150ms,_box-shadow_150ms] [&_input:focus-visible]:[outline:2px_solid_var(--ring)] [&_input:focus-visible]:outline-offset-[3px] [&_label]:grid [&_label]:gap-2 [&_label]:text-meta [&_label]:font-medium [&_label]:text-secondary-foreground [&_summary]:cursor-pointer">
+        <details className="filter-match-count mt-[25px] pt-4.5 text-meta text-muted-foreground [border-top:1px_solid_var(--line)] [&_form]:mt-3.5 [&_form]:grid [&_form]:gap-3 sm:[&_input]:min-h-11.5 [&_input]:w-full [&_input]:rounded-[10px] [&_input]:bg-card sm:[&_input]:p-[11px_13px] [&_input]:text-control [&_input]:text-foreground [&_input]:[border:1px_solid_var(--line)] [&_input]:[transition:border-color_150ms,_box-shadow_150ms] [&_input:focus-visible]:[outline:2px_solid_var(--ring)] [&_input:focus-visible]:outline-offset-[3px] [&_label]:grid [&_label]:gap-2 [&_label]:text-meta [&_label]:font-medium [&_label]:text-secondary-foreground [&_summary]:cursor-pointer">
           <summary>{text(locale, "Use a recovery code", "使用恢复码")}</summary>
           <DraftForm
             onSubmit={(e) => {
@@ -615,7 +616,7 @@ export function AuthEntry({
           >
             <label>
               {text(locale, "Recovery code", "恢复码")}
-              <input
+              <Input
                 value={recovery}
                 onChange={(e) => setRecovery(e.target.value)}
                 autoComplete="off"

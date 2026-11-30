@@ -1,4 +1,5 @@
 "use client";
+import { Input } from "@/components/ui/input";
 import { SavedItemPicker } from "@/components/saved/saved-item-picker";
 import { useState, useEffect } from "react";
 import { Iconify } from "@/components/ui/icons";
@@ -219,8 +220,7 @@ export function TransferSender({
           <>
             <label className="m-[14px_0] grid gap-3 [&_label]:grid [&_label]:gap-1.5 [&_label]:text-control">
               {text(locale, "Private link", "私密链接")}
-              <input
-                className="min-h-10.5 w-full rounded-[8px] bg-card p-[9px_12px] text-control text-foreground [border:1px_solid_var(--line)] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px]"
+              <Input
                 readOnly
                 value={transferLink(
                   location.origin,

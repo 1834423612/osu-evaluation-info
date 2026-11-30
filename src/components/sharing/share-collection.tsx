@@ -1,4 +1,5 @@
 "use client";
+import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { notify } from "@/lib/notify";
 import { ShareFolderPicker } from "./share-folder-picker";
@@ -269,8 +270,7 @@ export function ShareCollection({
               </h3>
               <label className="m-[14px_0] grid gap-3 [&_label]:grid [&_label]:gap-1.5 [&_label]:text-control">
                 {text(locale, "Share title", "分享标题")}
-                <input
-                  className="min-h-10.5 w-full rounded-[8px] bg-card p-[9px_12px] text-control text-foreground [border:1px_solid_var(--line)] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px]"
+                <Input
                   disabled={attempted}
                   maxLength={80}
                   value={snapshot?.title ?? ""}
@@ -472,8 +472,7 @@ export function ShareCollection({
           <>
             <label className="m-[14px_0] grid gap-3 [&_label]:grid [&_label]:gap-1.5 [&_label]:text-control">
               {text(locale, "Share link", "分享链接")}
-              <input
-                className="min-h-10.5 w-full rounded-[8px] bg-card p-[9px_12px] text-control text-foreground [border:1px_solid_var(--line)] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px]"
+              <Input
                 readOnly
                 value={url}
                 onFocus={(e) => e.target.select()}

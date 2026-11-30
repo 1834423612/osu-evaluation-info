@@ -1,4 +1,5 @@
 "use client";
+import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { CollectionIcon } from "./collection-icon";
 import { CollectionIconPicker } from "./collection-icon-picker";
@@ -287,10 +288,9 @@ export function CollectionOrganizer({
             <div className="m-[14px_0] grid gap-3 [&_label]:grid [&_label]:gap-1.5 [&_label]:text-control">
               <label>
                 {text(locale, "Name", "名称")}
-                <input
+                <Input
                   autoFocus
                   required
-                  className="min-h-10.5 w-full rounded-[8px] bg-card p-[9px_12px] text-control text-foreground [border:1px_solid_var(--line)] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px]"
                   maxLength={60}
                   value={draft.name}
                   onChange={(e) => setDraft({ ...draft, name: e.target.value })}
@@ -301,10 +301,9 @@ export function CollectionOrganizer({
                   {text(locale, "Your tags", "自定义标签")}
                 </label>
                 <div className="flex items-center gap-2 [&_input]:min-w-0 [&_input]:[flex:1]">
-                  <input
+                  <Input
                     id={tagInputId}
                     aria-describedby={tagHelpId}
-                    className="min-h-10.5 w-full rounded-[8px] bg-card p-[9px_12px] text-control text-foreground [border:1px_solid_var(--line)] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px]"
                     maxLength={24}
                     value={customTag}
                     disabled={busy || chosenTags.length >= 12}

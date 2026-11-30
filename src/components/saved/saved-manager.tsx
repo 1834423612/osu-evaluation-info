@@ -1,4 +1,5 @@
 "use client";
+import { Input } from "@/components/ui/input";
 import { SearchField } from "@/components/ui/search-field";
 import { useDraftGuard } from "@/components/forms/draft-guard";
 import { WorkspaceDialog } from "@/components/ui/workspace-dialog";
@@ -347,7 +348,7 @@ function SavedManagerBody({ locale }: { locale: Locale }) {
       <label>
         {text(locale, "Find saved items or tags", "查找收藏或标签")}
         <SearchField
-          className="min-h-10.5 w-full rounded-[8px] bg-card p-[9px_12px] text-control text-foreground [border:1px_solid_var(--line)] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px]"
+          appearance="field"
           type="search"
           value={query}
           onChange={(e) => {
@@ -673,8 +674,7 @@ function SavedManagerBody({ locale }: { locale: Locale }) {
             <>
               <label className="course-credits preview-summary-label helper-text grid gap-2 text-meta text-muted-foreground">
                 {text(locale, "Collection title", "清单标题")}
-                <input
-                  className="min-h-10.5 w-full rounded-[8px] bg-card p-[9px_12px] text-control text-foreground [border:1px_solid_var(--line)] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px]"
+                <Input
                   value={title}
                   maxLength={80}
                   onChange={(e) => setTitle(e.target.value)}
