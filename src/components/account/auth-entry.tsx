@@ -9,7 +9,7 @@ import {
   DraftForm,
   useDraftGuard,
 } from "@/components/forms/draft-guard";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import {
   Fingerprint,
   ArrowRight,
@@ -34,6 +34,7 @@ export function AuthEntry({
   emailEnabled: boolean;
   onSignedIn: () => Promise<unknown>;
 }) {
+  const passwordId = useId();
   const [mode, setMode] = useState<Mode>("password"),
     [email, setEmail] = useState(""),
     [name, setName] = useState(""),
@@ -337,7 +338,7 @@ export function AuthEntry({
             e.preventDefault();
             void run(submit);
           }}
-          className="grid gap-4.5 [&_input:disabled]:text-muted-foreground [&_input:disabled]:[background:var(--subtle-surface)] [&_input:focus-visible]:[outline:2px_solid_var(--ring)] [&_input:focus-visible]:outline-offset-[3px] sm:[&_input:not([type=checkbox])]:min-h-11.5 [&_input:not([type=checkbox])]:w-full [&_input:not([type=checkbox])]:rounded-[10px] [&_input:not([type=checkbox])]:bg-card sm:[&_input:not([type=checkbox])]:p-[11px_13px] [&_input:not([type=checkbox])]:text-control [&_input:not([type=checkbox])]:text-foreground [&_input:not([type=checkbox])]:[border:1px_solid_var(--line)] [&_input:not([type=checkbox])]:[transition:border-color_150ms,_box-shadow_150ms] [&_label:not([data-consent])]:grid [&_label:not([data-consent])]:gap-2 [&_label:not([data-consent])]:text-meta [&_label:not([data-consent])]:font-medium [&_label:not([data-consent])]:text-secondary-foreground [@media_(prefers-reduced-motion:_reduce)]:[&_input:not([type=checkbox])]:[transition:none]"
+          className="grid gap-4.5 [&_label:not([data-consent])]:grid [&_label:not([data-consent])]:gap-2 [&_label:not([data-consent])]:text-meta [&_label:not([data-consent])]:font-medium [&_label:not([data-consent])]:text-secondary-foreground"
           aria-busy={busy}
         >
           {mode === "register" ? (
@@ -375,14 +376,18 @@ export function AuthEntry({
             />
           </label>
           {mode === "password" || mode === "register" || mode === "reset" ? (
-            <label>
-              {text(
-                locale,
-                mode === "reset" ? "New password" : "Password",
-                mode === "reset" ? "新密码" : "密码",
-              )}
-              <div className="relative [&_button]:absolute [&_button]:top-[3px] [&_button]:right-[3px] [&_button]:grid [&_button]:h-10 [&_button]:w-10 [&_button]:cursor-pointer [&_button]:[place-items:center] [&_button]:rounded-[8px] [&_button]:bg-transparent [&_button]:text-muted-foreground [&_button]:[border:0] [&_input]:pr-11.5">
+            <div className="grid gap-2">
+              <label htmlFor={passwordId}>
+                {text(
+                  locale,
+                  mode === "reset" ? "New password" : "Password",
+                  mode === "reset" ? "新密码" : "密码",
+                )}
+              </label>
+              <div className="relative">
                 <Input
+                  id={passwordId}
+                  className="pe-11 max-sm:pe-10"
                   type={visible ? "text" : "password"}
                   autoComplete={
                     mode === "password" ? "current-password" : "new-password"
@@ -399,7 +404,10 @@ export function AuthEntry({
                       : text(locale, "At least 8 characters", "至少 8 个字符")
                   }
                 />
-                <button
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  className="absolute end-0.5 top-1/2 -translate-y-1/2 text-muted-foreground"
                   type="button"
                   aria-label={text(
                     locale,
@@ -409,9 +417,9 @@ export function AuthEntry({
                   onClick={() => setVisible((x) => !x)}
                 >
                   {visible ? <EyeOff size={16} /> : <Eye size={16} />}
-                </button>
+                </Button>
               </div>
-            </label>
+            </div>
           ) : null}
           {mode === "passkey" ? (
             <div className="flex items-center gap-3 rounded-[12px] p-[15px] text-primary [background:var(--subtle-surface)] [border:1px_solid_var(--line)] [&_small]:mt-[5px] [&_small]:block [&_small]:text-meta [&_small]:leading-[1.6] [&_small]:font-normal [&_small]:text-muted-foreground [&_span]:text-control [&_span]:font-medium [&_span]:text-foreground">

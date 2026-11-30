@@ -117,6 +117,22 @@ try {
       locale + ": footer GitHub link, text and icons remain in the 320px viewport at 200% root font");
     rows.push({ locale, headings, nav, tracks, close: box, returned, footerBounds });
     await ctx.close();
+    const guest = await browser.newContext({ viewport: { width: 320, height: 844 } });
+    await isolate(guest, origin, "account-guest", locale, new Set());
+    const login = await guest.newPage();
+    await login.goto(origin + "/account");
+    const password = login.getByLabel(locale === "zh" ? "密码" : "Password", { exact: true });
+    const reveal = login.getByRole("button", { name: locale === "zh" ? "显示密码" : "Show password" });
+    await reveal.click();
+    assert.equal(await password.getAttribute("type"), "text");
+    const field = await password.boundingBox();
+    const hide = login.getByRole("button", { name: locale === "zh" ? "隐藏密码" : "Hide password" });
+    const eye = await hide.boundingBox();
+    assert(eye && field && eye.y >= field.y && eye.y + eye.height <= field.y + field.height,
+      "Password visibility button must fit inside the mobile field");
+    await hide.press("Space");
+    assert.equal(await password.getAttribute("type"), "password");
+    await guest.close();
   }
   await writeFile(join(dest, "geometry.json"), JSON.stringify(rows, null, 2));
   for (const r of rows) {
