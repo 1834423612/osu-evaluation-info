@@ -106,8 +106,15 @@ try {
       );
       if (route === "saved" && width === 390) {
         let requests = 0;
-        await context.route("**/api/shares", (request) => {
+        let shares = null;
+        let release;
+        const gate = new Promise((resolve) => {
+          release = resolve;
+        });
+        await context.route("**/api/shares", async (request) => {
           requests++;
+          await gate;
+          if (shares !== null) return request.fulfill({ json: { shares } });
           return request.fulfill({
             status: 503,
             json: { error: "unavailable" },
@@ -124,7 +131,18 @@ try {
         const notice = manager
           .getByRole("status")
           .filter({ hasText: "Sharing service unavailable." });
+        const empty = manager.getByText("No shared links yet.", {
+          exact: true,
+        });
+        const totals = manager.getByText("Saved by others", { exact: true });
+        await manager.getByText("Loading…", { exact: true }).waitFor();
+        assert.equal(await empty.count(), 0);
+        assert.equal(await totals.count(), 0);
+        release();
         await notice.waitFor();
+        await manager.getByRole("alert").waitFor();
+        assert.equal(await totals.count(), 0);
+        assert.equal(await empty.count(), 0);
         const handle = manager.getByRole("button", { name: "Drag to close" });
         const centerHits = (locator) =>
           locator.evaluate((element) => {
@@ -156,7 +174,38 @@ try {
           .getByRole("button", { name: "Dismiss", exact: true })
           .click();
         await notice.waitFor({ state: "hidden" });
+        await manager.getByRole("alert").waitFor();
+        shares = [];
         await refresh.click();
+        await empty.waitFor();
+        assert.equal(await manager.getByRole("alert").count(), 0);
+        shares = [
+          {
+            id: "fixture-share",
+            title: "Study partners",
+            visibility: "link",
+            opens: 7,
+            previews: 9,
+            imports: 2,
+            revoked_at: null,
+            expires_at: null,
+          },
+        ];
+        await refresh.click();
+        await manager.getByText("Study partners", { exact: true }).waitFor();
+        shares = null;
+        await refresh.click();
+        await manager
+          .getByText("Refresh failed. Showing the last loaded links.")
+          .waitFor();
+        assert.equal(
+          await manager.getByText("Study partners", { exact: true }).count(),
+          1,
+        );
+        assert.deepEqual(
+          await manager.locator("span > strong").allTextContents(),
+          ["1", "7", "2"],
+        );
         await notice.waitFor();
         await page.screenshot({
           path: join(output, "saved-sharing-unavailable-390.png"),
