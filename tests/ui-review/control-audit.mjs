@@ -543,6 +543,7 @@ async function job({ entry: [name, path, routeExpected], width }) {
         try {
           await visit(chain.slice(0, -1), async (page) => {
             const observed = await page.evaluate(inventoryControls);
+            receipt.availableControls = observed.controls.map(({ key, disabled, inert }) => ({ key, disabled, inert }));
             const wanted = JSON.parse(chain.at(-1));
             let target = observed.controls.find((c) => c.key === chain.at(-1));
             if (!target) {
@@ -555,7 +556,11 @@ async function job({ entry: [name, path, routeExpected], width }) {
                 receipt.changedSurface = { before: chain.at(-1), after: target.key };
               }
             }
-            if (!target) throw Error("Target missing in replayed state");
+            if (!target) {
+              receipt.before = {};
+              await screenshot(page, receipt.before);
+              throw Error("Target missing in replayed state");
+            }
             const locator = page.locator('[data-review-control="' + target.index + '"]');
             await locator.scrollIntoViewIfNeeded();
             receipt.before = {};
