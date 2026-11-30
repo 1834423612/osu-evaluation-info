@@ -155,6 +155,7 @@ function signature(s) {
     JSON.stringify([
       s.url,
       s.overlays,
+      s.contentDigest,
       s.controls.map((c) => [c.key, c.attrs, c.disabled]),
     ]),
   );
@@ -179,6 +180,7 @@ async function job({ entry: [name, path, routeExpected], width }) {
     revision: process.env.REVIEW_REVISION,
     fixtureHash,
     browser: browser.version(),
+    stateIdentity: "controls-and-visible-content-v2",
     states: [],
     actions: [],
     excluded: [],
@@ -210,6 +212,32 @@ async function job({ entry: [name, path, routeExpected], width }) {
         previous.width !== width)
     )
       throw Error("Mismatched checkpoint " + dest);
+    if (done && process.env.REVIEW_FILL_SHOTS === "1") {
+      report = done;
+      for (const state of report.states) {
+        if (state.screenshot) continue;
+        await waitWhilePaused();
+        try {
+          await visit(state.chain, async (page) => {
+            const observed = await readState(page);
+            if (signature(observed) !== signature(state)) {
+              await screenshot(page, observed);
+              state.differentReplayScreenshot = observed.screenshot;
+              throw Error("Replayed control state differs from original");
+            }
+            await screenshot(page, state);
+            state.screenshotSource = "verified replay";
+            delete state.screenshotError;
+          });
+        } catch (error) {
+          if (!browser.isConnected()) throw error;
+          state.screenshotError = error.message.split("\n")[0];
+        }
+      }
+      await writeFile(join(dest, "coverage.tmp"), JSON.stringify(report));
+      await rename(join(dest, "coverage.tmp"), join(dest, "coverage.json"));
+      return;
+    }
     if (done && !extend) return;
     if (extend && !resumeExtension) {
       report = done;
@@ -319,27 +347,43 @@ async function job({ entry: [name, path, routeExpected], width }) {
       work.push(ref);
     }
   }
+  async function screenshot(page, state) {
+    const bytes = await page.screenshot({
+      animations: "disabled",
+      timeout: 6000,
+    });
+    const digest = hash(bytes);
+    state.screenshot = digest.slice(0, 16) + ".png";
+    if (!checkpoints.has(digest)) {
+      await writeFile(join(dest, state.screenshot), bytes);
+      checkpoints.add(digest);
+    }
+  }
+  async function readState(page) {
+    const result = await page.evaluate(inventoryControls);
+    if (report.stateIdentity === "controls-and-visible-content-v2") {
+      const rendered = await page.evaluate(() => [
+        document.body.innerText,
+        /^#[a-z][\w-]*$/i.test(location.hash) ? location.hash : "",
+        [...document.querySelectorAll("input,textarea,select")]
+          .filter((el) => el.checkVisibility())
+          .map((el) => [
+            el.type,
+            el.type === "password" ? Boolean(el.value) : el.value,
+            el.checked,
+          ]),
+      ]);
+      result.contentDigest = hash(JSON.stringify(rendered));
+    }
+    return result;
+  }
   async function snap(page, chain) {
-    const s = await page.evaluate(inventoryControls);
+    const s = await readState(page);
     const id = signature(s);
     if (snapshots.has(id)) return snapshots.get(id);
     s.id = "s" + String(seq++).padStart(4, "0");
     s.chain = chain;
-    const nesting =
-      s.overlays.length ||
-      (chain.length && s.controls.some((c) => c.region === "tabpanel"));
-    if (!chain.length || nesting || chain.length === 1) {
-      const shot = await page.screenshot({
-        animations: "disabled",
-        timeout: 6000,
-      });
-      const digest = hash(shot);
-      s.screenshot = digest.slice(0, 16) + ".png";
-      if (!checkpoints.has(digest)) {
-        await writeFile(join(dest, s.screenshot), shot);
-        checkpoints.add(digest);
-      }
-    }
+    await screenshot(page, s);
     snapshots.set(id, s);
     report.states.push(s);
     return s;
