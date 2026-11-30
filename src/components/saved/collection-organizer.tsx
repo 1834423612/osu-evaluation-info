@@ -4,7 +4,7 @@ import { CollectionIcon } from "./collection-icon";
 import { CollectionIconPicker } from "./collection-icon-picker";
 import { collectionTagGroups } from "@/lib/saved/tag-presets";
 import { browserUuid } from "@/lib/uuid";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Iconify } from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
 import {
@@ -40,6 +40,8 @@ export function CollectionOrganizer({
   selected?: Set<string>;
   creationOnly?: boolean;
 }) {
+  const tagInputId = useId();
+  const tagHelpId = tagInputId + "-help";
   const [draft, setDraft] = useState<SavedCollection | null>(null),
     [base, setBase] = useState<SavedCollection | null>(null),
     [tags, setTags] = useState(""),
@@ -294,10 +296,14 @@ export function CollectionOrganizer({
                   onChange={(e) => setDraft({ ...draft, name: e.target.value })}
                 />
               </label>
-              <label>
-                {text(locale, "Your tags", "自定义标签")}
+              <div className="grid gap-1.5">
+                <label htmlFor={tagInputId}>
+                  {text(locale, "Your tags", "自定义标签")}
+                </label>
                 <div className="flex items-center gap-2 [&_input]:min-w-0 [&_input]:[flex:1]">
                   <input
+                    id={tagInputId}
+                    aria-describedby={tagHelpId}
                     className="min-h-10.5 w-full rounded-[8px] bg-card p-[9px_12px] text-control text-foreground [border:1px_solid_var(--line)] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px]"
                     maxLength={24}
                     value={customTag}
@@ -348,14 +354,14 @@ export function CollectionOrganizer({
                     </button>
                   ))}
                 </div>
-                <small className="text-control leading-[1.65] text-muted-foreground">
+                <small id={tagHelpId} className="text-meta text-muted-foreground">
                   {text(
                     locale,
                     "Up to 12 tags, 24 characters each.",
                     "最多 12 个标签，每个不超过 24 字符。",
                   )}
                 </small>
-              </label>
+              </div>
             </div>
             <div className="my-4.5 [&_a]:text-meta [&_a]:leading-[1.7] [&_a]:text-muted-foreground [&_button]:cursor-pointer [&_button]:rounded-[6px] [&_button]:bg-card [&_button]:p-[4px_7px] [&_button]:text-meta [&_button]:leading-[1.5] [&_button]:text-muted-foreground [&_button]:[border:1px_solid_var(--line)] [&_button:disabled]:opacity-[0.45] [&_button[aria-pressed='true']]:[border-color:var(--accent-border)] [&_button[aria-pressed='true']]:bg-accent [&_button[aria-pressed='true']]:text-accent-foreground [&_h3]:m-[14px_0_8px] [&_h3]:text-card-title [&_h3]:font-semibold [&_p]:text-meta [&_p]:leading-[1.7] [&_p]:text-muted-foreground [&_section_>_div]:flex [&_section_>_div]:flex-wrap [&_section_>_div]:gap-[5px]">
               <p>
