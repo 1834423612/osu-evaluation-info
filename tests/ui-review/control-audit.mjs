@@ -524,6 +524,42 @@ async function job({ entry: [name, path, routeExpected], width }) {
   }
   try {
     await waitWhilePaused();
+    if (process.env.REVIEW_CHAINS) {
+      const recipes = JSON.parse(await readFile(process.env.REVIEW_CHAINS, "utf8"));
+      const receipts = [];
+      for (const chain of recipes[name + "-" + width] || []) {
+        const receipt = { chain, revision: report.revision, width, fixtureHash, browser: browser.version() };
+        try {
+          await visit(chain.slice(0, -1), async (page) => {
+            const observed = await page.evaluate(inventoryControls);
+            const target = observed.controls.find((c) => c.key === chain.at(-1));
+            if (!target) throw Error("Target missing in replayed state");
+            const locator = page.locator('[data-review-control="' + target.index + '"]');
+            await locator.scrollIntoViewIfNeeded();
+            receipt.before = {};
+            await screenshot(page, receipt.before);
+            receipt.hit = await locator.evaluate((el) => {
+              const box = el.getBoundingClientRect();
+              const x = box.x + box.width / 2, y = box.y + box.height / 2;
+              const top = document.elementFromPoint(x, y);
+              return { x, y, inside: el.contains(top), topTag: top?.tagName, topClass: top?.getAttribute("class") };
+            });
+            receipt.action = await activate(page, target);
+            await frame(page);
+            receipt.after = {};
+            await screenshot(page, receipt.after);
+            receipt.openDisclosures = await page.locator("details[open] > summary").allTextContents();
+            receipt.focus = await page.evaluate(() => document.activeElement?.outerHTML.slice(0, 220));
+          });
+        } catch (error) {
+          receipt.error = error.message;
+        }
+        receipts.push(receipt);
+      }
+      await writeFile(join(dest, "results.json"), JSON.stringify(receipts, null, 2));
+      console.log(name, width, receipts.length, "directed chains,", receipts.filter((r) => r.error).length, "failed");
+      return;
+    }
     if (!report.states.length)
       await visit([], async (page) => enqueue(await snap(page, []), []));
     while (work.length && report.actions.length < maxActions) {
