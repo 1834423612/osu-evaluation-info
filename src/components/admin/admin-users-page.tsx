@@ -6,6 +6,14 @@ import { AppShell } from "@/components/layout/app-shell";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { LockKeyhole, AlertTriangle } from "@/components/ui/icons";
+import {
+  Table,
+  TableHeader,
+  TableBody,
+  TableRow,
+  TableCell,
+  TableHead,
+} from "@/components/ui/table";
 import { AppHeader } from "@/components/layout/app-header";
 import { AppFooter } from "@/components/layout/app-footer";
 import { Button } from "@/components/ui/button";
@@ -231,58 +239,58 @@ export function AdminUsersPage() {
                   <p className="m-[16px_0_8px] text-control text-muted-foreground">
                     {data.total} {t("accounts", "个账号")}
                   </p>
-                  <div className="overflow-x-auto rounded-[10px] bg-card [border:1px_solid_var(--line)]">
-                    <table className="w-full [border-collapse:collapse] text-left text-control max-[600px]:min-w-132.5 [&_td]:p-3 [&_td]:[vertical-align:top] [&_td]:wrap-anywhere [&_td]:[border-top:1px_solid_var(--line)] [&_td_p]:m-[4px_0_0] [&_td_small]:mt-1 [&_td_small]:block [&_td_small]:text-meta [&_td_small]:text-muted-foreground [&_td_span]:block [&_th]:p-[10px_12px] [&_th]:text-meta [&_th]:whitespace-nowrap [&_th]:text-muted-foreground [&_th]:[background:var(--subtle-surface)]">
-                      <thead>
-                        <tr>
-                          <th>{t("Account", "账号")}</th>
-                          <th>{t("Email verified", "邮箱已验证")}</th>
-                          <th>{t("Role", "权限")}</th>
-                          <th>{t("Action", "操作")}</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {data.items.map((user) => (
-                          <tr key={user.id}>
-                            <td>
-                              <strong>{user.name}</strong>
-                              <span>{user.email}</span>
-                              <small>{user.id}</small>
-                            </td>
-                            <td>
-                              {user.verified ? t("Yes", "是") : t("No", "否")}
-                            </td>
-                            <td className="whitespace-nowrap">
+                  <Table className="max-[600px]:min-w-132.5 [&_td]:wrap-anywhere [&_td_p]:mt-1 [&_td_small]:mt-1 [&_td_small]:block [&_td_small]:text-meta [&_td_small]:text-muted-foreground [&_td_span]:block">
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>{t("Account", "账号")}</TableHead>
+                        <TableHead>
+                          {t("Email verified", "邮箱已验证")}
+                        </TableHead>
+                        <TableHead>{t("Role", "权限")}</TableHead>
+                        <TableHead>{t("Action", "操作")}</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {data.items.map((user) => (
+                        <TableRow key={user.id}>
+                          <TableCell>
+                            <strong>{user.name}</strong>
+                            <span>{user.email}</span>
+                            <small>{user.id}</small>
+                          </TableCell>
+                          <TableCell>
+                            {user.verified ? t("Yes", "是") : t("No", "否")}
+                          </TableCell>
+                          <TableCell className="whitespace-nowrap">
+                            {user.admin
+                              ? t("Administrator", "管理员")
+                              : t("User", "用户")}
+                          </TableCell>
+                          <TableCell>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              disabled={!user.verified && !user.admin}
+                              onClick={() => {
+                                setTarget(user);
+                                setReason("");
+                                setNotice("");
+                              }}
+                            >
                               {user.admin
-                                ? t("Administrator", "管理员")
-                                : t("User", "用户")}
-                            </td>
-                            <td>
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                disabled={!user.verified && !user.admin}
-                                onClick={() => {
-                                  setTarget(user);
-                                  setReason("");
-                                  setNotice("");
-                                }}
-                              >
-                                {user.admin
-                                  ? t("Revoke admin", "撤销管理员")
-                                  : t("Grant admin", "授予管理员")}
-                              </Button>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                    {!data.items.length && (
-                      <p className="m-0 p-5 text-control text-muted-foreground">
-                        {t("No matching accounts.", "未找到匹配账号。")}
-                      </p>
-                    )}
-                  </div>
+                                ? t("Revoke admin", "撤销管理员")
+                                : t("Grant admin", "授予管理员")}
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                  {!data.items.length && (
+                    <p className="m-0 p-5 text-control text-muted-foreground">
+                      {t("No matching accounts.", "未找到匹配账号。")}
+                    </p>
+                  )}
                   <div className="m-[12px_0] flex flex-wrap items-center justify-end gap-3 text-meta max-[600px]:justify-between max-[600px]:gap-2 max-[600px]:[&_button]:h-auto max-[600px]:[&_button]:min-h-11 max-[600px]:[&_button]:min-w-0 max-[600px]:[&_button]:[flex:1] max-[600px]:[&_button]:whitespace-normal">
                     <Button
                       variant="outline"
@@ -312,48 +320,50 @@ export function AdminUsersPage() {
                   <h2 className="m-[32px_0_12px] text-card-title font-semibold">
                     {t("Permission audit", "权限审计")}
                   </h2>
-                  <div className="overflow-x-auto rounded-[10px] bg-card [border:1px_solid_var(--line)]">
-                    <table className="w-full [border-collapse:collapse] text-left text-control max-[600px]:min-w-132.5 [&_td]:p-3 [&_td]:[vertical-align:top] [&_td]:wrap-anywhere [&_td]:[border-top:1px_solid_var(--line)] [&_td_p]:m-[4px_0_0] [&_td_small]:mt-1 [&_td_small]:block [&_td_small]:text-meta [&_td_small]:text-muted-foreground [&_td_span]:block [&_th]:p-[10px_12px] [&_th]:text-meta [&_th]:whitespace-nowrap [&_th]:text-muted-foreground [&_th]:[background:var(--subtle-surface)]">
-                      <thead>
-                        <tr>
-                          <th>{t("Time & account", "时间与账号")}</th>
-                          <th>{t("Change", "变更")}</th>
-                          <th>{t("Operator & reason", "操作者与理由")}</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {data.audit.map((item) => (
-                          <tr key={item.id}>
-                            <td>
-                              <span>
-                                {new Date(item.createdAt).toLocaleString(
-                                  locale === "zh" ? "zh-CN" : "en-US",
-                                )}
-                              </span>
-                              <small>{item.userId}</small>
-                            </td>
-                            <td>
-                              {item.action === "grant"
-                                ? t("Granted", "授予")
-                                : t("Revoked", "撤销")}
-                            </td>
-                            <td>
-                              <span>{item.actor}</span>
-                              <p>{item.reason}</p>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                    {!data.audit.length && (
-                      <p className="m-0 p-5 text-control text-muted-foreground">
-                        {t(
-                          "No permission changes recorded.",
-                          "尚无权限变更记录。",
-                        )}
-                      </p>
-                    )}
-                  </div>
+                  <Table className="max-[600px]:min-w-132.5 [&_td]:wrap-anywhere [&_td_p]:mt-1 [&_td_small]:mt-1 [&_td_small]:block [&_td_small]:text-meta [&_td_small]:text-muted-foreground [&_td_span]:block">
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>
+                          {t("Time & account", "时间与账号")}
+                        </TableHead>
+                        <TableHead>{t("Change", "变更")}</TableHead>
+                        <TableHead>
+                          {t("Operator & reason", "操作者与理由")}
+                        </TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {data.audit.map((item) => (
+                        <TableRow key={item.id}>
+                          <TableCell>
+                            <span>
+                              {new Date(item.createdAt).toLocaleString(
+                                locale === "zh" ? "zh-CN" : "en-US",
+                              )}
+                            </span>
+                            <small>{item.userId}</small>
+                          </TableCell>
+                          <TableCell>
+                            {item.action === "grant"
+                              ? t("Granted", "授予")
+                              : t("Revoked", "撤销")}
+                          </TableCell>
+                          <TableCell>
+                            <span>{item.actor}</span>
+                            <p>{item.reason}</p>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                  {!data.audit.length && (
+                    <p className="m-0 p-5 text-control text-muted-foreground">
+                      {t(
+                        "No permission changes recorded.",
+                        "尚无权限变更记录。",
+                      )}
+                    </p>
+                  )}
                   <div className="m-[12px_0] flex flex-wrap items-center justify-end gap-3 text-meta max-[600px]:justify-between max-[600px]:gap-2 max-[600px]:[&_button]:h-auto max-[600px]:[&_button]:min-h-11 max-[600px]:[&_button]:min-w-0 max-[600px]:[&_button]:[flex:1] max-[600px]:[&_button]:whitespace-normal">
                     <Button
                       variant="outline"
