@@ -35,6 +35,8 @@ if args.masked:
 rows = []
 total = Counter()
 reasons = Counter()
+all_families = []
+business_total = Counter()
 for f in sorted(args.controls.glob("*/coverage.json")):
     data = read(f)
     if not data["states"]:
@@ -79,7 +81,30 @@ for f in sorted(args.controls.glob("*/coverage.json")):
                             inputType=kind,action=action,region=region,surface=surface,occurrences=occurrences[key]))
     summary = lambda counter: {k:dict(sorted((state,n) for (layer,state),n in counter.items() if layer==k))
                                for k in ("initial","nested")}
-    rows.append(dict(job=f.parent.name,revision=data["revision"],fixture=data["fixtureHash"],
+    business = Counter(counts)
+    tag_fields = defaultdict(list)
+    for record in records:
+        if record["role"] != "textbox":
+            continue
+        # The pre-fix collection form put the removable tag chips and help
+        # inside the input label. Preserve every observed label in the raw CSV.
+        prefix = next((value for value in ("Your tags", "自定义标签") if record["label"].startswith(value)), None)
+        if prefix:
+            tag_fields[(record["region"], record["surface"], prefix)].append(record)
+    for (region, surface, label), variants in tag_fields.items():
+        if len(variants) < 2:
+            continue
+        for v in variants:
+            business[v["layer"], v["status"]] -= 1
+        layer = "initial" if any(v["layer"] == "initial" for v in variants) else "nested"
+        exercised = next((v for v in variants if v["status"] not in {"excluded","failed"}), None)
+        outcome = exercised["status"] if exercised else ("failed" if any(v["status"] == "failed" for v in variants) else "excluded")
+        business[layer, outcome] += 1
+        all_families.append(dict(job=f.parent.name,region=region,surface=surface,label=label,
+                                 variants=len(variants),occurrences=sum(v["occurrences"] for v in variants),
+                                 status=outcome,originalLabels=[v["label"] for v in variants]))
+    business_total.update(business)
+    rows.append(dict(job=f.parent.name,revision=data["revision"],fixture=data["fixtureHash"],businessCounts=summary(business),
                      states=len(data["states"]),occurrences=sum(occurrences.values()),counts=summary(counts),
                      missingFixtures=data["unconfigured"],errors=sorted(set(data["errors"]))))
     (args.output/(f.parent.name+".json")).write_text(json.dumps(records,ensure_ascii=False,indent=1))
@@ -87,12 +112,13 @@ for f in sorted(args.controls.glob("*/coverage.json")):
         writer=csv.DictWriter(stream,fieldnames=list(records[0]))
         writer.writeheader();writer.writerows(records)
 result=dict(jobs=len(rows),states=sum(r["states"] for r in rows),occurrences=sum(r["occurrences"] for r in rows),
-            counts=summary(total),exclusions=dict(reasons.most_common()),routes=rows)
+            counts=summary(total),businessCounts=summary(business_total),tagFieldFamilies=all_families,exclusions=dict(reasons.most_common()),routes=rows)
 (args.output/"summary.json").write_text(json.dumps(result,ensure_ascii=False,indent=2))
 markup=['<!doctype html><meta charset="utf-8"><title>Control ledger / 控件记录</title><style>body{font:16px/1.5 system-ui;max-width:78rem;margin:2rem auto;padding:0 1rem}table{border-collapse:collapse}td,th{text-align:left;padding:.3rem;border-bottom:1px solid #bbb}pre{white-space:pre-wrap}</style><h1>Control ledger / 控件记录</h1>',
         '<p>Each route and viewport counts one identity once. Initial and nested columns are disjoint. Occurrences retain every appearance. Replayed failures retain the original records in coverage.json.</p>',
         '<p>每个路由、视口内按语义控件去重。初始与嵌套控件互斥。出现次数保留所有状态中的重复记录，定向复测保留首次失败记录。</p>',
         '<pre>'+html.escape(json.dumps(result["counts"],ensure_ascii=False,indent=2))+'</pre>',
+        ('<details><summary>Collection tag input variants / 标签输入框的重复标签</summary><p>Raw counts above retain every distinct accessible name. Business counts group changing labels of the same tag input within one named dialog, route, language and viewport. The JSON summary includes every original label.</p><pre>'+html.escape(json.dumps(result["businessCounts"],ensure_ascii=False,indent=2))+'</pre></details>'),
         '<table><tr><th>Route / 路由</th><th>States / 状态</th><th>Occurrences / 出现</th><th>Initial / 初始</th><th>Nested / 嵌套</th><th>Evidence / 证据</th></tr>']
 for r in rows:
     name=r["job"]

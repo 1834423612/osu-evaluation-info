@@ -62,6 +62,21 @@ const frame = (page) =>
         requestAnimationFrame(() => requestAnimationFrame(resolve)),
       ),
   );
+function activationIdentity(key) {
+  const identity = JSON.parse(key);
+  const [region, role, label] = identity;
+  if (region === "dialog" && role === "textbox") {
+    const name = ["Your tags", "自定义标签"].find((text) =>
+      label.startsWith(text),
+    );
+    // The legacy label also contained chosen tag chips and the help message.
+    if (name) {
+      identity[2] = name;
+      return JSON.stringify(identity);
+    }
+  }
+  return key;
+}
 function exclusion(c) {
   if (c.inert) return "inert or aria-hidden subtree";
   if (c.disabled) return "disabled in this state";
@@ -261,13 +276,16 @@ async function job({ entry: [name, path, routeExpected], width }) {
         ];
         report.actions = done.actions.filter((a) => a.status !== "failed");
       }
-      const seen = new Set(report.actions.map((x) => x.key));
+      const seen = new Set(
+        report.actions.map((x) => activationIdentity(x.key)),
+      );
       const previouslyExcluded = new Set(current);
       report.excluded = done.excluded.filter(
         (ref) => !previouslyExcluded.has(ref),
       );
       for (const ref of [...retries, ...current]) {
-        if (seen.has(ref.key)) {
+        const identity = activationIdentity(ref.key);
+        if (seen.has(identity)) {
           report.excluded.push({
             ...ref,
             reason:
@@ -275,7 +293,7 @@ async function job({ entry: [name, path, routeExpected], width }) {
           });
           continue;
         }
-        seen.add(ref.key);
+        seen.add(identity);
         work.push({ state: ref.state, key: ref.key, chain: ref.chain });
       }
       for (const key of seen) scheduled.add(key);
@@ -334,7 +352,7 @@ async function job({ entry: [name, path, routeExpected], width }) {
         });
         continue;
       }
-      const identity = c.key;
+      const identity = activationIdentity(c.key);
       if (scheduled.has(identity)) {
         report.excluded.push({
           ...ref,
