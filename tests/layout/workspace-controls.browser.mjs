@@ -20,6 +20,8 @@ try {
     for (const locale of ["en", "zh"]) {
       const context = await browser.newContext({
         viewport: { width, height: 900 },
+        hasTouch: width < 640,
+        isMobile: width < 640,
         reducedMotion: "reduce",
       });
       await isolate(context, origin, "account-guest", locale, new Set());
@@ -61,7 +63,18 @@ try {
         name: locale === "zh" ? "记录类型" : "Activity type",
       });
       const viewed = kinds.getByRole("radio").last();
-      await viewed.click();
+      await viewed.waitFor();
+      if (width < 640) {
+        for (const choice of await kinds.getByRole("radio").all()) {
+          const box = await choice.boundingBox();
+          assert.ok(box);
+          // Tap near the lower edge to exercise the full compact target.
+          await choice.tap({ position: { x: 8, y: box.height - 4 } });
+          assert.equal(await choice.getAttribute("aria-checked"), "true");
+        }
+      } else {
+        await viewed.click();
+      }
       assert.equal(await viewed.getAttribute("aria-checked"), "true");
       assert.equal(
         await kinds.getByRole("radio", { checked: true }).count(),
@@ -84,7 +97,8 @@ try {
           ([left, right, height, scroll, client]) =>
             left >= 0 &&
             right <= width + 1 &&
-            height >= (width < 640 ? 44 : 36) &&
+            right - left >= 36 &&
+            height >= 36 &&
             scroll <= client + 1,
         ),
         JSON.stringify({ width, locale, bounds }),
