@@ -1108,6 +1108,7 @@ try {
       touch: width < 600,
       timeZone: width === 768 ? "Asia/Tokyo" : "America/New_York",
     });
+    await page.locator("[data-rmp-preview]").first().scrollIntoViewIfNeeded();
     await page.locator("[data-rmp-preview] li").first().waitFor();
     assert(summaryBatches.length > 0);
     assert.equal(
@@ -1770,6 +1771,7 @@ try {
     assert.equal(await page.locator("[data-translation-guide]").count(), 0);
     await page.getByLabel("绕过应用 / HTTP 缓存").check();
     await page.waitForLoadState("networkidle");
+    await page.locator("[data-rmp-preview]").first().scrollIntoViewIfNeeded();
     await page.locator("[data-rmp-preview] li").first().waitFor();
     assert(getBypassRequests() > 0, "cache bypass reaches requests");
     await page.getByLabel("本会话不上传 Umami").check();
