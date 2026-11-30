@@ -567,7 +567,7 @@ export function SemesterBoard({
         <label className="course-credits preview-summary-label helper-text grid grid-cols-[minmax(0,_1fr)] items-center gap-2 text-meta text-muted-foreground">
           {t("Add courses to", "添加课程到")}
           <ChoiceSelect
-            className="inline-flex min-h-7.5 w-full cursor-pointer items-center justify-between gap-1.5 rounded-[6px] bg-transparent p-[4px_7px] text-left text-meta text-foreground [border:1px_solid_var(--line)] [transition:background-color_0.16s,_box-shadow_0.16s] hover:[background:var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-default disabled:opacity-[0.55] [@media_(prefers-reduced-motion:_reduce)]:[transition:none]"
+            className="w-full text-meta"
             value={targetTerm}
             onValueChange={(value) => setTargetTerm(value)}
           >
