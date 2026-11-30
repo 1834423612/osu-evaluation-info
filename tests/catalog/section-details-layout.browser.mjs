@@ -99,6 +99,9 @@ try {
         })
         .click();
       await section.locator("[data-section-availability] button").click();
+      await dialog
+        .locator("[data-section-filter-disclosure] > summary")
+        .click();
       const days = dialog
         .getByRole("group", {
           name: locale === "en" ? "Meeting days" : "上课日期",

@@ -407,9 +407,9 @@ export function CourseCard({
           })
         }
       >
-        <div className="detail-tabs-row sticky top-0 z-[1] mb-3 flex justify-center bg-card py-1.5">
+        <div className="detail-tabs-row sticky top-0 z-[1] mb-4 flex justify-start border-b border-border bg-card py-2">
           <TabsList
-            className="detail-tabs"
+            className="detail-tabs mx-0"
             variant="navigation"
             aria-label={text(locale, "Course details", "课程详情")}
           >
@@ -445,7 +445,7 @@ export function CourseCard({
             />
             <CourseFees course={current} locale={locale} />
             {current.attributes.length ? (
-              <div className="attribute-list mb-4.5 flex flex-wrap gap-[7px]">
+              <div className="attribute-list mb-3 flex flex-wrap gap-[7px]">
                 {current.attributes.map((attribute) => (
                   <Badge
                     className="text-meta font-normal whitespace-normal"
@@ -459,7 +459,7 @@ export function CourseCard({
             ) : null}
             <div className="availability-refresh my-[0.75rem] flex flex-wrap items-center justify-between gap-[0.75rem] text-meta [color:var(--muted-foreground)]">
               <EnrollmentWatchControl
-                className="flex-[1_1_100%] border-t border-border pt-2.5 max-[600px]:gap-2"
+                className="flex-[1_1_100%] rounded-lg border border-border bg-muted/35 px-3 py-2 max-[600px]:gap-2"
                 toggleClassName="basis-60 max-[600px]:basis-full"
                 frequencyClassName="max-[600px]:ml-[49px]"
                 enabled={enrollmentWatch}
@@ -816,7 +816,7 @@ export function CourseCard({
                 event.preventDefault();
             }}
           >
-            <DrawerHeader className="course-detail-header relative m-[0_-18px_13px] flex shrink-0 flex-row items-start justify-between gap-4.5 bg-white p-[25px_18px_15px] pt-3 text-left [border-bottom:1px_solid_var(--line)] group-data-[vaul-drawer-direction=bottom]/drawer-content:text-left group-data-[vaul-drawer-direction=top]/drawer-content:text-left max-[640px]:mr-[-15px] max-[640px]:ml-[-15px] max-[640px]:pr-[15px] max-[640px]:pl-[15px]">
+            <DrawerHeader className="course-detail-header relative m-[0_-18px_13px] flex shrink-0 flex-row items-start justify-between gap-4.5 bg-muted/40 px-[18px] py-3 text-left [border-bottom:1px_solid_var(--line)] group-data-[vaul-drawer-direction=bottom]/drawer-content:text-left group-data-[vaul-drawer-direction=top]/drawer-content:text-left max-[640px]:mr-[-15px] max-[640px]:ml-[-15px] max-[640px]:pr-[15px] max-[640px]:pl-[15px]">
               <div className="min-w-0">
                 <span className="course-detail-eyeline block max-w-full text-meta leading-[1.5] font-bold wrap-anywhere text-primary">
                   {courseDetailEyeline(current, locale)}
@@ -900,7 +900,7 @@ export function CourseCard({
                 event.preventDefault();
             }}
           >
-            <SheetHeader className="course-detail-header relative m-[0_-26px_4px] flex max-h-[36dvh] shrink-0 flex-row items-start justify-between gap-4.5 overflow-y-auto bg-white p-[14px_26px_10px] text-left [border-bottom:1px_solid_var(--line)]">
+            <SheetHeader className="course-detail-header relative -mx-[26px] flex max-h-[36dvh] shrink-0 flex-row items-start justify-between gap-4 overflow-y-auto border-b border-border bg-muted/40 px-[26px] py-4 text-left">
               <div className="min-w-0">
                 <span className="course-detail-eyeline block max-w-full text-meta leading-[1.5] font-bold wrap-anywhere text-primary">
                   {courseDetailEyeline(current, locale)}

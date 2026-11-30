@@ -68,8 +68,9 @@ try {
           .querySelector(":scope > [role=tabpanel][data-state=active]")
           .getBoundingClientRect();
         return {
-          centerOffset:
-            (tabs[0].left + tabs.at(-1).right - row.left - row.right) / 2,
+          leadingInset:
+            root.querySelector(".detail-tabs").getBoundingClientRect().left -
+            row.left,
           listHeight: picker.height,
           tallestChoice: Math.max(...choices.map((b) => b.height)),
           topSpill: picker.top - Math.min(...choices.map((b) => b.top)),
@@ -104,7 +105,7 @@ try {
   );
   for (const row of measurements) {
     assert(
-      Math.abs(row.centerOffset) <= 1 && row.navInside,
+      Math.abs(row.leadingInset) <= 1 && row.navInside,
       JSON.stringify(row),
     );
     assert(
@@ -117,7 +118,7 @@ try {
     assert(row.tallestChoice >= 44, JSON.stringify(row));
   }
   console.log(
-    `${measurements.length} bilingual tab layouts passed containment, centering, hit targets and keyboard selection.`,
+    `${measurements.length} bilingual tab layouts passed containment, leading alignment, hit targets and keyboard selection.`,
   );
 } finally {
   await browser.close();

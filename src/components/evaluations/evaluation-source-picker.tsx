@@ -72,7 +72,11 @@ export function EvaluationSourcePicker({
         ? t("No matching student reviews", "暂无对应学生评论")
         : t("Review count unavailable", "评论数量暂不可用");
   return (
-    <TabsList variant="sources" aria-label={t("Evaluation source", "评价来源")}>
+    <TabsList
+      variant="sources"
+      className="mx-0"
+      aria-label={t("Evaluation source", "评价来源")}
+    >
       <TabsTrigger value="official">
         <Iconify iconify="lucide:shield-check" size={17} aria-hidden="true" />
         <strong className="min-w-0 text-control leading-tight wrap-anywhere">
