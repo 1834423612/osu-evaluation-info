@@ -511,6 +511,8 @@ export function SemesterBoard({
     ),
   ].sort();
   const currentTerm = currentSemester();
+  const courseCount = (count: number) =>
+    t(`${count} ${count === 1 ? "course" : "courses"}`, `${count} 门课程`);
   const yearGroups = [
     ...(rows.some((r) => r.term === "unassigned") ||
     plan.schedule.groups?.some((g) => !g.term)
@@ -898,8 +900,9 @@ export function SemesterBoard({
                           : t("To arrange", "待安排")}
                       </h3>
                       <span className="text-meta text-muted-foreground">
-                        {rows.filter((r) => yearTerms.includes(r.term)).length}{" "}
-                        {t("courses", "门课程")}
+                        {courseCount(
+                          rows.filter((r) => yearTerms.includes(r.term)).length,
+                        )}
                       </span>
                     </header>
                     <div className="grid grid-cols-1 items-start gap-3 @min-[600px]/terms:grid-cols-2 @min-[960px]/terms:grid-cols-3">
@@ -972,7 +975,7 @@ export function SemesterBoard({
                                   {semesterLabel(term, locale)}
                                 </h3>
                                 <p className="m-[4px_0_0] text-meta text-muted-foreground">
-                                  {group.length} {t("courses", "门课程")}
+                                  {courseCount(group.length)}
                                 </p>
                               </div>
                               <span

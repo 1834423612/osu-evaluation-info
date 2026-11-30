@@ -267,7 +267,7 @@ function SavedCoursesBody() {
                   <b className="text-meta font-semibold text-primary max-sm:sr-only">
                     {text(
                       locale,
-                      `${syllabusUpdates} source updates`,
+                      `${syllabusUpdates} source ${syllabusUpdates === 1 ? "update" : "updates"}`,
                       `${syllabusUpdates} 份来源更新`,
                     )}
                   </b>
@@ -279,7 +279,7 @@ function SavedCoursesBody() {
             <p className="text-meta text-primary sm:hidden">
               {text(
                 locale,
-                `${syllabusUpdates} syllabus source updates`,
+                `${syllabusUpdates} syllabus source ${syllabusUpdates === 1 ? "update" : "updates"}`,
                 `${syllabusUpdates} 份大纲来源有更新`,
               )}
             </p>
