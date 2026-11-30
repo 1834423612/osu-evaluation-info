@@ -6,9 +6,9 @@ import {
   unpostedMeetingLabel,
 } from "@/lib/catalog/presentation";
 import { text, type Locale } from "@/lib/i18n";
-const DAYS = {
+const SHORT_DAYS = {
   en: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
-  zh: ["周一", "周二", "周三", "周四", "周五", "周六", "周日"],
+  zh: ["一", "二", "三", "四", "五", "六", "日"],
 };
 const FULL_DAYS = {
   en: [
@@ -20,8 +20,45 @@ const FULL_DAYS = {
     "Saturday",
     "Sunday",
   ],
-  zh: ["周一", "周二", "周三", "周四", "周五", "周六", "周日"],
+  zh: ["星期一", "星期二", "星期三", "星期四", "星期五", "星期六", "星期日"],
 };
+export function WeekdayStrip({
+  days,
+  locale,
+  className,
+}: {
+  days: readonly number[];
+  locale: Locale;
+  className?: string;
+}) {
+  const meetingDays = FULL_DAYS[locale].filter((_, day) => days.includes(day));
+  return (
+    <span
+      role="img"
+      aria-label={
+        meetingDays.join(locale === "zh" ? "、" : ", ") ||
+        text(locale, "Days not posted", "上课日未公布")
+      }
+      className={cn(
+        "week-strip inline-grid max-w-full shrink-0 grid-cols-7 overflow-hidden rounded-sm border border-border bg-muted align-middle text-[0.75rem] leading-none text-muted-foreground",
+        locale === "zh" ? "w-29" : "w-47",
+        className,
+      )}
+    >
+      {SHORT_DAYS[locale].map((label, day) => (
+        <span
+          key={label}
+          aria-hidden="true"
+          data-active={days.includes(day)}
+          className="day inline-flex min-h-[1.125rem] min-w-0 items-center justify-center border-border font-normal not-first:border-l data-[active=true]:bg-foreground data-[active=true]:font-semibold data-[active=true]:text-white forced-colors:data-[active=true]:underline"
+        >
+          {label}
+        </span>
+      ))}
+    </span>
+  );
+}
+
 export function MeetingStrip({
   meeting,
   locale,
@@ -53,38 +90,7 @@ export function MeetingStrip({
       )}
     >
       {days.length || !online ? (
-        <div
-          className={cn(
-            "week-strip grid w-full max-w-59.5 shrink-0 grid-cols-[repeat(7,_minmax(0,_1fr))] gap-[3px]",
-            detail && "w-[min(100%,11.75rem)] max-w-full gap-px",
-            weekClassName,
-          )}
-          role="img"
-          aria-label={
-            days.length
-              ? days.map((day) => FULL_DAYS[locale][day]).join(", ")
-              : text(locale, "Days not posted", "上课日未公布")
-          }
-        >
-          {DAYS[locale].map((label, i) => (
-            <span
-              key={i}
-              className={cn(
-                "day flex min-w-0 items-center justify-center leading-none",
-                detail
-                  ? "h-5 rounded-sm text-[12px] text-muted-foreground"
-                  : "filter-match-count h-[25px] rounded-[4px] border border-border bg-secondary text-meta font-semibold text-muted-foreground",
-                days.includes(i) &&
-                  (detail
-                    ? "active bg-accent font-semibold text-accent-foreground"
-                    : "active border-primary bg-primary font-bold text-white shadow-[0_2px_5px_color-mix(in_srgb,_var(--primary)_15%,_transparent)]"),
-              )}
-              aria-hidden="true"
-            >
-              {label}
-            </span>
-          ))}
-        </div>
+        <WeekdayStrip days={days} locale={locale} className={weekClassName} />
       ) : null}
       <span
         className={cn(

@@ -49,9 +49,36 @@ try {
         const boxes = [...el.querySelectorAll(".week-strip > span")].map(
           (day) => day.getBoundingClientRect(),
         );
+        const strip = el.querySelector(".week-strip");
+        const cells = [...strip.children];
         const location = el.querySelector("[title^=Mathematics]");
         return {
           count: boxes.length,
+          weekdays: cells.map((day) => day.textContent),
+          activeDays: cells.flatMap((day, i) =>
+            day.dataset.active === "true" ? [i] : [],
+          ),
+          continuous: cells
+            .slice(1)
+            .every(
+              (day, i) =>
+                Math.abs(
+                  day.getBoundingClientRect().left -
+                    cells[i].getBoundingClientRect().right,
+                ) < 1,
+            ),
+          equalWidths:
+            Math.max(...boxes.map((b) => b.width)) -
+              Math.min(...boxes.map((b) => b.width)) <
+            1,
+          activeColors: [
+            getComputedStyle(cells[0]).backgroundColor,
+            getComputedStyle(cells[0]).color,
+          ],
+          passive:
+            strip.getAttribute("role") === "img" &&
+            strip.tabIndex === -1 &&
+            !strip.querySelector("button, a, input, [tabindex]"),
           dayHeight: boxes[0].height,
           maxDayWidth: Math.max(...boxes.map((rect) => rect.width)),
           rowHeight: el.getBoundingClientRect().height,
@@ -60,6 +87,21 @@ try {
         };
       });
       assert.equal(geometry.count, 14);
+      assert.deepEqual(
+        geometry.weekdays,
+        locale === "en"
+          ? ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+          : [..."一二三四五六日"],
+      );
+      assert.deepEqual(geometry.activeDays, [0, 2]);
+      assert.deepEqual(geometry.activeColors, [
+        "rgb(32, 32, 36)",
+        "rgb(255, 255, 255)",
+      ]);
+      assert(
+        geometry.equalWidths && geometry.continuous && geometry.passive,
+        JSON.stringify(geometry),
+      );
       assert(
         geometry.dayHeight <= 20 && geometry.maxDayWidth <= 27,
         JSON.stringify(geometry),
@@ -80,7 +122,7 @@ try {
           ),
         locale === "en"
           ? ["Monday, Wednesday", "Friday"]
-          : ["周一, 周三", "周五"],
+          : ["星期一、星期三", "星期五"],
       );
       assert.equal(
         await section.locator("[data-directory-identity]").count(),
