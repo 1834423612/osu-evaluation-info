@@ -61,11 +61,11 @@ export function EvaluationSourcePicker({
     : insight?.status === "available"
       ? insight.identityBasis === "unconfirmed"
         ? t(
-            `${count(insight.reviewCount)} unconfirmed reviews`,
+            `${count(insight.reviewCount)} unconfirmed ${insight.reviewCount === 1 ? "review" : "reviews"}`,
             `${count(insight.reviewCount)} 条待确认评论`,
           )
         : t(
-            `${count(insight.reviewCount)} reviews · course history`,
+            `${count(insight.reviewCount)} ${insight.reviewCount === 1 ? "review" : "reviews"} · course history`,
             `${count(insight.reviewCount)} 条评论 · 历届教师`,
           )
       : insight?.status === "no-data"
@@ -84,7 +84,7 @@ export function EvaluationSourcePicker({
         </strong>
         <small className="col-span-full min-w-0 text-meta font-normal wrap-anywhere text-muted-foreground">
           {metric
-            ? `${metric.instrument} · ${count(metric.responseCount)} ${t("responses", "份回答")}`
+            ? `${metric.instrument} · ${count(metric.responseCount)} ${t(metric.responseCount === 1 ? "response" : "responses", "份回答")}`
             : course.evaluation?.status === "no-data"
               ? t("No published evaluations", "暂无公开评价")
               : t("Evaluation count unavailable", "评价数量暂不可用")}

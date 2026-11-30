@@ -180,7 +180,7 @@ export function RmpLibrary({
             {data
               ? text(
                   locale,
-                  `${data.total.toLocaleString()} profiles`,
+                  `${data.total.toLocaleString()} ${data.total === 1 ? "profile" : "profiles"}`,
                   `${data.total.toLocaleString()} 份档案`,
                 )
               : "RMP"}
@@ -362,7 +362,7 @@ export function RmpLibrary({
                 <span>
                   <Iconify iconify="lucide:message-square" size={12} />
                   {profile.storedReviewCount.toLocaleString()}{" "}
-                  {text(locale, "reviews", "条评价")}
+                  {text(locale, profile.storedReviewCount === 1 ? "review" : "reviews", "条评价")}
                 </span>
                 <span>RMP #{profile.id}</span>
               </div>

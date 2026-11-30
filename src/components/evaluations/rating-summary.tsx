@@ -126,7 +126,7 @@ export function RatingSummary({
         {metric.responseCount.toLocaleString(
           locale === "zh" ? "zh-CN" : "en-US",
         )}{" "}
-        {labels.responses}
+        {locale === "en" && metric.responseCount === 1 ? "response" : labels.responses}
         <span aria-hidden="true"> · </span>
         {metric.lastTerm}
       </span>
@@ -141,7 +141,7 @@ export function RatingSummary({
             {item.responseCount.toLocaleString(
               locale === "zh" ? "zh-CN" : "en-US",
             )}{" "}
-            {labels.responses} · {item.lastTerm}
+            {locale === "en" && item.responseCount === 1 ? "response" : labels.responses} · {item.lastTerm}
           </span>
         ))}
       <EvaluationSignalLabel signal={metric.recommendation} locale={locale} />

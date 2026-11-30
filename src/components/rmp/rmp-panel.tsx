@@ -514,7 +514,7 @@ function InstructorReviews({
             {historicalQuality
               ? text(
                   locale,
-                  `Historical · ${instructor.reviewCount} reviews`,
+                  `Historical · ${instructor.reviewCount} ${instructor.reviewCount === 1 ? "review" : "reviews"}`,
                   `历史评分 · ${instructor.reviewCount} 条`,
                 )
               : text(
@@ -750,8 +750,8 @@ function InstructorReviews({
                 {text(
                   locale,
                   reachableCount < instructor.reviewCount
-                    ? `Browse ${reachableCount} reviews`
-                    : `View all ${instructor.reviewCount} reviews`,
+                    ? `Browse ${reachableCount} ${reachableCount === 1 ? "review" : "reviews"}`
+                    : `View all ${instructor.reviewCount} ${instructor.reviewCount === 1 ? "review" : "reviews"}`,
                   reachableCount < instructor.reviewCount
                     ? `浏览 ${reachableCount} 条评论`
                     : `查看全部 ${instructor.reviewCount} 条评论`,
@@ -869,7 +869,7 @@ function InstructorReviews({
               >
                 {text(
                   locale,
-                  `Showing ${pageIndex * REVIEW_PAGE_SIZE + 1}–${pageIndex * REVIEW_PAGE_SIZE + reviews.length} of ${instructor.reviewCount} reviews`,
+                  `Showing ${pageIndex * REVIEW_PAGE_SIZE + 1}–${pageIndex * REVIEW_PAGE_SIZE + reviews.length} of ${instructor.reviewCount} ${instructor.reviewCount === 1 ? "review" : "reviews"}`,
                   `显示第 ${pageIndex * REVIEW_PAGE_SIZE + 1}–${pageIndex * REVIEW_PAGE_SIZE + reviews.length} 条，共 ${instructor.reviewCount} 条评论`,
                 )}
               </p>
@@ -878,7 +878,7 @@ function InstructorReviews({
               <p className="m-[10px_0] text-meta leading-[1.7] text-muted-foreground">
                 {text(
                   locale,
-                  `The first ${reachableCount} reviews are available here. Open the RMP profile for older reviews.`,
+                  `The first ${reachableCount} ${reachableCount === 1 ? "review" : "reviews"} are available here. Open the RMP profile for older reviews.`,
                   `这里可浏览前 ${reachableCount} 条评论，更早的评论可打开 RMP 教师页面查看。`,
                 )}
               </p>

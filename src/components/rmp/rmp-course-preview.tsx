@@ -115,7 +115,7 @@ export function RmpCoursePreview({
                 <strong>{insight.quality.toFixed(1)} / 5</strong> ·{" "}
                 {text(
                   locale,
-                  `${insight.qualityCount} ratings · 2 years`,
+                  `${insight.qualityCount} ${insight.qualityCount === 1 ? "rating" : "ratings"} · 2 years`,
                   `近两年 ${insight.qualityCount} 条评分`,
                 )}
               </p>
@@ -149,7 +149,7 @@ export function RmpCoursePreview({
                   )
                 : text(
                     locale,
-                    `${insight.difficultyCount} ratings · 2 years`,
+                    `${insight.difficultyCount} ${insight.difficultyCount === 1 ? "rating" : "ratings"} · 2 years`,
                     `近两年 ${insight.difficultyCount} 条`,
                   )}
             </div>

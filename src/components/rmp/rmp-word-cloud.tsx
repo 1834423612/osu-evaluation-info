@@ -311,7 +311,7 @@ export function RmpWordCloud({
                       ? translationLanguagePair(item.tag).targetLanguage
                       : undefined
                   }
-                  title={`${item.tag} · ${item.count} ${text(locale, "mentions", "次提及")}`}
+                  title={`${item.tag} · ${item.count} ${text(locale, item.count === 1 ? "mention" : "mentions", "次提及")}`}
                   style={{
                     color: CLOUD_COLORS[index % CLOUD_COLORS.length],
                     fontSize: fontSize(item.count),
@@ -346,7 +346,7 @@ export function RmpWordCloud({
                 data-cloud-word
                 data-original={item.tag}
                 data-count={item.count}
-                title={`${item.tag} · ${item.count} ${text(locale, "mentions", "次提及")}`}
+                title={`${item.tag} · ${item.count} ${text(locale, item.count === 1 ? "mention" : "mentions", "次提及")}`}
                 lang={
                   translated
                     ? translationLanguagePair(item.tag).targetLanguage
