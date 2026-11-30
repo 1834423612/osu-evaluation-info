@@ -1,6 +1,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { resolve, join } from "node:path";
 import { createHash } from "node:crypto";
+import { fixtureMarker } from "./ready.mjs";
 import { date, isolate } from "./fixtures.mjs";
 import { routes, states, highRisk, localOrigin } from "./routes.mjs";
 const { chromium } = await import(
@@ -94,7 +95,13 @@ for (const entry of mode === "states" ? states : routes) {
       });
   }
 }
-async function run({ entry: [name, path, expected], width, height, locale }) {
+async function run({
+  entry: [name, path, routeExpected],
+  width,
+  height,
+  locale,
+}) {
+  const expected = fixtureMarker(name, routeExpected);
   const record = {
     name,
     path: path.split("#")[0],

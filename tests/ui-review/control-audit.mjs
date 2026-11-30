@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile, rename, access } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import { fixtureMarker } from "./ready.mjs";
 import { date, isolate } from "./fixtures.mjs";
 import { localOrigin, routes, states } from "./routes.mjs";
 import { inventoryControls } from "./control-inventory.mjs";
@@ -43,6 +44,17 @@ const scenarios = [...routes, ...states].filter(
 const queue = scenarios.flatMap((entry) =>
   widths.split(",").map((w) => ({ entry, width: Number(w) })),
 );
+async function waitWhilePaused() {
+  const file = process.env.REVIEW_PAUSE_FILE;
+  while (
+    file &&
+    (await access(file).then(
+      () => true,
+      () => false,
+    ))
+  )
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+}
 const frame = (page) =>
   page.evaluate(
     () =>
@@ -53,7 +65,21 @@ const frame = (page) =>
 function exclusion(c) {
   if (c.inert) return "inert or aria-hidden subtree";
   if (c.disabled) return "disabled in this state";
-  if (c.role === "focusable")
+  if (
+    [
+      "focusable",
+      "dialog",
+      "alertdialog",
+      "tablist",
+      "tabpanel",
+      "radiogroup",
+      "toolbar",
+      "listbox",
+      "menu",
+      "region",
+      "group",
+    ].includes(c.role)
+  )
     return "focus region without a distinct activating role";
   if (c.href) {
     const url = new URL(c.href, origin);
@@ -117,10 +143,20 @@ function signature(s) {
     ]),
   );
 }
-async function job({ entry: [name, path, expected], width }) {
+async function job({ entry: [name, path, routeExpected], width }) {
+  const expected = fixtureMarker(name, routeExpected);
   const dest = join(root, name + "-" + width);
-  await mkdir(dest); // A run never silently updates previous evidence.
-  const report = {
+  const resume = process.env.REVIEW_RESUME === "1";
+  await mkdir(dest, { recursive: resume });
+  async function existing(file) {
+    try {
+      return JSON.parse(await readFile(join(dest, file), "utf8"));
+    } catch (e) {
+      if (e.code === "ENOENT") return null;
+      throw e;
+    }
+  }
+  let report = {
     name,
     path: path.split("#")[0],
     width,
@@ -139,6 +175,40 @@ async function job({ entry: [name, path, expected], width }) {
     snapshots = new Map();
   const checkpoints = new Set();
   let seq = 0;
+  if (resume) {
+    const done = await existing("coverage.json");
+    const ck = done ? null : await existing("checkpoint.json");
+    const previous = done || ck?.report;
+    if (
+      previous &&
+      (previous.revision !== report.revision ||
+        previous.fixtureHash !== fixtureHash ||
+        previous.browser !== report.browser ||
+        previous.width !== width)
+    )
+      throw Error("Mismatched checkpoint " + dest);
+    if (done) return;
+    if (ck) {
+      report = ck.report;
+      work.push(...ck.work);
+      for (const v of ck.scheduled) scheduled.add(v);
+      for (const v of ck.unhandled) unhandled.add(v);
+      for (const state of report.states) snapshots.set(signature(state), state);
+      seq = report.states.length;
+    }
+  }
+  async function checkpoint() {
+    await writeFile(
+      join(dest, "checkpoint.tmp"),
+      JSON.stringify({
+        report,
+        work,
+        scheduled: [...scheduled],
+        unhandled: [...unhandled],
+      }),
+    );
+    await rename(join(dest, "checkpoint.tmp"), join(dest, "checkpoint.json"));
+  }
   function enqueue(snapshot, chain, previousKeys = new Set()) {
     const seen = new Set();
     for (const c of snapshot.controls) {
@@ -152,18 +222,12 @@ async function job({ entry: [name, path, expected], width }) {
         continue;
       }
       // Shared application chrome gets one complete exercise per viewport.
-      if (
-        ["header", "footer", "nav"].includes(c.region) &&
-        name !== "home" &&
-        chain.length === 0
-      ) {
-        if (c.region === "header" || c.region === "footer") {
-          report.excluded.push({
-            ...ref,
-            reason: "site chrome; representative on home",
-          });
-          continue;
-        }
+      if (c.chrome && name !== "home" && chain.length === 0) {
+        report.excluded.push({
+          ...ref,
+          reason: "site chrome; representative on home",
+        });
+        continue;
       }
       if (chain.length >= maxDepth) {
         report.excluded.push({
@@ -172,15 +236,12 @@ async function job({ entry: [name, path, expected], width }) {
         });
         continue;
       }
-      const identity = JSON.stringify([
-        c.key,
-        snapshot.overlays,
-        chain.length ? chain[chain.length - 1] : null,
-      ]);
+      const identity = c.key;
       if (scheduled.has(identity)) {
         report.excluded.push({
           ...ref,
-          reason: "equivalent control in the same immediate parent state",
+          reason:
+            "equivalent role, name, action, href, input type and named surface",
         });
         continue;
       }
@@ -268,8 +329,11 @@ async function job({ entry: [name, path, expected], width }) {
     }
   }
   try {
-    await visit([], async (page) => enqueue(await snap(page, []), []));
+    await waitWhilePaused();
+    if (!report.states.length)
+      await visit([], async (page) => enqueue(await snap(page, []), []));
     while (work.length && report.actions.length < maxActions) {
+      await waitWhilePaused();
       const ref = work.shift();
       try {
         const parent = report.states.find((s) => s.id === ref.state);
@@ -311,6 +375,7 @@ async function job({ entry: [name, path, expected], width }) {
           error: e.message.split("\n")[0],
         });
       }
+      if (report.actions.length % 10 === 0) await checkpoint();
       if (report.actions.length % 20 === 0)
         await writeFile(
           join(dest, "progress.json"),

@@ -85,9 +85,28 @@ export function inventoryControls() {
       '[role="dialog"],[role="alertdialog"],[role="menu"],[role="listbox"],[role="tabpanel"],header,footer,main,nav',
     );
     const region = scope?.getAttribute("role") || scope?.localName || "page";
+    const surface =
+      clean(scope?.getAttribute("aria-label")) ||
+      clean(
+        scope
+          ?.getAttribute("aria-labelledby")
+          ?.split(/\s+/)
+          .map((id) => document.getElementById(id)?.textContent)
+          .join(" "),
+      ) ||
+      "";
+    const chrome = !!el.closest("header,footer,[data-slot=sidebar]");
     const href = el.getAttribute("href") ?? "";
     const action = el.getAttribute("data-analytics-action") ?? "";
-    const key = JSON.stringify([region, role, label, href, action, type]);
+    const key = JSON.stringify([
+      region,
+      role,
+      label,
+      href,
+      action,
+      type,
+      surface,
+    ]);
     const style = getComputedStyle(el);
     const attrs = {};
     for (const name of [
@@ -131,6 +150,8 @@ export function inventoryControls() {
       type,
       label,
       region,
+      surface,
+      chrome,
       href,
       action,
       attrs,
