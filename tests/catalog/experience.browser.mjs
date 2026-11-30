@@ -1328,7 +1328,9 @@ try {
           termBox.x >= titleBox.x + titleBox.width - 1),
       "The term control fits beside or below the page title",
     );
-    assert.ok((await release.boundingBox()).width <= 261);
+    const stampBox = await release.boundingBox();
+    assert(stampBox.x >= 0 && stampBox.x + stampBox.width <= width, "the intrinsic-width build stamp fits the viewport");
+    assert(stampBox.width - (arrowBox.right - iconBox.x) <= 26, "the stamp wraps its contents without a trailing empty track");
     assert.equal(
       await page.locator("footer [data-open-source]").getAttribute("href"),
       "https://github.com/1834423612/osu-evaluation-info",
