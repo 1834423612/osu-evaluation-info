@@ -62,10 +62,10 @@ const frame = (page) =>
         requestAnimationFrame(() => requestAnimationFrame(resolve)),
       ),
   );
-function activationIdentity(key) {
+function activationIdentity(key, scenario) {
   const identity = JSON.parse(key);
   const [region, role, label] = identity;
-  if (region === "listbox" && role === "option" && /^20\d{2}$/.test(label)) {
+  if (scenario.startsWith("calendar") && region === "listbox" && role === "option" && /^20\d{2}$/.test(label)) {
     const year = Number(label);
     // Keep the selected fixture year and its immediate neighbours individually.
     // Earlier and later years select values through the same year combobox.
@@ -310,14 +310,14 @@ async function job({ entry: [name, path, routeExpected], width }) {
         report.actions = done.actions.filter((a) => a.status !== "failed");
       }
       const seen = new Set(
-        report.actions.map((x) => activationIdentity(x.key)),
+        report.actions.map((x) => activationIdentity(x.key, name)),
       );
       const previouslyExcluded = new Set(current);
       report.excluded = done.excluded.filter(
         (ref) => !previouslyExcluded.has(ref),
       );
       for (const ref of [...retries, ...current]) {
-        const identity = activationIdentity(ref.key);
+        const identity = activationIdentity(ref.key, name);
         if (seen.has(identity)) {
           report.excluded.push({
             ...ref,
@@ -385,7 +385,7 @@ async function job({ entry: [name, path, routeExpected], width }) {
         });
         continue;
       }
-      const identity = activationIdentity(c.key);
+      const identity = activationIdentity(c.key, name);
       if (scheduled.has(identity)) {
         report.excluded.push({
           ...ref,
