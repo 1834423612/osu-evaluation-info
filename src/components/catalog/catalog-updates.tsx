@@ -1,4 +1,5 @@
 "use client";
+import { CampusIcon, CampusLabel } from "@/components/ui/campus-label";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { FilterBar } from "@/components/ui/workspace-panel";
 import { PageHeader } from "@/components/ui/page-header";
@@ -16,7 +17,6 @@ import { EmptyResult } from "@/components/brand/empty-result";
 import { usePreferences } from "@/hooks/use-preferences";
 import {
   text,
-  localizedCampus,
   localizedTerm,
   campusOptions,
   type Locale,
@@ -75,7 +75,7 @@ function ChangeCard({ item, locale }: { item: CatalogChange; locale: Locale }) {
         <span className="text-meta font-bold text-foreground">
           {item.subject} {item.catalog}
         </span>
-        <span>{localizedCampus(item.campus, locale)}</span>
+        <CampusLabel value={item.campus} locale={locale} />
         {item.offering !== "1" ? (
           <span>
             {text(locale, "Offering", "开课编号")} {item.offering}
@@ -254,6 +254,7 @@ export function CatalogUpdates({ query }: { query: string }) {
           <label>
             {text(locale, "Campus", "校区")}
             <ChoiceSelect
+              leadingIcon={<CampusIcon />}
               name="campus"
               defaultValue={params.get("campus") || "ALL"}
             >

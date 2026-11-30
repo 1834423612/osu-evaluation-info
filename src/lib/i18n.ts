@@ -24,8 +24,13 @@ export const campusOptions = [
 ] as const;
 
 export function localizedCampus(value: string, locale: Locale) {
+  const normalized = value.trim().toLowerCase();
+  if (normalized === "all") return text(locale, "All campuses", "全部校区");
   const campus = campusOptions.find(
-    (option) => option.value === value.toLowerCase(),
+    (option) =>
+      option.value === normalized ||
+      option.en.toLowerCase() === normalized ||
+      option.zh === normalized,
   );
   return campus ? campus[locale] : value;
 }

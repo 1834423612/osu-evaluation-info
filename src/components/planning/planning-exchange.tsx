@@ -1,4 +1,5 @@
 "use client";
+import { CampusLabel } from "@/components/ui/campus-label";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Iconify } from "@/components/ui/icons";
 import { DropdownMenu } from "radix-ui";
@@ -569,7 +570,8 @@ export function PlanningExchange({
                         </strong>
                         <span>{c.title}</span>
                         <small>
-                          {c.term} · {c.campus}
+                          {c.term} ·{" "}
+                          <CampusLabel value={c.campus} locale={locale} />
                         </small>
                       </span>
                     </label>

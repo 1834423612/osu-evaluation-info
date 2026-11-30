@@ -1,5 +1,6 @@
 "use client";
 import { CourseSearchHelp } from "./course-search-help";
+import { CampusIcon, CampusLabel } from "@/components/ui/campus-label";
 import { AppShell } from "@/components/layout/app-shell";
 import { PageHeader } from "@/components/ui/page-header";
 import { SearchField } from "@/components/ui/search-field";
@@ -528,6 +529,7 @@ export function CourseExplorer() {
               onValueChange={(value) => updateParam("campus", value)}
             >
               <SelectTrigger id="search-campus">
+                <CampusIcon />
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -603,7 +605,7 @@ export function CourseExplorer() {
                 )}
                 <span className="count-divider m-[0_4px] h-[11px] w-[1px] bg-border max-[540px]:hidden" />
                 <span className="results-campus course-credits preview-summary-label helper-text text-meta text-muted-foreground max-[540px]:hidden">
-                  {campusLabel}
+                  <CampusLabel value={campusLabel} locale={locale} />
                 </span>
               </div>
               <div className="result-controls flex min-w-0 flex-wrap items-center gap-2.5 max-[540px]:gap-2 max-[640px]:[&_button]:min-h-9.5 max-[640px]:[&_button]:text-meta max-[540px]:[&_button]:p-[0_9px] max-[540px]:[&_button]:text-meta">
@@ -731,6 +733,7 @@ export function CourseExplorer() {
                       updateParam(key, key === "campus" ? "all" : "")
                     }
                   >
+                    {key === "campus" && <CampusIcon />}
                     {key === "campus" && value === "all"
                       ? text(locale, "All campuses", "所有校区")
                       : key === "campus"

@@ -1,4 +1,5 @@
 "use client";
+import { CampusIcon } from "@/components/ui/campus-label";
 import { cn } from "@/lib/utils";
 import { SearchField } from "@/components/ui/search-field";
 import { useId, useState } from "react";
@@ -218,6 +219,7 @@ function FilterOption({
         all && "font-semibold",
       )}
     >
+      {facet === "campus" && <CampusIcon />}
       <span className="line-clamp-2 min-w-0 flex-1 text-left wrap-anywhere">
         {label}
       </span>

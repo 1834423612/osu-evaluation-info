@@ -1,4 +1,5 @@
 "use client";
+import { CampusLabel } from "@/components/ui/campus-label";
 import { Button } from "@/components/ui/button";
 import { Stat } from "@/components/ui/workspace-panel";
 import { AppShell } from "@/components/layout/app-shell";
@@ -80,7 +81,8 @@ export function RmpProfilePage({
                 </span>
                 <div className="min-w-0">
                   <span className="flex flex-wrap items-center gap-[7px] text-meta font-semibold tracking-[0.04em] text-accent-foreground">
-                    {profile.campuses.join(" / ")} · {profile.department}
+                    <CampusLabel value={profile.campuses} locale={locale} /> ·{" "}
+                    {profile.department}
                   </span>
                   <h1 className="my-1 text-page-title font-semibold wrap-anywhere">
                     {profile.name}

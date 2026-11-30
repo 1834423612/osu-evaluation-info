@@ -27,6 +27,7 @@ type Props = Omit<
   onValueChange?: (value: string) => void;
   required?: boolean;
   valueClassName?: string;
+  leadingIcon?: ReactNode;
   children: ReactNode;
 };
 /** Shared styled choices with native form submission and Radix keyboard navigation. */
@@ -40,6 +41,7 @@ export function ChoiceSelect({
   children,
   className,
   valueClassName,
+  leadingIcon,
   ...props
 }: Props) {
   const emptyValue = "__choice_empty__";
@@ -89,6 +91,7 @@ export function ChoiceSelect({
         )}
         ref={bindTrigger}
       >
+        {leadingIcon}
         <SelectValue
           className={cn(
             "overflow-hidden text-ellipsis whitespace-nowrap",

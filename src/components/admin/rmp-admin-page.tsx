@@ -1,4 +1,6 @@
 "use client";
+import { CampusIcon, CampusLabel } from "@/components/ui/campus-label";
+import { localizedCampus } from "@/lib/i18n";
 import { PageHeader } from "@/components/ui/page-header";
 import { WorkspacePanel } from "@/components/ui/workspace-panel";
 import { AppShell } from "@/components/layout/app-shell";
@@ -387,6 +389,7 @@ export function RmpAdminPage({
               <label className="grid min-w-0 [flex:1_1_160px] gap-[5px] text-meta text-muted-foreground max-[700px]:[flex:1_1_calc(50%_-_10px)] max-[700px]:[&:nth-child(3)]:[flex-basis:100%] [&:nth-child(n_+_4)]:[flex:0_1_145px] max-[700px]:[&:nth-child(n_+_4)]:[flex:1_1_calc(50%_-_10px)]">
                 {t("Campus", "校区")}
                 <ChoiceSelect
+                  leadingIcon={<CampusIcon />}
                   value={draft.campus}
                   onValueChange={(value) =>
                     setDraft({
@@ -400,7 +403,7 @@ export function RmpAdminPage({
                       <option key={campus} value={campus}>
                         {campus === "ALL"
                           ? t("All campuses", "全部校区")
-                          : campus}
+                          : localizedCampus(campus, locale)}
                       </option>
                     ),
                   )}
@@ -598,7 +601,8 @@ export function RmpAdminPage({
                               {row.department}
                             </small>
                             <small className="block text-meta leading-[1.25] wrap-anywhere text-muted-foreground">
-                              #{row.professorId} · {row.campus}
+                              #{row.professorId} ·{" "}
+                              <CampusLabel value={row.campus} locale={locale} />
                             </small>
                           </div>
                         </div>
@@ -742,7 +746,8 @@ export function RmpAdminPage({
                 {stateLabel(detail.row.state)}
               </span>
               <span>
-                {detail.row.campus} · v{detail.row.version}
+                <CampusLabel value={detail.row.campus} locale={locale} /> · v
+                {detail.row.version}
               </span>
               <a
                 className="ml-auto inline-flex items-center gap-[5px]"

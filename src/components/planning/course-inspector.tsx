@@ -1,4 +1,5 @@
 "use client";
+import { CampusLabel } from "@/components/ui/campus-label";
 import { Iconify } from "@/components/ui/icons";
 import subjectVocabulary from "../../../data/planning/subjects.json";
 import type { Plan } from "@/lib/planning/model";
@@ -113,7 +114,8 @@ export function CourseInspector({
           )}{" "}
           {t("credits", "学分")}
           <span>
-            {course.term} · {course.campus}
+            {course.term} ·{" "}
+            <CampusLabel value={course.campus} locale={locale} />
           </span>
           {rating && (
             <span>

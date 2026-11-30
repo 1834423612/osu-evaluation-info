@@ -1,4 +1,5 @@
 "use client";
+import { CampusIcon } from "@/components/ui/campus-label";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { cn } from "@/lib/utils";
 import { SearchField } from "@/components/ui/search-field";
@@ -46,7 +47,7 @@ import { placeCourse, termOrder } from "@/lib/planning/schedule";
 import { sessionSectionsForTerm } from "@/lib/planning/simulation";
 import { applyRecommendationBundle } from "@/lib/planning/recommendation";
 import { browserUuid } from "@/lib/uuid";
-import { text, type Locale } from "@/lib/i18n";
+import { localizedCampus, text, type Locale } from "@/lib/i18n";
 import { WorkspaceDialog } from "@/components/ui/workspace-dialog";
 import {
   PlanningCatalogProvider,
@@ -1048,13 +1049,8 @@ export function SemesterBoard({
 
                             {term !== "unassigned" && (
                               <div className="ui-components-planning-semester-board-termOptions mb-2.5 flex items-center justify-between gap-2 rounded-[7px] bg-card p-0 text-primary [background:color-mix(in_srgb,_var(--primary)_6%,_var(--surface))] [border:1px_solid_color-mix(in_srgb,_var(--primary)_25%,_var(--line))]">
-                                <Iconify
-                                  className="ml-2.5 shrink-0"
-                                  iconify="lucide:map-pin"
-                                  size={15}
-                                  aria-hidden="true"
-                                />
                                 <ChoiceSelect
+                                  leadingIcon={<CampusIcon />}
                                   className="inline-flex min-h-[27px] max-w-42.5 [flex:1] cursor-pointer items-center justify-center gap-1.5 rounded-[6px] border-transparent bg-transparent p-[3px_7px] text-left text-meta text-muted-foreground [border:1px_solid_var(--line)] [transition:background-color_0.16s,_box-shadow_0.16s] hover:[background:var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-default disabled:opacity-[0.55] [@media_(prefers-reduced-motion:_reduce)]:[transition:none]"
                                   aria-label={`${semesterLabel(term, locale)} ${t("campus", "校区")}`}
                                   value={semesterCampus(plan, term)}
@@ -1072,9 +1068,9 @@ export function SemesterBoard({
                                   }
                                   valueClassName="flex-1 text-left"
                                 >
-                                  {planningCampuses.map(([value, label]) => (
+                                  {planningCampuses.map(([value]) => (
                                     <option key={value} value={value}>
-                                      {label}
+                                      {localizedCampus(value, locale)}
                                     </option>
                                   ))}
                                 </ChoiceSelect>

@@ -1,4 +1,5 @@
 "use client";
+import { CampusLabel } from "@/components/ui/campus-label";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { SearchField } from "@/components/ui/search-field";
 import { useDraftGuard } from "@/components/forms/draft-guard";
@@ -428,9 +429,14 @@ export function CollectionImport({
                         text(locale, "Term unspecified", "未标明学期")}
                     </span>
                     <span className="inline-flex items-center gap-1.25">
-                      {group.campus ||
-                        group.campusCode ||
-                        text(locale, "Campus unspecified", "未标明校区")}
+                      {group.campus || group.campusCode ? (
+                        <CampusLabel
+                          value={group.campus || group.campusCode || ""}
+                          locale={locale}
+                        />
+                      ) : (
+                        text(locale, "Campus unspecified", "未标明校区")
+                      )}
                     </span>
                   </div>
                 ) : null}

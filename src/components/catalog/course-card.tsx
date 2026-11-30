@@ -1,4 +1,5 @@
 "use client";
+import { CampusLabel } from "@/components/ui/campus-label";
 import { confirmDiscard } from "@/components/forms/draft-guard";
 import { recordCourseOpen } from "@/lib/telemetry/client";
 import { CourseSaveButton } from "@/components/saved/course-save-button";
@@ -550,7 +551,7 @@ export function CourseCard({
                 {text(
                   locale,
                   `Historical course averages from ${course.campus} campus. Instructor results are shown separately below.`,
-                  `以下为 ${course.campus} 校区的历届课程汇总；教师个人评价在下方分别展示。`,
+                  `以下为 ${localizedCampus(course.campusCode || course.campus, locale)} 校区的历届课程汇总；教师个人评价在下方分别展示。`,
                 )}
               </p>
             )}
@@ -694,14 +695,7 @@ export function CourseCard({
                 />
                 {courseAcademicCareerLabel(current, locale)}
               </span>
-              <span className="inline-flex items-center gap-1.5">
-                <Iconify
-                  className="size-3.5"
-                  iconify="lucide:map-pin"
-                  size={13}
-                />
-                {course.campus}
-              </span>
+              <CampusLabel value={course.campusCode || course.campus} locale={locale} />
               {course.attributes.slice(0, 1).map((attribute) => (
                 <Badge
                   className="max-w-full whitespace-normal"

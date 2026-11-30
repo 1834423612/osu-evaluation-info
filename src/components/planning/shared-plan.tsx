@@ -21,7 +21,8 @@ import {
   planningState,
   savePlanningLocal,
 } from "@/lib/planning/client-sync";
-import { semesterLabel, planningCampuses } from "@/lib/planning/workspace";
+import { CampusLabel } from "@/components/ui/campus-label";
+import { semesterLabel } from "@/lib/planning/workspace";
 import { linkCapability, sharingDate } from "@/lib/saved/share-links";
 export function SharedPlan({ id }: { id: string }) {
   const { locale } = usePreferences();
@@ -180,10 +181,6 @@ export function SharedPlan({ id }: { id: string }) {
         ) : snapshot ? (
           <div className="grid grid-cols-[repeat(auto-fit,_minmax(min(290px,_100%),_1fr))] items-start gap-4.5">
             {snapshot.semesters.map((semester) => {
-              const campus =
-                planningCampuses.find(
-                  ([code]) => code === semester.campus,
-                )?.[1] ?? semester.campus;
               const known = semester.courses.reduce(
                   (n, c) => n + (c.credits ?? 0),
                   0,
@@ -199,7 +196,7 @@ export function SharedPlan({ id }: { id: string }) {
                   <header>
                     <h2>{semesterLabel(semester.term, locale)}</h2>
                     <p>
-                      {campus} ·{" "}
+                      <CampusLabel value={semester.campus} locale={locale} /> ·{" "}
                       {countLabel(
                         locale,
                         semester.courses.length,

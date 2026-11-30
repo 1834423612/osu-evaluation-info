@@ -1,4 +1,5 @@
 "use client";
+import { CampusLabel } from "@/components/ui/campus-label";
 import { SavedCardFrame, useSavedWorkspace } from "./saved-workspace";
 import { useRef, useState } from "react";
 import { useSyllabusScroll } from "@/hooks/use-syllabus-scroll";
@@ -198,7 +199,8 @@ export function SavedSyllabi({ locale }: { locale: Locale }) {
                 </button>
               </div>
               <p className="filter-match-count m-[7px_0] text-meta leading-[1.6] text-muted-foreground">
-                {item.entry.termName} · {item.course.campus} ·{" "}
+                {item.entry.termName} ·{" "}
+                <CampusLabel value={item.course.campus} locale={locale} /> ·{" "}
                 {item.section.component} {item.section.section} · #
                 {item.section.classNumber}
               </p>

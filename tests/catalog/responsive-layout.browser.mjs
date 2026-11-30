@@ -367,6 +367,16 @@ try {
         exact: true,
       });
       await opener.waitFor();
+      if ([320, 390, 1440].includes(width)) {
+        const campus = t("Columbus", "哥伦布");
+        await page.locator("#search-campus [data-campus-icon]").waitFor();
+        assert.equal(await page.locator("#search-campus").innerText(), campus);
+        assert.equal(
+          await card.locator("[data-campus-label]").first().innerText(),
+          campus,
+        );
+      }
+
       assert.deepEqual(
         await opener.evaluate((n) => {
           const s = getComputedStyle(n);

@@ -1,4 +1,5 @@
 "use client";
+import { CampusLabel } from "@/components/ui/campus-label";
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import {
@@ -468,7 +469,8 @@ export function SemesterSimulation({
       <div className="row-[1] mb-3 flex flex-wrap items-center gap-2.5 max-[600px]:mb-2 max-[600px]:gap-1.5 max-[600px]:text-meta">
         <Iconify iconify="lucide:calendar-clock" size={20} />
         <strong>
-          {semesterLabel(term, locale)} · {campus}
+          {semesterLabel(term, locale)} ·{" "}
+          <CampusLabel value={campus} locale={locale} />
         </strong>
         <span className="text-muted-foreground">
           {codes.length} {t("courses", "门课程")}

@@ -1,4 +1,5 @@
 "use client";
+import { CampusLabel } from "@/components/ui/campus-label";
 import { PageHeader } from "@/components/ui/page-header";
 import { AppShell } from "@/components/layout/app-shell";
 
@@ -366,7 +367,10 @@ function SavedCoursesBody() {
                                 </strong>
                                 <span className="filter-match-count text-meta wrap-anywhere text-muted-foreground">
                                   #{item.section.classNumber} · {item.term} ·{" "}
-                                  {item.campus}
+                                  <CampusLabel
+                                    value={item.campus}
+                                    locale={locale}
+                                  />
                                 </span>
                               </Link>
                               <SavedSectionFacts item={item} locale={locale} />
