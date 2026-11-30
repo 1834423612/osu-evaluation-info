@@ -590,7 +590,9 @@ try {
       assert(await trigger.isVisible());
       if (touch) await trigger.tap();
       else await trigger.click();
-      const filterSurface = page.locator(".mobile-filter-sheet");
+      const filterSurface = page.locator(
+        width < 768 ? ".mobile-filter-sheet" : "#catalog-result-filters",
+      );
       await filterSurface.waitFor();
       const panel = filterSurface.locator("[data-filter-panel]");
       const filterBounds = await bounds(panel);
@@ -635,7 +637,7 @@ try {
       await page.waitForURL((url) => url.searchParams.get("subject") === "CSE");
       {
         await page.keyboard.press("Escape");
-        await page.locator(".mobile-filter-sheet").waitFor({ state: "hidden" });
+        await filterSurface.waitFor({ state: "hidden" });
         await page.waitForFunction(
           () => document.activeElement?.matches(".mobile-filter-trigger"),
           null,

@@ -4,7 +4,13 @@ import { CampusIcon, CampusLabel } from "@/components/ui/campus-label";
 import { AppShell } from "@/components/layout/app-shell";
 import { PageHeader } from "@/components/ui/page-header";
 import { SearchField } from "@/components/ui/search-field";
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { useSearchParams } from "next/navigation";
 import {
   fetchCatalogFacets,
@@ -135,6 +141,18 @@ function restorePageState(history: string | null, cursor: string | null) {
     ? { cursors: [cursor], pageIndex: 0 }
     : { cursors: [null], pageIndex: 0 };
 }
+const filterSheetQuery = "(max-width: 767px)";
+function subscribeFilterViewport(change: () => void) {
+  const media = window.matchMedia(filterSheetQuery);
+  media.addEventListener("change", change);
+  return () => media.removeEventListener("change", change);
+}
+function focusFilterPanel(node: HTMLElement | null) {
+  node?.focus({ preventScroll: true });
+}
+function isFilterSheetViewport() {
+  return window.matchMedia(filterSheetQuery).matches;
+}
 export function CourseExplorer() {
   const searchParams = useSearchParams();
   const query = searchParams.toString();
@@ -167,6 +185,17 @@ export function CourseExplorer() {
   } = usePreferences();
   const [result, setResult] = useState<CatalogResponse | null>(null);
   const [courses, setCourses] = useState<CatalogCourse[]>([]);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const filterTriggerRef = useRef<HTMLButtonElement>(null);
+  const filterSheet = useSyncExternalStore(
+    subscribeFilterViewport,
+    isFilterSheetViewport,
+    () => false,
+  );
+  function closeFilters() {
+    setFiltersOpen(false);
+    filterTriggerRef.current?.focus({ preventScroll: true });
+  }
   const [view, setView] = useState<"list" | "grid">("list");
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -430,6 +459,7 @@ export function CourseExplorer() {
   const activeFilters = activeCatalogFilters(searchParams);
   const filters = (
     <FilterPanel
+      sheet={filterSheet}
       facets={
         result?.sourceMode === "index"
           ? catalogFilterFacets(result.filters, baseFacets)
@@ -442,6 +472,24 @@ export function CourseExplorer() {
       onChange={updateParam}
       onReset={() => resetFilters()}
     />
+  );
+  const filterTrigger = (
+    <Button
+      type="button"
+      ref={filterTriggerRef}
+      className="mobile-filter-trigger min-h-10 aria-expanded:border-primary/50 aria-expanded:bg-accent"
+      variant="outline"
+      size="sm"
+      {...(!filterSheet && {
+        "aria-expanded": filtersOpen,
+        "aria-controls": "catalog-result-filters",
+        onClick: () => setFiltersOpen(!filtersOpen),
+      })}
+    >
+      <Iconify iconify="lucide:list-filter" size={16} />
+      {text(locale, "Filters", "筛选")}
+      {activeFilters.length ? ` (${activeFilters.length})` : ""}
+    </Button>
   );
   const selectedTerm = searchParams.get("term") ?? result?.terms[0]?.code ?? "";
   const count = result?.matchedSections ?? result?.totalItems;
@@ -628,47 +676,40 @@ export function CourseExplorer() {
                     <Iconify iconify="lucide:layout-grid" size={15} />
                   </ToggleGroupItem>
                 </ToggleGroup>
-                <Sheet>
-                  <SheetTrigger asChild>
-                    <Button
-                      className="mobile-filter-trigger inline-flex max-sm:min-h-11 max-sm:text-control"
-                      variant="outline"
-                      size="sm"
+                {filterSheet ? (
+                  <Sheet open={filtersOpen} onOpenChange={setFiltersOpen}>
+                    <SheetTrigger asChild>{filterTrigger}</SheetTrigger>
+                    <SheetContent
+                      side="right"
+                      className="mobile-filter-sheet w-[min(430px,92vw)] max-w-none gap-0 overflow-hidden bg-card pb-[env(safe-area-inset-bottom)]"
                     >
-                      <Iconify
-                        iconify="lucide:sliders-horizontal"
-                        data-icon="inline-start"
-                      />
-                      {text(locale, "Filters", "筛选")}
-                      {activeFilters.length ? ` (${activeFilters.length})` : ""}
-                    </Button>
-                  </SheetTrigger>
-                  <SheetContent
-                    side="left"
-                    className="mobile-filter-sheet w-[min(430px,92vw)] max-w-none gap-0 overflow-hidden border-border bg-white pb-[env(safe-area-inset-bottom)]"
-                  >
-                    <SheetHeader className="shrink-0 px-5 pt-5 pr-14 pb-3">
-                      <SheetTitle className="text-card-title text-foreground">
-                        {text(locale, "Refine your results", "筛选课程")}
-                      </SheetTitle>
-                      <SheetDescription className="text-control text-muted-foreground">
-                        {text(
-                          locale,
-                          "Changes apply immediately.",
-                          "修改后立即更新结果。",
-                        )}
-                      </SheetDescription>
-                    </SheetHeader>
-                    <div className="mobile-filter-panel min-h-0 flex-1 overflow-y-auto overscroll-contain px-5">
-                      {filters}
-                    </div>
-                    <SheetClose asChild>
-                      <Button className="mx-5 mt-3 mb-5 min-h-11 shrink-0">
-                        {text(locale, "Show results", "查看结果")}
-                      </Button>
-                    </SheetClose>
-                  </SheetContent>
-                </Sheet>
+                      <SheetHeader className="shrink-0 border-b border-border px-4 pt-3 pr-14 pb-3">
+                        <SheetTitle className="text-card-title">
+                          {text(locale, "Filters", "筛选")}
+                        </SheetTitle>
+                        <SheetDescription className="text-meta">
+                          {text(
+                            locale,
+                            "Changes apply immediately.",
+                            "修改后立即更新结果。",
+                          )}
+                        </SheetDescription>
+                      </SheetHeader>
+                      <div className="mobile-filter-panel min-h-0 overflow-y-auto overscroll-contain p-4">
+                        {filters}
+                      </div>
+                      <div className="shrink-0 border-t border-border p-4">
+                        <SheetClose asChild>
+                          <Button className="min-h-11 w-full">
+                            {text(locale, "Show results", "查看结果")}
+                          </Button>
+                        </SheetClose>
+                      </div>
+                    </SheetContent>
+                  </Sheet>
+                ) : (
+                  filterTrigger
+                )}
                 <label htmlFor="sort-select" className="sr-only">
                   {text(locale, "Sort results", "结果排序")}
                 </label>
@@ -710,6 +751,40 @@ export function CourseExplorer() {
                 </Select>
               </div>
             </div>
+            {!filterSheet && filtersOpen && (
+              <section
+                id="catalog-result-filters"
+                aria-label={text(locale, "Course filters", "课程筛选")}
+                tabIndex={-1}
+                ref={focusFilterPanel}
+                onKeyDown={(event) => {
+                  if (!event.defaultPrevented && event.key === "Escape") {
+                    event.stopPropagation();
+                    closeFilters();
+                  }
+                }}
+                className="desktop-filters mb-3 min-w-0 rounded-lg border border-border bg-card focus:outline-none"
+              >
+                {filters}
+                <div className="flex items-center justify-between gap-3 border-t border-border px-4 py-2.5">
+                  <span className="text-meta text-muted-foreground">
+                    {text(
+                      locale,
+                      "Changes apply immediately.",
+                      "修改后立即更新结果。",
+                    )}
+                  </span>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={closeFilters}
+                  >
+                    {text(locale, "Show results", "查看结果")}
+                  </Button>
+                </div>
+              </section>
+            )}
             <EnrollmentWatchControl
               className="mb-3"
               compact
