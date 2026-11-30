@@ -421,7 +421,7 @@ try {
       .waitFor();
     assert.equal(await storage(page), null);
     succeed();
-    if (await reveal.isVisible()) await reveal.click();
+    await target.evaluate((button) => button.scrollIntoView({ block: "center", behavior: "instant" }));
     await translate.click();
     await page.getByRole("heading", { name: "按你的习惯阅读" }).waitFor();
     await bounds(page);
