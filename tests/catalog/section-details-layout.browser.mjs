@@ -22,6 +22,8 @@ first.instructors = [
 ];
 first.meetings[0].location =
   "Mathematics and Interdisciplinary Sciences Building, Room 124";
+course.sections[1].component = "Recitation";
+course.sections[1].meetings[0].days = [1, 3, 5, 6];
 const measurements = [];
 const browser = await chromium.launch({
   executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE,
@@ -150,6 +152,60 @@ try {
           exact: true,
         })
         .locator("[data-slot=toggle-group-item]");
+      const disclosure = dialog.locator("[data-section-filter-disclosure]");
+      const filterLayout = await disclosure.evaluate((el) => {
+        const buttons = [
+          ...el.querySelectorAll("[data-analytics-label=meeting_day]"),
+        ];
+        return {
+          width: el.clientWidth,
+          height: el.offsetHeight,
+          dayRows: new Set(
+            buttons.map((button) => button.getBoundingClientRect().top),
+          ).size,
+          buttonsFit: buttons.every(
+            (button) => button.scrollWidth <= button.clientWidth + 1,
+          ),
+          hitHeights: buttons.map((button) => button.offsetHeight),
+          overflow: el.scrollWidth - el.clientWidth,
+        };
+      });
+      assert.equal(await days.count(), 7);
+      assert.equal(filterLayout.dayRows, 1, JSON.stringify(filterLayout));
+      assert(
+        filterLayout.buttonsFit && filterLayout.overflow <= 1,
+        JSON.stringify(filterLayout),
+      );
+      assert(
+        filterLayout.hitHeights.every((height) => height >= 28 && height <= 36),
+      );
+      await disclosure.screenshot({
+        path: join(output, `filters-${locale}-${width}.png`),
+      });
+      const early = disclosure.getByRole("combobox", {
+        name: locale === "en" ? "Early class cutoff" : "最早上课时间",
+      });
+      await early.click();
+      await page
+        .getByRole("option", {
+          name: locale === "en" ? "10:15 AM" : "10:15",
+          exact: true,
+        })
+        .click();
+      assert.equal(
+        await disclosure
+          .getByRole("checkbox", {
+            name: locale === "en" ? "No classes before" : "排除早于",
+          })
+          .isChecked(),
+        true,
+      );
+      assert.equal(await section.getAttribute("data-matches"), "false");
+      await disclosure
+        .getByRole("checkbox", {
+          name: locale === "en" ? "No weekends" : "排除周末",
+        })
+        .check();
       await days.nth(0).click();
       await days.nth(1).click();
       assert.equal(await days.nth(0).getAttribute("aria-pressed"), "true");
@@ -163,7 +219,25 @@ try {
         })
         .click();
       assert.equal(await days.nth(0).getAttribute("aria-pressed"), "false");
-      measurements.push({ width, locale, ...geometry });
+      assert.equal(
+        await early.innerText(),
+        locale === "en" ? "9:00 AM" : "09:00",
+      );
+      if (width === 320) {
+        await page.evaluate(() => {
+          document.documentElement.style.fontSize = "200%";
+        });
+        assert(
+          await disclosure.evaluate(
+            (el) => el.scrollWidth <= el.clientWidth + 1,
+          ),
+          "filters reflow at 200% text",
+        );
+        await days.last().focus();
+        await page.keyboard.press("Space");
+        assert.equal(await days.last().getAttribute("aria-pressed"), "true");
+      }
+      measurements.push({ width, locale, ...geometry, filters: filterLayout });
       await context.close();
     }
   }
