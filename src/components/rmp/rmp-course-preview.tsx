@@ -67,13 +67,20 @@ export function RmpCoursePreview({
   }, [key]);
   const insight = state?.key === key ? state.value : null;
   const difficulty = insight?.difficulty ?? null;
+  const shareSample =
+    !!insight &&
+    insight.quality !== null &&
+    difficulty !== null &&
+    insight.difficultyPeriod === "recent" &&
+    insight.qualityCount > 0 &&
+    insight.qualityCount === insight.difficultyCount;
   return (
     <div
       className="grid min-w-0 gap-1.5 px-1 pt-0.5"
       ref={ref}
       data-rmp-preview
     >
-      <div className="flex flex-wrap items-center gap-x-3 text-meta">
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-2 text-meta">
         <button
           type="button"
           onClick={onOpen}
@@ -119,12 +126,13 @@ export function RmpCoursePreview({
             </p>
           ) : null}
           {insight.identityBasis === "verified" && (
-            <div className="grid min-w-0 grid-cols-2 gap-x-3 gap-y-1 empty:hidden @min-[640px]/course:flex @min-[640px]/course:flex-wrap @min-[640px]/course:gap-x-6">
+            <div className="grid min-w-0 grid-cols-2 gap-x-3 gap-y-0.5 empty:hidden [&>div:only-child]:col-span-full">
               {typeof insight.quality === "number" &&
                 insight.qualityCount > 0 && (
                   <RmpMetric
                     label={text(locale, "Quality", "教学质量")}
                     value={insight.quality}
+                    shared={shareSample}
                     count={insight.qualityCount}
                     locale={locale}
                     period="recent"
@@ -134,10 +142,20 @@ export function RmpCoursePreview({
                 <RmpMetric
                   label={text(locale, "Difficulty", "课程难度")}
                   value={difficulty}
+                  shared={shareSample}
                   count={insight.difficultyCount}
                   locale={locale}
                   period={insight.difficultyPeriod}
                 />
+              )}
+              {shareSample && (
+                <p className="col-span-full text-meta text-muted-foreground">
+                  {text(
+                    locale,
+                    `${insight.qualityCount} ${insight.qualityCount === 1 ? "rating" : "ratings"} each · 2 years`,
+                    `近两年 · 各 ${insight.qualityCount} 条评分`,
+                  )}
+                </p>
               )}
             </div>
           )}
@@ -187,12 +205,14 @@ export function RmpCoursePreview({
 function RmpMetric({
   label,
   value,
+  shared,
   count,
   locale,
   period,
 }: {
   label: string;
   value: number;
+  shared: boolean;
   count: number;
   locale: Locale;
   period: RmpInsight["difficultyPeriod"];
@@ -215,9 +235,11 @@ function RmpMetric({
         </strong>
         <span className="text-muted-foreground">/ 5</span>
       </p>
-      <p className="text-meta text-muted-foreground">
-        {sample} · {scope}
-      </p>
+      {!shared && (
+        <p className="text-meta text-muted-foreground">
+          {sample} · {scope}
+        </p>
+      )}
     </div>
   );
 }

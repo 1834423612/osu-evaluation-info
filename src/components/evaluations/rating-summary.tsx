@@ -1,11 +1,16 @@
 import { cn } from "@/lib/utils";
-import { CircleHelp, TrendingUp, TriangleAlert } from "@/components/ui/icons";
+import {
+  CircleHelp,
+  Iconify,
+  TrendingUp,
+  TriangleAlert,
+} from "@/components/ui/icons";
 import type {
   CourseEvaluationSummary,
   EvaluationConfidence,
   EvaluationSignal,
 } from "@/lib/evaluations/types";
-import { localizedTerm, type Locale } from "@/lib/i18n";
+import { localizedTerm, text, type Locale } from "@/lib/i18n";
 export const evaluationLabels = {
   en: {
     positive: "Positive signal",
@@ -87,62 +92,59 @@ export function RatingSummary({
       </span>
     );
   }
-  const metrics = [
-    summary.primary,
-    ...(summary.metrics ?? []).filter(
-      (metric) => metric.instrument !== summary.primary!.instrument,
-    ),
-  ];
+  const metric = summary.primary;
+  const period = [
+    ...new Set([metric.firstTerm, metric.lastTerm].filter(Boolean)),
+  ]
+    .map((term) => localizedTerm(term, locale))
+    .join(" – ");
+  const coverage =
+    metric.termCount > 0
+      ? text(
+          locale,
+          `${metric.termCount} ${metric.termCount === 1 ? "term" : "terms"}`,
+          `${metric.termCount} 学期`,
+        )
+      : "";
   return (
     <span
-      className={cn("grid min-w-0 gap-1", className)}
-      title={labels.weighting}
+      className={cn(
+        "flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5 text-meta",
+        className,
+      )}
     >
-      {metrics.map((metric, index) => {
-        const period = [
-          ...new Set([metric.firstTerm, metric.lastTerm].filter(Boolean)),
-        ]
-          .map((term) => localizedTerm(term, locale))
-          .join(" – ");
-        return (
-          <span
-            key={metric.instrument}
-            className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5"
-          >
-            <span className="inline-flex items-baseline gap-1">
-              <strong
-                className={cn(
-                  "font-semibold tabular-nums",
-                  index
-                    ? "text-control text-muted-foreground"
-                    : "text-page-title leading-none tracking-tight",
-                )}
-              >
-                {metric.score.toFixed(2)}
-              </strong>
-              <span className="text-meta text-muted-foreground">/ 5</span>
-              <span className="ml-1 text-meta font-semibold">
-                {metric.instrument}
-              </span>
-            </span>
-            <span className="text-meta text-muted-foreground">
-              {metric.responseCount.toLocaleString(
-                locale === "zh" ? "zh-CN" : "en-US",
-              )}{" "}
-              {locale === "en" && metric.responseCount === 1
-                ? "response"
-                : labels.responses}
-              {period && ` · ${period}`}
-            </span>
-            {!index && (
-              <EvaluationSignalLabel
-                signal={metric.recommendation}
-                locale={locale}
-              />
-            )}
-          </span>
-        );
-      })}
+      <span
+        className="inline-flex items-baseline gap-1"
+        title={labels.weighting}
+      >
+        <strong className="text-section-title leading-none font-semibold tabular-nums">
+          {metric.score.toFixed(2)}
+        </strong>
+        <span className="text-muted-foreground">/ 5</span>
+        <span className="ml-1 font-semibold">{metric.instrument}</span>
+      </span>
+      <span className="text-muted-foreground">
+        {metric.responseCount.toLocaleString(
+          locale === "zh" ? "zh-CN" : "en-US",
+        )}{" "}
+        {locale === "en" && metric.responseCount === 1
+          ? "response"
+          : labels.responses}
+      </span>
+      {coverage && (
+        <span
+          className="ml-auto inline-flex items-center gap-1 whitespace-nowrap text-muted-foreground"
+          title={period}
+        >
+          <Iconify
+            iconify="lucide:calendar-days"
+            size={13}
+            aria-hidden="true"
+          />
+          {coverage}
+          {period && <span className="sr-only"> · {period}</span>}
+        </span>
+      )}
     </span>
   );
 }

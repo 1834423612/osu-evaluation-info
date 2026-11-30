@@ -679,7 +679,7 @@ export function CourseCard({
         official={
           <button
             type="button"
-            className="rating-trigger group grid min-w-0 gap-1.5 rounded-lg bg-muted px-3 py-2.5 text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+            className="rating-trigger group grid w-full min-w-0 gap-1 rounded-lg bg-muted px-3 py-2 text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
             onClick={() => openTab("ratings", true, "official")}
             aria-haspopup="dialog"
             aria-controls={tab ? detailId : undefined}
@@ -698,10 +698,7 @@ export function CourseCard({
                 />
                 {text(locale, "OSU evaluations", "OSU 教学评价")}
               </span>
-              <span className="rating-detail-link inline-flex items-center gap-1 text-meta text-primary group-hover:underline">
-                {text(locale, "Ratings & trends", "评价与趋势")}
-                <Iconify iconify="lucide:arrow-up-right" size={13} />
-              </span>
+              <Iconify iconify="lucide:chevron-right" size={14} aria-hidden="true" className="rating-detail-link ml-auto text-primary" />
             </span>
             <RatingSummary summary={current.evaluation} locale={locale} />
           </button>

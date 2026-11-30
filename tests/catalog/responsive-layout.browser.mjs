@@ -444,6 +444,11 @@ try {
         await card.locator(".rating-trigger").innerText(),
         /4.42.*SSLE.*26/s,
       );
+      assert.equal(await card.locator(".rating-trigger [data-signal]").count(), 0);
+      assert(await card.locator(".rating-trigger").getByText(t("1 term", "1 学期"), {exact:false}).isVisible());
+      const rmp = card.locator("[data-rmp-preview]");
+      assert(await rmp.locator('[data-period="recent"]').getByText(t("7 ratings · 2 years", "7 条评分 · 近两年"), {exact:true}).isVisible());
+      assert(await rmp.locator('[data-period="historical"]').getByText(t("5 ratings · all-time · May be outdated", "5 条评分 · 历史 · 可能过时"), {exact:true}).isVisible());
       const section = card.locator(
         '[data-summary-section="responsive-section"]',
       );
