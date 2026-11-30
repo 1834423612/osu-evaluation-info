@@ -68,6 +68,7 @@ export async function POST(request: Request) {
       return userJson({
         preview: result.preview,
         conflicts: result.conflicts,
+        differences: result.differences,
         calendars: result.value.planning?.schedule.calendars?.length ?? 0,
         favorites: result.value.favorites.length,
         documents: result.value.planning?.documents.length ?? 0,

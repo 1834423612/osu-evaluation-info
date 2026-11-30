@@ -315,6 +315,7 @@ export async function previewProductionMerge(accountId: string) {
   );
   return {
     preview,
+    differences: merged.differences,
     conflicts: merged.conflicts,
     value: merged.value,
     expected: production,

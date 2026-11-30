@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { planSchema } from "../planning/model.ts";
 import { syncItemSchema, syncItemKey } from "../sync/items.ts";
+import type { SyncDifference } from "../sync/differences.ts";
+import { syncItemTitle } from "../sync/items.ts";
 import { sameItem } from "../sync/protocol.ts";
 export const accountSnapshotSchema = z.object({
   accountId: z.string().min(1).max(100),
@@ -39,12 +41,14 @@ export function mergeAccountContent(
   remote: AccountContent,
 ) {
   const conflicts: string[] = [];
+  const differences: SyncDifference[] = [];
   function merge(
     before: unknown,
     left: unknown,
     right: unknown,
     path: string,
     field: string,
+    labels: string[],
   ): unknown {
     if (sameItem(left, before)) return right;
     if (sameItem(right, before) || sameItem(left, right)) return left;
@@ -61,12 +65,24 @@ export function mergeAccountContent(
           l = index(left),
           r = index(right);
         return [...new Set([...l.keys(), ...r.keys()])].flatMap((id) => {
+          const row = l.get(id) ?? r.get(id);
+          let label = id;
+          if (field === "favorites")
+            label = syncItemTitle(syncItemSchema.parse(row));
+          else if (row && typeof row === "object") {
+            const item = row as Record<string, unknown>;
+            label =
+              [item.subject, item.number, item.title ?? item.name ?? item.term]
+                .filter(Boolean)
+                .join(" ") || id;
+          }
           const value = merge(
             b.get(id),
             l.get(id),
             r.get(id),
             `${path}[${id}]`,
             field,
+            [...labels, label],
           );
           return value === undefined ? [] : [value];
         });
@@ -82,24 +98,45 @@ export function mergeAccountContent(
         r = right as Record<string, unknown>;
       return Object.fromEntries(
         [...new Set([...Object.keys(l), ...Object.keys(r)])].flatMap((key) => {
-          const value = merge(b[key], l[key], r[key], path + "." + key, key);
+          const value = merge(
+            b[key],
+            l[key],
+            r[key],
+            path + "." + key,
+            key,
+            key === "payload" ? labels : [...labels, key],
+          );
           return value === undefined ? [] : [[key, value]];
         }),
       );
     }
     conflicts.push(path);
+    if (differences.length < 100)
+      differences.push({ path: labels, local: left, cloud: right });
     return left;
   }
-  const proposed = merge(base, local, remote, "account", "") as AccountContent;
+  const proposed = merge(
+    base,
+    local,
+    remote,
+    "account",
+    "",
+    [],
+  ) as AccountContent;
   const parsed = accountSnapshotSchema
     .pick({ planning: true, favorites: true })
     .safeParse(proposed);
   if (!parsed.success) {
     conflicts.push("account.references");
-    return { value: local, conflicts: [...new Set(conflicts)].slice(0, 100) };
+    return {
+      value: local,
+      differences,
+      conflicts: [...new Set(conflicts)].slice(0, 100),
+    };
   }
   return {
     value: parsed.data,
+    differences,
     conflicts: [...new Set(conflicts)].slice(0, 100),
   };
 }
