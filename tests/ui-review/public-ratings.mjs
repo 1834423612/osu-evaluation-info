@@ -29,11 +29,14 @@ export async function servePublicRatings(
   const profile = /^\/api\/rmp\/professors\/[1-9]\d{0,17}$/.test(
     local.pathname,
   );
+  const courseSnapshot =
+    publicCatalog && local.pathname === "/api/catalog/course" &&
+    local.searchParams.get("mode") === "snapshot";
   const catalogRead =
     publicCatalog &&
     ["/api/catalog/subjects", "/api/catalog/search"].includes(local.pathname);
   const allowed =
-    profile || catalogRead ? ["GET"] : methods.get(local.pathname);
+    profile || catalogRead || courseSnapshot ? ["GET"] : methods.get(local.pathname);
   if (!allowed) return false;
   function send(status, value) {
     res.writeHead(status, {
@@ -85,6 +88,22 @@ export async function servePublicRatings(
       });
       options.headers["Content-Type"] = "application/json";
       options.body = JSON.stringify({ courses });
+    } else if (courseSnapshot) {
+      const fields = {
+        subject: /^[A-Za-z][A-Za-z-]{0,19}$/,
+        catalog: /^\d{3,5}(?:\.\d{1,3})?[A-Za-z]{0,2}$/,
+        term: /^\d{4}$/,
+        campus: /^[A-Za-z]{2,8}$/,
+      };
+      upstream.searchParams.set("mode", "snapshot");
+      for (const [key, pattern] of Object.entries(fields)) {
+        const value = local.searchParams.get(key);
+        if (!value && (key === "term" || key === "campus")) continue;
+        if (!value || !pattern.test(value)) throw new Error();
+        upstream.searchParams.set(key, value);
+      }
+      if (local.searchParams.get("archive") === "1")
+        upstream.searchParams.set("archive", "1");
     } else if (catalogRead) {
       const { q, term, campus, subject, page, limit, sort, cursor, filters } =
         parseCatalogSearch(local.searchParams);

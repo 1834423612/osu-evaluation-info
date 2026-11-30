@@ -201,3 +201,22 @@ test("optional catalog reader forwards public GET filters without browser creden
   );
   assert.equal(calls, 1);
 });
+
+test("local course details recover from the public snapshot without forwarding credentials", async () => {
+  const path = "/api/catalog/course?mode=snapshot&subject=MATH&catalog=1151&term=1268&campus=col";
+  const config = { publicCatalog: true };
+  let reads = 0;
+  const upstream = async (url, options) => {
+    reads++;
+    assert.equal(url.href, "https://osu-course.kjch.net" + path);
+    assert.equal(options.method, "GET");
+    assert.deepEqual(options.headers, { Accept: "application/json" });
+    return Response.json({ course: { sections: [{ classNumber: "12345" }] }, sourceMode: "snapshot" });
+  };
+  assert.equal((await query("GET", path, undefined, upstream)).handled, false);
+  assert.equal((await query("GET", "/api/catalog/course", undefined, upstream, {}, config)).handled, false);
+  assert.equal((await query("POST", path, {}, upstream, {}, config)).status, 405);
+  assert.equal((await query("GET", path.replace("1151", "invalid"), undefined, upstream, {}, config)).status, 400);
+  assert.equal((await query("GET", path + "&private=ignored", undefined, upstream, {}, config)).status, 200);
+  assert.equal(reads, 1);
+});
