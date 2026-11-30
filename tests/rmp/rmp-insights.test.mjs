@@ -218,3 +218,13 @@ test("an absent association cannot silently contribute to a verified total", () 
   assert.equal(summary.quality, null);
   assert.equal(summary.difficulty, null);
 });
+
+test("feedback tones only classify explicit tag wording and preserve descriptive or mixed labels", async () => {
+  const { feedbackTagTone } = await import("../../src/lib/rmp/insights.ts");
+  assert.equal(feedbackTagTone("Clear grading criteria"), "praise");
+  assert.equal(feedbackTagTone("Tough grader"), "concern");
+  assert.equal(feedbackTagTone("test-heavy"), "concern");
+  assert.equal(feedbackTagTone("Tough but fair"), "mixed");
+  assert.equal(feedbackTagTone("Group projects"), "neutral");
+  assert.equal(feedbackTagTone("Not caring at all"), "neutral");
+});

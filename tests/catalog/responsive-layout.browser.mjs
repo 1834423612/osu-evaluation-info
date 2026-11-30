@@ -573,6 +573,13 @@ try {
           "roster follows feedback on narrow cards",
         );
       }
+      assert.equal(await cloud.locator('[data-original="Clear grading"]').getAttribute("data-tone"),"praise");
+      assert.equal(await cloud.locator('[data-original="Tough grader"]').getAttribute("data-tone"),"concern");
+      assert.equal(await cloud.locator('[data-original="Group projects"]').getAttribute("data-tone"),"neutral");
+      const totals = cloud.locator("[data-feedback-mentions]");
+      assert.match(await totals.locator('[data-mention-tone="praise"]').innerText(), /7/);
+      assert.match(await totals.locator('[data-mention-tone="concern"]').innerText(), /4/);
+      assert.match(await totals.locator('[data-mention-tone="neutral"]').innerText(), /4/);
       assert.equal(await cloud.locator("[data-cloud-word]").count(), 4);
       await cloud.locator("button[aria-expanded]").click();
       assert.equal(await cloud.locator("[data-cloud-word]").count(), 5);

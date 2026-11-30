@@ -2,6 +2,7 @@
 import { debugServiceControlled } from "@/lib/debug/services";
 import { useEffect, useId, useRef, useState } from "react";
 import { Iconify } from "@/components/ui/icons";
+import { feedbackTagTone, type FeedbackTone } from "@/lib/rmp/insights";
 import { text, type Locale } from "@/lib/i18n";
 import {
   CLOUD_COLORS,
@@ -16,6 +17,13 @@ import {
 import { translationLanguagePair } from "@/lib/translation/service";
 import { useTranslationPreferences } from "@/components/translation/translate-text";
 import { browserModel } from "@/components/translation/browser-model-store";
+const toneLabels: Record<FeedbackTone, [string, string]> = {
+  praise: ["Praise", "肯定"],
+  concern: ["Caution", "提醒"],
+  mixed: ["Mixed", "褒贬并存"],
+  neutral: ["Descriptive", "描述"],
+};
+
 export function RmpWordCloud({
   tags,
   locale,
@@ -60,6 +68,16 @@ export function RmpWordCloud({
   const labels = tags.map((item, index) =>
     translated ? active!.words![index] : item.tag,
   );
+  const tones = tags.map(({ tag }) => feedbackTagTone(tag));
+  const mentions: Record<FeedbackTone, number> = {
+    praise: 0,
+    concern: 0,
+    mixed: 0,
+    neutral: 0,
+  };
+  tags.forEach(({ count }, index) => {
+    mentions[tones[index]] += count;
+  });
   const labelsKey = JSON.stringify(labels);
   const counts = tags.map((tag) => tag.count);
   const fontSize = (count: number) =>
@@ -344,7 +362,9 @@ export function RmpWordCloud({
             .map(({ item, index }) => (
               <li
                 key={item.tag}
-                className="rounded-md border border-border/70 bg-muted/40 px-2 py-0.5 text-meta text-foreground"
+                className="inline-flex max-w-full items-baseline gap-1 rounded-md border border-border/70 bg-muted/40 px-1.5 py-0.5 text-meta wrap-anywhere text-foreground after:text-[0.75rem] after:font-semibold after:tabular-nums after:content-[attr(data-count)] data-[tone=concern]:border-rose-200 data-[tone=concern]:bg-rose-50 data-[tone=concern]:text-rose-900 data-[tone=mixed]:border-amber-200 data-[tone=mixed]:bg-amber-50 data-[tone=mixed]:text-amber-900 data-[tone=praise]:border-emerald-200 data-[tone=praise]:bg-emerald-50 data-[tone=praise]:text-emerald-900"
+                data-tone={tones[index]}
+                aria-label={`${labels[index]} · ${text(locale, ...toneLabels[tones[index]])} · ${item.count} ${text(locale, "mentions", "次提及")}`}
                 data-cloud-word
                 data-original={item.tag}
                 data-count={item.count}
@@ -359,6 +379,30 @@ export function RmpWordCloud({
               </li>
             ))}
         </ul>
+      )}
+      {!expanded && (
+        <p
+          className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-meta text-muted-foreground"
+          data-feedback-mentions
+          title={text(
+            locale,
+            "Mentions across the returned tags. One review can mention several tags.",
+            "统计本组标签的提及次数，一条评价可以提及多个标签。",
+          )}
+        >
+          <span>{text(locale, "Tag mentions", "标签提及")}</span>
+          {(Object.keys(mentions) as FeedbackTone[])
+            .filter((tone) => mentions[tone] > 0)
+            .map((tone) => (
+              <span
+                key={tone}
+                data-mention-tone={tone}
+                className="tabular-nums data-[mention-tone=concern]:text-rose-800 data-[mention-tone=mixed]:text-amber-800 data-[mention-tone=praise]:text-emerald-800"
+              >
+                {text(locale, ...toneLabels[tone])} {mentions[tone]}
+              </span>
+            ))}
+        </p>
       )}
       <button
         type="button"
