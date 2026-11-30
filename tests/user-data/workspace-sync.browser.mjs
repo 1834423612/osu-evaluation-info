@@ -73,7 +73,7 @@ const collection = (name) => ({
 const folder = collection("Device folder"),
   cloudFolder = collection("Cloud folder");
 const key = "collection:" + folder.payload.id;
-async function seed(page, needsReview = false) {
+async function seed(page, needsReview = false, initialState = {}) {
   const state = {
     ...newSyncState(account),
     initialized: true,
@@ -87,6 +87,7 @@ async function seed(page, needsReview = false) {
     conflicts: [
       { key, local: folder, remote: { key, version: 2, item: cloudFolder } },
     ],
+    ...initialState,
   };
   const workspace = {
     version: 2,
@@ -336,6 +337,8 @@ try {
           return route.fulfill({ json: { development: true, linked: true } });
         },
       );
+      await go("/qa-sync-fixture");
+      await seed(page, false, { enabled: false, conflicts: [], outbox: [] });
       await go("/account");
       await button(t("Preview merge to production", "预览合并到生产")).click();
       const preview = page
