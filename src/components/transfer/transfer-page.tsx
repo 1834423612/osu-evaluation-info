@@ -5,6 +5,7 @@ import { AppShell } from "@/components/layout/app-shell";
 
 import { DraftForm } from "@/components/forms/draft-guard";
 import { useEffect, useState, useSyncExternalStore } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { Route } from "next";
 import { OtpInput } from "@/components/account/otp-input";
@@ -453,9 +454,9 @@ export function TransferPage({ id }: { id?: string }) {
               )}
             </p>
             <Button asChild variant="outline">
-              <a href="/transfer">
+              <Link href="/transfer">
                 {text(locale, "Enter another pairing code", "输入其他配对码")}
-              </a>
+              </Link>
             </Button>
           </WorkspacePanel>
         ) : completed ? (
