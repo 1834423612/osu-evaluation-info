@@ -114,6 +114,10 @@ try {
             fetchedAt: new Date().toISOString(),
           },
         });
+      if (url.pathname === "/api/evaluations")
+        return route.fulfill({
+          json: { summaries: { [course.id]: course.evaluation } },
+        });
       if (url.pathname === "/api/rmp/summaries") {
         const body = route.request().postDataJSON();
         return route.fulfill({

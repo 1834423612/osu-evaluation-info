@@ -13,6 +13,9 @@ const output = process.env.EVALUATION_TABS_OUTPUT ?? ".cache/evaluation-tabs";
 await mkdir(output, { recursive: true });
 const browser = await chromium.launch({
   executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE,
+  // Reserve scrollbar space as in browsers with classic Windows scrollbars.
+  ignoreDefaultArgs: ["--hide-scrollbars"],
+  args: ["--disable-features=OverlayScrollbar"],
 });
 const measurements = [];
 course.attributes = ["General Education", "Quantitative reasoning"];
@@ -93,8 +96,9 @@ try {
         const row = root
           .querySelector(".detail-tabs-row")
           .getBoundingClientRect();
-        const tabs = [...root.querySelectorAll(".detail-tabs [role=tab]")].map(
-          (n) => n.getBoundingClientRect(),
+        const navigation = root.querySelector(".detail-tabs");
+        const tabs = [...navigation.querySelectorAll("[role=tab]")].map((n) =>
+          n.getBoundingClientRect(),
         );
         const stack = root.querySelector(".rating-source-tabs");
         const picker = stack
@@ -107,6 +111,9 @@ try {
           .querySelector(":scope > [role=tabpanel][data-state=active]")
           .getBoundingClientRect();
         return {
+          navigationOverflowX: navigation.scrollWidth - navigation.clientWidth,
+          navigationOverflowY:
+            navigation.scrollHeight - navigation.clientHeight,
           navigationRows: new Set(tabs.map((b) => Math.round(b.top))).size,
           navigationHeight: Math.max(...tabs.map((b) => b.height)),
           centerOffset:
@@ -211,6 +218,8 @@ try {
     );
     assert(row.tallestChoice >= 44, JSON.stringify(row));
     assert.equal(row.navigationRows, 1, JSON.stringify(row));
+    assert.equal(row.navigationOverflowX, 0, JSON.stringify(row));
+    assert.equal(row.navigationOverflowY, 0, JSON.stringify(row));
     if (row.width <= 600) {
       assert(
         row.navigationHeight >= 32 && row.navigationHeight <= 40,
