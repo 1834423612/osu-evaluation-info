@@ -11,6 +11,7 @@ parser.add_argument("controls", type=Path)
 parser.add_argument("output", type=Path)
 parser.add_argument("--recovery", type=Path)
 parser.add_argument("--return-links", type=Path)
+parser.add_argument("--masked", type=Path)
 args = parser.parse_args()
 args.output.mkdir()
 read = lambda p: json.loads(p.read_text())
@@ -26,6 +27,11 @@ if args.return_links:
         for action in job["actions"]:
             if action["status"] == "observed change":
                 overrides.add((job["revision"], job["name"], job["width"], json.loads(action["key"])[2]))
+masked = set()
+if args.masked:
+    for test in read(args.masked / "results.json"):
+        if not test.get("error"):
+            masked.update((test["revision"],test["name"],test["width"],label) for label in test.get("maskedLabels",[]))
 rows = []
 total = Counter()
 reasons = Counter()
@@ -56,6 +62,8 @@ for f in sorted(args.controls.glob("*/coverage.json")):
                 status = "verified on directed replay"
             elif status == "failed":
                 reason = a.get("error", "")
+        elif kind == "password" and (data["revision"],data["name"],data["width"],label) in masked:
+            status = "verified synthetic masked input"
         else:
             why = excluded[key]
             status = "excluded"

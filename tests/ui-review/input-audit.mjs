@@ -6,7 +6,9 @@ import { date, isolate, seedData } from "./fixtures.mjs";
 import { fixtureMarker } from "./ready.mjs";
 import { localOrigin, routes, states } from "./routes.mjs";
 
-const [url, directory] = process.argv.slice(2);
+const [url, directory, subset = "files"] = process.argv.slice(2);
+if (!["files", "masked"].includes(subset))
+  throw Error("Unknown input audit subset");
 const origin = localOrigin(url);
 await mkdir(directory);
 const { chromium } = await import(
@@ -104,7 +106,12 @@ const cases = [
 ];
 try {
   for (const width of [390, 1440])
-    for (const sample of cases) {
+    for (const sample of subset === "masked"
+      ? [
+          { name: "account-guest", masked: true },
+          { name: "account", masked: true },
+        ]
+      : cases) {
       const { name } = sample;
       const [, path, expected] = [...routes, ...states].find(
         (row) => row[0] === name,
@@ -156,7 +163,62 @@ try {
             .filter({ visible: true })
             .first()
             .waitFor({ timeout: 7000 });
-        if (sample.email) {
+        if (sample.masked) {
+          result.maskedLabels = [];
+          const guest = name === "account-guest";
+          const labels = guest
+            ? ["Password", "New password"]
+            : [
+                "Current password (if set)",
+                "New password · at least 8 characters",
+              ];
+          for (const [index, label] of labels.entries()) {
+            if (guest && index)
+              await page
+                .getByRole("button", {
+                  name: "Set or reset password",
+                  exact: true,
+                })
+                .click();
+            const field = page
+              .locator(
+                'input[autocomplete="' +
+                  (index ? "new-password" : "current-password") +
+                  '"]',
+              )
+              .filter({ visible: true })
+              .first();
+            assert.equal(await field.getAttribute("type"), "password");
+            const value = "Synthetic form check 001";
+            if (index) {
+              await field.fill("x");
+              assert.equal(
+                await field.evaluate((el) => el.validity.tooShort),
+                true,
+              );
+              result.checks.push(label + " enforces minimum length");
+            }
+            await field.fill(value);
+            assert.equal(await field.inputValue(), value);
+            assert.equal(await field.evaluate((el) => el.validity.valid), true);
+            if (guest) {
+              await page
+                .getByRole("button", { name: "Show password", exact: true })
+                .click();
+              assert.equal(await field.getAttribute("type"), "text");
+              await page
+                .getByRole("button", { name: "Hide password", exact: true })
+                .click();
+              assert.equal(await field.getAttribute("type"), "password");
+            }
+            await field.fill("");
+            assert.equal(await field.inputValue(), "");
+            result.maskedLabels.push(label);
+            result.checks.push(
+              label + " accepts and clears a synthetic masked draft",
+            );
+          }
+        } else if (sample.email) {
           const field = page
             .locator('input[type="email"]')
             .filter({ visible: true })
@@ -234,7 +296,9 @@ try {
             directory,
             name +
               "-" +
-              (sample.accept || "email").replaceAll("/", "-") +
+              (
+                sample.accept || (sample.masked ? "masked" : "email")
+              ).replaceAll("/", "-") +
               "-" +
               width +
               ".png",
@@ -260,7 +324,7 @@ try {
         console.log(
           name,
           width,
-          sample.accept || "email",
+          sample.accept || (sample.masked ? "masked" : "email"),
           result.checks.length,
           result.error || "",
         );
