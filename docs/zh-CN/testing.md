@@ -705,7 +705,7 @@ BILIBILI_TRANSLATION_TEST=1 node --test tests/translation/bilibili-api.integrati
 
 运行 `USER_DATA_TEST_BASE_URL=http://localhost:3436 USER_DATA_SCREENSHOT_DIR=.cache/transfer-draft node tests/user-data/transfer-draft.browser.mjs`，可在 390 和 1440 像素下检查关闭未修改、改后还原和已修改的转存草稿。测试拦截 API，在临时浏览器中写入收藏，在本地保存截图，需要本地服务和 Playwright Chromium。
 
-运行 `CALENDAR_TEST_BASE_URL=http://localhost:3436 CALENDAR_SCREENSHOT_DIR=.cache/calendar-review node tests/calendar/agenda-and-sharing.browser.mjs`，在 390 像素中英文界面检查规划的学期焦点、日程长标题与地点、共享日历选择、缺失与过期链接和无日程状态。脚本需要回环地址服务和 Playwright Chromium，拦截浏览器 API，在浏览器存储中写入模拟数据，并保存本地截图。
+运行 `CALENDAR_TEST_BASE_URL=http://localhost:3436 CALENDAR_SCREENSHOT_DIR=.cache/calendar-review node tests/calendar/agenda-and-sharing.browser.mjs`，在 390 像素中英文界面检查规划的学期焦点、日程长标题与地点、删除最后一个个人日历时设置面板的退出标题、随后打开的新建面板、共享日历选择、缺失与过期链接和无日程状态。脚本需要回环地址服务和 Playwright Chromium，拦截浏览器 API，在浏览器存储中写入模拟数据，并保存本地截图。
 
 `NAV_TEST_BASE_URL=http://localhost:3436 node tests/layout/browser-zoom.browser.mjs` 使用隔离的 Chromium 扩展和一次性浏览器配置测量原生 200% 浏览器缩放。通过 `PLAYWRIGHT_MODULE` 和 `PLAYWRIGHT_CHROMIUM_EXECUTABLE` 指定 Playwright 和完整 Chromium 程序。测试使用本地模拟数据，检查渲染后的界面，不写入应用数据。
 

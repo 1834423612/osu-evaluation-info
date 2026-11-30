@@ -65,7 +65,6 @@ import {
 } from "@/lib/calendar/presentation";
 type CalendarDraft = UserCalendar & {
   editorSession: string;
-  existing: boolean;
 };
 const dateString = (date: Date) => date.toISOString().slice(0, 10);
 function monday(date: string) {
@@ -334,6 +333,8 @@ export function CalendarWorkspace() {
       : undefined;
   const [editor, setEditor] = useState<CalendarDraft | null>(null);
   const [editorBaseline, setEditorBaseline] = useState("");
+  // The drawer keeps its heading during the exit animation after the draft clears.
+  const [editingExisting, setEditingExisting] = useState(false);
   const [creating, setCreating] = useState(false);
   const [officialEvent, setOfficialEvent] = useState<CalendarEvent | null>(
     null,
@@ -403,8 +404,8 @@ export function CalendarWorkspace() {
     const draft = {
       ...structuredClone(calendar),
       editorSession: browserUuid(),
-      existing,
     };
+    setEditingExisting(existing);
     setEditorBaseline(JSON.stringify(draft));
     setEditor(draft);
   }
@@ -1528,7 +1529,7 @@ export function CalendarWorkspace() {
             if (!open) setEditor(null);
           }}
           title={
-            editor?.existing
+            editingExisting
               ? t("Calendar settings", "日历设置")
               : t("Create your calendar", "创建你的日历")
           }
@@ -1548,7 +1549,6 @@ export function CalendarWorkspace() {
                 setEditor({
                   ...value,
                   editorSession: editor.editorSession,
-                  existing: editor.existing,
                 })
               }
               calendars={calendars}
@@ -1561,7 +1561,7 @@ export function CalendarWorkspace() {
                 );
               }}
               onRemove={
-                editor.existing
+                editingExisting
                   ? async () => {
                       const session = editor.editorSession;
                       await removeCalendar(editor.id);

@@ -67,6 +67,7 @@ try {
   for (const locale of ["en", "zh"]) {
     const context = await browser.newContext({
       viewport: { width: 390, height: 844 },
+      hasTouch: true,
       reducedMotion: "reduce",
     });
     const t = (en, zh) => (locale === "zh" ? zh : en);
@@ -153,6 +154,85 @@ try {
     await page.getByRole("dialog", { name: title }).waitFor();
     await page.keyboard.press("Escape");
     await row.locator(":scope:focus").waitFor();
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page
+      .getByRole("button", {
+        name: t("Edit Studio schedule", "编辑 Studio schedule"),
+        exact: true,
+      })
+      .click();
+    const settings = page.getByRole("dialog", {
+      name: t("Calendar settings", "日历设置"),
+    });
+    await settings
+      .getByRole("button", {
+        name: t("Remove calendar", "移除日历"),
+        exact: true,
+      })
+      .click();
+    const confirm = settings.getByRole("button", {
+      name: t("Confirm removal", "确认移除"),
+      exact: true,
+    });
+    const drawer = await settings.elementHandle();
+    // Read the exiting frame before Vaul unmounts its portal.
+    const [exit] = await Promise.all([
+      page.waitForFunction(
+        (drawer) =>
+          drawer.isConnected &&
+          drawer.dataset.state === "closed" && {
+            heading: drawer.querySelector("h2")?.textContent,
+            description: document.getElementById(
+              drawer.getAttribute("aria-describedby"),
+            )?.textContent,
+          },
+        drawer,
+      ),
+      confirm.click(),
+    ]);
+    assert.deepEqual(await exit.jsonValue(), {
+      heading: t("Calendar settings", "日历设置"),
+      description: t(
+        "Name it, choose an appearance and add sources",
+        "设置名称、外观与日程来源",
+      ),
+    });
+    await page
+      .locator("[data-calendar-id=studio]")
+      .waitFor({ state: "detached" });
+    await page.waitForFunction((node) => !node.isConnected, drawer);
+    await page
+      .getByRole("button", { name: t("New calendar", "新建日历"), exact: true })
+      .click();
+    await page
+      .getByRole("button", {
+        name: new RegExp("^" + t("Personal calendar", "个人日历")),
+      })
+      .click();
+    const create = page.getByRole("dialog", {
+      name: t("Create your calendar", "创建你的日历"),
+      exact: true,
+    });
+    await create
+      .getByRole("textbox", {
+        name: t("Calendar name", "日历名称"),
+        exact: true,
+      })
+      .waitFor();
+    assert.equal(
+      await create
+        .getByRole("button", {
+          name: t("Remove calendar", "移除日历"),
+          exact: true,
+        })
+        .count(),
+      0,
+    );
+    await create
+      .getByRole("button", { name: t("Close", "关闭"), exact: true })
+      .click();
+    await create.waitFor({ state: "hidden" });
+    await page.emulateMedia({ reducedMotion: "reduce" });
     for (const id of ["missing", "expired", "empty", "valid"]) {
       await page.goto(
         new URL(
