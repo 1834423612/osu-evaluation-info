@@ -779,6 +779,7 @@ export function CourseCard({
           open={Boolean(tab)}
           onOpenChange={(open) => !open && closeDetails()}
           shouldScaleBackground={false}
+          autoFocus
           handleOnly
         >
           <DrawerContent
