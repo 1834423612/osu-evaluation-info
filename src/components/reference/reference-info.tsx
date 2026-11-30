@@ -1,4 +1,5 @@
 "use client";
+import { useDialogLayer } from "@/components/ui/dialog-layer";
 import { Iconify } from "@/components/ui/icons";
 import { Dialog } from "radix-ui";
 import { reference as en } from "@/content/reference/en";
@@ -13,6 +14,7 @@ export function ReferenceInfo({
   topic: ReferenceTopicId;
   locale: Locale;
 }) {
+  const layer = useDialogLayer(110);
   const copy = locale === "zh" ? zh : en;
   const topic = copy.topics.find((topic) => topic.id === id)!;
   return (
@@ -34,11 +36,13 @@ export function ReferenceInfo({
       </Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Overlay
-          className="fixed [inset:0] z-[110] [background:#1e302c55]"
+          style={{ zIndex: layer.overlay }}
+          className="fixed [inset:0] [background:#1e302c55]"
           onClick={(event) => event.stopPropagation()}
         />
         <Dialog.Content
-          className="fixed [inset:0_0_0_auto] z-[111] flex h-[100dvh] max-h-[100dvh] min-h-0 w-[min(560px,_100vw)] max-w-full flex-col overflow-hidden bg-card [box-shadow:-10px_0_60px_#15271c25] [outline:none]"
+          style={{ zIndex: layer.content }}
+          className="fixed [inset:0_0_0_auto] flex h-[100dvh] max-h-[100dvh] min-h-0 w-[min(560px,_100vw)] max-w-full flex-col overflow-hidden bg-card [box-shadow:-10px_0_60px_#15271c25] [outline:none]"
           data-reference-drawer
           onClick={(event) => event.stopPropagation()}
         >
