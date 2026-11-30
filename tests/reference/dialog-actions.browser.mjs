@@ -134,7 +134,7 @@ try {
         const empty = manager.getByText("No shared links yet.", {
           exact: true,
         });
-        const totals = manager.getByText("Saved by others", { exact: true });
+        const totals = manager.locator("span > strong");
         await manager.getByText("Loading…", { exact: true }).waitFor();
         assert.equal(await empty.count(), 0);
         assert.equal(await totals.count(), 0);
@@ -143,6 +143,9 @@ try {
         await manager.getByRole("alert").waitFor();
         assert.equal(await totals.count(), 0);
         assert.equal(await empty.count(), 0);
+        await page.screenshot({
+          path: join(output, "saved-sharing-unavailable-390.png"),
+        });
         const handle = manager.getByRole("button", { name: "Drag to close" });
         const centerHits = (locator) =>
           locator.evaluate((element) => {
@@ -179,6 +182,10 @@ try {
         await refresh.click();
         await empty.waitFor();
         assert.equal(await manager.getByRole("alert").count(), 0);
+        assert.deepEqual(await totals.allTextContents(), ["0", "0", "0"]);
+        await page.screenshot({
+          path: join(output, "saved-sharing-empty-390.png"),
+        });
         shares = [
           {
             id: "fixture-share",
@@ -202,13 +209,10 @@ try {
           await manager.getByText("Study partners", { exact: true }).count(),
           1,
         );
-        assert.deepEqual(
-          await manager.locator("span > strong").allTextContents(),
-          ["1", "7", "2"],
-        );
+        assert.deepEqual(await totals.allTextContents(), ["1", "7", "2"]);
         await notice.waitFor();
         await page.screenshot({
-          path: join(output, "saved-sharing-unavailable-390.png"),
+          path: join(output, "saved-sharing-stale-390.png"),
         });
         const bounds = await handle.boundingBox();
         const x = bounds.x + bounds.width / 2,
