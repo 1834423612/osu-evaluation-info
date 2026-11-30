@@ -286,7 +286,14 @@ export async function accessibilityTree(page, controls) {
       while (ancestor >= 0 && !domControl.has(ancestor))
         ancestor = nodes.parentIndex[ancestor];
       const owner = domControl.get(ancestor);
+      const attributes = {};
+      for (let n = 0; n < (nodes.attributes[i]?.length || 0); n += 2) {
+        const key = strings[nodes.attributes[i][n]];
+        if (["role", "title", "aria-label", "data-slot", "tabindex", "class"].includes(key))
+          attributes[key] = strings[nodes.attributes[i][n + 1]];
+      }
       additional.push({
+        attributes,
         tag: strings[nodes.nodeName[i]],
         box,
         pointerHandler: pointerIndices.has(i),
