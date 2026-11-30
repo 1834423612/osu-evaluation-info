@@ -3,6 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { Route } from "next";
 import { DropdownMenu } from "radix-ui";
+import { restoreMenuTriggerFocus } from "@/components/ui/menu-focus";
 import { useAdminAccess } from "@/hooks/use-admin-access";
 import { text, type Locale } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
@@ -46,6 +47,7 @@ export function AdminMenu({ locale }: { locale: Locale }) {
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <DropdownMenu.Content
+          onCloseAutoFocus={restoreMenuTriggerFocus}
           align="end"
           sideOffset={8}
           collisionPadding={12}

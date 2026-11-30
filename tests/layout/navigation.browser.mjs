@@ -218,6 +218,25 @@ try {
           locale,
         );
         const header = page.locator("header.app-header");
+        if (path === "/reference" && (width === 390 || width === 1440)) {
+          await page.evaluate(() => window.scrollTo(0, 400));
+          const trigger = header.locator('[data-nav-group="explore"]');
+          const initial = await page.evaluate(() => scrollY);
+          assert(initial > 0, "scrolled fixture");
+          for (const close of ["trigger", "outside", "keyboard"]) {
+            const triggerBox = await trigger.boundingBox();
+            const tap = () => page.mouse.click(triggerBox.x + triggerBox.width / 2, triggerBox.y + triggerBox.height / 2);
+            await tap();
+            const menu = page.getByRole("menu");
+            await menu.waitFor();
+            if (close === "trigger") await tap();
+            else if (close === "outside") await page.mouse.click(8, 600);
+            else await page.keyboard.press("Escape");
+            await menu.waitFor({ state: "hidden" });
+            await page.waitForFunction(() => document.activeElement?.matches('[data-nav-group="explore"]'));
+            assert.equal(await page.evaluate(() => scrollY), initial, `navigation close with ${close} preserves scroll`);
+          }
+        }
         if (path === "/") {
           await auditDestinations(page, header, locale, width);
           if (width === 1440) {

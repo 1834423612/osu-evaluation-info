@@ -21,6 +21,7 @@ import {
   CalendarDays,
 } from "@/components/ui/icons";
 import { DropdownMenu } from "radix-ui";
+import { restoreMenuTriggerFocus } from "@/components/ui/menu-focus";
 import { text, type Locale } from "@/lib/i18n";
 type Page =
   | "calendar"
@@ -354,6 +355,7 @@ function NavigationMenu({
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <DropdownMenu.Content
+          onCloseAutoFocus={restoreMenuTriggerFocus}
           className="surface-panel z-[120] max-h-[var(--radix-dropdown-menu-content-available-height)] w-72 max-w-[calc(100vw-24px)] overflow-y-auto rounded-xl border border-border bg-card p-1.5 shadow-popover"
           align={primary ? "start" : "end"}
           sideOffset={8}
