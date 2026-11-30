@@ -115,7 +115,7 @@ export function AppFooter() {
           {text(locale, "Personal site", "个人网站")}
         </a>
       </div>
-      <div className="col-span-full mx-auto w-full max-w-[261px]">
+      <div className="col-span-full mx-auto max-w-full">
         <BuildStamp locale={locale} />
       </div>
     </footer>

@@ -1205,6 +1205,7 @@ try {
       Math.abs(firstTextBox.x - versionTextBox.x) < 1,
       "version text aligns to the left of its column",
     );
+    assert(arrowBox.x - (versionTextBox.x + versionTextBox.width) <= 8, "update disclosure sits next to the version");
     if (width <= 640) {
       assert(
         Math.abs(

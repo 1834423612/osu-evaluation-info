@@ -6,7 +6,7 @@
 @plugin "daisyui" {
   themes: false;
   prefix: d-;
-  include: stat, radialprogress;
+  include: badge, stat, radialprogress;
   logs: false;
 }
 
@@ -83,6 +83,7 @@
   --color-base-200: var(--subtle-surface);
   --color-base-300: var(--line);
   --color-base-content: var(--ink);
+  --radius-selector: var(--radius-sm);
   --radius-box: var(--radius-lg);
   --border: 1px;
   --primary: #ba0c2f;
