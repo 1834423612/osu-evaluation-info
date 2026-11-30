@@ -689,7 +689,7 @@ export function TranslateText({
       className={cn(
         className,
         "min-w-0",
-        preview && "grid-cols-[minmax(0,1fr)_auto] items-center gap-x-1",
+
         compact &&
           "max-w-full items-center gap-x-1 gap-y-0.5 [font-size:inherit]",
       )}
@@ -700,11 +700,7 @@ export function TranslateText({
       data-compact={compact ? "true" : undefined}
       style={{
         display:
-          preview && status !== "error" && !provider
-            ? "grid"
-            : compact
-              ? "inline-flex"
-              : "block",
+          compact ? "inline-flex" : "block",
         flexWrap: compact ? "wrap" : undefined,
         overflow: "visible",
         WebkitLineClamp: "unset",
@@ -734,7 +730,7 @@ export function TranslateText({
         </span>
       ) : null}
       <span
-        className={`relative max-w-full min-w-0 items-center align-middle ${preview ? "col-start-2 row-start-1" : ""} ${compact ? "mt-0 inline-flex w-auto gap-0" : "mt-1 flex gap-1"}`}
+        className={`relative max-w-full min-w-0 items-center align-middle ${preview ? "w-fit" : ""} ${compact ? "mt-0 inline-flex w-auto gap-0" : "mt-1 flex gap-1"}`}
         onClick={(event) => event.stopPropagation()}
       >
         <button
@@ -770,7 +766,7 @@ export function TranslateText({
           )}
           <span
             className={
-              compact || preview
+              compact
                 ? "absolute size-px overflow-hidden [clip-path:inset(50%)]"
                 : undefined
             }

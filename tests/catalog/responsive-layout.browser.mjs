@@ -405,6 +405,24 @@ try {
         assert.equal(await toggle.isChecked(), false);
       }
 
+      if (width === 390 || width === 1440) {
+        const visibleHint = opener.getByText(t("View details", "查看详情"), { exact: true });
+        assert(await visibleHint.isVisible());
+        const preview = card.locator("[data-preview]");
+        const description = await bounds(preview.locator(":scope > span").first());
+        const translate = await bounds(preview.locator("[data-translation-action]"));
+        assert(translate.y >= description.bottom - 1 && Math.abs(translate.x - description.x) < 2,
+          "translation starts below the complete description column");
+        await card.locator(".course-code").click();
+        await page.getByRole("tab", {name: t("Class sections", "开课班次"), selected:true}).waitFor();
+        await page.goBack();
+        await page.getByRole("dialog").waitFor({state:"hidden"});
+        await card.focus();
+        await page.keyboard.press("Space");
+        await page.getByRole("dialog").waitFor();
+        await page.goBack();
+        await page.getByRole("dialog").waitFor({state:"hidden"});
+      }
       assert.deepEqual(
         await opener.evaluate((n) => {
           const s = getComputedStyle(n);

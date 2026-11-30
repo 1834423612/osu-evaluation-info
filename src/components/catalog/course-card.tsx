@@ -549,20 +549,22 @@ export function CourseCard({
   return (
     <article
       ref={cardRef}
-      className="course-card @container/course min-w-0 rounded-lg border border-border bg-card transition-colors hover:border-primary/30"
+      className="course-card group/course @container/course min-w-0 cursor-pointer rounded-lg border border-border bg-card transition-colors hover:border-primary/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       data-analytics-label="course_card"
       data-analytics-value={`${course.subject} ${course.catalogNumber}`}
       tabIndex={0}
       onClick={(event) => {
         // React portals bubble through this card; their controls must not reopen the sections tab.
-        if (!event.currentTarget.contains(event.target as Node)) return;
+        if (event.defaultPrevented || !event.currentTarget.contains(event.target as Node)) return;
         const target = event.target as HTMLElement;
         if (
           target.closest(
-            "button, a, details, input, select, textarea, [role=tab], [data-slot=sheet-content], [data-slot=drawer-content]",
+            "button, a, details, summary, label, input, select, textarea, [role=tab], [role=button], [contenteditable=true], [data-card-interactive], [data-slot=sheet-content], [data-slot=drawer-content]",
           )
         )
           return;
+        const selection = window.getSelection();
+        if (selection && !selection.isCollapsed && event.currentTarget.contains(selection.anchorNode)) return;
         void openTab("sections", true);
       }}
       onKeyDown={(event) => {
@@ -604,7 +606,7 @@ export function CourseCard({
             </div>
             <h2 className="mt-0 mb-1 text-left text-course-title font-semibold text-foreground">
               <button
-                className="block w-full text-left wrap-anywhere [font:inherit] focus-visible:outline-2 focus-visible:outline-ring"
+                className="flex w-full flex-wrap items-baseline gap-x-2 gap-y-0.5 rounded-sm text-left wrap-anywhere [font:inherit] focus-visible:outline-2 focus-visible:outline-ring"
                 data-analytics-action="course_open"
                 data-analytics-label="course"
                 data-analytics-value={`${course.subject} ${course.catalogNumber}`}
@@ -613,7 +615,10 @@ export function CourseCard({
                 aria-expanded={Boolean(tab)}
                 aria-controls={tab ? detailId : undefined}
               >
-                {current.title || `${course.subject} ${course.catalogNumber}`}
+                <span>{current.title || `${course.subject} ${course.catalogNumber}`}</span>
+                <span aria-hidden="true" className="inline-flex items-center gap-0.5 text-meta font-medium whitespace-nowrap text-primary group-hover/course:underline">
+                  {text(locale, "View details", "查看详情")}<Iconify iconify="lucide:chevron-right" size={14} />
+                </span>
               </button>
             </h2>
             <TranslateText
