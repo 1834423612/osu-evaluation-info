@@ -375,6 +375,34 @@ try {
           await card.locator("[data-campus-label]").first().innerText(),
           campus,
         );
+        const watch = page.locator(".results-area > .enrollment-watch-control");
+        const toggle = watch.getByRole("switch");
+        await toggle.scrollIntoViewIfNeeded();
+        const position = await bounds(toggle);
+        const tools = await bounds(page.locator(".results-toolbar"));
+        assert(
+          position.y >= tools.bottom,
+          "seat watch has its own row after the toolbar",
+        );
+        await toggle.focus();
+        await page.keyboard.press("Space");
+        await watch.getByRole("combobox").waitFor();
+        const enabled = await bounds(toggle);
+        if (width <= 540) {
+          const copy = await bounds(watch.locator(".enrollment-watch-copy"));
+          const interval = await bounds(
+            watch.locator(".enrollment-watch-frequency"),
+          );
+          assert(
+            interval.y >= copy.bottom - 1,
+            "refresh controls never overlap the seat-watch label or hint",
+          );
+        }
+        assert.equal(enabled.x, position.x);
+        assert.equal(enabled.y, position.y);
+        await page.keyboard.press("Space");
+        await watch.getByRole("combobox").waitFor({ state: "hidden" });
+        assert.equal(await toggle.isChecked(), false);
       }
 
       assert.deepEqual(

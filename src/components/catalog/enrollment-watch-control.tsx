@@ -39,30 +39,30 @@ export function EnrollmentWatchControl({
   return (
     <div
       className={cn(
-        "enrollment-watch-control flex w-[fit-content] max-w-full min-w-0 flex-wrap items-center gap-[8px_14px] text-foreground max-[600px]:[order:1] max-[600px]:w-full max-[600px]:[flex:1_1_100%] max-[600px]:justify-between",
-        compact &&
-          !enabled &&
-          "w-auto gap-1 max-[600px]:order-none max-[600px]:w-auto max-[600px]:flex-none",
+        "enrollment-watch-control grid w-full min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1 text-foreground",
+        compact && "gap-x-2 gap-y-0 border-y border-border py-1.5",
         className,
       )}
     >
       <label
         className={cn(
-          "enrollment-watch-toggle inline-flex min-w-0 [flex:1_1_190px] cursor-pointer items-center gap-[9px] max-[600px]:[flex:1_1_180px]",
+          "enrollment-watch-toggle col-start-1 row-start-1 inline-flex min-h-8 min-w-0 cursor-pointer items-start gap-[9px]",
+          compact && "max-[540px]:col-span-full",
           toggleClassName,
         )}
       >
         <input
-          className="relative h-6 w-10 [flex:0_0_40px] cursor-pointer [appearance:none] rounded-[999px] bg-secondary [border:1px_solid_var(--line)] [transition:background-color_var(--motion-fast)_var(--ease-out-ui),_border-color_var(--motion-fast)_var(--ease-out-ui)] focus-visible:[outline:2px_solid_var(--ring)] focus-visible:outline-offset-[2px] [&::after]:absolute [&::after]:top-0.5 [&::after]:left-0.5 [&::after]:h-4.5 [&::after]:w-4.5 [&::after]:rounded-full [&::after]:bg-white [&::after]:[box-shadow:0_1px_2px_#10182033] [&::after]:[content:''] [&::after]:[transition:transform_var(--motion-fast)_var(--ease-out-ui)] [&:checked]:border-primary [&:checked]:bg-primary [&:checked::after]:[transform:translateX(16px)]"
+          className="relative mt-1 h-6 w-10 [flex:0_0_40px] cursor-pointer [appearance:none] rounded-[999px] bg-secondary [border:1px_solid_var(--line)] [transition:background-color_var(--motion-fast)_var(--ease-out-ui),_border-color_var(--motion-fast)_var(--ease-out-ui)] focus-visible:[outline:2px_solid_var(--ring)] focus-visible:outline-offset-[2px] [&::after]:absolute [&::after]:top-0.5 [&::after]:left-0.5 [&::after]:h-4.5 [&::after]:w-4.5 [&::after]:rounded-full [&::after]:bg-white [&::after]:[box-shadow:0_1px_2px_#10182033] [&::after]:[content:''] [&::after]:[transition:transform_var(--motion-fast)_var(--ease-out-ui)] [&:checked]:border-primary [&:checked]:bg-primary [&:checked::after]:[transform:translateX(16px)]"
           type="checkbox"
           role="switch"
+          aria-label={text(locale, "Seat watch", "抢课模式")}
           data-analytics-action="enrollment_watch_toggle"
           data-analytics-label="enrollment_watch"
           checked={enabled}
           onChange={(event) => onEnabledChange(event.currentTarget.checked)}
           aria-describedby={hintId}
         />
-        <span className="enrollment-watch-copy grid min-w-0 gap-0.5 leading-[1.35]">
+        <span className="enrollment-watch-copy grid min-w-0 gap-0.5 pt-1.5 leading-[1.35]">
           <strong className="text-meta font-semibold whitespace-nowrap">
             {text(locale, "Seat watch", "抢课模式")}
           </strong>
@@ -91,7 +91,10 @@ export function EnrollmentWatchControl({
       {enabled ? (
         <label
           className={cn(
-            "enrollment-watch-frequency filter-match-count inline-flex min-w-0 items-center gap-1.5 text-meta text-muted-foreground max-[600px]:ml-auto max-[600px]:[flex:0_0_auto]",
+            "enrollment-watch-frequency filter-match-count col-start-2 row-start-1 inline-flex min-w-0 flex-wrap items-center justify-end gap-1.5 text-meta text-muted-foreground",
+            compact
+              ? "max-[540px]:col-span-full max-[540px]:row-start-2 max-[540px]:ml-[49px] max-[540px]:justify-self-start"
+              : "max-[600px]:col-span-full max-[600px]:row-start-2 max-[600px]:justify-self-start",
             frequencyClassName,
           )}
         >

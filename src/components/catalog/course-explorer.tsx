@@ -713,16 +713,17 @@ export function CourseExplorer() {
                     </SelectItem>
                   </SelectContent>
                 </Select>
-                <EnrollmentWatchControl
-                  compact
-                  enabled={enrollmentWatch}
-                  intervalSeconds={enrollmentWatchInterval}
-                  locale={locale}
-                  onEnabledChange={setEnrollmentWatch}
-                  onIntervalChange={setEnrollmentWatchInterval}
-                />
               </div>
             </div>
+            <EnrollmentWatchControl
+              className="mb-3"
+              compact
+              enabled={enrollmentWatch}
+              intervalSeconds={enrollmentWatchInterval}
+              locale={locale}
+              onEnabledChange={setEnrollmentWatch}
+              onIntervalChange={setEnrollmentWatchInterval}
+            />
             {activeFilters.length ? (
               <div className="active-filters mb-2 flex min-w-0 flex-wrap gap-2">
                 {activeFilters.map(([key, value]) => (
