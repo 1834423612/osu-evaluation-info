@@ -299,6 +299,70 @@ try {
       assert.equal(cloud.semesters[0].courses[0].title, "Cloud course title");
       await button(t("Sync now", "立即同步"), dialog).click();
       assert.equal(new URL(page.url()).pathname, "/calendar");
+      await context.route(
+        origin + "/api/account/development",
+        async (route) => {
+          if (route.request().method() === "GET")
+            return route.fulfill({
+              json: {
+                development: true,
+                linked: true,
+                label: "Review account",
+              },
+            });
+          const { action } = route.request().postDataJSON();
+          if (action === "preview")
+            return route.fulfill({
+              json: {
+                preview: "review-only",
+                favorites: 0,
+                calendars: 1,
+                documents: 0,
+                conflicts: ["account.planning.appliedVersion"],
+                differences: [
+                  {
+                    path: ["planning", "appliedVersion"],
+                    local: "AU2025",
+                    cloud: "AU2026",
+                  },
+                ],
+              },
+            });
+          assert.equal(
+            action,
+            "pull",
+            "Conflict preview must not promote any changes",
+          );
+          return route.fulfill({ json: { development: true, linked: true } });
+        },
+      );
+      await go("/account");
+      await button(t("Preview merge to production", "预览合并到生产")).click();
+      const preview = page
+        .locator("section")
+        .filter({
+          has: page.getByRole("button", {
+            name: t("Preview merge to production", "预览合并到生产"),
+          }),
+        })
+        .last();
+      await preview.locator("dd").filter({ hasText: "AU2025" }).waitFor();
+      await preview.locator("dd").filter({ hasText: "AU2026" }).waitFor();
+      await preview
+        .locator("dt")
+        .filter({ hasText: t("Development account", "开发账号") })
+        .waitFor();
+      await preview
+        .locator("dt")
+        .filter({ hasText: t("Production account", "生产账号") })
+        .waitFor();
+      assert.equal(
+        await button(
+          t("Merge these changes to production", "将这些修改合并到生产"),
+        ).count(),
+        0,
+      );
+      await screenshot("development-preview");
       console.log(
         locale,
         width,
