@@ -46,11 +46,6 @@ export function ActionToast() {
   }, [toast]);
   useEffect(() => {
     const onToast = (event: Event) => {
-      setContainer(
-        [...document.querySelectorAll('[role="dialog"][data-state="open"]')].at(
-          -1,
-        ) ?? null,
-      );
       setLeaving(false);
       setToast((event as CustomEvent<ToastDetail>).detail);
     };
@@ -61,14 +56,30 @@ export function ActionToast() {
       window.removeEventListener("course-atlas:save-error", onToast);
     };
   }, []);
-  useEffect(() => {
-    if (!container) return;
-    const observer = new MutationObserver(() => {
-      if (!container.isConnected) setContainer(null);
+  useLayoutEffect(() => {
+    if (!toast) return;
+    // A picker can dispatch the toast and close in the same React update.
+    // Keep its actions inside the remaining modal's pointer and focus scope.
+    const followDialog = () => {
+      const open = document.querySelectorAll<HTMLElement>(
+        '[role="dialog"][data-state="open"]',
+      );
+      setContainer(
+        Array.from(open)
+          .filter((node) => !node.closest('[aria-hidden="true"]'))
+          .at(-1) ?? null,
+      );
+    };
+    followDialog();
+    const observer = new MutationObserver(followDialog);
+    observer.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["data-state", "aria-hidden"],
     });
-    observer.observe(document.body, { childList: true, subtree: true });
     return () => observer.disconnect();
-  }, [container]);
+  }, [toast]);
   useEffect(() => {
     if (!toast) return;
     const timeout = window.setTimeout(() => setLeaving(true), 4500);
