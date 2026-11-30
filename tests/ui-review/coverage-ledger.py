@@ -1,0 +1,95 @@
+"""Group exercised controls and outstanding reasons without counting repeated states twice."""
+import argparse
+from collections import Counter, defaultdict
+import csv
+import html
+import json
+from pathlib import Path
+
+parser = argparse.ArgumentParser()
+parser.add_argument("controls", type=Path)
+parser.add_argument("output", type=Path)
+parser.add_argument("--recovery", type=Path)
+parser.add_argument("--return-links", type=Path)
+args = parser.parse_args()
+args.output.mkdir()
+read = lambda p: json.loads(p.read_text())
+overrides = set()
+if args.recovery:
+    for test in read(args.recovery / "results.json"):
+        if not test.get("error") and test["checks"]:
+            label = "Saved items" if test["action"].startswith("share") else test["action"]
+            overrides.add((test["revision"], test["name"], test["width"], label))
+if args.return_links:
+    for f in args.return_links.glob("*/coverage.json"):
+        job = read(f)
+        for action in job["actions"]:
+            if action["status"] == "observed change":
+                overrides.add((job["revision"], job["name"], job["width"], json.loads(action["key"])[2]))
+rows = []
+total = Counter()
+reasons = Counter()
+for f in sorted(args.controls.glob("*/coverage.json")):
+    data = read(f)
+    if not data["states"]:
+        raise ValueError("Empty job: " + str(f))
+    roots = {c["key"] for c in data["states"][0]["controls"]}
+    occurrences = Counter(c["key"] for state in data["states"] for c in state["controls"])
+    actions = {a["key"]: a for a in data["actions"]}
+    excluded = defaultdict(set)
+    for x in data["excluded"]:
+        excluded[x["key"]].add(x["reason"])
+    reached = set()
+    for state in data["states"]:
+        if not state["chain"] or data["path"].split("?")[0] == state["url"].split("?")[0]:
+            reached.update(c["key"] for c in state["controls"])
+    records = []
+    counts = Counter()
+    for key in occurrences:
+        region,role,label,href,action,kind,surface = json.loads(key)
+        layer = "initial" if key in roots else "nested"
+        a = actions.get(key)
+        reason = ""
+        if a:
+            status = a["status"]
+            if status == "failed" and (data["revision"],data["name"],data["width"],label) in overrides:
+                status = "verified on directed replay"
+            elif status == "failed":
+                reason = a.get("error", "")
+        else:
+            why = excluded[key]
+            status = "excluded"
+            priority = ("per-route action budget", "exploration depth", "external link", "browser or provider", "direct API", "file selection", "requires a reviewer", "requires personal", "site chrome", "inert", "disabled", "focus region", "equivalent")
+            reason = next((r for prefix in priority for r in sorted(why) if r.startswith(prefix)), "")
+            if not reason:
+                reason = ("destination controls catalogued on their own route" if key not in reached
+                          else "visible in captured state without matching activation record")
+            reasons[reason] += 1
+        counts[(layer,status)] += 1
+        total[(layer,status)] += 1
+        records.append(dict(layer=layer,status=status,reason=reason,role=role,label=label,href=href,
+                            inputType=kind,action=action,region=region,surface=surface,occurrences=occurrences[key]))
+    summary = lambda counter: {k:dict(sorted((state,n) for (layer,state),n in counter.items() if layer==k))
+                               for k in ("initial","nested")}
+    rows.append(dict(job=f.parent.name,revision=data["revision"],fixture=data["fixtureHash"],
+                     states=len(data["states"]),occurrences=sum(occurrences.values()),counts=summary(counts),
+                     missingFixtures=data["unconfigured"],errors=sorted(set(data["errors"]))))
+    (args.output/(f.parent.name+".json")).write_text(json.dumps(records,ensure_ascii=False,indent=1))
+    with (args.output/(f.parent.name+".csv")).open("w",newline="") as stream:
+        writer=csv.DictWriter(stream,fieldnames=list(records[0]))
+        writer.writeheader();writer.writerows(records)
+result=dict(jobs=len(rows),states=sum(r["states"] for r in rows),occurrences=sum(r["occurrences"] for r in rows),
+            counts=summary(total),exclusions=dict(reasons.most_common()),routes=rows)
+(args.output/"summary.json").write_text(json.dumps(result,ensure_ascii=False,indent=2))
+markup=['<!doctype html><meta charset="utf-8"><title>Control ledger / 控件记录</title><style>body{font:16px/1.5 system-ui;max-width:78rem;margin:2rem auto;padding:0 1rem}table{border-collapse:collapse}td,th{text-align:left;padding:.3rem;border-bottom:1px solid #bbb}pre{white-space:pre-wrap}</style><h1>Control ledger / 控件记录</h1>',
+        '<p>Each route and viewport counts one identity once. Initial and nested columns are disjoint. Occurrences retain every appearance. Replayed failures retain the original records in coverage.json.</p>',
+        '<p>每个路由、视口内按语义控件去重。初始与嵌套控件互斥。出现次数保留所有状态中的重复记录，定向复测保留首次失败记录。</p>',
+        '<pre>'+html.escape(json.dumps(result["counts"],ensure_ascii=False,indent=2))+'</pre>',
+        '<table><tr><th>Route / 路由</th><th>States / 状态</th><th>Occurrences / 出现</th><th>Initial / 初始</th><th>Nested / 嵌套</th><th>Evidence / 证据</th></tr>']
+for r in rows:
+    name=r["job"]
+    cells=[name,r["states"],r["occurrences"],sum(r["counts"]["initial"].values()),sum(r["counts"]["nested"].values())]
+    markup.append("<tr>"+"".join("<td>"+html.escape(str(c))+"</td>" for c in cells)+f'<td><a href="{name}.csv">CSV</a> · <a href="{name}.json">JSON</a></td></tr>')
+markup+=['</table><h2>Exclusions / 未触发原因</h2><pre>',html.escape(json.dumps(result["exclusions"],ensure_ascii=False,indent=2)),'</pre>']
+(args.output/"index.html").write_text("".join(markup))
+print(result["jobs"],result["states"],result["occurrences"],result["counts"])
