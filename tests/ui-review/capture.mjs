@@ -16,6 +16,7 @@ if (
   throw Error(
     "Usage: node capture.mjs LOCAL_URL NEW_DIRECTORY [screens|matrix|states|flows] [route,...]",
   );
+const saveImages = mode !== "matrix" || process.env.REVIEW_MATRIX_IMAGES === "1";
 const origin = localOrigin(source),
   root = resolve(output);
 await mkdir(root, { recursive: false });
@@ -40,6 +41,7 @@ await writeFile(
     {
       origin,
       mode,
+      saveImages,
       revision: process.env.REVIEW_REVISION ?? null,
       browser: browser.version(),
       fixedTime: date,
@@ -253,7 +255,7 @@ async function run({
     );
     if (record.documentWidth > width + 1 || record.outside.length)
       record.issues.push("Horizontal overflow");
-    if (mode !== "matrix") {
+    if (saveImages) {
       record.file = name + "-" + locale + "-" + width + ".png";
       const bytes = await page.screenshot({
         path: join(root, record.file),

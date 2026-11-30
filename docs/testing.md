@@ -703,6 +703,8 @@ These tools require `DATABASE_URL`; none calls an external AI service. The first
 
 ## Route comparison and transfer drafts
 
+Set `REVIEW_MATRIX_IMAGES=1` with `capture.mjs ... matrix` to also save an image and hash for every matrix case. Use the same flag on both revisions for full viewport comparisons.
+
 Run `USER_DATA_TEST_BASE_URL=http://localhost:3436 USER_DATA_SCREENSHOT_DIR=.cache/transfer-draft node tests/user-data/transfer-draft.browser.mjs` to check dismissal of pristine, reverted and edited transfer drafts at 390 and 1440 pixels. The test intercepts APIs, seeds temporary favorites, writes screenshots locally and needs a local server and Playwright Chromium.
 
 Run `CALENDAR_TEST_BASE_URL=http://localhost:3436 CALENDAR_SCREENSHOT_DIR=.cache/calendar-review node tests/calendar/agenda-and-sharing.browser.mjs` to exercise planning semester focus, long agenda titles and locations, shared-calendar selection, missing and expired links, and empty events at 390 pixels in both languages. The script requires a loopback server and Playwright Chromium, intercepts browser APIs, seeds synthetic browser storage and writes local screenshots.
