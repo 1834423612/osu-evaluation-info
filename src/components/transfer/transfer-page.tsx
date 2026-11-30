@@ -21,6 +21,7 @@ import { text } from "@/lib/i18n";
 import { copyLink, sharingDate, linkCapability } from "@/lib/saved/share-links";
 import {
   transferRequest,
+  TransferRequestError,
   transferLink,
   TRANSFER_EVENT,
   type TransferSummary,
@@ -67,6 +68,7 @@ export function TransferPage({ id }: { id?: string }) {
     [claim, setClaim] = useState<Claim | null>(null),
     [ackOverride, setPendingAck] = useState<string | null>(null),
     [completed, setCompleted] = useState(false),
+    [linkUnavailable, setLinkUnavailable] = useState(false),
     [available, setAvailable] = useState(true);
   const pairRaw = useSyncExternalStore(
     subscribeSession,
@@ -87,6 +89,10 @@ export function TransferPage({ id }: { id?: string }) {
     try {
       await action();
     } catch (e) {
+      if (id && e instanceof TransferRequestError && e.linkUnavailable) {
+        setLinkUnavailable(true);
+        return;
+      }
       const message = e instanceof Error ? e.message : "";
       setNotice(
         text(
@@ -108,6 +114,7 @@ export function TransferPage({ id }: { id?: string }) {
     }
   }
   useEffect(() => {
+    if (linkUnavailable) return;
     let active = true;
     const load = async () => {
       try {
@@ -134,14 +141,23 @@ export function TransferPage({ id }: { id?: string }) {
             setNotice("");
           }
         }
-      } catch {
+      } catch (error) {
+        if (
+          active &&
+          id &&
+          error instanceof TransferRequestError &&
+          error.linkUnavailable
+        ) {
+          setLinkUnavailable(true);
+          return;
+        }
         if (active && !id) setLoadError(true);
         if (active && id)
           setNotice(
             text(
               locale,
-              "Transfer unavailable, expired or completed.",
-              "转存不可用、已过期或已完成。",
+              "Could not check this transfer. Please retry.",
+              "暂时无法查询转存状态，请重试。",
             ),
           );
       }
@@ -156,7 +172,7 @@ export function TransferPage({ id }: { id?: string }) {
       clearInterval(timer);
       window.removeEventListener(TRANSFER_EVENT, load);
     };
-  }, [id, pairId, claim, completed, pendingAck, locale]);
+  }, [id, pairId, claim, completed, pendingAck, locale, linkUnavailable]);
   async function acknowledge(token: string) {
     if (!id) return;
     setPendingAck(token);
@@ -205,7 +221,9 @@ export function TransferPage({ id }: { id?: string }) {
           )}
           actions={<> {!id ? <TransferSender locale={locale} /> : null} </>}
         />
-        {notice ? <StateNotice>{notice}</StateNotice> : null}
+        {notice && !linkUnavailable ? (
+          <StateNotice>{notice}</StateNotice>
+        ) : null}
         {!id ? (
           <div className="grid grid-cols-1 items-start gap-3 @min-[680px]/receiver:grid-cols-2">
             <section className="min-w-0 rounded-lg border border-border bg-card p-4 sm:p-5">
@@ -425,6 +443,21 @@ export function TransferPage({ id }: { id?: string }) {
               )}
             </WorkspacePanel>
           </div>
+        ) : linkUnavailable ? (
+          <WorkspacePanel>
+            <p role="status" className="mb-3 text-control">
+              {text(
+                locale,
+                "Transfer unavailable, expired or completed.",
+                "转存不可用、已过期或已完成。",
+              )}
+            </p>
+            <Button asChild variant="outline">
+              <a href="/transfer">
+                {text(locale, "Enter another pairing code", "输入其他配对码")}
+              </a>
+            </Button>
+          </WorkspacePanel>
         ) : completed ? (
           <WorkspacePanel>
             <a href="/saved">

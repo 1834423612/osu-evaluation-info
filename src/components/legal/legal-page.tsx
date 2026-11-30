@@ -69,7 +69,7 @@ export function LegalPage({
         <p className="my-3 text-body leading-[1.625rem] text-secondary-foreground">
           {content.intro}
         </p>
-        <div className="my-5 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(12rem,22%)]">
+        <div className="my-5 grid max-w-[calc(72ch+3rem)] items-start gap-6 lg:max-w-none lg:grid-cols-[minmax(0,calc(72ch+3rem))_minmax(12rem,16rem)]">
           <article className="min-w-0 rounded-lg border border-border bg-card p-4 sm:p-6">
             {content.sections.map((section, index) => (
               <section
