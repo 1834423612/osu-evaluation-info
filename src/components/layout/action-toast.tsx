@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState, useLayoutEffect, useRef } from "react";
+import { cn } from "@/lib/utils";
 import { createPortal } from "react-dom";
 import { Iconify } from "@/components/ui/icons";
 import { BrandMascot } from "@/components/brand/brand-mascot";
@@ -94,7 +95,12 @@ export function ActionToast() {
   return createPortal(
     <div
       ref={surface}
-      className="action-toast rr-block fixed top-[max(18px,_env(safe-area-inset-top))] left-[50%] z-[100] flex w-[max-content] max-w-[calc(100vw_-_24px)] [transform:translateX(-50%)] [animation:toast-enter_300ms_cubic-bezier(0.16,_1,_0.3,_1)] items-center gap-[9px] rounded-[18px] p-[12px_14px] text-meta [color:#126348] [box-shadow:0_10px_36px_#18392b1a] [background:#f4fffa] [border:1px_solid_#bce8d6] [transition:background_220ms,_color_220ms,_border-color_220ms] [&_>_span]:min-w-0 [&_>_span]:overflow-hidden [&_>_span]:text-ellipsis [&_>_span]:whitespace-nowrap [&_button]:inline-flex [&_button]:items-center [&_button]:gap-1 [&_button]:text-meta [&_button]:whitespace-nowrap [&_button]:[transition-property:color,_background-color,_border-color,_opacity,_transform] [&_button]:[transition-duration:var(--motion-fast)] [&_button]:[transition-timing-function:var(--ease-out-ui)] [&_button:active]:[transform:scale(0.97)] [&[data-state='error']]:[border-color:#e3c394] [&[data-state='error']]:[color:#774d16] [&[data-state='error']]:[background:#fff8ed] [&[data-state='removed']]:border-border [&[data-state='removed']]:text-secondary-foreground [&[data-state='removed']]:[background:var(--subtle-surface)] [@media_(prefers-reduced-motion:_no-preference)]:[&[data-phase='closing']]:[animation:toast-dismiss_160ms_var(--ease-in-ui)_both] [@media_(prefers-reduced-motion:_reduce)]:[animation:none]! [@media_(prefers-reduced-motion:_reduce)]:[&[data-phase='closing']]:[animation:none]!"
+      className={cn(
+        "action-toast rr-block flex w-[max-content] [animation:toast-enter_300ms_cubic-bezier(0.16,_1,_0.3,_1)] items-center gap-[9px] rounded-[18px] p-[12px_14px] text-meta [color:#126348] [box-shadow:0_10px_36px_#18392b1a] [background:#f4fffa] [border:1px_solid_#bce8d6] [transition:background_220ms,_color_220ms,_border-color_220ms] [&_>_span]:min-w-0 [&_>_span]:overflow-hidden [&_>_span]:text-ellipsis [&_>_span]:whitespace-nowrap [&_button]:inline-flex [&_button]:items-center [&_button]:gap-1 [&_button]:text-meta [&_button]:whitespace-nowrap [&_button]:[transition-property:color,_background-color,_border-color,_opacity,_transform] [&_button]:[transition-duration:var(--motion-fast)] [&_button]:[transition-timing-function:var(--ease-out-ui)] [&_button:active]:[transform:scale(0.97)] [&[data-state='error']]:[border-color:#e3c394] [&[data-state='error']]:[color:#774d16] [&[data-state='error']]:[background:#fff8ed] [&[data-state='removed']]:border-border [&[data-state='removed']]:text-secondary-foreground [&[data-state='removed']]:[background:var(--subtle-surface)] [@media_(prefers-reduced-motion:_no-preference)]:[&[data-phase='closing']]:[animation:toast-dismiss_160ms_var(--ease-in-ui)_both] [@media_(prefers-reduced-motion:_reduce)]:[animation:none]! [@media_(prefers-reduced-motion:_reduce)]:[&[data-phase='closing']]:[animation:none]!",
+        container?.getAttribute("data-dialog-feedback") === "inline"
+          ? "relative mx-3 mb-[max(12px,env(safe-area-inset-bottom))] max-w-[calc(100%_-_24px)] shrink-0 self-center"
+          : "fixed top-[max(18px,_env(safe-area-inset-top))] left-[50%] z-[100] max-w-[calc(100vw_-_24px)] [transform:translateX(-50%)]",
+      )}
       data-telemetry-private
       data-state={
         toast.error || toast.tone === "error"

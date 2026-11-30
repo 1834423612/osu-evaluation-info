@@ -146,6 +146,7 @@ export function WorkspaceDialog({
             style={{ zIndex: layer.content }}
             className="rr-block fixed top-[50%] left-[50%] flex max-h-[calc(100dvh_-_40px)] w-[min(560px,_calc(100vw_-_32px))] [transform:translate(-50%,_-50%)] flex-col overflow-clip [overscroll-behavior:contain] rounded-[22px] bg-card p-0 [box-shadow:0_20px_80px_rgb(20_16_21_/_16%)] [border:1px_solid_var(--line)] max-[600px]:top-auto max-[600px]:right-0 max-[600px]:bottom-0 max-[600px]:left-0 max-[600px]:max-h-[calc(92dvh_-_env(safe-area-inset-top))] max-[600px]:w-full max-[600px]:[transform:none] max-[600px]:rounded-[16px_16px_0_0] max-[600px]:p-0 [&[data-state='closed']]:[animation:ui-components-ui-workspace-workspace-exit_150ms_ease-in] [&[data-state='open']]:[animation:ui-components-ui-workspace-workspace-enter_240ms_cubic-bezier(0.16,_1,_0.3,_1)] max-[600px]:[&[data-state]]:[animation:none] [&[data-wide]]:w-[min(1180px,_calc(100vw_-_48px))] max-[600px]:[&[data-wide]]:w-full [@media_(prefers-reduced-motion:_reduce)]:[&[data-state]]:[animation:none]"
             data-analytics-area="workspace_dialog"
+            data-dialog-feedback="inline"
             onOpenAutoFocus={rememberOpener}
             onCloseAutoFocus={restoreOpener}
             onInteractOutside={(event) => {
@@ -198,6 +199,7 @@ export function WorkspaceDialog({
           style={{ zIndex: layer.content }}
           className="rr-block fixed top-[50%] left-[50%] flex max-h-[calc(100dvh_-_40px)] w-[min(560px,_calc(100vw_-_32px))] [transform:translate(-50%,_-50%)] flex-col overflow-clip [overscroll-behavior:contain] rounded-[22px] bg-card p-0 [box-shadow:0_20px_80px_rgb(20_16_21_/_16%)] [border:1px_solid_var(--line)] max-[600px]:top-auto max-[600px]:right-0 max-[600px]:bottom-0 max-[600px]:left-0 max-[600px]:max-h-[calc(92dvh_-_env(safe-area-inset-top))] max-[600px]:w-full max-[600px]:[transform:none] max-[600px]:rounded-[16px_16px_0_0] max-[600px]:p-0 [&[data-state='closed']]:[animation:ui-components-ui-workspace-workspace-exit_150ms_ease-in] [&[data-state='open']]:[animation:ui-components-ui-workspace-workspace-enter_240ms_cubic-bezier(0.16,_1,_0.3,_1)] max-[600px]:[&[data-state]]:[animation:none] [&[data-wide]]:w-[min(1180px,_calc(100vw_-_48px))] max-[600px]:[&[data-wide]]:w-full [@media_(prefers-reduced-motion:_reduce)]:[&[data-state]]:[animation:none]"
           data-analytics-area="workspace_dialog"
+          data-dialog-feedback="inline"
           onOpenAutoFocus={rememberOpener}
           onCloseAutoFocus={restoreOpener}
           onInteractOutside={(event) => {
