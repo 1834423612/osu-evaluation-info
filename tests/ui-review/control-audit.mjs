@@ -65,6 +65,15 @@ const frame = (page) =>
 function activationIdentity(key) {
   const identity = JSON.parse(key);
   const [region, role, label] = identity;
+  if (region === "listbox" && role === "option" && /^20\d{2}$/.test(label)) {
+    const year = Number(label);
+    // Keep the selected fixture year and its immediate neighbours individually.
+    // Earlier and later years select values through the same year combobox.
+    if (year < 2025 || year > 2027) {
+      identity[2] = year < 2025 ? "earlier fixture year" : "later fixture year";
+      return JSON.stringify(identity);
+    }
+  }
   if (region === "listbox" && role === "option" && /^(?:[01]\d|2[0-3]):(?:00|15|30|45)$/.test(label)) {
     // Keep boundary hours and each selectable quarter-hour step. The raw option
     // name and every occurrence still belong to the per-state inventory.
