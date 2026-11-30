@@ -1524,13 +1524,12 @@ try {
       locale === "zh" ? "WahO! | OSU Course Atlas" : "蛙O！ | OSU 课程信息汇总",
     );
     if (width === 1440) {
-      await page.locator('header [data-nav-group="saved"]').click();
-      await page.getByRole("menu").locator('a[href="/saved"]').click();
+      await page.locator('[data-desktop-rail] [data-nav-page="saved"]').click();
       await page.waitForURL("**/saved");
       await page.waitForFunction(() =>
         document.title.startsWith("Saved courses · WahO!"),
       );
-      await page.locator("header .brand").click();
+      await page.locator("[data-desktop-rail] a[data-debug-logo]").click();
       await page.waitForURL((url) => url.pathname === "/");
       await page.waitForFunction(
         () => document.title === "WahO! | OSU Course Atlas",

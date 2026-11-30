@@ -141,16 +141,23 @@ try {
           .innerText()
           .then((t) => /HST|GMT-10/.test(t)),
       );
-      const trigger = page.locator('[data-nav-group="explore"]');
-      assert.equal(await trigger.getAttribute("data-active"), "true");
-      await trigger.click();
-      assert.equal(
+      if (width < 1024)
         await page
+          .getByRole("button", {
+            name: locale === "en" ? "Open navigation" : "打开导航",
+          })
+          .click();
+      const nav =
+        width < 1024
+          ? page.getByRole("dialog")
+          : page.locator("[data-desktop-rail]");
+      assert.equal(
+        await nav
           .locator('[data-nav-page="updates"]')
           .getAttribute("aria-current"),
         "page",
       );
-      await page.keyboard.press("Escape");
+      if (width < 1024) await page.keyboard.press("Escape");
       const changed = page.locator('[data-course-update="changed"]');
       await changed.locator("summary").click();
       assert((await changed.innerText()).includes("Previous calculus title"));
