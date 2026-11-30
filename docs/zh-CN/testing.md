@@ -238,6 +238,7 @@ node tests/planning/workspaces.browser.mjs
 | [tests/rmp/display.test.mjs](../../tests/rmp/display.test.mjs)                                               | 单元   | 缺失分数、百分比和姓名缩写         |
 | [tests/rmp/inline-unconfirmed.integration.test.mjs](../../tests/rmp/inline-unconfirmed.integration.test.mjs) | 集成   | 未确认档案在课程内显示且不混分     |
 | [tests/rmp/library-input.test.mjs](../../tests/rmp/library-input.test.mjs)                                   | 单元   | 教师库输入、过滤与分页边界         |
+| [tests/rmp/counts.browser.mjs](../../tests/rmp/counts.browser.mjs) | 浏览器 | 英文教师目录中 0、1、2 个教师档案及评价数的单复数。 |
 | [tests/rmp/library.browser.mjs](../../tests/rmp/library.browser.mjs)                                         | 浏览器 | 教师库、原始课程过滤与返回导航     |
 | [tests/rmp/library.integration.test.mjs](../../tests/rmp/library.integration.test.mjs)                       | 集成   | 教师库、原始课程过滤与返回导航     |
 | [tests/rmp/period-layout.browser.mjs](../../tests/rmp/period-layout.browser.mjs)                             | 浏览器 | 教师分区、长标签布局和真实触摸滚动 |

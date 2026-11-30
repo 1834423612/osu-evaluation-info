@@ -240,6 +240,7 @@ node tests/planning/workspaces.browser.mjs
 | [tests/rmp/display.test.mjs](../tests/rmp/display.test.mjs)                                               | Unit        | source missing-value sentinels are not shown as negative percentages or zero ratings             |
 | [tests/rmp/inline-unconfirmed.integration.test.mjs](../tests/rmp/inline-unconfirmed.integration.test.mjs) | Integration | course history retains every same-course/campus profile and paginates unconfirmed reviews inline |
 | [tests/rmp/library-input.test.mjs](../tests/rmp/library-input.test.mjs)                                   | Unit        | library filters bound source queries without excluding unconfirmed profiles                      |
+| [tests/rmp/counts.browser.mjs](../tests/rmp/counts.browser.mjs) | Browser | English faculty library counts at zero, one and two profiles and reviews. |
 | [tests/rmp/library.browser.mjs](../tests/rmp/library.browser.mjs)                                         | Browser     | Faculty views, course filters, pagination and browser back                                       |
 | [tests/rmp/library.integration.test.mjs](../tests/rmp/library.integration.test.mjs)                       | Integration | RMP library serves every saved profile and original course labels                                |
 | [tests/rmp/period-layout.browser.mjs](../tests/rmp/period-layout.browser.mjs)                             | Browser     | Current/history groups, identity controls and wheel/touch scrolling                              |
