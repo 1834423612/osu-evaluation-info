@@ -151,6 +151,19 @@ async function activate(page, c) {
     (el) =>
       el === document.activeElement || el.contains(document.activeElement),
   );
+  if (["Drag to close", "拖动关闭"].includes(c.label)) {
+    const point = await target.evaluate((el) => {
+      const rect = el.getBoundingClientRect();
+      const x = rect.x + rect.width / 2, y = rect.y + rect.height / 2;
+      return {x, y, hit:el.contains(document.elementFromPoint(x, y))};
+    });
+    if (!point.hit) throw Error("Drawer drag handle center is obstructed");
+    await page.mouse.move(point.x, point.y);
+    await page.mouse.down();
+    await page.mouse.move(point.x, point.y + 95, { steps: 8 });
+    await page.mouse.up();
+    return { focused, operation: "drag handle down 95 CSS pixels" };
+  }
   if (c.tag === "select") {
     const value = await target.evaluate(
       (el) =>
