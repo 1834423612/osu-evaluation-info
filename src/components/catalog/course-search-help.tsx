@@ -122,7 +122,7 @@ export function CourseSearchHelp({
             }
           }}
         >
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+          <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2 lg:grid-cols-5">
             {fields.map(([field, en, zh, example]) => (
               <label
                 key={field}
@@ -130,6 +130,7 @@ export function CourseSearchHelp({
               >
                 {text(locale, en, zh)}
                 <SearchField
+                  className="w-full min-w-0"
                   value={values[field]}
                   maxLength={160}
                   placeholder={example}

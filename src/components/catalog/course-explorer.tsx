@@ -969,7 +969,7 @@ export function CourseExplorer() {
             result &&
             (courses.length > 0 || result.hasMore || pageIndex > 0) ? (
               <nav
-                className="course-pagination m-[24px_0_10px] flex items-center justify-center gap-3.5 [border-top-color:var(--line)] pt-4.5 [border-top:1px_solid_var(--line)] max-[640px]:gap-2 max-[540px]:gap-2 [&_>_span]:min-w-17 [&_>_span]:text-center [&_>_span]:text-meta [&_>_span]:text-muted-foreground [&_>_span]:tabular-nums [&_[data-slot='button']]:min-w-26 [&_[data-slot='button']]:rounded-[6px] max-[640px]:[&_[data-slot='button']]:min-w-0 max-[540px]:[&_[data-slot='button']]:min-w-0 [&_[data-slot='button']:disabled]:[color:var(--placeholder)]"
+                className="course-pagination m-[24px_0_10px] flex flex-wrap items-center justify-center gap-3.5 [border-top-color:var(--line)] pt-4.5 [border-top:1px_solid_var(--line)] max-[640px]:gap-2 max-[540px]:gap-2 [&_>_span]:min-w-17 [&_>_span]:text-center [&_>_span]:text-meta [&_>_span]:text-muted-foreground [&_>_span]:tabular-nums [&_[data-slot='button']]:min-w-26 [&_[data-slot='button']]:rounded-[6px] max-[640px]:[&_[data-slot='button']]:min-w-0 max-[540px]:[&_[data-slot='button']]:min-w-0 [&_[data-slot='button']:disabled]:[color:var(--placeholder)]"
                 aria-label={text(locale, "Course result pages", "课程结果分页")}
               >
                 <Button
