@@ -65,6 +65,17 @@ const frame = (page) =>
 function activationIdentity(key, scenario) {
   const identity = JSON.parse(key);
   const [region, role, label] = identity;
+  if (scenario.startsWith("calendar") && role === "button" && /^20\d{2}-\d{2}-\d{2}$/.test(label)) {
+    const [year, month, day] = label.split("-").map(Number);
+    // Exercise every visible date in the fixture's initial five-week grid.
+    if (label >= "2026-10-25" && label <= "2026-12-06") return key;
+    const last = new Date(Date.UTC(year, month, 0)).getUTCDate();
+    const position = day === 1 ? "first" : day === last ? "last" : "interior";
+    const period = year === 2026 ? (month < 11 ? "prior month" : "next month")
+      : year < 2026 ? "prior year" : "next year";
+    identity[2] = period + " " + position;
+    return JSON.stringify(identity);
+  }
   if (scenario.startsWith("calendar") && region === "listbox" && role === "option" && /^20\d{2}$/.test(label)) {
     const year = Number(label);
     // Keep the selected fixture year and its immediate neighbours individually.
@@ -232,8 +243,8 @@ async function job({ entry: [name, path, routeExpected], width }) {
       extend &&
       ck?.phase === "extend" &&
       ck.report.actions.length > done.actions.length &&
-      ck.depth === maxDepth &&
-      ck.limit === maxActions;
+      ck.depth <= maxDepth &&
+      ck.limit <= maxActions;
     const previous = resumeExtension ? ck.report : done || ck?.report;
     if (
       previous &&
@@ -336,8 +347,16 @@ async function job({ entry: [name, path, routeExpected], width }) {
     }
     if (ck && (!extend || resumeExtension)) {
       report = ck.report;
-      work.push(...ck.work);
-      for (const v of ck.scheduled) scheduled.add(v);
+      for (const action of report.actions) scheduled.add(activationIdentity(action.key, name));
+      for (const ref of ck.work) {
+        const identity = activationIdentity(ref.key, name);
+        if (scheduled.has(identity)) {
+          report.excluded.push({ ...ref, reason: "equivalent previously exercised or queued picker value or control" });
+        } else {
+          scheduled.add(identity);
+          work.push(ref);
+        }
+      }
       for (const v of ck.unhandled) unhandled.add(v);
       for (const state of report.states) snapshots.set(signature(state), state);
       seq = report.states.length;
