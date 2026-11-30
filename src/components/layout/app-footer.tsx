@@ -29,7 +29,7 @@ export function AppFooter() {
           <BrandWordmark locale={locale} />
         </Link>
       </div>
-      <div className="col-start-2 row-start-1 min-w-0 justify-self-end max-[350px]:col-start-1 max-[350px]:row-start-2 max-[350px]:justify-self-start">
+      <div className="col-start-2 row-start-1 min-w-0 max-w-full justify-self-end max-[350px]:col-start-1 max-[350px]:row-start-2 max-[350px]:justify-self-start">
         <OpenSourceNotice locale={locale} compact />
       </div>
       <div className="footer-links col-span-full flex flex-wrap items-center gap-x-5 gap-y-2">

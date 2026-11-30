@@ -60,7 +60,7 @@ export function BuildStamp({ locale = "en" }: { locale?: Locale }) {
             data-build-update-icon
             aria-hidden="true"
           />
-          <span className="flex min-w-0 flex-wrap items-center justify-start gap-[2px_5px] max-[640px]:flex-nowrap max-[640px]:gap-1">
+          <span className="flex min-w-0 flex-wrap items-center justify-start gap-[2px_5px] max-[640px]:gap-1">
             {updated ? (
               <>
                 <span className="max-[640px]:hidden">

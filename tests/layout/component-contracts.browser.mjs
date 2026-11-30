@@ -93,10 +93,29 @@ try {
     });
     await page.keyboard.press("Escape");
     await panel.waitFor({ state: "hidden" });
+    // Radix restores trigger focus after the exiting focus scope unmounts.
+    await page.waitForFunction((trigger) => document.activeElement === trigger, await filters.elementHandle());
     const returned = await filters.evaluate(
       (n) => n === document.activeElement,
     );
-    rows.push({ locale, headings, nav, tracks, close: box, returned });
+    await page.setViewportSize({ width: 320, height: 850 });
+    await page.evaluate(() => document.documentElement.style.setProperty("font-size", "200%", "important"));
+    const sourceLink = page.locator("footer.site-footer [data-open-source]");
+    await sourceLink.scrollIntoViewIfNeeded();
+    const footerBounds = await sourceLink.evaluate((link) => {
+      const range = document.createRange();
+      range.selectNodeContents(link.querySelector("strong"));
+      return [link.getBoundingClientRect(), ...range.getClientRects(),
+        ...[...link.querySelectorAll("svg")].map((icon) => icon.getBoundingClientRect())]
+        .map(({left, right}) => ({left, right}));
+    });
+    assert(await sourceLink.evaluate((link) => {
+      const footer = link.closest("footer");
+      return footer.scrollWidth <= footer.clientWidth + 1;
+    }), locale + ": the footer build stamp also fits at 200% root font");
+    assert(footerBounds.every((rect) => rect.left >= 0 && rect.right <= 320.5),
+      locale + ": footer GitHub link, text and icons remain in the 320px viewport at 200% root font");
+    rows.push({ locale, headings, nav, tracks, close: box, returned, footerBounds });
     await ctx.close();
   }
   await writeFile(join(dest, "geometry.json"), JSON.stringify(rows, null, 2));
