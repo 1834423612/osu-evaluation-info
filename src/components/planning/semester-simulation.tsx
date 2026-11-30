@@ -36,7 +36,7 @@ import {
 } from "@/lib/calendar/schedules";
 import { CalendarPreview } from "@/components/calendar/calendar-preview";
 import { CalendarWeek } from "@/components/calendar/calendar-week";
-import { WorkspaceDialog } from "@/components/ui/workspace-dialog";
+import { PlanningDialog } from "./planning-surface";
 import type { UserCalendar } from "@/lib/calendar/model";
 import type { AcademicDay } from "@/lib/calendar/academic";
 import { browserUuid } from "@/lib/uuid";
@@ -1109,7 +1109,7 @@ export function SemesterSimulation({
           </section>
         )}
       </div>
-      <WorkspaceDialog
+      <PlanningDialog
         wide
         open={!!preview}
         onOpenChange={(open) => {
@@ -1196,7 +1196,7 @@ export function SemesterSimulation({
             </a>
           </div>
         )}
-      </WorkspaceDialog>
+      </PlanningDialog>
     </div>
   );
 }

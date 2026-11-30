@@ -48,7 +48,7 @@ import { sessionSectionsForTerm } from "@/lib/planning/simulation";
 import { applyRecommendationBundle } from "@/lib/planning/recommendation";
 import { browserUuid } from "@/lib/uuid";
 import { localizedCampus, text, type Locale } from "@/lib/i18n";
-import { WorkspaceDialog } from "@/components/ui/workspace-dialog";
+import { PlanningDialog } from "./planning-surface";
 import {
   PlanningCatalogProvider,
   usePlanningCourse,
@@ -1272,7 +1272,7 @@ export function SemesterBoard({
                 {message}
               </p>
             </div>
-            <WorkspaceDialog
+            <PlanningDialog
               closeOnly
               guard={false}
               wide
@@ -1297,8 +1297,8 @@ export function SemesterBoard({
                   persist={persist}
                 />
               )}
-            </WorkspaceDialog>
-            <WorkspaceDialog
+            </PlanningDialog>
+            <PlanningDialog
               wide
               closeOnly
               guard={false}
@@ -1325,9 +1325,9 @@ export function SemesterBoard({
                   />
                 )}
               </PlanningCatalogProvider>
-            </WorkspaceDialog>
+            </PlanningDialog>
             {narrow ? (
-              <WorkspaceDialog
+              <PlanningDialog
                 closeOnly
                 wide
                 open={drawer && !selected}
@@ -1343,7 +1343,7 @@ export function SemesterBoard({
                 >
                   {assistant}
                 </PlanningCatalogProvider>
-              </WorkspaceDialog>
+              </PlanningDialog>
             ) : (
               <aside
                 className="sticky top-[var(--planning-tools-offset,_96px)] max-h-[calc(100dvh_-_100px)] overflow-y-auto [overscroll-behavior:contain] border-l border-border bg-card"
