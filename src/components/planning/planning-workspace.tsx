@@ -496,8 +496,10 @@ function PlanningWorkspaceBody({ account }: { account: string | null }) {
                 </span>
                 {t("Plan overview", "规划概览")}
                 <span className="ms-auto text-meta font-normal text-muted-foreground">
-                  {counts.completed}/{rows.length}{" "}
-                  {t("courses completed", "门课程已完成")}
+                  {t(
+                    `${counts.completed} of ${rows.length} ${rows.length === 1 ? "course" : "courses"} completed`,
+                    `${counts.completed}/${rows.length} 门课程已完成`,
+                  )}
                 </span>
                 <Iconify iconify="lucide:chevron-down" size={16} />
               </summary>
