@@ -260,6 +260,7 @@ async function job({ entry: [name, path, routeExpected], width }) {
     )
       throw Error("Mismatched checkpoint " + dest);
     if (done && process.env.REVIEW_AX_ONLY === "1") {
+      await waitWhilePaused();
       await visit([], async (page) => {
         const observed = await page.evaluate(inventoryControls);
         const tree = await accessibilityTree(page, observed.controls);
