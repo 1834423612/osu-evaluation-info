@@ -703,10 +703,13 @@ export function CalendarWorkspace() {
                     "max-[800px]:px-2 max-[800px]:py-1.5 max-[800px]:text-meta",
                 )}
                 variant="outline"
+                title={t("Subscribe", "订阅日历")}
                 onClick={() => setFeed(true)}
               >
                 <Iconify iconify="lucide:link2" size={15} />
-                {t("Subscribe", "订阅日历")}
+                <span className="max-[360px]:sr-only">
+                  {t("Subscribe", "订阅日历")}
+                </span>
               </Button>
               <Button
                 className={cn(
@@ -715,10 +718,13 @@ export function CalendarWorkspace() {
                     "max-[800px]:px-2 max-[800px]:py-1.5 max-[800px]:text-meta",
                 )}
                 variant="outline"
+                title={t("Combine", "组合日历")}
                 onClick={() => create("combined")}
               >
                 <Iconify iconify="lucide:layers" size={15} />
-                {t("Combine", "组合日历")}
+                <span className="max-[360px]:sr-only">
+                  {t("Combine", "组合日历")}
+                </span>
               </Button>
             </div>
           }
@@ -1015,12 +1021,18 @@ export function CalendarWorkspace() {
                             "px-2 py-1.5 text-meta",
                         )}
                         variant="outline"
+                        aria-label={t("Share & subscribe", "分享与订阅")}
                         onClick={() =>
                           setShareTarget({ id: selected.id, account })
                         }
                       >
                         <Iconify iconify="lucide:share2" size={14} />
-                        {t("Share & subscribe", "分享与订阅")}
+                        <span className="max-[360px]:hidden">
+                          {t("Share & subscribe", "分享与订阅")}
+                        </span>
+                        <span className="hidden max-[360px]:inline">
+                          {t("Share", "分享")}
+                        </span>
                       </Button>
                     )}
                     {!officialSelected && (

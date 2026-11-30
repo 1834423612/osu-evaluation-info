@@ -19,12 +19,6 @@ export function PlanningToolbar({
     let intersection: IntersectionObserver | undefined;
     const measure = () => {
       if (!toolbar) return;
-      if (main && header) {
-        main.style.setProperty(
-          "--planning-header-height",
-          header.getBoundingClientRect().height + "px",
-        );
-      }
       const top = parseFloat(getComputedStyle(toolbar).top) || 0;
       main?.style.setProperty(
         "--planning-tools-offset",
@@ -46,7 +40,6 @@ export function PlanningToolbar({
       observer.disconnect();
       intersection?.disconnect();
       main?.style.removeProperty("--planning-tools-offset");
-      main?.style.removeProperty("--planning-header-height");
     };
   }, []);
   return (
@@ -58,7 +51,7 @@ export function PlanningToolbar({
       />
       <div
         ref={root}
-        className="sticky top-[calc(var(--planning-header-height,3.5rem)+4px)] z-[35] m-[0_auto_22px] max-w-295 min-w-0 rounded-[10px] bg-card p-[10px_12px] [border:1px_solid_var(--line)] max-[600px]:mb-3.5 max-[600px]:max-w-full max-[600px]:rounded-[8px] max-[600px]:p-[3px_5px] [&[data-stuck]]:[border-color:color-mix(in_srgb,_var(--primary)_42%,_var(--line))] [&[data-stuck]]:[box-shadow:0_8px_26px_color-mix(in_srgb,_var(--ink)_12%,_transparent)]"
+        className="sticky top-[calc(var(--app-header-height)+4px)] z-[35] m-[0_auto_22px] max-w-295 min-w-0 rounded-[10px] bg-card p-[10px_12px] [border:1px_solid_var(--line)] max-[600px]:mb-3.5 max-[600px]:max-w-full max-[600px]:rounded-[8px] max-[600px]:p-[3px_5px] [&[data-stuck]]:[border-color:color-mix(in_srgb,_var(--primary)_42%,_var(--line))] [&[data-stuck]]:[box-shadow:0_8px_26px_color-mix(in_srgb,_var(--ink)_12%,_transparent)]"
         data-stuck={stuck || undefined}
         role="region"
         aria-label={text(locale, "Planning tools", "规划工具栏")}
