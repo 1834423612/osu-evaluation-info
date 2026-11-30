@@ -706,6 +706,8 @@ These tools require `DATABASE_URL`; none calls an external AI service. The first
 
 ## Route comparison and transfer drafts
 
+Run `GUIDE_TEST_BASE_URL=http://localhost:3436 node tests/catalog/exact-preview.browser.mjs` to verify a visible, exact course search fills a partial roster and retains the subset for filtered searches. Playwright intercepts the course and section data locally. `tests/search/query-builder.browser.mjs` checks the keyword field with the five advanced inputs. `tests/catalog/filters.browser.mjs` checks the inline category panel from 768px and the Sheet below that width. Set `SEARCH_QA_DIR` to choose where search screenshots are written.
+
 Set `REVIEW_MATRIX_IMAGES=1` with `capture.mjs ... matrix` to also save an image and hash for every matrix case. Use the same flag on both revisions for full viewport comparisons.
 
 Run `USER_DATA_TEST_BASE_URL=http://localhost:3436 USER_DATA_SCREENSHOT_DIR=.cache/transfer-draft node tests/user-data/transfer-draft.browser.mjs` to check dismissal of pristine, reverted and edited transfer drafts at 390 and 1440 pixels. The test intercepts APIs, seeds temporary favorites, writes screenshots locally and needs a local server and Playwright Chromium.

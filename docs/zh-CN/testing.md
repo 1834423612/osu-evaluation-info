@@ -699,6 +699,8 @@ BILIBILI_TRANSLATION_TEST=1 node --test tests/translation/bilibili-api.integrati
 
 ## 路由对照与转存草稿
 
+运行 `GUIDE_TEST_BASE_URL=http://localhost:3436 node tests/catalog/exact-preview.browser.mjs`，检查精确搜索是否补齐可见课程的班次，以及按条件筛选后是否保留匹配的子集。Playwright 在本机拦截所有课程与班次数据。`tests/search/query-builder.browser.mjs` 检查关键词与五个高级字段，`tests/catalog/filters.browser.mjs` 检查 768px 起的内联分类面板与更窄屏幕的 Sheet。通过 `SEARCH_QA_DIR` 指定搜索截图目录。
+
 以 `REVIEW_MATRIX_IMAGES=1` 运行 `capture.mjs ... matrix`，可为每个视口保存截图与哈希。为两个版本指定相同参数，即可生成完整的视口对照。
 
 运行 `USER_DATA_TEST_BASE_URL=http://localhost:3436 USER_DATA_SCREENSHOT_DIR=.cache/transfer-draft node tests/user-data/transfer-draft.browser.mjs`，可在 390 和 1440 像素下检查关闭未修改、改后还原和已修改的转存草稿。测试拦截 API，在临时浏览器中写入收藏，在本地保存截图，需要本地服务和 Playwright Chromium。
