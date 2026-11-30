@@ -1,4 +1,5 @@
 "use client";
+import { TermCampusContext } from "@/components/ui/campus-label";
 import { ChoiceSelect } from "@/components/ui/choice-select";
 import { PageHeader } from "@/components/ui/page-header";
 import { WorkspacePanel, StateNotice } from "@/components/ui/workspace-panel";
@@ -217,7 +218,11 @@ export function PopularPage() {
                       />
                     </div>
                     <div className="filter-match-count flex flex-wrap items-center gap-2.5 text-meta text-muted-foreground">
-                      <span className="first:[flex:1]">{item.context}</span>
+                      <span className="min-w-0 flex-1">
+                        {item.kind === "instructor" ? item.context : (
+                          <TermCampusContext value={item.context} locale={locale} />
+                        )}
+                      </span>
                       {item.course?.evaluation?.primary ? (
                         <span className="inline-flex items-center gap-1 rounded-[7px] p-[4px_7px] text-meta tabular-nums [border:1px_solid_var(--line)] first:[flex:1]">
                           <Iconify iconify="lucide:star" size={12} />

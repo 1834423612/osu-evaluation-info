@@ -1,4 +1,5 @@
 "use client";
+import { SavedItemContext } from "@/components/saved/saved-item-context";
 import { Input } from "@/components/ui/input";
 import { SearchField } from "@/components/ui/search-field";
 import { useDraftGuard } from "@/components/forms/draft-guard";
@@ -50,7 +51,6 @@ import {
   itemKey,
   itemKindName,
   itemTitle,
-  itemContext,
   itemHref,
   parseSnapshot,
   type ExchangeItem,
@@ -459,7 +459,7 @@ function SavedManagerBody({ locale }: { locale: Locale }) {
                   <span>
                     <strong>{itemTitle(item)}</strong>
                     <small>
-                      {itemKindName(item.kind, locale)} · {itemContext(item)}
+                      {itemKindName(item.kind, locale)} · <SavedItemContext item={item} locale={locale} />
                     </small>
                     <span className="mt-1.5 flex flex-wrap gap-[5px] [&_span]:max-w-full [&_span]:min-w-0 [&_span]:overflow-hidden [&_span]:rounded-[5px] [&_span]:p-[2px_5px] [&_span]:text-meta [&_span]:text-ellipsis [&_span]:whitespace-nowrap [&_span]:text-muted-foreground [&_span]:[border:1px_solid_var(--line)]">
                       {collections

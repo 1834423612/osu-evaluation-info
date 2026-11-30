@@ -1,4 +1,4 @@
-import { localizedCampus, type Locale } from "@/lib/i18n";
+import { campusOption, localizedCampus, localizedTerm, type Locale } from "@/lib/i18n";
 import { Iconify } from "./icons";
 
 export function CampusIcon() {
@@ -33,5 +33,19 @@ export function CampusLabel({
         {labels.map((label) => localizedCampus(label, locale)).join(" / ")}
       </span>
     </span>
+  );
+}
+
+// Saved contexts and recent searches persist the term and campus as one display string.
+export function TermCampusContext({ value, locale }: { value: string; locale: Locale }) {
+  const parts = value.split(" · ");
+  const last = parts.at(-1)?.trim() ?? "";
+  if (parts.length > 2 || (!campusOption(last) && last.toLowerCase() !== "all"))
+    return localizedTerm(value, locale);
+  return (
+    <>
+      {parts.length === 2 && parts[0] ? localizedTerm(parts[0], locale) + " · " : null}
+      <CampusLabel value={last} locale={locale} />
+    </>
   );
 }

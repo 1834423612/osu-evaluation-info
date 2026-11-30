@@ -1,4 +1,5 @@
 "use client";
+import { SavedItemContext } from "@/components/saved/saved-item-context";
 import { SearchField } from "@/components/ui/search-field";
 import { useId, useState } from "react";
 import { Iconify } from "@/components/ui/icons";
@@ -203,7 +204,7 @@ export function ShareFolderPicker({
                           />
                           <span>
                             <strong>{itemTitle(item)}</strong>
-                            <small>{itemContext(item)}</small>
+                            <small><SavedItemContext item={item} locale={locale} /></small>
                           </span>
                           <em>{itemKindName(item.kind, locale)}</em>
                         </label>

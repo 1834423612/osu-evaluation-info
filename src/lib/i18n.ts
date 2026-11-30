@@ -23,16 +23,19 @@ export const campusOptions = [
   { value: "wst", en: "Wooster", zh: "伍斯特" },
 ] as const;
 
-export function localizedCampus(value: string, locale: Locale) {
+export function campusOption(value: string) {
   const normalized = value.trim().toLowerCase();
-  if (normalized === "all") return text(locale, "All campuses", "全部校区");
-  const campus = campusOptions.find(
+  return campusOptions.find(
     (option) =>
       option.value === normalized ||
       option.en.toLowerCase() === normalized ||
       option.zh === normalized,
   );
-  return campus ? campus[locale] : value;
+}
+export function localizedCampus(value: string, locale: Locale) {
+  if (value.trim().toLowerCase() === "all")
+    return text(locale, "All campuses", "全部校区");
+  return campusOption(value)?.[locale] ?? value;
 }
 
 export const facetLabels: Record<string, [string, string]> = {

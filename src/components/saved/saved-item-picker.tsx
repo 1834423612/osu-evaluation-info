@@ -1,9 +1,9 @@
 "use client";
+import { SavedItemContext } from "@/components/saved/saved-item-context";
 import { SelectionCheckbox } from "./selection-checkbox";
 import {
   itemKey,
   itemTitle,
-  itemContext,
   itemKindName,
   type ExchangeItem,
 } from "@/lib/saved/exchange";
@@ -56,7 +56,7 @@ export function SavedItemPicker({
                 <span>
                   <strong>{itemTitle(item)}</strong>
                   <small>
-                    {itemKindName(item.kind, locale)} · {itemContext(item)}
+                    {itemKindName(item.kind, locale)} · <SavedItemContext item={item} locale={locale} />
                   </small>
                 </span>
               </label>

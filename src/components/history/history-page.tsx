@@ -1,4 +1,5 @@
 "use client";
+import { TermCampusContext } from "@/components/ui/campus-label";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { PageHeader } from "@/components/ui/page-header";
 import { StateNotice } from "@/components/ui/workspace-panel";
@@ -290,7 +291,9 @@ export function HistoryPage() {
                       </span>
                       <Link href={item.href as Route}>
                         <strong>{item.title}</strong>
-                        {item.context ? <small>{item.context}</small> : null}
+                        {item.context ? (
+                          <small><TermCampusContext value={item.context} locale={locale} /></small>
+                        ) : null}
                       </Link>
                       <Button
                         variant="ghost"
