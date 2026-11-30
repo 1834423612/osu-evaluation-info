@@ -475,6 +475,13 @@ async function job({ entry: [name, path, routeExpected], width }) {
     report.states.push(s);
     return s;
   }
+  async function waitForNamedControl(page, key) {
+    if (process.env.REVIEW_WAIT_FOR_LABEL !== "1") return;
+    const [, role, label] = JSON.parse(key);
+    if (["button", "link", "tab", "checkbox", "menuitem"].includes(role))
+      await page.getByRole(role, { name: label, exact: true }).first()
+        .waitFor({ state: "visible", timeout: 2500 }).catch(() => {});
+  }
   async function visit(chain, run) {
     const context = await browser.newContext({
       viewport: { width, height: width < 768 ? 844 : 900 },
@@ -489,6 +496,13 @@ async function job({ entry: [name, path, routeExpected], width }) {
     try {
       await isolate(context, origin, name, "en", unhandled);
       const page = await context.newPage();
+      if (name === "diagnostics" && process.env.REVIEW_HOLD_DIAGNOSTIC_RESPONSE === "1") {
+        // Exercise cancellation while an isolated browser probe is genuinely pending.
+        await page.route(origin + "/api/diagnostics/context", async (route) => {
+          await new Promise((resolve) => setTimeout(resolve, 4000));
+          await route.fallback().catch(() => {});
+        });
+      }
       const requests = [];
       page.on("request", (r) => {
         const u = new URL(r.url());
@@ -518,6 +532,7 @@ async function job({ entry: [name, path, routeExpected], width }) {
       await frame(page);
       let last;
       for (const key of chain) {
+        await waitForNamedControl(page, key);
         const s = await page.evaluate(inventoryControls),
           control = s.controls.find((c) => c.key === key);
         if (!control) throw Error("Control unavailable when replaying " + key);
@@ -542,6 +557,7 @@ async function job({ entry: [name, path, routeExpected], width }) {
         const receipt = { chain, revision: report.revision, width, fixtureHash, browser: browser.version() };
         try {
           await visit(chain.slice(0, -1), async (page) => {
+            await waitForNamedControl(page, chain.at(-1));
             const observed = await page.evaluate(inventoryControls);
             receipt.availableControls = observed.controls.map(({ key, disabled, inert }) => ({ key, disabled, inert }));
             const wanted = JSON.parse(chain.at(-1));
@@ -575,6 +591,7 @@ async function job({ entry: [name, path, routeExpected], width }) {
             await frame(page);
             receipt.after = {};
             await screenshot(page, receipt.after);
+            receipt.afterControls = (await page.evaluate(inventoryControls)).controls.map((c) => c.key);
             receipt.openDisclosures = await page.locator("details[open] > summary").allTextContents();
             receipt.focus = await page.evaluate(() => document.activeElement?.outerHTML.slice(0, 220));
           });
