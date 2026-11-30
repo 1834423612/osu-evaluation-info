@@ -495,9 +495,13 @@ export function CourseExplorer() {
             </>
           }
         />
-        <div className="grid min-w-0 items-center gap-2 lg:grid-cols-[minmax(0,1fr)_auto]">
+        <CourseSearchHelp
+          locale={locale}
+          query={searchParams.get("q") ?? ""}
+          onSearch={chooseSearch}
+        >
           <form
-            className="search-bar flex min-w-0 items-center gap-2 rounded-lg border border-border bg-card p-1.5 transition-colors focus-within:border-primary max-sm:gap-2 [&_>svg]:ml-2 [&_>svg]:shrink-0 [&_>svg]:text-muted-foreground [&_button]:h-11 [&_button]:px-6 max-sm:[&_button]:h-9 max-sm:[&_button]:px-3 [&_input]:min-h-11 [&_input]:min-w-0 [&_input]:flex-1 [&_input]:border-0 [&_input]:bg-transparent [&_input]:px-1 [&_input]:text-control sm:[&_input]:text-body [&_input]:outline-none max-sm:[&_input]:min-h-9"
+            className="search-bar flex w-full min-w-0 flex-1 basis-full items-center gap-2 rounded-lg border border-border bg-card p-1.5 transition-colors focus-within:border-primary max-sm:gap-2 sm:basis-48 [&_>svg]:ml-2 [&_>svg]:shrink-0 [&_>svg]:text-muted-foreground [&_button]:h-11 [&_button]:px-6 max-sm:[&_button]:h-9 max-sm:[&_button]:px-3 [&_input]:min-h-11 [&_input]:min-w-0 [&_input]:flex-1 [&_input]:border-0 [&_input]:bg-transparent [&_input]:px-1 [&_input]:text-control [&_input]:outline-none max-sm:[&_input]:min-h-9 sm:[&_input]:text-body"
             onSubmit={(event) => {
               event.preventDefault();
               const value = String(
@@ -515,12 +519,9 @@ export function CourseExplorer() {
               placeholder={text(locale, "Course or topic…", "课程或关键词…")}
               defaultValue={searchParams.get("q") ?? ""}
             />
-            <span className="search-shortcut mr-[5px] flex h-[23px] w-[23px] items-center justify-center rounded-[4px] [color:var(--placeholder)] [border:1px_solid_var(--line)] max-[540px]:hidden">
-              ↵
-            </span>
             <Button type="submit">{text(locale, "Search", "搜索")}</Button>
           </form>
-          <div className="catalog-campus-context flex flex-wrap items-center gap-x-3 gap-y-2 text-control text-muted-foreground [&_[data-slot=select-trigger]]:min-h-9 [&_[data-slot=select-trigger]]:w-auto [&_label]:font-medium [&_small]:ml-auto [&_small]:text-meta max-sm:[&_small]:hidden [&_svg]:size-4">
+          <div className="catalog-campus-context min-w-0">
             <label className="sr-only" htmlFor="search-campus">
               {text(locale, "Search campus", "查询校区")}
             </label>
@@ -543,14 +544,8 @@ export function CourseExplorer() {
                 </SelectItem>
               </SelectContent>
             </Select>
-            <CourseSearchHelp
-              key={searchParams.get("q") ?? ""}
-              locale={locale}
-              query={searchParams.get("q") ?? ""}
-              onSearch={chooseSearch}
-            />
           </div>
-        </div>
+        </CourseSearchHelp>
         <RecentSearches locale={locale} />
         <div className="workspace-layout mt-5 min-w-0">
           <section

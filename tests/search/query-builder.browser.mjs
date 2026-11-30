@@ -14,7 +14,7 @@ const browser = await chromium.launch({
   args: ["--no-sandbox"],
 });
 const base = process.env.SEARCH_TEST_BASE_URL ?? "http://localhost:3100",
-  output = "/tmp/osu-query-builder-qa";
+  output = process.env.SEARCH_QA_DIR ?? "/tmp/osu-query-builder-qa";
 await mkdir(output, { recursive: true });
 let active;
 try {
@@ -89,6 +89,7 @@ try {
             matchedSections: 0,
             evaluationStatus: "unavailable",
             searchInfo: {
+              engine: "bm25-2",
               kind: "keyword",
               query: url.searchParams.get("q"),
               complete: true,
@@ -120,8 +121,52 @@ try {
     await page.goto(base + "/?q=software&term=1272&campus=col", {
       waitUntil: "domcontentloaded",
     });
+    await page.waitForURL((url) => url.searchParams.get("filters") === "1");
     const builder = page.locator("[data-course-search-help]");
-    await builder.locator("summary").click();
+    const trigger = builder.getByRole("button", {
+      name: zh ? "高级搜索" : "Advanced search",
+    });
+    const primary = page.getByRole("searchbox", {
+      name: zh ? "搜索课程" : "Search courses",
+    });
+    await page
+      .locator(".result-count strong", { hasText: /^0$/ })
+      .first()
+      .waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    const before = await primary.boundingBox();
+    await trigger.focus();
+    await trigger.press("Enter");
+    const controls = builder
+      .locator("form")
+      .filter({
+        has: page.getByRole("button", {
+          name: zh ? "应用筛选" : "Apply filters",
+        }),
+      });
+    await controls.waitFor();
+    assert.equal(await controls.getByRole("searchbox").count(), 5);
+    for (const input of await controls.getByRole("searchbox").all()) {
+      assert(
+        await input.evaluate(
+          (node) => parseFloat(getComputedStyle(node).borderTopWidth) >= 1,
+        ),
+      );
+    }
+    const after = await primary.boundingBox();
+    assert(
+      Math.abs(before.width - after.width) <= 1 &&
+        Math.abs(before.y - after.y) <= 1,
+      `Opening the field builder moved the main search bar: ${JSON.stringify({ before, after })}`,
+    );
+    const bounds = await controls.boundingBox();
+    assert(bounds.width >= (await builder.boundingBox()).width - 2);
+    assert(bounds.height < (width >= 1024 ? 230 : 430));
+    await controls.getByRole("searchbox").first().press("Escape");
+    assert.equal(await trigger.getAttribute("aria-expanded"), "false");
+    assert(await trigger.evaluate((node) => node === document.activeElement));
+    await trigger.press("Space");
+
     await builder
       .getByLabel(zh ? "先修课程" : "Prerequisite", { exact: true })
       .fill("MATH 1151.01");
@@ -131,6 +176,12 @@ try {
     await builder
       .getByLabel(zh ? "科目代码" : "Subject", { exact: true })
       .fill("CSE");
+    await builder
+      .getByLabel(zh ? "课程标题" : "Course title", { exact: true })
+      .fill("Software");
+    await builder
+      .getByLabel(zh ? "课程号" : "Course number", { exact: true })
+      .fill("2221");
     await builder
       .getByRole("button", {
         name: zh ? "应用筛选" : "Apply filters",
@@ -142,7 +193,7 @@ try {
     );
     let query = parseCourseQuery(new URL(page.url()).searchParams.get("q"));
     assert.equal(query.text, "software");
-    assert.equal(query.filters.length, 3);
+    assert.equal(query.filters.length, 5);
     assert.equal(new URL(page.url()).searchParams.get("campus"), "col");
     assert.equal(new URL(page.url()).searchParams.get("term"), "1272");
     await builder
@@ -157,8 +208,12 @@ try {
       (url) => !url.searchParams.get("q")?.includes("prereq:"),
     );
     query = parseCourseQuery(new URL(page.url()).searchParams.get("q"));
-    assert.equal(query.filters.length, 2);
-    await builder.locator("summary").click();
+    assert.equal(query.filters.length, 4);
+    await trigger.click();
+    await page
+      .locator(".result-count strong", { hasText: /^0$/ })
+      .first()
+      .waitFor();
     await page.screenshot({
       path: `${output}/builder-${locale}-${width}.png`,
       fullPage: true,
@@ -183,6 +238,11 @@ try {
         () => document.documentElement.scrollWidth <= innerWidth + 1,
       ),
     );
+    await primary.fill("biology");
+    await primary.press("Enter");
+    await page.waitForURL((url) => url.searchParams.get("q") === "biology");
+    assert.equal(new URL(page.url()).searchParams.get("term"), "1272");
+    assert.equal(new URL(page.url()).searchParams.get("campus"), "col");
     assert.deepEqual(errors, []);
     await context.close();
   }
