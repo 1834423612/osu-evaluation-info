@@ -476,7 +476,11 @@ async function job({ entry: [name, path, routeExpected], width }) {
         const s = await page.evaluate(inventoryControls),
           control = s.controls.find((c) => c.key === key);
         if (!control) throw Error("Control unavailable when replaying " + key);
-        last = await activate(page, control);
+        try {
+          last = await activate(page, control);
+        } catch (error) {
+          throw new Error("Replay step " + key + "\n" + error.message, { cause: error });
+        }
         await frame(page);
       }
       return await run(page, requests, last);
