@@ -20,14 +20,14 @@ export function CourseSummary({
   meetings: ReactNode;
 }) {
   return (
-    <div className="course-main grid min-w-0 gap-4 p-4 @min-[640px]/course:grid-cols-2 @min-[860px]/course:grid-cols-[minmax(0,1.16fr)_minmax(0,1fr)_minmax(0,1fr)] @min-[860px]/course:gap-6 @min-[860px]/course:px-5">
+    <div className="course-main grid min-w-0 gap-2 p-3 @min-[640px]/course:gap-4 @min-[640px]/course:p-4 @min-[640px]/course:grid-cols-2 @min-[860px]/course:grid-cols-[minmax(0,1.16fr)_minmax(0,1fr)_minmax(0,1fr)] @min-[860px]/course:gap-6 @min-[860px]/course:px-5">
       <div className="min-w-0 @min-[640px]/course:@max-[860px]/course:col-span-2">
         {identity}
       </div>
-      <div className="course-preview min-w-0 border-t border-border pt-3 @min-[640px]/course:border-t-0 @min-[640px]/course:pt-0">
+      <div className="course-preview min-w-0 border-t border-border pt-1.5 @min-[640px]/course:border-t-0 @min-[640px]/course:pt-0">
         {meetings}
       </div>
-      <div className="course-feedback grid min-w-0 content-start gap-2 border-t border-border pt-3 @min-[640px]/course:border-t-0 @min-[640px]/course:pt-0">
+      <div className="course-feedback grid min-w-0 content-start gap-1 @min-[640px]/course:gap-2 border-t border-border pt-1.5 @min-[640px]/course:border-t-0 @min-[640px]/course:pt-0">
         {official}
         {feedback}
       </div>
@@ -114,7 +114,7 @@ function SectionSchedule({
   );
   return (
     <li
-      className="grid min-w-0 gap-y-0.5 text-meta wrap-anywhere"
+      className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-meta wrap-anywhere @min-[640px]/course:grid"
       data-summary-section={section.id}
     >
       <div className="flex flex-wrap items-baseline gap-x-1.5">
@@ -134,7 +134,7 @@ function SectionSchedule({
           return (
             <div
               key={index}
-              className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 tabular-nums"
+              className="order-2 flex w-full flex-wrap items-center gap-x-2 gap-y-0.5 tabular-nums @min-[640px]/course:order-none @min-[640px]/course:mt-0.5"
             >
               <MeetingDays days={meeting.days} locale={locale} />
               <span className="font-medium">
@@ -183,7 +183,7 @@ function SectionSchedule({
       {section.instructors.length > 0 && (
         <ul
           aria-label={text(locale, "Section instructors", "班次教师")}
-          className="order-first flex flex-wrap items-center gap-x-3 gap-y-1"
+          className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 @min-[640px]/course:order-first"
         >
           {section.instructors.slice(0, 2).map(renderInstructor)}
         </ul>

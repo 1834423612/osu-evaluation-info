@@ -227,7 +227,7 @@ export function RmpWordCloud({
   return (
     <div
       ref={root}
-      className="relative min-w-0 max-[640px]:[--cloud-scale:0.8]"
+      className="relative min-w-0 @max-[640px]/course:grid @max-[640px]/course:grid-cols-[minmax(0,1fr)_auto] @max-[640px]/course:items-center @max-[640px]/course:gap-x-2 @max-[640px]/course:[&>ul]:col-span-full @max-[640px]/course:[&>p]:col-span-full max-[640px]:[--cloud-scale:0.8]"
       data-rmp-cloud
       data-translated={translated ? "true" : undefined}
     >
@@ -363,7 +363,7 @@ export function RmpWordCloud({
         aria-controls={tagsId}
         aria-expanded={expanded}
         onClick={() => setExpanded(!expanded)}
-        className="mt-1 inline-flex min-h-7 items-center text-meta text-primary hover:underline"
+        className="mt-1 inline-flex min-h-7 @max-[640px]/course:col-start-2 @max-[640px]/course:row-start-1 @max-[640px]/course:mt-0 items-center text-meta text-primary hover:underline"
       >
         {expanded
           ? text(locale, "Collapse word cloud", "收起词云")

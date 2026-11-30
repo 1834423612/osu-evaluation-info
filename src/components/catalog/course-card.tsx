@@ -665,7 +665,7 @@ export function CourseCard({
                 compact
               />
             </div>
-            <h2 className="mt-1 mb-2 text-left text-course-title font-semibold text-foreground">
+            <h2 className="mt-0 mb-1 text-left @min-[640px]/course:mt-1 @min-[640px]/course:mb-2 text-course-title font-semibold text-foreground">
               <button
                 className="block w-full text-left wrap-anywhere [font:inherit] focus-visible:outline-2 focus-visible:outline-ring"
                 data-analytics-action="course_open"
@@ -734,7 +734,7 @@ export function CourseCard({
         }
         official={
           <button
-            className="group/course-rating rating-trigger grid min-w-0 gap-0.5 text-left"
+            className="group/course-rating rating-trigger grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-2 gap-y-0.5 text-left @min-[640px]/course:grid-cols-1"
             onClick={() => void openTab("ratings")}
             aria-expanded={Boolean(tab)}
             aria-haspopup="dialog"
@@ -751,9 +751,9 @@ export function CourseCard({
             <RatingSummary
               summary={current.evaluation}
               locale={locale}
-              className="gap-0.5"
+              className="col-span-full gap-0.5 @max-[640px]/course:flex @max-[640px]/course:flex-wrap @max-[640px]/course:items-baseline @max-[640px]/course:gap-x-2"
             />
-            <span className="rating-detail-link inline-flex w-fit items-center gap-1 text-meta text-primary">
+            <span className="rating-detail-link col-start-2 row-start-1 @min-[640px]/course:col-auto @min-[640px]/course:row-auto inline-flex w-fit items-center gap-1 text-meta text-primary">
               {text(locale, "Ratings & trends", "评价与趋势")}{" "}
               <Iconify iconify="lucide:arrow-up-right" size={12} />
             </span>
