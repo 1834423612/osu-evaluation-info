@@ -373,7 +373,7 @@ export function RmpLibrary({
             </article>
           ))}
         </div>
-        {data ? (
+        {data && (offset > 0 || data.nextOffset !== null) ? (
           <nav
             className="course-credits preview-summary-label helper-text m-[24px_0_0] flex items-center justify-between gap-3 text-meta text-muted-foreground [&_a]:rounded-[6px] [&_a]:bg-card [&_a]:p-[8px_14px] [&_a]:text-foreground [&_a]:[border:1px_solid_var(--line)]"
             aria-label={text(locale, "Profile pages", "档案分页")}

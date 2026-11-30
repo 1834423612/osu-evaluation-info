@@ -1,4 +1,5 @@
 "use client";
+import { ChoiceSelect } from "@/components/ui/choice-select";
 import { useEffect, useId, useRef, useState } from "react";
 import { Iconify } from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
@@ -151,15 +152,13 @@ export function SyllabusTranslation({
         </Button>
       </div>
       <div id={controlsId} hidden={!expanded}>
-        <div className="mt-[13px] flex flex-wrap items-end gap-[9px] max-[600px]:[&_>_button]:[flex:1] [&_label]:grid [&_label]:min-w-27.5 [&_label]:[flex:1] [&_label]:gap-[5px] [&_label]:text-meta [&_label]:text-muted-foreground [&_select]:h-8.5 [&_select]:w-full [&_select]:min-w-0 [&_select]:rounded-[8px] [&_select]:bg-card [&_select]:p-[5px_8px] [&_select]:text-meta [&_select]:text-foreground [&_select]:[border:1px_solid_var(--line)]">
+        <div className="mt-[13px] flex flex-wrap items-end gap-[9px] max-[600px]:[&_>_button]:[flex:1] [&_label]:grid [&_label]:min-w-27.5 [&_label]:[flex:1] [&_label]:gap-[5px] [&_label]:text-meta [&_label]:text-muted-foreground">
           <label>
             {text(locale, "Translation service", "翻译服务")}
-            <select
+            <ChoiceSelect
               disabled={busy}
               value={model}
-              onChange={(e) =>
-                setModelOverride(e.target.value as TranslationModel)
-              }
+              onValueChange={(value) => setModelOverride(value as TranslationModel)}
             >
               <option value="auto">
                 {text(locale, "Automatic", "自动选择")}
@@ -173,27 +172,25 @@ export function SyllabusTranslation({
               <option value="bilibili-9b">Bilibili · Index-Translate-9B</option>
               <option value="ollama">kjch ai service</option>
               <option value="google">Google</option>
-            </select>
+            </ChoiceSelect>
           </label>
           <label>
             {text(locale, "Language", "目标语言")}
-            <select
+            <ChoiceSelect
               value={target}
               disabled={busy}
-              onChange={(e) => setTarget(e.target.value as "zh-CN" | "en")}
+              onValueChange={(value) => setTarget(value as "zh-CN" | "en")}
             >
               <option value="zh-CN">简体中文</option>
               <option value="en">English</option>
-            </select>
+            </ChoiceSelect>
           </label>
           <label>
             {text(locale, "Display & PDF", "显示与 PDF")}
-            <select
+            <ChoiceSelect
               value={mode}
               disabled={busy}
-              onChange={(e) =>
-                setMode(e.target.value as SyllabusTranslationMode)
-              }
+              onValueChange={(value) => setMode(value as SyllabusTranslationMode)}
             >
               <option value="bilingual">
                 {text(locale, "Bilingual", "双语对照")}
@@ -201,7 +198,7 @@ export function SyllabusTranslation({
               <option value="replace">
                 {text(locale, "Replace original", "替换原文")}
               </option>
-            </select>
+            </ChoiceSelect>
           </label>
           <Button
             size="sm"

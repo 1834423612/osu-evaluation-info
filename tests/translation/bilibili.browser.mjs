@@ -431,7 +431,8 @@ try {
       });
       await page
         .getByRole("combobox", { name: /^翻译服务/ })
-        .selectOption("bilibili-9b");
+        .click();
+      await page.getByRole("option", { name: "Bilibili · Index-Translate-9B", exact: true }).click();
       const fullDocumentStart = modes.length;
       await fullButton.click();
       const frame = page.frameLocator("[data-syllabus-viewer] iframe");

@@ -58,9 +58,9 @@ try {
         locale === "zh" ? "浏览说明" : "Explore the guide";
       const selectTopic = async (id) => {
         if (width < 768) {
-          await page
-            .getByRole("combobox", { name: navigationLabel })
-            .selectOption(id);
+          const select = page.getByRole("combobox", { name: navigationLabel });
+          await select.click();
+          await page.getByRole("option").and(page.locator(`[data-choice-value="${id}"]`)).click();
         } else {
           await page
             .getByRole("navigation", { name: navigationLabel })

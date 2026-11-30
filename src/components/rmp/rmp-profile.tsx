@@ -152,7 +152,7 @@ export function RmpProfilePage({
                   </small>
                 </h2>
                 <ChoiceSelect
-                  className="hidden max-[650px]:block max-[650px]:w-full max-[650px]:min-w-0 max-[650px]:rounded-[6px] max-[650px]:bg-card max-[650px]:p-[9px] max-[650px]:text-meta max-[650px]:text-foreground max-[650px]:[border:1px_solid_var(--line)]"
+                  className="hidden max-[650px]:flex"
                   aria-label={text(locale, "Courses reviewed", "有评价的课程")}
                   value={course === null ? "all" : `course:${course}`}
                   onValueChange={(value) =>
@@ -207,7 +207,7 @@ export function RmpProfilePage({
                 aria-label={text(locale, "Student reviews", "学生评价")}
               >
                 <div className="ui-components-rmp-library-toolbar mt-0 mb-5 flex flex-wrap items-center justify-between gap-3 text-control text-muted-foreground">
-                  <h2 className="m-0 text-section-title text-foreground">
+                  <h2 className="m-0 flex items-center gap-2 text-section-title text-foreground">
                     <Iconify
                       iconify="lucide:message-square"
                       size={15}
@@ -248,35 +248,37 @@ export function RmpProfilePage({
                     )}
                   </EmptyResult>
                 )}
-                <nav
-                  className="course-credits preview-summary-label helper-text m-[24px_0_0] flex items-center justify-between gap-3 text-meta text-muted-foreground"
-                  aria-label={text(locale, "Review pages", "评价分页")}
-                >
-                  {offset > 0 ? (
-                    <Link
-                      className="rounded-[6px] bg-card p-[8px_14px] text-foreground [border:1px_solid_var(--line)]"
-                      href={link(course, Math.max(0, offset - 12))}
-                    >
-                      {text(locale, "Previous", "上一页")}
-                    </Link>
-                  ) : (
-                    <span />
-                  )}
-                  <span>
-                    {Math.floor(offset / 12) + 1} /{" "}
-                    {Math.max(1, Math.ceil(data.total / 12))}
-                  </span>
-                  {data.nextOffset !== null ? (
-                    <Link
-                      className="rounded-[6px] bg-card p-[8px_14px] text-foreground [border:1px_solid_var(--line)]"
-                      href={link(course, data.nextOffset)}
-                    >
-                      {text(locale, "Next", "下一页")}
-                    </Link>
-                  ) : (
-                    <span />
-                  )}
-                </nav>
+                {(offset > 0 || data.nextOffset !== null) && (
+                  <nav
+                    className="course-credits preview-summary-label helper-text m-[24px_0_0] flex items-center justify-between gap-3 text-meta text-muted-foreground"
+                    aria-label={text(locale, "Review pages", "评价分页")}
+                  >
+                    {offset > 0 ? (
+                      <Link
+                        className="rounded-[6px] bg-card p-[8px_14px] text-foreground [border:1px_solid_var(--line)]"
+                        href={link(course, Math.max(0, offset - 12))}
+                      >
+                        {text(locale, "Previous", "上一页")}
+                      </Link>
+                    ) : (
+                      <span />
+                    )}
+                    <span>
+                      {Math.floor(offset / 12) + 1} /{" "}
+                      {Math.max(1, Math.ceil(data.total / 12))}
+                    </span>
+                    {data.nextOffset !== null ? (
+                      <Link
+                        className="rounded-[6px] bg-card p-[8px_14px] text-foreground [border:1px_solid_var(--line)]"
+                        href={link(course, data.nextOffset)}
+                      >
+                        {text(locale, "Next", "下一页")}
+                      </Link>
+                    ) : (
+                      <span />
+                    )}
+                  </nav>
+                )}
                 {data.supplements?.length ? (
                   <details className="mt-6 rounded-[8px] p-3.5 text-meta leading-[1.7] [border:1px_solid_var(--line)]">
                     <summary className="cursor-pointer [color:#875c23]">
