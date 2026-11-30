@@ -14,7 +14,7 @@ if (!source || !directory || !process.env.REVIEW_REVISION)
   );
 const origin = localOrigin(source),
   root = resolve(directory);
-const maxDepth = 5,
+const maxDepth = Number(process.env.REVIEW_DEPTH || 5),
   maxActions = Number(process.env.REVIEW_ACTION_LIMIT || 200);
 const hash = (value) => createHash("sha256").update(value).digest("hex");
 const { chromium } = await import(
@@ -86,8 +86,8 @@ function exclusion(c) {
     if (url.origin !== origin) return "external link; destination recorded";
     if (url.pathname.startsWith("/api/")) return "direct API or download link";
   }
-  if (c.type === "file") return "requires a reviewer-selected file";
-  if (["password", "email", "tel"].includes(c.type))
+  if (c.type === "file") return "file selection tracked by input-audit";
+  if (["password"].includes(c.type))
     return "requires personal/authentication data";
   if (/sign in with|passkey|authenticate with/i.test(c.label))
     return "browser or provider authentication";
@@ -123,6 +123,8 @@ async function activate(page, c) {
         month: "2026-11",
         week: "2026-W47",
         url: "http://localhost/",
+        email: "alex@example.test",
+        tel: "202-555-0100",
       }[c.type] ?? "review";
     await target.fill(value, { timeout: 1500 });
     return { focused, operation: "fill synthetic value" };
@@ -177,8 +179,15 @@ async function job({ entry: [name, path, routeExpected], width }) {
   let seq = 0;
   if (resume) {
     const done = await existing("coverage.json");
-    const ck = done ? null : await existing("checkpoint.json");
-    const previous = done || ck?.report;
+    const extend = done && process.env.REVIEW_EXTEND === "1";
+    const ck = done && !extend ? null : await existing("checkpoint.json");
+    const resumeExtension =
+      extend &&
+      ck?.phase === "extend" &&
+      ck.report.actions.length > done.actions.length &&
+      ck.depth === maxDepth &&
+      ck.limit === maxActions;
+    const previous = resumeExtension ? ck.report : done || ck?.report;
     if (
       previous &&
       (previous.revision !== report.revision ||
@@ -187,8 +196,41 @@ async function job({ entry: [name, path, routeExpected], width }) {
         previous.width !== width)
     )
       throw Error("Mismatched checkpoint " + dest);
-    if (done) return;
-    if (ck) {
+    if (done && !extend) return;
+    if (extend && !resumeExtension) {
+      report = done;
+      const current = done.excluded.filter(
+        (x) =>
+          x.reason.startsWith("per-route action budget") ||
+          (x.reason.startsWith("exploration depth") &&
+            x.chain.length <= maxDepth) ||
+          (x.reason === "requires personal/authentication data" &&
+            JSON.parse(x.key)[5] === "email"),
+      );
+      if (!current.length) return;
+      const seen = new Set(done.actions.map((x) => x.key));
+      const previouslyExcluded = new Set(current);
+      report.excluded = done.excluded.filter(
+        (ref) => !previouslyExcluded.has(ref),
+      );
+      for (const ref of current) {
+        if (seen.has(ref.key)) {
+          report.excluded.push({
+            ...ref,
+            reason:
+              "equivalent role, name, action, href, input type and named surface",
+          });
+          continue;
+        }
+        seen.add(ref.key);
+        work.push({ state: ref.state, key: ref.key, chain: ref.chain });
+      }
+      for (const key of seen) scheduled.add(key);
+      for (const state of done.states) snapshots.set(signature(state), state);
+      for (const path of done.unconfigured) unhandled.add(path);
+      seq = report.states.length;
+    }
+    if (ck && (!extend || resumeExtension)) {
       report = ck.report;
       work.push(...ck.work);
       for (const v of ck.scheduled) scheduled.add(v);
@@ -203,6 +245,9 @@ async function job({ entry: [name, path, routeExpected], width }) {
       JSON.stringify({
         report,
         work,
+        phase: process.env.REVIEW_EXTEND === "1" ? "extend" : "initial",
+        depth: maxDepth,
+        limit: maxActions,
         scheduled: [...scheduled],
         unhandled: [...unhandled],
       }),
@@ -369,6 +414,11 @@ async function job({ entry: [name, path, routeExpected], width }) {
             );
         });
       } catch (e) {
+        if (!browser.isConnected()) {
+          work.unshift(ref);
+          await checkpoint();
+          throw e;
+        }
         report.actions.push({
           ...ref,
           status: "failed",
@@ -393,6 +443,7 @@ async function job({ entry: [name, path, routeExpected], width }) {
       })),
     );
   } catch (e) {
+    if (!browser.isConnected()) throw e;
     report.errors.push(e.message);
   }
   report.unconfigured = [...unhandled];

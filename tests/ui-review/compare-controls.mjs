@@ -237,8 +237,8 @@ for (const job of latest) {
   if (a.states[0]?.screenshot && b.states[0]?.screenshot)
     sheets.push({
       job,
-      before: join(before, job, a.states[0].screenshot),
-      after: join(after, job, b.states[0].screenshot),
+      before: relative(output, join(before, job, a.states[0].screenshot)),
+      after: relative(output, join(after, job, b.states[0].screenshot)),
     });
 }
 await writeFile(join(output, "summary.json"), JSON.stringify(rows, null, 2));

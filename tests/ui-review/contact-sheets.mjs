@@ -40,7 +40,9 @@ for (const width of [...new Set(b.map((r) => r.width))]) {
             w +
             '" height="' +
             caption +
-            '"><text x="4" y="21" fill="#24242b" font-family="sans-serif" font-size="14">' +
+            '"><text x="4" y="21" fill="#24242b" font-family="sans-serif" font-size="' +
+            (width === 390 ? 10 : 14) +
+            '">' +
             (k ? "After" : "Before") +
             " · " +
             row.name +
