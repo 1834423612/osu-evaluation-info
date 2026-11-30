@@ -543,7 +543,18 @@ async function job({ entry: [name, path, routeExpected], width }) {
         try {
           await visit(chain.slice(0, -1), async (page) => {
             const observed = await page.evaluate(inventoryControls);
-            const target = observed.controls.find((c) => c.key === chain.at(-1));
+            const wanted = JSON.parse(chain.at(-1));
+            let target = observed.controls.find((c) => c.key === chain.at(-1));
+            if (!target) {
+              const matches = observed.controls.filter((c) => {
+                const actual = JSON.parse(c.key);
+                return [1, 2, 3, 4, 5].every((i) => actual[i] === wanted[i]) && !c.inert && !c.disabled;
+              });
+              if (matches.length === 1) {
+                target = matches[0];
+                receipt.changedSurface = { before: chain.at(-1), after: target.key };
+              }
+            }
             if (!target) throw Error("Target missing in replayed state");
             const locator = page.locator('[data-review-control="' + target.index + '"]');
             await locator.scrollIntoViewIfNeeded();
