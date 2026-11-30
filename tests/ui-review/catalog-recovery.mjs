@@ -3,7 +3,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { date, isolate, fixtureResponse } from "./fixtures.mjs";
 import { localOrigin } from "./routes.mjs";
-const [url, dir] = process.argv.slice(2),
+const [url, dir, subset = "catalog"] = process.argv.slice(2),
   origin = localOrigin(url);
 await mkdir(dir);
 const { chromium } = await import(
@@ -25,9 +25,20 @@ const cases = [
   ["retry", 390, "en"],
   ["retry", 1440, "zh"],
 ];
+const noticeCases = [
+  ...cases.slice(0, 3),
+  ["menu", 390, "en", "Guides and data", "/reference"],
+  ["menu", 1440, "en", "Saved and sharing", "/saved"],
+  ["menu", 1440, "en", "My account and tools", "/account"],
+  ...[390, 1440].flatMap((width) =>
+    ["en", "zh"].map((locale) => ["notice", width, locale]),
+  ),
+];
 const results = [];
 try {
-  for (const [kind, width, lang, trigger, destination] of cases) {
+  for (const [kind, width, lang, trigger, destination] of subset === "notice"
+    ? noticeCases
+    : cases) {
     const result = {
       kind,
       width,
@@ -44,15 +55,19 @@ try {
       locale: "en-US",
     });
     try {
-      await isolate(context, origin, "home", "en", new Set());
+      const initialLanguage =
+        subset === "notice" && lang === "en" ? "zh" : "en";
+      await isolate(context, origin, "home", initialLanguage, new Set());
       const page = await context.newPage();
       await page.clock.setFixedTime(new Date(date));
       await page.goto(origin);
       await page.getByText("Calculus I", { exact: true }).first().waitFor();
-      if (lang === "zh")
-        await page
-          .getByRole("button", { name: "Switch to Chinese", exact: true })
-          .click();
+      const switchLanguage = page.locator(
+        'header [data-analytics-action="locale_switch"]',
+      );
+      if (initialLanguage !== lang) await switchLanguage.click();
+      const notice = page.locator("[data-language-notice]");
+      if (subset === "notice") await notice.waitFor({ timeout: 4000 });
       if (kind === "menu") {
         await page.getByRole("button", { name: trigger, exact: true }).click();
         const item = page
@@ -60,6 +75,16 @@ try {
           .filter({ visible: true })
           .first();
         if (await item.count()) {
+          // Radix initially keeps its portal offscreen until collision positioning settles.
+          const node = await item.elementHandle();
+          await page.waitForFunction(
+            (el) => {
+              const b = el.getBoundingClientRect();
+              return b.width > 0 && b.top >= 0 && b.bottom <= innerHeight;
+            },
+            node,
+            { timeout: 2500 },
+          );
           result.hitTest = await item.evaluate((el) => {
             const r = el.getBoundingClientRect(),
               x = r.x + r.width / 2,
@@ -74,6 +99,16 @@ try {
               languageNotice: !!hit?.closest("[data-language-notice]"),
             };
           });
+          if (subset === "notice") {
+            result.menuScreenshot =
+              ["open-menu", width, lang, destination.slice(1)].join("-") +
+              ".png";
+            await page.screenshot({
+              path: join(dir, result.menuScreenshot),
+              animations: "disabled",
+            });
+            assert.equal(result.hitTest.inside, true, "menu center is covered");
+          }
           if (result.hitTest.languageNotice) {
             result.obstructedScreenshot =
               ["obstructed", width, lang, destination.slice(1)].join("-") +
@@ -101,6 +136,47 @@ try {
         await page.waitForURL((u) => u.pathname === destination);
         await page.locator("main").waitFor();
         result.checks.push("menu reaches expected local page");
+      } else if (kind === "notice") {
+        const header = page.locator("header").first();
+        const headerBox = await header.boundingBox(),
+          noticeBox = await notice.boundingBox();
+        assert.ok(headerBox && noticeBox);
+        result.headerBottom = headerBox.y + headerBox.height;
+        result.noticeTop = noticeBox.y;
+        assert.ok(result.noticeTop >= result.headerBottom - 1);
+        await page.screenshot({
+          path: join(dir, "notice-open-" + width + "-" + lang + ".png"),
+          animations: "disabled",
+        });
+        await notice
+          .getByRole("button", {
+            name: lang === "en" ? "切回中文" : "Back to English",
+            exact: true,
+          })
+          .click();
+        await page.waitForFunction(
+          (locale) => localStorage.getItem("course-atlas:locale:v1") === locale,
+          initialLanguage,
+        );
+        result.checks.push("undo restores previous language");
+        await switchLanguage.click();
+        await notice
+          .getByRole("button", {
+            name:
+              lang === "en" ? "Dismiss language notification" : "关闭语言提示",
+            exact: true,
+          })
+          .click();
+        await notice.waitFor({ state: "hidden" });
+        assert.equal(
+          await page.evaluate(() =>
+            localStorage.getItem("course-atlas:locale:v1"),
+          ),
+          lang,
+        );
+        result.checks.push(
+          "dismiss hides notification and preserves selected language",
+        );
       } else if (kind === "rating") {
         await page
           .getByRole("button", {
