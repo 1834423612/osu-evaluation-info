@@ -1,3 +1,4 @@
+import { unavailableEvaluation, unavailableSource } from "./unavailable";
 import { isDatabaseConfigured, queryDatabase } from "@/lib/db";
 import {
   buildMetrics,
@@ -20,15 +21,6 @@ const rowCache = new Map<
 let cachedRowCount = 0;
 let sourceCache: { expiresAt: number; value: EvaluationSource } | null = null;
 let sourceRequest: Promise<EvaluationSource> | null = null;
-
-const unavailableSource: EvaluationSource = {
-  provider: "OSU Explorance Blue",
-  url: "https://osu.bluera.com/osubpi/fbview.aspx",
-  mode: "unavailable",
-  importedAt: null,
-  latestTerm: null,
-  coverage: null,
-};
 
 function cacheRows(key: string, rows: EvaluationAggregateRow[]) {
   if (rows.length > MAX_CACHED_ROWS) return;
@@ -205,14 +197,9 @@ export async function getCourseEvaluations(
   } catch {
     // Preserve official course results if the independent evaluation database is down.
     for (const input of normalized) {
-      result[keyOf(input)] = {
-        status: "unavailable",
-        primary: null,
-        metrics: [],
-        instructors: buildInstructorSummaries(input, []),
-        source: { ...unavailableSource },
-        methodologyVersion: SCORING_POLICY.version,
-      };
+      result[keyOf(input)] = unavailableEvaluation(
+        buildInstructorSummaries(input, []),
+      );
     }
   }
   return result;

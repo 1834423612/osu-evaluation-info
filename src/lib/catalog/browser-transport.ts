@@ -17,6 +17,7 @@ import {
   type AvailabilityQuery,
 } from "./section-availability.ts";
 import type { CatalogCourse, CatalogResponse } from "./types";
+import { unavailableEvaluation } from "../evaluations/unavailable.ts";
 import type { CourseEvaluationSummary } from "../evaluations/types";
 
 const PATHS: Record<CatalogResource, string> = {
@@ -158,15 +159,16 @@ export function createCatalogTransport(
         },
         fetcher,
       );
-      if (!response.ok) return;
+      if (!response.ok)
+        throw new Error(`Evaluation service returned ${response.status}`);
       const data = (await response.json()) as {
         summaries?: Record<string, CourseEvaluationSummary>;
       };
       for (const course of courses)
         course.evaluation = data.summaries?.[course.id];
     } catch (error) {
-      if (signal?.aborted)
-        throw error; /* Catalog information remains usable without evaluations. */
+      if (signal?.aborted) throw error;
+      for (const course of courses) course.evaluation = unavailableEvaluation();
     }
   }
 
