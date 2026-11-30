@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useId, useRef, useState, type ReactNode } from "react";
 import { WeekdayStrip } from "./meeting-strip";
 import { Iconify } from "@/components/ui/icons";
 import { unpostedMeetingLabel } from "@/lib/catalog/presentation";
@@ -215,7 +215,18 @@ export function MeetingPreview({
   locale: Locale;
 }) {
   const [expanded, setExpanded] = useState(false);
+  const [page, setPage] = useState(0);
+  const listRef = useRef<HTMLDivElement>(null);
+  const listId = useId();
   const arrangements = scheduleArrangements(course.sections);
+  const batchSize = 6;
+  const pages = Math.ceil(arrangements.length / batchSize);
+  const currentPage = Math.max(0, Math.min(page, pages - 1));
+  const firstIndex = currentPage * batchSize;
+  const changePage = (next: number) => {
+    setPage(next);
+    if (listRef.current) listRef.current.scrollTop = 0;
+  };
   const previewCount = 2;
   const remaining = arrangements.length - previewCount;
   const moreLabel = (count: number) =>
@@ -246,7 +257,11 @@ export function MeetingPreview({
           <button
             type="button"
             aria-expanded={expanded}
-            onClick={() => setExpanded(!expanded)}
+            aria-controls={listId}
+            onClick={() => {
+              setExpanded(!expanded);
+              changePage(0);
+            }}
             className={`inline-flex min-h-7 items-center gap-1 rounded-sm text-meta font-medium text-primary hover:underline focus-visible:outline-2 focus-visible:outline-ring ${remaining === 0 ? "@min-[640px]/course:hidden" : ""}`}
           >
             {expanded ? (
@@ -269,14 +284,84 @@ export function MeetingPreview({
         )}
       </div>
       {arrangements.length ? (
-        <ul
-          data-expanded={expanded}
-          className="grid min-w-0 divide-y divide-border/70 @max-[640px]/course:data-[expanded=false]:[&>li:nth-child(2)]:hidden"
-        >
-          {(expanded ? arrangements : arrangements.slice(0, previewCount)).map(
-            row,
+        <div data-card-interactive={expanded || undefined}>
+          <div
+            ref={listRef}
+            id={listId}
+            role={expanded ? "region" : undefined}
+            tabIndex={expanded ? 0 : undefined}
+            aria-label={
+              expanded
+                ? text(
+                    locale,
+                    "Course meeting arrangements",
+                    "课程上课安排列表",
+                  )
+                : undefined
+            }
+            data-schedule-window={expanded || undefined}
+            className={
+              expanded
+                ? "max-h-[min(44dvh,18rem)] cursor-auto overflow-y-auto overscroll-contain rounded-sm pr-1.5 focus-visible:outline-2 focus-visible:outline-ring"
+                : undefined
+            }
+          >
+            <ul
+              data-expanded={expanded}
+              className="grid min-w-0 divide-y divide-border/70 @max-[640px]/course:data-[expanded=false]:[&>li:nth-child(2)]:hidden"
+            >
+              {(expanded
+                ? arrangements.slice(firstIndex, firstIndex + batchSize)
+                : arrangements.slice(0, previewCount)
+              ).map(row)}
+            </ul>
+          </div>
+          {expanded && pages > 1 && (
+            <nav
+              aria-label={text(
+                locale,
+                "Browse meeting arrangements",
+                "浏览上课安排",
+              )}
+              className="mt-2 flex min-w-0 cursor-auto flex-wrap items-center justify-between gap-1 border-t border-border pt-1.5 text-meta"
+            >
+              <button
+                type="button"
+                disabled={!currentPage}
+                onClick={() => changePage(currentPage - 1)}
+                aria-controls={listId}
+                className="inline-flex min-h-8 items-center gap-1 rounded-sm px-1 text-primary hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring disabled:text-muted-foreground disabled:opacity-50"
+              >
+                <Iconify iconify="lucide:chevron-left" size={14} />
+                {text(locale, "Previous", "上一页")}
+              </button>
+              <select
+                aria-label={text(locale, "Arrangement range", "选择安排范围")}
+                value={currentPage}
+                onChange={(event) => changePage(Number(event.target.value))}
+                className="min-h-8 rounded-md border border-border bg-card px-1.5 text-meta tabular-nums focus-visible:outline-2 focus-visible:outline-ring"
+              >
+                {Array.from({ length: pages }, (_, i) => (
+                  <option key={i} value={i}>
+                    {i * batchSize + 1}–
+                    {Math.min((i + 1) * batchSize, arrangements.length)} /{" "}
+                    {arrangements.length}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                disabled={currentPage >= pages - 1}
+                onClick={() => changePage(currentPage + 1)}
+                aria-controls={listId}
+                className="inline-flex min-h-8 items-center gap-1 rounded-sm px-1 text-primary hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring disabled:text-muted-foreground disabled:opacity-50"
+              >
+                {text(locale, "Next", "下一页")}
+                <Iconify iconify="lucide:chevron-right" size={14} />
+              </button>
+            </nav>
           )}
-        </ul>
+        </div>
       ) : (
         <p className="text-meta text-muted-foreground">
           {course.sectionsPartial

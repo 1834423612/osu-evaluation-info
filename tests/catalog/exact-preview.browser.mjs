@@ -74,6 +74,72 @@ try {
     assert.equal(await page.getByRole("dialog").count(), 0);
     await context.close();
   }
+  // An exact course's complete section list can contain dozens of distinct times and rooms.
+  const source = course.sections[0];
+  course.sections = Array.from({ length: 74 }, (_, index) => ({
+    ...source,
+    id: `group-${index + 1}`,
+    section: String(index + 1).padStart(3, "0"),
+    classNumber: String(15000 + index),
+    meetings: [{ ...source.meetings[0], location: `Room ${index + 1}` }],
+  }));
+  for (const [width, locale] of [
+    [320, "zh"],
+    [1440, "en"],
+  ]) {
+    const context = await browser.newContext({
+      viewport: { width, height: 810 },
+      hasTouch: width < 640,
+      isMobile: width < 640,
+    });
+    await isolate(context, origin, "home", locale, new Set());
+    const page = await context.newPage();
+    await page.goto(origin);
+    const schedule = page.locator(".course-card .preview-schedule").first();
+    const disclosure = schedule.getByRole("button", {
+      name: width < 640 ? "+73 个安排" : "+72 arrangements",
+      exact: true,
+    });
+    await disclosure.focus();
+    await page.keyboard.press("Enter");
+    const window = schedule.locator("[data-schedule-window]");
+    await window.waitFor();
+    assert.equal(await window.locator("li[data-summary-section]").count(), 6);
+    assert((await window.boundingBox()).height <= 0.44 * 810 + 1);
+    const next = schedule.getByRole("button", {
+      name: locale === "zh" ? "下一页" : "Next",
+      exact: true,
+    });
+    const previous = schedule.getByRole("button", {
+      name: locale === "zh" ? "上一页" : "Previous",
+      exact: true,
+    });
+    assert(await previous.isDisabled());
+    await next.click();
+    assert(
+      await window.locator('[data-summary-section="group-7"]').isVisible(),
+    );
+    const range = schedule.getByRole("combobox");
+    await range.selectOption("12");
+    assert(
+      await window.locator('[data-summary-section="group-74"]').isVisible(),
+    );
+    assert.equal(await window.locator("li[data-summary-section]").count(), 2);
+    assert(await next.isDisabled());
+    await previous.focus();
+    await page.keyboard.press("Enter");
+    assert.equal(await range.inputValue(), "11");
+    await window.locator("li[data-summary-section]").first().click();
+    assert.equal(await page.getByRole("dialog").count(), 0);
+    await schedule
+      .getByRole("button", {
+        name: locale === "zh" ? "收起安排" : "Show fewer",
+      })
+      .click();
+    await disclosure.click();
+    assert.equal(await range.inputValue(), "0");
+    await context.close();
+  }
   console.log(
     "Exact search expands a partial roster. Filtered and broad results keep their returned sections.",
   );
