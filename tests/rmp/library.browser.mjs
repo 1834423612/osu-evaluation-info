@@ -52,13 +52,15 @@ try {
         ),
       );
       const views = page.locator("[data-rmp-library-view]");
-      assert.equal(await views.getAttribute("data-rmp-library-view"), "grid");
+      assert.equal(await views.getAttribute("data-rmp-library-view"), "list");
       const grid = page.getByRole("radio", {
         name: locale === "zh" ? "网格视图" : "Grid view",
       });
       const list = page.getByRole("radio", {
         name: locale === "zh" ? "列表视图" : "List view",
       });
+      await grid.click();
+      assert.equal(await views.getAttribute("data-rmp-library-view"), "grid");
       await grid.focus();
       await page.keyboard.press("ArrowRight");
       assert(await list.evaluate((node) => node === document.activeElement));

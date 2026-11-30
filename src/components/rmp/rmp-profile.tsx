@@ -70,7 +70,7 @@ export function RmpProfilePage({
         ) : null}
         {data && profile ? (
           <>
-            <header className="flex flex-col items-start justify-between gap-3 border-b border-border pb-4 lg:flex-row lg:items-center">
+            <header className="grid min-w-0 gap-4 rounded-lg border border-border bg-card p-4 sm:p-5 xl:grid-cols-[minmax(0,1fr)_minmax(20rem,0.8fr)] xl:items-center">
               <div className="flex min-w-0 items-start gap-3.5 max-[650px]:gap-2.5">
                 <span
                   className="mt-1 grid h-13.5 w-13.5 [flex:0_0_auto] [place-items:center] rounded-full bg-accent text-card-title font-semibold text-accent-foreground [border:1px_solid_var(--accent-border)] max-[650px]:h-10 max-[650px]:w-10 max-[650px]:text-control"
@@ -103,7 +103,7 @@ export function RmpProfilePage({
                   </div>
                 </div>
               </div>
-              <dl className="d-stats grid w-full grid-flow-row grid-cols-3 overflow-visible rounded-lg border border-border bg-card lg:w-auto">
+              <dl className="d-stats grid w-full grid-flow-row grid-cols-3 divide-x divide-border overflow-visible border-t border-border pt-3 xl:border-t-0 xl:pt-0">
                 <Stat
                   label={text(locale, "RMP overall", "RMP 原站均分")}
                   value={rating(profile.quality)}
@@ -136,7 +136,7 @@ export function RmpProfilePage({
                     "身份待确认 · 档案及课程标注来自 RMP。",
                   )}
             </p>
-            <div className="grid grid-cols-[220px_minmax(0,_1fr)] gap-7.5 max-[900px]:grid-cols-[190px_minmax(0,_1fr)] max-[900px]:gap-5 max-[650px]:grid-cols-[1fr] max-[650px]:gap-5">
+            <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(11rem,13rem)_minmax(0,1fr)]">
               <aside className="sticky top-22 max-h-[calc(100dvh_-_112px)] [scrollbar-width:thin] self-start overflow-y-auto rounded-[10px] bg-card p-[15px] [border:1px_solid_var(--line)] max-[650px]:static max-[650px]:flex max-[650px]:max-h-[none] max-[650px]:flex-wrap max-[650px]:gap-[5px] max-[650px]:overflow-visible max-[650px]:p-3">
                 <h2 className="m-[0_0_15px] flex items-center gap-[7px] text-section-title font-semibold max-[650px]:m-[0_0_6px] max-[650px]:[flex-basis:100%]">
                   <Iconify
@@ -201,7 +201,7 @@ export function RmpProfilePage({
                 ))}
               </aside>
               <section
-                className="min-w-0"
+                className="min-w-0 rounded-lg border border-border bg-card p-4 sm:p-5"
                 aria-label={text(locale, "Student reviews", "学生评价")}
               >
                 <div className="ui-components-rmp-library-toolbar mt-0 mb-5 flex flex-wrap items-center justify-between gap-3 text-control text-muted-foreground">

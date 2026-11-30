@@ -34,9 +34,9 @@ let memoryView: "grid" | "list" | null = null;
 const readView = (): "grid" | "list" => {
   if (memoryView) return memoryView;
   try {
-    return browserStorage().getItem(VIEW_KEY) === "list" ? "list" : "grid";
+    return browserStorage().getItem(VIEW_KEY) === "grid" ? "grid" : "list";
   } catch {
-    return "grid";
+    return "list";
   }
 };
 const subscribeView = (listener: () => void) => {
@@ -51,7 +51,7 @@ const subscribeView = (listener: () => void) => {
     window.removeEventListener(viewEvent, listener);
   };
 };
-const serverView = () => "grid" as const;
+const serverView = () => "list" as const;
 function saveView(value: "grid" | "list") {
   memoryView = value;
   try {
@@ -243,18 +243,28 @@ export function RmpLibrary({
         <div
           className={
             view === "list"
-              ? "grid grid-cols-1 overflow-hidden rounded-xl border border-border bg-card"
-              : "grid grid-cols-3 items-start gap-4 max-lg:grid-cols-2 max-sm:grid-cols-1"
+              ? "@container/roster grid grid-cols-1 overflow-hidden rounded-lg border border-border bg-card"
+              : "grid grid-cols-[repeat(auto-fill,minmax(min(100%,20rem),1fr))] items-start gap-3"
           }
           data-rmp-library-view={view}
           data-view={view}
         >
+          {view === "list" && Boolean(data?.profiles.length) && (
+            <div
+              aria-hidden="true"
+              className="hidden grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_7.5rem] gap-3 border-b border-border bg-muted/55 px-4 py-2 text-meta font-medium text-muted-foreground @min-[720px]/roster:grid"
+            >
+              <span>{text(locale, "Instructor", "教师")}</span>
+              <span>{text(locale, "RMP ratings", "RMP 评分")}</span>
+              <span>{text(locale, "Reviews", "评价")}</span>
+            </div>
+          )}
           {data?.profiles.map((profile) => (
             <article
               className={
                 view === "list"
-                  ? "relative grid min-w-0 items-center gap-4 border-b border-border bg-card px-5 py-4 last:border-b-0 lg:grid-cols-[minmax(0,1.3fr)_minmax(280px,1fr)_160px]"
-                  : "relative grid min-w-0 gap-3 rounded-xl border border-border bg-card p-5 transition-colors hover:border-primary/35"
+                  ? "relative grid min-w-0 items-center gap-3 border-b border-border px-4 py-3 last:border-b-0 hover:bg-muted/35 @min-[720px]/roster:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_7.5rem]"
+                  : "relative grid min-w-0 gap-3 rounded-lg border border-border bg-card p-4 hover:border-primary/35"
               }
               key={profile.id}
               data-rmp-profile={profile.id}
@@ -301,11 +311,11 @@ export function RmpLibrary({
               </div>
               <dl
                 className={
-                  "grid grid-cols-3 gap-2.5 " +
+                  "grid grid-cols-3 gap-2 " +
                   (view === "list"
                     ? "m-0 border-0 p-0"
                     : "mt-3 border-t border-border pt-3") +
-                  " [&_>_div]:flex [&_>_div]:flex-wrap [&_>_div]:items-baseline [&_>_div]:gap-[3px_5px] [&_[data-tone='caution']_dd]:text-accent-foreground [&_[data-tone='positive']_dd]:[color:#327454] [&_dd]:m-0 [&_dd]:text-card-title [&_dd]:font-semibold [&_dd]:text-foreground [&_dd]:tabular-nums [&_dt]:text-meta [&_dt]:leading-[1.5] [&_dt]:text-muted-foreground [&_small]:ml-0.5 [&_small]:text-meta [&_small]:font-normal [&_small]:text-muted-foreground"
+                  " [&_>_div]:flex [&_>_div]:flex-col [&_>_div]:items-start [&_>_div]:gap-[3px_5px] [&_[data-tone='caution']_dd]:text-accent-foreground [&_[data-tone='positive']_dd]:[color:#327454] [&_dd]:m-0 [&_dd]:text-card-title [&_dd]:font-semibold [&_dd]:text-foreground [&_dd]:tabular-nums [&_dt]:text-meta [&_dt]:leading-[1.5] [&_dt]:text-muted-foreground [&_small]:ml-0.5 [&_small]:text-meta [&_small]:font-normal [&_small]:text-muted-foreground"
                 }
               >
                 <div data-tone={ratingTone(profile.quality)}>
@@ -348,7 +358,7 @@ export function RmpLibrary({
                   <dd>{percentage(profile.wouldTakeAgain)}</dd>
                 </div>
               </dl>
-              <div className="filter-match-count mt-2 flex flex-wrap items-center justify-between gap-1.5 text-meta text-muted-foreground [&_>_span:first-child]:inline-flex [&_>_span:first-child]:items-center [&_>_span:first-child]:gap-[5px]">
+              <div className="filter-match-count flex flex-wrap items-center justify-between gap-1.5 text-meta text-muted-foreground [&_>_span:first-child]:inline-flex [&_>_span:first-child]:items-center [&_>_span:first-child]:gap-[5px]">
                 <span>
                   <Iconify iconify="lucide:message-square" size={12} />
                   {profile.storedReviewCount.toLocaleString()}{" "}
