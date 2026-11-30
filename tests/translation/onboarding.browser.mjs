@@ -412,9 +412,8 @@ try {
       name: "试试翻译",
       exact: true,
     });
-    const reveal = page.getByRole("button", { name: "回到按钮", exact: true });
-    await translate.or(reveal).waitFor();
-    if (await reveal.isVisible()) await reveal.click();
+    const target = page.locator("[data-translation-action]").first();
+    await target.evaluate((button) => button.scrollIntoView({ block: "center", behavior: "instant" }));
     await translate.click();
     await page
       .getByText("所选模型暂不可用，可切换为“自动”。")

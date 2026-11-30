@@ -1722,7 +1722,7 @@ try {
       .locator('[data-debug-tools] input[type="password"]')
       .fill("wrong");
     await page.getByRole("button", { name: "解锁", exact: true }).click();
-    await page.getByRole("alert").waitFor();
+    await page.locator("[data-debug-tools]").getByRole("alert").filter({ hasText: "密钥不匹配" }).waitFor();
     await page
       .locator('[data-debug-tools] input[type="password"]')
       .fill(process.env.GUIDE_TEST_DEBUG_KEY ?? "local-regression-debug-key");
