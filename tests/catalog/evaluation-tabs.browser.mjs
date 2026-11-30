@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { course, syllabusResponse } from "../ui-review/catalog-fixtures.mjs";
 import { isolate } from "../ui-review/fixtures.mjs";
 import { localOrigin } from "../ui-review/routes.mjs";
 
@@ -14,6 +15,7 @@ const browser = await chromium.launch({
   executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE,
 });
 const measurements = [];
+course.attributes = ["General Education", "Quantitative reasoning"];
 
 try {
   for (const width of [320, 390, 600, 768, 1024, 1440]) {
@@ -23,6 +25,27 @@ try {
         reducedMotion: "reduce",
       });
       await isolate(ctx, origin, "home", locale, new Set());
+      if (width <= 600)
+        await ctx.route("**/api/syllabus?**", (route) => {
+          const resource = new URL(route.request().url()).searchParams.get(
+            "resource",
+          );
+          const body = syllabusResponse(resource);
+          if (resource === "document")
+            body.data.components = [
+              "Schedule",
+              "Assessment",
+              "Readings",
+              "Materials",
+            ].map((title, i) => ({
+              id: "section-" + i,
+              type: "content",
+              order: i,
+              locale: "en",
+              html: "<h2>" + title + "</h2><p>Sample syllabus excerpt.</p>",
+            }));
+          return route.fulfill({ json: body });
+        });
       const page = await ctx.newPage();
       await page.goto(origin + "/");
       await page
@@ -34,6 +57,22 @@ try {
         name: locale === "zh" ? "课程详情" : "Course details",
         exact: true,
       });
+      const detailSpacing = await dialog
+        .locator(".attribute-list")
+        .evaluate((el) => ({
+          above:
+            el.getBoundingClientRect().top -
+            el.previousElementSibling.getBoundingClientRect().bottom,
+          listBorder: getComputedStyle(
+            el
+              .closest("[role=region]")
+              .querySelector("ul:has([data-class-number])"),
+          ).borderTopWidth,
+        }));
+      assert(
+        detailSpacing.above >= 8 && detailSpacing.listBorder === "0px",
+        JSON.stringify(detailSpacing),
+      );
       const ratings = navigation.getByRole("tab", {
         name: locale === "zh" ? "教学评价与趋势" : "Evaluations & trends",
       });
@@ -68,6 +107,8 @@ try {
           .querySelector(":scope > [role=tabpanel][data-state=active]")
           .getBoundingClientRect();
         return {
+          navigationRows: new Set(tabs.map((b) => Math.round(b.top))).size,
+          navigationHeight: Math.max(...tabs.map((b) => b.height)),
           centerOffset:
             (Math.min(...tabs.map((b) => b.left)) +
               Math.max(...tabs.map((b) => b.right)) -
@@ -88,7 +129,7 @@ try {
           ),
         };
       });
-      measurements.push({ width, locale, ...layout });
+      measurements.push({ width, locale, ...layout, ...detailSpacing });
       if ([390, 1440].includes(width))
         await dialog.screenshot({
           path: join(output, `ratings-${locale}-${width}.png`),
@@ -97,8 +138,58 @@ try {
       await page.keyboard.press("ArrowRight");
       const rmp = sources.getByRole("tab", { name: /RMP/ });
       await rmp.locator(":scope[aria-selected=true]").waitFor();
-      await page.keyboard.press("ArrowLeft");
+      await rmp.press("ArrowLeft");
       await official.locator(":scope[aria-selected=true]").waitFor();
+      if (width <= 600) {
+        await navigation
+          .getByRole("tab", {
+            name: locale === "zh" ? "教学大纲" : "Syllabus",
+            exact: true,
+          })
+          .click();
+        const highlights = dialog.getByRole("tablist", {
+          name: locale === "zh" ? "大纲重点" : "Syllabus highlights",
+        });
+        await highlights.waitFor();
+        const items = highlights.getByRole("tab");
+        assert.equal(await items.count(), 4);
+        for (const scale of [1, 2]) {
+          await page.evaluate((scale) => {
+            document.documentElement.style.fontSize = scale * 100 + "%";
+          }, scale);
+          assert(
+            await dialog
+              .locator(".course-details")
+              .evaluate((el) => el.clientHeight >= innerHeight * 0.35),
+            "course content remains usable beneath the enlarged drawer header",
+          );
+          await items.first().focus();
+          for (let i = 0; i < 4; i++) {
+            if (i) await page.keyboard.press("ArrowRight");
+            const item = items.nth(i);
+            await item.locator(":scope[aria-selected=true]").waitFor();
+            assert(
+              await item.evaluate((el) => {
+                const list = el.parentElement,
+                  box = el.getBoundingClientRect(),
+                  outer = list.getBoundingClientRect();
+                return (
+                  box.right > outer.left &&
+                  box.left < outer.right &&
+                  Math.abs(
+                    box.top -
+                      list.firstElementChild.getBoundingClientRect().top,
+                  ) < 1
+                );
+              }),
+              "four syllabus tabs remain reachable in one row",
+            );
+          }
+          await highlights.screenshot({
+            path: join(output, `highlights-${locale}-${width}-${scale}x.png`),
+          });
+        }
+      }
       await ctx.close();
     }
   }
@@ -119,6 +210,13 @@ try {
       JSON.stringify(row),
     );
     assert(row.tallestChoice >= 44, JSON.stringify(row));
+    assert.equal(row.navigationRows, 1, JSON.stringify(row));
+    if (row.width <= 600) {
+      assert(
+        row.navigationHeight >= 32 && row.navigationHeight <= 40,
+        JSON.stringify(row),
+      );
+    }
   }
   console.log(
     `${measurements.length} bilingual tab layouts passed containment, centered navigation, hit targets and keyboard selection.`,

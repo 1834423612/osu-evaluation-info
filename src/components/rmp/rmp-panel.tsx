@@ -224,7 +224,8 @@ export default function RmpPanel({
               className="mt-4"
             >
               <TabsList
-                className="max-w-full"
+                variant="navigation"
+                className="mx-0"
                 aria-label={text(
                   locale,
                   "RMP instructor groups",
@@ -232,7 +233,7 @@ export default function RmpPanel({
                 )}
               >
                 <TabsTrigger value="current">
-                  {text(locale, "This term’s teachers", "本学期教师")}
+                  {text(locale, "This term", "本学期")}
                   <span className="tabular-nums">{groups.current.length}</span>
                 </TabsTrigger>
                 <TabsTrigger value="history">

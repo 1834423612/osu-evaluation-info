@@ -127,7 +127,7 @@ const tabsListVariants = cva(
     variants: {
       variant: {
         default: "bg-muted",
-        navigation: "mx-auto flex-nowrap bg-muted",
+        navigation: "mx-auto min-w-0 flex-nowrap justify-start overflow-x-auto bg-muted [scrollbar-width:thin]",
         sources: "mx-auto grid w-full max-w-md grid-cols-2 bg-muted",
         line: "gap-1 bg-transparent",
       },
@@ -163,11 +163,11 @@ function TabsTrigger({
       data-slot="tabs-trigger"
       data-tab-value={props.value}
       className={cn(
-        "relative inline-flex min-h-10 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-md border border-transparent px-2.5 py-1 text-control leading-snug font-medium whitespace-normal text-muted-foreground transition-all group-data-[orientation=vertical]/tabs:w-full group-data-[orientation=vertical]/tabs:justify-start hover:text-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-1 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50 data-[state=active]:shadow-sm group-data-[variant=line]/tabs-list:data-[state=active]:shadow-none max-sm:min-h-11 dark:text-muted-foreground dark:hover:text-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        "relative inline-flex min-h-10 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-md border border-transparent px-2.5 py-1 text-control leading-snug font-medium whitespace-normal text-muted-foreground transition-all group-data-[orientation=vertical]/tabs:w-full group-data-[orientation=vertical]/tabs:justify-start hover:text-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-1 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50 data-[state=active]:shadow-sm group-data-[variant=line]/tabs-list:data-[state=active]:shadow-none max-sm:min-h-9 max-sm:gap-1 max-sm:px-2 max-sm:text-[0.8125rem] dark:text-muted-foreground dark:hover:text-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
         "group-data-[variant=line]/tabs-list:bg-transparent group-data-[variant=line]/tabs-list:data-[state=active]:bg-transparent dark:group-data-[variant=line]/tabs-list:data-[state=active]:border-transparent dark:group-data-[variant=line]/tabs-list:data-[state=active]:bg-transparent",
         "data-[state=active]:bg-card data-[state=active]:text-foreground dark:data-[state=active]:border-input dark:data-[state=active]:bg-input/30 dark:data-[state=active]:text-foreground",
         "after:absolute after:bg-foreground after:opacity-0 after:transition-opacity group-data-[orientation=horizontal]/tabs:after:inset-x-0 group-data-[orientation=horizontal]/tabs:after:bottom-[-5px] group-data-[orientation=horizontal]/tabs:after:h-0.5 group-data-[orientation=vertical]/tabs:after:inset-y-0 group-data-[orientation=vertical]/tabs:after:-right-1 group-data-[orientation=vertical]/tabs:after:w-0.5 group-data-[variant=line]/tabs-list:data-[state=active]:after:opacity-100",
-        "group-data-[variant=navigation]/tabs-list:flex-auto group-data-[variant=sources]/tabs-list:grid group-data-[variant=sources]/tabs-list:grid-cols-[auto_minmax(0,1fr)] group-data-[variant=sources]/tabs-list:content-center group-data-[variant=sources]/tabs-list:justify-items-start group-data-[variant=sources]/tabs-list:gap-y-0.5 group-data-[variant=sources]/tabs-list:text-left",
+        "group-data-[variant=navigation]/tabs-list:flex-none group-data-[variant=navigation]/tabs-list:whitespace-nowrap group-data-[variant=sources]/tabs-list:grid group-data-[variant=sources]/tabs-list:grid-cols-[auto_minmax(0,1fr)] group-data-[variant=sources]/tabs-list:content-center group-data-[variant=sources]/tabs-list:justify-items-start group-data-[variant=sources]/tabs-list:gap-y-0.5 group-data-[variant=sources]/tabs-list:text-left",
         className,
       )}
       {...props}

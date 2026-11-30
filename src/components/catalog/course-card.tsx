@@ -410,18 +410,21 @@ export function CourseCard({
       >
         <div className="detail-tabs-row sticky top-0 z-[1] mb-4 flex justify-center border-b border-border bg-card py-2">
           <TabsList
-            className="detail-tabs flex-wrap"
+            className="detail-tabs"
             variant="navigation"
             aria-label={text(locale, "Course details", "课程详情")}
           >
-            <TabsTrigger value="sections">
-              {text(locale, "Class sections", "开课班次")}
+            <TabsTrigger value="sections" aria-label={text(locale, "Class sections", "开课班次")}>
+              <span className="sm:hidden">{text(locale, "Sections", "班次")}</span>
+              <span className="hidden sm:inline">{text(locale, "Class sections", "开课班次")}</span>
             </TabsTrigger>
-            <TabsTrigger value="ratings">
-              {text(locale, "Evaluations & trends", "教学评价与趋势")}
+            <TabsTrigger value="ratings" aria-label={text(locale, "Evaluations & trends", "教学评价与趋势")}>
+              <span className="sm:hidden">{text(locale, "Evaluations", "评价")}</span>
+              <span className="hidden sm:inline">{text(locale, "Evaluations & trends", "教学评价与趋势")}</span>
             </TabsTrigger>
-            <TabsTrigger value="syllabus">
-              {text(locale, "Syllabus", "教学大纲")}
+            <TabsTrigger value="syllabus" aria-label={text(locale, "Syllabus", "教学大纲")}>
+              <span className="sm:hidden">{text(locale, "Syllabus", "大纲")}</span>
+              <span className="hidden sm:inline">{text(locale, "Syllabus", "教学大纲")}</span>
             </TabsTrigger>
           </TabsList>
         </div>
@@ -446,7 +449,7 @@ export function CourseCard({
             />
             <CourseFees course={current} locale={locale} />
             {current.attributes.length ? (
-              <div className="attribute-list mb-3 flex flex-wrap gap-[7px]">
+              <div className="attribute-list my-3 flex flex-wrap gap-[7px]">
                 {current.attributes.map((attribute) => (
                   <Badge
                     className="text-meta font-normal whitespace-normal"
@@ -811,7 +814,7 @@ export function CourseCard({
                 event.preventDefault();
             }}
           >
-            <DrawerHeader className="course-detail-header relative m-[0_-18px_13px] flex shrink-0 flex-row items-start justify-between gap-4.5 bg-muted/40 px-[18px] py-3 text-left [border-bottom:1px_solid_var(--line)] group-data-[vaul-drawer-direction=bottom]/drawer-content:text-left group-data-[vaul-drawer-direction=top]/drawer-content:text-left max-[640px]:mr-[-15px] max-[640px]:ml-[-15px] max-[640px]:pr-[15px] max-[640px]:pl-[15px]">
+            <DrawerHeader className="course-detail-header relative m-[0_-18px_13px] flex max-h-[40dvh] shrink-0 overflow-y-auto flex-row items-start justify-between gap-4.5 bg-muted/40 px-[18px] py-3 text-left [border-bottom:1px_solid_var(--line)] group-data-[vaul-drawer-direction=bottom]/drawer-content:text-left group-data-[vaul-drawer-direction=top]/drawer-content:text-left max-[640px]:mr-[-15px] max-[640px]:ml-[-15px] max-[640px]:pr-[15px] max-[640px]:pl-[15px]">
               <div className="min-w-0">
                 <span className="course-detail-eyeline block max-w-full text-meta leading-[1.5] font-bold wrap-anywhere text-primary">
                   {courseDetailEyeline(current, locale)}

@@ -858,7 +858,7 @@ export default function SectionsPanel({
       ) : null}
       {course.sections.length ? (
         <ul
-          className="m-0 list-none divide-y divide-border rounded-lg border border-border bg-card px-3"
+          className="m-0 list-none p-0"
           ref={listRef}
         >
           {rankedSections.map(({ section, matches }) => (

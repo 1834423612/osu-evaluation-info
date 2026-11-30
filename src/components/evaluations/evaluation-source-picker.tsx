@@ -78,7 +78,7 @@ export function EvaluationSourcePicker({
       aria-label={t("Evaluation source", "评价来源")}
     >
       <TabsTrigger value="official">
-        <Iconify iconify="lucide:shield-check" size={17} aria-hidden="true" />
+        <Iconify iconify="lucide:shield-check" size={15} aria-hidden="true" />
         <strong className="min-w-0 text-control leading-tight wrap-anywhere">
           {t("OSU official", "OSU 官方评价")}
         </strong>
@@ -93,11 +93,17 @@ export function EvaluationSourcePicker({
       <TabsTrigger value="rmp">
         <Iconify
           iconify="lucide:message-square-text"
-          size={17}
+          size={15}
           aria-hidden="true"
         />
         <strong className="min-w-0 text-control leading-tight wrap-anywhere">
-          {t("RMP student reviews", "RMP 学生评论")}
+          {locale === "zh" ? (
+            "RMP 学生评论"
+          ) : (
+            <>
+              RMP <span className="max-sm:sr-only">student </span>reviews
+            </>
+          )}
         </strong>
         <small className="col-span-full min-w-0 text-meta font-normal wrap-anywhere text-muted-foreground">
           {rmpCount}
