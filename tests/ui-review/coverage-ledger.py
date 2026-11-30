@@ -4,6 +4,7 @@ from collections import Counter, defaultdict
 import csv
 import html
 import json
+import re
 from pathlib import Path
 
 parser = argparse.ArgumentParser()
@@ -12,6 +13,9 @@ parser.add_argument("output", type=Path)
 parser.add_argument("--recovery", type=Path)
 parser.add_argument("--return-links", type=Path)
 parser.add_argument("--masked", type=Path)
+parser.add_argument("--inputs", type=Path)
+parser.add_argument("--catalog-recovery", type=Path)
+parser.add_argument("--release-notice", type=Path)
 args = parser.parse_args()
 args.output.mkdir()
 read = lambda p: json.loads(p.read_text())
@@ -32,6 +36,28 @@ if args.masked:
     for test in read(args.masked / "results.json"):
         if not test.get("error"):
             masked.update((test["revision"],test["name"],test["width"],label) for label in test.get("maskedLabels",[]))
+def completed(folder):
+    if not folder:
+        return []
+    return [row for row in read(folder / "results.json") if row.get("checks") and not row.get("error")]
+
+def catalog_replay(row, width, role, label, href):
+    if row["width"] != width:
+        return False
+    language = "zh" if re.search(r"[\u3400-\u9fff]", label) else "en"
+    if row["lang"] != language:
+        return False
+    if row["kind"] == "menu":
+        return role == "menuitem" and row["destination"] == href and row.get("hitTest", {}).get("inside")
+    if row["kind"] == "rating":
+        return role == "tab" and label.startswith("RMP") and ("Loading review" in label or "正在读取" in label)
+    if row["kind"] == "cloud":
+        return role == "button" and label in {"Full word cloud", "Collapse word cloud"}
+    return row["kind"] == "retry" and role == "button" and label in {"Retry","重试"}
+
+catalog_tests = completed(args.catalog_recovery)
+release_tests = completed(args.release_notice)
+file_tests = {(r["revision"],r["name"],r["width"]) for r in completed(args.inputs) if r.get("accept") == ".json"}
 rows = []
 total = Counter()
 reasons = Counter()
@@ -58,14 +84,25 @@ for f in sorted(args.controls.glob("*/coverage.json")):
         layer = "initial" if key in roots else "nested"
         a = actions.get(key)
         reason = ""
+        fixed_revision = ""
         if a:
             status = a["status"]
             if status == "failed" and (data["revision"],data["name"],data["width"],label) in overrides:
                 status = "verified on directed replay"
             elif status == "failed":
                 reason = a.get("error", "")
+                if data["name"] == "home":
+                    matching = next((r for r in catalog_tests if r["revision"] == data["revision"] and catalog_replay(r,data["width"],role,label,href)), None)
+                    if matching:
+                        status = "verified in directed catalog state"
+                    else:
+                        fixed = next((r for r in release_tests if r["revision"] != data["revision"] and catalog_replay(r,data["width"],role,label,href)), None)
+                        if fixed:
+                            fixed_revision = fixed["revision"]
         elif kind == "password" and (data["revision"],data["name"],data["width"],label) in masked:
             status = "verified synthetic masked input"
+        elif kind == "file" and data["name"] == "admin-rmp" and (data["revision"],data["name"],data["width"]) in file_tests:
+            status = "verified synthetic file selection"
         else:
             why = excluded[key]
             status = "excluded"
@@ -77,7 +114,7 @@ for f in sorted(args.controls.glob("*/coverage.json")):
             reasons[reason] += 1
         counts[(layer,status)] += 1
         total[(layer,status)] += 1
-        records.append(dict(layer=layer,status=status,reason=reason,role=role,label=label,href=href,
+        records.append(dict(layer=layer,status=status,reason=reason,verifiedAfterFix=fixed_revision,role=role,label=label,href=href,
                             inputType=kind,action=action,region=region,surface=surface,occurrences=occurrences[key]))
     summary = lambda counter: {k:dict(sorted((state,n) for (layer,state),n in counter.items() if layer==k))
                                for k in ("initial","nested")}
