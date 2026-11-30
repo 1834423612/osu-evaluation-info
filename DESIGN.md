@@ -4,7 +4,7 @@ description: A clear bilingual workspace for OSU course decisions.
 colors:
   scarlet: "#ba0c2f"
   navigation: "#232326"
-  canvas: "#f4f4f5"
+  canvas: "#f6f6f7"
   surface: "#ffffff"
   ink: "#202024"
   muted: "#53535c"
@@ -66,7 +66,7 @@ This guide is normative for new and changed interfaces. The runtime tokens in [g
 
 ## Colors
 
-Use `bg-background`, `bg-card`, `text-foreground`, `text-muted-foreground`, `border-border` and related Tailwind theme utilities. The canvas is neutral gray `#f4f4f5`, surfaces are white, primary text is `#202024`, secondary text is `#53535c`, and borders are `#d9d9df`. Content actions and focus rings use Scarlet `#ba0c2f`. Navigation uses charcoal with a light, high-contrast focus ring. The soft accent is `#fff1f3`.
+Use `bg-background`, `bg-card`, `text-foreground`, `text-muted-foreground`, `border-border` and related Tailwind theme utilities. The canvas is neutral gray `#f6f6f7`, surfaces are white, primary text is `#202024`, secondary text is `#53535c`, and borders are `#d9d9df`. Content actions and focus rings use Scarlet `#ba0c2f`. Navigation uses charcoal with a light, high-contrast focus ring. The soft accent is `#fff1f3`.
 
 Reserve success green `#286347`, warning and destructive colors for meaningful states. Pair color with text or an icon. Preserve source identities and warning semantics; color alone must not imply a confirmed instructor match.
 
@@ -111,7 +111,7 @@ Use the shared 6/8/12/16 px radius scale. Controls normally use 8 px corners, pa
 - Use [Iconify](src/components/ui/icons.tsx). Common icons are bundled; additional `collection:name` icons can load on demand. Hide decorative icons from assistive technology and label controls whose meaning depends on an icon.
 - Show actual source, age and uncertainty where they affect decisions. Translation settings retain provider choices. Summaries prioritize readable content, failures and recovery actions.
 - Conflict review shows changed fields, side-by-side values and explicit choices. Long comparisons stay within bounded scrolling regions.
-- A public destination appears once among visible header links and expanded menus. Complementary breakpoints move planning and calendar between direct links and their menu. Course filters use one shared breakpoint for the desktop column and mobile trigger; detail panels retain a viewport-bounded reading width.
+- A public destination appears once among visible header links and expanded menus. Complementary breakpoints move planning and calendar between direct links and their menu. Course filters open from the results toolbar at every size; detail panels retain a viewport-bounded reading width.
 
 ## Do's and Don'ts
 
@@ -129,7 +129,7 @@ File paths are relative to `src/components/`. daisyUI 5 uses the `d-` prefix wit
 | Control | Shared implementation | Rendered examples | Variants and exceptions |
 | --- | --- | --- | --- |
 | Page landmark and heading | `layout/app-shell.tsx`, `ui/page-header.tsx` | Course search, planning, calendars, account, admin, legal, guides, 404 | Workspace, form and reading widths. Teacher identity and signed-in account headers also carry actions specific to that person. |
-| Filters and fields | `ui/workspace-panel.tsx`, `ui/search-field.tsx`, `ui/choice-select.tsx`, `ui/select.tsx` | Faculty library, catalog updates, course search and popular subjects | Submit a filter form or commit a choice. The course facet panel also represents active filters and owns its mobile Sheet. |
+| Filters and fields | `ui/workspace-panel.tsx`, `ui/search-field.tsx`, `ui/choice-select.tsx`, `ui/select.tsx` | Faculty library, catalog updates, course search and popular subjects | Submit a filter form or commit a choice. The course facet panel also represents active filters and owns the responsive filter Sheet. |
 | Buttons and menus | `ui/button.tsx`, `layout/resources-menu.tsx` | Every primary navigation menu, account, saved items, admin | Primary, secondary, outline, ghost, destructive and link actions. Menu rows retain Radix keyboard navigation. |
 | Overlays and tabs | `ui/workspace-dialog.tsx`, `ui/sheet.tsx`, `ui/drawer.tsx`, `ui/tabs.tsx` | Course detail, saved folders, sharing, transfers, planning and account | Modal editor, side panel or bottom drawer by task and viewport. The share Popover and translation menu keep their specialized actions. Transfer drafts compare item keys and expiry. |
 | Course summary | `catalog/course-summary.tsx`, `catalog/course-card.tsx`, `evaluations/rating-summary.tsx`, `rmp/rmp-course-preview.tsx`, `translation/translate-text.tsx` | Search and saved courses | Identity, feedback and meeting regions. Preserve each section's meetings and date ranges. Separate the official and RMP score scopes. The expanded panel provides source detail. |
@@ -141,9 +141,11 @@ File paths are relative to `src/components/`. daisyUI 5 uses the `d-` prefix wit
 
 Preview one real section, prioritizing sections with published days and both start and end times. Break ties by section number, class number and ID. Keep the week strip and time together for each meeting. Group additional dates only when the section, days, times and location match. Other sections expand separately. Pair the instructor name with the directory photo or initials. Center the three course-detail tabs and let source choices grow to fit their text. Translation settings use control-sized titles with 12/18 descriptions. Bilibili model names and marks share the accessible brand pink.
 
-### Release course card and shared selection controls
+### Catalog, calendar and reading layouts
 
-Search and saved courses use the v1.9.0 reading order. The desktop header puts course identity, credits and a two-line description beside the 176px official score rail. A full-width band contains the RMP scope, sample and word cloud. The muted footer groups instructor avatars, a real section, its weekdays and time. Phone layouts wrap at natural height. Word weights express frequency and alternative sections stay separate.
+The horizontal header keeps the course, saved, personal and guide menus. Page actions sit beside the heading and wrap on phones. The footer carries the same project identity, source and legal links. Catalog results use a single comparison surface. Each course has an identity column, a section column and separate official/RMP evidence. Containers under 860px put the identity above two comparison columns. Below 640px all three groups stack in reading order. Grid view uses the same summary and container breakpoints. Up to four feedback terms are visible before expanding the complete word cloud.
+
+The calendar pairs the source list with the active calendar canvas. The semester planner puts the semester board before requirements and tools on narrow screens. Reading pages use an article and a contents column; the field guide exposes a topic selector on phones. Account permissions and their audit history share the shadcn table from the table-list reference. Its scroll container, header, row and cell are implemented in [Table](src/components/ui/table.tsx). Numeric columns use tabular figures. The progress ring binds its percentage to the prefixed daisyUI variable `--d-value`.
 
 | Control | Shared file | Live surfaces | Variant and retained behavior |
 | --- | --- | --- | --- |
