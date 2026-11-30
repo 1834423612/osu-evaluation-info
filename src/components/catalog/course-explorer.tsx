@@ -552,7 +552,7 @@ export function CourseExplorer() {
         <RecentSearches locale={locale} />
         <div className="workspace-layout mt-5 min-w-0">
           <section
-            className="results-area min-w-0"
+            className="results-area @container/results min-w-0"
             aria-label={text(locale, "Course results", "课程结果")}
           >
             <div className="results-toolbar mb-3 flex flex-wrap items-center justify-between gap-3">
@@ -610,6 +610,7 @@ export function CourseExplorer() {
                 <ToggleGroup
                   type="single"
                   value={view}
+                  className="hidden @min-[50.75rem]/results:inline-flex"
                   aria-label={text(locale, "Results layout", "结果布局")}
                   onValueChange={(value) => {
                     if (value === "list" || value === "grid") setView(value);
@@ -851,7 +852,7 @@ export function CourseExplorer() {
                 className={
                   view === "list"
                     ? "@container/list overflow-clip rounded-lg border border-border bg-card [&_.course-card]:rounded-none [&_.course-card]:border-0 [&_.course-card+.course-card]:border-t"
-                    : "grid grid-cols-[repeat(auto-fill,minmax(min(100%,25rem),1fr))] items-start gap-3"
+                    : "overflow-clip rounded-lg border border-border bg-card @max-[50.75rem]/results:[&_.course-card]:rounded-none @max-[50.75rem]/results:[&_.course-card]:border-0 @max-[50.75rem]/results:[&_.course-card+.course-card]:border-t @min-[50.75rem]/results:grid @min-[50.75rem]/results:grid-cols-[repeat(auto-fill,minmax(25rem,1fr))] @min-[50.75rem]/results:items-start @min-[50.75rem]/results:gap-3 @min-[50.75rem]/results:overflow-visible @min-[50.75rem]/results:border-0 @min-[50.75rem]/results:bg-transparent"
                 }
               >
                 {view === "list" && (

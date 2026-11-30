@@ -407,9 +407,9 @@ export function CourseCard({
           })
         }
       >
-        <div className="detail-tabs-row sticky top-0 z-[1] mb-4 flex justify-start border-b border-border bg-card py-2">
+        <div className="detail-tabs-row sticky top-0 z-[1] mb-4 flex justify-center border-b border-border bg-card py-2">
           <TabsList
-            className="detail-tabs mx-0"
+            className="detail-tabs flex-wrap"
             variant="navigation"
             aria-label={text(locale, "Course details", "课程详情")}
           >

@@ -483,13 +483,30 @@ try {
       const gridButton = page.getByRole("radio", {
         name: t("Course grid", "课程网格"),
       });
-      await gridButton.click();
-      assert(
-        await page.locator('[data-course-results-view="grid"]').isVisible(),
-      );
-      await page
-        .getByRole("radio", { name: t("Course list", "课程列表") })
-        .click();
+      const resultWidth = await page
+        .locator(".results-area")
+        .evaluate((node) => node.clientWidth);
+      if (resultWidth >= 812) {
+        await gridButton.click();
+        const tracks = await page
+          .locator('[data-course-results-view="grid"]')
+          .evaluate((node) =>
+            getComputedStyle(node).gridTemplateColumns.split(" "),
+          );
+        assert(
+          tracks.length >= 2,
+          "grid offers at least two distinct course columns",
+        );
+        await page
+          .getByRole("radio", { name: t("Course list", "课程列表") })
+          .click();
+      } else {
+        assert.equal(
+          await gridButton.count(),
+          0,
+          "a single-column catalog omits its layout switch",
+        );
+      }
       if (
         [
           320, 360, 390, 540, 541, 600, 639, 640, 768, 1024, 1440, 1920,
