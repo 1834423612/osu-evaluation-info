@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import type { Route } from "next";
 import { DropdownMenu } from "radix-ui";
 import { useAdminAccess } from "@/hooks/use-admin-access";
@@ -7,6 +8,7 @@ import { text, type Locale } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Iconify } from "@/components/ui/icons";
 export function AdminMenu({ locale }: { locale: Locale }) {
+  const pathname = usePathname();
   const { admin } = useAdminAccess();
   if (!admin) return null;
   const links = [
@@ -32,6 +34,8 @@ export function AdminMenu({ locale }: { locale: Locale }) {
         <Button
           variant="ghost"
           size="sm"
+          aria-current={pathname.startsWith("/admin/") ? "true" : undefined}
+          className="aria-[current=true]:bg-accent aria-[current=true]:text-primary"
           aria-label={text(locale, "Administration", "管理后台")}
         >
           <Iconify iconify="lucide:shield-check" size={18} />
@@ -51,6 +55,7 @@ export function AdminMenu({ locale }: { locale: Locale }) {
             <DropdownMenu.Item asChild key={item.href}>
               <Link
                 href={item.href}
+                aria-current={pathname === item.href ? "page" : undefined}
                 className="flex min-h-11 items-center gap-3 rounded-lg px-3 py-2 text-control text-foreground outline-none data-highlighted:bg-muted"
               >
                 <Iconify iconify={item.icon} size={18} />

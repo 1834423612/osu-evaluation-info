@@ -477,7 +477,7 @@ export function RmpAdminPage({
               <strong aria-live="polite">
                 {loading
                   ? t("Loading…", "读取中…")
-                  : `${data?.total.toLocaleString() ?? 0} ${t("records", "条记录")}`}
+                  : `${data?.total.toLocaleString() ?? 0} ${t(data?.total === 1 ? "record" : "records", "条记录")}`}
               </strong>
               <span className="text-meta text-muted-foreground max-[700px]:hidden">
                 {t(

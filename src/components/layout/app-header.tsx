@@ -56,8 +56,9 @@ export function AppHeader({
     savedSyllabi.length;
   const updates = savedSyllabi.filter(syllabusHasUpdate).length;
   const pathname = usePathname();
-  const current =
-    pathname === "/planning"
+  const current = pathname.startsWith("/admin/")
+    ? undefined
+    : pathname === "/planning"
       ? "planning"
       : pathname === "/calendar"
         ? "calendar"

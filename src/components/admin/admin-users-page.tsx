@@ -237,7 +237,8 @@ export function AdminUsersPage() {
               data && (
                 <>
                   <p className="m-[16px_0_8px] text-control text-muted-foreground">
-                    {data.total} {t("accounts", "个账号")}
+                    {data.total}{" "}
+                    {t(data.total === 1 ? "account" : "accounts", "个账号")}
                   </p>
                   <Table className="max-[600px]:min-w-132.5 [&_td]:wrap-anywhere [&_td_p]:mt-1 [&_td_small]:mt-1 [&_td_small]:block [&_td_small]:text-meta [&_td_small]:text-muted-foreground [&_td_span]:block">
                     <TableHeader>
