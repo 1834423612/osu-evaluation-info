@@ -4,35 +4,46 @@ import {
   createDetailRefresh,
   type CourseDetailState,
 } from "@/lib/catalog/detail-refresh";
+import {
+  courseRosterUrl,
+  createCourseRosterStore,
+} from "@/lib/catalog/course-roster-store";
 import type { CatalogCourse } from "@/lib/catalog/types";
-import { fetchCatalogResource } from "@/lib/catalog/browser-transport";
+import {
+  catalogTransport,
+  fetchCatalogResource,
+} from "@/lib/catalog/browser-transport";
 
-export function useCourseDetails(course: CatalogCourse, open: boolean) {
-  const [state, setState] = useState<CourseDetailState>({
-    course: null,
-    source: null,
-    loading: false,
-    error: false,
-  });
+const store = createCourseRosterStore(fetchCatalogResource);
+const empty: CourseDetailState = {
+  course: null,
+  source: null,
+  loading: false,
+  error: false,
+};
+export function useCourseDetails(
+  course: CatalogCourse,
+  mode: "idle" | "preview" | "detail",
+) {
+  const [result, setResult] = useState<{
+    url: string;
+    state: CourseDetailState;
+  } | null>(null);
   const refreshRef = useRef<(() => Promise<void>) | null>(null);
-  const { subject, catalogNumber, termCode, campusCode, id } = course;
   const courseRef = useRef(course);
+  const url = courseRosterUrl(course);
   useEffect(() => {
     courseRef.current = course;
   }, [course]);
   useEffect(() => {
-    if (!open) return;
-    const params = new URLSearchParams({
-      subject,
-      catalog: catalogNumber,
-      term: termCode,
-      campus: campusCode.toLowerCase(),
-    });
+    if (mode === "idle") return;
     const updater = createDetailRefresh({
-      fetcher: fetchCatalogResource,
+      store,
       course: courseRef.current,
-      url: `/api/catalog/course?${params}`,
-      onUpdate: setState,
+      url,
+      preview: mode === "preview",
+      enrichCached: catalogTransport.enrich,
+      onUpdate: (state) => setResult({ url, state }),
     });
     refreshRef.current = updater.refresh;
     updater.start();
@@ -40,7 +51,7 @@ export function useCourseDetails(course: CatalogCourse, open: boolean) {
       refreshRef.current = null;
       updater.stop();
     };
-  }, [open, subject, catalogNumber, termCode, campusCode, id]);
+  }, [mode, url]);
   const refresh = useCallback(() => refreshRef.current?.(), []);
-  return { ...state, refresh };
+  return { ...(result?.url === url ? result.state : empty), refresh };
 }

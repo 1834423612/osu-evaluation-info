@@ -494,12 +494,14 @@ export function CourseExplorer() {
   const selectedTerm = searchParams.get("term") ?? result?.terms[0]?.code ?? "";
   const count = result?.matchedSections ?? result?.totalItems;
   const courseCount = result?.totalCourses ?? courses.length;
+  const restrictPreviewSections =
+    Boolean(searchParams.get("q")?.includes(":")) ||
+    activeFilters.some(([key]) => key !== "campus" && key !== "subject");
   const hydrateSingleCourse =
     result?.totalCourses === 1 &&
     courses.length === 1 &&
     result.searchInfo?.kind === "course" &&
-    !searchParams.get("q")?.includes(":") &&
-    activeFilters.every(([key]) => key === "campus" || key === "subject");
+    !restrictPreviewSections;
   const selectedCampus = searchParams.get("campus") ?? "col";
   const campusLabel =
     selectedCampus === "all"
@@ -940,6 +942,7 @@ export function CourseExplorer() {
                     key={course.id}
                     course={course}
                     showSearchMatch
+                    restrictPreviewSections={restrictPreviewSections}
                     refreshPreview={
                       hydrateSingleCourse && course.sectionsPartial
                     }

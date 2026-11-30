@@ -120,7 +120,7 @@ function SavedCourseFacts({
   const metadata = relatedCourse(snapshot);
   const { course, source, error } = useCourseDetails(
     metadata,
-    visible && (!metadata.courseId || snapshot.creditsMin === undefined),
+    visible && (!metadata.courseId || snapshot.creditsMin === undefined) ? "preview" : "idle",
   );
   const resolved = source && course ? course : null;
   return (

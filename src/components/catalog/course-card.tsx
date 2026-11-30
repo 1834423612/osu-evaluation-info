@@ -115,6 +115,7 @@ export function CourseCard({
   course,
   showSearchMatch = false,
   refreshPreview = false,
+  restrictPreviewSections = false,
   locale,
   saved,
   onSave,
@@ -126,6 +127,7 @@ export function CourseCard({
   course: CatalogCourse;
   showSearchMatch?: boolean;
   refreshPreview?: boolean;
+  restrictPreviewSections?: boolean;
   locale: Locale;
   saved: boolean;
   onSave: (course: CatalogCourse) => void;
@@ -165,9 +167,17 @@ export function CourseCard({
     refresh: loadDetail,
   } = useCourseDetails(
     course,
-    isSelected || (visible && (refreshPreview || !course.courseId)),
+    isSelected
+      ? "detail"
+      : !restrictPreviewSections && visible && (refreshPreview || !course.courseId)
+        ? "preview"
+        : "idle",
   );
-  const loaded = detail ?? course;
+  // Closing a full detail view must restore the subset that matched the search.
+  const scopedPreview =
+    restrictPreviewSections ||
+    (showSearchMatch && course.sectionsPartial && !refreshPreview && Boolean(course.courseId));
+  const loaded = !isSelected && scopedPreview ? course : (detail ?? course);
   const seatChecks = useSectionAvailability(loaded, {
     visible,
     open: isSelected && requestedTab === "sections",

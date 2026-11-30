@@ -72,6 +72,15 @@ try {
     await card.getByRole("button", { name: /View sections/i }).waitFor();
     assert.equal(snapshots, expected === 1 ? 0 : 1, query);
     assert.equal(await page.getByRole("dialog").count(), 0);
+    if (query.includes("component=")) {
+      await card.getByRole("button", { name: /View sections/i }).click();
+      await page.getByRole("dialog").waitFor();
+      await page.waitForFunction((key) => Boolean(localStorage.getItem(key)), "course-atlas:course-roster:v1");
+      assert.equal(snapshots, 1, "details fetch the complete roster");
+      await page.keyboard.press("Escape");
+      await page.getByRole("dialog").waitFor({ state: "hidden" });
+      assert.equal(await card.locator("[data-seat-distribution] > span").count(), 1, "return to the matching sections");
+    }
     await context.close();
   }
   // An exact course's complete section list can contain dozens of distinct times and rooms.

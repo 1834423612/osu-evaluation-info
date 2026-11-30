@@ -366,7 +366,7 @@ export function createCatalogTransport(
             },
     );
   };
-  return { request, discover };
+  return { request, discover, enrich };
 }
 
 export const catalogTransport = createCatalogTransport();
