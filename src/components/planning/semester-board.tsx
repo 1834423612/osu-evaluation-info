@@ -246,7 +246,7 @@ function CourseCard({
         ) : null}
         {c.id && c.kind === "course" ? (
           <ChoiceSelect
-            className="min-h-[25px] max-w-[125px] min-w-[55px] [flex:1] border-transparent bg-transparent p-[3px_4px] text-meta text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary [&[data-course-user-status]]:max-w-27.5 [&[data-course-user-status]]:min-w-18 [&[data-course-user-status]]:[flex:0_1_92px]"
+            className="w-fit max-w-full flex-none border-transparent bg-transparent px-1 py-0.5 text-meta text-muted-foreground"
             aria-label={`${t("Set personal status", "设置手动状态")} ${c.subject} ${c.number}`}
             data-course-user-status
             title={t(
@@ -262,7 +262,6 @@ function CourseCard({
                   : (value as "registered" | "dropped-no-w" | "withdrawn-w"),
               )
             }
-            valueClassName="flex-1 text-left"
           >
             <option value="source">{t("Status", "状态")}</option>
             <option value="registered">{t("Registered", "已注册")}</option>
@@ -290,11 +289,10 @@ function CourseCard({
         )}
         {!locked && (
           <ChoiceSelect
-            className="min-h-[25px] max-w-[125px] min-w-[55px] [flex:1] border-transparent bg-transparent p-[3px_4px] text-meta text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            className="w-fit max-w-full flex-none border-transparent bg-transparent px-1 py-0.5 text-meta text-muted-foreground"
             aria-label={`${t("Move", "移动")} ${c.subject ?? ""} ${c.number ?? t("placeholder", "占位项")}`}
             value={row.term}
             onValueChange={(value) => move(c.id!, value)}
-            valueClassName="flex-1 text-left"
           >
             <option value="unassigned">
               {semesterLabel("unassigned", locale)}
@@ -572,7 +570,6 @@ export function SemesterBoard({
             className="inline-flex min-h-7.5 w-full cursor-pointer items-center justify-between gap-1.5 rounded-[6px] bg-transparent p-[4px_7px] text-left text-meta text-foreground [border:1px_solid_var(--line)] [transition:background-color_0.16s,_box-shadow_0.16s] hover:[background:var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-default disabled:opacity-[0.55] [@media_(prefers-reduced-motion:_reduce)]:[transition:none]"
             value={targetTerm}
             onValueChange={(value) => setTargetTerm(value)}
-            valueClassName="flex-1 text-left"
           >
             {terms.map((term) => (
               <option key={term} value={term}>
@@ -1048,10 +1045,10 @@ export function SemesterBoard({
                             </PlanningCatalogProvider>
 
                             {term !== "unassigned" && (
-                              <div className="ui-components-planning-semester-board-termOptions mb-2.5 flex items-center justify-between gap-2 rounded-[7px] bg-card p-0 text-primary [background:color-mix(in_srgb,_var(--primary)_6%,_var(--surface))] [border:1px_solid_color-mix(in_srgb,_var(--primary)_25%,_var(--line))]">
+                              <div className="mb-2.5 flex items-center gap-2">
                                 <ChoiceSelect
                                   leadingIcon={<CampusIcon />}
-                                  className="inline-flex min-h-[27px] max-w-42.5 [flex:1] cursor-pointer items-center justify-center gap-1.5 rounded-[6px] border-transparent bg-transparent p-[3px_7px] text-left text-meta text-muted-foreground [border:1px_solid_var(--line)] [transition:background-color_0.16s,_box-shadow_0.16s] hover:[background:var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-default disabled:opacity-[0.55] [@media_(prefers-reduced-motion:_reduce)]:[transition:none]"
+                                  className="min-w-0 flex-1 text-meta"
                                   aria-label={`${semesterLabel(term, locale)} ${t("campus", "校区")}`}
                                   value={semesterCampus(plan, term)}
                                   onValueChange={(campus) =>
@@ -1066,7 +1063,6 @@ export function SemesterBoard({
                                       },
                                     }))
                                   }
-                                  valueClassName="flex-1 text-left"
                                 >
                                   {planningCampuses.map(([value]) => (
                                     <option key={value} value={value}>

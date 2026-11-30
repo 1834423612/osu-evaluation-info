@@ -121,6 +121,35 @@ try {
   await page
     .getByRole("heading", { name: "Semester planning", exact: true })
     .waitFor();
+  const progressView = page.getByRole("button", {
+    name: "Progress",
+    exact: true,
+  });
+  const shadow = () =>
+    progressView.evaluate((node) => getComputedStyle(node).boxShadow);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const idle = await shadow();
+  await progressView.hover();
+  const hover = await shadow();
+  assert.notEqual(hover, idle, "planning view highlights on hover");
+  await page.mouse.down();
+  assert.notEqual(
+    await shadow(),
+    hover,
+    "pressing a planning view has distinct feedback",
+  );
+  await page.mouse.move(0, 0);
+  await page.mouse.up();
+  await page.keyboard.press("Tab");
+  await progressView.focus();
+  const outline = await progressView.evaluate((node) => {
+    const style = getComputedStyle(node);
+    return { width: parseFloat(style.outlineWidth), style: style.outlineStyle };
+  });
+  assert.ok(
+    outline.width >= 2 && outline.style !== "none",
+    "planning view has a visible keyboard focus indicator",
+  );
   await page.getByText("Saved on this device", { exact: true }).waitFor();
   await page.getByRole("button", { name: "Backup and import" }).click();
   const choosingFile = page.waitForEvent("filechooser");

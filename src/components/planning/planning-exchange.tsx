@@ -1,11 +1,11 @@
 "use client";
+import { PlanningDialog, PlanningSurface } from "./planning-surface";
 import { CampusLabel } from "@/components/ui/campus-label";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Iconify } from "@/components/ui/icons";
 import { DropdownMenu } from "radix-ui";
 import { Button } from "@/components/ui/button";
 import { ChoiceSelect } from "@/components/ui/choice-select";
-import { WorkspaceDialog } from "@/components/ui/workspace-dialog";
 import { readCollections } from "@/lib/saved/collections";
 import { readLocalItems } from "@/lib/saved/local";
 import { exportPlanningFavorites } from "@/lib/saved/planning-export";
@@ -407,42 +407,44 @@ export function PlanningExchange({
               </button>
             </DropdownMenu.Trigger>
             <DropdownMenu.Portal>
-              <DropdownMenu.Content
-                className="z-[8500] max-h-[min(280px,_var(--radix-dropdown-menu-content-available-height))] w-[min(260px,_calc(100vw_-_24px))] overflow-y-auto rounded-[9px] bg-card p-[5px] text-meta text-foreground [box-shadow:0_8px_24px_color-mix(in_srgb,_var(--ink)_16%,_transparent)] [border:1px_solid_var(--line)]"
-                align="end"
-                sideOffset={8}
-                collisionPadding={12}
-                data-telemetry-private
-              >
-                <DropdownMenu.Item
-                  className="flex min-h-8 cursor-pointer items-center gap-[7px] rounded-[5px] p-[6px_8px] leading-[1.4] [outline:none] [&_>_span:last-child]:overflow-hidden [&_>_span:last-child]:text-ellipsis [&_>_span:last-child]:whitespace-nowrap [&[data-disabled]]:pointer-events-none [&[data-disabled]]:opacity-[0.45] [&[data-highlighted]]:[background:var(--subtle-surface)] [&[data-state='checked']]:font-semibold [&[data-state='checked']]:text-primary"
-                  disabled={!favoritesReady}
-                  onSelect={() => setTimeout(() => open("import"), 0)}
+              <PlanningSurface>
+                <DropdownMenu.Content
+                  className="z-[8500] max-h-[min(280px,_var(--radix-dropdown-menu-content-available-height))] w-[min(260px,_calc(100vw_-_24px))] overflow-y-auto rounded-[9px] bg-card p-[5px] text-meta text-foreground [box-shadow:0_8px_24px_color-mix(in_srgb,_var(--ink)_16%,_transparent)] [border:1px_solid_var(--line)]"
+                  align="end"
+                  sideOffset={8}
+                  collisionPadding={12}
+                  data-telemetry-private
                 >
-                  <Iconify iconify="lucide:folder-input" size={14} />
-                  {t("Import favorites", "收藏导入")}
-                </DropdownMenu.Item>
-                <DropdownMenu.Item
-                  className="flex min-h-8 cursor-pointer items-center gap-[7px] rounded-[5px] p-[6px_8px] leading-[1.4] [outline:none] [&_>_span:last-child]:overflow-hidden [&_>_span:last-child]:text-ellipsis [&_>_span:last-child]:whitespace-nowrap [&[data-disabled]]:pointer-events-none [&[data-disabled]]:opacity-[0.45] [&[data-highlighted]]:[background:var(--subtle-surface)] [&[data-state='checked']]:font-semibold [&[data-state='checked']]:text-primary"
-                  disabled={!favoritesReady || !rows.length}
-                  onSelect={() => setTimeout(() => open("export"), 0)}
-                >
-                  <Iconify iconify="lucide:folder-output" size={14} />
-                  {t("Save favorites", "转存收藏")}
-                </DropdownMenu.Item>
-                <DropdownMenu.Item
-                  className="flex min-h-8 cursor-pointer items-center gap-[7px] rounded-[5px] p-[6px_8px] leading-[1.4] [outline:none] [&_>_span:last-child]:overflow-hidden [&_>_span:last-child]:text-ellipsis [&_>_span:last-child]:whitespace-nowrap [&[data-disabled]]:pointer-events-none [&[data-disabled]]:opacity-[0.45] [&[data-highlighted]]:[background:var(--subtle-surface)] [&[data-state='checked']]:font-semibold [&[data-state='checked']]:text-primary"
-                  onSelect={() => setTimeout(() => open("share"), 0)}
-                >
-                  <Iconify iconify="lucide:share2" size={14} />
-                  {t("Share semester plan", "分享学期规划")}
-                </DropdownMenu.Item>
-              </DropdownMenu.Content>
+                  <DropdownMenu.Item
+                    className="flex min-h-8 cursor-pointer items-center gap-[7px] rounded-[5px] p-[6px_8px] leading-[1.4] [outline:none] [&_>_span:last-child]:overflow-hidden [&_>_span:last-child]:text-ellipsis [&_>_span:last-child]:whitespace-nowrap [&[data-disabled]]:pointer-events-none [&[data-disabled]]:opacity-[0.45] [&[data-highlighted]]:[background:var(--subtle-surface)] [&[data-state='checked']]:font-semibold [&[data-state='checked']]:text-primary"
+                    disabled={!favoritesReady}
+                    onSelect={() => setTimeout(() => open("import"), 0)}
+                  >
+                    <Iconify iconify="lucide:folder-input" size={14} />
+                    {t("Import favorites", "收藏导入")}
+                  </DropdownMenu.Item>
+                  <DropdownMenu.Item
+                    className="flex min-h-8 cursor-pointer items-center gap-[7px] rounded-[5px] p-[6px_8px] leading-[1.4] [outline:none] [&_>_span:last-child]:overflow-hidden [&_>_span:last-child]:text-ellipsis [&_>_span:last-child]:whitespace-nowrap [&[data-disabled]]:pointer-events-none [&[data-disabled]]:opacity-[0.45] [&[data-highlighted]]:[background:var(--subtle-surface)] [&[data-state='checked']]:font-semibold [&[data-state='checked']]:text-primary"
+                    disabled={!favoritesReady || !rows.length}
+                    onSelect={() => setTimeout(() => open("export"), 0)}
+                  >
+                    <Iconify iconify="lucide:folder-output" size={14} />
+                    {t("Save favorites", "转存收藏")}
+                  </DropdownMenu.Item>
+                  <DropdownMenu.Item
+                    className="flex min-h-8 cursor-pointer items-center gap-[7px] rounded-[5px] p-[6px_8px] leading-[1.4] [outline:none] [&_>_span:last-child]:overflow-hidden [&_>_span:last-child]:text-ellipsis [&_>_span:last-child]:whitespace-nowrap [&[data-disabled]]:pointer-events-none [&[data-disabled]]:opacity-[0.45] [&[data-highlighted]]:[background:var(--subtle-surface)] [&[data-state='checked']]:font-semibold [&[data-state='checked']]:text-primary"
+                    onSelect={() => setTimeout(() => open("share"), 0)}
+                  >
+                    <Iconify iconify="lucide:share2" size={14} />
+                    {t("Share semester plan", "分享学期规划")}
+                  </DropdownMenu.Item>
+                </DropdownMenu.Content>
+              </PlanningSurface>
             </DropdownMenu.Portal>
           </DropdownMenu.Root>
         </div>
       ) : null}
-      <WorkspaceDialog
+      <PlanningDialog
         key={mode ?? "closed"}
         open={!!mode}
         onOpenChange={(open) => {
@@ -826,7 +828,7 @@ export function PlanningExchange({
             </p>
           ) : null}
         </div>
-      </WorkspaceDialog>
+      </PlanningDialog>
     </>
   );
 }

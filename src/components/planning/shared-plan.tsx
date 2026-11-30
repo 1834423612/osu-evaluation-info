@@ -1,7 +1,7 @@
 "use client";
+import { PlanningShell } from "./planning-surface";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { Iconify } from "@/components/ui/icons";
-import { AppShell } from "@/components/layout/app-shell";
 import { AppHeader } from "@/components/layout/app-header";
 import { AppFooter } from "@/components/layout/app-footer";
 import { Button } from "@/components/ui/button";
@@ -93,7 +93,7 @@ export function SharedPlan({ id }: { id: string }) {
   return (
     <>
       <AppHeader active="planning" />
-      <AppShell
+      <PlanningShell
         id="main-content"
         tabIndex={-1}
         className={
@@ -266,7 +266,7 @@ export function SharedPlan({ id }: { id: string }) {
             {t("Loading shared plan…", "正在读取分享的规划…")}
           </p>
         )}
-      </AppShell>
+      </PlanningShell>
       <AppFooter />
     </>
   );

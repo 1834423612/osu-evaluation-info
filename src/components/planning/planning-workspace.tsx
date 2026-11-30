@@ -1,4 +1,9 @@
 "use client";
+import {
+  PlanningDialog,
+  PlanningSurface,
+  PlanningShell,
+} from "./planning-surface";
 import { useActionNotice } from "@/hooks/use-action-notice";
 import { FeatureSyncStatus } from "@/components/sync/feature-sync-status";
 import { trackUmamiEvent } from "@/components/analytics/umami-analytics";
@@ -21,7 +26,6 @@ import {
   BookOpen,
 } from "@/components/ui/icons";
 import { PageHeader } from "@/components/ui/page-header";
-import { AppShell } from "@/components/layout/app-shell";
 import { AppHeader } from "@/components/layout/app-header";
 import { AppFooter } from "@/components/layout/app-footer";
 import { usePreferences } from "@/hooks/use-preferences";
@@ -45,7 +49,6 @@ import {
 import { browserUuid } from "@/lib/uuid";
 import { PlanningCatalogProvider } from "./course-catalog";
 import { CourseInspector } from "./course-inspector";
-import { WorkspaceDialog } from "@/components/ui/workspace-dialog";
 import {
   planningScope,
   subscribePlanningScope,
@@ -276,7 +279,11 @@ function PlanningWorkspaceBody({ account }: { account: string | null }) {
         data-analytics-area="planning"
       >
         <AppHeader active="planning" />
-        <AppShell id="main-content" tabIndex={-1} className="max-w-[1600px]">
+        <PlanningShell
+          id="main-content"
+          tabIndex={-1}
+          className="max-w-[1600px]"
+        >
           <PageHeader
             title={t("Semester planning", "学期规划")}
             description={
@@ -302,40 +309,42 @@ function PlanningWorkspaceBody({ account }: { account: string | null }) {
                   </Button>
                 </DropdownMenu.Trigger>
                 <DropdownMenu.Portal>
-                  <DropdownMenu.Content
-                    align="end"
-                    sideOffset={5}
-                    collisionPadding={12}
-                    className="z-[8500] grid min-w-48 rounded-md border border-border bg-card p-1 text-control shadow-md [&_[data-disabled]]:opacity-50 [&_[data-highlighted]]:bg-muted [&_[role=menuitem]]:flex [&_[role=menuitem]]:min-h-11 [&_[role=menuitem]]:items-center [&_[role=menuitem]]:gap-2 [&_[role=menuitem]]:rounded-sm [&_[role=menuitem]]:px-3"
-                  >
-                    <DropdownMenu.Item
-                      data-analytics-action="planning_backup_export"
-                      disabled={!ready}
-                      onSelect={exportBackup}
+                  <PlanningSurface>
+                    <DropdownMenu.Content
+                      align="end"
+                      sideOffset={5}
+                      collisionPadding={12}
+                      className="z-[8500] grid min-w-48 rounded-md border border-border bg-card p-1 text-control shadow-md [&_[data-disabled]]:opacity-50 [&_[data-highlighted]]:bg-muted [&_[role=menuitem]]:flex [&_[role=menuitem]]:min-h-11 [&_[role=menuitem]]:items-center [&_[role=menuitem]]:gap-2 [&_[role=menuitem]]:rounded-sm [&_[role=menuitem]]:px-3"
                     >
-                      <Iconify iconify="lucide:download" size={16} />
-                      {t("Export backup", "导出备份")}
-                    </DropdownMenu.Item>
-                    <DropdownMenu.Item
-                      data-analytics-action="planning_backup_import"
-                      disabled={!ready || busy}
-                      onSelect={() => backupInput.current?.click()}
-                    >
-                      <FileUp size={16} />
-                      {t("Import backup", "导入备份")}
-                    </DropdownMenu.Item>
-                    <DropdownMenu.Item
-                      data-analytics-action="planning_pdf_import"
-                      disabled={busy}
-                      onSelect={() => {
-                        profile.current = null;
-                        fileInput.current?.click();
-                      }}
-                    >
-                      <FileUp size={16} />
-                      {busy ? progress : t("Import BDP PDFs", "导入 BDP PDF")}
-                    </DropdownMenu.Item>
-                  </DropdownMenu.Content>
+                      <DropdownMenu.Item
+                        data-analytics-action="planning_backup_export"
+                        disabled={!ready}
+                        onSelect={exportBackup}
+                      >
+                        <Iconify iconify="lucide:download" size={16} />
+                        {t("Export backup", "导出备份")}
+                      </DropdownMenu.Item>
+                      <DropdownMenu.Item
+                        data-analytics-action="planning_backup_import"
+                        disabled={!ready || busy}
+                        onSelect={() => backupInput.current?.click()}
+                      >
+                        <FileUp size={16} />
+                        {t("Import backup", "导入备份")}
+                      </DropdownMenu.Item>
+                      <DropdownMenu.Item
+                        data-analytics-action="planning_pdf_import"
+                        disabled={busy}
+                        onSelect={() => {
+                          profile.current = null;
+                          fileInput.current?.click();
+                        }}
+                      >
+                        <FileUp size={16} />
+                        {busy ? progress : t("Import BDP PDFs", "导入 BDP PDF")}
+                      </DropdownMenu.Item>
+                    </DropdownMenu.Content>
+                  </PlanningSurface>
                 </DropdownMenu.Portal>
               </DropdownMenu.Root>
             }
@@ -649,7 +658,7 @@ function PlanningWorkspaceBody({ account }: { account: string | null }) {
               onReview={() => setTab("import")}
             />
           )}
-          <WorkspaceDialog
+          <PlanningDialog
             closeOnly
             wide
             open={!!inspected}
@@ -676,7 +685,7 @@ function PlanningWorkspaceBody({ account }: { account: string | null }) {
                 inspect={setInspected}
               />
             )}
-          </WorkspaceDialog>
+          </PlanningDialog>
           {tab === "official" && (
             <SampleGallery locale={locale} addCourse={addCourse} />
           )}
@@ -744,8 +753,8 @@ function PlanningWorkspaceBody({ account }: { account: string | null }) {
               )}
             </div>
           )}
-        </AppShell>
-        <WorkspaceDialog
+        </PlanningShell>
+        <PlanningDialog
           open={backup !== null}
           onOpenChange={(open) => {
             if (!open) setBackup(null);
@@ -783,8 +792,8 @@ function PlanningWorkspaceBody({ account }: { account: string | null }) {
               {t("Restore this backup", "恢复此备份")}
             </Button>
           </div>
-        </WorkspaceDialog>
-        <WorkspaceDialog
+        </PlanningDialog>
+        <PlanningDialog
           open={confirmClear}
           onOpenChange={setConfirmClear}
           title={
@@ -814,7 +823,7 @@ function PlanningWorkspaceBody({ account }: { account: string | null }) {
           >
             {t("Clear plan", "清除规划")}
           </Button>
-        </WorkspaceDialog>
+        </PlanningDialog>
         <AppFooter />
       </div>
     </PlanningCatalogProvider>

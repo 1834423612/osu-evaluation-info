@@ -25,6 +25,7 @@ import {
   type simulateSchedule,
 } from "@/lib/planning/simulation";
 import { text, type Locale } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
 import { ChoiceSelect } from "@/components/ui/choice-select";
 import { usePlanningCatalog } from "./course-catalog";
 import { SimulationTimetable } from "./simulation-timetable";
@@ -462,46 +463,104 @@ export function SemesterSimulation({
     : [];
   return (
     <div
-      className="grid h-[min(760px,_calc(100dvh_-_220px))] min-h-0 min-w-0 grid-rows-[auto_auto_minmax(0,_1fr)] text-control max-[600px]:h-[calc(92dvh_-_185px)] max-[600px]:min-h-62.5 max-[360px]:h-[calc(92dvh_-_210px)]"
+      className={cn(
+        "grid min-h-0 min-w-0 gap-y-3 text-control",
+        output &&
+          "h-[min(760px,calc(100dvh-220px))] grid-rows-[auto_minmax(0,1fr)] max-[850px]:grid-rows-[auto_auto_minmax(0,1fr)] max-[600px]:h-[calc(92dvh-185px)] max-[600px]:min-h-62.5 max-[360px]:h-[calc(92dvh-210px)]",
+      )}
+      data-simulation-setup={!output || undefined}
       data-analytics-area="planning_simulation"
       ref={root}
     >
-      <div className="row-[1] mb-3 flex flex-wrap items-center gap-2.5 max-[600px]:mb-2 max-[600px]:gap-1.5 max-[600px]:text-meta">
-        <Iconify iconify="lucide:calendar-clock" size={20} />
-        <strong>
-          {semesterLabel(term, locale)} ·{" "}
-          <CampusLabel value={campus} locale={locale} />
+      <header className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-border pb-3 leading-5">
+        <strong className="inline-flex items-center gap-1.5">
+          <Iconify iconify="lucide:calendar-clock" size={17} />
+          {semesterLabel(term, locale)}
         </strong>
-        <span className="text-muted-foreground">
+        <CampusLabel value={campus} locale={locale} />
+        <span className="ms-auto text-meta text-muted-foreground">
           {codes.length} {t("courses", "门课程")}
         </span>
-      </div>
-      <ToggleGroup
-        type="single"
-        value={view}
-        onValueChange={(next) => {
-          if (next) setView(next);
-        }}
-        aria-label={t("Simulation view", "排课视图")}
-        className="row-[2] mb-2.5 w-full min-[851px]:hidden"
-      >
-        <ToggleGroupItem
-          value="settings"
-          aria-label={t("Sections & preferences", "班次与偏好")}
-        >
-          {t("Sections", "班次偏好")}
-        </ToggleGroupItem>
-        <ToggleGroupItem value="result">
-          {t("Timetable", "时间表")}
-        </ToggleGroupItem>
-      </ToggleGroup>
-      <div className="row-[3] grid min-h-0 grid-cols-[minmax(250px,_300px)_minmax(0,_1fr)] gap-5 max-[850px]:grid-cols-[1fr] max-[850px]:gap-0">
+      </header>
+      {!output && (
         <section
-          className="min-h-0 min-w-0 [scrollbar-width:thin] [scrollbar-color:var(--line)_transparent] [scrollbar-gutter:stable] overflow-y-auto [overscroll-behavior:contain] pr-2.5 max-[850px]:grid max-[850px]:grid-cols-[repeat(2,_minmax(0,_1fr))] max-[850px]:items-start max-[850px]:gap-2.5 max-[520px]:grid-cols-[1fr] max-[850px]:[&[data-mobile-hidden='true']]:hidden"
-          data-mobile-hidden={view !== "settings"}
+          aria-label={t("Weekly timetable", "每周时间表")}
+          className="flex min-w-0 items-start gap-3 rounded-lg bg-muted/50 p-3 sm:p-4"
+        >
+          <Iconify
+            iconify="lucide:calendar-days"
+            size={20}
+            className="mt-0.5 shrink-0 text-muted-foreground"
+          />
+          <div className="min-w-0">
+            <h3 className="m-0 text-card-title font-semibold">
+              {t("Your weekly timetable", "每周时间表")}
+            </h3>
+            <p className="mt-1 text-meta leading-relaxed text-muted-foreground">
+              {codes.length
+                ? t(
+                    "Run the simulation to compare sections and meeting times.",
+                    "运行模拟后，在这里查看班次时间与冲突。",
+                  )
+                : t(
+                    "Add a course to this semester to simulate its timetable.",
+                    "先在此学期添加课程，即可模拟排课。",
+                  )}
+            </p>
+            {codes.length > 0 && (
+              <ul className="mt-2 flex flex-wrap gap-1.5">
+                {codes.map((code) => (
+                  <li
+                    key={code}
+                    className="rounded border border-border bg-card px-1.5 py-0.5 text-meta"
+                  >
+                    {code}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </section>
+      )}
+      {output && (
+        <ToggleGroup
+          type="single"
+          value={view}
+          onValueChange={(next) => {
+            if (next) setView(next);
+          }}
+          aria-label={t("Simulation view", "排课视图")}
+          className="w-full min-[851px]:hidden"
+        >
+          <ToggleGroupItem
+            value="settings"
+            aria-label={t("Sections & preferences", "班次与偏好")}
+          >
+            {t("Sections", "班次偏好")}
+          </ToggleGroupItem>
+          <ToggleGroupItem value="result">
+            {t("Timetable", "时间表")}
+          </ToggleGroupItem>
+        </ToggleGroup>
+      )}
+      <div
+        className={cn(
+          "grid min-h-0 min-w-0",
+          output &&
+            "grid-cols-[minmax(250px,300px)_minmax(0,1fr)] gap-5 max-[850px]:grid-cols-1 max-[850px]:gap-0",
+        )}
+      >
+        <section
+          className={cn(
+            "grid min-h-0 min-w-0 content-start items-start gap-3 max-[850px]:[&[data-mobile-hidden='true']]:hidden",
+            output
+              ? "[scrollbar-width:thin] [scrollbar-color:var(--line)_transparent] overflow-y-auto overscroll-contain pr-2 min-[521px]:max-[850px]:grid-cols-2"
+              : "min-[600px]:grid-cols-2",
+          )}
+          data-mobile-hidden={Boolean(output) && view !== "settings"}
           aria-label={t("Simulation settings", "模拟排课设置")}
         >
-          <div className="mb-4 flex flex-wrap items-stretch gap-3 rounded-[9px] p-3 [background:var(--subtle-surface)] [border:1px_solid_var(--line)] max-[850px]:m-0">
+          <div className="grid content-start gap-3 rounded-lg border border-border bg-card p-3">
             <label className="flex min-h-11 w-full items-center justify-between gap-3 text-control">
               {t("Keep classes close together", "尽量连排，减少空档")}
               <Switch
@@ -514,7 +573,7 @@ export function SemesterSimulation({
             <label className="flex w-full items-center justify-between gap-2 text-meta">
               {t("Travel buffer", "课间缓冲")}
               <ChoiceSelect
-                className="inline-flex w-22.5 cursor-pointer items-center gap-1.5 rounded-[7px] border border-border bg-card px-2.5 py-[7px] text-foreground hover:bg-[var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-default disabled:opacity-50"
+                className="w-auto min-w-22 shrink-0 text-meta"
                 value={preferences.buffer}
                 onValueChange={(v) =>
                   preference({ ...preferences, buffer: Number(v) })
@@ -528,49 +587,58 @@ export function SemesterSimulation({
               </ChoiceSelect>
             </label>
           </div>
-          <section className="mb-3 rounded-[9px] p-3 [border:1px_solid_var(--line)] max-[850px]:m-0">
+          <section className="rounded-lg border border-border bg-card p-3">
             <h3 className="m-0 flex items-center gap-1.5 text-card-title">
               <Iconify iconify="lucide:sliders-horizontal" size={14} />
               {t("Avoid days or times", "避开指定日期与时段")} ·{" "}
               {preferences.blocked.length}
             </h3>
             <div className="mt-3 grid grid-cols-[repeat(2,_minmax(0,_1fr))] items-center gap-1.5">
-              <ChoiceSelect
-                className="col-span-full inline-flex w-full cursor-pointer items-center gap-1.5 rounded-[7px] border border-border bg-card px-2.5 py-[7px] text-meta text-foreground hover:bg-[var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-default disabled:opacity-50"
-                aria-label={t("Day to avoid", "避开星期")}
-                value={day}
-                onValueChange={setDay}
-              >
-                {days.map((label, i) => (
-                  <option key={i} value={i}>
-                    {label}
-                  </option>
-                ))}
-              </ChoiceSelect>
-              <ChoiceSelect
-                className="inline-flex w-full cursor-pointer items-center gap-1.5 rounded-[7px] border border-border bg-card px-2.5 py-[7px] text-meta text-foreground hover:bg-[var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-default disabled:opacity-50"
-                aria-label={t("Start time", "开始时间")}
-                value={start}
-                onValueChange={setStart}
-              >
-                {times.slice(0, -1).map((n) => (
-                  <option key={n} value={n}>
-                    {timeLabel(n)}
-                  </option>
-                ))}
-              </ChoiceSelect>
-              <ChoiceSelect
-                className="inline-flex w-full cursor-pointer items-center gap-1.5 rounded-[7px] border border-border bg-card px-2.5 py-[7px] text-meta text-foreground hover:bg-[var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-default disabled:opacity-50"
-                aria-label={t("End time", "结束时间")}
-                value={end}
-                onValueChange={setEnd}
-              >
-                {times.slice(1).map((n) => (
-                  <option key={n} value={n}>
-                    {timeLabel(n)}
-                  </option>
-                ))}
-              </ChoiceSelect>
+              <label className="col-span-full grid min-w-0 gap-1 text-meta text-muted-foreground">
+                {t("Day", "星期")}
+                <ChoiceSelect
+                  className="w-full text-meta"
+                  aria-label={t("Day to avoid", "避开星期")}
+                  value={day}
+                  onValueChange={setDay}
+                >
+                  {days.map((label, i) => (
+                    <option key={i} value={i}>
+                      {label}
+                    </option>
+                  ))}
+                </ChoiceSelect>
+              </label>
+              <label className="grid min-w-0 gap-1 text-meta text-muted-foreground">
+                {t("From", "从")}
+                <ChoiceSelect
+                  className="w-full text-meta"
+                  aria-label={t("Start time", "开始时间")}
+                  value={start}
+                  onValueChange={setStart}
+                >
+                  {times.slice(0, -1).map((n) => (
+                    <option key={n} value={n}>
+                      {timeLabel(n)}
+                    </option>
+                  ))}
+                </ChoiceSelect>
+              </label>
+              <label className="grid min-w-0 gap-1 text-meta text-muted-foreground">
+                {t("To", "至")}
+                <ChoiceSelect
+                  className="w-full text-meta"
+                  aria-label={t("End time", "结束时间")}
+                  value={end}
+                  onValueChange={setEnd}
+                >
+                  {times.slice(1).map((n) => (
+                    <option key={n} value={n}>
+                      {timeLabel(n)}
+                    </option>
+                  ))}
+                </ChoiceSelect>
+              </label>
               <button
                 className="inline-flex cursor-pointer items-center gap-1.5 rounded-[7px] border border-border bg-card px-2.5 py-[7px] text-control text-foreground hover:bg-[var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-default disabled:opacity-50"
                 disabled={
@@ -632,7 +700,11 @@ export function SemesterSimulation({
           </section>
           <button
             type="button"
-            className="ui-components-planning-semester-simulation-run inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-[7px] border border-transparent bg-primary px-2.5 py-[7px] text-control text-white hover:bg-[color-mix(in_srgb,var(--primary)_90%,black)] hover:text-white focus-visible:bg-[color-mix(in_srgb,var(--primary)_90%,black)] focus-visible:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary active:bg-[color-mix(in_srgb,var(--primary)_90%,black)] active:text-white disabled:cursor-default disabled:bg-primary disabled:text-white disabled:opacity-100 max-[850px]:col-span-full"
+            className={cn(
+              "ui-components-planning-semester-simulation-run col-span-full inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-[7px] border border-transparent bg-primary px-2.5 py-[7px] text-control text-white hover:bg-[color-mix(in_srgb,var(--primary)_90%,black)] hover:text-white focus-visible:bg-[color-mix(in_srgb,var(--primary)_90%,black)] focus-visible:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary active:bg-[color-mix(in_srgb,var(--primary)_90%,black)] active:text-white disabled:cursor-default disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100",
+              !output &&
+                "min-[851px]:w-auto min-[851px]:justify-self-end min-[851px]:px-4",
+            )}
             data-analytics-action="planning_simulation_run"
             onClick={() => void run()}
             aria-busy={busy}
@@ -683,7 +755,7 @@ export function SemesterSimulation({
             </div>
           )}
           <p
-            className="max-[850px]:col-span-full"
+            className="col-span-full text-meta text-muted-foreground empty:hidden"
             role="status"
             aria-live="polite"
           >
@@ -694,18 +766,7 @@ export function SemesterSimulation({
                     `${progress.completed} of ${progress.total} completed${progress.failed ? ` · ${progress.failed} unavailable` : ""}`,
                     `已完成 ${progress.completed}/${progress.total}${progress.failed ? ` · ${progress.failed} 个余位未能核实` : ""}`,
                   )
-              : message ||
-                (!codes.length
-                  ? t(
-                      "Choose actual courses before simulating.",
-                      "请先选择实际课程，再模拟时间安排。",
-                    )
-                  : !output && !busy
-                    ? t(
-                        "Your saved choices will be used in the next simulation.",
-                        "模拟将使用当前课程、班次和时间偏好。",
-                      )
-                    : "")}
+              : message}
           </p>
           {loaded?.scope === scope && !!loaded.failed.length && (
             <p className="[color:#a4352a] max-[850px]:col-span-full">
@@ -858,211 +919,195 @@ export function SemesterSimulation({
             </section>
           )}
         </section>
-        <section
-          className="flex min-h-0 min-w-0 flex-col overflow-hidden pl-5 [border-left:1px_solid_var(--line)] max-[850px]:p-0 max-[850px]:[border:0] max-[850px]:[&[data-mobile-hidden='true']]:hidden"
-          data-mobile-hidden={view !== "result"}
-          aria-label={t("Weekly timetable", "每周时间表")}
-        >
-          {!output && (
-            <div className="grid h-full min-h-0 [justify-items:center] rounded-[10px] p-6 text-center text-muted-foreground content-[center] [border:1px_dashed_var(--line)]">
-              <Iconify iconify="lucide:calendar-clock" size={32} />
-              <h3 className="mt-3.5 mb-1 text-card-title text-foreground">
-                {t("Your weekly timetable", "每周时间表")}
-              </h3>
-              <p className="max-w-65 text-meta leading-[1.6]">
-                {t(
-                  "Run the simulation to compare sections and meeting times.",
-                  "运行模拟后，在这里查看班次时间与冲突。",
-                )}
-              </p>
-            </div>
-          )}
-          {output && (
-            <>
-              <div className="flex min-h-0 [flex:1] flex-col overflow-hidden">
-                <nav
-                  ref={navigation}
-                  tabIndex={0}
-                  className="mb-2 flex shrink-0 items-center gap-1.5 rounded-[6px] max-[600px]:mb-1 max-[600px]:text-meta [&:focus-visible]:[outline:2px_solid_var(--primary)] [&:focus-visible]:outline-offset-[-2px]"
-                  aria-label={t("Timetable alternatives", "可选时间表")}
-                >
-                  <div className="mr-auto grid gap-[3px]">
-                    <strong aria-live="polite">
-                      {t("Schedule", "方案")} {activeIndex + 1} /{" "}
-                      {Math.max(1, output.alternatives.length)}
-                    </strong>
-                    <small className="text-meta text-muted-foreground max-[600px]:hidden">
-                      {t("← → Compare schedules", "← → 切换对比方案")}
-                    </small>
-                  </div>
-                  <button
-                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-[7px] border border-border bg-card px-2.5 py-[7px] text-control text-foreground hover:bg-[var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-default disabled:opacity-50"
-                    type="button"
-                    aria-label={t("Previous timetable", "上一种时间表")}
-                    disabled={activeIndex === 0}
-                    onClick={() => {
-                      navigation.current?.focus({ preventScroll: true });
-                      setOptionIndex(activeIndex - 1);
-                    }}
-                  >
-                    <Iconify iconify="lucide:chevron-left" size={16} />
-                  </button>
-                  <button
-                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-[7px] border border-border bg-card px-2.5 py-[7px] text-control text-foreground hover:bg-[var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-default disabled:opacity-50"
-                    type="button"
-                    aria-label={t("Next timetable", "下一种时间表")}
-                    disabled={activeIndex + 1 >= output.alternatives.length}
-                    onClick={() => {
-                      navigation.current?.focus({ preventScroll: true });
-                      setOptionIndex(activeIndex + 1);
-                    }}
-                  >
-                    <Iconify iconify="lucide:chevron-right" size={16} />
-                  </button>
-                </nav>
-                <div
-                  className="m-[0_0_6px] flex shrink-0 items-center gap-2 rounded-[8px] p-[8px_10px] text-meta [color:#176647] [background:#e8f5ee] data-[conflict=true]:border-[#e9b3ac] data-[conflict=true]:bg-[#fff0ee] data-[conflict=true]:text-[#a4352a] max-[600px]:gap-[5px] max-[600px]:p-[6px_8px] max-[600px]:text-meta [&[data-incomplete='true']:not([data-conflict='true'])]:[color:#8a5b13] [&[data-incomplete='true']:not([data-conflict='true'])]:[background:#fff5dc] [&[data-incomplete='true']:not([data-conflict='true'])]:[border:1px_solid_#e4c67f]"
-                  data-incomplete={Boolean(
-                    output.unknown.length ||
-                    output.unavailable.length ||
-                    output.incomplete.length ||
-                    output.restricted.length ||
-                    loaded?.failed.length ||
-                    unknownSeats.length,
-                  )}
-                  data-conflict={output.conflicts.length > 0}
-                  role="status"
-                >
-                  {output.conflicts.length ||
-                  output.unknown.length ||
-                  output.incomplete.length ||
-                  output.restricted.length ||
-                  output.unavailable.length ||
-                  loaded?.failed.length ||
-                  unknownSeats.length ? (
-                    <Iconify
-                      className="shrink-0 max-[600px]:size-3.5"
-                      iconify="lucide:alert-triangle"
-                      size={18}
-                    />
-                  ) : (
-                    <Iconify
-                      className="shrink-0 max-[600px]:size-3.5"
-                      iconify="lucide:check-circle2"
-                      size={18}
-                    />
-                  )}
-                  <strong>
-                    {output.conflicts.length
-                      ? t("Schedule conflicts found", "发现时间冲突")
-                      : output.unknown.length ||
-                          loaded?.failed.length ||
-                          output.unavailable.length ||
-                          output.incomplete.length ||
-                          output.restricted.length ||
-                          unknownSeats.length
-                        ? t(
-                            "No known conflicts · review details",
-                            "已知时间无冲突 · 详情需核对",
-                          )
-                        : t("No meeting-time conflicts", "上课时间无冲突")}
+        {output && (
+          <section
+            className="flex min-h-0 min-w-0 flex-col overflow-hidden border-l border-border pl-5 max-[850px]:border-0 max-[850px]:p-0 max-[850px]:[&[data-mobile-hidden='true']]:hidden"
+            data-mobile-hidden={view !== "result"}
+            aria-label={t("Weekly timetable", "每周时间表")}
+          >
+            <div className="flex min-h-0 [flex:1] flex-col overflow-hidden">
+              <nav
+                ref={navigation}
+                tabIndex={0}
+                className="mb-2 flex shrink-0 items-center gap-1.5 rounded-[6px] max-[600px]:mb-1 max-[600px]:text-meta [&:focus-visible]:[outline:2px_solid_var(--primary)] [&:focus-visible]:outline-offset-[-2px]"
+                aria-label={t("Timetable alternatives", "可选时间表")}
+              >
+                <div className="mr-auto grid gap-[3px]">
+                  <strong aria-live="polite">
+                    {t("Schedule", "方案")} {activeIndex + 1} /{" "}
+                    {Math.max(1, output.alternatives.length)}
                   </strong>
+                  <small className="text-meta text-muted-foreground max-[600px]:hidden">
+                    {t("← → Compare schedules", "← → 切换对比方案")}
+                  </small>
                 </div>
-                <SimulationTimetable
-                  academic={academicDays}
-                  choices={output.choices}
-                  courses={loaded?.courses ?? []}
-                  conflicted={conflicted}
-                  locale={locale}
-                  warnings={notices}
-                />
-              </div>
-              <div className="mt-2 flex shrink-0 flex-wrap items-center gap-2 pt-2.5 [border-top:1px_solid_var(--line)]">
-                <ChoiceSelect
-                  className="inline-flex min-h-9 w-full basis-full cursor-pointer items-center gap-1.5 rounded-[7px] border border-border bg-card px-2.5 py-[7px] text-foreground hover:bg-[var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-default disabled:opacity-50"
-                  aria-label={t("Save destination", "课表保存位置")}
-                  value={replaceId}
-                  onValueChange={setReplaceId}
-                >
-                  <option value="">
-                    {t("Save as a new group", "保存为新的课表组")}
-                  </option>
-                  {savedGroups.map((calendar) => (
-                    <option key={calendar.id} value={calendar.id}>
-                      {t("Replace", "替换")} · {calendar.title}
-                    </option>
-                  ))}
-                </ChoiceSelect>
                 <button
-                  className="ui-components-planning-semester-simulation-run inline-flex cursor-pointer items-center gap-1.5 rounded-[7px] border border-transparent bg-primary px-2.5 py-[7px] text-control text-white hover:bg-[color-mix(in_srgb,var(--primary)_90%,black)] hover:text-white focus-visible:bg-[color-mix(in_srgb,var(--primary)_90%,black)] focus-visible:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary active:bg-[color-mix(in_srgb,var(--primary)_90%,black)] active:text-white disabled:cursor-default disabled:bg-primary disabled:text-white disabled:opacity-100"
-                  disabled={
-                    !output.choices.length ||
-                    output.conflicts.length > 0 ||
-                    (!replaceId &&
-                      (plan.schedule.calendars?.length ?? 0) >= 40) ||
-                    !!loaded?.failed.length ||
-                    !!output.unavailable.length
-                  }
-                  onClick={async () => {
-                    const id = replaceId || browserUuid();
-                    update((p) => {
-                      const previous = p.schedule.calendars?.find(
-                        (calendar) => calendar.id === id,
-                      );
-                      const generated = calendarFromSimulation(
-                        p,
-                        term,
-                        output.choices,
-                        academicDays,
-                        id,
-                      );
-                      const calendar = {
-                        ...generated,
-                        title:
-                          previous?.title ??
-                          `${semesterLabel(term, locale)} · ${output.choices.length}${t(" courses", " 门课程")} · ${t("Simulation", "模拟课表")}`,
-                        description:
-                          previous?.description || generated.description,
-                        icon: previous?.icon ?? generated.icon,
-                        color: previous?.color ?? generated.color,
-                        reminders: previous?.reminders ?? generated.reminders,
-                      };
-                      return {
-                        ...p,
-                        schedule: {
-                          ...p.schedule,
-                          calendars: [
-                            ...(p.schedule.calendars ?? []).filter(
-                              (calendar) => calendar.id !== id,
-                            ),
-                            calendar,
-                          ],
-                        },
-                      };
-                    });
-                    setReplaceId(id);
-                    setMessage(
-                      (await persist())
-                        ? t("Schedule group saved", "课表组已保存")
-                        : t(
-                            "Could not save. Export a backup to keep your changes.",
-                            "保存失败，请导出备份保留修改。",
-                          ),
-                    );
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-[7px] border border-border bg-card px-2.5 py-[7px] text-control text-foreground hover:bg-[var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-default disabled:opacity-50"
+                  type="button"
+                  aria-label={t("Previous timetable", "上一种时间表")}
+                  disabled={activeIndex === 0}
+                  onClick={() => {
+                    navigation.current?.focus({ preventScroll: true });
+                    setOptionIndex(activeIndex - 1);
                   }}
                 >
-                  {t("Save this schedule group", "保存这组课表")}
+                  <Iconify iconify="lucide:chevron-left" size={16} />
                 </button>
-                <a
-                  className="text-meta text-primary underline-offset-[3px]"
-                  href="/calendar"
+                <button
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-[7px] border border-border bg-card px-2.5 py-[7px] text-control text-foreground hover:bg-[var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-default disabled:opacity-50"
+                  type="button"
+                  aria-label={t("Next timetable", "下一种时间表")}
+                  disabled={activeIndex + 1 >= output.alternatives.length}
+                  onClick={() => {
+                    navigation.current?.focus({ preventScroll: true });
+                    setOptionIndex(activeIndex + 1);
+                  }}
                 >
-                  {t("My calendars", "我的日程")}
-                </a>
+                  <Iconify iconify="lucide:chevron-right" size={16} />
+                </button>
+              </nav>
+              <div
+                className="m-[0_0_6px] flex shrink-0 items-center gap-2 rounded-[8px] p-[8px_10px] text-meta [color:#176647] [background:#e8f5ee] data-[conflict=true]:border-[#e9b3ac] data-[conflict=true]:bg-[#fff0ee] data-[conflict=true]:text-[#a4352a] max-[600px]:gap-[5px] max-[600px]:p-[6px_8px] max-[600px]:text-meta [&[data-incomplete='true']:not([data-conflict='true'])]:[color:#8a5b13] [&[data-incomplete='true']:not([data-conflict='true'])]:[background:#fff5dc] [&[data-incomplete='true']:not([data-conflict='true'])]:[border:1px_solid_#e4c67f]"
+                data-incomplete={Boolean(
+                  output.unknown.length ||
+                  output.unavailable.length ||
+                  output.incomplete.length ||
+                  output.restricted.length ||
+                  loaded?.failed.length ||
+                  unknownSeats.length,
+                )}
+                data-conflict={output.conflicts.length > 0}
+                role="status"
+              >
+                {output.conflicts.length ||
+                output.unknown.length ||
+                output.incomplete.length ||
+                output.restricted.length ||
+                output.unavailable.length ||
+                loaded?.failed.length ||
+                unknownSeats.length ? (
+                  <Iconify
+                    className="shrink-0 max-[600px]:size-3.5"
+                    iconify="lucide:alert-triangle"
+                    size={18}
+                  />
+                ) : (
+                  <Iconify
+                    className="shrink-0 max-[600px]:size-3.5"
+                    iconify="lucide:check-circle2"
+                    size={18}
+                  />
+                )}
+                <strong>
+                  {output.conflicts.length
+                    ? t("Schedule conflicts found", "发现时间冲突")
+                    : output.unknown.length ||
+                        loaded?.failed.length ||
+                        output.unavailable.length ||
+                        output.incomplete.length ||
+                        output.restricted.length ||
+                        unknownSeats.length
+                      ? t(
+                          "No known conflicts · review details",
+                          "已知时间无冲突 · 详情需核对",
+                        )
+                      : t("No meeting-time conflicts", "上课时间无冲突")}
+                </strong>
               </div>
-            </>
-          )}
-        </section>
+              <SimulationTimetable
+                academic={academicDays}
+                choices={output.choices}
+                courses={loaded?.courses ?? []}
+                conflicted={conflicted}
+                locale={locale}
+                warnings={notices}
+              />
+            </div>
+            <div className="mt-2 flex shrink-0 flex-wrap items-center gap-2 pt-2.5 [border-top:1px_solid_var(--line)]">
+              <ChoiceSelect
+                className="inline-flex min-h-9 w-full basis-full cursor-pointer items-center gap-1.5 rounded-[7px] border border-border bg-card px-2.5 py-[7px] text-foreground hover:bg-[var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-default disabled:opacity-50"
+                aria-label={t("Save destination", "课表保存位置")}
+                value={replaceId}
+                onValueChange={setReplaceId}
+              >
+                <option value="">
+                  {t("Save as a new group", "保存为新的课表组")}
+                </option>
+                {savedGroups.map((calendar) => (
+                  <option key={calendar.id} value={calendar.id}>
+                    {t("Replace", "替换")} · {calendar.title}
+                  </option>
+                ))}
+              </ChoiceSelect>
+              <button
+                className="ui-components-planning-semester-simulation-run inline-flex cursor-pointer items-center gap-1.5 rounded-[7px] border border-transparent bg-primary px-2.5 py-[7px] text-control text-white hover:bg-[color-mix(in_srgb,var(--primary)_90%,black)] hover:text-white focus-visible:bg-[color-mix(in_srgb,var(--primary)_90%,black)] focus-visible:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary active:bg-[color-mix(in_srgb,var(--primary)_90%,black)] active:text-white disabled:cursor-default disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100"
+                disabled={
+                  !output.choices.length ||
+                  output.conflicts.length > 0 ||
+                  (!replaceId &&
+                    (plan.schedule.calendars?.length ?? 0) >= 40) ||
+                  !!loaded?.failed.length ||
+                  !!output.unavailable.length
+                }
+                onClick={async () => {
+                  const id = replaceId || browserUuid();
+                  update((p) => {
+                    const previous = p.schedule.calendars?.find(
+                      (calendar) => calendar.id === id,
+                    );
+                    const generated = calendarFromSimulation(
+                      p,
+                      term,
+                      output.choices,
+                      academicDays,
+                      id,
+                    );
+                    const calendar = {
+                      ...generated,
+                      title:
+                        previous?.title ??
+                        `${semesterLabel(term, locale)} · ${output.choices.length}${t(" courses", " 门课程")} · ${t("Simulation", "模拟课表")}`,
+                      description:
+                        previous?.description || generated.description,
+                      icon: previous?.icon ?? generated.icon,
+                      color: previous?.color ?? generated.color,
+                      reminders: previous?.reminders ?? generated.reminders,
+                    };
+                    return {
+                      ...p,
+                      schedule: {
+                        ...p.schedule,
+                        calendars: [
+                          ...(p.schedule.calendars ?? []).filter(
+                            (calendar) => calendar.id !== id,
+                          ),
+                          calendar,
+                        ],
+                      },
+                    };
+                  });
+                  setReplaceId(id);
+                  setMessage(
+                    (await persist())
+                      ? t("Schedule group saved", "课表组已保存")
+                      : t(
+                          "Could not save. Export a backup to keep your changes.",
+                          "保存失败，请导出备份保留修改。",
+                        ),
+                  );
+                }}
+              >
+                {t("Save this schedule group", "保存这组课表")}
+              </button>
+              <a
+                className="text-meta text-primary underline-offset-[3px]"
+                href="/calendar"
+              >
+                {t("My calendars", "我的日程")}
+              </a>
+            </div>
+          </section>
+        )}
       </div>
       <WorkspaceDialog
         wide
