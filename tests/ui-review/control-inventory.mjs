@@ -34,6 +34,8 @@ export function inventoryControls() {
     w: +box.width.toFixed(1),
     h: +box.height.toFixed(1),
   });
+  for (const previous of document.querySelectorAll("[data-review-control]"))
+    previous.removeAttribute("data-review-control");
   const nodes = [...document.querySelectorAll(selector)];
   const controls = [];
   for (const [index, el] of nodes.entries()) {

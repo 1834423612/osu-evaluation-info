@@ -305,7 +305,7 @@ async function job({ entry: [name, path, routeExpected], width }) {
     if (done && !extend) return;
     if (extend && !resumeExtension) {
       report = done;
-      const current = done.excluded.filter(
+      const current = process.env.REVIEW_FAILURES_ONLY === "1" ? [] : done.excluded.filter(
         (x) =>
           x.reason.startsWith("per-route action budget") ||
           (x.reason.startsWith("exploration depth") &&
