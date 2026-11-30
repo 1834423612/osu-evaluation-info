@@ -73,6 +73,7 @@
   --type-page-leading: 2.25rem;
   --type-interface: 0.875rem;
   --type-interface-leading: 1.375rem;
+  --app-header-height: 4rem;
   --nav-surface: #232326;
   --nav-ink: #fafafa;
   --nav-muted: #dedee2;
@@ -89,7 +90,7 @@
   --muted: #53535c;
   --placeholder: #66666e;
   --line: #d9d9df;
-  --canvas: #f4f4f5;
+  --canvas: #f6f6f7;
   --surface: #fff;
   --secondary: #efeff1;
   --secondary-foreground: #414147;
@@ -181,6 +182,12 @@
     *::after {
       scroll-behavior: auto !important;
     }
+  }
+}
+
+@media (width < 48rem) {
+  :root {
+    --app-header-height: 6rem;
   }
 }
 

@@ -133,7 +133,7 @@ export function PageShare({
       <Popover.Trigger asChild>
         <Button
           variant="ghost"
-          size={compact ? "icon-sm" : "sm"}
+          size={compact ? "icon" : "sm"}
           aria-label={text(
             locale,
             course ? "Share course" : "Share this page",

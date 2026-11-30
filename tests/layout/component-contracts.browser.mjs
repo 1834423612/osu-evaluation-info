@@ -72,9 +72,10 @@ try {
     });
     await page.setViewportSize({ width: 360, height: 800 });
     await page.goto(origin + "/reference");
-    const directory = page.locator("main nav").first();
+    const directory = page.locator("main").getByRole("combobox").first();
+    await directory.waitFor();
     const tracks = await directory.evaluate(
-      (n) => getComputedStyle(n).gridTemplateColumns,
+      (n) => getComputedStyle(n.parentElement).gridTemplateColumns,
     );
     await page.screenshot({
       path: join(dest, "reference-" + locale + "-360.png"),

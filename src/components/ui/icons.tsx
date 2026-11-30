@@ -28,6 +28,7 @@ export function Iconify({
   const name = iconify ?? icon ?? "lucide:circle";
   return (
     <Icon
+      ssr={Boolean(coreIcons[name])}
       icon={coreIcons[name] ?? name}
       width={width ?? size}
       height={height ?? size}

@@ -119,7 +119,7 @@ export function AppHeader({
       <DebugTools />
       <SyllabusUpdateMonitor />
       <ScrollToTop locale={locale} />
-      <header className="app-header sticky top-0 z-50 h-16 shrink-0 bg-[var(--nav-surface)] text-foreground [--accent-foreground:var(--nav-ink)] [--accent-soft:var(--nav-selected)] [--ink:var(--nav-ink)] [--line:#53535a] [--muted-surface:var(--nav-selected)] [--muted:var(--nav-muted)] [--primary:var(--nav-focus)] [--ring:var(--nav-focus)] [--secondary:var(--nav-selected)] [--surface:var(--nav-surface)] max-md:h-24">
+      <header className="app-header sticky top-0 z-50 h-[var(--app-header-height)] shrink-0 border-b border-white/10 bg-[var(--nav-surface)] text-foreground [--accent-foreground:var(--nav-ink)] [--accent-soft:var(--nav-selected)] [--ink:var(--nav-ink)] [--line:#53535a] [--muted-surface:var(--nav-selected)] [--muted:var(--nav-muted)] [--primary:var(--nav-focus)] [--ring:var(--nav-focus)] [--secondary:var(--nav-selected)] [--surface:var(--nav-surface)]">
         <div
           className={
             "header-inner mx-auto flex h-full w-full max-w-[1480px] items-center gap-4 px-6 max-md:grid max-md:grid-cols-[minmax(0,1fr)_auto] max-md:grid-rows-[52px_44px] max-md:gap-x-2 max-md:gap-y-0 max-md:px-4 xl:gap-6 xl:px-8"
@@ -200,7 +200,7 @@ export function AppHeader({
             <Button
               variant="outline"
               size="sm"
-              className="min-h-10 px-2.5"
+              className="min-h-11 min-w-11 px-2.5"
               data-analytics-action="locale_switch"
               onClick={() => setLocale(locale === "en" ? "zh" : "en")}
               aria-label={text(locale, "Switch to Chinese", "切换到英文")}
