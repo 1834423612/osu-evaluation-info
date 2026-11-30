@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { isolate, fixtureResponse } from "../ui-review/fixtures.mjs";
 import { course } from "../ui-review/catalog-fixtures.mjs";
 import { localOrigin } from "../ui-review/routes.mjs";
+import { officialEndpointPlan } from "../../src/lib/catalog/official-endpoints.ts";
 import { COURSE_ROSTER_TTL } from "../../src/lib/catalog/course-roster-store.ts";
 
 const origin = localOrigin(
@@ -54,8 +55,69 @@ try {
         },
       }),
     );
-    // Fail endpoint discovery in isolate, so each real metadata lookup reaches the mirror.
+    // Exercise OSU's public response format on the saved page and the mirror fallback on search.
+    if (entry === "saved") {
+      const plan = officialEndpointPlan("course");
+      await page.route(origin + "/api/catalog/course", (route) =>
+        route.fulfill({ json: plan }),
+      );
+      await page.route(plan.endpoints.terms, (route) =>
+        route.fulfill({
+          json: {
+            data: {
+              data: [
+                { classSearch: "Y", strm: course.termCode, descr: course.term },
+              ],
+            },
+          },
+        }),
+      );
+      await page.route(plan.endpoints.search + "?**", (route) => {
+        const weekdays = [
+          "monday",
+          "tuesday",
+          "wednesday",
+          "thursday",
+          "friday",
+          "saturday",
+          "sunday",
+        ];
+        const sections = course.sections.map((section) => ({
+          ...section,
+          meetings: section.meetings.map((meeting) => ({
+            ...meeting,
+            buildingDescription: meeting.location,
+            ...Object.fromEntries(
+              meeting.days.map((day) => [weekdays[day], true]),
+            ),
+            instructors: section.instructors.map((i) => ({
+              displayName: i.name,
+              email: i.email,
+            })),
+          })),
+        }));
+        return route.fulfill({
+          json: {
+            data: {
+              courses: [
+                {
+                  course: { ...course, title: "Roster revision " + ++lookups },
+                  sections,
+                },
+              ],
+              totalPages: 1,
+              totalItems: 1,
+            },
+          },
+        });
+      });
+    }
     await page.route(origin + "/api/catalog/course?**", (route) => {
+      assert.notEqual(
+        entry,
+        "saved",
+        "the direct official fixture does not need mirror fallback",
+      );
       assert.equal(
         new URL(route.request().url()).searchParams.get("mode"),
         "snapshot",
@@ -124,6 +186,7 @@ try {
       course.sections[0].meetings,
     );
     assert.equal(stored.course.evaluation, undefined);
+    assert.equal(stored.source.mode, entry === "saved" ? "official" : "mirror");
 
     for (const [index, control] of [
       /Show historical course evaluations/i,
