@@ -44,6 +44,11 @@ const scenarios = [...routes, ...states].filter(
 const queue = scenarios.flatMap((entry) =>
   widths.split(",").map((w) => ({ entry, width: Number(w) })),
 );
+if (process.env.REVIEW_EXTEND === "1" && process.env.REVIEW_RETRY_FAILED === "1") {
+  // Finish distinct route workflows before exploring new values on high-cardinality pickers.
+  const valueHeavy = new Set(["home", "saved", "planning", "calendar"]);
+  queue.sort((left, right) => Number(valueHeavy.has(left.entry[0])) - Number(valueHeavy.has(right.entry[0])));
+}
 async function waitWhilePaused() {
   const file = process.env.REVIEW_PAUSE_FILE;
   while (
