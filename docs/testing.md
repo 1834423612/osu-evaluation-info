@@ -718,7 +718,9 @@ Run `GUIDE_TEST_BASE_URL=http://localhost:3436 node tests/catalog/exact-preview.
 
 Set `REVIEW_MATRIX_IMAGES=1` with `capture.mjs ... matrix` to also save an image and hash for every matrix case. Use the same flag on both revisions for full viewport comparisons.
 
-Run `USER_DATA_TEST_BASE_URL=http://localhost:3436 USER_DATA_SCREENSHOT_DIR=.cache/transfer-draft node tests/user-data/transfer-draft.browser.mjs` to check dismissal of pristine, reverted and edited transfer drafts at 390 and 1440 pixels. The test intercepts APIs, seeds temporary favorites, writes screenshots locally and needs a local server and Playwright Chromium.
+Run `USER_DATA_TEST_BASE_URL=http://localhost:3436 USER_DATA_SCREENSHOT_DIR=.cache/transfer-draft node tests/user-data/transfer-draft.browser.mjs` to check dismissal of pristine, reverted and edited transfer drafts at 390 and 1440 pixels. The test also opens Transfer from Saved → Export, checks that the expiration menu appears above the nested dialog and selects an option by pointer. It intercepts APIs, seeds temporary favorites, writes screenshots locally and needs a local server and Playwright Chromium.
+
+`tests/test_ui_review_package.py` checks that evidence archives preserve a selected root `index.html` and its checksum after extraction. A selection containing only a nested index gets a generated landing page that links to it. Run `python3 -m unittest discover -s tests -p test_ui_review_package.py` with Python 3.11 or later. It creates temporary local files and runs offline.
 
 Run `CALENDAR_TEST_BASE_URL=http://localhost:3436 CALENDAR_SCREENSHOT_DIR=.cache/calendar-review node tests/calendar/agenda-and-sharing.browser.mjs` to exercise planning semester focus, long agenda titles and locations, the settings heading while the last personal calendar closes after deletion, the subsequent create dialog, shared-calendar selection, missing and expired links, and empty events at 390 pixels in both languages. The script requires a loopback server and Playwright Chromium, intercepts browser APIs, seeds synthetic browser storage and writes local screenshots.
 

@@ -711,7 +711,9 @@ BILIBILI_TRANSLATION_TEST=1 node --test tests/translation/bilibili-api.integrati
 
 以 `REVIEW_MATRIX_IMAGES=1` 运行 `capture.mjs ... matrix`，可为每个视口保存截图与哈希。为两个版本指定相同参数，即可生成完整的视口对照。
 
-运行 `USER_DATA_TEST_BASE_URL=http://localhost:3436 USER_DATA_SCREENSHOT_DIR=.cache/transfer-draft node tests/user-data/transfer-draft.browser.mjs`，可在 390 和 1440 像素下检查关闭未修改、改后还原和已修改的转存草稿。测试拦截 API，在临时浏览器中写入收藏，在本地保存截图，需要本地服务和 Playwright Chromium。
+运行 `USER_DATA_TEST_BASE_URL=http://localhost:3436 USER_DATA_SCREENSHOT_DIR=.cache/transfer-draft node tests/user-data/transfer-draft.browser.mjs`，可在 390 和 1440 像素下检查关闭未修改、改后还原和已修改的转存草稿。测试还从收藏页的导出弹窗打开临时转存，验证有效期菜单显示在嵌套弹窗上方，并用指针选择选项。测试拦截 API，在临时浏览器中写入收藏，在本地保存截图，需要本地服务和 Playwright Chromium。
+
+`tests/test_ui_review_package.py` 验证证据压缩包解压后保留所选根目录的 `index.html`，且校验和匹配。仅选择子目录中的索引时，打包工具会生成入口页并链接到该索引。使用 Python 3.11 或更高版本运行 `python3 -m unittest discover -s tests -p test_ui_review_package.py`，测试在本地临时目录中离线运行。
 
 运行 `CALENDAR_TEST_BASE_URL=http://localhost:3436 CALENDAR_SCREENSHOT_DIR=.cache/calendar-review node tests/calendar/agenda-and-sharing.browser.mjs`，在 390 像素中英文界面检查规划的学期焦点、日程长标题与地点、删除最后一个个人日历时设置面板的退出标题、随后打开的新建面板、共享日历选择、缺失与过期链接和无日程状态。脚本需要回环地址服务和 Playwright Chromium，拦截浏览器 API，在浏览器存储中写入模拟数据，并保存本地截图。
 
