@@ -10,7 +10,7 @@
 
 将 `DATABASE_URL` 指向一次性 PostgreSQL，执行 `CATALOG_DATABASE_TEST=1 node --test tests/catalog/compact-storage.integration.test.mjs tests/catalog/changes.integration.test.mjs tests/search/shared-archives.integration.test.mjs`。测试创建并移除唯一命名的 schema，重放迁移及中断的变化整理，核对全部逻辑字段，并在多次相同发布后恢复固定历史搜索。全程无需访问上游。
 
-搜索回归覆盖旧存储格式的固定游标、v11 清单原位升级、六类产物损坏、并发维护锁和冷归档恢复。搜索结果测试核对候选过滤后的匹配项和排序。
+搜索回归覆盖旧存储格式的固定游标、v11 清单原位升级、六类产物损坏、并发维护锁和冷归档恢复。测试通过数据库触发器中断块清理，再运行维护任务，检查失败运行留下的无引用块被回收，已发布索引仍然可读。搜索结果测试核对候选过滤后的匹配项和排序。
 
 存储测试交错插入多个学期和失败的发布，迁移中从另一连接核对全部逻辑行和采集时间，验证写入锁互斥，并在隔离后将已归档的递补版本恢复到热表。
 

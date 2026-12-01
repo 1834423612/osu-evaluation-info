@@ -10,7 +10,7 @@ Integration tests check components together, including SQL, transactions and rec
 
 Run `CATALOG_DATABASE_TEST=1 node --test tests/catalog/compact-storage.integration.test.mjs tests/catalog/changes.integration.test.mjs tests/search/shared-archives.integration.test.mjs` with `DATABASE_URL` pointing to disposable PostgreSQL. The tests create and drop uniquely named schemas, replay migration and interrupted change processing, compare all logical values and restore historical prepared searches after repeated identical publications. They make no upstream requests.
 
-Prepared-search regressions cover pinned cursors on the pre-sharing schema, in-place upgrades of v11 manifests, six forms of damaged artifacts, concurrent maintenance locks and restoring cold generations. Search result tests also check that candidate filtering preserves ranking and matches.
+Prepared-search regressions cover pinned cursors on the pre-sharing schema, in-place upgrades of v11 manifests, six forms of damaged artifacts, concurrent maintenance locks and restoring cold generations. A database trigger interrupts chunk cleanup so the next run must finish collecting a failed publication's unreferenced chunk and preserve a readable index. Search result tests also check that candidate filtering preserves ranking and matches.
 
 The storage test interleaves several terms and failed publications, checks all logical rows and timestamps from another connection during a move, verifies writer exclusion, and promotes a previously packed fallback after quarantine.
 
