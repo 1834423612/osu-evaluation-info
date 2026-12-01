@@ -6,6 +6,10 @@
 
 集成测试核对多个模块协作，包括 SQL、事务和恢复；浏览器脚本核对实际渲染、键盘／触摸、导航和接口到页面的链路。三者互补，不能相互代替。
 
+## 课程存储与历史搜索
+
+将 `DATABASE_URL` 指向一次性 PostgreSQL，执行 `CATALOG_DATABASE_TEST=1 node --test tests/catalog/compact-storage.integration.test.mjs tests/catalog/changes.integration.test.mjs tests/search/shared-archives.integration.test.mjs`。测试创建并移除唯一命名的 schema，重放迁移及中断的变化整理，核对全部逻辑字段，并在多次相同发布后恢复固定历史搜索。全程无需访问上游。
+
 ## 默认检查
 
 `tests/catalog/coverage.integration.test.mjs` 在内存 PGlite 中执行第 7 版迁移和真实 SQL，覆盖异常发布拦截、正常变化与新学期、隔离备份、归档不可变性和变更历史过滤。仅使用合成数据和本地临时文件，不连接外部服务或生产数据库。运行 `node --test tests/catalog/coverage.integration.test.mjs`。

@@ -29,7 +29,7 @@ Course offering and campus identities come from each official section (falling b
 
 An official parent can disagree with the subject/catalog of its current section. A narrow reconciliation requires the selected subject facet title to match both section subject labels, explicit matching course IDs, a valid term/offering/parent key and agreeing section catalog fields. The parent retains its original identity in `officialParentIdentity`; unresolved disagreements still fail. See [the dated source/archive comparison](source-audit-2026-11-25.md) and [read-only reproduction commands](scheduled-sync.md#diagnose-a-failed-run).
 
-Each page must still match the planned official count. Before publication the entire plan is rediscovered and compared again; SQL then verifies complete per-partition coverage, valid identities, term membership, and the complete course/section relationship including campus, subject, and catalog number. A moving official index triggers at most one fresh rebuild in the same invocation. Persistent drift or invalid data fails visibly while the previous publication stays readable. HTTP transport errors, 408, 429, and 5xx responses retry up to five times; permanent HTTP failures and invalid envelopes stop immediately. Retry-After is bounded at 30 seconds. Requests have a 30-second timeout and the invocation has a 20-minute request budget, leaving maintenance time within the 30-minute workflow. Signals and between-page budget checks defer publication and preserve checkpoints.
+Each page must still match the planned official count. Before publication the entire plan is rediscovered and compared again; SQL then verifies complete per-partition coverage, valid identities, term membership, and the complete course/section relationship including campus, subject, and catalog number. A moving official index triggers at most one fresh rebuild in the same invocation. Persistent drift or invalid data fails visibly while the previous publication stays readable. HTTP transport errors, 408, 429, and 5xx responses retry up to five times; permanent HTTP failures and invalid envelopes stop immediately. Retry-After is bounded at 30 seconds. Requests have a 30-second timeout and the invocation has a 30-minute request budget, leaving maintenance time within the 70-minute workflow. Signals and between-page budget checks defer publication and preserve checkpoints.
 
 The official API provides no snapshot token. Count and plan validation cannot detect every upstream edit that preserves all counts or a stable omission/duplicate swap. Such data is still official, but publication does not claim a transactionally consistent upstream export. Stronger guarantees require an upstream version token or independently enumerable section manifest.
 
@@ -119,3 +119,32 @@ See [retention and recovery](lifecycle.md) for term archives, current-catalog ch
 ## Course update history
 
 Catalog migration 5 adds append-only change history. After publication, comparisons run per term and may be retried independently; a failed comparison cannot invalidate the complete catalog. See [course updates](changes.md) for backfill budgets, API bounds and detection-time semantics.
+
+## Shared archive rollout
+
+Schema 11 supports ingestion, change checkpoints and prepared historical search. The reader-facing `course_snapshots` and `section_snapshots` relations keep their column names and values, including each original `fetched_at`. Their physical tables now end in `_snapshot_rows`. New writes intern static JSON by SHA-256 and verify JSON equality before reusing an immutable payload. Every upstream run still validates its complete manifest and section counts.
+
+The two newest accepted publications for each term retain indexed hot rows. Maintenance packs older completed or failed runs after the six-hour recovery window. Up to 256 sorted rows at a time are grouped by term and their exact source-page fetch timestamp. Equal static groups share indexed block members. Each later observation adds a run/block/time reference. A changed group needs another block. The worker compares the complete logical rows before atomically moving them, and public reads combine hot and archived members throughout. Growth depends on changed payloads, grouping stability, distinct page timestamps and publication frequency. More frequent reads of a search page only read its prepared generation.
+
+1. Rehearse on a restored database. Keep a verified pre-migration database backup that includes dependent schemas, grants and publications. Measure the complete relations with `pg_total_relation_size` and the chosen dump format separately.
+2. Schedule a brief writer cutover. Stop or wait for older catalog writers before `pnpm catalog:migrate` and deploy the new maintenance commands before restarting them. Old writers use table upserts that cannot target the replacement views. Migrations 8–11 execute explicitly under the catalog lock. Migration 8 renames the physical tables, rebinds dependent ordinary views, carries table read grants forward and adds initially unvalidated constraints on existing rows. Existing inline data is immediately readable. Custom row security, column grants or materialized dependencies require their own migration. DDL needs short exclusive locks.
+3. With separate roles, test the actual website **SELECT** on both snapshot views and `search_artifact_payloads`. Use the migration owner or a dedicated maintenance role with access to the new tables, functions and identity sequences for writers. Keep staging and private change-work writes restricted to maintenance.
+4. Run the bounded maintenance commands below. Repeat compaction while it reports moved inline rows or newly packed cold rows. The next invocation after completion reports zero work. `pendingHistory: 0` from search preparation means every accepted historical term has an artifact of the current format. Reach this point before switching readers that serve old search cursors. In regular operation the four-hour job continues these operations.
+5. Compare per-run/term counts, original fetch times, JSON and representative pinned course/section results with the restored baseline. Validate the added constraints using their installed names from `pg_constraint`. Standard vacuum makes space reusable in PostgreSQL. Returning space to the filesystem can require a separately scheduled table rewrite, such as `VACUUM FULL` on each physical snapshot table. It takes an exclusive lock and needs temporary disk space. Check free space and the maintenance window against the specific database. For a return to the earlier writer/schema, use the verified pre-migration restore and reconcile later observations.
+
+```sh
+pnpm catalog:migrate
+node scripts/catalog/compact_snapshots.mjs --max-seconds 300
+node scripts/catalog/backfill_changes.mjs --max-batches 48 --max-seconds 900
+pnpm search:prepare --history-limit 48
+```
+
+```sql
+SELECT c.relname, pg_total_relation_size(c.oid) AS total_bytes
+FROM pg_class c WHERE c.relnamespace='osu_catalog'::regnamespace AND c.relkind='r'
+ORDER BY total_bytes DESC;
+SELECT conrelid::regclass, conname FROM pg_constraint
+WHERE connamespace='osu_catalog'::regnamespace AND NOT convalidated;
+```
+
+The storage and search paths use built-in PostgreSQL SHA-256, JSONB, arrays and B-tree indexes. The search worker compresses blocks with Node's gzip implementation. An additional database extension is unnecessary. [PostgreSQL vacuum and disk space](https://www.postgresql.org/docs/current/routine-vacuuming.html), [PostgreSQL relation size functions](https://www.postgresql.org/docs/current/functions-admin.html#FUNCTIONS-ADMIN-DBSIZE)

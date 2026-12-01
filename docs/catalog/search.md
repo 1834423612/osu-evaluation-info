@@ -60,9 +60,7 @@ number that names another valid course cannot be resolved with certainty.
 
 `GET /api/catalog/search` reads PostgreSQL only. The existing complete-snapshot
 publication is authoritative; running or failed syncs never enter the index.
-The reader uses a read-only repeatable transaction and validates publication before
-building. Bulk JSON is ASCII-encoded with a SHA-256 integrity check before parsing;
-invalid input fails the build rather than creating a partial searchable catalog.
+The reader verifies the publication in a read-only repeatable-read transaction, then restores a prepared index. Bulk source extraction, normalization and search-index construction run in the maintenance process.
 
 The index stores compact metadata and section filter facts. A result page hydrates
 only its visible sections from the same generation. Pages contain 12–24 courses,
@@ -70,11 +68,7 @@ with at most 24 preview sections each; opening a course still refreshes full off
 details in the browser. Seats remain separate live OSU requests. Both the index
 source and sync timestamp are shown. Search never proxies official live reads.
 
-Publication pointers refresh after 30 seconds. Builds coalesce and serialize,
-with at most 8 queued builds and 2 retained indexes per Node process. A corpus is
-bounded to 50,000 course/campus documents. Failed builds leave existing generations
-untouched. Cold loads restore a prepared index when available; legacy or invalid artifacts
-fall back to a full build. Neither path is represented by warm query timing.
+Publication pointers refresh after 30 seconds. Cold restores coalesce and serialize, with eight queued restores and two cached indexes per Node process. A corpus supports up to 50,000 course/campus documents. An unpinned query may try an earlier accepted generation if its prepared artifact is missing or damaged. A pinned query must restore its exact generation or report unavailability.
 
 Search cursors use `s:` and pin the generation, term, normalized query, filters,
 page size, sort and algorithm version. Changing any of those requires restarting.
@@ -181,18 +175,9 @@ pnpm catalog:migrate
 pnpm search:prepare
 ```
 
-Both commands require the operator's configured `DATABASE_URL`. Migration runs DDL;
-preparation reads public catalog snapshots and writes only derived
-`osu_catalog.search_artifacts`. Neither command sends text to translation providers.
-Do not use production credentials for tests.
+The commands use the operator's `DATABASE_URL`. Migration performs DDL. Preparation reads accepted or staged catalog records and writes derived search data. Schema 11 compresses content-defined blocks and stores ordered block references per run, term and format. Identical term inputs reuse a verified manifest. A changed term is rebuilt offline and reuses identical compressed blocks. Every accepted manifest remains available for pinned cursors.
 
-Scheduled catalog synchronization now builds every staged term's complete index
-before publication. A failed build leaves the prior publication visible. Migration
-6 is required before the updated sync can run; scheduled jobs never apply DDL.
-After existing RMP and change-history maintenance, the workflow repairs/backfills
-published artifacts and retains two prepared generations per term and format.
-Archived source snapshots are never pruned. Cursors pinned to older generations
-remain correct but may need a full build.
+Synchronization verifies a prepared artifact for every staged term before publication. Separate maintenance checks the two most recent heads and prepares up to three missing older terms per invocation. During migration, repeat `pnpm search:prepare --history-limit 48` until `pendingHistory` is zero. To repair a particular accepted artifact run `pnpm search:prepare --run UUID --term 1268`. See [storage rollout](operations.md#shared-archive-rollout).
 
 Artifacts contain compressed normalized metadata, section filter facts, ranking
 vocabulary and the MiniSearch index. They are keyed by run, term and format version,
@@ -212,7 +197,7 @@ end-to-end timings against an isolated representative database before deployment
 
 Public indexed-search responses use a 30-second browser cache, five-minute shared cache and ten-minute stale-while-revalidate window. Filtered URLs and pinned cursors remain distinct cache keys. Failed requests remain uncached. The browser honors these headers unless debug cache bypass is enabled. `Server-Timing` reports origin search duration for distinguishing database/index work from network latency.
 
-Search-index maintenance runs whenever catalog publication succeeds, including after an independent RMP or change-history maintenance failure. Timed-out change-history chunks roll back to a savepoint and retry with fewer courses. The outer transaction still publishes an entire term atomically and honors its runtime budget.
+Search-index maintenance runs whenever catalog publication succeeds, including after an independent RMP or change-history maintenance failure. Timed-out change-history chunks roll back to their committed cursor and retry with fewer courses. The final transaction publishes the whole term atomically.
 
 ## Shared search controls and exact field filters
 

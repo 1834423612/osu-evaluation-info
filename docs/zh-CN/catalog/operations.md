@@ -30,7 +30,7 @@ pnpm search:prepare
 
 学期列表中的 null 占位会被计数并忽略；其他异常学期或筛选项以明确的数据错误终止，避免写入。JSON 日志包含重试次数、端点、HTTP 状态、受限的学期／校区／学科／页码、发布差异和回退版本 ID；不记录查询正文、响应全文和数据库凭据。最终错误记录失败阶段并脱敏连接凭据。
 
-请求超时为 30 秒，同步请求总预算为 20 分钟，为 30 分钟 workflow 留出维护时间。HTTP 传输错误、408、429、5xx 最多尝试五次，Retry-After 最多等待 30 秒；永久 HTTP 错误和异常响应封装直接失败。
+请求超时为 30 秒，同步请求总预算为 30 分钟，为 70 分钟 workflow 留出维护时间。HTTP 传输错误、408、429、5xx 最多尝试五次，Retry-After 最多等待 30 秒；永久 HTTP 错误和异常响应封装直接失败。
 
 课程 workflow 保持仅按纽约时间 00:17、04:17、08:17、12:17、16:17、20:17 调度，不增加 push、PR 或手动触发，也不执行迁移。摘要分别报告课程同步、RMP 映射、历史回填、索引和校历状态，并附各维护日志末尾 40 行，每行最多 1,000 字符；管道保留失败退出码。结构化错误还展示操作、来源请求、JSON 字段、期望／实际值、记录 ID 和校验器文件／行号；已核验的父子差异单独列表。同步失败后仍修复被接受的旧发布索引。历史回填预算或语句超时回滚未完成学期并记录延期，其他异常仍使任务失败。
 
@@ -62,3 +62,32 @@ CATALOG_LIVE_TEST=1 node --test tests/catalog/live-sync.integration.test.mjs
 ## 课程更新记录
 
 课程第 5 版迁移增加只追加的变化记录；完整目录发布后按学期对比，可独立续跑，不因对比失败使目录失效。回填预算、接口限制和检测时间口径见 [课程更新记录](changes.md)。
+
+## 共享归档迁移
+
+第 11 版支持课程抓取、变化断点和历史搜索索引。读取端继续使用 `course_snapshots`、`section_snapshots` 的原列名和原数据，包括每条观测的 `fetched_at`。底层热表名以 `_snapshot_rows` 结尾。写入端按 SHA-256 查找已有静态 JSON，并比对 JSON 内容后复用。每次官方同步依然完整核对目录清单和班次数量。
+
+每学期最近两个已接受版本保留在带索引的热表。已超过六小时恢复窗口的较早完整或失败运行可以归档。每次最多取 256 条按键排序的记录，再按学期和精确的官方页采集时间分组。同一静态组共用带索引的成员，后续观测增加运行、块和时间的引用。组内有变化时需存新块。维护程序核对完整逻辑行后在单个事务中迁移，过程中查询同时读取冷热记录。增长量取决于实际变化、分组稳定性、采集时间数量和发布频率。搜索页面访问只读取已准备的版本。
+
+1. 在还原的数据库上演练。保留经过还原验证的迁移前备份，包含依赖 schema、授权和发布记录。分别测量 `pg_total_relation_size` 和选定格式的备份文件。
+2. 安排短暂写入切换窗口。执行 `pnpm catalog:migrate` 前停止或等待旧写入进程结束，装好新维护程序再启用同步。旧写入器的表 upsert 无法用于新的只读视图。迁移 8–11 由运维显式执行，共用目录维护锁。迁移 8 重命名底层表、重新绑定普通依赖视图、延续整表读取授权，对旧行先添加待验证约束。原内联内容可立即读取。自定义行安全、列授权或物化视图依赖需单独迁移。DDL 需要短暂排他锁。
+3. 使用独立角色时，用网站实际角色验证对两个快照视图和 `search_artifact_payloads` 的 **SELECT**。写入端使用迁移所有者或对新增表、函数及自增序列有适当权限的专用维护角色。暂存数据和未发布变化的写入权限仅供维护。
+4. 按下列预算执行维护并重复压缩。完成后的下一次调用报告内联改写和冷归档均为零。搜索预构建的 `pendingHistory: 0` 表示所有已接受历史学期均已具备当前格式产物。需服务旧搜索游标时，先达到该状态再切换读取端。此后由每四小时的定时任务持续维护。
+5. 与还原样本核对各运行／学期的计数、原始采集时间、JSON 以及固定版本课程和班次。查询 `pg_constraint`，按实际约束名验证待验证项。普通 vacuum 使空间可由 PostgreSQL 复用。归还文件系统空间可能需要另行安排表重写，例如逐张对两个物理快照表执行 `VACUUM FULL`。这需要排他锁和临时磁盘空间。按实际数据库检查剩余空间和维护窗口。回到旧写入器／表结构时，从经过验证的迁移前备份恢复并核对后来新增的观测。
+
+```sh
+pnpm catalog:migrate
+node scripts/catalog/compact_snapshots.mjs --max-seconds 300
+node scripts/catalog/backfill_changes.mjs --max-batches 48 --max-seconds 900
+pnpm search:prepare --history-limit 48
+```
+
+```sql
+SELECT c.relname, pg_total_relation_size(c.oid) AS total_bytes
+FROM pg_class c WHERE c.relnamespace='osu_catalog'::regnamespace AND c.relkind='r'
+ORDER BY total_bytes DESC;
+SELECT conrelid::regclass, conname FROM pg_constraint
+WHERE connamespace='osu_catalog'::regnamespace AND NOT convalidated;
+```
+
+存储和检索使用 PostgreSQL 内置 SHA-256、JSONB、数组和 B-tree 索引，搜索块由 Node 的 gzip 实现压缩，无需额外数据库扩展。 [PostgreSQL 清理与磁盘空间](https://www.postgresql.org/docs/current/routine-vacuuming.html)、[PostgreSQL 关系大小函数](https://www.postgresql.org/docs/current/functions-admin.html#FUNCTIONS-ADMIN-DBSIZE)
