@@ -142,71 +142,59 @@ export function HistoryPage() {
           }
         />
         {notice ? <StateNotice>{notice}</StateNotice> : null}
-        <div className="mt-5 grid grid-cols-[minmax(160px,18%)_minmax(0,_1fr)] items-start gap-5 rounded-xl border border-border bg-card p-4 max-[700px]:block max-[700px]:p-2">
-          <aside className="sticky top-25 grid gap-2 max-[700px]:static max-[700px]:mb-4 [&_p]:text-meta [&_p]:text-muted-foreground max-[700px]:[&_p]:hidden">
-            <span className="course-credits preview-summary-label helper-text m-[0_14px_12px] text-meta tracking-[0.1em] text-muted-foreground max-[700px]:hidden">
-              {text(locale, "YOUR ACTIVITY", "我的记录")}
-            </span>
-            <ToggleGroup
-              type="single"
-              value={kind}
-              size="sm"
-              className="w-full min-[701px]:flex-col"
-              aria-label={text(locale, "Activity type", "记录类型")}
-              onValueChange={(next) => {
-                if (next === "all" || next === "course" || next === "search") {
-                  setKind(next);
-                  setSelected(new Set());
-                }
-              }}
-            >
-              {(["all", "search", "course"] as const).map((value) => (
-                <ToggleGroupItem
-                  key={value}
-                  value={value}
-                  className="justify-start"
-                >
-                  {value === "search" ? (
-                    <Iconify iconify="lucide:search" size={16} />
-                  ) : value === "course" ? (
-                    <Iconify iconify="lucide:book-open" size={16} />
-                  ) : (
-                    <Iconify iconify="lucide:clock3" size={16} />
+        <div className="mt-4 min-w-0 space-y-3">
+          <ToggleGroup
+            type="single"
+            value={kind}
+            size="sm"
+            layout="categories"
+            aria-label={text(locale, "Activity type", "记录类型")}
+            onValueChange={(next) => {
+              if (next === "all" || next === "course" || next === "search") {
+                setKind(next);
+                setSelected(new Set());
+              }
+            }}
+          >
+            {(["all", "search", "course"] as const).map((value) => (
+              <ToggleGroupItem
+                key={value}
+                value={value}
+                className="justify-start"
+              >
+                {value === "search" ? (
+                  <Iconify iconify="lucide:search" size={16} />
+                ) : value === "course" ? (
+                  <Iconify iconify="lucide:book-open" size={16} />
+                ) : (
+                  <Iconify iconify="lucide:clock3" size={16} />
+                )}
+                <span className="flex-1 text-left">
+                  {text(
+                    locale,
+                    value === "all"
+                      ? "All activity"
+                      : value === "search"
+                        ? "Searches"
+                        : "Viewed courses",
+                    value === "all"
+                      ? "全部记录"
+                      : value === "search"
+                        ? "搜索记录"
+                        : "浏览课程",
                   )}
-                  <span className="flex-1 text-left">
-                    {text(
-                      locale,
-                      value === "all"
-                        ? "All activity"
-                        : value === "search"
-                          ? "Searches"
-                          : "Viewed courses",
-                      value === "all"
-                        ? "全部记录"
-                        : value === "search"
-                          ? "搜索记录"
-                          : "浏览课程",
-                    )}
-                  </span>
-                  <small className="text-meta tabular-nums">
-                    {
-                      entries.filter((x) => value === "all" || x.kind === value)
-                        .length
-                    }
-                  </small>
-                </ToggleGroupItem>
-              ))}
-            </ToggleGroup>
-            <p>
-              {text(
-                locale,
-                "History stays in this browser for 90 days. You can pause or delete it at any time.",
-                "记录在此浏览器保留 90 天，随时可以暂停或删除。",
-              )}
-            </p>
-          </aside>
+                </span>
+                <small className="text-meta tabular-nums">
+                  {
+                    entries.filter((x) => value === "all" || x.kind === value)
+                      .length
+                  }
+                </small>
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
           <section className="min-w-0">
-            <label className="flex items-center gap-3 rounded-[13px] bg-card p-[13px_16px] text-muted-foreground [border:1px_solid_var(--line)] [&_input]:w-full [&_input]:min-w-0 [&_input]:bg-transparent [&_input]:text-control [&_input]:text-foreground [&_input]:[outline:none] [&_input]:[border:0] [&:focus-within]:[outline:2px_solid_var(--ring)] [&:focus-within]:outline-offset-[3px]">
+            <label className="flex max-w-2xl items-center gap-2 rounded-lg border border-input bg-card px-3 text-muted-foreground focus-within:ring-2 focus-within:ring-ring [&_input]:min-h-9 [&_input]:w-full [&_input]:min-w-0 [&_input]:border-0 [&_input]:bg-transparent [&_input]:text-control [&_input]:text-foreground [&_input]:outline-0">
               <Iconify iconify="lucide:search" size={17} />
               <SearchField
                 type="search"
@@ -221,7 +209,7 @@ export function HistoryPage() {
               />
             </label>
             {visible.length ? (
-              <div className="filter-match-count flex min-h-13.5 items-center justify-between px-2 text-meta text-muted-foreground">
+              <div className="filter-match-count flex min-h-10 items-center justify-between px-1 text-meta text-muted-foreground">
                 <SelectionCheckbox
                   keys={visible.map((x) => x.id)}
                   selected={selected}
@@ -251,15 +239,21 @@ export function HistoryPage() {
             {[...groups].map(([day, items]) => (
               <section
                 key={day}
-                className="m-[8px_0_30px] [&_a]:min-w-0 [&_a]:[flex:1] [&_h2]:m-0 [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2.5 [&_h2]:p-[13px_8px] [&_h2]:text-section-title [&_h2]:font-semibold [&_h2]:[border-bottom:1px_solid_var(--line)] [&_h2_span]:text-section-title [&_h2_span]:font-normal [&_h2_span]:text-muted-foreground [&_li]:flex [&_li]:items-center [&_li]:gap-3.5 [&_li]:rounded-[10px] [&_li]:p-[12px_8px] [&_li]:[transition:background_150ms] max-[700px]:[&_li]:gap-[9px] [&_li:hover]:[background:var(--subtle-surface)] [&_li[data-selected='true']]:bg-accent [&_small]:mt-[5px] [&_small]:block [&_small]:text-meta [&_small]:wrap-anywhere [&_small]:text-muted-foreground [&_strong]:text-control [&_strong]:font-medium [&_strong]:wrap-anywhere [&_time]:w-14.5 [&_time]:shrink-0 [&_time]:text-meta [&_time]:text-muted-foreground [&_time]:tabular-nums max-[700px]:[&_time]:w-[47px] [&_ul]:m-[6px_0_0] [&_ul]:p-0 [&_ul]:[list-style:none]"
+                className="mb-3 overflow-hidden rounded-lg border border-border bg-card"
               >
-                <h2>
+                <h2 className="flex items-baseline gap-2 border-b border-border px-3 py-2 text-control font-semibold">
                   {day}
-                  <span>{items.length}</span>
+                  <span className="text-meta font-normal text-muted-foreground">
+                    {items.length}
+                  </span>
                 </h2>
                 <ul>
                   {items.map((item) => (
-                    <li key={item.id} data-selected={selected.has(item.id)}>
+                    <li
+                      key={item.id}
+                      data-selected={selected.has(item.id)}
+                      className="grid min-w-0 grid-cols-[auto_auto_minmax(0,1fr)_auto] items-center gap-x-2 px-2 py-0.5 text-control focus-within:bg-muted/60 hover:bg-muted/60 data-[selected=true]:bg-accent sm:gap-x-3 sm:px-3"
+                    >
                       <input
                         type="checkbox"
                         className="h-4.5 w-4.5 shrink-0 [accent-color:var(--primary,_#ba0c2f)]"
@@ -276,28 +270,47 @@ export function HistoryPage() {
                           })
                         }
                       />
-                      <time dateTime={item.at}>
+                      <time
+                        dateTime={item.at}
+                        className="text-meta whitespace-nowrap text-muted-foreground tabular-nums"
+                      >
                         {new Date(item.at).toLocaleTimeString(
                           locale === "zh" ? "zh-CN" : "en-US",
                           { hour: "2-digit", minute: "2-digit" },
                         )}
                       </time>
-                      <span className="grid h-8 w-8 shrink-0 [place-items:center] rounded-[10px] bg-card text-muted-foreground [border:1px_solid_var(--line)] max-[700px]:hidden">
-                        {item.kind === "search" ? (
-                          <Iconify iconify="lucide:search" size={16} />
-                        ) : (
-                          <Iconify iconify="lucide:book-open" size={16} />
-                        )}
-                      </span>
-                      <Link href={item.href as Route}>
-                        <strong>{item.title}</strong>
+                      <Link
+                        href={item.href as Route}
+                        title={[item.title, item.context]
+                          .filter(Boolean)
+                          .join(" · ")}
+                        className="flex min-w-0 items-center gap-2 rounded-sm py-1.5 hover:text-primary focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        <Iconify
+                          iconify={
+                            item.kind === "search"
+                              ? "lucide:search"
+                              : "lucide:book-open"
+                          }
+                          size={14}
+                          className="shrink-0 text-muted-foreground"
+                        />
+                        <strong className="min-w-0 truncate font-medium">
+                          {item.title}
+                        </strong>
                         {item.context ? (
-                          <small><TermCampusContext value={item.context} locale={locale} /></small>
+                          <small className="max-w-[45%] min-w-0 shrink truncate text-meta text-muted-foreground">
+                            <TermCampusContext
+                              value={item.context}
+                              locale={locale}
+                            />
+                          </small>
                         ) : null}
                       </Link>
                       <Button
                         variant="ghost"
                         size="icon"
+                        className="size-8 min-h-8 min-w-8"
                         aria-label={text(
                           locale,
                           "Remove history entry",
@@ -330,10 +343,8 @@ export function HistoryPage() {
                 <Iconify iconify="lucide:clock3" size={20} />
                 {text(
                   locale,
-                  query
-                    ? "No matching activity"
-                    : "Your next discovery starts here",
-                  query ? "没有匹配的记录" : "下一次探索，从这里开始",
+                  query ? "No matching activity" : "No recent activity",
+                  query ? "没有匹配的记录" : "暂无历史记录",
                 )}
               </EmptyResult>
             ) : null}

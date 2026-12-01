@@ -110,7 +110,7 @@ export function RmpLibrary({
           }
         />
         <FilterBar
-          className="grid-cols-1 sm:grid-cols-2 lg:grid-cols-[minmax(200px,1fr)_168px_168px_auto]"
+          className="grid-cols-2 lg:grid-cols-[minmax(14rem,28rem)_auto_auto_auto] lg:justify-start"
           key={`${query}:${campus}:${identity}`}
           onSubmit={(event) => {
             event.preventDefault();
@@ -120,7 +120,7 @@ export function RmpLibrary({
             router.push(`/rmp?${p}`);
           }}
         >
-          <label className="max-[650px]:col-[1/-1] [&_>_div]:flex [&_>_div]:items-center [&_>_div]:gap-2 [&_>_div]:rounded-[6px] [&_>_div]:pl-2.5 [&_>_div]:[border:1px_solid_var(--line)] [&_input]:pl-0 [&_input]:[border:0]">
+          <label className="max-lg:col-span-2 [&_>_div]:flex [&_>_div]:items-center [&_>_div]:gap-2 [&_>_div]:rounded-[6px] [&_>_div]:pl-2.5 [&_>_div]:[border:1px_solid_var(--line)] [&_input]:pl-0 [&_input]:[border:0]">
             <span>
               {text(
                 locale,

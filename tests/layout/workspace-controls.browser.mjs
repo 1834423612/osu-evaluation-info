@@ -80,29 +80,28 @@ try {
         await kinds.getByRole("radio", { checked: true }).count(),
         1,
       );
-      const bounds = await kinds.evaluate((group) =>
-        [...group.querySelectorAll('[role="radio"]')].map((item) => {
-          const box = item.getBoundingClientRect();
-          return [
-            box.left,
-            box.right,
-            box.height,
-            item.scrollWidth,
-            item.clientWidth,
-          ];
-        }),
-      );
-      assert(
-        bounds.every(
-          ([left, right, height, scroll, client]) =>
-            left >= 0 &&
-            right <= width + 1 &&
-            right - left >= 36 &&
-            height >= 36 &&
-            scroll <= client + 1,
-        ),
-        JSON.stringify({ width, locale, bounds }),
-      );
+      // A phone can scroll the strip; each choice must fit when brought into view.
+      const choices = kinds.getByRole("radio");
+      const positions = [];
+      for (const choice of await choices.all()) {
+        await choice.scrollIntoViewIfNeeded();
+        const box = await choice.boundingBox();
+        assert.ok(box && box.x >= 0 && box.x + box.width <= width + 1);
+        assert.ok(box.width >= 36 && box.height >= 36);
+        const metrics = await choice.evaluate((el) => ({
+          label: el.textContent,
+          width: el.clientWidth,
+          contentWidth: el.scrollWidth,
+          flex: getComputedStyle(el).flex,
+          viewport: window.innerWidth,
+        }));
+        assert(
+          metrics.contentWidth <= metrics.width + 1,
+          JSON.stringify(metrics),
+        );
+        positions.push(box.y);
+      }
+      assert(Math.max(...positions) - Math.min(...positions) < 2);
       await page.screenshot({
         path: join(output, `history-${locale}-${width}.png`),
       });

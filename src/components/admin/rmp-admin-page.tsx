@@ -441,7 +441,7 @@ export function RmpAdminPage({
                     "?" + new URLSearchParams(next),
                   );
                 }}
-                className="max-w-full flex-wrap"
+                layout="categories"
                 aria-label={t("Review queue", "核对队列")}
               >
                 {(

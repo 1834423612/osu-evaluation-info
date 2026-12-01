@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { type VariantProps } from "class-variance-authority";
+import { CategoryStrip } from "./category-strip";
 import { cn } from "@/lib/utils";
 import { ToggleGroup as ToggleGroupPrimitive } from "radix-ui";
 
@@ -10,6 +11,7 @@ import { toggleVariants } from "@/components/ui/toggle";
 const ToggleGroupContext = React.createContext<
   VariantProps<typeof toggleVariants> & {
     spacing?: number;
+    layout?: "categories";
   }
 >({
   size: "default",
@@ -22,17 +24,20 @@ function ToggleGroup({
   variant = "default",
   size = "default",
   spacing = 0,
+  layout,
   children,
   ...props
 }: React.ComponentProps<typeof ToggleGroupPrimitive.Root> &
   VariantProps<typeof toggleVariants> & {
     spacing?: number;
+    layout?: "categories";
   }) {
-  return (
+  const list = (
     <ToggleGroupPrimitive.Root
       data-slot="toggle-group"
       data-variant={variant}
       data-size={size}
+      data-layout={layout}
       data-spacing={spacing}
       style={{ "--gap": spacing } as React.CSSProperties}
       className={cn(
@@ -41,11 +46,12 @@ function ToggleGroup({
       )}
       {...props}
     >
-      <ToggleGroupContext.Provider value={{ variant, size, spacing }}>
+      <ToggleGroupContext.Provider value={{ variant, size, spacing, layout }}>
         {children}
       </ToggleGroupContext.Provider>
     </ToggleGroupPrimitive.Root>
   );
+  return layout === "categories" ? <CategoryStrip>{list}</CategoryStrip> : list;
 }
 
 function ToggleGroupItem({
@@ -70,7 +76,8 @@ function ToggleGroupItem({
           size: context.size || size,
         }),
         "w-auto min-w-0 px-3 focus:z-10 focus-visible:z-10",
-        "data-[spacing=0]:flex-auto data-[spacing=0]:data-[state=on]:bg-card data-[spacing=0]:data-[state=on]:text-foreground data-[spacing=0]:data-[state=on]:shadow-sm",
+        context.layout !== "categories" && context.spacing === 0 && "flex-auto",
+        "data-[spacing=0]:data-[state=on]:bg-card data-[spacing=0]:data-[state=on]:text-foreground data-[spacing=0]:data-[state=on]:shadow-sm",
         className,
       )}
       {...props}

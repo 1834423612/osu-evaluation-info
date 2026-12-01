@@ -86,7 +86,7 @@ export function ChoiceSelect({
         disabled={disabled}
         data-choice-select
         className={cn(
-          "w-full min-w-0 bg-card text-left text-foreground [box-shadow:none] hover:border-muted-foreground/50",
+          "w-fit max-w-full min-w-0 justify-self-start bg-card text-left text-foreground [box-shadow:none] hover:border-muted-foreground/50",
           className,
         )}
         ref={bindTrigger}
@@ -104,7 +104,7 @@ export function ChoiceSelect({
         align="start"
         portalContainer={portal}
         className={cn(
-          "z-[8510] w-[var(--radix-select-trigger-width)] max-w-[calc(100vw-24px)] min-w-32 rounded-lg border-border bg-card shadow-popover [&_[data-highlighted]]:bg-muted [&_[data-slot=select-item]]:min-h-10 max-sm:[&_[data-slot=select-item]]:min-h-9 max-sm:[&_[data-slot=select-item]]:text-[0.8125rem] [&_[data-slot=select-item]]:text-control [&_[data-slot=select-item]]:whitespace-normal [&_[data-state=checked]]:font-medium [&_[data-state=checked]]:text-primary",
+          "z-[8510] w-max max-w-[calc(100vw-24px)] min-w-32 rounded-lg border-border bg-card shadow-popover [&_[data-highlighted]]:bg-muted [&_[data-slot=select-item]]:min-h-10 max-sm:[&_[data-slot=select-item]]:min-h-9 max-sm:[&_[data-slot=select-item]]:text-[0.8125rem] [&_[data-slot=select-item]]:text-control [&_[data-slot=select-item]]:whitespace-normal [&_[data-state=checked]]:font-medium [&_[data-state=checked]]:text-primary",
           privateOptions && "rr-block",
         )}
         collisionPadding={10}

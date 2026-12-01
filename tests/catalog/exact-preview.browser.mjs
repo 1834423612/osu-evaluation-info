@@ -129,7 +129,8 @@ try {
       await window.locator('[data-summary-section="group-7"]').isVisible(),
     );
     const range = schedule.getByRole("combobox");
-    await range.selectOption("12");
+    await range.click();
+    await page.getByRole("option", { name: "73–74 / 74" }).click();
     assert(
       await window.locator('[data-summary-section="group-74"]').isVisible(),
     );
@@ -137,7 +138,7 @@ try {
     assert(await next.isDisabled());
     await previous.focus();
     await page.keyboard.press("Enter");
-    assert.equal(await range.inputValue(), "11");
+    assert.match(await range.innerText(), /67–72 \/ 74/);
     await window.locator("li[data-summary-section]").first().click();
     assert.equal(await page.getByRole("dialog").count(), 0);
     await schedule
@@ -146,7 +147,7 @@ try {
       })
       .click();
     await disclosure.click();
-    assert.equal(await range.inputValue(), "0");
+    assert.match(await range.innerText(), /1–6 \/ 74/);
     await context.close();
   }
   console.log(

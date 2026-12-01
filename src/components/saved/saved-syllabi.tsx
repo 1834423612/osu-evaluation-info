@@ -165,7 +165,7 @@ export function SavedSyllabi({ locale }: { locale: Locale }) {
               <div className="flex items-start gap-2">
                 <button
                   type="button"
-                  className="flex min-w-0 [flex:1] cursor-pointer items-center gap-2 text-left [&_>_span]:grid [&_>_span]:min-w-0 [&_>_span]:gap-[3px] [&_>_span]:text-meta [&_>_span]:leading-[1.6] [&_>_span]:wrap-anywhere [&_>_span]:text-secondary-foreground [&_>_svg]:shrink-0 [&_>_svg]:text-muted-foreground [&_strong]:text-control [&_strong]:text-foreground [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px] [&:hover_strong]:text-primary"
+                  className="grid grid-cols-[auto_minmax(0,1fr)] min-w-0 [flex:1] cursor-pointer items-center gap-2 text-left [&_>_span]:grid [&_>_span]:min-w-0 [&_>_span]:gap-[3px] [&_>_span]:text-meta [&_>_span]:leading-[1.6] [&_>_span]:wrap-anywhere [&_>_span]:text-secondary-foreground [&_>_svg]:shrink-0 [&_>_svg]:text-muted-foreground [&_strong]:text-control [&_strong]:text-foreground [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px] [&:hover_strong]:text-primary"
                   data-open-syllabus={item.id}
                   onClick={(event) => {
                     opener.current = event.currentTarget;
@@ -180,7 +180,7 @@ export function SavedSyllabi({ locale }: { locale: Locale }) {
                     <span>{item.entry.subtitle || item.course.title}</span>
                   </span>
                   {syllabusHasUpdate(item) ? (
-                    <b className="shrink-0 rounded-[4px] bg-accent p-[2px_6px] text-meta text-primary [&::before]:mr-1 [&::before]:[display:inline-block] [&::before]:h-[5px] [&::before]:w-[5px] [&::before]:rounded-full [&::before]:bg-current [&::before]:[content:'']">
+                    <b className="col-start-2 w-fit shrink-0 rounded-[4px] bg-accent p-[2px_6px] text-meta text-primary [&::before]:mr-1 [&::before]:[display:inline-block] [&::before]:h-[5px] [&::before]:w-[5px] [&::before]:rounded-full [&::before]:bg-current [&::before]:[content:'']">
                       {text(locale, "Source updated", "来源版本更新")}
                     </b>
                   ) : null}

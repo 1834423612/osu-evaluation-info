@@ -8,13 +8,6 @@ import { browserUuid } from "@/lib/uuid";
 import { useId, useState } from "react";
 import { Iconify } from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
-import {
-  Select,
-  SelectTrigger,
-  SelectValue,
-  SelectContent,
-  SelectItem,
-} from "@/components/ui/select";
 import { WorkspaceDialog } from "@/components/ui/workspace-dialog";
 import { withSavedMutation } from "@/lib/saved/mutations";
 import {
@@ -106,7 +99,7 @@ export function CollectionOrganizer({
   }
   return (
     <div
-      className="mt-4.5 flex flex-wrap items-center gap-2.5 py-4 [border-block:1px_solid_var(--line)] max-[600px]:p-[11px] [&[data-creation]]:mt-0 [&[data-creation]]:p-[0_0_4px] [&[data-creation]]:[border:0]"
+      className="mt-4.5 flex flex-wrap items-center gap-2.5 py-4 border-t border-border max-[600px]:p-[11px] [&[data-creation]]:mt-0 [&[data-creation]]:p-[0_0_4px] [&[data-creation]]:[border:0]"
       data-creation={creationOnly || undefined}
     >
       {!creationOnly ? (
@@ -117,6 +110,7 @@ export function CollectionOrganizer({
             if (next) onActive(next);
           }}
           aria-label={text(locale, "Collection", "收藏分组")}
+          layout="categories"
           size="sm"
           spacing={1}
           variant="outline"
@@ -141,31 +135,6 @@ export function CollectionOrganizer({
         </ToggleGroup>
       ) : null}
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <label
-          className="course-credits preview-summary-label helper-text grid max-w-107.5 min-w-[min(100%,_220px)] [flex:1] grid-cols-[16px_1fr] items-center gap-[7px] text-meta text-muted-foreground max-[600px]:max-w-none [&_>_button]:col-[1_/_-1] [&_>_button]:w-full [&_>_button]:bg-card [&_>_button]:text-foreground [&[hidden]]:hidden"
-          hidden
-        >
-          <Iconify iconify="lucide:folder" size={16} />
-          <span>{text(locale, "Collection", "收藏分组")}</span>
-          <Select value={current?.id ?? "all"} onValueChange={onActive}>
-            <SelectTrigger aria-label={text(locale, "Collection", "收藏分组")}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {[
-                <SelectItem key="all" value="all">
-                  {text(locale, "All favorites", "全部收藏")} ·{" "}
-                  {counts.get("all") ?? 0}
-                </SelectItem>,
-                ...collections.map((x) => (
-                  <SelectItem key={x.id} value={x.id}>
-                    {x.name} · {counts.get(x.id) ?? 0}
-                  </SelectItem>
-                )),
-              ]}
-            </SelectContent>
-          </Select>
-        </label>
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="outline" onClick={() => begin()}>
             <Iconify iconify="lucide:folder-plus" size={15} />

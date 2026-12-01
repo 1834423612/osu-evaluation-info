@@ -153,7 +153,7 @@ export function PopularPage() {
             }
           >
             <Tabs value={kind} onValueChange={chooseKind}>
-              <TabsList>
+              <TabsList variant="categories">
                 <TabsTrigger value="course">
                   {text(locale, "Courses", "课程")}
                 </TabsTrigger>

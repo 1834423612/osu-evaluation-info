@@ -20,7 +20,7 @@ export function FilterBar({ className, ...props }: ComponentProps<"form">) {
   return (
     <form
       className={cn(
-        "grid items-end gap-3 rounded-lg border border-border bg-card p-3 sm:p-4 [&_[data-slot=select-trigger]]:w-full [&_input]:min-h-10 [&_input]:w-full [&_input]:min-w-0 [&_input]:rounded-md [&_input]:border [&_input]:border-border [&_input]:bg-card [&_input]:px-3 [&>label]:grid [&>label]:min-w-0 [&>label]:gap-1 [&>label]:text-control",
+        "grid items-end gap-2 rounded-lg border border-border bg-card p-2 sm:gap-3 sm:p-4 [&_input]:min-h-10 [&_input]:w-full [&_input]:min-w-0 [&_input]:rounded-md [&_input]:border [&_input]:border-border [&_input]:bg-card [&_input]:px-3 [&>label]:grid [&>label]:min-w-0 [&>label]:gap-1 [&>label]:text-control",
         className,
       )}
       {...props}

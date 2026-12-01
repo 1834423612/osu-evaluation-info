@@ -60,6 +60,7 @@ export function CollectionIconPicker({
         onValueChange={(next) => {
           if (next) setCategory(next);
         }}
+        layout="categories"
         aria-label={text(locale, "Icon category", "图标类别")}
         size="sm"
         spacing={1}

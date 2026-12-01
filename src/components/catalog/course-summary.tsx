@@ -1,4 +1,5 @@
 import { useId, useRef, useState, type ReactNode } from "react";
+import { ChoiceSelect } from "@/components/ui/choice-select";
 import { WeekdayStrip } from "./meeting-strip";
 import { Iconify } from "@/components/ui/icons";
 import { unpostedMeetingLabel } from "@/lib/catalog/presentation";
@@ -335,10 +336,10 @@ export function MeetingPreview({
                 <Iconify iconify="lucide:chevron-left" size={14} />
                 {text(locale, "Previous", "上一页")}
               </button>
-              <select
+              <ChoiceSelect
                 aria-label={text(locale, "Arrangement range", "选择安排范围")}
                 value={currentPage}
-                onChange={(event) => changePage(Number(event.target.value))}
+                onValueChange={(value) => changePage(Number(value))}
                 className="min-h-8 rounded-md border border-border bg-card px-1.5 text-meta tabular-nums focus-visible:outline-2 focus-visible:outline-ring"
               >
                 {Array.from({ length: pages }, (_, i) => (
@@ -348,7 +349,7 @@ export function MeetingPreview({
                     {arrangements.length}
                   </option>
                 ))}
-              </select>
+              </ChoiceSelect>
               <button
                 type="button"
                 disabled={currentPage >= pages - 1}

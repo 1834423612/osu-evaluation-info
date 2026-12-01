@@ -227,7 +227,7 @@ export function CatalogUpdates({ query }: { query: string }) {
           }
         />
         <FilterBar
-          className="grid-cols-1 @min-[520px]/updates:grid-cols-2 @min-[820px]/updates:grid-cols-[1.2fr_1fr_1fr_1.4fr_auto]"
+          className="grid-cols-2 @min-[820px]/updates:grid-cols-[auto_auto_auto_minmax(10rem,22rem)_auto] @min-[820px]/updates:justify-start"
           key={query}
           onSubmit={(event) => {
             event.preventDefault();
@@ -302,7 +302,8 @@ export function CatalogUpdates({ query }: { query: string }) {
           value={kind === "all" ? "" : kind}
           onValueChange={(next) => change("kind", next || "all")}
           aria-label={text(locale, "Change type", "变更类型")}
-          className="my-5 grid w-full grid-cols-2 min-[761px]:grid-cols-4"
+          layout="categories"
+          className="my-3"
         >
           {CHANGE_KINDS.map((k) => (
             <ToggleGroupItem
@@ -312,7 +313,7 @@ export function CatalogUpdates({ query }: { query: string }) {
               className="justify-between"
             >
               <span>{text(locale, labels[k][0], labels[k][1])}</span>
-              <strong className="text-group-title tabular-nums">
+              <strong className="text-meta font-medium tabular-nums">
                 {data?.counts[k] ?? "—"}
               </strong>
             </ToggleGroupItem>

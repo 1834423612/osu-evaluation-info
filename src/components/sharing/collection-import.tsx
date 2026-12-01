@@ -321,6 +321,7 @@ export function CollectionImport({
               setLimit(40);
             }
           }}
+          layout="categories"
           aria-label={text(locale, "Content types", "内容类型")}
           size="sm"
           variant="outline"

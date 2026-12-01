@@ -234,7 +234,7 @@ function SavedCoursesBody() {
         >
           {hasSaved ? (
             <TabsList
-              className="grid w-full grid-cols-2 sm:flex sm:justify-start"
+              variant="categories"
               aria-label={text(locale, "Saved categories", "收藏分类")}
             >
               <TabsTrigger value="courses">
