@@ -273,7 +273,7 @@ node tests/planning/workspaces.browser.mjs
 | [tests/search/client.test.mjs](../../tests/search/client.test.mjs)                   | 单元   | 索引查询、游标与官方回退           |
 | [tests/search/engine.test.mjs](../../tests/search/engine.test.mjs)                   | 单元   | 全词汇召回、拼写和课程号容错       |
 | [tests/search/exact-route.test.mjs](../../tests/search/exact-route.test.mjs)         | 单元   | 元数据简称、官方单页和超时回退     |
-| [tests/search/live-routing.browser.mjs](../../tests/search/live-routing.browser.mjs) | 浏览器 | 浏览器官方结果优先与无结果回索引   |
+| [tests/search/live-routing.browser.mjs](../../tests/search/live-routing.browser.mjs) | 浏览器 | 官方单页查找、部分排课与模糊结果按需读取详情   |
 | [tests/search/result-cache.test.mjs](../../tests/search/result-cache.test.mjs)       | 单元   | 相同查询合并与内存／队列上限       |
 | [tests/search/results.test.mjs](../../tests/search/results.test.mjs)                 | 单元   | 排名结果、同班次筛选和固定版本游标 |
 | [tests/search/search.browser.mjs](../../tests/search/search.browser.mjs)             | 浏览器 | 检索页面的匹配、分页与来源         |

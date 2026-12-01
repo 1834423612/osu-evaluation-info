@@ -275,7 +275,7 @@ node tests/planning/workspaces.browser.mjs
 | [tests/search/client.test.mjs](../tests/search/client.test.mjs)                   | Unit    | the primary index accepts typos unchanged and never falls through on a legitimate empty result |
 | [tests/search/engine.test.mjs](../tests/search/engine.test.mjs)                   | Unit    | retrieves unseen subjects and whole descriptions without an official-query candidate gate      |
 | [tests/search/exact-route.test.mjs](../tests/search/exact-route.test.mjs)         | Unit    | complete codes use catalog-derived names and abbreviations without a fixed mapping             |
-| [tests/search/live-routing.browser.mjs](../tests/search/live-routing.browser.mjs) | Browser | One-page official routing and tolerant index fallback                                          |
+| [tests/search/live-routing.browser.mjs](../tests/search/live-routing.browser.mjs) | Browser | One-page official routing, partial schedules, and detail-only requests for fuzzy alternatives                                          |
 | [tests/search/result-cache.test.mjs](../tests/search/result-cache.test.mjs)       | Unit    | a hundred identical users share one query and one hydrated result                              |
 | [tests/search/results.test.mjs](../tests/search/results.test.mjs)                 | Unit    | all selected facets must match the same section, and seats retain exact offering identifiers   |
 | [tests/search/search.browser.mjs](../tests/search/search.browser.mjs)             | Browser | Search checks                                                                                  |
