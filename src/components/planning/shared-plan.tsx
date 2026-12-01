@@ -32,7 +32,7 @@ export function SharedPlan({ id }: { id: string }) {
     planningScope,
     () => null,
   );
-  const { data: session } = authClient.useSession();
+  const { data: session, isPending } = authClient.useSession();
   const [snapshot, setSnapshot] = useState<PlanShare | null>(null);
   const [expiry, setExpiry] = useState<string | null>(null);
   const [error, setError] = useState(false),
@@ -133,7 +133,7 @@ export function SharedPlan({ id }: { id: string }) {
                 : null}
             </p>
           </div>
-          {snapshot ? (
+          {snapshot && account && session?.user.id === account ? (
             <div className="flex flex-wrap items-center gap-2">
               {copied ? (
                 <Button asChild size="sm" variant="outline">
@@ -142,21 +142,31 @@ export function SharedPlan({ id }: { id: string }) {
                     <Iconify iconify="lucide:arrow-right" size={14} aria-hidden="true" />
                   </a>
                 </Button>
-              ) : account && session?.user.id === account ? (
+              ) : (
                 <Button disabled={busy} onClick={() => void copy()}>
                   <Iconify iconify="lucide:copy" size={15} />
                   {busy
                     ? t("Saving…", "正在转存…")
                     : t("Save to my account", "一键转存至我的账号")}
                 </Button>
-              ) : (
-                <a href="/account">
-                  {t("Sign in to save this plan", "登录后转存此规划")}
-                </a>
               )}
             </div>
           ) : null}
         </header>
+        {snapshot && !isPending && !session?.user && (
+          <aside className="mb-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg border border-primary/20 bg-accent/50 px-4 py-3">
+            <p className="flex items-center gap-2 text-control font-semibold">
+              <Iconify iconify="lucide:bookmark" size={16} className="shrink-0 text-primary" />
+              {t("Save a copy of this plan", "将这个规划保存到我的账号")}
+            </p>
+            <Button asChild size="sm">
+              <a href={"/account?planShare=" + encodeURIComponent(id)}>
+                {t("Sign in", "登录")}
+                <Iconify iconify="lucide:arrow-right" size={14} />
+              </a>
+            </Button>
+          </aside>
+        )}
         {notice ? (
           <p
             className="rounded-[8px] p-3 wrap-anywhere [background:var(--subtle-surface)] [&_a]:text-primary [&_a]:[text-underline-offset:3px]"

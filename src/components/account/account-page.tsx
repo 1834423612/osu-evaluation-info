@@ -6,6 +6,7 @@ import { AppShell } from "@/components/layout/app-shell";
 import { useActionNotice } from "@/hooks/use-action-notice";
 import { confirmDiscard, DraftForm } from "@/components/forms/draft-guard";
 import { useEffect, useState } from "react";
+import { z } from "zod";
 import {
   Fingerprint,
   LogOut,
@@ -77,6 +78,13 @@ function deviceName(agent: string, model?: string) {
 }
 export function AccountPage() {
   const { data: session } = authClient.useSession();
+  useEffect(() => {
+    if (!session?.user.id) return;
+    const id = z
+      .uuid()
+      .safeParse(new URLSearchParams(location.search).get("planShare"));
+    if (id.success) location.replace("/planning/share/" + id.data);
+  }, [session?.user.id]);
   return <AccountWorkspace key={session?.user.id ?? "guest"} />;
 }
 function AccountWorkspace() {
