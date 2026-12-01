@@ -487,10 +487,10 @@ function PlanningWorkspaceBody({ account }: { account: string | null }) {
               className="mb-3 rounded-lg border border-border bg-card px-3 py-1"
               aria-label={t("Plan overview", "规划概览")}
             >
-              <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 text-control font-semibold">
+              <summary className="group grid min-h-11 cursor-pointer list-none grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 py-2 text-control font-semibold sm:grid-cols-[auto_auto_minmax(0,1fr)_auto]">
                 <span
                   aria-hidden="true"
-                  className="d-radial-progress text-primary"
+                  className="d-radial-progress row-span-2 text-primary sm:row-span-1"
                   style={
                     {
                       "--d-value": Math.round(
@@ -503,14 +503,14 @@ function PlanningWorkspaceBody({ account }: { account: string | null }) {
                 >
                   <BookOpen size={14} />
                 </span>
-                {t("Plan overview", "规划概览")}
-                <span className="ms-auto text-meta font-normal text-muted-foreground">
+                <span className="whitespace-nowrap">{t("Plan overview", "规划概览")}</span>
+                <span className="col-start-2 row-start-2 text-meta font-normal text-muted-foreground sm:col-start-3 sm:row-start-1 sm:justify-self-end">
                   {t(
                     `${counts.completed} of ${rows.length} ${rows.length === 1 ? "course" : "courses"} completed`,
                     `${counts.completed}/${rows.length} 门课程已完成`,
                   )}
                 </span>
-                <Iconify iconify="lucide:chevron-down" size={16} />
+                <Iconify iconify="lucide:chevron-down" size={16} className="col-start-3 row-span-2 row-start-1 group-open:rotate-180 sm:col-start-4 sm:row-span-1" />
               </summary>
               <div className="my-4 grid gap-[9px]">
                 {Array.from(

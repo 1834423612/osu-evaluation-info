@@ -159,14 +159,14 @@ function CourseCard({
       layoutId={c.id}
       transition={{ type: "spring", stiffness: 420, damping: 30, mass: 0.75 }}
       className={cn(
-        "ui-components-planning-semester-board-card min-w-0 rounded-[7px] bg-card p-3 [box-shadow:0_1px_2px_#00000005] [border:1px_solid_var(--line)] [&[data-dragging='true']]:opacity-[0.25] [&[data-placeholder='true']]:[background:color-mix(in_srgb,_#d6ad49_4%,_var(--surface))] [&[data-placeholder='true']]:[border:1px_dashed_color-mix(in_srgb,_#bd861f_55%,_var(--line))] [&[data-status='planned']:not([data-placeholder='true'])]:[border-left:3px_solid_#729dcb]",
+        "ui-components-planning-semester-board-card min-w-0 rounded-[7px] bg-card p-3 max-sm:px-2 max-sm:py-1.5 [border:1px_solid_var(--line)] [&[data-dragging='true']]:opacity-[0.25] [&[data-placeholder='true']]:[background:color-mix(in_srgb,_#d6ad49_4%,_var(--surface))] [&[data-placeholder='true']]:[border:1px_dashed_color-mix(in_srgb,_#bd861f_55%,_var(--line))] [&[data-status='planned']:not([data-placeholder='true'])]:[border-left:3px_solid_#729dcb]",
         compact && "p-2.5",
       )}
       data-status={c.status}
       data-dragging={isDragging}
       data-placeholder={c.kind === "placeholder"}
     >
-      <div className="ui-components-planning-semester-board-cardTop flex items-start justify-between gap-2 max-[600px]:flex-wrap max-[600px]:gap-0">
+      <div className="ui-components-planning-semester-board-cardTop flex items-start justify-between gap-2 max-[600px]:flex-wrap max-[600px]:gap-x-2">
         <button
           className="ui-components-planning-semester-board-courseCode inline-flex min-h-5.5 cursor-pointer items-center justify-start gap-1.5 rounded-[6px] border border-border bg-transparent p-0 text-left text-meta wrap-anywhere text-foreground transition-colors [border:0] hover:bg-transparent hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-default disabled:opacity-55"
           disabled={c.kind !== "placeholder" && (!c.subject || !c.number)}
@@ -232,7 +232,7 @@ function CourseCard({
       )}
       <div
         className={cn(
-          "ui-components-planning-semester-board-cardFooter mt-[7px] flex flex-wrap items-center gap-[5px]",
+          "ui-components-planning-semester-board-cardFooter mt-[7px] flex flex-wrap items-center gap-[5px] max-sm:mt-1 max-sm:gap-1",
           compact && "hidden",
         )}
       >
@@ -567,7 +567,7 @@ export function SemesterBoard({
         <label className="course-credits preview-summary-label helper-text grid grid-cols-[minmax(0,_1fr)] items-center gap-2 text-meta text-muted-foreground">
           {t("Add courses to", "添加课程到")}
           <ChoiceSelect
-            className="w-full text-meta"
+            className="text-meta"
             value={targetTerm}
             onValueChange={(value) => setTargetTerm(value)}
           >
@@ -584,7 +584,7 @@ export function SemesterBoard({
             value={context.term}
             onChange={onCatalogTermChange}
             locale={locale}
-            className="w-full text-meta focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            className="text-meta focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
           />
         </div>
       </div>
@@ -804,11 +804,11 @@ export function SemesterBoard({
     >
       <LayoutGroup>
         <section
-          className="min-w-0 rounded-xl border border-border bg-card"
+          className="min-w-0"
           data-analytics-area="planning_board"
           aria-label={t("Semester planner", "学期规划看板")}
         >
-          <div className="flex items-center justify-between gap-3.5 border-b border-border px-4 py-3 max-[600px]:items-start">
+          <div className="flex items-center justify-between gap-3.5 pb-3">
             <div>
               <h2 className="m-[0_0_6px] text-section-title font-semibold tracking-[-0.025em] max-[600px]:text-section-title">
                 {t("Your semester plan", "我的学期规划")}
@@ -829,9 +829,9 @@ export function SemesterBoard({
               {t("Add courses", "添加课程")}
             </button>
           </div>
-          <div className="grid grid-cols-[minmax(0,_1fr)_minmax(330px,_30%)] items-start max-[1050px]:grid-cols-[minmax(0,_1fr)]">
-            <div className="@container/terms min-w-0 bg-muted/30 p-4 max-sm:p-2">
-              <div className="mb-5 flex items-center gap-2">
+          <div className="grid grid-cols-[minmax(0,_1fr)_minmax(330px,_30%)] items-start gap-5 max-[1050px]:grid-cols-[minmax(0,_1fr)]">
+            <div className="@container/terms min-w-0">
+              <div className="mb-4 flex items-center gap-2">
                 <label className="flex min-w-0 [flex:1] items-center gap-2 rounded-[8px] bg-card p-[0_12px] text-muted-foreground [border:1px_solid_var(--line)] [&:focus-within]:border-primary [&:focus-within]:[box-shadow:0_0_0_2px_color-mix(in_srgb,_var(--primary)_15%,_transparent)]">
                   <Search size={16} />
                   <SearchField
@@ -962,7 +962,7 @@ export function SemesterBoard({
                           <TermColumn
                             key={term}
                             term={term}
-                            className="min-w-0 [scroll-margin-top:var(--planning-tools-offset,_96px)] rounded-[10px] p-3.5 [background:var(--subtle-surface)] [border:1px_solid_var(--line)] [transition:background-color_0.18s,_box-shadow_0.18s] max-[600px]:p-3 [&[data-drop-target='true']]:[box-shadow:inset_0_0_0_2px_var(--primary)] [&[data-drop-target='true']]:[background:color-mix(in_srgb,_var(--primary)_8%,_var(--surface))] [@media_(prefers-reduced-motion:_reduce)]:[transition:none]"
+                            className="min-w-0 [scroll-margin-top:var(--planning-tools-offset,_96px)] rounded-[10px] p-3.5 [background:var(--subtle-surface)] [border:1px_solid_var(--line)] [transition:background-color_0.18s,_box-shadow_0.18s] max-[600px]:p-2 [&[data-drop-target='true']]:[box-shadow:inset_0_0_0_2px_var(--primary)] [&[data-drop-target='true']]:[background:color-mix(in_srgb,_var(--primary)_8%,_var(--surface))] [@media_(prefers-reduced-motion:_reduce)]:[transition:none]"
                             data-selected={targetTerm === term}
                             data-unassigned={term === "unassigned"}
                             aria-label={semesterLabel(term, locale)}
@@ -1045,10 +1045,10 @@ export function SemesterBoard({
                             </PlanningCatalogProvider>
 
                             {term !== "unassigned" && (
-                              <div className="mb-2.5 flex items-center gap-2">
+                              <div className="mb-2.5 flex w-fit max-w-full items-center gap-2">
                                 <ChoiceSelect
                                   leadingIcon={<CampusIcon />}
-                                  className="min-w-0 flex-1 text-meta"
+                                  className="text-meta"
                                   aria-label={`${semesterLabel(term, locale)} ${t("campus", "校区")}`}
                                   value={semesterCampus(plan, term)}
                                   onValueChange={(campus) =>
