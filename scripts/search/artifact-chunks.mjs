@@ -12,12 +12,9 @@ for (let i = 0; i < gear.length; i++) {
   seed ^= seed << 5;
   gear[i] = seed >>> 0;
 }
-export function splitSearchArtifact(json) {
+function* compressedBlocks(json) {
   let start = 0,
-    fingerprint = 0,
-    total = 0;
-  const digest = createHash("sha256"),
-    parts = [];
+    fingerprint = 0;
   for (let end = 1; end <= json.length; end++) {
     fingerprint = ((fingerprint << 1) + gear[json[end - 1]]) >>> 0;
     const length = end - start;
@@ -27,19 +24,23 @@ export function splitSearchArtifact(json) {
       (length < 16 * 1024 || (fingerprint & 32767) !== 0)
     )
       continue;
-    const payload = gzipSync(json.subarray(start, end));
-    digest.update(payload);
-    total += payload.length;
-    parts.push({
-      payload,
-      digest: createHash("sha256").update(payload).digest(),
-    });
+    yield gzipSync(json.subarray(start, end));
     start = end;
     fingerprint = 0;
   }
-  if (total > 192 * 1024 * 1024)
-    throw Error("Prepared search corpus exceeds size limit");
-  return { parts, digest: digest.digest("hex") };
+}
+
+async function writeBlocks(client, batch) {
+  const blocks = [...batch.values()];
+  await client.query(
+    `INSERT INTO osu_catalog.search_chunks AS old(digest,payload)
+     SELECT incoming.* FROM unnest($1::bytea[],$2::bytea[]) incoming(digest,payload)
+     WHERE NOT EXISTS(SELECT 1 FROM osu_catalog.search_chunks existing
+       WHERE existing.digest=incoming.digest AND existing.payload=incoming.payload)
+     ON CONFLICT(digest) DO UPDATE SET payload=EXCLUDED.payload
+     WHERE old.payload IS DISTINCT FROM EXCLUDED.payload`,
+    [blocks.map((block) => block.digest), blocks.map((block) => block.payload)],
+  );
 }
 
 export async function saveSearchChunks(
@@ -48,32 +49,36 @@ export async function saveSearchChunks(
   version,
   json,
   signature,
+  sealed,
 ) {
-  const { parts, digest } = splitSearchArtifact(json);
-  // Bound driver buffers and round trips. Upserts also repair a damaged chunk.
-  for (let i = 0; i < parts.length; i += 64) {
-    const batch = [
-      ...new Map(
-        parts.slice(i, i + 64).map((p) => [p.digest.toString("hex"), p]),
-      ).values(),
-    ];
-    await client.query(
-      `INSERT INTO osu_catalog.search_chunks AS old(digest,payload)
-      SELECT * FROM unnest($1::bytea[],$2::bytea[]) ON CONFLICT(digest) DO UPDATE SET payload=EXCLUDED.payload
-      WHERE old.payload IS DISTINCT FROM EXCLUDED.payload`,
-      [batch.map((p) => p.digest), batch.map((p) => p.payload)],
-    );
+  const wire = createHash("sha256"),
+    parts = [],
+    batch = new Map();
+  let compressedBytes = 0;
+  for (const payload of compressedBlocks(json)) {
+    compressedBytes += payload.length;
+    if (compressedBytes > 192 * 1024 * 1024)
+      throw Error("Prepared search corpus exceeds size limit");
+    wire.update(payload);
+    const digest = createHash("sha256").update(payload).digest();
+    parts.push(digest);
+    batch.set(digest.toString("hex"), { digest, payload });
+    if (batch.size === 64) {
+      await writeBlocks(client, batch);
+      batch.clear();
+    }
   }
+  if (batch.size) await writeBlocks(client, batch);
   await client.query(
-    `INSERT INTO osu_catalog.search_artifacts(run_id,term_code,format_version,parts,digest,payload_run,source_signature)
-    VALUES($1,$2,$3,$4,$5,$1,$6) ON CONFLICT(run_id,term_code,format_version) DO UPDATE
-    SET payload=NULL,parts=EXCLUDED.parts,digest=EXCLUDED.digest,payload_run=EXCLUDED.payload_run,source_signature=EXCLUDED.source_signature,prepared_at=now()`,
+    `INSERT INTO osu_catalog.search_artifacts(run_id,term_code,format_version,parts,digest,payload_run,source_signature${sealed ? ",manifest_seal" : ""})
+    VALUES($1,$2,$3,$4,$5,$1,$6${sealed ? ",osu_catalog.search_manifest_seal($1,$2,$3,$1,$5,$4,$6)" : ""}) ON CONFLICT(run_id,term_code,format_version) DO UPDATE
+    SET payload=NULL,parts=EXCLUDED.parts,digest=EXCLUDED.digest,payload_run=EXCLUDED.payload_run,source_signature=EXCLUDED.source_signature${sealed ? ",manifest_seal=EXCLUDED.manifest_seal" : ""},prepared_at=now()`,
     [
       snapshot.run,
       snapshot.term,
       version,
-      parts.map((p) => p.digest),
-      digest,
+      parts,
+      wire.digest("hex"),
       signature,
     ],
   );

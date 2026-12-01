@@ -5,6 +5,7 @@ import {
   prepareSearchGeneration,
   prepareSearchArtifacts,
 } from "../../scripts/search/prepare.mjs";
+import { readSearchPublication } from "../../src/lib/search/publication.ts";
 import { loadPreparedCorpus } from "../../src/lib/search/prepared-corpus.ts";
 test(
   "prepared search migration, bytea restoration, repair and retention in isolated PostgreSQL",
@@ -88,6 +89,13 @@ test(
       await db.query(
         "UPDATE osu_catalog.snapshot_versions SET published_at=now()",
       );
+      await db.query(
+        "ALTER TABLE osu_catalog.term_archives ADD COLUMN run_id uuid",
+      );
+      await db.query("UPDATE osu_catalog.term_archives SET run_id=$1", [
+        snapshot.run,
+      ]);
+      assert.equal((await readSearchPublication(db)).run, snapshot.run);
       const restored = await loadPreparedCorpus(db, snapshot);
       assert.equal(restored.engine.search("software").hits.length, 1);
       await db.query("UPDATE osu_catalog.search_artifacts SET digest=$1", [
@@ -147,6 +155,38 @@ test(
         built: 0,
         reused: 2,
       });
+      // A fourth accepted inline artifact remains available to existing pinned
+      // cursors while a newer writer is waiting for the schema migration.
+      for (let day = 1; day <= 2; day++) {
+        const run = "12345678-1234-1234-1234-" + String(day).padStart(12, "9");
+        await db.query(
+          "INSERT INTO osu_catalog.sync_runs VALUES($1,'complete',now()+$2::int*interval '1 day','[\"1272\"]')",
+          [run, day],
+        );
+        await db.query(
+          "INSERT INTO osu_catalog.snapshot_versions SELECT id,completed_at FROM osu_catalog.sync_runs WHERE id=$1",
+          [run],
+        );
+        await db.query(
+          "INSERT INTO osu_catalog.course_snapshots SELECT $1,term_code,subject,catalog_number,campus_code,course_id,offering_number,data FROM osu_catalog.course_snapshots WHERE last_seen_run=$2",
+          [run, snapshot.run],
+        );
+        await db.query(
+          "INSERT INTO osu_catalog.section_snapshots SELECT $1,term_code,subject,catalog_number,campus_code,course_id,class_number,data FROM osu_catalog.section_snapshots WHERE last_seen_run=$2",
+          [run, snapshot.run],
+        );
+      }
+      assert.deepEqual(await prepareSearchArtifacts(db), {
+        built: 2,
+        reused: 1,
+      });
+      assert.deepEqual(await prepareSearchArtifacts(db), {
+        built: 0,
+        reused: 3,
+      });
+      const pinned = await readSearchPublication(db, snapshot.term, older);
+      assert.equal(pinned.run, older);
+      assert.ok(await loadPreparedCorpus(db, pinned));
       assert.ok(await loadPreparedCorpus(db, snapshot));
       assert.equal(
         (

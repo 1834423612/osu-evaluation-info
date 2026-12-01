@@ -43,6 +43,7 @@ it(
         "db/migrations/catalog/010-change-checkpoints.sql",
         "db/migrations/catalog/011-search-artifact-chunks.sql",
         "db/migrations/catalog/012-term-archive-tiers.sql",
+        "db/migrations/catalog/013-search-maintenance.sql",
       ]) {
         await client.query(
           (
@@ -54,7 +55,7 @@ it(
         );
       }
       await client.query(
-        `CREATE TABLE ${schema}.schema_versions(version integer PRIMARY KEY);INSERT INTO ${schema}.schema_versions VALUES(12)`,
+        `CREATE TABLE ${schema}.schema_versions(version integer PRIMARY KEY);INSERT INTO ${schema}.schema_versions VALUES(13)`,
       );
       const preload = join(directory, "preload.mjs");
       await writeFile(

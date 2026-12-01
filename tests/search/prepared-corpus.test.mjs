@@ -181,6 +181,7 @@ test("preparation requires explicit migration and reuses existing artifacts", as
     query: async (q) => {
       sql.push(q);
       if (q.includes("to_regclass")) return { rows: [{ installed: true }] };
+      if (q.includes("r.status='failed'")) return { rows: [] };
       if (q.includes("FROM osu_catalog.term_archives"))
         return { rows: snapshot.terms };
       if (q.includes("FROM osu_catalog.sync_runs"))
@@ -195,7 +196,9 @@ test("preparation requires explicit migration and reuses existing artifacts", as
     !sql.some((q) => q.includes("course_snapshots") || q.startsWith("CREATE")),
   );
   assert.ok(
-    sql.some((q) => q.startsWith("DELETE FROM osu_catalog.search_artifacts")),
+    !sql.some(
+      (q) => q.includes("pg_try_advisory_lock") || q.startsWith("DELETE"),
+    ),
   );
 });
 
@@ -244,7 +247,7 @@ test("catalog CLI prepares indexes before exposing a generation and requires the
     new URL("../../scripts/catalog/database.mjs", import.meta.url),
     "utf8",
   );
-  assert.match(database, /CATALOG_SCHEMA_VERSION = 11/);
+  assert.match(database, /CATALOG_SCHEMA_VERSION = 13/);
 });
 
 test("preparation repairs damaged artifacts atomically instead of reusing them", async () => {
@@ -263,6 +266,9 @@ test("preparation repairs damaged artifacts atomically instead of reusing them",
   const client = {
     query: async (sql) => {
       statements.push(sql);
+      if (sql.includes("pg_try_advisory_lock"))
+        return { rows: [{ locked: true }] };
+      if (sql.includes("r.status='failed'")) return { rows: [] };
       if (sql.includes("to_regclass")) return { rows: [{ installed: true }] };
       if (sql.includes("FROM osu_catalog.term_archives"))
         return { rows: snapshot.terms };

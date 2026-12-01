@@ -56,15 +56,24 @@ export function buildCatalogCorpus(
   const parents = new Map<string, RawCatalogRow[]>(),
     alternatives = new Map<string, RawCatalogRow[]>(),
     groups = new Map<string, RawCatalogRow[]>();
+  function append(
+    index: Map<string, RawCatalogRow[]>,
+    id: string,
+    row: RawCatalogRow,
+  ) {
+    const rows = index.get(id);
+    if (rows) rows.push(row);
+    else index.set(id, [row]);
+  }
   for (const row of courseRows) {
     const exact = key(row),
       broad = `${row.subject}\0${row.catalog_number}`;
-    parents.set(exact, [...(parents.get(exact) ?? []), row]);
-    alternatives.set(broad, [...(alternatives.get(broad) ?? []), row]);
+    append(parents, exact, row);
+    append(alternatives, broad, row);
   }
   for (const row of sectionRows) {
     const id = key(row);
-    groups.set(id, [...(groups.get(id) ?? []), row]);
+    append(groups, id, row);
   }
   const courses = new Map<string, CatalogCourse>(),
     sections = new Map<string, Record<string, unknown>>(),
@@ -76,6 +85,7 @@ export function buildCatalogCorpus(
       alternatives.get(`${rows[0].subject}\0${rows[0].catalog_number}`);
     if (!selected?.length)
       throw new Error("Published catalog has sections without metadata");
+    const sectionData = rows.map((row) => row.data);
     let course: CatalogCourse | undefined;
     for (const parent of selected) {
       const data = {
@@ -84,7 +94,7 @@ export function buildCatalogCorpus(
         campus: rows[0].data.campus ?? parent.data.campus,
       };
       const next = normalizeOfficialCourse(
-        { course: data, sections: rows.map((row) => row.data) },
+        { course: data, sections: sectionData },
         snapshot.term,
       );
       course = course ? mergeCatalogCourse(course, next) : next;
@@ -143,18 +153,33 @@ export async function loadCatalogCorpus(
     terms: CatalogTerm[];
   },
 ) {
-  const courses = await connection.query<
-    Omit<RawCatalogRow, "data"> & { data: string; digest: string }
-  >(
-    "SELECT subject,catalog_number,campus_code,encode(convert_to(data::text,'UTF8'),'base64') AS data,encode(sha256(convert_to(data::text,'UTF8')),'hex') digest FROM osu_catalog.course_snapshots WHERE last_seen_run=$1::uuid AND term_code=$2 ORDER BY subject,catalog_number,campus_code,course_id,offering_number",
-    [snapshot.run, snapshot.term],
-  );
+  type EncodedRow = Omit<RawCatalogRow, "data"> & {
+    data: string;
+    digest: string;
+  };
+  const decode = ({
+    subject,
+    catalog_number,
+    campus_code,
+    data,
+    digest,
+  }: EncodedRow): RawCatalogRow => ({
+    subject,
+    catalog_number,
+    campus_code,
+    data: catalogData(data, digest),
+  });
+  const courses = await connection
+    .query<EncodedRow>(
+      "SELECT subject,catalog_number,campus_code,encode(convert_to(data::text,'UTF8'),'base64') AS data,encode(sha256(convert_to(data::text,'UTF8')),'hex') digest FROM osu_catalog.course_snapshots WHERE last_seen_run=$1::uuid AND term_code=$2 ORDER BY subject,catalog_number,campus_code,course_id,offering_number",
+      [snapshot.run, snapshot.term],
+    )
+    .then(({ rows }) => rows.map(decode));
   // Snapshot rows also contain repeated parent descriptions. Project only the
   // section fields used for rendering and exact filtering before transferring.
-  const sections = await connection.query<
-    Omit<RawCatalogRow, "data"> & { data: string; digest: string }
-  >(
-    `SELECT subject,catalog_number,campus_code,encode(convert_to(payload,'UTF8'),'base64') data,
+  const sections = await connection
+    .query<EncodedRow>(
+      `SELECT subject,catalog_number,campus_code,encode(convert_to(payload,'UTF8'),'base64') data,
     encode(sha256(convert_to(payload,'UTF8')),'hex') digest FROM (
     SELECT subject,catalog_number,campus_code,class_number,jsonb_build_object(
     'classNumber',class_number,'courseId',course_id,'courseOfferingNumber',data->'courseOfferingNumber',
@@ -167,18 +192,12 @@ export async function loadCatalogCorpus(
       FROM jsonb_array_elements(CASE WHEN jsonb_typeof(data->'meetings')='array' THEN data->'meetings' ELSE '[]'::jsonb END) meeting))::text payload
     FROM osu_catalog.section_snapshots WHERE last_seen_run=$1::uuid AND term_code=$2
     ) projected ORDER BY subject,catalog_number,campus_code,class_number`,
-    [snapshot.run, snapshot.term],
-  );
-  if (!courses.rows.length || !sections.rows.length)
+      [snapshot.run, snapshot.term],
+    )
+    .then(({ rows }) => rows.map(decode));
+  if (!courses.length || !sections.length)
     throw new Error("Empty published search corpus");
-  const decode = (
-    row: Omit<RawCatalogRow, "data"> & { data: string; digest: string },
-  ): RawCatalogRow => ({ ...row, data: catalogData(row.data, row.digest) });
-  return buildCatalogCorpus(
-    courses.rows.map(decode),
-    sections.rows.map(decode),
-    snapshot,
-  );
+  return buildCatalogCorpus(courses, sections, snapshot);
 }
 
 /** Hydrate only the bounded visible page, not every timetable in the catalog. */

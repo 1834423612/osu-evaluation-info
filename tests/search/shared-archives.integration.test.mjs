@@ -1,12 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
+import { randomUUID, randomInt } from "node:crypto";
 import { readFile, readdir } from "node:fs/promises";
 import pg from "pg";
 import {
   prepareSearchGeneration,
   prepareSearchArtifacts,
 } from "../../scripts/search/prepare.mjs";
+import { readSearchPublication } from "../../src/lib/search/publication.ts";
 import { loadPreparedCorpus } from "../../src/lib/search/prepared-corpus.ts";
 import { packColdSnapshotChunk } from "../../scripts/catalog/compact_snapshots.mjs";
 
@@ -16,8 +17,13 @@ test(
   async () => {
     const c = new pg.Client({ connectionString: process.env.DATABASE_URL }),
       schema = "catalog_manifest_test_" + randomUUID().replaceAll("-", "");
+    const lockKey = randomInt(1000000000, 2000000000);
     const query = (sql, args) =>
-      c.query(sql.replaceAll("osu_catalog", schema), args);
+      c.query(
+        sql.replaceAll("osu_catalog", schema),
+        sql.includes("advisory_") ? [lockKey] : args,
+      );
+
     const db = { query };
     await c.connect();
     try {
@@ -28,10 +34,13 @@ test(
         ),
       );
       const folder = new URL("../../db/migrations/catalog/", import.meta.url);
-      for (const file of (await readdir(folder))
+      const migrations = (await readdir(folder))
         .filter((name) => /^\d+.*\.sql$/.test(name))
-        .sort())
-        await query(await readFile(new URL(file, folder), "utf8"));
+        .sort();
+      const apply = async (file) =>
+        query(await readFile(new URL(file, folder), "utf8"));
+      for (const file of migrations.filter((file) => parseInt(file, 10) <= 11))
+        await apply(file);
       const snapshots = [];
       for (let i = 0; i < 7; i++) {
         const run = randomUUID(),
@@ -69,12 +78,40 @@ test(
             if (i > 0 && i < 6)
               assert.doesNotMatch(
                 sql,
-                /FROM osu_catalog\.(?:course|section)_snapshots WHERE last_seen_run/,
+                /FROM osu_catalog\.(?:course|section)_snapshots WHERE last_seen_run|SELECT payload,digest/,
               );
             return query(sql, args);
           },
         };
         await prepareSearchGeneration(worker, snapshot);
+        if (i === 0) {
+          assert.equal((await loadPreparedCorpus(db, snapshot)).run, run);
+          const before = (
+            await query("SELECT digest,parts FROM osu_catalog.search_artifacts")
+          ).rows;
+          for (const file of migrations.filter(
+            (file) => parseInt(file, 10) > 11,
+          ))
+            await apply(file);
+          const upgrade = {
+            query(sql, args) {
+              assert.doesNotMatch(
+                sql,
+                /FROM osu_catalog\.(?:course|section)_snapshots WHERE last_seen_run/,
+              );
+              return query(sql, args);
+            },
+          };
+          assert.equal((await prepareSearchArtifacts(upgrade)).built, 1);
+          assert.deepEqual(
+            (
+              await query(
+                "SELECT digest,parts FROM osu_catalog.search_artifacts",
+              )
+            ).rows,
+            before,
+          );
+        }
         while (await packColdSnapshotChunk(db)) {}
       }
       assert.equal(
@@ -88,7 +125,7 @@ test(
             "SELECT count(*)::int n FROM osu_catalog.archive_observations",
           )
         ).rows[0].n,
-        10,
+        8,
       );
       assert.equal(
         (
@@ -115,6 +152,88 @@ test(
           snapshot.snapshotAt,
         );
       }
+      assert.equal((await readSearchPublication(db)).run, snapshots.at(-1).run);
+      const pinned = await readSearchPublication(db, "1268", snapshots[0].run);
+      assert.equal(pinned.run, snapshots[0].run);
+      assert.equal(pinned.snapshotAt, snapshots[0].snapshotAt);
+      assert.equal(pinned.terms[0].code, "1268");
+      await assert.rejects(
+        readSearchPublication(db, "1264", snapshots[0].run),
+        /unavailable/,
+      );
+      // Routine checks and unchanged publication reuse never restore a corpus.
+      const checks = [];
+      const maintenance = {
+        query(sql, args) {
+          checks.push(sql);
+          return query(sql, args);
+        },
+      };
+      assert.deepEqual(await prepareSearchArtifacts(maintenance), {
+        built: 0,
+        reused: 3,
+        pendingHistory: 0,
+      });
+      assert.ok(
+        !checks.some(
+          (sql) =>
+            sql.includes("pg_try_advisory_lock") ||
+            sql.includes("SELECT payload,digest") ||
+            sql.startsWith("DELETE"),
+        ),
+      );
+      // Corrupting any part of the manifest or its compressed bytes invalidates
+      // the seal. Repair only the selected generation, preserving older pins.
+      const latest = snapshots.at(-1);
+      const writer = new pg.Client({
+        connectionString: process.env.DATABASE_URL,
+      });
+      await writer.connect();
+      try {
+        await writer.query("SELECT pg_advisory_lock($1)", [lockKey]);
+        assert.equal((await prepareSearchArtifacts(db)).reused, 3);
+        await query(
+          "UPDATE osu_catalog.search_artifacts SET manifest_seal=NULL WHERE run_id=$1",
+          [latest.run],
+        );
+        await assert.rejects(
+          prepareSearchArtifacts(db),
+          /maintenance operation/,
+        );
+        assert.ok(await loadPreparedCorpus(db, latest));
+      } finally {
+        await writer.end();
+      }
+      assert.equal((await prepareSearchArtifacts(db)).built, 1);
+      const valid = async () =>
+        (
+          await query("SELECT osu_catalog.valid_search_manifest($1,$2,1) ok", [
+            latest.run,
+            latest.term,
+          ])
+        ).rows[0].ok;
+      for (const damage of [
+        "UPDATE osu_catalog.search_artifacts SET digest=repeat('0',64) WHERE run_id=$1",
+        "UPDATE osu_catalog.search_artifacts SET payload_run=gen_random_uuid() WHERE run_id=$1",
+        "UPDATE osu_catalog.search_artifacts SET source_signature=sha256('broken'::bytea) WHERE run_id=$1",
+        "UPDATE osu_catalog.search_artifacts SET parts=parts||parts WHERE run_id=$1",
+        "UPDATE osu_catalog.search_chunks SET payload='broken'::bytea WHERE digest=(SELECT parts[1] FROM osu_catalog.search_artifacts WHERE run_id=$1)",
+        "DELETE FROM osu_catalog.search_chunks WHERE digest=(SELECT parts[1] FROM osu_catalog.search_artifacts WHERE run_id=$1)",
+      ]) {
+        await query(damage, [latest.run]);
+        assert.equal(await valid(), false);
+        assert.equal((await prepareSearchArtifacts(db)).built, 1);
+        assert.equal(await valid(), true);
+        assert.equal(
+          (await loadPreparedCorpus(db, latest)).engine.search("Geometry").hits
+            .length,
+          1,
+        );
+      }
+      const signatures = await query(
+        "SELECT DISTINCT osu_catalog.search_input_signature(id,'1268') AS signature FROM osu_catalog.sync_runs",
+      );
+      assert.equal(signatures.rows.length, 2);
       await query("DELETE FROM osu_catalog.search_artifacts WHERE run_id=$1", [
         snapshots[0].run,
       ]);
