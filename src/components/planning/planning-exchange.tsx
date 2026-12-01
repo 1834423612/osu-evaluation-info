@@ -1,4 +1,9 @@
 "use client";
+import { flushSync } from "react-dom";
+import {
+  ShareLinkField,
+  copyShareField,
+} from "@/components/sharing/share-link-field";
 import { PlanningDialog, PlanningSurface } from "./planning-surface";
 import { CampusLabel } from "@/components/ui/campus-label";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -17,7 +22,7 @@ import {
   type ExchangeItem,
 } from "@/lib/saved/exchange";
 import type { SavedCollection } from "@/lib/saved/collection-schema";
-import { copyLink, sharingDate } from "@/lib/saved/share-links";
+import { sharingDate } from "@/lib/saved/share-links";
 import {
   favoritePlanCourses,
   importFavoriteCourses,
@@ -83,6 +88,7 @@ export function PlanningExchange({
   const [shareTerms, setShareTerms] = useState<string[] | null>(null);
   const [expiry, setExpiry] = useState("604800");
   const [shares, setShares] = useState<Share[]>([]);
+  const field = useRef<HTMLInputElement>(null);
   const [created, setCreated] = useState<Share | null>(null);
   const controller = useRef<AbortController | null>(null);
   useEffect(() => () => controller.current?.abort(), []);
@@ -299,7 +305,8 @@ export function PlanningExchange({
         return;
       }
       const share = (await response.json()) as Share;
-      setCreated(share);
+      flushSync(() => setCreated(share));
+      await copyShareField(field.current, locale);
       await loadShares().catch(() => {});
     } catch {
       setNotice(
@@ -751,23 +758,17 @@ export function PlanningExchange({
               </Button>
               {created ? (
                 <div className="rounded-[8px] p-3 wrap-anywhere [background:var(--subtle-surface)] [&_a]:text-primary [&_a]:[text-underline-offset:3px]">
+                  <ShareLinkField
+                    ref={field}
+                    value={url(created)}
+                    label={t("Share link", "分享链接")}
+                  />
                   <a href={url(created)} target="_blank" rel="noreferrer">
                     {t("Open shared plan", "打开分享页")}
                   </a>
                   <Button
                     variant="ghost"
-                    onClick={() =>
-                      void copyLink(url(created)).then((ok) =>
-                        setNotice(
-                          ok
-                            ? t("Link copied", "链接已复制")
-                            : t(
-                                "Open the shared page to copy its URL.",
-                                "请打开分享页复制地址。",
-                              ),
-                        ),
-                      )
-                    }
+                    onClick={() => void copyShareField(field.current, locale)}
                   >
                     <Iconify iconify="lucide:copy" size={14} />
                     {t("Copy link", "复制链接")}
@@ -790,15 +791,10 @@ export function PlanningExchange({
                         variant="outline"
                         size="icon-sm"
                         aria-label={t("Copy link", "复制链接") + " " + s.title}
-                        onClick={() =>
-                          void copyLink(url(s)).then((ok) =>
-                            setNotice(
-                              ok
-                                ? t("Link copied", "链接已复制")
-                                : t("Copy unavailable", "暂时无法复制"),
-                            ),
-                          )
-                        }
+                        onClick={() => {
+                          flushSync(() => setCreated(s));
+                          void copyShareField(field.current, locale);
+                        }}
                       >
                         <Iconify iconify="lucide:copy" size={14} />
                       </Button>

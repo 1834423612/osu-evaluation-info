@@ -1,5 +1,7 @@
 "use client";
-import { Input } from "@/components/ui/input";
+import { flushSync } from "react-dom";
+import { authenticatedAccount } from "@/lib/saved/scope";
+import { ShareLinkField, copyShareField } from "./share-link-field";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useActionNotice } from "@/hooks/use-action-notice";
 import { authClient } from "@/lib/auth/client";
@@ -9,7 +11,6 @@ import { Button } from "@/components/ui/button";
 import { WorkspaceDialog } from "@/components/ui/workspace-dialog";
 import { text, type Locale } from "@/lib/i18n";
 import {
-  copyLink,
   readShareLinks,
   rememberShare,
   shareLink,
@@ -27,6 +28,14 @@ type Row = {
   opens: number;
   imports: number;
 };
+async function readManagedShares() {
+  const response = await fetch("/api/shares", { cache: "no-store" });
+  if (!response.ok) throw Error();
+  const { shares } = await response.json();
+  if (!Array.isArray(shares)) throw Error();
+  return { rows: shares as Row[], checkedAt: Date.now() };
+}
+
 export function SharedManagement({ locale }: { locale: Locale }) {
   const { data: session, isPending } = authClient.useSession();
   if (isPending) return null;
@@ -35,6 +44,8 @@ export function SharedManagement({ locale }: { locale: Locale }) {
   );
 }
 function SharedManagementBody({ locale }: { locale: Locale }) {
+  const field = useRef<HTMLInputElement>(null);
+  const linkRequest = useRef(0);
   const latestRequest = useRef(0);
   const [filter, setFilter] = useState<"active" | "all">("active");
   const [now, setNow] = useState(() => Date.now());
@@ -56,16 +67,13 @@ function SharedManagementBody({ locale }: { locale: Locale }) {
   }, [open]);
   async function load(clearNotice = true) {
     const request = ++latestRequest.current;
-    setNow(Date.now());
     setLoading(true);
     if (clearNotice) setNotice("");
     try {
-      const r = await fetch("/api/shares", { cache: "no-store" });
-      if (!r.ok) throw Error();
-      const { shares } = await r.json();
-      if (!Array.isArray(shares)) throw Error();
+      const result = await readManagedShares();
       if (request !== latestRequest.current) return;
-      setRows(shares);
+      setNow(result.checkedAt);
+      setRows(result.rows);
       setLoadFailed(false);
     } catch {
       if (request !== latestRequest.current) return;
@@ -79,6 +87,8 @@ function SharedManagementBody({ locale }: { locale: Locale }) {
   }
   async function change() {
     if (!pending) return;
+    const request = ++linkRequest.current;
+    const account = authenticatedAccount();
     setBusy(true);
     try {
       const local = readShareLinks().find((x) => x.id === pending.row.id),
@@ -92,6 +102,7 @@ function SharedManagementBody({ locale }: { locale: Locale }) {
         });
       if (!r.ok) throw Error();
       const data = await r.json();
+      if (authenticatedAccount() !== account) return;
       if (pending.action === "rotate") {
         const url = shareLink(location.origin, pending.row.id, data.capability);
         rememberShare({
@@ -101,23 +112,17 @@ function SharedManagementBody({ locale }: { locale: Locale }) {
           title: pending.row.title,
           expiresAt: pending.row.expires_at,
         });
-        const copied = await copyLink(url);
-        setManualUrl(copied ? "" : url);
-        setNotice(
-          copied
-            ? text(
-                locale,
-                "New link copied. The old link no longer works.",
-                "新链接已复制，旧链接已失效。",
-              )
-            : text(
-                locale,
-                "New link created. Use Copy link to copy it.",
-                "新链接已创建，请点击复制链接。",
-              ),
-        );
-      } else setNotice(text(locale, "Share revoked", "分享已撤销"));
-      setPending(null);
+        if (request !== linkRequest.current) return;
+        flushSync(() => {
+          setManualUrl(url);
+          setPending(null);
+        });
+        await copyShareField(field.current, locale);
+      } else {
+        setManualUrl("");
+        setPending(null);
+        setNotice(text(locale, "Share revoked", "分享已撤销"));
+      }
       await load(false);
     } catch {
       setNotice(
@@ -128,6 +133,8 @@ function SharedManagementBody({ locale }: { locale: Locale }) {
     }
   }
   async function copy(row: Row) {
+    const request = ++linkRequest.current;
+    const account = authenticatedAccount();
     try {
       const local = readShareLinks().find((x) => x.id === row.id);
       let url = shareLink(location.origin, row.id);
@@ -141,6 +148,11 @@ function SharedManagementBody({ locale }: { locale: Locale }) {
           }),
         });
         const data = await response.json();
+        if (
+          authenticatedAccount() !== account ||
+          request !== linkRequest.current
+        )
+          return;
         if (!response.ok) {
           if (data.error === "replace_link" && local?.url) url = local.url;
           else throw Error();
@@ -153,15 +165,9 @@ function SharedManagementBody({ locale }: { locale: Locale }) {
           expiresAt: row.expires_at,
         });
       }
-      const ok = await copyLink(url);
-      setManualUrl(ok ? "" : url);
-      setNotice(
-        text(
-          locale,
-          ok ? "Link copied" : "Select and copy the link",
-          ok ? "链接已复制" : "请选择并复制链接",
-        ),
-      );
+      if (request !== linkRequest.current) return;
+      flushSync(() => setManualUrl(url));
+      await copyShareField(field.current, locale);
     } catch {
       setNotice(
         text(
@@ -196,7 +202,10 @@ function SharedManagementBody({ locale }: { locale: Locale }) {
         open={open}
         onOpenChange={(value) => {
           setOpen(value);
-          if (!value) setPending(null);
+          if (!value) {
+            linkRequest.current++;
+            setPending(null);
+          }
         }}
         title={
           pending
@@ -292,18 +301,24 @@ function SharedManagementBody({ locale }: { locale: Locale }) {
                 </p>
               )}
               {manualUrl ? (
-                <label className="m-[14px_0] grid gap-3 [&_label]:grid [&_label]:gap-1.5 [&_label]:text-control">
-                  {text(
-                    locale,
-                    "Select and copy this link",
-                    "请选择并复制此链接",
-                  )}
-                  <Input
+                <div className="flex items-center gap-2">
+                  <ShareLinkField
+                    ref={field}
                     value={manualUrl}
-                    readOnly
-                    onFocus={(e) => e.target.select()}
+                    label={text(
+                      locale,
+                      "Select and copy this link",
+                      "请选择并复制此链接",
+                    )}
                   />
-                </label>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => void copyShareField(field.current, locale)}
+                  >
+                    {text(locale, "Copy link", "复制链接")}
+                  </Button>
+                </div>
               ) : null}
               <div className="flex flex-wrap items-center justify-between gap-2 [&_>_button:first-child]:[order:1] [&_>_button:first-child]:ml-auto">
                 <Button

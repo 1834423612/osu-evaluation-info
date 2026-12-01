@@ -1,3 +1,4 @@
+import { recordShareCopies } from "../user-data/share-clipboard.mjs";
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { resolve } from "node:path";
@@ -113,6 +114,7 @@ async function createContext(width, height, locale, signedIn = false) {
     viewport: { width, height },
     reducedMotion: "reduce",
   });
+  await context.addInitScript(recordShareCopies);
   const requests = [],
     publications = [],
     reads = [],
@@ -832,6 +834,9 @@ try {
         exact: true,
       })
       .waitFor();
+    const publishedUrl = await scopedShare.getByRole("textbox", {name:t("Share link", "分享链接"), exact:true}).inputValue();
+    assert.equal(new URL(publishedUrl).hash, "#k=" + capability);
+    assert.deepEqual(await signed.page.evaluate(() => window.shareCopies), [{value:publishedUrl, revealed:true}]);
     assert.deepEqual(
       signed.publications[0].snapshot.semesters.map((s) => s.term),
       ["Spring2027"],

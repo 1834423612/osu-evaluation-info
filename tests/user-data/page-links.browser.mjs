@@ -132,16 +132,11 @@ try {
   await source
     .getByRole("button", { name: "Share this page", exact: true })
     .click();
-  await source.waitForFunction(() => window.__nativeShare === true);
-  await source.locator("[data-page-share]").waitFor({ state: "hidden" });
-  assert.equal(await source.evaluate(() => window.__copied), "");
-  assert.equal(
-    await source.getByRole("dialog").count(),
-    0,
-    "cancel must not open a fallback dialog or copy",
-  );
+  await source.waitForFunction(() => !!window.__copied);
+  assert.equal(await source.evaluate(() => window.__nativeShare), undefined);
+  assert.equal(await source.locator("[data-page-share] input").inputValue(), general.url);
   console.log(
-    "Real attributed links, idempotent creation, bot previews, missing-result course fallback, reference anchors and native-share cancellation passed",
+    "Real attributed links, idempotent creation, bot previews, missing-result course fallback, reference anchors and desktop link-first sharing passed",
   );
 } finally {
   if (owner)

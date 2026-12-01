@@ -134,6 +134,8 @@ async function verifyShareLifecycle() {
     viewport: { width: 1440, height: 900 },
     permissions: ["clipboard-read", "clipboard-write"],
   });
+  const { recordShareCopies } = await import("../user-data/share-clipboard.mjs");
+  await context.addInitScript(recordShareCopies);
   await context.route("**/*", async (route) => {
     const request = route.request(),
       url = new URL(request.url());
@@ -324,6 +326,12 @@ async function verifyShareLifecycle() {
       .getByRole("heading", { name: "Share link ready", exact: true })
       .waitFor();
     await backgroundMark.waitFor();
+    const view = await shares.getByRole("textbox", {name:"Calendar share link"}).inputValue();
+    const feed = await shares.getByRole("textbox", {name:"Subscription URL"}).inputValue();
+    assert.deepEqual(await page.evaluate(() => window.shareCopies), [{value:view, revealed:true}]);
+    await shares.getByRole("button", {name:"Copy subscription URL"}).click();
+    assert.deepEqual(await page.evaluate(() => window.shareCopies), [{value:view, revealed:true},{value:feed, revealed:true}]);
+
     assert.deepEqual(
       publications.map((body) => body.calendarIds),
       [[privateCalendar.id]],

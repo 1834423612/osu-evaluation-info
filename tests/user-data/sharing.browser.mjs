@@ -1,3 +1,4 @@
+import { recordShareCopies } from "./share-clipboard.mjs";
 import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
 import { randomBytes } from "node:crypto";
@@ -34,6 +35,7 @@ const contexts = [],
 let owner;
 async function context(width, local = false) {
   const c = await browser.newContext({ viewport: { width, height: 1000 } });
+  await c.addInitScript(recordShareCopies);
   contexts.push(c);
   await c.route("**/*", (route) => {
     const url = new URL(route.request().url());
@@ -144,6 +146,8 @@ try {
     const url = await dialog
       .getByLabel("Share link", { exact: true })
       .inputValue();
+    const copies = await page.evaluate(() => window.shareCopies);
+    assert.deepEqual(copies.filter(copy => copy.value === url), [{value:url, revealed:true}]);
     assert.equal(
       await page.evaluate(
         () => document.documentElement.scrollWidth > innerWidth,
@@ -237,6 +241,12 @@ try {
     .getByRole("button", { name: "Confirm", exact: true })
     .click();
   assert.equal((await rotated).status(), 200);
+  const rotatedField = page.getByRole("textbox", {name:"Select and copy this link", exact:true});
+  await rotatedField.waitFor();
+  const rotatedUrl = await rotatedField.inputValue();
+  assert.notEqual(rotatedUrl, privateShare.url);
+  assert.deepEqual(await page.evaluate(() => window.shareCopies.at(-1)), {value:rotatedUrl, revealed:true});
+
   await page
     .getByRole("dialog")
     .getByText(tag + " private", { exact: true })

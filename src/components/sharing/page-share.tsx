@@ -1,4 +1,9 @@
 "use client";
+import { flushSync } from "react-dom";
+import {
+  ShareLinkField,
+  copyShareField,
+} from "@/components/sharing/share-link-field";
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { Popover } from "radix-ui";
@@ -7,9 +12,8 @@ import { Button } from "@/components/ui/button";
 import type { CatalogCourse } from "@/lib/catalog/types";
 import { courseSnapshotSchema } from "@/lib/saved/exchange";
 import { pageShareHref, courseShareHref } from "@/lib/saved/page-link";
-import { copyLink, ensureActorSession } from "@/lib/saved/share-links";
+import { ensureActorSession } from "@/lib/saved/share-links";
 import { text, type Locale } from "@/lib/i18n";
-import { notify } from "@/lib/notify";
 export function PageShare({
   locale,
   course,
@@ -19,6 +23,7 @@ export function PageShare({
   course?: CatalogCourse;
   compact?: boolean;
 }) {
+  const field = useRef<HTMLInputElement>(null);
   const pathname = usePathname();
   const generation = useRef(0);
   useEffect(
@@ -45,23 +50,24 @@ export function PageShare({
   async function shareOnDevice(link: string, current: number) {
     try {
       await navigator.share({ title: title ?? document.title, url: link });
-      if (generation.current === current) setOpen(false);
+      if (generation.current === current) setNotice("");
     } catch (error) {
       if (generation.current !== current) return;
-      if (error instanceof Error && error.name === "AbortError") setOpen(false);
-      else
-        setNotice(
-          text(
-            locale,
-            "Choose Share on device or copy the link.",
-            "可使用设备分享或复制链接。",
-          ),
-        );
+      if (error instanceof Error && error.name === "AbortError") return;
+
+      setNotice(
+        text(
+          locale,
+          "Choose Share on device or copy the link.",
+          "可使用设备分享或复制链接。",
+        ),
+      );
     }
   }
   async function publish() {
     const current = ++generation.current;
     setBusy(true);
+    setUrl("");
     setNotice("");
     setCopied(false);
     try {
@@ -96,19 +102,9 @@ export function PageShare({
         }
       } catch {}
       if (current !== generation.current) return;
-      setUrl(link);
-      if (typeof navigator.share === "function") {
-        await shareOnDevice(link, current);
-        return;
-      }
-      const copied = await copyLink(link);
-      if (current !== generation.current) return;
-      setCopied(copied);
-      if (copied) notify(text(locale, "Link copied", "链接已复制"), "success");
-      else
-        setNotice(
-          text(locale, "Select the link to copy it.", "请选择链接后手动复制。"),
-        );
+      flushSync(() => setUrl(link));
+      const copied = await copyShareField(field.current, locale);
+      if (current === generation.current) setCopied(copied);
     } catch {
       if (current !== generation.current) return;
       setNotice(
@@ -156,11 +152,10 @@ export function PageShare({
           <strong>{text(locale, "Share link", "分享链接")}</strong>
           <p>{title ?? text(locale, "Current page", "当前页面")}</p>
           <div className="flex items-center gap-[7px] [&_input]:h-8.5 [&_input]:min-w-0 [&_input]:[flex:1] [&_input]:rounded-[7px] [&_input]:p-[6px_9px] [&_input]:text-meta [&_input]:text-muted-foreground [&_input]:[background:var(--subtle-surface)] [&_input]:[border:1px_solid_var(--line)]">
-            <input
-              readOnly
+            <ShareLinkField
+              ref={field}
               value={url}
-              aria-label={text(locale, "Share link", "分享链接")}
-              onFocus={(e) => e.target.select()}
+              label={text(locale, "Share link", "分享链接")}
             />
             <Button
               size="icon-sm"
@@ -168,24 +163,7 @@ export function PageShare({
               disabled={!url || busy}
               aria-label={text(locale, "Copy link", "复制链接")}
               onClick={async () => {
-                const ok = await copyLink(url);
-                setCopied(ok);
-                if (ok) {
-                  window.dispatchEvent(
-                    new CustomEvent("course-atlas:toast", {
-                      detail: {
-                        message: text(locale, "Link copied.", "链接已复制。"),
-                      },
-                    }),
-                  );
-                } else
-                  setNotice(
-                    text(
-                      locale,
-                      "Select the link to copy it.",
-                      "请选择链接后手动复制。",
-                    ),
-                  );
+                setCopied(await copyShareField(field.current, locale));
               }}
             >
               {busy ? (
@@ -202,7 +180,8 @@ export function PageShare({
             </Button>
           </div>
           {typeof navigator !== "undefined" &&
-            typeof navigator.share === "function" && (
+            typeof navigator.share === "function" &&
+            window.matchMedia("(pointer: coarse)").matches && (
               <Button
                 variant="outline"
                 size="sm"

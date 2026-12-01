@@ -1,4 +1,9 @@
 "use client";
+import { flushSync } from "react-dom";
+import {
+  ShareLinkField,
+  copyShareField,
+} from "@/components/sharing/share-link-field";
 import { WorkspacePanel } from "@/components/ui/workspace-panel";
 import { PageHeader } from "@/components/ui/page-header";
 import { StateNotice } from "@/components/ui/workspace-panel";
@@ -30,7 +35,6 @@ import {
 import {
   linkCapability,
   shareLink,
-  copyLink,
   sharingDate,
   ensureActorSession,
 } from "@/lib/saved/share-links";
@@ -52,6 +56,8 @@ export function SharedPage({ id }: { id?: string }) {
     [notice, setNotice] = useActionNotice(),
     [focused, setFocused] = useState<ExchangeItem | null>(null),
     [capability, setCapability] = useState<string | undefined>();
+  const field = useRef<HTMLInputElement>(null);
+  const [revealed, setRevealed] = useState<string>();
   const opened = useRef<Promise<unknown> | null>(null);
   useEffect(() => {
     if (!id) return;
@@ -182,27 +188,25 @@ export function SharedPage({ id }: { id?: string }) {
           }
           actions={
             id && snapshot && (capability || isPublic) ? (
-              <Button
-                variant="outline"
-                onClick={() =>
-                  void copyLink(
-                    shareLink(location.origin, id, capability),
-                  ).then((ok) =>
-                    setNotice(
-                      ok
-                        ? text(locale, "Link copied", "链接已复制")
-                        : text(
-                            locale,
-                            "Copy is unavailable in this browser.",
-                            "当前浏览器无法复制。",
-                          ),
-                    ),
-                  )
-                }
-              >
-                <Iconify iconify="lucide:copy" size={14} />
-                {text(locale, "Copy link", "复制链接")}
-              </Button>
+              <div className="flex flex-wrap items-center gap-2">
+                {revealed === id && (
+                  <ShareLinkField
+                    ref={field}
+                    value={shareLink(location.origin, id, capability)}
+                    label={text(locale, "Share link", "分享链接")}
+                  />
+                )}
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    flushSync(() => setRevealed(id));
+                    void copyShareField(field.current, locale);
+                  }}
+                >
+                  <Iconify iconify="lucide:copy" size={14} />
+                  {text(locale, "Copy link", "复制链接")}
+                </Button>
+              </div>
             ) : undefined
           }
         />
