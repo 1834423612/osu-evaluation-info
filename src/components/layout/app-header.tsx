@@ -123,12 +123,12 @@ export function AppHeader({
       <header className="app-header sticky top-0 z-50 h-[var(--app-header-height)] shrink-0 border-b border-white/10 bg-[var(--nav-surface)] text-foreground [--accent-foreground:var(--nav-ink)] [--accent-soft:var(--nav-selected)] [--ink:var(--nav-ink)] [--line:#53535a] [--muted-surface:var(--nav-selected)] [--muted:var(--nav-muted)] [--primary:var(--nav-focus)] [--ring:var(--nav-focus)] [--secondary:var(--nav-selected)] [--surface:var(--nav-surface)]">
         <div
           className={
-            "header-inner mx-auto flex h-full w-full max-w-[1480px] items-center gap-4 px-6 max-md:grid max-md:grid-cols-[minmax(0,1fr)_auto] max-md:grid-rows-[52px_44px] max-md:gap-x-2 max-md:gap-y-0 max-md:px-4 xl:gap-6 xl:px-8"
+            "header-inner mx-auto flex h-full w-full max-w-[1480px] items-center gap-4 px-2 min-[22.5rem]:px-4 md:px-6 max-md:grid max-md:grid-cols-[minmax(0,1fr)_auto] max-md:grid-rows-[52px_44px] max-md:gap-x-2 max-md:gap-y-0 xl:gap-6 xl:px-8"
           }
         >
           <Link
             href="/"
-            className="brand flex shrink-0 items-center gap-2.5 text-section-title font-bold text-foreground no-underline max-md:col-start-1 max-md:row-start-1 max-md:gap-1.5"
+            className="brand flex min-w-0 items-center gap-2.5 text-section-title font-bold text-foreground no-underline max-md:col-start-1 max-md:row-start-1 max-md:gap-1.5"
             data-debug-logo=""
             aria-label={text(
               locale,
@@ -139,12 +139,12 @@ export function AppHeader({
             <BrandMascot
               portrait
               size={48}
-              className="size-11 shrink-0 max-md:size-9"
+              className="size-8 shrink-0 min-[22.5rem]:size-9 md:size-11"
               eager
             />
-            <span>
-              <BrandWordmark locale={locale} />
-              <span className="brand-school mt-1 block text-meta leading-tight font-normal tracking-normal text-muted-foreground max-xl:hidden">
+            <span className="flex min-w-0 flex-col items-start gap-px">
+              <BrandWordmark locale={locale} compact />
+              <span className="brand-school block text-[clamp(11px,1.2vw,13px)] leading-[1.12] font-medium tracking-normal text-muted-foreground">
                 {text(locale, "OSU COURSES & RATINGS", "OSU 课程与教授评分")}
               </span>
             </span>

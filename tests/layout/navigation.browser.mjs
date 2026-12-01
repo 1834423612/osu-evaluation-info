@@ -43,6 +43,14 @@ async function auditDestinations(page, header, locale, width) {
       `${locale}/${width}: header control is clipped at a navigation breakpoint`,
     );
   }
+  const slogan = header.locator(".brand-school");
+  assert(await slogan.isVisible(), `${locale}/${width}: brand slogan is visible`);
+  const [title, tagline, actions] = await Promise.all([
+    header.locator(".brand [lang]").boundingBox(), slogan.boundingBox(),
+    header.locator(".header-actions").boundingBox(),
+  ]);
+  assert(tagline.y >= title.y + title.height - 1 && tagline.y <= title.y + title.height + 3);
+  assert(tagline.x + tagline.width <= actions.x + 1, "brand and actions do not overlap");
   const locations = new Map();
   const record = (href, location) => {
     const route = new URL(href, base).pathname;
