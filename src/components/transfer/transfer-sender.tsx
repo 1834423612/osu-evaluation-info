@@ -191,7 +191,7 @@ export function TransferSender({
                 <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
-                <SelectContent className="z-[8502]">
+                <SelectContent>
                   {[
                     ["900", "15 minutes", "15 分钟"],
                     ["3600", "1 hour", "1 小时"],

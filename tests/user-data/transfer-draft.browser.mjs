@@ -74,6 +74,32 @@ try {
         state + " at " + width,
       );
     }
+    await page.goto(new URL("/saved", base).href);
+    await page.locator(".course-card").first().waitFor();
+    await page.getByRole("button", { name: "Export", exact: true }).click();
+    await page.getByRole("button", { name: "Transfer", exact: true }).click();
+    const nestedExpiry = page
+      .getByRole("dialog", { name: "Transfer to another device" })
+      .getByRole("combobox");
+    const dialogLayer = await nestedExpiry.evaluate((trigger) =>
+      Number(getComputedStyle(trigger.closest('[role="dialog"]')).zIndex),
+    );
+    await nestedExpiry.click();
+    const menuLayer = await page
+      .getByRole("listbox")
+      .evaluate((listbox) =>
+        Number(
+          getComputedStyle(
+            listbox.closest("[data-radix-popper-content-wrapper]"),
+          ).zIndex,
+        ),
+      );
+    assert.ok(
+      menuLayer > dialogLayer,
+      `Expiry menu layer ${menuLayer} must appear above dialog ${dialogLayer} at ${width}px`,
+    );
+    await page.getByRole("option", { name: "15 minutes" }).click();
+    assert.equal(await nestedExpiry.innerText(), "15 minutes");
     await page.close();
   }
 } finally {
