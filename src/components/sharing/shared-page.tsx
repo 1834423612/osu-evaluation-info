@@ -13,7 +13,7 @@ import { useActionNotice } from "@/hooks/use-action-notice";
 import { DraftForm } from "@/components/forms/draft-guard";
 import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import type { Route } from "next";
 import { OtpInput } from "@/components/account/otp-input";
 import { Iconify } from "@/components/ui/icons";
@@ -28,6 +28,7 @@ import { countLabel, text } from "@/lib/i18n";
 import {
   snapshotSchema,
   itemHref,
+  itemKey,
   courseForItem,
   type SavedSnapshot,
   type ExchangeItem,
@@ -54,7 +55,6 @@ export function SharedPage({ id }: { id?: string }) {
     [code, setCode] = useState(""),
     [busy, setBusy] = useState(false),
     [notice, setNotice] = useActionNotice(),
-    [focused, setFocused] = useState<ExchangeItem | null>(null),
     [capability, setCapability] = useState<string | undefined>();
   const field = useRef<HTMLInputElement>(null);
   const [revealed, setRevealed] = useState<string>();
@@ -118,21 +118,21 @@ export function SharedPage({ id }: { id?: string }) {
   }
   function openItem(item: ExchangeItem) {
     const href = itemHref(item);
-    if (!href) return;
+    if (!href || !snapshot) return;
     if (href.startsWith("/rmp/")) {
       router.push(href as Route);
       return;
     }
     const params = new URL(href, location.origin).searchParams;
     params.delete("q");
-    setFocused(item);
+    // Positions are stable within the immutable collection and reveal no item identifiers.
+    params.set("sharedItem", String(snapshot.items.indexOf(item)));
     history.pushState(
       { courseDetail: courseForItem(item)?.id, courseDetailDepth: 1 },
       "",
       location.pathname + "?" + params,
     );
   }
-  const course = focused ? courseForItem(focused) : null;
   return (
     <>
       <AppHeader active="saved" />
@@ -254,6 +254,7 @@ export function SharedPage({ id }: { id?: string }) {
           </EmptyResult>
         ) : snapshot ? (
           <>
+            <SharedDetail items={snapshot.items} preferences={preferences} />
             <CollectionImport
               key={id}
               snapshot={snapshot}
@@ -303,25 +304,68 @@ export function SharedPage({ id }: { id?: string }) {
             />
           </>
         ) : null}
-        {course ? (
-          <div className="hidden">
-            <SharedCourseCard
-              key={course.id}
-              course={course}
-              locale={locale}
-              saved={preferences.saved.some((x) => x.id === course.id)}
-              onSave={preferences.toggleSaved}
-              enrollmentWatch={preferences.enrollmentWatch}
-              enrollmentWatchInterval={preferences.enrollmentWatchInterval}
-              onEnrollmentWatchChange={preferences.setEnrollmentWatch}
-              onEnrollmentWatchIntervalChange={
-                preferences.setEnrollmentWatchInterval
-              }
-            />
-          </div>
-        ) : null}
       </AppShell>
       <AppFooter />
     </>
+  );
+}
+
+function SharedDetail({
+  items,
+  preferences,
+}: {
+  items: ExchangeItem[];
+  preferences: ReturnType<typeof usePreferences>;
+}) {
+  const params = useSearchParams();
+  const courseId = params.get("course");
+  if (!courseId) return null;
+
+  function matches(item: ExchangeItem) {
+    const href = itemHref(item);
+    if (!href?.startsWith("/?")) return false;
+    const target = new URLSearchParams(href.slice(2));
+    return (
+      target.get("course") === courseId &&
+      target.get("focusSection") === params.get("focusSection") &&
+      ["term", "campus"].every(
+        (key) => !params.has(key) || params.get(key) === target.get(key),
+      )
+    );
+  }
+  let selected: ExchangeItem | undefined;
+  const index = params.get("sharedItem");
+  if (index !== null) {
+    // An immutable share can contain several kinds of saved item for one course.
+    const item = /^(0|[1-9]\d*)$/.test(index)
+      ? items[Number(index)]
+      : undefined;
+    if (item && matches(item)) selected = item;
+  } else {
+    // Earlier links identify courses and sections without a snapshot position.
+    const candidates = items.filter(matches);
+    selected =
+      candidates.length === 1
+        ? candidates[0]
+        : candidates.find((item) => item.kind === "course");
+  }
+  if (!selected) return null;
+  const course = courseForItem(selected);
+  if (!course) return null;
+  const { locale } = preferences;
+  return (
+    <div className="hidden">
+      <SharedCourseCard
+        key={itemKey(selected)}
+        course={course}
+        locale={locale}
+        saved={preferences.saved.some((x) => x.id === course.id)}
+        onSave={preferences.toggleSaved}
+        enrollmentWatch={preferences.enrollmentWatch}
+        enrollmentWatchInterval={preferences.enrollmentWatchInterval}
+        onEnrollmentWatchChange={preferences.setEnrollmentWatch}
+        onEnrollmentWatchIntervalChange={preferences.setEnrollmentWatchInterval}
+      />
+    </div>
   );
 }

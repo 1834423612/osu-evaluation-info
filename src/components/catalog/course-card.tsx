@@ -287,6 +287,7 @@ export function CourseCard({
     params.delete("detailTab");
     params.delete("ratingSource");
     params.delete("focusSection");
+    params.delete("sharedItem");
     const query = params.toString();
     window.history.replaceState(
       null,
