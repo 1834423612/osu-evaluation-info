@@ -917,12 +917,13 @@ export function TranslateText({
                   <DropdownMenu.SubContent
                     ref={modelGroupRef}
                     aria-label={labels.model}
+                    data-translation-popover
                     data-translation-model-menu
                     sideOffset={compactMenus ? -218 : 6}
                     alignOffset={-5}
                     collisionPadding={10}
                     sticky="always"
-                    className="z-[1] grid max-h-[var(--radix-dropdown-menu-content-available-height)] w-[min(250px,calc(100vw-20px))] gap-1 overflow-y-auto rounded-md border border-border bg-card p-1.5 shadow-popover"
+                    className="grid max-h-[var(--radix-dropdown-menu-content-available-height)] w-[min(250px,calc(100vw-20px))] gap-1 overflow-y-auto rounded-md border border-border bg-card p-1.5 shadow-popover"
                     onEscapeKeyDown={(event) => {
                       event.preventDefault();
                       closeModelChoices();

@@ -302,10 +302,19 @@ try {
     const parentBounds = await modelTrigger.locator('xpath=ancestor::*[@role="menu"][1]').boundingBox();
     const bounds = await menu.boundingBox();
     if (width >= 600) assert(bounds.x >= parentBounds.x + parentBounds.width - 1 || bounds.x + bounds.width <= parentBounds.x + 1);
-    assert(await nine.evaluate((node) => {
-      const rect = node.getBoundingClientRect();
-      return node.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
-    }), "visible model choices receive pointer input");
+    for (const item of await menu.locator('[role^="menuitem"]:not([data-disabled])').all()) {
+      await item.scrollIntoViewIfNeeded();
+      assert(await item.evaluate((node) => {
+        const rect = node.getBoundingClientRect();
+        return node.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
+      }), `the nested menu receives input at ${await item.textContent()}`);
+    }
+    if (width < 600) {
+      await menu.getByRole("menuitem", {name:language === "zh" ? "返回设置" : "Back to settings"}).tap();
+      await menu.waitFor({state:"hidden"});
+      await modelTrigger.tap();
+      await menu.waitFor();
+    }
     assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= width + 1);
     const overflow = await menu.evaluate(
       (element) => element.scrollWidth > element.clientWidth + 1,
