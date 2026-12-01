@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState, useLayoutEffect, useRef } from "react";
 import { cn } from "@/lib/utils";
+import { useActiveDialog } from "@/components/ui/use-active-dialog";
 import { createPortal } from "react-dom";
 import { Iconify } from "@/components/ui/icons";
 import { BrandMascot } from "@/components/brand/brand-mascot";
@@ -19,7 +20,7 @@ export function ActionToast() {
   const { locale } = usePreferences();
   const [toast, setToast] = useState<ToastDetail | null>(null);
   const [leaving, setLeaving] = useState(false);
-  const [container, setContainer] = useState<Element | null>(null);
+  const container = useActiveDialog(!!toast);
   const surface = useRef<HTMLDivElement>(null);
   const previousSize = useRef<{
     width: number;
@@ -57,30 +58,6 @@ export function ActionToast() {
       window.removeEventListener("course-atlas:save-error", onToast);
     };
   }, []);
-  useLayoutEffect(() => {
-    if (!toast) return;
-    // A picker can dispatch the toast and close in the same React update.
-    // Keep its actions inside the remaining modal's pointer and focus scope.
-    const followDialog = () => {
-      const open = document.querySelectorAll<HTMLElement>(
-        '[role="dialog"][data-state="open"]',
-      );
-      setContainer(
-        Array.from(open)
-          .filter((node) => !node.closest('[aria-hidden="true"]'))
-          .at(-1) ?? null,
-      );
-    };
-    followDialog();
-    const observer = new MutationObserver(followDialog);
-    observer.observe(document.body, {
-      childList: true,
-      subtree: true,
-      attributes: true,
-      attributeFilter: ["data-state", "aria-hidden"],
-    });
-    return () => observer.disconnect();
-  }, [toast]);
   useEffect(() => {
     if (!toast) return;
     const timeout = window.setTimeout(() => setLeaving(true), 4500);

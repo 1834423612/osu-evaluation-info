@@ -1,5 +1,6 @@
 "use client";
-import { useSyncExternalStore } from "react";
+import { useRef, useSyncExternalStore } from "react";
+import { useActiveDialog } from "@/components/ui/use-active-dialog";
 import { createPortal } from "react-dom";
 import { Iconify } from "@/components/ui/icons";
 import { text, type Locale } from "@/lib/i18n";
@@ -21,10 +22,24 @@ export function UpdateNotice({ locale }: { locale: Locale }) {
   );
   const release = availableUpdate(build, buildInfoStore.getServerSnapshot());
   const preview = state.preview !== null;
-  if (!preview && (!release || release.sha === state.dismissed)) return null;
+  const visible = preview || (!!release && release.sha !== state.dismissed);
+  const dialog = useActiveDialog(visible);
+  const previousFocus = useRef<HTMLElement | null>(null);
+  if (!visible) return null;
   return createPortal(
     <aside
-      className="fixed top-[calc(env(safe-area-inset-top,_0px)_+_12px)] left-[50%] z-[180] grid w-[min(620px,_calc(100%_-_24px))] [transform:translateX(-50%)] [animation:ui-components-layout-update-notice-enter_220ms_ease-out] grid-cols-[32px_minmax(0,_1fr)_auto_36px] items-center gap-3 rounded-[14px] bg-card p-3 text-foreground [box-shadow:0_8px_32px_rgb(49_25_34_/_14%)] [border:1px_solid_#e7d9dc] max-[480px]:grid-cols-[28px_minmax(0,_1fr)_auto_36px] max-[480px]:gap-2 max-[480px]:p-2.5 max-[360px]:grid-cols-[28px_minmax(0,_1fr)_36px] max-[360px]:gap-[7px_8px] [&_button:focus-visible]:[outline:2px_solid_var(--ring)] [&_button:focus-visible]:outline-offset-[3px] [@media_(prefers-reduced-motion:_reduce)]:[animation:none]"
+      popover="manual"
+      ref={(node) => {
+        node?.showPopover?.();
+      }}
+      onFocusCapture={(event) => {
+        if (
+          event.relatedTarget instanceof HTMLElement &&
+          !event.currentTarget.contains(event.relatedTarget)
+        )
+          previousFocus.current = event.relatedTarget;
+      }}
+      className="pointer-events-auto fixed inset-auto top-[calc(env(safe-area-inset-top,_0px)_+_12px)] left-[50%] z-[180] m-0 grid w-[min(620px,_calc(100vw_-_24px))] [transform:translateX(-50%)] [animation:ui-components-layout-update-notice-enter_220ms_ease-out] grid-cols-[32px_minmax(0,_1fr)_auto_36px] items-center gap-3 rounded-[14px] bg-card p-3 text-foreground [box-shadow:0_8px_32px_rgb(49_25_34_/_14%)] [border:1px_solid_#e7d9dc] max-[480px]:grid-cols-[28px_minmax(0,_1fr)_auto_36px] max-[480px]:gap-2 max-[480px]:p-2.5 max-[360px]:grid-cols-[28px_minmax(0,_1fr)_36px] max-[360px]:gap-[7px_8px] [&_button:focus-visible]:[outline:2px_solid_var(--ring)] [&_button:focus-visible]:outline-offset-[3px] [@media_(prefers-reduced-motion:_reduce)]:[animation:none]"
       aria-label={text(locale, "Website update", "网站更新")}
       data-update-notice
       data-update-preview={preview || undefined}
@@ -74,15 +89,23 @@ export function UpdateNotice({ locale }: { locale: Locale }) {
         type="button"
         className="grid h-9 w-9 cursor-pointer [place-items:center] rounded-[8px] text-muted-foreground max-[480px]:h-10 max-[360px]:col-[3] max-[360px]:row-[1] max-[360px]:self-start [&:hover]:bg-accent [&:hover]:text-primary"
         aria-label={text(locale, "Dismiss update notice", "关闭更新提示")}
-        onClick={() =>
-          preview
-            ? updateNoticeStore.dismissPreview()
-            : release && updateNoticeStore.dismiss(release.sha)
-        }
+        onClick={() => {
+          if (
+            previousFocus.current?.isConnected &&
+            (!dialog || dialog.contains(previousFocus.current))
+          ) {
+            previousFocus.current.focus({ preventScroll: true });
+          } else {
+            dialog?.focus({ preventScroll: true });
+          }
+          previousFocus.current = null;
+          if (preview) updateNoticeStore.dismissPreview();
+          else if (release) updateNoticeStore.dismiss(release.sha);
+        }}
       >
         <Iconify iconify="lucide:x" size={17} aria-hidden="true" />
       </button>
     </aside>,
-    document.body,
+    dialog ?? document.body,
   );
 }
