@@ -5,6 +5,7 @@ import { readFile, readdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PGlite } from "@electric-sql/pglite";
+import { captureCourseChanges } from "../../scripts/catalog/changes.mjs";
 import { publishCatalogSnapshot } from "../../scripts/catalog/snapshots.mjs";
 import {
   FIND_CATALOG_SNAPSHOT_SQL,
@@ -56,10 +57,12 @@ test("publication rejects official coverage collapse and preserves searchable im
           [term, courseId, campus, subject, run, size],
         );
       }
-      return { run, count };
+      return { run, count, term };
     }
-    const publish = (value) =>
-      publishCatalogSnapshot(db, value.run, value.count, value.count);
+    const publish = async (value) => {
+      await publishCatalogSnapshot(db, value.run, value.count, value.count);
+      await captureCourseChanges(db, value.run, value.term);
+    };
     const head = async (term) =>
       (await db.query(FIND_CATALOG_SNAPSHOT_SQL, [term, null])).rows[0]?.id;
     const good = await stage([

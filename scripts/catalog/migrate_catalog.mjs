@@ -30,6 +30,10 @@ try {
   );
   const migrations = [
     {
+      version: 10,
+      file: "../../db/migrations/catalog/010-change-checkpoints.sql",
+    },
+    {
       version: 9,
       file: "../../db/migrations/catalog/009-shared-archive-blocks.sql",
     },

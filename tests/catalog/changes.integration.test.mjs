@@ -253,6 +253,18 @@ test(
             "." +
             table,
         );
+      for (const file of [
+        "006-search-artifacts.sql",
+        "008-shared-snapshot-payloads.sql",
+        "009-shared-archive-blocks.sql",
+        "010-change-checkpoints.sql",
+      ])
+        await chunkQuery(
+          await readFile(
+            new URL("../../db/migrations/catalog/" + file, import.meta.url),
+            "utf8",
+          ),
+        );
       const batches = (
         await query(
           "SELECT * FROM osu_catalog.change_batches ORDER BY observed_at,run_id,term_code",
@@ -262,7 +274,6 @@ test(
       for (const batch of batches) {
         if (batch.previous_run_id && !injected) {
           let chunks = 0;
-          await c.query("BEGIN");
           await assert.rejects(
             captureCourseChanges(
               {
@@ -281,7 +292,13 @@ test(
             ),
             /Injected interruption/,
           );
-          await c.query("ROLLBACK");
+          const saved = (
+            await chunkQuery(
+              "SELECT processed_courses FROM osu_catalog.change_work WHERE run_id=$1 AND term_code=$2",
+              [batch.run_id, batch.term_code],
+            )
+          ).rows[0];
+          assert.equal(saved.processed_courses, 1);
           assert.equal(
             (
               await chunkQuery(
@@ -302,14 +319,12 @@ test(
           );
           injected = true;
         }
-        await c.query("BEGIN");
         await captureCourseChanges(
           { query: chunkQuery },
           batch.run_id,
           batch.term_code,
           { chunkSize: 1 },
         );
-        await c.query("COMMIT");
       }
       const projection =
         "SELECT run_id,term_code,course_id,offering_number,campus_code,subject,catalog_number,title,kind,fields,before_data,after_data,observed_at::text FROM osu_catalog.course_changes ORDER BY observed_at,run_id,term_code,course_id,offering_number,campus_code";

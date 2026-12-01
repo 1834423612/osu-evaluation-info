@@ -39,6 +39,7 @@ it(
         "db/migrations/catalog/007-coverage-guard.sql",
         "db/migrations/catalog/008-shared-snapshot-payloads.sql",
         "db/migrations/catalog/009-shared-archive-blocks.sql",
+        "db/migrations/catalog/010-change-checkpoints.sql",
       ])
         await client.query(
           (
@@ -49,7 +50,7 @@ it(
           ).replaceAll("osu_catalog", schema),
         );
       await client.query(
-        `CREATE TABLE ${schema}.schema_versions(version integer PRIMARY KEY);INSERT INTO ${schema}.schema_versions VALUES(9)`,
+        `CREATE TABLE ${schema}.schema_versions(version integer PRIMARY KEY);INSERT INTO ${schema}.schema_versions VALUES(10)`,
       );
       const preload = join(directory, "preload.mjs");
       await writeFile(
