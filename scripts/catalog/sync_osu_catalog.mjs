@@ -68,8 +68,8 @@ async function main() {
     : createCatalogClient("osu-catalog-sync");
   let locked = false,
     runId;
-  const deadline = Date.now() + 20 * 60 * 1000;
-  const signal = AbortSignal.timeout(20 * 60 * 1000);
+  const deadline = Date.now() + 30 * 60 * 1000;
+  const signal = AbortSignal.timeout(30 * 60 * 1000);
   const search = (query) => {
     for (const key of [
       "term",
