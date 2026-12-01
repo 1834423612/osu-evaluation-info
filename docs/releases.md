@@ -25,7 +25,7 @@ Documentation or Release-display-only edits can update the relevant text without
 
 The existing `v1.0.0` and `v1.1.5` tags and release records are retained. Missing labels `v1.1.0`–`v1.1.4` are not evidence of published releases. Subsequent milestones follow main-branch integration order, including merged feature branches. Historical commits retain their original package metadata.
 
-Eight subsequent Release records were reconstructed on November 26, 2026. Code dates below use `America/New_York`; GitHub publication timestamps record the actual time the records were created. These entries summarize source changes, without claiming that every historical checkout was retested or deployed on its code date. The current milestone is `1.9.0`; build SHA and build time remain the deployment identifiers.
+Eight subsequent Release records were reconstructed on November 26, 2026. Code dates below use `America/New_York`; GitHub publication timestamps record the actual time the records were created. These entries summarize source changes, without claiming that every historical checkout was retested or deployed on its code date. The current milestone is `1.10.0`; build SHA and build time remain the deployment identifiers.
 
 ## Timeline
 
@@ -43,6 +43,17 @@ Eight subsequent Release records were reconstructed on November 26, 2026. Code d
 | [v1.7.1](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.7.1) | 2026-11-26 | `v1.7.1`      | November 25 catalog fixes and release metadata      |
 | [v1.8.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.8.0) | 2026-11-26 | `v1.8.0` | Course workspace clarity and audited RMP administration |
 | [v1.9.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.9.0) | 2026-11-29 | `v1.9.0` | Consistent interfaces, academic translation and search |
+| [v1.10.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.10.0) | 2026-12-01 | `v1.10.0` | Course workspaces and restorable catalog history |
+
+## v1.10.0 — Course workspaces and restorable catalog history
+
+Course search cards show official evaluations and RMP feedback separately, instructor portraits, and meeting times for individual sections. Saved items, planning, calendar previews and sharing use compact controls. Device sync shows which fields differ and lets you resolve them in the affected workspace.
+
+Catalog maintenance keeps the three most recent accepted generations **per term** in hot storage. Older observations retain their source JSON, identity and observation time through shared payloads and archive blocks. Published search generations are prepared by maintenance and can be reused across unchanged snapshots. Public search requests read a prepared index.
+
+**Upgrade.** Back up the catalog and dependent view definitions and rehearse a restore. Pause the previous scheduled writer before applying the catalog migrations with `pnpm catalog:migrate`. Resume maintenance after the schema and a read from each dependent view have been verified. Existing snapshots are compacted in resumable batches. The update requires no additional PostgreSQL extension. Saved-data exports and public HTTP formats remain compatible. [Catalog operations](catalog/operations.md) · [Search operations](search-operations.md)
+
+[v1.9.0 → v1.10.0](https://github.com/1834423612/osu-evaluation-info/compare/v1.9.0...v1.10.0)
 
 ## v1.9.0 — Consistent interfaces, translation and search
 
