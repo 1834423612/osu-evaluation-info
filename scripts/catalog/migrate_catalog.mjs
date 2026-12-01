@@ -30,6 +30,10 @@ try {
   );
   const migrations = [
     {
+      version: 11,
+      file: "../../db/migrations/catalog/011-search-artifact-chunks.sql",
+    },
+    {
       version: 10,
       file: "../../db/migrations/catalog/010-change-checkpoints.sql",
     },

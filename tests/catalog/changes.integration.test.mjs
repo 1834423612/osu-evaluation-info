@@ -258,6 +258,7 @@ test(
         "008-shared-snapshot-payloads.sql",
         "009-shared-archive-blocks.sql",
         "010-change-checkpoints.sql",
+        "011-search-artifact-chunks.sql",
       ])
         await chunkQuery(
           await readFile(

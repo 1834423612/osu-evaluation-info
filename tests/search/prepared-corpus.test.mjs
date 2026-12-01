@@ -244,7 +244,7 @@ test("catalog CLI prepares indexes before exposing a generation and requires the
     new URL("../../scripts/catalog/database.mjs", import.meta.url),
     "utf8",
   );
-  assert.match(database, /CATALOG_SCHEMA_VERSION = 10/);
+  assert.match(database, /CATALOG_SCHEMA_VERSION = 11/);
 });
 
 test("preparation repairs damaged artifacts atomically instead of reusing them", async () => {
