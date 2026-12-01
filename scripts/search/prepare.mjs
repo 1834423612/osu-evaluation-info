@@ -4,6 +4,7 @@ import {
   CATALOG_LOCK,
   createCatalogClient,
   loadCatalogEnvironment,
+  withPageTransaction,
 } from "../catalog/database.mjs";
 import {
   FIND_CATALOG_SNAPSHOT_SQL,
@@ -254,16 +255,18 @@ export async function prepareSearchArtifacts(client, historyLimit = 3) {
     `SELECT 1 FROM osu_catalog.search_artifacts a WHERE ${failed} LIMIT 1`,
   );
   if (rows.length || (built && layout.compact)) {
-    await withCatalogWriteLock(client, async () => {
-      if (rows.length)
-        await client.query(
-          `DELETE FROM osu_catalog.search_artifacts a WHERE ${failed}`,
-        );
-      if (layout.compact)
-        await client.query(`DELETE FROM osu_catalog.search_chunks c WHERE NOT EXISTS (
-        SELECT 1 FROM (SELECT DISTINCT unnest(parts) digest FROM osu_catalog.search_artifacts WHERE parts IS NOT NULL) retained
-        WHERE retained.digest=c.digest)`);
-    });
+    await withCatalogWriteLock(client, () =>
+      withPageTransaction(client, async () => {
+        if (rows.length)
+          await client.query(
+            `DELETE FROM osu_catalog.search_artifacts a WHERE ${failed}`,
+          );
+        if (layout.compact)
+          await client.query(`DELETE FROM osu_catalog.search_chunks c WHERE NOT EXISTS (
+          SELECT 1 FROM (SELECT DISTINCT unnest(parts) digest FROM osu_catalog.search_artifacts WHERE parts IS NOT NULL) retained
+          WHERE retained.digest=c.digest)`);
+      }),
+    );
   }
   return layout.compact ? { built, reused, pendingHistory } : { built, reused };
 }

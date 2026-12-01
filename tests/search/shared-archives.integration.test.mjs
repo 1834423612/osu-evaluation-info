@@ -250,6 +250,48 @@ test(
         ),
         /PERMANENT_ARCHIVE/,
       );
+      // If cleanup is interrupted, the failed manifest must still schedule
+      // its unreferenced chunks for collection on the next routine run.
+      const failedRun = randomUUID();
+      await query(
+        "INSERT INTO osu_catalog.sync_runs(id,status,terms) VALUES($1,'failed','[]')",
+        [failedRun],
+      );
+      await query(
+        `WITH block AS (INSERT INTO osu_catalog.search_chunks VALUES
+         (sha256('unused'::bytea),'unused'::bytea) RETURNING digest)
+         INSERT INTO osu_catalog.search_artifacts(run_id,term_code,format_version,parts,digest,payload_run)
+         SELECT $1,'1268',1,ARRAY[digest],encode(digest,'hex'),$1 FROM block`,
+        [failedRun],
+      );
+      await query(`CREATE FUNCTION osu_catalog.interrupt_gc() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN RAISE EXCEPTION 'test interruption during chunk cleanup'; END $$;
+        CREATE TRIGGER interrupt_gc BEFORE DELETE ON osu_catalog.search_chunks
+        FOR EACH ROW EXECUTE FUNCTION osu_catalog.interrupt_gc()`);
+      await assert.rejects(
+        prepareSearchArtifacts(db),
+        /interruption during chunk cleanup/,
+      );
+      await query("DROP TRIGGER interrupt_gc ON osu_catalog.search_chunks");
+      await prepareSearchArtifacts(db);
+      assert.equal(
+        (
+          await query(
+            "SELECT FROM osu_catalog.search_artifacts WHERE run_id=$1",
+            [failedRun],
+          )
+        ).rowCount,
+        0,
+      );
+      assert.equal(
+        (
+          await query(
+            "SELECT FROM osu_catalog.search_chunks WHERE digest=sha256('unused'::bytea)",
+          )
+        ).rowCount,
+        0,
+      );
+      assert.ok(await loadPreparedCorpus(db, latest));
     } finally {
       await c.query("DROP SCHEMA IF EXISTS " + schema + " CASCADE");
       await c.end();
