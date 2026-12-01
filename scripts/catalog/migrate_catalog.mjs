@@ -30,6 +30,10 @@ try {
   );
   const migrations = [
     {
+      version: 12,
+      file: "../../db/migrations/catalog/012-term-archive-tiers.sql",
+    },
+    {
       version: 11,
       file: "../../db/migrations/catalog/011-search-artifact-chunks.sql",
     },

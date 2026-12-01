@@ -12,11 +12,26 @@ const keys = {
   section: ["term_code", "class_number"],
 };
 
-/** The session owns the catalog lock. Keyset checkpoints commit with each rewrite. */
+// Use the writer's lock for just one atomic page. Another session can publish,
+// recover or migrate between pages; the next page rechecks the current tiers.
+async function lockMaintenancePage(client) {
+  const result = await client.query(
+    "SELECT pg_try_advisory_xact_lock($1) AS locked",
+    [CATALOG_LOCK],
+  );
+  if (!result.rows[0].locked)
+    throw Object.assign(
+      new Error("Catalog writer holds the maintenance lock."),
+      { code: "CATALOG_LOCK_BUSY" },
+    );
+}
+
+/** Keyset checkpoints commit with each inline rewrite. */
 export async function compactSnapshotChunk(client, limit = 500) {
   if (!Number.isSafeInteger(limit) || limit < 1 || limit > 5000)
     throw Error("Compaction batch size must be 1..5000.");
   return withPageTransaction(client, async () => {
+    await lockMaintenancePage(client);
     const {
       rows: [work],
     } = await client.query(
@@ -33,17 +48,19 @@ export async function compactSnapshotChunk(client, limit = 500) {
         ")"
       : "";
     const { rows } = await client.query(
-      `WITH chunk AS MATERIALIZED (
+      `WITH chunk AS (
         SELECT ctid,${fields.join(",")} FROM ${table}
         WHERE last_seen_run=$1 AND payload_id IS NULL ${after}
         ORDER BY ${fields.join(",")} LIMIT $2
       ), moved AS (
         UPDATE ${table} r SET payload_id=osu_catalog.intern_snapshot_payload(r.data),data=NULL
         FROM chunk c WHERE r.ctid=c.ctid RETURNING ${fields.map((f) => "c." + f).join(",")}
-      ) SELECT ARRAY[${fields.join(",")}] AS key FROM moved ORDER BY ${fields.join(",")}`,
+      ) SELECT ARRAY[${fields.join(",")}] AS key,count(*) OVER()::int AS n FROM moved
+        ORDER BY ${fields.map((field) => field + " DESC").join(",")} LIMIT 1`,
       [work.run_id, limit, ...work.last_key],
     );
-    if (rows.length < limit)
+    const count = rows[0]?.n ?? 0;
+    if (count < limit)
       await client.query(
         "DELETE FROM osu_catalog.compaction_queue WHERE run_id=$1 AND source=$2",
         [work.run_id, work.source],
@@ -51,45 +68,94 @@ export async function compactSnapshotChunk(client, limit = 500) {
     else
       await client.query(
         "UPDATE osu_catalog.compaction_queue SET last_key=$3 WHERE run_id=$1 AND source=$2",
-        [work.run_id, work.source, rows.at(-1).key],
+        [work.run_id, work.source, rows[0].key],
       );
-    return { run: work.run_id, source: work.source, rows: rows.length };
+    return { run: work.run_id, source: work.source, rows: count };
   });
 }
 
-/** Keep two accepted heads per term in their point-lookup tables. Cold history uses
- * shared indexed membership blocks, with the original fetch timestamp on every reference. */
-export async function packColdSnapshotChunk(client, size = 256) {
+// Discover work on the physical indexes. A multi-term run can be hot for one
+// term and archived for another. Failed or unpublished runs never consume slots.
+const nextTermSql = `WITH publications AS (
+  SELECT r.id AS run,t.term,r.started_at,r.status,v.published_at,
+    r.status='complete' AND v.published_at IS NOT NULL AS accepted
+  FROM osu_catalog.sync_runs r LEFT JOIN osu_catalog.snapshot_versions v ON v.run_id=r.id
+  CROSS JOIN LATERAL jsonb_array_elements_text(r.terms) t(term)
+), tiers AS (
+  SELECT *,accepted AND count(*) FILTER (WHERE accepted) OVER (
+    PARTITION BY term ORDER BY published_at DESC NULLS LAST,run DESC ROWS UNBOUNDED PRECEDING
+  )<=3 AS hot FROM publications
+)
+SELECT run,term,hot FROM tiers t WHERE
+  (hot AND EXISTS(SELECT FROM osu_catalog.archive_observations o WHERE o.last_seen_run=t.run AND o.term_code=t.term))
+  OR (NOT hot AND status IN ('complete','failed') AND started_at<now()-interval '6 hours'
+    AND NOT EXISTS(SELECT FROM osu_catalog.compaction_queue q WHERE q.run_id=t.run)
+    AND (EXISTS(SELECT FROM osu_catalog.course_snapshot_rows c WHERE c.last_seen_run=t.run AND c.term_code=t.term)
+      OR EXISTS(SELECT FROM osu_catalog.section_snapshot_rows s WHERE s.last_seen_run=t.run AND s.term_code=t.term)))
+ORDER BY hot DESC,started_at,run,term LIMIT 1`;
+
+// A prior page is only a hint. Verify it under the writer lock using the
+// publication-order index before touching more rows of the same term.
+const currentTierSql = `SELECT r.id AS run,$2::text AS term,r.id IN (
+    SELECT v.run_id FROM osu_catalog.snapshot_versions v JOIN osu_catalog.sync_runs a ON a.id=v.run_id
+    WHERE v.published_at IS NOT NULL AND a.status='complete' AND a.terms ? $2
+    ORDER BY v.published_at DESC,v.run_id DESC LIMIT 3
+  ) AS hot FROM osu_catalog.sync_runs r WHERE r.id=$1 AND r.terms ? $2
+  AND r.status IN ('complete','failed') AND r.started_at<now()-interval '6 hours'
+  AND NOT EXISTS(SELECT FROM osu_catalog.compaction_queue q WHERE q.run_id=r.id)`;
+
+async function moveTermPage(client, candidate, size, previousSource) {
+  const { run, term, hot } = candidate;
+  if (hot) {
+    const {
+      rows: [{ n }],
+    } = await client.query(
+      "SELECT osu_catalog.restore_snapshot_block($1,$2) AS n",
+      [run, term],
+    );
+    return n ? { ...candidate, rows: n } : null;
+  }
+  for (const source of previousSource === "section"
+    ? ["section"]
+    : ["course", "section"]) {
+    const {
+      rows: [{ n }],
+    } = await client.query(
+      "SELECT osu_catalog.pack_snapshot_page($1,$2,$3,$4) AS n",
+      [run, term, source, size],
+    );
+    if (n) return { ...candidate, source, rows: n };
+  }
+  return null;
+}
+
+export async function packColdSnapshotChunk(
+  client,
+  size = 256,
+  previous = null,
+) {
   if (!Number.isInteger(size) || size < 1 || size > 1000)
     throw Error("Invalid archive page size");
   return withPageTransaction(client, async () => {
+    await lockMaintenancePage(client);
+    if (previous) {
+      const {
+        rows: [candidate],
+      } = await client.query(currentTierSql, [previous.run, previous.term]);
+      if (candidate?.hot === previous.hot) {
+        const result = await moveTermPage(
+          client,
+          candidate,
+          size,
+          previous.source,
+        );
+        if (result) return result;
+      }
+    }
     const {
       rows: [candidate],
-    } = await client.query(`WITH heads AS (
-      SELECT r.id,row_number() OVER(PARTITION BY t.term ORDER BY v.published_at DESC,r.id DESC) position
-      FROM osu_catalog.sync_runs r JOIN osu_catalog.snapshot_versions v ON v.run_id=r.id
-      CROSS JOIN LATERAL jsonb_array_elements_text(r.terms) t(term)
-      WHERE r.status='complete' AND v.published_at IS NOT NULL
-    ) SELECT r.id FROM osu_catalog.sync_runs r
-      WHERE r.status IN ('complete','failed') AND r.started_at<now()-interval '6 hours'
-      AND NOT EXISTS(SELECT 1 FROM heads h WHERE h.id=r.id AND position<=2)
-      AND NOT EXISTS(SELECT 1 FROM osu_catalog.compaction_queue q WHERE q.run_id=r.id)
-      AND NOT EXISTS(SELECT 1 FROM osu_catalog.packed_snapshots p WHERE p.run_id=r.id)
-      ORDER BY r.started_at,r.id LIMIT 1`);
-    if (!candidate) return null;
-    for (const source of ["course", "section"]) {
-      const {
-        rows: [moved],
-      } = await client.query(
-        "SELECT osu_catalog.pack_snapshot_page($1,$2,$3) AS n",
-        [candidate.id, source, size],
-      );
-      if (moved.n) return { rows: moved.n };
-    }
-    await client.query("INSERT INTO osu_catalog.packed_snapshots VALUES($1)", [
-      candidate.id,
-    ]);
-    return { rows: 0 };
+    } = await client.query(nextTermSql);
+    return candidate ? moveTermPage(client, candidate, size) : null;
   });
 }
 
@@ -118,34 +184,44 @@ if (
     try {
       await client.connect();
       await requireCatalogSchema(client);
-      const lock = await client.query(
-        "SELECT pg_try_advisory_lock($1) AS locked",
-        [CATALOG_LOCK],
-      );
-      if (!lock.rows[0].locked)
-        throw Error("Another catalog maintenance operation is running.");
       const deadline = performance.now() + seconds * 1000;
       let moved = 0,
         packedRows = 0,
         packedChunks = 0,
+        restoredRows = 0,
         chunks = 0,
         size = 500;
+      let checkingInline = true,
+        busy = false,
+        previous = null;
       while (performance.now() < deadline) {
         try {
-          const part = await compactSnapshotChunk(client, size);
+          const part = checkingInline
+            ? await compactSnapshotChunk(client, size)
+            : null;
           if (part) {
             moved += part.rows;
             chunks++;
           } else {
+            checkingInline = false;
             const packed = await packColdSnapshotChunk(
               client,
               Math.min(256, size),
+              previous,
             );
             if (!packed) break;
-            packedRows += packed.rows;
-            packedChunks++;
+            previous = packed;
+            if (packed.hot) restoredRows += packed.rows;
+            else {
+              packedRows += packed.rows;
+              packedChunks++;
+            }
           }
         } catch (error) {
+          if (error.code === "CATALOG_LOCK_BUSY") {
+            busy = true;
+            break;
+          }
           if (error.code !== "57014" || size === 1) throw error;
           size = Math.max(1, Math.floor(size / 2));
         }
@@ -162,6 +238,8 @@ if (
           chunks,
           packedRows,
           packedChunks,
+          restoredRows,
+          busy,
           remainingTasks: pending.tasks,
         }),
       );
