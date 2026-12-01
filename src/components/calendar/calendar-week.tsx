@@ -350,7 +350,7 @@ export function CalendarWeek({
                   <button
                     key={event.id}
                     type="button"
-                    className="ui-components-calendar-calendar-week-event absolute box-border flex min-h-0 min-w-0 cursor-pointer flex-col items-start justify-start gap-0.5 overflow-hidden rounded-[5px] border border-[color-mix(in_srgb,var(--event-color,#4784bb)_40%,var(--line))] bg-[color-mix(in_srgb,var(--event-color,#4784bb)_12%,var(--surface))] p-[0_2px] text-left text-foreground [container:calendar-event_/_size] data-[lanes=2]:px-px data-[point=true]:min-h-10 [&:focus-visible]:z-[3] [&:focus-visible]:[outline:2px_solid_var(--primary)] [&:focus-visible]:outline-offset-[1px] [&:hover]:z-[2] [&:hover]:[box-shadow:0_3px_10px_#0001] [&:hover]:[filter:brightness(0.97)] [&[data-online='true']]:[border-style:dashed]"
+                    className="ui-components-calendar-calendar-week-event absolute box-border flex min-h-0 min-w-0 cursor-pointer flex-col items-start justify-start gap-0.5 overflow-hidden rounded-[5px] border border-[color-mix(in_srgb,var(--event-color,#4784bb)_40%,var(--line))] bg-[color-mix(in_srgb,var(--event-color,#4784bb)_12%,var(--surface))] p-[0_2px] text-left text-foreground [container:calendar-event_/_size] data-[lanes=2]:px-px max-[600px]:data-[lanes=2]:px-0 data-[point=true]:min-h-10 [&:focus-visible]:z-[3] [&:focus-visible]:[outline:2px_solid_var(--primary)] [&:focus-visible]:outline-offset-[1px] [&:hover]:z-[2] [&:hover]:[box-shadow:0_3px_10px_#0001] [&:hover]:[filter:brightness(0.97)] [&[data-online='true']]:[border-style:dashed]"
                     data-category={event.category}
                     data-lanes={lanes}
                     data-online={online}
@@ -365,7 +365,7 @@ export function CalendarWeek({
                 ) : (
                   <div
                     key={event.id}
-                    className="ui-components-calendar-calendar-week-event absolute box-border flex min-h-0 min-w-0 cursor-pointer flex-col items-start justify-start gap-0.5 overflow-hidden rounded-[5px] border border-[color-mix(in_srgb,var(--event-color,#4784bb)_40%,var(--line))] bg-[color-mix(in_srgb,var(--event-color,#4784bb)_12%,var(--surface))] p-[0_2px] text-left text-foreground [container:calendar-event_/_size] data-[lanes=2]:px-px data-[point=true]:min-h-10 [&:focus-visible]:z-[3] [&:focus-visible]:[outline:2px_solid_var(--primary)] [&:focus-visible]:outline-offset-[1px] [&:hover]:z-[2] [&:hover]:[box-shadow:0_3px_10px_#0001] [&:hover]:[filter:brightness(0.97)] [&[data-online='true']]:[border-style:dashed]"
+                    className="ui-components-calendar-calendar-week-event absolute box-border flex min-h-0 min-w-0 cursor-pointer flex-col items-start justify-start gap-0.5 overflow-hidden rounded-[5px] border border-[color-mix(in_srgb,var(--event-color,#4784bb)_40%,var(--line))] bg-[color-mix(in_srgb,var(--event-color,#4784bb)_12%,var(--surface))] p-[0_2px] text-left text-foreground [container:calendar-event_/_size] data-[lanes=2]:px-px max-[600px]:data-[lanes=2]:px-0 data-[point=true]:min-h-10 [&:focus-visible]:z-[3] [&:focus-visible]:[outline:2px_solid_var(--primary)] [&:focus-visible]:outline-offset-[1px] [&:hover]:z-[2] [&:hover]:[box-shadow:0_3px_10px_#0001] [&:hover]:[filter:brightness(0.97)] [&[data-online='true']]:[border-style:dashed]"
                     data-category={event.category}
                     data-lanes={lanes}
                     data-online={online}
