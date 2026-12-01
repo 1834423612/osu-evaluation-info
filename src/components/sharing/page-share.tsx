@@ -143,8 +143,9 @@ export function PageShare({
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Content
-          className="pointer-events-auto z-[9100] w-[min(330px,_calc(100vw_-_24px))] [animation:ui-components-sharing-page-share-share-enter_160ms_ease-out] rounded-[14px] bg-card p-4 text-foreground [box-shadow:0_12px_45px_#21121d1c] [border:1px_solid_var(--line)] [&_p]:m-[6px_0_12px] [&_p]:text-meta [&_p]:leading-[1.7] [&_p]:wrap-anywhere [&_p]:text-muted-foreground [&_small]:mt-[9px] [&_small]:block [&_small]:text-meta [&_small]:text-muted-foreground [&_strong]:text-control [&_strong]:font-semibold [@media_(prefers-reduced-motion:_reduce)]:[animation:none]"
+          className="pointer-events-auto [&>[role=status]]:mt-3 z-[9100] w-[min(330px,_calc(100vw_-_24px))] [animation:ui-components-sharing-page-share-share-enter_160ms_ease-out] rounded-[14px] bg-card p-4 text-foreground [box-shadow:0_12px_45px_#21121d1c] [border:1px_solid_var(--line)] [&_p]:m-[6px_0_12px] [&_p]:text-meta [&_p]:leading-[1.7] [&_p]:wrap-anywhere [&_p]:text-muted-foreground [&_small]:mt-[9px] [&_small]:block [&_small]:text-meta [&_small]:text-muted-foreground [&_strong]:text-control [&_strong]:font-semibold [@media_(prefers-reduced-motion:_reduce)]:[animation:none]"
           data-page-share
+          data-dialog-feedback="inline"
           sideOffset={8}
           collisionPadding={12}
           onClick={(e) => e.stopPropagation()}

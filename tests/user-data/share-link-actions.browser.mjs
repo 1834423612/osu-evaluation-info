@@ -102,7 +102,23 @@ try {
       .locator(".action-toast")
       .getByText("Link copied", { exact: true })
       .waitFor();
-    await page.screenshot({ path: output + "/share-" + platform + ".png" });
+    await panel.evaluate((node) =>
+      Promise.all(
+        node
+          .getAnimations({ subtree: true })
+          .map((animation) => animation.finished.catch(() => {})),
+      ),
+    );
+    const toast = await page.locator(".action-toast").boundingBox();
+    const link = await field.boundingBox();
+    assert(
+      toast.y >= link.y + link.height,
+      "copy feedback leaves the share link unobstructed",
+    );
+    await page.screenshot({
+      path: output + "/share-" + platform + ".png",
+      animations: "disabled",
+    });
     const device = panel.getByRole("button", { name: "Share on device" });
     if (mobile) {
       await device.tap();
