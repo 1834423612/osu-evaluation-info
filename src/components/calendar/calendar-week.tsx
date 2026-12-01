@@ -130,7 +130,7 @@ export function CalendarWeek({
             fit && "max-h-13 shrink-0 overflow-y-auto",
           )}
         >
-          <span className="p-1 text-meta text-muted-foreground">
+          <span className="self-center p-1 text-meta text-muted-foreground">
             {locale === "zh" ? "全天" : "All day"}
           </span>
           {dates.map((date) => (

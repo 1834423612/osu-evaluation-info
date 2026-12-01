@@ -14,6 +14,7 @@ import { usePlanningWorkspace } from "@/components/planning/use-planning-workspa
 import { calendarSchema, type UserCalendar } from "@/lib/calendar/model";
 import { browserUuid } from "@/lib/uuid";
 import { linkCapability } from "@/lib/saved/share-links";
+import { CalendarPreview } from "./calendar-preview";
 import { CalendarWeek } from "./calendar-week";
 const shift = (date: string, days: number) =>
   new Date(Date.parse(date + "T12:00:00Z") + days * 86400000)
@@ -199,10 +200,10 @@ export function SharedCalendar() {
               <aside className="grid min-h-0 [scrollbar-width:thin] [scrollbar-color:var(--line)_transparent] [grid-auto-rows:max-content] gap-2.5 overflow-y-auto [overscroll-behavior:contain] p-[2px_5px_2px_2px] content-[start] max-[800px]:static max-[800px]:flex max-[800px]:items-start max-[800px]:overflow-x-auto max-[800px]:overflow-y-hidden max-[800px]:pb-[5px]">
                 {data?.calendars.map((calendar) => (
                   <section
-                    className="ui-components-calendar-calendar-calendar relative w-full min-w-0 shrink-0 overflow-hidden rounded-[12px] bg-card text-left [border:1px_solid_var(--line)] max-[800px]:flex-[0_0_170px]"
+                    className="ui-components-calendar-calendar-calendar relative w-full min-w-0 shrink-0 overflow-hidden rounded-[12px] bg-card text-left [border:1px_solid_var(--line)] max-[800px]:flex-[0_0_min(210px,78%)]"
                     key={calendar.id}
                   >
-                    <label className="flex min-h-11 cursor-pointer items-start gap-2 p-3 text-control">
+                    <label className="grid min-h-11 cursor-pointer grid-cols-[auto_minmax(0,1fr)] items-start gap-x-2 gap-y-1.5 p-2.5 text-control">
                       <input
                         type="checkbox"
                         className="mt-0.5 size-5 shrink-0 accent-primary"
@@ -223,20 +224,21 @@ export function SharedCalendar() {
                           </small>
                         )}
                       </span>
+                      <span className="col-span-full"><CalendarPreview events={calendar.events} locale={locale} /></span>
                     </label>
                   </section>
                 ))}
               </aside>
               <section className="ui-components-calendar-calendar-content min-h-0 min-w-0 [scrollbar-width:thin] [scrollbar-color:var(--line)_transparent] [scrollbar-gutter:stable] overflow-auto [overscroll-behavior:contain] rounded-[14px] bg-card p-5 [border:1px_solid_var(--line)] max-[800px]:max-h-[max(440px,_calc(100dvh_-_180px))] max-[800px]:p-3">
                 <div className="ui-components-calendar-calendar-toolbar mb-4.5 flex flex-wrap items-center justify-between gap-2.5">
-                  <div className="ui-components-calendar-calendar-actions flex flex-wrap gap-2">
+                  <div className="ui-components-calendar-calendar-actions flex flex-wrap items-center gap-2">
                     <button
                       className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-[8px] border border-border bg-card px-3 py-2 text-meta text-inherit no-underline hover:border-[color-mix(in_srgb,var(--primary)_35%,var(--line))] hover:bg-[var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-primary"
                       onClick={() => setWeek(shift(week, -7))}
                     >
                       {t("Previous week", "上一周")}
                     </button>
-                    <span>{week}</span>
+                    <span className="text-meta tabular-nums text-muted-foreground">{week}</span>
                     <button
                       className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-[8px] border border-border bg-card px-3 py-2 text-meta text-inherit no-underline hover:border-[color-mix(in_srgb,var(--primary)_35%,var(--line))] hover:bg-[var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-primary"
                       onClick={() => setWeek(shift(week, 7))}

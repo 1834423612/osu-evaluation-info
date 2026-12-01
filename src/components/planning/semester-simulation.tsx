@@ -904,7 +904,7 @@ export function SemesterSimulation({
                     onClick={() => setPreview(calendar)}
                   >
                     <strong className="text-meta">{calendar.title}</strong>
-                    <CalendarPreview events={calendar.events} />
+                    <CalendarPreview events={calendar.events} locale={locale} />
                     <small className="text-meta text-muted-foreground">
                       {calendar.fingerprint !== semesterFingerprint(plan, term)
                         ? t(

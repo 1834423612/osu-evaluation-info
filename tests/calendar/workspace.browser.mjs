@@ -886,7 +886,8 @@ try {
           .evaluateAll((cards) =>
             cards.every(
               (card) =>
-                card.getBoundingClientRect().height < 130 &&
+                card.getBoundingClientRect().height < 220 &&
+                card.querySelector(".ui-components-calendar-calendar-mini") &&
                 card.querySelector("strong") &&
                 card.querySelector("small"),
             ),
@@ -897,13 +898,13 @@ try {
       assert.equal(
         await compactSources(),
         true,
-        "all mixed sources use compact rows",
+        "all mixed sources show a bounded week preview",
       );
       await sidebar.getByRole("button", { name: /^Saved timetable 1/ }).click();
       assert.equal(
         await compactSources(),
         true,
-        "simulation sources stay compact",
+        "simulation sources keep the same preview layout",
       );
       await page.keyboard.press("ArrowRight");
       assert.equal(
@@ -1243,7 +1244,7 @@ try {
           return [...node.querySelectorAll("button")].every((button) => {
             const box = button.getBoundingClientRect();
             return (
-              box.left >= primary.right &&
+              box.top >= primary.bottom - 1 &&
               box.left >= card.left &&
               box.right <= card.right &&
               box.top >= card.top &&
@@ -1252,7 +1253,7 @@ try {
           });
         }),
         true,
-        "the three quick actions occupy a separate contained column",
+        "the three quick actions sit below the preview within the card",
       );
       await quickEdit.focus();
       if (width <= 600) {

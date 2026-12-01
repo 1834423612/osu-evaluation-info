@@ -1,88 +1,86 @@
 "use client";
+import { useMemo } from "react";
 import type { CalendarEvent } from "@/lib/calendar/model";
-import { eventColors } from "@/lib/calendar/week";
-import type { CSSProperties } from "react";
-/** Same miniature appears in simulation groups, the calendar list and shared previews. */
-export function CalendarPreview({ events }: { events: CalendarEvent[] }) {
-  const colors = eventColors(events);
-  const format = new Intl.DateTimeFormat("en-US", {
-    timeZone: "America/New_York",
-    weekday: "short",
-    hour: "numeric",
-    minute: "numeric",
-    hourCycle: "h23",
-  });
-  const positions = [
-    ...new Map(
-      events
-        .filter((event) => !event.allDay)
-        .map((event) => {
-          const parts = Object.fromEntries(
-            format
-              .formatToParts(new Date(event.start))
-              .map((p) => [p.type, p.value]),
-          );
-          const day = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].indexOf(
-            parts.weekday,
-          );
-          const minute = Number(parts.hour) * 60 + Number(parts.minute),
-            duration = Math.max(
-              15,
-              (Date.parse(event.end) - Date.parse(event.start)) / 60000,
-            );
-          return [
-            `${event.title}-${day}-${minute}`,
-            { ...event, day, minute, duration },
-          ];
-        }),
-    ).values(),
-  ];
+import type { Locale } from "@/lib/i18n";
+import { newYorkDate } from "@/lib/calendar/dates";
+import {
+  calendarTimeBounds,
+  eventColors,
+  weekSegments,
+} from "@/lib/calendar/week";
+
+function previewWeek(events: CalendarEvent[]) {
+  const first = events.find((event) => !event.allDay) ?? events[0];
+  if (!first) return [];
+  const date = first.allDay ? first.start : newYorkDate(new Date(first.start));
+  const monday = new Date(date + "T12:00:00Z");
+  monday.setUTCDate(monday.getUTCDate() - ((monday.getUTCDay() + 6) % 7));
+  return Array.from({ length: 7 }, (_, day) =>
+    new Date(monday.getTime() + day * 86400000).toISOString().slice(0, 10),
+  );
+}
+
+/** One representative week per source. The full calendar keeps every event. */
+export function CalendarPreview({
+  events,
+  locale,
+}: {
+  events: CalendarEvent[];
+  locale: Locale;
+}) {
+  const { blocks, allDay } = useMemo(() => {
+    const dates = previewWeek(events);
+    const colors = eventColors(events);
+    const segments = weekSegments(events, dates).slice(0, 40);
+    const { start, end } = calendarTimeBounds(
+      segments.map(({ event }) => event),
+    );
+    return {
+      blocks: segments.map(({ event, date, from, to }) => ({
+        key: JSON.stringify([date, event.id]),
+        color: colors[event.id],
+        day: dates.indexOf(date),
+        top: (from - start) / (end - start),
+        height: (to - from) / (end - start),
+      })),
+      allDay: dates.map((date) => {
+        const event = events.find(
+          (item) => item.allDay && item.start <= date && item.end > date,
+        );
+        return event && colors[event.id];
+      }),
+    };
+  }, [events]);
+  const days = locale === "zh" ? "一二三四五六日" : "MTWTFSS";
   return (
-    <div
-      className="ui-components-calendar-calendar-mini filter-match-count grid h-[var(--card-preview-height,100px)] grid-cols-[repeat(7,_1fr)] overflow-hidden rounded-[6px] text-center text-meta text-muted-foreground [background:var(--subtle-surface)] [border:1px_solid_var(--line)]"
+    <span
+      className="ui-components-calendar-calendar-mini grid h-17 w-full grid-cols-7 grid-rows-[auto_1fr] overflow-hidden rounded border border-border bg-muted/50 text-center text-meta leading-4 text-muted-foreground"
       aria-hidden="true"
     >
-      {["M", "T", "W", "T", "F", "S", "S"].map((day, index) => (
-        <span className="p-[3px]" key={index}>
+      {Array.from(days, (day, i) => (
+        <span
+          key={i}
+          className="border-b-2 border-transparent"
+          style={{ borderBottomColor: allDay[i] || undefined }}
+        >
           {day}
         </span>
       ))}
-      <div className="relative col-span-full h-[calc(var(--card-preview-height,100px)_-_20px)] bg-[repeating-linear-gradient(to_bottom,transparent_0,transparent_17px,var(--line)_18px)]">
-        {!positions.length &&
-          events
-            .filter((event) => event.allDay)
-            .slice(0, 3)
-            .map((event, index) => (
-              <i
-                className="absolute rounded-[2px] border border-[var(--event-color,#326fa4)] bg-[color-mix(in_srgb,var(--event-color,#326fa4)_50%,transparent)]"
-                key={event.id}
-                style={
-                  {
-                    "--event-color": colors[event.id],
-                    left: "3%",
-                    top: `${8 + index * 26}%`,
-                    height: "14%",
-                    width: `${90 - index * 9}%`,
-                  } as CSSProperties
-                }
-              />
-            ))}
-        {positions.slice(0, 40).map((event, index) => (
+      <span className="relative col-span-full bg-[repeating-linear-gradient(to_bottom,transparent_0,transparent_calc(25%_-_1px),var(--line)_25%)]">
+        {blocks.map((block) => (
           <i
-            className="absolute rounded-[2px] border border-[var(--event-color,#326fa4)] bg-[color-mix(in_srgb,var(--event-color,#326fa4)_50%,transparent)]"
-            key={index}
-            style={
-              {
-                "--event-color": colors[event.id],
-                left: `${(event.day * 100) / 7}%`,
-                top: `${(Math.max(0, event.minute - 420) / 900) * 100}%`,
-                height: `${(Math.min(event.duration, 240) / 900) * 100}%`,
-                width: `${100 / 7 - 1}%`,
-              } as CSSProperties
-            }
+            key={block.key}
+            className="absolute min-h-0.5 rounded-[2px] opacity-75"
+            style={{
+              backgroundColor: block.color,
+              left: `${(block.day * 100) / 7}%`,
+              top: `${block.top * 100}%`,
+              height: `${block.height * 100}%`,
+              width: `${100 / 7 - 1}%`,
+            }}
           />
         ))}
-      </div>
-    </div>
+      </span>
+    </span>
   );
 }

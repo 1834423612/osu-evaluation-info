@@ -22,13 +22,13 @@ export function CalendarAgendaRow({
       data-agenda-row
       data-category={event.category}
       style={{ "--event-color": color } as CSSProperties}
-      className="grid w-full min-w-0 cursor-pointer gap-1 rounded-md border border-s-4 border-border border-s-[var(--event-color,var(--primary))] bg-card px-3 py-3 text-start whitespace-normal hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary"
+      className="grid w-full min-w-0 cursor-pointer items-baseline gap-x-4 gap-y-1 md:grid-cols-[minmax(0,1fr)_minmax(0,35%)] rounded-md border border-s-4 border-border border-s-[var(--event-color,var(--primary))] bg-card px-3 py-3 text-start whitespace-normal hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary"
       onClick={(click) => onEvent(event, click.currentTarget)}
     >
       <strong className="min-w-0 text-control wrap-anywhere">
         {event.title}
       </strong>
-      <span className="text-meta text-muted-foreground">
+      <span className="text-meta tabular-nums text-muted-foreground md:text-end">
         {when.date} · {when.time ?? text(locale, "All day", "全天")}
       </span>
       {event.location && (
