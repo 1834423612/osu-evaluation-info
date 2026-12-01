@@ -57,7 +57,8 @@ with ZipFile(args.archive, "x", ZIP_DEFLATED, compresslevel=2, allowZip64=True) 
         archive.write(f, path.as_posix())
         if path.name in {"390.html","1440.html","index.html","results.json","summary.json","coverage.md","coverage.zh-CN.md","scope.md","scope.zh-CN.md","final-summary.md","final-summary.zh-CN.md"}:
             indices.append('<li><a href="'+html.escape(path.as_posix())+'">'+html.escape(path.as_posix())+'</a></li>')
-    archive.writestr("index.html", '<!doctype html><meta charset="utf-8"><title>UI review</title><h1>UI review / 界面核验</h1><ul>'+"".join(indices)+"</ul>")
+    if Path("index.html") not in paths:
+        archive.writestr("index.html", '<!doctype html><meta charset="utf-8"><title>UI review</title><h1>UI review / 界面核验</h1><ul>'+"".join(indices)+"</ul>")
     archive.writestr("SHA256SUMS", "\n".join(checksums)+"\n")
 with ZipFile(args.archive) as archive:
     broken = archive.testzip()
