@@ -3,6 +3,7 @@ import argparse
 import hashlib
 import html
 import json
+import os
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
@@ -13,17 +14,38 @@ parser.add_argument("root", type=Path)
 parser.add_argument("archive", type=Path)
 parser.add_argument("entries", nargs="+", help="relative files/directories to include")
 args = parser.parse_args()
-root = args.root.resolve()
-paths = set()
+root = args.root.resolve(strict=True)
+paths = {}
+checksum_name = Path("SHA256SUMS")
 for entry in args.entries:
-    source = (root / entry).resolve()
+    source = Path(os.path.abspath(root / entry))
     source.relative_to(root)
-    if not source.exists():
-        raise FileNotFoundError(source)
+    source.resolve(strict=True).relative_to(root)
     for path in source.rglob("*") if source.is_dir() else [source]:
-        if path.is_file() and path.name not in {"progress.json", "checkpoint.json", "checkpoint.tmp"}:
-            paths.add(path.relative_to(root))
+        name = path.relative_to(root)
+        if name == checksum_name or path.name in {"progress.json", "checkpoint.json", "checkpoint.tmp"}:
+            continue
+        if path.is_file():
+            resolved = path.resolve(strict=True)
+            resolved.relative_to(root)
+            paths[name] = resolved
+
+
+def require_member(document, reference, members):
+    target = Path(reference)
+    if target.is_absolute():
+        raise ValueError(f"{document} has a non-relative reference: {reference}")
+    member = Path(os.path.normpath(document.parent / target))
+    if member not in members:
+        raise ValueError(f"{document} references an unselected file: {reference}")
+    return member
+
+
 class Links(HTMLParser):
+    def __init__(self, document):
+        super().__init__()
+        self.document = document
+
     def handle_starttag(self, tag, attrs):
         for key, value in attrs:
             if key not in {"href", "src"} or not value:
@@ -31,27 +53,26 @@ class Links(HTMLParser):
             target = urlsplit(value)
             if target.scheme or target.netloc or not target.path:
                 continue
-            candidate = (current.parent / unquote(target.path)).resolve().relative_to(root)
-            if candidate not in paths:
-                raise ValueError(f"{current.relative_to(root)} links to missing {candidate}")
+            require_member(self.document, unquote(target.path), archive_names)
 
+archive_names = paths.keys() | {Path("index.html"), checksum_name}
 for name in sorted(paths):
-    current = root / name
+    current = paths[name]
     if name.suffix == ".html":
-        Links().feed(current.read_text())
+        Links(name).feed(current.read_text())
     if name.name == "manifest.json":
         manifest = json.loads(current.read_text())
         if isinstance(manifest, list):
             for row in manifest:
-                if row.get("file") and row.get("sha256"):
-                    shot = current.parent / row["file"]
-                    if hashlib.sha256(shot.read_bytes()).hexdigest() != row["sha256"]:
+                if row.get("file"):
+                    shot = paths[require_member(name, row["file"], paths)]
+                    if row.get("sha256") and hashlib.sha256(shot.read_bytes()).hexdigest() != row["sha256"]:
                         raise ValueError(f"Screenshot mismatch: {shot}")
 with ZipFile(args.archive, "x", ZIP_DEFLATED, compresslevel=2, allowZip64=True) as archive:
     checksums = []
     indices=[]
     for path in sorted(paths):
-        f = root / path
+        f = paths[path]
         with f.open("rb") as stream:
             checksums.append(hashlib.file_digest(stream, "sha256").hexdigest() + "  " + path.as_posix())
         archive.write(f, path.as_posix())
@@ -59,7 +80,7 @@ with ZipFile(args.archive, "x", ZIP_DEFLATED, compresslevel=2, allowZip64=True) 
             indices.append('<li><a href="'+html.escape(path.as_posix())+'">'+html.escape(path.as_posix())+'</a></li>')
     if Path("index.html") not in paths:
         archive.writestr("index.html", '<!doctype html><meta charset="utf-8"><title>UI review</title><h1>UI review / 界面核验</h1><ul>'+"".join(indices)+"</ul>")
-    archive.writestr("SHA256SUMS", "\n".join(checksums)+"\n")
+    archive.writestr(checksum_name.as_posix(), "\n".join(checksums)+"\n")
 with ZipFile(args.archive) as archive:
     broken = archive.testzip()
     if broken:
