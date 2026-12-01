@@ -63,7 +63,7 @@ export function decodePreparedCorpus(
     metadata: new Map(data.metadata),
   };
 }
-/** No DDL and no persistent writes on a visitor request. Old deployments can fall back safely. */
+/** No DDL and no persistent writes on a visitor request. Missing or damaged artifacts allow an unpinned reader to try an earlier generation. */
 export async function loadPreparedCorpus(
   connection: Pick<PoolClient, "query">,
   snapshot: Pick<CatalogCorpus, "run" | "term" | "terms" | "snapshotAt">,
@@ -82,7 +82,7 @@ export async function loadPreparedCorpus(
     return { ...decodePreparedCorpus(payload, digest, snapshot), ...snapshot };
   } catch {
     console.warn(
-      "Prepared catalog search artifact invalid; using published snapshot.",
+      "Prepared catalog search artifact invalid; skipping this generation.",
     );
     return null;
   }

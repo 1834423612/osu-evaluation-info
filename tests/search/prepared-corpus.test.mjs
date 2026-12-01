@@ -318,3 +318,13 @@ test("preparation repairs damaged artifacts atomically instead of reusing them",
   assert.ok(statements.includes("COMMIT"));
   assert.ok(!statements.includes("ROLLBACK"));
 });
+
+test("visitor search only restores prepared generations, including after a cache miss", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const service = await readFile(
+    new URL("../../src/lib/search/service.ts", import.meta.url),
+    "utf8",
+  );
+  assert.doesNotMatch(service, /\b(?:loadCatalogCorpus|buildCatalogCorpus)\b/);
+  assert.match(service, /loadPreparedCorpus/);
+});

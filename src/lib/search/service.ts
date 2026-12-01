@@ -10,11 +10,7 @@ import {
 import type { CatalogSearch } from "@/lib/catalog/types";
 import { loadPreparedCorpus } from "./prepared-corpus";
 import { createIndexCache } from "./index-cache";
-import {
-  hydrateSearchPage,
-  loadCatalogCorpus,
-  type CatalogCorpus,
-} from "./catalog-source";
+import { hydrateSearchPage, type CatalogCorpus } from "./catalog-source";
 import { createSearchResultCache } from "./result-cache";
 import { searchSignature, readSearchCursor, searchCorpus } from "./results";
 import {
@@ -149,9 +145,17 @@ export async function searchPublishedCatalog(input: CatalogSearch) {
                       throw new Error(
                         "Search generation retired before loading",
                       );
-                    const corpus =
-                      (await loadPreparedCorpus(connection, generation)) ??
-                      (await loadCatalogCorpus(connection, generation));
+                    const corpus = await loadPreparedCorpus(
+                      connection,
+                      generation,
+                    );
+                    if (!corpus)
+                      throw Object.assign(
+                        Error("Prepared search generation unavailable"),
+                        {
+                          code: "SEARCH_ARTIFACT_UNAVAILABLE",
+                        },
+                      );
                     await connection.query("COMMIT");
                     return corpus;
                   } catch (error) {
