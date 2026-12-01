@@ -10,6 +10,8 @@
 
 将 `DATABASE_URL` 指向一次性 PostgreSQL，执行 `CATALOG_DATABASE_TEST=1 node --test tests/catalog/compact-storage.integration.test.mjs tests/catalog/changes.integration.test.mjs tests/search/shared-archives.integration.test.mjs`。测试创建并移除唯一命名的 schema，重放迁移及中断的变化整理，核对全部逻辑字段，并在多次相同发布后恢复固定历史搜索。全程无需访问上游。
 
+存储测试交错插入多个学期和失败的发布，迁移中从另一连接核对全部逻辑行和采集时间，验证写入锁互斥，并在隔离后将已归档的递补版本恢复到热表。
+
 ## 默认检查
 
 `tests/catalog/coverage.integration.test.mjs` 在内存 PGlite 中执行第 7 版迁移和真实 SQL，覆盖异常发布拦截、正常变化与新学期、隔离备份、归档不可变性和变更历史过滤。仅使用合成数据和本地临时文件，不连接外部服务或生产数据库。运行 `node --test tests/catalog/coverage.integration.test.mjs`。

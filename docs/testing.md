@@ -10,6 +10,8 @@ Integration tests check components together, including SQL, transactions and rec
 
 Run `CATALOG_DATABASE_TEST=1 node --test tests/catalog/compact-storage.integration.test.mjs tests/catalog/changes.integration.test.mjs tests/search/shared-archives.integration.test.mjs` with `DATABASE_URL` pointing to disposable PostgreSQL. The tests create and drop uniquely named schemas, replay migration and interrupted change processing, compare all logical values and restore historical prepared searches after repeated identical publications. They make no upstream requests.
 
+The storage test interleaves several terms and failed publications, checks all logical rows and timestamps from another connection during a move, verifies writer exclusion, and promotes a previously packed fallback after quarantine.
+
 ## Run the default checks
 
 `tests/catalog/coverage.integration.test.mjs` runs migration 7 and real SQL in an in-memory PGlite database. It checks coverage rejection, ordinary/new-term publication, quarantine backups, immutable archives and accepted change-history filtering. It uses synthetic data, temporary local files and no external service or production database. Run `node --test tests/catalog/coverage.integration.test.mjs`.
