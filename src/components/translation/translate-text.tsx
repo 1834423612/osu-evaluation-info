@@ -695,8 +695,7 @@ export function TranslateText({
       data-preview={preview ? "true" : undefined}
       data-compact={compact ? "true" : undefined}
       style={{
-        display:
-          compact ? "inline-flex" : "block",
+        display: compact ? "inline-flex" : "block",
         flexWrap: compact ? "wrap" : undefined,
         overflow: "visible",
         WebkitLineClamp: "unset",
@@ -780,16 +779,14 @@ export function TranslateText({
           modal={false}
           open={menuOpen}
           onOpenChange={(open) => {
-            if (open)
+            if (open) {
               setPortalContainer(
                 settingsRef.current?.closest<HTMLElement>('[role="dialog"]') ??
                   null,
               );
-            if (open) {
               setCompactMenus(window.matchMedia("(max-width: 600px)").matches);
               translationGuide.openSettings(contentId);
-            }
-            else translationGuide.closeSettings(contentId);
+            } else translationGuide.closeSettings(contentId);
             if (!open) setModelMenuOpen(false);
             setMenuOpen(open);
           }}
@@ -870,37 +867,51 @@ export function TranslateText({
                 {labels.autoCloudHint}
               </span>
               <DropdownMenu.Separator className="m-[2px_3px] h-[1px] bg-border" />
-              <DropdownMenu.Sub open={modelMenuOpen} onOpenChange={(open) => {
-                setModelMenuOpen(open);
-                if (open) void browserModel.check(pair, true);
-              }}>
+              <DropdownMenu.Sub
+                open={modelMenuOpen}
+                onOpenChange={(open) => {
+                  setModelMenuOpen(open);
+                  if (open) void browserModel.check(pair, true);
+                }}
+              >
                 <DropdownMenu.SubTrigger
                   ref={modelTriggerRef}
-                className="flex min-h-[33px] cursor-pointer items-center gap-2 gap-[7px] rounded-[4px] bg-transparent p-[5px_7px] text-left text-meta whitespace-normal text-secondary-foreground [border:0] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px] [&:hover]:bg-accent [&:hover]:text-accent-foreground [&[data-highlighted]]:bg-accent [&[data-highlighted]]:text-accent-foreground [&[data-highlighted]]:[outline:none] [&[data-state='checked']]:bg-accent [&[data-state='checked']]:text-accent-foreground [&[data-state='checked']]:[outline:none] [&[data-state='open']]:bg-accent [&[data-state='open']]:text-accent-foreground [&[data-state='open']]:[outline:none] [@media_(pointer:_coarse)]:min-h-10.5"
-              >
-                {selectedBilibili ? (
-                  <Bilibili size={15} className="shrink-0 text-[#a32f62]" />
-                ) : (
-                  <WandSparkles
-                    className="shrink-0"
-                    size={13}
+                  onKeyDown={(event) => {
+                    if (["ArrowRight", "Enter", " "].includes(event.key)) {
+                      requestAnimationFrame(() =>
+                        modelGroupRef.current
+                          ?.querySelector<HTMLElement>(
+                            '[aria-checked="true"]:not([data-disabled])',
+                          )
+                          ?.focus({ preventScroll: true }),
+                      );
+                    }
+                  }}
+                  className="flex min-h-[33px] cursor-pointer items-center gap-2 gap-[7px] rounded-[4px] bg-transparent p-[5px_7px] text-left text-meta whitespace-normal text-secondary-foreground [border:0] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px] [&:hover]:bg-accent [&:hover]:text-accent-foreground [&[data-highlighted]]:bg-accent [&[data-highlighted]]:text-accent-foreground [&[data-highlighted]]:[outline:none] [&[data-state='checked']]:bg-accent [&[data-state='checked']]:text-accent-foreground [&[data-state='checked']]:[outline:none] [&[data-state='open']]:bg-accent [&[data-state='open']]:text-accent-foreground [&[data-state='open']]:[outline:none] [@media_(pointer:_coarse)]:min-h-10.5"
+                >
+                  {selectedBilibili ? (
+                    <Bilibili size={15} className="shrink-0 text-[#a32f62]" />
+                  ) : (
+                    <WandSparkles
+                      className="shrink-0"
+                      size={13}
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span className="shrink-0">{labels.model}</span>
+                  <span
+                    className={cn(
+                      "ml-auto min-w-0 text-right text-meta wrap-anywhere text-muted-foreground",
+                      selectedBilibili && "text-[#a32f62]",
+                    )}
+                  >
+                    {selectedModelLabel}
+                  </span>
+                  <ChevronRight
+                    size={12}
+                    className="shrink-0 text-muted-foreground"
                     aria-hidden="true"
                   />
-                )}
-                <span className="shrink-0">{labels.model}</span>
-                <span
-                  className={cn(
-                    "ml-auto min-w-0 text-right text-meta wrap-anywhere text-muted-foreground",
-                    selectedBilibili && "text-[#a32f62]",
-                  )}
-                >
-                  {selectedModelLabel}
-                </span>
-                <ChevronRight
-                  size={12}
-                  className="shrink-0 text-muted-foreground"
-                  aria-hidden="true"
-                />
                 </DropdownMenu.SubTrigger>
                 <DropdownMenu.Portal container={portalContainer}>
                   <DropdownMenu.SubContent
@@ -912,13 +923,6 @@ export function TranslateText({
                     collisionPadding={10}
                     sticky="always"
                     className="z-[1] grid max-h-[var(--radix-dropdown-menu-content-available-height)] w-[min(250px,calc(100vw-20px))] gap-1 overflow-y-auto rounded-md border border-border bg-card p-1.5 shadow-popover"
-                    onEntryFocus={(event) => {
-                      const selected = modelGroupRef.current?.querySelector<HTMLElement>('[aria-checked="true"]:not([data-disabled])');
-                      if (selected) {
-                        event.preventDefault();
-                        selected.focus({preventScroll:true});
-                      }
-                    }}
                     onEscapeKeyDown={(event) => {
                       event.preventDefault();
                       closeModelChoices();
@@ -926,11 +930,18 @@ export function TranslateText({
                     onClick={(event) => event.stopPropagation()}
                   >
                     {compactMenus && (
-                      <DropdownMenu.Item className="flex min-h-10 items-center gap-2 rounded px-2 text-control text-muted-foreground data-highlighted:bg-muted" onSelect={(event) => {
-                        event.preventDefault();
-                        closeModelChoices();
-                      }}>
-                        <ChevronRight size={14} className="rotate-180" aria-hidden="true" />
+                      <DropdownMenu.Item
+                        className="flex min-h-10 items-center gap-2 rounded px-2 text-control text-muted-foreground data-highlighted:bg-muted"
+                        onSelect={(event) => {
+                          event.preventDefault();
+                          closeModelChoices();
+                        }}
+                      >
+                        <ChevronRight
+                          size={14}
+                          className="rotate-180"
+                          aria-hidden="true"
+                        />
                         {locale === "zh" ? "返回设置" : "Back to settings"}
                       </DropdownMenu.Item>
                     )}
