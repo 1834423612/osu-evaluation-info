@@ -4,8 +4,6 @@ import { catalogError } from "./upstream.mjs";
 /** Duplicate static rows must agree; never silently replace a section's identity. */
 export async function writePage(client, runId, partition, page, prepared) {
   const { courses, sections, sectionCount, totalPages } = prepared;
-  const coursesJson = JSON.stringify(courses),
-    sectionsJson = JSON.stringify(sections);
   const fetchedAt = new Date().toISOString();
   await withPageTransaction(client, async () => {
     const courseResult = await client.query(
@@ -13,7 +11,7 @@ export async function writePage(client, runId, partition, page, prepared) {
        SELECT term_code,course_id,offering_number,campus_code,subject,catalog_number,title,description,osu_catalog.intern_snapshot_payload(x.data),$2::timestamptz,$3::uuid FROM jsonb_to_recordset($1::jsonb) AS x(term_code text,course_id text,offering_number text,campus_code text,subject text,catalog_number text,title text,description text,data jsonb)
        ON CONFLICT (last_seen_run,term_code,course_id,offering_number,campus_code) DO UPDATE SET fetched_at=EXCLUDED.fetched_at
        WHERE old.subject=EXCLUDED.subject AND old.catalog_number=EXCLUDED.catalog_number AND (old.payload_id=EXCLUDED.payload_id OR (old.payload_id IS NULL AND old.data=(SELECT data FROM osu_catalog.snapshot_payloads WHERE id=EXCLUDED.payload_id)))`,
-      [coursesJson, fetchedAt, runId],
+      [JSON.stringify(courses), fetchedAt, runId],
     );
     const sectionResult = await client.query(
       `INSERT INTO osu_catalog.section_snapshot_rows AS old (term_code,class_number,course_id,offering_number,campus_code,subject,catalog_number,payload_id,fetched_at,last_seen_run)
@@ -22,7 +20,7 @@ export async function writePage(client, runId, partition, page, prepared) {
        WHERE old.course_id=EXCLUDED.course_id AND old.offering_number=EXCLUDED.offering_number
          AND old.campus_code=EXCLUDED.campus_code AND old.subject=EXCLUDED.subject
          AND old.catalog_number=EXCLUDED.catalog_number AND (old.payload_id=EXCLUDED.payload_id OR (old.payload_id IS NULL AND old.data=(SELECT data FROM osu_catalog.snapshot_payloads WHERE id=EXCLUDED.payload_id)))`,
-      [sectionsJson, fetchedAt, runId],
+      [JSON.stringify(sections), fetchedAt, runId],
     );
     if (
       courseResult.rowCount !== courses.length ||

@@ -30,6 +30,12 @@ const courseKey = (c) =>
   key([c.term_code, c.course_id, c.offering_number, c.campus_code]);
 const sectionKey = (s) => key([s.term_code, s.class_number]);
 
+function sortedRows(rows) {
+  return [...rows.keys()]
+    .sort((a, b) => a.localeCompare(b))
+    .map((id) => rows.get(id));
+}
+
 function add(map, id, row) {
   const previous = map.get(id);
   if (previous && !isDeepStrictEqual(previous, row))
@@ -180,6 +186,7 @@ export function preparePage(data, partition, page) {
       ...ids,
       path: `${coursePath}.catalogNumber`,
     });
+    const staticCourse = stripEnrollmentFields(c);
     for (const [sectionIndex, s] of item.sections.entries()) {
       const sectionPath = `courses[${itemIndex}].sections[${sectionIndex}]`;
       const identities = {
@@ -276,7 +283,7 @@ export function preparePage(data, partition, page) {
         catalog_number: catalog,
       };
       const metadata = {
-        ...stripEnrollmentFields(c),
+        ...staticCourse,
         courseId,
         offeringNumber: offering,
         campusCode: campus,
@@ -313,12 +320,8 @@ export function preparePage(data, partition, page) {
   if (hits > 200)
     throw catalogError("Official page exceeds the 200-section page limit.");
   return {
-    courses: [...courses.values()].sort((a, b) =>
-      courseKey(a).localeCompare(courseKey(b)),
-    ),
-    sections: [...sections.values()].sort((a, b) =>
-      sectionKey(a).localeCompare(sectionKey(b)),
-    ),
+    courses: sortedRows(courses),
+    sections: sortedRows(sections),
     sectionCount: hits,
     totalPages,
     identityResolutions,
