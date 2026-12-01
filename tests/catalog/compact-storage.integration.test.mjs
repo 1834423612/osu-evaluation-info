@@ -1,0 +1,104 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import test from "node:test";
+import pg from "pg";
+import { compactSnapshotChunk } from "../../scripts/catalog/compact_snapshots.mjs";
+
+test(
+  "legacy payload compaction preserves every observation, dependent view and archive guard across restarts",
+  { skip: process.env.CATALOG_DATABASE_TEST !== "1" },
+  async () => {
+    const client = new pg.Client({
+      connectionString: process.env.DATABASE_URL,
+    });
+    const schema = "catalog_compact_test_" + randomUUID().replaceAll("-", "");
+    const query = (sql, values) =>
+      client.query(sql.replaceAll("osu_catalog", schema), values);
+    const apply = async (path) =>
+      query(await readFile(new URL("../../" + path, import.meta.url), "utf8"));
+    await client.connect();
+    try {
+      await apply("db/schemas/catalog.sql");
+      for (const file of [
+        "002-versioned-snapshots",
+        "003-permanent-archive",
+        "004-term-archives",
+        "005-course-changes",
+      ])
+        await apply("db/migrations/catalog/" + file + ".sql");
+      for (const day of [1, 2]) {
+        const run = randomUUID();
+        await query(
+          "INSERT INTO osu_catalog.sync_runs(id,status,terms,completed_at) VALUES($1,'complete','[\"1268\"]',now())",
+          [run],
+        );
+        await query(
+          "INSERT INTO osu_catalog.snapshot_versions VALUES($1,now())",
+          [run],
+        );
+        await query(
+          `INSERT INTO osu_catalog.course_snapshots VALUES('1268','1','1','COL','MATH','1100','Algebra','Description','{"term":"Autumn 2026"}',now(),$1)`,
+          [run],
+        );
+        await query(
+          `INSERT INTO osu_catalog.section_snapshots
+        SELECT '1268',n::text,'1','1','COL','MATH','1100',jsonb_build_object('classNumber',n,'room',CASE WHEN n=2 THEN $2 ELSE 101 END),now(),$1
+        FROM generate_series(1,3) n`,
+          [run, day],
+        );
+      }
+      await query(
+        "CREATE VIEW osu_catalog.section_rooms AS SELECT last_seen_run,class_number,data->'room' room FROM osu_catalog.section_snapshots",
+      );
+      const read = async () => {
+        const result = [];
+        for (const table of [
+          "course_snapshots",
+          "section_snapshots",
+          "section_rooms",
+          "term_archives",
+        ])
+          result.push(
+            (
+              await query(
+                `SELECT to_jsonb(r) AS row FROM osu_catalog.${table} r ORDER BY to_jsonb(r)::text`,
+              )
+            ).rows,
+          );
+        return result;
+      };
+      const before = await read();
+      await apply("db/migrations/catalog/008-shared-snapshot-payloads.sql");
+      for (let i = 0; i < 2; i++) await compactSnapshotChunk({ query }, 1);
+      assert.deepEqual(await read(), before);
+      while (await compactSnapshotChunk({ query }, 2)) {}
+      assert.deepEqual(await read(), before);
+      assert.equal(
+        (
+          await query(
+            "SELECT count(*)::int n FROM osu_catalog.snapshot_payloads",
+          )
+        ).rows[0].n,
+        5,
+      );
+      await assert.rejects(
+        query(
+          "UPDATE osu_catalog.section_snapshot_rows SET class_number='999'",
+        ),
+        /PERMANENT_ARCHIVE/,
+      );
+      await assert.rejects(
+        query("DELETE FROM osu_catalog.course_snapshot_rows"),
+        /PERMANENT_ARCHIVE/,
+      );
+      await assert.rejects(
+        query("UPDATE osu_catalog.snapshot_payloads SET data='{}'"),
+        /append-only/,
+      );
+    } finally {
+      await client.query("DROP SCHEMA IF EXISTS " + schema + " CASCADE");
+      await client.end();
+    }
+  },
+);

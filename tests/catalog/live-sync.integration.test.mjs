@@ -38,6 +38,8 @@ it(
         "db/migrations/catalog/005-course-changes.sql",
         "db/migrations/catalog/006-search-artifacts.sql",
         "db/migrations/catalog/007-coverage-guard.sql",
+        "db/migrations/catalog/008-shared-snapshot-payloads.sql",
+        "db/migrations/catalog/009-shared-archive-blocks.sql",
       ]) {
         await client.query(
           (
@@ -49,7 +51,7 @@ it(
         );
       }
       await client.query(
-        `CREATE TABLE ${schema}.schema_versions(version integer PRIMARY KEY);INSERT INTO ${schema}.schema_versions VALUES(7)`,
+        `CREATE TABLE ${schema}.schema_versions(version integer PRIMARY KEY);INSERT INTO ${schema}.schema_versions VALUES(9)`,
       );
       const preload = join(directory, "preload.mjs");
       await writeFile(

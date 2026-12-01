@@ -48,11 +48,11 @@ test("publication rejects official coverage collapse and preserves searchable im
           groups.findIndex((g) => g[0] === campus && g[1] === subject) + 1,
         );
         await db.query(
-          "INSERT INTO osu_catalog.course_snapshots VALUES($1,$2,'1',$3,$4,'1100','Introduction','','{}',now(),$5)",
+          "INSERT INTO osu_catalog.course_snapshot_rows VALUES($1,$2,'1',$3,$4,'1100','Introduction','','{}',now(),$5)",
           [term, courseId, campus, subject, run],
         );
         await db.query(
-          "INSERT INTO osu_catalog.section_snapshots SELECT $1,($2::int*1000+n)::text,$2,'1',$3,$4,'1100','{}',now(),$5 FROM generate_series(1,$6::int) n",
+          "INSERT INTO osu_catalog.section_snapshot_rows SELECT $1,($2::int*1000+n)::text,$2,'1',$3,$4,'1100','{}',now(),$5 FROM generate_series(1,$6::int) n",
           [term, courseId, campus, subject, run, size],
         );
       }
@@ -165,14 +165,14 @@ test("publication rejects official coverage collapse and preserves searchable im
     );
     await assert.rejects(
       db.query(
-        "UPDATE osu_catalog.section_snapshots SET data='{}' WHERE last_seen_run=$1",
+        "UPDATE osu_catalog.section_snapshot_rows SET data='{}' WHERE last_seen_run=$1",
         [legacy.run],
       ),
       /PERMANENT_ARCHIVE/,
     );
     await assert.rejects(
       db.query(
-        "DELETE FROM osu_catalog.course_snapshots WHERE last_seen_run=$1",
+        "DELETE FROM osu_catalog.course_snapshot_rows WHERE last_seen_run=$1",
         [legacy.run],
       ),
       /PERMANENT_ARCHIVE/,
