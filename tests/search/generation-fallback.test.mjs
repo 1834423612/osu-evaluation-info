@@ -8,11 +8,16 @@ import {
   withSearchConnection,
 } from "../../src/lib/search/generation-fallback.ts";
 
-test("the request deadline bounds queued work and returns a late connection unused", async () => {
-  await assert.rejects(
-    withinSearchDeadline(new Promise(() => {}), performance.now() + 5),
+test("the request deadline bounds queued work and returns a late connection unused", async (t) => {
+  t.mock.timers.enable({ apis: ["Date", "setTimeout"], now: 100 });
+  t.mock.method(performance, "now", () => Date.now());
+  const budgetMs = 5;
+  const queuedTimeout = assert.rejects(
+    withinSearchDeadline(new Promise(() => {}), performance.now() + budgetMs),
     /budget/,
   );
+  t.mock.timers.tick(budgetMs);
+  await queuedTimeout;
   let resolveConnection,
     reads = 0;
   const releases = [];
@@ -20,10 +25,10 @@ test("the request deadline bounds queued work and returns a late connection unus
   const pending = new Promise((resolve) => {
     resolveConnection = resolve;
   });
-  await assert.rejects(
+  const acquisitionTimeout = assert.rejects(
     withSearchConnection(
       { connect: () => pending },
-      performance.now() + 5,
+      performance.now() + budgetMs,
       100,
       async () => {
         reads++;
@@ -31,6 +36,8 @@ test("the request deadline bounds queued work and returns a late connection unus
     ),
     /budget/,
   );
+  t.mock.timers.tick(budgetMs);
+  await acquisitionTimeout;
   resolveConnection(connection);
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(reads, 0);
