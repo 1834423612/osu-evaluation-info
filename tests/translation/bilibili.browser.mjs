@@ -296,7 +296,16 @@ try {
       1,
     );
     const menu = page.locator("[data-translation-model-menu]");
+    assert.equal(await menu.getAttribute("role"), "menu");
+    assert.equal(await modelTrigger.getAttribute("aria-haspopup"), "menu");
+    assert.equal(await modelTrigger.getAttribute("aria-controls"), await menu.getAttribute("id"));
+    const parentBounds = await modelTrigger.locator('xpath=ancestor::*[@role="menu"][1]').boundingBox();
     const bounds = await menu.boundingBox();
+    if (width >= 600) assert(bounds.x >= parentBounds.x + parentBounds.width - 1 || bounds.x + bounds.width <= parentBounds.x + 1);
+    assert(await nine.evaluate((node) => {
+      const rect = node.getBoundingClientRect();
+      return node.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
+    }), "visible model choices receive pointer input");
     assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= width + 1);
     const overflow = await menu.evaluate(
       (element) => element.scrollWidth > element.clientWidth + 1,

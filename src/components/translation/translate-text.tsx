@@ -186,13 +186,9 @@ export function TranslateText({
   );
   const [menuOpen, setMenuOpen] = useState(false);
   const [modelMenuOpen, setModelMenuOpen] = useState(false);
+  const [compactMenus, setCompactMenus] = useState(false);
   const modelTriggerRef = useRef<HTMLDivElement>(null);
   const modelGroupRef = useRef<HTMLDivElement>(null);
-  const modelGroupId = `${contentId}-models`;
-  function toggleModelChoices() {
-    if (!modelMenuOpen) void browserModel.check(pair, true);
-    setModelMenuOpen(!modelMenuOpen);
-  }
   function closeModelChoices() {
     setModelMenuOpen(false);
     modelTriggerRef.current?.focus();
@@ -789,7 +785,10 @@ export function TranslateText({
                 settingsRef.current?.closest<HTMLElement>('[role="dialog"]') ??
                   null,
               );
-            if (open) translationGuide.openSettings(contentId);
+            if (open) {
+              setCompactMenus(window.matchMedia("(max-width: 600px)").matches);
+              translationGuide.openSettings(contentId);
+            }
             else translationGuide.closeSettings(contentId);
             if (!open) setModelMenuOpen(false);
             setMenuOpen(open);
@@ -814,11 +813,6 @@ export function TranslateText({
               className="group/translation-menu grid max-h-[var(--radix-dropdown-menu-content-available-height)] w-max max-w-[min(270px,_calc(100vw_-_20px))] min-w-[min(238px,_calc(100vw_-_20px))] gap-0.75 overflow-y-auto rounded-md border border-border bg-white p-1.25 shadow-[0_8px_24px_color-mix(in_srgb,_var(--ink)_14%,_transparent)] data-[state=open]:origin-[var(--radix-dropdown-menu-content-transform-origin)] data-[state=open]:[animation:ui-components-translation-translate-text-menu-in_180ms_ease-out] motion-reduce:data-[state=open]:animate-none"
               aria-label={labels.settings}
               data-translation-popover
-              onEscapeKeyDown={(event) => {
-                if (!modelMenuOpen) return;
-                event.preventDefault();
-                closeModelChoices();
-              }}
               align="start"
               side="bottom"
               sideOffset={6}
@@ -876,30 +870,12 @@ export function TranslateText({
                 {labels.autoCloudHint}
               </span>
               <DropdownMenu.Separator className="m-[2px_3px] h-[1px] bg-border" />
-              <DropdownMenu.Item
-                ref={modelTriggerRef}
-                aria-expanded={modelMenuOpen}
-                aria-controls={modelMenuOpen ? modelGroupId : undefined}
-                onSelect={(event) => {
-                  event.preventDefault();
-                  toggleModelChoices();
-                }}
-                onKeyDown={(event) => {
-                  if (event.key !== "ArrowRight") return;
-                  event.preventDefault();
-                  if (!modelMenuOpen) toggleModelChoices();
-                  requestAnimationFrame(() => {
-                    const group = modelGroupRef.current;
-                    const initial =
-                      group?.querySelector<HTMLElement>(
-                        '[aria-checked="true"]:not([data-disabled])',
-                      ) ??
-                      group?.querySelector<HTMLElement>(
-                        '[role="menuitemradio"]:not([data-disabled])',
-                      );
-                    initial?.focus();
-                  });
-                }}
+              <DropdownMenu.Sub open={modelMenuOpen} onOpenChange={(open) => {
+                setModelMenuOpen(open);
+                if (open) void browserModel.check(pair, true);
+              }}>
+                <DropdownMenu.SubTrigger
+                  ref={modelTriggerRef}
                 className="flex min-h-[33px] cursor-pointer items-center gap-2 gap-[7px] rounded-[4px] bg-transparent p-[5px_7px] text-left text-meta whitespace-normal text-secondary-foreground [border:0] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px] [&:hover]:bg-accent [&:hover]:text-accent-foreground [&[data-highlighted]]:bg-accent [&[data-highlighted]]:text-accent-foreground [&[data-highlighted]]:[outline:none] [&[data-state='checked']]:bg-accent [&[data-state='checked']]:text-accent-foreground [&[data-state='checked']]:[outline:none] [&[data-state='open']]:bg-accent [&[data-state='open']]:text-accent-foreground [&[data-state='open']]:[outline:none] [@media_(pointer:_coarse)]:min-h-10.5"
               >
                 {selectedBilibili ? (
@@ -922,30 +898,46 @@ export function TranslateText({
                 </span>
                 <ChevronRight
                   size={12}
-                  className={cn(
-                    "shrink-0 text-muted-foreground",
-                    modelMenuOpen && "rotate-90",
-                  )}
+                  className="shrink-0 text-muted-foreground"
                   aria-hidden="true"
                 />
-              </DropdownMenu.Item>
-              {modelMenuOpen && (
-                <div
-                  ref={modelGroupRef}
-                  id={modelGroupId}
-                  data-translation-model-menu
-                  className="grid gap-1 border-l border-border pl-2"
-                  aria-label={labels.model}
-                  onKeyDown={(event) => {
-                    if (event.key !== "ArrowLeft") return;
-                    event.preventDefault();
-                    event.stopPropagation();
-                    closeModelChoices();
-                  }}
-                >
-                  {modelChoices}
-                </div>
-              )}
+                </DropdownMenu.SubTrigger>
+                <DropdownMenu.Portal container={portalContainer}>
+                  <DropdownMenu.SubContent
+                    ref={modelGroupRef}
+                    aria-label={labels.model}
+                    data-translation-model-menu
+                    sideOffset={compactMenus ? -218 : 6}
+                    alignOffset={-5}
+                    collisionPadding={10}
+                    sticky="always"
+                    className="z-[1] grid max-h-[var(--radix-dropdown-menu-content-available-height)] w-[min(250px,calc(100vw-20px))] gap-1 overflow-y-auto rounded-md border border-border bg-card p-1.5 shadow-popover"
+                    onEntryFocus={(event) => {
+                      const selected = modelGroupRef.current?.querySelector<HTMLElement>('[aria-checked="true"]:not([data-disabled])');
+                      if (selected) {
+                        event.preventDefault();
+                        selected.focus({preventScroll:true});
+                      }
+                    }}
+                    onEscapeKeyDown={(event) => {
+                      event.preventDefault();
+                      closeModelChoices();
+                    }}
+                    onClick={(event) => event.stopPropagation()}
+                  >
+                    {compactMenus && (
+                      <DropdownMenu.Item className="flex min-h-10 items-center gap-2 rounded px-2 text-control text-muted-foreground data-highlighted:bg-muted" onSelect={(event) => {
+                        event.preventDefault();
+                        closeModelChoices();
+                      }}>
+                        <ChevronRight size={14} className="rotate-180" aria-hidden="true" />
+                        {locale === "zh" ? "返回设置" : "Back to settings"}
+                      </DropdownMenu.Item>
+                    )}
+                    {modelChoices}
+                  </DropdownMenu.SubContent>
+                </DropdownMenu.Portal>
+              </DropdownMenu.Sub>
               <DropdownMenu.Separator className="m-[2px_3px] h-[1px] bg-border" />
               <DropdownMenu.RadioGroup
                 className="grid gap-[3px]"
