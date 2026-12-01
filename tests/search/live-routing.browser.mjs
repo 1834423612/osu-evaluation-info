@@ -42,6 +42,22 @@ const official = raw("2221", "Official live Software I"),
     raw("1110", "Indexed close spelling"),
     "1272",
   );
+const sibling = raw("1120", "Second indexed alternative");
+sibling.sections = ["21001", "21002"].map((classNumber, i) => ({
+  ...sibling.sections[0],
+  classNumber,
+  section: `00${i + 1}`,
+  meetings: [
+    {
+      monday: true,
+      startTime: i ? "12:00 PM" : "09:00 AM",
+      endTime: i ? "12:55 PM" : "09:55 AM",
+      instructors: [],
+    },
+  ],
+}));
+const missingId = normalizeOfficialCourse(sibling, "1272");
+delete missingId.courseId;
 const terms = [{ code: "1272", label: "Spring 2027" }];
 const browser = await chromium.launch({
   headless: true,
@@ -95,13 +111,15 @@ try {
         const found =
           q === "2221" && url.searchParams.get("subject") === "cse"
             ? [official]
-            : [];
+            : q === "1120" && url.searchParams.get("subject") === "cse"
+              ? [sibling]
+              : [];
         return route.fulfill({
           json: {
             data: {
               courses: found,
               totalItems: found.length,
-              totalPages: found.length ? 3 : 0,
+              totalPages: q === "2221" ? 3 : found.length,
               filters: [],
             },
           },
@@ -126,10 +144,15 @@ try {
           },
         });
       if (url.pathname === "/api/catalog/search") {
-        indexCalls.push(url.searchParams.get("q"));
+        const q = url.searchParams.get("q");
+        indexCalls.push(q);
+        const courses =
+          q === "CS1102"
+            ? [{ ...indexed, sections: [] }, missingId]
+            : [indexed];
         return route.fulfill({
           json: {
-            courses: [indexed],
+            courses,
             sourceMode: "index",
             snapshotAt: "2026-11-13T12:00:00Z",
             fetchedAt: new Date().toISOString(),
@@ -140,10 +163,16 @@ try {
             nextCursor: null,
             hasMore: false,
             capped: false,
-            totalCourses: 1,
-            totalItems: 1,
+            totalCourses: courses.length,
+            totalItems: courses.reduce(
+              (n, course) => n + course.sections.length,
+              0,
+            ),
             totalPages: 1,
-            matchedSections: 1,
+            matchedSections: courses.reduce(
+              (n, course) => n + course.sections.length,
+              0,
+            ),
             evaluationStatus: "unavailable",
             searchInfo: {
               engine: "bm25-1",
@@ -208,6 +237,56 @@ try {
         () => document.documentElement.scrollWidth <= innerWidth + 1,
       ),
     );
+    await page.goto(`${base}/?q=CS1102&term=1272&campus=col`, {
+      waitUntil: "networkidle",
+    });
+    const unloaded = page
+      .locator(".course-card")
+      .filter({ hasText: "Indexed close spelling" });
+    await unloaded.getByText("班次尚未加载", { exact: true }).waitFor();
+    const siblingCard = page
+      .locator(".course-card")
+      .filter({ hasText: "Second indexed alternative" });
+    await siblingCard.scrollIntoViewIfNeeded();
+    const schedule = siblingCard.locator(
+      ".preview-schedule [data-summary-section]",
+    );
+    await schedule.first().waitFor();
+    assert(
+      await schedule.first().getByRole("img", { name: "星期一" }).isVisible(),
+    );
+    assert.match(await schedule.first().innerText(), /09:00 AM–09:55 AM/);
+    assert.match(await schedule.nth(1).textContent(), /12:00 PM–12:55 PM/);
+    assert.equal(
+      await siblingCard
+        .locator(".preview-schedule [data-summary-section]:visible")
+        .count(),
+      width === 390 ? 1 : 2,
+    );
+    assert.deepEqual(
+      await schedule.evaluateAll((rows) =>
+        rows.map((row) => row.dataset.summarySection),
+      ),
+      missingId.sections.map((section) => section.id),
+    );
+    await page.waitForLoadState("networkidle");
+    assert.deepEqual(
+      calls.filter((c) => ["1110", "1120"].includes(c.q)),
+      [],
+      "Visible alternatives, including missing course IDs, use their returned rosters",
+    );
+    const detailLookup = page.waitForRequest((req) => {
+      const url = new URL(req.url());
+      return (
+        url.origin === "https://content.osu.edu" &&
+        url.pathname.endsWith("/search") &&
+        url.searchParams.get("q") === "1120"
+      );
+    });
+    await siblingCard.getByRole("button", { name: /查看班次/ }).click();
+    await detailLookup;
+    await page.getByRole("dialog").waitFor();
+    assert.equal(calls.filter((c) => c.q === "1110").length, 0);
     assert.deepEqual(errors, []);
     await context.close();
   }

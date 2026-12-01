@@ -36,6 +36,7 @@ import { scrollPageToTop } from "@/lib/layout/scroll-to-top";
 import { AppFooter } from "@/components/layout/app-footer";
 import { BrandMascot } from "@/components/brand/brand-mascot";
 import { SceneMascot } from "@/components/brand/scene-mascot";
+import { parseExactCourseQuery } from "@/lib/catalog/exact-search";
 import { activeCatalogFilters } from "@/lib/catalog/active-filters";
 import { FilterPanel } from "./filter-panel";
 import { SearchContext } from "./search-context";
@@ -494,14 +495,29 @@ export function CourseExplorer() {
   const selectedTerm = searchParams.get("term") ?? result?.terms[0]?.code ?? "";
   const count = result?.matchedSections ?? result?.totalItems;
   const courseCount = result?.totalCourses ?? courses.length;
+  const singleCourse = courses.length === 1 ? courses[0] : null;
+  const codeSearch = result?.searchInfo?.kind === "course";
+  const requestedCode = parseExactCourseQuery(
+    result?.sourceMode === "official"
+      ? result.searchInfo?.interpretedQuery ?? searchParams.get("q")
+      : searchParams.get("q"),
+    searchParams.get("subject") ?? undefined,
+  );
+  const exactCourse = Boolean(
+    requestedCode &&
+    requestedCode.subject === singleCourse?.subject &&
+    requestedCode.catalogNumber === singleCourse.catalogNumber,
+  );
   const restrictPreviewSections =
     Boolean(searchParams.get("q")?.includes(":")) ||
-    activeFilters.some(([key]) => key !== "campus" && key !== "subject");
+    activeFilters.some(([key]) => key !== "campus" && key !== "subject") ||
+    courses.length > 1 ||
+    (result?.totalCourses ?? 0) > 1 ||
+    Boolean(result?.relatedMatch) ||
+    (codeSearch && !exactCourse) ||
+    Boolean(singleCourse?.searchMatch && singleCourse.searchMatch.mode !== "exact");
   const hydrateSingleCourse =
-    result?.totalCourses === 1 &&
-    courses.length === 1 &&
-    result.searchInfo?.kind === "course" &&
-    !restrictPreviewSections;
+    codeSearch && exactCourse && result?.totalCourses === 1 && !restrictPreviewSections;
   const selectedCampus = searchParams.get("campus") ?? "col";
   const campusLabel =
     selectedCampus === "all"
