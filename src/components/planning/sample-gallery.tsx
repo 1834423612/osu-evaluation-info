@@ -261,7 +261,7 @@ export function SampleGallery({
               />
             </label>
             <ChoiceSelect
-              className="max-w-75 max-[600px]:w-full max-[600px]:max-w-none"
+              className="max-w-full sm:max-w-75"
               aria-label={t("College", "学院")}
               value={college}
               onValueChange={setCollege}

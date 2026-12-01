@@ -52,7 +52,7 @@ export function ReminderSettings({
           {value.map((minutes, index) => (
             <div className="flex items-center gap-2" key={index}>
               <ChoiceSelect
-                className="h-8.5 w-8.5 min-w-0 flex-1 shrink-0 cursor-pointer rounded-[8px] border border-border bg-card p-[7px] text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-[0.55]"
+                className="h-8.5 min-w-0 cursor-pointer rounded-[8px] border border-border bg-card p-[7px] text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-[0.55]"
                 aria-label={t(
                   `Reminder ${index + 1}`,
                   `第 ${index + 1} 次提醒`,

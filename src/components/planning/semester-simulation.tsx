@@ -597,7 +597,7 @@ export function SemesterSimulation({
               <label className="col-span-full grid min-w-0 gap-1 text-meta text-muted-foreground">
                 {t("Day", "星期")}
                 <ChoiceSelect
-                  className="w-full text-meta"
+                  className="text-meta"
                   aria-label={t("Day to avoid", "避开星期")}
                   value={day}
                   onValueChange={setDay}
@@ -612,7 +612,7 @@ export function SemesterSimulation({
               <label className="grid min-w-0 gap-1 text-meta text-muted-foreground">
                 {t("From", "从")}
                 <ChoiceSelect
-                  className="w-full text-meta"
+                  className="text-meta"
                   aria-label={t("Start time", "开始时间")}
                   value={start}
                   onValueChange={setStart}
@@ -627,7 +627,7 @@ export function SemesterSimulation({
               <label className="grid min-w-0 gap-1 text-meta text-muted-foreground">
                 {t("To", "至")}
                 <ChoiceSelect
-                  className="w-full text-meta"
+                  className="text-meta"
                   aria-label={t("End time", "结束时间")}
                   value={end}
                   onValueChange={setEnd}
@@ -826,7 +826,7 @@ export function SemesterSimulation({
                     >
                       {group.component}
                       <ChoiceSelect
-                        className="inline-flex w-full min-w-0 cursor-pointer items-center gap-1.5 rounded-[7px] border border-border bg-card px-2.5 py-[7px] text-meta text-foreground hover:bg-[var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-default disabled:opacity-50"
+                        className="inline-flex min-w-0 cursor-pointer items-center gap-1.5 rounded-[7px] border border-border bg-card px-2.5 py-[7px] text-meta text-foreground hover:bg-[var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-default disabled:opacity-50"
                         aria-label={`${key} ${group.component}`}
                         value={
                           (fixed[key] ?? []).find((id) =>
@@ -1025,7 +1025,7 @@ export function SemesterSimulation({
             </div>
             <div className="mt-2 flex shrink-0 flex-wrap items-center gap-2 pt-2.5 [border-top:1px_solid_var(--line)]">
               <ChoiceSelect
-                className="inline-flex min-h-9 w-full basis-full cursor-pointer items-center gap-1.5 rounded-[7px] border border-border bg-card px-2.5 py-[7px] text-foreground hover:bg-[var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-default disabled:opacity-50"
+                className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-[7px] border border-border bg-card px-2.5 py-[7px] text-foreground hover:bg-[var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-default disabled:opacity-50"
                 aria-label={t("Save destination", "课表保存位置")}
                 value={replaceId}
                 onValueChange={setReplaceId}
