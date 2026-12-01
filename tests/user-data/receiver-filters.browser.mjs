@@ -37,7 +37,12 @@ try {
           .getByRole("radio");
         await options.first().waitFor();
         assert.equal(await options.count(), 5);
+        const rowTops = await options.evaluateAll((els) =>
+          els.map((el) => el.getBoundingClientRect().top),
+        );
+        assert(Math.max(...rowTops) - Math.min(...rowTops) < 2);
         for (const item of await options.all()) {
+          await item.scrollIntoViewIfNeeded();
           const inside = await item.evaluate((el) => {
             const button = el.getBoundingClientRect(),
               count = el.querySelector("small").getBoundingClientRect();
