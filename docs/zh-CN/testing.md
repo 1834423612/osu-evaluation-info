@@ -99,7 +99,7 @@ Windows 测试进程无法解析 Linux 包链接时，`FONT_TEST_DOCUMENT_FILE` 
 | [tests/planning/course-status.test.mjs](../../tests/planning/course-status.test.mjs)             | 单元   | 个人注册标注独立保存、原状态保留及刷新报告后保留标注                                               |
 | [tests/user-data/share-groups.test.mjs](../../tests/user-data/share-groups.test.mjs)             | 单元   | 课程／学期／校区分组、教师身份隔离及旧版父课程上下文的保守恢复                                     |
 | [tests/catalog/workflow-diagnostics.test.mjs](../../tests/catalog/workflow-diagnostics.test.mjs) | 单元   | 可定位的工作流注解与摘要、覆盖率差异表、日志上限及凭据／命令注入保护                               |
-| [tests/calendar/workspace.browser.mjs](../../tests/calendar/workspace.browser.mjs)               | 浏览器 | 受限滚动、混合来源缩略图、初始焦点方向键、卡片快捷操作、手机详情、多次提醒及模拟登录分享／撤销时序 |
+| [tests/calendar/workspace.browser.mjs](../../tests/calendar/workspace.browser.mjs)               | 浏览器 | 受限滚动、不同来源的周预览、预览下方的个人日历操作、方向键导航、手机详情、多次提醒及模拟登录分享／撤销时序 |
 | [tests/planning/simulation.browser.mjs](../../tests/planning/simulation.browser.mjs)             | 浏览器 | 主按钮悬停对比度、关闭按钮焦点方向键、实时余位／候补、自动／固定方案与响应式保存                   |
 | [tests/planning/workspaces.browser.mjs](../../tests/planning/workspaces.browser.mjs)             | 浏览器 | 独立方案、按学期导入／转存收藏、个人标注及跨响应式布局转存分享方案                                 |
 
@@ -726,3 +726,9 @@ BILIBILI_TRANSLATION_TEST=1 node --test tests/translation/bilibili-api.integrati
 运行 `node --test tests/catalog/section-availability.test.mjs tests/catalog/course-roster.test.mjs`，验证预览缓存、到期和进入详情后的重新查询。为隔离应用设置 `GUIDE_TEST_BASE_URL` 并运行 `node tests/catalog/seat-cache.browser.mjs`，统计刷新页面、进入详情及缓存过期后的官方余位 fixture 请求次数。在同一隔离服务运行 `node tests/catalog/course-roster-cache.browser.mjs` 检查完整班次名册。
 
 设置 `NAV_TEST_BASE_URL` 并运行 `node tests/layout/navigation.browser.mjs`，验证关闭置顶导航后焦点和阅读位置。设置 `USER_DATA_TEST_BASE_URL` 并运行 `node tests/user-data/workspace-sync.browser.mjs`，分别在收藏、规划和日历中对比本地与云端字段并处理冲突。通过 `USER_DATA_SCREENSHOT_DIR` 将私有验证截图保存在仓库外。
+
+### 分类、更新通知与分享控件
+
+- `BASE_URL=http://127.0.0.1:3436 node tests/layout/category-navigation.browser.mjs` 在 320、390、768、1440px 下验证两种语言的筛选排列、单行分类条、历史长标题和关闭菜单后的焦点。通过 `LAYOUT_TEST_OUTPUT` 指定截图目录。
+- `GUIDE_TEST_BASE_URL=http://127.0.0.1:3436 node tests/layout/update-notice.browser.mjs` 检查页面和课程弹窗上的更新通知能否用鼠标或键盘操作。
+- `USER_DATA_TEST_BASE_URL=http://127.0.0.1:3436 node tests/user-data/share-link-actions.browser.mjs` 验证链接显示、自动复制一次、剪贴板失败、手动重试及移动端系统分享。更新和分享脚本均可用 `SHELL_TEST_OUTPUT` 指定截图目录。这三项测试都使用本地浏览器夹具。
