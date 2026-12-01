@@ -111,6 +111,26 @@ test("all selected facets must match the same section, and seats retain exact of
     /Unsupported/,
   );
 });
+test("indexed keyword reads skip section filters for unrelated documents", () => {
+  const source = rows(40);
+  source.courses[0].data.title = "Spectroscopy";
+  const corpus = buildCatalogCorpus(source.courses, source.sections, snapshot);
+  const get = corpus.sections.get.bind(corpus.sections);
+  const touched = new Set();
+  corpus.sections.get = (id) => {
+    touched.add(id);
+    return get(id);
+  };
+  const unfiltered = searchCorpus(corpus, { q: "spectroscopy" });
+  assert.equal(unfiltered.totalCourses, 1);
+  assert.equal(touched.size, 0);
+  const filtered = searchCorpus(corpus, {
+    q: "spectroscopy",
+    filters: { component: "lec" },
+  });
+  assert.equal(filtered.totalItems, 1);
+  assert.equal(touched.size, 2);
+});
 test("pagination pins query, filters and generation; ranking never mutates the source corpus", () => {
   const source = rows(30),
     corpus = buildCatalogCorpus(source.courses, source.sections, snapshot);

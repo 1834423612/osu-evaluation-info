@@ -111,12 +111,9 @@ export function buildSearchFacets(corpus: CatalogCorpus): CatalogFacet[] {
     items: [...items.values()].sort((a, b) => a.label.localeCompare(b.label)),
   }));
 }
-export function matchingSections(
-  corpus: CatalogCorpus,
-  course: CatalogCourse,
-  filters: Record<string, string> = {},
-) {
-  for (const key of Object.keys(filters))
+export function activeSectionFilters(filters: Record<string, string> = {}) {
+  const entries = Object.entries(filters).filter(([, value]) => value);
+  for (const [key] of entries)
     if (
       ![
         "component",
@@ -128,10 +125,19 @@ export function matchingSections(
         "gen-categories",
         "class-attribute",
         "class-attribute-value",
-      ].includes(key) &&
-      filters[key]
+      ].includes(key)
     )
       throw new UnsupportedSearchFilter(`Unsupported index filter: ${key}`);
+  return entries;
+}
+
+export function matchingSections(
+  corpus: CatalogCorpus,
+  course: CatalogCourse,
+  entries: [string, string][],
+  selectedAttribute?: string,
+) {
+  if (!entries.length) return course.sections;
   return course.sections.filter((section: CatalogSection) => {
     const metadata =
       corpus.metadata.get(section.id) ?? corpus.metadata.get(course.id) ?? {};
@@ -140,8 +146,7 @@ export function matchingSections(
       ...array(metadata.courseAttributes),
       ...array(raw.attributes),
     ];
-    for (const [key, value] of Object.entries(filters)) {
-      if (!value) continue;
+    for (const [key, value] of entries) {
       if (
         key === "component" &&
         !equal(raw.component, COMPONENTS[value.toLowerCase()] ?? value)
@@ -185,8 +190,7 @@ export function matchingSections(
         !attributes.some(
           (attribute) =>
             equal(attribute.description, value) &&
-            (!filters["class-attribute"] ||
-              equal(attribute.name, filters["class-attribute"])),
+            (!selectedAttribute || equal(attribute.name, selectedAttribute)),
         )
       )
         return false;
