@@ -44,7 +44,7 @@ export function BuildStamp({ locale = "en" }: { locale?: Locale }) {
       <Popover.Trigger asChild>
         <button
           type="button"
-          className="group/build-stamp filter-match-count grid min-h-7 w-full max-w-full min-w-0 cursor-pointer grid-cols-[14px_minmax(0,_1fr)_11px] items-center justify-start gap-[5px] rounded-[5px] bg-transparent p-[4px_2px] text-left text-meta leading-[1.5] text-muted-foreground [transition:color_160ms_ease] max-[640px]:grid-cols-[10px_minmax(0,_1fr)_9px] max-[640px]:gap-[3px] max-[640px]:text-meta [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[3px] [&:hover]:text-primary [&[data-state='open']]:text-primary [@media_(prefers-reduced-motion:_reduce)]:[transition:none]"
+          className="group/build-stamp inline-flex min-h-9 max-w-full items-center gap-1.5 rounded-full border border-border bg-card px-2.5 py-1 text-meta text-muted-foreground transition-colors hover:border-muted-foreground/50 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring data-[state=open]:border-primary data-[state=open]:text-primary"
           title={text(locale, "View update details", "查看更新详情")}
           aria-label={text(
             locale,
@@ -56,11 +56,11 @@ export function BuildStamp({ locale = "en" }: { locale?: Locale }) {
           <Iconify
             iconify="lucide:history"
             size={14}
-            className="[flex:0_0_auto] max-[640px]:h-2.5 max-[640px]:w-2.5"
+            className="shrink-0"
             data-build-update-icon
             aria-hidden="true"
           />
-          <span className="flex min-w-0 flex-wrap items-center justify-start gap-[2px_5px] max-[640px]:flex-nowrap max-[640px]:gap-1">
+          <span className="flex min-w-0 flex-wrap items-center gap-1.5">
             {updated ? (
               <>
                 <span className="max-[640px]:hidden">
@@ -78,7 +78,7 @@ export function BuildStamp({ locale = "en" }: { locale?: Locale }) {
                 </time>
               </>
             ) : null}
-            <code className="text-meta whitespace-nowrap text-foreground">
+            <code className="d-badge d-badge-sm d-badge-soft font-mono tabular-nums text-foreground">
               {hash}
             </code>
           </span>

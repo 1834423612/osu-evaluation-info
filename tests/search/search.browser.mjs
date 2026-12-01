@@ -45,6 +45,11 @@ try {
     });
     await page.route("**/*", async (route) => {
       const url = new URL(route.request().url());
+      if (
+        url.origin === new URL(base).origin &&
+        url.pathname === "/api/auth/get-session"
+      )
+        return route.fulfill({ json: null });
       if (url.origin === new URL(base).origin) {
         if (
           !url.pathname.startsWith("/api/") ||

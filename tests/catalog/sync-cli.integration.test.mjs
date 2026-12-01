@@ -37,6 +37,12 @@ it(
         "db/migrations/catalog/005-course-changes.sql",
         "db/migrations/catalog/006-search-artifacts.sql",
         "db/migrations/catalog/007-coverage-guard.sql",
+        "db/migrations/catalog/008-shared-snapshot-payloads.sql",
+        "db/migrations/catalog/009-shared-archive-blocks.sql",
+        "db/migrations/catalog/010-change-checkpoints.sql",
+        "db/migrations/catalog/011-search-artifact-chunks.sql",
+        "db/migrations/catalog/012-term-archive-tiers.sql",
+        "db/migrations/catalog/013-search-maintenance.sql",
       ])
         await client.query(
           (
@@ -47,7 +53,7 @@ it(
           ).replaceAll("osu_catalog", schema),
         );
       await client.query(
-        `CREATE TABLE ${schema}.schema_versions(version integer PRIMARY KEY);INSERT INTO ${schema}.schema_versions VALUES(7)`,
+        `CREATE TABLE ${schema}.schema_versions(version integer PRIMARY KEY);INSERT INTO ${schema}.schema_versions VALUES(13)`,
       );
       const preload = join(directory, "preload.mjs");
       await writeFile(
@@ -289,7 +295,7 @@ it(
           await run("normal", ["--new-run", "--max-pages", "1"]);
           const partial = await latest();
           await client.query(
-            `UPDATE ${schema}.course_snapshots SET offering_number='undefined' WHERE last_seen_run=$1`,
+            `UPDATE ${schema}.course_snapshot_rows SET offering_number='undefined' WHERE last_seen_run=$1`,
             [partial.id],
           );
           assert.match((await run()).stdout, /Discarded stale run/);

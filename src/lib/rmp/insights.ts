@@ -149,3 +149,52 @@ export function rmpTagTone(tag: string) {
   if (/helpful|caring|clear|amazing|respected/i.test(tag)) return "positive";
   return "neutral";
 }
+
+export type FeedbackTone = "praise" | "concern" | "mixed" | "neutral";
+
+// These are readings of a named tag, not sentiment labels for the review that used it.
+const feedbackTerms: Record<
+  Exclude<FeedbackTone, "neutral">,
+  ReadonlySet<string>
+> = {
+  praise: new Set([
+    "amazing lectures",
+    "caring",
+    "respected",
+    "inspirational",
+    "clearly explains",
+    "clear grading",
+    "clear grading criteria",
+    "gives good feedback",
+    "accessible",
+    "accessible outside class",
+    "hilarious",
+    "helpful",
+  ]),
+  concern: new Set([
+    "tough grader",
+    "lots of homework",
+    "test heavy",
+    "heavy workload",
+    "unclear grading criteria",
+    "not helpful",
+    "disorganized",
+    "hard to understand",
+  ]),
+  mixed: new Set([
+    "tough but fair",
+    "difficult but rewarding",
+    "challenging but rewarding",
+  ]),
+};
+export function feedbackTagTone(tag: string): FeedbackTone {
+  const normalized = tag
+    .trim()
+    .toLowerCase()
+    .replace(/[-_]+/g, " ")
+    .replace(/\s+/g, " ");
+  if (feedbackTerms.praise.has(normalized)) return "praise";
+  if (feedbackTerms.concern.has(normalized)) return "concern";
+  if (feedbackTerms.mixed.has(normalized)) return "mixed";
+  return "neutral";
+}

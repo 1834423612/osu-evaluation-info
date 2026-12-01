@@ -11,9 +11,11 @@ import { RmpWordCloud } from "./rmp-word-cloud";
 export function RmpCoursePreview({
   course,
   locale,
+  onOpen,
 }: {
   course: CatalogCourse;
   locale: Locale;
+  onOpen: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<{
@@ -65,40 +67,52 @@ export function RmpCoursePreview({
   }, [key]);
   const insight = state?.key === key ? state.value : null;
   const difficulty = insight?.difficulty ?? null;
+  const shareSample =
+    !!insight &&
+    insight.quality !== null &&
+    difficulty !== null &&
+    insight.difficultyPeriod === "recent" &&
+    insight.qualityCount > 0 &&
+    insight.qualityCount === insight.difficultyCount;
   return (
     <div
-      className="min-w-0 p-[12px_24px_14px] [border-top:1px_solid_var(--line)] max-[640px]:p-[11px_16px_13px]"
+      className="grid min-w-0 gap-1.5 px-1 pt-0.5"
       ref={ref}
       data-rmp-preview
     >
-      <div className="filter-match-count flex flex-wrap items-center justify-between gap-[5px_10px] text-meta text-muted-foreground [&_>_span:first-child]:inline-flex [&_>_span:first-child]:items-center [&_>_span:first-child]:gap-[5px] [&_>_span:first-child]:font-semibold [&_>_span:first-child]:text-secondary-foreground [&_small]:text-meta [&_small]:font-normal [&_small]:text-muted-foreground">
-        <span>
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-2 text-meta">
+        <button
+          type="button"
+          onClick={onOpen}
+          aria-haspopup="dialog"
+          className="inline-flex items-center gap-1 rounded-sm text-control font-semibold hover:text-primary focus-visible:outline-2 focus-visible:outline-ring"
+        >
           <Iconify
             iconify="lucide:message-circle"
-            size={12}
+            size={15}
             aria-hidden="true"
           />
-          RMP <small>{text(locale, "Student voices", "学生评价")}</small>
-        </span>
-        {insight?.status === "available" ? (
-          <span className="filter-match-count text-meta font-normal text-muted-foreground">
-            {insight.identityBasis === "unconfirmed"
-              ? insight.profileCount
-              : insight.matchedInstructorCount}{" "}
-            {insight.identityBasis === "unconfirmed"
-              ? text(locale, "profiles", "份档案")
-              : text(locale, "instructors", "位教师")}{" "}
-            · {insight.reviewCount} {text(locale, "reviews", "条评价")}
+          {text(locale, "RMP student reviews", "RMP 学生评价")}
+          <Iconify
+            iconify="lucide:arrow-up-right"
+            size={13}
+            className="text-muted-foreground"
+          />
+        </button>
+        {insight?.status === "available" && (
+          <span className="text-muted-foreground">
+            {text(
+              locale,
+              `${insight.reviewCount} ${insight.reviewCount === 1 ? "review" : "reviews"}`,
+              `${insight.reviewCount} 条评价`,
+            )}
           </span>
-        ) : null}
+        )}
       </div>
       {insight?.status === "available" ? (
         <>
           {insight.identityBasis === "unconfirmed" ? (
-            <p
-              className="filter-match-count m-[7px_0_0] text-meta leading-[1.6] text-muted-foreground"
-              data-rmp-unconfirmed
-            >
+            <p className="text-meta text-muted-foreground" data-rmp-unconfirmed>
               <Iconify
                 iconify="lucide:alert-triangle"
                 size={12}
@@ -111,71 +125,63 @@ export function RmpCoursePreview({
               )}
             </p>
           ) : null}
-          {insight.identityBasis !== "unconfirmed" ? (
-            <div
-              className="mt-[9px] flex flex-wrap items-center gap-1.5 text-meta text-secondary-foreground [&_>_strong]:text-control [&_>_strong]:[color:#7655a1] [&_>_strong]:tabular-nums [&_small]:text-meta [&_small]:font-normal [&_small]:text-muted-foreground [&[data-period='historical']_>_small]:[color:#8a651d]"
-              data-period={insight.difficultyPeriod}
-            >
-              <Iconify iconify="lucide:gauge" size={13} aria-hidden="true" />
-              <span>{text(locale, "Difficulty", "课程难度")}</span>
-              <strong>
-                {difficulty === null ? "—" : difficulty.toFixed(1)}
-                <small> / 5</small>
-              </strong>
-              <span
-                className="block h-1 w-[65px] overflow-hidden rounded-[3px] [background:#eee7f4] [&_>_i]:block [&_>_i]:h-full [&_>_i]:rounded-[inherit] [&_>_i]:[background:#9375b3]"
-                aria-hidden="true"
-              >
-                <i
-                  style={{
-                    width: `${difficulty === null ? 0 : ((difficulty - 1) / 4) * 100}%`,
-                  }}
+          {insight.identityBasis === "verified" && (
+            <div className="grid min-w-0 grid-cols-2 gap-x-3 gap-y-0.5 empty:hidden [&>div:only-child]:col-span-full">
+              {typeof insight.quality === "number" &&
+                insight.qualityCount > 0 && (
+                  <RmpMetric
+                    label={text(locale, "Quality", "教学质量")}
+                    value={insight.quality}
+                    shared={shareSample}
+                    count={insight.qualityCount}
+                    locale={locale}
+                    period="recent"
+                  />
+                )}
+              {difficulty !== null && insight.difficultyCount > 0 && (
+                <RmpMetric
+                  label={text(locale, "Difficulty", "课程难度")}
+                  value={difficulty}
+                  shared={shareSample}
+                  count={insight.difficultyCount}
+                  locale={locale}
+                  period={insight.difficultyPeriod}
                 />
-              </span>
-              <small>
-                {difficulty === null
-                  ? text(locale, "No recent ratings", "暂无近期评分")
-                  : insight.difficultyPeriod === "historical"
-                    ? text(
-                        locale,
-                        `${insight.difficultyCount} all-time · May be outdated`,
-                        `${insight.difficultyCount} 条历史 · 可能过时`,
-                      )
-                    : text(
-                        locale,
-                        `${insight.difficultyCount} ratings · 2 years`,
-                        `近两年 ${insight.difficultyCount} 条`,
-                      )}
-              </small>
+              )}
+              {shareSample && (
+                <p className="col-span-full text-meta text-muted-foreground">
+                  {text(
+                    locale,
+                    `${insight.qualityCount} ${insight.qualityCount === 1 ? "rating" : "ratings"} each · 2 years`,
+                    `近两年 · 各 ${insight.qualityCount} 条评分`,
+                  )}
+                </p>
+              )}
             </div>
-          ) : null}
+          )}
           {insight.tags.length ? (
             <RmpWordCloud tags={insight.tags} locale={locale} seed={key} />
           ) : insight.identityBasis !== "unconfirmed" ? (
-            <p className="filter-match-count m-[7px_0_0] text-meta leading-[1.6] text-muted-foreground">
+            <p className="text-meta text-muted-foreground">
               {text(locale, "No review tags yet", "暂无评价标签")}
             </p>
           ) : null}
-          <p className="filter-match-count m-[7px_0_0] text-meta leading-[1.6] text-muted-foreground">
-            {text(
-              locale,
-              "Student opinions · Not official OSU evaluations",
-              "学生主观评价 · 非 OSU 官方教学评价",
-            )}
-          </p>
         </>
       ) : (
-        <div className="filter-match-count m-[7px_0_0] text-meta leading-[1.6] text-muted-foreground">
-          {state?.key !== key
-            ? text(locale, "Loading student voices…", "正在汇总学生评价…")
-            : insight?.status === "unavailable" ||
-                (state?.key === key && state.value === null)
-              ? text(
-                  locale,
-                  "RMP reviews are temporarily unavailable",
-                  "RMP 评价暂不可用",
-                )
-              : text(locale, "No course reviews yet", "暂无课程评价")}
+        <div className="text-meta text-muted-foreground">
+          <span>
+            {" "}
+            {state?.key !== key
+              ? text(locale, "Loading student voices…", "正在汇总学生评价…")
+              : insight?.status === "unavailable" ||
+                  (state?.key === key && state.value === null)
+                ? text(
+                    locale,
+                    "RMP reviews are temporarily unavailable",
+                    "RMP 评价暂不可用",
+                  )
+                : text(locale, "No course reviews yet", "暂无课程评价")}
+          </span>
           {state?.key === key && insight?.status !== "unavailable" ? (
             <Link
               className="mt-1.5 block w-[fit-content] text-meta text-primary underline [text-underline-offset:3px]"
@@ -191,6 +197,48 @@ export function RmpCoursePreview({
             </Link>
           ) : null}
         </div>
+      )}
+    </div>
+  );
+}
+
+function RmpMetric({
+  label,
+  value,
+  shared,
+  count,
+  locale,
+  period,
+}: {
+  label: string;
+  value: number;
+  shared: boolean;
+  count: number;
+  locale: Locale;
+  period: RmpInsight["difficultyPeriod"];
+}) {
+  const sample = text(
+    locale,
+    `${count} ${count === 1 ? "rating" : "ratings"}`,
+    `${count} 条评分`,
+  );
+  const scope =
+    period === "historical"
+      ? text(locale, "all-time · May be outdated", "历史 · 可能过时")
+      : text(locale, "2 years", "近两年");
+  return (
+    <div data-period={period} className="grid gap-0.5">
+      <p className="flex flex-wrap items-baseline gap-1 text-meta">
+        <span className="font-medium">{label}</span>
+        <strong className="text-card-title tabular-nums">
+          {value.toFixed(1)}
+        </strong>
+        <span className="text-muted-foreground">/ 5</span>
+      </p>
+      {!shared && (
+        <p className="text-meta text-muted-foreground">
+          {sample} · {scope}
+        </p>
       )}
     </div>
   );

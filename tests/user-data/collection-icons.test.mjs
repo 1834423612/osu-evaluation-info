@@ -80,7 +80,8 @@ test("search does not submit the collection and selection has a non-color cue", 
   );
   assert.match(picker, /event.key === "Enter"/);
   assert.match(picker, /event.preventDefault\(\)/);
-  assert.match(picker, /aria-pressed=/);
+  assert.match(picker, /<ToggleGroupItem[\s\S]*?value=\{icon\.id\}/);
+  assert.match(picker, /value=\{selected\.id\}/);
   assert.match(picker, /iconify="lucide:check"/);
   assert.doesNotMatch(picker, /fetch\(|https?:\/\//);
 });

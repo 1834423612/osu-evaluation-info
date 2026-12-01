@@ -73,16 +73,15 @@ try {
         .click();
       await dialog.waitFor({ state: "hidden" });
     };
+    await p.locator(".course-card").nth(1).waitFor();
     await button(t("Manage", "管理")).click();
-    let manage = p
-      .getByRole("dialog")
-      .filter({
-        has: p.getByRole("heading", {
-          name: t("Organize favorites", "管理收藏"),
-          exact: true,
-        }),
-      });
-    await manage.locator("li input[type=checkbox]").last().check();
+    await p.getByRole("checkbox", { name: /MATH 1152/ }).check();
+    await button(t("Organize selection", "整理选择")).click();
+    const manage = p.getByRole("dialog").filter({
+      has: p.getByRole("heading", {
+        name: new RegExp(t("Organize selection", "整理选择")),
+      }),
+    });
     await manage
       .getByRole("button", {
         name: t("New collection", "新建分组"),
@@ -93,9 +92,13 @@ try {
     await dialog
       .getByLabel(t("Name", "名称"), { exact: true })
       .fill("Autumn / 秋季");
-    await dialog
-      .getByLabel(t("Tags · comma separated", "标签 · 逗号分隔"))
-      .fill("Degree, Major");
+    const tags = dialog.getByPlaceholder(
+      t("e.g. Career prep", "例如：专业必修"),
+    );
+    for (const tag of ["Degree", "Major"]) {
+      await tags.fill(tag);
+      await tags.press("Enter");
+    }
     await dialog
       .getByRole("button", {
         name: t("Save collection", "保存分组"),
@@ -103,20 +106,24 @@ try {
       })
       .click();
     await dialog.waitFor({ state: "hidden" });
-    assert.equal(await manage.locator("li").count(), 1);
-    await close(manage);
-    let downloadWait = p.waitForEvent("download");
+    await manage.waitFor({ state: "hidden" });
+    assert.equal(await p.locator(".course-card").count(), 1);
     await button(t("Export", "导出")).click();
     dialog = p.getByRole("dialog");
-    await dialog
-      .getByRole("button", {
-        name: t("Download collection", "下载收藏清单"),
-        exact: true,
-      })
-      .click();
+    const fileDownload = async (name) => {
+      const action = dialog.getByRole("button", { name, exact: true });
+      await action.waitFor();
+      const [download] = await Promise.all([
+        p.waitForEvent("download"),
+        action.click(),
+      ]);
+      return download.createReadStream();
+    };
+    const exported = await fileDownload(
+      t("Download collection", "下载收藏清单"),
+    );
     let raw = "";
-    for await (const chunk of await (await downloadWait).createReadStream())
-      raw += chunk;
+    for await (const chunk of exported) raw += chunk;
     assert.equal(JSON.parse(raw).items.length, 1);
     assert.equal(JSON.parse(raw).title, "Autumn / 秋季");
     assert.equal(JSON.parse(raw).collections, undefined);
@@ -134,7 +141,7 @@ try {
       .click();
     await dialog.waitFor({ state: "hidden" });
     await p.reload();
-    await manager.getByRole("button", { name: /Updated term/ }).click();
+    await manager.getByRole("radio", { name: /Updated term/ }).click();
     assert.equal(await p.locator(".course-card").count(), 1);
     await button(t("Edit collection", "编辑分组")).click();
     dialog = p.getByRole("dialog");
@@ -155,18 +162,13 @@ try {
     await button(t("Undo", "撤销")).click();
     await button(t("Edit collection", "编辑分组")).waitFor();
     assert.equal(await p.locator(".course-card").count(), 1);
-    downloadWait = p.waitForEvent("download");
     await button(t("Export", "导出")).click();
     dialog = p.getByRole("dialog");
-    await dialog
-      .getByRole("button", {
-        name: t("Full private backup", "完整私人备份"),
-        exact: true,
-      })
-      .click();
+    const privateBackup = await fileDownload(
+      t("Full private backup", "完整私人备份"),
+    );
     let backupRaw = "";
-    for await (const chunk of await (await downloadWait).createReadStream())
-      backupRaw += chunk;
+    for await (const chunk of privateBackup) backupRaw += chunk;
     const backup = JSON.parse(backupRaw);
     assert.equal(backup.format, "waho-private-backup");
     assert.equal(backup.workspace.collections.length, 1);
@@ -180,13 +182,11 @@ try {
       localStorage.setItem(key, JSON.stringify(workspace));
       window.dispatchEvent(new Event("course-atlas:preferences"));
     });
-    await manager
-      .locator("input[type=file]")
-      .setInputFiles({
-        name: "backup.json",
-        mimeType: "application/json",
-        buffer: Buffer.from(backupRaw),
-      });
+    await manager.locator("input[type=file]").setInputFiles({
+      name: "backup.json",
+      mimeType: "application/json",
+      buffer: Buffer.from(backupRaw),
+    });
     await manager
       .getByRole("button", { name: t("Merge backup", "合并备份"), exact: true })
       .click();

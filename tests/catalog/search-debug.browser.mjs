@@ -71,20 +71,50 @@ try {
   const page = await context.newPage();
   active = page;
   page.setDefaultTimeout(12000);
+  const fixtureDebugKey = "local-regression-debug-key";
+  let debugAuthorized = false;
   const errors = [],
     requests = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.route("**/*", async (route) => {
     const request = route.request(),
       url = new URL(request.url());
+    if (url.pathname === "/api/auth/get-session")
+      return route.fulfill({ json: null });
+    if (url.pathname === "/api/account/access")
+      return route.fulfill({
+        json: {
+          admin: false,
+          development: false,
+          accountId: null,
+          expiresAt: null,
+        },
+      });
     if (
       url.origin === new URL(base).origin &&
       !url.pathname.startsWith("/api/")
     )
       return route.continue();
-    if (url.pathname.startsWith("/api/debug/")) return route.continue();
+    if (url.pathname === "/api/debug/session") {
+      if (request.method() === "POST")
+        debugAuthorized = request.postDataJSON().key === fixtureDebugKey;
+      if (request.method() === "DELETE") debugAuthorized = false;
+      return route.fulfill({
+        json: {
+          authorized: debugAuthorized,
+          configured: true,
+          expiresAt: Date.now() + 3600000,
+        },
+      });
+    }
+    if (url.pathname.startsWith("/api/debug/"))
+      return route.fulfill({ json: {} });
     if (url.pathname === "/api/build-info") return route.continue();
-    requests.push(url);
+    if (
+      url.pathname !== "/api/diagnostics/context" &&
+      url.pathname !== "/api/telemetry"
+    )
+      requests.push(url);
     if (url.href === OFFICIAL_ENDPOINTS.terms)
       return route.fulfill({
         json: {
@@ -111,6 +141,15 @@ try {
         },
       });
     }
+    if (url.pathname === "/api/catalog/subjects")
+      return route.fulfill({
+        json: {
+          filters: filters.map((f) => ({
+            ...f,
+            items: f.items.map((i) => ({ value: i.term, label: i.title })),
+          })),
+        },
+      });
     const resource = {
       "/api/catalog": "catalog",
       "/api/catalog/facets": "facets",
@@ -164,7 +203,7 @@ try {
     }
     return route.fulfill({ json: {} });
   });
-  for (const query of ["CS1100", "CS 1100", "CSED1100", "CS"]) {
+  for (const query of ["CS1100", "CS 1100", "CSED1100", "CS", "CSE 1100"]) {
     requests.length = 0;
     await page.goto(`${base}/?q=${encodeURIComponent(query)}&term=1272`, {
       waitUntil: "networkidle",
@@ -173,6 +212,17 @@ try {
     assert(
       (await page.locator("[data-search-context]").innerText()).includes(query),
     );
+    if (query !== "CSE 1100") {
+      assert.equal(await page.locator(".course-code").count(), 0);
+      assert.equal(new URL(page.url()).searchParams.get("q"), query);
+      assert(
+        (await page.locator("[data-search-suggestion]").allTextContents()).some(
+          (label) => label.includes("CSE"),
+        ),
+        "Ambiguous subjects must remain explicit alternatives",
+      );
+      continue;
+    }
     assert(
       (await page.locator(".course-code").first().innerText()).includes(
         "CSE 1100",
@@ -216,22 +266,24 @@ try {
       ?.textContent.includes("CSE 1100"),
   );
   console.log(
-    "PASS search: CS / CSED codes, original query preserved, interpreted subject, bounded requests and reload",
+    "PASS search: original queries, explicit ambiguous alternatives, exact results and bounded reload requests",
   );
 
   await page.keyboard.press("Control+Alt+KeyD");
   const keyField = page.getByLabel("维护密钥", { exact: false });
-  if (await keyField.count()) {
-    await keyField.fill(
-      process.env.DEBUG_TEST_KEY ?? "local-regression-debug-key",
-    );
+  const serviceControls = page.getByLabel("课程与筛选项", { exact: true });
+  await keyField.or(serviceControls).first().waitFor();
+  if (await keyField.isVisible()) {
+    await keyField.fill(fixtureDebugKey);
     await page.getByRole("button", { name: "解锁", exact: true }).click();
   }
   await page.getByLabel("课程与筛选项", { exact: true }).waitFor();
   await page.reload({ waitUntil: "networkidle" }); // capture the normalized, current tab responses after authorization
+  await page.getByRole("button", { name: "DEV", exact: true }).click();
   const cloud = page.locator("[data-rmp-cloud]").first();
-  await cloud.locator("button").click();
+  await cloud.locator("[data-rmp-cloud-translate]").click();
   await cloud.locator('[data-cloud-word][lang="zh-CN"]').waitFor();
+  await page.getByRole("button", { name: "DEV", exact: true }).click();
   for (const label of [
     "课程与筛选项",
     "班次座位",
@@ -254,7 +306,11 @@ try {
     0,
     "paused services do not discover endpoints or contact upstream after reload",
   );
-  await page.locator("[data-rmp-cloud]").first().locator("button").click();
+  await page
+    .locator("[data-rmp-cloud]")
+    .first()
+    .locator("[data-rmp-cloud-translate]")
+    .click();
   await page.locator('[data-cloud-word][lang="zh-CN"]').waitFor();
   assert.equal(
     requests.filter((u) => u.pathname.startsWith("/api/")).length,

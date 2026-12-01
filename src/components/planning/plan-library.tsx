@@ -1,10 +1,10 @@
 "use client";
+import { PlanningDialog, PlanningSurface } from "./planning-surface";
 import { useState } from "react";
 import { Iconify } from "@/components/ui/icons";
 import { DropdownMenu } from "radix-ui";
 import { Button } from "@/components/ui/button";
 import { ChoiceSelect } from "@/components/ui/choice-select";
-import { WorkspaceDialog } from "@/components/ui/workspace-dialog";
 import { browserUuid } from "@/lib/uuid";
 import { text, type Locale } from "@/lib/i18n";
 import { createScenario } from "@/lib/planning/scenarios";
@@ -160,72 +160,74 @@ export function PlanLibrary({
               </button>
             </DropdownMenu.Trigger>
             <DropdownMenu.Portal>
-              <DropdownMenu.Content
-                className="z-[8500] max-h-[min(280px,_var(--radix-dropdown-menu-content-available-height))] w-[min(260px,_calc(100vw_-_24px))] overflow-y-auto rounded-[9px] bg-card p-[5px] text-meta text-foreground [box-shadow:0_8px_24px_color-mix(in_srgb,_var(--ink)_16%,_transparent)] [border:1px_solid_var(--line)]"
-                align="start"
-                sideOffset={8}
-                collisionPadding={12}
-                data-telemetry-private
-              >
-                <DropdownMenu.RadioGroup
-                  value={active ?? "personal"}
-                  onValueChange={(value) =>
-                    select(value === "personal" ? null : value)
-                  }
+              <PlanningSurface>
+                <DropdownMenu.Content
+                  className="z-[8500] max-h-[min(280px,_var(--radix-dropdown-menu-content-available-height))] w-[min(260px,_calc(100vw_-_24px))] overflow-y-auto rounded-[9px] bg-card p-[5px] text-meta text-foreground [box-shadow:0_8px_24px_color-mix(in_srgb,_var(--ink)_16%,_transparent)] [border:1px_solid_var(--line)]"
+                  align="start"
+                  sideOffset={8}
+                  collisionPadding={12}
+                  data-telemetry-private
                 >
-                  {[
-                    {
-                      id: "personal",
-                      title: t("My academic plan", "我的学业规划"),
-                    },
-                    ...(workspace.scenarios ?? []),
-                  ].map((item) => (
-                    <DropdownMenu.RadioItem
-                      key={item.id}
-                      className="flex min-h-8 cursor-pointer items-center gap-[7px] rounded-[5px] p-[6px_8px] leading-[1.4] [outline:none] [&_>_span:last-child]:overflow-hidden [&_>_span:last-child]:text-ellipsis [&_>_span:last-child]:whitespace-nowrap [&[data-disabled]]:pointer-events-none [&[data-disabled]]:opacity-[0.45] [&[data-highlighted]]:[background:var(--subtle-surface)] [&[data-state='checked']]:font-semibold [&[data-state='checked']]:text-primary"
-                      value={item.id}
-                      title={item.title}
-                    >
-                      <span className="w-3.5 shrink-0">
-                        <DropdownMenu.ItemIndicator>
-                          <Iconify iconify="lucide:check" size={13} />
-                        </DropdownMenu.ItemIndicator>
-                      </span>
-                      <span>{item.title}</span>
-                    </DropdownMenu.RadioItem>
-                  ))}
-                </DropdownMenu.RadioGroup>
-                {current ? (
-                  <>
-                    <DropdownMenu.Separator className="m-[4px_0] h-[1px] bg-border" />
-                    <DropdownMenu.Item
-                      className="flex min-h-8 cursor-pointer items-center gap-[7px] rounded-[5px] p-[6px_8px] leading-[1.4] [outline:none] [&_>_span:last-child]:overflow-hidden [&_>_span:last-child]:text-ellipsis [&_>_span:last-child]:whitespace-nowrap [&[data-disabled]]:pointer-events-none [&[data-disabled]]:opacity-[0.45] [&[data-highlighted]]:[background:var(--subtle-surface)] [&[data-state='checked']]:font-semibold [&[data-state='checked']]:text-primary"
-                      onSelect={() =>
-                        setTimeout(() => {
-                          setName(current.title);
-                          setError("");
-                          setMode("rename");
-                        }, 0)
-                      }
-                    >
-                      <Iconify iconify="lucide:pencil" size={13} />
-                      {t("Rename this plan", "重命名这个规划")}
-                    </DropdownMenu.Item>
-                    <DropdownMenu.Item
-                      className="flex min-h-8 cursor-pointer items-center gap-[7px] rounded-[5px] p-[6px_8px] leading-[1.4] [outline:none] [&_>_span:last-child]:overflow-hidden [&_>_span:last-child]:text-ellipsis [&_>_span:last-child]:whitespace-nowrap [&[data-disabled]]:pointer-events-none [&[data-disabled]]:opacity-[0.45] [&[data-highlighted]]:[background:var(--subtle-surface)] [&[data-state='checked']]:font-semibold [&[data-state='checked']]:text-primary"
-                      onSelect={() =>
-                        setTimeout(() => {
-                          setError("");
-                          setMode("delete");
-                        }, 0)
-                      }
-                    >
-                      <Iconify iconify="lucide:trash2" size={13} />
-                      {t("Delete this plan", "删除这个规划")}
-                    </DropdownMenu.Item>
-                  </>
-                ) : null}
-              </DropdownMenu.Content>
+                  <DropdownMenu.RadioGroup
+                    value={active ?? "personal"}
+                    onValueChange={(value) =>
+                      select(value === "personal" ? null : value)
+                    }
+                  >
+                    {[
+                      {
+                        id: "personal",
+                        title: t("My academic plan", "我的学业规划"),
+                      },
+                      ...(workspace.scenarios ?? []),
+                    ].map((item) => (
+                      <DropdownMenu.RadioItem
+                        key={item.id}
+                        className="flex min-h-8 cursor-pointer items-center gap-[7px] rounded-[5px] p-[6px_8px] leading-[1.4] [outline:none] [&_>_span:last-child]:overflow-hidden [&_>_span:last-child]:text-ellipsis [&_>_span:last-child]:whitespace-nowrap [&[data-disabled]]:pointer-events-none [&[data-disabled]]:opacity-[0.45] [&[data-highlighted]]:[background:var(--subtle-surface)] [&[data-state='checked']]:font-semibold [&[data-state='checked']]:text-primary"
+                        value={item.id}
+                        title={item.title}
+                      >
+                        <span className="w-3.5 shrink-0">
+                          <DropdownMenu.ItemIndicator>
+                            <Iconify iconify="lucide:check" size={13} />
+                          </DropdownMenu.ItemIndicator>
+                        </span>
+                        <span>{item.title}</span>
+                      </DropdownMenu.RadioItem>
+                    ))}
+                  </DropdownMenu.RadioGroup>
+                  {current ? (
+                    <>
+                      <DropdownMenu.Separator className="m-[4px_0] h-[1px] bg-border" />
+                      <DropdownMenu.Item
+                        className="flex min-h-8 cursor-pointer items-center gap-[7px] rounded-[5px] p-[6px_8px] leading-[1.4] [outline:none] [&_>_span:last-child]:overflow-hidden [&_>_span:last-child]:text-ellipsis [&_>_span:last-child]:whitespace-nowrap [&[data-disabled]]:pointer-events-none [&[data-disabled]]:opacity-[0.45] [&[data-highlighted]]:[background:var(--subtle-surface)] [&[data-state='checked']]:font-semibold [&[data-state='checked']]:text-primary"
+                        onSelect={() =>
+                          setTimeout(() => {
+                            setName(current.title);
+                            setError("");
+                            setMode("rename");
+                          }, 0)
+                        }
+                      >
+                        <Iconify iconify="lucide:pencil" size={13} />
+                        {t("Rename this plan", "重命名这个规划")}
+                      </DropdownMenu.Item>
+                      <DropdownMenu.Item
+                        className="flex min-h-8 cursor-pointer items-center gap-[7px] rounded-[5px] p-[6px_8px] leading-[1.4] [outline:none] [&_>_span:last-child]:overflow-hidden [&_>_span:last-child]:text-ellipsis [&_>_span:last-child]:whitespace-nowrap [&[data-disabled]]:pointer-events-none [&[data-disabled]]:opacity-[0.45] [&[data-highlighted]]:[background:var(--subtle-surface)] [&[data-state='checked']]:font-semibold [&[data-state='checked']]:text-primary"
+                        onSelect={() =>
+                          setTimeout(() => {
+                            setError("");
+                            setMode("delete");
+                          }, 0)
+                        }
+                      >
+                        <Iconify iconify="lucide:trash2" size={13} />
+                        {t("Delete this plan", "删除这个规划")}
+                      </DropdownMenu.Item>
+                    </>
+                  ) : null}
+                </DropdownMenu.Content>
+              </PlanningSurface>
             </DropdownMenu.Portal>
           </DropdownMenu.Root>
           <button
@@ -242,7 +244,7 @@ export function PlanLibrary({
           </button>
         </div>
       </div>
-      <WorkspaceDialog
+      <PlanningDialog
         open={!!mode}
         onOpenChange={(open) => {
           if (!open) setMode(null);
@@ -304,7 +306,7 @@ export function PlanLibrary({
             </Button>
           </div>
         </form>
-      </WorkspaceDialog>
+      </PlanningDialog>
     </>
   );
 }

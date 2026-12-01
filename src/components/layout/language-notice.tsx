@@ -38,7 +38,7 @@ export function LanguageNotice() {
   }
   return createPortal(
     <div
-      className="pointer-events-auto fixed top-[calc(env(safe-area-inset-top,_0px)_+_92px)] left-[50%] z-[130] flex w-[max-content] max-w-[min(440px,_calc(100vw_-_24px))] [transform:translateX(-50%)] items-center gap-2 rounded-[10px] bg-card p-[6px_8px_6px_12px] text-foreground [box-shadow:0_6px_24px_rgb(0_0_0_/_10%)] [border:1px_solid_var(--line)] max-[800px]:top-[calc(env(safe-area-inset-top,_0px)_+_82px)] [&[data-kind='changed']]:[border-color:var(--positive-border)] [&[data-kind='changed']]:[background:var(--positive-soft)]"
+      className="pointer-events-auto fixed top-[calc(env(safe-area-inset-top,_0px)_+_var(--app-header-height)_+_0.5rem)] left-[50%] z-40 flex w-[max-content] max-w-[min(440px,_calc(100vw_-_24px))] [transform:translateX(-50%)] items-center gap-2 rounded-[10px] bg-card p-[6px_8px_6px_12px] text-foreground [box-shadow:0_6px_24px_rgb(0_0_0_/_10%)] [border:1px_solid_var(--line)] [&[data-kind='changed']]:[border-color:var(--positive-border)] [&[data-kind='changed']]:[background:var(--positive-soft)]"
       data-language-notice=""
       data-kind={notice.kind}
       role="status"

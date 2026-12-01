@@ -1,16 +1,11 @@
 "use client";
+import { MergePreviewContent } from "./merge-preview-content";
 import { SyncFeatureSettings } from "./sync-feature-settings";
 import { SyncConflicts } from "./sync-conflicts";
 import { syncPlanning } from "@/lib/planning/client-sync";
 import { useActionNotice } from "@/hooks/use-action-notice";
 import { useEffect, useState } from "react";
-import {
-  Cloud,
-  RefreshCw,
-  Pause,
-  Check,
-  AlertCircle,
-} from "@/components/ui/icons";
+import { Cloud, RefreshCw, Pause, AlertCircle } from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
 import { WorkspaceDialog } from "@/components/ui/workspace-dialog";
 import { text, type Locale } from "@/lib/i18n";
@@ -72,16 +67,20 @@ export function SyncPanel({
       setNotice(
         text(
           locale,
-          code === "quota"
-            ? "Collection limit reached. Export a backup or select fewer items."
-            : code === "unauthorized" || code === "account_changed"
-              ? "Sign in again before syncing."
-              : "Sync paused. Your local items and pending changes are kept. Try again online.",
-          code === "quota"
-            ? "已达到收藏上限，请导出备份或减少所选项目。"
-            : code === "unauthorized" || code === "account_changed"
-              ? "请重新登录后同步。"
-              : "同步暂未完成，本机收藏和待同步改动仍保留，可联网后重试。",
+          code === "conflict_changed"
+            ? "The conflict changed. Review the current values."
+            : code === "quota"
+              ? "Collection limit reached. Export a backup or select fewer items."
+              : code === "unauthorized" || code === "account_changed"
+                ? "Sign in again before syncing."
+                : "Sync paused. Your local items and pending changes are kept. Try again online.",
+          code === "conflict_changed"
+            ? "冲突已变化，请核对当前值。"
+            : code === "quota"
+              ? "已达到收藏上限，请导出备份或减少所选项目。"
+              : code === "unauthorized" || code === "account_changed"
+                ? "请重新登录后同步。"
+                : "同步暂未完成，本机收藏和待同步改动仍保留，可联网后重试。",
         ),
       );
     } finally {
@@ -240,9 +239,11 @@ export function SyncPanel({
         <SyncConflicts
           conflicts={state.conflicts}
           locale={locale}
-          disabled={busy}
-          onChoose={(key, choice) =>
-            void run(() => chooseConflict(accountId, key, choice))
+          disabled={
+            busy || !state.enabled || state.features?.favorites === false
+          }
+          onChoose={(conflict, choice) =>
+            void run(() => chooseConflict(accountId, conflict, choice))
           }
         />
       ) : null}
@@ -259,52 +260,20 @@ export function SyncPanel({
           "保留已有收藏，冲突内容由你选择。",
         )}
       >
-        {preview ? (
-          <>
-            <div className="grid grid-cols-[repeat(auto-fit,_minmax(min(100%,_290px),_1fr))] items-start gap-4">
-              <div className="mb-4 w-full min-w-0 rounded-[18px] bg-card p-6 [border:1px_solid_var(--line)] max-[600px]:p-3.5 [&_h2]:m-[0_0_12px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-section-title [&_h2]:font-semibold">
-                <strong>{preview.outgoing}</strong>
-                <p>{text(locale, "Device-only items", "仅本机有的项目")}</p>
-              </div>
-              <div className="mb-4 w-full min-w-0 rounded-[18px] bg-card p-6 [border:1px_solid_var(--line)] max-[600px]:p-3.5 [&_h2]:m-[0_0_12px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-section-title [&_h2]:font-semibold">
-                <strong>{preview.incoming}</strong>
-                <p>{text(locale, "Cloud-only items", "仅云端有的项目")}</p>
-              </div>
-            </div>
-            <p>
-              {preview.conflicts +
-                text(locale, " items need a choice", " 项需要选择版本")}
-            </p>
-            <div className="mt-3.5 flex flex-wrap items-center gap-2">
-              <Button
-                disabled={busy}
-                onClick={() =>
-                  void run(async () => {
-                    await enableSync(accountId, preview);
-                    setPreview(null);
-                    await syncCycle(accountId);
-                  })
-                }
-              >
-                <Check size={15} />
-                {text(locale, "Merge & enable sync", "合并并开启同步")}
-              </Button>
-              <Button
-                variant="outline"
-                disabled={busy}
-                onClick={() =>
-                  void run(async () => {
-                    await enableSync(accountId, preview, true);
-                    setPreview(null);
-                    await syncCycle(accountId);
-                  })
-                }
-              >
-                {text(locale, "Merge once", "仅合并一次")}
-              </Button>
-            </div>
-          </>
-        ) : null}
+        {preview && (
+          <MergePreviewContent
+            preview={preview}
+            locale={locale}
+            disabled={busy}
+            onConfirm={(mode) =>
+              void run(async () => {
+                await enableSync(accountId, preview, mode);
+                setPreview(null);
+                await syncCycle(accountId);
+              })
+            }
+          />
+        )}
       </WorkspaceDialog>
     </section>
   );

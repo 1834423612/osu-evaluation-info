@@ -1,4 +1,5 @@
 import { emptyPlan, type Plan } from "./model.ts";
+import type { SyncDifference } from "../sync/differences.ts";
 import type { SyncFeatures } from "../sync/features.ts";
 /** Select enabled domains from local, preserving paused domains from the other side. */
 export function projectSyncPlan(
@@ -20,13 +21,25 @@ export function projectSyncPlan(
 }
 const same = (a: unknown, b: unknown) =>
   JSON.stringify(a) === JSON.stringify(b);
-/** Detect competing edits before reconciliation can choose a scalar value. */
-export function planConflicts(
+export type PlanConflictDifference = SyncDifference & { fieldPath: string };
+function planRowLabel(value: unknown, key: string) {
+  if (!value || typeof value !== "object") return key;
+  const row = value as Record<string, unknown>;
+  const code = [row.subject, row.number].filter(Boolean).join(" ");
+  const label = [code, row.title ?? row.name ?? row.term]
+    .filter(Boolean)
+    .join(" · ");
+  return label || key;
+}
+/** Compare competing values using the same row identities as plan reconciliation. */
+export function planConflictDifferences(
   base: unknown,
   local: unknown,
   remote: unknown,
   path = "plan",
-): string[] {
+  location: string[] = ["plan"],
+  recordKeys: string[] = [],
+): PlanConflictDifference[] {
   if (same(local, base) || same(remote, base) || same(local, remote)) return [];
   if (Array.isArray(local) && Array.isArray(remote)) {
     const keyed = (values: unknown[]) => {
@@ -62,11 +75,13 @@ export function planConflicts(
       right = keyed(remote),
       before = keyed(Array.isArray(base) ? base : []);
     return [...new Set([...left.keys(), ...right.keys()])].flatMap((key) =>
-      planConflicts(
+      planConflictDifferences(
         before.get(key),
         left.get(key),
         right.get(key),
         path + "[]",
+        [...location, planRowLabel(left.get(key) ?? right.get(key), key)],
+        [...recordKeys, key],
       ),
     );
   }
@@ -84,8 +99,52 @@ export function planConflicts(
         key === "updatedAt" ||
         (key === "refreshedAt" && path.endsWith("calendars[]"))
           ? []
-          : planConflicts(before[key], left[key], right[key], path + "." + key),
+          : planConflictDifferences(
+              before[key],
+              left[key],
+              right[key],
+              path + "." + key,
+              [...location, key],
+              recordKeys,
+            ),
     );
   }
-  return [path];
+  return [
+    { fieldPath: path, path: location, recordKeys, local, cloud: remote },
+  ];
+}
+
+export function planConflicts(
+  base: unknown,
+  local: unknown,
+  remote: unknown,
+): string[] {
+  return planConflictDifferences(base, local, remote).map(
+    (difference) => difference.fieldPath,
+  );
+}
+
+export function planDomainFeatures(
+  feature: "planning" | "calendars",
+): SyncFeatures {
+  return {
+    favorites: false,
+    planning: feature === "planning",
+    calendars: feature === "calendars",
+  };
+}
+
+export function domainConflictDifferences(
+  base: Plan | null,
+  local: Plan | null,
+  remote: Plan | null,
+  feature: "planning" | "calendars",
+) {
+  if (!base) return [];
+  const mask = planDomainFeatures(feature);
+  return planConflictDifferences(
+    base,
+    projectSyncPlan(local, base, mask),
+    projectSyncPlan(remote, base, mask),
+  );
 }

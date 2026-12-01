@@ -4,6 +4,7 @@ import {
   courseAcademicCareers,
   courseAcademicCareerLabel,
   isOnlineMeeting,
+  unpostedMeetingLabel,
 } from "../../src/lib/catalog/presentation.ts";
 
 test("combined student levels remain complete in both languages and old saved records", () => {
@@ -48,4 +49,14 @@ test("online presentation requires explicit instruction-mode or location evidenc
   assert.equal(isOnlineMeeting({ location: "Smith Lab" }, "In Person"), false);
   assert.equal(isOnlineMeeting({ location: null }), false);
   assert.equal(isOnlineMeeting(undefined, "Distance Enhanced"), false);
+});
+
+test("unposted online times require explicit evidence for asynchronous delivery", () => {
+  assert.equal(unpostedMeetingLabel("en", "DL"), "Online · Time TBA");
+  assert.equal(unpostedMeetingLabel("zh", "In Person"), "时间待定");
+  assert.equal(unpostedMeetingLabel("zh", "Online asynchronous"), "线上异步");
+  assert.equal(
+    unpostedMeetingLabel("en", "Online", { location: "Asynchronous" }),
+    "Asynchronous online",
+  );
 });

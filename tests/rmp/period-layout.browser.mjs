@@ -248,6 +248,17 @@ try {
       page.on("pageerror", (e) => errors.push(e.message));
       await page.route("**/api/**", (route) => {
         const url = new URL(route.request().url());
+        if (url.pathname === "/api/auth/get-session")
+          return route.fulfill({ json: null });
+        if (url.pathname === "/api/account/access")
+          return route.fulfill({
+            json: {
+              admin: false,
+              development: false,
+              accountId: null,
+              expiresAt: null,
+            },
+          });
         if (url.pathname === "/api/rmp/course")
           return route.fulfill({ json: summary });
         if (url.pathname === "/api/catalog/course")
@@ -341,11 +352,7 @@ try {
           exact: true,
         })
         .click();
-      const outer = page.locator(
-        width <= 800
-          ? ".course-detail-drawer > .course-details"
-          : ".course-detail-panel",
-      );
+      const outer = page.locator("[role=dialog] > .course-details");
       const chart = page.locator("[data-trend-chart]").first();
       await chart.waitFor();
       await chart.hover();
@@ -355,10 +362,7 @@ try {
         ({ selector, before }) =>
           document.querySelector(selector).scrollTop > before + 20,
         {
-          selector:
-            width <= 800
-              ? ".course-detail-drawer > .course-details"
-              : ".course-detail-panel",
+          selector: "[role=dialog] > .course-details",
           before: chartBefore,
         },
       );
@@ -392,8 +396,7 @@ try {
       }
       await page
         .getByRole("tab", {
-          name: locale === "zh" ? "RMP · 学生评论" : "RMP · student reviews",
-          exact: true,
+          name: locale === "zh" ? /RMP 学生评论/ : /RMP student reviews/,
         })
         .click();
       const panel = page.locator('[data-analytics-area="rmp_reviews"]');
@@ -405,6 +408,20 @@ try {
       assert.equal(await current.getAttribute("aria-selected"), "true");
       assert((await current.innerText()).includes("2"));
       assert((await history.innerText()).includes("2"));
+      const boxes = await periods.evaluate((node) => {
+        const { left, right } = node.getBoundingClientRect();
+        return [...node.querySelectorAll('[role="tab"]')].map((tab) => {
+          const bounds = tab.getBoundingClientRect();
+          return {
+            contained: bounds.left >= left - 1 && bounds.right <= right + 1,
+            fits: tab.scrollWidth <= tab.clientWidth + 1,
+          };
+        });
+      });
+      assert(
+        boxes.every((box) => box.contained && box.fits),
+        JSON.stringify({ locale, width, boxes }),
+      );
       const verified = panel.locator('[data-professor-id="1001"]'),
         pending = panel.locator('[data-professor-id="1002"]');
       await pending.waitFor();
@@ -465,7 +482,14 @@ try {
       await page.screenshot({
         path: `${output}/details-${locale}-${width}.png`,
       });
-      await history.click();
+      await current.focus();
+      await page.keyboard.press("ArrowRight");
+      await history.locator("xpath=self::*[@aria-selected='true']").waitFor();
+      assert(await history.evaluate((node) => node === document.activeElement));
+      assert.equal(
+        await history.getAttribute("aria-controls"),
+        await panel.getByRole("tabpanel").getAttribute("id"),
+      );
       const past = panel.locator('[data-professor-id="1003"]');
       await past.waitFor();
       assert(
@@ -513,7 +537,8 @@ try {
         beforeReading,
       );
       await viewport.evaluate((node) => (node.scrollTop = node.scrollHeight));
-      await page.waitForTimeout(210);
+      // Chromium latches wheel bursts to the first scroller. Start a new gesture at its edge.
+      await page.waitForTimeout(650);
       await outer.evaluate(
         (node) => (node.scrollTop = Math.max(0, node.scrollTop - 180)),
       );
@@ -526,14 +551,15 @@ try {
         "The outer panel needs room to test boundary handoff",
       );
       await page.mouse.wheel(0, 140);
+      // A trackpad gesture has multiple wheel events. Chromium may keep its
+      // first event latched to the reader after a programmatic boundary jump.
+      await page.waitForTimeout(350);
+      await page.mouse.wheel(0, 140);
       await page.waitForFunction(
         ({ selector, before }) =>
           document.querySelector(selector).scrollTop > before + 15,
         {
-          selector:
-            width <= 800
-              ? ".course-detail-drawer > .course-details"
-              : ".course-detail-panel",
+          selector: "[role=dialog] > .course-details",
           before: beforeBoundary,
         },
       );

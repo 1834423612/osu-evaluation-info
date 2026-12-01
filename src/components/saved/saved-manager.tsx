@@ -1,4 +1,6 @@
 "use client";
+import { SavedItemContext } from "@/components/saved/saved-item-context";
+import { Input } from "@/components/ui/input";
 import { SearchField } from "@/components/ui/search-field";
 import { useDraftGuard } from "@/components/forms/draft-guard";
 import { WorkspaceDialog } from "@/components/ui/workspace-dialog";
@@ -49,7 +51,6 @@ import {
   itemKey,
   itemKindName,
   itemTitle,
-  itemContext,
   itemHref,
   parseSnapshot,
   type ExchangeItem,
@@ -347,7 +348,7 @@ function SavedManagerBody({ locale }: { locale: Locale }) {
       <label>
         {text(locale, "Find saved items or tags", "查找收藏或标签")}
         <SearchField
-          className="min-h-10.5 w-full rounded-[8px] bg-card p-[9px_12px] text-control text-foreground [border:1px_solid_var(--line)] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px]"
+          appearance="field"
           type="search"
           value={query}
           onChange={(e) => {
@@ -458,7 +459,7 @@ function SavedManagerBody({ locale }: { locale: Locale }) {
                   <span>
                     <strong>{itemTitle(item)}</strong>
                     <small>
-                      {itemKindName(item.kind, locale)} · {itemContext(item)}
+                      {itemKindName(item.kind, locale)} · <SavedItemContext item={item} locale={locale} />
                     </small>
                     <span className="mt-1.5 flex flex-wrap gap-[5px] [&_span]:max-w-full [&_span]:min-w-0 [&_span]:overflow-hidden [&_span]:rounded-[5px] [&_span]:p-[2px_5px] [&_span]:text-meta [&_span]:text-ellipsis [&_span]:whitespace-nowrap [&_span]:text-muted-foreground [&_span]:[border:1px_solid_var(--line)]">
                       {collections
@@ -492,7 +493,11 @@ function SavedManagerBody({ locale }: { locale: Locale }) {
     </>
   );
   return (
-    <section className="mb-5.5" data-telemetry-private data-saved-manager>
+    <section
+      className="border-b border-border pb-3"
+      data-telemetry-private
+      data-saved-manager
+    >
       <div className="flex flex-wrap items-center gap-2">
         <ShareCollection
           locale={locale}
@@ -669,8 +674,7 @@ function SavedManagerBody({ locale }: { locale: Locale }) {
             <>
               <label className="course-credits preview-summary-label helper-text grid gap-2 text-meta text-muted-foreground">
                 {text(locale, "Collection title", "清单标题")}
-                <input
-                  className="min-h-10.5 w-full rounded-[8px] bg-card p-[9px_12px] text-control text-foreground [border:1px_solid_var(--line)] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px]"
+                <Input
                   value={title}
                   maxLength={80}
                   onChange={(e) => setTitle(e.target.value)}
@@ -759,7 +763,10 @@ function SavedManagerBody({ locale }: { locale: Locale }) {
         </div>
       </WorkspaceDialog>
       {selecting && compact ? (
-        <section className="mt-4 rounded-[14px] bg-card p-4 [border:1px_solid_var(--line)]">
+        <section
+          aria-label={text(locale, "Compact favorites", "简略收藏列表")}
+          className="mt-4 rounded-[14px] bg-card p-4 [border:1px_solid_var(--line)]"
+        >
           {filterControls}
           {itemRows}
         </section>

@@ -1,4 +1,7 @@
 "use client";
+import { PageHeader } from "@/components/ui/page-header";
+import { AppShell } from "@/components/layout/app-shell";
+
 import { useState } from "react";
 import Link from "next/link";
 import { Iconify } from "@/components/ui/icons";
@@ -24,28 +27,26 @@ export function LegalPage({
   return (
     <>
       <AppHeader />
-      <main
-        id="main-content"
-        tabIndex={-1}
-        className="saved-shell explorer-shell page-shell mx-auto w-full max-w-[1480px] flex-1 px-8 pt-9 pb-16 max-sm:px-4 max-sm:pt-6 [&_article]:max-w-[75ch] [&_li]:text-body [&_li]:leading-[1.8] [&_p]:text-body [&_p]:leading-[1.8]"
+      <AppShell
+        width="workspace"
+        className="saved-shell explorer-shell"
         lang={locale === "zh" ? "zh-CN" : "en"}
       >
-        <div className="filter-match-count flex items-center justify-between gap-3 text-meta text-muted-foreground [&_>_span]:flex [&_>_span]:items-center [&_>_span]:gap-[7px]">
-          <span>
-            <Iconify iconify="lucide:shield-check" size={16} />
-            {text(locale, "Your account, your choices", "账号与个人选择")}
-          </span>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setOverride(locale === "zh" ? "en" : "zh")}
-          >
-            <Iconify iconify="lucide:languages" size={14} />
-            {locale === "zh" ? "English" : "简体中文"}
-          </Button>
-        </div>
+        <PageHeader
+          title={content.title}
+          actions={
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setOverride(locale === "zh" ? "en" : "zh")}
+            >
+              <Iconify iconify="lucide:languages" size={14} />
+              {locale === "zh" ? "English" : "简体中文"}
+            </Button>
+          }
+        />
         <nav
-          className="m-[28px_0] flex flex-wrap gap-2 [&_a]:rounded-[8px] [&_a]:p-[8px_11px] [&_a]:text-meta [&_a]:[border:1px_solid_var(--line)] [&_a[aria-current='page']]:[border-color:var(--accent-border)] [&_a[aria-current='page']]:bg-accent [&_a[aria-current='page']]:text-accent-foreground"
+          className="my-4 flex flex-wrap gap-2 [&_a]:rounded-[8px] [&_a]:p-[8px_11px] [&_a]:text-meta [&_a]:[border:1px_solid_var(--line)] [&_a[aria-current='page']]:[border-color:var(--accent-border)] [&_a[aria-current='page']]:bg-accent [&_a[aria-current='page']]:text-accent-foreground"
           aria-label={text(locale, "Related notices", "关联说明")}
         >
           {(
@@ -64,27 +65,50 @@ export function LegalPage({
             </Link>
           ))}
         </nav>
-        <h1 className="mb-3 text-page-title font-semibold">{content.title}</h1>
-        <p className="my-3 text-body leading-[1.8] text-secondary-foreground">
+
+        <p className="my-3 text-body leading-[1.625rem] text-secondary-foreground">
           {content.intro}
         </p>
-        <article className="mt-8 max-w-[75ch]">
-          {content.sections.map((section, index) => (
-            <section key={section.title} className="my-7 first:mt-0 last:mb-0">
-              <h2 className="mt-0 mb-3 text-section-title font-semibold">
-                {index + 1}. {section.title}
-              </h2>
-              {section.paragraphs.map((p) => (
-                <p
-                  key={p}
-                  className="my-3 text-body leading-[1.8] text-secondary-foreground"
-                >
-                  {p}
-                </p>
-              ))}
-            </section>
-          ))}
-        </article>
+        <div className="my-5 grid max-w-[calc(72ch+3rem)] items-start gap-6 lg:max-w-none lg:grid-cols-[minmax(0,calc(72ch+3rem))_minmax(12rem,16rem)]">
+          <article className="min-w-0 rounded-lg border border-border bg-card p-4 sm:p-6">
+            {content.sections.map((section, index) => (
+              <section
+                id={`notice-section-${index + 1}`}
+                key={section.title}
+                className="my-7 scroll-mt-24 first:mt-0 last:mb-0"
+              >
+                <h2 className="mt-0 mb-3 text-section-title font-semibold">
+                  {index + 1}. {section.title}
+                </h2>
+                {section.paragraphs.map((p) => (
+                  <p
+                    key={p}
+                    className="my-3 text-body leading-[1.625rem] text-secondary-foreground"
+                  >
+                    {p}
+                  </p>
+                ))}
+              </section>
+            ))}
+          </article>
+          <nav
+            aria-label={text(locale, "On this page", "本页目录")}
+            className="sticky top-24 hidden gap-1 border-l border-border pl-4 lg:grid"
+          >
+            <strong className="mb-2 text-meta text-muted-foreground">
+              {text(locale, "On this page", "本页目录")}
+            </strong>
+            {content.sections.map((section, index) => (
+              <a
+                className="rounded-md px-2 py-1.5 text-control hover:bg-muted"
+                key={section.title}
+                href={`#notice-section-${index + 1}`}
+              >
+                {section.title}
+              </a>
+            ))}
+          </nav>
+        </div>
         <div className="flex flex-wrap gap-4.5 pt-5.5 text-meta text-primary [border-top:1px_solid_var(--line)]">
           <a href="https://kjch.net/" target="_blank" rel="noreferrer">
             {text(locale, "Contact maintainer", "联系维护者")}
@@ -97,7 +121,7 @@ export function LegalPage({
             {text(locale, "Report an issue", "反馈问题")}
           </a>
         </div>
-      </main>
+      </AppShell>
       <AppFooter />
     </>
   );

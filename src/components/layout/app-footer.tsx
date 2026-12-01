@@ -26,15 +26,10 @@ export function AppFooter() {
           )}
         >
           <BrandMascot portrait size={28} />
-          <span className="footer-brand-copy flex min-w-0 flex-col items-start gap-0.5">
-            <BrandWordmark locale={locale} />
-            <span className="max-w-70 text-meta leading-snug text-muted-foreground">
-              {brand.slogan[locale].join(locale === "zh" ? "" : " ")}
-            </span>
-          </span>
+          <BrandWordmark locale={locale} />
         </Link>
       </div>
-      <div className="col-start-2 row-start-1 min-w-0 justify-self-end max-[350px]:col-start-1 max-[350px]:row-start-2 max-[350px]:justify-self-start">
+      <div className="col-start-2 row-start-1 min-w-0 max-w-full justify-self-end max-[350px]:col-start-1 max-[350px]:row-start-2 max-[350px]:justify-self-start">
         <OpenSourceNotice locale={locale} compact />
       </div>
       <div className="footer-links col-span-full flex flex-wrap items-center gap-x-5 gap-y-2">
@@ -120,7 +115,7 @@ export function AppFooter() {
           {text(locale, "Personal site", "个人网站")}
         </a>
       </div>
-      <div className="col-span-full mx-auto w-full max-w-[261px]">
+      <div className="col-span-full mx-auto max-w-full">
         <BuildStamp locale={locale} />
       </div>
     </footer>

@@ -1,4 +1,5 @@
 "use client";
+import { FeatureSyncStatus } from "./feature-sync-status";
 import { useState } from "react";
 import {
   Bookmark,
@@ -45,10 +46,7 @@ export function SyncFeatureSettings({
     },
   ];
   return (
-    <fieldset
-      className="mt-5 min-w-0 space-y-1 border-0 p-0"
-      disabled={!state?.enabled || busy}
-    >
+    <fieldset className="mt-5 min-w-0 space-y-1 border-0 p-0" disabled={busy}>
       <legend className="mb-1 text-control font-semibold text-foreground">
         {text(locale, "Sync on this device", "此设备的同步内容")}
       </legend>
@@ -72,18 +70,25 @@ export function SyncFeatureSettings({
           <span className="min-w-0 flex-1 text-body font-medium break-words text-foreground">
             {text(locale, en, zh)}
           </span>
+          {key !== "favorites" && (
+            <FeatureSyncStatus feature={key} locale={locale} conflictsOnly />
+          )}
           <Button
             role="switch"
-            aria-checked={settings[key]}
+            aria-checked={!!state?.enabled && settings[key]}
             aria-label={text(locale, en, zh)}
             variant="outline"
             size="sm"
             className="min-w-24 shrink-0"
-            disabled={!state?.enabled || busy}
+            disabled={!state?.initialized || busy}
             onClick={async () => {
               setBusy(true);
               try {
-                await setFeatureSync(account, key, !settings[key]);
+                await setFeatureSync(
+                  account,
+                  key,
+                  !(state?.enabled && settings[key]),
+                );
               } catch {
                 notify(
                   text(
@@ -98,8 +103,12 @@ export function SyncFeatureSettings({
               }
             }}
           >
-            {settings[key] ? <Check size={13} /> : <Pause size={13} />}{" "}
-            {settings[key]
+            {state?.enabled && settings[key] ? (
+              <Check size={13} />
+            ) : (
+              <Pause size={13} />
+            )}{" "}
+            {state?.enabled && settings[key]
               ? text(locale, "On", "已开启")
               : text(locale, "Paused", "已暂停")}
           </Button>

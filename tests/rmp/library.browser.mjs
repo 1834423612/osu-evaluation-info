@@ -31,7 +31,7 @@ try {
       const errors = [];
       page.on("pageerror", (e) => errors.push(e.message));
       await page.goto(base + "/rmp?campus=MNS&identity=unverified", {
-        waitUntil: "networkidle",
+        waitUntil: "domcontentloaded",
       });
       const cards = page.locator("[data-rmp-profile]");
       await cards.first().waitFor();
@@ -52,15 +52,22 @@ try {
         ),
       );
       const views = page.locator("[data-rmp-library-view]");
-      assert.equal(await views.getAttribute("data-rmp-library-view"), "grid");
-      await page
-        .getByRole("button", {
-          name: locale === "zh" ? "列表视图" : "List view",
-          exact: true,
-        })
-        .click();
       assert.equal(await views.getAttribute("data-rmp-library-view"), "list");
-      await page.reload({ waitUntil: "networkidle" });
+      const grid = page.getByRole("radio", {
+        name: locale === "zh" ? "网格视图" : "Grid view",
+      });
+      const list = page.getByRole("radio", {
+        name: locale === "zh" ? "列表视图" : "List view",
+      });
+      await grid.click();
+      assert.equal(await views.getAttribute("data-rmp-library-view"), "grid");
+      await grid.focus();
+      await page.keyboard.press("ArrowRight");
+      assert(await list.evaluate((node) => node === document.activeElement));
+      await page.keyboard.press("Space");
+      assert.equal(await list.getAttribute("aria-checked"), "true");
+      assert.equal(await views.getAttribute("data-rmp-library-view"), "list");
+      await page.reload({ waitUntil: "domcontentloaded" });
       await cards.first().waitFor();
       assert.equal(await views.getAttribute("data-rmp-library-view"), "list");
       await page.screenshot({
@@ -68,7 +75,7 @@ try {
         fullPage: true,
       });
       await page
-        .getByRole("button", {
+        .getByRole("radio", {
           name: locale === "zh" ? "网格视图" : "Grid view",
           exact: true,
         })
@@ -78,8 +85,8 @@ try {
         path: `${output}/library-${locale}-${width}.png`,
         fullPage: true,
       });
-      await cards.first().click();
-      await page.waitForURL("**/rmp/*");
+      await cards.first().getByRole("link").first().click();
+      await page.waitForURL("**/rmp/*", { waitUntil: "domcontentloaded" });
       const reviews = page.locator("[data-library-review]");
       await reviews.first().waitFor();
       const heading = await page.locator("h1").innerText();
@@ -142,7 +149,7 @@ try {
   });
   const extra = await extraContext.newPage();
   active = extra;
-  await extra.goto(base + "/rmp/582282", { waitUntil: "networkidle" });
+  await extra.goto(base + "/rmp/582282", { waitUntil: "domcontentloaded" });
   const supplements = extra
     .locator("details")
     .filter({ has: extra.locator("summary", { hasText: "未核验的历史补充" }) });

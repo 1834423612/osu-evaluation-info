@@ -1,3 +1,4 @@
+import { recordShareCopies } from "../user-data/share-clipboard.mjs";
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { resolve } from "node:path";
@@ -113,6 +114,7 @@ async function createContext(width, height, locale, signedIn = false) {
     viewport: { width, height },
     reducedMotion: "reduce",
   });
+  await context.addInitScript(recordShareCopies);
   const requests = [],
     publications = [],
     reads = [],
@@ -469,6 +471,7 @@ try {
         async () => workspacePicker().click(),
         showTools,
       ].entries()) {
+        await underlying.scrollIntoViewIfNeeded();
         const bounds = await underlying.boundingBox();
         assert.ok(
           bounds && bounds.y >= 0 && bounds.y + bounds.height <= height,
@@ -569,6 +572,23 @@ try {
         exact: true,
       })
       .click();
+    const checkGeometry = async (checkbox) => {
+      assert.ok(
+        await checkbox.evaluate((input) => {
+          const box = input.getBoundingClientRect();
+          const label = input.closest("label");
+          const copy = label.querySelector("span").getBoundingClientRect();
+          return (
+            label.getBoundingClientRect().height >= 44 &&
+            box.width >= 16 &&
+            box.right <= copy.left &&
+            Math.abs(box.top - copy.top) < 12
+          );
+        }),
+        "checkbox sits at the leading edge of its labelled touch target",
+      );
+    };
+    await checkGeometry(importing.getByRole("checkbox"));
     assert.equal(await importing.getByRole("checkbox").isChecked(), false);
     await importing
       .getByRole("button", {
@@ -705,6 +725,7 @@ try {
     assert.equal(await sharing.getByRole("checkbox").count(), 1);
     assert.equal(await sharing.getByRole("checkbox").isChecked(), true);
     assert.equal(await sharing.getByRole("checkbox").isDisabled(), true);
+    await checkGeometry(sharing.getByRole("checkbox"));
     assert.equal(
       await sharing
         .getByRole("button", {
@@ -813,6 +834,9 @@ try {
         exact: true,
       })
       .waitFor();
+    const publishedUrl = await scopedShare.getByRole("textbox", {name:t("Share link", "分享链接"), exact:true}).inputValue();
+    assert.equal(new URL(publishedUrl).hash, "#k=" + capability);
+    assert.deepEqual(await signed.page.evaluate(() => window.shareCopies), [{value:publishedUrl, revealed:true}]);
     assert.deepEqual(
       signed.publications[0].snapshot.semesters.map((s) => s.term),
       ["Spring2027"],
@@ -899,6 +923,35 @@ try {
     console.log(
       `workspaces ${width}px: publication scope, capability cleanup and account copy passed`,
     );
+  }
+  const boundary = await createContext(640, 900, "en");
+  try {
+    await boundary.page.goto(new URL("/planning", base).href);
+    await boundary.page
+      .getByRole("button", { name: "MATH 1151", exact: true })
+      .first()
+      .waitFor();
+    for (const width of [639, 640, 767, 768]) {
+      await boundary.page.setViewportSize({ width, height: 900 });
+      await boundary.page.evaluate(() =>
+        scrollTo({ top: 1000, behavior: "instant" }),
+      );
+      const toolbar = boundary.page.locator(
+        '[aria-label="Planning tools"][data-stuck="true"]',
+      );
+      await toolbar.waitFor();
+      const gap = await toolbar.evaluate(
+        (node) =>
+          node.getBoundingClientRect().top -
+          document.querySelector(".app-header").getBoundingClientRect().bottom,
+      );
+      assert.ok(
+        gap >= 0 && gap <= 8,
+        "sticky toolbar clears navigation at " + width + "px: " + gap + "px",
+      );
+    }
+  } finally {
+    await boundary.context.close();
   }
 } finally {
   await browser.close();

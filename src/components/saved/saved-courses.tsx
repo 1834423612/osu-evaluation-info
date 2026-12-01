@@ -1,4 +1,8 @@
 "use client";
+import { CampusLabel } from "@/components/ui/campus-label";
+import { PageHeader } from "@/components/ui/page-header";
+import { AppShell } from "@/components/layout/app-shell";
+
 import { cn } from "@/lib/utils";
 import { FeatureSyncStatus } from "@/components/sync/feature-sync-status";
 import { RmpSavedRemove } from "./rmp-saved-remove";
@@ -28,7 +32,7 @@ import {
 import { useCourseDetails } from "@/hooks/use-course-details";
 import { useCourseVisible } from "@/hooks/use-section-availability";
 import { CourseIdentityFacts } from "@/components/catalog/course-facts";
-import { text, type Locale } from "@/lib/i18n";
+import { countLabel, text, type Locale } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { CatalogCourse } from "@/lib/catalog/types";
@@ -116,7 +120,7 @@ function SavedCourseFacts({
   const metadata = relatedCourse(snapshot);
   const { course, source, error } = useCourseDetails(
     metadata,
-    visible && (!metadata.courseId || snapshot.creditsMin === undefined),
+    visible && (!metadata.courseId || snapshot.creditsMin === undefined) ? "preview" : "idle",
   );
   const resolved = source && course ? course : null;
   return (
@@ -186,27 +190,16 @@ function SavedCoursesBody() {
   return (
     <>
       <AppHeader active="saved" />
-      <main
-        id="main-content"
-        tabIndex={-1}
-        className="saved-shell explorer-shell page-shell mx-auto w-full max-w-[1480px] flex-1 px-8 pt-9 pb-16 max-sm:px-4 max-sm:pt-6"
-        data-telemetry-private
-      >
-        <div className="page-heading mb-6 flex flex-wrap items-start justify-between gap-5">
-          <div>
-            <h1 className="text-page-title font-semibold">
-              {text(locale, "Saved items", "我的收藏")}
-            </h1>
-            <p className="mt-2 mb-0 max-w-[72ch] text-control text-muted-foreground">
-              {text(
-                locale,
-                `${savedCount} saved items`,
-                `${savedCount} 个收藏`,
-              )}
-            </p>
-          </div>
-          <FeatureSyncStatus feature="favorites" locale={locale} />
-        </div>
+      <AppShell className="saved-shell explorer-shell" data-telemetry-private>
+        <PageHeader
+          title={text(locale, "Saved items", "我的收藏")}
+          description={text(
+            locale,
+            `${savedCount} saved ${savedCount === 1 ? "item" : "items"}`,
+            `${savedCount} 个收藏`,
+          )}
+          actions={<FeatureSyncStatus feature="favorites" locale={locale} />}
+        />
         <Tabs
           value={
             kind !== "all"
@@ -236,58 +229,46 @@ function SavedCoursesBody() {
               )[value],
             )
           }
-          className="min-w-0 gap-4.5"
+          className="min-w-0 gap-3 rounded-xl border border-border bg-card p-4 max-sm:p-2"
           data-compact={(compact && selecting) || undefined}
         >
           {hasSaved ? (
             <TabsList
-              className="w-full max-w-full [scrollbar-width:none] justify-start gap-[7px] overflow-x-auto overflow-y-hidden rounded-[0] [-ms-overflow-style:none] [border-bottom:1px_solid_var(--line)] max-[540px]:gap-0 [&::-webkit-scrollbar]:hidden"
+              variant="categories"
               aria-label={text(locale, "Saved categories", "收藏分类")}
             >
-              <TabsTrigger
-                className="[flex:0_0_auto] gap-[7px] p-[0_13px] text-muted-foreground data-[state=active]:text-primary max-[540px]:p-[0_9px] max-[540px]:text-meta"
-                value="courses"
-              >
+              <TabsTrigger value="courses">
                 <Iconify iconify="lucide:book-open" size={14} />
                 {text(locale, "Courses", "课程")}
-                <span className="min-w-5 rounded-[10px] bg-secondary p-[1px_5px] text-meta text-secondary-foreground tabular-nums">
+                <span className="text-meta font-normal text-muted-foreground tabular-nums">
                   {saved.length}
                 </span>
               </TabsTrigger>
-              <TabsTrigger
-                className="[flex:0_0_auto] gap-[7px] p-[0_13px] text-muted-foreground data-[state=active]:text-primary max-[540px]:p-[0_9px] max-[540px]:text-meta"
-                value="sections"
-              >
+              <TabsTrigger value="sections">
                 <Iconify iconify="lucide:graduation-cap" size={14} />
                 {text(locale, "Sections", "班次")}
-                <span className="min-w-5 rounded-[10px] bg-secondary p-[1px_5px] text-meta text-secondary-foreground tabular-nums">
+                <span className="text-meta font-normal text-muted-foreground tabular-nums">
                   {savedSections.length}
                 </span>
               </TabsTrigger>
-              <TabsTrigger
-                className="[flex:0_0_auto] gap-[7px] p-[0_13px] text-muted-foreground data-[state=active]:text-primary max-[540px]:p-[0_9px] max-[540px]:text-meta"
-                value="instructors"
-              >
+              <TabsTrigger value="instructors">
                 <Iconify iconify="lucide:star" size={14} />
                 {text(locale, "Instructors", "教师")}
-                <span className="min-w-5 rounded-[10px] bg-secondary p-[1px_5px] text-meta text-secondary-foreground tabular-nums">
+                <span className="text-meta font-normal text-muted-foreground tabular-nums">
                   {savedInstructors.length}
                 </span>
               </TabsTrigger>
-              <TabsTrigger
-                className="[flex:0_0_auto] gap-[7px] p-[0_13px] text-muted-foreground data-[state=active]:text-primary max-[540px]:p-[0_9px] max-[540px]:text-meta"
-                value="syllabi"
-              >
+              <TabsTrigger value="syllabi">
                 <Iconify iconify="lucide:file-text" size={14} />
                 {text(locale, "Syllabi", "大纲")}
-                <span className="min-w-5 rounded-[10px] bg-secondary p-[1px_5px] text-meta text-secondary-foreground tabular-nums">
+                <span className="text-meta font-normal text-muted-foreground tabular-nums">
                   {visibleSyllabi.length}
                 </span>
                 {syllabusUpdates ? (
-                  <b className="text-meta font-semibold text-primary">
+                  <b className="text-meta font-semibold text-primary max-sm:sr-only">
                     {text(
                       locale,
-                      `${syllabusUpdates} source updates`,
+                      `${syllabusUpdates} source ${syllabusUpdates === 1 ? "update" : "updates"}`,
                       `${syllabusUpdates} 份来源更新`,
                     )}
                   </b>
@@ -295,6 +276,15 @@ function SavedCoursesBody() {
               </TabsTrigger>
             </TabsList>
           ) : null}
+          {syllabusUpdates > 0 && (
+            <p className="text-meta text-primary sm:hidden">
+              {text(
+                locale,
+                `${syllabusUpdates} syllabus source ${syllabusUpdates === 1 ? "update" : "updates"}`,
+                `${syllabusUpdates} 份大纲来源有更新`,
+              )}
+            </p>
+          )}
           <SavedManager locale={locale} />
           {hasSaved ? (
             <>
@@ -377,7 +367,10 @@ function SavedCoursesBody() {
                                 </strong>
                                 <span className="filter-match-count text-meta wrap-anywhere text-muted-foreground">
                                   #{item.section.classNumber} · {item.term} ·{" "}
-                                  {item.campus}
+                                  <CampusLabel
+                                    value={item.campus}
+                                    locale={locale}
+                                  />
                                 </span>
                               </Link>
                               <SavedSectionFacts item={item} locale={locale} />
@@ -525,8 +518,13 @@ function SavedCoursesBody() {
                               <RmpSavedRemove instructor={instructor} />
                             ) : (
                               <span className="[flex:0_0_auto] rounded-[5px] p-[4px_7px] text-meta font-semibold [color:#176342] [background:#e9f5ef]">
-                                {instructor.courses.length}{" "}
-                                {text(locale, "courses", "门课程")}
+                                {countLabel(
+                                  locale,
+                                  instructor.courses.length,
+                                  "course",
+                                  "courses",
+                                  "门课程",
+                                )}
                               </span>
                             )}
                           </div>
@@ -613,7 +611,7 @@ function SavedCoursesBody() {
             </div>
           )}
         </Tabs>
-      </main>
+      </AppShell>
       <AppFooter />
     </>
   );

@@ -43,6 +43,14 @@ async function auditDestinations(page, header, locale, width) {
       `${locale}/${width}: header control is clipped at a navigation breakpoint`,
     );
   }
+  const slogan = header.locator(".brand-school");
+  assert(await slogan.isVisible(), `${locale}/${width}: brand slogan is visible`);
+  const [title, tagline, actions] = await Promise.all([
+    header.locator(".brand [lang]").boundingBox(), slogan.boundingBox(),
+    header.locator(".header-actions").boundingBox(),
+  ]);
+  assert(tagline.y >= title.y + title.height - 1 && tagline.y <= title.y + title.height + 3);
+  assert(tagline.x + tagline.width <= actions.x + 1, "brand and actions do not overlap");
   const locations = new Map();
   const record = (href, location) => {
     const route = new URL(href, base).pathname;
@@ -52,16 +60,27 @@ async function auditDestinations(page, header, locale, width) {
     );
     locations.set(route, location);
   };
-  for (const href of await header
-    .locator("nav.main-nav a[href]:visible")
-    .evaluateAll((nodes) => nodes.map((node) => node.getAttribute("href"))))
-    record(href, "primary navigation");
+  for (const link of await header.locator("nav.main-nav a[href]:visible").all()) {
+    record(await link.getAttribute("href"), "primary navigation");
+    assert.equal(await link.getAttribute("aria-haspopup"), null);
+    assert.equal(await link.locator('svg[aria-hidden="true"]:visible').count(), 1);
+  }
   for (const group of ["explore", "saved", "personal", "guides"]) {
     const trigger = header.locator(`[data-nav-group="${group}"]`);
+    const disclosure = trigger.locator("svg").last();
+    assert.equal(await trigger.getAttribute("aria-expanded"), "false");
+    if (group !== "guides") assert(await disclosure.isVisible());
     await trigger.focus();
     await page.keyboard.press("ArrowDown");
     const menu = page.getByRole("menu");
     await menu.waitFor();
+    assert.equal(await trigger.getAttribute("aria-expanded"), "true");
+    if (group !== "guides") {
+      await page.waitForFunction((group) => {
+        const chevron = document.querySelector(`header [data-nav-group="${group}"] svg:last-child`);
+        return chevron && getComputedStyle(chevron).rotate === "180deg";
+      }, group);
+    }
     for (const href of await menu
       .locator("a[href]:visible")
       .evaluateAll((nodes) => nodes.map((node) => node.getAttribute("href"))))
@@ -138,6 +157,17 @@ try {
         localStorage.setItem("course-atlas:locale:v1", locale);
         localStorage.setItem("course-atlas:translation-guide:v1", "done");
       }, locale);
+      // The header writes the document language on mount, even when the SSR
+      // locale is already correct. Observe that write before activating menus.
+      await context.addInitScript(() => {
+        const observer = new MutationObserver((records) => {
+          if (records.some((record) => record.target === document.documentElement)) {
+            document.documentElement.dataset.navTestHydrated = "true";
+            observer.disconnect();
+          }
+        });
+        observer.observe(document, { subtree: true, attributes: true, attributeFilter: ["lang"] });
+      });
       const page = await context.newPage();
       active = page;
       const errors = [];
@@ -190,11 +220,31 @@ try {
         await page.goto(base + path, { waitUntil: "networkidle" });
         await page.waitForFunction(
           (locale) =>
+            document.documentElement.dataset.navTestHydrated === "true" &&
             document.documentElement.lang ===
             (locale === "zh" ? "zh-CN" : "en"),
           locale,
         );
         const header = page.locator("header.app-header");
+        if (path === "/reference" && (width === 390 || width === 1440)) {
+          await page.evaluate(() => window.scrollTo(0, 400));
+          const trigger = header.locator('[data-nav-group="explore"]');
+          const initial = await page.evaluate(() => scrollY);
+          assert(initial > 0, "scrolled fixture");
+          for (const close of ["trigger", "outside", "keyboard"]) {
+            const triggerBox = await trigger.boundingBox();
+            const tap = () => page.mouse.click(triggerBox.x + triggerBox.width / 2, triggerBox.y + triggerBox.height / 2);
+            await tap();
+            const menu = page.getByRole("menu");
+            await menu.waitFor();
+            if (close === "trigger") await tap();
+            else if (close === "outside") await page.mouse.click(8, 600);
+            else await page.keyboard.press("Escape");
+            await menu.waitFor({ state: "hidden" });
+            await page.waitForFunction(() => document.activeElement?.matches('[data-nav-group="explore"]'));
+            assert.equal(await page.evaluate(() => scrollY), initial, `navigation close with ${close} preserves scroll`);
+          }
+        }
         if (path === "/") {
           await auditDestinations(page, header, locale, width);
           if (width === 1440) {

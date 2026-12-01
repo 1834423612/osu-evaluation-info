@@ -1,11 +1,16 @@
 import { cn } from "@/lib/utils";
-import { CircleHelp, TrendingUp, TriangleAlert } from "@/components/ui/icons";
+import {
+  CircleHelp,
+  Iconify,
+  TrendingUp,
+  TriangleAlert,
+} from "@/components/ui/icons";
 import type {
   CourseEvaluationSummary,
   EvaluationConfidence,
   EvaluationSignal,
 } from "@/lib/evaluations/types";
-import type { Locale } from "@/lib/i18n";
+import { localizedTerm, text, type Locale } from "@/lib/i18n";
 export const evaluationLabels = {
   en: {
     positive: "Positive signal",
@@ -76,58 +81,71 @@ export function RatingSummary({
   const labels = evaluationLabels[locale];
   if (!summary?.primary) {
     return (
-      <div
-        className={cn(
-          "course-credits preview-summary-label helper-text flex flex-col items-start gap-1 text-meta text-muted-foreground",
-          className,
-        )}
-      >
-        <span
-          className="text-section-title leading-[1.1] font-medium text-muted-foreground"
-          aria-hidden="true"
-        >
-          —
-        </span>
-        <span>
-          {summary?.status === "unavailable"
+      <span className={cn("text-meta text-muted-foreground", className)}>
+        {!summary
+          ? locale === "zh"
+            ? "评价尚未加载"
+            : "Evaluations not loaded"
+          : summary.status === "unavailable"
             ? labels.unavailable
             : labels.noData}
-        </span>
-      </div>
+      </span>
     );
   }
   const metric = summary.primary;
+  const period = [
+    ...new Set([metric.firstTerm, metric.lastTerm].filter(Boolean)),
+  ]
+    .map((term) => localizedTerm(term, locale))
+    .join(" – ");
+  const coverage =
+    metric.termCount > 0
+      ? text(
+          locale,
+          `${metric.termCount} ${metric.termCount === 1 ? "term" : "terms"}`,
+          `${metric.termCount} 学期`,
+        )
+      : "";
   return (
-    <div
+    <span
       className={cn(
-        "flex min-w-0 flex-col items-start gap-[5px] text-foreground",
+        "flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5 text-meta",
         className,
       )}
     >
-      <div
-        className="flex items-baseline gap-[5px] whitespace-nowrap"
+      <span
+        className="inline-flex items-baseline gap-1"
         title={labels.weighting}
       >
-        <span className="text-metric leading-[1.1] font-semibold tracking-[0] tabular-nums max-[480px]:text-section-title">
+        <strong className="text-section-title leading-none font-semibold tabular-nums">
           {metric.score.toFixed(2)}
-        </span>
-        <span className="course-credits preview-summary-label helper-text text-meta text-muted-foreground">
-          / 5
-        </span>
-        <span className="ml-[3px] text-meta font-semibold tracking-[0] text-muted-foreground">
-          {metric.instrument}
-        </span>
-      </div>
-      <span className="course-credits preview-summary-label helper-text text-meta leading-[1.4] text-muted-foreground">
+        </strong>
+        <span className="text-muted-foreground">/ 5</span>
+        <span className="ml-1 font-semibold">{metric.instrument}</span>
+      </span>
+      <span className="text-muted-foreground">
         {metric.responseCount.toLocaleString(
           locale === "zh" ? "zh-CN" : "en-US",
         )}{" "}
-        {labels.responses}
-        <span aria-hidden="true"> · </span>
-        {metric.lastTerm}
+        {locale === "en" && metric.responseCount === 1
+          ? "response"
+          : labels.responses}
       </span>
-      <EvaluationSignalLabel signal={metric.recommendation} locale={locale} />
-    </div>
+      {coverage && (
+        <span
+          className="ml-auto inline-flex items-center gap-1 whitespace-nowrap text-muted-foreground"
+          title={period}
+        >
+          <Iconify
+            iconify="lucide:calendar-days"
+            size={13}
+            aria-hidden="true"
+          />
+          {coverage}
+          {period && <span className="sr-only"> · {period}</span>}
+        </span>
+      )}
+    </span>
   );
 }
 export default RatingSummary;

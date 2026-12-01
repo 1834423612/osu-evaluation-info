@@ -1,4 +1,10 @@
 "use client";
+import { TermCampusContext } from "@/components/ui/campus-label";
+import { ChoiceSelect } from "@/components/ui/choice-select";
+import { PageHeader } from "@/components/ui/page-header";
+import { WorkspacePanel, StateNotice } from "@/components/ui/workspace-panel";
+import { AppShell } from "@/components/layout/app-shell";
+
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import type { Route } from "next";
@@ -101,47 +107,33 @@ export function PopularPage() {
   return (
     <>
       <AppHeader active="popular" />
-      <main
-        id="main-content"
-        tabIndex={-1}
-        className="saved-shell explorer-shell page-shell mx-auto w-full max-w-[1480px] flex-1 px-8 pt-9 pb-16 max-sm:px-4 max-sm:pt-6"
-      >
-        <div className="page-header mb-7 flex flex-wrap items-start justify-between gap-5">
-          <div>
-            <h1 className="m-0 text-page-title font-semibold">
-              <Iconify iconify="lucide:sparkles" size={22} />
-              {text(locale, "Popular courses", "发现好课")}
-            </h1>
-            <p>
-              {text(
-                locale,
-                "A fresh mix of courses, ratings and teaching options",
-                "从课程、评价与教学安排中，探索新的选择",
-              )}
-            </p>
-          </div>
-          <Button
-            variant="outline"
-            disabled={loading}
-            onClick={() => {
-              setLoading(true);
-              setRetry((x) => x + 1);
-            }}
-          >
-            <Iconify iconify="lucide:refresh-cw" size={14} />
-            {text(locale, "Refresh", "刷新")}
-          </Button>
-        </div>
-        <section className="mb-4 w-full min-w-0 rounded-[18px] bg-card p-6 [border:1px_solid_var(--line)] max-[600px]:p-3.5">
+      <AppShell className="saved-shell explorer-shell">
+        <PageHeader
+          title={text(locale, "Popular courses", "发现好课")}
+          actions={
+            <Button
+              variant="outline"
+              disabled={loading}
+              onClick={() => {
+                setLoading(true);
+                setRetry((x) => x + 1);
+              }}
+            >
+              <Iconify iconify="lucide:refresh-cw" size={14} />
+              {text(locale, "Refresh", "刷新")}
+            </Button>
+          }
+        />
+        <WorkspacePanel className="@container/ranking">
           <label className="flex flex-wrap items-center gap-3">
             <span className="text-control leading-[1.65] text-muted-foreground">
               {text(locale, "Subject", "学科")}
             </span>
-            <select
-              className="min-h-10.5 w-auto min-w-45 rounded-[8px] bg-card p-[9px_12px] text-control text-foreground [border:1px_solid_var(--line)] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px]"
+            <ChoiceSelect
+              className="w-auto min-w-44"
               value={subject}
-              onChange={(e) => {
-                setSubject(e.target.value);
+              onValueChange={(value) => {
+                setSubject(value);
                 setLoading(true);
               }}
             >
@@ -153,15 +145,15 @@ export function PopularPage() {
                   {code}
                 </option>
               ))}
-            </select>
+            </ChoiceSelect>
           </label>
           <div
             className={
-              "mb-3 flex items-center justify-between gap-3" + " " + "flex-wrap"
+              "my-3 flex items-center justify-between gap-3" + " " + "flex-wrap"
             }
           >
             <Tabs value={kind} onValueChange={chooseKind}>
-              <TabsList>
+              <TabsList variant="categories">
                 <TabsTrigger value="course">
                   {text(locale, "Courses", "课程")}
                 </TabsTrigger>
@@ -182,16 +174,13 @@ export function PopularPage() {
           {loading ? (
             <p role="status">{text(locale, "Loading…", "正在读取…")}</p>
           ) : error ? (
-            <p
-              role="status"
-              className="rounded-[8px] p-[12px_14px] text-control wrap-anywhere [background:var(--subtle-surface)] [border:1px_solid_var(--line)]"
-            >
+            <StateNotice>
               {text(
                 locale,
                 "Recommendations are unavailable. Retry later.",
                 "推荐暂不可用，请稍后重试。",
               )}
-            </p>
+            </StateNotice>
           ) : !data?.items.length ? (
             <EmptyResult layout="stack" size={56}>
               {text(
@@ -201,7 +190,7 @@ export function PopularPage() {
               )}
             </EmptyResult>
           ) : (
-            <ul className="m-[24px_0] grid grid-cols-[repeat(2,_minmax(0,_1fr))] gap-3.5 p-0 [list-style:none] max-[600px]:grid-cols-[1fr] max-[600px]:gap-2.5">
+            <ul className="my-2 grid list-none divide-y divide-border p-0">
               {data.items.map((item) => {
                 const body = (
                   <>
@@ -228,8 +217,12 @@ export function PopularPage() {
                         size={16}
                       />
                     </div>
-                    <div className="filter-match-count mt-4 flex items-center gap-2.5 text-meta text-muted-foreground">
-                      <span className="first:[flex:1]">{item.context}</span>
+                    <div className="filter-match-count flex flex-wrap items-center gap-2.5 text-meta text-muted-foreground">
+                      <span className="min-w-0 flex-1">
+                        {item.kind === "instructor" ? item.context : (
+                          <TermCampusContext value={item.context} locale={locale} />
+                        )}
+                      </span>
                       {item.course?.evaluation?.primary ? (
                         <span className="inline-flex items-center gap-1 rounded-[7px] p-[4px_7px] text-meta tabular-nums [border:1px_solid_var(--line)] first:[flex:1]">
                           <Iconify iconify="lucide:star" size={12} />
@@ -244,7 +237,7 @@ export function PopularPage() {
                   <li key={item.key}>
                     {item.course ? (
                       <button
-                        className="flex min-h-34 w-full min-w-0 flex-col justify-between rounded-[16px] bg-card p-5.5 text-left text-foreground [border:1px_solid_var(--line)] [transition:border-color_180ms,_box-shadow_180ms,_transform_180ms] max-[600px]:min-h-30 max-[600px]:p-4.5 [&:hover]:[transform:translateY(-2px)] [&:hover]:[border-color:var(--accent-border)] [&:hover]:[box-shadow:0_7px_24px_#5a1d2a07] [@media_(prefers-reduced-motion:_reduce)]:[transition:none] [@media_(prefers-reduced-motion:_reduce)]:[&:hover]:[transform:none]"
+                        className="grid w-full min-w-0 gap-2 py-3 text-left hover:bg-muted @min-[560px]/ranking:grid-cols-[minmax(0,1fr)_minmax(12rem,0.5fr)] @min-[560px]/ranking:items-center"
                         onClick={() => open(item)}
                       >
                         {body}
@@ -262,14 +255,7 @@ export function PopularPage() {
               })}
             </ul>
           )}
-          <small className="text-control leading-[1.65] text-muted-foreground">
-            {text(
-              locale,
-              "Explore a suggestion to check its latest course details.",
-              "打开推荐，查看最新课程详情。",
-            )}
-          </small>
-        </section>
+        </WorkspacePanel>
         {selected?.course ? (
           <div className="hidden">
             <CourseCard
@@ -285,7 +271,7 @@ export function PopularPage() {
             />
           </div>
         ) : null}
-      </main>
+      </AppShell>
       <AppFooter />
     </>
   );

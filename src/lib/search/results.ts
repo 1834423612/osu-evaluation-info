@@ -6,7 +6,7 @@ import { createHash } from "node:crypto";
 import { CatalogInputError } from "../catalog/official-client.ts";
 import type { CatalogResponse, CatalogSearch } from "../catalog/types";
 import type { CatalogCorpus } from "./catalog-source";
-import { matchingSections } from "./filters.ts";
+import { matchingSections, activeSectionFilters } from "./filters.ts";
 import type { SearchEvidence } from "./types";
 
 export const SEARCH_VERSION = "bm25-2";
@@ -75,40 +75,59 @@ export function searchCorpus(
   };
   const campus = (input.campus ?? "col").toUpperCase(),
     subject = input.subject?.toUpperCase();
+  const facets = activeSectionFilters(input.filters);
   const scope = new Map<string, ReturnType<typeof matchingSections>>();
-  for (const course of corpus.courses.values())
-    if (
+  function sectionsFor(id: string) {
+    const course = corpus.courses.get(id)!;
+    if (!facets.length && !instructorQuery.filters.length)
+      return course.sections;
+    const cached = scope.get(id);
+    if (cached) return cached;
+    let sections = matchingSections(
+      corpus,
+      course,
+      facets,
+      input.filters?.["class-attribute"],
+    );
+    if (instructorQuery.filters.length) {
+      sections = sections.filter((section) =>
+        matchesCourseQuery({ ...course, sections: [section] }, instructorQuery),
+      );
+    }
+    scope.set(id, sections);
+    return sections;
+  }
+  function allowed(id: string) {
+    const course = corpus.courses.get(id)!;
+    return (
       (campus === "ALL" || campus === course.campusCode) &&
       (!subject || subject === course.subject) &&
-      matchesCourseQuery(course, metadataQuery)
-    ) {
-      const sections = matchingSections(corpus, course, input.filters).filter(
-        (section) =>
-          matchesCourseQuery(
-            { ...course, sections: [section] },
-            instructorQuery,
-          ),
-      );
-      if (sections.length) scope.set(course.id, sections);
-    }
+      (!metadataQuery.filters.length ||
+        matchesCourseQuery(course, metadataQuery)) &&
+      sectionsFor(id).length > 0
+    );
+  }
   const found =
     query.text || !query.filters.length
-      ? corpus.engine.search(query.text, (doc) => scope.has(doc.id))
+      ? corpus.engine.search(query.text, (doc) => allowed(doc.id))
       : {
           kind: "keyword" as const,
           subjects: [],
           alternatives: [],
-          hits: [...scope.keys()].sort().map((id) => ({
-            id,
-            score: 1,
-            evidence: {
-              mode: "exact" as const,
-              coverage: 1,
-              fields: query.filters.map((f) => f.field),
-              corrections: [],
-              snippet: corpus.courses.get(id)!.title,
-            },
-          })),
+          hits: [...corpus.courses.keys()]
+            .filter(allowed)
+            .sort()
+            .map((id) => ({
+              id,
+              score: 1,
+              evidence: {
+                mode: "exact" as const,
+                coverage: 1,
+                fields: query.filters.map((f) => f.field),
+                corrections: [],
+                snippet: corpus.courses.get(id)!.title,
+              },
+            })),
         };
   if (input.sort && input.sort !== "relevance")
     found.hits.sort((a, b) => {
@@ -132,14 +151,14 @@ export function searchCorpus(
     limit = Math.max(1, Math.min(24, input.limit ?? 12));
   const courses = found.hits.slice(offset, offset + limit).map((hit) => ({
     ...corpus.courses.get(hit.id)!,
-    sections: scope.get(hit.id)!.slice(0, 24),
+    sections: sectionsFor(hit.id).slice(0, 24),
     sectionsPartial:
-      scope.get(hit.id)!.length > 24 ||
-      scope.get(hit.id)!.length < corpus.courses.get(hit.id)!.sections.length,
+      sectionsFor(hit.id).length > 24 ||
+      sectionsFor(hit.id).length < corpus.courses.get(hit.id)!.sections.length,
     searchMatch: hit.evidence,
   }));
   const sections = found.hits.reduce(
-    (total, hit) => total + scope.get(hit.id)!.length,
+    (total, hit) => total + sectionsFor(hit.id).length,
     0,
   );
   const hasMore = offset + limit < found.hits.length;

@@ -1,4 +1,6 @@
 "use client";
+import { PlanningSurface } from "./planning-surface";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { cn } from "@/lib/utils";
 import {
   useEffect,
@@ -8,7 +10,6 @@ import {
   type CSSProperties,
 } from "react";
 import { Popover } from "radix-ui";
-import { Button } from "@/components/ui/button";
 import {
   Iconify,
   MapPin,
@@ -181,142 +182,139 @@ export function SimulationTimetable({
             </button>
           </Popover.Trigger>
           <Popover.Portal>
-            <Popover.Content
-              side="bottom"
-              align="end"
-              sideOffset={6}
-              collisionPadding={12}
-              onOpenAutoFocus={(event) => event.preventDefault()}
-              aria-label={t("Teaching week details", "教学周与时间详情")}
-              className="z-[8505] max-h-[min(420px,_var(--radix-popover-content-available-height))] w-[min(650px,_calc(100vw_-_32px))] [scrollbar-width:thin] overflow-auto [overscroll-behavior:contain] rounded-[10px] bg-card p-3 text-meta text-foreground [box-shadow:0_8px_22px_rgb(20_16_21_/_12%)] [border:1px_solid_var(--line)]"
-            >
-              {!!weeks.length && (
-                <div className="flex flex-wrap gap-1.5">
-                  <Button
-                    className="aria-pressed:border-primary aria-pressed:text-primary"
-                    type="button"
-                    variant="outline"
+            <PlanningSurface>
+              <Popover.Content
+                side="bottom"
+                align="end"
+                sideOffset={6}
+                collisionPadding={12}
+                onOpenAutoFocus={(event) => event.preventDefault()}
+                aria-label={t("Teaching week details", "教学周与时间详情")}
+                className="z-[8505] max-h-[min(420px,_var(--radix-popover-content-available-height))] w-[min(650px,_calc(100vw_-_32px))] [scrollbar-width:thin] overflow-auto [overscroll-behavior:contain] rounded-[10px] bg-card p-3 text-meta text-foreground [box-shadow:0_8px_22px_rgb(20_16_21_/_12%)] [border:1px_solid_var(--line)]"
+              >
+                {!!weeks.length && (
+                  <ToggleGroup
+                    type="single"
+                    value={week ? "one" : "all"}
+                    onValueChange={(next) => {
+                      if (next === "one") setSelectedWeek(week || weeks[0]);
+                      else if (next === "all") setSelectedWeek("");
+                    }}
+                    aria-label={t("Week selection", "教学周选择")}
                     size="sm"
-                    aria-pressed={!week}
-                    onClick={() => setSelectedWeek("")}
                   >
-                    {t("All teaching weeks", "全部教学周")}
-                  </Button>
-                  <Button
-                    className="aria-pressed:border-primary aria-pressed:text-primary"
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    aria-pressed={!!week}
-                    onClick={() => setSelectedWeek(week || weeks[0])}
-                  >
-                    {t("Choose a week", "查看某一周")}
-                  </Button>
-                </div>
-              )}
-              {!week && (
-                <p className="text-meta leading-[1.5]">
-                  {t(
-                    "All sessions shown together. Choose a week to check its dates.",
-                    "当前汇总各课程时段，可选择某一周核对日期。",
-                  )}
-                </p>
-              )}
-              {week && (
-                <SessionTimeline
-                  choices={choices}
-                  academic={academic}
-                  selected={week}
-                  onSelect={setSelectedWeek}
-                  locale={locale}
-                />
-              )}
-              {week &&
-                academic
-                  .filter(
-                    (day) =>
-                      day.noClasses &&
-                      day.date <=
-                        new Date(Date.parse(week) + 6 * 86400000)
-                          .toISOString()
-                          .slice(0, 10) &&
-                      day.end >= week,
-                  )
-                  .map((day) => (
-                    <p
-                      className="text-meta leading-[1.5] [color:#a4352a]"
-                      key={day.id}
-                    >
-                      {day.title} · {day.date} — {day.end}
-                    </p>
-                  ))}
-              {!!warnings.length && (
-                <ul className="m-[8px_0] pl-4.5 leading-[1.6]">
-                  {warnings.map((warning, i) => (
-                    <li key={i}>{warning}</li>
-                  ))}
-                </ul>
-              )}
-              {!!unscheduled.length && (
-                <section
-                  aria-label={t("Unscheduled meeting times", "时间待定课程")}
-                >
-                  <h4 className="mt-3 mb-1.5 text-card-title">
-                    {t(
-                      "Flexible study & unscheduled classes",
-                      "自主学习与待定时间",
-                    )}
-                  </h4>
+                    <ToggleGroupItem value="all">
+                      {t("All teaching weeks", "全部教学周")}
+                    </ToggleGroupItem>
+                    <ToggleGroupItem value="one">
+                      {t("Choose a week", "查看某一周")}
+                    </ToggleGroupItem>
+                  </ToggleGroup>
+                )}
+                {!week && (
                   <p className="text-meta leading-[1.5]">
                     {t(
-                      "Self-paced online classes have no fixed time. Check the published times for other TBA classes.",
-                      "自主学习课程没有固定时间，其他待定班次仍需核对官方安排。",
+                      "All sessions shown together. Choose a week to check its dates.",
+                      "当前汇总各课程时段，可选择某一周核对日期。",
                     )}
                   </p>
-                  {unscheduled.map((meeting) => {
-                    const Icon = deliveryIcons[meeting.delivery];
-                    return (
-                      <div
-                        key={meeting.id}
-                        className="flex flex-wrap items-center gap-[6px_12px] p-[8px_0] text-meta [border-top:1px_solid_var(--line)] [&[data-availability='full']]:[border-left-width:4px] [&[data-availability='full']]:[border:1px_solid_#b23b31] [&[data-availability='waitlist']]:[border-left-width:4px] [&[data-availability='waitlist']]:[border:1px_solid_#b23b31]"
-                        data-availability={simulationAvailability(
-                          sectionFor(meeting),
-                        )}
-                        style={courseStyle(meeting.key)}
+                )}
+                {week && (
+                  <SessionTimeline
+                    choices={choices}
+                    academic={academic}
+                    selected={week}
+                    onSelect={setSelectedWeek}
+                    locale={locale}
+                  />
+                )}
+                {week &&
+                  academic
+                    .filter(
+                      (day) =>
+                        day.noClasses &&
+                        day.date <=
+                          new Date(Date.parse(week) + 6 * 86400000)
+                            .toISOString()
+                            .slice(0, 10) &&
+                        day.end >= week,
+                    )
+                    .map((day) => (
+                      <p
+                        className="text-meta leading-[1.5] [color:#a4352a]"
+                        key={day.id}
                       >
-                        <strong className="mr-auto flex flex-wrap items-center gap-[3px_6px] before:inline-block before:size-[9px] before:shrink-0 before:rounded-full before:bg-[var(--course-color,var(--primary))] before:content-['']">
-                          {meeting.key}
-                          <small className="basis-full text-meta font-normal text-muted-foreground">
-                            {t("Section", "班次")} {meeting.section} ·{" "}
-                            {meeting.component} · {meeting.session}
-                          </small>
-                        </strong>
-                        <span
-                          className="inline-flex items-center gap-1 text-meta [color:#256d61] [&[data-delivery='online']]:[color:#6a4d9d] [&[data-delivery='unknown']]:[color:#966817]"
-                          data-delivery={meeting.delivery}
-                        >
-                          <Icon size={12} />
-                          {meeting.selfPaced
-                            ? t("Self-paced online", "线上自主学习")
-                            : t("Time TBA", "时间待公布")}
-                        </span>
-                        <span
-                          className="course-credits preview-summary-label helper-text text-meta text-muted-foreground [&[data-availability='full']]:[color:#a4352a] [&[data-availability='unknown']]:[color:#966817] [&[data-availability='waitlist']]:[color:#a4352a]"
+                        {day.title} · {day.date} — {day.end}
+                      </p>
+                    ))}
+                {!!warnings.length && (
+                  <ul className="m-[8px_0] pl-4.5 leading-[1.6]">
+                    {warnings.map((warning, i) => (
+                      <li key={i}>{warning}</li>
+                    ))}
+                  </ul>
+                )}
+                {!!unscheduled.length && (
+                  <section
+                    aria-label={t("Unscheduled meeting times", "时间待定课程")}
+                  >
+                    <h4 className="mt-3 mb-1.5 text-card-title">
+                      {t(
+                        "Flexible study & unscheduled classes",
+                        "自主学习与待定时间",
+                      )}
+                    </h4>
+                    <p className="text-meta leading-[1.5]">
+                      {t(
+                        "Self-paced online classes have no fixed time. Check the published times for other TBA classes.",
+                        "自主学习课程没有固定时间，其他待定班次仍需核对官方安排。",
+                      )}
+                    </p>
+                    {unscheduled.map((meeting) => {
+                      const Icon = deliveryIcons[meeting.delivery];
+                      return (
+                        <div
+                          key={meeting.id}
+                          className="flex flex-wrap items-center gap-[6px_12px] p-[8px_0] text-meta [border-top:1px_solid_var(--line)] [&[data-availability='full']]:[border-left-width:4px] [&[data-availability='full']]:[border:1px_solid_#b23b31] [&[data-availability='waitlist']]:[border-left-width:4px] [&[data-availability='waitlist']]:[border:1px_solid_#b23b31]"
                           data-availability={simulationAvailability(
                             sectionFor(meeting),
                           )}
+                          style={courseStyle(meeting.key)}
                         >
-                          {simulationAvailabilityLabel(
-                            sectionFor(meeting),
-                            locale,
-                          )}
-                        </span>
-                      </div>
-                    );
-                  })}
-                </section>
-              )}
-            </Popover.Content>
+                          <strong className="mr-auto flex flex-wrap items-center gap-[3px_6px] before:inline-block before:size-[9px] before:shrink-0 before:rounded-full before:bg-[var(--course-color,var(--primary))] before:content-['']">
+                            {meeting.key}
+                            <small className="basis-full text-meta font-normal text-muted-foreground">
+                              {t("Section", "班次")} {meeting.section} ·{" "}
+                              {meeting.component} · {meeting.session}
+                            </small>
+                          </strong>
+                          <span
+                            className="inline-flex items-center gap-1 text-meta [color:#256d61] [&[data-delivery='online']]:[color:#6a4d9d] [&[data-delivery='unknown']]:[color:#966817]"
+                            data-delivery={meeting.delivery}
+                          >
+                            <Icon size={12} />
+                            {meeting.selfPaced
+                              ? t("Self-paced online", "线上自主学习")
+                              : t("Time TBA", "时间待公布")}
+                          </span>
+                          <span
+                            className="course-credits preview-summary-label helper-text text-meta text-muted-foreground [&[data-availability='full']]:[color:#a4352a] [&[data-availability='unknown']]:[color:#966817] [&[data-availability='waitlist']]:[color:#a4352a]"
+                            data-availability={simulationAvailability(
+                              sectionFor(meeting),
+                            )}
+                          >
+                            {simulationAvailabilityLabel(
+                              sectionFor(meeting),
+                              locale,
+                            )}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </section>
+                )}
+              </Popover.Content>
+            </PlanningSurface>
           </Popover.Portal>
         </Popover.Root>
       </div>

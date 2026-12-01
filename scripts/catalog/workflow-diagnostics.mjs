@@ -13,6 +13,7 @@ const stages = [
   ["Catalog", "CATALOG_OUTCOME", "catalog-sync"],
   ["RMP evidence", "MAPPING_OUTCOME", "rmp-mapping"],
   ["Change history", "CHANGES_OUTCOME", "change-backfill"],
+  ["Catalog compaction", "COMPACTION_OUTCOME", "catalog-compaction"],
   ["Search indexes", "INDEX_OUTCOME", "search-prepare"],
   ["Calendar", "CALENDAR_OUTCOME", "calendar-sync"],
 ];
@@ -128,6 +129,23 @@ async function main() {
       );
   }
   output.push("");
+  const historyEvents = events(logs.get("change-backfill") ?? "");
+  const checkpoint = historyEvents.findLast(
+    (entry) => entry.event === "catalog.change_checkpoint",
+  );
+  if (checkpoint)
+    output.push(
+      `Change history paused at run ${cell(checkpoint.run)}, term ${cell(checkpoint.term)}. Committed courses: ${cell(checkpoint.processed_courses ?? 0)}. Last course: ${cell(checkpoint.last_course_id)}.`,
+      "",
+    );
+  const history = historyEvents.findLast(
+    (entry) => entry.event === "catalog.change_backfill_summary",
+  );
+  if (history)
+    output.push(
+      `Completed change-history term batches: ${cell(history.processed)}.`,
+      "",
+    );
   const resolutions = catalogEvents.filter(
     (entry) => entry.event === "catalog.parent_identity_reconciled",
   );

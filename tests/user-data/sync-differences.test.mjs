@@ -9,7 +9,7 @@ test("same-titled favorites expose the exact nested fields that differ", () => {
   cloud.payload.sections[0].meetings[0].startTime = "10:00";
   assert.deepEqual(comparison.syncItemDifferences(local, cloud), [
     {
-      path: ["sections", "1", "meetings", "1", "startTime"],
+      path: ["sections", "#12345 (s1)", "meetings", "1", "startTime"],
       local: "09:00",
       cloud: "10:00",
     },
@@ -40,9 +40,12 @@ test("collection member differences show exact additions and removals without re
 
 test("removal conflicts and metadata-only changes remain distinguishable", () => {
   const item = snapshot.items[3];
-  assert.deepEqual(comparison.syncItemDifferences(null, item), [
-    { path: ["saved"], local: false, cloud: true },
-  ]);
+  const removed = comparison.syncItemDifferences(null, item);
+  assert.deepEqual(removed[0], { path: ["saved"], local: false, cloud: true });
+  assert.deepEqual(
+    removed.find((row) => row.path[0] === "entry"),
+    { path: ["entry"], local: undefined, cloud: item.payload.entry },
+  );
   const cloud = structuredClone(item);
   cloud.payload.checkedAt = "2026-11-28T12:00:00Z";
   assert.deepEqual(comparison.syncItemDifferences(item, cloud), [
@@ -63,4 +66,18 @@ test("object property order has no field differences", () => {
     }),
     [],
   );
+});
+
+test("inserting a saved section compares that section and leaves existing sections intact", () => {
+  const local = structuredClone(snapshot.items[0]),
+    cloud = structuredClone(local);
+  const added = {
+    ...cloud.payload.sections[0],
+    id: "s2",
+    classNumber: "24680",
+  };
+  cloud.payload.sections.unshift(added);
+  assert.deepEqual(comparison.syncItemDifferences(local, cloud), [
+    { path: ["sections", "#24680 (s2)"], local: undefined, cloud: added },
+  ]);
 });

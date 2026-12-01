@@ -1,4 +1,7 @@
 "use client";
+import { Difference } from "@/components/sync/sync-conflicts";
+import type { SyncDifference } from "@/lib/sync/differences";
+import { Input } from "@/components/ui/input";
 import { useActionNotice } from "@/hooks/use-action-notice";
 import { useEffect, useState } from "react";
 import {
@@ -30,6 +33,7 @@ type Status = {
   }[];
 };
 type Preview = {
+  differences?: SyncDifference[];
   preview: string;
   conflicts: string[];
   favorites: number;
@@ -167,11 +171,10 @@ export function DevelopmentAccount({
             >
               <label className="m-[14px_0] grid gap-3 [&_label]:grid [&_label]:gap-1.5 [&_label]:text-control">
                 {t("Production pairing credential", "生产账号配对凭据")}
-                <input
+                <Input
                   type="password"
                   autoComplete="off"
                   required
-                  className="min-h-10.5 w-full rounded-[8px] bg-card p-[9px_12px] text-control text-foreground [border:1px_solid_var(--line)] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px]"
                   value={pairing}
                   onChange={(event) => setPairing(event.target.value)}
                 />
@@ -240,40 +243,44 @@ export function DevelopmentAccount({
                       "存在两边同时修改的内容，请统一后重新预览：",
                     )}
                   </p>
-                  <ul>
-                    {preview.conflicts.map((path) => (
-                      <li key={path}>
-                        {path.includes("favorites")
-                          ? t("Favorites · item details", "收藏 · 项目内容")
-                          : path.includes("groups")
-                            ? t(
-                                "Simulated schedule · section selection",
-                                "模拟排课 · 班次选择",
-                              )
-                            : path.includes("calendars")
-                              ? t("Calendar · event changes", "日历 · 日程改动")
-                              : t(
-                                  "Planning · competing edits",
-                                  "规划 · 两端同时修改",
-                                )}
-                        <details>
-                          <summary>
-                            {t("Field details", "查看冲突字段")}
-                          </summary>
-                          <code
-                            style={{
-                              display: "block",
-                              overflowWrap: "anywhere",
-                              fontSize: 11,
-                              marginTop: 6,
-                            }}
-                          >
-                            {path}
-                          </code>
-                        </details>
-                      </li>
+                  <div
+                    className="max-h-96 overflow-y-auto"
+                    data-telemetry-private
+                  >
+                    {preview.differences?.map((difference, index) => (
+                      <Difference
+                        key={index}
+                        difference={difference}
+                        locale={locale}
+                        sideLabels={{
+                          local: t("Development account", "开发账号"),
+                          cloud: t("Production account", "生产账号"),
+                        }}
+                      />
                     ))}
-                  </ul>
+                    {preview.conflicts.includes("account.references") && (
+                      <p className="text-control">
+                        {t(
+                          "Some records refer to items missing from the other account. Restore or remove those links before previewing again.",
+                          "部分记录关联的项目在另一账号中缺失。请恢复项目或移除对应关联后再预览。",
+                        )}
+                      </p>
+                    )}
+                    {!preview.differences?.length &&
+                      preview.conflicts.some(
+                        (path) => path !== "account.references",
+                      ) && (
+                        <ul className="list-disc pl-4 text-meta">
+                          {preview.conflicts
+                            .filter((path) => path !== "account.references")
+                            .map((path) => (
+                              <li key={path} className="break-words">
+                                {path}
+                              </li>
+                            ))}
+                        </ul>
+                      )}
+                  </div>
                 </>
               ) : (
                 <Button
@@ -308,10 +315,9 @@ export function DevelopmentAccount({
           {issued && (
             <label className="m-[14px_0] grid gap-3 [&_label]:grid [&_label]:gap-1.5 [&_label]:text-control">
               {t("Copy once to your development account", "复制到开发账号")}
-              <input
+              <Input
                 readOnly
                 value={issued}
-                className="min-h-10.5 w-full rounded-[8px] bg-card p-[9px_12px] text-control text-foreground [border:1px_solid_var(--line)] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px]"
                 autoComplete="off"
                 onFocus={(event) => event.target.select()}
               />

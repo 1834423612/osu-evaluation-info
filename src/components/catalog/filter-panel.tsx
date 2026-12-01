@@ -1,22 +1,11 @@
 "use client";
+import { CampusIcon } from "@/components/ui/campus-label";
 import { cn } from "@/lib/utils";
 import { SearchField } from "@/components/ui/search-field";
 import { useId, useState } from "react";
-import {
-  Iconify,
-  BookOpen,
-  Building2,
-  CalendarDays,
-  Clock3,
-  GraduationCap,
-  Layers3,
-  ListFilter,
-  MonitorPlay,
-  SlidersHorizontal,
-  Sparkles,
-  UsersRound,
-  type LucideIcon,
-} from "@/components/ui/icons";
+import { Iconify } from "@/components/ui/icons";
+import { ChoiceSelect } from "@/components/ui/choice-select";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { CatalogFacet } from "@/lib/catalog/types";
 import { campusOptions, facetLabels, text, type Locale } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
@@ -30,22 +19,6 @@ const PRIMARY = [
   "instruction-mode",
   "enrollment-status",
 ];
-const ICONS: Record<string, LucideIcon> = {
-  subject: BookOpen,
-  campus: Building2,
-  "gen-categories": GraduationCap,
-  "academic-career": GraduationCap,
-  "instruction-mode": MonitorPlay,
-  "enrollment-status": UsersRound,
-  "catalog-number": ListFilter,
-  "class-session": CalendarDays,
-  component: Layers3,
-  "meeting-days": CalendarDays,
-  "academic-program": Sparkles,
-  "class-attribute": Sparkles,
-  "class-attribute-value": Sparkles,
-  evening: Clock3,
-};
 type FilterItem = CatalogFacet["items"][number];
 function FilterFacet({
   facet,
@@ -64,7 +37,6 @@ function FilterFacet({
 }) {
   const id = useId();
   const [search, setSearch] = useState("");
-  const Icon = ICONS[facet.slug] ?? SlidersHorizontal;
   const searchable =
     facet.slug === "subject" ||
     facet.slug === "gen-categories" ||
@@ -90,9 +62,8 @@ function FilterFacet({
     >
       <legend
         id={`${id}-label`}
-        className="mb-2.5 flex max-w-full items-center gap-2 p-0 text-control font-semibold text-foreground"
+        className="mb-2 flex max-w-full items-center gap-2 p-0 text-card-title font-semibold text-foreground"
       >
-        <Icon className="size-4 shrink-0 text-primary" aria-hidden="true" />
         <span className="min-w-0 break-words">{label}</span>
         {facet.slug === "instruction-mode" || facet.slug === "component" ? (
           <ReferenceInfo
@@ -105,7 +76,7 @@ function FilterFacet({
       </legend>
       {searchable ? (
         <label
-          className="filter-search mb-2 flex min-h-10 w-full min-w-0 items-center gap-2 rounded-md border border-border bg-[var(--subtle-surface)] px-2.5 text-meta text-muted-foreground focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/15"
+          className="filter-search mb-2 flex min-h-10 w-full min-w-0 items-center gap-2 rounded-md border border-muted-foreground/45 bg-card px-2.5 text-control text-muted-foreground focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/20"
           htmlFor={`${id}-search`}
         >
           <Iconify
@@ -116,6 +87,11 @@ function FilterFacet({
           <SearchField
             id={`${id}-search`}
             className="h-9 w-full min-w-0 border-0 bg-transparent p-0 text-meta text-foreground outline-none placeholder:text-muted-foreground focus-visible:outline-none"
+            aria-label={text(
+              locale,
+              `Search ${label.toLocaleLowerCase()}`,
+              `搜索${label}`,
+            )}
             value={search}
             onChange={(event) => setSearch(event.currentTarget.value)}
             placeholder={text(
@@ -135,11 +111,11 @@ function FilterFacet({
         </label>
       ) : null}
       <div
-        className="filter-option-group flex min-w-0 flex-col gap-2"
+        className="filter-option-group min-w-0 overflow-hidden rounded-md border border-border"
         role="group"
         aria-labelledby={`${id}-label`}
       >
-        <div className="filter-all-option min-w-0 border-b border-dashed border-border pb-2">
+        <div className="filter-all-option min-w-0 border-b border-border bg-muted/50">
           <FilterOption
             label={
               facet.slug === "campus"
@@ -154,7 +130,7 @@ function FilterFacet({
             onClick={() => onChange(facet.slug, allValue)}
           />
         </div>
-        <div className="filter-chip-list flex max-h-[min(190px,34dvh)] w-full min-w-0 flex-col gap-1 overflow-x-hidden overflow-y-auto overscroll-y-contain rounded-lg bg-[var(--subtle-surface)] p-1">
+        <div className="filter-chip-list grid max-h-[min(38dvh,17rem)] min-w-0 [scrollbar-gutter:stable] content-start overflow-y-auto overscroll-contain md:grid-cols-2 xl:grid-cols-3">
           {matchingItems.map((item) => (
             <FilterOption
               key={item.value}
@@ -173,7 +149,7 @@ function FilterFacet({
             />
           ))}
           {!matchingItems.length ? (
-            <span className="filter-no-matches px-1 py-2 text-meta text-muted-foreground">
+            <span className="filter-no-matches col-span-full px-3 py-2 text-meta text-muted-foreground">
               {text(locale, "No matches", "没有匹配项")}
             </span>
           ) : null}
@@ -205,7 +181,7 @@ function FilterOption({
   return (
     <Button
       type="button"
-      variant="outline"
+      variant="ghost"
       size="sm"
       aria-pressed={active}
       title={label}
@@ -214,13 +190,20 @@ function FilterOption({
       data-analytics-value={value}
       onClick={onClick}
       className={cn(
-        "filter-chip h-auto min-h-10 w-full min-w-0 justify-between gap-2 rounded-md border-transparent bg-transparent px-2.5 py-2 text-left text-meta leading-5 font-normal whitespace-normal text-secondary-foreground transition-colors hover:bg-accent hover:text-accent-foreground aria-pressed:border-[var(--accent-border)] aria-pressed:bg-accent aria-pressed:font-semibold aria-pressed:text-accent-foreground [@media_(pointer:_coarse)]:min-h-11",
-        all && "font-semibold",
+        "filter-chip h-auto min-h-10 w-full min-w-0 justify-between gap-2 rounded-none border-0 border-b border-border/70 bg-transparent px-3 py-2 text-left text-control font-normal whitespace-normal text-foreground hover:bg-muted focus-visible:-outline-offset-2 aria-pressed:bg-accent aria-pressed:font-semibold aria-pressed:text-accent-foreground md:border-r [@media_(pointer:_coarse)]:min-h-11",
+        all && "border-0 font-semibold",
       )}
     >
+      {facet === "campus" && <CampusIcon />}
       <span className="line-clamp-2 min-w-0 flex-1 text-left wrap-anywhere">
         {label}
       </span>
+      {active ? (
+        <Iconify
+          iconify="lucide:check"
+          className="size-4 shrink-0 text-primary"
+        />
+      ) : null}
       {count != null && count > 0 ? (
         <span className="filter-chip-count shrink-0 text-meta tabular-nums opacity-80">
           {count.toLocaleString(locale === "zh" ? "zh-CN" : "en-US")}
@@ -236,14 +219,14 @@ export function FilterPanel({
   locale,
   onChange,
   onReset,
-  className,
+  sheet,
 }: {
   facets: CatalogFacet[];
   params: URLSearchParams;
   locale: Locale;
   onChange: (key: string, value: string) => void;
   onReset: () => void;
-  className?: string;
+  sheet: boolean;
 }) {
   const sourceCampus = facets.find((facet) => facet.slug === "campus");
   const available = [
@@ -292,51 +275,113 @@ export function FilterPanel({
     }
     return [...items.values()];
   }
+  const [category, setCategory] = useState("subject");
+  const current =
+    ordered.find((facet) => facet.slug === category) ?? ordered[0];
+  const categoryId = useId();
+  const active = new Set(activeCatalogFilters(params).map(([key]) => key));
+  const options = (
+    <FilterFacet
+      key={current.slug}
+      facet={current}
+      items={current.slug === "campus" ? campusItems(current) : current.items}
+      selected={
+        params.get(current.slug) ?? (current.slug === "campus" ? "col" : "")
+      }
+      label={labelFor(current.slug, current.title)}
+      locale={locale}
+      onChange={onChange}
+    />
+  );
+  const reset = (
+    <Button
+      type="button"
+      variant="ghost"
+      size="sm"
+      onClick={onReset}
+      aria-label={text(locale, "Reset filters", "重置筛选")}
+      className="text-meta text-muted-foreground"
+    >
+      <Iconify iconify="lucide:rotate-ccw" size={14} />
+      {text(locale, "Reset", "重置")}
+    </Button>
+  );
   return (
-    <div className={cn("min-w-0 p-0", className)} data-filter-panel>
-      <div className="filters-title mb-5 flex min-w-0 items-center justify-between gap-2 text-card-title font-semibold text-foreground">
-        <span className="flex min-w-0 items-center gap-2">
-          <SlidersHorizontal className="size-4 shrink-0" aria-hidden="true" />
-          {text(locale, "All filters", "全部筛选")}
-          {activeCatalogFilters(params).length
-            ? ` (${activeCatalogFilters(params).length})`
-            : ""}
-        </span>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          className="size-10 shrink-0"
-          onClick={onReset}
-          aria-label={text(locale, "Reset filters", "重置筛选")}
-          title={text(locale, "Reset filters", "重置筛选")}
+    <div
+      className="min-w-0"
+      data-filter-panel
+      data-analytics-area="course_filters"
+    >
+      {sheet ? (
+        <>
+          <div className="mb-3">
+            <div className="flex items-center justify-between gap-2">
+              <label
+                htmlFor={categoryId}
+                className="text-meta font-semibold text-muted-foreground"
+              >
+                {text(locale, "Filter by", "筛选类别")}
+              </label>
+              {reset}
+            </div>
+            <ChoiceSelect
+              id={categoryId}
+              value={current.slug}
+              onValueChange={setCategory}
+            >
+              {ordered.map((facet) => (
+                <option key={facet.slug} value={facet.slug}>
+                  {labelFor(facet.slug, facet.title)}
+                </option>
+              ))}
+            </ChoiceSelect>
+          </div>
+          {options}
+        </>
+      ) : (
+        <Tabs
+          orientation="vertical"
+          value={current.slug}
+          onValueChange={setCategory}
+          className="grid min-w-0 grid-cols-[minmax(10rem,14rem)_minmax(0,1fr)] gap-0"
         >
-          <Iconify iconify="lucide:rotate-ccw" className="size-4" />
-        </Button>
-      </div>
-      <div className="grid gap-6">
-        {ordered.map((facet) => {
-          const items =
-            facet.slug === "campus" ? campusItems(facet) : facet.items;
-          return (
-            <FilterFacet
-              key={facet.slug}
-              facet={facet}
-              items={items}
-              selected={
-                params.get(facet.slug) ?? (facet.slug === "campus" ? "col" : "")
-              }
-              label={labelFor(facet.slug, facet.title)}
-              locale={locale}
-              onChange={onChange}
-            />
-          );
-        })}
-      </div>
-      <div className="filter-footnote mt-5 flex items-start gap-2 border-t border-border pt-4 text-meta leading-relaxed text-muted-foreground">
-        <span className="mt-1.5 size-[7px] shrink-0 rounded-full bg-primary" />
-        {text(locale, "Ohio State class search", "俄亥俄州立大学官方课程")}
-      </div>
+          <div className="min-w-0 rounded-tl-lg border-r border-border bg-muted/50 p-3">
+            <div className="mb-1 flex items-center justify-between gap-1">
+              <span className="px-2 text-meta font-semibold text-muted-foreground">
+                {text(locale, "Filter by", "筛选类别")}
+              </span>
+              {reset}
+            </div>
+            <TabsList
+              aria-label={text(locale, "Filter category", "筛选类别")}
+              className="max-h-[min(40dvh,18rem)] w-full flex-nowrap justify-start gap-0.5 overflow-y-auto overscroll-contain rounded-none bg-transparent p-0.5"
+            >
+              {ordered.map((facet) => (
+                <TabsTrigger
+                  key={facet.slug}
+                  value={facet.slug}
+                  className="min-h-9 flex-none justify-between px-2 py-1.5 text-left data-[state=active]:border-border data-[state=active]:shadow-none"
+                >
+                  <span className="min-w-0 flex-1 wrap-anywhere">
+                    {labelFor(facet.slug, facet.title)}
+                  </span>
+                  {active.has(facet.slug) ? (
+                    <Iconify
+                      iconify="lucide:check"
+                      className="size-3.5 text-primary"
+                      aria-label={text(locale, "Filter applied", "已筛选")}
+                      aria-hidden={false}
+                    />
+                  ) : null}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </div>
+          <TabsContent value={current.slug} className="min-w-0 p-4">
+            {options}
+          </TabsContent>
+        </Tabs>
+      )}
     </div>
   );
 }

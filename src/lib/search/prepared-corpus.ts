@@ -17,7 +17,7 @@ type WireCorpus = Omit<
   sections: [string, Record<string, unknown>][];
   metadata: [string, Record<string, unknown>][];
 };
-export function encodePreparedCorpus(corpus: CatalogCorpus) {
+export function serializePreparedCorpus(corpus: CatalogCorpus) {
   const json = Buffer.from(
     JSON.stringify({
       ...corpus,
@@ -30,7 +30,10 @@ export function encodePreparedCorpus(corpus: CatalogCorpus) {
   );
   if (json.length > MAX_BYTES)
     throw new Error("Prepared search corpus exceeds size limit");
-  const payload = gzipSync(json);
+  return json;
+}
+export function encodePreparedCorpus(corpus: CatalogCorpus) {
+  const payload = gzipSync(serializePreparedCorpus(corpus));
   return {
     payload,
     digest: createHash("sha256").update(payload).digest("hex"),
@@ -63,26 +66,40 @@ export function decodePreparedCorpus(
     metadata: new Map(data.metadata),
   };
 }
-/** No DDL and no persistent writes on a visitor request. Old deployments can fall back safely. */
+/** No DDL and no persistent writes on a visitor request. Missing or damaged artifacts allow an unpinned reader to try an earlier generation. */
 export async function loadPreparedCorpus(
   connection: Pick<PoolClient, "query">,
   snapshot: Pick<CatalogCorpus, "run" | "term" | "terms" | "snapshotAt">,
 ): Promise<CatalogCorpus | null> {
   const table = await connection.query(
-    "SELECT to_regclass('osu_catalog.search_artifacts') IS NOT NULL AS installed",
+    "SELECT to_regclass('osu_catalog.search_artifacts') IS NOT NULL AS installed, to_regclass('osu_catalog.search_artifact_payloads') IS NOT NULL AS compact",
   );
   if (!table.rows[0]?.installed) return null;
-  const result = await connection.query<{ payload: Buffer; digest: string }>(
-    "SELECT payload,digest FROM osu_catalog.search_artifacts WHERE run_id=$1::uuid AND term_code=$2 AND format_version=$3",
+  const relation = table.rows[0].compact
+    ? "osu_catalog.search_artifact_payloads"
+    : "osu_catalog.search_artifacts";
+  const origin = table.rows[0].compact ? "payload_run" : "run_id";
+  const result = await connection.query<{
+    payload: Buffer;
+    digest: string;
+    payload_run?: string;
+  }>(
+    `SELECT payload,digest,${origin} AS payload_run FROM ${relation} WHERE run_id=$1::uuid AND term_code=$2 AND format_version=$3`,
     [snapshot.run, snapshot.term, SEARCH_ARTIFACT_VERSION],
   );
   if (!result.rows.length) return null;
   try {
-    const { payload, digest } = result.rows[0];
-    return { ...decodePreparedCorpus(payload, digest, snapshot), ...snapshot };
+    const { payload, digest, payload_run } = result.rows[0];
+    return {
+      ...decodePreparedCorpus(payload, digest, {
+        ...snapshot,
+        run: payload_run ?? snapshot.run,
+      }),
+      ...snapshot,
+    };
   } catch {
     console.warn(
-      "Prepared catalog search artifact invalid; using published snapshot.",
+      "Prepared catalog search artifact invalid; skipping this generation.",
     );
     return null;
   }

@@ -66,15 +66,15 @@ export function createRequestPool<T>({
             cache.set(job.key, { value, expires: Date.now() + cacheMs });
             while (cache.size > 512) cache.delete(cache.keys().next().value!);
           }
-          job.resolve(value);
+          return value;
         })
-        .catch(job.reject)
         .finally(() => {
           job.settled = true;
           if (pending.get(job.key) === job) pending.delete(job.key);
           active--;
           drain();
-        });
+        })
+        .then(job.resolve, job.reject);
       drain();
     }, wait);
   }

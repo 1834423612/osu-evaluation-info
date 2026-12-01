@@ -1,20 +1,11 @@
 import "server-only";
-import type { QueryResultRow } from "pg";
+import { readSearchPublication } from "./publication";
 import { getDatabasePool } from "@/lib/db";
-import {
-  FIND_CATALOG_SNAPSHOT_SQL,
-  FIND_PREVIOUS_CATALOG_SNAPSHOT_SQL,
-  LATEST_CATALOG_TERM_SQL,
-  LIST_CATALOG_TERMS_SQL,
-} from "@/lib/catalog/snapshot-policy";
+import { FIND_PREVIOUS_CATALOG_SNAPSHOT_SQL } from "@/lib/catalog/snapshot-policy";
 import type { CatalogSearch } from "@/lib/catalog/types";
 import { loadPreparedCorpus } from "./prepared-corpus";
 import { createIndexCache } from "./index-cache";
-import {
-  hydrateSearchPage,
-  loadCatalogCorpus,
-  type CatalogCorpus,
-} from "./catalog-source";
+import { hydrateSearchPage, type CatalogCorpus } from "./catalog-source";
 import { createSearchResultCache } from "./result-cache";
 import { searchSignature, readSearchCursor, searchCorpus } from "./results";
 import {
@@ -46,38 +37,12 @@ async function publication(
   const key = `${term ?? "latest"}:${run ?? "latest"}`;
   const saved = publications.get(key);
   if (saved && saved.expires > Date.now()) return saved.promise;
-  const promise = (async () => {
-    const pool = searchConnections;
-    const read = <Row extends QueryResultRow>(
-      sql: string,
-      values: unknown[] = [],
-    ) =>
-      withSearchConnection(pool, deadline, 4000, (connection) =>
-        connection.query<Row>(sql, values),
-      );
-    const selected =
-      term ??
-      (await read<{ term_code: string }>(LATEST_CATALOG_TERM_SQL)).rows[0]
-        ?.term_code;
-    if (!selected) throw new Error("No published catalog");
-    const row = (
-      await read<{
-        id: string;
-        completed_at: string | Date;
-        terms: string[];
-      }>(FIND_CATALOG_SNAPSHOT_SQL, [selected, run ?? null])
-    ).rows[0];
-    if (!row) throw new Error("Published search generation unavailable");
-    const terms = (
-      await read<import("../catalog/types").CatalogTerm>(LIST_CATALOG_TERMS_SQL)
-    ).rows;
-    return {
-      run: row.id,
-      term: selected,
-      snapshotAt: new Date(row.completed_at).toISOString(),
-      terms,
-    };
-  })();
+  const promise = withSearchConnection(
+    searchConnections,
+    deadline,
+    4000,
+    (connection) => readSearchPublication(connection, term, run),
+  );
   const entry = { expires: Date.now() + 30000, promise };
   publications.set(key, entry);
   while (publications.size > 20)
@@ -149,9 +114,17 @@ export async function searchPublishedCatalog(input: CatalogSearch) {
                       throw new Error(
                         "Search generation retired before loading",
                       );
-                    const corpus =
-                      (await loadPreparedCorpus(connection, generation)) ??
-                      (await loadCatalogCorpus(connection, generation));
+                    const corpus = await loadPreparedCorpus(
+                      connection,
+                      generation,
+                    );
+                    if (!corpus)
+                      throw Object.assign(
+                        Error("Prepared search generation unavailable"),
+                        {
+                          code: "SEARCH_ARTIFACT_UNAVAILABLE",
+                        },
+                      );
                     await connection.query("COMMIT");
                     return corpus;
                   } catch (error) {

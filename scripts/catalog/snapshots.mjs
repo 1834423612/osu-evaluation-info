@@ -1,6 +1,5 @@
 import { withPageTransaction } from "./database.mjs";
 import { catalogError } from "./upstream.mjs";
-import { captureCourseChanges } from "./changes.mjs";
 
 /** Validation and publication share one short transaction; readers keep old versions. */
 export async function publishCatalogSnapshot(
@@ -61,22 +60,4 @@ export async function publishCatalogSnapshot(
         "CATALOG_CHECKPOINT_INVALID",
       );
   });
-  // Derived history is indexed after publication; a retry cannot invalidate the catalog.
-  const terms = await client.query(
-    "SELECT jsonb_array_elements_text(terms) term FROM osu_catalog.sync_runs WHERE id=$1",
-    [runId],
-  );
-  for (const { term } of terms.rows) {
-    try {
-      await withPageTransaction(client, () =>
-        captureCourseChanges(client, runId, term, {
-          deadline: performance.now() + 30000,
-        }),
-      );
-    } catch (error) {
-      console.warn(
-        `Course change indexing deferred (${error.code ?? "comparison"}); published catalog retained.`,
-      );
-    }
-  }
 }

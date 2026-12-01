@@ -1,17 +1,28 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Popover } from "radix-ui";
+import { WorkspaceDialog } from "@/components/ui/workspace-dialog";
+import { Difference, SyncConflicts } from "./sync-conflicts";
+import { MergePreviewContent } from "./merge-preview-content";
 import {
   Cloud,
   CloudOff,
   CloudAlert,
   RefreshCw,
   CircleCheck,
-  Settings2,
+  Pause,
 } from "@/components/ui/icons";
 import { authClient } from "@/lib/auth/client";
-import { SYNC_EVENT, readSyncState, syncCycle } from "@/lib/sync/client";
+import {
+  SYNC_EVENT,
+  readSyncState,
+  syncCycle,
+  setFeatureSync,
+  chooseConflict,
+  previewMerge,
+  enableSync,
+  type MergePreview,
+} from "@/lib/sync/client";
 import type { SyncState } from "@/lib/sync/model";
 import { syncFeatures, type SyncFeature } from "@/lib/sync/features";
 import {
@@ -19,9 +30,13 @@ import {
   planningState,
   resolvePlanningConflict,
   syncPlanning,
+  requestPlanningSync,
   type PlanningState,
 } from "@/lib/planning/client-sync";
-import { projectSyncPlan } from "@/lib/planning/sync-selection";
+import {
+  projectSyncPlan,
+  domainConflictDifferences,
+} from "@/lib/planning/sync-selection";
 import { hasPendingSavedChanges } from "@/lib/sync/storage-status";
 import { readSyncItems } from "@/lib/sync/workspace";
 import { Button } from "@/components/ui/button";
@@ -30,12 +45,41 @@ import { notify } from "@/lib/notify";
 export function FeatureSyncStatus({
   feature,
   locale,
+  conflictsOnly = false,
 }: {
+  conflictsOnly?: boolean;
   feature: SyncFeature;
   locale: Locale;
 }) {
   const { data: session } = authClient.useSession();
   const account = session?.user.emailVerified ? session.user.id : null;
+  return (
+    <SyncStatus
+      key={account ?? "guest"}
+      account={account}
+      needsVerification={!!session && !session.user.emailVerified}
+      feature={feature}
+      locale={locale}
+      conflictsOnly={conflictsOnly}
+    />
+  );
+}
+function SyncStatus({
+  account,
+  needsVerification,
+  feature,
+  locale,
+  conflictsOnly,
+}: {
+  conflictsOnly: boolean;
+  account: string | null;
+  needsVerification: boolean;
+  feature: SyncFeature;
+  locale: Locale;
+}) {
+  const [open, setOpen] = useState(false);
+  const [limit, setLimit] = useState(6);
+  const [preview, setPreview] = useState<MergePreview | null>(null);
   const [state, setState] = useState<SyncState | null>(null),
     [plan, setPlan] = useState<PlanningState | null>(null),
     [busy, setBusy] = useState(false),
@@ -96,26 +140,41 @@ export function FeatureSyncStatus({
         window.removeEventListener(name, read);
     };
   }, [account, feature]);
+  const differences = useMemo(
+    () =>
+      feature !== "favorites" && plan?.conflict
+        ? domainConflictDifferences(
+            plan.base,
+            plan.plan,
+            plan.conflict.remote,
+            feature,
+          )
+        : [],
+    [feature, plan],
+  );
   const conflict =
     feature === "favorites"
       ? !!state && (!!state.conflicts.length || state.needsReview)
-      : !!plan?.conflict;
+      : !!differences.length;
   const enabled = !!state?.enabled && syncFeatures(state)[feature];
-  const problem = feature === "favorites" ? state?.problem : plan?.problem;
+  const problem =
+    feature === "favorites" ? state?.problem : plan?.problem === "unavailable";
   const date = feature === "favorites" ? state?.lastSyncAt : plan?.syncedAt;
   const label = !account
     ? t("Local only", "仅本机")
-    : !enabled
-      ? t("Sync paused", "同步已暂停")
-      : conflict
-        ? t("Resolve sync conflict", "处理同步冲突")
-        : problem
-          ? t("Sync needs attention", "同步待处理")
-          : pending
-            ? t("Waiting to sync", "等待同步")
-            : date
-              ? t("Synced", "已同步")
-              : t("Checking sync", "核对同步中");
+    : !state || !state.initialized
+      ? t("Checking sync", "核对同步中")
+      : !enabled
+        ? t("Sync paused", "同步已暂停")
+        : conflict
+          ? t("Resolve sync conflict", "处理同步冲突")
+          : problem
+            ? t("Sync needs attention", "同步待处理")
+            : pending
+              ? t("Waiting to sync", "等待同步")
+              : date
+                ? t("Synced", "已同步")
+                : t("Checking sync", "核对同步中");
   const Icon = !enabled
     ? CloudOff
     : conflict || problem
@@ -123,136 +182,230 @@ export function FeatureSyncStatus({
       : pending
         ? Cloud
         : CircleCheck;
-  async function retry() {
-    if (!account) return;
+  const title =
+    feature === "favorites"
+      ? t("Favorites sync", "收藏同步")
+      : feature === "planning"
+        ? t("Plan sync", "规划同步")
+        : t("Calendar sync", "日历同步");
+  async function run(action: () => Promise<void>) {
+    if (!account || busy) return;
     setBusy(true);
     try {
-      if (feature === "favorites") await syncCycle(account);
-      else await syncPlanning(account);
-    } catch {
+      await action();
+    } catch (error) {
       notify(
-        t(
-          "Sync could not finish. Local changes are kept.",
-          "同步暂未完成，本机改动仍保留。",
-        ),
+        error instanceof Error && error.message === "conflict_changed"
+          ? t(
+              "The conflict changed. Review the current values.",
+              "冲突已变化，请核对当前值。",
+            )
+          : t(
+              "Sync could not finish. Your local changes are kept.",
+              "同步暂未完成，本机改动仍保留。",
+            ),
         "error",
       );
     } finally {
       setBusy(false);
     }
   }
+  if (conflictsOnly && !conflict && !open) return null;
   return (
-    <Popover.Root>
-      <Popover.Trigger asChild>
-        <Button
-          variant="outline"
-          size="sm"
-          className="course-credits preview-summary-label helper-text relative bg-card text-meta text-muted-foreground [&_i]:absolute [&_i]:top-[-3px] [&_i]:right-[-3px] [&_i]:h-[7px] [&_i]:w-[7px] [&_i]:rounded-full [&_i]:[box-shadow:0_0_0_2px_var(--surface)] [&_i]:[background:#c59032] [&[data-conflict='true']]:[border-color:#c9a866] [&[data-conflict='true']]:[color:#966516] [&[data-conflict='true']]:[background:color-mix(in_srgb,_#c9a866_8%,_var(--surface))]"
-          data-conflict={conflict || undefined}
-          aria-label={label}
-          data-analytics-action="sync_status_open"
-        >
-          <Icon size={14} />
-          <span>{label}</span>
-          {conflict && <i aria-hidden="true" />}
-        </Button>
-      </Popover.Trigger>
-      <Popover.Portal>
-        <Popover.Content
-          className="z-[230] w-[min(340px,_calc(100vw_-_24px))] rounded-[14px] bg-card p-4.5 text-meta text-foreground [box-shadow:0_12px_40px_#17212f20] [border:1px_solid_var(--line)] [&_>_strong]:flex [&_>_strong]:items-center [&_>_strong]:gap-2 [&_>_strong]:text-control [&_p]:m-[10px_0] [&_p]:leading-[1.7] [&_p]:text-muted-foreground [&_small]:block [&_small]:text-meta [&_small]:text-muted-foreground"
-          sideOffset={8}
-          collisionPadding={12}
-          align="end"
-        >
-          <strong>
-            <Icon size={16} />
-            {label}
-          </strong>
-          <p>
-            {!account
-              ? t("Sign in to sync across devices.", "登录后可跨设备同步。")
-              : conflict
-                ? t(
-                    "Both devices changed this data. Choose a version before syncing resumes.",
-                    "两端同时修改了内容，请选择版本后再继续同步。",
-                  )
-                : t(
-                    "Changes are saved on this device.",
-                    "改动已保存在此设备。",
-                  )}
-          </p>
-          {date && (
-            <small>
-              {t("Last synced · ", "上次同步 · ")}
-              {new Date(date).toLocaleString(
-                locale === "zh" ? "zh-CN" : "en-US",
-              )}
-            </small>
-          )}
-          {feature !== "favorites" && plan?.conflict && account && (
-            <div className="mt-3 grid gap-2 pt-3 [border-top:1px_solid_var(--line)]">
-              <span>
-                {plan.conflict.paths.length} {t("conflicting fields", "处冲突")}
-              </span>
-              {(["local", "cloud"] as const).map((choice) => (
-                <Button
-                  key={choice}
-                  variant="outline"
-                  size="sm"
-                  disabled={busy}
-                  onClick={async () => {
-                    setBusy(true);
-                    try {
-                      await resolvePlanningConflict(account, choice);
-                    } catch {
-                      notify(
-                        t(
-                          "Could not resolve this conflict. Try again.",
-                          "未能处理冲突，请重试。",
-                        ),
-                        "error",
-                      );
-                    } finally {
-                      setBusy(false);
-                    }
-                  }}
-                >
-                  {choice === "local"
-                    ? t("Use this device’s version", "使用本机版本")
-                    : t("Use cloud version", "使用云端版本")}
-                </Button>
-              ))}
-            </div>
-          )}
-          <div className="mt-3.5 flex flex-wrap gap-2">
-            {enabled && !conflict && (
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={busy}
-                onClick={() => void retry()}
-              >
-                <RefreshCw
-                  size={13}
-                  className={
-                    busy
-                      ? "[animation:spin_1s_linear_infinite] [@media_(prefers-reduced-motion:_reduce)]:[animation:none]!"
-                      : undefined
-                  }
-                />
-                {t("Sync now", "立即同步")}
-              </Button>
-            )}
-            <Button asChild variant="ghost" size="sm">
-              <Link href="/account#sync">
-                <Settings2 size={13} />
-                {t("Sync settings", "同步设置")}
+    <>
+      <Button
+        variant="outline"
+        size="sm"
+        className="min-w-0 text-meta"
+        data-conflict={conflict || undefined}
+        aria-label={label}
+        aria-haspopup="dialog"
+        title={title}
+        data-analytics-action="sync_status_open"
+        data-sync-feature={feature}
+        onClick={() => setOpen(true)}
+      >
+        <Icon size={15} />
+        <span>{label}</span>
+      </Button>
+      <WorkspaceDialog
+        open={open}
+        onOpenChange={(next) => {
+          setOpen(next);
+          if (!next) {
+            setPreview(null);
+            setLimit(6);
+          }
+        }}
+        closeLabel={t("Close", "关闭")}
+        title={title}
+        description={label}
+        guard={false}
+        detectFormChanges={false}
+        wide={conflict || !!preview}
+      >
+        <div className="grid min-w-0 gap-4" data-telemetry-private>
+          {!account ? (
+            <Button asChild variant="outline" className="w-fit">
+              <Link href="/account">
+                {needsVerification
+                  ? t("Verify email to sync", "验证邮箱后同步")
+                  : t("Sign in to sync", "登录后同步")}
               </Link>
             </Button>
-          </div>
-          <Popover.Arrow className="[fill:var(--surface)]" />
-        </Popover.Content>
-      </Popover.Portal>
-    </Popover.Root>
+          ) : preview ? (
+            <MergePreviewContent
+              favoritesOnly
+              preview={preview}
+              locale={locale}
+              disabled={busy}
+              onConfirm={() =>
+                void run(async () => {
+                  await enableSync(account, preview, "favorites");
+                  setPreview(null);
+                  await syncCycle(account);
+                })
+              }
+            />
+          ) : (
+            <>
+              {date && (
+                <p className="text-meta text-muted-foreground">
+                  {t("Last synced · ", "上次同步 · ")}
+                  {new Date(date).toLocaleString(
+                    locale === "zh" ? "zh-CN" : "en-US",
+                  )}
+                </p>
+              )}
+              {state?.initialized && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    disabled={busy}
+                    variant="outline"
+                    size="sm"
+                    onClick={() =>
+                      void run(() => setFeatureSync(account, feature, !enabled))
+                    }
+                  >
+                    {enabled ? <Pause size={15} /> : <Cloud size={15} />}
+                    {enabled
+                      ? t("Pause sync", "暂停同步")
+                      : t("Resume sync", "恢复同步")}
+                  </Button>
+                  {enabled && !conflict && (
+                    <Button
+                      disabled={busy}
+                      variant="outline"
+                      size="sm"
+                      onClick={() =>
+                        void run(() =>
+                          feature === "favorites"
+                            ? syncCycle(account)
+                            : syncPlanning(account, feature),
+                        )
+                      }
+                    >
+                      <RefreshCw size={15} />
+                      {t("Sync now", "立即同步")}
+                    </Button>
+                  )}
+                </div>
+              )}
+              {state && !state.initialized && feature !== "favorites" && (
+                <Button
+                  variant="outline"
+                  className="w-fit"
+                  onClick={requestPlanningSync}
+                >
+                  {t("Retry sync initialization", "重试初始化同步")}
+                </Button>
+              )}
+              {state &&
+                feature === "favorites" &&
+                (!state.initialized || state.needsReview) && (
+                  <Button
+                    disabled={busy}
+                    variant="outline"
+                    className="w-fit"
+                    onClick={() =>
+                      void run(async () =>
+                        setPreview(await previewMerge(account)),
+                      )
+                    }
+                  >
+                    {t("Review favorites merge", "检查收藏合并")}
+                  </Button>
+                )}
+              {feature === "favorites" && !!state?.conflicts.length && (
+                <SyncConflicts
+                  conflicts={state.conflicts}
+                  locale={locale}
+                  disabled={busy || !enabled}
+                  onChoose={(conflict, choice) =>
+                    void run(() => chooseConflict(account, conflict, choice))
+                  }
+                />
+              )}
+              {feature !== "favorites" &&
+                plan?.conflict &&
+                !!differences.length && (
+                  <section aria-label={t("Conflicting changes", "冲突改动")}>
+                    <h3 className="text-card-title font-semibold">
+                      {t("Conflicting changes", "冲突改动")} (
+                      {differences.length})
+                    </h3>
+                    <div className="max-h-96 min-w-0 overflow-y-auto overscroll-contain">
+                      {differences.slice(0, limit).map((difference, index) => (
+                        <Difference
+                          key={index}
+                          difference={difference}
+                          locale={locale}
+                        />
+                      ))}
+                    </div>
+                    {differences.length > limit && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => setLimit(limit + 12)}
+                      >
+                        {t("Show more fields", "查看更多字段")} (
+                        {differences.length - limit})
+                      </Button>
+                    )}
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      {(["local", "cloud"] as const).map((choice) => (
+                        <Button
+                          key={choice}
+                          variant="outline"
+                          size="sm"
+                          disabled={busy || !enabled}
+                          onClick={() =>
+                            void run(() =>
+                              resolvePlanningConflict(
+                                account,
+                                feature,
+                                choice,
+                                {
+                                  version: plan.conflict!.version,
+                                  differences,
+                                },
+                              ),
+                            )
+                          }
+                        >
+                          {choice === "local"
+                            ? t("Keep device values", "保留本机值")
+                            : t("Use cloud values", "使用云端值")}
+                        </Button>
+                      ))}
+                    </div>
+                  </section>
+                )}
+            </>
+          )}
+        </div>
+      </WorkspaceDialog>
+    </>
   );
 }

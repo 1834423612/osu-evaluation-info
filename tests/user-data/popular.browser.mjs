@@ -71,6 +71,9 @@ try {
     });
     await p.goto(new URL("/popular", base).href);
     await p.getByRole("button", { name: /MATH 1151/ }).waitFor();
+    const campus = p.getByRole("button", { name: /MATH 1151/ }).locator("[data-campus-label]");
+    assert.equal((await campus.innerText()).trim(), locale === "zh" ? "哥伦布" : "Columbus");
+    assert(await campus.locator("[data-campus-icon]").isVisible());
     assert.equal(
       await p.locator('[data-nav-group="explore"]').getAttribute("data-active"),
       "true",

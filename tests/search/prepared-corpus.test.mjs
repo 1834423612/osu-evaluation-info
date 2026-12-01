@@ -181,6 +181,7 @@ test("preparation requires explicit migration and reuses existing artifacts", as
     query: async (q) => {
       sql.push(q);
       if (q.includes("to_regclass")) return { rows: [{ installed: true }] };
+      if (q.includes("r.status='failed'")) return { rows: [] };
       if (q.includes("FROM osu_catalog.term_archives"))
         return { rows: snapshot.terms };
       if (q.includes("FROM osu_catalog.sync_runs"))
@@ -195,7 +196,9 @@ test("preparation requires explicit migration and reuses existing artifacts", as
     !sql.some((q) => q.includes("course_snapshots") || q.startsWith("CREATE")),
   );
   assert.ok(
-    sql.some((q) => q.startsWith("DELETE FROM osu_catalog.search_artifacts")),
+    !sql.some(
+      (q) => q.includes("pg_try_advisory_lock") || q.startsWith("DELETE"),
+    ),
   );
 });
 
@@ -230,7 +233,7 @@ test("failed preparation rolls back without committing or publishing a generatio
     ),
   );
 });
-test("catalog CLI prepares indexes before exposing a generation and requires migration 7", async () => {
+test("catalog CLI prepares indexes before exposing a generation and requires the current catalog migration", async () => {
   const { readFile } = await import("node:fs/promises");
   const cli = await readFile(
     new URL("../../scripts/catalog/sync_osu_catalog.mjs", import.meta.url),
@@ -244,7 +247,7 @@ test("catalog CLI prepares indexes before exposing a generation and requires mig
     new URL("../../scripts/catalog/database.mjs", import.meta.url),
     "utf8",
   );
-  assert.match(database, /CATALOG_SCHEMA_VERSION = 7/);
+  assert.match(database, /CATALOG_SCHEMA_VERSION = 13/);
 });
 
 test("preparation repairs damaged artifacts atomically instead of reusing them", async () => {
@@ -263,6 +266,9 @@ test("preparation repairs damaged artifacts atomically instead of reusing them",
   const client = {
     query: async (sql) => {
       statements.push(sql);
+      if (sql.includes("pg_try_advisory_lock"))
+        return { rows: [{ locked: true }] };
+      if (sql.includes("r.status='failed'")) return { rows: [] };
       if (sql.includes("to_regclass")) return { rows: [{ installed: true }] };
       if (sql.includes("FROM osu_catalog.term_archives"))
         return { rows: snapshot.terms };
@@ -317,4 +323,14 @@ test("preparation repairs damaged artifacts atomically instead of reusing them",
   );
   assert.ok(statements.includes("COMMIT"));
   assert.ok(!statements.includes("ROLLBACK"));
+});
+
+test("visitor search only restores prepared generations, including after a cache miss", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const service = await readFile(
+    new URL("../../src/lib/search/service.ts", import.meta.url),
+    "utf8",
+  );
+  assert.doesNotMatch(service, /\b(?:loadCatalogCorpus|buildCatalogCorpus)\b/);
+  assert.match(service, /loadPreparedCorpus/);
 });

@@ -61,11 +61,11 @@ export function EvaluationSourcePicker({
     : insight?.status === "available"
       ? insight.identityBasis === "unconfirmed"
         ? t(
-            `${count(insight.reviewCount)} unconfirmed reviews`,
+            `${count(insight.reviewCount)} unconfirmed ${insight.reviewCount === 1 ? "review" : "reviews"}`,
             `${count(insight.reviewCount)} 条待确认评论`,
           )
         : t(
-            `${count(insight.reviewCount)} reviews · course history`,
+            `${count(insight.reviewCount)} ${insight.reviewCount === 1 ? "review" : "reviews"} · course history`,
             `${count(insight.reviewCount)} 条评论 · 历届教师`,
           )
       : insight?.status === "no-data"
@@ -73,44 +73,41 @@ export function EvaluationSourcePicker({
         : t("Review count unavailable", "评论数量暂不可用");
   return (
     <TabsList
-      className="grid h-auto w-full max-w-full grid-cols-2 gap-2 rounded-[8px] bg-transparent p-0"
+      variant="sources"
+      className="mx-0"
       aria-label={t("Evaluation source", "评价来源")}
     >
-      <TabsTrigger
-        className="min-h-19 min-w-0 items-start justify-start gap-2 border border-border p-3 text-left whitespace-normal text-muted-foreground [background:var(--subtle-surface)] data-[state=active]:[border-color:var(--accent-border)] data-[state=active]:bg-accent data-[state=active]:text-primary data-[state=active]:shadow-none max-[640px]:gap-1 max-[640px]:p-[5px_6px] max-[640px]:text-meta"
-        value="official"
-      >
-        <Iconify iconify="lucide:shield-check" size={17} aria-hidden="true" />
-        <span className="rating-source-label grid min-w-0 gap-[5px] leading-[1.4]">
-          <strong className="text-control">
-            {t("OSU official", "OSU 官方评价")}
-          </strong>
-          <small className="text-meta font-normal text-muted-foreground">
-            {metric
-              ? `${metric.instrument} · ${count(metric.responseCount)} ${t("responses", "份回答")}`
-              : course.evaluation?.status === "no-data"
-                ? t("No published evaluations", "暂无公开评价")
-                : t("Evaluation count unavailable", "评价数量暂不可用")}
-          </small>
-        </span>
+      <TabsTrigger value="official">
+        <Iconify iconify="lucide:shield-check" size={15} aria-hidden="true" />
+        <strong className="min-w-0 text-control leading-tight wrap-anywhere">
+          {t("OSU official", "OSU 官方评价")}
+        </strong>
+        <small className="col-span-full min-w-0 text-meta font-normal wrap-anywhere text-muted-foreground">
+          {metric
+            ? `${metric.instrument} · ${count(metric.responseCount)} ${t(metric.responseCount === 1 ? "response" : "responses", "份回答")}`
+            : course.evaluation?.status === "no-data"
+              ? t("No published evaluations", "暂无公开评价")
+              : t("Evaluation count unavailable", "评价数量暂不可用")}
+        </small>
       </TabsTrigger>
-      <TabsTrigger
-        className="min-h-19 min-w-0 items-start justify-start gap-2 border border-border p-3 text-left whitespace-normal text-muted-foreground [background:var(--subtle-surface)] data-[state=active]:[border-color:var(--accent-border)] data-[state=active]:bg-accent data-[state=active]:text-primary data-[state=active]:shadow-none max-[640px]:gap-1 max-[640px]:p-[5px_6px] max-[640px]:text-meta"
-        value="rmp"
-      >
+      <TabsTrigger value="rmp">
         <Iconify
           iconify="lucide:message-square-text"
-          size={17}
+          size={15}
           aria-hidden="true"
         />
-        <span className="rating-source-label grid min-w-0 gap-[5px] leading-[1.4]">
-          <strong className="text-control">
-            {t("RMP student reviews", "RMP 学生评论")}
-          </strong>
-          <small className="text-meta font-normal text-muted-foreground">
-            {rmpCount}
-          </small>
-        </span>
+        <strong className="min-w-0 text-control leading-tight wrap-anywhere">
+          {locale === "zh" ? (
+            "RMP 学生评论"
+          ) : (
+            <>
+              RMP <span className="max-sm:sr-only">student </span>reviews
+            </>
+          )}
+        </strong>
+        <small className="col-span-full min-w-0 text-meta font-normal wrap-anywhere text-muted-foreground">
+          {rmpCount}
+        </small>
       </TabsTrigger>
     </TabsList>
   );

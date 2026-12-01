@@ -1,4 +1,5 @@
 "use client";
+import { CampusLabel } from "@/components/ui/campus-label";
 import { SearchField } from "@/components/ui/search-field";
 import { ChoiceSelect } from "@/components/ui/choice-select";
 import { useEffect, useState } from "react";
@@ -122,7 +123,8 @@ export function SampleGallery({
                 </p>
               )}
               <p className="m-[4px_0] text-meta text-muted-foreground">
-                {selected.academicYear} {selected.campus}{" "}
+                {selected.academicYear}{" "}
+                <CampusLabel value={selected.campus} locale={locale} />{" "}
                 {selected.scheduleScope === "major-sequence"
                   ? t("Major course sequence", "专业课程顺序示例")
                   : ""}
@@ -259,7 +261,7 @@ export function SampleGallery({
               />
             </label>
             <ChoiceSelect
-              className="max-w-75 max-[600px]:w-full max-[600px]:max-w-none"
+              className="max-w-full sm:max-w-75"
               aria-label={t("College", "学院")}
               value={college}
               onValueChange={setCollege}

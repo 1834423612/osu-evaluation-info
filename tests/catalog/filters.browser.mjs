@@ -13,7 +13,7 @@ const browser = await chromium.launch({
   args: ["--no-sandbox"],
 });
 const base = process.env.GUIDE_TEST_BASE_URL ?? "http://localhost:3000";
-const output = "/tmp/osu-reference-qa";
+const output = process.env.SEARCH_QA_DIR ?? "/tmp/osu-reference-qa";
 await mkdir(output, { recursive: true });
 const filters = [
   {
@@ -68,6 +68,17 @@ try {
     page.on("pageerror", (error) => errors.push(error.message));
     await page.route("**/*", async (route) => {
       const url = new URL(route.request().url());
+      if (url.pathname === "/api/auth/get-session")
+        return route.fulfill({ json: null });
+      if (url.pathname === "/api/account/access")
+        return route.fulfill({
+          json: {
+            admin: false,
+            development: false,
+            accountId: null,
+            expiresAt: null,
+          },
+        });
       if (
         url.origin === new URL(base).origin &&
         !url.pathname.startsWith("/api/")
@@ -98,18 +109,38 @@ try {
       });
     });
     await page.goto(`${base}/?term=1272`, { waitUntil: "networkidle" });
-    if (width < 1100)
-      await page.getByRole("button", { name: "筛选", exact: true }).click();
-    const facet = page.locator('[data-filter-facet="subject"]:visible');
+    const trigger = page.getByRole("button", { name: /^筛选(?: \(\d+\))?$/ });
+    await trigger.focus();
+    await trigger.press("Enter");
+    const panel = page.locator("[data-filter-panel]");
+    const facet = panel.locator('[data-filter-facet="subject"]');
     await facet.waitFor();
-    const borders = await facet.evaluate((node) =>
-      [
-        node,
-        node.querySelector(".filter-chip-list"),
-        node.querySelector(".filter-all-option"),
-      ].map((element) => getComputedStyle(element).borderBottomStyle),
-    );
-    assert.deepEqual(borders, ["solid", "solid", "dashed"]);
+    if (width >= 768) {
+      const surface = page.getByRole("region", { name: "课程筛选" });
+      const rect = await surface.boundingBox();
+      const tools = await page.locator(".results-toolbar").boundingBox();
+      assert(
+        rect.y >= tools.y + tools.height - 1 &&
+          Math.abs(rect.width - tools.width) < 2,
+      );
+      assert.equal(await page.getByRole("dialog").count(), 0);
+      await panel.getByRole("tab", { name: "学科" }).focus();
+      await page.keyboard.press("ArrowDown");
+      await panel.locator('[data-filter-facet="campus"]').waitFor();
+      await page.keyboard.press("ArrowUp");
+    } else {
+      await page.getByRole("dialog", { name: "筛选" }).waitFor();
+      const categories = panel.getByRole("combobox", { name: "筛选类别" });
+      await categories.click();
+      await page.getByRole("option", { name: "校区", exact: true }).click();
+      await panel.locator('[data-filter-facet="campus"]').waitFor();
+      await categories.click();
+      await page.getByRole("option", { name: "学科", exact: true }).click();
+    }
+    const search = facet.getByRole("searchbox");
+    await search.fill("Art");
+    assert.equal(await facet.locator(".filter-chip-list button").count(), 1);
+    await search.fill("");
     await facet.getByRole("button", { name: /Art/ }).click();
     await facet.getByRole("button", { name: /Art/, pressed: true }).waitFor();
     assert.equal(
@@ -122,6 +153,15 @@ try {
       path: `${output}/filters-${width}.png`,
       fullPage: true,
     });
+    await page.keyboard.press("Escape");
+    await panel.waitFor({ state: "hidden" });
+    await page.waitForFunction(() =>
+      document.activeElement?.matches(".mobile-filter-trigger"),
+    );
+    assert.equal(
+      new URL(page.url()).searchParams.get("subject")?.toLowerCase(),
+      "art",
+    );
     assert(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth + 1,
@@ -131,7 +171,7 @@ try {
     await context.close();
   }
   console.log(
-    "Filters: distinct facet, all-option and detail-list borders; selection and three viewport screenshots passed",
+    "Filters: inline desktop filters, mobile sheet, category switching, option search, selection and focus restoration passed",
   );
 } finally {
   await browser.close();

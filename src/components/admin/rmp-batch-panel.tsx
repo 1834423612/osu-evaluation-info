@@ -1,4 +1,5 @@
 "use client";
+import { CampusIcon } from "@/components/ui/campus-label";
 import { useState } from "react";
 import { Check, ListChecks, Trash2 } from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
@@ -297,8 +298,12 @@ export function RmpBatchPanel({
                         <td className="p-3">
                           <strong className="block">{entry.row.name}</strong>
                           <span className="course-credits preview-summary-label helper-text block text-meta text-muted-foreground">
-                            #{entry.row.professorId} · {entry.row.campus} ·{" "}
-                            {entry.row.token || "∅"}
+                            #{entry.row.professorId} ·{" "}
+                            <span className="inline-flex items-center gap-1 align-middle">
+                              <CampusIcon />
+                              {entry.row.campus}
+                            </span>{" "}
+                            · {entry.row.token || "∅"}
                           </span>
                           <span className="course-credits preview-summary-label helper-text block text-meta text-muted-foreground">
                             {entry.row.reviewCount} {t("reviews", "条评论")} · v
@@ -460,7 +465,11 @@ export function RmpBatchPanel({
                         <td className="p-3">
                           <strong>{entry.row.name}</strong>
                           <span className="course-credits preview-summary-label helper-text block text-meta text-muted-foreground">
-                            {entry.row.campus} · {entry.row.token || "∅"} · #
+                            <span className="inline-flex items-center gap-1 align-middle">
+                              <CampusIcon />
+                              {entry.row.campus}
+                            </span>{" "}
+                            · {entry.row.token || "∅"} · #
                             {entry.row.professorId}
                           </span>
                         </td>
@@ -520,8 +529,11 @@ export function RmpBatchPanel({
               </p>
               {issues.map((issue) => (
                 <p key={key(issue)} className="text-meta">
-                  {issue.campus} · {issue.token || "∅"} · #{issue.professorId}:{" "}
-                  {issue.code}
+                  <span className="inline-flex items-center gap-1 align-middle">
+                    <CampusIcon />
+                    {issue.campus}
+                  </span>{" "}
+                  · {issue.token || "∅"} · #{issue.professorId}: {issue.code}
                 </p>
               ))}
             </div>

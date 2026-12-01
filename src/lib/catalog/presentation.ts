@@ -52,3 +52,16 @@ export function isOnlineMeeting(
     )
   );
 }
+
+/** Only an explicitly published asynchronous mode/location establishes asynchronous delivery. */
+export function unpostedMeetingLabel(
+  locale: Locale,
+  instructionMode: string,
+  meeting?: Pick<CatalogMeeting, "location">,
+) {
+  if (/\basynchronous\b/i.test([instructionMode, meeting?.location].join(" ")))
+    return text(locale, "Asynchronous online", "线上异步");
+  return isOnlineMeeting(meeting, instructionMode)
+    ? text(locale, "Online · Time TBA", "线上 · 时间待定")
+    : text(locale, "Time TBA", "时间待定");
+}

@@ -49,7 +49,8 @@ try {
         (r) => new URL(r.url()).pathname === "/api/rmp/course" && r.ok(),
       );
       await page
-        .getByRole("tab", { name: "RMP · 学生评论", exact: true })
+        .getByRole("tablist", { name: "评价来源", exact: true })
+        .getByRole("tab", { name: /RMP/ })
         .click();
       const response = await responsePromise;
       const summary = await response.json();

@@ -44,12 +44,19 @@ test("timed-out chunks roll back before a smaller retry without duplicating cour
       if (sql.includes("SELECT 1 FROM osu_catalog.change_batches"))
         return { rowCount: 0 };
       if (sql.includes("published_at::text"))
-        return { rows: [{ published_at: "2026-01-02" }] };
-      if (sql.includes("SELECT v.run_id"))
-        return { rows: [{ run_id: "previous" }] };
+        return { rows: [{ published_at: "2026-01-02", previous: "previous" }] };
+      if (sql.includes("SELECT last_course_id,processed_courses"))
+        return { rows: [{ last_course_id: "", processed_courses: 0 }] };
+      if (sql.includes("GROUP BY course_id"))
+        return { rows: args[2].map((course_id) => ({ course_id })) };
+      if (sql.includes("INSERT INTO osu_catalog.course_changes("))
+        return { rowCount: chunks.length };
       if (sql.includes("SELECT DISTINCT course_id"))
         return {
-          rows: [{ course_id: "a" }, { course_id: "b" }, { course_id: "c" }],
+          rows: ["a", "b", "c"]
+            .filter((id) => id > args[2])
+            .slice(0, args[3])
+            .map((course_id) => ({ course_id })),
         };
       if (sql.includes("/* course-change-chunk */")) {
         if (attempts++ === 0)
@@ -65,10 +72,5 @@ test("timed-out chunks roll back before a smaller retry without duplicating cour
     3,
   );
   assert.deepEqual(chunks, ["a", "b", "c"]);
-  assert.equal(
-    operations.filter(
-      (sql) => sql === "ROLLBACK TO SAVEPOINT course_change_chunk",
-    ).length,
-    1,
-  );
+  assert.equal(operations.filter((sql) => sql === "ROLLBACK").length, 1);
 });

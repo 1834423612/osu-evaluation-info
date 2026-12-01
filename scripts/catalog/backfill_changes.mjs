@@ -3,7 +3,6 @@ import {
   createCatalogClient,
   loadCatalogEnvironment,
   requireCatalogSchema,
-  withPageTransaction,
 } from "./database.mjs";
 import {
   captureCourseChanges,
@@ -43,11 +42,25 @@ try {
     const start = performance.now();
     let count;
     try {
-      count = await withPageTransaction(client, () =>
-        captureCourseChanges(client, row.run_id, row.term, { deadline }),
-      );
+      count = await captureCourseChanges(client, row.run_id, row.term, {
+        deadline,
+      });
     } catch (error) {
       if (!["CATALOG_CHANGE_BUDGET", "57014"].includes(error.code)) throw error;
+      const {
+        rows: [checkpoint],
+      } = await client.query(
+        "SELECT processed_courses,last_course_id FROM osu_catalog.change_work WHERE run_id=$1 AND term_code=$2",
+        [row.run_id, row.term],
+      );
+      console.warn(
+        JSON.stringify({
+          event: "catalog.change_checkpoint",
+          run: row.run_id,
+          term: row.term,
+          ...checkpoint,
+        }),
+      );
       console.warn(
         JSON.stringify(
           catalogFailure("catalog.change_backfill_deferred", error, {
@@ -71,6 +84,7 @@ try {
   }
   console.log(
     JSON.stringify({
+      event: "catalog.change_backfill_summary",
       processed,
       budgetReached: pausedForRuntime || processed === limit,
       pausedForRuntime,

@@ -3,10 +3,12 @@ import { readFile } from "node:fs/promises";
 import { it } from "node:test";
 
 it("catalog automation only accepts the four-hour scheduled event", async () => {
-  const source = await readFile(
-    new URL("../../.github/workflows/osu-catalog-sync.yml", import.meta.url),
-    "utf8",
-  );
+  const source = (
+    await readFile(
+      new URL("../../.github/workflows/osu-catalog-sync.yml", import.meta.url),
+      "utf8",
+    )
+  ).replace(/\r\n/g, "\n");
   const events = source.match(/^on:\n((?:[ \t].*\n|\n)*)/m)?.[1];
   assert.ok(events, "explicit workflow trigger block required");
   assert.deepEqual(

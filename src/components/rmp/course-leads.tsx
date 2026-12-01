@@ -1,4 +1,5 @@
 "use client";
+import { CampusLabel } from "@/components/ui/campus-label";
 import Link from "next/link";
 import { useState } from "react";
 import { Iconify } from "@/components/ui/icons";
@@ -84,7 +85,7 @@ export function CourseRmpLeads({
             </span>
           </div>
           <p className="filter-match-count m-[7px_0] text-meta wrap-anywhere text-muted-foreground">
-            {p.department} · {p.campuses.join(" / ")}
+            {p.department} · <CampusLabel value={p.campuses} locale={locale} />
             {p.username ? ` · ${p.username}` : ""}
           </p>
           <div className="m-[10px_0_12px] flex flex-wrap gap-[7px_14px] text-meta text-secondary-foreground [&_b]:ml-1 [&_b]:text-control">
@@ -97,7 +98,12 @@ export function CourseRmpLeads({
               /5
             </span>
             <span>
-              {p.courseReviewCount} {text(locale, "reviews", "条评价")}
+              {p.courseReviewCount}{" "}
+              {text(
+                locale,
+                p.courseReviewCount === 1 ? "review" : "reviews",
+                "条评价",
+              )}
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-[7px_10px] pt-2.5 [border-top:1px_solid_#e9dfcd] [&_>_span]:text-meta [&_>_span]:text-muted-foreground [&_a]:text-meta [&_a]:wrap-anywhere">

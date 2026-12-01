@@ -55,15 +55,16 @@ export function SyllabusHighlights({
           </span>
         </div>
         <TabsList
-          className="h-auto min-h-10 w-full [scrollbar-width:none] justify-start gap-4.5 overflow-x-auto overflow-y-hidden rounded-[0] bg-transparent p-[0_16px] [border-bottom:1px_solid_var(--line)] group-data-[orientation=horizontal]/tabs:h-auto max-[600px]:gap-3.5"
-          variant="line"
+          variant="navigation"
+          className="mx-2 my-2 max-w-[calc(100%-1rem)] self-start max-sm:[&_[role=tab]]:px-1.5 max-sm:[&_svg]:hidden"
+
           aria-label={text(locale, "Syllabus highlights", "大纲重点")}
         >
           {highlights.map((section) => (
             <TabsTrigger
               key={section.id}
               value={section.id}
-              className="h-auto min-h-10 flex-none gap-1.5 px-0 py-2 text-meta text-muted-foreground group-data-[variant=line]/tabs-list:after:bottom-0 data-[state=active]:text-primary"
+              title={section.title}
             >
               {section.category === "schedule" ? (
                 <Iconify iconify="lucide:calendar-days" size={14} />
@@ -76,7 +77,9 @@ export function SyllabusHighlights({
                 ? text(locale, "Weekly plan", "课程安排")
                 : section.category === "grading"
                   ? text(locale, "Assessment", "考核方式")
-                  : text(locale, "Readings & materials", "教材与阅读")}
+                  : /reading/i.test(section.title)
+                    ? text(locale, "Readings", "阅读")
+                    : text(locale, "Materials", "教材")}
             </TabsTrigger>
           ))}
         </TabsList>

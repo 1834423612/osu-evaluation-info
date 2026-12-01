@@ -91,10 +91,10 @@ export function SyllabusSectionPicker({
           id={filtersId}
           className="mb-3 grid grid-cols-[repeat(4,_minmax(0,_1fr))] items-end gap-2.5 rounded-[8px] bg-card p-3 [border:1px_solid_#c9ced5] max-[600px]:grid-cols-[repeat(2,_minmax(0,_1fr))] max-[600px]:p-2.5"
         >
-          <label className="grid gap-1.25 text-meta text-secondary-foreground">
+          <label className="grid min-w-0 gap-1.25 text-meta text-secondary-foreground">
             {text(locale, "Staff type", "员工类型")}
             <ChoiceSelect
-              className="min-h-8 w-full min-w-0 rounded-[5px] border border-[#c9ced5] bg-[#fafbfc] px-1.75 py-1 text-meta text-foreground"
+              className="min-h-8 px-2 py-1 text-meta"
               aria-label={text(locale, "Filter staff type", "筛选员工类型")}
               value={filters.role}
               onValueChange={(value) => setFilters({ ...filters, role: value })}
@@ -114,10 +114,10 @@ export function SyllabusSectionPicker({
               ))}
             </ChoiceSelect>
           </label>
-          <label className="grid gap-1.25 text-meta text-secondary-foreground">
+          <label className="grid min-w-0 gap-1.25 text-meta text-secondary-foreground">
             {text(locale, "Score source", "评分来源")}
             <ChoiceSelect
-              className="min-h-8 w-full min-w-0 rounded-[5px] border border-[#c9ced5] bg-[#fafbfc] px-1.75 py-1 text-meta text-foreground"
+              className="min-h-8 px-2 py-1 text-meta"
               aria-label={text(locale, "Rating source", "评分来源")}
               value={filters.source}
               onValueChange={(value) =>
@@ -132,10 +132,10 @@ export function SyllabusSectionPicker({
               ))}
             </ChoiceSelect>
           </label>
-          <label className="grid gap-1.25 text-meta text-secondary-foreground">
+          <label className="grid min-w-0 gap-1.25 text-meta text-secondary-foreground">
             {text(locale, "Minimum score", "最低评分")}
             <ChoiceSelect
-              className="min-h-8 w-full min-w-0 rounded-[5px] border border-[#c9ced5] bg-[#fafbfc] px-1.75 py-1 text-meta text-foreground"
+              className="min-h-8 px-2 py-1 text-meta"
               aria-label={text(locale, "Minimum score", "最低评分")}
               value={filters.minimum}
               onValueChange={(value) =>
@@ -150,10 +150,10 @@ export function SyllabusSectionPicker({
               ))}
             </ChoiceSelect>
           </label>
-          <label className="grid gap-1.25 text-meta text-secondary-foreground">
+          <label className="grid min-w-0 gap-1.25 text-meta text-secondary-foreground">
             {text(locale, "Order", "排序")}
             <ChoiceSelect
-              className="min-h-8 w-full min-w-0 rounded-[5px] border border-[#c9ced5] bg-[#fafbfc] px-1.75 py-1 text-meta text-foreground"
+              className="min-h-8 px-2 py-1 text-meta"
               aria-label={text(locale, "Syllabus order", "大纲排序")}
               value={filters.sort}
               onValueChange={(value) =>

@@ -57,6 +57,9 @@ async function device(width, seed = false) {
   return c;
 }
 async function create(page) {
+  await page.goto(new URL("/saved", base).href);
+  await page.locator(".course-card").first().waitFor();
+  await page.getByRole("button", { name: "Export", exact: true }).click();
   await page.getByRole("button", { name: "Transfer", exact: true }).click();
   const wait = page.waitForResponse(
     (r) =>
@@ -77,14 +80,11 @@ async function create(page) {
 try {
   owner = await device(1440, true);
   const sender = await owner.newPage();
-  await sender.goto(new URL("/saved", base).href);
   const pair = await create(sender),
     recipient = await device(390),
     page = await recipient.newPage();
   await page.goto(new URL("/transfer", base).href);
-  await page
-    .getByLabel("6-digit pairing code", { exact: true })
-    .fill(pair.code);
+  await page.getByLabel("Pairing code", { exact: true }).fill(pair.code);
   await page
     .getByRole("button", { name: "Request transfer", exact: true })
     .click();
@@ -111,9 +111,9 @@ try {
     .getByRole("button", { name: "Receive favorites", exact: true })
     .click();
   await page
-    .getByRole("button", { name: "Clear selection", exact: true })
-    .click();
-  await page.getByRole("checkbox").first().check();
+    .getByRole("checkbox", { name: "Select this view", exact: true })
+    .uncheck();
+  await page.locator('li[data-kind="course"]').getByRole("checkbox").check();
   await page.screenshot({
     path: output + "/phone-selection.png",
     fullPage: true,
@@ -125,7 +125,7 @@ try {
       r.ok(),
   );
   await page
-    .getByRole("button", { name: "Save selected (1)", exact: true })
+    .getByRole("button", { name: "Save selected · 1", exact: true })
     .click();
   await ack;
   await page
@@ -145,6 +145,7 @@ try {
   await sender
     .getByRole("dialog")
     .getByRole("button", { name: "Close", exact: true })
+    .last()
     .click();
   const link = await create(sender),
     second = await device(320),
@@ -161,7 +162,7 @@ try {
     .getByRole("button", { name: "Receive favorites", exact: true })
     .click();
   await p2
-    .getByRole("button", { name: "Save selected (4)", exact: true })
+    .getByRole("button", { name: "Save selected · 4", exact: true })
     .waitFor();
   let loseAck = true;
   await p2.route("**/api/transfers/" + link.id, async (route) => {
@@ -173,7 +174,7 @@ try {
     return route.continue();
   });
   await p2
-    .getByRole("button", { name: "Save selected (4)", exact: true })
+    .getByRole("button", { name: "Save selected · 4", exact: true })
     .click();
   await p2
     .getByText(

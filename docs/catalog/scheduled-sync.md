@@ -6,7 +6,7 @@ All three jobs use the existing `DATABASE_URL` Actions secret. Migrate the catal
 
 | Job            | Schedule                | Source work per run                                                                        | Job limit  |
 | -------------- | ----------------------- | ------------------------------------------------------------------------------------------ | ---------- |
-| Course catalog | Every four hours at :17 | Resumable catalog pages; change-history backfill gets 120 seconds, at most 12 term batches | 30 minutes |
+| Course catalog | Every four hours at :17 | Resumable catalog pages; history gets 900 seconds / 48 term batches, storage compaction gets 300 seconds | 70 minutes |
 | Syllabi        | Daily at 03:43          | At most 1,500 seconds or 1,800 document checks, whichever comes first                      | 30 minutes |
 | RMP            | Saturday at 03:30       | At most 1,200 seconds or 120 source requests; at least 10 seconds between requests         | 30 minutes |
 
@@ -14,9 +14,9 @@ These are work ceilings, not expected durations or freshness guarantees. Setup, 
 
 ## Course catalog
 
-A complete verified term snapshot is published before update-history maintenance. History comparisons process 200 course identities per statement instead of expanding an entire term in one SQL statement. Each term's events and completion marker commit in one transaction; an interrupted comparison leaves neither partial events nor a false completion marker. Budgeted backfill resumes the oldest pending term.
+The catalog publishes once all term search manifests are ready. A separate worker commits a last-course checkpoint and staged events for each chunk. The complete term becomes visible in one final transaction. When the time budget expires, the Actions summary records the committed course count and cursor for the next invocation. Compaction packs eligible archived records separately. See [storage rollout](operations.md#shared-archive-rollout).
 
-The catalog workflow remains schedule-only. A bounded maintenance retry is available locally:
+The catalog workflow remains schedule-only. Run a bounded retry locally.
 
 ```sh
 node scripts/catalog/backfill_changes.mjs --max-batches 1 --max-seconds 60

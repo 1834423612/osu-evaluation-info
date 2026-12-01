@@ -28,6 +28,7 @@ export function Iconify({
   const name = iconify ?? icon ?? "lucide:circle";
   return (
     <Icon
+      ssr={Boolean(coreIcons[name])}
       icon={coreIcons[name] ?? name}
       width={width ?? size}
       height={height ?? size}
@@ -47,6 +48,7 @@ function namedIcon(name: string): LucideIcon {
   return Component;
 }
 // Compatibility for controls that pass an icon component as data. New views use Iconify with a name.
+export const Bilibili = namedIcon("simple-icons:bilibili");
 export const Activity = namedIcon("lucide:activity");
 export const AlertCircle = namedIcon("lucide:alert-circle");
 export const AlertTriangle = namedIcon("lucide:alert-triangle");

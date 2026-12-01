@@ -9,12 +9,17 @@ import {
   planningState,
   syncPlanning,
 } from "@/lib/planning/client-sync";
+import { domainConflictDifferences } from "@/lib/planning/sync-selection";
 import { readSyncState } from "@/lib/sync/client";
 import { syncFeatures } from "@/lib/sync/features";
-import { copyLink } from "@/lib/saved/share-links";
+import { flushSync } from "react-dom";
+import {
+  ShareLinkField,
+  copyShareField,
+} from "@/components/sharing/share-link-field";
 import { notify } from "@/lib/notify";
 import type { UserCalendar } from "@/lib/calendar/model";
-import type { Locale } from "@/lib/i18n";
+import { countLabel, type Locale } from "@/lib/i18n";
 import type { CalendarShareStatus } from "@/lib/calendar/presentation";
 const categories = ["class", "assignment", "exam", "holiday", "event"];
 const labels = ["课程", "作业", "考试", "假日", "个人日程"];
@@ -40,6 +45,8 @@ export function CalendarShare({
   onSharesChange: (links: CalendarShareStatus[]) => void;
 }) {
   const t = (en: string, zh: string) => (locale === "zh" ? zh : en);
+  const viewField = useRef<HTMLInputElement>(null);
+  const feedField = useRef<HTMLInputElement>(null);
   const generation = useRef(0);
   const listRevision = useRef(0);
   const initialSettings = useRef({
@@ -65,7 +72,7 @@ export function CalendarShare({
     [loading, setLoading] = useState(true),
     [failed, setFailed] = useState(false),
     [revision, setRevision] = useState(0),
-    [copied, setCopied] = useState(false),
+    [copiedUrl, setCopiedUrl] = useState(""),
     [dirty, setDirty] = useState(false);
   useEffect(() => {
     const c = new AbortController();
@@ -96,17 +103,14 @@ export function CalendarShare({
     new URLSearchParams({ id: link.id, key: link.token });
   const view = (link: SavedLink) =>
     `${location.origin}/calendar/shared?id=${link.id}#k=${link.token}`;
-  async function copy(value: string) {
-    const session = generation.current;
-    const ok = await copyLink(value);
-    if (session !== generation.current) return;
-    setCopied(ok);
-    notify(
-      ok
-        ? t("Link copied", "链接已复制")
-        : t("Select the link and copy it manually.", "请选择链接后手动复制。"),
-      ok ? "success" : "info",
-    );
+  async function copy(field: HTMLInputElement | null) {
+    const value = field?.value;
+    const copied = await copyShareField(field, locale);
+    if (value && field?.isConnected) setCopiedUrl(copied ? value : "");
+  }
+  function showLink(link: SavedLink) {
+    flushSync(() => setCurrent(link));
+    return copy(viewField.current);
   }
   async function publish() {
     if (busy || loading) return;
@@ -119,9 +123,19 @@ export function CalendarShare({
       if (!state.enabled || !syncFeatures(state).calendars)
         throw Error("sync_paused");
       if (!(await persist())) throw Error("storage");
-      await syncPlanning(account);
+      await syncPlanning(account, "calendars");
       if (session !== generation.current) return;
-      if (planningState(account).conflict) throw Error("conflict");
+      const current = planningState(account);
+      if (
+        current.conflict &&
+        domainConflictDifferences(
+          current.base,
+          current.plan,
+          current.conflict.remote,
+          "calendars",
+        ).length
+      )
+        throw Error("conflict");
       const response = await fetch("/api/calendar/links", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -139,11 +153,10 @@ export function CalendarShare({
       listRevision.current++;
       setLoading(false);
       setFailed(false);
-      setCurrent(link);
       setLinks((rows) => [link, ...rows.filter((r) => r.id !== link.id)]);
       setDirty(false);
       initialSettings.current = { kinds: [...kinds], nickname, expiry };
-      await copy(view(link));
+      await showLink(link);
     } catch (error) {
       if (session !== generation.current) return;
       const code = error instanceof Error ? error.message : "";
@@ -155,13 +168,13 @@ export function CalendarShare({
             )
           : code === "sync_paused"
             ? t(
-                "Enable calendar sync in Account before sharing.",
-                "请先在账号设置中开启日历同步。",
+                "Open Calendar sync on this page and resume syncing before sharing.",
+                "请打开本页的日历同步，恢复同步后再分享。",
               )
             : code === "conflict"
               ? t(
-                  "Resolve the calendar sync conflict first.",
-                  "请先处理日历同步冲突。",
+                  "Open Calendar sync on this page to compare the conflicting changes before sharing.",
+                  "请打开本页的日历同步，核对冲突改动后再分享。",
                 )
               : t(
                   "Could not publish. Check sign-in and calendar sync, then retry.",
@@ -265,7 +278,13 @@ export function CalendarShare({
                     <span>
                       <strong>{c.title}</strong>
                       <small>
-                        {c.events.length} {t("events", "个日程")}
+                        {countLabel(
+                          locale,
+                          c.events.length,
+                          "event",
+                          "events",
+                          "个日程",
+                        )}
                       </small>
                     </span>
                   </button>
@@ -376,23 +395,24 @@ export function CalendarShare({
                 <h3>{t("Share link ready", "分享链接已生成")}</h3>
               </div>
               <div className="flex min-w-0 items-center gap-2 [&_input]:w-full [&_input]:min-w-0 [&_input]:[flex:1] [&_input]:rounded-[8px] [&_input]:bg-card [&_input]:p-[10px_11px] [&_input]:text-meta [&_input]:text-foreground [&_input]:[border:1px_solid_var(--line)]">
-                <input
-                  readOnly
+                <ShareLinkField
+                  ref={viewField}
                   value={view(current)}
-                  aria-label={t("Calendar share link", "日历分享链接")}
-                  onFocus={(e) => e.target.select()}
+                  label={t("Calendar share link", "日历分享链接")}
                 />
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => void copy(view(current))}
+                  onClick={() => void copy(viewField.current)}
                 >
-                  {copied ? (
+                  {copiedUrl === view(current) ? (
                     <Iconify iconify="lucide:check" size={14} />
                   ) : (
                     <Iconify iconify="lucide:copy" size={14} />
                   )}{" "}
-                  {copied ? t("Copied", "已复制") : t("Copy", "复制")}
+                  {copiedUrl === view(current)
+                    ? t("Copied", "已复制")
+                    : t("Copy", "复制")}
                 </Button>
               </div>
               <p className="filter-match-count m-0 text-meta leading-[1.7] text-muted-foreground">
@@ -402,10 +422,15 @@ export function CalendarShare({
                 )}
               </p>
               <div className="flex flex-wrap gap-2 [&_a]:inline-flex [&_a]:items-center [&_a]:gap-[5px] [&_a]:rounded-[7px] [&_a]:bg-card [&_a]:p-[7px_9px] [&_a]:text-meta [&_a]:text-foreground [&_a]:no-underline [&_a]:[border:1px_solid_var(--line)] [&_a:focus-visible]:[outline:2px_solid_var(--primary)] [&_a:focus-visible]:outline-offset-[2px] [&_a:hover]:[filter:brightness(0.98)]">
+                <ShareLinkField
+                  ref={feedField}
+                  value={feed(current)}
+                  label={t("Subscription URL", "订阅地址")}
+                />
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => void copy(feed(current))}
+                  onClick={() => void copy(feedField.current)}
                 >
                   <Iconify iconify="lucide:copy" size={13} />
                   {t("Copy subscription URL", "复制订阅地址")}
@@ -485,10 +510,7 @@ export function CalendarShare({
                   <Button
                     variant="outline"
                     size="sm"
-                    onClick={() => {
-                      setCurrent(link);
-                      setCopied(false);
-                    }}
+                    onClick={() => void showLink(link)}
                   >
                     {t("View links", "查看链接")}
                   </Button>

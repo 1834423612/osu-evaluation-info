@@ -39,11 +39,11 @@ try {
       return route.abort();
     if (url.pathname === "/api/telemetry") {
       const body = route.request().postDataJSON();
-      batches.push(body);
+      if (body.events.length) batches.push(body);
       for (const e of body.events) received.set(e.id, e);
       assert.ok(!JSON.stringify(body).includes("example.1@osu.edu"));
       assert.ok(!JSON.stringify(body).includes("password"));
-      if (loseResponse) {
+      if (loseResponse && body.events.length) {
         loseResponse = false;
         return route.abort();
       }
@@ -84,9 +84,15 @@ try {
   const second = await c.newPage();
   await second.goto(new URL("/saved", base).href);
   await second.getByRole("button", { name: "Manage", exact: true }).waitFor();
-  await page.getByRole("button", { name: "Manage", exact: true }).click();
-  await page.getByRole("button", { name: /Select results/ }).click();
-  await page.getByRole("button", { name: "Remove (1)", exact: true }).click();
+  await page
+    .getByRole("button", {
+      name: "Edit saved folders · MATH 1151",
+      exact: true,
+    })
+    .click();
+  await page
+    .getByRole("button", { name: "Remove from favorites", exact: true })
+    .click();
   await page.getByRole("button", { name: "Undo", exact: true }).click();
   await until(() =>
     [...received.values()].some((e) => e.type === "favorite_add"),

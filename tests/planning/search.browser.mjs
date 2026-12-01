@@ -39,7 +39,8 @@ const browser = await chromium.launch({
   executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE,
   args: ["--no-sandbox"],
 });
-await mkdir(".cache/search-browser", { recursive: true });
+const output = process.env.SEARCH_QA_DIR ?? "/tmp/osu-planning-search";
+await mkdir(output, { recursive: true });
 try {
   for (const width of [1440, 390]) {
     const context = await browser.newContext({
@@ -153,7 +154,7 @@ try {
       true,
     );
     await page.screenshot({
-      path: `.cache/search-browser/family-${width}.png`,
+      path: `${output}/family-${width}.png`,
     });
     await page
       .getByRole("dialog")
@@ -184,9 +185,9 @@ try {
       .click();
     await search.getByRole("button", { name: /^CSE 2200.01/ }).waitFor();
     assert.ok(queries.includes('prereq:"MATH 1151.01"'));
-    await search.locator("[data-course-search-help] summary").click();
+    await search.getByRole("button", { name: "Advanced search" }).click();
     await page.screenshot({
-      path: `.cache/search-browser/advanced-${width}.png`,
+      path: `${output}/advanced-${width}.png`,
     });
     assert.equal(
       await page.evaluate(

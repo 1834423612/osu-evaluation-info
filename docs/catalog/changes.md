@@ -19,9 +19,9 @@ pnpm catalog:migrate
 node scripts/catalog/backfill_changes.mjs --max-batches 12
 ```
 
-Migration 5 adds append-only `change_batches` and `course_changes`, indexes and comparison functions. It does not change source snapshots. The replay uses existing complete published snapshots only, makes no OSU requests, takes the catalog maintenance lock and commits one term batch at a time. Default budget is 12; explicit budgets are bounded to 1–200. Rerunning skips completed batches, so interruption and retry are safe.
+Migration 5 adds the append-only public `change_batches` and `course_changes`. Migration 10 checkpoints comparison work separately by run, term and last completed course ID. Within each chunk, equal compacted course and section identities skip JSON expansion. Staged events and the cursor commit together. The final transaction inserts the completed term's events and marker. Interrupted work resumes from the last committed chunk.
 
-Normal catalog publication remains atomic. Derived history is indexed afterward in separate bounded transactions; failure is deferred without invalidating the published catalog. The scheduled catalog workflow also completes up to 12 pending batches after its normal maintenance. No runtime/scheduled DDL is introduced. Migrate before deploying code that requires schema version 5.
+The scheduled worker processes at most 48 term batches in 900 seconds, oldest first, independently of RMP maintenance. A statement timeout reduces the chunk size. A single-course timeout with runtime remaining fails visibly, including the run, term and previous cursor. The standalone command defaults to 12 batches and 180 seconds. All workers share the catalog lock. The web endpoint only sees completed term batches.
 
 The initial 2026-11-13 replay covered 12 retained complete runs / 36 term batches and produced 310 records: 13 additions, 292 changes and 5 no-longer-listed entries. These describe the observed archive interval, not university-wide course creation or current live counts.
 

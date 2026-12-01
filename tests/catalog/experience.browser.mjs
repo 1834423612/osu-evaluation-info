@@ -90,6 +90,10 @@ const tags = [
   },
 ].sort((a, b) => b.count - a.count);
 const insight = {
+  identityBasis: "verified",
+  quality: 4.2,
+  qualityCount: 67,
+  profileCount: 2,
   status: "available",
   tags,
   difficulty: 3.4,
@@ -1104,6 +1108,7 @@ try {
       touch: width < 600,
       timeZone: width === 768 ? "Asia/Tokyo" : "America/New_York",
     });
+    await page.locator("[data-rmp-preview]").first().scrollIntoViewIfNeeded();
     await page.locator("[data-rmp-preview] li").first().waitFor();
     assert(summaryBatches.length > 0);
     assert.equal(
@@ -1116,7 +1121,10 @@ try {
     assert(code.height < 26, "course number must fit on one line");
     const rating = await page.locator(".rating-trigger").first().boundingBox();
     const caption = await page.locator(".rating-caption").first().boundingBox();
-    assert(Math.abs(rating.x - caption.x) < (width < 640 ? 2 : 23));
+    assert(
+      Math.abs(rating.x - caption.x) <= 16,
+      "official source label aligns within the score panel padding",
+    );
     for (const fee of await page
       .locator(".course-card .course-fee-preview")
       .all()) {
@@ -1139,6 +1147,7 @@ try {
           metaBottom: meta.bottom,
           contentRight: content.getBoundingClientRect().right,
           rmpTop: rmp.top,
+          rmpLeft: rmp.left,
         };
       });
       assert(
@@ -1147,8 +1156,9 @@ try {
         "fees align below course level and campus",
       );
       assert(
-        rects.right <= rects.contentRight + 1 && rects.bottom < rects.rmpTop,
-        "fees stay within the course information area above RMP",
+        rects.right <= rects.contentRight + 1 &&
+          (rects.bottom < rects.rmpTop || rects.right <= rects.rmpLeft),
+        "fees stay within course identity and never overlap student feedback",
       );
     }
     assert(await page.locator(".offerings-label small").isVisible());
@@ -1195,6 +1205,8 @@ try {
       Math.abs(firstTextBox.x - versionTextBox.x) < 1,
       "version text aligns to the left of its column",
     );
+    if (Math.abs(hashBox.y + hashBox.height / 2 - arrowBox.y - arrowBox.height / 2) < 2)
+      assert(arrowBox.x - hashBox.right <= 8, "update disclosure sits next to the visible build badge");
     if (width <= 640) {
       assert(
         Math.abs(
@@ -1306,12 +1318,19 @@ try {
     const titleSize = await heading.evaluate((element) =>
       parseFloat(getComputedStyle(element).fontSize),
     );
-    assert.equal(titleSize, width <= 640 ? 28 : 30);
+    assert.equal(titleSize, width < 640 ? 24 : 28);
     const termBox = await page.locator(".term-control").boundingBox();
     const titleBox = await heading.boundingBox();
     assert.ok(termBox.x >= 0 && termBox.x + termBox.width <= width + 1);
-    assert.ok(termBox.y >= titleBox.y);
-    assert.ok((await release.boundingBox()).width <= 261);
+    assert(
+      termBox.y >= titleBox.y + titleBox.height - 1 ||
+        (titleBox.y + titleBox.height <= termBox.y + termBox.height + 1 &&
+          termBox.x >= titleBox.x + titleBox.width - 1),
+      "The term control fits beside or below the page title",
+    );
+    const stampBox = await release.boundingBox();
+    assert(stampBox.x >= 0 && stampBox.x + stampBox.width <= width, "the intrinsic-width build stamp fits the viewport");
+    assert(stampBox.width - (arrowBox.right - iconBox.x) <= 26, "the stamp wraps its contents without a trailing empty track");
     assert.equal(
       await page.locator("footer [data-open-source]").getAttribute("href"),
       "https://github.com/1834423612/osu-evaluation-info",
@@ -1343,7 +1362,8 @@ try {
     }
     const cloud = page.locator("[data-rmp-cloud]").first();
     await cloud.locator("[data-cloud-word]").first().waitFor();
-    assert.equal(await cloud.locator("button").count(), 1);
+    await cloud.locator("button[aria-expanded]").click();
+    assert.equal(await cloud.locator("[data-rmp-cloud-translate]").count(), 1);
     assert.equal(await cloud.locator("li button").count(), 0);
     const styles = await cloud
       .locator("[data-cloud-word]")
@@ -1356,7 +1376,7 @@ try {
       );
     assert.equal(new Set(styles.map((word) => word.color)).size, styles.length);
     assert(styles[0].size > styles.at(-1).size + (width <= 640 ? 11 : 15));
-    await cloud.locator("button").evaluate((button) => {
+    await cloud.locator("[data-rmp-cloud-translate]").evaluate((button) => {
       button.click();
       button.click();
     });
@@ -1655,7 +1675,7 @@ try {
     });
     const cloud = page.locator("[data-rmp-cloud]").first();
     await cloud.locator("[data-cloud-word]").first().waitFor();
-    await cloud.locator("button").click();
+    await cloud.locator("[data-rmp-cloud-translate]").click();
     await cloud.getByRole("status").waitFor();
     assert.equal(
       await cloud.locator("[data-cloud-word]").first().innerText(),
@@ -1663,9 +1683,9 @@ try {
     );
     assert.equal(await cloud.getAttribute("data-translated"), null);
     succeed();
-    await cloud.locator("button").click();
+    await cloud.locator("[data-rmp-cloud-translate]").click();
     await cloud.locator('[data-cloud-word][lang="zh-CN"]').first().waitFor();
-    await cloud.locator("button").click();
+    await cloud.locator("[data-rmp-cloud-translate]").click();
     assert.equal(
       await cloud.locator("[data-cloud-word]").first().innerText(),
       "Lots of homework",
@@ -1702,7 +1722,7 @@ try {
       .locator('[data-debug-tools] input[type="password"]')
       .fill("wrong");
     await page.getByRole("button", { name: "解锁", exact: true }).click();
-    await page.getByRole("alert").waitFor();
+    await page.locator("[data-debug-tools]").getByRole("alert").filter({ hasText: "密钥不匹配" }).waitFor();
     await page
       .locator('[data-debug-tools] input[type="password"]')
       .fill(process.env.GUIDE_TEST_DEBUG_KEY ?? "local-regression-debug-key");
@@ -1758,6 +1778,7 @@ try {
     assert.equal(await page.locator("[data-translation-guide]").count(), 0);
     await page.getByLabel("绕过应用 / HTTP 缓存").check();
     await page.waitForLoadState("networkidle");
+    await page.locator("[data-rmp-preview]").first().scrollIntoViewIfNeeded();
     await page.locator("[data-rmp-preview] li").first().waitFor();
     assert(getBypassRequests() > 0, "cache bypass reaches requests");
     await page.getByLabel("本会话不上传 Umami").check();

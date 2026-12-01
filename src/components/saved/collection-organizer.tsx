@@ -1,18 +1,13 @@
 "use client";
+import { Input } from "@/components/ui/input";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { CollectionIcon } from "./collection-icon";
 import { CollectionIconPicker } from "./collection-icon-picker";
 import { collectionTagGroups } from "@/lib/saved/tag-presets";
 import { browserUuid } from "@/lib/uuid";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Iconify } from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
-import {
-  Select,
-  SelectTrigger,
-  SelectValue,
-  SelectContent,
-  SelectItem,
-} from "@/components/ui/select";
 import { WorkspaceDialog } from "@/components/ui/workspace-dialog";
 import { withSavedMutation } from "@/lib/saved/mutations";
 import {
@@ -39,6 +34,8 @@ export function CollectionOrganizer({
   selected?: Set<string>;
   creationOnly?: boolean;
 }) {
+  const tagInputId = useId();
+  const tagHelpId = tagInputId + "-help";
   const [draft, setDraft] = useState<SavedCollection | null>(null),
     [base, setBase] = useState<SavedCollection | null>(null),
     [tags, setTags] = useState(""),
@@ -102,27 +99,29 @@ export function CollectionOrganizer({
   }
   return (
     <div
-      className="mt-4.5 flex flex-wrap items-center gap-2.5 py-4 [border-block:1px_solid_var(--line)] max-[600px]:p-[11px] [&[data-creation]]:mt-0 [&[data-creation]]:p-[0_0_4px] [&[data-creation]]:[border:0]"
+      className="mt-4.5 flex flex-wrap items-center gap-2.5 py-4 border-t border-border max-[600px]:p-[11px] [&[data-creation]]:mt-0 [&[data-creation]]:p-[0_0_4px] [&[data-creation]]:[border:0]"
       data-creation={creationOnly || undefined}
     >
       {!creationOnly ? (
-        <div className="flex max-w-full min-w-0 flex-nowrap items-center gap-[7px] overflow-x-auto [overscroll-behavior-x:contain] pb-[5px] [&_button]:flex [&_button]:min-h-9 [&_button]:max-w-57.5 [&_button]:shrink-0 [&_button]:cursor-pointer [&_button]:items-center [&_button]:gap-[7px] [&_button]:rounded-[9px] [&_button]:bg-card [&_button]:p-[7px_10px] [&_button]:text-meta [&_button]:text-muted-foreground [&_button]:[border:1px_solid_var(--line)] [&_button_>_span:last-child]:shrink-0 [&_button_>_span:last-child]:text-meta [&_button_>_span:last-child]:tabular-nums [&_button[aria-pressed='true']]:[border-color:var(--accent-border)] [&_button[aria-pressed='true']]:bg-accent [&_button[aria-pressed='true']]:text-accent-foreground [&_svg]:shrink-0 [&::-webkit-scrollbar]:hidden">
-          <button
-            type="button"
-            aria-pressed={active === "all"}
-            onClick={() => onActive("all")}
-          >
+        <ToggleGroup
+          type="single"
+          value={active}
+          onValueChange={(next) => {
+            if (next) onActive(next);
+          }}
+          aria-label={text(locale, "Collection", "收藏分组")}
+          layout="categories"
+          size="sm"
+          spacing={1}
+          variant="outline"
+        >
+          <ToggleGroupItem value="all">
             <Iconify iconify="lucide:folder" size={13} />
             {text(locale, "All favorites", "全部收藏")}
             <span>{counts.get("all") ?? 0}</span>
-          </button>
+          </ToggleGroupItem>
           {collections.map((group) => (
-            <button
-              key={group.id}
-              type="button"
-              aria-pressed={group.id === active}
-              onClick={() => onActive(group.id)}
-            >
+            <ToggleGroupItem value={group.id} key={group.id}>
               <CollectionIcon icon={group.icon} size={14} />
               <span
                 className="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap"
@@ -131,36 +130,11 @@ export function CollectionOrganizer({
                 {group.name}
               </span>
               <span>{counts.get(group.id) ?? 0}</span>
-            </button>
+            </ToggleGroupItem>
           ))}
-        </div>
+        </ToggleGroup>
       ) : null}
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <label
-          className="course-credits preview-summary-label helper-text grid max-w-107.5 min-w-[min(100%,_220px)] [flex:1] grid-cols-[16px_1fr] items-center gap-[7px] text-meta text-muted-foreground max-[600px]:max-w-none [&_>_button]:col-[1_/_-1] [&_>_button]:w-full [&_>_button]:bg-card [&_>_button]:text-foreground [&[hidden]]:hidden"
-          hidden
-        >
-          <Iconify iconify="lucide:folder" size={16} />
-          <span>{text(locale, "Collection", "收藏分组")}</span>
-          <Select value={current?.id ?? "all"} onValueChange={onActive}>
-            <SelectTrigger aria-label={text(locale, "Collection", "收藏分组")}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {[
-                <SelectItem key="all" value="all">
-                  {text(locale, "All favorites", "全部收藏")} ·{" "}
-                  {counts.get("all") ?? 0}
-                </SelectItem>,
-                ...collections.map((x) => (
-                  <SelectItem key={x.id} value={x.id}>
-                    {x.name} · {counts.get(x.id) ?? 0}
-                  </SelectItem>
-                )),
-              ]}
-            </SelectContent>
-          </Select>
-        </label>
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="outline" onClick={() => begin()}>
             <Iconify iconify="lucide:folder-plus" size={15} />
@@ -283,20 +257,22 @@ export function CollectionOrganizer({
             <div className="m-[14px_0] grid gap-3 [&_label]:grid [&_label]:gap-1.5 [&_label]:text-control">
               <label>
                 {text(locale, "Name", "名称")}
-                <input
+                <Input
                   autoFocus
                   required
-                  className="min-h-10.5 w-full rounded-[8px] bg-card p-[9px_12px] text-control text-foreground [border:1px_solid_var(--line)] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px]"
                   maxLength={60}
                   value={draft.name}
                   onChange={(e) => setDraft({ ...draft, name: e.target.value })}
                 />
               </label>
-              <label>
-                {text(locale, "Your tags", "自定义标签")}
+              <div className="grid gap-1.5">
+                <label htmlFor={tagInputId}>
+                  {text(locale, "Your tags", "自定义标签")}
+                </label>
                 <div className="flex items-center gap-2 [&_input]:min-w-0 [&_input]:[flex:1]">
-                  <input
-                    className="min-h-10.5 w-full rounded-[8px] bg-card p-[9px_12px] text-control text-foreground [border:1px_solid_var(--line)] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px]"
+                  <Input
+                    id={tagInputId}
+                    aria-describedby={tagHelpId}
                     maxLength={24}
                     value={customTag}
                     disabled={busy || chosenTags.length >= 12}
@@ -346,14 +322,14 @@ export function CollectionOrganizer({
                     </button>
                   ))}
                 </div>
-                <small className="text-control leading-[1.65] text-muted-foreground">
+                <small id={tagHelpId} className="text-meta text-muted-foreground">
                   {text(
                     locale,
                     "Up to 12 tags, 24 characters each.",
                     "最多 12 个标签，每个不超过 24 字符。",
                   )}
                 </small>
-              </label>
+              </div>
             </div>
             <div className="my-4.5 [&_a]:text-meta [&_a]:leading-[1.7] [&_a]:text-muted-foreground [&_button]:cursor-pointer [&_button]:rounded-[6px] [&_button]:bg-card [&_button]:p-[4px_7px] [&_button]:text-meta [&_button]:leading-[1.5] [&_button]:text-muted-foreground [&_button]:[border:1px_solid_var(--line)] [&_button:disabled]:opacity-[0.45] [&_button[aria-pressed='true']]:[border-color:var(--accent-border)] [&_button[aria-pressed='true']]:bg-accent [&_button[aria-pressed='true']]:text-accent-foreground [&_h3]:m-[14px_0_8px] [&_h3]:text-card-title [&_h3]:font-semibold [&_p]:text-meta [&_p]:leading-[1.7] [&_p]:text-muted-foreground [&_section_>_div]:flex [&_section_>_div]:flex-wrap [&_section_>_div]:gap-[5px]">
               <p>

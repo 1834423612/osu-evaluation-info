@@ -40,10 +40,10 @@ function Teacher({
       className="min-w-0 max-[600px]:not-first:border-t max-[600px]:not-first:border-dashed max-[600px]:not-first:border-border max-[600px]:not-first:pt-3"
       data-syllabus-teacher={person.name}
     >
-      <div className="grid min-w-0 gap-2">
-        <div className="flex items-start gap-2 text-meta font-semibold text-foreground">
+      <div className="grid min-w-0 grid-cols-1 gap-2">
+        <div className="flex min-w-0 flex-wrap items-start gap-2 text-meta font-semibold text-foreground">
           <InstructorDirectoryIdentity
-            className="flex-1"
+            className="min-w-0 flex-[1_1_8rem]"
             contentClassName="flex-col items-start gap-1"
             triggerClassName={interactiveClassName}
             name={person.name}

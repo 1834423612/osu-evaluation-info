@@ -1,4 +1,6 @@
 "use client";
+import { Input } from "@/components/ui/input";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useActionNotice } from "@/hooks/use-action-notice";
 import Link from "next/link";
 import { POLICY_VERSION } from "@/content/legal/policy";
@@ -7,15 +9,11 @@ import {
   DraftForm,
   useDraftGuard,
 } from "@/components/forms/draft-guard";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import {
   Fingerprint,
   ArrowRight,
   LoaderCircle,
-  ShieldCheck,
-  BookOpen,
-  Bookmark,
-  Cloud,
   Eye,
   EyeOff,
   Mail,
@@ -24,7 +22,6 @@ import {
 import { authErrorMessage } from "@/lib/auth/errors";
 import { authClient } from "@/lib/auth/client";
 import { Button } from "@/components/ui/button";
-import { BrandMascot } from "@/components/brand/brand-mascot";
 import { text, type Locale } from "@/lib/i18n";
 import { OtpInput } from "./otp-input";
 type Mode = "password" | "passkey" | "register" | "email" | "reset";
@@ -37,6 +34,7 @@ export function AuthEntry({
   emailEnabled: boolean;
   onSignedIn: () => Promise<unknown>;
 }) {
+  const passwordId = useId();
   const [mode, setMode] = useState<Mode>("password"),
     [email, setEmail] = useState(""),
     [name, setName] = useState(""),
@@ -226,91 +224,50 @@ export function AuthEntry({
   }
   return (
     <div
-      className="surface-panel mx-auto my-4 grid min-h-[560px] max-w-5xl grid-cols-[0.9fr_1.1fr] overflow-hidden rounded-xl border border-border bg-card max-md:grid-cols-1"
+      className="surface-panel mx-auto max-w-lg rounded-lg border border-border bg-card"
       data-telemetry-private
     >
-      <aside className="flex flex-col justify-between gap-6 bg-muted/50 p-8 max-md:hidden [&_h2]:m-0 [&_h2]:text-section-title [&_p]:mt-3 [&_p]:max-w-[38ch] [&_p]:text-body [&_p]:leading-relaxed [&_p]:text-muted-foreground">
-        <h2>
-          {text(locale, "Your courses and plans", "课程与规划，随时可用。")}
-        </h2>
-        <p>
-          {text(
-            locale,
-            "Sign in to sync saved courses, timetables and calendars across your devices.",
-            "登录后，在不同设备间同步收藏、学期规划与日历。",
-          )}
-        </p>
-        <div className="flex [flex:1] flex-col items-center justify-center py-7">
-          <BrandMascot size={164} expression="belly-laugh" eager />
-          <div className="flex w-full max-w-72 items-center gap-3 rounded-lg border border-border bg-card p-4 text-primary [&_small]:mt-1 [&_small]:block [&_small]:text-meta [&_small]:text-muted-foreground [&_span]:text-control [&_span]:font-medium">
-            <BookOpen size={18} />
-            <span>
-              {text(locale, "Your next great class", "下一门心仪好课")}
-              <small>
-                {text(
-                  locale,
-                  "Saved, organized, ready.",
-                  "收藏妥当，随时出发。",
-                )}
-              </small>
-            </span>
-            <Bookmark size={17} />
-          </div>
-        </div>
-        <div className="course-credits preview-summary-label helper-text flex items-center gap-[9px] text-meta text-muted-foreground">
-          <Cloud size={16} />
-          {text(
-            locale,
-            "One account. Your favorites, everywhere.",
-            "一个账号，随处接续你的收藏。",
-          )}
-        </div>
-      </aside>
-      <section className="m-auto w-full max-w-122.5 p-[36px_40px] max-[850px]:p-[30px_26px] max-[640px]:p-[26px_22px]">
-        <div className="mb-7.5 flex rounded-[12px] p-1 [background:var(--subtle-surface)] [border:1px_solid_var(--line)] [&_button]:[flex:1] [&_button]:cursor-pointer [&_button]:rounded-[8px] [&_button]:bg-transparent [&_button]:p-2.5 [&_button]:text-control [&_button]:text-muted-foreground [&_button]:[border:0] [&_button]:[transition:background_160ms,_color_160ms] [&_button:disabled]:cursor-default [&_button:disabled]:opacity-[0.6] [&_button[aria-pressed='true']]:bg-card [&_button[aria-pressed='true']]:font-semibold [&_button[aria-pressed='true']]:text-foreground [&_button[aria-pressed='true']]:[box-shadow:0_2px_8px_#29252a0a] [@media_(prefers-reduced-motion:_reduce)]:[&_button]:[transition:none]">
-          <button
-            type="button"
-            aria-pressed={mode !== "register"}
-            disabled={busy}
-            onClick={() => change("password")}
-          >
+      <section className="p-4 sm:p-6">
+        <ToggleGroup
+          type="single"
+          value={mode === "register" ? "register" : "password"}
+          onValueChange={(next) => {
+            if (next === "register" || next === "password") change(next);
+          }}
+          aria-label={text(locale, "Account access", "账号入口")}
+          className="mb-4 w-full"
+          disabled={busy}
+        >
+          <ToggleGroupItem value="password">
             {text(locale, "Sign in", "登录")}
-          </button>
-          <button
-            type="button"
-            aria-pressed={mode === "register"}
-            disabled={busy}
-            onClick={() => change("register")}
-          >
+          </ToggleGroupItem>
+          <ToggleGroupItem value="register">
             {text(locale, "Create account", "注册")}
-          </button>
-        </div>
+          </ToggleGroupItem>
+        </ToggleGroup>
         <div className="mb-6.5 [&_h2]:m-[0_0_9px] [&_h2]:text-section-title [&_h2]:font-bold [&_h2]:tracking-[-0.025em] [&_p]:m-0 [&_p]:text-control [&_p]:leading-[1.7] [&_p]:text-muted-foreground">
-          <span className="mb-4.5 grid h-11.5 w-11.5 [place-items:center] rounded-[14px] bg-accent text-primary [border:1px_solid_var(--accent-border)]">
-            <ShieldCheck size={23} />
-          </span>
-          <h2>
+          <h1 className="mb-2 text-page-title">
             {text(
               locale,
               mode === "register"
-                ? "Make yourself at home"
+                ? "Create an account"
                 : mode === "reset"
-                  ? "A fresh start"
-                  : "Welcome back",
+                  ? "Reset your password"
+                  : "Sign in to your account",
               mode === "register"
-                ? "开启你的课程收藏"
+                ? "创建账号"
                 : mode === "reset"
                   ? "重置登录密码"
-                  : "欢迎回来",
+                  : "登录账号",
             )}
-          </h2>
+          </h1>
           <p>
             {text(
               locale,
               sent
                 ? "Enter the code sent to your email."
                 : mode === "register"
-                  ? "Keep your plans close, on every device."
+                  ? "Register with your email address."
                   : mode === "passkey"
                     ? "Email + device passkey. No password."
                     : mode === "reset"
@@ -321,7 +278,7 @@ export function AuthEntry({
               sent
                 ? "输入邮件中的验证码。"
                 : mode === "register"
-                  ? "在每台设备上，接续你的选课计划。"
+                  ? "使用邮箱注册账号。"
                   : mode === "passkey"
                     ? "邮箱 + 设备通行密钥，无需密码。"
                     : mode === "reset"
@@ -333,10 +290,17 @@ export function AuthEntry({
           </p>
         </div>
         {mode !== "register" && mode !== "reset" ? (
-          <div
-            className="m-[0_0_22px] grid grid-cols-[repeat(3,_minmax(0,_1fr))] gap-1.5 [&_button]:flex [&_button]:min-h-11 [&_button]:cursor-pointer [&_button]:items-center [&_button]:justify-center [&_button]:gap-1.5 [&_button]:rounded-[10px] [&_button]:bg-card [&_button]:p-[8px_4px] [&_button]:text-meta [&_button]:text-muted-foreground [&_button]:[border:1px_solid_var(--line)] [&_button]:[transition:background_160ms,_border-color_160ms,_color_160ms] [&_button:disabled]:cursor-default [&_button:disabled]:opacity-[0.6] [&_button:focus-visible]:[outline:2px_solid_var(--ring)] [&_button:focus-visible]:outline-offset-[3px] [&_button[aria-pressed='true']]:[border-color:var(--accent-border)] [&_button[aria-pressed='true']]:bg-accent [&_button[aria-pressed='true']]:font-semibold [&_button[aria-pressed='true']]:text-accent-foreground [@media_(prefers-reduced-motion:_reduce)]:[&_button]:[transition:none]"
-            role="group"
+          <ToggleGroup
+            type="single"
+            value={mode}
+            onValueChange={(next) => {
+              if (next === "password" || next === "passkey" || next === "email")
+                change(next);
+            }}
             aria-label={text(locale, "Sign-in method", "登录方式")}
+            className="mb-4 w-full"
+            disabled={busy}
+            size="sm"
           >
             {(
               [
@@ -357,18 +321,12 @@ export function AuthEntry({
                 },
               ] as const
             ).map(({ value, label, Icon }) => (
-              <button
-                key={value}
-                type="button"
-                aria-pressed={mode === value}
-                disabled={busy}
-                onClick={() => change(value)}
-              >
+              <ToggleGroupItem value={value} key={value}>
                 <Icon size={16} aria-hidden="true" />
                 {label}
-              </button>
+              </ToggleGroupItem>
             ))}
-          </div>
+          </ToggleGroup>
         ) : null}
         <DraftForm
           guard={
@@ -380,13 +338,13 @@ export function AuthEntry({
             e.preventDefault();
             void run(submit);
           }}
-          className="grid gap-4.5 [&_input]:min-h-11.5 [&_input]:w-full [&_input]:rounded-[10px] [&_input]:bg-card [&_input]:p-[11px_13px] [&_input]:text-control [&_input]:text-foreground [&_input]:[border:1px_solid_var(--line)] [&_input]:[transition:border-color_150ms,_box-shadow_150ms] [&_input:disabled]:text-muted-foreground [&_input:disabled]:[background:var(--subtle-surface)] [&_input:focus-visible]:[outline:2px_solid_var(--ring)] [&_input:focus-visible]:outline-offset-[3px] [&_label]:grid [&_label]:gap-2 [&_label]:text-meta [&_label]:font-medium [&_label]:text-secondary-foreground [@media_(prefers-reduced-motion:_reduce)]:[&_input]:[transition:none]"
+          className="grid gap-4.5 [&_label:not([data-consent])]:grid [&_label:not([data-consent])]:gap-2 [&_label:not([data-consent])]:text-meta [&_label:not([data-consent])]:font-medium [&_label:not([data-consent])]:text-secondary-foreground"
           aria-busy={busy}
         >
           {mode === "register" ? (
             <label>
               {text(locale, "Display name", "昵称")}
-              <input
+              <Input
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 required
@@ -403,7 +361,7 @@ export function AuthEntry({
           ) : null}
           <label>
             {text(locale, "Email", "邮箱")}
-            <input
+            <Input
               type="email"
               autoComplete="username"
               name="email"
@@ -418,14 +376,18 @@ export function AuthEntry({
             />
           </label>
           {mode === "password" || mode === "register" || mode === "reset" ? (
-            <label>
-              {text(
-                locale,
-                mode === "reset" ? "New password" : "Password",
-                mode === "reset" ? "新密码" : "密码",
-              )}
-              <div className="relative [&_button]:absolute [&_button]:top-[3px] [&_button]:right-[3px] [&_button]:grid [&_button]:h-10 [&_button]:w-10 [&_button]:cursor-pointer [&_button]:[place-items:center] [&_button]:rounded-[8px] [&_button]:bg-transparent [&_button]:text-muted-foreground [&_button]:[border:0] [&_input]:pr-11.5">
-                <input
+            <div className="grid gap-2">
+              <label htmlFor={passwordId}>
+                {text(
+                  locale,
+                  mode === "reset" ? "New password" : "Password",
+                  mode === "reset" ? "新密码" : "密码",
+                )}
+              </label>
+              <div className="relative">
+                <Input
+                  id={passwordId}
+                  className="pe-11 max-sm:pe-10"
                   type={visible ? "text" : "password"}
                   autoComplete={
                     mode === "password" ? "current-password" : "new-password"
@@ -442,7 +404,10 @@ export function AuthEntry({
                       : text(locale, "At least 8 characters", "至少 8 个字符")
                   }
                 />
-                <button
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  className="absolute end-0.5 top-1/2 -translate-y-1/2 text-muted-foreground"
                   type="button"
                   aria-label={text(
                     locale,
@@ -452,9 +417,9 @@ export function AuthEntry({
                   onClick={() => setVisible((x) => !x)}
                 >
                   {visible ? <EyeOff size={16} /> : <Eye size={16} />}
-                </button>
+                </Button>
               </div>
-            </label>
+            </div>
           ) : null}
           {mode === "passkey" ? (
             <div className="flex items-center gap-3 rounded-[12px] p-[15px] text-primary [background:var(--subtle-surface)] [border:1px_solid_var(--line)] [&_small]:mt-[5px] [&_small]:block [&_small]:text-meta [&_small]:leading-[1.6] [&_small]:font-normal [&_small]:text-muted-foreground [&_span]:text-control [&_span]:font-medium [&_span]:text-foreground">
@@ -484,8 +449,12 @@ export function AuthEntry({
               disabled={busy}
             />
           ) : null}
-          <label className="flex! items-start gap-[9px]! text-meta! leading-[1.8] font-normal! [&_a]:text-primary [&_a]:underline [&_a]:[text-underline-offset:3px] [&_input]:mt-[3px] [&_input]:h-4 [&_input]:min-h-4 [&_input]:w-4 [&_input]:shrink-0 [&_input]:p-0 [&_input]:[accent-color:var(--primary)]">
+          <label
+            data-consent
+            className="grid grid-cols-[1rem_minmax(0,1fr)] items-start gap-2 text-meta leading-normal text-secondary-foreground [&_a]:text-primary [&_a]:underline [&_a]:underline-offset-2"
+          >
             <input
+              className="mt-0.5 size-4 accent-primary"
               type="checkbox"
               checked={accepted}
               onChange={(e) => setAccepted(e.target.checked)}
@@ -628,7 +597,7 @@ export function AuthEntry({
             )}
           </p>
         ) : null}
-        <details className="filter-match-count mt-[25px] pt-4.5 text-meta text-muted-foreground [border-top:1px_solid_var(--line)] [&_form]:mt-3.5 [&_form]:grid [&_form]:gap-3 [&_input]:min-h-11.5 [&_input]:w-full [&_input]:rounded-[10px] [&_input]:bg-card [&_input]:p-[11px_13px] [&_input]:text-control [&_input]:text-foreground [&_input]:[border:1px_solid_var(--line)] [&_input]:[transition:border-color_150ms,_box-shadow_150ms] [&_input:focus-visible]:[outline:2px_solid_var(--ring)] [&_input:focus-visible]:outline-offset-[3px] [&_label]:grid [&_label]:gap-2 [&_label]:text-meta [&_label]:font-medium [&_label]:text-secondary-foreground [&_summary]:cursor-pointer">
+        <details className="filter-match-count mt-[25px] pt-4.5 text-meta text-muted-foreground [border-top:1px_solid_var(--line)] [&_form]:mt-3.5 [&_form]:grid [&_form]:gap-3 sm:[&_input]:min-h-11.5 [&_input]:w-full [&_input]:rounded-[10px] [&_input]:bg-card sm:[&_input]:p-[11px_13px] [&_input]:text-control [&_input]:text-foreground [&_input]:[border:1px_solid_var(--line)] [&_input]:[transition:border-color_150ms,_box-shadow_150ms] [&_input:focus-visible]:[outline:2px_solid_var(--ring)] [&_input:focus-visible]:outline-offset-[3px] [&_label]:grid [&_label]:gap-2 [&_label]:text-meta [&_label]:font-medium [&_label]:text-secondary-foreground [&_summary]:cursor-pointer">
           <summary>{text(locale, "Use a recovery code", "使用恢复码")}</summary>
           <DraftForm
             onSubmit={(e) => {
@@ -655,7 +624,7 @@ export function AuthEntry({
           >
             <label>
               {text(locale, "Recovery code", "恢复码")}
-              <input
+              <Input
                 value={recovery}
                 onChange={(e) => setRecovery(e.target.value)}
                 autoComplete="off"

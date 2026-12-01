@@ -30,8 +30,15 @@ test("planning workspaces guard outside dismissal and support deliberate mobile 
   assert.match(source, /data-slot="sheet-content"/);
   assert.match(source, /\{mobile && \(\s*<DrawerDismissHandle/);
   assert.match(source, /onDismiss=\{\(\) => change\(false\)\}/);
+  const board = read("planning/semester-board.tsx");
+  const dialogs = board.match(/<PlanningDialog\b[^>]*?\bcloseOnly\b/g) ?? [];
+  assert.equal(
+    dialogs.length,
+    3,
+    "all three semester dialogs guard outside dismissal",
+  );
   assert.match(
-    read("planning/semester-board.tsx"),
-    /<WorkspaceDialog\s+closeOnly/,
+    read("planning/planning-surface.tsx"),
+    /<WorkspaceDialog \{\.\.\.props\} \/>/,
   );
 });

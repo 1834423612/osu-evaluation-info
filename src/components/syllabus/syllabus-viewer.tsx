@@ -1,4 +1,5 @@
 "use client";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { SearchField } from "@/components/ui/search-field";
 import { ChoiceSelect } from "@/components/ui/choice-select";
 import {
@@ -319,28 +320,26 @@ export const SyllabusViewer = forwardRef<
         <div className="shrink-0">{downloadAction}</div>
       </div>
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-[8px_14px] bg-card p-[8px_14px] [border-bottom:1px_solid_var(--line)] max-[700px]:p-[7px_10px]">
-        <div
-          className="inline-flex rounded-[6px] p-0.5 [background:var(--subtle-surface)] [border:1px_solid_var(--line)]"
-          role="group"
+        <ToggleGroup
+          type="single"
+          value={layout}
+          onValueChange={(next) => {
+            if (next === "official" || next === "reading") {
+              pending.current = visible[current]?.id ?? null;
+              setLayout(next);
+            }
+          }}
           aria-label={text(locale, "Syllabus layout", "大纲版式")}
+          size="sm"
         >
           {(["official", "reading"] as const).map((mode) => (
-            <button
-              key={mode}
-              className="min-h-7 rounded border-0 bg-transparent px-2.5 py-1 text-meta text-muted-foreground aria-pressed:bg-card aria-pressed:font-semibold aria-pressed:text-accent-foreground aria-pressed:shadow-[0_1px_3px_#29252a10] max-[700px]:min-h-8.5"
-              type="button"
-              aria-pressed={layout === mode}
-              onClick={() => {
-                pending.current = visible[current]?.id ?? null;
-                setLayout(mode);
-              }}
-            >
+            <ToggleGroupItem value={mode} key={mode}>
               {mode === "official"
                 ? text(locale, "Official layout", "官方版式")
                 : text(locale, "Reading view", "清爽阅读")}
-            </button>
+            </ToggleGroupItem>
           ))}
-        </div>
+        </ToggleGroup>
         <div className="flex h-8 w-57 max-w-full items-center gap-1.5 rounded-[5px] p-[0_8px] text-muted-foreground [background:var(--subtle-surface)] [border:1px_solid_var(--line)] [transition:border-color_var(--motion-fast),_box-shadow_var(--motion-fast)] max-[700px]:h-9 max-[700px]:w-full [&:focus-within]:[border-color:var(--accent-border)] [&:focus-within]:[box-shadow:0_0_0_2px_var(--accent-soft)]">
           <Iconify iconify="lucide:search" size={14} />
           <SearchField

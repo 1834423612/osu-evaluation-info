@@ -23,11 +23,11 @@ test("three-way account merge keeps independent additions and reports competing 
   assert.equal(safe.value.favorites.length, 1);
   local.planning.appliedVersion = "AU2025";
   remote.planning.appliedVersion = "AU2026";
-  assert.ok(
-    mergeAccountContent(base, local, remote).conflicts.includes(
-      "account.planning.appliedVersion",
-    ),
-  );
+  const conflicting = mergeAccountContent(base, local, remote);
+  assert.deepEqual(conflicting.differences, [
+    { path: ["planning", "appliedVersion"], local: "AU2025", cloud: "AU2026" },
+  ]);
+  assert.ok(conflicting.conflicts.includes("account.planning.appliedVersion"));
 });
 test("paired accounts pull without automatic production writes, reject stale/conflicting pushes, and roll back all domains on quota failure", async () => {
   process.env.NODE_ENV = "test";

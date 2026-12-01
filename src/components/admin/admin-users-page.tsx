@@ -1,7 +1,19 @@
 "use client";
+import { PageHeader } from "@/components/ui/page-header";
+import { WorkspacePanel } from "@/components/ui/workspace-panel";
+import { AppShell } from "@/components/layout/app-shell";
+
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Users, LockKeyhole, AlertTriangle } from "@/components/ui/icons";
+import { LockKeyhole, AlertTriangle } from "@/components/ui/icons";
+import {
+  Table,
+  TableHeader,
+  TableBody,
+  TableRow,
+  TableCell,
+  TableHead,
+} from "@/components/ui/table";
 import { AppHeader } from "@/components/layout/app-header";
 import { AppFooter } from "@/components/layout/app-footer";
 import { Button } from "@/components/ui/button";
@@ -131,29 +143,22 @@ export function AdminUsersPage() {
   return (
     <>
       <AppHeader active="rmp" />
-      <main
-        id="main-content"
-        tabIndex={-1}
-        className="saved-shell explorer-shell page-shell rr-block mx-auto w-full max-w-275 max-w-[1480px] flex-1 px-8 pt-9 pb-16 max-sm:px-4 max-sm:pt-6"
+      <AppShell
+        className="saved-shell explorer-shell rr-block"
         data-telemetry-private
       >
-        <div className="page-header mb-7 flex flex-wrap items-start justify-between gap-5">
-          <div>
-            <h1 className="m-0 text-page-title font-semibold">
-              <Users size={22} />
-              {t("Accounts & permissions", "账号与权限")}
-            </h1>
-            <p>
-              {t(
-                "Manage administrator roles for existing accounts.",
-                "管理已有账号的管理员权限。",
-              )}
-            </p>
-          </div>
-          <Link href="/admin/rmp">
-            {t("RMP reconciliation", "RMP 数据核对")}
-          </Link>
-        </div>
+        <PageHeader
+          title={t("Accounts & permissions", "账号与权限")}
+          description={t(
+            "Manage administrator roles for existing accounts.",
+            "管理已有账号的管理员权限。",
+          )}
+          actions={
+            <Link href="/admin/rmp">
+              {t("RMP reconciliation", "RMP 数据核对")}
+            </Link>
+          }
+        />
         {data?.development && (
           <aside
             className="mb-5 flex items-center gap-2.5 rounded-[10px] p-3.5 [color:#61440d] [background:#fff8e9] [border:1px_solid_#b27824] [&_p]:m-0 [&_svg]:shrink-0"
@@ -169,7 +174,7 @@ export function AdminUsersPage() {
           </aside>
         )}
         {error === "forbidden" || (!access.loading && !access.admin) ? (
-          <section className="mb-4 w-full min-w-0 rounded-[18px] bg-card p-6 [border:1px_solid_var(--line)] max-[600px]:p-3.5 [&_h2]:m-[0_0_12px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-section-title [&_h2]:font-semibold">
+          <WorkspacePanel>
             <h2>
               <LockKeyhole size={18} />
               {t("Administrator access required", "需要管理员权限")}
@@ -194,11 +199,11 @@ export function AdminUsersPage() {
                 {t("Check access", "检查权限")}
               </Button>
             </div>
-          </section>
+          </WorkspacePanel>
         ) : (
-          <>
+          <section className="rounded-xl border border-border bg-card p-3 sm:p-4">
             <form
-              className="m-[20px_0] flex items-center gap-2 max-[600px]:flex-wrap [&_>_:first-child]:min-w-0 [&_>_:first-child]:[flex:1] max-[600px]:[&_>_:first-child]:[flex-basis:100%]"
+              className="mb-3 flex items-center gap-2 rounded-lg border border-border bg-card p-3 max-[600px]:flex-wrap [&_>_:first-child]:min-w-0 [&_>_:first-child]:[flex:1] max-[600px]:[&_>_:first-child]:[flex-basis:100%]"
               onSubmit={(event) => {
                 event.preventDefault();
                 setPage(1);
@@ -232,60 +237,61 @@ export function AdminUsersPage() {
               data && (
                 <>
                   <p className="m-[16px_0_8px] text-control text-muted-foreground">
-                    {data.total} {t("accounts", "个账号")}
+                    {data.total}{" "}
+                    {t(data.total === 1 ? "account" : "accounts", "个账号")}
                   </p>
-                  <div className="overflow-x-auto rounded-[10px] bg-card [border:1px_solid_var(--line)]">
-                    <table className="w-full [border-collapse:collapse] text-left text-control max-[600px]:min-w-132.5 [&_td]:p-3 [&_td]:[vertical-align:top] [&_td]:wrap-anywhere [&_td]:[border-top:1px_solid_var(--line)] [&_td_p]:m-[4px_0_0] [&_td_small]:mt-1 [&_td_small]:block [&_td_small]:text-meta [&_td_small]:text-muted-foreground [&_td_span]:block [&_th]:p-[10px_12px] [&_th]:text-meta [&_th]:whitespace-nowrap [&_th]:text-muted-foreground [&_th]:[background:var(--subtle-surface)]">
-                      <thead>
-                        <tr>
-                          <th>{t("Account", "账号")}</th>
-                          <th>{t("Email verified", "邮箱已验证")}</th>
-                          <th>{t("Role", "权限")}</th>
-                          <th>{t("Action", "操作")}</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {data.items.map((user) => (
-                          <tr key={user.id}>
-                            <td>
-                              <strong>{user.name}</strong>
-                              <span>{user.email}</span>
-                              <small>{user.id}</small>
-                            </td>
-                            <td>
-                              {user.verified ? t("Yes", "是") : t("No", "否")}
-                            </td>
-                            <td>
+                  <Table className="max-[600px]:min-w-132.5 [&_td]:wrap-anywhere [&_td_p]:mt-1 [&_td_small]:mt-1 [&_td_small]:block [&_td_small]:text-meta [&_td_small]:text-muted-foreground [&_td_span]:block">
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>{t("Account", "账号")}</TableHead>
+                        <TableHead>
+                          {t("Email verified", "邮箱已验证")}
+                        </TableHead>
+                        <TableHead>{t("Role", "权限")}</TableHead>
+                        <TableHead>{t("Action", "操作")}</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {data.items.map((user) => (
+                        <TableRow key={user.id}>
+                          <TableCell>
+                            <strong>{user.name}</strong>
+                            <span>{user.email}</span>
+                            <small>{user.id}</small>
+                          </TableCell>
+                          <TableCell>
+                            {user.verified ? t("Yes", "是") : t("No", "否")}
+                          </TableCell>
+                          <TableCell className="whitespace-nowrap">
+                            {user.admin
+                              ? t("Administrator", "管理员")
+                              : t("User", "用户")}
+                          </TableCell>
+                          <TableCell>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              disabled={!user.verified && !user.admin}
+                              onClick={() => {
+                                setTarget(user);
+                                setReason("");
+                                setNotice("");
+                              }}
+                            >
                               {user.admin
-                                ? t("Administrator", "管理员")
-                                : t("User", "用户")}
-                            </td>
-                            <td>
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                disabled={!user.verified && !user.admin}
-                                onClick={() => {
-                                  setTarget(user);
-                                  setReason("");
-                                  setNotice("");
-                                }}
-                              >
-                                {user.admin
-                                  ? t("Revoke admin", "撤销管理员")
-                                  : t("Grant admin", "授予管理员")}
-                              </Button>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                    {!data.items.length && (
-                      <p className="m-0 p-5 text-control text-muted-foreground">
-                        {t("No matching accounts.", "未找到匹配账号。")}
-                      </p>
-                    )}
-                  </div>
+                                ? t("Revoke admin", "撤销管理员")
+                                : t("Grant admin", "授予管理员")}
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                  {!data.items.length && (
+                    <p className="m-0 p-5 text-control text-muted-foreground">
+                      {t("No matching accounts.", "未找到匹配账号。")}
+                    </p>
+                  )}
                   <div className="m-[12px_0] flex flex-wrap items-center justify-end gap-3 text-meta max-[600px]:justify-between max-[600px]:gap-2 max-[600px]:[&_button]:h-auto max-[600px]:[&_button]:min-h-11 max-[600px]:[&_button]:min-w-0 max-[600px]:[&_button]:[flex:1] max-[600px]:[&_button]:whitespace-normal">
                     <Button
                       variant="outline"
@@ -315,48 +321,50 @@ export function AdminUsersPage() {
                   <h2 className="m-[32px_0_12px] text-card-title font-semibold">
                     {t("Permission audit", "权限审计")}
                   </h2>
-                  <div className="overflow-x-auto rounded-[10px] bg-card [border:1px_solid_var(--line)]">
-                    <table className="w-full [border-collapse:collapse] text-left text-control max-[600px]:min-w-132.5 [&_td]:p-3 [&_td]:[vertical-align:top] [&_td]:wrap-anywhere [&_td]:[border-top:1px_solid_var(--line)] [&_td_p]:m-[4px_0_0] [&_td_small]:mt-1 [&_td_small]:block [&_td_small]:text-meta [&_td_small]:text-muted-foreground [&_td_span]:block [&_th]:p-[10px_12px] [&_th]:text-meta [&_th]:whitespace-nowrap [&_th]:text-muted-foreground [&_th]:[background:var(--subtle-surface)]">
-                      <thead>
-                        <tr>
-                          <th>{t("Time & account", "时间与账号")}</th>
-                          <th>{t("Change", "变更")}</th>
-                          <th>{t("Operator & reason", "操作者与理由")}</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {data.audit.map((item) => (
-                          <tr key={item.id}>
-                            <td>
-                              <span>
-                                {new Date(item.createdAt).toLocaleString(
-                                  locale === "zh" ? "zh-CN" : "en-US",
-                                )}
-                              </span>
-                              <small>{item.userId}</small>
-                            </td>
-                            <td>
-                              {item.action === "grant"
-                                ? t("Granted", "授予")
-                                : t("Revoked", "撤销")}
-                            </td>
-                            <td>
-                              <span>{item.actor}</span>
-                              <p>{item.reason}</p>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                    {!data.audit.length && (
-                      <p className="m-0 p-5 text-control text-muted-foreground">
-                        {t(
-                          "No permission changes recorded.",
-                          "尚无权限变更记录。",
-                        )}
-                      </p>
-                    )}
-                  </div>
+                  <Table className="max-[600px]:min-w-132.5 [&_td]:wrap-anywhere [&_td_p]:mt-1 [&_td_small]:mt-1 [&_td_small]:block [&_td_small]:text-meta [&_td_small]:text-muted-foreground [&_td_span]:block">
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>
+                          {t("Time & account", "时间与账号")}
+                        </TableHead>
+                        <TableHead>{t("Change", "变更")}</TableHead>
+                        <TableHead>
+                          {t("Operator & reason", "操作者与理由")}
+                        </TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {data.audit.map((item) => (
+                        <TableRow key={item.id}>
+                          <TableCell>
+                            <span>
+                              {new Date(item.createdAt).toLocaleString(
+                                locale === "zh" ? "zh-CN" : "en-US",
+                              )}
+                            </span>
+                            <small>{item.userId}</small>
+                          </TableCell>
+                          <TableCell>
+                            {item.action === "grant"
+                              ? t("Granted", "授予")
+                              : t("Revoked", "撤销")}
+                          </TableCell>
+                          <TableCell>
+                            <span>{item.actor}</span>
+                            <p>{item.reason}</p>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                  {!data.audit.length && (
+                    <p className="m-0 p-5 text-control text-muted-foreground">
+                      {t(
+                        "No permission changes recorded.",
+                        "尚无权限变更记录。",
+                      )}
+                    </p>
+                  )}
                   <div className="m-[12px_0] flex flex-wrap items-center justify-end gap-3 text-meta max-[600px]:justify-between max-[600px]:gap-2 max-[600px]:[&_button]:h-auto max-[600px]:[&_button]:min-h-11 max-[600px]:[&_button]:min-w-0 max-[600px]:[&_button]:[flex:1] max-[600px]:[&_button]:whitespace-normal">
                     <Button
                       variant="outline"
@@ -383,7 +391,7 @@ export function AdminUsersPage() {
                 </>
               )
             )}
-          </>
+          </section>
         )}
         <WorkspaceDialog
           open={!!target && access.admin}
@@ -436,7 +444,7 @@ export function AdminUsersPage() {
             </Button>
           </div>
         </WorkspaceDialog>
-      </main>
+      </AppShell>
       <AppFooter />
     </>
   );

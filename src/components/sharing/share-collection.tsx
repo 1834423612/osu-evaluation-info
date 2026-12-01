@@ -1,7 +1,14 @@
 "use client";
-import { notify } from "@/lib/notify";
+import { flushSync } from "react-dom";
+import { authenticatedAccount } from "@/lib/saved/scope";
+import {
+  ShareLinkField,
+  copyShareField,
+} from "@/components/sharing/share-link-field";
+import { Input } from "@/components/ui/input";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { ShareFolderPicker } from "./share-folder-picker";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Iconify } from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
 import { WorkspaceDialog } from "@/components/ui/workspace-dialog";
@@ -26,7 +33,6 @@ import { itemKey, type SavedSnapshot } from "@/lib/saved/exchange";
 import {
   rememberShare,
   shareLink,
-  copyLink,
   ensureActorSession,
   browserRequestId,
   sharingDate,
@@ -50,6 +56,8 @@ export function ShareCollection({
   activeCollectionId?: string;
   title?: string;
 }) {
+  const field = useRef<HTMLInputElement>(null);
+  const generation = useRef(0);
   const [groups, setGroups] = useState<ShareGroup[]>([]);
   const [selection, setSelection] = useState<ShareSelection>({});
   const [baseline, setBaseline] = useState("");
@@ -65,6 +73,8 @@ export function ShareCollection({
     [busy, setBusy] = useState(false),
     [notice, setNotice] = useState("");
   function begin() {
+    generation.current++;
+    setBusy(false);
     try {
       const next = createLocalSnapshot(
         title?.trim() || text(locale, "Shared collection", "分享的收藏"),
@@ -126,6 +136,8 @@ export function ShareCollection({
         expiry,
       ]);
   async function create() {
+    const current = generation.current;
+    const account = authenticatedAccount();
     setBusy(true);
     setAttempted(true);
     setNotice("");
@@ -155,7 +167,7 @@ export function ShareCollection({
       if (!response.ok)
         throw Error((await response.json()).error ?? "unavailable");
       const data: Created = await response.json();
-      setCreated(data);
+      if (authenticatedAccount() !== account) return;
       rememberShare({
         id: data.id,
         url: shareLink(location.origin, data.id, data.capability),
@@ -163,20 +175,11 @@ export function ShareCollection({
         title: snapshot!.title,
         expiresAt: data.expiresAt,
       });
-      const copied = await copyLink(
-        shareLink(location.origin, data.id, data.capability),
-      );
-      notify(
-        copied
-          ? text(locale, "Link copied", "链接已复制")
-          : text(
-              locale,
-              "Select and copy the link below.",
-              "请选择下方链接后复制。",
-            ),
-        copied ? "success" : "info",
-      );
+      if (current !== generation.current) return;
+      flushSync(() => setCreated(data));
+      await copyShareField(field.current, locale);
     } catch (error) {
+      if (current !== generation.current) return;
       setNotice(
         text(
           locale,
@@ -191,7 +194,7 @@ export function ShareCollection({
         ),
       );
     } finally {
-      setBusy(false);
+      if (current === generation.current) setBusy(false);
     }
   }
   const url = created
@@ -226,7 +229,10 @@ export function ShareCollection({
         open={open}
         onOpenChange={(value) => {
           setOpen(value);
-          if (!value) setNotice("");
+          if (!value) {
+            generation.current++;
+            setNotice("");
+          }
         }}
         title={text(locale, "Share your collections", "分享收藏分类")}
         description={text(
@@ -268,8 +274,7 @@ export function ShareCollection({
               </h3>
               <label className="m-[14px_0] grid gap-3 [&_label]:grid [&_label]:gap-1.5 [&_label]:text-control">
                 {text(locale, "Share title", "分享标题")}
-                <input
-                  className="min-h-10.5 w-full rounded-[8px] bg-card p-[9px_12px] text-control text-foreground [border:1px_solid_var(--line)] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px]"
+                <Input
                   disabled={attempted}
                   maxLength={80}
                   value={snapshot?.title ?? ""}
@@ -282,26 +287,25 @@ export function ShareCollection({
                   }
                 />
               </label>
-              <div className="grid grid-cols-[1fr_1fr] gap-1.5 [&_button]:px-2 [&_button]:text-meta [&_button]:[border:1px_solid_var(--line)] [&_button[aria-pressed='true']]:[border-color:color-mix(in_srgb,_var(--primary)_45%,_var(--line))] [&_button[aria-pressed='true']]:text-primary [&_button[aria-pressed='true']]:[background:color-mix(in_srgb,_var(--primary)_7%,_var(--surface))]">
-                <Button
-                  variant="outline"
-                  disabled={attempted}
-                  aria-pressed={visibility === "link"}
-                  onClick={() => setVisibility("link")}
-                >
+              <ToggleGroup
+                type="single"
+                value={visibility}
+                onValueChange={(next) => {
+                  if (next === "link" || next === "public") setVisibility(next);
+                }}
+                aria-label={text(locale, "Sharing method", "分享方式")}
+                disabled={attempted}
+                className="w-full"
+              >
+                <ToggleGroupItem value="link">
                   <Iconify iconify="lucide:link2" size={14} />
                   {text(locale, "Link", "分享链接")}
-                </Button>
-                <Button
-                  variant="outline"
-                  disabled={attempted}
-                  aria-pressed={visibility === "public"}
-                  onClick={() => setVisibility("public")}
-                >
+                </ToggleGroupItem>
+                <ToggleGroupItem value="public">
                   <Iconify iconify="lucide:share2" size={14} />
                   {text(locale, "Link + code", "链接与分享码")}
-                </Button>
-              </div>
+                </ToggleGroupItem>
+              </ToggleGroup>
               {visibility === "public" ? (
                 <small>
                   {text(
@@ -472,11 +476,10 @@ export function ShareCollection({
           <>
             <label className="m-[14px_0] grid gap-3 [&_label]:grid [&_label]:gap-1.5 [&_label]:text-control">
               {text(locale, "Share link", "分享链接")}
-              <input
-                className="min-h-10.5 w-full rounded-[8px] bg-card p-[9px_12px] text-control text-foreground [border:1px_solid_var(--line)] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px]"
-                readOnly
+              <ShareLinkField
+                ref={field}
                 value={url}
-                onFocus={(e) => e.target.select()}
+                label={text(locale, "Share link", "分享链接")}
               />
             </label>
             {created.code ? (
@@ -499,19 +502,7 @@ export function ShareCollection({
             </p>
             <div className="flex flex-wrap items-center gap-2">
               <Button
-                onClick={() =>
-                  void copyLink(url).then((ok) =>
-                    setNotice(
-                      ok
-                        ? text(locale, "Link copied", "链接已复制")
-                        : text(
-                            locale,
-                            "Select and copy the link above.",
-                            "请选择上方链接并复制。",
-                          ),
-                    ),
-                  )
-                }
+                onClick={() => void copyShareField(field.current, locale)}
               >
                 <Iconify iconify="lucide:copy" size={14} />
                 {text(locale, "Copy link", "复制链接")}

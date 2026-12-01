@@ -14,7 +14,8 @@ export function PlanningToolbar({
     [stuck, setStuck] = useState(false);
   useEffect(() => {
     const toolbar = root.current,
-      main = toolbar?.closest("main");
+      main = toolbar?.closest("main"),
+      header = document.querySelector<HTMLElement>(".app-header");
     let intersection: IntersectionObserver | undefined;
     const measure = () => {
       if (!toolbar) return;
@@ -33,6 +34,7 @@ export function PlanningToolbar({
     };
     const observer = new ResizeObserver(measure);
     if (toolbar) observer.observe(toolbar);
+    if (header) observer.observe(header);
     measure();
     return () => {
       observer.disconnect();
@@ -49,7 +51,7 @@ export function PlanningToolbar({
       />
       <div
         ref={root}
-        className="sticky top-3 z-[35] m-[0_auto_22px] max-w-295 min-w-0 rounded-[10px] bg-card p-[10px_12px] [border:1px_solid_var(--line)] max-[600px]:top-1.5 max-[600px]:mb-3.5 max-[600px]:max-w-full max-[600px]:rounded-[8px] max-[600px]:p-[3px_5px] [&[data-stuck]]:[border-color:color-mix(in_srgb,_var(--primary)_42%,_var(--line))] [&[data-stuck]]:[box-shadow:0_8px_26px_color-mix(in_srgb,_var(--ink)_12%,_transparent)]"
+        className="sticky top-[calc(var(--app-header-height)+4px)] z-[35] m-[0_auto_22px] max-w-295 min-w-0 rounded-[10px] bg-card p-[10px_12px] [border:1px_solid_var(--line)] max-[600px]:mb-3.5 max-[600px]:max-w-full max-[600px]:rounded-[8px] max-[600px]:p-[3px_5px] [&[data-stuck]]:[border-color:color-mix(in_srgb,_var(--primary)_42%,_var(--line))] [&[data-stuck]]:[box-shadow:0_8px_26px_color-mix(in_srgb,_var(--ink)_12%,_transparent)]"
         data-stuck={stuck || undefined}
         role="region"
         aria-label={text(locale, "Planning tools", "规划工具栏")}

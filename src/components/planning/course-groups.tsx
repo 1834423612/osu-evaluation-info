@@ -28,15 +28,16 @@ export function PendingRequirements({ plan, locale, choose }: Props) {
   );
   if (!pending.length) return null;
   return (
-    <section
+    <details
       className="mb-4 rounded-[12px] bg-card p-3.5 [border:1px_solid_var(--line)]"
       data-analytics-area="planning_pending"
     >
-      <h3 className="m-[0_0_8px] flex items-center gap-2 text-card-title">
+      <summary className="flex min-h-11 cursor-pointer items-center gap-2 text-card-title">
         <Iconify iconify="lucide:layers" size={17} />
         {t("Requirements to arrange", "待安排的学业要求")}
         <span>{pending.length}</span>
-      </h3>
+        <Iconify className="ms-auto" iconify="lucide:chevron-down" size={16} />
+      </summary>
       {planningPrograms(plan).map((p) => {
         const rules = pending.filter((r) => r.programId === p.id);
         return rules.length ? (
@@ -82,7 +83,7 @@ export function PendingRequirements({ plan, locale, choose }: Props) {
           </details>
         ) : null;
       })}
-    </section>
+    </details>
   );
 }
 export function SemesterGroups({

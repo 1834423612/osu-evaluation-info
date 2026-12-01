@@ -1,4 +1,5 @@
 "use client";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { useState } from "react";
 import {
   Iconify,
@@ -9,7 +10,7 @@ import {
 } from "@/components/ui/icons";
 import type { UserCalendar } from "@/lib/calendar/model";
 import { availableSourceIds } from "@/lib/calendar/model";
-import type { Locale } from "@/lib/i18n";
+import { countLabel, type Locale } from "@/lib/i18n";
 import { ReminderSettings } from "./reminder-settings";
 const icons = {
   calendar: CalendarDays,
@@ -114,64 +115,64 @@ export function CalendarSettings({
             <legend className="mb-[9px] flex items-center gap-1.5 text-meta text-muted-foreground">
               {t("Icon", "图标")}
             </legend>
-            <div
+            <RadioGroup
               className="flex flex-wrap gap-1.5"
-              role="radiogroup"
+              value={value.icon}
+              onValueChange={(icon) =>
+                onChange({ ...value, icon: icon as UserCalendar["icon"] })
+              }
               aria-label={t("Calendar icon", "日历图标")}
             >
               {Object.entries(icons).map(([key, Item], index) => (
-                <button
-                  className="inline-flex size-8.5 cursor-pointer items-center justify-center gap-1.5 rounded-[8px] border border-border bg-card p-0 text-foreground hover:border-[color-mix(in_srgb,var(--primary)_40%,var(--line))] hover:bg-[var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-[0.55] aria-checked:outline-2 aria-checked:outline-offset-2 aria-checked:outline-[color-mix(in_srgb,var(--primary)_55%,transparent)]"
+                <RadioGroupItem
+                  className="grid size-10 place-items-center rounded-md border-border text-foreground data-[state=checked]:border-primary data-[state=checked]:bg-accent max-sm:size-11"
                   key={key}
-                  type="button"
-                  role="radio"
-                  aria-checked={value.icon === key}
+
+                  value={key}
                   aria-label={
                     (locale === "zh"
                       ? ["日历", "课程", "学业", "星标"]
                       : ["Calendar", "Book", "Graduation", "Star"])[index]
                   }
-                  onClick={() =>
-                    onChange({ ...value, icon: key as UserCalendar["icon"] })
-                  }
                 >
                   <Item size={17} />
-                </button>
+                </RadioGroupItem>
               ))}
-            </div>
+            </RadioGroup>
           </fieldset>
           <fieldset className="m-0 min-w-0 border-0 p-0">
             <legend className="mb-[9px] flex items-center gap-1.5 text-meta text-muted-foreground">
               {t("Color", "颜色")}
             </legend>
-            <div
+            <RadioGroup
               className="flex flex-wrap gap-1.5"
-              role="radiogroup"
+              value={value.color}
+              onValueChange={(color) =>
+                onChange({ ...value, color: color as UserCalendar["color"] })
+              }
               aria-label={t("Calendar color", "日历颜色")}
             >
               {(["rose", "blue", "mint", "violet", "amber"] as const).map(
                 (color, index) => (
-                  <button
+                  <RadioGroupItem
                     key={color}
-                    type="button"
-                    className="ui-components-calendar-calendar-settings-swatch inline-flex size-8.5 cursor-pointer items-center justify-center gap-1.5 rounded-full border-[3px] border-[var(--surface)] bg-[var(--calendar-tone)] p-0 text-white shadow-[0_0_0_1px_var(--line)] hover:border-card hover:bg-[var(--calendar-tone)] hover:text-white hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-[0.55] aria-checked:outline-2 aria-checked:outline-offset-2 aria-checked:outline-[color-mix(in_srgb,var(--primary)_55%,transparent)] data-[color=amber]:[--calendar-tone:#b0883a] data-[color=blue]:[--calendar-tone:#4784bb] data-[color=mint]:[--calendar-tone:#398675] data-[color=rose]:[--calendar-tone:#bd5777] data-[color=violet]:[--calendar-tone:#8b69b0]"
+
+                    className="grid size-10 place-items-center rounded-full bg-[var(--calendar-tone)] text-white data-[color=amber]:[--calendar-tone:#b0883a] data-[color=blue]:[--calendar-tone:#4784bb] data-[color=mint]:[--calendar-tone:#398675] data-[color=rose]:[--calendar-tone:#bd5777] data-[color=violet]:[--calendar-tone:#8b69b0] data-[state=checked]:ring-2 data-[state=checked]:ring-ring data-[state=checked]:ring-offset-2 max-sm:size-11"
                     data-color={color}
-                    role="radio"
-                    aria-checked={value.color === color}
+                    value={color}
                     aria-label={
                       (locale === "zh"
                         ? ["玫瑰", "天空", "薄荷", "淡紫", "琥珀"]
                         : ["Rose", "Sky", "Mint", "Violet", "Amber"])[index]
                     }
-                    onClick={() => onChange({ ...value, color })}
                   >
                     {value.color === color ? (
                       <Iconify iconify="lucide:check" size={14} />
                     ) : null}
-                  </button>
+                  </RadioGroupItem>
                 ),
               )}
-            </div>
+            </RadioGroup>
           </fieldset>
         </div>
         <ReminderSettings
@@ -235,7 +236,13 @@ export function CalendarSettings({
                             "Official source · updates automatically",
                             "官方来源 · 自动更新",
                           )
-                        : `${calendar.events.length} ${t("events", "项日程")}`}
+                        : countLabel(
+                            locale,
+                            calendar.events.length,
+                            "event",
+                            "events",
+                            "项日程",
+                          )}
                     </small>
                   </span>
                 </label>

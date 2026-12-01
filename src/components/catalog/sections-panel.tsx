@@ -3,7 +3,15 @@ import { cn } from "@/lib/utils";
 
 import { ReferenceInfo } from "@/components/reference/reference-info";
 import { EmptyResult } from "@/components/brand/empty-result";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import {
+  type ComponentProps,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Iconify } from "@/components/ui/icons";
 import type {
   CatalogFee,
@@ -16,12 +24,14 @@ import { FeePills } from "./course-facts";
 import {
   getSectionFilterOptions,
   rankSectionsForFilters,
-  type ComponentKind,
   type SectionFilterState,
 } from "@/lib/catalog/section-filters";
 import { usePreferences } from "@/hooks/use-preferences";
 import { nameDotNumberFromEmail } from "@/lib/evaluations/scoring";
-import { isOnlineMeeting } from "@/lib/catalog/presentation";
+import {
+  isOnlineMeeting,
+  unpostedMeetingLabel,
+} from "@/lib/catalog/presentation";
 import { text, type Locale } from "@/lib/i18n";
 import {
   Select,
@@ -50,12 +60,7 @@ function emptyFilters(): SectionFilterState {
     lateCutoffMinute: 18 * 60,
   };
 }
-function toggleValue<T>(values: ReadonlySet<T>, value: T) {
-  const next = new Set(values);
-  if (next.has(value)) next.delete(value);
-  else next.add(value);
-  return next;
-}
+
 function componentLabel(value: string, locale: Locale) {
   return value.trim() || text(locale, "Section", "班次");
 }
@@ -67,6 +72,20 @@ function formatCutoff(minute: number, locale: Locale) {
   return `${hour % 12 || 12}:${mins} ${suffix}`;
 }
 const QUARTER_HOURS = Array.from({ length: 24 * 4 }, (_, index) => index * 15);
+function SectionFilterChoice({
+  className,
+  ...props
+}: ComponentProps<typeof ToggleGroupItem>) {
+  return (
+    <ToggleGroupItem
+      className={cn(
+        "min-h-8 max-w-full px-2 py-0.5 text-meta leading-tight wrap-anywhere shadow-none data-[state=on]:border-primary data-[state=on]:font-semibold max-sm:min-h-8",
+        className,
+      )}
+      {...props}
+    />
+  );
+}
 function TimeCutoffSelect({
   value,
   label,
@@ -83,7 +102,11 @@ function TimeCutoffSelect({
       value={String(value)}
       onValueChange={(value) => onChange(Number(value))}
     >
-      <SelectTrigger size="sm" className="min-w-26" aria-label={label}>
+      <SelectTrigger
+        size="sm"
+        className="w-max shrink-0 gap-1 px-2 py-1 text-meta tabular-nums data-[size=sm]:min-h-8"
+        aria-label={label}
+      >
         <SelectValue />
       </SelectTrigger>
       <SelectContent position="popper" className="max-h-72">
@@ -108,9 +131,7 @@ function meetingLabel(
   );
   const time = meeting.startTime
     ? `${meeting.startTime}–${meeting.endTime ?? "?"}`
-    : isOnlineMeeting(meeting, instructionMode)
-      ? text(locale, "Online class", "线上课")
-      : text(locale, "Time TBA", "时间待定");
+    : unpostedMeetingLabel(locale, instructionMode, meeting);
   return `${days.join(locale === "zh" ? "、" : "/")} ${time}`.trim();
 }
 function instructorIdentity(instructor: CatalogInstructor) {
@@ -157,13 +178,13 @@ function SectionRow({
   const detailId = useId();
   return (
     <li
-      className={`min-w-0 ${compact ? "p-2.5" : ""} rounded-[7px] px-2 [border-left:3px_solid_transparent] [border-top:1px_solid_var(--line)] [transition:opacity_150ms_ease] [&[data-saved-focus='true']]:relative [&[data-saved-focus='true']]:z-[1] [&[data-saved-focus='true']]:[scroll-margin-block:24px] [&[data-saved-focus='true']]:rounded-[6px] [&[data-saved-focus='true']]:[outline:2px_solid_#b76b13] [&[data-saved-focus='true']]:outline-offset-[3px] [&[data-saved-focus='true']]:[background:#fff9ed] [&[data-saved-focus='true']]:[transition:outline-color_180ms_ease,_background-color_180ms_ease] ${matches ? (highlighted ? "[border-left-color:#15a286] [background:#edf8f7]" : "") : "opacity-[0.48] [&:focus-within]:opacity-[0.8]"}`}
+      className={`@container/section min-w-0 ${compact ? "p-2.5" : ""} rounded-[7px] px-2 [border-left:3px_solid_transparent] [border-top:1px_solid_var(--line)] [transition:opacity_150ms_ease] [&[data-saved-focus='true']]:relative [&[data-saved-focus='true']]:z-[1] [&[data-saved-focus='true']]:[scroll-margin-block:24px] [&[data-saved-focus='true']]:rounded-[6px] [&[data-saved-focus='true']]:[outline:2px_solid_#b76b13] [&[data-saved-focus='true']]:outline-offset-[3px] [&[data-saved-focus='true']]:[background:#fff9ed] [&[data-saved-focus='true']]:[transition:outline-color_180ms_ease,_background-color_180ms_ease] ${matches ? (highlighted ? "[border-left-color:#15a286] [background:#edf8f7]" : "") : "opacity-[0.48] [&:focus-within]:opacity-[0.8]"}`}
       data-matches={matches}
       data-class-number={section.classNumber}
       data-saved-focus={savedFocus ? "true" : undefined}
     >
-      <div className="grid min-h-18.5 grid-cols-[minmax(130px,_0.9fr)_minmax(165px,_1.1fr)_minmax(150px,_1fr)_130px_64px] items-center gap-2.5 p-[12px_0] py-[11px] max-[640px]:min-h-0 max-[640px]:grid-cols-[minmax(0,_1fr)_auto] max-[640px]:gap-3 max-[640px]:p-[13px_0] max-[640px]:py-3.5 max-[380px]:grid-cols-[minmax(0,_1fr)_auto] [@media_(max-width:_1000px)_and_(min-width:_641px)]:grid-cols-[minmax(135px,_1fr)_minmax(165px,_1.2fr)_130px_64px]">
-        <div className="flex min-w-0 items-start gap-1.5 max-[640px]:col-[1] max-[640px]:row-[1] [@media_(max-width:_1000px)_and_(min-width:_641px)]:row-[1_/_3]">
+      <div className="grid min-h-18.5 grid-cols-[minmax(130px,_0.9fr)_minmax(165px,_1.1fr)_minmax(150px,_1fr)_130px_64px] items-start gap-x-3 gap-y-2 py-3 @max-[640px]/section:min-h-0 @max-[640px]/section:grid-cols-[minmax(0,_1fr)_auto] @max-[640px]/section:gap-x-2 @max-[640px]/section:gap-y-2 @max-[640px]/section:py-3 @max-[380px]/section:grid-cols-[minmax(0,_1fr)_auto] @min-[640px]/section:@max-[850px]/section:grid-cols-[minmax(150px,_1fr)_minmax(174px,_1.05fr)_minmax(105px,0.62fr)_auto]">
+        <div className="flex min-w-0 items-start gap-1.5 @max-[640px]/section:col-[1] @max-[640px]/section:row-[1] @min-[640px]/section:@max-[850px]/section:col-start-1 @min-[640px]/section:@max-[850px]/section:row-start-1">
           {watch ? (
             <input
               className="mt-0.5 h-5.5 w-5.5 [flex:0_0_auto] [accent-color:var(--primary)]"
@@ -202,17 +223,17 @@ function SectionRow({
                 size={15}
               />
             )}
-            <span className="flex min-w-0 flex-col gap-[5px]">
-              <strong className="text-meta font-semibold whitespace-nowrap text-foreground">
+            <span className="flex min-w-0 flex-col gap-0.5">
+              <strong className="text-control font-semibold wrap-anywhere text-foreground">
                 {componentLabel(section.component, locale)} {section.section}
               </strong>
-              <span className="ui-components-catalog-sections-panel-muted filter-match-count overflow-hidden text-meta leading-[1.45] font-normal text-ellipsis whitespace-nowrap text-muted-foreground">
+              <span className="text-meta leading-[18px] wrap-anywhere text-muted-foreground">
                 #{section.classNumber} · {section.instructionMode}
               </span>
             </span>
           </button>
         </div>
-        <div className="flex min-w-0 flex-col gap-1.5 max-[640px]:col-[1_/_-1] max-[640px]:row-[2] max-[640px]:pl-0">
+        <div className="flex min-w-0 flex-col gap-1.5 @max-[640px]/section:col-[1_/_-1] @max-[640px]/section:row-[2] @min-[640px]/section:@max-[850px]/section:col-start-1 @min-[640px]/section:@max-[850px]/section:row-start-2">
           {section.instructors.length ? (
             section.instructors.map((instructor) => {
               const isSaved = savedInstructors.has(
@@ -224,7 +245,8 @@ function SectionRow({
                   key={instructor.email ?? instructor.name}
                 >
                   <InstructorDirectoryIdentity
-                    className="min-w-0 [flex:0_1_auto]"
+                    className="min-w-0 flex-1"
+                    contentClassName="[&>span:first-child]:font-medium [&>span:first-child]:text-foreground"
                     name={instructor.name}
                     email={instructor.email}
                     locale={locale}
@@ -233,7 +255,7 @@ function SectionRow({
                   />
                   <button
                     className={cn(
-                      `inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center gap-[3px] rounded-[5px] bg-transparent p-0 p-[0_5px] text-meta [color:#96702b] text-muted-foreground [border:1px_solid_transparent] max-[640px]:min-h-7.5 max-[640px]:min-w-7.5 [&:hover]:[border-color:var(--accent-border)] [&:hover]:bg-accent [&:hover]:text-accent-foreground ${isSaved ? "text-primary" : ""}`,
+                      `inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center gap-[3px] rounded-[5px] bg-transparent p-0 p-[0_5px] text-meta [color:#96702b] text-muted-foreground [border:1px_solid_transparent] @max-[640px]/section:min-h-7.5 @max-[640px]/section:min-w-7.5 [&:hover]:[border-color:var(--accent-border)] [&:hover]:bg-accent [&:hover]:text-accent-foreground ${isSaved ? "text-primary" : ""}`,
                       "static h-7 w-auto",
                     )}
                     type="button"
@@ -277,18 +299,16 @@ function SectionRow({
           )}
         </div>
         <div
-          className={`flex min-w-0 flex-col ${compact ? "flex-wrap" : ""} gap-[5px] text-meta leading-[1.45] tabular-nums max-[640px]:col-[1_/_-1] max-[640px]:row-[3] max-[640px]:gap-[3px] max-[640px]:pl-0 max-[640px]:text-meta [@media_(max-width:_1000px)_and_(min-width:_641px)]:col-[2] [@media_(max-width:_1000px)_and_(min-width:_641px)]:row-[2] [@media_(max-width:_1000px)_and_(min-width:_641px)]:mt-[-5px]`}
+          className={`flex min-w-0 flex-col ${compact ? "flex-wrap" : ""} gap-2 text-meta leading-[1.45] tabular-nums @max-[640px]/section:col-[1_/_-1] @max-[640px]/section:row-[3] @max-[640px]/section:gap-2 @max-[640px]/section:pl-0 @max-[640px]/section:text-meta @min-[640px]/section:@max-[850px]/section:col-[2] @min-[640px]/section:@max-[850px]/section:row-[1_/_3]`}
         >
           {section.meetings.length ? (
             section.meetings.map((meeting, index) => (
               <div
-                className="flex flex-col gap-0.5 max-[640px]:grid max-[640px]:grid-cols-[minmax(0,_1fr)]"
+                className="flex flex-col gap-0.5 @max-[640px]/section:grid @max-[640px]/section:grid-cols-[minmax(0,_1fr)]"
                 key={index}
               >
                 <MeetingStrip
-                  timeClassName="max-w-full"
-                  weekClassName="w-full max-w-59.5"
-                  className="min-w-0 flex-wrap items-center"
+                  detail
                   meeting={meeting}
                   instructionMode={section.instructionMode}
                   locale={locale}
@@ -303,7 +323,7 @@ function SectionRow({
                   )
                 ) ? (
                   <span
-                    className="filter-match-count max-w-full overflow-hidden text-meta wrap-anywhere text-ellipsis whitespace-nowrap text-muted-foreground first:text-meta first:font-medium"
+                    className="max-w-full text-meta leading-[18px] wrap-anywhere text-muted-foreground"
                     title={meeting.location}
                   >
                     {meeting.location}
@@ -313,16 +333,14 @@ function SectionRow({
             ))
           ) : isOnlineMeeting(undefined, section.instructionMode) ? (
             <MeetingStrip
-              timeClassName="max-w-full"
-              weekClassName="w-full max-w-59.5"
-              className="min-w-0 flex-wrap items-center"
+              detail
               instructionMode={section.instructionMode}
               locale={locale}
               compact
             />
           ) : (
             <span className="ui-components-catalog-sections-panel-muted filter-match-count text-meta leading-[1.45] font-normal text-muted-foreground">
-              {text(locale, "Time not posted", "时间未公布")}
+              {unpostedMeetingLabel(locale, section.instructionMode)}
             </span>
           )}
           <FeePills
@@ -335,7 +353,7 @@ function SectionRow({
             locale={locale}
           />
         </div>
-        <div className="flex flex-col items-start gap-[3px] max-[640px]:col-[1_/_-1] max-[640px]:row-[4] max-[640px]:items-start max-[640px]:pt-2 max-[640px]:[border-top:1px_dashed_var(--line)] max-[380px]:col-[1_/_-1] max-[380px]:row-[4] max-[380px]:items-stretch [@media_(max-width:_1000px)_and_(min-width:_641px)]:col-[3] [@media_(max-width:_1000px)_and_(min-width:_641px)]:row-[1_/_3]">
+        <div className="flex flex-col items-start gap-[3px] @max-[640px]/section:col-[1_/_-1] @max-[640px]/section:row-[4] @max-[640px]/section:items-start @max-[640px]/section:pt-2 @max-[640px]/section:[border-top:1px_dashed_var(--line)] @max-[380px]/section:col-[1_/_-1] @max-[380px]/section:row-[4] @max-[380px]/section:items-stretch @min-[640px]/section:@max-[850px]/section:col-[3] @min-[640px]/section:@max-[850px]/section:row-[1_/_3]">
           <SectionAvailabilityView
             section={section}
             locale={locale}
@@ -343,7 +361,7 @@ function SectionRow({
           />
         </div>
         <button
-          className={`inline-flex h-7 w-7 w-auto shrink-0 cursor-pointer items-center justify-center gap-[3px] rounded-[5px] bg-transparent p-0 p-[0_5px] text-meta whitespace-nowrap text-muted-foreground text-primary [border:1px_solid_transparent] max-[640px]:col-[2] max-[640px]:row-[1] max-[640px]:min-h-7.5 max-[640px]:min-w-7.5 max-[640px]:min-w-13 max-[640px]:self-start max-[640px]:border-border max-[380px]:col-[2] [&:hover]:[border-color:var(--accent-border)] [&:hover]:bg-accent [&:hover]:text-accent-foreground [@media_(max-width:_1000px)_and_(min-width:_641px)]:col-[4] [@media_(max-width:_1000px)_and_(min-width:_641px)]:row-[1_/_3] ${saved ? "text-primary" : ""}`}
+          className={`inline-flex h-7 w-7 w-auto shrink-0 cursor-pointer items-center justify-center gap-[3px] rounded-[5px] bg-transparent p-0 p-[0_5px] text-meta whitespace-nowrap text-muted-foreground text-primary [border:1px_solid_transparent] @max-[640px]/section:col-[2] @max-[640px]/section:row-[1] @max-[640px]/section:min-h-7.5 @max-[640px]/section:min-w-7.5 @max-[640px]/section:min-w-13 @max-[640px]/section:self-start @max-[640px]/section:border-border @max-[380px]/section:col-[2] @min-[640px]/section:@max-[850px]/section:col-[4] @min-[640px]/section:@max-[850px]/section:row-[1_/_3] [&:hover]:[border-color:var(--accent-border)] [&:hover]:bg-accent [&:hover]:text-accent-foreground ${saved ? "text-primary" : ""}`}
           type="button"
           aria-pressed={saved}
           data-analytics-action="section_favorite"
@@ -372,7 +390,7 @@ function SectionRow({
       {expanded ? (
         <div
           id={detailId}
-          className="m-[0_0_10px_20px] p-[13px_14px_15px_21px] [background:var(--subtle-surface)] [border-left:2px_solid_var(--line)] max-[640px]:ml-5 max-[640px]:pl-3"
+          className="m-[0_0_10px_20px] p-[13px_14px_15px_21px] [background:var(--subtle-surface)] [border-left:2px_solid_var(--line)] @max-[640px]/section:ml-5 @max-[640px]/section:pl-3"
         >
           {section.fees?.length ? (
             <ul className="m-[0_0_10px] flex flex-wrap gap-[4px_10px] p-0 text-meta leading-[1.6] [color:#805c1b] [list-style:none]">
@@ -556,214 +574,258 @@ export default function SectionsPanel({
       .querySelector<HTMLButtonElement>("button")
       ?.focus({ preventScroll: true });
   }, [course.id, course.sections, focusClassNumber]);
-  function toggleComponent(value: ComponentKind) {
-    setFilters((current) => ({
-      ...current,
-      components: toggleValue(current.components, value),
-    }));
-  }
-  function toggleMode(value: string) {
-    setFilters((current) => ({
-      ...current,
-      instructionModes: toggleValue(current.instructionModes, value),
-    }));
-  }
-  function toggleDay(value: number) {
-    setFilters((current) => ({
-      ...current,
-      days: toggleValue(current.days, value),
-    }));
-  }
   return (
     <div className="min-w-0 text-foreground">
-      <div className="rounded-[9px] p-3.5 [background:var(--subtle-surface)] [border:1px_solid_var(--line)] max-[640px]:p-[11px]">
-        <div className="mb-3 flex items-center justify-between gap-3 text-meta font-semibold">
-          <span className="flex items-center gap-[7px]">
-            <Iconify iconify="lucide:sliders-horizontal" size={14} />
-            {text(locale, "Refine sections", "筛选班次")}
-          </span>
+      <details
+        className="group/filter @container/filters rounded-lg border border-border bg-card px-3"
+        data-section-filter-disclosure
+      >
+        <summary className="flex min-h-10 cursor-pointer list-none items-center gap-2 text-control font-medium [&::-webkit-details-marker]:hidden">
+          <Iconify iconify="lucide:sliders-horizontal" size={14} />
+          {text(locale, "Refine sections", "筛选班次")}
           {activeCount ? (
-            <button
-              className="filter-match-count inline-flex items-center gap-1 text-meta font-medium text-muted-foreground focus-visible:[outline:2px_solid_var(--ring)] focus-visible:outline-offset-[3px]"
-              type="button"
-              onClick={() => setFilters(emptyFilters())}
-            >
-              <Iconify iconify="lucide:x" size={13} />
-              {text(locale, "Clear filters", "清除筛选")} ({activeCount})
-            </button>
+            <span className="text-meta text-muted-foreground">
+              ({activeCount})
+            </span>
           ) : null}
-        </div>
-        <div className="flex flex-wrap gap-[12px_22px] max-[640px]:gap-[10px_15px]">
-          {options.components.length ? (
-            <fieldset className="m-0 min-w-0 border-0 p-0">
-              <legend className="mb-1.5 text-meta font-semibold text-muted-foreground">
-                {text(locale, "Component", "班次类型")}
-                <ReferenceInfo topic="components" locale={locale} />
-              </legend>
-              <div className="flex flex-wrap gap-[5px]">
-                {options.components.map((component) => (
-                  <button
-                    type="button"
-                    className="min-h-[29px] cursor-pointer rounded-[5px] bg-white p-[4px_10px] text-meta text-secondary-foreground [border:1px_solid_var(--line)] focus-visible:[outline:2px_solid_var(--ring)] focus-visible:outline-offset-[3px] max-[640px]:p-[4px_8px] [&:hover]:[border-color:var(--ring)] [&[aria-pressed='true']]:border-primary [&[aria-pressed='true']]:bg-accent [&[aria-pressed='true']]:text-accent-foreground"
-                    aria-pressed={filters.components.has(component)}
-                    data-analytics-action="section_filter"
-                    data-analytics-label="component"
-                    data-analytics-value={component}
-                    onClick={() => toggleComponent(component)}
-                    key={component}
-                  >
-                    {componentLabel(component, locale)}
-                  </button>
-                ))}
-              </div>
-            </fieldset>
-          ) : null}
-          {options.instructionModes.length ? (
-            <fieldset className="m-0 min-w-0 border-0 p-0">
-              <legend className="mb-1.5 text-meta font-semibold text-muted-foreground">
-                {text(locale, "Instruction mode", "授课方式")}
-                <ReferenceInfo topic="instruction-modes" locale={locale} />
-              </legend>
-              <div className="flex flex-wrap gap-[5px]">
-                {options.instructionModes.map((mode) => (
-                  <button
-                    type="button"
-                    className="min-h-[29px] cursor-pointer rounded-[5px] bg-white p-[4px_10px] text-meta text-secondary-foreground [border:1px_solid_var(--line)] focus-visible:[outline:2px_solid_var(--ring)] focus-visible:outline-offset-[3px] max-[640px]:p-[4px_8px] [&:hover]:[border-color:var(--ring)] [&[aria-pressed='true']]:border-primary [&[aria-pressed='true']]:bg-accent [&[aria-pressed='true']]:text-accent-foreground"
-                    aria-pressed={filters.instructionModes.has(mode)}
-                    data-analytics-action="section_filter"
-                    data-analytics-label="instruction_mode"
-                    data-analytics-value={mode}
-                    onClick={() => toggleMode(mode)}
-                    key={mode}
-                  >
-                    {mode}
-                  </button>
-                ))}
-              </div>
-            </fieldset>
-          ) : null}
-          {options.days.length ? (
-            <fieldset className="m-0 min-w-0 border-0 p-0">
-              <legend className="mb-1.5 text-meta font-semibold text-muted-foreground">
-                {text(locale, "Meeting days", "上课日期")}
-              </legend>
-              <div className="flex flex-wrap gap-[5px]">
-                {options.days.map((day) => (
-                  <button
-                    type="button"
-                    className="min-h-[29px] min-w-9.5 cursor-pointer rounded-[5px] bg-white p-[4px_10px] px-1.5 text-meta text-secondary-foreground [border:1px_solid_var(--line)] focus-visible:[outline:2px_solid_var(--ring)] focus-visible:outline-offset-[3px] max-[640px]:p-[4px_8px] [&:hover]:[border-color:var(--ring)] [&[aria-pressed='true']]:border-primary [&[aria-pressed='true']]:bg-accent [&[aria-pressed='true']]:text-accent-foreground"
-                    aria-pressed={filters.days.has(day)}
-                    data-analytics-action="section_filter"
-                    data-analytics-label="meeting_day"
-                    data-analytics-value={DAYS[locale][day]}
-                    onClick={() => toggleDay(day)}
-                    key={day}
-                  >
-                    {DAYS[locale][day]}
-                  </button>
-                ))}
-              </div>
-            </fieldset>
-          ) : null}
-        </div>
-        {options.hasTimedMeetings ||
-        options.hasLateMeetings ||
-        options.hasWeekendMeetings ? (
-          <fieldset className="ui-components-catalog-sections-panel-exclusions mt-[13px] mr-0 mb-0 ml-0 flex min-w-0 flex-wrap gap-[8px_18px] border-0 border-t border-border p-0 pt-[11px] max-[640px]:gap-[10px_14px]">
-            <legend className="[float:left] mb-1.5 w-full text-meta font-semibold text-muted-foreground">
-              {text(locale, "Schedule preferences", "时间偏好")}
-            </legend>
-            {options.hasTimedMeetings ? (
-              <div className="inline-flex flex-wrap items-center gap-[7px]">
-                <label
-                  className="inline-flex cursor-pointer flex-wrap items-center gap-[7px] text-meta text-secondary-foreground max-[640px]:min-h-[27px]"
-                  htmlFor={`${id}-early`}
-                >
-                  <input
-                    className="h-[13px] w-[13px] [accent-color:var(--primary)] focus-visible:[outline:2px_solid_var(--ring)] focus-visible:outline-offset-[3px]"
-                    id={`${id}-early`}
-                    type="checkbox"
-                    checked={filters.excludeEarly}
-                    onChange={(event) =>
-                      setFilters((current) => ({
-                        ...current,
-                        excludeEarly: event.target.checked,
-                      }))
-                    }
-                  />
-                  {text(locale, "No classes before", "排除早于")}
-                </label>
-                <TimeCutoffSelect
-                  value={filters.earlyCutoffMinute ?? 9 * 60}
-                  label={text(locale, "Early class cutoff", "最早上课时间")}
-                  locale={locale}
-                  onChange={(minute) =>
-                    setFilters((current) => ({
-                      ...current,
-                      earlyCutoffMinute: minute,
-                      excludeEarly: true,
-                    }))
-                  }
-                />
-              </div>
-            ) : null}
-            {options.hasTimedMeetings ? (
-              <div className="inline-flex flex-wrap items-center gap-[7px]">
-                <label
-                  className="inline-flex cursor-pointer flex-wrap items-center gap-[7px] text-meta text-secondary-foreground max-[640px]:min-h-[27px]"
-                  htmlFor={`${id}-late`}
-                >
-                  <input
-                    className="h-[13px] w-[13px] [accent-color:var(--primary)] focus-visible:[outline:2px_solid_var(--ring)] focus-visible:outline-offset-[3px]"
-                    id={`${id}-late`}
-                    type="checkbox"
-                    checked={filters.excludeLate}
-                    onChange={(event) =>
-                      setFilters((current) => ({
-                        ...current,
-                        excludeLate: event.target.checked,
-                      }))
-                    }
-                  />
-                  {text(locale, "No classes after", "排除晚于")}
-                </label>
-                <TimeCutoffSelect
-                  value={filters.lateCutoffMinute ?? 18 * 60}
-                  label={text(locale, "Late class cutoff", "最晚下课时间")}
-                  locale={locale}
-                  onChange={(minute) =>
-                    setFilters((current) => ({
-                      ...current,
-                      lateCutoffMinute: minute,
-                      excludeLate: true,
-                    }))
-                  }
-                />
-              </div>
-            ) : null}
-            {options.hasWeekendMeetings ? (
-              <label
-                className="inline-flex cursor-pointer flex-wrap items-center gap-[7px] text-meta text-secondary-foreground max-[640px]:min-h-[27px]"
-                htmlFor={`${id}-weekends`}
+          <Iconify
+            iconify="lucide:chevron-down"
+            size={14}
+            className="ml-auto text-muted-foreground group-open/filter:rotate-180"
+          />
+        </summary>
+        <div className="border-t border-border py-2.5">
+          <div className="flex justify-end">
+            {activeCount ? (
+              <button
+                className="filter-match-count inline-flex items-center gap-1 text-meta font-medium text-muted-foreground focus-visible:[outline:2px_solid_var(--ring)] focus-visible:outline-offset-[3px]"
+                type="button"
+                onClick={() => setFilters(emptyFilters())}
               >
-                <input
-                  className="h-[13px] w-[13px] [accent-color:var(--primary)] focus-visible:[outline:2px_solid_var(--ring)] focus-visible:outline-offset-[3px]"
-                  id={`${id}-weekends`}
-                  type="checkbox"
-                  checked={filters.excludeWeekends}
-                  onChange={(event) =>
+                <Iconify iconify="lucide:x" size={13} />
+                {text(locale, "Clear filters", "清除筛选")} ({activeCount})
+              </button>
+            ) : null}
+          </div>
+          <div className="grid min-w-0 gap-x-4 gap-y-2 @min-[18rem]/filters:grid-cols-2 @min-[42rem]/filters:grid-cols-[auto_auto_minmax(0,1fr)]">
+            {options.components.length ? (
+              <fieldset className="m-0 min-w-0 border-0 p-0">
+                <legend className="mb-1 text-meta font-semibold text-secondary-foreground">
+                  {text(locale, "Component", "班次类型")}
+                  <ReferenceInfo topic="components" locale={locale} />
+                </legend>
+                <ToggleGroup
+                  type="multiple"
+                  size="sm"
+                  variant="outline"
+                  spacing={1}
+                  aria-label={text(locale, "Component", "班次类型")}
+                  className="flex max-w-full flex-wrap justify-start"
+                  value={[...filters.components]}
+                  onValueChange={(values) =>
                     setFilters((current) => ({
                       ...current,
-                      excludeWeekends: event.target.checked,
+                      components: new Set(
+                        options.components.filter((component) =>
+                          values.includes(component),
+                        ),
+                      ),
                     }))
                   }
-                />
-                {text(locale, "No weekends", "排除周末")}
-              </label>
+                >
+                  {options.components.map((component) => (
+                    <SectionFilterChoice
+                      key={component}
+                      value={String(component)}
+                      data-analytics-action="section_filter"
+                      data-analytics-label="component"
+                      data-analytics-value={component}
+                    >
+                      {componentLabel(component, locale)}
+                    </SectionFilterChoice>
+                  ))}
+                </ToggleGroup>
+              </fieldset>
             ) : null}
-          </fieldset>
-        ) : null}
-      </div>
+            {options.instructionModes.length ? (
+              <fieldset className="m-0 min-w-0 border-0 p-0">
+                <legend className="mb-1 text-meta font-semibold text-secondary-foreground">
+                  {text(locale, "Instruction mode", "授课方式")}
+                  <ReferenceInfo topic="instruction-modes" locale={locale} />
+                </legend>
+                <ToggleGroup
+                  type="multiple"
+                  size="sm"
+                  variant="outline"
+                  spacing={1}
+                  aria-label={text(locale, "Instruction mode", "授课方式")}
+                  className="flex max-w-full flex-wrap justify-start"
+                  value={[...filters.instructionModes]}
+                  onValueChange={(values) =>
+                    setFilters((current) => ({
+                      ...current,
+                      instructionModes: new Set(values),
+                    }))
+                  }
+                >
+                  {options.instructionModes.map((mode) => (
+                    <SectionFilterChoice
+                      key={mode}
+                      value={String(mode)}
+                      data-analytics-action="section_filter"
+                      data-analytics-label="instruction_mode"
+                      data-analytics-value={mode}
+                    >
+                      {mode}
+                    </SectionFilterChoice>
+                  ))}
+                </ToggleGroup>
+              </fieldset>
+            ) : null}
+            {options.days.length ? (
+              <fieldset className="m-0 min-w-0 border-0 p-0 @min-[18rem]/filters:@max-[42rem]/filters:col-span-2">
+                <legend className="mb-1 text-meta font-semibold text-secondary-foreground">
+                  {text(locale, "Meeting days", "上课日期")}
+                </legend>
+                <ToggleGroup
+                  type="multiple"
+                  size="sm"
+                  variant="outline"
+                  spacing={1}
+                  aria-label={text(locale, "Meeting days", "上课日期")}
+                  className="flex w-full flex-wrap justify-start"
+                  value={[...filters.days].map(String)}
+                  onValueChange={(values) =>
+                    setFilters((current) => ({
+                      ...current,
+                      days: new Set(values.map(Number)),
+                    }))
+                  }
+                >
+                  {options.days.map((day) => (
+                    <SectionFilterChoice
+                      className="w-[2.5em] shrink-0 px-0 whitespace-nowrap"
+                      key={day}
+                      value={String(day)}
+                      data-analytics-action="section_filter"
+                      data-analytics-label="meeting_day"
+                      data-analytics-value={DAYS[locale][day]}
+                    >
+                      {DAYS[locale][day]}
+                    </SectionFilterChoice>
+                  ))}
+                </ToggleGroup>
+              </fieldset>
+            ) : null}
+          </div>
+          {options.hasTimedMeetings ||
+          options.hasLateMeetings ||
+          options.hasWeekendMeetings ? (
+            <fieldset className="mt-2.5 min-w-0 border-0 border-t border-border p-0">
+              <legend className="float-left mb-1 w-full pt-2 text-meta font-semibold text-secondary-foreground">
+                {text(locale, "Schedule preferences", "时间偏好")}
+              </legend>
+              <div
+                className={cn(
+                  "clear-both grid min-w-0 gap-x-2 gap-y-1 @min-[40rem]/filters:flex @min-[40rem]/filters:flex-wrap",
+                  locale === "zh"
+                    ? "@min-[19rem]/filters:grid-cols-2"
+                    : "@min-[31rem]/filters:grid-cols-2",
+                )}
+              >
+                {options.hasTimedMeetings ? (
+                  <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-1 gap-y-1">
+                    <label
+                      className="inline-flex min-h-8 cursor-pointer items-center gap-2 text-meta text-secondary-foreground"
+                      htmlFor={`${id}-early`}
+                    >
+                      <input
+                        className="size-4 shrink-0 [accent-color:var(--primary)] focus-visible:[outline:2px_solid_var(--ring)] focus-visible:outline-offset-[3px]"
+                        id={`${id}-early`}
+                        type="checkbox"
+                        checked={filters.excludeEarly}
+                        onChange={(event) =>
+                          setFilters((current) => ({
+                            ...current,
+                            excludeEarly: event.target.checked,
+                          }))
+                        }
+                      />
+                      {text(locale, "No classes before", "排除早于")}
+                    </label>
+                    <TimeCutoffSelect
+                      value={filters.earlyCutoffMinute ?? 9 * 60}
+                      label={text(locale, "Early class cutoff", "最早上课时间")}
+                      locale={locale}
+                      onChange={(minute) =>
+                        setFilters((current) => ({
+                          ...current,
+                          earlyCutoffMinute: minute,
+                          excludeEarly: true,
+                        }))
+                      }
+                    />
+                  </div>
+                ) : null}
+                {options.hasTimedMeetings ? (
+                  <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-1 gap-y-1">
+                    <label
+                      className="inline-flex min-h-8 cursor-pointer items-center gap-2 text-meta text-secondary-foreground"
+                      htmlFor={`${id}-late`}
+                    >
+                      <input
+                        className="size-4 shrink-0 [accent-color:var(--primary)] focus-visible:[outline:2px_solid_var(--ring)] focus-visible:outline-offset-[3px]"
+                        id={`${id}-late`}
+                        type="checkbox"
+                        checked={filters.excludeLate}
+                        onChange={(event) =>
+                          setFilters((current) => ({
+                            ...current,
+                            excludeLate: event.target.checked,
+                          }))
+                        }
+                      />
+                      {text(locale, "No classes after", "排除晚于")}
+                    </label>
+                    <TimeCutoffSelect
+                      value={filters.lateCutoffMinute ?? 18 * 60}
+                      label={text(locale, "Late class cutoff", "最晚下课时间")}
+                      locale={locale}
+                      onChange={(minute) =>
+                        setFilters((current) => ({
+                          ...current,
+                          lateCutoffMinute: minute,
+                          excludeLate: true,
+                        }))
+                      }
+                    />
+                  </div>
+                ) : null}
+                {options.hasWeekendMeetings ? (
+                  <label
+                    className="inline-flex min-h-8 cursor-pointer items-center gap-2 text-meta text-secondary-foreground"
+                    htmlFor={`${id}-weekends`}
+                  >
+                    <input
+                      className="size-4 shrink-0 [accent-color:var(--primary)] focus-visible:[outline:2px_solid_var(--ring)] focus-visible:outline-offset-[3px]"
+                      id={`${id}-weekends`}
+                      type="checkbox"
+                      checked={filters.excludeWeekends}
+                      onChange={(event) =>
+                        setFilters((current) => ({
+                          ...current,
+                          excludeWeekends: event.target.checked,
+                        }))
+                      }
+                    />
+                    {text(locale, "No weekends", "排除周末")}
+                  </label>
+                ) : null}
+              </div>
+            </fieldset>
+          ) : null}
+        </div>
+      </details>
       <div className="m-[15px_0_5px] flex items-center justify-between gap-2.5 text-meta max-[640px]:gap-1 max-[380px]:items-start">
         <p
           className="m-0 font-semibold text-secondary-foreground max-[380px]:pt-[7px] max-[380px]:text-meta"
@@ -830,10 +892,7 @@ export default function SectionsPanel({
         </EmptyResult>
       ) : null}
       {course.sections.length ? (
-        <ul
-          className="m-0 p-0 [border-bottom:1px_solid_var(--line)] [list-style:none]"
-          ref={listRef}
-        >
+        <ul className="m-0 list-none p-0" ref={listRef}>
           {rankedSections.map(({ section, matches }) => (
             <SectionRow
               key={section.id}

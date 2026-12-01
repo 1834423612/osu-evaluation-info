@@ -45,27 +45,15 @@ export function CourseDetailTabs({
       <CourseIdentityFacts course={current} locale={locale} compact />
       <Tabs value={tab} onValueChange={setTab} swipeable>
         <TabsList
-          className="ui-components-planning-course-detail-tabs-tabs m-[12px_0] flex h-auto min-h-9.5 w-full gap-0.5"
+          variant="navigation"
+          className="my-2"
           aria-label={t("Course information", "课程信息")}
         >
-          <TabsTrigger
-            className="min-w-0 [flex:1] p-[7px_4px] text-meta"
-            value="sections"
-          >
-            {t("Sections", "班次")}
-          </TabsTrigger>
-          <TabsTrigger
-            className="min-w-0 [flex:1] p-[7px_4px] text-meta"
-            value="ratings"
-          >
+          <TabsTrigger value="sections">{t("Sections", "班次")}</TabsTrigger>
+          <TabsTrigger value="ratings">
             {t("Evaluations", "教学评价")}
           </TabsTrigger>
-          <TabsTrigger
-            className="min-w-0 [flex:1] p-[7px_4px] text-meta"
-            value="syllabus"
-          >
-            {t("Syllabus", "大纲")}
-          </TabsTrigger>
+          <TabsTrigger value="syllabus">{t("Syllabus", "大纲")}</TabsTrigger>
         </TabsList>
         <TabsContent value="sections" className="min-w-0 p-3.5">
           <CourseFees course={current} locale={locale} compact />

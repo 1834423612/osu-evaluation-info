@@ -26,11 +26,13 @@ const item = {
     },
   ],
 };
-function fixture() {
+function fixture(evaluationResponse) {
   const seen = [];
   const transport = createCatalogTransport(async (input, options = {}) => {
     const url = String(input);
     seen.push({ url, options });
+    if (url === "/api/evaluations" && evaluationResponse)
+      return evaluationResponse();
     if (url === "/api/evaluations")
       return Response.json({
         summaries: {
@@ -150,4 +152,24 @@ test("one cancelled discovery subscriber does not cancel another subscriber or p
   assert.equal(calls, 1);
   assert.equal((await transport.discover("catalog")).resource, "catalog");
   assert.equal(calls, 1);
+});
+
+test("official evaluation HTTP and network failures retain the catalog course and mark the source unavailable", async () => {
+  for (const evaluationResponse of [
+    () => new Response(null, { status: 503 }),
+    () => {
+      throw new TypeError("Network offline");
+    },
+  ]) {
+    const { transport } = fixture(evaluationResponse);
+    const response = await transport.request(
+      "/api/catalog?q=ANTHROP2200&term=1268&campus=col",
+    );
+    const result = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(result.courses[0].courseId, "151332");
+    assert.equal(result.courses[0].evaluation.status, "unavailable");
+    assert.equal(result.courses[0].evaluation.primary, null);
+    assert.equal(result.evaluationStatus, "unavailable");
+  }
 });

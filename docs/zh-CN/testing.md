@@ -6,6 +6,14 @@
 
 集成测试核对多个模块协作，包括 SQL、事务和恢复；浏览器脚本核对实际渲染、键盘／触摸、导航和接口到页面的链路。三者互补，不能相互代替。
 
+## 课程存储与历史搜索
+
+将 `DATABASE_URL` 指向一次性 PostgreSQL，执行 `CATALOG_DATABASE_TEST=1 node --test tests/catalog/compact-storage.integration.test.mjs tests/catalog/changes.integration.test.mjs tests/search/shared-archives.integration.test.mjs`。测试创建并移除唯一命名的 schema，重放迁移及中断的变化整理，核对全部逻辑字段，并在多次相同发布后恢复固定历史搜索。全程无需访问上游。
+
+搜索回归覆盖旧存储格式的固定游标、v11 清单原位升级、六类产物损坏、并发维护锁和冷归档恢复。测试通过数据库触发器中断块清理，再运行维护任务，检查失败运行留下的无引用块被回收，已发布索引仍然可读。搜索结果测试核对候选过滤后的匹配项和排序。
+
+存储测试交错插入多个学期和失败的发布，迁移中从另一连接核对全部逻辑行和采集时间，验证写入锁互斥，并在隔离后将已归档的递补版本恢复到热表。
+
 ## 默认检查
 
 `tests/catalog/coverage.integration.test.mjs` 在内存 PGlite 中执行第 7 版迁移和真实 SQL，覆盖异常发布拦截、正常变化与新学期、隔离备份、归档不可变性和变更历史过滤。仅使用合成数据和本地临时文件，不连接外部服务或生产数据库。运行 `node --test tests/catalog/coverage.integration.test.mjs`。
@@ -99,7 +107,7 @@ Windows 测试进程无法解析 Linux 包链接时，`FONT_TEST_DOCUMENT_FILE` 
 | [tests/planning/course-status.test.mjs](../../tests/planning/course-status.test.mjs)             | 单元   | 个人注册标注独立保存、原状态保留及刷新报告后保留标注                                               |
 | [tests/user-data/share-groups.test.mjs](../../tests/user-data/share-groups.test.mjs)             | 单元   | 课程／学期／校区分组、教师身份隔离及旧版父课程上下文的保守恢复                                     |
 | [tests/catalog/workflow-diagnostics.test.mjs](../../tests/catalog/workflow-diagnostics.test.mjs) | 单元   | 可定位的工作流注解与摘要、覆盖率差异表、日志上限及凭据／命令注入保护                               |
-| [tests/calendar/workspace.browser.mjs](../../tests/calendar/workspace.browser.mjs)               | 浏览器 | 受限滚动、混合来源缩略图、初始焦点方向键、卡片快捷操作、手机详情、多次提醒及模拟登录分享／撤销时序 |
+| [tests/calendar/workspace.browser.mjs](../../tests/calendar/workspace.browser.mjs)               | 浏览器 | 受限滚动、不同来源的周预览、预览下方的个人日历操作、方向键导航、手机详情、多次提醒及模拟登录分享／撤销时序 |
 | [tests/planning/simulation.browser.mjs](../../tests/planning/simulation.browser.mjs)             | 浏览器 | 主按钮悬停对比度、关闭按钮焦点方向键、实时余位／候补、自动／固定方案与响应式保存                   |
 | [tests/planning/workspaces.browser.mjs](../../tests/planning/workspaces.browser.mjs)             | 浏览器 | 独立方案、按学期导入／转存收藏、个人标注及跨响应式布局转存分享方案                                 |
 
@@ -225,6 +233,7 @@ node tests/planning/workspaces.browser.mjs
 | [tests/reference/experience.browser.mjs](../../tests/reference/experience.browser.mjs)       | 浏览器 | 完整页面操作、响应式布局与滚动 |
 | [tests/reference/methodology.browser.mjs](../../tests/reference/methodology.browser.mjs)     | 浏览器 | 数据方法文章的语言和布局       |
 | [tests/reference/nested-drawer.browser.mjs](../../tests/reference/nested-drawer.browser.mjs) | 浏览器 | 课程内二级说明抽屉的视口和焦点 |
+| [tests/reference/dialog-actions.browser.mjs](../../tests/reference/dialog-actions.browser.mjs) | 浏览器 | 普通课程和规划弹层内的真实点击、参考链接、焦点恢复及撤回收藏 |
 
 ### rmp
 
@@ -238,6 +247,7 @@ node tests/planning/workspaces.browser.mjs
 | [tests/rmp/display.test.mjs](../../tests/rmp/display.test.mjs)                                               | 单元   | 缺失分数、百分比和姓名缩写         |
 | [tests/rmp/inline-unconfirmed.integration.test.mjs](../../tests/rmp/inline-unconfirmed.integration.test.mjs) | 集成   | 未确认档案在课程内显示且不混分     |
 | [tests/rmp/library-input.test.mjs](../../tests/rmp/library-input.test.mjs)                                   | 单元   | 教师库输入、过滤与分页边界         |
+| [tests/rmp/counts.browser.mjs](../../tests/rmp/counts.browser.mjs) | 浏览器 | 英文教师目录中 0、1、2 个教师档案及评价数的单复数。 |
 | [tests/rmp/library.browser.mjs](../../tests/rmp/library.browser.mjs)                                         | 浏览器 | 教师库、原始课程过滤与返回导航     |
 | [tests/rmp/library.integration.test.mjs](../../tests/rmp/library.integration.test.mjs)                       | 集成   | 教师库、原始课程过滤与返回导航     |
 | [tests/rmp/period-layout.browser.mjs](../../tests/rmp/period-layout.browser.mjs)                             | 浏览器 | 教师分区、长标签布局和真实触摸滚动 |
@@ -263,7 +273,7 @@ node tests/planning/workspaces.browser.mjs
 | [tests/search/client.test.mjs](../../tests/search/client.test.mjs)                   | 单元   | 索引查询、游标与官方回退           |
 | [tests/search/engine.test.mjs](../../tests/search/engine.test.mjs)                   | 单元   | 全词汇召回、拼写和课程号容错       |
 | [tests/search/exact-route.test.mjs](../../tests/search/exact-route.test.mjs)         | 单元   | 元数据简称、官方单页和超时回退     |
-| [tests/search/live-routing.browser.mjs](../../tests/search/live-routing.browser.mjs) | 浏览器 | 浏览器官方结果优先与无结果回索引   |
+| [tests/search/live-routing.browser.mjs](../../tests/search/live-routing.browser.mjs) | 浏览器 | 官方单页查找、部分排课与模糊结果按需读取详情   |
 | [tests/search/result-cache.test.mjs](../../tests/search/result-cache.test.mjs)       | 单元   | 相同查询合并与内存／队列上限       |
 | [tests/search/results.test.mjs](../../tests/search/results.test.mjs)                 | 单元   | 排名结果、同班次筛选和固定版本游标 |
 | [tests/search/search.browser.mjs](../../tests/search/search.browser.mjs)             | 浏览器 | 检索页面的匹配、分页与来源         |
@@ -355,13 +365,17 @@ node tests/planning/workspaces.browser.mjs
 | [tests/user-data/sync-model.test.mjs](../../tests/user-data/sync-model.test.mjs)                               | Unit        | 请求期间改动、删除冲突、游标过期和账号存储键                                                                                                                                                                                |
 | [tests/user-data/sync.integration.test.mjs](../../tests/user-data/sync.integration.test.mjs)                   | Integration | 真实 SQL 验证版本、重试、并发冲突、删除、账号隔离和过期合并                                                                                                                                                                 |
 | [tests/user-data/sync.browser.mjs](../../tests/user-data/sync.browser.mjs)                                     | Browser     | 模拟认证与同步；双设备、响应丢失与刷新、冲突、暂停恢复和游客隔离                                                                                                                                                            |
+| [tests/user-data/sync-initialization.browser.mjs](../../tests/user-data/sync-initialization.browser.mjs) | 浏览器 | 使用隔离的登录账号验证延迟返回的自动初始化、仅合并一次及手动暂停 |
 
 ```sh
 USER_DATA_INTEGRATION=1 node --test tests/user-data/*.integration.test.mjs
 node tests/analytics/replay.browser.mjs
 node tests/user-data/sync.browser.mjs
+node tests/user-data/sync-initialization.browser.mjs
 ALLOW_SERVER_WRITES=1 node tests/user-data/sharing.browser.mjs
 ```
+
+初始化测试暂缓第一次自动同步响应，待账号页完成一次合并或用户暂停同步后再返回。测试核对界面按钮和持久化设置，并验证新设备的正常自动初始化。用 `USER_DATA_TEST_BASE_URL` 指向本地运行的应用，`USER_DATA_SCREENSHOT_DIR` 指定截图目录（默认 `/tmp/osu-sync-initialization`）。API 请求使用模拟响应，写入限于隔离浏览器和本地截图目录。
 
 临时转存测试使用与分享测试相同的数据库和浏览器开关；浏览器测试创建并最终撤销测试转存，保留审计行。
 
@@ -369,6 +383,7 @@ ALLOW_SERVER_WRITES=1 node tests/user-data/sharing.browser.mjs
 | ------------------------------------------------------------------------------------------------------ | ----------- | --------------------------------------------------------------------------- |
 | [tests/user-data/transfers.integration.test.mjs](../../tests/user-data/transfers.integration.test.mjs) | Integration | 真实 SQL 的配对确认、权限、并发租约、过期、幂等完成和只读访问               |
 | [tests/user-data/transfers.browser.mjs](../../tests/user-data/transfers.browser.mjs)                   | Browser     | 真实接口的双浏览器配对、部分导入、刷新恢复、确认响应丢失及 320/390 像素布局 |
+| [tests/user-data/transfer-recovery.browser.mjs](../../tests/user-data/transfer-recovery.browser.mjs) | Browser | 终态转存链接、可重试错误及 390／1440 像素中英文法律正文行宽 |
 
 页面分享浏览器测试使用 `ALLOW_SERVER_WRITES=1`，创建测试公开链接并在结束时通过所有者接口删除；课程来源请求和外部统计被拦截。数据库测试使用 `USER_DATA_INTEGRATION=1` 和临时 schema，开关及目标地址与其他分享测试一致。
 
@@ -682,7 +697,7 @@ BILIBILI_TRANSLATION_TEST=1 node --test tests/translation/bilibili-api.integrati
 
 `node --test tests/layout/classnames.test.mjs` 检查语义字号与前景色合并、字号覆盖及响应式变体，不需要数据库或外部请求；需 Node.js 和已安装依赖。
 
-`node tests/catalog/responsive-layout.browser.mjs` 检查中英文筛选入口在 800／801／1023／1024px 边界的可达性、筛选标签与数量分离、长课程标题、普通／大纲详情宽度及短横屏视口。手机检查还验证抽屉拖动区保持全宽透明、标题对齐，并使用原生 CDP 触屏事件下拖关闭。用 `SEARCH_TEST_BASE_URL` 指向运行中的测试应用；需要 Playwright，可选 `PLAYWRIGHT_MODULE`／`PLAYWRIGHT_CHROMIUM_EXECUTABLE`。`SEARCH_QA_DIR` 指定本地截图／报告目录，`RESPONSIVE_TEST_WIDTH` 可只选择一个宽度。接口响应均模拟，仅改变隔离浏览器状态和本地产物，不写入生产记录。
+`node tests/catalog/responsive-layout.browser.mjs` 检查中英文筛选入口在 800／801／1023／1024px 边界的可达性、筛选标签与数量分离、长课程标题、普通／大纲详情宽度及短横屏视口。540／541／600／639／640px 用例覆盖课程摘要布局切换。320、390 和 1440px 用例还验证校区名称及图标，并检查显示刷新间隔时抢课开关的位置保持稳定。测试数据分别提供 SSLE 回答数量、RMP 教学质量与难度评分数量，以及评论总数。键盘检查覆盖卡内排课与词云展开、详情标签以及关闭后的焦点恢复。390px 和 1440px 用例检查双语与替换译文的预览行数，并区分班次未加载、线上异步和时间待定。手机检查还验证抽屉拖动区保持全宽透明、标题对齐，并使用原生 CDP 触屏事件下拖关闭。用 `SEARCH_TEST_BASE_URL` 指向运行中的测试应用；需要 Playwright，可选 `PLAYWRIGHT_MODULE`／`PLAYWRIGHT_CHROMIUM_EXECUTABLE`。`SEARCH_QA_DIR` 指定本地截图／报告目录，`RESPONSIVE_TEST_WIDTH` 可只选择一个宽度。接口响应均模拟，仅改变隔离浏览器状态和本地产物，不写入生产记录。
 
 ### 搜索数据库工具
 
@@ -693,3 +708,37 @@ BILIBILI_TRANSLATION_TEST=1 node --test tests/translation/bilibili-api.integrati
 | `scripts/search/migrate.mjs` | `node --env-file-if-exists=.env.local scripts/search/migrate.mjs --after-query-release`；增量写 CONCURRENTLY 索引，可创建 pg_trgm，必须先部署集合查询。 |
 
 工具需要 `DATABASE_URL`，均不调用外部 AI 服务。前两项虽只读，仍会占用真实数据库资源；迁移属于运维操作，不在 `pnpm test` 中。安全顺序、部分索引处理与带日期本地基准见[搜索运维](search-operations.md)。测量和样本命中数相同不保证生产耗时或完整语义等价。
+
+## 路由对照与转存草稿
+
+运行 `GUIDE_TEST_BASE_URL=http://localhost:3436 node tests/catalog/exact-preview.browser.mjs`，检查精确搜索是否补齐可见课程的班次，以及按条件筛选后是否保留匹配的子集。Playwright 在本机拦截所有课程与班次数据。`tests/search/query-builder.browser.mjs` 检查关键词与五个高级字段，`tests/catalog/filters.browser.mjs` 检查 768px 起的内联分类面板与更窄屏幕的 Sheet。通过 `SEARCH_QA_DIR` 指定搜索截图目录。
+
+以 `REVIEW_MATRIX_IMAGES=1` 运行 `capture.mjs ... matrix`，可为每个视口保存截图与哈希。为两个版本指定相同参数，即可生成完整的视口对照。
+
+运行 `USER_DATA_TEST_BASE_URL=http://localhost:3436 USER_DATA_SCREENSHOT_DIR=.cache/transfer-draft node tests/user-data/transfer-draft.browser.mjs`，可在 390 和 1440 像素下检查关闭未修改、改后还原和已修改的转存草稿。测试还从收藏页的导出弹窗打开临时转存，验证有效期菜单显示在嵌套弹窗上方，并用指针选择选项。测试拦截 API，在临时浏览器中写入收藏，在本地保存截图，需要本地服务和 Playwright Chromium。
+
+`tests/test_ui_review_package.py` 验证证据压缩包解压后保留所选根目录的 `index.html`，且校验和匹配。仅选择子目录中的索引时，打包工具会生成入口页并链接到该索引。文件链接必须指向证据根目录内的文件，截图清单引用的每张图片都必须纳入打包范围。使用 Python 3.11 或更高版本运行 `python3 -m unittest discover -s tests -p test_ui_review_package.py`，测试在本地临时目录中离线运行。
+
+运行 `CALENDAR_TEST_BASE_URL=http://localhost:3436 CALENDAR_SCREENSHOT_DIR=.cache/calendar-review node tests/calendar/agenda-and-sharing.browser.mjs`，在 390 像素中英文界面检查规划的学期焦点、日程长标题与地点、删除最后一个个人日历时设置面板的退出标题、随后打开的新建面板、共享日历选择、缺失与过期链接和无日程状态。脚本需要回环地址服务和 Playwright Chromium，拦截浏览器 API，在浏览器存储中写入模拟数据，并保存本地截图。
+
+`NAV_TEST_BASE_URL=http://localhost:3436 node tests/layout/browser-zoom.browser.mjs` 使用隔离的 Chromium 扩展和一次性浏览器配置测量原生 200% 浏览器缩放。通过 `PLAYWRIGHT_MODULE` 和 `PLAYWRIGHT_CHROMIUM_EXECUTABLE` 指定 Playwright 和完整 Chromium 程序。测试使用本地模拟数据，检查渲染后的界面，不写入应用数据。
+
+`NAV_TEST_BASE_URL=http://localhost:3436 NAV_TEST_OUTPUT=.cache/component-contracts node tests/layout/component-contracts.browser.mjs` 测量中英文 1024 像素导航换行、筛选 Sheet 关闭目标、360 像素参考目录和账号子标题层级。需要回环地址的模拟数据和 Chromium，读取实际布局并在本地保存证据。
+
+运行 `BASE_URL=http://localhost:3438 EVALUATION_TABS_OUTPUT=.cache/evaluation-tabs node tests/catalog/evaluation-tabs.browser.mjs`。测试使用隔离 fixture，检查 320、390、600、768、1024、1440px 的中英文详情标签组居中、来源卡片与正文边界及键盘切换。
+
+运行 `node --test tests/ui-review/public-ratings.test.mjs` 检查本地只读评价桥接的请求边界。配置隔离数据库后，`node tests/ui-review/dev-public-ratings.mjs 3436` 启动使用公开课程评价的本机开发入口。可用该入口运行 `tests/rmp/course.browser.mjs` 与 `tests/rmp/course-leads.browser.mjs` 对照真实课程记录。
+
+在本机 Chromium 使用 Node 运行 `tests/catalog/section-details-layout.browser.mjs`、`tests/layout/workspace-controls.browser.mjs`、`tests/user-data/receiver-filters.browser.mjs`。三者使用隔离样例，分别复验多段班次与空位、账号及键盘选择、接收页筛选项边界。接收页测试也会刷新分享详情、前进与后退，并检查能否恢复指定条目、屏蔽缺失条目与失效分享。运行 `node tests/ui-review/dev-public-ratings.mjs 3443 --built --public-catalog` 可用已构建的本地应用匿名读取公开课程与评价；个人操作使用配置的本机数据库。
+
+### 课程预览、导航与工作区同步
+
+运行 `node --test tests/catalog/section-availability.test.mjs tests/catalog/course-roster.test.mjs`，验证预览缓存、到期和进入详情后的重新查询。为隔离应用设置 `GUIDE_TEST_BASE_URL` 并运行 `node tests/catalog/seat-cache.browser.mjs`，统计刷新页面、进入详情及缓存过期后的官方余位 fixture 请求次数。在同一隔离服务运行 `node tests/catalog/course-roster-cache.browser.mjs` 检查完整班次名册。
+
+设置 `NAV_TEST_BASE_URL` 并运行 `node tests/layout/navigation.browser.mjs`，验证关闭置顶导航后焦点和阅读位置。设置 `USER_DATA_TEST_BASE_URL` 并运行 `node tests/user-data/workspace-sync.browser.mjs`，分别在收藏、规划和日历中对比本地与云端字段并处理冲突。通过 `USER_DATA_SCREENSHOT_DIR` 将私有验证截图保存在仓库外。
+
+### 分类、更新通知与分享控件
+
+- `BASE_URL=http://127.0.0.1:3436 node tests/layout/category-navigation.browser.mjs` 在 320、390、768、1440px 下验证两种语言的筛选排列、单行分类条、历史长标题和关闭菜单后的焦点。通过 `LAYOUT_TEST_OUTPUT` 指定截图目录。
+- `GUIDE_TEST_BASE_URL=http://127.0.0.1:3436 node tests/layout/update-notice.browser.mjs` 检查页面和课程弹窗上的更新通知能否用鼠标或键盘操作。
+- `USER_DATA_TEST_BASE_URL=http://127.0.0.1:3436 node tests/user-data/share-link-actions.browser.mjs` 验证链接显示、自动复制一次、剪贴板失败、手动重试及移动端系统分享。更新和分享脚本均可用 `SHELL_TEST_OUTPUT` 指定截图目录。这三项测试都使用本地浏览器夹具。

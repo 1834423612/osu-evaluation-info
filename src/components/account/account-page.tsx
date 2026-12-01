@@ -1,7 +1,12 @@
 "use client";
+import { Input, Textarea } from "@/components/ui/input";
+import { WorkspacePanel, StateNotice } from "@/components/ui/workspace-panel";
+import { AppShell } from "@/components/layout/app-shell";
+
 import { useActionNotice } from "@/hooks/use-action-notice";
 import { confirmDiscard, DraftForm } from "@/components/forms/draft-guard";
 import { useEffect, useState } from "react";
+import { z } from "zod";
 import {
   Fingerprint,
   LogOut,
@@ -73,6 +78,13 @@ function deviceName(agent: string, model?: string) {
 }
 export function AccountPage() {
   const { data: session } = authClient.useSession();
+  useEffect(() => {
+    if (!session?.user.id) return;
+    const id = z
+      .uuid()
+      .safeParse(new URLSearchParams(location.search).get("planShare"));
+    if (id.success) location.replace("/planning/share/" + id.data);
+  }, [session?.user.id]);
   return <AccountWorkspace key={session?.user.id ?? "guest"} />;
 }
 function AccountWorkspace() {
@@ -214,20 +226,12 @@ function AccountWorkspace() {
   return (
     <>
       <AppHeader active="account" />
-      <main
-        id="main-content"
-        tabIndex={-1}
-        className="saved-shell explorer-shell page-shell mx-auto w-full max-w-[1480px] flex-1 px-8 pt-9 pb-16 max-sm:px-4 max-sm:pt-6"
+      <AppShell
+        width="form"
+        className="saved-shell explorer-shell"
         data-telemetry-private
       >
-        {notice ? (
-          <p
-            role="status"
-            className="rounded-[8px] p-[12px_14px] text-control wrap-anywhere [background:var(--subtle-surface)] [border:1px_solid_var(--line)]"
-          >
-            {notice}
-          </p>
-        ) : null}
+        {notice ? <StateNotice>{notice}</StateNotice> : null}
         {view === "loading" ? (
           <div
             className="p-[32px_12px] text-center text-muted-foreground"
@@ -236,7 +240,7 @@ function AccountWorkspace() {
             {text(locale, "Loading your space…", "正在打开你的空间…")}
           </div>
         ) : view === "unavailable" ? (
-          <section className="mb-4 w-full min-w-0 rounded-[18px] bg-card p-6 [border:1px_solid_var(--line)] max-[600px]:p-3.5 [&_h2]:m-[0_0_12px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-section-title [&_h2]:font-semibold">
+          <WorkspacePanel>
             <h1>{text(locale, "Your account", "我的账号")}</h1>
             <p className="text-control leading-[1.65] text-muted-foreground">
               {text(
@@ -250,7 +254,7 @@ function AccountWorkspace() {
                 {text(locale, "Open favorites", "查看收藏")}
               </Link>
             </Button>
-          </section>
+          </WorkspacePanel>
         ) : !session ? (
           <AuthEntry
             locale={locale}
@@ -260,10 +264,7 @@ function AccountWorkspace() {
         ) : (
           <>
             {status && !status.enabled ? (
-              <section
-                className="mb-4 w-full min-w-0 rounded-[18px] bg-card p-6 [border:1px_solid_var(--line)] max-[600px]:p-3.5 [&_h2]:m-[0_0_12px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-section-title [&_h2]:font-semibold"
-                role="status"
-              >
+              <WorkspacePanel role="status">
                 <p>
                   {text(
                     locale,
@@ -280,7 +281,7 @@ function AccountWorkspace() {
                 >
                   {text(locale, "Retry account services", "重试账号服务")}
                 </Button>
-              </section>
+              </WorkspacePanel>
             ) : null}
             <div className="mb-5 flex items-center gap-4.5 rounded-[20px] bg-card p-[18px_20px] [border:1px_solid_var(--line)] max-[640px]:flex-wrap max-[640px]:gap-[13px] max-[640px]:p-5">
               <div
@@ -311,7 +312,7 @@ function AccountWorkspace() {
                 {text(locale, "Sign out", "退出登录")}
               </Button>
             </div>
-            <div className="grid grid-cols-[200px_minmax(0,_1fr)] items-start gap-7.5 max-[850px]:grid-cols-[160px_minmax(0,_1fr)] max-[850px]:gap-4.5 max-[640px]:block">
+            <div className="grid grid-cols-[minmax(160px,18%)_minmax(0,_1fr)] items-start gap-4 max-[850px]:grid-cols-[160px_minmax(0,_1fr)] max-[850px]:gap-4.5 max-[640px]:block">
               <nav
                 className="sticky top-24 grid gap-[5px] max-[640px]:static max-[640px]:m-[0_0_24px] max-[640px]:flex max-[640px]:overflow-x-auto max-[640px]:pb-2 max-[640px]:[border-bottom:1px_solid_var(--line)] [&_a]:flex [&_a]:items-center [&_a]:gap-2.5 [&_a]:rounded-[10px] [&_a]:p-[12px_14px] [&_a]:text-control [&_a]:text-muted-foreground max-[640px]:[&_a]:p-2.5 max-[640px]:[&_a]:whitespace-nowrap [&_a:hover]:bg-accent [&_a:hover]:text-primary"
                 aria-label={text(locale, "Account sections", "账号设置")}
@@ -381,8 +382,7 @@ function AccountWorkspace() {
                     <div className="m-[14px_0] grid gap-3 [&_label]:grid [&_label]:gap-1.5 [&_label]:text-control">
                       <label>
                         {text(locale, "Display name", "昵称")}
-                        <input
-                          className="min-h-10.5 w-full rounded-[8px] bg-card p-[9px_12px] text-control text-foreground [border:1px_solid_var(--line)] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px]"
+                        <Input
                           value={profileName}
                           placeholder={session.user.name}
                           onChange={(e) => setProfileName(e.target.value)}
@@ -403,7 +403,7 @@ function AccountWorkspace() {
                 {status?.profile ? (
                   <InstitutionalProfile locale={locale} />
                 ) : (
-                  <section className="mb-4 w-full min-w-0 rounded-[18px] bg-card p-6 [border:1px_solid_var(--line)] max-[600px]:p-3.5 [&_h2]:m-[0_0_12px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-section-title [&_h2]:font-semibold">
+                  <WorkspacePanel>
                     <h2>
                       {text(
                         locale,
@@ -418,13 +418,27 @@ function AccountWorkspace() {
                         "这些设置暂不可用。",
                       )}
                     </p>
-                  </section>
+                  </WorkspacePanel>
                 )}
                 <div
                   id="sync"
                   className="[scroll-margin-top:100px] [&_h2]:m-[4px_0_18px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-[9px] [&_h2]:text-section-title"
                 >
-                  <SyncPanel accountId={session.user.id} locale={locale} />
+                  {session.user.emailVerified ? (
+                    <SyncPanel
+                      key={session.user.id}
+                      accountId={session.user.id}
+                      locale={locale}
+                    />
+                  ) : (
+                    <p>
+                      {text(
+                        locale,
+                        "Verify your email to sync this device.",
+                        "验证邮箱后即可同步此设备。",
+                      )}
+                    </p>
+                  )}
                   <DevelopmentAccount
                     account={session.user.id}
                     locale={locale}
@@ -439,16 +453,16 @@ function AccountWorkspace() {
                     {text(locale, "Sign-in & security", "登录与安全")}
                   </h2>
                   <div className="grid gap-4">
-                    <section className="mb-4 w-full min-w-0 rounded-[18px] bg-card p-6 [border:1px_solid_var(--line)] max-[600px]:p-3.5 [&_h2]:m-[0_0_12px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-section-title [&_h2]:font-semibold">
-                      <h2>
+                    <WorkspacePanel>
+                      <h3 className="mb-2 flex items-center gap-2 text-card-title">
                         <Fingerprint size={18} />
                         {text(locale, "Passkeys", "通行密钥")}
-                      </h2>
-                      <p className="m-[-6px_0_20px] text-control leading-[1.7] text-muted-foreground">
+                      </h3>
+                      <p className="mb-4 text-control leading-[1.7] text-muted-foreground">
                         {text(
                           locale,
                           "Use your fingerprint, face or security key to sign in.",
-                          "使用指纹、面容或安全密钥，轻松完成登录。",
+                          "使用指纹、面容或安全密钥，登录。",
                         )}
                       </p>
                       <ul className="m-[14px_0] grid gap-2 p-0 [list-style:none]">
@@ -504,10 +518,7 @@ function AccountWorkspace() {
                         ))}
                       </ul>
                       {keyError ? (
-                        <p
-                          className="rounded-[8px] p-[12px_14px] text-control wrap-anywhere [background:var(--subtle-surface)] [border:1px_solid_var(--line)]"
-                          role="status"
-                        >
+                        <StateNotice>
                           {text(
                             locale,
                             "Passkeys could not be loaded.",
@@ -520,7 +531,7 @@ function AccountWorkspace() {
                           >
                             {text(locale, "Retry", "重试")}
                           </Button>
-                        </p>
+                        </StateNotice>
                       ) : !keys.length ? (
                         <p className="text-control leading-[1.65] text-muted-foreground">
                           {text(
@@ -533,8 +544,7 @@ function AccountWorkspace() {
                       <div className="m-[14px_0] grid gap-3 [&_label]:grid [&_label]:gap-1.5 [&_label]:text-control">
                         <label>
                           {text(locale, "Passkey name", "密钥名称")}
-                          <input
-                            className="min-h-10.5 w-full rounded-[8px] bg-card p-[9px_12px] text-control text-foreground [border:1px_solid_var(--line)] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px]"
+                          <Input
                             value={keyName}
                             maxLength={60}
                             onChange={(e) => setKeyName(e.target.value)}
@@ -563,12 +573,12 @@ function AccountWorkspace() {
                         <Fingerprint size={15} />
                         {text(locale, "Add a passkey", "添加通行密钥")}
                       </Button>
-                    </section>
-                    <section className="mb-4 w-full min-w-0 rounded-[18px] bg-card p-6 [border:1px_solid_var(--line)] max-[600px]:p-3.5 [&_h2]:m-[0_0_12px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-section-title [&_h2]:font-semibold">
-                      <h2>
+                    </WorkspacePanel>
+                    <WorkspacePanel>
+                      <h3 className="mb-2 flex items-center gap-2 text-card-title">
                         <KeyRound size={18} />
                         {text(locale, "Password", "登录密码")}
-                      </h2>
+                      </h3>
                       <DraftForm
                         onSubmit={(e) => {
                           e.preventDefault();
@@ -606,8 +616,7 @@ function AccountWorkspace() {
                               "Current password (if set)",
                               "当前密码（已设置时填写）",
                             )}
-                            <input
-                              className="min-h-10.5 w-full rounded-[8px] bg-card p-[9px_12px] text-control text-foreground [border:1px_solid_var(--line)] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px]"
+                            <Input
                               type="password"
                               autoComplete="current-password"
                               value={oldPassword}
@@ -620,8 +629,7 @@ function AccountWorkspace() {
                               "New password · at least 8 characters",
                               "新密码 · 至少 8 个字符",
                             )}
-                            <input
-                              className="min-h-10.5 w-full rounded-[8px] bg-card p-[9px_12px] text-control text-foreground [border:1px_solid_var(--line)] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px]"
+                            <Input
                               type="password"
                               autoComplete="new-password"
                               value={password}
@@ -671,8 +679,7 @@ function AccountWorkspace() {
                         </Button>
                         {codes.length ? (
                           <>
-                            <textarea
-                              className="min-h-10.5 w-full rounded-[8px] bg-card p-[9px_12px] text-control text-foreground [border:1px_solid_var(--line)] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px]"
+                            <Textarea
                               readOnly
                               rows={10}
                               value={codes.join("\n")}
@@ -713,7 +720,7 @@ function AccountWorkspace() {
                           </>
                         ) : null}
                       </details>
-                    </section>
+                    </WorkspacePanel>
                   </div>
                 </section>
                 <section
@@ -728,7 +735,7 @@ function AccountWorkspace() {
                     <Monitor size={18} />
                     {text(locale, "Signed-in devices", "登录设备")}
                   </h2>
-                  <p className="m-[-6px_0_20px] text-control leading-[1.7] text-muted-foreground">
+                  <p className="mb-4 text-control leading-[1.7] text-muted-foreground">
                     {text(
                       locale,
                       "Review where you are signed in. Location is estimated from the network address.",
@@ -736,10 +743,7 @@ function AccountWorkspace() {
                     )}
                   </p>
                   {deviceError ? (
-                    <p
-                      role="status"
-                      className="rounded-[8px] p-[12px_14px] text-control wrap-anywhere [background:var(--subtle-surface)] [border:1px_solid_var(--line)]"
-                    >
+                    <StateNotice>
                       {text(
                         locale,
                         "Devices could not be loaded.",
@@ -752,7 +756,7 @@ function AccountWorkspace() {
                       >
                         {text(locale, "Retry", "重试")}
                       </Button>
-                    </p>
+                    </StateNotice>
                   ) : null}
                   {deviceLoading ? (
                     <p
@@ -862,7 +866,7 @@ function AccountWorkspace() {
             </div>
           </>
         )}
-      </main>
+      </AppShell>
       <AppFooter />
     </>
   );

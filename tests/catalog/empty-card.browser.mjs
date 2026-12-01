@@ -67,6 +67,17 @@ try {
       await page.route("**/*", async (route) => {
         const request = route.request(),
           url = new URL(request.url());
+        if (url.pathname === "/api/auth/get-session")
+          return route.fulfill({ json: null });
+        if (url.pathname === "/api/account/access")
+          return route.fulfill({
+            json: {
+              admin: false,
+              development: false,
+              accountId: null,
+              expiresAt: null,
+            },
+          });
         if (
           url.origin === new URL(base).origin &&
           !url.pathname.startsWith("/api/")
@@ -92,6 +103,34 @@ try {
                 totalPages: 1,
                 filters: [],
               },
+            },
+          });
+        if (
+          url.pathname === "/api/catalog/search" &&
+          url.searchParams.get("q") === "nothing"
+        )
+          return route.fulfill({
+            json: {
+              courses: [],
+              sourceMode: "index",
+              searchInfo: {
+                engine: "fixture",
+                query: "nothing",
+                kind: "keyword",
+                complete: true,
+                suggestions: [],
+              },
+              filters: [],
+              terms: [{ code: "1272", label: "Spring 2027" }],
+              totalCourses: 0,
+              totalItems: 0,
+              matchedSections: 0,
+              page: 1,
+              totalPages: 0,
+              nextCursor: null,
+              hasMore: false,
+              capped: false,
+              fetchedAt: "2026-11-29T00:00:00Z",
             },
           });
         const resource = {
@@ -161,9 +200,9 @@ try {
       const cards = page.locator(".course-card");
       await cards.nth(2).waitFor();
       for (const [index, message] of (locale === "zh"
-        ? ["暂无匹配的课程评价", "暂无评价标签", "RMP 评价暂不可用"]
+        ? ["暂无课程评价", "暂无评价标签", "RMP 评价暂不可用"]
         : [
-            "No matched course reviews yet",
+            "No course reviews yet",
             "No review tags yet",
             "RMP reviews are temporarily unavailable",
           ]
@@ -172,7 +211,7 @@ try {
         await card.scrollIntoViewIfNeeded();
         await card.getByText(message, { exact: true }).waitFor();
         assert.equal(
-          await card.locator(".brand-mascot").count(),
+          await card.locator("[data-mascot-expression]").count(),
           0,
           "Empty course-card regions use text only",
         );
@@ -204,7 +243,7 @@ try {
       await page.goto(`${base}/?term=1272&q=nothing`, {
         waitUntil: "networkidle",
       });
-      await page.locator(".empty-results .brand-mascot").waitFor();
+      await page.locator(".empty-results [data-mascot-expression]").waitFor();
       assert.equal(errors.length, 0, errors.join("\n"));
       await context.close();
     }

@@ -6,17 +6,17 @@ export type SyncDifference = {
   local: unknown;
   cloud: unknown;
   listDifference?: boolean;
+  recordKeys?: string[];
 };
 
 export function syncItemDifferences(
   local: SyncItem | null,
   cloud: SyncItem | null,
 ): SyncDifference[] {
-  if (!local || !cloud)
-    return local === cloud
-      ? []
-      : [{ path: ["saved"], local: !!local, cloud: !!cloud }];
   const differences: SyncDifference[] = [];
+  if (!local && !cloud) return differences;
+  if (!local || !cloud)
+    differences.push({ path: ["saved"], local: !!local, cloud: !!cloud });
   function visit(a: unknown, b: unknown, path: string[]) {
     if (sameItem(a, b)) return;
     if (Array.isArray(a) && Array.isArray(b)) {
@@ -38,8 +38,43 @@ export function syncItemDifferences(
       ) {
         differences.push({ path, local: a, cloud: b });
       } else {
-        for (let index = 0; index < Math.max(a.length, b.length); index++)
-          visit(a[index], b[index], [...path, String(index + 1)]);
+        // Use stable identity when both snapshots expose it. Meetings without IDs retain their saved position.
+        const identity = ["id", "classNumber", "email"].find((key) =>
+          [a, b].every(
+            (rows) =>
+              rows.every(
+                (row) =>
+                  row &&
+                  typeof row === "object" &&
+                  typeof row[key] === "string" &&
+                  row[key],
+              ) && new Set(rows.map((row) => row[key])).size === rows.length,
+          ),
+        );
+        if (identity) {
+          const device = new Map(a.map((row) => [row[identity], row]));
+          const cloud = new Map(b.map((row) => [row[identity], row]));
+          const ids = new Set([...device.keys(), ...cloud.keys()]);
+          for (const id of ids) {
+            const row = device.get(id) ?? cloud.get(id);
+            const label =
+              row.classNumber && row.classNumber !== id
+                ? "#" + row.classNumber + " (" + id + ")"
+                : String(id);
+            visit(device.get(id), cloud.get(id), [...path, label]);
+          }
+          const deviceOrder = [...device.keys()].filter((id) => cloud.has(id)),
+            cloudOrder = [...cloud.keys()].filter((id) => device.has(id));
+          if (!sameItem(deviceOrder, cloudOrder))
+            differences.push({
+              path: [...path, "order"],
+              local: deviceOrder,
+              cloud: cloudOrder,
+            });
+        } else {
+          for (let index = 0; index < Math.max(a.length, b.length); index++)
+            visit(a[index], b[index], [...path, String(index + 1)]);
+        }
       }
       return;
     }
@@ -52,8 +87,15 @@ export function syncItemDifferences(
     }
     differences.push({ path, local: a, cloud: b });
   }
-  if (local.kind !== cloud.kind)
+  if (local && cloud && local.kind !== cloud.kind)
     differences.push({ path: ["kind"], local: local.kind, cloud: cloud.kind });
-  visit(local.payload, cloud.payload, []);
+  if (local && cloud) visit(local.payload, cloud.payload, []);
+  else {
+    const device = local?.payload as Record<string, unknown> | undefined;
+    const remote = cloud?.payload as Record<string, unknown> | undefined;
+    for (const key of Object.keys(device ?? remote ?? {})) {
+      if (key !== "id") visit(device?.[key], remote?.[key], [key]);
+    }
+  }
   return differences;
 }

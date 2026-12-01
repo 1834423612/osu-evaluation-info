@@ -1,4 +1,9 @@
 "use client";
+import { CampusLabel } from "@/components/ui/campus-label";
+import { Button } from "@/components/ui/button";
+import { Stat } from "@/components/ui/workspace-panel";
+import { AppShell } from "@/components/layout/app-shell";
+
 import { RmpSaveButton } from "./rmp-save-button";
 import { ChoiceSelect } from "@/components/ui/choice-select";
 import Link from "next/link";
@@ -14,7 +19,6 @@ import type { RmpProfileDetail } from "@/lib/rmp/library-types";
 import {
   RmpIdentityBadge,
   profileInitials,
-  ratingTone,
   RmpProfileSource,
   RmpLibraryReviewCard,
   rating,
@@ -45,14 +49,10 @@ export function RmpProfilePage({
   return (
     <>
       <AppHeader active="rmp" />
-      <main
-        id="main-content"
-        tabIndex={-1}
-        className="saved-shell explorer-shell page-shell mx-auto w-full max-w-[1480px] flex-1 px-8 pt-9 pb-16 max-sm:px-4 max-sm:pt-6"
-      >
+      <AppShell className="saved-shell explorer-shell">
         <Link
           href="/rmp"
-          className="mb-5.5 inline-flex items-center gap-1.5 text-meta [color:#446e60]"
+          className="mb-3 inline-flex min-h-8 items-center gap-1.5 text-meta text-muted-foreground hover:text-primary"
         >
           <Iconify iconify="lucide:arrow-left" size={14} />
           {text(locale, "RMP faculty library", "RMP 教师库")}
@@ -64,12 +64,14 @@ export function RmpProfilePage({
         ) : error ? (
           <p role="alert">
             {text(locale, "Profile unavailable.", "档案暂不可用。")}{" "}
-            <button onClick={retry}>{text(locale, "Retry", "重试")}</button>
+            <Button variant="link" size="sm" onClick={retry}>
+              {text(locale, "Retry", "重试")}
+            </Button>
           </p>
         ) : null}
         {data && profile ? (
           <>
-            <header className="flex items-center justify-between gap-6 rounded-[13px] bg-card p-6 [border:1px_solid_var(--line)] max-[900px]:flex-col max-[900px]:items-start max-[900px]:gap-4.5 max-[650px]:p-[17px]">
+            <header className="grid min-w-0 gap-4 rounded-lg border border-border bg-card p-4 sm:p-5 xl:grid-cols-[minmax(0,1fr)_minmax(20rem,0.8fr)] xl:items-center">
               <div className="flex min-w-0 items-start gap-3.5 max-[650px]:gap-2.5">
                 <span
                   className="mt-1 grid h-13.5 w-13.5 [flex:0_0_auto] [place-items:center] rounded-full bg-accent text-card-title font-semibold text-accent-foreground [border:1px_solid_var(--accent-border)] max-[650px]:h-10 max-[650px]:w-10 max-[650px]:text-control"
@@ -79,9 +81,10 @@ export function RmpProfilePage({
                 </span>
                 <div className="min-w-0">
                   <span className="flex flex-wrap items-center gap-[7px] text-meta font-semibold tracking-[0.04em] text-accent-foreground">
-                    {profile.campuses.join(" / ")} · {profile.department}
+                    <CampusLabel value={profile.campuses} locale={locale} /> ·{" "}
+                    {profile.department}
                   </span>
-                  <h1 className="m-[10px_0] text-page-title leading-[1.3] font-bold wrap-anywhere max-[650px]:text-page-title">
+                  <h1 className="my-1 text-page-title font-semibold wrap-anywhere">
                     {profile.name}
                   </h1>
                   <div className="course-credits preview-summary-label helper-text flex flex-wrap items-center gap-2 text-meta text-muted-foreground">
@@ -102,44 +105,22 @@ export function RmpProfilePage({
                   </div>
                 </div>
               </div>
-              <div className="grid min-w-0 grid-cols-[repeat(3,_minmax(0,_1fr))] gap-5 rounded-[9px] p-[15px_18px] [background:var(--subtle-surface)] [border:1px_solid_var(--line)] max-[900px]:gap-7 max-[650px]:w-full max-[650px]:min-w-0 max-[650px]:gap-3 max-[650px]:p-3">
-                <div
-                  className="group/rmp-profile-score grid gap-1.5"
-                  data-tone={ratingTone(profile.quality)}
-                >
-                  <span className="text-meta text-muted-foreground">
-                    {text(locale, "RMP overall", "RMP 原站均分")}
-                  </span>
-                  <b className="text-section-title font-semibold tabular-nums group-data-[tone=caution]/rmp-profile-score:text-accent-foreground group-data-[tone=positive]/rmp-profile-score:[color:#327454] max-[650px]:text-section-title">
-                    {rating(profile.quality)}
-                    <small className="text-meta text-muted-foreground">
-                      /5
-                    </small>
-                  </b>
-                </div>
-                <div
-                  className="group/rmp-profile-score grid gap-1.5"
-                  data-tone={ratingTone(profile.difficulty, true)}
-                >
-                  <span className="text-meta text-muted-foreground">
-                    {text(locale, "Difficulty", "难度")}
-                  </span>
-                  <b className="text-section-title font-semibold tabular-nums group-data-[tone=caution]/rmp-profile-score:text-accent-foreground group-data-[tone=positive]/rmp-profile-score:[color:#327454] max-[650px]:text-section-title">
-                    {rating(profile.difficulty)}
-                    <small className="text-meta text-muted-foreground">
-                      /5
-                    </small>
-                  </b>
-                </div>
-                <div className="group/rmp-profile-score grid gap-1.5">
-                  <span className="text-meta text-muted-foreground">
-                    {text(locale, "Would take again", "愿意再选")}
-                  </span>
-                  <b className="text-section-title font-semibold tabular-nums group-data-[tone=caution]/rmp-profile-score:text-accent-foreground group-data-[tone=positive]/rmp-profile-score:[color:#327454] max-[650px]:text-section-title">
-                    {percentage(profile.wouldTakeAgain)}
-                  </b>
-                </div>
-              </div>
+              <dl className="d-stats grid w-full grid-flow-row grid-cols-3 divide-x divide-border overflow-visible border-t border-border pt-3 xl:border-t-0 xl:pt-0">
+                <Stat
+                  label={text(locale, "RMP overall", "RMP 原站均分")}
+                  value={rating(profile.quality)}
+                  unit={profile.quality !== null ? "/5" : undefined}
+                />
+                <Stat
+                  label={text(locale, "Difficulty", "难度")}
+                  value={rating(profile.difficulty)}
+                  unit={profile.difficulty !== null ? "/5" : undefined}
+                />
+                <Stat
+                  label={text(locale, "Would take again", "愿意再选")}
+                  value={percentage(profile.wouldTakeAgain)}
+                />
+              </dl>
             </header>
             <p
               className="m-[14px_0_18px] block rounded-[7px] p-[10px_13px] text-meta leading-[1.7] [color:#7b6131] [background:#fffaf0] [border:1px_solid_#e8d8af] max-[650px]:text-meta [&[data-tone='neutral']]:border-border [&[data-tone='neutral']]:text-muted-foreground [&[data-tone='neutral']]:[background:var(--subtle-surface)]"
@@ -157,7 +138,7 @@ export function RmpProfilePage({
                     "身份待确认 · 档案及课程标注来自 RMP。",
                   )}
             </p>
-            <div className="grid grid-cols-[220px_minmax(0,_1fr)] gap-7.5 max-[900px]:grid-cols-[190px_minmax(0,_1fr)] max-[900px]:gap-5 max-[650px]:grid-cols-[1fr] max-[650px]:gap-5">
+            <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(11rem,13rem)_minmax(0,1fr)]">
               <aside className="sticky top-22 max-h-[calc(100dvh_-_112px)] [scrollbar-width:thin] self-start overflow-y-auto rounded-[10px] bg-card p-[15px] [border:1px_solid_var(--line)] max-[650px]:static max-[650px]:flex max-[650px]:max-h-[none] max-[650px]:flex-wrap max-[650px]:gap-[5px] max-[650px]:overflow-visible max-[650px]:p-3">
                 <h2 className="m-[0_0_15px] flex items-center gap-[7px] text-section-title font-semibold max-[650px]:m-[0_0_6px] max-[650px]:[flex-basis:100%]">
                   <Iconify
@@ -171,7 +152,7 @@ export function RmpProfilePage({
                   </small>
                 </h2>
                 <ChoiceSelect
-                  className="hidden max-[650px]:block max-[650px]:w-full max-[650px]:min-w-0 max-[650px]:rounded-[6px] max-[650px]:bg-card max-[650px]:p-[9px] max-[650px]:text-meta max-[650px]:text-foreground max-[650px]:[border:1px_solid_var(--line)]"
+                  className="hidden max-[650px]:flex"
                   aria-label={text(locale, "Courses reviewed", "有评价的课程")}
                   value={course === null ? "all" : `course:${course}`}
                   onValueChange={(value) =>
@@ -222,11 +203,11 @@ export function RmpProfilePage({
                 ))}
               </aside>
               <section
-                className="min-w-0"
+                className="min-w-0 rounded-lg border border-border bg-card p-4 sm:p-5"
                 aria-label={text(locale, "Student reviews", "学生评价")}
               >
                 <div className="ui-components-rmp-library-toolbar mt-0 mb-5 flex flex-wrap items-center justify-between gap-3 text-control text-muted-foreground">
-                  <h2 className="m-0 text-section-title text-foreground">
+                  <h2 className="m-0 flex items-center gap-2 text-section-title text-foreground">
                     <Iconify
                       iconify="lucide:message-square"
                       size={15}
@@ -238,13 +219,10 @@ export function RmpProfilePage({
                         text(locale, "Course unspecified", "未注明课程")}{" "}
                     <small>{data.total}</small>
                   </h2>
-                  <button
-                    className="inline-flex min-h-10 items-center gap-2 rounded-md border border-border bg-card px-3 text-control"
-                    onClick={retry}
-                  >
+                  <Button variant="outline" onClick={retry}>
                     <Iconify iconify="lucide:refresh-cw" size={13} />
                     {text(locale, "Reload", "重新读取")}
-                  </button>
+                  </Button>
                 </div>
                 <p className="course-credits preview-summary-label helper-text text-meta leading-[1.7] text-muted-foreground">
                   {text(
@@ -270,35 +248,37 @@ export function RmpProfilePage({
                     )}
                   </EmptyResult>
                 )}
-                <nav
-                  className="course-credits preview-summary-label helper-text m-[24px_0_0] flex items-center justify-between gap-3 text-meta text-muted-foreground"
-                  aria-label={text(locale, "Review pages", "评价分页")}
-                >
-                  {offset > 0 ? (
-                    <Link
-                      className="rounded-[6px] bg-card p-[8px_14px] text-foreground [border:1px_solid_var(--line)]"
-                      href={link(course, Math.max(0, offset - 12))}
-                    >
-                      {text(locale, "Previous", "上一页")}
-                    </Link>
-                  ) : (
-                    <span />
-                  )}
-                  <span>
-                    {Math.floor(offset / 12) + 1} /{" "}
-                    {Math.max(1, Math.ceil(data.total / 12))}
-                  </span>
-                  {data.nextOffset !== null ? (
-                    <Link
-                      className="rounded-[6px] bg-card p-[8px_14px] text-foreground [border:1px_solid_var(--line)]"
-                      href={link(course, data.nextOffset)}
-                    >
-                      {text(locale, "Next", "下一页")}
-                    </Link>
-                  ) : (
-                    <span />
-                  )}
-                </nav>
+                {(offset > 0 || data.nextOffset !== null) && (
+                  <nav
+                    className="course-credits preview-summary-label helper-text m-[24px_0_0] flex items-center justify-between gap-3 text-meta text-muted-foreground"
+                    aria-label={text(locale, "Review pages", "评价分页")}
+                  >
+                    {offset > 0 ? (
+                      <Link
+                        className="rounded-[6px] bg-card p-[8px_14px] text-foreground [border:1px_solid_var(--line)]"
+                        href={link(course, Math.max(0, offset - 12))}
+                      >
+                        {text(locale, "Previous", "上一页")}
+                      </Link>
+                    ) : (
+                      <span />
+                    )}
+                    <span>
+                      {Math.floor(offset / 12) + 1} /{" "}
+                      {Math.max(1, Math.ceil(data.total / 12))}
+                    </span>
+                    {data.nextOffset !== null ? (
+                      <Link
+                        className="rounded-[6px] bg-card p-[8px_14px] text-foreground [border:1px_solid_var(--line)]"
+                        href={link(course, data.nextOffset)}
+                      >
+                        {text(locale, "Next", "下一页")}
+                      </Link>
+                    ) : (
+                      <span />
+                    )}
+                  </nav>
+                )}
                 {data.supplements?.length ? (
                   <details className="mt-6 rounded-[8px] p-3.5 text-meta leading-[1.7] [border:1px_solid_var(--line)]">
                     <summary className="cursor-pointer [color:#875c23]">
@@ -349,7 +329,7 @@ export function RmpProfilePage({
             </div>
           </>
         ) : null}
-      </main>
+      </AppShell>
       <AppFooter />
     </>
   );

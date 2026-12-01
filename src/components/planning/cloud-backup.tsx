@@ -1,15 +1,18 @@
 "use client";
 import { useEffect, useState } from "react";
+import { FeatureSyncStatus } from "@/components/sync/feature-sync-status";
 import { Iconify } from "@/components/ui/icons";
 import {
   PLANNING_EVENT,
   planningState,
-  requestPlanningSync,
   type PlanningState,
 } from "@/lib/planning/client-sync";
 import { SYNC_EVENT, readSyncState } from "@/lib/sync/client";
 import { syncFeatures } from "@/lib/sync/features";
-import { projectSyncPlan } from "@/lib/planning/sync-selection";
+import {
+  projectSyncPlan,
+  domainConflictDifferences,
+} from "@/lib/planning/sync-selection";
 import { text, type Locale } from "@/lib/i18n";
 export function CloudBackup({
   account,
@@ -74,13 +77,20 @@ export function CloudBackup({
             )
           : !enabled
             ? t(
-                "Sync is paused in account settings.",
-                "同步已在账户设置中暂停。",
+                "Plan sync is paused on this device.",
+                "此设备的规划同步已暂停。",
               )
-            : state?.problem
+            : state?.problem === "unavailable" ||
+                (state?.conflict &&
+                  domainConflictDifferences(
+                    state.base,
+                    state.plan,
+                    state.conflict.remote,
+                    "planning",
+                  ).length)
               ? t(
-                  "Sync needs attention. Open the sync status above to review or retry.",
-                  "同步需要处理，请打开页面顶部的同步状态查看或重试。",
+                  "Sync needs attention. Open plan sync to review or retry.",
+                  "同步需要处理，请打开规划同步以核对或重试。",
                 )
               : pending || !state?.syncedAt
                 ? t(
@@ -101,16 +111,7 @@ export function CloudBackup({
         </small>
       )}
       <div className="m-[14px_0] flex flex-wrap items-center gap-2">
-        {account && enabled && (
-          <button
-            className="[background:var(--subtle-surface)]"
-            onClick={requestPlanningSync}
-          >
-            <Iconify iconify="lucide:refresh-cw" size={14} />
-            {t("Retry sync", "重试同步")}
-          </button>
-        )}
-        <a href="/account">{t("Account settings", "账户设置")}</a>
+        <FeatureSyncStatus feature="planning" locale={locale} />
       </div>
       <div className="mt-3 flex items-start gap-2.5 pt-3 text-muted-foreground [border-top:1px_solid_var(--line)] [&_p]:m-0 [&_svg]:mt-0.5 [&_svg]:shrink-0">
         <Iconify iconify="lucide:shield-check" size={17} />

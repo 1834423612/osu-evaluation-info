@@ -1,82 +1,104 @@
 import { withoutCourseAvailability } from "./availability.ts";
+import {
+  fetchCourseRoster,
+  type createCourseRosterStore,
+  type CourseRoster,
+} from "./course-roster-store.ts";
 import type { CatalogCourse } from "./types";
 
 export type CourseDetailState = {
   course: CatalogCourse | null;
-  source: { mode: "official" | "mirror"; snapshotAt?: string } | null;
+  source: CourseRoster["source"] | null;
   loading: boolean;
   error: boolean;
 };
 
-/** Metadata is loaded once per open. Seat checks have their own bounded queue. */
+/** Each dialog entry revalidates metadata. A visible preview may reuse its recently read roster. */
 export function createDetailRefresh(options: {
   course: CatalogCourse;
   url: string;
+  preview?: boolean;
+  store?: ReturnType<typeof createCourseRosterStore>;
+  enrichCached?: (
+    courses: CatalogCourse[],
+    signal: AbortSignal,
+  ) => Promise<void>;
   onUpdate: (state: CourseDetailState) => void;
   fetcher?: typeof fetch;
 }) {
   let disposed = false;
   let started = false;
-  let generation = 0;
   let controller: AbortController | null = null;
   let current = withoutCourseAvailability(options.course);
-  async function refresh() {
+  let source: CourseDetailState["source"] = null;
+  async function load(preview: boolean) {
     if (disposed || controller) return;
     const request = new AbortController();
     controller = request;
-    const id = ++generation;
+    const signal = AbortSignal.any([
+      request.signal,
+      AbortSignal.timeout(30_000),
+    ]);
+    const cached = options.store?.get(options.url);
+    if (cached) {
+      current = { ...cached.course, evaluation: current.evaluation };
+      source = cached.source;
+    }
     options.onUpdate({
       course: current,
-      source: null,
-      loading: true,
+      source,
+      loading: !(preview && cached),
       error: false,
     });
     try {
-      const response = await (options.fetcher ?? fetch)(options.url, {
-        cache: "no-store",
-        signal: AbortSignal.any([request.signal, AbortSignal.timeout(30_000)]),
-      });
-      if (!response.ok) throw new Error("Course details unavailable");
-      const payload = await response.json();
-      if (!payload.course) throw new Error("Course no longer listed");
-      if (disposed || generation !== id) return;
-      current = withoutCourseAvailability(payload.course);
-      options.onUpdate({
-        course: current,
-        source: {
-          mode: payload.sourceMode === "mirror" ? "mirror" : "official",
-          snapshotAt: payload.snapshotAt,
-        },
-        loading: false,
-        error: false,
-      });
-    } catch {
-      if (!disposed && generation === id)
+      if (preview && cached) {
+        if (!options.enrichCached) return;
+        const enriched = { ...current };
+        await options.enrichCached([enriched], signal);
+        current = enriched;
+      } else {
+        const fresh = options.store
+          ? await options.store.read(options.url, signal, preview ? 1 : 0)
+          : await fetchCourseRoster(
+              options.fetcher ?? fetch,
+              options.url,
+              signal,
+            );
+        current = fresh.course;
+        source = fresh.source;
+      }
+      if (!disposed)
         options.onUpdate({
           course: current,
-          source: null,
+          source,
+          loading: false,
+          error: false,
+        });
+    } catch {
+      if (!disposed)
+        options.onUpdate({
+          course: current,
+          source,
           loading: false,
           error: true,
         });
     } finally {
-      if (generation === id) controller = null;
+      controller = null;
     }
   }
   return {
-    refresh,
+    refresh: () => load(false),
     start() {
       if (!started && !disposed) {
         started = true;
         queueMicrotask(() => {
-          void refresh();
+          void load(options.preview ?? false);
         });
       }
     },
     stop() {
       disposed = true;
-      generation++;
       controller?.abort();
-      controller = null;
     },
   };
 }

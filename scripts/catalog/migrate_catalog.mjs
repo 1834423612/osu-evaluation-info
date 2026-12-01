@@ -29,6 +29,30 @@ try {
     "CREATE TABLE IF NOT EXISTS osu_catalog.schema_versions (version integer PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())",
   );
   const migrations = [
+    {
+      version: 13,
+      file: "../../db/migrations/catalog/013-search-maintenance.sql",
+    },
+    {
+      version: 12,
+      file: "../../db/migrations/catalog/012-term-archive-tiers.sql",
+    },
+    {
+      version: 11,
+      file: "../../db/migrations/catalog/011-search-artifact-chunks.sql",
+    },
+    {
+      version: 10,
+      file: "../../db/migrations/catalog/010-change-checkpoints.sql",
+    },
+    {
+      version: 9,
+      file: "../../db/migrations/catalog/009-shared-archive-blocks.sql",
+    },
+    {
+      version: 8,
+      file: "../../db/migrations/catalog/008-shared-snapshot-payloads.sql",
+    },
     { version: 7, file: "../../db/migrations/catalog/007-coverage-guard.sql" },
     {
       version: 6,

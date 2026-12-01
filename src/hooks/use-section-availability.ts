@@ -7,6 +7,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { PREVIEW_SEAT_TTL } from "@/lib/catalog/availability-cache";
 import { availabilityStore } from "@/lib/catalog/availability-store";
 import {
   availabilityKey,
@@ -75,7 +76,7 @@ export function useSectionAvailability(
   ).length;
   const running =
     open && watch && plan !== null && plan === selectedKey && selectedCount > 0;
-  const eligible = visible || open;
+  const eligible = visible || focused;
   const [cycle, setCycle] = useState({
     loading: false,
     nextAt: 0,
@@ -84,9 +85,8 @@ export function useSectionAvailability(
   const [now, setNow] = useState(Date.now);
   const refreshRef = useRef<(() => Promise<void>) | null>(null);
   const manualRef = useRef<AbortController | null>(null);
-  const backgroundVisited = useRef(new Set<string>());
   const detailVisited = useRef(new Set<string>());
-  const wasOpen = useRef(false);
+  const detailCourse = useRef<string | null>(null);
   const revision = useSyncExternalStore(
     availabilityStore.subscribe,
     () => availabilityStore.snapshot(course),
@@ -117,18 +117,17 @@ export function useSectionAvailability(
   }, [focused, watch, course.id]);
 
   useEffect(() => {
-    if (open && !wasOpen.current) detailVisited.current.clear();
-    wasOpen.current = open;
-    const background = !open;
+    const detailId = focused ? course.id : null;
+    if (detailId !== detailCourse.current) detailVisited.current.clear();
+    detailCourse.current = detailId;
+    const background = !focused;
     if (background && (!eligible || focusedCourse !== null)) return;
     if (!background && watch && !running) return;
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
     let roundController: AbortController | null = null;
     let busy = false;
-    const visited = background
-      ? backgroundVisited.current
-      : detailVisited.current;
+    const visited = detailVisited.current;
     const effectiveInterval = watchIntervalMs(intervalSeconds, selectedCount);
     const execute = async (force: boolean) => {
       if (busy || controller.signal.aborted || isPageHidden()) return;
@@ -151,18 +150,27 @@ export function useSectionAvailability(
           const query = sectionAvailabilityQuery(section, courseRef.current);
           if (!query) return [];
           const key = availabilityKey(query);
-          return force || !visited.has(key) ? [{ query, key }] : [];
+          return background || force || !visited.has(key)
+            ? [{ query, key }]
+            : [];
         });
+      let nextPreviewAt = Date.now() + PREVIEW_SEAT_TTL;
       let index = 0;
       const worker = async () => {
         while (index < targets.length && !signal.aborted && !isPageHidden()) {
           const target = targets[index++];
           try {
-            await availabilityStore.read(target.query, {
+            const availability = await availabilityStore.read(target.query, {
+              preview: background,
               signal,
               priority: background ? 10 : running ? -1 : 0,
             });
-            visited.add(target.key);
+            if (background) {
+              const expires =
+                Date.parse(availability.fetchedAt) + PREVIEW_SEAT_TTL;
+              if (expires > Date.now())
+                nextPreviewAt = Math.min(nextPreviewAt, expires);
+            } else visited.add(target.key);
           } catch {
             /* Each row exposes its own failure and a retry control. */
           }
@@ -184,7 +192,12 @@ export function useSectionAvailability(
           nextAt: running ? Date.now() + effectiveInterval : 0,
           completedAt: Date.now(),
         });
-      if (running)
+      if (background && targets.length)
+        timer = setTimeout(
+          () => void execute(false),
+          Math.max(1, nextPreviewAt - Date.now()),
+        );
+      else if (running)
         timer = setTimeout(() => {
           void execute(true);
         }, effectiveInterval);
@@ -221,6 +234,7 @@ export function useSectionAvailability(
     keys,
     eligible,
     open,
+    focused,
     watch,
     running,
     focusedCourse,

@@ -1,3 +1,4 @@
+import { createAvailabilityCache } from "./availability-cache.ts";
 import { createRequestPool } from "./request-pool.ts";
 import { fetchCatalogResource } from "./browser-transport.ts";
 import {
@@ -22,6 +23,7 @@ const EMPTY: Entry = { state: "idle", data: null, revision: 0 };
 
 export function createAvailabilityStore(
   fetcher: typeof fetch = fetchCatalogResource,
+  previewCache = createAvailabilityCache(),
 ) {
   const pool = createRequestPool<SectionAvailability>({
     concurrency: 2,
@@ -43,7 +45,7 @@ export function createAvailabilityStore(
     data = entries.get(key)?.data ?? null,
   ) => {
     entries.set(key, { state, data, revision: ++revision });
-    // Keep recent reads for this session without saving seat counts to localStorage.
+    // Bound the active session independently from the disposable preview cache.
     if (entries.size > 1500)
       for (const [oldKey, entry] of entries) {
         if (
@@ -59,10 +61,25 @@ export function createAvailabilityStore(
   };
   function read(
     query: AvailabilityQuery,
-    { signal, priority = 0 }: { signal?: AbortSignal; priority?: number } = {},
+    {
+      signal,
+      priority = 0,
+      preview = false,
+    }: { signal?: AbortSignal; priority?: number; preview?: boolean } = {},
   ) {
     const key = availabilityKey(query);
     const previous = entries.get(key);
+    if (signal?.aborted) return Promise.reject(signal.reason);
+    const cached = preview && previewCache.get(key);
+    if (cached) {
+      if (
+        previous?.data?.fetchedAt !== cached.fetchedAt &&
+        previous?.state !== "loading" &&
+        previous?.state !== "queued"
+      )
+        publish(key, "ready", cached);
+      return Promise.resolve(cached);
+    }
     if (previous?.state !== "loading" && previous?.state !== "queued")
       publish(key, "queued");
     return pool
@@ -89,8 +106,10 @@ export function createAvailabilityStore(
             if (!isVerifiedSectionAvailability(body.availability))
               throw new Error("Invalid section availability");
             if (signal.aborted) throw signal.reason;
-            if (controllers.get(key) === signal)
+            if (controllers.get(key) === signal) {
+              previewCache.set(key, body.availability);
               publish(key, "ready", body.availability);
+            }
             return body.availability;
           } catch (error) {
             if (controllers.get(key) === signal)

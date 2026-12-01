@@ -3,6 +3,17 @@ export function text(locale: Locale, en: string, zh: string) {
   return locale === "zh" ? zh : en;
 }
 
+/** English count labels inflect while Chinese keeps the same measure word. */
+export function countLabel(
+  locale: Locale,
+  count: number,
+  singular: string,
+  plural: string,
+  chinese: string,
+) {
+  return `${count} ${text(locale, count === 1 ? singular : plural, chinese)}`;
+}
+
 export const campusOptions = [
   { value: "col", en: "Columbus", zh: "哥伦布" },
   { value: "lma", en: "Lima", zh: "利马" },
@@ -12,11 +23,19 @@ export const campusOptions = [
   { value: "wst", en: "Wooster", zh: "伍斯特" },
 ] as const;
 
-export function localizedCampus(value: string, locale: Locale) {
-  const campus = campusOptions.find(
-    (option) => option.value === value.toLowerCase(),
+export function campusOption(value: string) {
+  const normalized = value.trim().toLowerCase();
+  return campusOptions.find(
+    (option) =>
+      option.value === normalized ||
+      option.en.toLowerCase() === normalized ||
+      option.zh === normalized,
   );
-  return campus ? campus[locale] : value;
+}
+export function localizedCampus(value: string, locale: Locale) {
+  if (value.trim().toLowerCase() === "all")
+    return text(locale, "All campuses", "全部校区");
+  return campusOption(value)?.[locale] ?? value;
 }
 
 export const facetLabels: Record<string, [string, string]> = {

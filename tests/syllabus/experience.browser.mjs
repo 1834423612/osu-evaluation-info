@@ -465,7 +465,7 @@ try {
         fullPage: true,
       });
       await dialog
-        .getByRole("button", { name: "逐行差异", exact: true })
+        .getByRole("radio", { name: "逐行差异", exact: true })
         .click();
       await dialog.getByRole("region", { name: "逐行修改对比" }).waitFor();
       await dialog
@@ -542,7 +542,7 @@ try {
   );
   const secondCard = page.locator('[data-syllabus-card="example124"]');
   const choices = page.locator("[data-native-syllabus-scroll]");
-  const coursePanel = page.locator(".course-detail-panel");
+  const coursePanel = page.locator(".course-detail-panel [data-scroll-panel]");
   await choices.evaluate((node) => {
     node.scrollTop = 0;
   });
@@ -624,7 +624,7 @@ try {
   assert(
     await tabs.evaluate((node) => node.scrollHeight <= node.clientHeight + 1),
   );
-  const panel = page.locator(".course-detail-panel");
+  const panel = page.locator(".course-detail-panel [data-scroll-panel]");
   const highlights = page.getByRole("region", {
     name: "大纲速览",
     exact: true,
@@ -658,7 +658,9 @@ try {
   await page.mouse.wheel(0, 180);
   await page.waitForFunction(
     (previous) =>
-      document.querySelector(".course-detail-panel").scrollTop > previous + 50,
+      document.querySelector(".course-detail-panel [data-scroll-panel]")
+        .scrollTop >
+      previous + 50,
     before,
   );
   const iframe = page.locator("[data-syllabus-viewer] iframe");
@@ -703,10 +705,12 @@ try {
   await page.mouse.wheel(0, 140);
   await page.waitForFunction(
     (previous) =>
-      document.querySelector(".course-detail-panel").scrollTop > previous + 20,
+      document.querySelector(".course-detail-panel [data-scroll-panel]")
+        .scrollTop >
+      previous + 20,
     atBoundary,
   );
-  await page.getByRole("button", { name: "清爽阅读", exact: true }).click();
+  await page.getByRole("radio", { name: "清爽阅读", exact: true }).click();
   const reading = page.getByRole("region", {
     name: "清爽阅读正文",
     exact: true,
@@ -719,10 +723,12 @@ try {
   await page.mouse.wheel(0, -100);
   await page.waitForFunction(
     (previous) =>
-      document.querySelector(".course-detail-panel").scrollTop < previous - 20,
+      document.querySelector(".course-detail-panel [data-scroll-panel]")
+        .scrollTop <
+      previous - 20,
     readingBefore,
   );
-  await page.getByRole("button", { name: "官方版式", exact: true }).click();
+  await page.getByRole("radio", { name: "官方版式", exact: true }).click();
   // Dev tools must stay clickable and keyboard-focusable while the course modal is open.
   await page
     .locator("[data-debug-tools]")
@@ -850,7 +856,11 @@ try {
     await page
       .getByRole("button", { name: "暂时保留提醒", exact: true })
       .click();
-    await page.getByRole("button", { name: "Close", exact: true }).click();
+    await page
+      .getByRole("dialog")
+      .last()
+      .getByRole("button", { name: "关闭", exact: true })
+      .click();
     assert(syllabusHasUpdate((await savedData(page))[0]));
     await page.reload({ waitUntil: "networkidle" });
     await page.getByRole("tab", { name: /大纲/ }).click();
@@ -871,7 +881,11 @@ try {
       fullPage: true,
     });
     if (width === 390) {
-      await page.getByRole("button", { name: "Close", exact: true }).click();
+      await page
+        .getByRole("dialog")
+        .last()
+        .getByRole("button", { name: "关闭", exact: true })
+        .click();
       await page.getByRole("tab", { name: /^课程/ }).click();
       await page.getByRole("button", { name: "教学大纲", exact: true }).click();
       const outer = page.locator(".course-detail-drawer > .course-details");

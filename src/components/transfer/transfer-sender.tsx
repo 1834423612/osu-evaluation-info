@@ -1,4 +1,5 @@
 "use client";
+import { Input } from "@/components/ui/input";
 import { SavedItemPicker } from "@/components/saved/saved-item-picker";
 import { useState, useEffect } from "react";
 import { Iconify } from "@/components/ui/icons";
@@ -43,6 +44,7 @@ export function TransferSender({
   title?: string;
 }) {
   const [picked, setPicked] = useState(new Set<string>());
+  const [initialKeys, setInitialKeys] = useState<Set<string>>(new Set());
   const [open, setOpen] = useState(false),
     [snapshot, setSnapshot] = useState<SavedSnapshot | null>(null),
     [requestId, setRequestId] = useState(""),
@@ -52,6 +54,10 @@ export function TransferSender({
     [attempted, setAttempted] = useState(false),
     [notice, setNotice] = useState(""),
     [pairs, setPairs] = useState<TransferSummary["pairs"]>([]);
+  const changed =
+    expiry !== "3600" ||
+    picked.size !== initialKeys.size ||
+    [...picked].some((key) => !initialKeys.has(key));
   useEffect(() => {
     if (!open || !created) return;
     let active = true;
@@ -89,14 +95,15 @@ export function TransferSender({
         title?.trim() || text(locale, "Favorites transfer", "收藏转存"),
       );
       if (scopeKeys) s.items = s.items.filter((x) => scopeKeys.has(itemKey(x)));
-      setPicked(
-        new Set(
-          s.items
-            .filter((x) => !selected?.size || selected.has(itemKey(x)))
-            .map(itemKey),
-        ),
-      );
       if (!s.items.length) throw Error();
+      const keys = new Set(
+        s.items
+          .filter((item) => !selected?.size || selected.has(itemKey(item)))
+          .map(itemKey),
+      );
+      setInitialKeys(keys);
+      setPicked(keys);
+      setExpiry("3600");
       setSnapshot(s);
       setRequestId(browserRequestId());
       setCreated(null);
@@ -153,6 +160,8 @@ export function TransferSender({
       {notice && !open ? <small role="status">{notice}</small> : null}
       <WorkspaceDialog
         guard={!created}
+        dirty={changed}
+        detectFormChanges={false}
         open={open}
         onOpenChange={setOpen}
         title={text(locale, "Transfer to another device", "转存到其他设备")}
@@ -182,7 +191,7 @@ export function TransferSender({
                 <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
-                <SelectContent className="z-[8502]">
+                <SelectContent>
                   {[
                     ["900", "15 minutes", "15 分钟"],
                     ["3600", "1 hour", "1 小时"],
@@ -211,8 +220,7 @@ export function TransferSender({
           <>
             <label className="m-[14px_0] grid gap-3 [&_label]:grid [&_label]:gap-1.5 [&_label]:text-control">
               {text(locale, "Private link", "私密链接")}
-              <input
-                className="min-h-10.5 w-full rounded-[8px] bg-card p-[9px_12px] text-control text-foreground [border:1px_solid_var(--line)] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px]"
+              <Input
                 readOnly
                 value={transferLink(
                   location.origin,

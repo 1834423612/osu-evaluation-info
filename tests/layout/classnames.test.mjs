@@ -7,6 +7,7 @@ test("semantic type roles keep independent foreground colors", () => {
     "page-title",
     "section-title",
     "card-title",
+    "course-title",
     "body",
     "control",
     "meta",

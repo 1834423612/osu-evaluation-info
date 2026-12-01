@@ -16,7 +16,7 @@ jobs:
   sync:
     if: github.event_name == 'schedule'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 70
     steps:
       - name: Validate database configuration
         id: configuration
@@ -72,10 +72,19 @@ jobs:
 
       - name: Complete pending course change history
         id: changes
+        if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         shell: bash
-        run: node scripts/catalog/backfill_changes.mjs --max-batches 12 --max-seconds 120 2>&1 | tee "$RUNNER_TEMP/change-backfill.log"
+        run: node scripts/catalog/backfill_changes.mjs --max-batches 48 --max-seconds 900 2>&1 | tee "$RUNNER_TEMP/change-backfill.log"
+
+      - name: Compact existing catalog payloads
+        id: compaction
+        if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        shell: bash
+        run: node scripts/catalog/compact_snapshots.mjs --max-seconds 300 2>&1 | tee "$RUNNER_TEMP/catalog-compaction.log"
 
       - name: Repair and retain published search indexes
         id: indexes
@@ -105,6 +114,7 @@ jobs:
           CATALOG_OUTCOME: ${{ steps.catalog.outcome }}
           MAPPING_OUTCOME: ${{ steps.mapping.outcome }}
           CHANGES_OUTCOME: ${{ steps.changes.outcome }}
+          COMPACTION_OUTCOME: ${{ steps.compaction.outcome }}
           INDEX_OUTCOME: ${{ steps.indexes.outcome }}
           CALENDAR_OUTCOME: ${{ steps.calendar.outcome }}
         shell: bash

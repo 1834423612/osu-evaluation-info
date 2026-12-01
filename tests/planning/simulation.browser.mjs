@@ -21,6 +21,15 @@ const out = resolve(
   process.env.PLANNING_SCREENSHOT_DIR ?? ".cache/simulation-browser",
 );
 await mkdir(out, { recursive: true });
+function labelToChevron(element) {
+  const label = element.querySelector('[data-slot="select-value"]');
+  const text = document.createRange();
+  text.selectNodeContents(label);
+  const arrow = element.querySelector(":scope > svg:last-child");
+  return (
+    arrow.getBoundingClientRect().left - text.getBoundingClientRect().right
+  );
+}
 const term = "Spring2027";
 let sequence = 0;
 let plan = emptyPlan();
@@ -221,8 +230,27 @@ try {
       .getByRole("button", { name: "CSE 2222", exact: true })
       .first()
       .waitFor();
-    await page
-      .getByRole("region", { name: t("Spring 2027", "2027 春季"), exact: true })
+    const semester = page.getByRole("region", {
+      name: t("Spring 2027", "2027 春季"),
+      exact: true,
+    });
+    const campus = semester.getByRole("combobox", {
+      name: new RegExp(t("campus", "校区"), "i"),
+    });
+    const campusWidth = await campus.evaluate((element) => ({
+      trigger: element.getBoundingClientRect().width,
+      row: element.parentElement.getBoundingClientRect().width,
+    }));
+    assert.ok(
+      Math.abs(campusWidth.row - campusWidth.trigger) <= 1,
+      `whole campus field accepts interaction: ${JSON.stringify(campusWidth)}`,
+    );
+    const campusGap = await campus.evaluate(labelToChevron);
+    assert.ok(
+      campusGap >= 0 && campusGap <= 9,
+      `campus text and disclosure are adjacent: ${campusGap}px`,
+    );
+    await semester
       .getByRole("button", {
         name: t("Simulate schedule", "模拟排课"),
         exact: true,
@@ -256,6 +284,55 @@ try {
       );
       throw error;
     });
+    assert.ok(
+      await dialog.evaluate(
+        (node) =>
+          node.classList.contains("rr-block") &&
+          node.hasAttribute("data-telemetry-private"),
+      ),
+      "portaled schedule content remains masked from replay",
+    );
+    const preview = dialog.getByRole("region", {
+      name: t("Weekly timetable", "每周时间表"),
+      exact: true,
+    });
+    const settings = dialog.getByRole("region", {
+      name: t("Simulation settings", "模拟排课设置"),
+    });
+    assert.ok(
+      (await preview.isVisible()) && (await settings.isVisible()),
+      "preferences and the initial timetable summary share the same view",
+    );
+    for (const field of await settings.getByRole("combobox").all()) {
+      if (!(await field.isVisible())) continue;
+      const gap = await field.evaluate(labelToChevron);
+      assert.ok(gap >= 0 && gap <= 9, `simulation choice arrow gap: ${gap}px`);
+    }
+    await preview.getByText("CSE 2222", { exact: true }).waitFor();
+    const gap = await preview.evaluate(
+      (element) =>
+        element.querySelector("p").getBoundingClientRect().top -
+        element.querySelector("h3").getBoundingClientRect().bottom,
+    );
+    assert.ok(
+      gap >= 0 && gap <= 8,
+      `empty timetable explanation follows its heading: ${gap}px`,
+    );
+    const centerDelta = await dialog
+      .locator("[data-campus-label]")
+      .evaluate((element) => {
+        const middle = (node) => {
+          const { top, height } = node.getBoundingClientRect();
+          return top + height / 2;
+        };
+        return Math.abs(
+          middle(element) - middle(element.previousElementSibling),
+        );
+      });
+    assert.ok(
+      centerDelta <= 1,
+      `semester and campus are aligned: ${centerDelta}px`,
+    );
     const close = dialog
       .getByRole("button", {
         name: t("Close", "关闭"),
@@ -437,14 +514,14 @@ try {
       exact: true,
     });
     await weekDetails
-      .getByRole("button", {
+      .getByRole("radio", {
         name: t("Choose a week", "查看某一周"),
         exact: true,
       })
       .click();
     assert.equal(await dialog.getByLabel(/CSE 4444.*17:00–18:00/).count(), 0);
     await weekDetails
-      .getByRole("button", {
+      .getByRole("radio", {
         name: t("All teaching weeks", "全部教学周"),
         exact: true,
       })
@@ -643,7 +720,7 @@ try {
     );
     if (width <= 850)
       await dialog
-        .getByRole("button", {
+        .getByRole("radio", {
           name: t("Sections & preferences", "班次与偏好"),
           exact: true,
         })
@@ -697,7 +774,7 @@ try {
     await weekDetails.waitFor({ state: "hidden" });
     if (width <= 850)
       await dialog
-        .getByRole("button", {
+        .getByRole("radio", {
           name: t("Sections & preferences", "班次与偏好"),
           exact: true,
         })
@@ -734,7 +811,7 @@ try {
     );
     if (width <= 850)
       await dialog
-        .getByRole("button", {
+        .getByRole("radio", {
           name: t("Sections & preferences", "班次与偏好"),
           exact: true,
         })

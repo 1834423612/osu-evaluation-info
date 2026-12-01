@@ -1,4 +1,5 @@
 "use client";
+import { CampusIcon } from "@/components/ui/campus-label";
 import { useEffect, useState, useRef, useCallback } from "react";
 import { FileDown, Upload, Copy, RefreshCw } from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
@@ -779,8 +780,12 @@ export function RmpAssistancePanel({
                             }}
                           />
                           <h3>
-                            {group?.name ?? item.professorId} · {item.campus} ·{" "}
-                            {item.token || t("Blank label", "空标签")}
+                            {group?.name ?? item.professorId} ·{" "}
+                            <span className="inline-flex items-center gap-1 align-middle">
+                              <CampusIcon />
+                              {item.campus}
+                            </span>{" "}
+                            · {item.token || t("Blank label", "空标签")}
                           </h3>
                         </label>
                         {processed.has(keyOf(item)) && (

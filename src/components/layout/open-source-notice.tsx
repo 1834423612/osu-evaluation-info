@@ -11,7 +11,7 @@ export function OpenSourceNotice({
 }) {
   return (
     <a
-      className={`flex min-w-0 items-center rounded-lg border border-[#46505e] text-[#f2f5f9] no-underline transition-[border-color,box-shadow] duration-180 ease-[ease] [background:linear-gradient(135deg,_#303844,_#222831)] hover:border-[#718197] hover:shadow-[0_4px_15px_rgb(24_31_41_/_14%)] focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-ring motion-reduce:transition-none ${compact ? "min-h-9 w-fit gap-2.5 px-2.75 py-2 max-[640px]:gap-1.5 max-[640px]:rounded-[10px] max-[640px]:px-2.25 max-[640px]:py-1.75" : "w-full gap-2 px-2.25 py-1.75 max-[640px]:grid max-[640px]:grid-cols-[14px_minmax(0,_1fr)_10px] max-[640px]:gap-x-1.5 max-[640px]:gap-y-0.75 max-[640px]:px-2 max-[640px]:py-1.5"}`}
+      className={`flex min-w-0 items-center rounded-lg border border-[#46505e] text-[#f2f5f9] no-underline transition-[border-color,box-shadow] duration-180 ease-[ease] [background:linear-gradient(135deg,_#303844,_#222831)] hover:border-[#718197] hover:shadow-[0_4px_15px_rgb(24_31_41_/_14%)] focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-ring motion-reduce:transition-none ${compact ? "min-h-9 w-fit max-w-full gap-2.5 px-2.75 py-2 max-[640px]:gap-1.5 max-[640px]:rounded-[10px] max-[640px]:px-2.25 max-[640px]:py-1.75" : "w-full gap-2 px-2.25 py-1.75 max-[640px]:grid max-[640px]:grid-cols-[14px_minmax(0,_1fr)_10px] max-[640px]:gap-x-1.5 max-[640px]:gap-y-0.75 max-[640px]:px-2 max-[640px]:py-1.5"}`}
       href={brand.links.repository}
       target="_blank"
       rel="noopener noreferrer"
@@ -30,7 +30,7 @@ export function OpenSourceNotice({
         className={`grid min-w-0 flex-1 ${compact ? "gap-0.75" : "gap-0.5 max-[640px]:contents"}`}
       >
         <strong
-          className={`text-meta leading-[1.5] ${compact ? "font-medium whitespace-nowrap" : "font-semibold max-[640px]:col-2 max-[640px]:row-1"}`}
+          className={`text-meta leading-[1.5] ${compact ? "font-medium" : "font-semibold max-[640px]:col-2 max-[640px]:row-1"}`}
         >
           {text(
             locale,

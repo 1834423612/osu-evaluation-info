@@ -21,6 +21,7 @@ import {
   CalendarDays,
 } from "@/components/ui/icons";
 import { DropdownMenu } from "radix-ui";
+import { restoreMenuTriggerFocus } from "@/components/ui/menu-focus";
 import { text, type Locale } from "@/lib/i18n";
 type Page =
   | "calendar"
@@ -276,7 +277,7 @@ function NavigationMenu({
   return (
     <DropdownMenu.Root>
       <DropdownMenu.Trigger
-        className={`inline-flex min-h-10 items-center gap-2 rounded-md px-2 text-control font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground data-[active=true]:text-primary data-[state=open]:bg-accent max-sm:gap-1 max-sm:px-1 ${primary ? "h-11 min-w-0 border-0 data-[active=true]:bg-accent data-[active=true]:text-primary max-sm:flex-1 max-sm:justify-center" : "max-lg:size-10 max-lg:p-0"}`}
+        className={`group inline-flex min-h-11 items-center gap-1.5 rounded-md px-2 text-control font-medium whitespace-nowrap text-muted-foreground transition-colors hover:bg-muted hover:text-foreground data-[active=true]:text-primary data-[state=open]:bg-accent max-md:gap-1 max-md:px-1 ${primary ? "h-11 min-w-0 border-0 data-[active=true]:bg-accent data-[active=true]:text-primary max-md:flex-auto max-md:justify-center" : "max-xl:size-11 max-xl:justify-center max-xl:p-0"}`}
         data-active={selected}
         data-nav-group={group}
         aria-current={selected ? "true" : undefined}
@@ -306,8 +307,8 @@ function NavigationMenu({
         <span
           className={
             primary
-              ? "max-sm:max-w-24 max-sm:min-w-0 max-sm:truncate"
-              : "max-lg:hidden"
+              ? "max-md:max-w-24 max-md:min-w-0 max-md:truncate"
+              : "max-xl:hidden"
           }
         >
           {saved
@@ -335,24 +336,26 @@ function NavigationMenu({
                 : text(locale, "Guides & data", "课程说明与数据")}
         </span>
         {personal && development.development && (
-          <span className="rounded-[4px] p-[1px_4px] text-meta font-bold [color:#715392] [background:#f1eaf8] [border:1px_solid_#bdb0d8] max-sm:max-w-24 max-sm:min-w-0 max-sm:truncate">
+          <span className="rounded-[4px] p-[1px_4px] text-meta font-bold [color:#715392] [background:#f1eaf8] [border:1px_solid_#bdb0d8] max-md:max-w-24 max-md:min-w-0 max-md:truncate">
             {text(locale, "DEV", "开发")}
           </span>
         )}
         {status ? (
-          <span className="max-sm:max-w-24 max-sm:min-w-0 max-sm:truncate">
+          <span className="max-md:max-w-24 max-md:min-w-0 max-md:truncate">
             {status}
           </span>
         ) : null}
         <Iconify
-          className={primary ? "size-3" : "size-3 max-lg:hidden"}
+          className={`size-3.5 shrink-0 transition-transform group-data-[state=open]:rotate-180 motion-reduce:transition-none ${primary ? "" : "max-xl:hidden"}`}
           iconify="lucide:chevron-down"
-          size={12}
+          size={14}
+          strokeWidth={2.25}
           aria-hidden="true"
         />
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <DropdownMenu.Content
+          onCloseAutoFocus={restoreMenuTriggerFocus}
           className="surface-panel z-[120] max-h-[var(--radix-dropdown-menu-content-available-height)] w-72 max-w-[calc(100vw-24px)] overflow-y-auto rounded-xl border border-border bg-card p-1.5 shadow-popover"
           align={primary ? "start" : "end"}
           sideOffset={8}

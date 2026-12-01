@@ -77,6 +77,11 @@ try {
       page.on("pageerror", (e) => errors.push(e.message));
       await page.route("**/api/**", (route) => {
         const url = new URL(route.request().url());
+        if (
+          url.origin === new URL(base).origin &&
+          url.pathname === "/api/auth/get-session"
+        )
+          return route.fulfill({ json: null });
         if (url.pathname === "/api/build-info") return route.continue();
         if (url.pathname === "/api/catalog/course")
           return route.fulfill({
@@ -145,8 +150,10 @@ try {
           { exact: true },
         )
         .waitFor();
+      const filters = page.locator("[data-section-filter-disclosure]");
+      await filters.locator("summary").click();
       for (const topic of ["components", "instruction-modes"]) {
-        const trigger = page
+        const trigger = filters
           .locator(`[data-reference-info="${topic}"]`)
           .first();
         await trigger.click();

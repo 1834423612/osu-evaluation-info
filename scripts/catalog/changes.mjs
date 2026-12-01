@@ -1,3 +1,4 @@
+import { withPageTransaction } from "./database.mjs";
 import { courseChangeStateSql } from "./change-state.mjs";
 export function parseChangeBackfillOptions(args) {
   const options = { maxBatches: 12, maxSeconds: 180 },
@@ -18,67 +19,8 @@ export function parseChangeBackfillOptions(args) {
   }
   return options;
 }
-/** Call inside the caller's transaction and catalog maintenance lock. A term becomes visible atomically. */
-export async function captureCourseChanges(
-  client,
-  target,
-  term,
-  { chunkSize = 200, deadline = Infinity } = {},
-) {
-  if (!Number.isInteger(chunkSize) || chunkSize < 1 || chunkSize > 1000)
-    throw Error("Invalid change chunk size");
-  const check = () => {
-    if (performance.now() >= deadline)
-      throw Object.assign(Error("Course change budget reached"), {
-        code: "CATALOG_CHANGE_BUDGET",
-      });
-  };
-  check();
-  if (
-    (
-      await client.query(
-        "SELECT 1 FROM osu_catalog.change_batches WHERE run_id=$1 AND term_code=$2",
-        [target, term],
-      )
-    ).rowCount
-  )
-    return 0;
-  await client.query("SET LOCAL jit=off");
-  const row = (
-    await client.query(
-      "SELECT v.published_at::text AS published_at FROM osu_catalog.snapshot_versions v JOIN osu_catalog.sync_runs r ON r.id=v.run_id WHERE v.run_id=$1 AND v.published_at IS NOT NULL AND r.status='complete' AND r.terms ? $2",
-      [target, term],
-    )
-  ).rows[0];
-  if (!row) throw Error("Changes require a complete published term snapshot");
-  const prior =
-    (
-      await client.query(
-        "SELECT v.run_id FROM osu_catalog.snapshot_versions v JOIN osu_catalog.sync_runs r ON r.id=v.run_id WHERE v.published_at IS NOT NULL AND r.status='complete' AND r.terms ? $1 AND (v.published_at,v.run_id)<($2,$3) ORDER BY v.published_at DESC,v.run_id DESC LIMIT 1",
-        [term, row.published_at, target],
-      )
-    ).rows[0]?.run_id ?? null;
-  await client.query(
-    "INSERT INTO osu_catalog.change_batches(run_id,term_code,previous_run_id,observed_at) VALUES($1,$2,$3,$4)",
-    [target, term, prior, row.published_at],
-  );
-  if (!prior) return 0;
-  const ids = (
-    await client.query(
-      "SELECT DISTINCT course_id FROM osu_catalog.course_snapshots WHERE last_seen_run=ANY($1::uuid[]) AND term_code=$2 ORDER BY course_id",
-      [[prior, target], term],
-    )
-  ).rows.map((x) => x.course_id);
-  let count = 0;
-  let offset = 0,
-    size = chunkSize;
-  while (offset < ids.length) {
-    check();
-    await client.query("SAVEPOINT course_change_chunk");
-    try {
-      // A slow chunk gets less work on retry, while the outer term stays atomic.
-      const result = await client.query(
-        `/* course-change-chunk */
+
+const stageChangesSql = `/* course-change-chunk */
       WITH old AS MATERIALIZED (${courseChangeStateSql("$1", "$2", "$4")}),
       fresh AS MATERIALIZED (${courseChangeStateSql("$3", "$2", "$4")}),
       delta AS (
@@ -95,30 +37,168 @@ export async function captureCourseChanges(
         FROM old a FULL JOIN fresh b USING(course_id,offering_number,campus_code)
         WHERE a.facts IS DISTINCT FROM b.facts
       )
-      INSERT INTO osu_catalog.course_changes(run_id,term_code,course_id,offering_number,campus_code,subject,catalog_number,title,kind,fields,before_data,after_data,observed_at)
+      INSERT INTO osu_catalog.pending_course_changes(run_id,term_code,course_id,offering_number,campus_code,subject,catalog_number,title,kind,fields,before_data,after_data,observed_at)
       SELECT $3,$2,d.course_id,d.offering_number,d.campus_code,d.subject,d.catalog_number,d.title,d.kind,d.fields,d.before_data,d.after_data,$5
-      FROM delta d WHERE d.kind<>'changed' OR cardinality(d.fields)>0`,
-        [
-          prior,
-          term,
-          target,
-          ids.slice(offset, offset + size),
-          row.published_at,
-        ],
+      FROM delta d WHERE d.kind<>'changed' OR cardinality(d.fields)>0`;
+
+const eventColumns =
+  "run_id,term_code,course_id,offering_number,campus_code,subject,catalog_number,title,kind,fields,before_data,after_data,observed_at";
+const candidatesSql = `
+  SELECT course_id FROM osu_catalog.course_observations
+  WHERE last_seen_run=ANY($1::uuid[]) AND term_code=$2 AND course_id=ANY($3::text[])
+  GROUP BY course_id,offering_number,campus_code,subject,catalog_number,title,description,payload_id
+  HAVING count(*)<>2 OR payload_id IS NULL
+  UNION
+  SELECT course_id FROM osu_catalog.section_observations
+  WHERE last_seen_run=ANY($1::uuid[]) AND term_code=$2 AND course_id=ANY($3::text[])
+  GROUP BY course_id,class_number,offering_number,campus_code,subject,catalog_number,payload_id
+  HAVING count(*)<>2 OR payload_id IS NULL`;
+
+/** Holds the shared session-level catalog lock across short, durable transactions. */
+export async function captureCourseChanges(
+  client,
+  target,
+  term,
+  { chunkSize = 200, deadline = Infinity, onProgress } = {},
+) {
+  if (!Number.isSafeInteger(chunkSize) || chunkSize < 1 || chunkSize > 1000)
+    throw Error("Invalid change chunk size");
+  const key = [target, term];
+  let size = chunkSize,
+    progress = 0;
+  const check = () => {
+    if (performance.now() >= deadline)
+      throw Object.assign(Error("Course change budget reached"), {
+        code: "CATALOG_CHANGE_BUDGET",
+        processedCourses: progress,
+      });
+  };
+  check();
+  if (
+    (
+      await client.query(
+        "SELECT 1 FROM osu_catalog.change_batches WHERE run_id=$1 AND term_code=$2",
+        key,
+      )
+    ).rowCount
+  )
+    return 0;
+  const {
+    rows: [snapshot],
+  } = await client.query(
+    `SELECT v.published_at::text AS published_at,
+    (SELECT p.run_id FROM osu_catalog.snapshot_versions p JOIN osu_catalog.sync_runs pr ON pr.id=p.run_id
+      WHERE pr.status='complete' AND pr.terms ? $2 AND (p.published_at,p.run_id)<(v.published_at,v.run_id)
+      ORDER BY p.published_at DESC,p.run_id DESC LIMIT 1) previous
+    FROM osu_catalog.snapshot_versions v JOIN osu_catalog.sync_runs r ON r.id=v.run_id
+    WHERE v.run_id=$1 AND v.published_at IS NOT NULL AND r.status='complete' AND r.terms ? $2`,
+    key,
+  );
+  if (!snapshot)
+    throw Error("Changes require a complete published term snapshot");
+  const { previous, published_at: observed } = snapshot;
+  const priorWork = await withPageTransaction(client, async () => {
+    await client.query(
+      "DELETE FROM osu_catalog.change_work WHERE run_id=$1 AND term_code=$2 AND previous_run_id IS DISTINCT FROM $3",
+      [...key, previous],
+    );
+    if (!previous) {
+      await client.query(
+        "INSERT INTO osu_catalog.change_batches(run_id,term_code,previous_run_id,observed_at) VALUES($1,$2,$3,$4)",
+        [...key, previous, observed],
       );
-      count += result.rowCount;
-      offset += size;
-      await client.query("RELEASE SAVEPOINT course_change_chunk");
+      return null;
+    }
+    await client.query(
+      "INSERT INTO osu_catalog.change_work VALUES($1,$2,$3,'',0) ON CONFLICT DO NOTHING",
+      [...key, previous],
+    );
+    const {
+      rows: [work],
+    } = await client.query(
+      "SELECT last_course_id,processed_courses FROM osu_catalog.change_work WHERE run_id=$1 AND term_code=$2",
+      key,
+    );
+    return work;
+  });
+  if (!priorWork) return 0;
+  let cursor = priorWork.last_course_id;
+  progress = priorWork.processed_courses;
+  for (;;) {
+    check();
+    try {
+      const result = await withPageTransaction(client, async () => {
+        check();
+        const statementMs = Math.max(
+          1,
+          Math.min(
+            size === 1 ? 90000 : 30000,
+            Math.ceil(deadline - performance.now()),
+          ),
+        );
+        await client.query("SELECT set_config('statement_timeout',$1,true)", [
+          String(statementMs),
+        ]);
+        await client.query("SET LOCAL jit=off");
+        const { rows } = await client.query(
+          `SELECT DISTINCT course_id FROM osu_catalog.course_observations
+          WHERE last_seen_run=ANY($1::uuid[]) AND term_code=$2 AND course_id>$3 ORDER BY course_id LIMIT $4`,
+          [[previous, target], term, cursor, size],
+        );
+        const ids = rows.map((row) => row.course_id);
+        if (ids.length) {
+          const changed = await client.query(candidatesSql, [
+            [previous, target],
+            term,
+            ids,
+          ]);
+          if (changed.rows.length)
+            await client.query(stageChangesSql, [
+              previous,
+              term,
+              target,
+              changed.rows.map((row) => row.course_id),
+              observed,
+            ]);
+          await client.query(
+            "UPDATE osu_catalog.change_work SET last_course_id=$3,processed_courses=processed_courses+$4 WHERE run_id=$1 AND term_code=$2",
+            [...key, ids.at(-1), ids.length],
+          );
+        }
+        if (ids.length === size) return { ids };
+        await client.query(
+          "INSERT INTO osu_catalog.change_batches(run_id,term_code,previous_run_id,observed_at) VALUES($1,$2,$3,$4)",
+          [...key, previous, observed],
+        );
+        const events = await client.query(
+          `INSERT INTO osu_catalog.course_changes(${eventColumns}) SELECT ${eventColumns} FROM osu_catalog.pending_course_changes WHERE run_id=$1 AND term_code=$2 ORDER BY course_id,offering_number,campus_code`,
+          key,
+        );
+        await client.query(
+          "DELETE FROM osu_catalog.change_work WHERE run_id=$1 AND term_code=$2",
+          key,
+        );
+        return { ids, count: events.rowCount };
+      });
+      cursor = result.ids.at(-1) ?? cursor;
+      progress += result.ids.length;
+      onProgress?.({ processedCourses: progress, lastCourse: cursor });
+      if (result.count !== undefined) return result.count;
     } catch (error) {
-      await client.query("ROLLBACK TO SAVEPOINT course_change_chunk");
-      await client.query("RELEASE SAVEPOINT course_change_chunk");
+      if (error.code !== "57014") throw error;
       check();
-      if (error.code !== "57014" || size === 1) throw error;
+      if (size === 1)
+        throw Object.assign(
+          Error(
+            `Course change comparison stalled after course ${cursor || "(start)"} for ${target}/${term}`,
+            { cause: error },
+          ),
+          { code: "CATALOG_CHANGE_STALLED" },
+        );
       size = Math.max(1, Math.floor(size / 2));
       console.warn(
-        `Course change query timed out; retrying with ${size} courses per chunk.`,
+        `Course change query timed out; retrying from the committed cursor with ${size} courses.`,
       );
     }
   }
-  return count;
 }

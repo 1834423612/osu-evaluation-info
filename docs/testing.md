@@ -6,6 +6,14 @@ A unit test exercises one rule with controlled inputs and checks its output, usu
 
 Integration tests check components together, including SQL, transactions and recovery. Browser scripts check rendering, keyboard/touch input, navigation and API-to-UI behavior. They complement unit tests rather than replacing them.
 
+## Catalog storage and historical search
+
+Run `CATALOG_DATABASE_TEST=1 node --test tests/catalog/compact-storage.integration.test.mjs tests/catalog/changes.integration.test.mjs tests/search/shared-archives.integration.test.mjs` with `DATABASE_URL` pointing to disposable PostgreSQL. The tests create and drop uniquely named schemas, replay migration and interrupted change processing, compare all logical values and restore historical prepared searches after repeated identical publications. They make no upstream requests.
+
+Prepared-search regressions cover pinned cursors on the pre-sharing schema, in-place upgrades of v11 manifests, six forms of damaged artifacts, concurrent maintenance locks and restoring cold generations. A database trigger interrupts chunk cleanup so the next run must finish collecting a failed publication's unreferenced chunk and preserve a readable index. Search result tests also check that candidate filtering preserves ranking and matches.
+
+The storage test interleaves several terms and failed publications, checks all logical rows and timestamps from another connection during a move, verifies writer exclusion, and promotes a previously packed fallback after quarantine.
+
 ## Run the default checks
 
 `tests/catalog/coverage.integration.test.mjs` runs migration 7 and real SQL in an in-memory PGlite database. It checks coverage rejection, ordinary/new-term publication, quarantine backups, immutable archives and accepted change-history filtering. It uses synthetic data, temporary local files and no external service or production database. Run `node --test tests/catalog/coverage.integration.test.mjs`.
@@ -101,7 +109,7 @@ Each row identifies the script's primary check. Open the file for fixtures, exac
 | [tests/planning/course-status.test.mjs](../tests/planning/course-status.test.mjs)             | Unit        | Separate personal enrollment labels, preserved source statuses and labels retained across report refresh                                                                                           |
 | [tests/user-data/share-groups.test.mjs](../tests/user-data/share-groups.test.mjs)             | Unit        | Course/term/campus grouping, isolated teacher identities and conservative recovery of legacy parent context                                                                                        |
 | [tests/catalog/workflow-diagnostics.test.mjs](../tests/catalog/workflow-diagnostics.test.mjs) | Unit        | Actionable workflow annotations/summaries, coverage tables, bounded output and credential/command-injection protection                                                                             |
-| [tests/calendar/workspace.browser.mjs](../tests/calendar/workspace.browser.mjs)               | Browser     | Bounded scrolling, persistent mixed-source thumbnails, initial-focus keyboard navigation, private-card shortcuts, compact mobile details, reminders and mocked authenticated share/revoke ordering |
+| [tests/calendar/workspace.browser.mjs](../tests/calendar/workspace.browser.mjs)               | Browser     | Bounded scrolling, week previews for mixed sources, private-calendar actions below the preview, keyboard navigation, compact mobile details, reminders and mocked authenticated share/revoke ordering |
 | [tests/planning/simulation.browser.mjs](../tests/planning/simulation.browser.mjs)             | Browser     | Primary-action hover contrast, initial Close-focus arrows, fresh seat/waitlist reads, automatic/fixed alternatives and fitted responsive saving                                                    |
 | [tests/planning/workspaces.browser.mjs](../tests/planning/workspaces.browser.mjs)             | Browser     | Independent plans, semester-bound favorites import/export, manual labels and shared-plan copying across responsive layouts                                                                         |
 
@@ -227,6 +235,7 @@ node tests/planning/workspaces.browser.mjs
 | [tests/reference/experience.browser.mjs](../tests/reference/experience.browser.mjs)       | Browser | Responsive interaction and feature flow |
 | [tests/reference/methodology.browser.mjs](../tests/reference/methodology.browser.mjs)     | Browser | Methodology checks                      |
 | [tests/reference/nested-drawer.browser.mjs](../tests/reference/nested-drawer.browser.mjs) | Browser | Nested drawer checks                    |
+| [tests/reference/dialog-actions.browser.mjs](../tests/reference/dialog-actions.browser.mjs) | Browser | Trusted clicks, reference links, focus restoration and Undo across course and planning dialogs |
 
 ### rmp
 
@@ -240,6 +249,7 @@ node tests/planning/workspaces.browser.mjs
 | [tests/rmp/display.test.mjs](../tests/rmp/display.test.mjs)                                               | Unit        | source missing-value sentinels are not shown as negative percentages or zero ratings             |
 | [tests/rmp/inline-unconfirmed.integration.test.mjs](../tests/rmp/inline-unconfirmed.integration.test.mjs) | Integration | course history retains every same-course/campus profile and paginates unconfirmed reviews inline |
 | [tests/rmp/library-input.test.mjs](../tests/rmp/library-input.test.mjs)                                   | Unit        | library filters bound source queries without excluding unconfirmed profiles                      |
+| [tests/rmp/counts.browser.mjs](../tests/rmp/counts.browser.mjs) | Browser | English faculty library counts at zero, one and two profiles and reviews. |
 | [tests/rmp/library.browser.mjs](../tests/rmp/library.browser.mjs)                                         | Browser     | Faculty views, course filters, pagination and browser back                                       |
 | [tests/rmp/library.integration.test.mjs](../tests/rmp/library.integration.test.mjs)                       | Integration | RMP library serves every saved profile and original course labels                                |
 | [tests/rmp/period-layout.browser.mjs](../tests/rmp/period-layout.browser.mjs)                             | Browser     | Current/history groups, identity controls and wheel/touch scrolling                              |
@@ -265,7 +275,7 @@ node tests/planning/workspaces.browser.mjs
 | [tests/search/client.test.mjs](../tests/search/client.test.mjs)                   | Unit    | the primary index accepts typos unchanged and never falls through on a legitimate empty result |
 | [tests/search/engine.test.mjs](../tests/search/engine.test.mjs)                   | Unit    | retrieves unseen subjects and whole descriptions without an official-query candidate gate      |
 | [tests/search/exact-route.test.mjs](../tests/search/exact-route.test.mjs)         | Unit    | complete codes use catalog-derived names and abbreviations without a fixed mapping             |
-| [tests/search/live-routing.browser.mjs](../tests/search/live-routing.browser.mjs) | Browser | One-page official routing and tolerant index fallback                                          |
+| [tests/search/live-routing.browser.mjs](../tests/search/live-routing.browser.mjs) | Browser | One-page official routing, partial schedules, and detail-only requests for fuzzy alternatives                                          |
 | [tests/search/result-cache.test.mjs](../tests/search/result-cache.test.mjs)       | Unit    | a hundred identical users share one query and one hydrated result                              |
 | [tests/search/results.test.mjs](../tests/search/results.test.mjs)                 | Unit    | all selected facets must match the same section, and seats retain exact offering identifiers   |
 | [tests/search/search.browser.mjs](../tests/search/search.browser.mjs)             | Browser | Search checks                                                                                  |
@@ -357,13 +367,17 @@ Fixture files such as `tests/syllabus/fixtures.mjs` and HTML samples support the
 | [tests/user-data/sync-model.test.mjs](../tests/user-data/sync-model.test.mjs)                               | Unit        | In-flight edits, deletion conflicts, cursor expiry and account workspace keys                                                                                                                                                                                                                              |
 | [tests/user-data/sync.integration.test.mjs](../tests/user-data/sync.integration.test.mjs)                   | Integration | Real SQL versioning, replay, concurrent conflicts, deletion, ownership and stale reconciliation                                                                                                                                                                                                            |
 | [tests/user-data/sync.browser.mjs](../tests/user-data/sync.browser.mjs)                                     | Browser     | Mocked auth/sync; two independent devices, lost response/reload, conflicts, pause/resume and guest isolation                                                                                                                                                                                               |
+| [tests/user-data/sync-initialization.browser.mjs](../tests/user-data/sync-initialization.browser.mjs) | Browser | Delayed automatic initialization, one-time merge and explicit pause using an isolated signed-in account |
 
 ```sh
 USER_DATA_INTEGRATION=1 node --test tests/user-data/*.integration.test.mjs
 node tests/analytics/replay.browser.mjs
 node tests/user-data/sync.browser.mjs
+node tests/user-data/sync-initialization.browser.mjs
 ALLOW_SERVER_WRITES=1 node tests/user-data/sharing.browser.mjs
 ```
+
+The initialization test holds the first automatic sync response while the account panel completes a one-time merge or pauses sync. It checks both the displayed action and the persisted setting after releasing the response, plus normal automatic setup on a new device. Set `USER_DATA_TEST_BASE_URL` to a running local app and `USER_DATA_SCREENSHOT_DIR` for screenshots (default `/tmp/osu-sync-initialization`). API requests use fixtures and writes stay in the isolated browser profiles and local screenshot directory.
 
 Temporary transfer tests use the sharing database/browser flags. The browser test creates synthetic transfers and revokes them in cleanup, retaining audit rows.
 
@@ -371,6 +385,7 @@ Temporary transfer tests use the sharing database/browser flags. The browser tes
 | --------------------------------------------------------------------------------------------------- | ----------- | -------------------------------------------------------------------------------------------------------------- |
 | [tests/user-data/transfers.integration.test.mjs](../tests/user-data/transfers.integration.test.mjs) | Integration | Real SQL pairing approval, ownership, concurrent leases, expiry, idempotent completion and read-only access    |
 | [tests/user-data/transfers.browser.mjs](../tests/user-data/transfers.browser.mjs)                   | Browser     | Real API two-browser pairing, partial import, refresh recovery, lost completion response and 320/390px layouts |
+| [tests/user-data/transfer-recovery.browser.mjs](../tests/user-data/transfer-recovery.browser.mjs) | Browser | Terminal transfer links, retryable failures and the bilingual legal reading measure at 390 and 1440 pixels |
 
 Page-link browser tests require `ALLOW_SERVER_WRITES=1`, create synthetic public links and delete them through the owner API in cleanup. Course source requests and external collectors are intercepted. Database tests use `USER_DATA_INTEGRATION=1` and disposable schemas; target/opt-in variables match other sharing tests.
 
@@ -689,7 +704,7 @@ Translation onboarding uses the exact guest-session/access responses and real to
 
 `node --test tests/layout/classnames.test.mjs` checks that semantic type roles survive foreground-color merging, size overrides and responsive variants. It needs Node.js and installed dependencies, with no database or external requests.
 
-`node tests/catalog/responsive-layout.browser.mjs` checks English/Chinese filter availability at 800/801/1023/1024px boundaries, filter label/count separation, long course titles, normal/syllabus detail widths and a short landscape viewport. Mobile checks also verify the full-width transparent drawer handle, title alignment and native CDP touch-drag dismissal. Set `SEARCH_TEST_BASE_URL` to a running test application; Playwright and optional `PLAYWRIGHT_MODULE`/`PLAYWRIGHT_CHROMIUM_EXECUTABLE` are required. `SEARCH_QA_DIR` chooses local screenshots/reports; optional `RESPONSIVE_TEST_WIDTH` selects a width. API responses are mocked and only isolated browser state and local artifacts change. It does not write production records.
+`node tests/catalog/responsive-layout.browser.mjs` checks English/Chinese filter availability at 800/801/1023/1024px boundaries, filter label/count separation, long course titles, normal/syllabus detail widths and a short landscape viewport. The 540/541/600/639/640px cases check the course summary across its layout transition. At 320, 390 and 1440px it also checks the campus label and icon and confirms the seat-watch switch stays in position when the refresh interval appears. The fixtures separate SSLE responses from RMP quality, difficulty and total reviews. Keyboard checks cover inline schedule and word-cloud expansion, detail tabs and focus restoration. The 390px and 1440px cases check translated text in both display modes and distinguish partially loaded sections, asynchronous delivery and an unposted time. Mobile checks also verify the full-width transparent drawer handle, title alignment and native CDP touch-drag dismissal. Set `SEARCH_TEST_BASE_URL` to a running test application; Playwright and optional `PLAYWRIGHT_MODULE`/`PLAYWRIGHT_CHROMIUM_EXECUTABLE` are required. `SEARCH_QA_DIR` chooses local screenshots/reports; optional `RESPONSIVE_TEST_WIDTH` selects a width. API responses are mocked and only isolated browser state and local artifacts change. It does not write production records.
 
 ### Search database tools
 
@@ -700,3 +715,37 @@ Translation onboarding uses the exact guest-session/access responses and real to
 | `scripts/search/migrate.mjs` | `node --env-file-if-exists=.env.local scripts/search/migrate.mjs --after-query-release`; writes additive CONCURRENTLY indexes and can create pg_trgm. Deploy the new set-based query first. |
 
 These tools require `DATABASE_URL`; none calls an external AI service. The first two can consume real database resources even though their transactions are read-only. Migration is an operator action and is not part of `pnpm test`. Read [search operations](search-operations.md) for safe deployment order, partial-index handling and dated local benchmarks. Measurements and equal sample hit counts do not guarantee production latency or complete semantic equivalence.
+
+## Route comparison and transfer drafts
+
+Run `GUIDE_TEST_BASE_URL=http://localhost:3436 node tests/catalog/exact-preview.browser.mjs` to verify a visible, exact course search fills a partial roster and retains the subset for filtered searches. Playwright intercepts the course and section data locally. `tests/search/query-builder.browser.mjs` checks the keyword field with the five advanced inputs. `tests/catalog/filters.browser.mjs` checks the inline category panel from 768px and the Sheet below that width. Set `SEARCH_QA_DIR` to choose where search screenshots are written.
+
+Set `REVIEW_MATRIX_IMAGES=1` with `capture.mjs ... matrix` to also save an image and hash for every matrix case. Use the same flag on both revisions for full viewport comparisons.
+
+Run `USER_DATA_TEST_BASE_URL=http://localhost:3436 USER_DATA_SCREENSHOT_DIR=.cache/transfer-draft node tests/user-data/transfer-draft.browser.mjs` to check dismissal of pristine, reverted and edited transfer drafts at 390 and 1440 pixels. The test also opens Transfer from Saved → Export, checks that the expiration menu appears above the nested dialog and selects an option by pointer. It intercepts APIs, seeds temporary favorites, writes screenshots locally and needs a local server and Playwright Chromium.
+
+`tests/test_ui_review_package.py` checks that evidence archives preserve a selected root `index.html` and its checksum after extraction. A selection containing only a nested index gets a generated landing page that links to it. File links must resolve inside the evidence root, and each screenshot referenced in a manifest must be selected for the archive. Run `python3 -m unittest discover -s tests -p test_ui_review_package.py` with Python 3.11 or later. It creates temporary local files and runs offline.
+
+Run `CALENDAR_TEST_BASE_URL=http://localhost:3436 CALENDAR_SCREENSHOT_DIR=.cache/calendar-review node tests/calendar/agenda-and-sharing.browser.mjs` to exercise planning semester focus, long agenda titles and locations, the settings heading while the last personal calendar closes after deletion, the subsequent create dialog, shared-calendar selection, missing and expired links, and empty events at 390 pixels in both languages. The script requires a loopback server and Playwright Chromium, intercepts browser APIs, seeds synthetic browser storage and writes local screenshots.
+
+`NAV_TEST_BASE_URL=http://localhost:3436 node tests/layout/browser-zoom.browser.mjs` measures native 200% browser zoom through an isolated Chromium extension and disposable profile. Set `PLAYWRIGHT_MODULE` and `PLAYWRIGHT_CHROMIUM_EXECUTABLE` to Playwright and a full Chromium executable. The test uses local fixtures, checks the rendered UI and does not write application data.
+
+`NAV_TEST_BASE_URL=http://localhost:3436 NAV_TEST_OUTPUT=.cache/component-contracts node tests/layout/component-contracts.browser.mjs` measures navigation wrapping at 1024 pixels in both languages, the filter Sheet close target, reference contents at 360 pixels and account subheading hierarchy. It uses loopback fixtures and Chromium, reads rendered geometry and writes local evidence.
+
+Run `BASE_URL=http://localhost:3438 EVALUATION_TABS_OUTPUT=.cache/evaluation-tabs node tests/catalog/evaluation-tabs.browser.mjs` to verify that the three course navigation tabs center as a group and the bilingual source choices fit above their panels. It uses isolated fixtures at 320, 390, 600, 768, 1024 and 1440 CSS pixels and also exercises keyboard switching.
+
+Run `node --test tests/ui-review/public-ratings.test.mjs` to check the local rating reader’s request boundaries. With an isolated local database configured, `node tests/ui-review/dev-public-ratings.mjs 3436` starts a development preview that can read public ratings. The RMP course and course-lead browser scripts can use this preview for checks against published course records.
+
+Run `tests/catalog/section-details-layout.browser.mjs`, `tests/layout/workspace-controls.browser.mjs` and `tests/user-data/receiver-filters.browser.mjs` using Node and local Chromium. They use intercepted fixtures to exercise multi-meeting sections and seats, keyboard selection, account access and receiver filter bounds. The receiver test also reloads shared course details, moves back and forward, and checks exact item identity, unavailable items and expired shares. The review server accepts `node tests/ui-review/dev-public-ratings.mjs 3443 --built --public-catalog` for an optimized local build with anonymous public catalog and evaluation reads. Dashboard and account writes use the configured local database.
+
+### Course preview, navigation and workspace sync
+
+Run `node --test tests/catalog/section-availability.test.mjs tests/catalog/course-roster.test.mjs` for persistent preview caches, expiry and forced detail refreshes. With an isolated local app, run `node tests/catalog/seat-cache.browser.mjs` using `GUIDE_TEST_BASE_URL`. Run `node tests/catalog/course-roster-cache.browser.mjs` against the same fixture origin for persistent full meeting rosters. The seat test counts official-seat fixture requests across a reload, entry into details and cache expiry.
+
+Run `node tests/layout/navigation.browser.mjs` with `NAV_TEST_BASE_URL` to check keyboard focus and reading position after closing the sticky navigation. Run `node tests/user-data/workspace-sync.browser.mjs` with `USER_DATA_TEST_BASE_URL` to compare device/cloud field values and resolve conflicts from saved items, planning and calendar. Use `USER_DATA_SCREENSHOT_DIR` for private test evidence.
+
+### Category, update notice and share controls
+
+- `BASE_URL=http://127.0.0.1:3436 node tests/layout/category-navigation.browser.mjs` checks paired filters, single-row category navigation, long history titles and focus restoration in both languages at 320, 390, 768 and 1440 pixels. Set `LAYOUT_TEST_OUTPUT` to select the screenshot directory.
+- `GUIDE_TEST_BASE_URL=http://127.0.0.1:3436 node tests/layout/update-notice.browser.mjs` checks pointer and keyboard activation above a course dialog and inside the normal page.
+- `USER_DATA_TEST_BASE_URL=http://127.0.0.1:3436 node tests/user-data/share-link-actions.browser.mjs` exercises link visibility, one automatic copy, clipboard failure, manual retry and mobile native sharing. The notice and sharing scripts accept `SHELL_TEST_OUTPUT`. All three use local browser fixtures.

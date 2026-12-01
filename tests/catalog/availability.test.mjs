@@ -111,3 +111,67 @@ describe("live-only enrollment availability", () => {
     assert.equal(writes, 2);
   });
 });
+
+describe("section seat distribution", () => {
+  it("uses official counts and capacity without inventing availability from catalog enrollment", async () => {
+    const { sectionSeatSummary } =
+      await import("../../src/lib/catalog/summary.ts");
+    const section = fixture().sections[0];
+    const summary = (overrides) =>
+      sectionSeatSummary({
+        ...section,
+        availability: { ...section.availability, ...overrides },
+      });
+    assert.equal(
+      sectionSeatSummary({
+        ...section,
+        availability: undefined,
+        enrollmentTotal: 20,
+      }).tone,
+      "unknown",
+    );
+    assert.equal(summary({ availableSeats: 0 }).tone, "full");
+    assert.equal(
+      summary({ availableSeats: 2, enrollmentCapacity: null }).tone,
+      "low",
+    );
+    assert.equal(
+      summary({ availableSeats: 3, enrollmentCapacity: 60 }).tone,
+      "low",
+    );
+    assert.equal(
+      summary({ availableSeats: 4, enrollmentCapacity: 30 }).tone,
+      "available",
+    );
+    assert.equal(
+      summary({ availableSeats: 4, enrollmentCapacity: null }).tone,
+      "open",
+    );
+    assert.equal(
+      summary({ availableSeats: null, enrollmentTotal: 28 }).remaining,
+      2,
+    );
+    assert.equal(
+      summary({ availableSeats: null, enrollmentTotal: 28 }).tone,
+      "low",
+    );
+    assert.equal(
+      summary({
+        availableSeats: null,
+        enrollmentCapacity: null,
+        isOpen: null,
+        enrollmentStatus: "",
+      }).tone,
+      "unknown",
+    );
+    assert.equal(
+      summary({ enrollmentStatus: "Waitlist", isOpen: false }).tone,
+      "waitlist",
+    );
+    assert.equal(
+      summary({ enrollmentStatus: "Closed", isOpen: false }).tone,
+      "closed",
+    );
+    assert.equal(summary({ fetchedAt: "" }).tone, "unknown");
+  });
+});

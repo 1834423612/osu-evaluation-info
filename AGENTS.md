@@ -17,6 +17,8 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - Include feature-specific tests with their feature; keep cross-feature regression suites in a clearly named test commit when appropriate.
 - Give each commit a concrete scope and description so its behavior can be traced later.
 
+Store review reports, screenshots and one-off inspection output outside the checkout. Keep reusable regression tests and their run instructions in the project.
+
 ## Releases
 
 - Completing a feature or bugfix includes releasing the verified main-branch result according to `docs/releases.md`, unless the user explicitly limits the task or requests a different release boundary. Group related work into a coherent release.

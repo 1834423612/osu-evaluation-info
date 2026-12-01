@@ -43,6 +43,9 @@ try {
         ),
         "No horizontal page overflow",
       );
+      if (width < 768) {
+        await page.locator("main details > summary").click();
+      }
       const toc = page.getByRole("navigation", {
         name: locale === "zh" ? "本页内容" : "On this page",
       });

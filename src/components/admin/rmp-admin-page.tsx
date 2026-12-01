@@ -1,9 +1,14 @@
 "use client";
+import { CampusIcon, CampusLabel } from "@/components/ui/campus-label";
+import { localizedCampus } from "@/lib/i18n";
+import { PageHeader } from "@/components/ui/page-header";
+import { WorkspacePanel } from "@/components/ui/workspace-panel";
+import { AppShell } from "@/components/layout/app-shell";
+
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import type { AdminFilters } from "@/lib/rmp/admin-input";
 import {
-  Database,
   AlertTriangle,
   LockKeyhole,
   RefreshCw,
@@ -13,6 +18,7 @@ import {
 } from "@/components/ui/icons";
 import { AppHeader } from "@/components/layout/app-header";
 import { AppFooter } from "@/components/layout/app-footer";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Button } from "@/components/ui/button";
 import { SearchField } from "@/components/ui/search-field";
 import { ChoiceSelect } from "@/components/ui/choice-select";
@@ -240,31 +246,22 @@ export function RmpAdminPage({
   return (
     <>
       <AppHeader active="rmp" />
-      <main
-        id="main-content"
-        tabIndex={-1}
-        className="saved-shell explorer-shell page-shell mx-auto w-full max-w-330 max-w-[1480px] flex-1 px-8 pt-9 pb-16 max-[700px]:p-[28px_14px_50px] max-sm:px-4 max-sm:pt-6"
-      >
-        <div className="page-header mb-7 flex flex-wrap items-start justify-between gap-5">
-          <div>
-            <h1 className="m-0 text-page-title font-semibold">
-              <Database size={22} />
-              {t("RMP reconciliation", "RMP 数据核对")}
-            </h1>
-            <p>
-              {t(
-                "Review course labels and their evidence",
-                "核对课程标签及其证据",
-              )}
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Link href="/admin/users">
-              {t("Accounts & permissions", "账号与权限")}
-            </Link>
-            <Link href="/rmp">{t("Browse RMP", "浏览 RMP")}</Link>
-          </div>
-        </div>
+      <AppShell className="saved-shell explorer-shell">
+        <PageHeader
+          title={t("RMP reconciliation", "RMP 数据核对")}
+          description={t(
+            "Review course labels and their evidence",
+            "核对课程标签及其证据",
+          )}
+          actions={
+            <div className="flex flex-wrap items-center gap-2">
+              <Link href="/admin/users">
+                {t("Accounts & permissions", "账号与权限")}
+              </Link>
+              <Link href="/rmp">{t("Browse RMP", "浏览 RMP")}</Link>
+            </div>
+          }
+        />
         {development || data?.development ? (
           <aside
             className="mb-5 flex gap-3 rounded-[12px] p-[16px_18px] text-foreground [background:color-mix(in_srgb,_#e0a132_15%,_var(--surface))] [border:2px_solid_var(--warning,_#a15c00)] max-[700px]:p-3"
@@ -300,7 +297,7 @@ export function RmpAdminPage({
           </aside>
         ) : null}
         {error === "forbidden" || (!access.loading && !access.admin) ? (
-          <section className="mb-4 w-full min-w-0 rounded-[18px] bg-card p-6 [border:1px_solid_var(--line)] max-[600px]:p-3.5">
+          <WorkspacePanel>
             <h2 className="m-[0_0_12px] flex items-center gap-2 text-section-title font-semibold">
               <LockKeyhole size={18} />
               {t("Administrator access required", "需要管理员权限")}
@@ -325,7 +322,7 @@ export function RmpAdminPage({
                 {t("Check access", "检查权限")}
               </Button>
             </div>
-          </section>
+          </WorkspacePanel>
         ) : (
           <>
             <form
@@ -392,6 +389,7 @@ export function RmpAdminPage({
               <label className="grid min-w-0 [flex:1_1_160px] gap-[5px] text-meta text-muted-foreground max-[700px]:[flex:1_1_calc(50%_-_10px)] max-[700px]:[&:nth-child(3)]:[flex-basis:100%] [&:nth-child(n_+_4)]:[flex:0_1_145px] max-[700px]:[&:nth-child(n_+_4)]:[flex:1_1_calc(50%_-_10px)]">
                 {t("Campus", "校区")}
                 <ChoiceSelect
+                  leadingIcon={<CampusIcon />}
                   value={draft.campus}
                   onValueChange={(value) =>
                     setDraft({
@@ -405,7 +403,7 @@ export function RmpAdminPage({
                       <option key={campus} value={campus}>
                         {campus === "ALL"
                           ? t("All campuses", "全部校区")
-                          : campus}
+                          : localizedCampus(campus, locale)}
                       </option>
                     ),
                   )}
@@ -422,35 +420,44 @@ export function RmpAdminPage({
                 <RefreshCw size={16} />
               </Button>
             </form>
-            <div
-              className="my-3 flex flex-wrap items-center gap-2"
-              aria-label={t("Review queue", "核对队列")}
-            >
-              {(
-                ["all", "pending", "ambiguous", "unresolved", "bound"] as const
-              ).map((status) => (
-                <Button
-                  key={status}
-                  variant={filters.status === status ? "default" : "outline"}
-                  size="sm"
-                  aria-pressed={filters.status === status}
-                  onClick={() => {
-                    const next = { ...draft, status };
-                    setDraft(next);
-                    setFilters(next);
-                    setPage(1);
-                    setLoading(true);
-                    setSelection(new Map());
-                    window.history.replaceState(
-                      null,
-                      "",
-                      "?" + new URLSearchParams(next),
-                    );
-                  }}
-                >
-                  {stateLabel(status)}
-                </Button>
-              ))}
+            <div className="my-3 flex flex-wrap items-center gap-2">
+              <ToggleGroup
+                type="single"
+                value={filters.status}
+                onValueChange={(status) => {
+                  if (!Object.hasOwn(statuses, status)) return;
+                  const next = {
+                    ...draft,
+                    status: status as AdminFilters["status"],
+                  };
+                  setDraft(next);
+                  setFilters(next);
+                  setPage(1);
+                  setLoading(true);
+                  setSelection(new Map());
+                  window.history.replaceState(
+                    null,
+                    "",
+                    "?" + new URLSearchParams(next),
+                  );
+                }}
+                layout="categories"
+                aria-label={t("Review queue", "核对队列")}
+              >
+                {(
+                  [
+                    "all",
+                    "pending",
+                    "ambiguous",
+                    "unresolved",
+                    "bound",
+                  ] as const
+                ).map((status) => (
+                  <ToggleGroupItem key={status} value={status}>
+                    {stateLabel(status)}
+                  </ToggleGroupItem>
+                ))}
+              </ToggleGroup>
               <span className="course-credits preview-summary-label helper-text text-meta text-muted-foreground">
                 {t(
                   "Pending first · bound records last",
@@ -473,7 +480,7 @@ export function RmpAdminPage({
               <strong aria-live="polite">
                 {loading
                   ? t("Loading…", "读取中…")
-                  : `${data?.total.toLocaleString() ?? 0} ${t("records", "条记录")}`}
+                  : `${data?.total.toLocaleString() ?? 0} ${t(data?.total === 1 ? "record" : "records", "条记录")}`}
               </strong>
               <span className="text-meta text-muted-foreground max-[700px]:hidden">
                 {t(
@@ -594,7 +601,8 @@ export function RmpAdminPage({
                               {row.department}
                             </small>
                             <small className="block text-meta leading-[1.25] wrap-anywhere text-muted-foreground">
-                              #{row.professorId} · {row.campus}
+                              #{row.professorId} ·{" "}
+                              <CampusLabel value={row.campus} locale={locale} />
                             </small>
                           </div>
                         </div>
@@ -707,7 +715,7 @@ export function RmpAdminPage({
             />
           </>
         )}
-      </main>
+      </AppShell>
       <AppFooter />
       <WorkspaceDialog
         open={!!detail && access.admin}
@@ -738,7 +746,8 @@ export function RmpAdminPage({
                 {stateLabel(detail.row.state)}
               </span>
               <span>
-                {detail.row.campus} · v{detail.row.version}
+                <CampusLabel value={detail.row.campus} locale={locale} /> · v
+                {detail.row.version}
               </span>
               <a
                 className="ml-auto inline-flex items-center gap-[5px]"

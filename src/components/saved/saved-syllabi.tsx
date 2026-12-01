@@ -1,4 +1,5 @@
 "use client";
+import { CampusLabel } from "@/components/ui/campus-label";
 import { SavedCardFrame, useSavedWorkspace } from "./saved-workspace";
 import { useRef, useState } from "react";
 import { useSyllabusScroll } from "@/hooks/use-syllabus-scroll";
@@ -142,7 +143,9 @@ export function SavedSyllabi({ locale }: { locale: Locale }) {
         <p className="mb-2.5 text-meta text-primary" role="status">
           {text(
             locale,
-            `${unread} saved syllabi have source updates`,
+            unread === 1
+              ? "1 saved syllabus has a source update"
+              : `${unread} saved syllabi have source updates`,
             `${unread} 份收藏大纲的来源版本有更新`,
           )}
         </p>
@@ -162,7 +165,7 @@ export function SavedSyllabi({ locale }: { locale: Locale }) {
               <div className="flex items-start gap-2">
                 <button
                   type="button"
-                  className="flex min-w-0 [flex:1] cursor-pointer items-center gap-2 text-left [&_>_span]:grid [&_>_span]:min-w-0 [&_>_span]:gap-[3px] [&_>_span]:text-meta [&_>_span]:leading-[1.6] [&_>_span]:wrap-anywhere [&_>_span]:text-secondary-foreground [&_>_svg]:shrink-0 [&_>_svg]:text-muted-foreground [&_strong]:text-control [&_strong]:text-foreground [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px] [&:hover_strong]:text-primary"
+                  className="grid grid-cols-[auto_minmax(0,1fr)] min-w-0 [flex:1] cursor-pointer items-center gap-2 text-left [&_>_span]:grid [&_>_span]:min-w-0 [&_>_span]:gap-[3px] [&_>_span]:text-meta [&_>_span]:leading-[1.6] [&_>_span]:wrap-anywhere [&_>_span]:text-secondary-foreground [&_>_svg]:shrink-0 [&_>_svg]:text-muted-foreground [&_strong]:text-control [&_strong]:text-foreground [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px] [&:hover_strong]:text-primary"
                   data-open-syllabus={item.id}
                   onClick={(event) => {
                     opener.current = event.currentTarget;
@@ -177,7 +180,7 @@ export function SavedSyllabi({ locale }: { locale: Locale }) {
                     <span>{item.entry.subtitle || item.course.title}</span>
                   </span>
                   {syllabusHasUpdate(item) ? (
-                    <b className="shrink-0 rounded-[4px] bg-accent p-[2px_6px] text-meta text-primary [&::before]:mr-1 [&::before]:[display:inline-block] [&::before]:h-[5px] [&::before]:w-[5px] [&::before]:rounded-full [&::before]:bg-current [&::before]:[content:'']">
+                    <b className="col-start-2 w-fit shrink-0 rounded-[4px] bg-accent p-[2px_6px] text-meta text-primary [&::before]:mr-1 [&::before]:[display:inline-block] [&::before]:h-[5px] [&::before]:w-[5px] [&::before]:rounded-full [&::before]:bg-current [&::before]:[content:'']">
                       {text(locale, "Source updated", "来源版本更新")}
                     </b>
                   ) : null}
@@ -196,7 +199,8 @@ export function SavedSyllabi({ locale }: { locale: Locale }) {
                 </button>
               </div>
               <p className="filter-match-count m-[7px_0] text-meta leading-[1.6] text-muted-foreground">
-                {item.entry.termName} · {item.course.campus} ·{" "}
+                {item.entry.termName} ·{" "}
+                <CampusLabel value={item.course.campus} locale={locale} /> ·{" "}
                 {item.section.component} {item.section.section} · #
                 {item.section.classNumber}
               </p>

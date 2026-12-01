@@ -1,3 +1,4 @@
+import { recordShareCopies } from "./share-clipboard.mjs";
 import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
 import { randomBytes } from "node:crypto";
@@ -34,6 +35,7 @@ const contexts = [],
 let owner;
 async function context(width, local = false) {
   const c = await browser.newContext({ viewport: { width, height: 1000 } });
+  await c.addInitScript(recordShareCopies);
   contexts.push(c);
   await c.route("**/*", (route) => {
     const url = new URL(route.request().url());
@@ -61,14 +63,36 @@ async function context(width, local = false) {
   );
   return c;
 }
+async function expectPost(page, pathEndsWith, expectedStatus, action) {
+  const label = "POST " + pathEndsWith + (action ? " (" + action + ")" : "");
+  const matches = (request) =>
+    new URL(request.url()).pathname.endsWith(pathEndsWith) &&
+    request.method() === "POST" &&
+    (!action || request.postDataJSON()?.action === action);
+  let sent = false;
+  const onRequest = (request) => {
+    if (matches(request)) sent = true;
+  };
+  page.on("request", onRequest);
+  try {
+    // Cold route hydration happens before this POST. A navigation can also
+    // cancel a keepalive POST while a subsequent request completes the event.
+    const response = await page
+      .waitForResponse((r) => matches(r.request()), { timeout: 90000 })
+      .catch((error) => {
+        throw new Error(
+          label + (sent ? " never returned a response" : " was not sent"),
+          { cause: error },
+        );
+      });
+    assert.equal(response.status(), expectedStatus, label);
+    return response;
+  } finally {
+    page.off("request", onRequest);
+  }
+}
 function eventWait(page, action) {
-  return page.waitForResponse(
-    (response) =>
-      response.url().endsWith("/events") &&
-      response.request().method() === "POST" &&
-      response.request().postDataJSON()?.action === action &&
-      response.ok(),
-  );
+  return expectPost(page, "/events", 200, action);
 }
 try {
   owner = await context(390, true);
@@ -77,15 +101,19 @@ try {
   await page.goto(new URL("/saved", base).href, {
     waitUntil: "domcontentloaded",
   });
+  await page.locator(".course-card").first().waitFor();
   async function create(publicCode, interrupt = false) {
-    await page.getByRole("button", { name: "Share", exact: true }).click();
+    await page
+      .getByRole("button", { name: "Choose sharing contents", exact: true })
+      .click();
     const dialog = page.getByRole("dialog");
+    await dialog.getByRole("checkbox", { name: /^Share all of/ }).check();
     await dialog
-      .getByLabel("Collection name", { exact: true })
+      .getByLabel("Share title", { exact: true })
       .fill(tag + (publicCode ? " public" : " private"));
     if (publicCode)
       await dialog
-        .getByRole("button", { name: "Public 6-digit code", exact: true })
+        .getByRole("radio", { name: "Link + code", exact: true })
         .click();
     await dialog.getByRole("combobox").click();
     await page.getByRole("option", { name: "1 hour", exact: true }).click();
@@ -101,19 +129,15 @@ try {
           await route.abort("connectionfailed");
         } else await route.continue();
       });
-    const response = page.waitForResponse(
-      (r) =>
-        r.url().endsWith("/api/shares") &&
-        r.request().method() === "POST" &&
-        r.status() === 201,
-    );
+    let response = interrupt ? null : expectPost(page, "/api/shares", 201);
     await dialog
-      .getByRole("button", { name: "Create share", exact: true })
+      .getByRole("button", { name: "Create share · 4 items", exact: true })
       .click();
     if (interrupt) {
       await dialog.getByRole("status").waitFor();
+      response = expectPost(page, "/api/shares", 201);
       await dialog
-        .getByRole("button", { name: "Create share", exact: true })
+        .getByRole("button", { name: "Retry same share", exact: true })
         .click();
     }
     const data = await (await response).json();
@@ -122,6 +146,8 @@ try {
     const url = await dialog
       .getByLabel("Share link", { exact: true })
       .inputValue();
+    const copies = await page.evaluate(() => window.shareCopies);
+    assert.deepEqual(copies.filter(copy => copy.value === url), [{value:url, revealed:true}]);
     assert.equal(
       await page.evaluate(
         () => document.documentElement.scrollWidth > innerWidth,
@@ -134,7 +160,10 @@ try {
         publicCode ? "create-public-phone.png" : "create-private-phone.png",
       ),
     });
-    await dialog.getByRole("button", { name: "Close", exact: true }).click();
+    await dialog
+      .getByRole("button", { name: "Close", exact: true })
+      .last()
+      .click();
     return { id: data.id, url, code: data.code };
   }
   const published = await create(true),
@@ -212,6 +241,12 @@ try {
     .getByRole("button", { name: "Confirm", exact: true })
     .click();
   assert.equal((await rotated).status(), 200);
+  const rotatedField = page.getByRole("textbox", {name:"Select and copy this link", exact:true});
+  await rotatedField.waitFor();
+  const rotatedUrl = await rotatedField.inputValue();
+  assert.notEqual(rotatedUrl, privateShare.url);
+  assert.deepEqual(await page.evaluate(() => window.shareCopies.at(-1)), {value:rotatedUrl, revealed:true});
+
   await page
     .getByRole("dialog")
     .getByText(tag + " private", { exact: true })

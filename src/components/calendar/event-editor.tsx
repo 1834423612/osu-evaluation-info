@@ -1,4 +1,5 @@
 "use client";
+import { Switch } from "@/components/ui/switch";
 import { useState } from "react";
 import { Iconify } from "@/components/ui/icons";
 import { ChoiceSelect } from "@/components/ui/choice-select";
@@ -173,22 +174,16 @@ export function CalendarEventEditor({
           />
         </label>
       </div>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={draft.allDay}
-        disabled={readOnly}
-        className="ui-components-calendar-calendar-forms-toggle inline-flex min-h-10 w-[fit-content] cursor-pointer items-center justify-center gap-1.5 rounded-[8px] border border-border bg-card px-[11px] py-2 text-control text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-55 [&[aria-checked='true']]:[border-color:color-mix(in_srgb,_var(--primary)_30%,_var(--line))] [&[aria-checked='true']]:[background:color-mix(in_srgb,_var(--primary)_6%,_var(--surface))]"
-        onClick={() =>
-          update({
-            allDay: !draft.allDay,
-            end: draft.allDay ? draft.start : shift(draft.end),
-          })
-        }
-      >
-        {draft.allDay ? "✓ " : ""}
+      <label className="inline-flex min-h-11 w-fit cursor-pointer items-center gap-3 text-control">
+        <Switch
+          checked={draft.allDay}
+          disabled={readOnly}
+          onCheckedChange={(allDay) =>
+            update({ allDay, end: allDay ? shift(draft.end) : draft.start })
+          }
+        />
         {t("All day", "全天")}
-      </button>
+      </label>
       {draft.allDay ? (
         <p className="course-credits preview-summary-label helper-text m-0 text-meta text-muted-foreground">
           {t("The end date is not included.", "全天日程不包含结束日期当天。")}

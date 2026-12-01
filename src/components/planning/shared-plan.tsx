@@ -1,4 +1,5 @@
 "use client";
+import { PlanningShell } from "./planning-surface";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { Iconify } from "@/components/ui/icons";
 import { AppHeader } from "@/components/layout/app-header";
@@ -6,7 +7,7 @@ import { AppFooter } from "@/components/layout/app-footer";
 import { Button } from "@/components/ui/button";
 import { usePreferences } from "@/hooks/use-preferences";
 import { authClient } from "@/lib/auth/client";
-import { text } from "@/lib/i18n";
+import { countLabel, text } from "@/lib/i18n";
 import { browserUuid } from "@/lib/uuid";
 import { emptyPlan } from "@/lib/planning/model";
 import {
@@ -20,7 +21,8 @@ import {
   planningState,
   savePlanningLocal,
 } from "@/lib/planning/client-sync";
-import { semesterLabel, planningCampuses } from "@/lib/planning/workspace";
+import { CampusLabel } from "@/components/ui/campus-label";
+import { semesterLabel } from "@/lib/planning/workspace";
 import { linkCapability, sharingDate } from "@/lib/saved/share-links";
 export function SharedPlan({ id }: { id: string }) {
   const { locale } = usePreferences();
@@ -30,7 +32,7 @@ export function SharedPlan({ id }: { id: string }) {
     planningScope,
     () => null,
   );
-  const { data: session } = authClient.useSession();
+  const { data: session, isPending } = authClient.useSession();
   const [snapshot, setSnapshot] = useState<PlanShare | null>(null);
   const [expiry, setExpiry] = useState<string | null>(null);
   const [error, setError] = useState(false),
@@ -91,7 +93,7 @@ export function SharedPlan({ id }: { id: string }) {
   return (
     <>
       <AppHeader active="planning" />
-      <main
+      <PlanningShell
         id="main-content"
         tabIndex={-1}
         className={
@@ -108,43 +110,63 @@ export function SharedPlan({ id }: { id: string }) {
             </h1>
             <p>
               {snapshot
-                ? snapshot.semesters.length +
-                  " " +
-                  t("semesters", "个学期") +
+                ? countLabel(
+                    locale,
+                    snapshot.semesters.length,
+                    "semester",
+                    "semesters",
+                    "个学期",
+                  ) +
                   " · " +
-                  snapshot.semesters.reduce((n, s) => n + s.courses.length, 0) +
-                  " " +
-                  t("courses", "门课程") +
+                  countLabel(
+                    locale,
+                    snapshot.semesters.reduce(
+                      (n, s) => n + s.courses.length,
+                      0,
+                    ),
+                    "course",
+                    "courses",
+                    "门课程",
+                  ) +
                   " · " +
                   sharingDate(expiry, locale)
-                : t(
-                    "Preview the semesters, then save your own editable copy.",
-                    "先预览学期安排，再转存为可编辑的独立方案。",
-                  )}
+                : null}
             </p>
           </div>
-          {snapshot ? (
+          {snapshot && account && session?.user.id === account ? (
             <div className="flex flex-wrap items-center gap-2">
               {copied ? (
-                <a href={"/planning?plan=" + copied}>
-                  {t("Open my plan", "打开我的方案")}{" "}
-                  <Iconify iconify="lucide:arrow-right" size={14} />
-                </a>
-              ) : account && session?.user.id === account ? (
+                <Button asChild size="sm" variant="outline">
+                  <a href={"/planning?plan=" + copied}>
+                    {t("Open my plan", "打开我的方案")}
+                    <Iconify iconify="lucide:arrow-right" size={14} aria-hidden="true" />
+                  </a>
+                </Button>
+              ) : (
                 <Button disabled={busy} onClick={() => void copy()}>
                   <Iconify iconify="lucide:copy" size={15} />
                   {busy
                     ? t("Saving…", "正在转存…")
                     : t("Save to my account", "一键转存至我的账号")}
                 </Button>
-              ) : (
-                <a href="/account">
-                  {t("Sign in to save this plan", "登录后转存此规划")}
-                </a>
               )}
             </div>
           ) : null}
         </header>
+        {snapshot && !isPending && !session?.user && (
+          <aside className="mb-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg border border-primary/20 bg-accent/50 px-4 py-3">
+            <p className="flex items-center gap-2 text-control font-semibold">
+              <Iconify iconify="lucide:bookmark" size={16} className="shrink-0 text-primary" />
+              {t("Save a copy of this plan", "将这个规划保存到我的账号")}
+            </p>
+            <Button asChild size="sm">
+              <a href={"/account?planShare=" + encodeURIComponent(id)}>
+                {t("Sign in", "登录")}
+                <Iconify iconify="lucide:arrow-right" size={14} />
+              </a>
+            </Button>
+          </aside>
+        )}
         {notice ? (
           <p
             className="rounded-[8px] p-3 wrap-anywhere [background:var(--subtle-surface)] [&_a]:text-primary [&_a]:[text-underline-offset:3px]"
@@ -154,19 +176,23 @@ export function SharedPlan({ id }: { id: string }) {
           </p>
         ) : null}
         {error ? (
-          <p role="alert">
-            {t(
-              "This link expired, was revoked, or is missing its access key. Open the complete original link.",
-              "链接已过期、已撤销，或缺少访问密钥，请使用原始完整链接。",
-            )}
-          </p>
+          <section className="max-w-xl rounded-xl border border-border bg-card p-6">
+            <p role="alert">
+              {t(
+                "This link expired, was revoked, or is missing its access key. Open the complete original link.",
+                "链接已过期、已撤销，或缺少访问密钥，请使用原始完整链接。",
+              )}
+            </p>
+            <a
+              className="mt-2 inline-flex min-h-11 items-center font-semibold text-primary underline"
+              href="/planning"
+            >
+              {t("Go to my semester plan", "返回我的学期规划")}
+            </a>
+          </section>
         ) : snapshot ? (
           <div className="grid grid-cols-[repeat(auto-fit,_minmax(min(290px,_100%),_1fr))] items-start gap-4.5">
             {snapshot.semesters.map((semester) => {
-              const campus =
-                planningCampuses.find(
-                  ([code]) => code === semester.campus,
-                )?.[1] ?? semester.campus;
               const known = semester.courses.reduce(
                   (n, c) => n + (c.credits ?? 0),
                   0,
@@ -182,8 +208,15 @@ export function SharedPlan({ id }: { id: string }) {
                   <header>
                     <h2>{semesterLabel(semester.term, locale)}</h2>
                     <p>
-                      {campus} · {semester.courses.length}{" "}
-                      {t("courses", "门课程")} · {known} {t("credits", "学分")}
+                      <CampusLabel value={semester.campus} locale={locale} /> ·{" "}
+                      {countLabel(
+                        locale,
+                        semester.courses.length,
+                        "course",
+                        "courses",
+                        "门课程",
+                      )}{" "}
+                      · {countLabel(locale, known, "credit", "credits", "学分")}
                       {unknown
                         ? " + " + unknown + " " + t("unconfirmed", "门待确认")
                         : ""}
@@ -245,7 +278,7 @@ export function SharedPlan({ id }: { id: string }) {
             {t("Loading shared plan…", "正在读取分享的规划…")}
           </p>
         )}
-      </main>
+      </PlanningShell>
       <AppFooter />
     </>
   );

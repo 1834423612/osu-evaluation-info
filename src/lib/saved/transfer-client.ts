@@ -10,6 +10,22 @@ export type TransferSummary = {
   pairs: { id: string; challenge: string; approved: boolean }[];
 };
 export const TRANSFER_EVENT = "course-atlas:transfer-change";
+export class TransferRequestError extends Error {
+  readonly status: number;
+
+  constructor(status: number, code: string) {
+    super(code);
+    this.status = status;
+  }
+
+  get linkUnavailable() {
+    return (
+      (this.status === 404 && this.message === "not_available") ||
+      (this.status === 410 && this.message === "expired")
+    );
+  }
+}
+
 export async function transferRequest<T>(
   path: string,
   body?: unknown,
@@ -31,7 +47,8 @@ export async function transferRequest<T>(
       : { cache: "no-store", signal: AbortSignal.timeout(15000) },
   );
   const data = await r.json();
-  if (!r.ok) throw new Error(data.error ?? "unavailable");
+  if (!r.ok)
+    throw new TransferRequestError(r.status, data.error ?? "unavailable");
   return data;
 }
 export function transferLink(origin: string, id: string, capability: string) {
