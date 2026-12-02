@@ -466,7 +466,7 @@ export function SemesterSimulation({
       className={cn(
         "grid min-h-0 min-w-0 gap-y-3 text-control",
         output &&
-          "h-[min(760px,calc(100dvh-220px))] grid-rows-[auto_minmax(0,1fr)] max-[850px]:grid-rows-[auto_auto_minmax(0,1fr)] max-[600px]:h-[calc(92dvh-185px)] max-[600px]:min-h-62.5 max-[360px]:h-[calc(92dvh-210px)]",
+          "h-[min(760px,calc(100dvh-220px))] grid-rows-[auto_minmax(0,1fr)] max-[850px]:grid-rows-[auto_auto_minmax(0,1fr)] max-[600px]:h-auto max-[600px]:grid-rows-[auto_auto_auto]",
       )}
       data-simulation-setup={!output || undefined}
       data-analytics-area="planning_simulation"
@@ -554,7 +554,7 @@ export function SemesterSimulation({
           className={cn(
             "grid min-h-0 min-w-0 content-start items-start gap-3 max-[850px]:[&[data-mobile-hidden='true']]:hidden",
             output
-              ? "[scrollbar-width:thin] [scrollbar-color:var(--line)_transparent] overflow-y-auto overscroll-contain pr-2 min-[521px]:max-[850px]:grid-cols-2"
+              ? "[scrollbar-width:thin] [scrollbar-color:var(--line)_transparent] overflow-y-auto overscroll-contain pr-2 max-[600px]:overflow-visible max-[600px]:pr-0 min-[521px]:max-[850px]:grid-cols-2"
               : "min-[600px]:grid-cols-2",
           )}
           data-mobile-hidden={Boolean(output) && view !== "settings"}
@@ -921,11 +921,11 @@ export function SemesterSimulation({
         </section>
         {output && (
           <section
-            className="flex min-h-0 min-w-0 flex-col overflow-hidden border-l border-border pl-5 max-[850px]:border-0 max-[850px]:p-0 max-[850px]:[&[data-mobile-hidden='true']]:hidden"
+            className="flex min-h-0 min-w-0 flex-col overflow-hidden max-[600px]:overflow-visible border-l border-border pl-5 max-[850px]:border-0 max-[850px]:p-0 max-[850px]:[&[data-mobile-hidden='true']]:hidden"
             data-mobile-hidden={view !== "result"}
             aria-label={t("Weekly timetable", "每周时间表")}
           >
-            <div className="flex min-h-0 [flex:1] flex-col overflow-hidden">
+            <div className="flex min-h-0 flex-1 flex-col overflow-hidden max-[600px]:overflow-visible">
               <nav
                 ref={navigation}
                 tabIndex={0}

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  compactCourseCode,
+  calendarCourseHeading,
   calendarEventWhen,
   activeSharedCalendarIds,
 } from "../../src/lib/calendar/presentation.ts";
@@ -13,13 +13,16 @@ const meeting = {
   allDay: false,
 };
 
-test("compact calendar labels retain the complete course number and suffix", () => {
-  assert.equal(compactCourseCode("CSE 2111 · Modeling"), "CSE2111");
-  assert.equal(compactCourseCode(meeting.title), "ECON2001.01");
-  assert.equal(compactCourseCode("MATH1151H"), "MATH1151H");
-  assert.equal(compactCourseCode("ACCTMIS 2200"), "ACCTMIS2200");
-  assert.equal(compactCourseCode("Project meeting"), null);
-  assert.equal(compactCourseCode("Room 2001"), null);
+test("week headings separate course codes from the actual title and retain decimal and honors suffixes", () => {
+  for (const [input, subject, number, title] of [
+    ["CSE 2111 · Modeling", "CSE", "2111", "Modeling"],
+    [meeting.title, "ECON", "2001.01", "Principles of Microeconomics"],
+    ["MATH1151H", "MATH", "1151H", ""],
+    ["ACCTMIS 2200", "ACCTMIS", "2200", ""],
+  ])
+    assert.deepEqual(calendarCourseHeading(input), { subject, number, title });
+  assert.equal(calendarCourseHeading("Project meeting"), null);
+  assert.equal(calendarCourseHeading("Room 2001"), null);
 });
 
 test("same-day event details show one Eastern date and a separate time range", () => {

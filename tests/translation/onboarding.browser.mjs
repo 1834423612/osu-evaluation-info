@@ -314,16 +314,18 @@ try {
     await page.getByRole("menuitemradio", { name: "仅显示译文" }).click();
     assert(await page.locator("[data-translation-settings-guide]").isVisible());
     for (const [model, name] of [
-      ["bilibili-35b", /^Index-Translate-35B-A3B/],
-      ["bilibili-9b", /^Index-Translate-9B/],
+      ["bilibili-35b", /Bilibili 翻译 API.*35B-A3B/],
+      ["bilibili-9b", /Bilibili 翻译 API.*9B/],
       ["auto", /^自动/],
     ]) {
       const trigger = page.getByRole("menuitem", { name: /^翻译模型/ });
-      // Native touch avoids mouse hover opening and closing the overlapping
-      // phone submenu before its simulated click is released.
+      // Keep the previous mouse selection, then tap. The overlapping compact
+      // menu must remain interactive when the browser retargets that pointer.
       if (mobile) await trigger.tap();
       else await trigger.click();
-      const option = page.getByRole("menuitemradio", { name });
+      const menu = page.locator("[data-translation-model-menu]");
+      await menu.waitFor();
+      const option = menu.getByRole("menuitemradio", { name });
       if (mobile) await option.tap();
       else await option.click();
       assert.equal(

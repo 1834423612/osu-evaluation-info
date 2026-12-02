@@ -1,5 +1,5 @@
 "use client";
-import { CampusIcon } from "@/components/ui/campus-label";
+import { CampusSelect } from "@/components/ui/campus-select";
 import { cn } from "@/lib/utils";
 import { ChoiceSelect } from "@/components/ui/choice-select";
 import { useEffect, useRef, useState } from "react";
@@ -13,7 +13,7 @@ import {
   type Rating,
   type PlanningCandidate,
 } from "@/lib/planning/recommendation";
-import { localizedCampus, text, type Locale } from "@/lib/i18n";
+import { text, type Locale } from "@/lib/i18n";
 import { usePlanningCatalog } from "./course-catalog";
 import {
   planningPrograms,
@@ -724,8 +724,8 @@ export function NextTerm({
             >
               <label className="grid min-w-0 gap-2 text-meta text-muted-foreground">
                 {t("Evaluation campus", "评价校区")}
-                <ChoiceSelect
-                  leadingIcon={<CampusIcon />}
+                <CampusSelect
+                  locale={locale}
                   value={campus}
                   onValueChange={(value) => {
                     request.current?.abort();
@@ -734,13 +734,7 @@ export function NextTerm({
                     setRatings({});
                     setMessage("");
                   }}
-                >
-                  {["COL", "LMA", "MNS", "MRN", "NWK", "WST"].map((c) => (
-                    <option key={c} value={c}>
-                      {localizedCampus(c, locale)}
-                    </option>
-                  ))}
-                </ChoiceSelect>
+                />
               </label>
               <button
                 disabled={busy || !result?.candidates.length}

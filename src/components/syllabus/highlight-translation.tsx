@@ -7,7 +7,8 @@ import {
   readTranslationGlossary,
 } from "@/lib/translation/text-client";
 import { translateSyllabus } from "@/lib/syllabus/translation";
-import type { TranslationModel } from "@/lib/translation/service";
+import { TranslationSources } from "@/components/translation/translation-sources";
+import type { TranslationModel, TranslationProvider } from "@/lib/translation/service";
 import { translationLanguagePair } from "@/lib/translation/service";
 import { cleanOfficialSyllabusHtml } from "@/lib/syllabus/official-render";
 import { syllabusSectionBody } from "@/lib/syllabus/insights";
@@ -27,6 +28,7 @@ export function HighlightTranslation({
   locale: Locale;
   children: ReactNode;
 }) {
+  const [providers, setProviders] = useState<TranslationProvider[]>([]);
   const [html, setHtml] = useState("");
   const [glossaryVersion, setGlossaryVersion] = useState<string | null>(null);
   const [visible, setVisible] = useState(false);
@@ -52,6 +54,7 @@ export function HighlightTranslation({
         setVisible(true);
         return;
       }
+      const used = new Set<TranslationProvider>();
       const result = await translateSyllabus(
         {
           ...document,
@@ -76,11 +79,13 @@ export function HighlightTranslation({
           );
           if (result.glossaryVersion !== glossary.version)
             throw Error("Academic glossary changed during translation.");
+          used.add(result.provider);
           return result.translation;
         },
         { mode: "bilingual", target, signal: controller.signal },
       );
       if (!controller.signal.aborted) {
+        setProviders([...used]);
         setHtml(
           cleanOfficialSyllabusHtml(
             syllabusSectionBody(result.components[0].html),
@@ -140,6 +145,7 @@ export function HighlightTranslation({
             )}
           </small>
         ) : null}
+        {visible ? <TranslationSources providers={providers} locale={locale} /> : null}
         {failed ? (
           <small role="status">
             {text(

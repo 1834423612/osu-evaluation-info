@@ -1,3 +1,4 @@
+import { translationDisplayText } from "../translation/display-text.ts";
 import { parseDocument, DomUtils } from "htmlparser2";
 import type { SyllabusDocument } from "./types.ts";
 import type { TranslationContext } from "../translation/service.ts";
@@ -143,7 +144,7 @@ export async function translateSyllabus(
           ? ' style="display:block;margin-top:6px"'
           : "") +
         ">" +
-        escape(parts.join("")) +
+        escape(translationDisplayText(parts.join(""), original)).replaceAll("\n", "<br>") +
         "</span>";
       let html: string;
       if (options.mode === "bilingual")

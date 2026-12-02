@@ -1,9 +1,11 @@
 "use client";
+import { useState } from "react";
 import type { CalendarEvent } from "@/lib/calendar/model";
 import type { Locale } from "@/lib/i18n";
-import { newYorkDate } from "@/lib/calendar/dates";
+import { CalendarDateBands, CalendarDayAgenda } from "./calendar-date-bands";
+import { eventInDateRange, newYorkDate } from "@/lib/calendar/dates";
 import { eventColors } from "@/lib/calendar/week";
-import type { CSSProperties } from "react";
+
 export function CalendarMonth({
   date,
   events,
@@ -15,88 +17,103 @@ export function CalendarMonth({
   locale: Locale;
   onEvent: (event: CalendarEvent, anchor?: HTMLElement) => void;
 }) {
-  const month = date.slice(0, 7),
-    first = new Date(month + "-01T12:00:00Z");
+  const [selected, setSelected] = useState<string | null>(null);
+  const month = date.slice(0, 7);
+  const first = new Date(month + "-01T12:00:00Z");
   first.setUTCDate(1 - ((first.getUTCDay() + 6) % 7));
   const days = Array.from({ length: 42 }, (_, index) =>
     new Date(+first + index * 86400000).toISOString().slice(0, 10),
   );
   const today = newYorkDate();
   const colors = eventColors(events);
+  const weekday = new Intl.DateTimeFormat(locale === "zh" ? "zh-CN" : "en-US", {
+    weekday: "short",
+    timeZone: "UTC",
+  });
   return (
-    <div className="min-w-0 overflow-clip rounded-[12px] [border:1px_solid_var(--line)]">
-      <div className="grid grid-cols-[repeat(7,_minmax(0,_1fr))] [background:var(--subtle-surface)] [border-bottom:1px_solid_var(--line)] [&_strong]:p-[12px_2px] [&_strong]:text-center [&_strong]:text-meta [&_strong]:text-muted-foreground max-[600px]:[&_strong]:p-[10px_0] max-[600px]:[&_strong]:text-meta">
+    <div className="min-w-0 overflow-clip rounded-[12px] border border-border">
+      <div className="grid grid-cols-7 border-b border-border bg-muted/50 text-center text-meta text-muted-foreground">
         {days.slice(0, 7).map((day) => (
-          <strong key={day}>
-            {new Intl.DateTimeFormat(locale === "zh" ? "zh-CN" : "en-US", {
-              weekday: "short",
-              timeZone: "UTC",
-            }).format(new Date(day + "T12:00:00Z"))}
+          <strong key={day} className="py-2">
+            {weekday.format(new Date(day + "T12:00:00Z"))}
           </strong>
         ))}
       </div>
-      <div className="grid grid-cols-[repeat(7,_minmax(0,_1fr))]">
-        {days.map((day) => {
-          const daily = events
-            .filter(
-              (event) =>
-                event.start.slice(0, 10) <= day && event.end.slice(0, 10) > day,
-            )
-            .sort((a, b) => a.start.localeCompare(b.start));
-          return (
-            <section
-              className="min-h-28.5 min-w-0 p-[7px] [border-bottom:1px_solid_var(--line)] [border-right:1px_solid_var(--line)] max-[600px]:min-h-21 max-[600px]:p-[4px_2px] [&_button]:mb-[3px] [&_button]:block [&_button]:w-full [&_button]:cursor-pointer [&_button]:overflow-hidden [&_button]:rounded-[4px] [&_button]:p-[4px_6px] [&_button]:text-left [&_button]:text-meta [&_button]:leading-[1.5] [&_button]:text-ellipsis [&_button]:whitespace-nowrap [&_button]:text-foreground [&_button]:[background:color-mix(_in_srgb,_var(--event-color,_#326fa4)_10%,_var(--surface)_)] [&_button]:[border:1px_solid_color-mix(in_srgb,_var(--event-color,_#326fa4)_35%,_var(--line))] max-[600px]:[&_button]:p-[3px] max-[600px]:[&_button]:text-meta [&_button:focus-visible]:[outline:2px_solid_var(--primary)] [&_button:focus-visible]:outline-offset-[2px] [&_button:hover]:[filter:brightness(0.96)] [&_summary]:cursor-pointer [&_summary]:p-1 [&_summary]:text-meta [&_summary]:text-primary [&_summary:focus-visible]:[outline:2px_solid_var(--primary)] [&_summary:focus-visible]:outline-offset-[2px] [&:nth-child(7n)]:[border-right:0] [&:nth-last-child(-n_+_7)]:[border-bottom:0] [&[data-outside]]:text-muted-foreground [&[data-outside]]:[background:color-mix(in_srgb,_var(--ink)_2%,_var(--surface))]"
-              data-outside={!day.startsWith(month) || undefined}
-              key={day}
-              aria-label={day}
-            >
-              <span
-                className="mb-[5px] grid h-6 w-6 [place-items:center] text-meta tabular-nums [&[data-today]]:rounded-full [&[data-today]]:bg-primary [&[data-today]]:font-semibold [&[data-today]]:text-white"
-                data-today={day === today || undefined}
+      {Array.from({ length: 6 }, (_, index) => {
+        const week = days.slice(index * 7, index * 7 + 7);
+        const weekEvents = events.filter((event) =>
+          eventInDateRange(event, week[0], week[6]),
+        );
+        const daily = week.map((day) =>
+          weekEvents.filter((event) => eventInDateRange(event, day, day)),
+        );
+        const selectedIndex = selected ? week.indexOf(selected) : -1;
+        return (
+          <div key={week[0]} className="border-b border-border last:border-b-0">
+            <div className="relative min-h-14 pb-1.5 min-[601px]:min-h-24">
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 grid grid-cols-7"
               >
-                {Number(day.slice(-2))}
-              </span>
-              {daily.slice(0, 3).map((event) => (
-                <button
-                  key={event.id}
-                  type="button"
-                  data-category={event.category}
-                  style={
-                    {
-                      "--event-color": colors[event.id],
-                    } as CSSProperties
-                  }
-                  title={event.title}
-                  onClick={(click) => onEvent(event, click.currentTarget)}
-                >
-                  {event.title.split(" | ")[0]}
-                </button>
-              ))}
-              {daily.length > 3 ? (
-                <details>
-                  <summary>
-                    +{daily.length - 3} {locale === "zh" ? "项" : "more"}
-                  </summary>
-                  {daily.slice(3).map((event) => (
-                    <button
-                      key={event.id}
-                      type="button"
-                      style={
-                        {
-                          "--event-color": colors[event.id],
-                        } as CSSProperties
-                      }
-                      onClick={(click) => onEvent(event, click.currentTarget)}
-                    >
-                      {event.title.split(" | ")[0]}
-                    </button>
-                  ))}
-                </details>
-              ) : null}
-            </section>
-          );
-        })}
-      </div>
+                {week.map((day, dayIndex) => (
+                  <span
+                    key={day}
+                    data-outside={!day.startsWith(month) || undefined}
+                    className="flex border-e border-border last:border-e-0 data-[outside]:bg-muted/50"
+                  >
+                    {[
+                      ...new Set(
+                        daily[dayIndex]
+                          .filter((event) => event.allDay)
+                          .map((event) => colors[event.id]),
+                      ),
+                    ].map((color) => (
+                      <i
+                        key={color}
+                        className="flex-1 opacity-10"
+                        style={{ backgroundColor: color }}
+                      />
+                    ))}
+                  </span>
+                ))}
+              </div>
+              <div className="relative grid grid-cols-7">
+                {week.map((day) => (
+                  <button
+                    key={day}
+                    type="button"
+                    aria-label={day}
+                    aria-pressed={selected === day}
+                    aria-current={day === today ? "date" : undefined}
+                    data-outside={!day.startsWith(month) || undefined}
+                    className="group grid min-h-10 min-w-0 place-items-center rounded text-meta tabular-nums focus-visible:z-10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary data-[outside]:text-muted-foreground min-[601px]:place-items-start min-[601px]:p-1"
+                    onClick={() => setSelected(selected === day ? null : day)}
+                  >
+                    <span className="grid size-7 place-items-center rounded-full group-aria-pressed:ring-2 group-aria-pressed:ring-primary group-aria-[current=date]:bg-primary group-aria-[current=date]:font-semibold group-aria-[current=date]:text-primary-foreground">
+                      {Number(day.slice(-2))}
+                    </span>
+                  </button>
+                ))}
+              </div>
+              <CalendarDateBands
+                daily={daily}
+                colors={colors}
+                locale={locale}
+                onEvent={onEvent}
+              />
+            </div>
+            {selected && selectedIndex >= 0 && (
+              <CalendarDayAgenda
+                day={selected}
+                events={daily[selectedIndex]}
+                colors={colors}
+                locale={locale}
+                onEvent={onEvent}
+              />
+            )}
+          </div>
+        );
+      })}
     </div>
   );
 }

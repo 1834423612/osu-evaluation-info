@@ -3,17 +3,19 @@ import { useId, useRef, useState, type ReactNode } from "react";
 import { Iconify } from "@/components/ui/icons";
 import { text, type Locale } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
-import { SearchField } from "@/components/ui/search-field";
+import { FILTER_KEYS } from "@/lib/catalog/filter-keys";
+import { CourseFieldCombobox } from "./course-field-combobox";
 import {
   parseCourseQuery,
-  setCourseQueryFilter,
   removeCourseQueryFilter,
+  formatCourseQuery,
+  type CourseQueryField,
   type CourseQuery,
 } from "@/lib/catalog/course-query";
 
 const fields = [
   ["prereq", "Prerequisite", "先修课程", "MATH 1151"],
-  ["instructor", "Instructor", "教师姓名", "Jane Smith"],
+  ["instructor", "Instructor", "教师姓名", "Ja* Sm*"],
   ["title", "Course title", "课程标题", "Software"],
   ["subject", "Subject", "科目代码", "CSE"],
   ["number", "Course number", "课程号", "2221"],
@@ -21,16 +23,52 @@ const fields = [
 
 function AdvancedFields({
   locale,
-  query,
   parsed,
+  scope,
   onSearch,
 }: {
   locale: Locale;
-  query: string;
   parsed?: CourseQuery;
+  scope: string;
   onSearch?: (query: string) => void;
 }) {
   const [error, setError] = useState("");
+  const [draft, setDraft] = useState(() =>
+    Object.fromEntries(
+      fields.map(([field]) => [
+        field,
+        parsed?.filters.find((filter) => filter.field === field)?.value ?? "",
+      ]),
+    ),
+  );
+  function editedQuery(skip?: CourseQueryField) {
+    if (!parsed) return null;
+    const filters = [...parsed.filters];
+    for (const [field] of fields) {
+      const index = filters.findIndex((filter) => filter.field === field);
+      const value = field === skip ? "" : draft[field].trim();
+      if (index >= 0)
+        filters.splice(index, 1, ...(value ? [{ field, value }] : []));
+      else if (value) filters.push({ field, value });
+    }
+    return formatCourseQuery({ text: parsed.text, filters });
+  }
+  function suggestionScope(field: CourseQueryField) {
+    try {
+      const query = editedQuery(field);
+      if (query === null) return null;
+      const current = new URLSearchParams(scope);
+      const params = new URLSearchParams();
+      for (const key of ["term", "campus", "subject", ...FILTER_KEYS]) {
+        const value = current.get(key);
+        if (value) params.set(key, value);
+      }
+      params.set("q", query);
+      return params.toString();
+    } catch {
+      return null;
+    }
+  }
   return (
     <form
       className="grid gap-3 rounded-lg border border-border bg-card p-3 sm:p-4"
@@ -38,16 +76,8 @@ function AdvancedFields({
         event.preventDefault();
         if (!parsed) return;
         try {
-          const data = new FormData(event.currentTarget);
-          let next = query;
-          for (const [field] of fields) {
-            const value = String(data.get(field) ?? "");
-            const previous =
-              parsed.filters.find((filter) => filter.field === field)?.value ??
-              "";
-            if (value !== previous)
-              next = setCourseQueryFilter(next, field, value);
-          }
+          const next = editedQuery();
+          if (next === null) return;
           setError("");
           onSearch?.(next);
         } catch (cause) {
@@ -61,23 +91,18 @@ function AdvancedFields({
     >
       <div className="grid min-w-0 grid-cols-2 gap-x-3 gap-y-2.5 @min-[50rem]/query:grid-cols-[1.3fr_1.3fr_1.3fr_1fr_1fr]">
         {fields.map(([field, en, zh, example]) => (
-          <label
+          <CourseFieldCombobox
             key={field}
-            className="grid min-w-0 gap-1 text-meta font-semibold text-foreground first:col-span-2 @min-[50rem]/query:first:col-span-1"
-          >
-            {text(locale, en, zh)}
-            <SearchField
-              appearance="field"
-              name={field}
-              className="min-h-10 rounded-md border-muted-foreground/45 px-2.5 py-1.5 font-normal placeholder:text-muted-foreground"
-              defaultValue={
-                parsed?.filters.find((filter) => filter.field === field)
-                  ?.value ?? ""
-              }
-              maxLength={160}
-              placeholder={example}
-            />
-          </label>
+            locale={locale}
+            field={field}
+            label={text(locale, en, zh)}
+            placeholder={example}
+            value={draft[field]}
+            onChange={(value) =>
+              setDraft((previous) => ({ ...previous, [field]: value }))
+            }
+            scope={suggestionScope(field)}
+          />
         ))}
       </div>
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
@@ -121,11 +146,13 @@ function AdvancedFields({
 export function CourseSearchHelp({
   locale,
   query = "",
+  scope = "",
   onSearch,
   children,
 }: {
   locale: Locale;
   query?: string;
+  scope?: string;
   onSearch?: (query: string) => void;
   children?: ReactNode;
 }) {
@@ -184,9 +211,9 @@ export function CourseSearchHelp({
         }}
       >
         <AdvancedFields
-          key={query}
+          key={JSON.stringify(parsed?.filters)}
           locale={locale}
-          query={query}
+          scope={scope}
           parsed={parsed}
           onSearch={onSearch ? apply : undefined}
         />

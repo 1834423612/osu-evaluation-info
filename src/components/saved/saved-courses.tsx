@@ -229,7 +229,7 @@ function SavedCoursesBody() {
               )[value],
             )
           }
-          className="min-w-0 gap-3 rounded-xl border border-border bg-card p-4 max-sm:p-2"
+          className="min-w-0 gap-3"
           data-compact={(compact && selecting) || undefined}
         >
           {hasSaved ? (

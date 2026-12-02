@@ -1,5 +1,5 @@
 "use client";
-import { CampusIcon } from "@/components/ui/campus-label";
+import { CampusSelect } from "@/components/ui/campus-select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { cn } from "@/lib/utils";
 import { SearchField } from "@/components/ui/search-field";
@@ -40,14 +40,13 @@ import {
   currentSemester,
   type BoardCourse,
   semesterCampus,
-  planningCampuses,
   removeEmptySemester,
 } from "@/lib/planning/workspace";
 import { placeCourse, termOrder } from "@/lib/planning/schedule";
 import { sessionSectionsForTerm } from "@/lib/planning/simulation";
 import { applyRecommendationBundle } from "@/lib/planning/recommendation";
 import { browserUuid } from "@/lib/uuid";
-import { localizedCampus, text, type Locale } from "@/lib/i18n";
+import { text, type Locale } from "@/lib/i18n";
 import { PlanningDialog } from "./planning-surface";
 import {
   PlanningCatalogProvider,
@@ -512,21 +511,14 @@ export function SemesterBoard({
   const currentTerm = currentSemester();
   const courseCount = (count: number) =>
     t(`${count} ${count === 1 ? "course" : "courses"}`, `${count} 门课程`);
-  const yearGroups = [
-    ...(rows.some((r) => r.term === "unassigned") ||
-    plan.schedule.groups?.some((g) => !g.term)
-      ? [{ year: 0, terms: ["unassigned"] }]
-      : []),
-    ...academicYears.map((year) => ({
-      year,
-      terms: terms.filter(
-        (term) =>
-          Number(term.slice(-4)) -
-            Number(term.startsWith("Spring") || term.startsWith("Summer")) ===
-          year,
-      ),
-    })),
-  ];
+  const yearGroups = academicYears.map((year) => ({
+    year,
+    terms: terms.filter(
+      (term) =>
+        Number(term.slice(-4)) -
+          Number(term.startsWith("Spring") || term.startsWith("Summer")) === year,
+    ),
+  }));
   if (narrow) {
     yearGroups.sort(
       (a, b) =>
@@ -538,6 +530,11 @@ export function SemesterBoard({
         (a, b) => Number(b === currentTerm) - Number(a === currentTerm),
       );
   }
+  if (
+    rows.some((row) => row.term === "unassigned") ||
+    plan.schedule.groups?.some((group) => !group.term)
+  )
+    yearGroups.unshift({ year: 0, terms: ["unassigned"] });
   function move(id: string, term: string) {
     try {
       const next = placeCourse(plan, id, term === "unassigned" ? null : term);
@@ -891,18 +888,18 @@ export function SemesterBoard({
                 />
                 {yearGroups.map(({ year, terms: yearTerms }) => (
                   <section className="grid min-w-0 gap-4" key={year}>
-                    <header className="mb-3 flex items-center gap-3">
-                      <h3 className="m-0 text-card-title font-semibold">
-                        {year
-                          ? `${year} – ${year + 1}`
-                          : t("To arrange", "待安排")}
-                      </h3>
-                      <span className="text-meta text-muted-foreground">
-                        {courseCount(
-                          rows.filter((r) => yearTerms.includes(r.term)).length,
-                        )}
-                      </span>
-                    </header>
+                    {year > 0 && (
+                      <header className="mb-3 flex items-center gap-3">
+                        <h3 className="m-0 text-card-title font-semibold">
+                          {year} – {year + 1}
+                        </h3>
+                        <span className="text-meta text-muted-foreground">
+                          {courseCount(
+                            rows.filter((r) => yearTerms.includes(r.term)).length,
+                          )}
+                        </span>
+                      </header>
+                    )}
                     <div className="grid grid-cols-1 items-start gap-3 @min-[600px]/terms:grid-cols-2 @min-[960px]/terms:grid-cols-3">
                       {yearTerms.map((term) => {
                         const group = rows.filter((r) => r.term === term);
@@ -1046,8 +1043,8 @@ export function SemesterBoard({
 
                             {term !== "unassigned" && (
                               <div className="mb-2.5 flex w-fit max-w-full items-center gap-2">
-                                <ChoiceSelect
-                                  leadingIcon={<CampusIcon />}
+                                <CampusSelect
+                                  locale={locale}
                                   className="text-meta"
                                   aria-label={`${semesterLabel(term, locale)} ${t("campus", "校区")}`}
                                   value={semesterCampus(plan, term)}
@@ -1063,13 +1060,7 @@ export function SemesterBoard({
                                       },
                                     }))
                                   }
-                                >
-                                  {planningCampuses.map(([value]) => (
-                                    <option key={value} value={value}>
-                                      {localizedCampus(value, locale)}
-                                    </option>
-                                  ))}
-                                </ChoiceSelect>
+                                />
                                 {term.startsWith("Summer") &&
                                   !all.some((r) => r.term === term) && (
                                     <button

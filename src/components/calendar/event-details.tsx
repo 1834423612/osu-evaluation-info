@@ -55,7 +55,7 @@ export function EventDetails({
       </Popover.Anchor>
       <Popover.Portal>
         <Popover.Content
-          className="rr-block z-[220] max-h-[min(_600px,_calc(100dvh_-_40px),_var(--radix-popover-content-available-height)_)] w-[min(430px,_calc(100vw_-_24px))] overflow-auto rounded-[16px] bg-card p-5 text-foreground [box-shadow:0_14px_50px_#16243d26] [border:1px_solid_var(--line)] max-[600px]:max-h-[min(380px,_calc(100dvh_-_32px))] max-[600px]:w-[min(360px,_calc(100vw_-_24px))] max-[600px]:rounded-[12px] max-[600px]:p-3.5 [&_h2]:m-[0_0_20px] [&_h2]:text-section-title [&_h2]:leading-[1.4] [&_h2]:font-semibold [&_h2]:tracking-[-0.02em] [&_h2]:wrap-anywhere max-[600px]:[&_h2]:mb-3 max-[600px]:[&_h2]:text-section-title max-[600px]:[&_h2]:leading-[1.4] [&_header]:mb-3 [&_header]:flex [&_header]:items-center [&_header]:justify-between [&_header]:gap-2.5 max-[600px]:[&_header]:mb-2 [&_header_>_div]:flex [&_header_>_div]:gap-1 max-[600px]:[&_header_button]:h-9 max-[600px]:[&_header_button]:w-9"
+          className="rr-block z-[220] max-h-[min(_600px,_calc(100dvh_-_40px),_var(--radix-popover-content-available-height)_)] w-[min(430px,_calc(100vw_-_24px))] overflow-auto rounded-[16px] bg-card p-5 text-foreground [box-shadow:0_14px_50px_#16243d26] [border:1px_solid_var(--line)] max-[600px]:max-h-[min(380px,_calc(100dvh_-_32px))] max-[600px]:w-[min(300px,_calc(100vw_-_24px))] max-[600px]:rounded-[12px] max-[600px]:p-2.5 [&_h2]:m-[0_0_20px] [&_h2]:text-section-title [&_h2]:leading-[1.4] [&_h2]:font-semibold [&_h2]:tracking-[-0.02em] [&_h2]:wrap-anywhere max-[600px]:[&_h2]:mb-1.5 max-[600px]:[&_h2]:text-control max-[600px]:[&_h2]:leading-[1.4] [&_header]:mb-3 [&_header]:flex [&_header]:items-center [&_header]:justify-between [&_header]:gap-2.5 max-[600px]:[&_header]:mb-1 [&_header_>_div]:flex [&_header_>_div]:gap-1 max-[600px]:[&_header_button]:size-8"
           data-telemetry-private
           onOpenAutoFocus={(opening) => {
             opening.preventDefault();
@@ -132,7 +132,7 @@ export function EventDetails({
                     {zh ? "创建可编辑副本" : "Create editable copy"}
                   </Button>
                 )}
-              <div className="mt-4 flex min-w-0 items-start gap-3 text-meta leading-[1.7] max-[600px]:mt-2.5 max-[600px]:gap-[9px] max-[600px]:text-meta max-[600px]:leading-[1.5] [&_>_:last-child]:min-w-0 [&_>_:last-child]:wrap-anywhere [&_>_svg]:mt-[3px] [&_>_svg]:shrink-0 [&_>_svg]:text-muted-foreground [&_p]:m-0 [&_p]:max-h-60 [&_p]:overflow-auto [&_p]:whitespace-pre-wrap max-[600px]:[&_p]:max-h-30 [&_small]:mt-[3px] [&_small]:block [&_small]:text-meta [&_small]:text-muted-foreground [&_strong]:block [&_strong]:font-medium">
+              <div className="mt-4 flex min-w-0 items-start gap-3 text-meta leading-[1.7] max-[600px]:mt-1.5 max-[600px]:gap-1.5 max-[600px]:text-meta max-[600px]:leading-[1.5] [&_>_:last-child]:min-w-0 [&_>_:last-child]:wrap-anywhere [&_>_svg]:mt-[3px] [&_>_svg]:shrink-0 [&_>_svg]:text-muted-foreground [&_p]:m-0 [&_p]:max-h-60 [&_p]:overflow-auto [&_p]:whitespace-pre-wrap max-[600px]:[&_p]:max-h-30 [&_small]:mt-[3px] [&_small]:block [&_small]:text-meta [&_small]:text-muted-foreground [&_strong]:block [&_strong]:font-medium">
                 <Iconify iconify="lucide:clock3" size={16} />
                 <div>
                   <strong>{when?.date}</strong>
@@ -154,7 +154,7 @@ export function EventDetails({
                 </div>
               </div>
               {event.location && (
-                <div className="mt-4 flex min-w-0 items-start gap-3 text-meta leading-[1.7] max-[600px]:mt-2.5 max-[600px]:gap-[9px] max-[600px]:text-meta max-[600px]:leading-[1.5] [&_>_:last-child]:min-w-0 [&_>_:last-child]:wrap-anywhere [&_>_svg]:mt-[3px] [&_>_svg]:shrink-0 [&_>_svg]:text-muted-foreground [&_p]:m-0 [&_p]:max-h-60 [&_p]:overflow-auto [&_p]:whitespace-pre-wrap max-[600px]:[&_p]:max-h-30 [&_small]:mt-[3px] [&_small]:block [&_small]:text-meta [&_small]:text-muted-foreground [&_strong]:block [&_strong]:font-medium">
+                <div className="mt-4 flex min-w-0 items-start gap-3 text-meta leading-[1.7] max-[600px]:mt-1.5 max-[600px]:gap-1.5 max-[600px]:text-meta max-[600px]:leading-[1.5] [&_>_:last-child]:min-w-0 [&_>_:last-child]:wrap-anywhere [&_>_svg]:mt-[3px] [&_>_svg]:shrink-0 [&_>_svg]:text-muted-foreground [&_p]:m-0 [&_p]:max-h-60 [&_p]:overflow-auto [&_p]:whitespace-pre-wrap max-[600px]:[&_p]:max-h-30 [&_small]:mt-[3px] [&_small]:block [&_small]:text-meta [&_small]:text-muted-foreground [&_strong]:block [&_strong]:font-medium">
                   {online ? (
                     <Iconify iconify="lucide:globe2" size={16} />
                   ) : (
@@ -164,7 +164,7 @@ export function EventDetails({
                 </div>
               )}
               {event.description && (
-                <div className="mt-4 flex min-w-0 items-start gap-3 text-meta leading-[1.7] max-[600px]:mt-2.5 max-[600px]:gap-[9px] max-[600px]:text-meta max-[600px]:leading-[1.5] [&_>_:last-child]:min-w-0 [&_>_:last-child]:wrap-anywhere [&_>_svg]:mt-[3px] [&_>_svg]:shrink-0 [&_>_svg]:text-muted-foreground [&_p]:m-0 [&_p]:max-h-60 [&_p]:overflow-auto [&_p]:whitespace-pre-wrap max-[600px]:[&_p]:max-h-30 [&_small]:mt-[3px] [&_small]:block [&_small]:text-meta [&_small]:text-muted-foreground [&_strong]:block [&_strong]:font-medium">
+                <div className="mt-4 flex min-w-0 items-start gap-3 text-meta leading-[1.7] max-[600px]:mt-1.5 max-[600px]:gap-1.5 max-[600px]:text-meta max-[600px]:leading-[1.5] [&_>_:last-child]:min-w-0 [&_>_:last-child]:wrap-anywhere [&_>_svg]:mt-[3px] [&_>_svg]:shrink-0 [&_>_svg]:text-muted-foreground [&_p]:m-0 [&_p]:max-h-60 [&_p]:overflow-auto [&_p]:whitespace-pre-wrap max-[600px]:[&_p]:max-h-30 [&_small]:mt-[3px] [&_small]:block [&_small]:text-meta [&_small]:text-muted-foreground [&_strong]:block [&_strong]:font-medium">
                   <Iconify iconify="lucide:align-left" size={16} />
                   <p>{event.description}</p>
                 </div>

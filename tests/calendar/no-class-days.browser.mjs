@@ -85,6 +85,14 @@ plan.schedule.calendars = [
     events,
     updatedAt: "2026-11-26",
   }),
+  calendarSchema.parse({
+    id: "academic-only",
+    title: "Personal academic dates",
+    kind: "personal",
+    events: [],
+    includeAcademic: true,
+    updatedAt: "2026-11-26",
+  }),
 ];
 const browser = await chromium.launch({
   headless: true,
@@ -140,6 +148,36 @@ try {
           .getAttribute("data-no-classes"),
         null,
       );
+      const allDayDates = [
+        "2026-11-24",
+        "2026-11-25",
+        "2026-11-26",
+        "2026-11-27",
+      ];
+      assert.deepEqual(
+        await week
+          .locator("[data-all-day-date]")
+          .evaluateAll((items) => items.map((node) => node.dataset.allDayDate)),
+        allDayDates,
+      );
+      const mini = page.locator(
+        '[data-calendar-id="calendar-days"] .ui-components-calendar-calendar-mini',
+      );
+      assert.deepEqual(
+        await mini
+          .locator("[data-all-day-date]")
+          .evaluateAll((items) => items.map((node) => node.dataset.allDayDate)),
+        allDayDates,
+      );
+      const academicOnly = page.locator('[data-calendar-id="academic-only"]');
+      assert.equal(await academicOnly.getAttribute("data-active"), "false");
+      assert.deepEqual(
+        await academicOnly.locator("[data-all-day-date]").evaluateAll((items) =>
+          items.map((node) => node.dataset.allDayDate),
+        ),
+        ["2026-11-25", "2026-11-26", "2026-11-27"],
+        "an unselected calendar with only academic dates previews its first academic week",
+      );
       const shade = await week
         .locator('[data-calendar-date="2026-11-26"]')
         .evaluate((node) => {
@@ -159,11 +197,10 @@ try {
       assert.equal(
         await week
           .getByRole("button", {
-            name: "Thanksgiving — no classes",
-            exact: true,
+            name: /^Thanksgiving — no classes/,
           })
           .count(),
-        2,
+        1,
       );
       const event = week.getByRole("button", {
         name: /^ECON 2001\.01 · Principles of Microeconomics,/,
@@ -171,7 +208,11 @@ try {
       await event.waitFor();
       assert.equal(await week.getAttribute("data-fit"), fit ? "true" : null);
       const visibleInfo = await event.evaluate((node) =>
-        [...node.children]
+        [
+          ...node.querySelectorAll(
+            ':scope > strong, [class*="eventTime"], [data-calendar-fact]',
+          ),
+        ]
           .filter((child) => getComputedStyle(child).display !== "none")
           .map((child) => child.textContent),
       );
@@ -185,15 +226,23 @@ try {
           "a tall event must show the complete title when space is available",
         );
         assert.ok(
-          visibleInfo.includes("ECON 2001.01 · Principles of Microeconomics"),
+          visibleInfo.includes("ECON 2001.01") &&
+            visibleInfo.includes("Principles of Microeconomics"),
         );
         assert.ok(visibleInfo.includes("Conard 239"));
         assert.ok(visibleInfo.includes("Regular Academic Term"));
-      } else
-        assert.ok(
-          visibleInfo.includes("ECON2001.01") ||
-            visibleInfo.includes("ECON 2001.01 · Principles of Microeconomics"),
-        );
+      } else assert.ok(visibleInfo.includes("ECON 2001.01"));
+      assert.ok(
+        await event.evaluate((tile) => {
+          const rect = tile.getBoundingClientRect();
+          const visible = [...tile.querySelectorAll("[data-calendar-fact]")].filter((fact) => fact.clientHeight);
+          return visible.length > 0 && visible.every((fact) => {
+            const bounds = fact.getBoundingClientRect();
+            return bounds.top >= rect.top && bounds.bottom <= rect.bottom && fact.clientHeight % parseFloat(getComputedStyle(fact).lineHeight) === 0;
+          });
+        }),
+        "tall classes show whole lines of additional course facts within their duration",
+      );
       const lanes = week.locator('[data-calendar-date="2026-11-24"]');
       const first = lanes.getByRole("button", {
         name: /^MATH 1151 · Calculus I,/,
@@ -223,7 +272,10 @@ try {
       assert.ok(firstBox.y + firstBox.height < followingBox.y);
       assert.ok(secondBox.y + secondBox.height < followingBox.y);
       assert.equal(await first.getAttribute("data-lanes"), "2");
-      assert.match(await first.getAttribute("aria-label"), /9:00 AM–9:50 AM/);
+      assert.match(
+        await first.getAttribute("aria-label"),
+        /9:00(?: AM)?\s*–\s*9:50 AM/,
+      );
       if (width === 1440)
         assert.notEqual(
           await first

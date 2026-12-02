@@ -43,6 +43,8 @@ import {
 } from "@/lib/translation/text-client";
 import { createTranslationRetry } from "@/lib/translation/retry";
 import { TRANSLATION_SUCCESS_EVENT } from "@/lib/translation/onboarding";
+import { translationDisplayText } from "@/lib/translation/display-text";
+import { TranslationSources } from "./translation-sources";
 import { translationGuide } from "./translation-guide-store";
 import { TranslationSettingsGuide } from "./translation-guide";
 import { browserModel } from "./browser-model-store";
@@ -498,7 +500,6 @@ export function TranslateText({
           autoHint: "自动翻译当前可见内容",
           autoCloud: "默认翻译词云",
           autoCloudHint: "独立于正文自动翻译，默认关闭；只处理可见词云",
-          provider: "翻译服务",
           localProvider: "本机翻译",
           googleProvider: "Google 翻译",
           model: "翻译模型",
@@ -530,7 +531,6 @@ export function TranslateText({
           autoCloud: "Translate word clouds by default",
           autoCloudHint:
             "Off by default · independent of text auto-translation · visible clouds only",
-          provider: "Translation service",
           localProvider: "On-device",
           googleProvider: "Google Translate",
           model: "Translation model",
@@ -566,20 +566,14 @@ export function TranslateText({
     },
     {
       value: "bilibili-35b",
-      label: "Index-Translate-35B-A3B",
-      hint:
-        locale === "zh"
-          ? "Bilibili · 故障时自动切换"
-          : "Bilibili · Automatic failover",
+      label: locale === "zh" ? "Bilibili 翻译 API" : "Bilibili Translation API",
+      hint: "Index-Translate · 35B-A3B",
       icon: Bilibili,
     },
     {
       value: "bilibili-9b",
-      label: "Index-Translate-9B",
-      hint:
-        locale === "zh"
-          ? "Bilibili · 故障时自动切换"
-          : "Bilibili · Automatic failover",
+      label: locale === "zh" ? "Bilibili 翻译 API" : "Bilibili Translation API",
+      hint: "Index-Translate · 9B",
       icon: Bilibili,
     },
     {
@@ -596,39 +590,37 @@ export function TranslateText({
     },
   ];
   const selectedBilibili = model.startsWith("bilibili-");
-  const selectedModelLabel = modelOptions.find(
+  const selectedModel = modelOptions.find(
     (option) => option.value === model,
-  )!.label;
+  )!;
   const translatedResult =
     translationState?.key === key ? translationState.value : null;
-  const translation = translatedResult?.translation ?? null;
+  const translation = translatedResult
+    ? translationDisplayText(translatedResult.translation, text)
+    : null;
   const showingTranslation = visible && translation !== null;
   const provider = showingTranslation ? translatedResult?.provider : null;
-  const providerKind = provider?.startsWith("bilibili-")
-    ? "bilibili"
-    : provider === "ollama"
-      ? "kjch"
-      : provider === "chrome"
-        ? "local"
-        : "google";
-  const providerLabel =
-    provider === "bilibili-35b"
-      ? "Bilibili · Index-Translate-35B-A3B"
-      : provider === "bilibili-9b"
-        ? "Bilibili · Index-Translate-9B"
-        : provider === "ollama"
-          ? "kjch ai service"
-          : provider === "chrome"
-            ? labels.localProvider
-            : labels.googleProvider;
-  const ProviderIcon =
-    providerKind === "bilibili"
-      ? Bilibili
-      : provider === "ollama"
-        ? Sparkles
-        : provider === "chrome"
-          ? LaptopMinimal
-          : Languages;
+  const [expandedText, setExpandedText] = useState<string | null>(null);
+  const expanded = preview && expandedText === text;
+  const [overflows, setOverflows] = useState(false);
+  const lines = showingTranslation && mode === "bilingual" ? 1 : 2;
+  useEffect(() => {
+    if (!preview || !contentRef.current) return;
+    const blocks = contentRef.current.querySelectorAll<HTMLElement>(
+      ":scope > [data-translation-copy]",
+    );
+    const observer = new ResizeObserver(() => {
+      setOverflows(
+        Array.from(blocks).some((block) => {
+          const lineHeight = parseFloat(getComputedStyle(block).lineHeight);
+          return block.scrollHeight > lineHeight * lines + 1;
+        }),
+      );
+    });
+    blocks.forEach((block) => observer.observe(block));
+    return () => observer.disconnect();
+  }, [preview, text, translation, showingTranslation, mode, lines]);
+  const lineClamp = preview && !expanded && (lines === 1 ? "line-clamp-1" : "line-clamp-2");
   const action = translationAction(
     mode,
     showingTranslation,
@@ -650,7 +642,7 @@ export function TranslateText({
         <DropdownMenu.RadioItem
           key={value}
           value={value}
-          textValue={label}
+          textValue={value.startsWith("bilibili-") ? label + " " + hint : label}
           className="flex min-h-11.5 cursor-pointer items-center gap-[9px] rounded-[4px] p-[7px_8px] text-meta text-secondary-foreground [outline:none] [&:hover]:bg-accent [&:hover]:text-accent-foreground [&[data-disabled]]:pointer-events-none [&[data-disabled]]:cursor-not-allowed [&[data-disabled]]:text-muted-foreground [&[data-highlighted]]:bg-accent [&[data-highlighted]]:text-accent-foreground [&[data-highlighted]]:[outline:none] [&[data-state='checked']]:bg-accent [&[data-state='checked']]:text-accent-foreground [&[data-state='checked']]:[outline:none]"
           data-translation-model={value}
           disabled={value === "chrome" && localDisabled}
@@ -703,29 +695,35 @@ export function TranslateText({
     >
       {mode === "bilingual" || !showingTranslation ? (
         <span
-          className={`${preview ? "col-start-1" : ""} min-w-0 wrap-anywhere whitespace-pre-wrap ${compact ? "max-w-full [font-size:inherit]" : ""} ${preview ? (showingTranslation && mode === "bilingual" ? "line-clamp-1" : "line-clamp-2") : compact ? "inline" : "block"}`}
+          id={contentId + "-original"}
+          data-translation-copy
+          className={cn(
+            "min-w-0 wrap-anywhere whitespace-pre-wrap",
+            compact ? "inline max-w-full [font-size:inherit]" : "block",
+            lineClamp,
+          )}
         >
           {text}
         </span>
       ) : null}
-      {showingTranslation && mode === "bilingual" ? (
+      {showingTranslation ? (
         <span
-          className={`${preview ? "col-start-1 line-clamp-1" : "block"} min-w-0 border-l-2 border-[var(--accent-border)] wrap-anywhere whitespace-pre-wrap text-secondary-foreground ${compact ? "mt-0.75 basis-full pl-1.25 [font-size:inherit]" : "mt-1.75 pl-2.25"}`}
-          lang={pair.targetLanguage}
-        >
-          {translation}
-        </span>
-      ) : null}
-      {showingTranslation && mode === "replace" ? (
-        <span
-          className={`${preview ? "col-start-1" : ""} min-w-0 wrap-anywhere whitespace-pre-wrap ${preview ? "line-clamp-2" : compact ? "inline max-w-full [font-size:inherit]" : "block"}`}
+          id={contentId + "-translated"}
+          data-translation-copy
+          className={cn(
+            "min-w-0 wrap-anywhere whitespace-pre-wrap",
+            compact && mode === "replace" ? "inline max-w-full [font-size:inherit]" : "block",
+            mode === "bilingual" && "border-l-2 border-[var(--accent-border)] text-secondary-foreground",
+            mode === "bilingual" && (compact ? "mt-0.75 basis-full pl-1.25 [font-size:inherit]" : "mt-1.75 pl-2.25"),
+            lineClamp,
+          )}
           lang={pair.targetLanguage}
         >
           {translation}
         </span>
       ) : null}
       <span
-        className={`relative max-w-full min-w-0 items-center align-middle ${preview ? "w-fit" : ""} ${compact ? "mt-0 inline-flex w-auto gap-0" : "mt-1 flex gap-1"}`}
+        className={`relative max-w-full min-w-0 flex-wrap items-center align-middle ${preview ? "w-fit" : ""} ${compact ? "mt-0 inline-flex w-auto gap-0" : "mt-1 flex gap-1"}`}
         onClick={(event) => event.stopPropagation()}
       >
         <button
@@ -815,6 +813,17 @@ export function TranslateText({
               sideOffset={6}
               collisionPadding={10}
               sticky="always"
+              onPointerOutCapture={(event) => {
+                // The compact submenu covers parent items. Crossing into it must
+                // not let their synthetic mouse-leave handler refocus the parent.
+                if (
+                  compactMenus &&
+                  event.relatedTarget instanceof Node &&
+                  event.currentTarget.contains(event.target as Node) &&
+                  modelGroupRef.current?.contains(event.relatedTarget)
+                )
+                  event.preventDefault();
+              }}
               onClick={(event) => event.stopPropagation()}
             >
               <TranslationSettingsGuide contentId={contentId} />
@@ -905,7 +914,7 @@ export function TranslateText({
                       selectedBilibili && "text-[#a32f62]",
                     )}
                   >
-                    {selectedModelLabel}
+                    {selectedBilibili ? selectedModel.hint : selectedModel.label}
                   </span>
                   <ChevronRight
                     size={12}
@@ -1020,25 +1029,21 @@ export function TranslateText({
             </DropdownMenu.Content>
           </DropdownMenu.Portal>
         </DropdownMenu.Root>
-        {provider ? (
-          <span
-            className={`max-w-full min-w-0 flex-[0_1_auto] items-center gap-1 overflow-hidden rounded-full border border-[#d4e2f6] bg-[#eff5fc] px-1.5 py-0.5 text-meta leading-[1.4] font-medium whitespace-nowrap text-[#285ea8] data-[source=bilibili]:border-[#eacbd9] data-[source=bilibili]:bg-[#fff4f8] data-[source=bilibili]:text-[#a32f62] data-[source=kjch]:border-[#d0e8dd] data-[source=kjch]:bg-[#eff8f4] data-[source=kjch]:text-[#166b50] data-[source=local]:border-[#e3daf3] data-[source=local]:bg-[#f5f2fb] data-[source=local]:text-[#6650a5] ${compact ? "hidden" : "inline-flex"}`}
-            data-translation-provider={provider}
-            data-source={providerKind}
-            title={`${labels.provider}: ${providerLabel}`}
+        {preview && overflows ? (
+          <button
+            type="button"
+            className="min-h-7 rounded-sm px-1 text-meta font-medium text-primary hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+            aria-expanded={expanded}
+            aria-controls={[
+              (!showingTranslation || mode === "bilingual") && contentId + "-original",
+              showingTranslation && contentId + "-translated",
+            ].filter(Boolean).join(" ")}
+            onClick={() => setExpandedText(expanded ? null : text)}
           >
-            <ProviderIcon
-              className="shrink-0"
-              size={11}
-              strokeWidth={1.8}
-              aria-hidden="true"
-            />
-            <span className="sr-only">{labels.provider}: </span>
-            <span className="min-w-0 overflow-hidden text-ellipsis">
-              {providerLabel}
-            </span>
-          </span>
+            {locale === "zh" ? (expanded ? "收起简介" : "展开简介") : (expanded ? "Show less" : "Show more")}
+          </button>
         ) : null}
+        {provider && !compact ? <TranslationSources providers={[provider]} locale={locale} /> : null}
         {status === "error" ? (
           <span
             className="filter-match-count ml-1 [display:inline-block] min-w-0 text-meta leading-[1.4] [color:#9b3c42] text-muted-foreground"

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdir } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 const { chromium } = await import(
     process.env.PLAYWRIGHT_MODULE ?? "playwright"
@@ -40,8 +40,9 @@ try {
           {
             id: "course:one",
             kind: "course",
-            title: "Calculus I",
-            context: "Autumn 2026",
+            title:
+              "ACADAFF 2021 · Calculus I and Long Course Titles in the History Workspace",
+            context: "1268 · COL",
             href: "/?q=MATH+1151&course=1268-MATH-1151-COL",
             at: new Date().toISOString(),
           },
@@ -77,6 +78,69 @@ try {
         .count(),
       2,
     );
+    const rows = p.locator("main li:has(time)");
+    const geometry = await rows.evaluateAll((items) =>
+      items.map((row) => {
+        const cells = [
+          row.querySelector("input"),
+          row.querySelector("time"),
+          row.querySelector("a svg"),
+          row.querySelector("strong"),
+          row.querySelector("small"),
+          row.querySelector("button"),
+        ];
+        return cells.map((cell) => {
+          const rect = cell.getBoundingClientRect();
+          return {
+            x: rect.left,
+            center:
+              rect.top + rect.height / 2 - row.getBoundingClientRect().top,
+          };
+        });
+      }),
+    );
+    await p.screenshot({
+      path: resolve(out, `history-rows-${width}-${locale}.png`),
+    });
+    await writeFile(
+      resolve(out, `history-rows-${width}-${locale}.json`),
+      JSON.stringify(geometry),
+    );
+    for (const [index, cell] of geometry[0].entries()) {
+      assert.ok(
+        Math.abs(cell.x - geometry[1][index].x) <= 1,
+        "matching history columns align at " +
+          width +
+          "px: " +
+          JSON.stringify(geometry),
+      );
+    }
+    for (const cells of geometry) {
+      assert.ok(
+        cells.every((cell) => Math.abs(cell.center - cells[0].center) <= 1),
+        "row controls and text share a center: " + JSON.stringify(cells),
+      );
+    }
+    if (width === 320) {
+      const item = rows.filter({ hasText: "ACADAFF 2021" });
+      const scroller = item
+        .getByRole("link")
+        .locator("xpath=ancestor::*[@data-slot='history-scroll']");
+      const pinned = () =>
+        item.evaluate((row) =>
+          ["input", "time", "button"].map(
+            (selector) => row.querySelector(selector).getBoundingClientRect().x,
+          ),
+        );
+      const before = await pinned();
+      await scroller.focus();
+      await scroller.press("ArrowRight");
+      await p.waitForFunction(() => document.activeElement.scrollLeft > 0);
+      assert.deepEqual(await pinned(), before);
+      await scroller.evaluate((node) => {
+        node.scrollLeft = 0;
+      });
+    }
     const exported = p.waitForEvent("download");
     await p
       .getByRole("button", {
@@ -100,6 +164,13 @@ try {
       .getByRole("button", { name: t("Cancel", "取消"), exact: true })
       .click();
     await dialog.waitFor({ state: "hidden" });
+    await p
+      .getByRole("button", {
+        name: t("Remove history entry", "删除记录"),
+        exact: true,
+      })
+      .nth(1)
+      .waitFor();
     assert.equal(
       await p
         .getByRole("button", {

@@ -5,8 +5,10 @@ import { Iconify } from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
 import { useDraftGuard } from "@/components/forms/draft-guard";
 import { useTranslationPreferences } from "@/components/translation/translate-text";
-import type { TranslationModel } from "@/lib/translation/service";
+import { TranslationSources } from "@/components/translation/translation-sources";
+import type { TranslationModel, TranslationProvider } from "@/lib/translation/service";
 import {
+  type DisplayTranslation,
   requestTextTranslation,
   readTranslationGlossary,
 } from "@/lib/translation/text-client";
@@ -39,11 +41,12 @@ export function SyllabusTranslation({
     [notice, setNotice] = useState(""),
     [active, setActive] = useState(false),
     [completed, setCompleted] = useState<{
+      providers: TranslationProvider[];
       mode: SyllabusTranslationMode;
       target: "en" | "zh-CN";
     } | null>(null);
   const controller = useRef<AbortController | null>(null),
-    cache = useRef(new Map<string, string>());
+    cache = useRef(new Map<string, DisplayTranslation>());
   useDraftGuard(busy);
   useEffect(() => () => controller.current?.abort(), []);
   async function run() {
@@ -54,6 +57,7 @@ export function SyllabusTranslation({
     setNotice("");
     try {
       const glossary = await readTranslationGlossary(true);
+      const used = new Set<TranslationProvider>();
       const result = await translateSyllabus(
         document,
         async (source, context) => {
@@ -65,7 +69,10 @@ export function SyllabusTranslation({
             source,
           ]);
           const previous = cache.current.get(key);
-          if (previous) return previous;
+          if (previous) {
+            used.add(previous.provider);
+            return previous.translation;
+          }
           const result = await requestTextTranslation(
             source,
             model,
@@ -76,7 +83,8 @@ export function SyllabusTranslation({
           );
           if (result.glossaryVersion !== glossary.version)
             throw Error("Academic glossary changed during translation.");
-          cache.current.set(key, result.translation);
+          used.add(result.provider);
+          cache.current.set(key, result);
           while (cache.current.size > 600)
             cache.current.delete(cache.current.keys().next().value!);
           return result.translation;
@@ -91,7 +99,7 @@ export function SyllabusTranslation({
       if (!job.signal.aborted) {
         onDocument(result);
         setActive(true);
-        setCompleted({ mode, target });
+        setCompleted({ mode, target, providers: [...used] });
       }
     } catch {
       if (!job.signal.aborted)
@@ -112,7 +120,7 @@ export function SyllabusTranslation({
       <div className="flex flex-wrap items-center gap-2 text-primary max-[600px]:grid max-[600px]:grid-cols-[16px_minmax(0,_1fr)_32px] max-[600px]:gap-[4px_8px] max-[600px]:[&_>_button]:col-[3] max-[600px]:[&_>_button]:row-[1_/_3] max-[600px]:[&_>_svg]:col-[1] max-[600px]:[&_>_svg]:row-[1_/_3] max-[600px]:[&_>_svg]:mt-0.5 max-[600px]:[&_>_svg]:self-start [&_small]:ml-auto [&_small]:text-meta [&_small]:text-muted-foreground max-[600px]:[&_small]:col-[2] max-[600px]:[&_small]:row-[2] max-[600px]:[&_small]:ml-0 [&_strong]:text-control max-[600px]:[&_strong]:col-[2] max-[600px]:[&_strong]:row-[1]">
         <Iconify iconify="lucide:languages" size={16} />
         <strong>{text(locale, "Syllabus translation", "大纲翻译")}</strong>
-        <small>
+        <small className="inline-flex flex-wrap items-center gap-1">
           {busy
             ? `${progress.done}/${progress.total}`
             : active
@@ -128,6 +136,7 @@ export function SyllabusTranslation({
                     "Translate document & PDF on demand",
                     "按需翻译全文与 PDF",
                   )}
+          {active && completed && !busy ? <TranslationSources providers={completed.providers} locale={locale} /> : null}
         </small>
         <Button
           size="icon-sm"
@@ -158,6 +167,7 @@ export function SyllabusTranslation({
             <ChoiceSelect
               disabled={busy}
               value={model}
+              optionIcon={(id) => id.startsWith("bilibili-") && <Iconify iconify="simple-icons:bilibili" className="text-[#a32f62]" size={15} />}
               onValueChange={(value) => setModelOverride(value as TranslationModel)}
             >
               <option value="auto">
@@ -167,9 +177,9 @@ export function SyllabusTranslation({
                 {text(locale, "Browser model", "浏览器模型")}
               </option>
               <option value="bilibili-35b">
-                Bilibili · Index-Translate-35B-A3B
+                {text(locale, "Bilibili Translation API", "Bilibili 翻译 API")} · Index-Translate · 35B-A3B
               </option>
-              <option value="bilibili-9b">Bilibili · Index-Translate-9B</option>
+              <option value="bilibili-9b">{text(locale, "Bilibili Translation API", "Bilibili 翻译 API")} · Index-Translate · 9B</option>
               <option value="ollama">kjch ai service</option>
               <option value="google">Google</option>
             </ChoiceSelect>

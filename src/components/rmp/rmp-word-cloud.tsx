@@ -14,7 +14,9 @@ import {
   requestTextTranslation,
   readTranslationGlossary,
 } from "@/lib/translation/text-client";
-import { translationLanguagePair } from "@/lib/translation/service";
+import { translationDisplayText } from "@/lib/translation/display-text";
+import { TranslationSources } from "@/components/translation/translation-sources";
+import { translationLanguagePair, type TranslationProvider } from "@/lib/translation/service";
 import { useTranslationPreferences } from "@/components/translation/translate-text";
 import { browserModel } from "@/components/translation/browser-model-store";
 const toneLabels: Record<FeedbackTone, [string, string]> = {
@@ -53,6 +55,7 @@ export function RmpWordCloud({
   const [state, setState] = useState<{
     key: string;
     words?: string[];
+    providers?: TranslationProvider[];
     busy?: boolean;
     error?: boolean;
     visible?: boolean;
@@ -66,7 +69,7 @@ export function RmpWordCloud({
     state?.key === key && (!state.automatic || automaticCloud) ? state : null;
   const translated = !!active?.visible && !!active.words;
   const labels = tags.map((item, index) =>
-    translated ? active!.words![index] : item.tag,
+    translated ? translationDisplayText(active!.words![index], item.tag) : item.tag,
   );
   const tones = tags.map(({ tag }) => feedbackTagTone(tag));
   const mentions: Record<FeedbackTone, number> = {
@@ -194,7 +197,7 @@ export function RmpWordCloud({
           }
         }
       }
-      const words = await Promise.all(
+      const results = await Promise.all(
         tags.map(async (item) => {
           // The shared client keeps each tag's identity; no delimiter or JSON parsing is needed.
           const result = await requestTextTranslation(
@@ -205,13 +208,14 @@ export function RmpWordCloud({
           );
           if (result.glossaryVersion !== glossary.version)
             throw Error("Academic glossary changed during translation.");
-          return result.translation;
+          return result;
         }),
       );
       if (isCurrent())
         setState({
           key,
-          words,
+          words: results.map((result) => result.translation),
+          providers: results.map((result) => result.provider),
           visible: true,
           automatic: !manual,
           glossaryVersion: glossary.version,
@@ -287,6 +291,11 @@ export function RmpWordCloud({
           </span>
         </button>
       </div>
+      {translated && active?.providers ? (
+        <div className="col-span-full flex flex-wrap gap-1">
+          <TranslationSources providers={active.providers} locale={locale} />
+        </div>
+      ) : null}
       {expanded ? (
         <>
           <div

@@ -7,6 +7,7 @@ import {
   planSchema,
 } from "../../src/lib/planning/model.ts";
 import { addPlanningCourse } from "../../src/lib/planning/workspace.ts";
+import { syllabus } from "./fixtures.mjs";
 import { newSyncState } from "../../src/lib/sync/model.ts";
 import { collectionSchema } from "../../src/lib/saved/collection-schema.ts";
 import { calendarSchema } from "../../src/lib/calendar/model.ts";
@@ -366,6 +367,20 @@ try {
         0,
       );
       await screenshot("development-preview");
+      const localItem = { kind: "syllabus", payload: { ...syllabus, checkedAt: "2026-12-02T02:51:03.347Z" } };
+      const remoteItem = { kind: "syllabus", payload: { ...syllabus, checkedAt: "2026-12-01T19:33:44.565Z" } };
+      const syllabusKey = "syllabus:" + syllabus.id;
+      await go("/qa-sync-fixture");
+      await seed(page, false, { enabled: false, conflicts: [
+        { key: syllabusKey, local: localItem, remote: { key: syllabusKey, version: 2, item: remoteItem } },
+      ] });
+      await go("/saved");
+      dialog = await open("favorites");
+      const timestamp = dialog.locator('[data-sync-field="checkedAt"]');
+      await timestamp.getByText(t("Last checked", "最近检查时间"), { exact: true }).waitFor();
+      assert.deepEqual(await timestamp.locator("dd time").evaluateAll(nodes => nodes.map(node => node.dateTime)),
+        [localItem.payload.checkedAt, remoteItem.payload.checkedAt]);
+      await screenshot("favorites-last-checked");
       console.log(
         locale,
         width,

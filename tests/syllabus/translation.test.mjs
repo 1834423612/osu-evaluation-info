@@ -84,3 +84,16 @@ test("syllabus translation aborts without publishing a partial document", async 
     "<p>First paragraph</p><p>Second paragraph</p>",
   );
 });
+
+test("syllabus renders translated line breaks and escapes provider markup in both display modes", async () => {
+  const html = "<p>Read this source.</p><pre>const example = 'a\\nb';</pre>";
+  const source = { components: [{ id: "intro", html }] };
+  for (const mode of ["replace", "bilingual"]) {
+    const translated = await translateSyllabus(source, async () => "第一行\\r\\n第二行\\n<unsafe>", {
+      mode, target: "zh-CN", signal: new AbortController().signal,
+    });
+    assert.match(translated.components[0].html, /第一行<br\s*\/?>第二行<br\s*\/?>&lt;unsafe&gt;/u);
+    assert.ok(translated.components[0].html.includes("<pre>const example = 'a\\nb';</pre>"));
+    assert.equal(source.components[0].html, html);
+  }
+});

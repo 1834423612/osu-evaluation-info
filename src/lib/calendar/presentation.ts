@@ -8,11 +8,17 @@ export type CalendarShareStatus = {
 };
 
 /** Preserve the whole catalog code, including decimals and honors suffixes. */
-export function compactCourseCode(title: string): string | null {
+export function calendarCourseHeading(title: string) {
   const code = title.match(
     /^([A-Z][A-Z&/-]{0,14})\s*(\d{3,5}(?:\.\d{1,3})?[A-Z]?)(?=\s|[·:|–—-]|$)/u,
   );
-  return code ? code[1] + code[2] : null;
+  return (
+    code && {
+      subject: code[1],
+      number: code[2],
+      title: title.slice(code[0].length).replace(/^[\s·:|–—-]+/u, ""),
+    }
+  );
 }
 
 /** Timed events use Eastern dates; all-day end dates are exclusive. */

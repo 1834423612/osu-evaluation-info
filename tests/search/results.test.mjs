@@ -6,6 +6,7 @@ import {
   hydrateSearchPage,
   loadCatalogCorpus,
 } from "../../src/lib/search/catalog-source.ts";
+import * as suggestions from "../../src/lib/search/field-suggestions.ts";
 import { searchCorpus } from "../../src/lib/search/results.ts";
 import { sectionAvailabilityQuery } from "../../src/lib/catalog/section-availability.ts";
 
@@ -270,5 +271,106 @@ test("base course recommendation resolves every decimal variant in the selected 
   assert.equal(
     searchCorpus(corpus, { q: "EXAMPLE 2200.02" }).courses[0].catalogNumber,
     "2200.02",
+  );
+});
+
+test("five scoped field vocabularies return real selectable values from matching courses and sections", () => {
+  const source = rows(2);
+  source.courses[0].data.description =
+    "Software lab. Prereq: MATH 1151.01 or graduate standing. Not open to students with credit for CSE 1199.";
+  source.courses[1].data.title = "Calculus";
+  source.courses[1].data.description = "Prereq: ART 2000.";
+  source.sections[0].data.meetings = [
+    { instructors: [{ displayName: "Janet Smith" }] },
+  ];
+  source.sections[1].data.meetings = [
+    { instructors: [{ displayName: "Jane Smythe" }] },
+  ];
+  const corpus = buildCatalogCorpus(source.courses, source.sections, snapshot);
+  const scope = {
+    campus: "col",
+    q: "laboratory",
+    filters: { component: "lec" },
+  };
+  const options = (field, needle, scoped = scope) =>
+    suggestions
+      .suggestFieldValues(
+        suggestions.collectFieldValues(corpus, scoped, field),
+        field,
+        needle,
+      )
+      .map((option) => option.value);
+  for (const [field, needle, value] of [
+    ["subject", "experimntal sciences", "EXAMPLE"],
+    ["instructor", "Ja* Sm*", "Janet Smith"],
+    ["title", "methdos lab", "Laboratory Methods"],
+    ["number", "2020", "2200"],
+    ["prereq", "math 115", "MATH 1151.01"],
+    ["prereq", "gradute stand", "graduate standing"],
+  ])
+    assert.deepEqual(options(field, needle), [value], field + " " + needle);
+  assert.deepEqual(options("prereq", "1199"), []);
+  assert.deepEqual(options("prereq", "2000"), []);
+  assert.deepEqual(options("instructor", "smythe"), []);
+  assert.deepEqual(options("title", "methods", { campus: "mns" }), []);
+});
+
+test("literal field values rank ahead of spelling alternatives and flag their match quality", () => {
+  const source = rows(2);
+  source.courses[0].data.title = "Sofware";
+  source.courses[1].data.title = "Software";
+  const corpus = buildCatalogCorpus(source.courses, source.sections, snapshot);
+  const result = searchCorpus(corpus, { q: "title:Software" });
+  assert.deepEqual(
+    result.courses.map((course) => [course.title, course.searchMatch.mode]),
+    [
+      ["Software", "exact"],
+      ["Sofware", "fuzzy"],
+    ],
+  );
+});
+
+test("a subject name prefix matches, while a real subject code takes precedence across all course names", () => {
+  const source = rows(2);
+  for (const [i, code, name] of [
+    [0, "CSE", "Computer Science"],
+    [1, "COMP", "Composition Studies"],
+  ]) {
+    source.courses[i].subject = source.courses[i].data.subject = code;
+    source.courses[i].data.subjectDesc = name;
+    source.sections[i * 2].subject = source.sections[i * 2 + 1].subject = code;
+  }
+  const corpus = buildCatalogCorpus(source.courses, source.sections, snapshot);
+  const codes = (q) =>
+    searchCorpus(corpus, { q }).courses.map((course) => course.subject);
+  assert.deepEqual(codes("subject:Comput"), ["CSE"]);
+  assert.deepEqual(codes("subject:comp"), ["COMP"]);
+  assert.deepEqual(codes("subject:co"), []);
+});
+
+test("field vocabularies follow the restored generation and retain distinct raw clause identities", async () => {
+  const suggest = suggestions.createFieldSuggestionSearch();
+  const source = rows();
+  const first = buildCatalogCorpus(source.courses, source.sections, snapshot);
+  source.courses[0].data.title = "Laboratory Safety";
+  const repaired = buildCatalogCorpus(source.courses, source.sections, {
+    ...snapshot,
+    run: "12345678-1234-1234-1234-123456789099",
+  });
+  assert.deepEqual(
+    await suggest(first, { q: "number:２２００" }, "title", "lab"),
+    [],
+  );
+  assert.deepEqual(
+    (await suggest(first, { q: "number:2200" }, "title", "lab")).map(
+      (x) => x.value,
+    ),
+    ["Laboratory Methods"],
+  );
+  assert.deepEqual(
+    (await suggest(repaired, { q: "number:2200" }, "title", "lab")).map(
+      (x) => x.value,
+    ),
+    ["Laboratory Safety"],
   );
 });

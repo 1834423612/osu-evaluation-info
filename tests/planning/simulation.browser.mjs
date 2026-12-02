@@ -33,7 +33,7 @@ function labelToChevron(element) {
 const term = "Spring2027";
 let sequence = 0;
 let plan = emptyPlan();
-for (const number of ["1111", "2222", "3333", "4444"])
+for (const number of ["1111", "2222", "3333", "4444", "5555", "6666", "7777"])
   plan = addPlanningCourse(
     plan,
     { subject: "CSE", number },
@@ -61,6 +61,9 @@ const timed = (id, start, end, days = [0, 2]) => ({
   ],
 });
 const catalog = [
+  ["5555", [timed("thursday", "08:00", "09:00", [3])]],
+  ["6666", [timed("friday", "08:00", "09:00", [4])]],
+  ["7777", [timed("midday", "12:00", "13:00", [3])]],
   ["1111", [timed("fixed", "09:00", "10:00")]],
   ["2222", [timed("near", "10:10", "11:00"), timed("late", "12:00", "13:00")]],
   [
@@ -125,6 +128,7 @@ try {
     const context = await browser.newContext({
       viewport: { width, height },
       reducedMotion: "reduce",
+      hasTouch: width <= 600,
     });
     const errors = [];
     const consoleErrors = [];
@@ -495,7 +499,17 @@ try {
         .filter((read) => read.round === 0)
         .map((read) => read.section)
         .sort(),
-      ["FIXED", "LAB", "LATE", "NEAR", "SESSION2", "online"],
+      [
+        "FIXED",
+        "FRIDAY",
+        "LAB",
+        "LATE",
+        "MIDDAY",
+        "NEAR",
+        "SESSION2",
+        "THURSDAY",
+        "online",
+      ],
       "first simulation refreshes every section including fixed and asynchronous courses",
     );
     const frame = dialog.locator("[data-simulation-timetable]");
@@ -513,6 +527,8 @@ try {
       name: t("Teaching week details", "教学周与时间详情"),
       exact: true,
     });
+    assert.ok(await weekDetails.evaluate((node) => node.matches(".rr-block[data-telemetry-private]")),
+      "portaled teaching week details retain replay and analytics privacy markers");
     await weekDetails
       .getByRole("radio", {
         name: t("Choose a week", "查看某一周"),
@@ -529,6 +545,64 @@ try {
     assert.equal(await dialog.getByLabel(/CSE 4444.*17:00–18:00/).count(), 1);
     await weekDetailsTrigger.click();
     await weekDetails.waitFor({ state: "hidden" });
+    const lateClass = frame.getByRole("button", {
+      name: /CSE 4444.*17:00–18:00/,
+    });
+    const earlyClass = frame.getByRole("button", {
+      name: /CSE 5555.*08:00–09:00/,
+    });
+    const classDetails = page.getByRole("dialog", {
+      name: t("Selected class details", "所选课程详情"),
+      exact: true,
+    });
+    const dismissClass = classDetails.getByRole("button", {
+      name: t("Close class details", "关闭课程详情"),
+    });
+    const activate = (trigger) => width <= 600 ? trigger.tap() : trigger.click();
+    await activate(lateClass);
+    await classDetails.getByText(/CSE 4444/).waitFor();
+    await activate(lateClass);
+    await classDetails.waitFor({ state: "hidden", timeout: 3000 });
+    await lateClass.press("Enter");
+    await classDetails.waitFor();
+    await lateClass.focus();
+    await lateClass.press("Enter");
+    await classDetails.waitFor({ state: "hidden", timeout: 3000 });
+    await activate(lateClass);
+    await classDetails.getByText(/CSE 4444/).waitFor();
+    await activate(earlyClass);
+    await classDetails.getByText(/CSE 5555/).waitFor();
+    assert.equal(await classDetails.count(), 1);
+    await dismissClass.press("Escape");
+    await classDetails.waitFor({ state: "hidden" });
+    await page.waitForFunction(
+      (node) => node === document.activeElement,
+      await earlyClass.elementHandle(),
+    );
+    await earlyClass.press("Enter");
+    await classDetails.waitFor();
+    await dismissClass.click();
+    await page.waitForFunction(
+      (node) => node === document.activeElement,
+      await earlyClass.elementHandle(),
+    );
+    await activate(lateClass);
+    await classDetails.waitFor();
+    await options
+      .getByText(t("Schedule 1 / 2", "方案 1 / 2"), { exact: true })
+      .click();
+    await classDetails.waitFor({ state: "hidden" });
+    // Radix defers unmount autofocus. Check once the browser has applied its queued focus changes.
+    await page.evaluate(
+      () =>
+        new Promise((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(resolve)),
+        ),
+    );
+    assert.ok(
+      await options.evaluate((node) => node === document.activeElement),
+      "outside dismissal preserves focus on the schedule comparison control",
+    );
     const next = options.getByRole("button", {
       name: t("Next timetable", "下一种时间表"),
     });
@@ -569,6 +643,7 @@ try {
       name: t("Save this schedule group", "保存这组课表"),
       exact: true,
     });
+    if (width <= 600) await save.scrollIntoViewIfNeeded();
     const bounds = await save.boundingBox();
     assert.ok(
       bounds &&
@@ -591,12 +666,59 @@ try {
       `dialog overflows at ${width}px`,
     );
     assert.ok(
-      layout.body <= 2,
+      width <= 600 || layout.body <= 2,
       `outer dialog unexpectedly scrolls ${layout.body}px at ${width}px`,
     );
     const grid = dialog.getByLabel(t("Week at a glance", "一周课程概览"), {
       exact: true,
     });
+    if (width <= 600) {
+      const legend = dialog.getByLabel(t("Course colors", "课程颜色"));
+      assert.equal(await legend.locator(":scope > span").count(), 7);
+      assert.ok(
+        await legend.evaluate((node) => {
+          const box = node.getBoundingClientRect();
+          return [...node.children].every((item) => {
+            const rect = item.getBoundingClientRect();
+            return (
+              rect.width >= 65 &&
+              rect.left >= box.left &&
+              rect.right <= box.right + 1
+            );
+          });
+        }),
+        "all seven course labels fit without horizontal clipping",
+      );
+      assert.ok(
+        (await grid.boundingBox()).height >= 400,
+        "mobile grid retains a readable hourly scale",
+      );
+      const first = grid.locator("[data-simulation-event]").first();
+      assert.ok(
+        await first
+          .locator("strong")
+          .evaluate(
+            (node) =>
+              node.innerText.includes("CSE") &&
+              node.scrollHeight <= node.clientHeight + 1,
+          ),
+        "compact class blocks retain the subject and number",
+      );
+      await first.click();
+      const details = page.getByRole("dialog", {
+        name: t("Selected class details", "所选课程详情"),
+      });
+      assert.ok(await details.evaluate((node) => node.matches(".rr-block[data-telemetry-private]")),
+        "portaled class details retain replay and analytics privacy markers");
+      await page.waitForFunction((node) => {
+        const box = node.getBoundingClientRect();
+        return box.height > 0 && box.top >= 0 && box.bottom <= innerHeight;
+      }, await details.elementHandle());
+      await details
+        .getByRole("button", { name: t("Close class details", "关闭课程详情") })
+        .click();
+      await grid.scrollIntoViewIfNeeded();
+    }
     const fitted = await grid.evaluate((element) => {
       const bounds = element.getBoundingClientRect();
       const ticks = [...element.querySelectorAll("[data-axis-tick]")]
@@ -612,7 +734,7 @@ try {
       return {
         scroll: element.scrollHeight - element.clientHeight,
         axisLabelsFit:
-          ticks.length >= 2 &&
+          ticks.length >= (innerWidth <= 600 ? 8 : 2) &&
           ticks.every(
             (tick) =>
               tick.fontSize === "13px" &&
@@ -746,7 +868,17 @@ try {
         .filter((read) => read.round === 1)
         .map((read) => read.section)
         .sort(),
-      ["FIXED", "LAB", "LATE", "NEAR", "SESSION2", "online"],
+      [
+        "FIXED",
+        "FRIDAY",
+        "LAB",
+        "LATE",
+        "MIDDAY",
+        "NEAR",
+        "SESSION2",
+        "THURSDAY",
+        "online",
+      ],
       "each run refreshes all sections and every selected component",
     );
     assert.equal(

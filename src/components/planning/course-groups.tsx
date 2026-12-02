@@ -13,6 +13,7 @@ import { planningPrograms } from "@/lib/planning/programs";
 import { boardCourses, semesterLabel } from "@/lib/planning/workspace";
 import { browserUuid } from "@/lib/uuid";
 import { text, type Locale } from "@/lib/i18n";
+import { Button } from "@/components/ui/button";
 import { ChoiceSelect } from "@/components/ui/choice-select";
 type Props = {
   plan: Plan;
@@ -29,31 +30,41 @@ export function PendingRequirements({ plan, locale, choose }: Props) {
   if (!pending.length) return null;
   return (
     <details
-      className="mb-4 rounded-[12px] bg-card p-3.5 [border:1px_solid_var(--line)]"
+      className="group/pending min-w-0 rounded-lg border border-border bg-card"
       data-analytics-area="planning_pending"
     >
-      <summary className="flex min-h-11 cursor-pointer items-center gap-2 text-card-title">
-        <Iconify iconify="lucide:layers" size={17} />
+      <summary className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg px-3 py-1 text-control font-medium hover:bg-muted focus-visible:-outline-offset-2 sm:min-h-9 [&::-webkit-details-marker]:hidden">
+        <Iconify
+          iconify="lucide:layers"
+          size={16}
+          className="shrink-0 text-muted-foreground"
+        />
         {t("Requirements to arrange", "待安排的学业要求")}
-        <span>{pending.length}</span>
-        <Iconify className="ms-auto" iconify="lucide:chevron-down" size={16} />
+        <span className="text-meta font-normal text-muted-foreground tabular-nums">
+          {pending.length}
+        </span>
+        <Iconify
+          className="ms-auto shrink-0 text-muted-foreground group-open/pending:rotate-180"
+          iconify="lucide:chevron-down"
+          size={16}
+        />
       </summary>
       {planningPrograms(plan).map((p) => {
         const rules = pending.filter((r) => r.programId === p.id);
         return rules.length ? (
-          <details key={p.id}>
-            <summary className="flex cursor-pointer items-center gap-2.5 p-[11px_0] text-meta [border-top:1px_solid_var(--line)] [list-style:none] before:w-4.5 before:shrink-0 before:text-body before:text-primary before:[content:'+'] [&::-webkit-details-marker]:hidden [details[open]>&]:before:content-['−']">
+          <details key={p.id} className="mx-3 border-t border-border">
+            <summary className="flex min-h-11 cursor-pointer items-center gap-2 py-1 text-control before:w-4 before:shrink-0 before:text-center before:text-primary before:[content:'+'] sm:min-h-9 [&::-webkit-details-marker]:hidden [details[open]>&]:before:content-['−']">
               {p.title ?? p.code}
-              <span className="ml-auto text-muted-foreground">
+              <span className="ml-auto text-meta text-muted-foreground tabular-nums">
                 {rules.length}
               </span>
             </summary>
-            <div className="grid grid-cols-[repeat(auto-fit,_minmax(190px,_1fr))] gap-2 p-[4px_0_12px]">
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))] gap-2 pb-2">
               {rules.map((r) => {
                 const coverage = requirementCoverage(plan, r.id);
                 return (
                   <button
-                    className="ui-components-planning-course-groups-requirement flex min-h-8 min-w-0 cursor-pointer flex-col items-stretch justify-start gap-[7px] rounded-[9px] border border-border bg-card p-2.5 text-left text-meta text-foreground transition-colors [border:1px_dashed_color-mix(in_srgb,_var(--primary)_35%,_var(--line))] hover:bg-[var(--subtle-surface)] disabled:cursor-default disabled:opacity-55 [&:hover]:[background:var(--subtle-surface)]"
+                    className="flex min-h-11 min-w-0 cursor-pointer flex-col items-start gap-1 rounded-md border border-dashed border-border bg-card px-2.5 py-1.5 text-left text-meta hover:border-primary/50 hover:bg-muted"
                     key={r.id}
                     onClick={() => choose(r.id)}
                   >
@@ -63,18 +74,22 @@ export function PendingRequirements({ plan, locale, choose }: Props) {
                           .map((c) => `${c.subject} ${c.number}`)
                           .join(" / ")}
                     </strong>
-                    <small>
-                      {r.kind === "any" &&
-                      plan.requirements.some((child) => child.parentId === r.id)
-                        ? t("Choose one course pathway", "选择一组课程方案")
-                        : coverage.minimumCourses > 0 &&
-                          `${coverage.count}/${coverage.minimumCourses} ${t("courses", "门课程")}`}
-                      {coverage.minimumCredits > 0 &&
-                        `${coverage.minimumCourses > 0 ? " · " : ""}${coverage.credits}/${coverage.minimumCredits} ${t("credits", "学分")}`}
-                    </small>
-                    <span className="flex items-center gap-[5px] text-muted-foreground">
-                      <Iconify iconify="lucide:plus" size={12} />
-                      {t("Choose courses", "选择课程")}
+                    <span className="flex w-full flex-wrap items-center gap-x-2 text-meta text-muted-foreground">
+                      <small className="text-meta tabular-nums empty:hidden">
+                        {r.kind === "any" &&
+                        plan.requirements.some(
+                          (child) => child.parentId === r.id,
+                        )
+                          ? t("Choose one course pathway", "选择一组课程方案")
+                          : coverage.minimumCourses > 0 &&
+                            `${coverage.count}/${coverage.minimumCourses} ${t("courses", "门课程")}`}
+                        {coverage.minimumCredits > 0 &&
+                          `${coverage.minimumCourses > 0 ? " · " : ""}${coverage.credits}/${coverage.minimumCredits} ${t("credits", "学分")}`}
+                      </small>
+                      <span className="inline-flex items-center gap-1 text-primary">
+                        <Iconify iconify="lucide:plus" size={12} />
+                        {t("Choose courses", "选择课程")}
+                      </span>
                     </span>
                   </button>
                 );
@@ -177,10 +192,12 @@ export function SemesterGroups({
                   return g.kind === "alternatives" ? (
                     <span
                       key={id}
-                      className="ui-components-planning-course-groups-member inline-flex items-center gap-0.5 rounded-[4px] p-[3px_5px] [background:var(--subtle-surface)]"
+                      className="inline-flex max-w-full items-stretch rounded-md border border-[#b8acd0] bg-[color-mix(in_srgb,#a99add_14%,var(--surface))]"
                     >
-                      <button
-                        className="inline-flex min-h-8 cursor-pointer items-center justify-center gap-[5px] rounded-[5px] border border-border bg-transparent p-[5px_7px] text-meta text-foreground transition-colors [background:var(--subtle-surface)] [border:0] hover:bg-[var(--subtle-surface)] hover:[background:color-mix(in_srgb,_var(--primary)_12%,_var(--surface))] disabled:cursor-default disabled:opacity-55 [&[aria-pressed=true]]:[background:color-mix(in_srgb,_#29a383_18%,_var(--surface))]"
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-8 min-w-0 shrink gap-1 rounded-e-none px-2 text-meta hover:bg-muted aria-pressed:bg-success-soft aria-pressed:text-success"
                         aria-pressed={g.selectedCourseId === id}
                         onClick={() =>
                           update((p) => ({
@@ -204,9 +221,12 @@ export function SemesterGroups({
                           <Iconify iconify="lucide:check" size={12} />
                         )}{" "}
                         {c.subject} {c.number}
-                      </button>
-                      <button
-                        className="inline-flex min-h-8 cursor-pointer items-center justify-center gap-[5px] rounded-[5px] border border-border bg-transparent p-[5px_7px] text-meta text-foreground transition-colors [background:var(--subtle-surface)] [border:0] hover:bg-[var(--subtle-surface)] hover:[background:color-mix(in_srgb,_var(--primary)_12%,_var(--surface))] disabled:cursor-default disabled:opacity-55"
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        className="h-auto rounded-s-none border-s border-[#b8acd0] text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                        title={t("Move out of group", "移出备选组")}
                         aria-label={`${t("Move out of group", "移出备选组")} ${c.subject} ${c.number}`}
                         onClick={() =>
                           update((p) =>
@@ -214,8 +234,8 @@ export function SemesterGroups({
                           )
                         }
                       >
-                        <Iconify iconify="lucide:x" size={12} />
-                      </button>
+                        <Iconify iconify="lucide:x" size={14} />
+                      </Button>
                     </span>
                   ) : (
                     <span

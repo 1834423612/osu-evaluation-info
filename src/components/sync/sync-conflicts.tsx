@@ -59,6 +59,8 @@ const fields: Record<string, [string, string]> = {
   attributes: ["Attributes", "课程属性"],
   acknowledged: ["Acknowledged version", "已确认版本"],
   latest: ["Latest version", "最新版本"],
+  createdAt: ["Created at", "创建时间"],
+  updatedAt: ["Updated at", "更新时间"],
   checkedAt: ["Last checked", "最近检查时间"],
   savedAt: ["Saved at", "收藏时间"],
   modifiedAt: ["Modified at", "修改时间"],
@@ -113,17 +115,51 @@ export function Difference({
   locale: Locale;
   sideLabels?: { local: string; cloud: string };
 }) {
+  const label = fieldLabel(difference.path, locale);
+  function display(value: unknown) {
+    const field = difference.path.at(-1);
+    if (
+      typeof value === "string" &&
+      ["checkedAt", "savedAt", "modifiedAt", "updatedAt", "createdAt"].includes(
+        field ?? "",
+      ) &&
+      /^\d{4}-\d{2}-\d{2}T/.test(value)
+    ) {
+      const date = new Date(value);
+      if (Number.isFinite(date.getTime()))
+        return (
+          <time dateTime={value} title={value}>
+            {new Intl.DateTimeFormat(locale === "zh" ? "zh-CN" : "en-US", {
+              year: "numeric",
+              month: "short",
+              day: "numeric",
+              hour: "2-digit",
+              minute: "2-digit",
+              second: "2-digit",
+              fractionalSecondDigits: 3,
+              hourCycle: "h23",
+              timeZone: "UTC",
+              timeZoneName: "short",
+            }).format(date)}
+          </time>
+        );
+    }
+    return valueLabel(value, locale, difference.path[0] === "saved");
+  }
   return (
-    <div className="min-w-0 space-y-2 border-t border-border py-3">
+    <div
+      className="min-w-0 space-y-1 border-t border-border py-2"
+      data-sync-field={difference.path.join(".")}
+    >
       <p
         className="text-control font-semibold text-foreground"
         title={difference.recordKeys?.join(" / ")}
       >
-        {fieldLabel(difference.path, locale)}
+        {label}
       </p>
-      <dl className="grid min-w-0 gap-3 sm:grid-cols-2">
+      <dl className="grid min-w-0 grid-cols-2 divide-x divide-border rounded-md bg-muted/60">
         {(["local", "cloud"] as const).map((side) => (
-          <div key={side} className="min-w-0 rounded-lg bg-muted/50 p-3">
+          <div key={side} className="min-w-0 px-2 py-1.5">
             <dt className="mb-1 text-meta font-medium text-muted-foreground">
               {sideLabels?.[side] ??
                 (side === "local"
@@ -133,12 +169,8 @@ export function Difference({
                 ? text(locale, " · only in this version", " · 此版本独有")
                 : ""}
             </dt>
-            <dd className="max-h-40 overflow-auto text-body [overflow-wrap:anywhere] break-words whitespace-pre-wrap text-foreground">
-              {valueLabel(
-                difference[side],
-                locale,
-                difference.path[0] === "saved",
-              )}
+            <dd className="max-h-40 overflow-auto text-meta [overflow-wrap:anywhere] break-words whitespace-pre-wrap text-foreground">
+              {display(difference[side])}
             </dd>
           </div>
         ))}
@@ -165,7 +197,7 @@ function Conflict({
   const differences = syncItemDifferences(conflict.local, conflict.remote.item);
   const visible = expanded ? differences : differences.slice(0, 2);
   return (
-    <article className="min-w-0 space-y-3 border-t border-border py-5">
+    <article className="min-w-0 space-y-2 border-t border-border py-3">
       <div className="flex items-start gap-2">
         <AlertCircle
           className="mt-0.5 shrink-0 text-primary"
@@ -190,16 +222,9 @@ function Conflict({
               .filter(Boolean)
               .join(" · ")}
           </p>
-          <p className="course-credits preview-summary-label helper-text mt-1 text-meta text-muted-foreground">
-            {text(
-              locale,
-              `${differences.length} changed fields`,
-              `${differences.length} 处字段不同`,
-            )}
-          </p>
         </div>
       </div>
-      <div className="max-h-[32rem] min-w-0 overflow-y-auto overscroll-contain">
+      <div className="min-w-0">
         {visible.map((difference) => (
           <Difference
             key={difference.path.join(".")}
@@ -227,6 +252,7 @@ function Conflict({
       {onChoose && (
         <div className="flex flex-wrap gap-2">
           <Button
+            size="sm"
             variant="outline"
             disabled={disabled}
             onClick={() => onChoose(conflict, "local")}
@@ -234,6 +260,7 @@ function Conflict({
             {text(locale, "Keep device", "保留本机")}
           </Button>
           <Button
+            size="sm"
             variant="outline"
             disabled={disabled}
             onClick={() => onChoose(conflict, "cloud")}
@@ -272,20 +299,20 @@ export function SyncConflicts({
   const [limit, setLimit] = useState(3);
   return (
     <section
-      className="mt-6 min-w-0"
+      className="mt-3 min-w-0"
       data-telemetry-private
       aria-label={text(locale, "Sync conflicts", "同步冲突")}
     >
-      <h3 className="mb-2 text-section-title text-foreground">
+      <h3 className="mb-1 text-card-title font-semibold text-foreground">
         {onChoose
           ? text(locale, "Choose a version", "选择保留的版本")
           : text(locale, "Conflicting changes", "冲突改动")}
       </h3>
-      <p className="mb-3 text-body text-muted-foreground">
+      <p className="mb-2 text-meta text-muted-foreground">
         {text(
           locale,
-          `${conflicts.length} items have different changes. Compare the changed fields before choosing.`,
-          `${conflicts.length} 项改动不一致，请比较字段后选择。`,
+          `${conflicts.length} ${conflicts.length === 1 ? "item" : "items"} to compare`,
+          `${conflicts.length} 项收藏待比较`,
         )}
       </p>
       {conflicts.slice(0, limit).map((conflict) => (

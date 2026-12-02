@@ -41,7 +41,7 @@ export function CalendarSettings({
   const sourceIds = availableSourceIds(value, calendars);
   return (
     <form
-      className="grid min-w-0 gap-4.5 text-meta text-foreground"
+      className="grid min-w-0 gap-4.5 max-sm:gap-2.5 text-meta text-foreground"
       onSubmit={async (event) => {
         event.preventDefault();
         setError(false);
@@ -57,17 +57,17 @@ export function CalendarSettings({
     >
       <fieldset
         disabled={busy}
-        className="ui-components-calendar-calendar-settings-fields m-0 grid min-w-0 gap-4.5 border-0 p-0"
+        className="ui-components-calendar-calendar-settings-fields m-0 grid min-w-0 gap-4.5 max-sm:gap-2.5 border-0 p-0"
       >
         <div
-          className="ui-components-calendar-calendar-settings-preview flex items-center gap-[13px] rounded-[12px] p-4 [background:color-mix(in_srgb,_var(--calendar-tone)_5%,_var(--surface))] [border:1px_solid_var(--line)] data-[color=amber]:[--calendar-tone:#b0883a] data-[color=blue]:[--calendar-tone:#4784bb] data-[color=mint]:[--calendar-tone:#398675] data-[color=rose]:[--calendar-tone:#bd5777] data-[color=violet]:[--calendar-tone:#8b69b0]"
+          className="ui-components-calendar-calendar-settings-preview flex items-center gap-[13px] rounded-[12px] p-4 max-sm:gap-2 max-sm:p-2.5 [background:color-mix(in_srgb,_var(--calendar-tone)_5%,_var(--surface))] [border:1px_solid_var(--line)] data-[color=amber]:[--calendar-tone:#b0883a] data-[color=blue]:[--calendar-tone:#4784bb] data-[color=mint]:[--calendar-tone:#398675] data-[color=rose]:[--calendar-tone:#bd5777] data-[color=violet]:[--calendar-tone:#8b69b0]"
           data-color={value.color}
         >
-          <span className="grid size-11.5 shrink-0 place-items-center rounded-[12px] bg-[color-mix(in_srgb,var(--calendar-tone)_13%,var(--surface))] text-[var(--calendar-tone)]">
+          <span className="grid size-11.5 shrink-0 max-sm:size-8 max-sm:[&_svg]:size-4 place-items-center rounded-[12px] bg-[color-mix(in_srgb,var(--calendar-tone)_13%,var(--surface))] text-[var(--calendar-tone)]">
             <Icon size={24} />
           </span>
           <div className="min-w-0">
-            <strong className="block text-body wrap-anywhere">
+            <strong className="block text-body wrap-anywhere max-sm:text-control">
               {value.title || t("Untitled calendar", "未命名日历")}
             </strong>
             <small className="mt-[5px] block text-meta text-muted-foreground">
@@ -79,10 +79,10 @@ export function CalendarSettings({
             </small>
           </div>
         </div>
-        <label className="grid min-w-0 gap-[7px] text-meta font-medium">
+        <label className="grid min-w-0 gap-[7px] max-sm:gap-1 text-meta font-medium">
           {t("Calendar name", "日历名称")}
           <input
-            className="box-border w-full min-w-0 rounded-[9px] border border-border bg-card p-[10px_12px] text-meta font-normal text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            className="box-border w-full min-w-0 rounded-[9px] border border-border bg-card p-[10px_12px] max-sm:px-2 max-sm:py-1.5 text-meta font-normal text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
             name="calendar-title"
             required
             autoComplete="off"
@@ -94,10 +94,10 @@ export function CalendarSettings({
             }
           />
         </label>
-        <label className="grid min-w-0 gap-[7px] text-meta font-medium">
+        <label className="grid min-w-0 gap-[7px] max-sm:gap-1 text-meta font-medium">
           {t("Description (optional)", "介绍（选填）")}
           <textarea
-            className="box-border min-h-18 w-full min-w-0 resize-y rounded-[9px] border border-border bg-card p-[10px_12px] text-meta font-normal text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            className="box-border min-h-18 max-sm:min-h-12 w-full min-w-0 resize-y rounded-[9px] border border-border bg-card p-[10px_12px] max-sm:px-2 max-sm:py-1.5 text-meta font-normal text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
             name="calendar-description"
             maxLength={1000}
             placeholder={t(
@@ -110,13 +110,13 @@ export function CalendarSettings({
             }
           />
         </label>
-        <div className="flex flex-wrap gap-[16px_24px]">
+        <div className="flex flex-wrap gap-[16px_24px] max-sm:gap-3">
           <fieldset className="m-0 min-w-0 border-0 p-0">
-            <legend className="mb-[9px] flex items-center gap-1.5 text-meta text-muted-foreground">
+            <legend className="mb-[9px] max-sm:mb-1 flex items-center gap-1.5 text-meta text-muted-foreground">
               {t("Icon", "图标")}
             </legend>
             <RadioGroup
-              className="flex flex-wrap gap-1.5"
+              className="flex flex-wrap gap-1.5 max-sm:gap-1"
               value={value.icon}
               onValueChange={(icon) =>
                 onChange({ ...value, icon: icon as UserCalendar["icon"] })
@@ -125,7 +125,7 @@ export function CalendarSettings({
             >
               {Object.entries(icons).map(([key, Item], index) => (
                 <RadioGroupItem
-                  className="grid size-10 place-items-center rounded-md border-border text-foreground data-[state=checked]:border-primary data-[state=checked]:bg-accent max-sm:size-11"
+                  className="grid size-10 place-items-center rounded-md border-border text-foreground data-[state=checked]:border-primary data-[state=checked]:bg-accent max-sm:size-8"
                   key={key}
 
                   value={key}
@@ -141,11 +141,11 @@ export function CalendarSettings({
             </RadioGroup>
           </fieldset>
           <fieldset className="m-0 min-w-0 border-0 p-0">
-            <legend className="mb-[9px] flex items-center gap-1.5 text-meta text-muted-foreground">
+            <legend className="mb-[9px] max-sm:mb-1 flex items-center gap-1.5 text-meta text-muted-foreground">
               {t("Color", "颜色")}
             </legend>
             <RadioGroup
-              className="flex flex-wrap gap-1.5"
+              className="flex flex-wrap gap-1.5 max-sm:gap-1"
               value={value.color}
               onValueChange={(color) =>
                 onChange({ ...value, color: color as UserCalendar["color"] })
@@ -157,7 +157,7 @@ export function CalendarSettings({
                   <RadioGroupItem
                     key={color}
 
-                    className="grid size-10 place-items-center rounded-full bg-[var(--calendar-tone)] text-white data-[color=amber]:[--calendar-tone:#b0883a] data-[color=blue]:[--calendar-tone:#4784bb] data-[color=mint]:[--calendar-tone:#398675] data-[color=rose]:[--calendar-tone:#bd5777] data-[color=violet]:[--calendar-tone:#8b69b0] data-[state=checked]:ring-2 data-[state=checked]:ring-ring data-[state=checked]:ring-offset-2 max-sm:size-11"
+                    className="grid size-10 place-items-center rounded-full bg-[var(--calendar-tone)] text-white data-[color=amber]:[--calendar-tone:#b0883a] data-[color=blue]:[--calendar-tone:#4784bb] data-[color=mint]:[--calendar-tone:#398675] data-[color=rose]:[--calendar-tone:#bd5777] data-[color=violet]:[--calendar-tone:#8b69b0] data-[state=checked]:ring-2 data-[state=checked]:ring-ring data-[state=checked]:ring-offset-2 max-sm:size-8"
                     data-color={color}
                     value={color}
                     aria-label={
@@ -180,7 +180,7 @@ export function CalendarSettings({
           value={value.reminders ?? []}
           onChange={(reminders) => onChange({ ...value, reminders })}
         />
-        <label className="ui-components-calendar-calendar-settings-option flex min-w-0 cursor-pointer items-start gap-2.5 rounded-[9px] border border-border p-3 text-meta font-normal [label+&]:mt-1.5">
+        <label className="ui-components-calendar-calendar-settings-option flex min-w-0 cursor-pointer items-start gap-2.5 rounded-[9px] border border-border p-3 max-sm:p-2 text-meta font-normal [label+&]:mt-1.5">
           <input
             className="mt-px size-[17px] shrink-0 accent-[var(--primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
             type="checkbox"
@@ -201,7 +201,7 @@ export function CalendarSettings({
         </label>
         {value.kind === "combined" ? (
           <fieldset className="m-0 min-w-0 border-0 p-0">
-            <legend className="mb-[9px] flex items-center gap-1.5 text-meta text-muted-foreground">
+            <legend className="mb-[9px] max-sm:mb-1 flex items-center gap-1.5 text-meta text-muted-foreground">
               <Iconify iconify="lucide:layers" size={15} />
               {t("Choose source calendars", "选择组合来源")}
             </legend>
@@ -210,7 +210,7 @@ export function CalendarSettings({
               .map((calendar) => (
                 <label
                   key={calendar.id}
-                  className="ui-components-calendar-calendar-settings-option flex min-w-0 cursor-pointer items-start gap-2.5 rounded-[9px] border border-border p-3 text-meta font-normal [label+&]:mt-1.5"
+                  className="ui-components-calendar-calendar-settings-option flex min-w-0 cursor-pointer items-start gap-2.5 rounded-[9px] border border-border p-3 max-sm:p-2 text-meta font-normal [label+&]:mt-1.5"
                 >
                   <input
                     className="mt-px size-[17px] shrink-0 accent-[var(--primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
@@ -249,7 +249,7 @@ export function CalendarSettings({
               ))}
           </fieldset>
         ) : (
-          <p className="filter-match-count m-0 flex gap-[7px] text-meta leading-[1.7] text-muted-foreground">
+          <p className="filter-match-count m-0 flex gap-[7px] max-sm:gap-1 text-meta leading-[1.7] text-muted-foreground">
             <Iconify
               className="mt-0.5 shrink-0"
               iconify="lucide:info"

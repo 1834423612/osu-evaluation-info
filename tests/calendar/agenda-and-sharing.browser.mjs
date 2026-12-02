@@ -27,6 +27,7 @@ const shareIds = {
   expired: "dc1b6c84-1f67-44ef-a22f-dd4311c86f02",
   empty: "dc1b6c84-1f67-44ef-a22f-dd4311c86f03",
 };
+const academicTitle = "Reading Day | Autumn semester 7-week session 2";
 const title =
   "Integrated design studio: final presentation " +
   "with supporting materials ".repeat(5) +
@@ -62,6 +63,12 @@ plan = addPlanningCourse(
   "Autumn2023",
   () => "previous",
 );
+plan = addPlanningCourse(
+  plan,
+  { subject: "ART", number: "2000" },
+  null,
+  () => "unassigned",
+);
 plan.schedule.calendars = [calendar];
 try {
   for (const locale of ["en", "zh"]) {
@@ -69,6 +76,7 @@ try {
       viewport: { width: 390, height: 844 },
       hasTouch: true,
       reducedMotion: "reduce",
+      timezoneId: "Asia/Shanghai",
     });
     const t = (en, zh) => (locale === "zh" ? zh : en);
     await context.addInitScript(
@@ -103,7 +111,45 @@ try {
             });
       }
       if (url.pathname === "/api/calendar/academic")
-        return route.fulfill({ json: { days: [], fetchedAt: "2027-01-01" } });
+        return route.fulfill({
+          json: {
+            days: [
+              {
+                id: "reading",
+                date: "2026-12-10",
+                end: "2026-12-10",
+                title: academicTitle,
+                categories: [],
+                kind: "term",
+                noClasses: false,
+              },
+              ...[
+                [
+                  "exam-period",
+                  "2026-12-09",
+                  "2026-12-12",
+                  "Final examination period",
+                ],
+                [
+                  "second",
+                  "2026-12-10",
+                  "2026-12-10",
+                  "Evening examination schedule",
+                ],
+                ["friday", "2026-12-11", "2026-12-11", "Last day of classes"],
+              ].map(([id, date, end, title]) => ({
+                id,
+                date,
+                end,
+                title,
+                categories: [],
+                kind: "exam",
+                noClasses: false,
+              })),
+            ],
+            fetchedAt: "2026-12-01",
+          },
+        });
       if (url.pathname.startsWith("/api/"))
         return route.fulfill({ status: 503, json: {} });
       return route.continue();
@@ -119,13 +165,50 @@ try {
       .getByRole("button", { name: "CSE 2221", exact: true })
       .first();
     await course.waitFor();
+    const unassigned = page.getByRole("heading", {
+      name: t("To arrange", "待安排"),
+      exact: true,
+    });
+    const workspaceMenu = page.getByRole("button", {
+      name: t("Choose planning workspace", "选择规划工作区"),
+      exact: true,
+    });
+    for (const width of [320, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      const sizing = await workspaceMenu.evaluate((node) => {
+        const label = node.querySelector("span"),
+          icon = node.querySelector("svg");
+        const range = document.createRange();
+        range.selectNodeContents(label);
+        return {
+          width: node.clientWidth,
+          label: range.getBoundingClientRect().width,
+          gap:
+            icon.getBoundingClientRect().left -
+            range.getBoundingClientRect().right,
+          inset:
+            node.getBoundingClientRect().right -
+            icon.getBoundingClientRect().right,
+        };
+      });
+      assert.ok(
+        sizing.gap >= 0 && sizing.gap <= 8 && sizing.inset <= 9,
+        JSON.stringify(sizing),
+      );
+      console.log("planning workspace selector", locale, width, sizing);
+    }
     const courseBox = await course.boundingBox();
-    await capture("current-semester");
+    const previous = await page
+      .getByRole("button", { name: "MATH 1151", exact: true })
+      .first()
+      .boundingBox();
     assert.ok(
-      courseBox && courseBox.y < 844,
-      "current semester course should be visible initially: " +
-        JSON.stringify(courseBox),
+      (await unassigned.boundingBox()).y < courseBox.y &&
+        courseBox.y < previous.y,
+      "unassigned courses precede the current year and the earlier academic years",
     );
+    await capture("current-semester");
+    await page.clock.setFixedTime(new Date("2026-12-11T02:00:00Z"));
     await page.goto(new URL("/calendar", base).href);
     const select = page.getByRole("combobox", {
       name: t("Calendar view", "日历视图"),
@@ -164,6 +247,9 @@ try {
     const settings = page.getByRole("dialog", {
       name: t("Calendar settings", "日历设置"),
     });
+    await capture("calendar-settings");
+    const radio = await settings.getByRole("radio").first().boundingBox();
+    assert.ok(radio.width <= 36 && radio.height <= 36);
     await settings
       .getByRole("button", {
         name: t("Remove calendar", "移除日历"),
@@ -233,6 +319,91 @@ try {
       .click();
     await create.waitFor({ state: "hidden" });
     await page.emulateMedia({ reducedMotion: "reduce" });
+    const official = page.locator('[data-calendar-id="osu-official-academic"]');
+    await official.getByRole("button").click();
+    const officialEvent = page
+      .locator("[data-date-band]")
+      .filter({ hasText: academicTitle });
+    const checkDates = async () => {
+      const day = (number) =>
+        page.getByRole("button", { name: "2026-12-" + number, exact: true });
+      const current = day(10);
+      assert.equal(await current.getAttribute("aria-current"), "date");
+      assert.equal(await day(11).getAttribute("aria-current"), null);
+      assert.ok(
+        await current
+          .locator("span")
+          .last()
+          .evaluate((node) => {
+            const style = getComputedStyle(node);
+            return (
+              style.backgroundColor !== "rgba(0, 0, 0, 0)" &&
+              Number.parseFloat(style.borderRadius) >= node.clientHeight / 2
+            );
+          }),
+        "the date marker is a filled circle on today's Eastern date",
+      );
+      for (const [title, first, last] of [
+        [academicTitle, "10", "10"],
+        ["Final examination period", "09", "12"],
+        ["Evening examination schedule", "10", "10"],
+        ["Last day of classes", "11", "11"],
+      ]) {
+        const band = page
+          .locator("[data-date-band]")
+          .filter({ hasText: title });
+        const [box, left, right] = await Promise.all([
+          band.boundingBox(),
+          day(first).boundingBox(),
+          day(last).boundingBox(),
+        ]);
+        assert.ok(
+          Math.abs(box.x - left.x) <= 2 &&
+            Math.abs(box.x + box.width - right.x - right.width) <= 2,
+          title + " spans only its own columns",
+        );
+        assert.ok((await band.getAttribute("aria-label")).includes(title));
+      }
+      await current.focus();
+      await page.keyboard.press("Enter");
+      const entry = page
+        .locator("[data-agenda-row]")
+        .filter({ hasText: academicTitle });
+      await entry.waitFor();
+      assert.equal(await entry.locator("strong").innerText(), academicTitle);
+      assert.equal(
+        await page.locator("[data-agenda-row]").count(),
+        3,
+        "the selected day includes overlapping ranges and excludes Friday's event",
+      );
+      await entry.focus();
+      await page.keyboard.press("Enter");
+      await page.getByRole("dialog", { name: academicTitle }).waitFor();
+      await page.keyboard.press("Escape");
+      await entry.locator(":scope:focus").waitFor();
+      await current.click();
+      await entry.waitFor({ state: "detached" });
+    };
+    await checkDates();
+    await capture("official-month");
+    await select.click();
+    await page
+      .getByRole("option", { name: t("Week", "周视图"), exact: true })
+      .click();
+    await checkDates();
+    const label = page.locator(".ui-components-calendar-calendar-week-allDay > span");
+    assert.ok(await label.evaluate((node) => {
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      return range.getClientRects().length === 1 && range.getBoundingClientRect().width <= node.clientWidth;
+    }), "the all-day label fits the time-axis column on a single line");
+    await capture("official-week");
+    await officialEvent.click();
+    const detail = page.getByRole("dialog", { name: academicTitle });
+    const detailBox = await detail.boundingBox();
+    assert.ok(detailBox.width <= 300 && detailBox.height < 220);
+    await capture("official-details");
+    await page.keyboard.press("Escape");
     for (const id of ["missing", "expired", "empty", "valid"]) {
       await page.goto(
         new URL(

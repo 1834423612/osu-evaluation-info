@@ -1,4 +1,5 @@
 "use client";
+import { CampusSelect } from "@/components/ui/campus-select";
 import { CourseSearchHelp } from "./course-search-help";
 import { CampusIcon, CampusLabel } from "@/components/ui/campus-label";
 import { AppShell } from "@/components/layout/app-shell";
@@ -26,10 +27,9 @@ import {
   text,
   localizedCampus,
   localizedTerm,
-  campusOptions,
 } from "@/lib/i18n";
 import { RecentSearches } from "@/components/history/recent-searches";
-import { recordSearchHistory } from "@/lib/history/store";
+import { lastSearchHref, recordSearchHistory } from "@/lib/history/store";
 import { usePreferences } from "@/hooks/use-preferences";
 import { AppHeader } from "@/components/layout/app-header";
 import { scrollPageToTop } from "@/lib/layout/scroll-to-top";
@@ -99,6 +99,7 @@ function catalogFilterFacets(indexed: CatalogFacet[], live: CatalogFacet[]) {
   for (const facet of indexed)
     merged.set(facet.slug, {
       ...facet,
+      title: merged.get(facet.slug)?.title || facet.title,
       items: facet.items.map((item) => ({
         ...item,
         label: labels.get(facet.slug)?.get(item.value) ?? item.label,
@@ -158,13 +159,24 @@ export function CourseExplorer() {
   const searchParams = useSearchParams();
   const query = searchParams.toString();
   const catalogQuery = catalogParams(query);
+  const keyword = searchParams.get("q") ?? "";
+  const [draft, setDraft] = useState({ source: catalogQuery, value: keyword });
+  if (draft.source !== catalogQuery) setDraft({ source: catalogQuery, value: keyword });
   const preferencesReady = searchParams.get("filters") === "1";
   useEffect(() => {
     let raw: string | null = null;
     try {
       raw = browserStorage().getItem(CATALOG_PREFERENCES_KEY);
     } catch {}
-    const params = restoreCatalogPreferences(query, raw);
+    if (
+      window.location.pathname !== "/" ||
+      new URLSearchParams(window.location.search).toString() !== query
+    )
+      return;
+    const params = restoreCatalogPreferences(
+      query || lastSearchHref()?.slice(2) || "",
+      raw,
+    );
     const restored = params.toString();
     if (restored !== query)
       window.history.replaceState(null, "", `/?${params}`);
@@ -212,7 +224,16 @@ export function CourseExplorer() {
   const requestController = useRef<AbortController | null>(null);
   const skipQueryFetch = useRef<string | null>(null);
   const renderedQuery = useRef<string | null>(null);
-  const facetTerm = searchParams.get("term") ?? result?.terms[0]?.code ?? "";
+  const selectedTerm = searchParams.get("term") ?? result?.terms?.[0]?.code ?? "";
+  const detailOpen = searchParams.has("course");
+  useEffect(() => {
+    if (!preferencesReady || detailOpen) return;
+    const params = new URLSearchParams(catalogQuery);
+    // The previous result remains visible while a different search is loading.
+    const term = params.get("term") ||
+      (renderedQuery.current === catalogQuery ? result?.terms?.[0]?.code : "");
+    if (term) recordSearchHistory(params, term);
+  }, [preferencesReady, detailOpen, result, retry, catalogQuery]);
   useEffect(() => {
     // A fast Back can precede Next's native-history state update. The URL then
     // equals the previous render although the manually loaded page has changed.
@@ -224,49 +245,45 @@ export function CourseExplorer() {
     return () => window.removeEventListener("popstate", restore);
   }, []);
   useEffect(() => {
-    if (!facetTerm) return;
+    if (!selectedTerm) return;
     const controller = new AbortController();
-    void fetchCatalogFacets(facetTerm)
+    void fetchCatalogFacets(selectedTerm)
       .then((filters) => {
         if (!controller.signal.aborted) setBaseFacets(filters);
       })
       .catch(() => {});
     return () => controller.abort();
-  }, [facetTerm]);
-  function updateParam(key: string, value: string) {
-    const params = new URLSearchParams(query);
+  }, [selectedTerm]);
+  function applySearch(params: URLSearchParams, keyword: string) {
+    const q = keyword.trim();
+    if (q) params.set("q", q);
+    else params.delete("q");
+    if (!q && params.get("sort") === "relevance") params.delete("sort");
+    if (q !== searchParams.get("q")) params.delete("relatedFrom");
     params.delete("cursor");
     params.delete(PAGE_HISTORY_PARAM);
-    if (key === "q") params.delete("relatedFrom");
-    if (key === "q" && !value && params.get("sort") === "relevance")
-      params.delete("sort");
+    params.set("filters", "1");
+    const next = params.toString();
+    setDraft({ source: catalogQuery, value: q });
+    if (next === query) setRetry((value) => value + 1);
+    else window.history.pushState(null, "", "/?" + next);
+  }
+  function updateParam(key: string, value: string) {
+    const params = new URLSearchParams(window.location.search);
     if (value) params.set(key, value);
     else params.delete(key);
-    if (params.toString() === query) {
-      setRetry((value) => value + 1);
-      return;
-    }
-    window.history.pushState(null, "", `/?${params}`);
+    applySearch(params, draft.value);
   }
   function resetFilters(campus = "col") {
-    const params = new URLSearchParams({ filters: "1", campus });
-    if (searchParams.get("q")) params.set("q", searchParams.get("q")!);
-    if (searchParams.get("term")) params.set("term", searchParams.get("term")!);
-    if (campus === "all") params.set("campus", "all");
-    window.history.pushState(null, "", `/?${params}`);
+    const params = new URLSearchParams({ campus });
+    if (selectedTerm) params.set("term", selectedTerm);
+    applySearch(params, draft.value);
   }
-  function chooseSearch(query: string, clearSubject = false) {
-    if (query.trim()) recordProductEvents([{ type: "search", term: query }]);
-    recordSearchHistory(query, searchParams.toString());
-    if (!clearSubject) {
-      updateParam("q", query);
-      return;
-    }
-    const params = new URLSearchParams(searchParams.toString());
-    for (const key of ["subject", "cursor", PAGE_HISTORY_PARAM, "relatedFrom"])
-      params.delete(key);
-    params.set("q", query);
-    window.history.pushState(null, "", `/?${params}`);
+  function chooseSearch(keyword: string, clearSubject = false) {
+    if (keyword.trim()) recordProductEvents([{ type: "search", term: keyword }]);
+    const params = new URLSearchParams(window.location.search);
+    if (clearSubject) params.delete("subject");
+    applySearch(params, keyword);
   }
   useEffect(() => {
     if (!preferencesReady) return;
@@ -492,7 +509,6 @@ export function CourseExplorer() {
       {activeFilters.length ? ` (${activeFilters.length})` : ""}
     </Button>
   );
-  const selectedTerm = searchParams.get("term") ?? result?.terms[0]?.code ?? "";
   const count = result?.matchedSections ?? result?.totalItems;
   const courseCount = result?.totalCourses ?? courses.length;
   const singleCourse = courses.length === 1 ? courses[0] : null;
@@ -519,10 +535,6 @@ export function CourseExplorer() {
   const hydrateSingleCourse =
     codeSearch && exactCourse && result?.totalCourses === 1 && !restrictPreviewSections;
   const selectedCampus = searchParams.get("campus") ?? "col";
-  const campusLabel =
-    selectedCampus === "all"
-      ? text(locale, "All campuses", "所有校区")
-      : localizedCampus(selectedCampus, locale);
   return (
     <>
       <AppHeader />
@@ -553,8 +565,8 @@ export function CourseExplorer() {
                     />
                   </SelectTrigger>
                   <SelectContent>
-                    {result?.terms.map((term) => (
-                      <SelectItem key={term.code} value={term.code}>
+                    {result?.terms?.map((term) => (
+                      <SelectItem key={term.code} value={term.code} leadingIcon={<Iconify iconify="lucide:calendar-days" data-term-icon="" size={15} />}>
                         {localizedTerm(term.label, locale)}
                         {term.sourceStatus === "not-listed"
                           ? text(locale, " · Archived", " · 归档")
@@ -569,7 +581,8 @@ export function CourseExplorer() {
         />
         <CourseSearchHelp
           locale={locale}
-          query={searchParams.get("q") ?? ""}
+          scope={catalogQuery}
+          query={draft.value}
           onSearch={chooseSearch}
         >
           <form
@@ -584,12 +597,12 @@ export function CourseExplorer() {
           >
             <Iconify iconify="lucide:search" size={20} />
             <SearchField
-              key={searchParams.get("q") ?? ""}
               name="q"
               type="search"
               aria-label={text(locale, "Search courses", "搜索课程")}
               placeholder={text(locale, "Course or topic…", "课程或关键词…")}
-              defaultValue={searchParams.get("q") ?? ""}
+              value={draft.value}
+              onValueChange={(value) => setDraft({ source: catalogQuery, value })}
             />
             <Button type="submit">{text(locale, "Search", "搜索")}</Button>
           </form>
@@ -597,28 +610,23 @@ export function CourseExplorer() {
             <label className="sr-only" htmlFor="search-campus">
               {text(locale, "Search campus", "查询校区")}
             </label>
-            <Select
+            <CampusSelect
+              id="search-campus"
+              locale={locale}
+              includeAll
+              lowercase
               value={selectedCampus}
               onValueChange={(value) => updateParam("campus", value)}
-            >
-              <SelectTrigger id="search-campus">
-                <CampusIcon />
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {campusOptions.map((campus) => (
-                  <SelectItem key={campus.value} value={campus.value}>
-                    {locale === "zh" ? campus.zh : campus.en}
-                  </SelectItem>
-                ))}
-                <SelectItem value="all">
-                  {text(locale, "All campuses", "全部校区")}
-                </SelectItem>
-              </SelectContent>
-            </Select>
+            />
           </div>
         </CourseSearchHelp>
-        <RecentSearches locale={locale} />
+        <RecentSearches
+          locale={locale}
+          onRestore={(href) => {
+            const params = new URLSearchParams(href.slice(2));
+            applySearch(params, params.get("q") ?? "");
+          }}
+        />
         <div className="workspace-layout mt-5 min-w-0">
           <section
             className="results-area @container/results min-w-0"
@@ -672,7 +680,7 @@ export function CourseExplorer() {
                 )}
                 <span className="count-divider m-[0_4px] h-[11px] w-[1px] bg-border max-[540px]:hidden" />
                 <span className="results-campus course-credits preview-summary-label helper-text text-meta text-muted-foreground max-[540px]:hidden">
-                  <CampusLabel value={campusLabel} locale={locale} />
+                  <CampusLabel value={selectedCampus} locale={locale} />
                 </span>
               </div>
               <div className="result-controls flex min-w-0 flex-wrap items-center gap-2.5 max-[540px]:gap-2 max-[640px]:[&_button]:min-h-9.5 max-[640px]:[&_button]:text-meta max-[540px]:[&_button]:p-[0_9px] max-[540px]:[&_button]:text-meta">
@@ -705,7 +713,7 @@ export function CourseExplorer() {
                     <SheetTrigger asChild>{filterTrigger}</SheetTrigger>
                     <SheetContent
                       side="right"
-                      className="mobile-filter-sheet w-[min(430px,92vw)] max-w-none gap-0 overflow-hidden bg-card pb-[env(safe-area-inset-bottom)]"
+                      className="mobile-filter-sheet max-[600px]:[&[data-slot='sheet-content']]:h-[min(88dvh,42rem)] w-[min(430px,92vw)] max-w-none gap-0 overflow-hidden bg-card pb-[env(safe-area-inset-bottom)]"
                     >
                       <SheetHeader className="shrink-0 border-b border-border px-4 pt-3 pr-14 pb-3">
                         <SheetTitle className="text-card-title">
@@ -719,7 +727,7 @@ export function CourseExplorer() {
                           )}
                         </SheetDescription>
                       </SheetHeader>
-                      <div className="mobile-filter-panel min-h-0 overflow-y-auto overscroll-contain p-4">
+                      <div className="mobile-filter-panel min-h-0 flex-1 overflow-y-auto overscroll-contain p-4">
                         {filters}
                       </div>
                       <div className="shrink-0 border-t border-border p-4">
@@ -828,7 +836,7 @@ export function CourseExplorer() {
                       updateParam(key, key === "campus" ? "all" : "")
                     }
                   >
-                    {key === "campus" && <CampusIcon />}
+                    {key === "campus" && <CampusIcon value={value} />}
                     {key === "campus" && value === "all"
                       ? text(locale, "All campuses", "所有校区")
                       : key === "campus"

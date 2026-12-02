@@ -300,7 +300,7 @@ export function RmpBatchPanel({
                           <span className="course-credits preview-summary-label helper-text block text-meta text-muted-foreground">
                             #{entry.row.professorId} ·{" "}
                             <span className="inline-flex items-center gap-1 align-middle">
-                              <CampusIcon />
+                              <CampusIcon value={entry.row.campus} />
                               {entry.row.campus}
                             </span>{" "}
                             · {entry.row.token || "∅"}
@@ -466,7 +466,7 @@ export function RmpBatchPanel({
                           <strong>{entry.row.name}</strong>
                           <span className="course-credits preview-summary-label helper-text block text-meta text-muted-foreground">
                             <span className="inline-flex items-center gap-1 align-middle">
-                              <CampusIcon />
+                              <CampusIcon value={entry.row.campus} />
                               {entry.row.campus}
                             </span>{" "}
                             · {entry.row.token || "∅"} · #
@@ -530,7 +530,7 @@ export function RmpBatchPanel({
               {issues.map((issue) => (
                 <p key={key(issue)} className="text-meta">
                   <span className="inline-flex items-center gap-1 align-middle">
-                    <CampusIcon />
+                    <CampusIcon value={issue.campus} />
                     {issue.campus}
                   </span>{" "}
                   · {issue.token || "∅"} · #{issue.professorId}: {issue.code}

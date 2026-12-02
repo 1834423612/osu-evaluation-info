@@ -244,7 +244,7 @@ function SyncStatus({
         detectFormChanges={false}
         wide={conflict || !!preview}
       >
-        <div className="grid min-w-0 gap-4" data-telemetry-private>
+        <div className="grid min-w-0 gap-2 sm:gap-3" data-telemetry-private>
           {!account ? (
             <Button asChild variant="outline" className="w-fit">
               <Link href="/account">

@@ -149,7 +149,7 @@ export function PlanLibrary({
           <DropdownMenu.Root modal>
             <DropdownMenu.Trigger asChild>
               <button
-                className="inline-flex min-h-8 min-w-0 [flex:1] cursor-pointer items-center gap-[5px] rounded-[6px] bg-card p-[5px_6px] text-meta text-foreground [border:0] [&_>_span]:min-w-0 [&_>_span]:overflow-hidden [&_>_span]:text-left [&_>_span]:text-ellipsis [&_>_span]:whitespace-nowrap [&_>_svg]:shrink-0"
+                className="inline-flex min-h-8 w-fit min-w-0 shrink cursor-pointer items-center gap-[5px] rounded-[6px] bg-card p-[5px_6px] text-meta text-foreground [border:0] [&_>_span]:min-w-0 [&_>_span]:overflow-hidden [&_>_span]:text-left [&_>_span]:text-ellipsis [&_>_span]:whitespace-nowrap [&_>_svg]:shrink-0"
                 disabled={disabled}
                 aria-label={t("Choose planning workspace", "选择规划工作区")}
               >
