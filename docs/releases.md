@@ -51,7 +51,7 @@ Eight subsequent Release records were reconstructed on November 26, 2026. Code d
 
 The catalog sync now checks section coverage for each candidate term against its latest accepted run using the existing run/term index. This fixes a PostgreSQL statement timeout during preflight and applies the same check inside the publication trigger. Term, campus and subject rejection thresholds are unchanged, including when a baseline contains archived sections.
 
-**Upgrade.** From catalog schema 13, run `pnpm catalog:migrate` before the next sync. Migration 14 replaces the coverage function. It requires no new index, extension, snapshot rewrite or search-index rebuild.
+**Upgrade.** From catalog schema 13, run `pnpm catalog:migrate` before the next sync. Migrations 14 and 15 update the coverage function and its read view, preserving existing reader grants and distinguishing empty legacy classification values from totals. The upgrade requires no new index, extension, snapshot rewrite or search-index rebuild.
 
 [v1.11.0 → v1.11.1](https://github.com/1834423612/osu-evaluation-info/compare/v1.11.0...v1.11.1)
 
