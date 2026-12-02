@@ -36,11 +36,12 @@ export function CalendarPreview({
   locale: Locale;
 }) {
   const { blocks, allDay } = useMemo(() => {
-    const dates = previewWeek(events, weekStart);
+    const sources = academic?.length ? [...events, ...academic] : events;
+    const dates = previewWeek(sources, weekStart);
     const visible = dates.length
       ? [
           ...new Map(
-            [...events, ...(academic ?? [])]
+            sources
               .filter((event) => eventInDateRange(event, dates[0], dates[6]))
               .map((event) => [event.id, event]),
           ).values(),

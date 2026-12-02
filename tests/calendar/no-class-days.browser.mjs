@@ -85,6 +85,14 @@ plan.schedule.calendars = [
     events,
     updatedAt: "2026-11-26",
   }),
+  calendarSchema.parse({
+    id: "academic-only",
+    title: "Personal academic dates",
+    kind: "personal",
+    events: [],
+    includeAcademic: true,
+    updatedAt: "2026-11-26",
+  }),
 ];
 const browser = await chromium.launch({
   headless: true,
@@ -160,6 +168,15 @@ try {
           .locator("[data-all-day-date]")
           .evaluateAll((items) => items.map((node) => node.dataset.allDayDate)),
         allDayDates,
+      );
+      const academicOnly = page.locator('[data-calendar-id="academic-only"]');
+      assert.equal(await academicOnly.getAttribute("data-active"), "false");
+      assert.deepEqual(
+        await academicOnly.locator("[data-all-day-date]").evaluateAll((items) =>
+          items.map((node) => node.dataset.allDayDate),
+        ),
+        ["2026-11-25", "2026-11-26", "2026-11-27"],
+        "an unselected calendar with only academic dates previews its first academic week",
       );
       const shade = await week
         .locator('[data-calendar-date="2026-11-26"]')
