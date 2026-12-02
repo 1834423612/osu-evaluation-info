@@ -45,6 +45,7 @@ it(
         "db/migrations/catalog/012-term-archive-tiers.sql",
         "db/migrations/catalog/013-search-maintenance.sql",
         "db/migrations/catalog/014-scoped-coverage.sql",
+        "db/migrations/catalog/015-coverage-reader-compatibility.sql",
       ]) {
         await client.query(
           (
@@ -56,7 +57,7 @@ it(
         );
       }
       await client.query(
-        `CREATE TABLE ${schema}.schema_versions(version integer PRIMARY KEY);INSERT INTO ${schema}.schema_versions VALUES(14)`,
+        `CREATE TABLE ${schema}.schema_versions(version integer PRIMARY KEY);INSERT INTO ${schema}.schema_versions VALUES(15)`,
       );
       const preload = join(directory, "preload.mjs");
       await writeFile(

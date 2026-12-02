@@ -81,7 +81,7 @@ test("publication rejects official coverage collapse and preserves searchable im
     try {
       const payload = (
         await db.query(
-          "SELECT osu_catalog.intern_snapshot_payload('{}'::jsonb) id",
+          'SELECT osu_catalog.intern_snapshot_payload(\'{"source":"archived"}\'::jsonb) id',
         )
       ).rows[0].id;
       const block = (
@@ -99,11 +99,21 @@ test("publication rejects official coverage collapse and preserves searchable im
         "INSERT INTO osu_catalog.archive_observations VALUES($1,'1272',$2,now())",
         [good.run, block],
       );
-      // Remove the payload-hydrating reader from this transaction. Coverage must
-      // still report all three levels using the hot and archived membership.
-      await db.exec(
-        "ALTER VIEW osu_catalog.section_snapshots RENAME TO coverage_fixture_payload_reader",
+      // Existing readers have access to the logical snapshots, not the archive internals.
+      await db.exec(`
+        CREATE ROLE coverage_legacy_reader;
+        GRANT USAGE ON SCHEMA osu_catalog TO coverage_legacy_reader;
+        GRANT SELECT ON osu_catalog.sync_runs, osu_catalog.snapshot_versions,
+          osu_catalog.section_snapshots TO coverage_legacy_reader;
+        SET LOCAL ROLE coverage_legacy_reader;
+      `);
+      const archived = await db.query(
+        `SELECT count(*)::int AS sections FROM osu_catalog.section_snapshots
+         WHERE last_seen_run=$1 AND term_code='1272' AND campus_code='LMA'
+         AND data='{"source":"archived"}'::jsonb`,
+        [good.run],
       );
+      assert.equal(archived.rows[0].sections, 24);
       // The fixture is tiny. Ask PostgreSQL for its index path and verify both
       // scope keys reach the hot table before aggregation.
       await db.exec("SET LOCAL enable_seqscan = off");
@@ -112,9 +122,11 @@ test("publication rejects official coverage collapse and preserves searchable im
         [collapsed.run],
       );
       function checkHotScan(plan) {
+        assert.notEqual(plan["Relation Name"], "snapshot_payloads");
         if (plan["Relation Name"] === "section_snapshot_rows") {
-          assert.match(plan["Index Cond"] ?? "", /last_seen_run/);
-          assert.match(plan["Index Cond"] ?? "", /term_code/);
+          const condition = plan["Index Cond"] ?? plan["Recheck Cond"] ?? "";
+          assert.match(condition, /last_seen_run/);
+          assert.match(condition, /term_code/);
           return 1;
         }
         return (plan.Plans ?? []).reduce(
@@ -167,6 +179,48 @@ test("publication rejects official coverage collapse and preserves searchable im
       ).rows[0].published_at,
       null,
     );
+    // Legacy imports could contain an empty campus or subject. A total at the
+    // next level must not absorb those values when sections move elsewhere.
+    await db.exec("BEGIN");
+    try {
+      const shifted = await stage([
+        ["COL", "PSYCH", 90],
+        ["MNS", "PSYCH", 40],
+        ["COL", "MATH", 90],
+      ]);
+      for (const [run, size] of [
+        [good.run, 40],
+        [shifted.run, 10],
+      ]) {
+        await db.query(
+          `INSERT INTO osu_catalog.section_snapshot_rows
+           SELECT '1272',(90000+n)::text,'9','1','','SUB'||(n%5),'1100','{}'::jsonb,now(),$1::uuid
+           FROM generate_series(1,$2::int) n
+           UNION ALL
+           SELECT '1272',(80000+n)::text,'9','1','COL','','1100','{}'::jsonb,now(),$1::uuid
+           FROM generate_series(1,$2::int) n`,
+          [run, size],
+        );
+      }
+      const losses = await db.query(
+        `SELECT campus_code,subject,previous_sections::int prior,candidate_sections::int fresh
+         FROM osu_catalog.coverage_regressions($1) ORDER BY campus_code,subject`,
+        [shifted.run],
+      );
+      assert.deepEqual(losses.rows, [
+        { campus_code: "", subject: "", prior: 40, fresh: 10 },
+        { campus_code: "COL", subject: "", prior: 40, fresh: 10 },
+      ]);
+      await assert.rejects(
+        db.query(
+          "UPDATE osu_catalog.snapshot_versions SET published_at=now() WHERE run_id=$1",
+          [shifted.run],
+        ),
+        /CATALOG_COVERAGE_REGRESSION/,
+      );
+    } finally {
+      await db.exec("ROLLBACK");
+    }
     // Equal totals must not hide a single subject/campus disappearing.
     const replaced = await stage([
       ["COL", "PSYCH", 20],

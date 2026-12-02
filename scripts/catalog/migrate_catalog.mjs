@@ -30,6 +30,10 @@ try {
   );
   const migrations = [
     {
+      version: 15,
+      file: "../../db/migrations/catalog/015-coverage-reader-compatibility.sql",
+    },
+    {
       version: 14,
       file: "../../db/migrations/catalog/014-scoped-coverage.sql",
     },
