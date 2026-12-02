@@ -25,7 +25,7 @@ Documentation or Release-display-only edits can update the relevant text without
 
 The existing `v1.0.0` and `v1.1.5` tags and release records are retained. Missing labels `v1.1.0`–`v1.1.4` are not evidence of published releases. Subsequent milestones follow main-branch integration order, including merged feature branches. Historical commits retain their original package metadata.
 
-Eight subsequent Release records were reconstructed on November 26, 2026. Code dates below use `America/New_York`; GitHub publication timestamps record the actual time the records were created. These entries summarize source changes, without claiming that every historical checkout was retested or deployed on its code date. The current milestone is `1.10.0`; build SHA and build time remain the deployment identifiers.
+Eight subsequent Release records were reconstructed on November 26, 2026. Code dates below use `America/New_York`; GitHub publication timestamps record the actual time the records were created. These entries summarize source changes, without claiming that every historical checkout was retested or deployed on its code date. The current milestone is `1.11.0`; build SHA and build time remain the deployment identifiers.
 
 ## Timeline
 
@@ -44,6 +44,18 @@ Eight subsequent Release records were reconstructed on November 26, 2026. Code d
 | [v1.8.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.8.0) | 2026-11-26 | `v1.8.0` | Course workspace clarity and audited RMP administration |
 | [v1.9.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.9.0) | 2026-11-29 | `v1.9.0` | Consistent interfaces, academic translation and search |
 | [v1.10.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.10.0) | 2026-12-01 | `v1.10.0` | Course workspaces and restorable catalog history |
+| [v1.11.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.11.0) | 2026-12-02 | `v1.11.0` | Course search, calendar dates and semester planning |
+
+## v1.11.0 — Course search, calendar dates and semester planning
+
+- Advanced course search suggests prerequisites, instructors, titles, subjects and course numbers within the selected term and campus. Instructor prefixes such as `Ja* Sm*` can match a name without spelling it in full.
+- Recent searches and history restore the term, campus and applied filters. Changing a filter uses the keyword currently in the search box. Campus menus show bilingual names in Chinese, and the filter panel keeps its size when switching categories.
+- Calendar events follow their actual Eastern dates, including all-day spans and events ending at midnight. Mobile timetables show more course details. Semester planning gives unscheduled courses, alternatives and pending requirements distinct controls.
+- Saved-item sync shows local and cloud values for each changed field. Course translations handle escaped line breaks and can expand clipped text. The translation label identifies the provider that returned the result.
+
+**Upgrade.** No database migration, search-index rebuild or saved-data conversion is required when upgrading from `v1.10.0`. Search suggestions read the published catalog for the selected scope. This release does not refresh official OSU or RMP source data.
+
+[v1.10.0 → v1.11.0](https://github.com/1834423612/osu-evaluation-info/compare/v1.10.0...v1.11.0)
 
 ## v1.10.0 — Course workspaces and restorable catalog history
 
