@@ -234,7 +234,7 @@ test("failed preparation rolls back without committing or publishing a generatio
   );
 });
 test("catalog CLI prepares indexes before exposing a generation and requires the current catalog migration", async () => {
-  const { readFile } = await import("node:fs/promises");
+  const { readFile, readdir } = await import("node:fs/promises");
   const cli = await readFile(
     new URL("../../scripts/catalog/sync_osu_catalog.mjs", import.meta.url),
     "utf8",
@@ -243,11 +243,15 @@ test("catalog CLI prepares indexes before exposing a generation and requires the
     cli.indexOf("await prepareSearchGeneration(") <
       cli.indexOf("await publishCatalogSnapshot("),
   );
-  const database = await readFile(
-    new URL("../../scripts/catalog/database.mjs", import.meta.url),
-    "utf8",
+  const { CATALOG_SCHEMA_VERSION } =
+    await import("../../scripts/catalog/database.mjs");
+  const files = await readdir(
+    new URL("../../db/migrations/catalog/", import.meta.url),
   );
-  assert.match(database, /CATALOG_SCHEMA_VERSION = 13/);
+  const versions = files
+    .filter((file) => /^\d+-.*\.sql$/.test(file))
+    .map((file) => Number.parseInt(file, 10));
+  assert.equal(CATALOG_SCHEMA_VERSION, Math.max(...versions));
 });
 
 test("preparation repairs damaged artifacts atomically instead of reusing them", async () => {
