@@ -20,7 +20,11 @@ const course = {
   catalogNumber: "1100",
   title: "Introduction to Psychology",
   description:
-    "The professor offers extra credit during office hours. Extra credit adds bonus points to your course grade.",
+    [
+      "Explore how psychologists study attention, learning, and memory.",
+      "Weekly lab sessions examine research methods and the interpretation of evidence.",
+      "The professor offers extra credit during office hours.",
+    ].join("\n"),
   creditsMin: 3,
   creditsMax: 3,
   campus: "Columbus",
@@ -118,6 +122,11 @@ try {
     let glossaryRevision = 0;
     const translatedTerm = () =>
       ["额外加分", "课程加分", "教学加分", "奖励加分"][glossaryRevision];
+    const descriptionLines = () => [
+      "了解心理学家如何研究注意力、学习和记忆。",
+      "每周实验课介绍研究方法与证据解读。",
+      "教授在答疑时间提供" + translatedTerm() + "机会。",
+    ];
     page.on("pageerror", (error) => errors.push(error.message));
     await context.route("**/*", (route) =>
       new URL(route.request().url()).origin === new URL(base).origin
@@ -217,8 +226,10 @@ try {
               translation:
                 text === "extra credit"
                   ? translatedTerm()
-                  : `教授在答疑时间提供${translatedTerm()}机会。`,
-              cache: "miss",
+                  : text === course.description
+                    ? descriptionLines().join("\\r\\n")
+                    : `教授在答疑时间提供${translatedTerm()}机会。`,
+              cache: glossaryRevision ? "hit" : "miss",
               durationMs: 1,
             })),
           },
@@ -377,7 +388,52 @@ try {
     const providerName = language === "zh" ? "Bilibili 翻译 API" : "Bilibili Translation API";
     assert.equal(await provider.innerText(), providerName);
     assert.match(await provider.getAttribute("title"), /Index-Translate-35B-A3B/);
+    const preview = page.locator("[data-preview]").first();
+    const translated = preview.locator("[lang]");
+    const toggle = preview.getByRole("button", { name: language === "zh" ? /^(展开|收起)简介$/ : /^Show (more|less)$/ });
+    assert.equal(await translated.textContent(), descriptionLines().join("\n"));
+    const clamp = (element) => element.evaluate((node) => getComputedStyle(node).webkitLineClamp);
+    assert.equal(await clamp(translated), "1");
+    await toggle.click();
+    assert.equal(await toggle.getAttribute("aria-expanded"), "true");
+    assert.equal(await toggle.evaluate((node) => node.closest("[data-translation-copy]")), null);
+    assert.equal(await clamp(translated), "none");
+    assert(await translated.evaluate((n) => n.clientHeight >= parseFloat(getComputedStyle(n).lineHeight) * 3 - 1));
+    await preview.screenshot({ path: `${output}/translation-expanded-${width}-${language}.png` });
+    await toggle.click();
+    await preview.locator("[data-translation-settings]").click();
+    await page.locator('[data-analytics-action="translation_mode_replace"]').click();
+    assert.equal(await clamp(translated), "2");
+    await toggle.click();
+    assert.equal(await clamp(translated), "none");
+    await toggle.click();
+    await preview.locator("[data-translation-visible]").click();
+    assert.equal(await clamp(preview.locator("[data-translation-copy]")), "2");
+    await toggle.click();
+    assert.equal(await preview.locator("[data-translation-copy]").textContent(), course.description);
+    await toggle.click();
+    await preview.locator("[data-translation-action]").click();
+    await translated.waitFor();
+    assert.equal(await translated.textContent(), descriptionLines().join("\n"));
+    assert.deepEqual(modes, ["bilibili-9b"], "cached re-show does not request another translation");
     if (language === "en") {
+      await page.locator('[data-analytics-action="course_open"]').first().click();
+      const detail = page.getByRole("dialog").locator(".full-description");
+      await detail.locator("[data-translation-action]").click();
+      const detailText = detail.locator("[lang]");
+      await detailText.waitFor();
+      assert.equal(await detailText.textContent(), descriptionLines().join("\n"));
+      assert.equal(await clamp(detailText), "none");
+      assert.equal(await detail.getByRole("button", { name: "Show more" }).count(), 0);
+      if (width === 320) {
+        await page.route("**/api/catalog?*", (route) =>
+          route.fulfill({ json: { ...catalog, courses: [{ ...course, description: "Short." }] } }),
+        );
+        await page.goto(base, { waitUntil: "networkidle" });
+        await preview.getByText("Short.", { exact: true }).waitFor();
+        assert.equal(await toggle.count(), 0, "short previews need no expansion action");
+      }
+      assert.deepEqual(errors, []);
       await context.close();
       continue;
     }
@@ -402,9 +458,8 @@ try {
       .waitFor();
     await page.locator("[data-translation-action]").first().click();
     await page.locator("[data-translation-action]").first().click();
-    await page
-      .getByText("教授在答疑时间提供课程加分机会。", { exact: true })
-      .waitFor();
+    await translated.filter({ hasText: "教授在答疑时间提供课程加分机会。" }).waitFor();
+    assert.equal(await translated.textContent(), descriptionLines().join("\n"));
     assert.deepEqual(modes, [
       "bilibili-9b",
       "bilibili-9b",

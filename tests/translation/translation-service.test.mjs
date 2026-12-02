@@ -156,3 +156,13 @@ test("rejects over-limit input without calling an upstream", async () => {
   );
   assert.equal(called, false);
 });
+
+test("translation display restores line endings without interpreting literal escapes or code", async () => {
+  const { translationDisplayText } = await import("../../src/lib/translation/display-text.ts");
+  assert.equal(translationDisplayText("one\r\ntwo\\r\\n\\nthree\\nfour"), "one\ntwo\n\nthree\nfour");
+  const literal = "C:\\new\\notes and \\\\server\\notes and \\\\n and \\t";
+  assert.equal(translationDisplayText(literal), literal);
+  assert.equal(translationDisplayText("Use `a\\nb` here.\\nNext"), "Use `a\\nb` here.\nNext");
+  const json = JSON.stringify({ example: "first\nsecond" });
+  assert.equal(translationDisplayText(json), json);
+});

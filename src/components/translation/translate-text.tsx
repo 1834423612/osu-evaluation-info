@@ -43,6 +43,7 @@ import {
 } from "@/lib/translation/text-client";
 import { createTranslationRetry } from "@/lib/translation/retry";
 import { TRANSLATION_SUCCESS_EVENT } from "@/lib/translation/onboarding";
+import { translationDisplayText } from "@/lib/translation/display-text";
 import { TranslationSources } from "./translation-sources";
 import { translationGuide } from "./translation-guide-store";
 import { TranslationSettingsGuide } from "./translation-guide";
@@ -594,9 +595,32 @@ export function TranslateText({
   )!;
   const translatedResult =
     translationState?.key === key ? translationState.value : null;
-  const translation = translatedResult?.translation ?? null;
+  const translation = translatedResult
+    ? translationDisplayText(translatedResult.translation)
+    : null;
   const showingTranslation = visible && translation !== null;
   const provider = showingTranslation ? translatedResult?.provider : null;
+  const [expandedText, setExpandedText] = useState<string | null>(null);
+  const expanded = preview && expandedText === text;
+  const [overflows, setOverflows] = useState(false);
+  const lines = showingTranslation && mode === "bilingual" ? 1 : 2;
+  useEffect(() => {
+    if (!preview || !contentRef.current) return;
+    const blocks = contentRef.current.querySelectorAll<HTMLElement>(
+      ":scope > [data-translation-copy]",
+    );
+    const observer = new ResizeObserver(() => {
+      setOverflows(
+        Array.from(blocks).some((block) => {
+          const lineHeight = parseFloat(getComputedStyle(block).lineHeight);
+          return block.scrollHeight > lineHeight * lines + 1;
+        }),
+      );
+    });
+    blocks.forEach((block) => observer.observe(block));
+    return () => observer.disconnect();
+  }, [preview, text, translation, showingTranslation, mode, lines]);
+  const lineClamp = preview && !expanded && (lines === 1 ? "line-clamp-1" : "line-clamp-2");
   const action = translationAction(
     mode,
     showingTranslation,
@@ -671,22 +695,28 @@ export function TranslateText({
     >
       {mode === "bilingual" || !showingTranslation ? (
         <span
-          className={`${preview ? "col-start-1" : ""} min-w-0 wrap-anywhere whitespace-pre-wrap ${compact ? "max-w-full [font-size:inherit]" : ""} ${preview ? (showingTranslation && mode === "bilingual" ? "line-clamp-1" : "line-clamp-2") : compact ? "inline" : "block"}`}
+          id={contentId + "-original"}
+          data-translation-copy
+          className={cn(
+            "min-w-0 wrap-anywhere whitespace-pre-wrap",
+            compact ? "inline max-w-full [font-size:inherit]" : "block",
+            lineClamp,
+          )}
         >
           {text}
         </span>
       ) : null}
-      {showingTranslation && mode === "bilingual" ? (
+      {showingTranslation ? (
         <span
-          className={`${preview ? "col-start-1 line-clamp-1" : "block"} min-w-0 border-l-2 border-[var(--accent-border)] wrap-anywhere whitespace-pre-wrap text-secondary-foreground ${compact ? "mt-0.75 basis-full pl-1.25 [font-size:inherit]" : "mt-1.75 pl-2.25"}`}
-          lang={pair.targetLanguage}
-        >
-          {translation}
-        </span>
-      ) : null}
-      {showingTranslation && mode === "replace" ? (
-        <span
-          className={`${preview ? "col-start-1" : ""} min-w-0 wrap-anywhere whitespace-pre-wrap ${preview ? "line-clamp-2" : compact ? "inline max-w-full [font-size:inherit]" : "block"}`}
+          id={contentId + "-translated"}
+          data-translation-copy
+          className={cn(
+            "min-w-0 wrap-anywhere whitespace-pre-wrap",
+            compact && mode === "replace" ? "inline max-w-full [font-size:inherit]" : "block",
+            mode === "bilingual" && "border-l-2 border-[var(--accent-border)] text-secondary-foreground",
+            mode === "bilingual" && (compact ? "mt-0.75 basis-full pl-1.25 [font-size:inherit]" : "mt-1.75 pl-2.25"),
+            lineClamp,
+          )}
           lang={pair.targetLanguage}
         >
           {translation}
@@ -999,6 +1029,20 @@ export function TranslateText({
             </DropdownMenu.Content>
           </DropdownMenu.Portal>
         </DropdownMenu.Root>
+        {preview && overflows ? (
+          <button
+            type="button"
+            className="min-h-7 rounded-sm px-1 text-meta font-medium text-primary hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+            aria-expanded={expanded}
+            aria-controls={[
+              (!showingTranslation || mode === "bilingual") && contentId + "-original",
+              showingTranslation && contentId + "-translated",
+            ].filter(Boolean).join(" ")}
+            onClick={() => setExpandedText(expanded ? null : text)}
+          >
+            {locale === "zh" ? (expanded ? "收起简介" : "展开简介") : (expanded ? "Show less" : "Show more")}
+          </button>
+        ) : null}
         {provider && !compact ? <TranslationSources providers={[provider]} locale={locale} /> : null}
         {status === "error" ? (
           <span

@@ -14,6 +14,7 @@ import {
   requestTextTranslation,
   readTranslationGlossary,
 } from "@/lib/translation/text-client";
+import { translationDisplayText } from "@/lib/translation/display-text";
 import { TranslationSources } from "@/components/translation/translation-sources";
 import { translationLanguagePair, type TranslationProvider } from "@/lib/translation/service";
 import { useTranslationPreferences } from "@/components/translation/translate-text";
@@ -68,7 +69,7 @@ export function RmpWordCloud({
     state?.key === key && (!state.automatic || automaticCloud) ? state : null;
   const translated = !!active?.visible && !!active.words;
   const labels = tags.map((item, index) =>
-    translated ? active!.words![index] : item.tag,
+    translated ? translationDisplayText(active!.words![index]) : item.tag,
   );
   const tones = tags.map(({ tag }) => feedbackTagTone(tag));
   const mentions: Record<FeedbackTone, number> = {
