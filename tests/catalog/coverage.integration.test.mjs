@@ -221,6 +221,38 @@ test("publication rejects official coverage collapse and preserves searchable im
     } finally {
       await db.exec("ROLLBACK");
     }
+    await db.exec("BEGIN");
+    try {
+      const prior = await stage([["COL", "HIST", 100]], "1274");
+      await db.query(
+        "UPDATE osu_catalog.sync_runs SET status='complete' WHERE id=$1",
+        [prior.run],
+      );
+      await db.query(
+        "UPDATE osu_catalog.snapshot_versions SET published_at=now() WHERE run_id=$1",
+        [prior.run],
+      );
+      const fresh = await stage([["COL", "HIST", 101]], "1274");
+      const addBlank = (run, size, offset) =>
+        db.query(
+          `INSERT INTO osu_catalog.section_snapshot_rows
+         SELECT '1274',($3::int+n)::text,'1','1','COL','','1100','{}',now(),$1
+         FROM generate_series(1,$2::int) n`,
+          [run, size, offset],
+        );
+      const compareBlank = () =>
+        db.query(
+          "SELECT previous_sections::int prior, candidate_sections::int fresh FROM osu_catalog.coverage_regressions($1)",
+          [fresh.run],
+        );
+      await addBlank(prior.run, 1, 5000);
+      assert.deepEqual((await compareBlank()).rows, []);
+      await addBlank(prior.run, 17, 5100);
+      await addBlank(fresh.run, 4, 5000);
+      assert.deepEqual((await compareBlank()).rows, [{ prior: 18, fresh: 4 }]);
+    } finally {
+      await db.exec("ROLLBACK");
+    }
     // Equal totals must not hide a single subject/campus disappearing.
     const replaced = await stage([
       ["COL", "PSYCH", 20],

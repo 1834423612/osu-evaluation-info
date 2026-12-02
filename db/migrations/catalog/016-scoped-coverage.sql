@@ -1,3 +1,5 @@
+-- Revisions 14 and 15 were pre-release installations. This is the complete
+-- upgrade for schema 13 and both early installations.
 -- Keep the existing view OID, columns and reader grants. Joining the payload
 -- inside each arm allows PostgreSQL to prune both joins for membership reads.
 CREATE OR REPLACE VIEW osu_catalog.section_snapshots AS
@@ -47,7 +49,7 @@ LANGUAGE sql STABLE AS $$
   )
   SELECT term_code, campus_code, subject, previous_run, previous_sections, candidate_sections
   FROM counts
-  WHERE previous_sections > 0 AND CASE WHEN subject = '' THEN
+  WHERE previous_sections > 0 AND CASE WHEN rollup_level <> 0 THEN
     candidate_sections = 0 OR (candidate_sections < previous_sections * 0.8 AND previous_sections - candidate_sections >= 20)
   ELSE
     candidate_sections < previous_sections * 0.5 AND previous_sections - candidate_sections >= 10
