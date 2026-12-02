@@ -526,6 +526,8 @@ try {
       name: t("Teaching week details", "教学周与时间详情"),
       exact: true,
     });
+    assert.ok(await weekDetails.evaluate((node) => node.matches(".rr-block[data-telemetry-private]")),
+      "portaled teaching week details retain replay and analytics privacy markers");
     await weekDetails
       .getByRole("radio", {
         name: t("Choose a week", "查看某一周"),
@@ -647,6 +649,8 @@ try {
       const details = page.getByRole("dialog", {
         name: t("Selected class details", "所选课程详情"),
       });
+      assert.ok(await details.evaluate((node) => node.matches(".rr-block[data-telemetry-private]")),
+        "portaled class details retain replay and analytics privacy markers");
       await page.waitForFunction((node) => {
         const box = node.getBoundingClientRect();
         return box.height > 0 && box.top >= 0 && box.bottom <= innerHeight;

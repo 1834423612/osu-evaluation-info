@@ -190,7 +190,8 @@ export function SimulationTimetable({
                 collisionPadding={12}
                 onOpenAutoFocus={(event) => event.preventDefault()}
                 aria-label={t("Teaching week details", "教学周与时间详情")}
-                className="z-[8505] max-h-[min(420px,_var(--radix-popover-content-available-height))] w-[min(650px,_calc(100vw_-_32px))] [scrollbar-width:thin] overflow-auto [overscroll-behavior:contain] rounded-[10px] bg-card p-3 text-meta text-foreground [box-shadow:0_8px_22px_rgb(20_16_21_/_12%)] [border:1px_solid_var(--line)]"
+                data-telemetry-private
+                className="rr-block z-[8505] max-h-[min(420px,_var(--radix-popover-content-available-height))] w-[min(650px,_calc(100vw_-_32px))] [scrollbar-width:thin] overflow-auto [overscroll-behavior:contain] rounded-[10px] bg-card p-3 text-meta text-foreground [box-shadow:0_8px_22px_rgb(20_16_21_/_12%)] [border:1px_solid_var(--line)]"
               >
                 {!!weeks.length && (
                   <ToggleGroup
@@ -503,7 +504,8 @@ export function SimulationTimetable({
                   event.preventDefault();
                   selectedButton.current?.focus({ preventScroll: true });
                 }}
-                className="z-[8505] grid max-h-[min(350px,var(--radix-popover-content-available-height))] w-fit max-w-[min(430px,calc(100vw-24px))] gap-1.5 overflow-auto rounded-lg border border-[var(--course-color)] bg-card py-2 pe-9 ps-3 text-meta text-foreground shadow-lg [&>span]:flex [&>span]:items-center [&>span]:gap-1"
+                data-telemetry-private
+                className="rr-block z-[8505] grid max-h-[min(350px,var(--radix-popover-content-available-height))] w-fit max-w-[min(430px,calc(100vw-24px))] gap-1.5 overflow-auto rounded-lg border border-[var(--course-color)] bg-card py-2 pe-9 ps-3 text-meta text-foreground shadow-lg [&>span]:flex [&>span]:items-center [&>span]:gap-1"
                 style={courseStyle(selected.key)}
                 aria-label={t("Selected class details", "所选课程详情")}
               >
