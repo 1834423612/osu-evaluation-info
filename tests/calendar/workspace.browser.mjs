@@ -644,8 +644,8 @@ try {
           );
           assert.equal(
             detailLayout.titleSize,
-            20,
-            "mobile event dialogs use the shared section-title scale",
+            15,
+            "mobile event dialogs use the compact control title",
           );
           assert.equal(
             (detailLayout.text.match(/Jan 12|1月12日/g) ?? []).length,
@@ -894,6 +894,10 @@ try {
           .evaluateAll((cards) =>
             cards.every(
               (card) =>
+                Math.abs(
+                  card.getBoundingClientRect().height -
+                    cards[0].getBoundingClientRect().height,
+                ) <= 1 &&
                 card.getBoundingClientRect().height < 220 &&
                 card.querySelector(".ui-components-calendar-calendar-mini") &&
                 card.querySelector("strong") &&

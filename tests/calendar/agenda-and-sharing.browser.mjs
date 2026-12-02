@@ -223,6 +223,9 @@ try {
     const settings = page.getByRole("dialog", {
       name: t("Calendar settings", "日历设置"),
     });
+    await capture("calendar-settings");
+    const radio = await settings.getByRole("radio").first().boundingBox();
+    assert.ok(radio.width <= 36 && radio.height <= 36);
     await settings
       .getByRole("button", {
         name: t("Remove calendar", "移除日历"),
@@ -325,6 +328,9 @@ try {
     await checkTitle();
     await capture("official-week");
     await officialEvent.click();
+    const detail = page.getByRole("dialog", { name: academicTitle });
+    const detailBox = await detail.boundingBox();
+    assert.ok(detailBox.width <= 300 && detailBox.height < 220);
     await capture("official-details");
     await page.keyboard.press("Escape");
     for (const id of ["missing", "expired", "empty", "valid"]) {

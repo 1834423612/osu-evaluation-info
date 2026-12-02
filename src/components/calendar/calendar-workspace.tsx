@@ -655,7 +655,7 @@ export function CalendarWorkspace() {
       <AppShell
         id="main-content"
         tabIndex={-1}
-        className="ui-components-calendar-calendar-root rr-block text-foreground [&[data-simulation='true']]:pt-5 [&[data-simulation='true']]:pb-5 max-[800px]:[&[data-simulation='true']]:pt-4"
+        className="ui-components-calendar-calendar-root rr-block text-foreground max-[600px]:px-2 [&[data-simulation='true']]:pt-5 [&[data-simulation='true']]:pb-5 max-[800px]:[&[data-simulation='true']]:pt-4"
         data-telemetry-private
         data-analytics-area="calendar"
         data-simulation={simulationSelected || undefined}
@@ -802,7 +802,7 @@ export function CalendarWorkspace() {
           )}
         >
           <aside
-            className="grid min-h-0 [scrollbar-width:thin] [scrollbar-color:var(--line)_transparent] [grid-auto-rows:max-content] gap-2 overflow-y-auto [overscroll-behavior:contain] p-0.5 content-[start] max-[800px]:static max-[800px]:flex max-[800px]:items-start max-[800px]:overflow-x-auto max-[800px]:overflow-y-hidden max-[800px]:pb-[5px]"
+            className="grid min-h-0 [scrollbar-width:thin] [scrollbar-color:var(--line)_transparent] auto-rows-[196px] pointer-fine:auto-rows-[184px] gap-2 overflow-y-auto [overscroll-behavior:contain] p-0.5 content-[start] max-[800px]:static max-[800px]:flex max-[800px]:items-stretch max-[800px]:overflow-x-auto max-[800px]:overflow-y-hidden max-[800px]:pb-[5px]"
             aria-label={t("Calendars", "日历清单")}
           >
             {calendars.map((c) => {
@@ -820,7 +820,7 @@ export function CalendarWorkspace() {
               return (
                 <div
                   key={c.id}
-                  className="ui-components-calendar-calendar-calendar group/calendar-card relative grid w-full min-w-0 shrink-0 grid-cols-[minmax(0,1fr)] rounded-lg border border-border bg-card text-left has-[:focus-visible]:border-primary data-[active=true]:border-[var(--calendar-color,var(--primary))] data-[active=true]:bg-[color-mix(in_srgb,var(--calendar-color,var(--primary))_4%,var(--surface))] data-[color=amber]:[--calendar-color:#b0883a] data-[color=blue]:[--calendar-color:#4784bb] data-[color=mint]:[--calendar-color:#398675] data-[color=rose]:[--calendar-color:#bd5777] data-[color=violet]:[--calendar-color:#8b69b0] data-[official=true]:[--calendar-color:#398675] max-[800px]:flex-[0_0_min(210px,78%)]"
+                  className="ui-components-calendar-calendar-calendar group/calendar-card relative grid h-[196px] pointer-fine:h-[184px] w-full min-w-0 shrink-0 grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)_auto] rounded-lg border border-border bg-card text-left has-[:focus-visible]:border-primary data-[active=true]:border-[var(--calendar-color,var(--primary))] data-[active=true]:bg-[color-mix(in_srgb,var(--calendar-color,var(--primary))_4%,var(--surface))] data-[color=amber]:[--calendar-color:#b0883a] data-[color=blue]:[--calendar-color:#4784bb] data-[color=mint]:[--calendar-color:#398675] data-[color=rose]:[--calendar-color:#bd5777] data-[color=violet]:[--calendar-color:#8b69b0] data-[official=true]:[--calendar-color:#398675] max-[800px]:flex-[0_0_min(210px,78%)]"
                   data-calendar-id={c.id}
                   data-active={c.id === selected?.id}
                   data-color={c.color}
@@ -830,7 +830,7 @@ export function CalendarWorkspace() {
                     variant="outline"
                     type="button"
                     size="sm"
-                    className="ui-components-calendar-calendar-calendarSelect grid h-auto w-full min-w-0 cursor-pointer grid-cols-[minmax(0,1fr)] items-stretch justify-stretch gap-1.5 rounded-[inherit] border-0 bg-transparent p-2.5 text-left whitespace-normal hover:bg-muted/60 focus-visible:-outline-offset-2"
+                    className="ui-components-calendar-calendar-calendarSelect grid h-full w-full min-w-0 cursor-pointer grid-cols-[minmax(0,1fr)] content-between items-center justify-stretch gap-1.5 rounded-[inherit] border-0 bg-transparent p-2.5 text-left whitespace-normal hover:bg-muted/60 focus-visible:-outline-offset-2"
                     aria-pressed={c.id === selected?.id}
                     onClick={() => {
                       setSelectedId(c.id);
@@ -976,7 +976,7 @@ export function CalendarWorkspace() {
           </aside>
           <section
             ref={contentRef}
-            className="ui-components-calendar-calendar-content min-h-0 min-w-0 [scrollbar-width:thin] [scrollbar-color:var(--line)_transparent] [scrollbar-gutter:stable] overflow-auto [overscroll-behavior:contain] rounded-xl border border-border bg-card p-4 max-[800px]:max-h-[max(440px,_calc(100dvh_-_180px))] max-[800px]:p-3 max-[800px]:data-[simulation=true]:h-[max(520px,_calc(100dvh_-_310px))] max-[800px]:data-[simulation=true]:max-h-none max-[600px]:data-[simulation=true]:h-auto [&[data-simulation='true']]:flex [&[data-simulation='true']]:flex-col [&[data-simulation='true']]:overflow-hidden [&[data-simulation='true']]:p-3"
+            className="ui-components-calendar-calendar-content min-h-0 min-w-0 [scrollbar-width:thin] [scrollbar-color:var(--line)_transparent] [scrollbar-gutter:stable] overflow-auto [overscroll-behavior:contain] rounded-xl border border-border bg-card p-4 max-[800px]:max-h-[max(440px,_calc(100dvh_-_180px))] max-[800px]:p-3 max-[600px]:max-h-none max-[600px]:overflow-visible max-[600px]:rounded-none max-[600px]:border-0 max-[600px]:bg-transparent max-[600px]:p-0 max-[600px]:[scrollbar-gutter:auto] max-[800px]:data-[simulation=true]:h-[max(520px,_calc(100dvh_-_310px))] max-[800px]:data-[simulation=true]:max-h-none max-[600px]:data-[simulation=true]:h-auto [&[data-simulation='true']]:flex [&[data-simulation='true']]:flex-col [&[data-simulation='true']]:overflow-hidden data-[simulation=true]:p-3 max-[600px]:data-[simulation=true]:p-0"
             data-simulation={
               (simulationSelected && view === "week") || undefined
             }
@@ -1149,7 +1149,7 @@ export function CalendarWorkspace() {
                       "ui-components-calendar-calendar-comparisonToolbar",
                     simulationSelected &&
                       view === "week" &&
-                      "mb-2 shrink-0 max-[800px]:grid max-[800px]:grid-cols-[minmax(0,_1fr)_105px] max-[800px]:gap-2",
+                      "mb-2 shrink-0 max-[800px]:grid max-[800px]:grid-cols-[minmax(0,_1fr)_auto] max-[800px]:gap-2",
                   )}
                 >
                   {simulationSelected && (
@@ -1271,10 +1271,10 @@ export function CalendarWorkspace() {
                   </div>
                   <ChoiceSelect
                     className={cn(
-                      "ui-components-calendar-calendar-viewSelect inline-flex w-35 flex-[0_0_140px] cursor-pointer items-center justify-center gap-1.5 rounded-[8px] border border-border bg-card px-3 py-2 text-meta text-inherit no-underline hover:border-[color-mix(in_srgb,var(--primary)_35%,var(--line))] hover:bg-[var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-primary",
+                      "ui-components-calendar-calendar-viewSelect inline-flex w-fit flex-none cursor-pointer items-center justify-center gap-1.5 rounded-[8px] border border-border bg-card px-3 py-2 text-meta text-inherit no-underline hover:border-[color-mix(in_srgb,var(--primary)_35%,var(--line))] hover:bg-[var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-primary",
                       simulationSelected &&
                         view === "week" &&
-                        "w-[105px] flex-[0_0_105px] px-2 py-1.5",
+                        "px-2 py-1.5",
                       simulationSelected &&
                         "max-[800px]:col-[2] max-[800px]:row-[1]",
                     )}
@@ -1536,6 +1536,7 @@ export function CalendarWorkspace() {
           </div>
         </WorkspaceDialog>
         <WorkspaceDialog
+          className="max-[600px]:[&_h2]:text-card-title max-[600px]:[&>div:last-child]:px-3 max-[600px]:[&>div:last-child]:pt-3 max-[600px]:[&>div:nth-last-child(2)>p]:text-meta max-[600px]:[&>div:nth-last-child(2)]:pb-2"
           open={!!editor}
           onOpenChange={(open) => {
             if (!open) setEditor(null);
