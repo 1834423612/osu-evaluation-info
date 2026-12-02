@@ -61,7 +61,7 @@ const filters = [
   },
 ];
 try {
-  for (const width of [390, 768, 1440]) {
+  for (const width of [320, 390, 600, 601, 767, 768, 1440]) {
     const context = await browser.newContext({
       viewport: { width, height: 1000 },
       isMobile: width < 700,
@@ -69,7 +69,8 @@ try {
       reducedMotion: "reduce",
     });
     await context.addInitScript(() => {
-      localStorage.setItem("course-atlas:locale:v1", "zh");
+      if (!localStorage.getItem("course-atlas:locale:v1"))
+        localStorage.setItem("course-atlas:locale:v1", "zh");
       localStorage.setItem("course-atlas:translation-guide:v1", "done");
     });
     const page = await context.newPage();
@@ -276,6 +277,16 @@ try {
         () => document.documentElement.scrollWidth <= innerWidth + 1,
       ),
     );
+    if (width === 1440) {
+      await page.evaluate(() => localStorage.setItem("course-atlas:locale:v1", "en"));
+      await page.reload({ waitUntil: "networkidle" });
+      await page.getByRole("button", { name: /^Filters?(?: \(\d+\))?$/i }).click();
+      await panel.getByRole("tab", { name: /^Evening/ }).click();
+      const legend = panel.locator('[data-filter-facet="evening"] legend');
+      assert.equal((await legend.innerText()).trim(), "Evening");
+      assert.equal(await legend.locator("[data-facet-description]").count(), 0);
+      await page.screenshot({ path: output + "/time-of-day-en-1440.png" });
+    }
     assert.equal(errors.length, 0, errors.join("\n"));
     await context.close();
   }
