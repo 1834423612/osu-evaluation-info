@@ -1,3 +1,6 @@
+import { FILTER_KEYS } from "../catalog/filter-keys.ts";
+import { safeSearchTerm } from "../analytics/privacy.ts";
+
 export type HistoryEntry = {
   id: string;
   kind: "search" | "course";
@@ -9,31 +12,79 @@ export type HistoryEntry = {
 export const HISTORY_KEY = "course-atlas:history:v1";
 export const HISTORY_ENABLED_KEY = "course-atlas:history-enabled:v1";
 export const HISTORY_EVENT = "course-atlas:history-change";
+const detailKeys = ["course", "detailTab", "focusSection", "ratingSource"];
+const searchKeys = [
+  "q",
+  "term",
+  "campus",
+  "subject",
+  ...FILTER_KEYS,
+  "meeting-days",
+  "enrollment-status",
+  "sort",
+  "searchMode",
+  "filters",
+];
+
 export function historyHref(raw: string) {
   try {
+    if (typeof raw !== "string") return null;
     const url = new URL(raw, "https://local.invalid");
     if (url.origin !== "https://local.invalid" || url.pathname !== "/")
       return null;
     const params = new URLSearchParams();
-    for (const key of [
-      "q",
-      "term",
-      "campus",
-      "subject",
-      "course",
-      "detailTab",
-      "focusSection",
-      "ratingSource",
-    ]) {
+    for (const key of [...searchKeys, ...detailKeys]) {
       const value = url.searchParams.get(key);
-      if (value && value.length <= 180) params.set(key, value);
+      if (!value) continue;
+      if (value.length > (key === "q" ? 200 : 300)) return null;
+      if (!detailKeys.includes(key) && safeSearchTerm(value) === "[redacted]")
+        return null;
+      if (
+        /[@]|(?:token|password|secret|recovery|authorization)\s*[:=]/i.test(
+          value,
+        )
+      )
+        return null;
+      params.set(key, value);
     }
-    if (/[@]|(?:token|secret|password)=/i.test(params.get("q") ?? ""))
-      return null;
-    return "/?" + params.toString();
+    return "/?" + params;
   } catch {
     return null;
   }
+}
+
+/** Mark a replay as a complete selection, including intentionally empty facets. */
+export function historyReplayHref(item: HistoryEntry) {
+  const params = new URLSearchParams(item.href.slice(2));
+  params.set("filters", "1");
+  return "/?" + params;
+}
+
+export function searchHistorySnapshot(
+  params: URLSearchParams,
+  effectiveTerm = "",
+) {
+  const search = new URLSearchParams(params);
+  for (const key of detailKeys) search.delete(key);
+  const q = search.get("q")?.trim() ?? "";
+  const customized = searchKeys.some((key) => {
+    const value = search.get(key);
+    return key !== "filters" && value && !(key === "campus" && value === "col");
+  });
+  if (!customized) return null;
+  if (!search.get("term") && effectiveTerm) search.set("term", effectiveTerm);
+  if (!search.get("campus")) search.set("campus", "col");
+  search.set("filters", "1");
+  const href = historyHref("/?" + search);
+  if (!href) return null;
+  return {
+    kind: "search" as const,
+    title: q,
+    context: [search.get("term"), search.get("campus")]
+      .filter(Boolean)
+      .join(" · "),
+    href,
+  };
 }
 export function parseHistory(
   raw: string | null,
@@ -61,7 +112,7 @@ export function parseHistory(
       unique.set(item.id, {
         id: item.id,
         kind: item.kind,
-        title: item.title.slice(0, 180),
+        title: item.title.slice(0, item.kind === "search" ? 200 : 180),
         context: item.context.slice(0, 180),
         href,
         at: item.at,

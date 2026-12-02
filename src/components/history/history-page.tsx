@@ -26,7 +26,7 @@ import {
   setHistoryEnabled,
   editHistory,
 } from "@/lib/history/store";
-import type { HistoryEntry } from "@/lib/history/model";
+import { historyReplayHref, type HistoryEntry } from "@/lib/history/model";
 import { SelectionCheckbox } from "@/components/saved/selection-checkbox";
 const empty: HistoryEntry[] = [];
 export function HistoryPage() {
@@ -280,7 +280,7 @@ export function HistoryPage() {
                         )}
                       </time>
                       <Link
-                        href={item.href as Route}
+                        href={historyReplayHref(item) as Route}
                         title={[item.title, item.context]
                           .filter(Boolean)
                           .join(" · ")}

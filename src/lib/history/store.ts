@@ -8,7 +8,8 @@ import {
   HISTORY_KEY,
   parseHistory,
   mergeHistory,
-  historyHref,
+  historyReplayHref,
+  searchHistorySnapshot,
   type HistoryEntry,
 } from "./model";
 const empty: HistoryEntry[] = [];
@@ -62,6 +63,7 @@ export async function editHistory(
 export function setHistoryEnabled(enabled: boolean) {
   try {
     browserStorage().setItem(HISTORY_ENABLED_KEY, String(enabled));
+    if (!enabled) rememberSearchId(null);
     window.dispatchEvent(new Event(HISTORY_EVENT));
   } catch {}
 }
@@ -72,27 +74,81 @@ export function recordHistory(item: Omit<HistoryEntry, "at">) {
     historyEnabled() ? mergeHistory(current, entry) : current,
   );
 }
-export function recordSearchHistory(query: string, currentQuery: string) {
-  const q = query.normalize("NFKC").trim().replace(/\s+/g, " ").slice(0, 180);
-  if (!q || /@|(?:token|password|secret)\s*[:=]|[a-zA-Z0-9_-]{32,}/.test(q))
-    return;
-  const p = new URLSearchParams(currentQuery);
-  p.set("q", q);
-  for (const key of ["course", "detailTab", "focusSection", "ratingSource"])
-    p.delete(key);
-  const href = historyHref("/?" + p);
-  if (!href) return;
-  recordHistory({
-    id:
-      "search:" +
-      q.toLowerCase() +
-      ":" +
-      (p.get("term") ?? "") +
-      ":" +
-      (p.get("campus") ?? ""),
-    kind: "search",
-    title: q,
-    context: [p.get("term"), p.get("campus")].filter(Boolean).join(" · "),
-    href,
+// Only an opaque ID lives in the tab. Deletion, expiry and disabling recording
+// therefore also invalidate restoration without leaving another copy of a query.
+const LAST_SEARCH_KEY = "course-atlas:last-search-id:v1";
+
+function rememberSearchId(id: string | null) {
+  try {
+    const session = browserStorage("session");
+    if (id) session.setItem(LAST_SEARCH_KEY, id);
+    else session.removeItem(LAST_SEARCH_KEY);
+  } catch {
+    // Recording still works if only session storage is unavailable.
+  }
+}
+
+export function lastSearchHref() {
+  try {
+    if (!historyEnabled() || debugFlag("skipAnalytics")) return null;
+    const id = browserStorage("session").getItem(LAST_SEARCH_KEY);
+    const item =
+      id &&
+      readHistory().find((entry) => entry.id === id && entry.kind === "search");
+    return item ? historyReplayHref(item) : null;
+  } catch {
+    return null;
+  }
+}
+
+function searchIdentity(href: string) {
+  const params = new URLSearchParams(href.slice(2));
+  const q = params
+    .get("q")
+    ?.normalize("NFKC")
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, " ");
+  if (q) params.set("q", q);
+  params.set("campus", (params.get("campus") || "col").toLowerCase());
+  params.set("sort", params.get("sort") || (q ? "relevance" : "subject"));
+  params.delete("filters");
+  params.sort();
+  return params.toString();
+}
+
+export function recordSearchHistory(
+  params: URLSearchParams,
+  effectiveTerm: string,
+) {
+  if (!historyEnabled() || debugFlag("skipAnalytics")) return;
+  const snapshot = searchHistorySnapshot(params, effectiveTerm);
+  void editHistory((current) => {
+    if (!historyEnabled()) return current;
+    if (!snapshot) {
+      rememberSearchId(null);
+      return current;
+    }
+    const identity = searchIdentity(snapshot.href);
+    const existing = current.find(
+      (item) =>
+        item.kind === "search" && searchIdentity(item.href) === identity,
+    );
+    const id =
+      existing && /^search:[a-f0-9-]{36}$/.test(existing.id)
+        ? existing.id
+        : "search:" + crypto.randomUUID();
+    const entry = {
+      ...snapshot,
+      id,
+      at: new Date().toISOString(),
+    };
+    rememberSearchId(entry.id);
+    return mergeHistory(
+      existing && existing.id !== id
+        ? current.filter((item) => item.id !== existing.id)
+        : current,
+      entry,
+    );
   });
 }

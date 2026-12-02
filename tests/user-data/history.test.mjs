@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   historyHref,
+  historyReplayHref,
+  searchHistorySnapshot,
   parseHistory,
   mergeHistory,
 } from "../../src/lib/history/model.ts";
@@ -41,5 +43,69 @@ test("repeated searches move to top, expire after 90 days and have bounded disti
       now,
     ).length,
     100,
+  );
+});
+
+test("history round-trips complete catalog searches and details without collecting other URL state", () => {
+  const query = 'software prereq:"MATH 1151" instructor:"Amy Miller"';
+  const input = new URLSearchParams({
+    q: query,
+    term: "1272",
+    campus: "all",
+    subject: "cse",
+    "instruction-mode": "dl",
+    component: "lec",
+    "class-attribute-value": "Honors",
+    "meeting-days": "mon",
+    "enrollment-status": "open",
+    sort: "-catalogNumber",
+    searchMode: "index",
+    filters: "1",
+    course: "case-123",
+    detailTab: "ratings",
+    focusSection: "0010",
+    ratingSource: "rmp",
+  });
+  const raw =
+    "/?" +
+    input +
+    "&cursor=private&pageHistory=private&token=private&sharedItem=private#private";
+  assert.deepEqual(
+    Object.fromEntries(
+      new URL(historyHref(raw), "https://local.invalid").searchParams,
+    ),
+    Object.fromEntries(input),
+  );
+  const long = new URLSearchParams({ q: "a ".repeat(92) + "calculus" });
+  assert.equal(historyHref("/?" + long), "/?" + long);
+  assert.equal(historyHref("/?q=calculus&subject=reader@example.com"), null);
+  assert.equal(historyHref("/?q=calculus&component=recovery%3Dprivate"), null);
+});
+
+test("search replay freezes empty filters and captures effective term and campus", () => {
+  const result = searchHistorySnapshot(
+    new URLSearchParams("q=math&course=old&focusSection=123&cursor=private"),
+    "1268",
+  );
+  assert.deepEqual(result, {
+    kind: "search",
+    title: "math",
+    context: "1268 · col",
+    href: "/?q=math&term=1268&campus=col&filters=1",
+  });
+  assert.equal(historyReplayHref(item), item.href + "&filters=1");
+  assert.equal(
+    searchHistorySnapshot(new URLSearchParams("filters=1"), "1268"),
+    null,
+  );
+  assert.equal(
+    searchHistorySnapshot(
+      new URLSearchParams("q=test%40example.test&term=1268"),
+    ),
+    null,
+  );
+  assert.equal(
+    searchHistorySnapshot(new URLSearchParams("component=lab"), "1268").href,
+    "/?term=1268&campus=col&component=lab&filters=1",
   );
 });

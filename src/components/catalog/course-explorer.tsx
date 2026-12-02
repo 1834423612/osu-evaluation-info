@@ -29,7 +29,7 @@ import {
   campusOptions,
 } from "@/lib/i18n";
 import { RecentSearches } from "@/components/history/recent-searches";
-import { recordSearchHistory } from "@/lib/history/store";
+import { lastSearchHref, recordSearchHistory } from "@/lib/history/store";
 import { usePreferences } from "@/hooks/use-preferences";
 import { AppHeader } from "@/components/layout/app-header";
 import { scrollPageToTop } from "@/lib/layout/scroll-to-top";
@@ -158,13 +158,24 @@ export function CourseExplorer() {
   const searchParams = useSearchParams();
   const query = searchParams.toString();
   const catalogQuery = catalogParams(query);
+  const keyword = searchParams.get("q") ?? "";
+  const [draft, setDraft] = useState({ source: query, value: keyword });
+  if (draft.source !== query) setDraft({ source: query, value: keyword });
   const preferencesReady = searchParams.get("filters") === "1";
   useEffect(() => {
     let raw: string | null = null;
     try {
       raw = browserStorage().getItem(CATALOG_PREFERENCES_KEY);
     } catch {}
-    const params = restoreCatalogPreferences(query, raw);
+    if (
+      window.location.pathname !== "/" ||
+      new URLSearchParams(window.location.search).toString() !== query
+    )
+      return;
+    const params = restoreCatalogPreferences(
+      query || lastSearchHref()?.slice(2) || "",
+      raw,
+    );
     const restored = params.toString();
     if (restored !== query)
       window.history.replaceState(null, "", `/?${params}`);
@@ -212,7 +223,15 @@ export function CourseExplorer() {
   const requestController = useRef<AbortController | null>(null);
   const skipQueryFetch = useRef<string | null>(null);
   const renderedQuery = useRef<string | null>(null);
-  const facetTerm = searchParams.get("term") ?? result?.terms[0]?.code ?? "";
+  const selectedTerm = searchParams.get("term") ?? result?.terms[0]?.code ?? "";
+  const detailOpen = searchParams.has("course");
+  useEffect(() => {
+    if (!preferencesReady || detailOpen) return;
+    // Capture an applied search even if the reader leaves before results arrive.
+    // An implicit term becomes available with the first catalog response.
+    if (selectedTerm || !keyword || error)
+      recordSearchHistory(new URLSearchParams(catalogQuery), selectedTerm);
+  }, [preferencesReady, detailOpen, selectedTerm, keyword, error, catalogQuery]);
   useEffect(() => {
     // A fast Back can precede Next's native-history state update. The URL then
     // equals the previous render although the manually loaded page has changed.
@@ -224,49 +243,47 @@ export function CourseExplorer() {
     return () => window.removeEventListener("popstate", restore);
   }, []);
   useEffect(() => {
-    if (!facetTerm) return;
+    if (!selectedTerm) return;
     const controller = new AbortController();
-    void fetchCatalogFacets(facetTerm)
+    void fetchCatalogFacets(selectedTerm)
       .then((filters) => {
         if (!controller.signal.aborted) setBaseFacets(filters);
       })
       .catch(() => {});
     return () => controller.abort();
-  }, [facetTerm]);
-  function updateParam(key: string, value: string) {
-    const params = new URLSearchParams(query);
+  }, [selectedTerm]);
+  function applySearch(params: URLSearchParams, keyword: string) {
+    const q = keyword.trim();
+    if (q) params.set("q", q);
+    else params.delete("q");
+    if (!q && params.get("sort") === "relevance") params.delete("sort");
+    if (q !== searchParams.get("q")) params.delete("relatedFrom");
     params.delete("cursor");
     params.delete(PAGE_HISTORY_PARAM);
-    if (key === "q") params.delete("relatedFrom");
-    if (key === "q" && !value && params.get("sort") === "relevance")
-      params.delete("sort");
+    params.set("filters", "1");
+    const next = params.toString();
+    setDraft({ source: query, value: q });
+    if (next === query) {
+      recordSearchHistory(params, selectedTerm);
+      setRetry((value) => value + 1);
+    } else window.history.pushState(null, "", "/?" + next);
+  }
+  function updateParam(key: string, value: string) {
+    const params = new URLSearchParams(window.location.search);
     if (value) params.set(key, value);
     else params.delete(key);
-    if (params.toString() === query) {
-      setRetry((value) => value + 1);
-      return;
-    }
-    window.history.pushState(null, "", `/?${params}`);
+    applySearch(params, draft.value);
   }
   function resetFilters(campus = "col") {
-    const params = new URLSearchParams({ filters: "1", campus });
-    if (searchParams.get("q")) params.set("q", searchParams.get("q")!);
-    if (searchParams.get("term")) params.set("term", searchParams.get("term")!);
-    if (campus === "all") params.set("campus", "all");
-    window.history.pushState(null, "", `/?${params}`);
+    const params = new URLSearchParams({ campus });
+    if (selectedTerm) params.set("term", selectedTerm);
+    applySearch(params, draft.value);
   }
-  function chooseSearch(query: string, clearSubject = false) {
-    if (query.trim()) recordProductEvents([{ type: "search", term: query }]);
-    recordSearchHistory(query, searchParams.toString());
-    if (!clearSubject) {
-      updateParam("q", query);
-      return;
-    }
-    const params = new URLSearchParams(searchParams.toString());
-    for (const key of ["subject", "cursor", PAGE_HISTORY_PARAM, "relatedFrom"])
-      params.delete(key);
-    params.set("q", query);
-    window.history.pushState(null, "", `/?${params}`);
+  function chooseSearch(keyword: string, clearSubject = false) {
+    if (keyword.trim()) recordProductEvents([{ type: "search", term: keyword }]);
+    const params = new URLSearchParams(window.location.search);
+    if (clearSubject) params.delete("subject");
+    applySearch(params, keyword);
   }
   useEffect(() => {
     if (!preferencesReady) return;
@@ -492,7 +509,6 @@ export function CourseExplorer() {
       {activeFilters.length ? ` (${activeFilters.length})` : ""}
     </Button>
   );
-  const selectedTerm = searchParams.get("term") ?? result?.terms[0]?.code ?? "";
   const count = result?.matchedSections ?? result?.totalItems;
   const courseCount = result?.totalCourses ?? courses.length;
   const singleCourse = courses.length === 1 ? courses[0] : null;
@@ -569,7 +585,8 @@ export function CourseExplorer() {
         />
         <CourseSearchHelp
           locale={locale}
-          query={searchParams.get("q") ?? ""}
+          scope={catalogQuery}
+          query={draft.value}
           onSearch={chooseSearch}
         >
           <form
@@ -584,12 +601,12 @@ export function CourseExplorer() {
           >
             <Iconify iconify="lucide:search" size={20} />
             <SearchField
-              key={searchParams.get("q") ?? ""}
               name="q"
               type="search"
               aria-label={text(locale, "Search courses", "搜索课程")}
               placeholder={text(locale, "Course or topic…", "课程或关键词…")}
-              defaultValue={searchParams.get("q") ?? ""}
+              value={draft.value}
+              onValueChange={(value) => setDraft({ source: query, value })}
             />
             <Button type="submit">{text(locale, "Search", "搜索")}</Button>
           </form>
@@ -618,7 +635,13 @@ export function CourseExplorer() {
             </Select>
           </div>
         </CourseSearchHelp>
-        <RecentSearches locale={locale} />
+        <RecentSearches
+          locale={locale}
+          onRestore={(href) => {
+            const params = new URLSearchParams(href.slice(2));
+            applySearch(params, params.get("q") ?? "");
+          }}
+        />
         <div className="workspace-layout mt-5 min-w-0">
           <section
             className="results-area @container/results min-w-0"
