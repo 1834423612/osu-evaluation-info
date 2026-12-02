@@ -76,6 +76,78 @@ test("publication rejects official coverage collapse and preserves searchable im
       ["COL", "PSYCH", 25],
       ["COL", "MATH", 60],
     ]);
+    // Coverage needs indexed membership only, including sections already in archive blocks.
+    await db.exec("BEGIN");
+    try {
+      const payload = (
+        await db.query(
+          "SELECT osu_catalog.intern_snapshot_payload('{}'::jsonb) id",
+        )
+      ).rows[0].id;
+      const block = (
+        await db.query(
+          "INSERT INTO osu_catalog.archive_blocks(kind,digest) VALUES('section',sha256('archived sections'::bytea)) RETURNING id",
+        )
+      ).rows[0].id;
+      await db.query(
+        `INSERT INTO osu_catalog.section_block_members
+         SELECT $1,'1272',('9'||n)::text,'2','1','LMA','CHEM','1100',$2
+         FROM generate_series(1,24) n`,
+        [block, payload],
+      );
+      await db.query(
+        "INSERT INTO osu_catalog.archive_observations VALUES($1,'1272',$2,now())",
+        [good.run, block],
+      );
+      // Remove the payload-hydrating reader from this transaction. Coverage must
+      // still report all three levels using the hot and archived membership.
+      await db.exec(
+        "ALTER VIEW osu_catalog.section_snapshots RENAME TO coverage_fixture_payload_reader",
+      );
+      // The fixture is tiny. Ask PostgreSQL for its index path and verify both
+      // scope keys reach the hot table before aggregation.
+      await db.exec("SET LOCAL enable_seqscan = off");
+      const explained = await db.query(
+        "EXPLAIN (FORMAT JSON) SELECT * FROM osu_catalog.coverage_regressions($1)",
+        [collapsed.run],
+      );
+      function checkHotScan(plan) {
+        if (plan["Relation Name"] === "section_snapshot_rows") {
+          assert.match(plan["Index Cond"] ?? "", /last_seen_run/);
+          assert.match(plan["Index Cond"] ?? "", /term_code/);
+          return 1;
+        }
+        return (plan.Plans ?? []).reduce(
+          (n, child) => n + checkHotScan(child),
+          0,
+        );
+      }
+      assert.ok(checkHotScan(explained.rows[0]["QUERY PLAN"][0].Plan) > 0);
+      const { rows } = await db.query(
+        `SELECT campus_code, subject, previous_sections::int AS prior, candidate_sections::int AS fresh
+         FROM osu_catalog.coverage_regressions($1) ORDER BY campus_code, subject`,
+        [collapsed.run],
+      );
+      assert.deepEqual(
+        rows.map(({ campus_code, subject, prior, fresh }) => [
+          campus_code,
+          subject,
+          prior,
+          fresh,
+        ]),
+        [
+          ["", "", 184, 85],
+          ["COL", "", 120, 85],
+          ["COL", "PSYCH", 60, 25],
+          ["LMA", "", 24, 0],
+          ["LMA", "CHEM", 24, 0],
+          ["MNS", "", 40, 0],
+          ["MNS", "PSYCH", 40, 0],
+        ],
+      );
+    } finally {
+      await db.exec("ROLLBACK");
+    }
     await assert.rejects(publish(collapsed), /CATALOG_COVERAGE_REGRESSION/);
     assert.equal(await head("1272"), good.run);
     assert.equal(
