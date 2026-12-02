@@ -43,6 +43,7 @@ it(
         "db/migrations/catalog/011-search-artifact-chunks.sql",
         "db/migrations/catalog/012-term-archive-tiers.sql",
         "db/migrations/catalog/013-search-maintenance.sql",
+        "db/migrations/catalog/016-scoped-coverage.sql",
       ])
         await client.query(
           (
@@ -53,7 +54,7 @@ it(
           ).replaceAll("osu_catalog", schema),
         );
       await client.query(
-        `CREATE TABLE ${schema}.schema_versions(version integer PRIMARY KEY);INSERT INTO ${schema}.schema_versions VALUES(13)`,
+        `CREATE TABLE ${schema}.schema_versions(version integer PRIMARY KEY);INSERT INTO ${schema}.schema_versions VALUES(16)`,
       );
       const preload = join(directory, "preload.mjs");
       await writeFile(

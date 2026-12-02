@@ -25,7 +25,7 @@ Documentation or Release-display-only edits can update the relevant text without
 
 The existing `v1.0.0` and `v1.1.5` tags and release records are retained. Missing labels `v1.1.0`–`v1.1.4` are not evidence of published releases. Subsequent milestones follow main-branch integration order, including merged feature branches. Historical commits retain their original package metadata.
 
-Eight subsequent Release records were reconstructed on November 26, 2026. Code dates below use `America/New_York`; GitHub publication timestamps record the actual time the records were created. These entries summarize source changes, without claiming that every historical checkout was retested or deployed on its code date. The current milestone is `1.11.0`; build SHA and build time remain the deployment identifiers.
+Eight subsequent Release records were reconstructed on November 26, 2026. Code dates below use `America/New_York`; GitHub publication timestamps record the actual time the records were created. These entries summarize source changes, without claiming that every historical checkout was retested or deployed on its code date. The current milestone is `1.11.1`; build SHA and build time remain the deployment identifiers.
 
 ## Timeline
 
@@ -45,6 +45,15 @@ Eight subsequent Release records were reconstructed on November 26, 2026. Code d
 | [v1.9.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.9.0) | 2026-11-29 | `v1.9.0` | Consistent interfaces, academic translation and search |
 | [v1.10.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.10.0) | 2026-12-01 | `v1.10.0` | Course workspaces and restorable catalog history |
 | [v1.11.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.11.0) | 2026-12-02 | `v1.11.0` | Course search, calendar dates and semester planning |
+| [v1.11.1](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.11.1) | 2026-12-02 | `v1.11.1` | Faster catalog coverage validation |
+
+## v1.11.1 — Faster catalog coverage validation
+
+The catalog sync now checks section coverage for each candidate term against its latest accepted run using the existing run/term index. This fixes a PostgreSQL statement timeout during preflight and applies the same check inside the publication trigger. Term, campus and subject rejection thresholds are unchanged, including when a baseline contains archived sections.
+
+**Upgrade.** From catalog schema 13, 14 or 15, run `pnpm catalog:migrate` before the next sync. Migration 16 updates the coverage function and its read view, preserving existing reader grants and distinguishing empty legacy classification values from totals. The upgrade requires no new index, extension, snapshot rewrite or search-index rebuild.
+
+[v1.11.0 → v1.11.1](https://github.com/1834423612/osu-evaluation-info/compare/v1.11.0...v1.11.1)
 
 ## v1.11.0 — Course search, calendar dates and semester planning
 

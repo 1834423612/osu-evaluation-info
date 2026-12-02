@@ -16,7 +16,7 @@
 
 ## 默认检查
 
-`tests/catalog/coverage.integration.test.mjs` 在内存 PGlite 中执行第 7 版迁移和真实 SQL，覆盖异常发布拦截、正常变化与新学期、隔离备份、归档不可变性和变更历史过滤。仅使用合成数据和本地临时文件，不连接外部服务或生产数据库。运行 `node --test tests/catalog/coverage.integration.test.mjs`。
+`tests/catalog/coverage.integration.test.mjs` 在内存 PGlite 中执行目录迁移和真实 SQL，检查运行与学期的索引条件、热数据与归档班次计数、旧记录的空分类、原只读角色权限，以及发布触发器，覆盖异常发布拦截、正常变化与新学期、隔离备份、归档不可变性和变更历史过滤。仅使用合成数据和本地临时文件，不连接外部服务或生产数据库。运行 `node --test tests/catalog/coverage.integration.test.mjs`。
 
 `tests/search/generation-fallback.test.mjs` 通过注入加载器验证同学期回退、最多三个版本、循环拦截、请求和排队截止时间以及固定游标隔离；默认不调用外部服务、不持久写入。设置 `CATALOG_DATABASE_TEST=1` 后还会验证真实 PostgreSQL 只读查询取消与唯一池连接名额的复用。运行 `node --test tests/search/generation-fallback.test.mjs`，或 `CATALOG_DATABASE_TEST=1 node --env-file-if-exists=.env.local --test tests/search/generation-fallback.test.mjs`。
 
