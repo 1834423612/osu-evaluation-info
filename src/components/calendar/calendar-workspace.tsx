@@ -594,9 +594,8 @@ export function CalendarWorkspace() {
   }, [ready, selected, calendars, account]);
   const weekStart = monday(week);
   const dates = Array.from({ length: 7 }, (_, i) => shift(weekStart, i));
-  const officialEvents = selected?.includeAcademic
-    ? academicEvents(academic)
-    : [];
+  const academicOverlay = useMemo(() => academicEvents(academic), [academic]);
+  const officialEvents = selected?.includeAcademic ? academicOverlay : [];
   const rangeStart =
     officialSelected && view !== "week" ? week.slice(0, 7) + "-01" : weekStart;
   const rangeEnd =
@@ -886,7 +885,14 @@ export function CalendarWorkspace() {
                         </span>
                       )}
                     </strong>
-                    <CalendarPreview events={items} locale={locale} />
+                    <CalendarPreview
+                      events={items}
+                      locale={locale}
+                      academic={c.includeAcademic ? academicOverlay : undefined}
+                      weekStart={
+                        c.id === selected.id && view === "week" ? weekStart : undefined
+                      }
+                    />
                     <small className="min-w-0 text-meta leading-snug text-muted-foreground">
                       {countLabel(
                         locale,

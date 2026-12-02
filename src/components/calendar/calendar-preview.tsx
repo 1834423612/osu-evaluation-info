@@ -2,17 +2,20 @@
 import { useMemo } from "react";
 import type { CalendarEvent } from "@/lib/calendar/model";
 import type { Locale } from "@/lib/i18n";
-import { newYorkDate } from "@/lib/calendar/dates";
+import { eventInDateRange, newYorkDate } from "@/lib/calendar/dates";
 import {
+  allDayEventsByDate,
   calendarTimeBounds,
   eventColors,
   weekSegments,
 } from "@/lib/calendar/week";
 
-function previewWeek(events: CalendarEvent[]) {
+function previewWeek(events: CalendarEvent[], weekStart?: string) {
   const first = events.find((event) => !event.allDay) ?? events[0];
-  if (!first) return [];
-  const date = first.allDay ? first.start : newYorkDate(new Date(first.start));
+  if (!weekStart && !first) return [];
+  const date =
+    weekStart ??
+    (first.allDay ? first.start : newYorkDate(new Date(first.start)));
   const monday = new Date(date + "T12:00:00Z");
   monday.setUTCDate(monday.getUTCDate() - ((monday.getUTCDay() + 6) % 7));
   return Array.from({ length: 7 }, (_, day) =>
@@ -24,14 +27,27 @@ function previewWeek(events: CalendarEvent[]) {
 export function CalendarPreview({
   events,
   locale,
+  weekStart,
+  academic,
 }: {
   events: CalendarEvent[];
+  weekStart?: string;
+  academic?: CalendarEvent[];
   locale: Locale;
 }) {
   const { blocks, allDay } = useMemo(() => {
-    const dates = previewWeek(events);
-    const colors = eventColors(events);
-    const segments = weekSegments(events, dates).slice(0, 40);
+    const dates = previewWeek(events, weekStart);
+    const visible = dates.length
+      ? [
+          ...new Map(
+            [...events, ...(academic ?? [])]
+              .filter((event) => eventInDateRange(event, dates[0], dates[6]))
+              .map((event) => [event.id, event]),
+          ).values(),
+        ]
+      : [];
+    const colors = eventColors(visible);
+    const segments = weekSegments(visible, dates).slice(0, 40);
     const { start, end } = calendarTimeBounds(
       segments.map(({ event }) => event),
     );
@@ -43,14 +59,12 @@ export function CalendarPreview({
         top: (from - start) / (end - start),
         height: (to - from) / (end - start),
       })),
-      allDay: dates.map((date) => {
-        const event = events.find(
-          (item) => item.allDay && item.start <= date && item.end > date,
-        );
-        return event && colors[event.id];
-      }),
+      allDay: allDayEventsByDate(visible, dates).map((items, day) => ({
+        date: dates[day],
+        colors: [...new Set(items.map((item) => colors[item.id]))],
+      })),
     };
-  }, [events]);
+  }, [events, academic, weekStart]);
   const days = locale === "zh" ? "一二三四五六日" : "MTWTFSS";
   return (
     <span
@@ -58,15 +72,28 @@ export function CalendarPreview({
       aria-hidden="true"
     >
       {Array.from(days, (day, i) => (
-        <span
-          key={i}
-          className="border-b-2 border-transparent"
-          style={{ borderBottomColor: allDay[i] || undefined }}
-        >
+        <span key={i} className="border-b border-border">
           {day}
         </span>
       ))}
       <span className="relative col-span-full bg-[repeating-linear-gradient(to_bottom,transparent_0,transparent_calc(25%_-_1px),var(--line)_25%)]">
+        <span className="absolute inset-0 grid grid-cols-7">
+          {allDay.map(({ date, colors }) => (
+            <span
+              key={date}
+              className="flex h-full border-s border-border/50"
+              data-all-day-date={colors.length ? date : undefined}
+            >
+              {colors.map((color) => (
+                <i
+                  key={color}
+                  className="h-full flex-1 opacity-40"
+                  style={{ backgroundColor: color }}
+                />
+              ))}
+            </span>
+          ))}
+        </span>
         {blocks.map((block) => (
           <i
             key={block.key}

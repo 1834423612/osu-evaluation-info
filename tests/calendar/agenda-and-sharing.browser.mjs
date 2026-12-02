@@ -27,6 +27,7 @@ const shareIds = {
   expired: "dc1b6c84-1f67-44ef-a22f-dd4311c86f02",
   empty: "dc1b6c84-1f67-44ef-a22f-dd4311c86f03",
 };
+const academicTitle = "Reading Day | Autumn semester 7-week session 2";
 const title =
   "Integrated design studio: final presentation " +
   "with supporting materials ".repeat(5) +
@@ -109,7 +110,22 @@ try {
             });
       }
       if (url.pathname === "/api/calendar/academic")
-        return route.fulfill({ json: { days: [], fetchedAt: "2027-01-01" } });
+        return route.fulfill({
+          json: {
+            days: [
+              {
+                id: "reading",
+                date: "2026-12-10",
+                end: "2026-12-11",
+                title: academicTitle,
+                categories: [],
+                kind: "term",
+                noClasses: false,
+              },
+            ],
+            fetchedAt: "2026-12-01",
+          },
+        });
       if (url.pathname.startsWith("/api/"))
         return route.fulfill({ status: 503, json: {} });
       return route.continue();
@@ -168,6 +184,7 @@ try {
       "unassigned courses precede the current year and the earlier academic years",
     );
     await capture("current-semester");
+    await page.clock.setFixedTime(new Date("2026-12-10T17:00:00Z"));
     await page.goto(new URL("/calendar", base).href);
     const select = page.getByRole("combobox", {
       name: t("Calendar view", "日历视图"),
@@ -275,6 +292,41 @@ try {
       .click();
     await create.waitFor({ state: "hidden" });
     await page.emulateMedia({ reducedMotion: "reduce" });
+    const official = page.locator('[data-calendar-id="osu-official-academic"]');
+    await official.getByRole("button").click();
+    const officialEvent = page.getByRole("button", { name: /^Reading Day/ });
+    const checkTitle = async () => {
+      const title = officialEvent.locator("strong");
+      assert.equal(await title.innerText(), academicTitle);
+      assert.ok(
+        await title.evaluate((node) => {
+          const range = document.createRange();
+          range.selectNodeContents(node);
+          const box = node.getBoundingClientRect();
+          return (
+            box.width >= 260 &&
+            [...range.getClientRects()].every(
+              (line) =>
+                line.left >= box.left - 1 &&
+                line.right <= box.right + 1 &&
+                line.bottom <= box.bottom + 1,
+            )
+          );
+        }),
+        "official event titles wrap across the mobile calendar width",
+      );
+    };
+    await checkTitle();
+    await capture("official-month");
+    await select.click();
+    await page
+      .getByRole("option", { name: t("Week", "周视图"), exact: true })
+      .click();
+    await checkTitle();
+    await capture("official-week");
+    await officialEvent.click();
+    await capture("official-details");
+    await page.keyboard.press("Escape");
     for (const id of ["missing", "expired", "empty", "valid"]) {
       await page.goto(
         new URL(

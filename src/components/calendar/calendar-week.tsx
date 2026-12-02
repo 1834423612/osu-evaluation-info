@@ -1,10 +1,12 @@
 "use client";
+import { CalendarAgendaRow } from "./calendar-agenda-row";
 import { cn } from "@/lib/utils";
 import { Iconify } from "@/components/ui/icons";
 import type { CalendarEvent } from "@/lib/calendar/model";
 import { compactCourseCode } from "@/lib/calendar/presentation";
 import type { Locale } from "@/lib/i18n";
 import {
+  allDayEventsByDate,
   weekSegments,
   weekOverlapGroups,
   eventColors,
@@ -44,6 +46,8 @@ export function CalendarWeek({
   };
 }) {
   const timed = weekSegments(events, dates);
+  const allDayByDate = allDayEventsByDate(events, dates);
+  const allDay = [...new Map(allDayByDate.flat().map((event) => [event.id, event])).values()];
   const colors = eventColors(events);
   const groups = weekOverlapGroups(timed);
   const crowded = groups.filter((group) => group.lanes >= 3);
@@ -123,24 +127,38 @@ export function CalendarWeek({
           </strong>
         ))}
       </div>
-      {(!fit || events.some((event) => event.allDay)) && (
+      {allDay.length > 0 && (
+        <section
+          className={cn(
+            "hidden gap-1 py-2 max-[600px]:grid",
+            fit && !mobilePageFlow && "max-h-28 overflow-auto",
+          )}
+          aria-label={locale === "zh" ? "全天" : "All day"}
+        >
+          {allDay.map((event) => (
+            <CalendarAgendaRow
+              key={event.id}
+              event={event}
+              color={colors[event.id]}
+              locale={locale}
+              onEvent={onEvent}
+            />
+          ))}
+        </section>
+      )}
+      {(!fit || allDay.length > 0) && (
         <div
           className={cn(
-            "ui-components-calendar-calendar-week-allDay grid grid-cols-[43px_repeat(7,_minmax(0,_1fr))] p-[5px_0] [border-top:0] [border:1px_solid_var(--line)] max-[600px]:grid-cols-[39px_repeat(7,_minmax(0,_1fr))]",
+            "ui-components-calendar-calendar-week-allDay grid max-[600px]:hidden grid-cols-[43px_repeat(7,_minmax(0,_1fr))] p-[5px_0] [border-top:0] [border:1px_solid_var(--line)] max-[600px]:grid-cols-[39px_repeat(7,_minmax(0,_1fr))]",
             fit && "max-h-13 shrink-0 overflow-y-auto",
           )}
         >
           <span className="self-center p-1 text-meta text-muted-foreground">
             {locale === "zh" ? "全天" : "All day"}
           </span>
-          {dates.map((date) => (
+          {dates.map((date, index) => (
             <div className="min-w-0 px-0.5 py-0" key={date}>
-              {events
-                .filter(
-                  (event) =>
-                    event.allDay && event.start <= date && event.end > date,
-                )
-                .map((event) => (
+              {allDayByDate[index].map((event) => (
                   <button
                     type="button"
                     onClick={(click) => onEvent?.(event, click.currentTarget)}
@@ -183,7 +201,8 @@ export function CalendarWeek({
             </span>
           ))}
         </div>
-        {dates.map((date) => {
+        {dates.map((date, index) => {
+          const dayColors = new Set(allDayByDate[index].map((event) => colors[event.id]));
           const noClasses = noClassEventsForDate(events, date);
           const dailyGroups = groups.filter((group) => group.date === date);
           const positioned = dailyGroups
@@ -209,6 +228,13 @@ export function CalendarWeek({
                   : undefined
               }
             >
+              {dayColors.size > 0 && (
+                <span aria-hidden="true" data-all-day-date={date} className="pointer-events-none absolute inset-0 flex opacity-20">
+                  {[...dayColors].map((color) => (
+                    <i key={color} className="h-full flex-1" style={{ backgroundColor: color }} />
+                  ))}
+                </span>
+              )}
               {dailyGroups
                 .filter((group) => group.lanes >= 3)
                 .map((group) => (
@@ -316,7 +342,7 @@ export function CalendarWeek({
                         {courseCode.slice(numberStart)}
                       </strong>
                     )}
-                    <span className="ui-components-calendar-calendar-week-eventTime hidden max-w-full min-w-0 shrink-0 items-center whitespace-nowrap text-meta leading-[1.4] tabular-nums text-muted-foreground [@container_calendar-event_(min-width:_48px)_and_(min-height:_42px)]:inline-flex">
+                    <span className="ui-components-calendar-calendar-week-eventTime hidden max-w-full min-w-0 shrink-0 items-center whitespace-nowrap text-meta leading-[1.4] tabular-nums text-muted-foreground [@container_calendar-event_(min-width:_48px)_and_(min-height:_36px)]:inline-flex">
                       {startTime}
                       {event.end !== event.start && (
                         <span className="hidden [@container_calendar-event_(min-width:_90px)]:inline">–{endTime}</span>

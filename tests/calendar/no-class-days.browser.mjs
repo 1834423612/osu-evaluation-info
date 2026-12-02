@@ -140,6 +140,27 @@ try {
           .getAttribute("data-no-classes"),
         null,
       );
+      const allDayDates = [
+        "2026-11-24",
+        "2026-11-25",
+        "2026-11-26",
+        "2026-11-27",
+      ];
+      assert.deepEqual(
+        await week
+          .locator("[data-all-day-date]")
+          .evaluateAll((items) => items.map((node) => node.dataset.allDayDate)),
+        allDayDates,
+      );
+      const mini = page.locator(
+        '[data-calendar-id="calendar-days"] .ui-components-calendar-calendar-mini',
+      );
+      assert.deepEqual(
+        await mini
+          .locator("[data-all-day-date]")
+          .evaluateAll((items) => items.map((node) => node.dataset.allDayDate)),
+        allDayDates,
+      );
       const shade = await week
         .locator('[data-calendar-date="2026-11-26"]')
         .evaluate((node) => {
@@ -159,11 +180,10 @@ try {
       assert.equal(
         await week
           .getByRole("button", {
-            name: "Thanksgiving — no classes",
-            exact: true,
+            name: /^Thanksgiving — no classes/,
           })
           .count(),
-        2,
+        width <= 600 ? 1 : 2,
       );
       const event = week.getByRole("button", {
         name: /^ECON 2001\.01 · Principles of Microeconomics,/,
@@ -223,7 +243,10 @@ try {
       assert.ok(firstBox.y + firstBox.height < followingBox.y);
       assert.ok(secondBox.y + secondBox.height < followingBox.y);
       assert.equal(await first.getAttribute("data-lanes"), "2");
-      assert.match(await first.getAttribute("aria-label"), /9:00 AM–9:50 AM/);
+      assert.match(
+        await first.getAttribute("aria-label"),
+        /9:00(?: AM)?\s*–\s*9:50 AM/,
+      );
       if (width === 1440)
         assert.notEqual(
           await first

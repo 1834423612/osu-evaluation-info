@@ -1,9 +1,9 @@
 "use client";
 import type { CalendarEvent } from "@/lib/calendar/model";
 import type { Locale } from "@/lib/i18n";
-import { newYorkDate } from "@/lib/calendar/dates";
+import { CalendarAgendaRow } from "./calendar-agenda-row";
+import { eventInDateRange, newYorkDate } from "@/lib/calendar/dates";
 import { eventColors } from "@/lib/calendar/week";
-import type { CSSProperties } from "react";
 export function CalendarMonth({
   date,
   events,
@@ -35,68 +35,107 @@ export function CalendarMonth({
           </strong>
         ))}
       </div>
-      <div className="grid grid-cols-[repeat(7,_minmax(0,_1fr))]">
-        {days.map((day) => {
-          const daily = events
-            .filter(
-              (event) =>
-                event.start.slice(0, 10) <= day && event.end.slice(0, 10) > day,
-            )
-            .sort((a, b) => a.start.localeCompare(b.start));
-          return (
-            <section
-              className="min-h-28.5 min-w-0 p-[7px] [border-bottom:1px_solid_var(--line)] [border-right:1px_solid_var(--line)] max-[600px]:min-h-21 max-[600px]:p-[4px_2px] [&_button]:mb-[3px] [&_button]:block [&_button]:w-full [&_button]:cursor-pointer [&_button]:overflow-hidden [&_button]:rounded-[4px] [&_button]:p-[4px_6px] [&_button]:text-left [&_button]:text-meta [&_button]:leading-[1.5] [&_button]:text-ellipsis [&_button]:whitespace-nowrap [&_button]:text-foreground [&_button]:[background:color-mix(_in_srgb,_var(--event-color,_#326fa4)_10%,_var(--surface)_)] [&_button]:[border:1px_solid_color-mix(in_srgb,_var(--event-color,_#326fa4)_35%,_var(--line))] max-[600px]:[&_button]:p-[3px] max-[600px]:[&_button]:text-meta [&_button:focus-visible]:[outline:2px_solid_var(--primary)] [&_button:focus-visible]:outline-offset-[2px] [&_button:hover]:[filter:brightness(0.96)] [&_summary]:cursor-pointer [&_summary]:p-1 [&_summary]:text-meta [&_summary]:text-primary [&_summary:focus-visible]:[outline:2px_solid_var(--primary)] [&_summary:focus-visible]:outline-offset-[2px] [&:nth-child(7n)]:[border-right:0] [&:nth-last-child(-n_+_7)]:[border-bottom:0] [&[data-outside]]:text-muted-foreground [&[data-outside]]:[background:color-mix(in_srgb,_var(--ink)_2%,_var(--surface))]"
-              data-outside={!day.startsWith(month) || undefined}
-              key={day}
-              aria-label={day}
-            >
-              <span
-                className="mb-[5px] grid h-6 w-6 [place-items:center] text-meta tabular-nums [&[data-today]]:rounded-full [&[data-today]]:bg-primary [&[data-today]]:font-semibold [&[data-today]]:text-white"
-                data-today={day === today || undefined}
-              >
-                {Number(day.slice(-2))}
-              </span>
-              {daily.slice(0, 3).map((event) => (
-                <button
-                  key={event.id}
-                  type="button"
-                  data-category={event.category}
-                  style={
-                    {
-                      "--event-color": colors[event.id],
-                    } as CSSProperties
-                  }
-                  title={event.title}
-                  onClick={(click) => onEvent(event, click.currentTarget)}
+      {Array.from({ length: 6 }, (_, index) => {
+        const week = days.slice(index * 7, index * 7 + 7);
+        const weekEvents = events
+          .filter((event) => eventInDateRange(event, week[0], week[6]))
+          .sort((a, b) => a.start.localeCompare(b.start));
+        return (
+          <div
+            key={week[0]}
+            className="grid grid-cols-7 border-b border-border last:border-b-0"
+          >
+            {week.map((day) => {
+              const daily = weekEvents.filter((event) =>
+                eventInDateRange(event, day, day),
+              );
+              const allDayColors = [
+                ...new Set(
+                  daily
+                    .filter((event) => event.allDay)
+                    .map((event) => colors[event.id]),
+                ),
+              ];
+              return (
+                <section
+                  key={day}
+                  aria-label={day}
+                  data-outside={!day.startsWith(month) || undefined}
+                  className="relative min-w-0 border-e border-border p-1.5 nth-[7n]:border-e-0 data-[outside]:bg-muted/50 data-[outside]:text-muted-foreground min-[601px]:min-h-28.5"
                 >
-                  {event.title.split(" | ")[0]}
-                </button>
-              ))}
-              {daily.length > 3 ? (
-                <details>
-                  <summary>
-                    +{daily.length - 3} {locale === "zh" ? "项" : "more"}
-                  </summary>
-                  {daily.slice(3).map((event) => (
-                    <button
-                      key={event.id}
-                      type="button"
-                      style={
-                        {
-                          "--event-color": colors[event.id],
-                        } as CSSProperties
-                      }
-                      onClick={(click) => onEvent(event, click.currentTarget)}
+                  {allDayColors.length > 0 && (
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0 flex opacity-15"
                     >
-                      {event.title.split(" | ")[0]}
-                    </button>
-                  ))}
-                </details>
-              ) : null}
-            </section>
-          );
-        })}
-      </div>
+                      {allDayColors.map((color) => (
+                        <i
+                          className="flex-1"
+                          key={color}
+                          style={{ backgroundColor: color }}
+                        />
+                      ))}
+                    </span>
+                  )}
+                  <span
+                    data-today={day === today || undefined}
+                    className="relative grid size-6 place-items-center rounded-full text-meta tabular-nums data-[today]:bg-primary data-[today]:font-semibold data-[today]:text-white"
+                  >
+                    {Number(day.slice(-2))}
+                  </span>
+                  <div className="relative mt-1 hidden min-[601px]:grid gap-1">
+                    {daily.slice(0, 3).map((event) => (
+                      <button
+                        key={event.id}
+                        type="button"
+                        title={event.title}
+                        data-category={event.category}
+                        className="min-w-0 rounded border border-border bg-card/90 px-1.5 py-1 text-start text-meta leading-tight wrap-anywhere hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary"
+                        onClick={(click) => onEvent(event, click.currentTarget)}
+                      >
+                        {event.title.split(" | ")[0]}
+                      </button>
+                    ))}
+                    {daily.length > 3 && (
+                      <details>
+                        <summary className="cursor-pointer p-1 text-meta text-primary">
+                          +{daily.length - 3} {locale === "zh" ? "项" : "more"}
+                        </summary>
+                        {daily.slice(3).map((event) => (
+                          <button
+                            key={event.id}
+                            type="button"
+                            title={event.title}
+                            className="block w-full rounded px-1.5 py-1 text-start text-meta wrap-anywhere hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary"
+                            onClick={(click) =>
+                              onEvent(event, click.currentTarget)
+                            }
+                          >
+                            {event.title.split(" | ")[0]}
+                          </button>
+                        ))}
+                      </details>
+                    )}
+                  </div>
+                </section>
+              );
+            })}
+            {weekEvents.length > 0 && (
+              <div className="col-span-full grid gap-1 border-t border-border bg-muted/35 p-1 min-[601px]:hidden">
+                {weekEvents.map((event) => (
+                  <CalendarAgendaRow
+                    key={event.id}
+                    event={event}
+                    locale={locale}
+                    color={colors[event.id]}
+                    onEvent={onEvent}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+        );
+      })}
     </div>
   );
 }

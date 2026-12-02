@@ -13,17 +13,18 @@ export function CalendarAgendaRow({
   event: CalendarEvent;
   color?: string;
   locale: Locale;
-  onEvent: (event: CalendarEvent, anchor: HTMLElement) => void;
+  onEvent?: (event: CalendarEvent, anchor: HTMLElement) => void;
 }) {
   const when = calendarEventWhen(event, locale);
+  const Row = onEvent ? "button" : "div";
   return (
-    <button
-      type="button"
+    <Row
+      type={onEvent ? "button" : undefined}
       data-agenda-row
       data-category={event.category}
       style={{ "--event-color": color } as CSSProperties}
-      className="grid w-full min-w-0 cursor-pointer items-baseline gap-x-4 gap-y-1 md:grid-cols-[minmax(0,1fr)_minmax(0,35%)] rounded-md border border-s-4 border-border border-s-[var(--event-color,var(--primary))] bg-card px-3 py-3 text-start whitespace-normal hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary"
-      onClick={(click) => onEvent(event, click.currentTarget)}
+      className="grid w-full min-w-0 grid-cols-[minmax(0,1fr)] items-baseline gap-x-4 gap-y-0.5 rounded-md border border-s-4 border-border border-s-[var(--event-color,var(--primary))] bg-card px-2.5 py-2 text-start whitespace-normal focus-visible:outline-2 focus-visible:outline-primary md:grid-cols-[minmax(0,1fr)_minmax(0,35%)] md:p-3"
+      onClick={onEvent && ((click) => onEvent(event, click.currentTarget))}
     >
       <strong className="min-w-0 text-control wrap-anywhere">
         {event.title}
@@ -37,6 +38,6 @@ export function CalendarAgendaRow({
           <span className="min-w-0 wrap-anywhere">{event.location}</span>
         </span>
       )}
-    </button>
+    </Row>
   );
 }

@@ -2,6 +2,14 @@ import type { CalendarEvent } from "./model.ts";
 import { newYorkTime } from "./schedules.ts";
 import { newYorkDate } from "./dates.ts";
 
+/** Collect the all-day sources that occupy each displayed date. Their end is exclusive. */
+export function allDayEventsByDate(events: CalendarEvent[], dates: string[]) {
+  const allDay = events.filter((event) => event.allDay);
+  return dates.map((date) =>
+    allDay.filter((event) => event.start <= date && date < event.end),
+  );
+}
+
 /** Official all-day dates are already local dates, with an exclusive end. */
 export function noClassEventsForDate(events: CalendarEvent[], date: string) {
   return events.filter(
