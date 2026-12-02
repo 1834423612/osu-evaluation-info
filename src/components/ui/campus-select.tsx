@@ -1,7 +1,7 @@
 "use client";
 
 import type { ComponentProps } from "react";
-import { campusOptions, type Locale } from "@/lib/i18n";
+import { campusOptions, localizedCampus, type Locale } from "@/lib/i18n";
 import { CampusIcon, CampusOptionText } from "./campus-label";
 import { ChoiceSelect } from "./choice-select";
 
@@ -29,9 +29,9 @@ export function CampusSelect({
         <CampusOptionText value={value} locale={locale} />
       )}
     >
-      {includeAll && <option value={code("all")}>All campuses</option>}
+      {includeAll && <option value={code("all")} label={localizedCampus("all", locale)}>All campuses</option>}
       {campusOptions.map((campus) => (
-        <option key={campus.value} value={code(campus.value)}>
+        <option key={campus.value} value={code(campus.value)} label={campus[locale]}>
           {campus.en}
         </option>
       ))}

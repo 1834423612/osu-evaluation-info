@@ -155,6 +155,8 @@ try {
     assert(names.every((item) => item.bilingual));
     if (width === 390 || width === 1440)
       await page.screenshot({ path: `${output}/campus-menu-${width}.png` });
+    await page.locator(":focus").dispatchEvent("keydown", { key: "利" });
+    await page.waitForFunction(() => document.activeElement?.getAttribute("data-choice-value") === "lma");
     await page.keyboard.press("Escape");
     assert.equal(await campus.locator("svg[data-campus-icon]").count(), 1);
     assert.equal((await campus.innerText()).trim(), "哥伦布");
@@ -311,7 +313,7 @@ try {
       assert.equal(await choices.locator("[data-campus-translation]").count(), 0);
       await choices.getByText("Lima", { exact: true }).click();
       await page.waitForURL((url) => url.searchParams.get("campus") === "lma");
-      assert.equal((await campus.innerText()).trim(), "Lima");
+      await page.waitForFunction(() => document.querySelector("#search-campus")?.innerText.trim() === "Lima");
       await page.getByRole("button", { name: /^Filters?(?: \(\d+\))?$/i }).click();
       await panel.getByRole("tab", { name: /^Evening/ }).click();
       const legend = panel.locator('[data-filter-facet="evening"] legend');

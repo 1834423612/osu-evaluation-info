@@ -117,6 +117,7 @@ export function ChoiceSelect({
             <SelectItem
               key={option.key ?? index}
               value={encode(optionValue)!}
+              textValue={option.props.label}
               leadingIcon={optionIcon?.(optionValue)}
               disabled={option.props.disabled}
               data-choice-value={optionValue}
