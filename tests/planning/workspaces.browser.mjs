@@ -1,7 +1,8 @@
 import { recordShareCopies } from "../user-data/share-clipboard.mjs";
 import assert from "node:assert/strict";
-import { mkdir } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
+import { createAlternativeGroup } from "../../src/lib/planning/groups.ts";
 import { emptyPlan, PLAN_STORAGE_KEY } from "../../src/lib/planning/model.ts";
 import {
   addPlanningCourse,
@@ -109,7 +110,13 @@ const readRows = (plan) =>
   ]);
 const personalRows = readRows(personal);
 
-async function createContext(width, height, locale, signedIn = false) {
+async function createContext(
+  width,
+  height,
+  locale,
+  signedIn = false,
+  seedPlan = personal,
+) {
   const context = await browser.newContext({
     viewport: { width, height },
     reducedMotion: "reduce",
@@ -143,7 +150,7 @@ async function createContext(width, height, locale, signedIn = false) {
       }
     },
     {
-      personal,
+      personal: seedPlan,
       favorites,
       planKey: PLAN_STORAGE_KEY,
       workspaceKey: SAVED_WORKSPACE_KEY,
@@ -367,12 +374,169 @@ async function createContext(width, height, locale, signedIn = false) {
   };
 }
 
+async function checkCourseGroups(width, height, locale) {
+  let plan = structuredClone(personal);
+  const ids = [];
+  for (const [subject, number] of [
+    ["COMPSTD", "1100"],
+    ["HISTORY", "2003"],
+  ]) {
+    plan = addPlanningCourse(
+      plan,
+      { subject, number },
+      "Spring2027",
+      () => `group-course-${++sequence}`,
+    );
+    ids.push(
+      boardCourses(plan).find(({ course }) => course.subject === subject).course
+        .id,
+    );
+  }
+  plan = createAlternativeGroup(plan, ids, "Spring2027", () => "alternative");
+  plan.documents.push({
+    id: "audit",
+    source: "expanded-audit",
+    auditMode: "planned",
+    catalogTerm: null,
+    pdfOrigin: "export",
+  });
+  plan.programs.push({
+    id: "program",
+    documentId: "audit",
+    code: "TEST-BA",
+    appliedVersion: null,
+    catalogTerm: null,
+    declaration: "declared",
+    remainingCredits: null,
+  });
+  plan.requirements.push({
+    id: "rule",
+    documentId: "audit",
+    programId: "program",
+    parentId: null,
+    title: "Natural Science",
+    kind: "courses",
+    minimumCourses: 2,
+    minimumCredits: 6,
+    alternatives: [{ subject: "CHEM", number: "1210" }],
+    page: 1,
+    reportedStatus: "remaining",
+  });
+  const { page, context, t, errors } = await createContext(
+    width,
+    height,
+    locale,
+    false,
+    plan,
+  );
+  try {
+    await page.goto(new URL("/planning", base).href);
+    const pending = page.locator('[data-analytics-area="planning_pending"]');
+    const group = page.locator('article[data-kind="alternatives"]');
+    const pick = group.getByRole("button", {
+      name: "COMPSTD 1100",
+      exact: true,
+    });
+    const remove = group.getByRole("button", {
+      name: t("Move out of group COMPSTD 1100", "移出备选组 COMPSTD 1100"),
+      exact: true,
+    });
+    await pick.waitFor();
+    const collapsedHeight = (await pending.boundingBox()).height;
+    const searchHeight = (
+      await page
+        .getByLabel(t("Filter planned courses", "筛选已规划课程"), {
+          exact: true,
+        })
+        .boundingBox()
+    )?.height;
+    await pending.screenshot({
+      path: resolve(out, `requirements-closed-${width}.png`),
+    });
+    await pending.locator(":scope > summary").focus();
+    await pending.locator(":scope > summary").press("Enter");
+    await pending.locator("details > summary").click();
+    const requirement = pending.getByRole("button", {
+      name: /Natural Science/,
+    });
+    const requirementHeight = (await requirement.boundingBox()).height;
+    await pending.screenshot({
+      path: resolve(out, `requirements-open-${width}.png`),
+    });
+    await group.screenshot({
+      path: resolve(out, `alternative-courses-${width}.png`),
+    });
+    const chip = await remove.evaluate((button) => {
+      const style = getComputedStyle(button.parentElement);
+      return {
+        border: parseFloat(style.borderLeftWidth),
+        background: style.backgroundColor,
+        groupBackground: getComputedStyle(button.closest("article"))
+          .backgroundColor,
+        divider: parseFloat(getComputedStyle(button).borderLeftWidth),
+        removeWidth: button.getBoundingClientRect().width,
+        removeHeight: button.getBoundingClientRect().height,
+      };
+    });
+    const metrics = {
+      width,
+      collapsedHeight,
+      searchHeight,
+      requirementHeight,
+      ...chip,
+    };
+    await writeFile(
+      resolve(out, `planning-groups-${width}.json`),
+      JSON.stringify(metrics),
+    );
+    assert.ok(
+      collapsedHeight <= searchHeight + 6,
+      "disclosure fits the adjacent control row: " + JSON.stringify(metrics),
+    );
+    assert.ok(
+      requirementHeight >= 44 && requirementHeight < 80,
+      "rule leaves room for its name, progress and action",
+    );
+    assert.ok(
+      chip.border >= 1 &&
+        chip.divider >= 1 &&
+        chip.background !== chip.groupBackground,
+      "selection and removal have visible boundaries: " + JSON.stringify(chip),
+    );
+    assert.ok(chip.removeWidth >= 32 && chip.removeHeight >= 32);
+    await pick.click();
+    assert.equal(await pick.getAttribute("aria-pressed"), "true");
+    await remove.focus();
+    await remove.press("Enter");
+    await remove.waitFor({ state: "hidden" });
+    await page.waitForFunction(
+      ({ key, id }) => {
+        const plan = JSON.parse(localStorage.getItem(key));
+        return (
+          plan.semesters.some((s) => s.courses.some((c) => c.id === id)) &&
+          !plan.schedule.groups.some((g) => g.courseIds.includes(id))
+        );
+      },
+      { key: PLAN_STORAGE_KEY, id: ids[0] },
+    );
+    await requirement.click();
+    await page
+      .getByRole("navigation", { name: t("Search path", "搜索路径") })
+      .getByText("Natural Science")
+      .waitFor();
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+}
+
 try {
   for (const [width, height, locale] of [
     [1440, 1000, "en"],
     [390, 950, "zh"],
     [320, 900, "en"],
   ]) {
+    await checkCourseGroups(width, height, locale);
     console.log(
       `workspaces ${width}px ${locale}: local plans and semester actions`,
     );
@@ -834,9 +998,13 @@ try {
         exact: true,
       })
       .waitFor();
-    const publishedUrl = await scopedShare.getByRole("textbox", {name:t("Share link", "分享链接"), exact:true}).inputValue();
+    const publishedUrl = await scopedShare
+      .getByRole("textbox", { name: t("Share link", "分享链接"), exact: true })
+      .inputValue();
     assert.equal(new URL(publishedUrl).hash, "#k=" + capability);
-    assert.deepEqual(await signed.page.evaluate(() => window.shareCopies), [{value:publishedUrl, revealed:true}]);
+    assert.deepEqual(await signed.page.evaluate(() => window.shareCopies), [
+      { value: publishedUrl, revealed: true },
+    ]);
     assert.deepEqual(
       signed.publications[0].snapshot.semesters.map((s) => s.term),
       ["Spring2027"],
