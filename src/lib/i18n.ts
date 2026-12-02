@@ -42,7 +42,7 @@ export const facetLabels: Record<string, [string, string]> = {
   campus: ["Campus", "校区"],
   subject: ["Subject", "学科"],
   term: ["Term", "学期"],
-  "academic-career": ["Course level", "课程层次"],
+  "academic-career": ["Student type", "适用学生类型"],
   "instruction-mode": ["Instruction mode", "授课方式"],
   "catalog-number": ["Course number", "课程编号"],
   "gen-categories": ["General education", "通识教育"],
@@ -50,11 +50,19 @@ export const facetLabels: Record<string, [string, string]> = {
   component: ["Class component", "班次类型"],
   "enrollment-status": ["Availability", "开课状态"],
   "meeting-days": ["Meeting days", "上课日期"],
-  "academic-program": ["Academic program", "学术项目"],
-  "class-attribute": ["Course attributes", "课程属性"],
-  "class-attribute-value": ["Attribute values", "属性细分"],
-  evening: ["Evening classes", "晚间课程"],
+  "academic-program": ["College or academic unit", "开课学院或单位"],
+  "class-attribute": ["Course designation category", "课程标记类别"],
+  "class-attribute-value": ["Specific course designation", "具体课程标记"],
+  evening: ["Time of day", "上课时段"],
 };
+
+export function localizedFacetValue(key: string, value: string, locale: Locale, fallback = value) {
+  if (key === "evening") {
+    if (value.toLowerCase() === "daytime") return text(locale, "Daytime", "日间");
+    if (value.toLowerCase() === "evening") return text(locale, "Evening", "晚间");
+  }
+  return fallback;
+}
 
 export function localizedTerm(value: string, locale: Locale) {
   if (locale === "en") return value;
