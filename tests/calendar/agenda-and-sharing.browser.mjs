@@ -62,6 +62,12 @@ plan = addPlanningCourse(
   "Autumn2023",
   () => "previous",
 );
+plan = addPlanningCourse(
+  plan,
+  { subject: "ART", number: "2000" },
+  null,
+  () => "unassigned",
+);
 plan.schedule.calendars = [calendar];
 try {
   for (const locale of ["en", "zh"]) {
@@ -119,13 +125,49 @@ try {
       .getByRole("button", { name: "CSE 2221", exact: true })
       .first();
     await course.waitFor();
+    const unassigned = page.getByRole("heading", {
+      name: t("To arrange", "待安排"),
+      exact: true,
+    });
+    const workspaceMenu = page.getByRole("button", {
+      name: t("Choose planning workspace", "选择规划工作区"),
+      exact: true,
+    });
+    for (const width of [320, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      const sizing = await workspaceMenu.evaluate((node) => {
+        const label = node.querySelector("span"),
+          icon = node.querySelector("svg");
+        const range = document.createRange();
+        range.selectNodeContents(label);
+        return {
+          width: node.clientWidth,
+          label: range.getBoundingClientRect().width,
+          gap:
+            icon.getBoundingClientRect().left -
+            range.getBoundingClientRect().right,
+          inset:
+            node.getBoundingClientRect().right -
+            icon.getBoundingClientRect().right,
+        };
+      });
+      assert.ok(
+        sizing.gap >= 0 && sizing.gap <= 8 && sizing.inset <= 9,
+        JSON.stringify(sizing),
+      );
+      console.log("planning workspace selector", locale, width, sizing);
+    }
     const courseBox = await course.boundingBox();
-    await capture("current-semester");
+    const previous = await page
+      .getByRole("button", { name: "MATH 1151", exact: true })
+      .first()
+      .boundingBox();
     assert.ok(
-      courseBox && courseBox.y < 844,
-      "current semester course should be visible initially: " +
-        JSON.stringify(courseBox),
+      (await unassigned.boundingBox()).y < courseBox.y &&
+        courseBox.y < previous.y,
+      "unassigned courses precede the current year and the earlier academic years",
     );
+    await capture("current-semester");
     await page.goto(new URL("/calendar", base).href);
     const select = page.getByRole("combobox", {
       name: t("Calendar view", "日历视图"),
