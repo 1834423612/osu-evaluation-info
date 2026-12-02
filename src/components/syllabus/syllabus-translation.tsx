@@ -158,6 +158,7 @@ export function SyllabusTranslation({
             <ChoiceSelect
               disabled={busy}
               value={model}
+              optionIcon={(id) => id.startsWith("bilibili-") && <Iconify iconify="simple-icons:bilibili" className="text-[#a32f62]" size={15} />}
               onValueChange={(value) => setModelOverride(value as TranslationModel)}
             >
               <option value="auto">
@@ -167,9 +168,9 @@ export function SyllabusTranslation({
                 {text(locale, "Browser model", "浏览器模型")}
               </option>
               <option value="bilibili-35b">
-                Bilibili · Index-Translate-35B-A3B
+                {text(locale, "Bilibili Translation API", "Bilibili 翻译 API")} · Index-Translate · 35B-A3B
               </option>
-              <option value="bilibili-9b">Bilibili · Index-Translate-9B</option>
+              <option value="bilibili-9b">{text(locale, "Bilibili Translation API", "Bilibili 翻译 API")} · Index-Translate · 9B</option>
               <option value="ollama">kjch ai service</option>
               <option value="google">Google</option>
             </ChoiceSelect>

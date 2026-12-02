@@ -343,7 +343,7 @@ try {
       assert.equal(
         await option
           .locator("span")
-          .filter({ hasText: /^Index-Translate-[^·]+$/ })
+          .filter({ hasText: /^Bilibili (翻译|Translation) API$/ })
           .last()
           .evaluate((el) => getComputedStyle(el).color),
         "rgb(163, 47, 98)",
@@ -450,7 +450,7 @@ try {
       await page
         .getByRole("combobox", { name: /^翻译服务/ })
         .click();
-      await page.getByRole("option", { name: "Bilibili · Index-Translate-9B", exact: true }).click();
+      await page.getByRole("option", { name: "Bilibili 翻译 API · Index-Translate · 9B", exact: true }).click();
       const fullDocumentStart = modes.length;
       await fullButton.click();
       const frame = page.frameLocator("[data-syllabus-viewer] iframe");
