@@ -566,20 +566,14 @@ export function TranslateText({
     },
     {
       value: "bilibili-35b",
-      label: "Index-Translate-35B-A3B",
-      hint:
-        locale === "zh"
-          ? "Bilibili · 故障时自动切换"
-          : "Bilibili · Automatic failover",
+      label: locale === "zh" ? "Bilibili 翻译 API" : "Bilibili Translation API",
+      hint: "Index-Translate · 35B-A3B",
       icon: Bilibili,
     },
     {
       value: "bilibili-9b",
-      label: "Index-Translate-9B",
-      hint:
-        locale === "zh"
-          ? "Bilibili · 故障时自动切换"
-          : "Bilibili · Automatic failover",
+      label: locale === "zh" ? "Bilibili 翻译 API" : "Bilibili Translation API",
+      hint: "Index-Translate · 9B",
       icon: Bilibili,
     },
     {
@@ -596,9 +590,9 @@ export function TranslateText({
     },
   ];
   const selectedBilibili = model.startsWith("bilibili-");
-  const selectedModelLabel = modelOptions.find(
+  const selectedModel = modelOptions.find(
     (option) => option.value === model,
-  )!.label;
+  )!;
   const translatedResult =
     translationState?.key === key ? translationState.value : null;
   const translation = translatedResult?.translation ?? null;
@@ -650,7 +644,7 @@ export function TranslateText({
         <DropdownMenu.RadioItem
           key={value}
           value={value}
-          textValue={label}
+          textValue={value.startsWith("bilibili-") ? label + " " + hint : label}
           className="flex min-h-11.5 cursor-pointer items-center gap-[9px] rounded-[4px] p-[7px_8px] text-meta text-secondary-foreground [outline:none] [&:hover]:bg-accent [&:hover]:text-accent-foreground [&[data-disabled]]:pointer-events-none [&[data-disabled]]:cursor-not-allowed [&[data-disabled]]:text-muted-foreground [&[data-highlighted]]:bg-accent [&[data-highlighted]]:text-accent-foreground [&[data-highlighted]]:[outline:none] [&[data-state='checked']]:bg-accent [&[data-state='checked']]:text-accent-foreground [&[data-state='checked']]:[outline:none]"
           data-translation-model={value}
           disabled={value === "chrome" && localDisabled}
@@ -815,6 +809,17 @@ export function TranslateText({
               sideOffset={6}
               collisionPadding={10}
               sticky="always"
+              onPointerOutCapture={(event) => {
+                // The compact submenu covers parent items. Crossing into it must
+                // not let their synthetic mouse-leave handler refocus the parent.
+                if (
+                  compactMenus &&
+                  event.relatedTarget instanceof Node &&
+                  event.currentTarget.contains(event.target as Node) &&
+                  modelGroupRef.current?.contains(event.relatedTarget)
+                )
+                  event.preventDefault();
+              }}
               onClick={(event) => event.stopPropagation()}
             >
               <TranslationSettingsGuide contentId={contentId} />
@@ -905,7 +910,7 @@ export function TranslateText({
                       selectedBilibili && "text-[#a32f62]",
                     )}
                   >
-                    {selectedModelLabel}
+                    {selectedBilibili ? selectedModel.hint : selectedModel.label}
                   </span>
                   <ChevronRight
                     size={12}
