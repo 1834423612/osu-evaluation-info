@@ -4,11 +4,7 @@ import { getDatabasePool } from "@/lib/db";
 import { FIND_PREVIOUS_CATALOG_SNAPSHOT_SQL } from "@/lib/catalog/snapshot-policy";
 import type { CatalogSearch } from "@/lib/catalog/types";
 import type { CourseQueryField } from "../catalog/course-query";
-import {
-  collectFieldValues,
-  suggestFieldValues,
-  type FieldOption,
-} from "./field-suggestions";
+import { createFieldSuggestionSearch } from "./field-suggestions";
 import { loadPreparedCorpus } from "./prepared-corpus";
 import { createIndexCache } from "./index-cache";
 import { hydrateSearchPage, type CatalogCorpus } from "./catalog-source";
@@ -125,12 +121,7 @@ function loadPublishedCorpus(
   });
 }
 
-const fieldValues = createSearchResultCache<FieldOption[]>({
-  maxEntries: 32,
-  maxBytes: 8 * 1024 * 1024,
-  maxPending: 12,
-  ttl: 300000,
-});
+const suggestFields = createFieldSuggestionSearch();
 
 export async function publishedFieldSuggestions(
   input: CatalogSearch,
@@ -139,18 +130,11 @@ export async function publishedFieldSuggestions(
 ) {
   const deadline = performance.now() + 20000;
   const selected = await publication(input.term, undefined, deadline);
-  const key = JSON.stringify([
-    selected.run,
-    selected.term,
-    searchSignature(input),
-    field,
-  ]);
-  // All prefixes of this field share the same scoped vocabulary and cold restore.
-  const options = await fieldValues.get(key, async () => {
-    const corpus = await loadPublishedCorpus(selected, false, deadline);
-    return collectFieldValues(corpus, input, field);
-  });
-  return suggestFieldValues(options, field, prefix);
+  const corpus = await withinSearchDeadline(
+    loadPublishedCorpus(selected, false, deadline),
+    deadline,
+  );
+  return suggestFields(corpus, input, field, prefix);
 }
 
 export async function searchPublishedCatalog(input: CatalogSearch) {

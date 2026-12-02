@@ -40,6 +40,7 @@ export function CourseFieldCombobox({
       : "";
   const options = url && result?.url === url ? result.options : [];
   const open = options.length > 0;
+  const activeOption = options[active];
   const listId = id + "-options";
   const optionRef = useRef<HTMLLIElement>(null);
 
@@ -53,8 +54,10 @@ export function CourseFieldCombobox({
         const { suggestions } = (await response.json()) as {
           suggestions: FieldOption[];
         };
-        if (!controller.signal.aborted)
+        if (!controller.signal.aborted) {
           setResult({ url, options: suggestions });
+          setActive(-1);
+        }
       } catch {
         if (!controller.signal.aborted)
           setResult({ url, options: [], unavailable: true });
@@ -88,9 +91,7 @@ export function CourseFieldCombobox({
         aria-autocomplete="list"
         aria-expanded={open}
         aria-controls={open ? listId : undefined}
-        aria-activedescendant={
-          open && active >= 0 ? listId + "-" + active : undefined
-        }
+        aria-activedescendant={activeOption ? listId + "-" + active : undefined}
         autoComplete="off"
         appearance="field"
         name={field}
@@ -116,9 +117,9 @@ export function CourseFieldCombobox({
                   ? options.length - 1
                   : active - 1,
             );
-          } else if (open && event.key === "Enter" && active >= 0) {
+          } else if (event.key === "Enter" && activeOption) {
             event.preventDefault();
-            choose(options[active]);
+            choose(activeOption);
           } else if (open && event.key === "Escape") {
             event.preventDefault();
             event.stopPropagation();

@@ -6,7 +6,8 @@ import {
 import type { CatalogSearch } from "../catalog/types";
 import type { CatalogCorpus } from "./catalog-source";
 import { fieldTextScore } from "./field-match.ts";
-import { courseSearchScope } from "./results.ts";
+import { courseSearchScope, searchSignature } from "./results.ts";
+import { createSearchResultCache } from "./result-cache.ts";
 
 export type FieldOption = { value: string; label: string };
 
@@ -98,4 +99,31 @@ export function suggestFieldValues(
     if (selected.size === 8) break;
   }
   return [...selected.values()];
+}
+
+/** The restored corpus can belong to an earlier publication during fallback. */
+export function createFieldSuggestionSearch() {
+  const vocabularies = createSearchResultCache<FieldOption[]>({
+    maxEntries: 32,
+    maxBytes: 8 * 1024 * 1024,
+    maxPending: 12,
+    ttl: 300000,
+  });
+  return async (
+    corpus: CatalogCorpus,
+    input: CatalogSearch,
+    field: CourseQueryField,
+    prefix: string,
+  ) => {
+    const key = JSON.stringify([
+      corpus.run,
+      corpus.term,
+      searchSignature(input),
+      field,
+    ]);
+    const options = await vocabularies.get(key, async () =>
+      collectFieldValues(corpus, input, field),
+    );
+    return suggestFieldValues(options, field, prefix);
+  };
 }

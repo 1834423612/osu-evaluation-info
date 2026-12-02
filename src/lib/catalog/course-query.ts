@@ -130,21 +130,30 @@ export function prerequisiteText(description: string) {
     )[0];
 }
 /** Compile field clauses once per request before traversing courses and sections. */
-export function courseQueryScore(query: CourseQuery) {
+export function courseQueryScore(
+  query: CourseQuery,
+  subjects: readonly { code: string }[] = [],
+) {
   const scorers = query.filters.map(({ field, value }) => {
     const normalized = normalize(value);
     const score = fieldTextScore(value, { instructor: field === "instructor" });
-    if (field === "subject")
+    if (field === "subject") {
+      const exactCode = subjects.find(
+        (subject) => normalize(subject.code) === normalized,
+      );
+      if (exactCode)
+        return (course: CatalogCourse) =>
+          course.subject === exactCode.code ? 0 : Infinity;
       return (course: CatalogCourse) => {
+        const name = course.subjectName ?? "";
         if (
           normalize(course.subject) === normalized ||
-          normalize(course.subjectName ?? "") === normalized
+          normalize(name) === normalized
         )
           return 0;
-        return normalized.includes(" ")
-          ? score(course.subjectName ?? "")
-          : Infinity;
+        return normalized.length >= 3 ? score(name) : Infinity;
       };
+    }
     if (field === "number")
       return (course: CatalogCourse) =>
         course.catalogNumber.toLowerCase() === value.toLowerCase()
@@ -162,7 +171,8 @@ export function courseQueryScore(query: CourseQuery) {
       return (course: CatalogCourse) => {
         const wording = prerequisiteText(course.description);
         // Explicit identifiers must occur together and retain the full decimal/suffix.
-        if (/\d/.test(value)) return contains(wording, value) ? 0 : Infinity;
+        if (/\d/.test(normalized))
+          return contains(wording, value) ? 0 : Infinity;
         return score(wording);
       };
     return (course: CatalogCourse) => score(course.title);

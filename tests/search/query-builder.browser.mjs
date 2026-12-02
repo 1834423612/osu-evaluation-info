@@ -226,6 +226,44 @@ try {
     assert(await trigger.evaluate((node) => node === document.activeElement));
     await trigger.press("Space");
 
+    if (width === 1440) {
+      // On reopen the last list remains usable while the same URL refreshes.
+      let loads = 0,
+        release;
+      const delivery = new Promise((resolve) => {
+        release = resolve;
+      });
+      const url =
+        /\/api\/catalog\/search\/suggestions\?.*prefix=refresh(?:&|$)/;
+      await page.route(url, async (route) => {
+        const initial = ++loads === 1;
+        if (!initial) await delivery;
+        const values = initial ? ["One", "Two", "Removed"] : ["Current"];
+        return route.fulfill({
+          json: {
+            suggestions: values.map((value) => ({ value, label: value })),
+          },
+        });
+      });
+      const input = controls.locator('input[name="title"]');
+      await input.fill("refresh");
+      await controls.getByRole("option", { name: "Removed" }).waitFor();
+      await input.press("Escape");
+      await input.press("ArrowDown");
+      await input.press("ArrowUp");
+      assert.equal(
+        await controls.getByRole("option", { selected: true }).textContent(),
+        "Removed",
+      );
+      release();
+      await controls.getByRole("option", { name: "Current" }).waitFor();
+      assert.equal(await input.getAttribute("aria-activedescendant"), null);
+      await input.press("ArrowDown");
+      await input.press("Enter");
+      assert.equal(await input.inputValue(), "Current");
+      await input.fill("");
+      await page.unroute(url);
+    }
     for (const [field, needle, value] of [
       ["prereq", "math 115", "MATH 1151.01"],
       ["instructor", "Ja* Sm*", "Jane Smith"],

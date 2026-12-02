@@ -329,3 +329,48 @@ test("literal field values rank ahead of spelling alternatives and flag their ma
     ],
   );
 });
+
+test("a subject name prefix matches, while a real subject code takes precedence across all course names", () => {
+  const source = rows(2);
+  for (const [i, code, name] of [
+    [0, "CSE", "Computer Science"],
+    [1, "COMP", "Composition Studies"],
+  ]) {
+    source.courses[i].subject = source.courses[i].data.subject = code;
+    source.courses[i].data.subjectDesc = name;
+    source.sections[i * 2].subject = source.sections[i * 2 + 1].subject = code;
+  }
+  const corpus = buildCatalogCorpus(source.courses, source.sections, snapshot);
+  const codes = (q) =>
+    searchCorpus(corpus, { q }).courses.map((course) => course.subject);
+  assert.deepEqual(codes("subject:Comput"), ["CSE"]);
+  assert.deepEqual(codes("subject:comp"), ["COMP"]);
+  assert.deepEqual(codes("subject:co"), []);
+});
+
+test("field vocabularies follow the restored generation and retain distinct raw clause identities", async () => {
+  const suggest = suggestions.createFieldSuggestionSearch();
+  const source = rows();
+  const first = buildCatalogCorpus(source.courses, source.sections, snapshot);
+  source.courses[0].data.title = "Laboratory Safety";
+  const repaired = buildCatalogCorpus(source.courses, source.sections, {
+    ...snapshot,
+    run: "12345678-1234-1234-1234-123456789099",
+  });
+  assert.deepEqual(
+    await suggest(first, { q: "number:２２００" }, "title", "lab"),
+    [],
+  );
+  assert.deepEqual(
+    (await suggest(first, { q: "number:2200" }, "title", "lab")).map(
+      (x) => x.value,
+    ),
+    ["Laboratory Methods"],
+  );
+  assert.deepEqual(
+    (await suggest(repaired, { q: "number:2200" }, "title", "lab")).map(
+      (x) => x.value,
+    ),
+    ["Laboratory Safety"],
+  );
+});

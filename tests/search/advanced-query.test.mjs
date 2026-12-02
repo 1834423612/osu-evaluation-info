@@ -147,3 +147,30 @@ test("multi-word subject names match within their own field and all parts of an 
     false,
   );
 });
+
+test("full-width prerequisite codes must name the same contiguous published reference", () => {
+  for (const value of ["MATH 1151.01", "MATH １１５１.０１"]) {
+    const query = parseCourseQuery('prereq:"' + value + '"');
+    assert.equal(
+      matchesCourseQuery(
+        { ...course, description: "Prereq: MATH placement or STAT 1151.01." },
+        query,
+      ),
+      false,
+    );
+    assert.equal(
+      matchesCourseQuery(
+        { ...course, description: "Prereq: MATH 1151.02." },
+        query,
+      ),
+      false,
+    );
+    assert.equal(
+      matchesCourseQuery(
+        { ...course, description: "Prereq: MATH 1151.01." },
+        query,
+      ),
+      true,
+    );
+  }
+});

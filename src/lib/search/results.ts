@@ -13,13 +13,16 @@ import type { SearchEvidence, SearchHit } from "./types";
 
 export const SEARCH_VERSION = "bm25-2";
 export function searchSignature(input: CatalogSearch) {
+  const query = (input.q ?? "").trim();
+  const hasFields = /\b(?:prereq|title|instructor|subject|number):/i.test(
+    query,
+  );
   return createHash("sha256")
     .update(
       JSON.stringify([
-        /\b(?:prereq|title|instructor|subject|number):/i.test(input.q ?? "")
-          ? SEARCH_VERSION + ":fields-2"
-          : SEARCH_VERSION,
-        input.q?.normalize("NFKC").trim().slice(0, 200),
+        hasFields ? SEARCH_VERSION + ":fields-3" : SEARCH_VERSION,
+        // Field clauses preserve literal identifiers; the keyword engine folds Unicode width.
+        hasFields ? query : input.q?.normalize("NFKC").trim().slice(0, 200),
         input.term ?? "",
         input.campus?.toUpperCase() ?? "COL",
         input.subject?.toUpperCase() ?? "",
@@ -64,10 +67,13 @@ export function courseSearchScope(
   input: CatalogSearch,
   query: CourseQuery,
 ) {
-  const metadataQuery = courseQueryScore({
-    ...query,
-    filters: query.filters.filter((f) => f.field !== "instructor"),
-  });
+  const metadataQuery = courseQueryScore(
+    {
+      ...query,
+      filters: query.filters.filter((f) => f.field !== "instructor"),
+    },
+    corpus.engine.subjects.subjects,
+  );
   const instructorFilters = query.filters.filter(
     (f) => f.field === "instructor",
   );
