@@ -206,13 +206,15 @@ Public indexed-search responses use a 30-second browser cache, five-minute share
 
 Search-index maintenance runs whenever catalog publication succeeds, including after an independent RMP or change-history maintenance failure. Timed-out change-history chunks roll back to their committed cursor and retry with fewer courses. The final transaction publishes the whole term atomically.
 
-## Shared search controls and exact field filters
+## Shared search controls and advanced field filters
 
 Every search input uses `SearchField`, with the parent retaining its domain, icon, labels and layout. Course exploration and academic-planning search both call `searchCatalogWithRelated`; planning no longer has a separate exact-only route with a four-suggestion decimal fallback.
 
-Use `prereq:"MATH 1151.01"`, `title:"Software"`, `instructor:"Jane Smith"`, `subject:CSE` or `number:2221`. Multiple clauses and ordinary keywords combine with AND. Field matches preserve decimal course identities, use whole-word boundaries and apply before pagination. Instructor clauses apply to the same sections as the selected catalog facets. A prerequisite clause searches the published prerequisite wording; it never establishes student eligibility. Ordinary full-text search continues to exclude prerequisite tails from general relevance scoring.
+Advanced search offers prerequisite, instructor, course title, subject and course number fields. After two characters, each field shows up to eight published values for the selected term, campus, facets, keywords and other fields. Click or tap a value to fill it, or use the arrow keys and Enter. Escape closes the suggestions. Apply filters submits the completed fields.
 
-These field filters require the published catalog index. If it is unavailable, the UI reports the failure rather than silently treating the filter as an official keyword query. Syntax errors are reported without a database read. Queries are limited to 200 characters and twelve field clauses.
+Field clauses include `prereq:"MATH 1151.01"`, `title:"Software Engineering"`, `instructor:"Ja* Sm*"`, `subject:CSE` and `number:2221`. Multiple clauses and ordinary keywords combine with AND before pagination. Text fields support multiple words, prefixes and bounded spelling differences. All instructor words must match one person's catalog name in a section satisfying the other facets. An asterisk in an instructor word matches any sequence of characters within that word. Submitted course numbers and prerequisite references preserve decimal and suffix identities. The prerequisite field uses published requirements wording. General keyword scoring excludes prerequisite tails.
+
+`GET /api/catalog/search/suggestions` accepts `field`, `prefix` and the catalog scope parameters. It returns `{ suggestions: [{ value, label }] }`. The server reuses the prepared index and caches the scoped field values across prefixes. Field filters require the published index. If suggestions are unavailable, fields still accept typed values. Invalid syntax fails before a database read. Queries are limited to 200 characters and twelve field clauses.
 
 A base-number search can return the actual decimal variants. Opening an unavailable base code in the planner offers exact published family members for the selected campus and term; the user chooses a variant explicitly. Contextual requirement searches provide an All courses breadcrumb back to general search.
 
