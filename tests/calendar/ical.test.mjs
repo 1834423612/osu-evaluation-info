@@ -19,6 +19,7 @@ import {
   applyCalendarRefresh,
   availableSourceIds,
 } from "../../src/lib/calendar/model.ts";
+import { weekSegments } from "../../src/lib/calendar/week.ts";
 import { newYorkDate, eventInDateRange } from "../../src/lib/calendar/dates.ts";
 const envelope = (events) =>
   `BEGIN:VCALENDAR\r\nVERSION:2.0\r\n${events}\r\nEND:VCALENDAR\r\n`;
@@ -217,6 +218,47 @@ test("Today and range boundaries use Eastern dates and exclusive all-day ends", 
     end: "2027-02-01T16:00:00Z",
   };
   assert.equal(eventInDateRange(meeting, "2027-02-01", "2027-02-28"), true);
+});
+
+test("Eastern agendas and week segments agree at exclusive midnight ends and point reminders", () => {
+  const dates = [
+    "2027-03-13",
+    "2027-03-14",
+    "2027-03-15",
+    "2027-11-07",
+    "2027-11-08",
+  ];
+  for (const [start, end, expected] of [
+    [
+      "2027-03-14T04:00:00Z",
+      "2027-03-15T04:00:00Z",
+      ["2027-03-13", "2027-03-14"],
+    ],
+    ["2027-03-15T04:00:00Z", "2027-03-15T04:00:00.000Z", ["2027-03-15"]],
+    [
+      "2027-03-15T03:59:59.999Z",
+      "2027-03-15T04:00:00.001Z",
+      ["2027-03-14", "2027-03-15"],
+    ],
+    ["2027-11-07T04:00:00.000Z", "2027-11-08T05:00:00Z", ["2027-11-07"]],
+  ]) {
+    const event = calendarEventSchema.parse({
+      id: "midnight",
+      title: "Night meeting",
+      category: "event",
+      allDay: false,
+      start,
+      end,
+    });
+    assert.deepEqual(
+      dates.filter((date) => eventInDateRange(event, date, date)),
+      expected,
+    );
+    assert.deepEqual(
+      weekSegments([event], dates).map((row) => row.date),
+      expected,
+    );
+  }
 });
 
 test("missing combined sources do not consume replacement capacity", () => {

@@ -1,6 +1,6 @@
 import type { CalendarEvent } from "./model.ts";
 import { newYorkTime } from "./schedules.ts";
-import { newYorkDate } from "./dates.ts";
+import { newYorkDate, timedEventBounds } from "./dates.ts";
 
 /** Collect the all-day sources that occupy each displayed date. Their end is exclusive. */
 export function allDayEventsByDate(events: CalendarEvent[], dates: string[]) {
@@ -123,21 +123,24 @@ export function calendarTimeBounds(events: CalendarEvent[]) {
 }
 /** Split overnight events at local midnight without changing the source event. */
 export function weekSegments(events: CalendarEvent[], dates: string[]) {
+  const timed = events
+    .filter((event) => !event.allDay)
+    .map((event) => ({ event, ...timedEventBounds(event) }));
   return dates.flatMap((date) => {
     const next = new Date(Date.parse(date + "T12:00:00Z") + 86400000)
-        .toISOString()
-        .slice(0, 10),
-      start = newYorkTime(date, 0),
-      end = newYorkTime(next, 0);
-    return events
+      .toISOString()
+      .slice(0, 10);
+    const dayStart = Date.parse(newYorkTime(date, 0));
+    const dayEnd = Date.parse(newYorkTime(next, 0));
+    return timed
       .filter(
-        (event) => !event.allDay && event.start < end && event.end > start,
+        ({ start, lastInstant }) => start < dayEnd && lastInstant >= dayStart,
       )
-      .map((event) => ({
+      .map(({ event, start, end }) => ({
         event,
         date,
-        from: event.start <= start ? 0 : easternMinutes(event.start),
-        to: event.end >= end ? 1440 : easternMinutes(event.end),
+        from: start <= dayStart ? 0 : easternMinutes(event.start),
+        to: end >= dayEnd ? 1440 : easternMinutes(event.end),
       }));
   });
 }
