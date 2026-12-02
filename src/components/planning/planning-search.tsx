@@ -169,8 +169,12 @@ function ScopedPlanningSearch({
         </button>
       </form>
       <CourseSearchHelp
-        key={query}
         locale={locale}
+        scope={new URLSearchParams({
+          term: context.term,
+          campus: context.campus.toLowerCase(),
+          ...(category ? { "gen-categories": category } : {}),
+        }).toString()}
         query={query}
         onSearch={(next) => {
           setQuery(next);

@@ -107,3 +107,43 @@ test("an instructor phrase cannot span two different people's names", () => {
     true,
   );
 });
+
+test("advanced text matches all terms in one field with bounded typos and instructor globs", () => {
+  const target = {
+    ...course,
+    title: "Introduction to Software Engineering",
+    description: "Prereq: Graduate standing or MATH 1151.01.",
+  };
+  for (const q of [
+    'title:"enginerng softwrae"',
+    'instructor:"Ja* Sm*"',
+    'instructor:"Smth Jane"',
+    'prereq:"gradute standing"',
+  ])
+    assert.equal(matchesCourseQuery(target, parseCourseQuery(q)), true, q);
+  for (const q of [
+    'title:"software standing"',
+    'instructor:"* *"',
+    'instructor:"Ja* Jo*"',
+    'prereq:"MATH 1151.02"',
+    "number:2212",
+    "subject:CSX",
+  ])
+    assert.equal(matchesCourseQuery(target, parseCourseQuery(q)), false, q);
+});
+
+test("multi-word subject names match within their own field and all parts of an instructor name count", () => {
+  const named = {
+    ...course,
+    subjectName: "Computer Science and Engineering",
+    sections: [{ instructors: [{ name: "Jane Miller" }] }],
+  };
+  assert.equal(
+    matchesCourseQuery(named, parseCourseQuery('subject:"compter science"')),
+    true,
+  );
+  assert.equal(
+    matchesCourseQuery(named, parseCourseQuery('instructor:"Jane May"')),
+    false,
+  );
+});

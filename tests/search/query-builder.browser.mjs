@@ -5,6 +5,51 @@ import {
   officialEndpointPlan,
   OFFICIAL_ENDPOINTS,
 } from "../../src/lib/catalog/official-endpoints.ts";
+import { buildCatalogCorpus } from "../../src/lib/search/catalog-source.ts";
+import {
+  collectFieldValues,
+  suggestFieldValues,
+} from "../../src/lib/search/field-suggestions.ts";
+import { parseCatalogSearch } from "../../src/lib/catalog/official-client.ts";
+
+const identity = { subject: "CSE", catalog_number: "2221", campus_code: "COL" };
+const corpus = buildCatalogCorpus(
+  [
+    {
+      ...identity,
+      data: {
+        subject: "CSE",
+        subjectDesc: "Computer Science and Engineering",
+        catalogNumber: "2221",
+        campusCode: "COL",
+        courseId: "1",
+        offeringNumber: "1",
+        title: "Software Components",
+        description: "Prereq: MATH 1151.01.",
+      },
+    },
+  ],
+  [
+    {
+      ...identity,
+      data: {
+        classNumber: "1111",
+        termCode: "1272",
+        courseId: "1",
+        courseOfferingNumber: 1,
+        section: "001",
+        meetings: [{ instructors: [{ displayName: "Jane Smith" }] }],
+        attributes: [],
+      },
+    },
+  ],
+  {
+    term: "1272",
+    run: "12345678-1234-1234-1234-123456789012",
+    snapshotAt: "2026-11-28T12:00:00Z",
+    terms: [],
+  },
+);
 const { chromium } = await import(
   process.env.PLAYWRIGHT_MODULE ?? "playwright"
 );
@@ -26,6 +71,7 @@ try {
     const zh = locale === "zh";
     const context = await browser.newContext({
       viewport: { width, height: 1000 },
+      hasTouch: width < 500,
       reducedMotion: "reduce",
     });
     await context.addInitScript((locale) => {
@@ -69,6 +115,21 @@ try {
             expiresAt: null,
           },
         });
+      if (url.pathname === "/api/catalog/search/suggestions") {
+        const scope = parseCatalogSearch(url.searchParams);
+        assert.equal(scope.campus, "col");
+        assert.equal(scope.term, "1272");
+        const field = url.searchParams.get("field");
+        return route.fulfill({
+          json: {
+            suggestions: suggestFieldValues(
+              collectFieldValues(corpus, scope, field),
+              field,
+              url.searchParams.get("prefix"),
+            ),
+          },
+        });
+      }
       if (url.pathname === "/api/catalog/search")
         return route.fulfill({
           json: {
@@ -137,16 +198,14 @@ try {
     const before = await primary.boundingBox();
     await trigger.focus();
     await trigger.press("Enter");
-    const controls = builder
-      .locator("form")
-      .filter({
-        has: page.getByRole("button", {
-          name: zh ? "应用筛选" : "Apply filters",
-        }),
-      });
+    const controls = builder.locator("form").filter({
+      has: page.getByRole("button", {
+        name: zh ? "应用筛选" : "Apply filters",
+      }),
+    });
     await controls.waitFor();
-    assert.equal(await controls.getByRole("searchbox").count(), 5);
-    for (const input of await controls.getByRole("searchbox").all()) {
+    assert.equal(await controls.getByRole("combobox").count(), 5);
+    for (const input of await controls.getByRole("combobox").all()) {
       assert(
         await input.evaluate(
           (node) => parseFloat(getComputedStyle(node).borderTopWidth) >= 1,
@@ -162,26 +221,43 @@ try {
     const bounds = await controls.boundingBox();
     assert(bounds.width >= (await builder.boundingBox()).width - 2);
     assert(bounds.height < (width >= 1024 ? 230 : 430));
-    await controls.getByRole("searchbox").first().press("Escape");
+    await controls.getByRole("combobox").first().press("Escape");
     assert.equal(await trigger.getAttribute("aria-expanded"), "false");
     assert(await trigger.evaluate((node) => node === document.activeElement));
     await trigger.press("Space");
 
-    await builder
-      .getByLabel(zh ? "先修课程" : "Prerequisite", { exact: true })
-      .fill("MATH 1151.01");
-    await builder
-      .getByLabel(zh ? "教师姓名" : "Instructor", { exact: true })
-      .fill("Jane Smith");
-    await builder
-      .getByLabel(zh ? "科目代码" : "Subject", { exact: true })
-      .fill("CSE");
-    await builder
-      .getByLabel(zh ? "课程标题" : "Course title", { exact: true })
-      .fill("Software");
-    await builder
-      .getByLabel(zh ? "课程号" : "Course number", { exact: true })
-      .fill("2221");
+    for (const [field, needle, value] of [
+      ["prereq", "math 115", "MATH 1151.01"],
+      ["instructor", "Ja* Sm*", "Jane Smith"],
+      ["title", "componnts softw", "Software Components"],
+      ["subject", "comp sci", "CSE"],
+      ["number", "2212", "2221"],
+    ]) {
+      const input = controls.locator('input[name="' + field + '"]');
+      await input.fill(needle);
+      const option = controls.getByRole("option").first();
+      await option.waitFor({ timeout: 5000 });
+      if (field === "instructor") {
+        await page.screenshot({
+          path: output + "/candidates-" + locale + "-" + width + ".png",
+        });
+        await input.press("Escape");
+        assert.equal(await input.getAttribute("aria-expanded"), "false");
+        assert.equal(await trigger.getAttribute("aria-expanded"), "true");
+        assert.equal(await input.inputValue(), "Ja* Sm*");
+        await input.press("ArrowDown");
+        await option.waitFor();
+      }
+      if (width < 500) await option.tap();
+      else {
+        await input.press("ArrowDown");
+        assert.ok(await input.getAttribute("aria-activedescendant"));
+        await input.press("Enter");
+      }
+      assert.equal(await input.inputValue(), value);
+      assert.equal(await input.getAttribute("aria-expanded"), "false");
+      assert.equal(await trigger.getAttribute("aria-expanded"), "true");
+    }
     await builder
       .getByRole("button", {
         name: zh ? "应用筛选" : "Apply filters",

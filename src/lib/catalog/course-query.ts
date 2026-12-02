@@ -1,3 +1,4 @@
+import { fieldTextScore } from "../search/field-match.ts";
 import { prerequisiteHeading } from "./prerequisite-heading.ts";
 import type { CatalogCourse } from "./types";
 const plainText = (value: string) =>
@@ -13,8 +14,10 @@ export type CourseQuery = {
   filters: { field: CourseQueryField; value: string }[];
 };
 export class CourseQueryError extends Error {}
-const fields = new Set(["prereq", "title", "instructor", "subject", "number"]);
-/** Shared by every catalog entry point; field clauses are ANDed, never fuzzy. */
+export function isCourseQueryField(value: string): value is CourseQueryField {
+  return ["prereq", "title", "instructor", "subject", "number"].includes(value);
+}
+/** Shared by every catalog entry point; field clauses are ANDed. */
 export function parseCourseQuery(input: string): CourseQuery {
   if (input.length > 200)
     throw new CourseQueryError("Search is too long (maximum 200 characters).");
@@ -29,13 +32,13 @@ export function parseCourseQuery(input: string): CourseQuery {
         bare: string | undefined,
       ) => {
         const field = key.toLowerCase();
-        if (!fields.has(field))
+        if (!isCourseQueryField(field))
           throw new CourseQueryError(
             `Unknown search field: ${key}. Use prereq, title, instructor, subject or number.`,
           );
         const value = (quoted ?? bare ?? "").trim();
         if (!value) throw new CourseQueryError(`Empty ${key} filter.`);
-        filters.push({ field: field as CourseQueryField, value });
+        filters.push({ field, value });
         return " ";
       },
     )
@@ -126,18 +129,54 @@ export function prerequisiteText(description: string) {
       /\b(?:co[ -]?req(?:uisites?)?|not open|repeatable|cross[- ]listed|GE foundation|GE theme|credit hours)\b/i,
     )[0];
 }
-export function matchesCourseQuery(course: CatalogCourse, query: CourseQuery) {
-  return query.filters.every(({ field, value }) => {
+/** Compile field clauses once per request before traversing courses and sections. */
+export function courseQueryScore(query: CourseQuery) {
+  const scorers = query.filters.map(({ field, value }) => {
+    const normalized = normalize(value);
+    const score = fieldTextScore(value, { instructor: field === "instructor" });
     if (field === "subject")
-      return normalize(course.subject) === normalize(value);
+      return (course: CatalogCourse) => {
+        if (
+          normalize(course.subject) === normalized ||
+          normalize(course.subjectName ?? "") === normalized
+        )
+          return 0;
+        return normalized.includes(" ")
+          ? score(course.subjectName ?? "")
+          : Infinity;
+      };
     if (field === "number")
-      return course.catalogNumber.toLowerCase() === value.toLowerCase();
+      return (course: CatalogCourse) =>
+        course.catalogNumber.toLowerCase() === value.toLowerCase()
+          ? 0
+          : Infinity;
     if (field === "instructor")
-      return course.sections.some((s) =>
-        s.instructors.some((instructor) => contains(instructor.name, value)),
-      );
-    const source =
-      field === "prereq" ? prerequisiteText(course.description) : course.title;
-    return contains(source, value);
+      return (course: CatalogCourse) => {
+        let best = Infinity;
+        for (const section of course.sections)
+          for (const person of section.instructors)
+            best = Math.min(best, score(person.name));
+        return best;
+      };
+    if (field === "prereq")
+      return (course: CatalogCourse) => {
+        const wording = prerequisiteText(course.description);
+        // Explicit identifiers must occur together and retain the full decimal/suffix.
+        if (/\d/.test(value)) return contains(wording, value) ? 0 : Infinity;
+        return score(wording);
+      };
+    return (course: CatalogCourse) => score(course.title);
   });
+  return (course: CatalogCourse) => {
+    let worst = 0;
+    for (const score of scorers) {
+      worst = Math.max(worst, score(course));
+      if (!Number.isFinite(worst)) break;
+    }
+    return worst;
+  };
+}
+
+export function matchesCourseQuery(course: CatalogCourse, query: CourseQuery) {
+  return Number.isFinite(courseQueryScore(query)(course));
 }

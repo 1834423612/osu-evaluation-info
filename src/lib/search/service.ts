@@ -3,6 +3,12 @@ import { readSearchPublication } from "./publication";
 import { getDatabasePool } from "@/lib/db";
 import { FIND_PREVIOUS_CATALOG_SNAPSHOT_SQL } from "@/lib/catalog/snapshot-policy";
 import type { CatalogSearch } from "@/lib/catalog/types";
+import type { CourseQueryField } from "../catalog/course-query";
+import {
+  collectFieldValues,
+  suggestFieldValues,
+  type FieldOption,
+} from "./field-suggestions";
 import { loadPreparedCorpus } from "./prepared-corpus";
 import { createIndexCache } from "./index-cache";
 import { hydrateSearchPage, type CatalogCorpus } from "./catalog-source";
@@ -53,6 +59,100 @@ async function publication(
   return promise;
 }
 
+function loadPublishedCorpus(
+  selected: Publication,
+  pinned: boolean,
+  deadline: number,
+) {
+  return loadSearchGeneration(selected, {
+    pinned,
+    previous: async (current) => {
+      if (performance.now() >= deadline) return null;
+      const result = await withSearchConnection(
+        searchConnections,
+        deadline,
+        4000,
+        (connection) =>
+          connection.query<{ id: string; completed_at: string | Date }>(
+            FIND_PREVIOUS_CATALOG_SNAPSHOT_SQL,
+            [current.term, current.run],
+          ),
+      );
+      const previous = result.rows[0];
+      return previous
+        ? {
+            ...current,
+            run: previous.id,
+            snapshotAt: new Date(previous.completed_at).toISOString(),
+          }
+        : null;
+    },
+    load: (generation) =>
+      indexes.get(`${generation.run}:${generation.term}`, async () => {
+        return withSearchConnection(
+          searchConnections,
+          deadline,
+          6000,
+          async (connection) => {
+            try {
+              await connection.query(
+                "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY",
+              );
+              await connection.query("SET LOCAL statement_timeout='6s'");
+              const visible = await connection.query(
+                "SELECT 1 FROM osu_catalog.snapshot_versions v JOIN osu_catalog.sync_runs r ON r.id=v.run_id WHERE v.run_id=$1::uuid AND v.published_at IS NOT NULL AND r.status='complete'",
+                [generation.run],
+              );
+              if (!visible.rowCount)
+                throw new Error("Search generation retired before loading");
+              const corpus = await loadPreparedCorpus(connection, generation);
+              if (!corpus)
+                throw Object.assign(
+                  Error("Prepared search generation unavailable"),
+                  {
+                    code: "SEARCH_ARTIFACT_UNAVAILABLE",
+                  },
+                );
+              await connection.query("COMMIT");
+              return corpus;
+            } catch (error) {
+              await connection.query("ROLLBACK").catch(() => {});
+              throw error;
+            }
+          },
+        );
+      }),
+  });
+}
+
+const fieldValues = createSearchResultCache<FieldOption[]>({
+  maxEntries: 32,
+  maxBytes: 8 * 1024 * 1024,
+  maxPending: 12,
+  ttl: 300000,
+});
+
+export async function publishedFieldSuggestions(
+  input: CatalogSearch,
+  field: CourseQueryField,
+  prefix: string,
+) {
+  const deadline = performance.now() + 20000;
+  const selected = await publication(input.term, undefined, deadline);
+  const key = JSON.stringify([
+    selected.run,
+    selected.term,
+    searchSignature(input),
+    field,
+  ]);
+  // All prefixes of this field share the same scoped vocabulary and cold restore.
+  const options = await fieldValues.get(key, async () => {
+    const corpus = await loadPublishedCorpus(selected, false, deadline);
+    return collectFieldValues(corpus, input, field);
+  });
+  return suggestFieldValues(options, field, prefix);
+}
+
 export async function searchPublishedCatalog(input: CatalogSearch) {
   const requestDeadline = performance.now() + 28000;
   const deadline = requestDeadline - 8000;
@@ -71,70 +171,11 @@ export async function searchPublishedCatalog(input: CatalogSearch) {
         input.cursor ?? "",
       ]);
       return pages.get(key, async () => {
-        const corpus = await loadSearchGeneration(selected, {
-          pinned: Boolean(cursor),
-          previous: async (current) => {
-            if (performance.now() >= deadline) return null;
-            const result = await withSearchConnection(
-              searchConnections,
-              deadline,
-              4000,
-              (connection) =>
-                connection.query<{ id: string; completed_at: string | Date }>(
-                  FIND_PREVIOUS_CATALOG_SNAPSHOT_SQL,
-                  [current.term, current.run],
-                ),
-            );
-            const previous = result.rows[0];
-            return previous
-              ? {
-                  ...current,
-                  run: previous.id,
-                  snapshotAt: new Date(previous.completed_at).toISOString(),
-                }
-              : null;
-          },
-          load: (generation) =>
-            indexes.get(`${generation.run}:${generation.term}`, async () => {
-              return withSearchConnection(
-                searchConnections,
-                deadline,
-                6000,
-                async (connection) => {
-                  try {
-                    await connection.query(
-                      "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY",
-                    );
-                    await connection.query("SET LOCAL statement_timeout='6s'");
-                    const visible = await connection.query(
-                      "SELECT 1 FROM osu_catalog.snapshot_versions v JOIN osu_catalog.sync_runs r ON r.id=v.run_id WHERE v.run_id=$1::uuid AND v.published_at IS NOT NULL AND r.status='complete'",
-                      [generation.run],
-                    );
-                    if (!visible.rowCount)
-                      throw new Error(
-                        "Search generation retired before loading",
-                      );
-                    const corpus = await loadPreparedCorpus(
-                      connection,
-                      generation,
-                    );
-                    if (!corpus)
-                      throw Object.assign(
-                        Error("Prepared search generation unavailable"),
-                        {
-                          code: "SEARCH_ARTIFACT_UNAVAILABLE",
-                        },
-                      );
-                    await connection.query("COMMIT");
-                    return corpus;
-                  } catch (error) {
-                    await connection.query("ROLLBACK").catch(() => {});
-                    throw error;
-                  }
-                },
-              );
-            }),
-        });
+        const corpus = await loadPublishedCorpus(
+          selected,
+          Boolean(cursor),
+          deadline,
+        );
         return withSearchConnection(
           searchConnections,
           requestDeadline,
