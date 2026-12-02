@@ -69,7 +69,7 @@ export function RmpWordCloud({
     state?.key === key && (!state.automatic || automaticCloud) ? state : null;
   const translated = !!active?.visible && !!active.words;
   const labels = tags.map((item, index) =>
-    translated ? translationDisplayText(active!.words![index]) : item.tag,
+    translated ? translationDisplayText(active!.words![index], item.tag) : item.tag,
   );
   const tones = tags.map(({ tag }) => feedbackTagTone(tag));
   const mentions: Record<FeedbackTone, number> = {

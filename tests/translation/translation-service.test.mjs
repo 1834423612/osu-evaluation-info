@@ -167,3 +167,16 @@ test("translation display restores line endings without interpreting literal esc
   const json = JSON.stringify({ example: "first\nsecond" });
   assert.equal(translationDisplayText(json), json);
 });
+
+test("lettered headings restore provider line breaks while copied drive paths remain literal", async () => {
+  const { translationDisplayText } = await import("../../src/lib/translation/display-text.ts");
+  assert.equal(translationDisplayText("Option A:\\nDetails"), "Option A:\nDetails");
+  assert.equal(translationDisplayText("选项 B:\\r\\n更多说明"), "选项 B:\n更多说明");
+  const path = "A:\\nDetails";
+  assert.equal(translationDisplayText("请打开 " + path, "Open " + path), "请打开 " + path);
+  assert.equal(
+    translationDisplayText("请打开 " + path + "\\n更多。", "Open " + path + ". More."),
+    "请打开 " + path + "\n更多。",
+  );
+  assert.equal(translationDisplayText("D:\\new\\notes.txt"), "D:\\new\\notes.txt");
+});

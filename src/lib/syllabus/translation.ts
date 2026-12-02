@@ -144,7 +144,7 @@ export async function translateSyllabus(
           ? ' style="display:block;margin-top:6px"'
           : "") +
         ">" +
-        escape(translationDisplayText(parts.join(""))).replaceAll("\n", "<br>") +
+        escape(translationDisplayText(parts.join(""), original)).replaceAll("\n", "<br>") +
         "</span>";
       let html: string;
       if (options.mode === "bilingual")

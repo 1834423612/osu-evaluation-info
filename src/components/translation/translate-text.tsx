@@ -596,7 +596,7 @@ export function TranslateText({
   const translatedResult =
     translationState?.key === key ? translationState.value : null;
   const translation = translatedResult
-    ? translationDisplayText(translatedResult.translation)
+    ? translationDisplayText(translatedResult.translation, text)
     : null;
   const showingTranslation = visible && translation !== null;
   const provider = showingTranslation ? translatedResult?.provider : null;
