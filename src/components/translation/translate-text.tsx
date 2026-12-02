@@ -43,6 +43,7 @@ import {
 } from "@/lib/translation/text-client";
 import { createTranslationRetry } from "@/lib/translation/retry";
 import { TRANSLATION_SUCCESS_EVENT } from "@/lib/translation/onboarding";
+import { TranslationSources } from "./translation-sources";
 import { translationGuide } from "./translation-guide-store";
 import { TranslationSettingsGuide } from "./translation-guide";
 import { browserModel } from "./browser-model-store";
@@ -498,7 +499,6 @@ export function TranslateText({
           autoHint: "自动翻译当前可见内容",
           autoCloud: "默认翻译词云",
           autoCloudHint: "独立于正文自动翻译，默认关闭；只处理可见词云",
-          provider: "翻译服务",
           localProvider: "本机翻译",
           googleProvider: "Google 翻译",
           model: "翻译模型",
@@ -530,7 +530,6 @@ export function TranslateText({
           autoCloud: "Translate word clouds by default",
           autoCloudHint:
             "Off by default · independent of text auto-translation · visible clouds only",
-          provider: "Translation service",
           localProvider: "On-device",
           googleProvider: "Google Translate",
           model: "Translation model",
@@ -598,31 +597,6 @@ export function TranslateText({
   const translation = translatedResult?.translation ?? null;
   const showingTranslation = visible && translation !== null;
   const provider = showingTranslation ? translatedResult?.provider : null;
-  const providerKind = provider?.startsWith("bilibili-")
-    ? "bilibili"
-    : provider === "ollama"
-      ? "kjch"
-      : provider === "chrome"
-        ? "local"
-        : "google";
-  const providerLabel =
-    provider === "bilibili-35b"
-      ? "Bilibili · Index-Translate-35B-A3B"
-      : provider === "bilibili-9b"
-        ? "Bilibili · Index-Translate-9B"
-        : provider === "ollama"
-          ? "kjch ai service"
-          : provider === "chrome"
-            ? labels.localProvider
-            : labels.googleProvider;
-  const ProviderIcon =
-    providerKind === "bilibili"
-      ? Bilibili
-      : provider === "ollama"
-        ? Sparkles
-        : provider === "chrome"
-          ? LaptopMinimal
-          : Languages;
   const action = translationAction(
     mode,
     showingTranslation,
@@ -719,7 +693,7 @@ export function TranslateText({
         </span>
       ) : null}
       <span
-        className={`relative max-w-full min-w-0 items-center align-middle ${preview ? "w-fit" : ""} ${compact ? "mt-0 inline-flex w-auto gap-0" : "mt-1 flex gap-1"}`}
+        className={`relative max-w-full min-w-0 flex-wrap items-center align-middle ${preview ? "w-fit" : ""} ${compact ? "mt-0 inline-flex w-auto gap-0" : "mt-1 flex gap-1"}`}
         onClick={(event) => event.stopPropagation()}
       >
         <button
@@ -1025,25 +999,7 @@ export function TranslateText({
             </DropdownMenu.Content>
           </DropdownMenu.Portal>
         </DropdownMenu.Root>
-        {provider ? (
-          <span
-            className={`max-w-full min-w-0 flex-[0_1_auto] items-center gap-1 overflow-hidden rounded-full border border-[#d4e2f6] bg-[#eff5fc] px-1.5 py-0.5 text-meta leading-[1.4] font-medium whitespace-nowrap text-[#285ea8] data-[source=bilibili]:border-[#eacbd9] data-[source=bilibili]:bg-[#fff4f8] data-[source=bilibili]:text-[#a32f62] data-[source=kjch]:border-[#d0e8dd] data-[source=kjch]:bg-[#eff8f4] data-[source=kjch]:text-[#166b50] data-[source=local]:border-[#e3daf3] data-[source=local]:bg-[#f5f2fb] data-[source=local]:text-[#6650a5] ${compact ? "hidden" : "inline-flex"}`}
-            data-translation-provider={provider}
-            data-source={providerKind}
-            title={`${labels.provider}: ${providerLabel}`}
-          >
-            <ProviderIcon
-              className="shrink-0"
-              size={11}
-              strokeWidth={1.8}
-              aria-hidden="true"
-            />
-            <span className="sr-only">{labels.provider}: </span>
-            <span className="min-w-0 overflow-hidden text-ellipsis">
-              {providerLabel}
-            </span>
-          </span>
-        ) : null}
+        {provider && !compact ? <TranslationSources providers={[provider]} locale={locale} /> : null}
         {status === "error" ? (
           <span
             className="filter-match-count ml-1 [display:inline-block] min-w-0 text-meta leading-[1.4] [color:#9b3c42] text-muted-foreground"

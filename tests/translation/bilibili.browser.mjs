@@ -213,7 +213,7 @@ try {
               id,
               target,
               status: "translated",
-              provider: "bilibili-35b",
+              provider: text === "extra credit" ? "bilibili-9b" : text === "Grading" ? "ollama" : "bilibili-35b",
               translation:
                 text === "extra credit"
                   ? translatedTerm()
@@ -369,16 +369,18 @@ try {
       "rgb(163, 47, 98)",
     );
     await page.keyboard.press("Escape");
-    if (language === "en") {
-      await context.close();
-      continue;
-    }
     await page.locator("[data-translation-action]").first().click();
     const provider = page
       .locator('[data-translation-provider="bilibili-35b"]')
       .first();
     await provider.waitFor();
-    assert.match(await provider.textContent(), /Bilibili.*35B/);
+    const providerName = language === "zh" ? "Bilibili 翻译 API" : "Bilibili Translation API";
+    assert.equal(await provider.innerText(), providerName);
+    assert.match(await provider.getAttribute("title"), /Index-Translate-35B-A3B/);
+    if (language === "en") {
+      await context.close();
+      continue;
+    }
     assert.deepEqual(modes, ["bilibili-9b"]);
     const cloud = page.locator("[data-rmp-cloud]").first();
     const cloudButton = cloud.locator("[data-rmp-cloud-translate]");
@@ -387,6 +389,9 @@ try {
       .locator("[data-cloud-word]")
       .filter({ hasText: "额外加分" })
       .waitFor();
+    const cloudSource = cloud.locator('[data-translation-provider="bilibili-9b"]');
+    assert.equal(await cloudSource.innerText(), providerName);
+    assert.match(await cloudSource.getAttribute("title"), /Index-Translate-9B/);
     // The same mounted control must retranslate after an operator updates terminology.
     glossaryRevision = 1;
     await cloudButton.click();
@@ -429,6 +434,8 @@ try {
         .getByText("教授在答疑时间提供课程加分机会。", { exact: true })
         .first()
         .waitFor();
+      assert.equal(await highlights.locator('[data-translation-provider="bilibili-35b"]').innerText(), providerName);
+      assert.equal(await highlights.locator('[data-translation-provider="ollama"]').innerText(), "kjch ai service");
       glossaryRevision = 2;
       await highlights
         .getByRole("button", { name: "查看原文", exact: true })
@@ -458,6 +465,17 @@ try {
         .getByText("教授在答疑时间提供教学加分机会。", { exact: true })
         .first()
         .waitFor();
+      const documentControls = fullButton.locator("xpath=ancestor::section[1]");
+      const documentSource = documentControls.locator('[data-translation-provider="bilibili-35b"]');
+      assert.equal(await documentControls.locator('[data-translation-provider="ollama"]').innerText(), "kjch ai service");
+      assert.equal(await documentSource.innerText(), providerName);
+      assert.match(await documentSource.getAttribute("title"), /Index-Translate-35B-A3B/);
+      const requestsBeforeReplay = modes.length;
+      await documentControls.getByRole("button", { name: "查看原文", exact: true }).click();
+      await fullButton.click();
+      await documentSource.waitFor();
+      assert.equal(await documentControls.locator('[data-translation-provider="ollama"]').innerText(), "kjch ai service");
+      assert.equal(modes.length, requestsBeforeReplay, "cached document retains its actual providers");
       glossaryRevision = 3;
       await fullButton.click();
       await frame
