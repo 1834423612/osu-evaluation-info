@@ -109,7 +109,7 @@ Windows 测试进程无法解析 Linux 包链接时，`FONT_TEST_DOCUMENT_FILE` 
 | [tests/catalog/workflow-diagnostics.test.mjs](../../tests/catalog/workflow-diagnostics.test.mjs) | 单元   | 可定位的工作流注解与摘要、覆盖率差异表、日志上限及凭据／命令注入保护                               |
 | [tests/calendar/workspace.browser.mjs](../../tests/calendar/workspace.browser.mjs)               | 浏览器 | 受限滚动、不同来源的周预览、预览下方的个人日历操作、方向键导航、手机详情、多次提醒及模拟登录分享／撤销时序 |
 | [tests/planning/simulation.browser.mjs](../../tests/planning/simulation.browser.mjs)             | 浏览器 | 主按钮悬停对比度、关闭按钮焦点方向键、实时余位／候补、自动／固定方案与响应式保存                   |
-| [tests/planning/workspaces.browser.mjs](../../tests/planning/workspaces.browser.mjs)             | 浏览器 | 独立方案、按学期导入／转存收藏、个人标注及跨响应式布局转存分享方案                                 |
+| [tests/planning/workspaces.browser.mjs](../../tests/planning/workspaces.browser.mjs)             | 浏览器 | 检查方案隔离、导入导出、分享复制，以及桌面和手机的备选课边框、选择与移除操作和紧凑培养要求。 |
 
 上述七个 `.test.mjs` 文件通过 `pnpm test` 运行，也可用 `node --test <脚本>` 单独执行。它们使用受控本地输入，不请求网络服务。分享集成测试在内存 PGlite 数据库中执行迁移与权限、过期、容量检查，不需要外部数据库或启用开关。工作流诊断测试创建并删除临时日志和摘要文件；其他单元测试使用内存存储，不做持久写入。
 
@@ -131,7 +131,7 @@ node tests/planning/workspaces.browser.mjs
 | [tests/user-data/institutional-policy.test.mjs](../../tests/user-data/institutional-policy.test.mjs) | 单元 | 学校邮箱精确域名和主动公开字段；无服务或写入                                   |
 | [tests/user-data/network-fallback.test.mjs](../../tests/user-data/network-fallback.test.mjs)         | 单元 | 模拟降级、取消边界、无坐标／凭据及内网地址排除；不发送外部请求                 |
 | [tests/user-data/share-scope.test.mjs](../../tests/user-data/share-scope.test.mjs)                   | 单元 | 内存存储验证账号与游客切换时的能力缓存隔离                                     |
-| [tests/syllabus/translation.test.mjs](../../tests/syllabus/translation.test.mjs)                     | 单元 | Unicode、替换／双语 HTML、安全翻译文本、原文保留及取消；模拟翻译，无服务或写入 |
+| [tests/syllabus/translation.test.mjs](../../tests/syllabus/translation.test.mjs)                     | 单元 | Unicode、替换／双语 HTML、安全翻译文本、原文保留及取消；模拟翻译，无服务或写入 覆盖双语及替换模式的转义换行与安全 HTML 输出。 |
 | [tests/syllabus/cjk-font.test.mjs](../../tests/syllabus/cjk-font.test.mjs)                           | 单元 | 本地 WOFF2 解码、真实中文字形和 OFL 署名；无写入                               |
 
 ### analytics
@@ -154,7 +154,7 @@ node tests/planning/workspaces.browser.mjs
 | [tests/catalog/empty-card.browser.mjs](../../tests/catalog/empty-card.browser.mjs)                         | 浏览器 | 搜索卡片无数据时只显示文本                                 |
 | [tests/catalog/exact-search.test.mjs](../../tests/catalog/exact-search.test.mjs)                           | 单元   | 完整课程代码解析与学科筛选                                 |
 | [tests/catalog/experience.browser.mjs](../../tests/catalog/experience.browser.mjs)                         | 浏览器 | 完整页面操作、响应式布局与滚动                             |
-| [tests/catalog/filters.browser.mjs](../../tests/catalog/filters.browser.mjs)                               | 浏览器 | 课程筛选层级、选中与移动布局                               |
+| [tests/catalog/filters.browser.mjs](../../tests/catalog/filters.browser.mjs)                               | 浏览器 | 在七种宽度验证校区顺序、双语选项层级、收起菜单的单行值、分类边框、官方选项原文、键盘导航和面板高度。 |
 | [tests/catalog/floating-controls.test.mjs](../../tests/catalog/floating-controls.test.mjs)                 | 单元   | 回顶等悬浮控件的视口避让                                   |
 | [tests/catalog/live-sync.integration.test.mjs](../../tests/catalog/live-sync.integration.test.mjs)         | 集成   | 真实官方全量同步到隔离存储                                 |
 | [tests/catalog/inspection.test.mjs](../../tests/catalog/inspection.test.mjs) | 单元 | 稳定身份差异、校区变化及失败上下文；注入 HTTP、内存 SQL、临时文件，无外部服务 |
@@ -337,7 +337,7 @@ node tests/planning/workspaces.browser.mjs
 | [tests/translation/translation-recovery.test.mjs](../../tests/translation/translation-recovery.test.mjs)                   | 单元   | 临时故障、冷却和单次恢复探测     |
 | [tests/translation/translation-retry.test.mjs](../../tests/translation/translation-retry.test.mjs)                         | 单元   | 指数退避、Retry-After 和重试恢复 |
 | [tests/translation/translation-scheduler.test.mjs](../../tests/translation/translation-scheduler.test.mjs)                 | 单元   | 可见文本调度、取消与去重         |
-| [tests/translation/translation-service.test.mjs](../../tests/translation/translation-service.test.mjs)                     | 单元   | 目标语言、解析和译文校验         |
+| [tests/translation/translation-service.test.mjs](../../tests/translation/translation-service.test.mjs)                     | 单元   | 目标语言、解析和译文校验 覆盖译文、JSON、代码与文件路径中的转义换行。 |
 | [tests/translation/translation-usage.integration.test.mjs](../../tests/translation/translation-usage.integration.test.mjs) | 集成   | 汇总缓冲、失败重试与隐私         |
 | [tests/translation/translation-usage.test.mjs](../../tests/translation/translation-usage.test.mjs)                         | 单元   | 汇总缓冲、失败重试与隐私         |
 | [tests/translation/word-cloud-preference.test.mjs](../../tests/translation/word-cloud-preference.test.mjs)                 | 单元   | 新旧配置均默认关闭词云自动翻译   |
@@ -453,7 +453,7 @@ ALLOW_SERVER_WRITES=1 node tests/user-data/sharing.browser.mjs
 | [tests/user-data/rmp-favorites.browser.mjs](../../tests/user-data/rmp-favorites.browser.mjs)                     | 浏览器     | 教师库、档案、收藏页操作，以及同名已确认／待确认档案与撤回                                 |
 | [tests/user-data/backup.test.mjs](../../tests/user-data/backup.test.mjs)                                         | 单元       | 认证表精确白名单及安全的备份连接凭据传递                                                   |
 | [tests/user-data/auth-migration.integration.test.mjs](../../tests/user-data/auth-migration.integration.test.mjs) | 集成       | 拒绝接管当前搜索路径 schema 中无归属标记的认证表                                           |
-| [tests/user-data/history.browser.mjs](../../tests/user-data/history.browser.mjs)                                 | 浏览器     | API 全部模拟；英文 1440／中文 320 像素下的 JSON 清理导出、站内清空／取消弹窗及旧标签页删除 |
+| [tests/user-data/history.browser.mjs](../../tests/user-data/history.browser.mjs)                                 | 浏览器     | 检查清理后的导出、清空与取消、跨标签删除，以及英文 1440px 和中文 320px 下长短记录按列对齐、键盘横滚时操作位置稳定。 |
 | [tests/user-data/email-login.live.browser.mjs](../../tests/user-data/email-login.live.browser.mjs)               | 真实浏览器 | 两封实际投递的验证码、拒绝重复使用、独立设备登录同一账号与分别退出                         |
 
 运行 `BASE_URL="$TEST_ORIGIN" node tests/search/history-navigation.browser.mjs`，在英文 1440px、中文 320px 下检查修改关键词后直接切换筛选或排序、同一词的多组条件、从最近和历史恢复、从课程详情返回，以及长行横向滚动。通过 `HISTORY_TEST_OUTPUT` 将截图保存在仓库之外。还会检查仅含筛选条件的搜索是否等到本次响应确定学期后才保存，以及缺少学期数据的结果是否跳过历史记录。
@@ -648,7 +648,7 @@ PGLITE_MODULE=/absolute/path/to/pglite/dist/index.js node --test tests/search/pr
 | `tests/rmp/admin.browser.mjs` | 中英文 320/390/768/1440px 紧凑列表、筛选、分页、分组详情、人工决定与开发警示。 |
 | `tests/rmp/admin-batch.browser.mjs` | 中英双语的批量选择、唯一候选预填、原因模板、确认及冲突恢复，覆盖 320–1440px。 |
 | `tests/rmp/assistance.browser.mjs` | 导出、一次性凭证、待审队列、编辑和部分确认、实际结果与原始建议区分及手机布局。 |
-| `tests/calendar/no-class-days.browser.mjs` | 整列节假日斜纹、保留全天标题、排除仅办公室关闭、非美国时区和响应式信息密度。 |
+| `tests/calendar/no-class-days.browser.mjs` | 在不同时区和屏宽验证单日与多日假期的日期跨度、整日底色、当日日程、美国东部时间的今天标记、课号字号和真实时长。 |
 | `tests/gestures/course-tabs.browser.mjs` | 实际触摸切换大纲标签、醒目的官方/RMP 来源及数量。 |
 | `tests/gestures/scroll-chain.browser.mjs` | 原生与同源 iframe 的滚轮、触摸边界衔接，以及模态框不带动背景。 |
 | `tests/planning/search.browser.mjs` | 桌面和手机的小数点课程候选、明确选择、返回整体搜索的面包屑与规划高级搜索。 |
@@ -671,7 +671,7 @@ PGLITE_MODULE=/absolute/path/to/pglite/dist/index.js node --test tests/search/pr
 | `tests/translation/academic-glossary.test.mjs` | 学术术语辨义、双向匹配、有界验证、提示词数据边界和按版本失效的网关缓存。 |
 | `tests/translation/bilibili.test.mjs` | 模拟传输检查固定官方地址／模型、优先模型回退、输出验证和冷却／限流。 |
 | `tests/translation/bilibili-api.integration.test.mjs` | 设置 BILIBILI_TRANSLATION_TEST=1 后，向两个 Bilibili 模型发送合成大学文本的真实调用。 |
-| `tests/translation/bilibili.browser.mjs` | 模拟 API 检查两模型选项、偏好持久化、实际回退来源及缓存片段／全文大纲术语刷新。 |
+| `tests/translation/bilibili.browser.mjs` | 使用模拟译文验证模型项、实际回退服务标签、转义换行、原文／双语／替换译文摘要及展开、术语版本刷新。 |
 | `tests/translation/glossary-client.test.mjs` | 公开快照有界读取、合并并发、版本单调、强制刷新和保留最近有效术语表。 |
 | `tests/translation/glossary-command.test.mjs` | 注入存储检查 seed/show、本地文件验证与 apply、文件上限及修订保留。 |
 | `tests/translation/glossary-store.test.mjs` | PGlite 检查翻译域 JSONB 快照、修订零内置内容和乐观锁原子替换。 |
