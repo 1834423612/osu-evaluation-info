@@ -7,6 +7,8 @@ import {
   parseHistory,
   mergeHistory,
 } from "../../src/lib/history/model.ts";
+import { facetLabels } from "../../src/lib/i18n.ts";
+import { historyDescription } from "../../src/lib/history/presentation.ts";
 const now = Date.parse("2026-11-14T12:00:00Z");
 const item = {
   id: "search:math",
@@ -108,4 +110,35 @@ test("search replay freezes empty filters and captures effective term and campus
     searchHistorySnapshot(new URLSearchParams("component=lab"), "1268").href,
     "/?term=1268&campus=col&component=lab&filters=1",
   );
+});
+
+test("localized activity distinguishes terms, campuses, field clauses, daytime and sort", () => {
+  const q = 'calculus instructor:"Sam Field"';
+  const entry = {
+    ...item,
+    title: q,
+    href:
+      "/?" +
+      new URLSearchParams({
+        q,
+        term: "1272",
+        campus: "mns",
+        evening: "Daytime",
+        sort: "-catalogNumber",
+      }),
+  };
+  assert.deepEqual(historyDescription(entry, "en"), {
+    title: "calculus",
+    context: "Spring 2027 · Mansfield",
+    details:
+      "Instructor Sam Field · " +
+      facetLabels.evening[0] +
+      " Daytime · Course number ↓",
+  });
+  assert.deepEqual(historyDescription(entry, "zh"), {
+    title: "calculus",
+    context: "2027 春季 · 曼斯菲尔德",
+    details:
+      "教师 Sam Field · " + facetLabels.evening[1] + " Daytime · 课程编号降序",
+  });
 });

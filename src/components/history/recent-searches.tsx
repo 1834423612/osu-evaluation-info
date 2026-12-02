@@ -1,53 +1,87 @@
 "use client";
+import { TermCampusContext } from "@/components/ui/campus-label";
 import { useSyncExternalStore } from "react";
 import Link from "next/link";
 import type { Route } from "next";
 import { Iconify } from "@/components/ui/icons";
-import { readHistory, subscribeHistory } from "@/lib/history/store";
+import { Button } from "@/components/ui/button";
 import { historyReplayHref, type HistoryEntry } from "@/lib/history/model";
+import { historyDescription } from "@/lib/history/presentation";
+import { readHistory, subscribeHistory } from "@/lib/history/store";
 import { text, type Locale } from "@/lib/i18n";
+import { HistoryScroll } from "./history-scroll";
 const empty: HistoryEntry[] = [];
-export function RecentSearches({ locale, onRestore }: {
+
+export function RecentSearches({
+  locale,
+  onRestore,
+}: {
   locale: Locale;
   onRestore: (href: string) => void;
 }) {
-  const entries = useSyncExternalStore(subscribeHistory, readHistory, () => empty);
+  const entries = useSyncExternalStore(
+    subscribeHistory,
+    readHistory,
+    () => empty,
+  );
   const searches = entries.filter((item) => item.kind === "search").slice(0, 4);
   if (!searches.length) return null;
+  const label = text(locale, "Recent searches", "最近搜索");
   return (
-    <div
-      className="filter-match-count m-[10px_3px_22px] flex min-w-0 items-center gap-2 text-meta text-muted-foreground max-[700px]:mb-4"
-      data-telemetry-private
-    >
-      <Iconify iconify="lucide:history" size={14} />
-      <span className="max-[700px]:hidden">
-        {text(locale, "Recent", "最近搜索")}
-      </span>
-      <div className="flex min-w-0 [flex:1] [scrollbar-width:none] gap-[7px] overflow-x-auto p-[3px_0]">
-        {searches.map((item) => (
-          <Link
-            href={historyReplayHref(item) as Route}
-            prefetch={false}
-            onNavigate={(event) => {
-              event.preventDefault();
-              onRestore(historyReplayHref(item));
-            }}
-            key={item.id}
-            className="inline-flex max-w-42.5 shrink-0 items-center gap-1.5 rounded-lg border border-border bg-card px-2.25 py-1.5 text-secondary-foreground hover:border-[var(--accent-border)] hover:text-primary"
-          >
-            <span className="overflow-hidden text-ellipsis whitespace-nowrap">
-              {item.title}
-            </span>
-            <Iconify iconify="lucide:arrow-up-right" size={11} />
-          </Link>
-        ))}
+    <section className="mt-3 min-w-0" aria-label={label} data-telemetry-private>
+      <div className="mb-1 flex items-center justify-between gap-2 text-meta text-muted-foreground">
+        <h2 className="flex items-center gap-1.5 text-control font-medium">
+          <Iconify iconify="lucide:history" size={14} />
+          {label}
+        </h2>
+        <Button asChild variant="ghost" size="xs">
+          <Link href="/history">{text(locale, "All history", "全部记录")}</Link>
+        </Button>
       </div>
-      <Link
-        className="ml-auto inline-flex max-w-42.5 shrink-0 items-center gap-1.5 rounded-lg border-0 bg-transparent px-2.25 py-1.5 text-meta text-muted-foreground hover:border-[var(--accent-border)] hover:text-primary"
-        href="/history"
-      >
-        {text(locale, "All history", "全部记录")}
-      </Link>
-    </div>
+      <HistoryScroll label={label}>
+        <ul className="flex w-max min-w-full items-center gap-2 p-0.5">
+          {searches.map((item) => {
+            const href = historyReplayHref(item);
+            const { title, context, details } = historyDescription(
+              item,
+              locale,
+            );
+            return (
+              <li key={item.id}>
+                <Button
+                  asChild
+                  variant="outline"
+                  size="sm"
+                  className="h-auto items-start py-1.5"
+                >
+                  <Link
+                    href={href as Route}
+                    prefetch={false}
+                    scroll={false}
+                    onNavigate={(event) => {
+                      event.preventDefault();
+                      onRestore(href);
+                    }}
+                  >
+                    <span className="grid gap-0.5 text-left">
+                      <strong className="text-control font-medium">
+                        {title}
+                      </strong>
+                      <small className="text-meta font-normal text-muted-foreground">
+                        {context && (
+                          <TermCampusContext value={context} locale={locale} />
+                        )}
+                        {context && details ? " · " : ""}
+                        {details}
+                      </small>
+                    </span>
+                  </Link>
+                </Button>
+              </li>
+            );
+          })}
+        </ul>
+      </HistoryScroll>
+    </section>
   );
 }

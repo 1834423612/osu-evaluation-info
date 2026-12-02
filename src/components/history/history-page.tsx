@@ -1,5 +1,7 @@
 "use client";
 import { TermCampusContext } from "@/components/ui/campus-label";
+import { HistoryScroll } from "./history-scroll";
+import { historyDescription } from "@/lib/history/presentation";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { PageHeader } from "@/components/ui/page-header";
 import { StateNotice } from "@/components/ui/workspace-panel";
@@ -44,8 +46,11 @@ export function HistoryPage() {
     [notice, setNotice] = useActionNotice();
   const textIndex = useMemo(
     () =>
-      createLocalTextIndex(entries, (entry) => [entry.title, entry.context]),
-    [entries],
+      createLocalTextIndex(entries, (entry) => {
+        const { title, context, details } = historyDescription(entry, locale);
+        return [entry.title, entry.context, title, context, details];
+      }),
+    [entries, locale],
   );
   const textMatches = useMemo(
     () => new Set(textIndex.search(query)),
@@ -248,93 +253,99 @@ export function HistoryPage() {
                   </span>
                 </h2>
                 <ul>
-                  {items.map((item) => (
-                    <li
-                      key={item.id}
-                      data-selected={selected.has(item.id)}
-                      className="grid min-w-0 grid-cols-[auto_auto_minmax(0,1fr)_auto] items-center gap-x-2 px-2 py-0.5 text-control focus-within:bg-muted/60 hover:bg-muted/60 data-[selected=true]:bg-accent sm:gap-x-3 sm:px-3"
-                    >
-                      <input
-                        type="checkbox"
-                        className="h-4.5 w-4.5 shrink-0 [accent-color:var(--primary,_#ba0c2f)]"
-                        aria-label={
-                          text(locale, "Select ", "选择 ") + item.title
-                        }
-                        checked={selected.has(item.id)}
-                        onChange={() =>
-                          setSelected((old) => {
-                            const next = new Set(old);
-                            if (next.has(item.id)) next.delete(item.id);
-                            else next.add(item.id);
-                            return next;
-                          })
-                        }
-                      />
-                      <time
-                        dateTime={item.at}
-                        className="text-meta whitespace-nowrap text-muted-foreground tabular-nums"
+                  {items.map((item) => {
+                    const { title, context, details } = historyDescription(
+                      item,
+                      locale,
+                    );
+                    return (
+                      <li
+                        key={item.id}
+                        data-selected={selected.has(item.id)}
+                        className="grid min-w-0 grid-cols-[auto_auto_minmax(0,1fr)_auto] items-center gap-x-2 px-2 py-0.5 text-control focus-within:bg-muted/60 hover:bg-muted/60 data-[selected=true]:bg-accent sm:gap-x-3 sm:px-3"
                       >
-                        {new Date(item.at).toLocaleTimeString(
-                          locale === "zh" ? "zh-CN" : "en-US",
-                          { hour: "2-digit", minute: "2-digit" },
-                        )}
-                      </time>
-                      <Link
-                        href={historyReplayHref(item) as Route}
-                        title={[item.title, item.context]
-                          .filter(Boolean)
-                          .join(" · ")}
-                        className="flex min-w-0 items-center gap-2 rounded-sm py-1.5 hover:text-primary focus-visible:ring-2 focus-visible:ring-ring"
-                      >
-                        <Iconify
-                          iconify={
-                            item.kind === "search"
-                              ? "lucide:search"
-                              : "lucide:book-open"
+                        <input
+                          type="checkbox"
+                          className="h-4.5 w-4.5 shrink-0 [accent-color:var(--primary,_#ba0c2f)]"
+                          aria-label={text(locale, "Select ", "选择 ") + title}
+                          checked={selected.has(item.id)}
+                          onChange={() =>
+                            setSelected((old) => {
+                              const next = new Set(old);
+                              if (next.has(item.id)) next.delete(item.id);
+                              else next.add(item.id);
+                              return next;
+                            })
                           }
-                          size={14}
-                          className="shrink-0 text-muted-foreground"
                         />
-                        <strong className="min-w-0 truncate font-medium">
-                          {item.title}
-                        </strong>
-                        {item.context ? (
-                          <small className="max-w-[45%] min-w-0 shrink truncate text-meta text-muted-foreground">
-                            <TermCampusContext
-                              value={item.context}
-                              locale={locale}
+                        <time
+                          dateTime={item.at}
+                          className="text-meta whitespace-nowrap text-muted-foreground tabular-nums"
+                        >
+                          {new Date(item.at).toLocaleTimeString(
+                            locale === "zh" ? "zh-CN" : "en-US",
+                            { hour: "2-digit", minute: "2-digit" },
+                          )}
+                        </time>
+                        <HistoryScroll
+                          label={text(locale, "Activity details", "记录详情")}
+                        >
+                          <Link
+                            href={historyReplayHref(item) as Route}
+                            prefetch={false}
+                            className="flex w-max min-w-full items-center gap-2 rounded-sm px-0.5 py-1 whitespace-nowrap hover:text-primary focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+                          >
+                            <Iconify
+                              iconify={
+                                item.kind === "search"
+                                  ? "lucide:search"
+                                  : "lucide:book-open"
+                              }
+                              size={14}
+                              className="shrink-0 text-muted-foreground"
                             />
-                          </small>
-                        ) : null}
-                      </Link>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="size-8 min-h-8 min-w-8"
-                        aria-label={text(
-                          locale,
-                          "Remove history entry",
-                          "删除记录",
-                        )}
-                        onClick={async () => {
-                          if (
-                            !(await editHistory((current) =>
-                              current.filter((x) => x.id !== item.id),
-                            ))
-                          )
-                            setNotice(
-                              text(
-                                locale,
-                                "Could not update history.",
-                                "记录更新失败。",
-                              ),
-                            );
-                        }}
-                      >
-                        <Iconify iconify="lucide:trash2" size={14} />
-                      </Button>
-                    </li>
-                  ))}
+                            <strong className="font-medium">{title}</strong>
+                            <small className="text-meta text-muted-foreground">
+                              {context && (
+                                <TermCampusContext
+                                  value={context}
+                                  locale={locale}
+                                />
+                              )}
+                              {context && details ? " · " : ""}
+                              {details}
+                            </small>
+                          </Link>
+                        </HistoryScroll>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="size-8 min-h-8 min-w-8"
+                          aria-label={text(
+                            locale,
+                            "Remove history entry",
+                            "删除记录",
+                          )}
+                          onClick={async () => {
+                            if (
+                              !(await editHistory((current) =>
+                                current.filter((x) => x.id !== item.id),
+                              ))
+                            )
+                              setNotice(
+                                text(
+                                  locale,
+                                  "Could not update history.",
+                                  "记录更新失败。",
+                                ),
+                              );
+                          }}
+                        >
+                          <Iconify iconify="lucide:trash2" size={14} />
+                        </Button>
+                      </li>
+                    );
+                  })}
                 </ul>
               </section>
             ))}

@@ -100,6 +100,13 @@ try {
       .getByRole("button", { name: t("Cancel", "取消"), exact: true })
       .click();
     await dialog.waitFor({ state: "hidden" });
+    await p
+      .getByRole("button", {
+        name: t("Remove history entry", "删除记录"),
+        exact: true,
+      })
+      .nth(1)
+      .waitFor();
     assert.equal(
       await p
         .getByRole("button", {
