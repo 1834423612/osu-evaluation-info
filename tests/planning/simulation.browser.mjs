@@ -128,6 +128,7 @@ try {
     const context = await browser.newContext({
       viewport: { width, height },
       reducedMotion: "reduce",
+      hasTouch: width <= 600,
     });
     const errors = [];
     const consoleErrors = [];
@@ -544,6 +545,64 @@ try {
     assert.equal(await dialog.getByLabel(/CSE 4444.*17:00–18:00/).count(), 1);
     await weekDetailsTrigger.click();
     await weekDetails.waitFor({ state: "hidden" });
+    const lateClass = frame.getByRole("button", {
+      name: /CSE 4444.*17:00–18:00/,
+    });
+    const earlyClass = frame.getByRole("button", {
+      name: /CSE 5555.*08:00–09:00/,
+    });
+    const classDetails = page.getByRole("dialog", {
+      name: t("Selected class details", "所选课程详情"),
+      exact: true,
+    });
+    const dismissClass = classDetails.getByRole("button", {
+      name: t("Close class details", "关闭课程详情"),
+    });
+    const activate = (trigger) => width <= 600 ? trigger.tap() : trigger.click();
+    await activate(lateClass);
+    await classDetails.getByText(/CSE 4444/).waitFor();
+    await activate(lateClass);
+    await classDetails.waitFor({ state: "hidden", timeout: 3000 });
+    await lateClass.press("Enter");
+    await classDetails.waitFor();
+    await lateClass.focus();
+    await lateClass.press("Enter");
+    await classDetails.waitFor({ state: "hidden", timeout: 3000 });
+    await activate(lateClass);
+    await classDetails.getByText(/CSE 4444/).waitFor();
+    await activate(earlyClass);
+    await classDetails.getByText(/CSE 5555/).waitFor();
+    assert.equal(await classDetails.count(), 1);
+    await dismissClass.press("Escape");
+    await classDetails.waitFor({ state: "hidden" });
+    await page.waitForFunction(
+      (node) => node === document.activeElement,
+      await earlyClass.elementHandle(),
+    );
+    await earlyClass.press("Enter");
+    await classDetails.waitFor();
+    await dismissClass.click();
+    await page.waitForFunction(
+      (node) => node === document.activeElement,
+      await earlyClass.elementHandle(),
+    );
+    await activate(lateClass);
+    await classDetails.waitFor();
+    await options
+      .getByText(t("Schedule 1 / 2", "方案 1 / 2"), { exact: true })
+      .click();
+    await classDetails.waitFor({ state: "hidden" });
+    // Radix defers unmount autofocus. Check once the browser has applied its queued focus changes.
+    await page.evaluate(
+      () =>
+        new Promise((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(resolve)),
+        ),
+    );
+    assert.ok(
+      await options.evaluate((node) => node === document.activeElement),
+      "outside dismissal preserves focus on the schedule comparison control",
+    );
     const next = options.getByRole("button", {
       name: t("Next timetable", "下一种时间表"),
     });
