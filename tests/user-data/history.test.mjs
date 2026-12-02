@@ -142,3 +142,13 @@ test("localized activity distinguishes terms, campuses, field clauses, daytime a
       "教师 Sam Field · " + facetLabels.evening[1] + " Daytime · 课程编号降序",
   });
 });
+
+test("a search without a resolved term cannot become a replayable history entry", () => {
+  const filters = new URLSearchParams("component=lab&filters=1");
+  assert.equal(searchHistorySnapshot(filters), null);
+  assert.equal(searchHistorySnapshot(new URLSearchParams("q=calculus")), null);
+  assert.equal(
+    searchHistorySnapshot(filters, "1268").href,
+    "/?term=1268&campus=col&component=lab&filters=1",
+  );
+});

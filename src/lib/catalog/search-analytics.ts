@@ -47,7 +47,7 @@ export function courseSearchOutcome(
         : !complete || result.hasMore
           ? "continuation"
           : "no_matches";
-  const term = params.get("term") ?? result?.terms[0]?.code ?? "";
+  const term = params.get("term") ?? result?.terms?.[0]?.code ?? "";
   return {
     search_term: safeSearchTerm(query.searchTerm),
     search_type: query.searchType,

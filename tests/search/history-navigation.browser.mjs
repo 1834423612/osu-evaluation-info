@@ -4,6 +4,10 @@ import { join } from "node:path";
 import { fixtureResponse } from "../ui-review/fixtures.mjs";
 import { course, facets } from "../ui-review/catalog-fixtures.mjs";
 import { localOrigin } from "../ui-review/routes.mjs";
+import {
+  OFFICIAL_ENDPOINTS,
+  officialEndpointPlan,
+} from "../../src/lib/catalog/official-endpoints.ts";
 
 const { chromium } = await import(
   process.env.PLAYWRIGHT_MODULE ?? "playwright"
@@ -32,6 +36,20 @@ try {
     await context.route("**/*", async (route) => {
       const request = route.request(),
         url = new URL(request.url());
+      if (url.href === OFFICIAL_ENDPOINTS.terms)
+        return route.fulfill({
+          json: {
+            data: {
+              data: [{ classSearch: "Y", strm: "1272", descr: "Spring 2027" }],
+            },
+          },
+        });
+      if (url.origin + url.pathname === OFFICIAL_ENDPOINTS.search)
+        return route.fulfill({
+          json: {
+            data: { courses: [], totalItems: 0, totalPages: 0, filters: [] },
+          },
+        });
       if (url.origin !== origin || url.pathname.startsWith("/_vercel/"))
         return route.abort();
       if (!url.pathname.startsWith("/api/")) return route.continue();
@@ -40,6 +58,8 @@ try {
           contentType: "application/javascript",
           body: "void 0",
         });
+      if (url.pathname === "/api/catalog" && !url.search)
+        return route.fulfill({ json: officialEndpointPlan("catalog") });
       if (url.pathname === "/api/catalog/search") {
         const q = url.searchParams.get("q");
         requests.push(Object.fromEntries(url.searchParams));
@@ -56,6 +76,10 @@ try {
                   (url.searchParams.get("sort") || "default"),
               },
             ],
+            terms:
+              q === "missing terms"
+                ? undefined
+                : [{ code: "1268", label: "Autumn 2026" }],
             sourceMode: "index",
             filters: facets,
             searchInfo: {
@@ -101,7 +125,6 @@ try {
         searchMode: "index",
         filters: "1",
       });
-      await page.goto(origin + "/?" + initial);
       const primary = page.getByRole("searchbox", {
         name: t("Search courses", "搜索课程"),
         exact: true,
@@ -141,6 +164,42 @@ try {
         assert.equal(requests.at(-1).q, q);
         assert.equal(requests.at(-1).sort ?? null, sort);
       }
+      if (locale === "en") {
+        await page.goto(origin + "/?component=lab&filters=1");
+        await page.waitForFunction(() =>
+          JSON.parse(
+            localStorage.getItem("course-atlas:history:v1") ?? "[]",
+          ).some(
+            (item) =>
+              new URL(item.href, location.origin).searchParams.get("term") ===
+              "1272",
+          ),
+        );
+        // The next URL has no explicit term. Its new result supplies a different
+        // implicit term, despite the previous result remaining on screen.
+        await primary.fill("implicit term");
+        await primary.press("Enter");
+        await expectResult("implicit term", null);
+        await primary.fill("missing terms");
+        await primary.press("Enter");
+        await page
+          .locator(".course-card h2")
+          .filter({ hasText: "Fixture missing terms" })
+          .waitFor();
+        const entries = await page.evaluate(() =>
+          JSON.parse(localStorage.getItem("course-atlas:history:v1"))
+            .filter((item) => item.kind === "search")
+            .map((item) => {
+              const p = new URL(item.href, location.origin).searchParams;
+              return [p.get("q"), p.get("component"), p.get("term")];
+            }),
+        );
+        assert.deepEqual(entries, [
+          ["implicit term", "lab", "1268"],
+          [null, "lab", "1272"],
+        ]);
+      }
+      await page.goto(origin + "/?" + initial);
       await expectResult(first, null);
       await primary.fill(second);
       await page

@@ -224,15 +224,16 @@ export function CourseExplorer() {
   const requestController = useRef<AbortController | null>(null);
   const skipQueryFetch = useRef<string | null>(null);
   const renderedQuery = useRef<string | null>(null);
-  const selectedTerm = searchParams.get("term") ?? result?.terms[0]?.code ?? "";
+  const selectedTerm = searchParams.get("term") ?? result?.terms?.[0]?.code ?? "";
   const detailOpen = searchParams.has("course");
   useEffect(() => {
     if (!preferencesReady || detailOpen) return;
-    // Capture an applied search even if the reader leaves before results arrive.
-    // An implicit term becomes available with the first catalog response.
-    if (selectedTerm || !keyword || error)
-      recordSearchHistory(new URLSearchParams(catalogQuery), selectedTerm);
-  }, [preferencesReady, detailOpen, selectedTerm, keyword, error, catalogQuery]);
+    const params = new URLSearchParams(catalogQuery);
+    // The previous result remains visible while a different search is loading.
+    const term = params.get("term") ||
+      (renderedQuery.current === catalogQuery ? result?.terms?.[0]?.code : "");
+    if (term) recordSearchHistory(params, term);
+  }, [preferencesReady, detailOpen, result, retry, catalogQuery]);
   useEffect(() => {
     // A fast Back can precede Next's native-history state update. The URL then
     // equals the previous render although the manually loaded page has changed.
@@ -264,10 +265,8 @@ export function CourseExplorer() {
     params.set("filters", "1");
     const next = params.toString();
     setDraft({ source: query, value: q });
-    if (next === query) {
-      recordSearchHistory(params, selectedTerm);
-      setRetry((value) => value + 1);
-    } else window.history.pushState(null, "", "/?" + next);
+    if (next === query) setRetry((value) => value + 1);
+    else window.history.pushState(null, "", "/?" + next);
   }
   function updateParam(key: string, value: string) {
     const params = new URLSearchParams(window.location.search);
@@ -566,7 +565,7 @@ export function CourseExplorer() {
                     />
                   </SelectTrigger>
                   <SelectContent>
-                    {result?.terms.map((term) => (
+                    {result?.terms?.map((term) => (
                       <SelectItem key={term.code} value={term.code} leadingIcon={<Iconify iconify="lucide:calendar-days" data-term-icon="" size={15} />}>
                         {localizedTerm(term.label, locale)}
                         {term.sourceStatus === "not-listed"

@@ -71,8 +71,9 @@ export function searchHistorySnapshot(
     const value = search.get(key);
     return key !== "filters" && value && !(key === "campus" && value === "col");
   });
-  if (!customized) return null;
-  if (!search.get("term") && effectiveTerm) search.set("term", effectiveTerm);
+  const term = search.get("term") || effectiveTerm;
+  if (!customized || !term) return null;
+  search.set("term", term);
   if (!search.get("campus")) search.set("campus", "col");
   search.set("filters", "1");
   const href = historyHref("/?" + search);
