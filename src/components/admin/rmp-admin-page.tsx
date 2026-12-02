@@ -1,5 +1,5 @@
 "use client";
-import { CampusIcon, CampusLabel } from "@/components/ui/campus-label";
+import { renderCampusIcon, CampusLabel } from "@/components/ui/campus-label";
 import { localizedCampus } from "@/lib/i18n";
 import { PageHeader } from "@/components/ui/page-header";
 import { WorkspacePanel } from "@/components/ui/workspace-panel";
@@ -389,7 +389,7 @@ export function RmpAdminPage({
               <label className="grid min-w-0 [flex:1_1_160px] gap-[5px] text-meta text-muted-foreground max-[700px]:[flex:1_1_calc(50%_-_10px)] max-[700px]:[&:nth-child(3)]:[flex-basis:100%] [&:nth-child(n_+_4)]:[flex:0_1_145px] max-[700px]:[&:nth-child(n_+_4)]:[flex:1_1_calc(50%_-_10px)]">
                 {t("Campus", "校区")}
                 <ChoiceSelect
-                  leadingIcon={<CampusIcon />}
+                  optionIcon={renderCampusIcon}
                   value={draft.campus}
                   onValueChange={(value) =>
                     setDraft({

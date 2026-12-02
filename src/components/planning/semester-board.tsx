@@ -1,5 +1,5 @@
 "use client";
-import { CampusIcon } from "@/components/ui/campus-label";
+import { renderCampusIcon } from "@/components/ui/campus-label";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { cn } from "@/lib/utils";
 import { SearchField } from "@/components/ui/search-field";
@@ -1045,7 +1045,7 @@ export function SemesterBoard({
                             {term !== "unassigned" && (
                               <div className="mb-2.5 flex w-fit max-w-full items-center gap-2">
                                 <ChoiceSelect
-                                  leadingIcon={<CampusIcon />}
+                                  optionIcon={renderCampusIcon}
                                   className="text-meta"
                                   aria-label={`${semesterLabel(term, locale)} ${t("campus", "校区")}`}
                                   value={semesterCampus(plan, term)}

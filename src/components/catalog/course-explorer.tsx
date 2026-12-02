@@ -99,6 +99,7 @@ function catalogFilterFacets(indexed: CatalogFacet[], live: CatalogFacet[]) {
   for (const facet of indexed)
     merged.set(facet.slug, {
       ...facet,
+      title: merged.get(facet.slug)?.title || facet.title,
       items: facet.items.map((item) => ({
         ...item,
         label: labels.get(facet.slug)?.get(item.value) ?? item.label,
@@ -535,10 +536,6 @@ export function CourseExplorer() {
   const hydrateSingleCourse =
     codeSearch && exactCourse && result?.totalCourses === 1 && !restrictPreviewSections;
   const selectedCampus = searchParams.get("campus") ?? "col";
-  const campusLabel =
-    selectedCampus === "all"
-      ? text(locale, "All campuses", "所有校区")
-      : localizedCampus(selectedCampus, locale);
   return (
     <>
       <AppHeader />
@@ -570,7 +567,7 @@ export function CourseExplorer() {
                   </SelectTrigger>
                   <SelectContent>
                     {result?.terms.map((term) => (
-                      <SelectItem key={term.code} value={term.code}>
+                      <SelectItem key={term.code} value={term.code} leadingIcon={<Iconify iconify="lucide:calendar-days" data-term-icon="" size={15} />}>
                         {localizedTerm(term.label, locale)}
                         {term.sourceStatus === "not-listed"
                           ? text(locale, " · Archived", " · 归档")
@@ -619,16 +616,15 @@ export function CourseExplorer() {
               onValueChange={(value) => updateParam("campus", value)}
             >
               <SelectTrigger id="search-campus">
-                <CampusIcon />
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
                 {campusOptions.map((campus) => (
-                  <SelectItem key={campus.value} value={campus.value}>
+                  <SelectItem key={campus.value} value={campus.value} leadingIcon={<CampusIcon value={campus.value} />}>
                     {locale === "zh" ? campus.zh : campus.en}
                   </SelectItem>
                 ))}
-                <SelectItem value="all">
+                <SelectItem value="all" leadingIcon={<CampusIcon value="all" />}>
                   {text(locale, "All campuses", "全部校区")}
                 </SelectItem>
               </SelectContent>
@@ -695,7 +691,7 @@ export function CourseExplorer() {
                 )}
                 <span className="count-divider m-[0_4px] h-[11px] w-[1px] bg-border max-[540px]:hidden" />
                 <span className="results-campus course-credits preview-summary-label helper-text text-meta text-muted-foreground max-[540px]:hidden">
-                  <CampusLabel value={campusLabel} locale={locale} />
+                  <CampusLabel value={selectedCampus} locale={locale} />
                 </span>
               </div>
               <div className="result-controls flex min-w-0 flex-wrap items-center gap-2.5 max-[540px]:gap-2 max-[640px]:[&_button]:min-h-9.5 max-[640px]:[&_button]:text-meta max-[540px]:[&_button]:p-[0_9px] max-[540px]:[&_button]:text-meta">
@@ -728,7 +724,7 @@ export function CourseExplorer() {
                     <SheetTrigger asChild>{filterTrigger}</SheetTrigger>
                     <SheetContent
                       side="right"
-                      className="mobile-filter-sheet w-[min(430px,92vw)] max-w-none gap-0 overflow-hidden bg-card pb-[env(safe-area-inset-bottom)]"
+                      className="mobile-filter-sheet max-[600px]:[&[data-slot='sheet-content']]:h-[min(88dvh,42rem)] w-[min(430px,92vw)] max-w-none gap-0 overflow-hidden bg-card pb-[env(safe-area-inset-bottom)]"
                     >
                       <SheetHeader className="shrink-0 border-b border-border px-4 pt-3 pr-14 pb-3">
                         <SheetTitle className="text-card-title">
@@ -742,7 +738,7 @@ export function CourseExplorer() {
                           )}
                         </SheetDescription>
                       </SheetHeader>
-                      <div className="mobile-filter-panel min-h-0 overflow-y-auto overscroll-contain p-4">
+                      <div className="mobile-filter-panel min-h-0 flex-1 overflow-y-auto overscroll-contain p-4">
                         {filters}
                       </div>
                       <div className="shrink-0 border-t border-border p-4">
@@ -851,7 +847,7 @@ export function CourseExplorer() {
                       updateParam(key, key === "campus" ? "all" : "")
                     }
                   >
-                    {key === "campus" && <CampusIcon />}
+                    {key === "campus" && <CampusIcon value={value} />}
                     {key === "campus" && value === "all"
                       ? text(locale, "All campuses", "所有校区")
                       : key === "campus"

@@ -782,7 +782,7 @@ export function RmpAssistancePanel({
                           <h3>
                             {group?.name ?? item.professorId} ·{" "}
                             <span className="inline-flex items-center gap-1 align-middle">
-                              <CampusIcon />
+                              <CampusIcon value={item.campus} />
                               {item.campus}
                             </span>{" "}
                             · {item.token || t("Blank label", "空标签")}

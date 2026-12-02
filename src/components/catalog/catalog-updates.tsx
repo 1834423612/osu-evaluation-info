@@ -1,5 +1,5 @@
 "use client";
-import { CampusIcon, CampusLabel } from "@/components/ui/campus-label";
+import { renderCampusIcon, CampusLabel } from "@/components/ui/campus-label";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { FilterBar } from "@/components/ui/workspace-panel";
 import { PageHeader } from "@/components/ui/page-header";
@@ -254,7 +254,7 @@ export function CatalogUpdates({ query }: { query: string }) {
           <label>
             {text(locale, "Campus", "校区")}
             <ChoiceSelect
-              leadingIcon={<CampusIcon />}
+              optionIcon={renderCampusIcon}
               name="campus"
               defaultValue={params.get("campus") || "ALL"}
             >

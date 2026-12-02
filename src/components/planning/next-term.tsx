@@ -1,5 +1,5 @@
 "use client";
-import { CampusIcon } from "@/components/ui/campus-label";
+import { renderCampusIcon } from "@/components/ui/campus-label";
 import { cn } from "@/lib/utils";
 import { ChoiceSelect } from "@/components/ui/choice-select";
 import { useEffect, useRef, useState } from "react";
@@ -725,7 +725,7 @@ export function NextTerm({
               <label className="grid min-w-0 gap-2 text-meta text-muted-foreground">
                 {t("Evaluation campus", "评价校区")}
                 <ChoiceSelect
-                  leadingIcon={<CampusIcon />}
+                  optionIcon={renderCampusIcon}
                   value={campus}
                   onValueChange={(value) => {
                     request.current?.abort();

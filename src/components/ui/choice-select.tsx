@@ -27,7 +27,7 @@ type Props = Omit<
   onValueChange?: (value: string) => void;
   required?: boolean;
   valueClassName?: string;
-  leadingIcon?: ReactNode;
+  optionIcon?: (value: string) => ReactNode;
   children: ReactNode;
 };
 /** Shared styled choices with native form submission and Radix keyboard navigation. */
@@ -41,7 +41,7 @@ export function ChoiceSelect({
   children,
   className,
   valueClassName,
-  leadingIcon,
+  optionIcon,
   ...props
 }: Props) {
   const emptyValue = "__choice_empty__";
@@ -91,7 +91,6 @@ export function ChoiceSelect({
         )}
         ref={bindTrigger}
       >
-        {leadingIcon}
         <SelectValue
           className={cn(
             "overflow-hidden text-ellipsis whitespace-nowrap",
@@ -113,6 +112,7 @@ export function ChoiceSelect({
           <SelectItem
             key={option.key ?? index}
             value={encode(option.props.value ?? String(option.props.children))!}
+            leadingIcon={optionIcon?.(String(option.props.value ?? option.props.children))}
             disabled={option.props.disabled}
             data-choice-value={String(
               option.props.value ?? option.props.children,

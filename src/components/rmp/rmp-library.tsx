@@ -1,5 +1,5 @@
 "use client";
-import { CampusIcon, CampusLabel } from "@/components/ui/campus-label";
+import { renderCampusIcon, CampusLabel } from "@/components/ui/campus-label";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Button } from "@/components/ui/button";
 import { FilterBar } from "@/components/ui/workspace-panel";
@@ -145,7 +145,7 @@ export function RmpLibrary({
           <label>
             <span>{text(locale, "Campus", "校区")}</span>
             <ChoiceSelect
-              leadingIcon={<CampusIcon />}
+              optionIcon={renderCampusIcon}
               name="campus"
               defaultValue={campus}
             >

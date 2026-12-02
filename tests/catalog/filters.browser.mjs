@@ -17,6 +17,15 @@ const output = process.env.SEARCH_QA_DIR ?? "/tmp/osu-reference-qa";
 await mkdir(output, { recursive: true });
 const filters = [
   {
+    slug: "evening",
+    title: "Evening",
+    items: ["Daytime", "Evening"].map((term) => ({
+      term,
+      title: term,
+      count: 3,
+    })),
+  },
+  {
     slug: "subject",
     title: "Subject",
     items: [
@@ -109,12 +118,38 @@ try {
       });
     });
     await page.goto(`${base}/?term=1272`, { waitUntil: "networkidle" });
+    const campus = page.locator("#search-campus");
+    await campus.click();
+    const choices = page.getByRole("option");
+    assert.equal(await choices.count(), 7);
+    assert.equal(
+      await choices
+        .locator("[data-campus-icon] svg, svg[data-campus-icon]")
+        .count(),
+      7,
+    );
+    assert.equal(
+      new Set(
+        await choices
+          .locator("svg[data-campus-icon]")
+          .evaluateAll((icons) => icons.map((icon) => icon.innerHTML)),
+      ).size,
+      7,
+    );
+    await page.keyboard.press("Escape");
+    assert.equal(await campus.locator("svg[data-campus-icon]").count(), 1);
+    await page.locator("#term-select").click();
+    await page.getByRole("listbox").waitFor();
+    await page
+      .getByRole("option", { name: /2027/ })
+      .locator("svg[data-term-icon]")
+      .waitFor({ timeout: 6000 });
+    await page.keyboard.press("Escape");
     const trigger = page.getByRole("button", { name: /^筛选(?: \(\d+\))?$/ });
     await trigger.focus();
     await trigger.press("Enter");
     const panel = page.locator("[data-filter-panel]");
     const facet = panel.locator('[data-filter-facet="subject"]');
-    await facet.waitFor();
     if (width >= 768) {
       const surface = page.getByRole("region", { name: "课程筛选" });
       const rect = await surface.boundingBox();
@@ -124,19 +159,93 @@ try {
           Math.abs(rect.width - tools.width) < 2,
       );
       assert.equal(await page.getByRole("dialog").count(), 0);
+      const list = panel.getByRole("tablist");
+      const spaceBelow = await list.evaluate(
+        (el) =>
+          el.closest('[data-slot="tabs"]').getBoundingClientRect().bottom -
+          el.getBoundingClientRect().bottom,
+      );
+      assert(
+        spaceBelow >= 0 && spaceBelow < 17,
+        `Category list leaves ${spaceBelow}px below its scroll area`,
+      );
       await panel.getByRole("tab", { name: "学科" }).focus();
       await page.keyboard.press("ArrowDown");
       await panel.locator('[data-filter-facet="campus"]').waitFor();
       await page.keyboard.press("ArrowUp");
     } else {
       await page.getByRole("dialog", { name: "筛选" }).waitFor();
-      const categories = panel.getByRole("combobox", { name: "筛选类别" });
-      await categories.click();
-      await page.getByRole("option", { name: "校区", exact: true }).click();
+      await page.screenshot({
+        path: `${output}/filter-categories-${width}.png`,
+      });
+      await panel.locator('[data-filter-category="campus"]').click();
       await panel.locator('[data-filter-facet="campus"]').waitFor();
-      await categories.click();
-      await page.getByRole("option", { name: "学科", exact: true }).click();
+      await panel.getByRole("button", { name: "筛选类别" }).click();
+      assert.equal(
+        await page.locator(":focus").getAttribute("data-filter-category"),
+        "campus",
+      );
+      await panel.locator('[data-filter-category="subject"]').click();
     }
+    const frame =
+      width >= 768
+        ? page.getByRole("region", { name: "课程筛选" })
+        : page.getByRole("dialog", { name: "筛选" });
+    const footer = frame.getByRole("button", { name: "查看结果" });
+    async function positions() {
+      const surface = await frame.boundingBox();
+      const action = await footer.boundingBox();
+      return [surface.y, surface.height, action.y];
+    }
+    const starting = await positions();
+    async function openCategory(slug, name) {
+      if (width >= 768) {
+        await panel.getByRole("tab", { name: new RegExp(name) }).click();
+      } else {
+        await panel.getByRole("button", { name: "筛选类别" }).click();
+        await panel.locator('[data-filter-category="' + slug + '"]').click();
+      }
+      await panel.locator('[data-filter-facet="' + slug + '"]').waitFor();
+    }
+    await openCategory("evening", "上课时段");
+    const timeFacet = panel.locator('[data-filter-facet="evening"]');
+    const heading = await timeFacet.locator("legend").evaluate((el) => {
+      const title = el.querySelector("[data-facet-title]");
+      const description = el.querySelector("[data-facet-description]");
+      const style = (node) => getComputedStyle(node);
+      return {
+        title: title.textContent,
+        translation: description.textContent,
+        smaller:
+          parseFloat(style(description).fontSize) <
+          parseFloat(style(title).fontSize),
+        muted: style(description).color !== style(title).color,
+        stacked:
+          description.getBoundingClientRect().top >=
+          title.getBoundingClientRect().bottom,
+      };
+    });
+    assert.deepEqual(heading, {
+      title: "Evening",
+      translation: "上课时段",
+      smaller: true,
+      muted: true,
+      stacked: true,
+    });
+    await timeFacet.getByRole("button", { name: /Daytime/ }).waitFor();
+    await timeFacet.getByRole("button", { name: /Evening/ }).click();
+    await timeFacet
+      .getByRole("button", { name: /Evening/, pressed: true })
+      .waitFor();
+    assert.equal(new URL(page.url()).searchParams.get("evening"), "Evening");
+    for (const [index, value] of (await positions()).entries()) {
+      assert(
+        Math.abs(value - starting[index]) <= 1,
+        "Changing between nine subjects and two time periods moved the filter panel or footer",
+      );
+    }
+    await page.screenshot({ path: output + "/time-of-day-" + width + ".png" });
+    await openCategory("subject", "学科");
     const search = facet.getByRole("searchbox");
     await search.fill("Art");
     assert.equal(await facet.locator(".filter-chip-list button").count(), 1);

@@ -2,9 +2,8 @@
 import { CampusIcon } from "@/components/ui/campus-label";
 import { cn } from "@/lib/utils";
 import { SearchField } from "@/components/ui/search-field";
-import { useId, useState } from "react";
+import { useId, useRef, useState, useLayoutEffect } from "react";
 import { Iconify } from "@/components/ui/icons";
-import { ChoiceSelect } from "@/components/ui/choice-select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { CatalogFacet } from "@/lib/catalog/types";
 import { campusOptions, facetLabels, text, type Locale } from "@/lib/i18n";
@@ -19,6 +18,72 @@ const PRIMARY = [
   "instruction-mode",
   "enrollment-status",
 ];
+const facetGroups = [
+  {
+    en: "Courses and students",
+    zh: "课程与学生",
+    keys: [
+      "subject",
+      "campus",
+      "academic-career",
+      "academic-program",
+      "catalog-number",
+    ],
+  },
+  {
+    en: "Requirements and designations",
+    zh: "要求与标记",
+    keys: ["gen-categories", "class-attribute", "class-attribute-value"],
+  },
+  {
+    en: "Sections and times",
+    zh: "班次与时间",
+    keys: [
+      "component",
+      "instruction-mode",
+      "class-session",
+      "enrollment-status",
+      "meeting-days",
+      "evening",
+    ],
+  },
+];
+
+function officialTitle(facet: CatalogFacet) {
+  return facet.title && facet.title !== facet.slug
+    ? facet.title
+    : (facetLabels[facet.slug]?.[0] ?? facet.title ?? facet.slug);
+}
+
+function FacetHeading({
+  facet,
+  locale,
+}: {
+  facet: CatalogFacet;
+  locale: Locale;
+}) {
+  const title = officialTitle(facet);
+  const translation = locale === "zh" && facetLabels[facet.slug]?.[1];
+  return (
+    <span className="grid min-w-0 gap-0.5 text-left whitespace-normal">
+      <span
+        data-facet-title
+        className="leading-tight font-medium wrap-anywhere"
+      >
+        {title}
+      </span>
+      {translation && translation !== title && (
+        <span
+          data-facet-description
+          className="text-meta font-normal text-muted-foreground"
+        >
+          {translation}
+        </span>
+      )}
+    </span>
+  );
+}
+
 type FilterItem = CatalogFacet["items"][number];
 function FilterFacet({
   facet,
@@ -64,7 +129,7 @@ function FilterFacet({
         id={`${id}-label`}
         className="mb-2 flex max-w-full items-center gap-2 p-0 text-card-title font-semibold text-foreground"
       >
-        <span className="min-w-0 break-words">{label}</span>
+        <FacetHeading facet={facet} locale={locale} />
         {facet.slug === "instruction-mode" || facet.slug === "component" ? (
           <ReferenceInfo
             topic={
@@ -194,7 +259,7 @@ function FilterOption({
         all && "border-0 font-semibold",
       )}
     >
-      {facet === "campus" && <CampusIcon />}
+      {facet === "campus" && <CampusIcon value={value} />}
       <span className="line-clamp-2 min-w-0 flex-1 text-left wrap-anywhere">
         {label}
       </span>
@@ -246,17 +311,14 @@ export function FilterPanel({
     ),
     ...available.filter((facet) => !PRIMARY.includes(facet.slug)),
   ];
-  function labelFor(slug: string, fallback: string) {
-    const labels = facetLabels[slug];
-    return labels ? labels[locale === "en" ? 0 : 1] : fallback;
-  }
+
   function campusItems(facet: CatalogFacet) {
     const items = new Map<string, FilterItem>(
       campusOptions.map((campus) => [
         campus.value,
         {
           value: campus.value,
-          label: campus[locale],
+          label: campus.en,
           count: 0,
           selected: false,
         },
@@ -268,7 +330,7 @@ export function FilterPanel({
       const known = items.get(value);
       items.set(value, {
         value,
-        label: known?.label ?? item.label,
+        label: item.label || known?.label || item.value,
         count: item.count,
         selected: item.selected,
       });
@@ -278,7 +340,24 @@ export function FilterPanel({
   const [category, setCategory] = useState("subject");
   const current =
     ordered.find((facet) => facet.slug === category) ?? ordered[0];
-  const categoryId = useId();
+  const [mobileDetail, setMobileDetail] = useState(false);
+  const focusAfterSwitch = useRef(false);
+  const back = useRef<HTMLButtonElement>(null);
+  const categoryButtons = useRef(new Map<string, HTMLButtonElement>());
+  useLayoutEffect(() => {
+    if (sheet && focusAfterSwitch.current) {
+      (mobileDetail
+        ? back.current
+        : categoryButtons.current.get(category)
+      )?.focus({ preventScroll: true });
+      focusAfterSwitch.current = false;
+    }
+  }, [mobileDetail, sheet, category]);
+  function openCategory(slug: string) {
+    setCategory(slug);
+    focusAfterSwitch.current = true;
+    setMobileDetail(true);
+  }
   const active = new Set(activeCatalogFilters(params).map(([key]) => key));
   const options = (
     <FilterFacet
@@ -288,7 +367,11 @@ export function FilterPanel({
       selected={
         params.get(current.slug) ?? (current.slug === "campus" ? "col" : "")
       }
-      label={labelFor(current.slug, current.title)}
+      label={
+        locale === "zh"
+          ? (facetLabels[current.slug]?.[1] ?? officialTitle(current))
+          : officialTitle(current)
+      }
       locale={locale}
       onChange={onChange}
     />
@@ -313,71 +396,151 @@ export function FilterPanel({
       data-analytics-area="course_filters"
     >
       {sheet ? (
-        <>
-          <div className="mb-3">
-            <div className="flex items-center justify-between gap-2">
-              <label
-                htmlFor={categoryId}
-                className="text-meta font-semibold text-muted-foreground"
-              >
+        mobileDetail ? (
+          <>
+            <Button
+              ref={back}
+              size="sm"
+              variant="ghost"
+              className="mb-2"
+              onClick={() => {
+                focusAfterSwitch.current = true;
+                setMobileDetail(false);
+              }}
+            >
+              <Iconify iconify="lucide:arrow-left" size={15} />
+              {text(locale, "Filter categories", "筛选类别")}
+            </Button>
+            {options}
+          </>
+        ) : (
+          <div
+            className="space-y-3"
+            aria-label={text(locale, "Filter categories", "筛选类别")}
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-card-title font-semibold">
                 {text(locale, "Filter by", "筛选类别")}
-              </label>
+              </h3>
               {reset}
             </div>
-            <ChoiceSelect
-              id={categoryId}
-              value={current.slug}
-              onValueChange={setCategory}
-            >
-              {ordered.map((facet) => (
-                <option key={facet.slug} value={facet.slug}>
-                  {labelFor(facet.slug, facet.title)}
-                </option>
-              ))}
-            </ChoiceSelect>
+            {[
+              ...facetGroups,
+              {
+                en: "Other filters",
+                zh: "其他条件",
+                keys: ordered
+                  .map((f) => f.slug)
+                  .filter(
+                    (slug) => !facetGroups.some((g) => g.keys.includes(slug)),
+                  ),
+              },
+            ].map((group) => {
+              const members = group.keys.flatMap((key) =>
+                ordered.filter((facet) => facet.slug === key),
+              );
+              if (!members.length) return null;
+              return (
+                <section key={group.en} aria-label={group[locale]}>
+                  <h4 className="mb-1 text-meta font-semibold text-muted-foreground">
+                    {group[locale]}
+                  </h4>
+                  <div className="divide-y divide-border overflow-hidden rounded-md border border-border bg-card">
+                    {members.map((facet) => {
+                      const value =
+                        params.get(facet.slug) ??
+                        (facet.slug === "campus" ? "col" : "");
+                      const items =
+                        facet.slug === "campus"
+                          ? campusItems(facet)
+                          : facet.items;
+                      const selection = items.find(
+                        (item) =>
+                          item.value.toLowerCase() === value.toLowerCase(),
+                      )?.label;
+                      return (
+                        <Button
+                          key={facet.slug}
+                          ref={(node) => {
+                            if (node)
+                              categoryButtons.current.set(facet.slug, node);
+                            else categoryButtons.current.delete(facet.slug);
+                          }}
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          data-filter-category={facet.slug}
+                          className="flex h-auto min-h-10 w-full justify-start gap-2 rounded-none px-3 py-1.5 text-left text-control"
+                          onClick={() => openCategory(facet.slug)}
+                        >
+                          <FacetHeading facet={facet} locale={locale} />
+                          {selection && (
+                            <span className="ml-auto truncate text-meta text-primary">
+                              {selection}
+                            </span>
+                          )}
+                          <Iconify
+                            iconify="lucide:chevron-right"
+                            size={14}
+                            className={cn(
+                              "shrink-0 text-muted-foreground",
+                              !selection && "ml-auto",
+                            )}
+                          />
+                        </Button>
+                      );
+                    })}
+                  </div>
+                </section>
+              );
+            })}
           </div>
-          {options}
-        </>
+        )
       ) : (
         <Tabs
           orientation="vertical"
           value={current.slug}
           onValueChange={setCategory}
-          className="grid min-w-0 grid-cols-[minmax(10rem,14rem)_minmax(0,1fr)] gap-0"
+          className="grid h-[min(28rem,62dvh)] min-w-0 grid-cols-[minmax(10rem,14rem)_minmax(0,1fr)] gap-0"
         >
-          <div className="min-w-0 rounded-tl-lg border-r border-border bg-muted/50 p-3">
+          <div className="grid min-h-0 min-w-0 grid-rows-[auto_minmax(0,1fr)] rounded-tl-lg border-r border-border bg-muted/50 p-3">
             <div className="mb-1 flex items-center justify-between gap-1">
               <span className="px-2 text-meta font-semibold text-muted-foreground">
                 {text(locale, "Filter by", "筛选类别")}
               </span>
               {reset}
             </div>
-            <TabsList
-              aria-label={text(locale, "Filter category", "筛选类别")}
-              className="max-h-[min(40dvh,18rem)] w-full flex-nowrap justify-start gap-0.5 overflow-y-auto overscroll-contain rounded-none bg-transparent p-0.5"
-            >
-              {ordered.map((facet) => (
-                <TabsTrigger
-                  key={facet.slug}
-                  value={facet.slug}
-                  className="min-h-9 flex-none justify-between px-2 py-1.5 text-left data-[state=active]:border-border data-[state=active]:shadow-none"
-                >
-                  <span className="min-w-0 flex-1 wrap-anywhere">
-                    {labelFor(facet.slug, facet.title)}
-                  </span>
-                  {active.has(facet.slug) ? (
-                    <Iconify
-                      iconify="lucide:check"
-                      className="size-3.5 text-primary"
-                      aria-label={text(locale, "Filter applied", "已筛选")}
-                      aria-hidden={false}
-                    />
-                  ) : null}
-                </TabsTrigger>
-              ))}
-            </TabsList>
+            <div className="relative min-h-0">
+              <TabsList
+                aria-label={text(locale, "Filter category", "筛选类别")}
+                className="absolute inset-0 w-full flex-nowrap justify-start gap-0.5 overflow-y-auto overscroll-contain rounded-none bg-transparent p-0.5 group-data-[orientation=vertical]/tabs:h-full"
+              >
+                {ordered.map((facet) => (
+                  <TabsTrigger
+                    key={facet.slug}
+                    value={facet.slug}
+                    className="h-auto min-h-9 flex-none justify-between px-2 py-1.5 text-left text-control data-[state=active]:border-border data-[state=active]:shadow-none"
+                  >
+                    <span className="min-w-0 flex-1 wrap-anywhere">
+                      <FacetHeading facet={facet} locale={locale} />
+                    </span>
+                    {active.has(facet.slug) ? (
+                      <Iconify
+                        iconify="lucide:check"
+                        className="size-3.5 text-primary"
+                        aria-label={text(locale, "Filter applied", "已筛选")}
+                        aria-hidden={false}
+                      />
+                    ) : null}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+            </div>
           </div>
-          <TabsContent value={current.slug} className="min-w-0 p-4">
+          <TabsContent
+            value={current.slug}
+            className="min-h-0 min-w-0 overflow-y-auto overscroll-contain p-4"
+          >
             {options}
           </TabsContent>
         </Tabs>
