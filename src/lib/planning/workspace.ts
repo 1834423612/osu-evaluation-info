@@ -240,15 +240,6 @@ export function addPlanningCourse(
   });
 }
 
-export const planningCampuses = [
-  ["COL", "Columbus"],
-  ["MNS", "Mansfield"],
-  ["LMA", "Lima"],
-  ["MRN", "Marion"],
-  ["NWK", "Newark"],
-  ["WST", "Wooster"],
-] as const;
-
 export function semesterCampus(plan: Plan, term: string) {
   return (
     plan.schedule.campuses?.[term] ??

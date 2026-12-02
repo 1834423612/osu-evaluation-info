@@ -137,8 +137,27 @@ try {
       ).size,
       7,
     );
+    assert.equal(await choices.first().locator("[data-campus-name]").innerText(), "All campuses");
+    assert.equal(await choices.first().locator("[data-campus-translation]").innerText(), "全部校区");
+    const names = await choices.evaluateAll((rows) =>
+      rows.map((row) => {
+        const name = row.querySelector("[data-campus-name]");
+        const translation = row.querySelector("[data-campus-translation]");
+        return {
+          name: name.textContent,
+          bilingual: name.getBoundingClientRect().bottom <= translation.getBoundingClientRect().top &&
+            parseFloat(getComputedStyle(name).fontSize) > parseFloat(getComputedStyle(translation).fontSize) &&
+            getComputedStyle(name).color !== getComputedStyle(translation).color,
+        };
+      }),
+    );
+    assert.deepEqual(names.map((item) => item.name), ["All campuses", "Columbus", "Lima", "Mansfield", "Marion", "Newark", "Wooster"]);
+    assert(names.every((item) => item.bilingual));
+    if (width === 390 || width === 1440)
+      await page.screenshot({ path: `${output}/campus-menu-${width}.png` });
     await page.keyboard.press("Escape");
     assert.equal(await campus.locator("svg[data-campus-icon]").count(), 1);
+    assert.equal((await campus.innerText()).trim(), "哥伦布");
     await page.locator("#term-select").click();
     await page.getByRole("listbox").waitFor();
     await page
@@ -151,6 +170,13 @@ try {
     await trigger.press("Enter");
     const panel = page.locator("[data-filter-panel]");
     const facet = panel.locator('[data-filter-facet="subject"]');
+    const categoryRows = width >= 768 ? panel.getByRole("tab") : panel.locator("[data-filter-category]");
+    const visibleBoundaries = await categoryRows.evaluateAll((items) => items.every((item) => {
+      const css = getComputedStyle(item);
+      return css.borderBottomStyle === "solid" && parseFloat(css.borderBottomWidth) >= 1 &&
+        css.borderBottomColor !== "rgba(0, 0, 0, 0)" && css.borderBottomColor !== css.backgroundColor;
+    }));
+    assert(visibleBoundaries, "Every filter category needs its own visible boundary");
     if (width >= 768) {
       const surface = page.getByRole("region", { name: "课程筛选" });
       const rect = await surface.boundingBox();
@@ -280,6 +306,12 @@ try {
     if (width === 1440) {
       await page.evaluate(() => localStorage.setItem("course-atlas:locale:v1", "en"));
       await page.reload({ waitUntil: "networkidle" });
+      await campus.click();
+      assert.equal((await choices.first().innerText()).trim(), "All campuses");
+      assert.equal(await choices.locator("[data-campus-translation]").count(), 0);
+      await choices.getByText("Lima", { exact: true }).click();
+      await page.waitForURL((url) => url.searchParams.get("campus") === "lma");
+      assert.equal((await campus.innerText()).trim(), "Lima");
       await page.getByRole("button", { name: /^Filters?(?: \(\d+\))?$/i }).click();
       await panel.getByRole("tab", { name: /^Evening/ }).click();
       const legend = panel.locator('[data-filter-facet="evening"] legend');

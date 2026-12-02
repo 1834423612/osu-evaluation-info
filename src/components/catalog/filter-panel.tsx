@@ -1,5 +1,5 @@
 "use client";
-import { CampusIcon } from "@/components/ui/campus-label";
+import { CampusIcon, CampusOptionText } from "@/components/ui/campus-label";
 import { cn } from "@/lib/utils";
 import { SearchField } from "@/components/ui/search-field";
 import { useId, useRef, useState, useLayoutEffect } from "react";
@@ -260,8 +260,12 @@ function FilterOption({
       )}
     >
       {facet === "campus" && <CampusIcon value={value} />}
-      <span className="line-clamp-2 min-w-0 flex-1 text-left wrap-anywhere">
-        {label}
+      <span className="min-w-0 flex-1 text-left wrap-anywhere">
+        {facet === "campus" ? (
+          <CampusOptionText value={value} locale={locale} fallback={label} />
+        ) : (
+          <span className="line-clamp-2">{label}</span>
+        )}
       </span>
       {active ? (
         <Iconify
@@ -445,7 +449,7 @@ export function FilterPanel({
                   <h4 className="mb-1 text-meta font-semibold text-muted-foreground">
                     {group[locale]}
                   </h4>
-                  <div className="divide-y divide-border overflow-hidden rounded-md border border-border bg-card">
+                  <div className="grid gap-1">
                     {members.map((facet) => {
                       const value =
                         params.get(facet.slug) ??
@@ -470,7 +474,7 @@ export function FilterPanel({
                           size="sm"
                           variant="ghost"
                           data-filter-category={facet.slug}
-                          className="flex h-auto min-h-10 w-full justify-start gap-2 rounded-none px-3 py-1.5 text-left text-control"
+                          className="flex h-auto min-h-10 w-full justify-start gap-2 rounded-md border border-border bg-card px-3 py-1.5 text-left text-control"
                           onClick={() => openCategory(facet.slug)}
                         >
                           <FacetHeading facet={facet} locale={locale} />
@@ -513,13 +517,13 @@ export function FilterPanel({
             <div className="relative min-h-0">
               <TabsList
                 aria-label={text(locale, "Filter category", "筛选类别")}
-                className="absolute inset-0 w-full flex-nowrap justify-start gap-0.5 overflow-y-auto overscroll-contain rounded-none bg-transparent p-0.5 group-data-[orientation=vertical]/tabs:h-full"
+                className="absolute inset-0 w-full flex-nowrap justify-start gap-1 overflow-y-auto overscroll-contain rounded-none bg-transparent p-0.5 group-data-[orientation=vertical]/tabs:h-full"
               >
                 {ordered.map((facet) => (
                   <TabsTrigger
                     key={facet.slug}
                     value={facet.slug}
-                    className="h-auto min-h-9 flex-none justify-between px-2 py-1.5 text-left text-control data-[state=active]:border-border data-[state=active]:shadow-none"
+                    className="h-auto min-h-9 flex-none justify-between rounded-md border border-border bg-card px-2 py-1.5 text-left text-control hover:border-muted-foreground/60 data-[state=active]:border-primary/50 data-[state=active]:bg-accent data-[state=active]:text-accent-foreground data-[state=active]:shadow-none"
                   >
                     <span className="min-w-0 flex-1 wrap-anywhere">
                       <FacetHeading facet={facet} locale={locale} />

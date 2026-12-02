@@ -1,5 +1,5 @@
 "use client";
-import { renderCampusIcon } from "@/components/ui/campus-label";
+import { CampusSelect } from "@/components/ui/campus-select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { cn } from "@/lib/utils";
 import { SearchField } from "@/components/ui/search-field";
@@ -40,14 +40,13 @@ import {
   currentSemester,
   type BoardCourse,
   semesterCampus,
-  planningCampuses,
   removeEmptySemester,
 } from "@/lib/planning/workspace";
 import { placeCourse, termOrder } from "@/lib/planning/schedule";
 import { sessionSectionsForTerm } from "@/lib/planning/simulation";
 import { applyRecommendationBundle } from "@/lib/planning/recommendation";
 import { browserUuid } from "@/lib/uuid";
-import { localizedCampus, text, type Locale } from "@/lib/i18n";
+import { text, type Locale } from "@/lib/i18n";
 import { PlanningDialog } from "./planning-surface";
 import {
   PlanningCatalogProvider,
@@ -1044,8 +1043,8 @@ export function SemesterBoard({
 
                             {term !== "unassigned" && (
                               <div className="mb-2.5 flex w-fit max-w-full items-center gap-2">
-                                <ChoiceSelect
-                                  optionIcon={renderCampusIcon}
+                                <CampusSelect
+                                  locale={locale}
                                   className="text-meta"
                                   aria-label={`${semesterLabel(term, locale)} ${t("campus", "校区")}`}
                                   value={semesterCampus(plan, term)}
@@ -1061,13 +1060,7 @@ export function SemesterBoard({
                                       },
                                     }))
                                   }
-                                >
-                                  {planningCampuses.map(([value]) => (
-                                    <option key={value} value={value}>
-                                      {localizedCampus(value, locale)}
-                                    </option>
-                                  ))}
-                                </ChoiceSelect>
+                                />
                                 {term.startsWith("Summer") &&
                                   !all.some((r) => r.term === term) && (
                                     <button

@@ -27,6 +27,7 @@ type Props = Omit<
   onValueChange?: (value: string) => void;
   required?: boolean;
   valueClassName?: string;
+  renderOption?: (value: string) => ReactNode;
   optionIcon?: (value: string) => ReactNode;
   children: ReactNode;
 };
@@ -42,6 +43,7 @@ export function ChoiceSelect({
   className,
   valueClassName,
   optionIcon,
+  renderOption,
   ...props
 }: Props) {
   const emptyValue = "__choice_empty__";
@@ -108,19 +110,21 @@ export function ChoiceSelect({
         )}
         collisionPadding={10}
       >
-        {options.map((option, index) => (
-          <SelectItem
-            key={option.key ?? index}
-            value={encode(option.props.value ?? String(option.props.children))!}
-            leadingIcon={optionIcon?.(String(option.props.value ?? option.props.children))}
-            disabled={option.props.disabled}
-            data-choice-value={String(
-              option.props.value ?? option.props.children,
-            )}
-          >
-            {option.props.children}
-          </SelectItem>
-        ))}
+        {options.map((option, index) => {
+          const label = option.props.children;
+          const optionValue = String(option.props.value ?? label);
+          return (
+            <SelectItem
+              key={option.key ?? index}
+              value={encode(optionValue)!}
+              leadingIcon={optionIcon?.(optionValue)}
+              disabled={option.props.disabled}
+              data-choice-value={optionValue}
+            >
+              {renderOption ? renderOption(optionValue) : label}
+            </SelectItem>
+          );
+        })}
       </SelectContent>
     </Select>
   );

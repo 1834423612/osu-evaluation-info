@@ -2,6 +2,7 @@ import {
   campusOption,
   localizedCampus,
   localizedTerm,
+  text,
   type Locale,
 } from "@/lib/i18n";
 import { Iconify } from "./icons";
@@ -61,8 +62,41 @@ export function CampusLabel({
   );
 }
 
-export function renderCampusIcon(value: string) {
-  return <CampusIcon value={value} />;
+/** Menu rows retain official English names alongside the localized description. */
+export function CampusOptionText({
+  value,
+  locale,
+  fallback = value,
+}: {
+  value: string;
+  locale: Locale;
+  fallback?: string;
+}) {
+  const campus = campusOption(value);
+  const all = value.toLowerCase() === "all";
+  const english = campus?.en ?? (all ? "All campuses" : fallback);
+  const localized = campus?.[locale] ?? (all ? text(locale, "All campuses", "全部校区") : fallback);
+  const bilingual = locale !== "en" && localized !== english;
+  return (
+    <span className="grid min-w-0 content-center text-left">
+      <span
+        lang="en"
+        data-campus-name
+        className={bilingual ? "font-medium [[data-slot=select-trigger]_&]:hidden" : "font-medium"}
+      >
+        {english}
+      </span>
+      {bilingual && (
+        <span
+          lang="zh-CN"
+          data-campus-translation
+          className="text-xs leading-[1.125rem] font-normal text-muted-foreground [[data-slot=select-trigger]_&]:text-[length:inherit] [[data-slot=select-trigger]_&]:text-inherit"
+        >
+          {localized}
+        </span>
+      )}
+    </span>
+  );
 }
 
 // Saved contexts and recent searches persist the term and campus as one display string.

@@ -1,5 +1,6 @@
 "use client";
-import { renderCampusIcon, CampusLabel } from "@/components/ui/campus-label";
+import { CampusSelect } from "@/components/ui/campus-select";
+import { CampusLabel } from "@/components/ui/campus-label";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Button } from "@/components/ui/button";
 import { FilterBar } from "@/components/ui/workspace-panel";
@@ -20,7 +21,7 @@ import { AppFooter } from "@/components/layout/app-footer";
 import { EmptyResult } from "@/components/brand/empty-result";
 import { usePreferences } from "@/hooks/use-preferences";
 import { useRmpResource } from "@/hooks/use-rmp-resource";
-import { campusOptions, text } from "@/lib/i18n";
+import { text } from "@/lib/i18n";
 import type { RmpLibraryResult } from "@/lib/rmp/library-types";
 import {
   RmpIdentityBadge,
@@ -144,20 +145,11 @@ export function RmpLibrary({
           </label>
           <label>
             <span>{text(locale, "Campus", "校区")}</span>
-            <ChoiceSelect
-              optionIcon={renderCampusIcon}
+            <CampusSelect
+              locale={locale} includeAll
               name="campus"
               defaultValue={campus}
-            >
-              {[
-                ["ALL", text(locale, "All campuses", "所有校区")],
-                ...campusOptions.map((c) => [c.value.toUpperCase(), c[locale]]),
-              ].map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </ChoiceSelect>
+            />
           </label>
           <label>
             <span>{text(locale, "Official identity", "官方身份")}</span>

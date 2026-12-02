@@ -1,4 +1,5 @@
 "use client";
+import { CampusSelect } from "@/components/ui/campus-select";
 import { CourseSearchHelp } from "./course-search-help";
 import { CampusIcon, CampusLabel } from "@/components/ui/campus-label";
 import { AppShell } from "@/components/layout/app-shell";
@@ -26,7 +27,6 @@ import {
   text,
   localizedCampus,
   localizedTerm,
-  campusOptions,
 } from "@/lib/i18n";
 import { RecentSearches } from "@/components/history/recent-searches";
 import { lastSearchHref, recordSearchHistory } from "@/lib/history/store";
@@ -610,24 +610,14 @@ export function CourseExplorer() {
             <label className="sr-only" htmlFor="search-campus">
               {text(locale, "Search campus", "查询校区")}
             </label>
-            <Select
+            <CampusSelect
+              id="search-campus"
+              locale={locale}
+              includeAll
+              lowercase
               value={selectedCampus}
               onValueChange={(value) => updateParam("campus", value)}
-            >
-              <SelectTrigger id="search-campus">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {campusOptions.map((campus) => (
-                  <SelectItem key={campus.value} value={campus.value} leadingIcon={<CampusIcon value={campus.value} />}>
-                    {locale === "zh" ? campus.zh : campus.en}
-                  </SelectItem>
-                ))}
-                <SelectItem value="all" leadingIcon={<CampusIcon value="all" />}>
-                  {text(locale, "All campuses", "全部校区")}
-                </SelectItem>
-              </SelectContent>
-            </Select>
+            />
           </div>
         </CourseSearchHelp>
         <RecentSearches

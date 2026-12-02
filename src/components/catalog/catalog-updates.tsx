@@ -1,5 +1,6 @@
 "use client";
-import { renderCampusIcon, CampusLabel } from "@/components/ui/campus-label";
+import { CampusSelect } from "@/components/ui/campus-select";
+import { CampusLabel } from "@/components/ui/campus-label";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { FilterBar } from "@/components/ui/workspace-panel";
 import { PageHeader } from "@/components/ui/page-header";
@@ -18,7 +19,6 @@ import { usePreferences } from "@/hooks/use-preferences";
 import {
   text,
   localizedTerm,
-  campusOptions,
   type Locale,
 } from "@/lib/i18n";
 import {
@@ -253,20 +253,11 @@ export function CatalogUpdates({ query }: { query: string }) {
           </label>
           <label>
             {text(locale, "Campus", "校区")}
-            <ChoiceSelect
-              optionIcon={renderCampusIcon}
+            <CampusSelect
+              locale={locale} includeAll
               name="campus"
               defaultValue={params.get("campus") || "ALL"}
-            >
-              <option value="ALL">
-                {text(locale, "All campuses", "所有校区")}
-              </option>
-              {campusOptions.map((c) => (
-                <option key={c.value} value={c.value.toUpperCase()}>
-                  {c[locale]}
-                </option>
-              ))}
-            </ChoiceSelect>
+            />
           </label>
           <label>
             {text(locale, "Period", "范围")}
