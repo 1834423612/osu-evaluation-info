@@ -456,7 +456,7 @@ ALLOW_SERVER_WRITES=1 node tests/user-data/sharing.browser.mjs
 | [tests/user-data/history.browser.mjs](../../tests/user-data/history.browser.mjs)                                 | 浏览器     | API 全部模拟；英文 1440／中文 320 像素下的 JSON 清理导出、站内清空／取消弹窗及旧标签页删除 |
 | [tests/user-data/email-login.live.browser.mjs](../../tests/user-data/email-login.live.browser.mjs)               | 真实浏览器 | 两封实际投递的验证码、拒绝重复使用、独立设备登录同一账号与分别退出                         |
 
-运行 `BASE_URL="$TEST_ORIGIN" node tests/search/history-navigation.browser.mjs`，在英文 1440px、中文 320px 下检查修改关键词后直接切换筛选或排序、同一词的多组条件、从最近和历史恢复、从课程详情返回，以及长行横向滚动。通过 `HISTORY_TEST_OUTPUT` 将截图保存在仓库之外。
+运行 `BASE_URL="$TEST_ORIGIN" node tests/search/history-navigation.browser.mjs`，在英文 1440px、中文 320px 下检查修改关键词后直接切换筛选或排序、同一词的多组条件、从最近和历史恢复、从课程详情返回，以及长行横向滚动。通过 `HISTORY_TEST_OUTPUT` 将截图保存在仓库之外。还会检查仅含筛选条件的搜索是否等到本次响应确定学期后才保存，以及缺少学期数据的结果是否跳过历史记录。
 
 筛选浏览器测试在九个学科选项与两个上课时段之间切换，比对面板高度及底部操作栏位置。日历与规划的浏览器 fixture 检查七门课的模拟结果、全天事件整列及缩略图、手机长标题、日程详情和位于学年上方的待安排课程。
 
