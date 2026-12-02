@@ -1003,65 +1003,65 @@ try {
           ),
         `13px saved-week axis glyphs must fit without overlap at ${width}px: ${JSON.stringify(axisGeometry)}`,
       );
-      if (width <= 600) {
-        const labels = fitWeek.locator("[data-compact-code]");
-        assert.ok((await labels.count()) >= 3);
-        const labelGeometry = [];
-        for (const code of ["CSE2111", "ECON2001.01"]) {
-          const label = labels.filter({ hasText: code }).first();
-          await label.waitFor({ state: "visible" });
-          assert.equal(await label.innerText(), code);
-          labelGeometry.push(
-            await label.evaluate((node) => {
-              const box = node.getBoundingClientRect();
-              const event = node.closest("button");
-              const eventBox = event.getBoundingClientRect();
-              const style = getComputedStyle(node);
-              const eventStyle = getComputedStyle(event);
-              return {
-                code: node.textContent,
-                label: box.toJSON(),
-                event: eventBox.toJSON(),
-                fontSize: style.fontSize,
-                lineHeight: style.lineHeight,
-                fontFamily: style.fontFamily,
-                minHeight: eventStyle.minHeight,
-                padding: eventStyle.padding,
-                alignItems: eventStyle.alignItems,
-                lanes: event.dataset.lanes,
-                contained:
-                  parseFloat(style.fontSize) <= 9 &&
-                  style.textOverflow !== "ellipsis" &&
-                  box.x >= eventBox.x &&
-                  box.right <= eventBox.right + 1 &&
-                  box.bottom <= eventBox.bottom + 1,
-              };
-            }),
-          );
-        }
-        if (requestedWidth || labelGeometry.some((label) => !label.contained))
-          console.log(
-            "Calendar course geometry",
-            width,
-            JSON.stringify(labelGeometry),
-          );
-        assert.equal(
-          labelGeometry.every((label) => label.contained),
-          true,
-          "the full course code stays readable inside a narrow event block",
+      assert.equal(
+        await fitWeek.locator(".ui-components-calendar-calendar-week-allDay").count(), 0,
+        "a timed-only week omits the all-day row",
+      );
+      const courseDay = fitWeek.getByRole("button", {name: "2027-01-12", exact: true});
+      await courseDay.click();
+      assert.equal(await fitWeek.locator("[data-agenda-row]").count(), 3);
+      await courseDay.click();
+      const headingSizes = [];
+      for (const code of ["CSE2111", "ECON2001.01"]) {
+        const heading = fitWeek
+          .locator(`[data-course-heading="${code}"]`)
+          .first();
+        const facts = await heading.evaluate((node) => {
+          const tile = node.closest("button");
+          const bounds = tile.getBoundingClientRect();
+          const time = tile.querySelector('[class*="eventTime"] > span');
+          const range = document.createRange();
+          range.selectNodeContents(time);
+          const glyph = range.getBoundingClientRect();
+          return {
+            size: Number.parseFloat(getComputedStyle(node).fontSize),
+            time: time.textContent,
+            tile: bounds.toJSON(),
+            glyph: glyph.toJSON(),
+            heading: node.getBoundingClientRect().toJSON(),
+            timeFits:
+              glyph.width > 0 &&
+              glyph.height > 0 &&
+              glyph.top >= bounds.top &&
+              glyph.bottom <= bounds.bottom + 1 &&
+              glyph.right <= bounds.right + 1,
+          };
+        });
+        assert.ok(
+          facts.size >= (width <= 600 ? 12 : 13),
+          JSON.stringify({ width, code, facts }),
         );
+        assert.ok(
+          facts.timeFits && /^\d{2}:\d{2}$/.test(facts.time),
+          JSON.stringify({ width, code, facts }),
+        );
+        headingSizes.push(facts.size);
       }
+      assert.equal(
+        headingSizes[0],
+        headingSizes[1],
+        "short and decimal course codes use the same type size",
+      );
       if (width <= 600) {
         await sidebar
           .getByRole("button", { name: /^Saved timetable 3/ })
           .click();
         for (const code of ["ECON2001.01", "ACCTMIS2200"]) {
           const label = fitWeek
-            .locator("[data-compact-code]")
-            .filter({ hasText: code })
+            .locator(`[data-course-heading="${code}"]`)
             .first();
           await label.waitFor({ state: "visible" });
-          assert.equal(await label.innerText(), code);
+          assert.equal((await label.innerText()).replace(/\s/g, ""), code);
           assert.equal(
             await label.evaluate((node) => {
               const tile = node.closest("button");
@@ -1081,6 +1081,7 @@ try {
                   range.setStart(text, index);
                   range.setEnd(text, index + 1);
                   const glyph = range.getBoundingClientRect();
+                  if (!text.textContent[index].trim()) continue;
                   if (!(
                     glyph.width > 0 &&
                     glyph.height > 0 &&
@@ -1089,7 +1090,13 @@ try {
                     glyph.left >= bounds.left &&
                     glyph.right <= bounds.right
                   ))
-                    return false;
+                    return {
+                      tile: bounds.toJSON(),
+                      glyph: glyph.toJSON(),
+                      char: text.textContent[index],
+                      font: getComputedStyle(node).fontSize,
+                      line: getComputedStyle(node).lineHeight,
+                    };
                 }
               }
               return true;
@@ -1107,9 +1114,9 @@ try {
           .getByRole("button", { name: /^Saved timetable 1/ })
           .click();
       }
-      const frame = fitWeek
-        .locator(":scope > div")
-        .filter({ has: page.getByText("07:00", { exact: true }) });
+      const axis = fitWeek.locator(
+        ".ui-components-calendar-calendar-week-grid > div:first-child",
+      );
       assert.equal(
         await content.evaluate(
           (node) => node.scrollHeight <= node.clientHeight + 1,
@@ -1124,10 +1131,10 @@ try {
           "the desktop week stays inside the visible viewport",
         );
       }
-      assert.equal(await frame.getByText("07:00", { exact: true }).count(), 1);
-      assert.equal(await frame.getByText("20:00", { exact: true }).count(), 1);
+      assert.equal(await axis.getByText("07:00", { exact: true }).count(), 1);
+      assert.equal(await axis.getByText("20:00", { exact: true }).count(), 1);
       // Phone controls may scroll into view; compare the scale in the document.
-      const firstScale = await frame
+      const firstScale = await axis
         .getByText("07:00", { exact: true })
         .evaluate((node) => node.getBoundingClientRect().y + window.scrollY);
       await content
@@ -1140,7 +1147,7 @@ try {
         1,
         "alternative switching keeps the comparison week",
       );
-      const secondScale = await frame
+      const secondScale = await axis
         .getByText("07:00", { exact: true })
         .evaluate((node) => node.getBoundingClientRect().y + window.scrollY);
       assert.ok(

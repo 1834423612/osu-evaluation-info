@@ -50,3 +50,34 @@ test("only official all-day no-class dates shade a week column, using exclusive 
   assert.deepEqual(week.noClassEventsForDate?.(events, "2027-03-21"), []);
   assert.deepEqual(week.noClassEventsForDate?.(events, "2028-03-14"), []);
 });
+
+test("week bands stop at exclusive ends, clip at week boundaries and keep simultaneous events separate", () => {
+  const days = [
+    "2026-12-28",
+    "2026-12-29",
+    "2026-12-30",
+    "2026-12-31",
+    "2027-01-01",
+    "2027-01-02",
+    "2027-01-03",
+  ];
+  const event = (id, start, end) => ({ ...official[0], id, start, end });
+  const entries = [
+    event("next", "2027-01-04", "2027-01-05"),
+    event("one", "2026-12-28", "2026-12-29"),
+    event("recess", "2026-12-24", "2027-01-02"),
+    event("new-year", "2027-01-01", "2027-01-02"),
+    event("continues", "2027-01-03", "2027-01-06"),
+  ];
+  assert.deepEqual(
+    week
+      .weekEventBands(week.allDayEventsByDate(entries, days))
+      .map(({ event, first, last }) => [event.id, first, last]),
+    [
+      ["recess", 0, 4],
+      ["one", 0, 0],
+      ["new-year", 4, 4],
+      ["continues", 6, 6],
+    ],
+  );
+});

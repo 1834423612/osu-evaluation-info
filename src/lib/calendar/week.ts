@@ -10,6 +10,28 @@ export function allDayEventsByDate(events: CalendarEvent[], dates: string[]) {
   );
 }
 
+/** A week-crossing event gets one band per visible week. Longer ties occupy the first row. */
+export function weekEventBands(daily: CalendarEvent[][]) {
+  const bands = new Map<
+    string,
+    { event: CalendarEvent; first: number; last: number }
+  >();
+  daily.forEach((events, day) => {
+    for (const event of events) {
+      const band = bands.get(event.id);
+      if (band) band.last = day;
+      else bands.set(event.id, { event, first: day, last: day });
+    }
+  });
+  return [...bands.values()].sort(
+    (a, b) =>
+      a.first - b.first ||
+      b.last - a.last ||
+      a.event.start.localeCompare(b.event.start) ||
+      a.event.title.localeCompare(b.event.title),
+  );
+}
+
 /** Official all-day dates are already local dates, with an exclusive end. */
 export function noClassEventsForDate(events: CalendarEvent[], date: string) {
   return events.filter(

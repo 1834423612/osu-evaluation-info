@@ -1,9 +1,10 @@
 "use client";
-import { CalendarAgendaRow } from "./calendar-agenda-row";
+import { CalendarDateBands, CalendarDayAgenda } from "./calendar-date-bands";
+import { eventInDateRange, newYorkDate } from "@/lib/calendar/dates";
 import { cn } from "@/lib/utils";
 import { Iconify } from "@/components/ui/icons";
 import type { CalendarEvent } from "@/lib/calendar/model";
-import { compactCourseCode } from "@/lib/calendar/presentation";
+import { calendarCourseHeading } from "@/lib/calendar/presentation";
 import type { Locale } from "@/lib/i18n";
 import {
   allDayEventsByDate,
@@ -12,7 +13,7 @@ import {
   eventColors,
   noClassEventsForDate,
 } from "@/lib/calendar/week";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import type { CSSProperties } from "react";
 export const calendarDate = (event: CalendarEvent) =>
   event.allDay
@@ -47,7 +48,13 @@ export function CalendarWeek({
 }) {
   const timed = weekSegments(events, dates);
   const allDayByDate = allDayEventsByDate(events, dates);
-  const allDay = [...new Map(allDayByDate.flat().map((event) => [event.id, event])).values()];
+  const hasAllDay = allDayByDate.some((day) => day.length > 0);
+  const today = newYorkDate();
+  const [selected, setSelected] = useState<string | null>(null);
+  const weekday = new Intl.DateTimeFormat(locale === "zh" ? "zh-CN" : "en-US", {
+    weekday: "short",
+    timeZone: "UTC",
+  });
   const colors = eventColors(events);
   const groups = weekOverlapGroups(timed);
   const crowded = groups.filter((group) => group.lanes >= 3);
@@ -86,12 +93,15 @@ export function CalendarWeek({
     hour: "numeric",
     minute: "2-digit",
   });
-  const gridClock = new Intl.DateTimeFormat(locale === "zh" ? "zh-CN" : "en-US", {
-    timeZone: "America/New_York",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  });
+  const gridClock = new Intl.DateTimeFormat(
+    locale === "zh" ? "zh-CN" : "en-US",
+    {
+      timeZone: "America/New_York",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    },
+  );
   const time = (value: string) => clock.format(new Date(value));
   return (
     <div
@@ -110,82 +120,61 @@ export function CalendarWeek({
           ET
         </span>
         {dates.map((date) => (
-          <strong
-            className={cn(
-              "p-[9px_2px] text-center text-meta whitespace-nowrap",
-              fit && "p-[6px_2px]",
-            )}
+          <button
+            type="button"
             key={date}
+            aria-label={date}
+            aria-current={date === today ? "date" : undefined}
+            aria-pressed={selected === date}
+            className="group flex min-h-11 min-w-0 flex-col items-center justify-center gap-0.5 rounded py-1 text-meta font-semibold focus-visible:z-10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
+            onClick={() => setSelected(selected === date ? null : date)}
           >
-            {new Intl.DateTimeFormat(locale === "zh" ? "zh-CN" : "en-US", {
-              timeZone: "UTC",
-              weekday: "short",
-            }).format(new Date(date + "T12:00:00Z"))}
-            <small className="mt-[3px] block text-meta font-normal text-muted-foreground">
-              {date.slice(5)}
-            </small>
-          </strong>
+            {weekday.format(new Date(date + "T12:00:00Z"))}
+            <span className="grid size-6 place-items-center rounded-full font-normal text-muted-foreground tabular-nums group-aria-pressed:ring-2 group-aria-pressed:ring-primary group-aria-[current=date]:bg-primary group-aria-[current=date]:font-semibold group-aria-[current=date]:text-primary-foreground">
+              {Number(date.slice(-2))}
+            </span>
+          </button>
         ))}
       </div>
-      {allDay.length > 0 && (
-        <section
-          className={cn(
-            "hidden gap-1 py-2 max-[600px]:grid",
-            fit && !mobilePageFlow && "max-h-28 overflow-auto",
-          )}
-          aria-label={locale === "zh" ? "全天" : "All day"}
-        >
-          {allDay.map((event) => (
-            <CalendarAgendaRow
-              key={event.id}
-              event={event}
-              color={colors[event.id]}
-              locale={locale}
-              onEvent={onEvent}
-            />
-          ))}
-        </section>
-      )}
-      {(!fit || allDay.length > 0) && (
+      {hasAllDay && (
         <div
+          aria-label={locale === "zh" ? "全天" : "All day"}
           className={cn(
-            "ui-components-calendar-calendar-week-allDay grid max-[600px]:hidden grid-cols-[43px_repeat(7,_minmax(0,_1fr))] p-[5px_0] [border-top:0] [border:1px_solid_var(--line)] max-[600px]:grid-cols-[39px_repeat(7,_minmax(0,_1fr))]",
-            fit && "max-h-13 shrink-0 overflow-y-auto",
+            "ui-components-calendar-calendar-week-allDay grid grid-cols-[43px_minmax(0,1fr)] items-start border border-t-0 border-border py-1 max-[600px]:grid-cols-[39px_minmax(0,1fr)]",
+            fit && !mobilePageFlow && "max-h-20 shrink-0 overflow-y-auto",
           )}
         >
-          <span className="self-center p-1 text-meta text-muted-foreground">
+          <span className="text-center text-meta leading-tight whitespace-nowrap text-muted-foreground max-[600px]:text-xs max-[600px]:tracking-tight">
             {locale === "zh" ? "全天" : "All day"}
           </span>
-          {dates.map((date, index) => (
-            <div className="min-w-0 px-0.5 py-0" key={date}>
-              {allDayByDate[index].map((event) => (
-                  <button
-                    type="button"
-                    onClick={(click) => onEvent?.(event, click.currentTarget)}
-                    className="ui-components-calendar-calendar-week-banner m-[2px_0] block w-full min-w-0 cursor-pointer justify-start overflow-hidden rounded-[3px] border border-[color-mix(in_srgb,var(--event-color,#9b7223)_40%,var(--line))] bg-[color-mix(in_srgb,var(--event-color,#9b7223)_13%,var(--surface))] p-[3px] text-left text-meta text-ellipsis whitespace-nowrap text-foreground"
-                    data-category={event.category}
-                    style={
-                      {
-                        "--event-color": colors[event.id],
-                      } as CSSProperties
-                    }
-                    key={event.id}
-                    title={event.title}
-                  >
-                    {event.title}
-                  </button>
-                ))}
-            </div>
-          ))}
+          <CalendarDateBands
+            daily={allDayByDate}
+            colors={colors}
+            locale={locale}
+            onEvent={onEvent}
+          />
         </div>
+      )}
+      {selected && dates.includes(selected) && (
+        <CalendarDayAgenda
+          day={selected}
+          events={events.filter((event) =>
+            eventInDateRange(event, selected, selected),
+          )}
+          colors={colors}
+          locale={locale}
+          onEvent={onEvent}
+        />
       )}
       <div
         className={cn(
           "ui-components-calendar-calendar-week-grid relative grid grid-cols-[43px_repeat(7,_minmax(0,_1fr))] rounded-[0_0_10px_10px] border border-t-0 border-border max-[600px]:grid-cols-[39px_repeat(7,_minmax(0,_1fr))]",
-          fit ? "mt-[5px] min-h-45 flex-1" : "mt-2",
+          fit
+            ? "mt-[5px] min-h-45 flex-1"
+            : "mt-2 max-[600px]:min-h-[calc(var(--hour-count)*72px)]",
           fit &&
             mobilePageFlow &&
-            "max-[600px]:min-h-[calc(var(--hour-count)*32px)] max-[390px]:min-h-[calc(var(--hour-count)*48px)]",
+            "max-[600px]:min-h-[calc(var(--hour-count)*72px)]",
         )}
         data-mobile-page-flow={(fit && mobilePageFlow) || undefined}
         style={fit ? undefined : { height: (end - start) * 0.8 }}
@@ -202,7 +191,9 @@ export function CalendarWeek({
           ))}
         </div>
         {dates.map((date, index) => {
-          const dayColors = new Set(allDayByDate[index].map((event) => colors[event.id]));
+          const dayColors = new Set(
+            allDayByDate[index].map((event) => colors[event.id]),
+          );
           const noClasses = noClassEventsForDate(events, date);
           const dailyGroups = groups.filter((group) => group.date === date);
           const positioned = dailyGroups
@@ -214,9 +205,8 @@ export function CalendarWeek({
             <div
               key={date}
               className={cn(
-                "ui-components-calendar-calendar-week-column relative bg-[repeating-linear-gradient(_to_bottom,_transparent_0,_transparent_47px,_color-mix(in_srgb,_var(--line)_65%,_transparent)_47px,_color-mix(in_srgb,_var(--line)_65%,_transparent)_48px_)] [border-left:1px_solid_var(--line)] [&[data-no-classes='true']::before]:pointer-events-none [&[data-no-classes='true']::before]:absolute [&[data-no-classes='true']::before]:[inset:0] [&[data-no-classes='true']::before]:[content:''] [&[data-no-classes='true']::before]:[background:repeating-linear-gradient(_135deg,_color-mix(in_srgb,_var(--no-class-color)_11%,_transparent)_0,_color-mix(in_srgb,_var(--no-class-color)_11%,_transparent)_7px,_color-mix(in_srgb,_var(--no-class-color)_3%,_transparent)_7px,_color-mix(in_srgb,_var(--no-class-color)_3%,_transparent)_14px_)]",
-                fit &&
-                  "bg-[repeating-linear-gradient(to_bottom,transparent_0,transparent_calc(100%_/_var(--hour-count)_-_1px),color-mix(in_srgb,var(--line)_65%,transparent)_calc(100%_/_var(--hour-count)_-_1px),color-mix(in_srgb,var(--line)_65%,transparent)_calc(100%_/_var(--hour-count)))]",
+                "ui-components-calendar-calendar-week-column relative [border-left:1px_solid_var(--line)] [&[data-no-classes='true']::before]:pointer-events-none [&[data-no-classes='true']::before]:absolute [&[data-no-classes='true']::before]:[inset:0] [&[data-no-classes='true']::before]:[content:''] [&[data-no-classes='true']::before]:[background:repeating-linear-gradient(_135deg,_color-mix(in_srgb,_var(--no-class-color)_11%,_transparent)_0,_color-mix(in_srgb,_var(--no-class-color)_11%,_transparent)_7px,_color-mix(in_srgb,_var(--no-class-color)_3%,_transparent)_7px,_color-mix(in_srgb,_var(--no-class-color)_3%,_transparent)_14px_)]",
+                "bg-[repeating-linear-gradient(to_bottom,transparent_0,transparent_calc(100%_/_var(--hour-count)_-_1px),color-mix(in_srgb,var(--line)_65%,transparent)_calc(100%_/_var(--hour-count)_-_1px),color-mix(in_srgb,var(--line)_65%,transparent)_calc(100%_/_var(--hour-count)))]",
               )}
               data-calendar-date={date}
               data-no-classes={noClasses.length > 0 || undefined}
@@ -229,9 +219,17 @@ export function CalendarWeek({
               }
             >
               {dayColors.size > 0 && (
-                <span aria-hidden="true" data-all-day-date={date} className="pointer-events-none absolute inset-0 flex opacity-20">
+                <span
+                  aria-hidden="true"
+                  data-all-day-date={date}
+                  className="pointer-events-none absolute inset-0 flex opacity-20"
+                >
                   {[...dayColors].map((color) => (
-                    <i key={color} className="h-full flex-1" style={{ backgroundColor: color }} />
+                    <i
+                      key={color}
+                      className="h-full flex-1"
+                      style={{ backgroundColor: color }}
+                    />
                   ))}
                 </span>
               )}
@@ -304,65 +302,98 @@ export function CalendarWeek({
                     event.location + " " + event.description,
                   );
                 const editable = !!onEvent;
-                const courseCode = compactCourseCode(event.title);
-                const numberStart = courseCode?.search(/\d/) ?? 0;
+                const course = calendarCourseHeading(event.title);
+                const [number, suffix] = course?.number.split(".") ?? [];
+                const facts = [
+                  course?.title,
+                  event.location,
+                  event.session,
+                ].filter(Boolean);
                 const startTime = gridClock.format(new Date(event.start));
                 const endTime = gridClock.format(new Date(event.end));
-                const fullRange = clock.formatRange(new Date(event.start), new Date(event.end));
-                const eventLabel = [event.title, fullRange, event.location].filter(Boolean).join(", ");
+                const fullRange = clock.formatRange(
+                  new Date(event.start),
+                  new Date(event.end),
+                );
+                const eventLabel = [event.title, fullRange, event.location]
+                  .filter(Boolean)
+                  .join(", ");
                 const content = (
                   <>
                     <strong
                       className={cn(
-                        "ui-components-calendar-calendar-week-eventTitle w-full min-w-0 shrink-0 overflow-hidden text-left text-meta leading-[1.4] [overflow-wrap:normal] text-ellipsis [-webkit-box-orient:vertical] [-webkit-line-clamp:1] [@container_calendar-event_(min-height:_66px)]:[-webkit-line-clamp:2] [@container_calendar-event_(min-width:_82px)_and_(min-height:_112px)]:block [@container_calendar-event_(min-width:_82px)_and_(min-height:_112px)]:[-webkit-line-clamp:unset]",
-                        courseCode
-                          ? "hidden [@container_calendar-event_(min-width:_82px)_and_(min-height:_58px)_and_(height_<_112px)]:[display:-webkit-box]"
-                          : "[display:-webkit-box]",
-                        event.start === event.end &&
-                          "overflow-hidden text-ellipsis whitespace-nowrap",
+                        "ui-components-calendar-calendar-week-eventTitle block w-full min-w-0 shrink-0 text-start text-meta leading-[1.2] font-semibold wrap-anywhere",
+                        course && "[@container_calendar-event_(min-width:_54px)_and_(max-width:_96px)_and_(max-height:_48px)]:tracking-tight",
+                        course
+                          ? lanes === 2
+                            ? "max-[600px]:pt-px max-[600px]:text-[10px] max-[600px]:leading-[1.15]"
+                            : "[@container_calendar-event_(max-width:_45px)]:text-xs [@container_calendar-event_(max-width:_45px)]:leading-[1.16]"
+                          : "line-clamp-2 [@container_calendar-event_(min-height:_80px)]:line-clamp-3",
                       )}
-                      data-has-code={!!courseCode || undefined}
+                      data-course-heading={
+                        course ? course.subject + course.number : undefined
+                      }
                     >
-                      {event.title}
+                      {course ? (
+                        <>
+                          {course.subject}
+                          <span className="[@container_calendar-event_(min-width:_54px)_and_(max-width:_96px)_and_(max-height:_48px)]:hidden">
+                            {" "}
+                          </span>
+                          <wbr />
+                          {number}
+                          {suffix && (
+                            <>
+                              <wbr />.{suffix}
+                            </>
+                          )}
+                        </>
+                      ) : (
+                        event.title
+                      )}
                     </strong>
-                    {courseCode && (
-                      <strong
-                        className={cn(
-                          "ui-components-calendar-calendar-week-courseCode block w-full min-w-0 shrink-0 text-left leading-none wrap-anywhere text-clip [-webkit-line-clamp:unset] [@container_calendar-event_(min-width:_82px)_and_(min-height:_58px)]:hidden",
-                          lanes === 2
-                            ? "pt-px text-chart-code-dense"
-                            : "text-chart-code",
-                          event.start === event.end &&
-                            "overflow-hidden text-ellipsis whitespace-nowrap",
+                    <span className="flex min-h-0 w-full flex-1 flex-col gap-px [container:calendar-body_/_size]">
+                      <span className="ui-components-calendar-calendar-week-eventTime hidden max-w-full shrink-0 flex-wrap text-meta leading-[15px] text-muted-foreground tabular-nums [@container_calendar-body_(max-width:_49px)]:text-xs [@container_calendar-body_(max-width:_49px)]:leading-[15px] [@container_calendar-body_(min-width:_29px)_and_(min-height:_15px)]:flex">
+                        <span>{startTime}</span>
+                        {event.end !== event.start && (
+                          <span className="hidden [@container_calendar-body_(min-width:_32px)_and_(min-height:_50px)]:inline [@container_calendar-body_(min-width:_75px)]:inline">
+                            –{endTime}
+                          </span>
                         )}
-                        data-compact-code
-                      >
-                        {courseCode.slice(0, numberStart)}
-                        <wbr />
-                        {courseCode.slice(numberStart)}
-                      </strong>
-                    )}
-                    <span className="ui-components-calendar-calendar-week-eventTime hidden max-w-full min-w-0 shrink-0 items-center whitespace-nowrap text-meta leading-[1.4] tabular-nums text-muted-foreground [@container_calendar-event_(min-width:_48px)_and_(min-height:_36px)]:inline-flex">
-                      {startTime}
-                      {event.end !== event.start && (
-                        <span className="hidden [@container_calendar-event_(min-width:_90px)]:inline">–{endTime}</span>
+                      </span>
+                      {facts.length > 0 && (
+                        <span className="min-h-0 w-full flex-1 overflow-hidden [container:calendar-facts_/_size]">
+                          {facts.map((fact, index) => (
+                            <span
+                              key={index}
+                              data-calendar-fact
+                              className={cn(
+                                "hidden text-meta leading-[15px] wrap-anywhere",
+                                fact !== course?.title &&
+                                  "text-muted-foreground",
+                                index === 0 &&
+                                  "[@container_calendar-facts_(min-height:_15px)]:line-clamp-1 [@container_calendar-facts_(min-height:_30px)]:line-clamp-2",
+                                index === 1 &&
+                                  "[@container_calendar-facts_(min-height:_45px)]:line-clamp-1 [@container_calendar-facts_(min-height:_60px)]:line-clamp-2",
+                                index === 2 &&
+                                  "[@container_calendar-facts_(min-height:_75px)]:line-clamp-1 [@container_calendar-facts_(min-height:_90px)]:line-clamp-2",
+                              )}
+                            >
+                              {fact === event.location && (
+                                <Iconify
+                                  iconify={
+                                    online ? "lucide:globe2" : "lucide:map-pin"
+                                  }
+                                  size={10}
+                                  className="me-0.5 hidden [@container_calendar-facts_(min-width:_80px)]:inline"
+                                />
+                              )}
+                              {fact}
+                            </span>
+                          ))}
+                        </span>
                       )}
                     </span>
-                    {event.location && (
-                      <span className="ui-components-calendar-calendar-week-eventLocation hidden max-w-full min-w-0 shrink-0 items-center gap-[3px] text-left text-meta leading-[1.4] text-muted-foreground [@container_calendar-event_(min-width:_82px)_and_(min-height:_88px)]:flex">
-                        {online ? (
-                          <Iconify iconify="lucide:globe2" size={10} />
-                        ) : (
-                          <Iconify iconify="lucide:map-pin" size={10} />
-                        )}
-                        {event.location}
-                      </span>
-                    )}
-                    {event.session && (
-                      <small className="ui-components-calendar-calendar-week-eventSession hidden text-meta text-muted-foreground [@container_calendar-event_(min-width:_82px)_and_(min-height:_112px)]:block">
-                        {event.session}
-                      </small>
-                    )}
                   </>
                 );
                 const position = {
@@ -376,7 +407,7 @@ export function CalendarWeek({
                   <button
                     key={event.id}
                     type="button"
-                    className="ui-components-calendar-calendar-week-event absolute box-border flex min-h-0 min-w-0 cursor-pointer flex-col items-start justify-start gap-0.5 overflow-hidden rounded-[5px] border border-[color-mix(in_srgb,var(--event-color,#4784bb)_40%,var(--line))] bg-[color-mix(in_srgb,var(--event-color,#4784bb)_12%,var(--surface))] p-[0_2px] text-left text-foreground [container:calendar-event_/_size] data-[lanes=2]:px-px max-[600px]:data-[lanes=2]:px-0 data-[point=true]:min-h-10 [&:focus-visible]:z-[3] [&:focus-visible]:[outline:2px_solid_var(--primary)] [&:focus-visible]:outline-offset-[1px] [&:hover]:z-[2] [&:hover]:[box-shadow:0_3px_10px_#0001] [&:hover]:[filter:brightness(0.97)] [&[data-online='true']]:[border-style:dashed]"
+                    className="ui-components-calendar-calendar-week-event absolute box-border flex min-h-0 min-w-0 cursor-pointer flex-col items-start justify-start gap-px overflow-hidden rounded-[5px] border border-[color-mix(in_srgb,var(--event-color,#4784bb)_40%,var(--line))] bg-[color-mix(in_srgb,var(--event-color,#4784bb)_12%,var(--surface))] p-[0_1px] text-left text-foreground [container:calendar-event_/_size] data-[lanes=2]:px-px data-[point=true]:min-h-10 max-[600px]:px-0 max-[600px]:data-[lanes=2]:px-0 [&:focus-visible]:z-[3] [&:focus-visible]:[outline:2px_solid_var(--primary)] [&:focus-visible]:outline-offset-[1px] [&:hover]:z-[2] [&:hover]:[box-shadow:0_3px_10px_#0001] [&:hover]:[filter:brightness(0.97)] [&[data-online='true']]:[border-style:dashed]"
                     data-category={event.category}
                     data-lanes={lanes}
                     data-online={online}
@@ -391,7 +422,7 @@ export function CalendarWeek({
                 ) : (
                   <div
                     key={event.id}
-                    className="ui-components-calendar-calendar-week-event absolute box-border flex min-h-0 min-w-0 cursor-pointer flex-col items-start justify-start gap-0.5 overflow-hidden rounded-[5px] border border-[color-mix(in_srgb,var(--event-color,#4784bb)_40%,var(--line))] bg-[color-mix(in_srgb,var(--event-color,#4784bb)_12%,var(--surface))] p-[0_2px] text-left text-foreground [container:calendar-event_/_size] data-[lanes=2]:px-px max-[600px]:data-[lanes=2]:px-0 data-[point=true]:min-h-10 [&:focus-visible]:z-[3] [&:focus-visible]:[outline:2px_solid_var(--primary)] [&:focus-visible]:outline-offset-[1px] [&:hover]:z-[2] [&:hover]:[box-shadow:0_3px_10px_#0001] [&:hover]:[filter:brightness(0.97)] [&[data-online='true']]:[border-style:dashed]"
+                    className="ui-components-calendar-calendar-week-event absolute box-border flex min-h-0 min-w-0 cursor-pointer flex-col items-start justify-start gap-px overflow-hidden rounded-[5px] border border-[color-mix(in_srgb,var(--event-color,#4784bb)_40%,var(--line))] bg-[color-mix(in_srgb,var(--event-color,#4784bb)_12%,var(--surface))] p-[0_1px] text-left text-foreground [container:calendar-event_/_size] data-[lanes=2]:px-px data-[point=true]:min-h-10 max-[600px]:px-0 max-[600px]:data-[lanes=2]:px-0 [&:focus-visible]:z-[3] [&:focus-visible]:[outline:2px_solid_var(--primary)] [&:focus-visible]:outline-offset-[1px] [&:hover]:z-[2] [&:hover]:[box-shadow:0_3px_10px_#0001] [&:hover]:[filter:brightness(0.97)] [&[data-online='true']]:[border-style:dashed]"
                     data-category={event.category}
                     data-lanes={lanes}
                     data-online={online}

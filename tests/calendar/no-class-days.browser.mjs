@@ -200,7 +200,7 @@ try {
             name: /^Thanksgiving — no classes/,
           })
           .count(),
-        width <= 600 ? 1 : 2,
+        1,
       );
       const event = week.getByRole("button", {
         name: /^ECON 2001\.01 · Principles of Microeconomics,/,
@@ -208,7 +208,11 @@ try {
       await event.waitFor();
       assert.equal(await week.getAttribute("data-fit"), fit ? "true" : null);
       const visibleInfo = await event.evaluate((node) =>
-        [...node.children]
+        [
+          ...node.querySelectorAll(
+            ':scope > strong, [class*="eventTime"], [data-calendar-fact]',
+          ),
+        ]
           .filter((child) => getComputedStyle(child).display !== "none")
           .map((child) => child.textContent),
       );
@@ -222,15 +226,23 @@ try {
           "a tall event must show the complete title when space is available",
         );
         assert.ok(
-          visibleInfo.includes("ECON 2001.01 · Principles of Microeconomics"),
+          visibleInfo.includes("ECON 2001.01") &&
+            visibleInfo.includes("Principles of Microeconomics"),
         );
         assert.ok(visibleInfo.includes("Conard 239"));
         assert.ok(visibleInfo.includes("Regular Academic Term"));
-      } else
-        assert.ok(
-          visibleInfo.includes("ECON2001.01") ||
-            visibleInfo.includes("ECON 2001.01 · Principles of Microeconomics"),
-        );
+      } else assert.ok(visibleInfo.includes("ECON 2001.01"));
+      assert.ok(
+        await event.evaluate((tile) => {
+          const rect = tile.getBoundingClientRect();
+          const visible = [...tile.querySelectorAll("[data-calendar-fact]")].filter((fact) => fact.clientHeight);
+          return visible.length > 0 && visible.every((fact) => {
+            const bounds = fact.getBoundingClientRect();
+            return bounds.top >= rect.top && bounds.bottom <= rect.bottom && fact.clientHeight % parseFloat(getComputedStyle(fact).lineHeight) === 0;
+          });
+        }),
+        "tall classes show whole lines of additional course facts within their duration",
+      );
       const lanes = week.locator('[data-calendar-date="2026-11-24"]');
       const first = lanes.getByRole("button", {
         name: /^MATH 1151 · Calculus I,/,
