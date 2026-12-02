@@ -13,6 +13,7 @@ import { planningPrograms } from "@/lib/planning/programs";
 import { boardCourses, semesterLabel } from "@/lib/planning/workspace";
 import { browserUuid } from "@/lib/uuid";
 import { text, type Locale } from "@/lib/i18n";
+import { Button } from "@/components/ui/button";
 import { ChoiceSelect } from "@/components/ui/choice-select";
 type Props = {
   plan: Plan;
@@ -177,10 +178,12 @@ export function SemesterGroups({
                   return g.kind === "alternatives" ? (
                     <span
                       key={id}
-                      className="ui-components-planning-course-groups-member inline-flex items-center gap-0.5 rounded-[4px] p-[3px_5px] [background:var(--subtle-surface)]"
+                      className="inline-flex max-w-full items-stretch rounded-md border border-[#b8acd0] bg-[color-mix(in_srgb,#a99add_14%,var(--surface))]"
                     >
-                      <button
-                        className="inline-flex min-h-8 cursor-pointer items-center justify-center gap-[5px] rounded-[5px] border border-border bg-transparent p-[5px_7px] text-meta text-foreground transition-colors [background:var(--subtle-surface)] [border:0] hover:bg-[var(--subtle-surface)] hover:[background:color-mix(in_srgb,_var(--primary)_12%,_var(--surface))] disabled:cursor-default disabled:opacity-55 [&[aria-pressed=true]]:[background:color-mix(in_srgb,_#29a383_18%,_var(--surface))]"
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-8 min-w-0 shrink gap-1 rounded-e-none px-2 text-meta hover:bg-muted aria-pressed:bg-success-soft aria-pressed:text-success"
                         aria-pressed={g.selectedCourseId === id}
                         onClick={() =>
                           update((p) => ({
@@ -204,9 +207,12 @@ export function SemesterGroups({
                           <Iconify iconify="lucide:check" size={12} />
                         )}{" "}
                         {c.subject} {c.number}
-                      </button>
-                      <button
-                        className="inline-flex min-h-8 cursor-pointer items-center justify-center gap-[5px] rounded-[5px] border border-border bg-transparent p-[5px_7px] text-meta text-foreground transition-colors [background:var(--subtle-surface)] [border:0] hover:bg-[var(--subtle-surface)] hover:[background:color-mix(in_srgb,_var(--primary)_12%,_var(--surface))] disabled:cursor-default disabled:opacity-55"
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        className="h-auto rounded-s-none border-s border-[#b8acd0] text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                        title={t("Move out of group", "移出备选组")}
                         aria-label={`${t("Move out of group", "移出备选组")} ${c.subject} ${c.number}`}
                         onClick={() =>
                           update((p) =>
@@ -214,8 +220,8 @@ export function SemesterGroups({
                           )
                         }
                       >
-                        <Iconify iconify="lucide:x" size={12} />
-                      </button>
+                        <Iconify iconify="lucide:x" size={14} />
+                      </Button>
                     </span>
                   ) : (
                     <span
