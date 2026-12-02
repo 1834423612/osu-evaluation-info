@@ -160,8 +160,8 @@ export function CourseExplorer() {
   const query = searchParams.toString();
   const catalogQuery = catalogParams(query);
   const keyword = searchParams.get("q") ?? "";
-  const [draft, setDraft] = useState({ source: query, value: keyword });
-  if (draft.source !== query) setDraft({ source: query, value: keyword });
+  const [draft, setDraft] = useState({ source: catalogQuery, value: keyword });
+  if (draft.source !== catalogQuery) setDraft({ source: catalogQuery, value: keyword });
   const preferencesReady = searchParams.get("filters") === "1";
   useEffect(() => {
     let raw: string | null = null;
@@ -264,7 +264,7 @@ export function CourseExplorer() {
     params.delete(PAGE_HISTORY_PARAM);
     params.set("filters", "1");
     const next = params.toString();
-    setDraft({ source: query, value: q });
+    setDraft({ source: catalogQuery, value: q });
     if (next === query) setRetry((value) => value + 1);
     else window.history.pushState(null, "", "/?" + next);
   }
@@ -602,7 +602,7 @@ export function CourseExplorer() {
               aria-label={text(locale, "Search courses", "搜索课程")}
               placeholder={text(locale, "Course or topic…", "课程或关键词…")}
               value={draft.value}
-              onValueChange={(value) => setDraft({ source: query, value })}
+              onValueChange={(value) => setDraft({ source: catalogQuery, value })}
             />
             <Button type="submit">{text(locale, "Search", "搜索")}</Button>
           </form>

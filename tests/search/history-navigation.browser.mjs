@@ -202,6 +202,12 @@ try {
       await page.goto(origin + "/?" + initial);
       await expectResult(first, null);
       await primary.fill(second);
+      await page.locator(".course-card h2 button").first().click();
+      await page.getByRole("dialog").waitFor();
+      assert.equal(new URL(page.url()).searchParams.get("q"), first);
+      await page.keyboard.press("Escape");
+      await page.getByRole("dialog").waitFor({ state: "hidden" });
+      assert.equal(await primary.inputValue(), second);
       await page
         .locator(".active-filters")
         .getByRole("button", { name: "In Person", exact: true })
