@@ -108,7 +108,7 @@ Windows 测试进程无法解析 Linux 包链接时，`FONT_TEST_DOCUMENT_FILE` 
 | [tests/user-data/share-groups.test.mjs](../../tests/user-data/share-groups.test.mjs)             | 单元   | 课程／学期／校区分组、教师身份隔离及旧版父课程上下文的保守恢复                                     |
 | [tests/catalog/workflow-diagnostics.test.mjs](../../tests/catalog/workflow-diagnostics.test.mjs) | 单元   | 可定位的工作流注解与摘要、覆盖率差异表、日志上限及凭据／命令注入保护                               |
 | [tests/calendar/workspace.browser.mjs](../../tests/calendar/workspace.browser.mjs)               | 浏览器 | 受限滚动、不同来源的周预览、预览下方的个人日历操作、方向键导航、手机详情、多次提醒及模拟登录分享／撤销时序 |
-| [tests/planning/simulation.browser.mjs](../../tests/planning/simulation.browser.mjs)             | 浏览器 | 主按钮悬停对比度、关闭按钮焦点方向键、实时余位／候补、自动／固定方案与响应式保存                   |
+| [tests/planning/simulation.browser.mjs](../../tests/planning/simulation.browser.mjs)             | 浏览器 | 主按钮悬停对比度、关闭按钮焦点方向键、实时余位／候补、自动／固定方案与响应式保存 覆盖会议详情开关、外部控件焦点和 Escape。 |
 | [tests/planning/workspaces.browser.mjs](../../tests/planning/workspaces.browser.mjs)             | 浏览器 | 检查方案隔离、导入导出、分享复制，以及桌面和手机的备选课边框、选择与移除操作和紧凑培养要求。 |
 
 上述七个 `.test.mjs` 文件通过 `pnpm test` 运行，也可用 `node --test <脚本>` 单独执行。它们使用受控本地输入，不请求网络服务。分享集成测试在内存 PGlite 数据库中执行迁移与权限、过期、容量检查，不需要外部数据库或启用开关。工作流诊断测试创建并删除临时日志和摘要文件；其他单元测试使用内存存储，不做持久写入。
@@ -456,7 +456,7 @@ ALLOW_SERVER_WRITES=1 node tests/user-data/sharing.browser.mjs
 | [tests/user-data/history.browser.mjs](../../tests/user-data/history.browser.mjs)                                 | 浏览器     | 检查清理后的导出、清空与取消、跨标签删除，以及英文 1440px 和中文 320px 下长短记录按列对齐、键盘横滚时操作位置稳定。 |
 | [tests/user-data/email-login.live.browser.mjs](../../tests/user-data/email-login.live.browser.mjs)               | 真实浏览器 | 两封实际投递的验证码、拒绝重复使用、独立设备登录同一账号与分别退出                         |
 
-运行 `BASE_URL="$TEST_ORIGIN" node tests/search/history-navigation.browser.mjs`，在英文 1440px、中文 320px 下检查修改关键词后直接切换筛选或排序、同一词的多组条件、从最近和历史恢复、从课程详情返回，以及长行横向滚动。通过 `HISTORY_TEST_OUTPUT` 将截图保存在仓库之外。还会检查仅含筛选条件的搜索是否等到本次响应确定学期后才保存，以及缺少学期数据的结果是否跳过历史记录。
+运行 `BASE_URL="$TEST_ORIGIN" node tests/search/history-navigation.browser.mjs`，在英文 1440px、中文 320px 下检查修改关键词后直接切换筛选或排序、同一词的多组条件、从最近和历史恢复、从课程详情返回，以及长行横向滚动。通过 `HISTORY_TEST_OUTPUT` 将截图保存在仓库之外。还会检查仅含筛选条件的搜索是否等到本次响应确定学期后才保存，以及缺少学期数据的结果是否跳过历史记录。 打开并关闭课程详情后，未提交的关键词仍保留在搜索框，改变筛选时会应用该词。
 
 筛选浏览器测试在九个学科选项与两个上课时段之间切换，比对面板高度及底部操作栏位置。日历与规划的浏览器 fixture 检查七门课的模拟结果、全天事件整列及缩略图、手机长标题、日程详情和位于学年上方的待安排课程。
 
