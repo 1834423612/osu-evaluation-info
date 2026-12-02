@@ -12,7 +12,7 @@ export function translationDisplayText(value: string) {
     }
   }
   return text.replace(
-    /(`+)[\s\S]*?\1|(?:[A-Za-z]:\\|\\\\[\w.-]+\\)[^\s`]*|\\\\|\\r\\n|\\n/gu,
+    /(`+)[\s\S]*?\1|(?:\b[A-Za-z]:\\|\\\\[\w.-]+\\)[^\s`]*|\\\\|\\r\\n|\\n/gu,
     (token) => (token === "\\n" || token === "\\r\\n" ? "\n" : token),
   );
 }
