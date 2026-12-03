@@ -89,9 +89,10 @@ export function createPlanningCatalog(fetcher: typeof fetch) {
 export async function fixedCatalogCredits(
   reader: ReturnType<typeof createPlanningCatalog>,
   query: CourseLookup,
+  signal: AbortSignal = new AbortController().signal,
 ): Promise<number | null> {
   try {
-    const { course } = await reader.read(query, new AbortController().signal);
+    const { course } = await reader.read(query, signal);
     return course.creditsMin === course.creditsMax ? course.creditsMin : null;
   } catch {
     return null;

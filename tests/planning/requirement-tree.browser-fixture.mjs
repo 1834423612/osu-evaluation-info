@@ -1,10 +1,67 @@
 import assert from "node:assert/strict";
+import { syntheticPdf } from "./synthetic-pdf.mjs";
 import { course as catalogCourse } from "../user-data/fixtures.mjs";
 import {
   emptyPlan,
   PLAN_STORAGE_KEY,
   serializePlan,
 } from "../../src/lib/planning/model.ts";
+
+async function checkPendingAssignment(page, plan) {
+  const alternative = { id: "other-workspace", title: "Second plan", plan: emptyPlan() };
+  await page.evaluate(({ key, value }) => localStorage.setItem(key, value), {
+    key: PLAN_STORAGE_KEY,
+    value: serializePlan({ ...plan, scenarios: [alternative] }),
+  });
+  await page.reload();
+  await page.getByText("Saved on this device", { exact: true }).waitFor();
+  await page.getByRole("button", { name: "Progress", exact: true }).click();
+  const panel = page.getByRole("region", { name: "Degree requirements", exact: true });
+  await panel.getByRole("searchbox").fill("MATH1151");
+
+  const release = Promise.withResolvers();
+  const url = /\/api\/catalog\/course\?.*$/;
+  const hold = async route => {
+    const query = new URL(route.request().url()).searchParams;
+    if (query.get("subject") !== "MATH" || query.get("catalog") !== "1151") return route.fallback();
+    await release.promise;
+    return route.fulfill({ json: { course: { ...catalogCourse, creditsMin: 5, creditsMax: 5 } } });
+  };
+  await page.route(url, hold);
+  try {
+    const lookup = page.waitForRequest(request => {
+      const { pathname, searchParams } = new URL(request.url());
+      return pathname === "/api/catalog/course" && searchParams.get("subject") === "MATH" &&
+        searchParams.get("catalog") === "1151";
+    });
+    await Promise.all([lookup, panel.getByRole("button", { name: /^Add MATH 1151 / }).click()]);
+    await page.getByRole("combobox", { name: "Choose planning workspace" }).click();
+    await page.getByRole("option", { name: alternative.title, exact: true }).click();
+
+    await page.evaluate(() => {
+      const read = File.prototype.arrayBuffer;
+      File.prototype.arrayBuffer = async function () {
+        if (this.name === "second-plan.pdf") {
+          await new Promise(resolve => { window.resumeImport = resolve; });
+        }
+        return read.call(this);
+      };
+    });
+    await page.locator('input[type="file"][accept*="pdf"]').setInputFiles({
+      name: "second-plan.pdf", mimeType: "application/pdf", buffer: syntheticPdf(),
+    });
+    await page.waitForFunction(() => typeof window.resumeImport === "function");
+    release.resolve();
+    await page.evaluate(() => window.resumeImport());
+    await page.getByText("1 reports imported. Your plan is ready.", { exact: true }).waitFor({ timeout: 90000 });
+    const saved = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), PLAN_STORAGE_KEY);
+    assert.equal(saved.allocations.some(row => row.requirementId === "calculus-planned"), false);
+    assert.ok(saved.scenarios.find(row => row.id === alternative.id).plan.documents.length > 0);
+  } finally {
+    release.resolve();
+    await page.unroute(url, hold);
+  }
+}
 
 export async function checkRequirementTree(page) {
   const screenshotStyle =
@@ -85,6 +142,7 @@ export async function checkRequirementTree(page) {
     title: "Statistics core",
     alternatives: [{ subject: "STAT", number: "3201" }],
   });
+  await checkPendingAssignment(page, plan);
   await page.evaluate(({ key, value }) => localStorage.setItem(key, value), {
     key: PLAN_STORAGE_KEY,
     value: serializePlan(plan),
@@ -154,14 +212,21 @@ export async function checkRequirementTree(page) {
     true,
   );
   await search.fill("ＭＡＴＨ１１５１");
+  const addLabel = await panel.getByRole("button", {name: /^Add MATH 1151 /}).getAttribute("aria-label");
+  const semesterText = addLabel?.match(/(Spring|Summer|Autumn) (20\d{2})$/);
+  assert.ok(semesterText, "the add action names its destination semester");
+  const expectedTerm = semesterText[1] + semesterText[2];
+
   await panel.getByRole("button", { name: "MATH 1151", exact:true }).click();
   await page.getByRole("dialog").getByRole("button", {name: /Add to selected semester/}).click();
-  await page.waitForFunction((key) => {
-    const plan = JSON.parse(localStorage.getItem(key));
-    return plan.allocations.some(
-      (item) => item.requirementId === "calculus-official" && item.confirmed,
-    );
-  }, PLAN_STORAGE_KEY);
+  await page.waitForFunction(({key, expectedTerm}) => {
+    const saved = JSON.parse(localStorage.getItem(key));
+    const allocation = saved.allocations.find(item =>
+      item.requirementId === "calculus-official" && item.confirmed);
+    return allocation && saved.semesters.some(semester =>
+      semester.term?.replace(/ /g, "") === expectedTerm && semester.courses.some(course =>
+        course.id === allocation.courseId && course.subject === "MATH" && course.number === "1151"));
+  }, {key: PLAN_STORAGE_KEY, expectedTerm});
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.getByRole("button", { name: "Progress", exact: true }).click();
   await panel.getByRole("button", { name: "Official", exact: true }).click();

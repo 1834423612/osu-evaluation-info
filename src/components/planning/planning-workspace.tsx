@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import {
   type CSSProperties,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   useSyncExternalStore,
@@ -135,6 +136,16 @@ function PlanningWorkspaceBody({
   const fileInput = useRef<HTMLInputElement>(null),
     profile = useRef<ImportProfile | null>(null);
   const guard = useRef(new ImportGuard());
+  const assignments = useRef<AbortController | null>(null);
+  function assignmentSignal() {
+    assignments.current ??= new AbortController();
+    return assignments.current.signal;
+  }
+  function cancelAssignments() {
+    assignments.current?.abort();
+    assignments.current = null;
+  }
+  useLayoutEffect(() => cancelAssignments, [activePlan]);
   const selectedFromLink = useRef(false);
   useEffect(() => {
     if (!ready || selectedFromLink.current) return;
@@ -164,6 +175,7 @@ function PlanningWorkspaceBody({
   }
   async function importFiles(files: File[]) {
     if (!files.length) return;
+    cancelAssignments();
     const token = guard.current.start(),
       choice = profile.current ? importProfile(profile.current) : null;
     profile.current = null;
@@ -255,6 +267,7 @@ function PlanningWorkspaceBody({
   }
   async function previewBackup(file?: File) {
     if (!file) return;
+    cancelAssignments();
     const token = guard.current.start();
     setMessage("");
     try {
@@ -278,14 +291,16 @@ function PlanningWorkspaceBody({
     code: { subject: string; number: string },
     requirementId?: string,
   ) {
+    const signal = assignmentSignal();
     try {
       const credits = requirementId
         ? await fixedCatalogCredits(catalog.reader, {
             ...code,
             campus: progressCampus,
             term: catalog.term,
-          })
+          }, signal)
         : null;
+      if (signal.aborted) return;
       update((current) =>
         requirementId
           ? assignRequirement(
@@ -677,6 +692,7 @@ function PlanningWorkspaceBody({
           )}
           {tab === "board" && (
             <SemesterBoard
+              assignmentSignal={assignmentSignal}
               plan={plan}
               locale={locale}
               update={update}

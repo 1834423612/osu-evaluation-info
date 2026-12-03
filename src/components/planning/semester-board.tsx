@@ -327,6 +327,7 @@ function CourseCard({
   );
 }
 export function SemesterBoard({
+  assignmentSignal,
   plan,
   locale,
   update,
@@ -337,6 +338,7 @@ export function SemesterBoard({
 }: {
   plan: Plan;
   locale: Locale;
+  assignmentSignal: () => AbortSignal;
   update: (fn: (p: Plan) => Plan) => void;
   persist: () => Promise<boolean>;
   onReview: () => void;
@@ -426,14 +428,16 @@ export function SemesterBoard({
     requirementId?: string,
     replacementId?: string,
   ) {
+    const signal = assignmentSignal();
     try {
       const credits = requirementId
         ? await fixedCatalogCredits(context.reader, {
             ...code,
             campus: semesterCampus(plan, targetTerm),
             term: context.term,
-          })
+          }, signal)
         : null;
+      if (signal.aborted) return;
       update((current) => {
         const next = requirementId
           ? assignRequirement(
