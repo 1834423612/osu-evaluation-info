@@ -4,7 +4,7 @@ import { useId, useMemo, useState, type ReactNode } from "react";
 import type { Locale } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Iconify } from "@/components/ui/icons";
-import styles from "./requirement-tree.module.css";
+import { cva } from "class-variance-authority";
 import { ChoiceSelect } from "@/components/ui/choice-select";
 
 import { normalizeLocalSearchText } from "@/lib/search/local-text";
@@ -268,19 +268,32 @@ type RuleForestProps = {
 
 function ForestJoint({ last, depth }: { last: boolean; depth: number }) {
   if (!depth) return null;
-  return <span aria-hidden="true" className={styles.joint} data-last={last || undefined}/>;
+  return <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 start-0 w-(--indent) border-s border-current text-[#aebfb8] after:absolute after:inset-x-0 after:top-[19px] after:border-t after:border-current data-last:h-5" data-last={last || undefined}/>;
 }
 
 function forestGutter(depth: number) {
-  return depth ? styles.indent : "";
+  return depth ? "relative ps-(--indent) [--indent:12px] @max-[560px]:[--indent:8px] @max-[560px]:group-[]/deep:[--indent:3px]" : "";
 }
+
+const statusTone = cva("", {
+  variants: {
+    state: {
+      remaining: "[--state-ink:#a53e46] [--state-row:#fdf8f8] [--state-chip:#faf1f1]",
+      "in-progress": "[--state-ink:#925823] [--state-row:#fdfaf5] [--state-chip:#fbf4e9]",
+      completed: "[--state-ink:#337253] [--state-row:#f7fbf8] [--state-chip:#eef6f0]",
+      planned: "[--state-ink:#3e5aac] [--state-row:#f7f9fd] [--state-chip:#eef2fc]",
+      unknown: "[--state-ink:#606779] [--state-row:#f8f9fb] [--state-chip:#eff0f4]",
+      option: "[--state-ink:#52615b] [--state-row:#f4f6f2] [--state-chip:#edf1ec]",
+    },
+  },
+});
 
 const markerIcon: Record<Exclude<Status, "remaining">, string> = {
   completed: "check", "in-progress": "clock3", planned: "calendar-days", unknown: "circle-help",
 };
 
 function StatusMark({state}: {state: Status}) {
-  return <span aria-hidden="true" className={styles.marker} data-status={state}>
+  return <span aria-hidden="true" className="inline-flex size-5 shrink-0 items-center justify-center rounded-[4px] border-[1.5px] border-(--state-ink) bg-(--state-ink) text-white data-[status=remaining]:bg-white" data-status={state}>
     {state !== "remaining" && <Glyph name={markerIcon[state]} size={14}/>}
   </span>;
 }
@@ -305,21 +318,21 @@ function ForestCourse({ course, rule, view }: { course: CourseOption; rule: Rule
   const known = state === "completed" || state === "in-progress" || state === "planned";
   const content = <>
     {known ? <StatusMark state={state}/> : <Glyph name="book-open" size={15}/>}
-    <span className={styles.courseText}><strong>{code}</strong>
+    <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-[5px] gap-y-0.5 text-[length:var(--type-interface)] leading-[1.45] wrap-anywhere text-foreground"><strong>{code}</strong>
       {view.inspectCourse && <Glyph name="arrow-up-right" size={12}/>}
-      {course.title && <span id={titleId} className={styles.courseTitle}>{course.title}</span>}
+      {course.title && <span id={titleId} className="text-muted-foreground">{course.title}</span>}
     </span>
   </>;
   const assignExisting = Boolean(course.assignExisting);
   const action = assignExisting ? (zh ? "关联此要求" : "Assign to requirement") : (zh ? "加入" : "Add");
   const addLabel = [action, code, assignExisting ? null : view.targetLabel].filter(Boolean).join(" ");
-  return <div className={styles.course} data-status={known ? state : "option"}>
-    {view.inspectCourse ? <button type="button" className={styles.courseLink} data-tree-nav="" aria-label={code}
+  return <div className={`my-0.5 flex min-h-9 w-full min-w-0 flex-wrap items-center justify-between gap-2 rounded-[4px] border-s-2 border-(--state-ink) bg-(--state-chip) px-2 py-[5px] text-start text-foreground data-[status=option]:border-[#c7cec8] data-[status=option]:bg-[#f4f6f2] @max-[560px]:gap-1.5 [&_[aria-hidden][data-status]]:size-[17px] ${statusTone({ state: known ? state : "option" })}`} data-status={known ? state : "option"}>
+    {view.inspectCourse ? <button type="button" className="hover:[&_strong]:underline flex min-w-0 flex-[1_1_10rem] items-center gap-2 text-start" data-tree-nav="" aria-label={code}
       aria-describedby={course.title ? titleId : undefined} onClick={() => view.inspectCourse?.(course, rule.id)}>{content}</button>
-      : <span className={styles.courseLink}>{content}</span>}
-    {placed && <span className={styles.credit}>{placementDetail(course, zh)}</span>}
+      : <span className="flex min-w-0 flex-[1_1_10rem] items-center gap-2 text-start">{content}</span>}
+    {placed && <span className="ms-auto text-[length:var(--text-meta)] text-(--state-ink)">{placementDetail(course, zh)}</span>}
     {(!placed || assignExisting) && rule.status !== "completed" &&
-      <Button type="button" variant="outline" size="sm" className={styles.add} aria-label={addLabel} title={addLabel}
+      <Button type="button" variant="outline" size="sm" className="ms-auto h-auto min-h-[26px] rounded-[4px] border-[#bbc9bd] px-[7px] py-0.5 text-[length:var(--text-meta)] leading-(--type-interface-leading) shadow-none has-[>svg]:px-[7px] max-sm:px-[7px] max-sm:text-[length:var(--text-meta)]" aria-label={addLabel} title={addLabel}
         onClick={() => view.addCourse(course, rule.id)}><Glyph name="plus" size={13}/>{action}</Button>}
   </div>;
 }
@@ -390,35 +403,35 @@ function RuleForest({ nodes, program, view, openIds, toggle, matchingIds, filter
       scheduled.length > 1 ? (zh ? `另有 ${scheduled.length - 1} 门` : `+${scheduled.length - 1} more`) : "",
     ].filter(Boolean).join(" · ") : "";
     const showLookup = !rule.constraint && !childCount && !courses.length && rule.status !== "completed";
-    const railInset = depth < 3 ? styles.railInset : styles.deepInset;
+    const railInset = depth < 3 ? "ms-4 @max-[560px]:ms-[9px]" : "group/deep ms-4 @max-[560px]:ms-0";
     const conditions = [rule.condition, rule.placeholder ? (zh ? "占位要求" : "Placeholder") : "", rule.constraint ? (zh ? "毕业条件" : "Constraint") : ""].filter(Boolean);
     const reportNotes = rule.evidence?.filter(Boolean) ?? [];
     const showProvenance = reportNotes.length > 0 || rule.assigned > 0 || rule.source === "estimate" || name !== rule.title || (!childCount && !courses.length);
     const source = rule.source === "report" ? (zh ? "BDP 报告" : "BDP report") : (zh ? "本站推算" : "Local estimate");
     const label = (distinguishReport ? "BDP " : "") + stateText[rule.status][zh ? 1 : 0];
     return (
-      <li key={rule.id} data-tree-node={rule.id} className={`relative m-0 min-w-0 list-none ${forestGutter(depth)} ${root ? styles.root : styles.branch}`}>
+      <li key={rule.id} data-tree-node={rule.id} className={`relative m-0 min-w-0 list-none ${forestGutter(depth)} ${root ? "pt-[3px] pb-[5px]" : "py-px"}`}>
         <ForestJoint last={last} depth={depth} />
-        <div className={styles.rule} data-root={root || undefined} data-status={rule.status}
+        <div className={`group/rule relative min-w-0 ${statusTone({ state: rule.status })}`} data-root={root || undefined} data-status={rule.status}
           data-match={active || undefined} data-evidence={expanded && showProvenance || undefined}>
-          <button type="button" id={headerId} className={styles.row} data-tree-nav="" data-rule-id={rule.id}
+          <button type="button" id={headerId} className="flex min-h-9 w-full min-w-0 items-center gap-2 rounded-[4px] bg-(--state-row) px-2 py-[5px] text-start text-foreground hover:shadow-[inset_0_0_0_1px_var(--state-ink)] focus-visible:shadow-[inset_0_0_0_1px_var(--state-ink)] group-data-match/rule:shadow-[inset_0_0_0_1px_var(--state-ink)] group-data-root/rule:border-y group-data-root/rule:border-[#dce3dc] group-data-root/rule:bg-[#f4f6f2] @max-[560px]:items-start @max-[560px]:gap-1.5 @max-[560px]:[&>svg:last-child]:mt-[3px]" data-tree-nav="" data-rule-id={rule.id}
             aria-expanded={expanded} aria-controls={detailId} onClick={() => toggle(rule.id)}>
             <StatusMark state={rule.status}/>
-            <span className={styles.body}>
-              <span className={styles.title}><RuleTitle title={name}/></span>
+            <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 gap-y-0.5 text-[length:var(--text-meta)] leading-[1.45] wrap-anywhere text-muted-foreground group-data-evidence/rule:me-[18px] @max-[560px]:gap-x-1.5">
+              <span className="text-[length:var(--type-interface)] text-foreground group-data-root/rule:text-[length:var(--text-card-title)] group-data-root/rule:font-[650] @max-[560px]:basis-full"><RuleTitle title={name}/></span>
               {conditions.length > 0 && <span>{conditions.join(" · ")}</span>}
               {countLabel && <span>{countLabel}</span>}
-              {placementLabel && <span className={styles.placement} data-status={firstPlacement?.boardState}>
+              {placementLabel && <span className={`inline-flex items-center gap-[3px] text-[length:var(--text-meta)] text-(--state-ink) ${statusTone({state: firstPlacement?.boardState === "in-progress" || firstPlacement?.boardState === "completed" || firstPlacement?.boardState === "planned" ? firstPlacement.boardState : "option"})}`} data-status={firstPlacement?.boardState}>
                 <Glyph name="calendar-days" size={13}/>{placementLabel}
               </span>}
-              <span className={styles.badge}>{label}</span>
+              <span className="rounded-[4px] bg-(--state-chip) px-[5px] whitespace-nowrap text-(--state-ink)">{label}</span>
               {rule.source === "estimate" && <span>{zh ? "推算" : "Est."}</span>}
             </span>
             <Glyph name={expanded ? "chevron-down" : "chevron-right"} size={15}/>
           </button>
-          {expanded && showProvenance && <details className={styles.notes}>
-            <summary aria-label={source} title={source}><Glyph name="info" size={13}/></summary>
-            <div>
+          {expanded && showProvenance && <details>
+            <summary className="absolute end-[23px] top-1 grid h-7 w-6 cursor-pointer list-none place-items-center rounded-[4px] text-muted-foreground [&::-webkit-details-marker]:hidden" aria-label={source} title={source}><Glyph name="info" size={13}/></summary>
+            <div className="m-[2px_8px_4px_35px] border-s-2 border-border px-2 py-1 text-[length:var(--text-meta)] text-muted-foreground [&_p]:my-0.5">
               <strong>{source}{rule.assigned > 0 && (zh ? ` · 已关联 ${rule.assigned}` : ` · ${rule.assigned} assigned`)}</strong>
               {name !== rule.title && <p>{rule.title}</p>}
               {reportNotes.map((note, i) => <p key={i}>{note}</p>)}
