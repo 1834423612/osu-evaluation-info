@@ -145,6 +145,20 @@ export function boardCourses(plan: Plan) {
 
 export type BoardCourse = ReturnType<typeof boardCourses>[number];
 
+export function plannedPlacement(plan: Plan, code: { subject: string; number: string }) {
+  return boardCourses(plan).find(
+    (row) =>
+      row.course.kind === "course" &&
+      row.course.status === "planned" &&
+      row.course.subject === code.subject &&
+      row.course.number === code.number,
+  );
+}
+
+export function assignmentCampus(plan: Plan, code: { subject: string; number: string }, targetTerm: string) {
+  return semesterCampus(plan, plannedPlacement(plan, code)?.term ?? targetTerm);
+}
+
 export function addPlanningCourse(
   plan: Plan,
   code: { subject: string; number: string },
@@ -152,15 +166,7 @@ export function addPlanningCourse(
   id: () => string,
   { keepPlannedPlacement = false }: { keepPlannedPlacement?: boolean } = {},
 ) {
-  const visible =
-    keepPlannedPlacement &&
-    boardCourses(plan).find(
-      (row) =>
-        row.course.kind === "course" &&
-        row.course.status === "planned" &&
-        row.course.subject === code.subject &&
-        row.course.number === code.number,
-    );
+  const visible = keepPlannedPlacement && plannedPlacement(plan, code);
   const existing =
     visible ||
     boardCourses({

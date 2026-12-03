@@ -49,6 +49,7 @@ import {
   boardCourses,
   nextSemester,
   semesterLabel,
+  assignmentCampus,
   semesterCampus,
 } from "@/lib/planning/workspace";
 import { browserUuid } from "@/lib/uuid";
@@ -292,11 +293,12 @@ function PlanningWorkspaceBody({
     requirementId?: string,
   ) {
     const signal = assignmentSignal();
+    const campus = requirementId ? assignmentCampus(plan, code, progressTarget) : undefined;
     try {
-      const credits = requirementId
+      const credits = campus
         ? await fixedCatalogCredits(catalog.reader, {
             ...code,
-            campus: progressCampus,
+            campus,
             term: catalog.term,
           }, signal)
         : null;
@@ -310,6 +312,7 @@ function PlanningWorkspaceBody({
               progressTarget,
               credits,
               browserUuid,
+              campus,
             )
           : addPlanningCourse(current, code, progressTarget, browserUuid),
       );

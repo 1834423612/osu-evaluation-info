@@ -2,7 +2,7 @@ import { planSchema, type Plan } from "./model.ts";
 import { planningPrograms, requirementCodes } from "./programs.ts";
 import { requirementSearch } from "./requirement-search.ts";
 import { placeCourse } from "./schedule.ts";
-import { addPlanningCourse, boardCourses } from "./workspace.ts";
+import { addPlanningCourse, boardCourses, semesterCampus, plannedPlacement } from "./workspace.ts";
 export type CourseGroup = NonNullable<Plan["schedule"]["groups"]>[number];
 export function actionableRequirements(plan: Plan) {
   const selected = new Map<string, string>();
@@ -142,19 +142,16 @@ export function assignRequirement(
   term: string,
   credits: number | null,
   id: () => string,
+  creditCampus?: string,
 ) {
   const prepared = addPlanningCourse(plan, code, term, id, {
     keepPlannedPlacement: true,
   });
-  const row = boardCourses(prepared).find(
-    ({ course }) =>
-      course.kind === "course" &&
-      course.status === "planned" &&
-      course.subject === code.subject &&
-      course.number === code.number,
-  );
+  const row = plannedPlacement(prepared, code);
   if (!row?.course.id || row.protectedRecord)
     throw Error("Missing eligible planned course");
+  // A course can move to another campus while the catalog lookup is pending.
+  if (creditCampus && creditCampus !== semesterCampus(prepared, row.term)) credits = null;
   const courseId = row.course.id;
   const next = reserveRequirement(
     prepared,

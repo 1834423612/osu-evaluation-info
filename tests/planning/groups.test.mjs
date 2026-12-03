@@ -11,6 +11,7 @@ import {
 } from "../../src/lib/planning/groups.ts";
 import {
   addPlanningCourse,
+  assignmentCampus,
   boardCourses,
 } from "../../src/lib/planning/workspace.ts";
 import { replaceImportedReports } from "../../src/lib/planning/reimport.ts";
@@ -311,4 +312,21 @@ test("assigning a planned course keeps its effective semester and excludes audit
       ),
     );
   }
+});
+
+test("requirement assignments use the kept campus and discard a superseded credit lookup", () => {
+  const code = { subject: "MATH", number: "1151" };
+  const plan = fixture();
+  plan.schedule.campuses = { Spring2027: "LMA", Autumn2027: "COL" };
+  assert.equal(assignmentCampus(plan, code, "Autumn2027"), "COL");
+  const kept = addPlanningCourse(plan, code, "Spring2027", id);
+  const campus = assignmentCampus(kept, code, "Autumn2027");
+  assert.equal(campus, "LMA");
+  const assigned = assignRequirement(kept, "r", code, "Autumn2027", 3, id, campus);
+  assert.equal(requirementCoverage(assigned, "r").credits, 3);
+  const changed = structuredClone(kept);
+  changed.schedule.campuses.Spring2027 = "COL";
+  const moved = assignRequirement(changed, "r", code, "Autumn2027", 3, id, campus);
+  assert.equal(requirementCoverage(moved, "r").credits, 0);
+  assert.equal(boardCourses(moved)[0].term, "Spring2027");
 });

@@ -41,6 +41,7 @@ import {
   nextSemester,
   currentSemester,
   type BoardCourse,
+  assignmentCampus,
   semesterCampus,
   removeEmptySemester,
 } from "@/lib/planning/workspace";
@@ -429,11 +430,12 @@ export function SemesterBoard({
     replacementId?: string,
   ) {
     const signal = assignmentSignal();
+    const campus = requirementId ? assignmentCampus(plan, code, targetTerm) : undefined;
     try {
-      const credits = requirementId
+      const credits = campus
         ? await fixedCatalogCredits(context.reader, {
             ...code,
-            campus: semesterCampus(plan, targetTerm),
+            campus,
             term: context.term,
           }, signal)
         : null;
@@ -447,6 +449,7 @@ export function SemesterBoard({
               targetTerm,
               credits,
               browserUuid,
+              campus,
             )
           : addPlanningCourse(current, code, targetTerm, browserUuid);
         if (
