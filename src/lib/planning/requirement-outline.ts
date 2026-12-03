@@ -1,5 +1,4 @@
 import { text as plannerText, type Locale } from "../i18n.ts";
-import { createLocalTextIndex } from "../search/local-text.ts";
 import type { Plan } from "./model.ts";
 import { requirementCoverage } from "./groups.ts";
 import { requirementCodes } from "./programs.ts";
@@ -28,95 +27,6 @@ export type RuleView = {
   placeholder?: boolean;
   evidence: string[];
 };
-
-export type RuleFilter = "all" | "unfinished" | Status;
-export type TreeBranch = { rule: RuleView; children: TreeBranch[] };
-
-export function indexRequirementTree(rules: RuleView[]) {
-  const byId = new Map(
-    rules.map((rule) => [rule.id, { rule, children: [] as TreeBranch[] }]),
-  );
-  const forest: TreeBranch[] = [];
-  for (const node of byId.values()) {
-    const parent = node.rule.parentId && byId.get(node.rule.parentId);
-    (parent ? parent.children : forest).push(node);
-  }
-  const search = createLocalTextIndex(rules, (rule) => [
-    rule.title,
-    ...rule.courses.map((course) =>
-      [courseKey(course), course.title].filter(Boolean).join(" "),
-    ),
-  ]);
-  const leaves = rules.filter((rule) => !byId.get(rule.id)?.children.length);
-  const counts = {
-    completed: 0,
-    "in-progress": 0,
-    planned: 0,
-    remaining: 0,
-    unknown: 0,
-  };
-  for (const leaf of leaves) counts[leaf.status]++;
-  return { forest, counts, leafCount: leaves.length, search };
-}
-
-/** Keep the full path to a match. Searching for a group keeps its children browsable. */
-export function filterRequirementTree(
-  index: ReturnType<typeof indexRequirementTree>,
-  query: string,
-  filter: RuleFilter,
-) {
-  const matches = query
-    ? new Set(index.search.search(query).map((rule) => rule.id))
-    : null;
-  const direct = new Set<string>();
-  const autoOpen = new Set<string>();
-  const groups = new Set<string>();
-  function visit(branch: TreeBranch, withinMatch: boolean): TreeBranch[] {
-    const { rule } = branch;
-    const match = matches?.has(rule.id) ?? true;
-    const children = branch.children.flatMap((child) =>
-      visit(child, withinMatch || match),
-    );
-    const accepts =
-      filter === "all" ||
-      (filter === "unfinished"
-        ? rule.status !== "completed"
-        : !branch.children.length && rule.status === filter);
-    if (
-      accepts &&
-      (match || (withinMatch && filter !== "all" && filter !== "unfinished"))
-    )
-      direct.add(rule.id);
-    if (!children.length && !(accepts && (match || withinMatch))) return [];
-    if (children.length) groups.add(rule.id);
-    if (
-      children.some(
-        (child) => autoOpen.has(child.rule.id) || direct.has(child.rule.id),
-      ) ||
-      (match && matches)
-    )
-      autoOpen.add(rule.id);
-    return [{ rule, children }];
-  }
-  const nodes = index.forest.flatMap((branch) => visit(branch, false));
-  return { nodes, direct, autoOpen, groups };
-}
-
-export function initialBranches(forest: TreeBranch[]) {
-  const expanded = new Set<string>();
-  // Unfold one useful path on first visit. Other groups stay visible as independent peers.
-  let branch: TreeBranch | undefined =
-    forest.find((node) => node.children.length) ?? forest[0];
-  while (branch) {
-    expanded.add(branch.rule.id);
-    if (!branch.children.length) break;
-    branch =
-      branch.children.find((node) => node.rule.courses.length > 1) ??
-      branch.children.find((node) => node.children.length > 0) ??
-      branch.children[0];
-  }
-  return expanded;
-}
 
 type ImportedRule = Plan["requirements"][number];
 function courseKey(course: CourseRef) {

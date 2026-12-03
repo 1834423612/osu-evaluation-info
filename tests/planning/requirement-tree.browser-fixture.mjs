@@ -8,6 +8,19 @@ import {
 export async function checkRequirementTree(page) {
   const screenshotStyle =
     "nextjs-portal, [data-debug-tools], [data-language-notice] {visibility:hidden !important}";
+  async function capturePanel(panel, name) {
+    // Capture the component in document coordinates without scrolling it under the sticky toolbar.
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+    await page.mouse.move(0, 0);
+    const clip = await panel.boundingBox();
+    assert.ok(clip);
+    await page.screenshot({
+      path: "/tmp/planning-evidence/" + name + ".png",
+      fullPage: true,
+      clip,
+      style: screenshotStyle,
+    });
+  }
   const plan = emptyPlan();
   for (const mode of ["planned", "official"]) {
     const documentId = "audit-" + mode;
@@ -79,19 +92,54 @@ export async function checkRequirementTree(page) {
   await panel
     .getByRole("heading", { name: "Computer Science", exact: true })
     .waitFor();
-  await panel.screenshot({
-    path: "/tmp/planning-evidence/requirements-desktop-en.png",
-    style: screenshotStyle,
-  });
-  const programs = panel.getByRole("combobox", { name: "Choose a program" });
-  await programs.click();
-  await page.getByRole("option", { name: "Statistics - STAT" }).click();
+  await capturePanel(panel, "requirements-desktop-en");
+  const programs = panel.getByRole("combobox", { name: /^Program/ });
+  await programs.selectOption({ label: "Statistics - STAT" });
   await panel.getByRole("button", { name: /^Statistics core/ }).waitFor();
-  await programs.click();
-  await page.getByRole("option", { name: "Computer Science - CSE" }).click();
+  await programs.selectOption({ label: "Computer Science - CSE" });
   const root = panel.getByRole("button", { name: /^Core studies/ });
   const math = panel.getByRole("button", { name: /^Mathematics sequence/ });
   const calculus = panel.getByRole("button", { name: /^Calculus/ });
+  // Compare resolved colors so a missing Tailwind rule cannot silently fall back to transparent.
+  const palette = await root.evaluate((button) => {
+    const panel = button.closest("section");
+    const header = panel.querySelector("header");
+    const folder = button.firstElementChild;
+    const sample = document.createElement("span");
+    sample.style.transition = "none";
+    panel.append(sample);
+    const color = (value) => {
+      sample.style.backgroundColor = value;
+      return getComputedStyle(sample).backgroundColor;
+    };
+    try {
+      return [
+        [
+          getComputedStyle(header).backgroundColor,
+          color("color-mix(in srgb, var(--positive) 5%, var(--surface))"),
+        ],
+        [
+          getComputedStyle(button).backgroundColor,
+          color("color-mix(in srgb, var(--positive) 7%, var(--surface))"),
+        ],
+        [
+          getComputedStyle(button).borderTopColor,
+          color("color-mix(in srgb, var(--positive) 30%, var(--line))"),
+        ],
+        [
+          getComputedStyle(folder).backgroundColor,
+          color("color-mix(in srgb, var(--positive) 13%, var(--surface))"),
+        ],
+        [getComputedStyle(folder).color, color("var(--positive)")],
+      ];
+    } finally {
+      sample.remove();
+    }
+  });
+  assert.deepEqual(
+    palette.map(([actual]) => actual),
+    palette.map(([, expected]) => expected),
+  );
   await panel.getByRole("button", { name: "Collapse all" }).click();
   await root.focus();
   await root.press("ArrowRight");
@@ -122,7 +170,7 @@ export async function checkRequirementTree(page) {
   await panel.getByRole("button", { name: "Completed 1" }).click();
   await panel.getByRole("button", { name: /^Writing/ }).waitFor();
   assert.equal(await calculus.count(), 0);
-  await panel.getByRole("radio", { name: "Official", exact: true }).click();
+  await panel.getByRole("button", { name: "Official", exact: true }).click();
   await panel
     .getByRole("heading", { name: "Mathematics", exact: true })
     .waitFor();
@@ -146,7 +194,7 @@ export async function checkRequirementTree(page) {
   }, PLAN_STORAGE_KEY);
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.getByRole("button", { name: "Progress", exact: true }).click();
-  await panel.getByRole("radio", { name: "Official", exact: true }).click();
+  await panel.getByRole("button", { name: "Official", exact: true }).click();
   await search.fill("MATH1151");
   await panel.getByText(/In plan · /).waitFor();
   assert.match(await calculus.innerText(), /BDP Remaining/);
@@ -168,8 +216,5 @@ export async function checkRequirementTree(page) {
     ),
     true,
   );
-  await chinese.screenshot({
-    path: "/tmp/planning-evidence/requirements-mobile-zh.png",
-    style: screenshotStyle,
-  });
+  await capturePanel(chinese, "requirements-mobile-zh");
 }

@@ -1,6 +1,6 @@
 "use client";
 import { CampusSelect } from "@/components/ui/campus-select";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { PlanningAssistantFrame } from "./planning-assistant-frame";
 import { cn } from "@/lib/utils";
 import { SearchField } from "@/components/ui/search-field";
 import { useActionNotice } from "@/hooks/use-action-notice";
@@ -24,7 +24,7 @@ import { LayoutGroup, motion, useReducedMotion } from "motion/react";
 import { CourseStatus } from "./course-status";
 import { CatalogTermSelect } from "./catalog-term";
 import dynamic from "next/dynamic";
-import { Iconify, Search, GitBranch, Sparkles } from "@/components/ui/icons";
+import { Iconify, Search, GitBranch } from "@/components/ui/icons";
 import type { Plan } from "@/lib/planning/model";
 import { setCourseUserStatus } from "@/lib/planning/course-status";
 import {
@@ -566,71 +566,15 @@ export function SemesterBoard({
   }
   const assistant = (
     <div className="min-w-0 p-4 max-[1050px]:p-0">
-      <div className="mb-3 grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] items-end gap-2">
-        <label className="grid min-w-0 gap-1 text-meta font-medium text-muted-foreground">
-          {t("Add courses to", "加入学期")}
-          <ChoiceSelect
-            className="w-full text-control"
-            value={targetTerm}
-            onValueChange={(value) => setTargetTerm(value)}
-          >
-            {(targetTerm && !terms.includes(targetTerm)
-              ? [targetTerm, ...terms]
-              : terms
-            ).map((term) => (
-              <option key={term} value={term}>
-                {semesterLabel(term, locale)}
-              </option>
-            ))}
-          </ChoiceSelect>
-        </label>
-        <div className="grid min-w-0 gap-1 text-meta font-medium text-muted-foreground">
-          <span>{t("Course catalog", "课程目录")}</span>
-          <CatalogTermSelect
-            value={context.term}
-            onChange={onCatalogTermChange}
-            locale={locale}
-            className="w-full text-control"
-          />
-        </div>
-      </div>
-      <>
-        <ToggleGroup
-          type="single"
-          value={panel}
-          onValueChange={(next) => {
-            if (
-              next === "requirements" ||
-              next === "search" ||
-              next === "suggestions"
-            )
-              setPanel(next);
-          }}
-          aria-label={t("Planning tools", "选课工具")}
-          className="my-3 w-full"
-          size="sm"
-        >
-          {(
-            [
-              {
-                id: "requirements",
-                title: t("Requirements", "学业要求"),
-                Icon: GitBranch,
-              },
-              { id: "search", title: t("Search", "搜索课程"), Icon: Search },
-              {
-                id: "suggestions",
-                title: t("Recommend", "推荐课程"),
-                Icon: Sparkles,
-              },
-            ] as const
-          ).map(({ id, title, Icon }) => (
-            <ToggleGroupItem value={id} key={id}>
-              <Icon size={15} />
-              {title}
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
+      <PlanningAssistantFrame
+        locale={locale}
+        terms={terms}
+        targetTerm={targetTerm}
+        onTargetTermChange={setTargetTerm}
+        panel={panel}
+        onPanelChange={setPanel}
+        catalogPicker={<CatalogTermSelect value={context.term} onChange={onCatalogTermChange} locale={locale} className="w-full text-control" />}
+      >
         {panel === "requirements" && (
           <RequirementMap
             plan={plan}
@@ -774,7 +718,7 @@ export function SemesterBoard({
             add={add}
           />
         )}
-      </>
+      </PlanningAssistantFrame>
       <p
         className="course-credits preview-summary-label helper-text text-meta leading-[1.6] text-muted-foreground [&:empty]:hidden"
         role="status"
