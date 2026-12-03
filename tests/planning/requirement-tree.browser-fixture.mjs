@@ -20,12 +20,17 @@ async function checkPendingAssignment(page, plan) {
   await panel.getByRole("searchbox").fill("MATH1151");
 
   const release = Promise.withResolvers();
+  const settled = Promise.withResolvers();
   const url = /\/api\/catalog\/course\?.*$/;
   const hold = async route => {
     const query = new URL(route.request().url()).searchParams;
     if (query.get("subject") !== "MATH" || query.get("catalog") !== "1151") return route.fallback();
     await release.promise;
-    return route.fulfill({ json: { course: { ...catalogCourse, creditsMin: 5, creditsMax: 5 } } });
+    try {
+      await route.fulfill({ json: { course: { ...catalogCourse, creditsMin: 5, creditsMax: 5 } } });
+    } finally {
+      settled.resolve();
+    }
   };
   await page.route(url, hold);
   try {
@@ -52,11 +57,17 @@ async function checkPendingAssignment(page, plan) {
     });
     await page.waitForFunction(() => typeof window.resumeImport === "function");
     release.resolve();
+    await settled.promise;
     await page.evaluate(() => window.resumeImport());
     await page.getByText("1 reports imported. Your plan is ready.", { exact: true }).waitFor({ timeout: 90000 });
     const saved = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), PLAN_STORAGE_KEY);
-    assert.equal(saved.allocations.some(row => row.requirementId === "calculus-planned"), false);
-    assert.ok(saved.scenarios.find(row => row.id === alternative.id).plan.documents.length > 0);
+    const second = saved.scenarios.find(row => row.id === alternative.id).plan;
+    assert.ok(second.documents.length > 0);
+    for (const workspace of [saved, second]) {
+      assert.equal(workspace.allocations.some(row => row.requirementId === "calculus-planned"), false);
+      assert.equal(workspace.semesters.some(semester => semester.courses.some(course =>
+        course.subject === "MATH" && course.number === "1151")), false);
+    }
   } finally {
     release.resolve();
     await page.unroute(url, hold);

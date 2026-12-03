@@ -850,6 +850,7 @@ function PlanningWorkspaceBody({
               onClick={() => {
                 if (!backup) return;
                 guard.current.invalidate();
+                cancelAssignments();
                 workspace.setPlan(backup);
                 selectPlan(null);
                 setBackup(null);
