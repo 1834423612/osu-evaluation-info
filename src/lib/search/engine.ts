@@ -297,15 +297,17 @@ export class CourseSearchEngine {
         (!subjects.length ||
           subjects.some((subject) => subject.code === doc.subject)),
     );
-    const exact = scope.filter((doc) => fold(doc.catalogNumber) === number);
-    const family = scope.filter((doc) =>
-      isDecimalCourseVariant(number, doc.catalogNumber),
+    const prefix = scope.filter((doc) =>
+      fold(doc.catalogNumber).startsWith(number),
     );
-    const prefix = family.length
-      ? family
-      : scope.filter((doc) => fold(doc.catalogNumber).startsWith(number));
+    const exact = prefix.filter((doc) => fold(doc.catalogNumber) === number);
     const matches = exact.length
-      ? [...exact, ...family]
+      ? [
+          ...exact,
+          ...prefix.filter((doc) =>
+            isDecimalCourseVariant(number, doc.catalogNumber),
+          ),
+        ]
       : prefix.length
         ? prefix
         : scope.filter((doc) => {
