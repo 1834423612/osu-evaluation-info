@@ -7,7 +7,10 @@ import type {
   CatalogSection,
   CatalogTerm,
 } from "./types";
-import { parseExactCourseQuery } from "./exact-search.ts";
+import {
+  isDecimalCourseVariant,
+  parseExactCourseQuery,
+} from "./exact-search.ts";
 import { feesForCampus, isFeeAttribute } from "./fees.ts";
 import { searchRankedCatalog } from "./ranked-search.ts";
 import { editDistance, normalizeSearchText } from "./search-query.ts";
@@ -363,13 +366,20 @@ export function createOfficialCatalogClient(
           query,
           kind: "course",
           complete: exact.complete,
-          suggestions: courses.length
-            ? []
-            : exact.alternatives.map((course) => ({
-                query: `${course.subject} ${course.catalogNumber}`,
-                label: `${course.subject} ${course.catalogNumber} · ${course.title}`,
-                kind: "course",
-              })),
+          suggestions: exact.alternatives
+            .filter(
+              (course) =>
+                !courses.length ||
+                isDecimalCourseVariant(
+                  exactQuery.catalogNumber,
+                  course.catalogNumber,
+                ),
+            )
+            .map((course) => ({
+              query: `${course.subject} ${course.catalogNumber}`,
+              label: `${course.subject} ${course.catalogNumber} · ${course.title}`,
+              kind: "course",
+            })),
         },
       };
     }

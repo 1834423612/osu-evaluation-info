@@ -173,3 +173,19 @@ test("corrections display actual query and catalog words rather than internal st
     kind: "word",
   });
 });
+
+test("an unsuffixed compact code includes its decimal courses after an exact base", () => {
+  const engine = new CourseSearchEngine(
+    ["1234.02", "12345", "1234", "1234.01"].map((number) =>
+      doc("TEST", "Test Studies", number, "Studio"),
+    ),
+  );
+  assert.deepEqual(
+    engine.search("test1234").hits.map((hit) => hit.id),
+    ["TEST-1234", "TEST-1234.01", "TEST-1234.02"],
+  );
+  assert.deepEqual(
+    engine.search("test1234.02").hits.map((hit) => hit.id),
+    ["TEST-1234.02"],
+  );
+});

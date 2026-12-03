@@ -1,3 +1,4 @@
+import { isDecimalCourseVariant } from "../catalog/exact-search.ts";
 import type { CatalogCourse, CatalogResponse } from "../catalog/types";
 /** Public GEN facet names, verified against the OSU catalog. No student data. */
 const categories: [RegExp, string][] = [
@@ -95,14 +96,13 @@ export function courseFamilyCandidates<
   T extends { subject: string; catalogNumber: string },
 >(subject: string, number: string, courses: T[]): T[] {
   if (!/^\d{3,5}$/.test(number)) return [];
-  const family = new RegExp(`^${number}\\.\\d{1,3}[A-Z]{0,2}$`, "i");
   return [
     ...new Map(
       courses
         .filter(
           (course) =>
             course.subject.toUpperCase() === subject.toUpperCase() &&
-            family.test(course.catalogNumber),
+            isDecimalCourseVariant(number, course.catalogNumber),
         )
         .map((course) => [`${course.subject}:${course.catalogNumber}`, course]),
     ).values(),

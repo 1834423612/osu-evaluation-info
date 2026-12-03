@@ -1,3 +1,4 @@
+import { isDecimalCourseVariant } from "../catalog/exact-search.ts";
 import MiniSearch, { type Query, type SearchResult } from "minisearch";
 import SearchableMap from "minisearch/SearchableMap";
 import {
@@ -297,11 +298,14 @@ export class CourseSearchEngine {
           subjects.some((subject) => subject.code === doc.subject)),
     );
     const exact = scope.filter((doc) => fold(doc.catalogNumber) === number);
-    const prefix = exact.length
-      ? []
+    const family = scope.filter((doc) =>
+      isDecimalCourseVariant(number, doc.catalogNumber),
+    );
+    const prefix = family.length
+      ? family
       : scope.filter((doc) => fold(doc.catalogNumber).startsWith(number));
     const matches = exact.length
-      ? exact
+      ? [...exact, ...family]
       : prefix.length
         ? prefix
         : scope.filter((doc) => {
@@ -314,11 +318,12 @@ export class CourseSearchEngine {
             );
           });
     return matches.map((doc) => {
-      const mode = exact.length
-        ? ("exact" as const)
-        : prefix.length
-          ? ("prefix" as const)
-          : ("fuzzy" as const);
+      const mode =
+        fold(doc.catalogNumber) === number
+          ? ("exact" as const)
+          : prefix.length
+            ? ("prefix" as const)
+            : ("fuzzy" as const);
       let distance =
         mode === "fuzzy" ? editDistance(fold(doc.catalogNumber), number, 3) : 0;
       if (mode === "fuzzy") {
@@ -347,7 +352,10 @@ export class CourseSearchEngine {
         });
       return {
         id: doc.id,
-        score: 1000 - distance * 100 + (subject?.score ?? 1) * 100,
+        score:
+          (mode === "exact" ? 1001 : 1000) -
+          distance * 100 +
+          (subject?.score ?? 1) * 100,
         evidence: {
           mode: corrections.length ? "fuzzy" : mode,
           coverage: 1,
@@ -600,7 +608,10 @@ export class CourseSearchEngine {
                 (subjects[0]?.score ?? 0) -
                   (subjects[0]?.score === 1 ? 0 : 0.15),
             ),
-            (doc) => filter(doc) && fold(doc.catalogNumber) !== number,
+            (doc) =>
+              filter(doc) &&
+              fold(doc.catalogNumber) !== number &&
+              !isDecimalCourseVariant(number, doc.catalogNumber),
             subjectInput,
           )
             .sort((a, b) => b.score - a.score || a.id.localeCompare(b.id))

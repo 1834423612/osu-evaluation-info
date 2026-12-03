@@ -25,3 +25,12 @@ export function parseExactCourseQuery(
     };
   return null;
 }
+
+/** A numbered variant retains the base course number and adds a decimal suffix. */
+export function isDecimalCourseVariant(base: string, candidate: string) {
+  return (
+    /^\d{3,5}$/.test(base) &&
+    candidate.startsWith(base + ".") &&
+    /^\d{1,3}[a-z]{0,2}$/i.test(candidate.slice(base.length + 1))
+  );
+}

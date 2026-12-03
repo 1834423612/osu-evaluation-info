@@ -1,10 +1,11 @@
 "use client";
-import { SearchField } from "@/components/ui/search-field";
+import { Button } from "@/components/ui/button";
+import { SearchContext } from "@/components/catalog/search-context";
 import { useEffect, useRef, useState } from "react";
 import { Iconify } from "@/components/ui/icons";
 import { searchCatalogWithRelated } from "@/lib/catalog/search-client";
-import { CourseSearchHelp } from "@/components/catalog/course-search-help";
-import type { CatalogCourse } from "@/lib/catalog/types";
+import { CourseSearchBox } from "@/components/catalog/course-search-box";
+import type { CatalogResponse } from "@/lib/catalog/types";
 import { creditLabel } from "@/lib/planning/course-catalog";
 import { text, type Locale } from "@/lib/i18n";
 import { requirementSearch } from "@/lib/planning/requirement-search";
@@ -50,7 +51,14 @@ function ScopedPlanningSearch({
   const context = usePlanningCatalog();
   const [scoped, setScoped] = useState(Boolean(initialQuery));
   const category = scoped ? requirementSearch(initialQuery) : null;
-  const [results, setResults] = useState<CatalogCourse[]>([]);
+  const [result, setResult] = useState<CatalogResponse | null>(null);
+  const [submitted, setSubmitted] = useState("");
+  const results = result?.courses ?? [];
+  const scope = new URLSearchParams({
+    term: context.term,
+    campus: context.campus.toLowerCase(),
+    ...(category ? { "gen-categories": category } : {}),
+  }).toString();
   const [searching, setSearching] = useState(false);
   const [message, setMessage] = useState("");
   const request = useRef<AbortController | null>(null);
@@ -60,28 +68,43 @@ function ScopedPlanningSearch({
     // Each catalog scope remounts results and retries the preserved query.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  async function search(value = query) {
+  async function search(value = query, cursor?: string) {
     if (!value.trim() && !category) return;
     request.current?.abort();
     const controller = new AbortController();
     request.current = controller;
     setSearching(true);
     setMessage("");
-    setResults([]);
+    if (!cursor) {
+      setResult(null);
+      setSubmitted(value);
+    }
     try {
-      const data = await searchCatalogWithRelated(
-        "/api/catalog?" +
-          new URLSearchParams({
-            q: value.trim(),
-            term: context.term,
-            campus: context.campus.toLowerCase(),
-            limit: "12",
-            ...(category ? { "gen-categories": category } : {}),
-          }),
-        { signal: controller.signal },
-      );
+      const params = new URLSearchParams(scope);
+      params.set("q", value.trim());
+      params.set("limit", "12");
+      // Planning compares all published variants, including when the base course also exists.
+      params.set("searchMode", "index");
+      if (cursor) params.set("cursor", cursor);
+      const data = await searchCatalogWithRelated("/api/catalog?" + params, {
+        signal: controller.signal,
+      });
       if (!controller.signal.aborted) {
-        setResults(data.courses ?? []);
+        setResult((previous) =>
+          cursor && previous
+            ? {
+                ...data,
+                courses: [
+                  ...new Map(
+                    [...previous.courses, ...data.courses].map((course) => [
+                      course.id,
+                      course,
+                    ]),
+                  ).values(),
+                ],
+              }
+            : data,
+        );
         if (!data.courses?.length)
           setMessage(
             t(
@@ -118,7 +141,7 @@ function ScopedPlanningSearch({
               request.current?.abort();
               setScoped(false);
               setQuery("");
-              setResults([]);
+              setResult(null);
               setMessage("");
               setSearching(false);
             }}
@@ -144,43 +167,29 @@ function ScopedPlanningSearch({
           {category}
         </p>
       )}
-      <form
-        className="mb-3.5 flex items-center gap-1 rounded-[0] bg-card p-[3px_4px_3px_12px] [border-bottom:1px_solid_var(--line)] [border:0] focus-within:border-primary focus-within:[box-shadow:0_1px_0_var(--primary)]"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void search();
-        }}
-      >
-        <Iconify iconify="lucide:search" size={16} aria-hidden="true" />
-        <SearchField
-          className="w-full min-w-0 bg-transparent p-[6px_0] text-control text-foreground [outline:0] [border:0]"
-          aria-label={t("Course code or keyword", "课号或关键词")}
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="CSE 2221"
-          maxLength={120}
-        />
-        <button
-          className="inline-flex min-h-8 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-[6px] border border-border bg-transparent px-[9px] py-1.5 text-foreground transition-colors [background:var(--subtle-surface)] hover:bg-[var(--subtle-surface)] disabled:cursor-default disabled:opacity-55"
-          data-analytics-action="planning_search"
-          disabled={searching}
-        >
-          {t("Search", "搜索")}
-        </button>
-      </form>
-      <CourseSearchHelp
+      <CourseSearchBox
         locale={locale}
-        scope={new URLSearchParams({
-          term: context.term,
-          campus: context.campus.toLowerCase(),
-          ...(category ? { "gen-categories": category } : {}),
-        }).toString()}
+        label={t("Course code or keyword", "课号或关键词")}
+        scope={scope}
         query={query}
+        onChange={setQuery}
         onSearch={(next) => {
           setQuery(next);
           void search(next);
         }}
       />
+      {result?.searchInfo &&
+        (result.searchInfo.suggestions.length > 0 ||
+          result.searchInfo.fallbackReason) && (
+          <SearchContext
+            result={result}
+            locale={locale}
+            onChoose={(next) => {
+              setQuery(next);
+              void search(next);
+            }}
+          />
+        )}
       <p className="text-meta text-muted-foreground empty:hidden" role="status">
         {searching ? t("Searching catalog…", "正在查询目录…") : message}
       </p>
@@ -225,6 +234,17 @@ function ScopedPlanningSearch({
           </div>
         </article>
       ))}
+      {result?.hasMore && result.nextCursor && (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={searching}
+          onClick={() => void search(submitted, result.nextCursor ?? undefined)}
+        >
+          {t("Load more courses", "显示更多课程")}
+        </Button>
+      )}
       {!results.length && !searching && (
         <p className="course-credits preview-summary-label helper-text text-meta leading-[1.6] text-muted-foreground">
           {t(
