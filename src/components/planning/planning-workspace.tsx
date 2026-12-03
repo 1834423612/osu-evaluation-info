@@ -33,6 +33,7 @@ import { useDraftGuard } from "@/components/forms/draft-guard";
 import { text } from "@/lib/i18n";
 import { emptyPlan, serializePlan, type Plan } from "@/lib/planning/model";
 import { extractPlan } from "@/lib/planning/pdf";
+import { assignRequirement } from "@/lib/planning/groups";
 import { pruneAllocations, removeSnapshot } from "@/lib/planning/snapshots";
 import { importPlanningFiles } from "@/lib/planning/batch-import";
 import { readPlanBackup } from "@/lib/planning/backup";
@@ -45,6 +46,7 @@ import {
   addPlanningCourse,
   boardCourses,
   nextSemester,
+  semesterLabel,
 } from "@/lib/planning/workspace";
 import { browserUuid } from "@/lib/uuid";
 import { PlanningCatalogProvider } from "./course-catalog";
@@ -247,9 +249,22 @@ function PlanningWorkspaceBody({ account }: { account: string | null }) {
       if (backupInput.current) backupInput.current.value = "";
     }
   }
-  function addCourse(code: { subject: string; number: string }) {
+  function addCourse(
+    code: { subject: string; number: string },
+    requirementId?: string,
+  ) {
     try {
-      const next = addPlanningCourse(plan, code, nextSemester(), browserUuid);
+      const target = nextSemester();
+      const next = requirementId
+        ? assignRequirement(
+            plan,
+            requirementId,
+            code,
+            target,
+            null,
+            browserUuid,
+          )
+        : addPlanningCourse(plan, code, target, browserUuid);
       update(() => next);
       setTab("board");
     } catch {
@@ -654,6 +669,7 @@ function PlanningWorkspaceBody({ account }: { account: string | null }) {
               plan={plan}
               locale={locale}
               addCourse={addCourse}
+              targetLabel={semesterLabel(nextSemester(), locale)}
               inspectCourse={setInspected}
               onReview={() => setTab("import")}
             />

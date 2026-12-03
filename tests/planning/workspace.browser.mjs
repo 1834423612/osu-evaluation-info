@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { mkdir, readFile } from "node:fs/promises";
+import { checkRequirementTree } from "./requirement-tree.browser-fixture.mjs";
 import { syntheticPdf } from "./synthetic-pdf.mjs";
 import {
   publicSamples,
@@ -300,6 +301,7 @@ try {
     .getByRole("button", { name: "Switch to Chinese", exact: true })
     .click();
   await page.getByRole("heading", { name: "学期规划", exact: true }).waitFor();
+  await checkRequirementTree(page);
   assert.equal(
     requests.some((r) => /telemetry|diagnostics/.test(r.url)),
     false,
@@ -314,7 +316,7 @@ try {
   );
   assert.deepEqual(errors, []);
   console.log(
-    "PASS: automatic PDF import/save, movement persistence, draft discard/keep guards, private backup, responsive views and no private POST payloads; all APIs and external traffic isolated",
+    "PASS: automatic PDF import/save, movement persistence, draft discard/keep guards, private backup, responsive views, degree report switching, keyboard tree navigation, status/course filtering, requirement assignments and no private POST payloads; all APIs and external traffic isolated",
   );
   await context.close();
 } catch (error) {
