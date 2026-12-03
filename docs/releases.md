@@ -46,6 +46,17 @@ Eight subsequent Release records were reconstructed on November 26, 2026. Code d
 | [v1.10.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.10.0) | 2026-12-01 | `v1.10.0` | Course workspaces and restorable catalog history |
 | [v1.11.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.11.0) | 2026-12-02 | `v1.11.0` | Course search, calendar dates and semester planning |
 | [v1.11.1](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.11.1) | 2026-12-02 | `v1.11.1` | Faster catalog coverage validation |
+| [v1.12.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.12.0) | 2026-12-03 | `v1.12.0` | Clearer official calendar dates and stable subscriptions |
+
+## v1.12.0 — Clearer official calendar dates and stable subscriptions
+
+Choose **Concise** or **OSU original** for official calendar dates. Concise titles are available in English and Chinese, with the applicable session, fee, refund or closure condition shown alongside the date. Open an entry to read the Registrar’s wording. Spring break follows the Registrar’s listed days, and an office closure alone does not cancel classes.
+
+Share an official calendar directly or include it in a combined calendar. After the owner syncs their display preference, existing share pages and ICS subscriptions use it on their next refresh. Links, event identifiers and event colors stay stable when the wording changes.
+
+**Upgrade.** The existing four-hour calendar job supplements Registrar records with unambiguous matches from OSU’s mobile academic calendar. Unchanged rows are skipped. No database migration or resubscription is required. [Calendar guide](planning/calendars.md)
+
+[v1.11.1 → v1.12.0](https://github.com/1834423612/osu-evaluation-info/compare/v1.11.1...v1.12.0)
 
 ## v1.11.1 — Faster catalog coverage validation
 
