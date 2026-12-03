@@ -108,6 +108,7 @@ export function CalendarWorkspace() {
   const [selectedId, setSelectedId] = useState("");
   const selected = calendars.find((c) => c.id === selectedId) ?? calendars[0];
   const simulationSelected = selected?.kind === "simulation";
+  const showOfficialControls = !simulationSelected || selected.includeAcademic;
   const simulationCalendars = useMemo(
     () => privateCalendars.filter((calendar) => calendar.kind === "simulation"),
     [privateCalendars],
@@ -651,18 +652,6 @@ export function CalendarWorkspace() {
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
-  const officialSettings = ready && (
-    <OfficialCalendarSettings
-      locale={locale}
-      presentation={presentation}
-      onChange={(next) =>
-        setPlan((current) => ({
-          ...current,
-          schedule: { ...current.schedule, officialCalendarPresentation: next },
-        }))
-      }
-    />
-  );
   return (
     <>
       <AppHeader />
@@ -748,6 +737,23 @@ export function CalendarWorkspace() {
             </div>
           }
         />
+        {ready && showOfficialControls && (
+          <div className="mb-3 rounded-xl border border-border bg-card px-4 py-3">
+            <OfficialCalendarSettings
+              locale={locale}
+              presentation={presentation}
+              onChange={(next) =>
+                setPlan((current) => ({
+                  ...current,
+                  schedule: {
+                    ...current.schedule,
+                    officialCalendarPresentation: next,
+                  },
+                }))
+              }
+            />
+          </div>
+        )}
         <input
           className="focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-primary"
           hidden
@@ -810,9 +816,11 @@ export function CalendarWorkspace() {
         )}
         <div
           className={cn(
-            "ui-components-calendar-calendar-layout grid h-[clamp(440px,_calc(100dvh_-_280px),_1000px)] min-h-0 grid-cols-[clamp(216px,21%,272px)_minmax(0,_1fr)] items-stretch gap-4 max-[800px]:h-auto max-[800px]:grid-cols-[minmax(0,_1fr)] max-[800px]:gap-3",
+            "ui-components-calendar-calendar-layout grid h-[clamp(440px,_calc(100dvh_-_368px),_1000px)] min-h-0 grid-cols-[clamp(216px,21%,272px)_minmax(0,_1fr)] items-stretch gap-4 max-[800px]:h-auto max-[800px]:grid-cols-[minmax(0,_1fr)] max-[800px]:gap-3",
             simulationSelected &&
-              "h-[clamp(440px,_calc(100dvh_-_180px),_1000px)]",
+              (showOfficialControls
+                ? "h-[clamp(440px,_calc(100dvh_-_268px),_1000px)]"
+                : "h-[clamp(440px,_calc(100dvh_-_180px),_1000px)]"),
           )}
         >
           <aside
@@ -1139,11 +1147,6 @@ export function CalendarWorkspace() {
                     )}
                   </div>
                 </div>
-                {officialSelected && (
-                  <div className="mb-3 border-b border-border pb-3">
-                    {officialSettings}
-                  </div>
-                )}
                 {stale && (
                   <p
                     className={cn(
@@ -1357,13 +1360,8 @@ export function CalendarWorkspace() {
             )}
           </section>
         </div>
-        {(!simulationSelected || selected?.includeAcademic) && (
+        {showOfficialControls && (
           <div className="mt-3 flex flex-wrap items-center gap-2 rounded-[10px] bg-card p-[12px_14px] text-meta [border:1px_solid_var(--line)]">
-            {!officialSelected && (
-              <div className="w-full border-b border-border pb-2">
-                {officialSettings}
-              </div>
-            )}
             <ShieldCheck className="shrink-0 text-[#398675]" size={15} />
             <span>
               {t("Official calendar", "官方校历")} · OSU University Registrar

@@ -231,6 +231,22 @@ try {
     const select = page.getByRole("combobox", {
       name: t("Calendar view", "日历视图"),
     });
+    const formats = page.getByRole("radiogroup", {
+      name: t("Official calendar dates", "官方校历日期"),
+    });
+    const checkFormatPosition = async () => {
+      await formats.waitFor();
+      assert.equal(await formats.count(), 1);
+      const sourceList = page.getByRole("complementary", {
+        name: t("Calendars", "日历清单"),
+      });
+      const formatBox = await formats.boundingBox();
+      assert.ok(
+        formatBox.y + formatBox.height <= (await sourceList.boundingBox()).y,
+        "the format control precedes the source list and calendar content",
+      );
+    };
+    await checkFormatPosition();
     await select.click();
     await page.getByRole("option", { name: t("Agenda", "日程清单") }).click();
     const row = page.getByRole("button", {
@@ -337,11 +353,11 @@ try {
       .click();
     await create.waitFor({ state: "hidden" });
     await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.locator('[data-calendar-id="osu-official-deadlines"]').getByRole("button").click();
+    await checkFormatPosition();
     const official = page.locator('[data-calendar-id="osu-official-academic"]');
     await official.getByRole("button").click();
-    const formats = page.getByRole("radiogroup", {
-      name: t("Official calendar dates", "官方校历日期"),
-    });
+    await checkFormatPosition();
     const concise = formats.getByRole("radio", { name: t("Concise", "简明"), exact: true });
     const original = formats.getByRole("radio", { name: t("OSU original", "OSU 原文"), exact: true });
     assert.equal(await concise.isChecked(), true, "legacy plans start in concise English");
@@ -431,6 +447,7 @@ try {
     await page.keyboard.press("Escape");
     const holidays = page.locator('[data-calendar-id="osu-official-holidays"]');
     await holidays.getByRole("button").click();
+    await checkFormatPosition();
     await page.getByRole("button", { name: t("Previous month", "上个月"), exact: true }).click();
     const holidayBand = page.locator("[data-date-band]");
     await holidayBand.filter({ hasText: thanksgivingTitle }).waitFor();
