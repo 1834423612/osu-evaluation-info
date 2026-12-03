@@ -77,14 +77,17 @@ export function eventColor(
 export function eventColors(
   events: Pick<CalendarEvent, "id" | "title" | "category">[],
 ) {
-  const key = (event: Pick<CalendarEvent, "title" | "category">) =>
-    JSON.stringify([courseColorKey(event.title), event.category]);
+  type ColorEvent = (typeof events)[number];
+  const colorKey = (event: ColorEvent) =>
+    event.id.startsWith("official-") ? event.id : courseColorKey(event.title);
+  const key = (event: ColorEvent) =>
+    JSON.stringify([colorKey(event), event.category]);
   const groups = new Map(events.map((event) => [key(event), event]));
   const used = new Set<string>(),
     colors = new Map<string, string>();
   for (const id of [...groups.keys()].sort()) {
     const event = groups.get(id)!;
-    const base = palette.indexOf(eventColor(event.title, event.category));
+    const base = palette.indexOf(eventColor(colorKey(event), event.category));
     let index = base;
     while (used.size < palette.length && used.has(palette[index]))
       index = (index + 1) % palette.length;
