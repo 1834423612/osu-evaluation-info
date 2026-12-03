@@ -125,7 +125,7 @@ export function SyllabusReader({
     );
   return (
     <div className="min-w-0 rounded-[10px] p-3 [border:1px_solid_var(--line)]">
-      <SyllabusRevisionHistory code={code} locale={locale} />
+      <SyllabusRevisionHistory key={code} code={code} locale={locale} />
       <div className="filter-match-count m-[4px_0_12px] flex flex-wrap items-center gap-[7px_10px] text-meta text-muted-foreground [&_a]:ml-auto [&_a]:inline-flex [&_a]:min-h-7.5 [&_a]:items-center [&_a]:gap-1 [&_a]:text-primary">
         <DataSourceBadge
           source={result.source === "backup" ? "sync" : "official"}

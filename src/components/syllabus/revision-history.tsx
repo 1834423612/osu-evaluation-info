@@ -10,13 +10,8 @@ import type {
   SyllabusDiffLine,
   SyllabusDiffBlock,
   SyllabusRevisionChanges,
+  SyllabusTextRevision,
 } from "@/lib/syllabus/diff";
-type Version = {
-  id: string;
-  modifiedAt: string | null;
-  fetchedAt: string;
-  archivedCopies?: number;
-};
 export function SyllabusRevisionHistory({
   code,
   locale,
@@ -25,7 +20,7 @@ export function SyllabusRevisionHistory({
   locale: Locale;
 }) {
   const [open, setOpen] = useState(false),
-    [versions, setVersions] = useState<Version[]>([]),
+    [versions, setVersions] = useState<SyllabusTextRevision[]>([]),
     [before, setBefore] = useState(""),
     [after, setAfter] = useState(""),
     [lines, setLines] = useState<SyllabusDiffLine[]>([]),
@@ -33,46 +28,41 @@ export function SyllabusRevisionHistory({
     [changes, setChanges] = useState<SyllabusRevisionChanges | null>(null),
     [mode, setMode] = useState<"lines" | "document">("document"),
     [loading, setLoading] = useState(false),
-    [listing, setListing] = useState(false),
     [failed, setFailed] = useState(false),
     [retry, setRetry] = useState(0),
     [context, setContext] = useState(false);
   const t = (en: string, zh: string) => text(locale, en, zh);
   useEffect(() => {
-    if (!open) return;
     const c = new AbortController();
-    fetch("/api/syllabus/revisions?" + new URLSearchParams({ code }), {
-      signal: c.signal,
-    })
+    fetch(
+      "/api/syllabus/revisions?" + new URLSearchParams({ code, view: "text" }),
+      {
+        signal: c.signal,
+      },
+    )
       .then((r) => (r.ok ? r.json() : Promise.reject()))
-      .then((d) => {
-        if (!c.signal.aborted) {
-          setVersions(d.versions);
-          if (d.versions.length < 2) setLoading(false);
-          setAfter(d.versions[0]?.id ?? "");
-          setBefore(d.versions[1]?.id ?? "");
+      .then(({ versions }: { versions: SyllabusTextRevision[] }) => {
+        if (!c.signal.aborted && versions.length >= 2) {
+          setVersions(versions);
+          setAfter(versions[0].id);
+          setBefore(versions[1].id);
         }
       })
       .catch(() => {
-        if (!c.signal.aborted) setFailed(true);
-      })
-      .finally(() => {
-        if (!c.signal.aborted) setListing(false);
+        // History is optional. Show the entry only after confirming a wording change.
       });
     return () => c.abort();
-  }, [open, code, retry]);
+  }, [code]);
   useEffect(() => {
     if (!open || !before || !after) return;
     const c = new AbortController();
-    queueMicrotask(() => {
-      if (!c.signal.aborted) setLoading(true);
-    });
     fetch(
       "/api/syllabus/revisions?" + new URLSearchParams({ code, before, after }),
       { signal: c.signal },
     )
       .then((r) => (r.ok ? r.json() : Promise.reject()))
       .then((d) => {
+        if (!d.changes?.text) throw Error("Missing text revision");
         if (!c.signal.aborted) {
           setLines(d.lines);
           setBlocks(d.blocks);
@@ -87,7 +77,27 @@ export function SyllabusRevisionHistory({
       });
     return () => c.abort();
   }, [open, code, before, after, retry]);
-  const label = (version: Version) =>
+  if (versions.length < 2) return null;
+  const selectVersion = (side: "before" | "after", value: string) => {
+    const index = versions.findIndex((v) => v.id === value);
+    const other = versions.findIndex(
+      (v) => v.id === (side === "before" ? after : before),
+    );
+    if (side === "before") {
+      if (value === before) return;
+      setBefore(value);
+      if (other >= index || versions[other].textId === versions[index].textId)
+        setAfter(versions[index - 1].id);
+    } else {
+      if (value === after) return;
+      setAfter(value);
+      if (other <= index || versions[other].textId === versions[index].textId)
+        setBefore(versions[index + 1].id);
+    }
+    setLoading(true);
+    setFailed(false);
+  };
+  const label = (version: SyllabusTextRevision) =>
     new Date(version.modifiedAt ?? version.fetchedAt).toLocaleString(
       locale === "zh" ? "zh-CN" : "en-US",
     ) +
@@ -95,7 +105,6 @@ export function SyllabusRevisionHistory({
     version.id.slice(0, 7);
   const added = lines.filter((line) => line.kind === "added").length,
     removed = lines.filter((line) => line.kind === "removed").length;
-  const noTextChange = changes && !changes.text;
   const categories = changes
     ? [
         changes.links && t("Links changed", "链接变化"),
@@ -112,11 +121,7 @@ export function SyllabusRevisionHistory({
         variant="outline"
         size="sm"
         onClick={() => {
-          setBefore("");
-          setAfter("");
-          setLines([]);
-          setListing(true);
-          setLoading(false);
+          setLoading(true);
           setFailed(false);
           setOpen(true);
         }}
@@ -139,49 +144,35 @@ export function SyllabusRevisionHistory({
         detectFormChanges={false}
       >
         <div className="grid gap-4">
-          {versions.length >= 2 && (
-            <div className="grid grid-cols-[repeat(2,_minmax(0,_1fr))] gap-3.5 max-[600px]:grid-cols-[minmax(0,_1fr)] [&_label]:grid [&_label]:min-w-0 [&_label]:gap-1.5 [&_label]:text-meta [&_label]:text-muted-foreground">
-              <label>
-                {t("Earlier version", "旧版本")}
-                <ChoiceSelect
-                  value={before}
-                  onValueChange={(value) => {
-                    if (value !== before) {
-                      setLoading(true);
-                      setFailed(false);
-                      setBefore(value);
-                    }
-                  }}
-                >
-                  {versions.map((v) => (
-                    <option key={v.id} value={v.id}>
-                      {label(v)}
-                    </option>
-                  ))}
-                </ChoiceSelect>
-              </label>
-              <label>
-                {t("Later version", "新版本")}
-                <ChoiceSelect
-                  value={after}
-                  onValueChange={(value) => {
-                    if (value !== after) {
-                      setLoading(true);
-                      setFailed(false);
-                      setAfter(value);
-                    }
-                  }}
-                >
-                  {versions.map((v) => (
-                    <option key={v.id} value={v.id}>
-                      {label(v)}
-                    </option>
-                  ))}
-                </ChoiceSelect>
-              </label>
-            </div>
-          )}
-          {listing || loading ? (
+          <div className="grid grid-cols-[repeat(2,_minmax(0,_1fr))] gap-3.5 max-[600px]:grid-cols-[minmax(0,_1fr)] [&_label]:grid [&_label]:min-w-0 [&_label]:gap-1.5 [&_label]:text-meta [&_label]:text-muted-foreground">
+            <label>
+              {t("Earlier version", "旧版本")}
+              <ChoiceSelect
+                value={before}
+                onValueChange={(value) => selectVersion("before", value)}
+              >
+                {versions.slice(1).map((v) => (
+                  <option key={v.id} value={v.id}>
+                    {label(v)}
+                  </option>
+                ))}
+              </ChoiceSelect>
+            </label>
+            <label>
+              {t("Later version", "新版本")}
+              <ChoiceSelect
+                value={after}
+                onValueChange={(value) => selectVersion("after", value)}
+              >
+                {versions.slice(0, -1).map((v) => (
+                  <option key={v.id} value={v.id}>
+                    {label(v)}
+                  </option>
+                ))}
+              </ChoiceSelect>
+            </label>
+          </div>
+          {loading ? (
             <p className="course-credits preview-summary-label helper-text flex gap-2 text-meta leading-[1.8] text-muted-foreground">
               <Iconify
                 iconify="lucide:loader-circle"
@@ -194,35 +185,22 @@ export function SyllabusRevisionHistory({
             <Button
               variant="outline"
               onClick={() => {
-                setListing(true);
+                setLoading(true);
                 setFailed(false);
                 setRetry((n) => n + 1);
               }}
             >
               {t("Could not load · Retry", "加载失败 · 重试")}
             </Button>
-          ) : versions.length < 2 ? (
-            <p className="course-credits preview-summary-label helper-text flex gap-2 text-meta leading-[1.8] text-muted-foreground">
-              {t(
-                "There are not yet two archived versions to compare. Future content updates will appear here.",
-                "目前尚未归档两个不同版本；后续记录到内容更新后即可在这里对比。",
-              )}
-            </p>
           ) : (
             <>
               <div className="flex flex-wrap items-center gap-3 text-meta [&_>_button]:ml-auto [&_>_span]:[color:#29745c] [&_>_span:nth-child(2)]:[color:#b44d5e] [&_p]:m-0">
-                {noTextChange ? (
-                  <p>{t("No text changes", "正文无变化")}</p>
-                ) : (
-                  <>
-                    <span>
-                      +{added} {t("added", "行新增")}
-                    </span>
-                    <span>
-                      −{removed} {t("removed", "行删除")}
-                    </span>
-                  </>
-                )}
+                <span>
+                  +{added} {t("added", "行新增")}
+                </span>
+                <span>
+                  −{removed} {t("removed", "行删除")}
+                </span>
               </div>
               {categories.length > 0 && (
                 <p className="course-credits preview-summary-label helper-text flex gap-2 text-meta leading-[1.8] text-muted-foreground">
@@ -288,13 +266,6 @@ export function SyllabusRevisionHistory({
                     ))}
                   </div>
                 </>
-              ) : !added && !removed ? (
-                <p className="course-credits preview-summary-label helper-text flex gap-2 text-meta leading-[1.8] text-muted-foreground">
-                  {t(
-                    "The archived text is unchanged. Source updates can change formatting or source details.",
-                    "归档正文一致；来源更新可能只涉及排版或来源信息。",
-                  )}
-                </p>
               ) : (
                 <div
                   className="max-h-[60dvh] overflow-auto rounded-[10px] text-meta leading-[1.7] [border:1px_solid_var(--line)] [&:focus-visible]:[outline:2px_solid_var(--ink)] [&:focus-visible]:outline-offset-[3px]"

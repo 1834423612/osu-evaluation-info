@@ -7,7 +7,7 @@ import {
 } from "../../src/lib/syllabus/saved.ts";
 import { documentFixture, componentId, snapshotId } from "./fixtures.mjs";
 import { DEBUG_SESSION_KEY } from "../../src/lib/debug/flags.ts";
-import { compareSyllabusRevisions } from "../../src/lib/syllabus/diff.ts";
+import { compareSyllabusRevisions, listSyllabusTextRevisions } from "../../src/lib/syllabus/diff.ts";
 
 const { chromium } = await import(
   process.env.PLAYWRIGHT_MODULE ?? "playwright"
@@ -393,34 +393,38 @@ try {
           },
         ],
       };
-      let metadataOnly = false;
-      await revisionPage.route("**/api/syllabus/revisions?*", (route) => {
+      const version = (id, data) => ({
+        id: id.repeat(64),
+        document: data,
+        fetchedAt: data.modifiedAt,
+      });
+      const metadataOnly = { ...newer, modifiedAt: "2026-11-22T10:00:00Z" };
+      const rows = [
+        version("a", metadataOnly),
+        version("b", newer),
+        version("c", older),
+        version("d", { ...newer, modifiedAt: "2026-10-20T10:00:00Z" }),
+      ];
+      const waiting = Promise.withResolvers();
+      const trigger = revisionPage.getByRole("button", { name: "内容修改历史", exact: true });
+      const comparisons = [];
+      await revisionPage.route("**/api/syllabus/revisions?*", async (route) => {
         const params = new URL(route.request().url()).searchParams;
-        return route.fulfill({
-          json: params.has("before")
-            ? compareSyllabusRevisions(
-                older,
-                metadataOnly
-                  ? { ...older, modifiedAt: "2026-11-20T10:00:00Z" }
-                  : newer,
-              )
-            : {
-                versions: [
-                  {
-                    id: "a".repeat(64),
-                    modifiedAt: "2026-11-20T10:00:00Z",
-                    fetchedAt: "2026-11-20T12:00:00Z",
-                  },
-                  {
-                    id: "b".repeat(64),
-                    modifiedAt: "2026-11-01T10:00:00Z",
-                    fetchedAt: "2026-11-01T12:00:00Z",
-                  },
-                ],
-              },
-        });
+        if (params.has("before")) {
+          const before = rows.find((row) => row.id === params.get("before"));
+          const after = rows.find((row) => row.id === params.get("after"));
+          comparisons.push([before.id[0], after.id[0]]);
+          return route.fulfill({ json: compareSyllabusRevisions(before.document, after.document) });
+        }
+        assert.equal(params.get("view"), "text");
+        await waiting.promise;
+        const source = params.get("code") === secondEntry.code ? rows.slice(0, 2) : rows;
+        const versions = await listSyllabusTextRevisions((offset, limit) => source.slice(offset, offset + limit));
+        return route.fulfill({ json: { versions } });
       });
       await openCourse(revisionPage);
+      assert.equal(await trigger.count(), 0, "the unconfirmed history stays hidden");
+      waiting.resolve();
       await revisionPage
         .getByRole("button", { name: "内容修改历史", exact: true })
         .click();
@@ -468,28 +472,24 @@ try {
         .getByRole("radio", { name: "逐行差异", exact: true })
         .click();
       await dialog.getByRole("region", { name: "逐行修改对比" }).waitFor();
-      await dialog
-        .getByRole("button", { name: "关闭", exact: true })
-        .last()
-        .click();
-      metadataOnly = true;
-      await revisionPage
-        .getByRole("button", { name: "内容修改历史", exact: true })
-        .click();
-      await dialog.getByText("正文无变化", { exact: true }).waitFor();
-      assert.equal(
-        await dialog.getByText("来源信息变化", { exact: true }).isVisible(),
-        true,
-      );
-      assert.equal(
-        await dialog.getByText("+0 行新增", { exact: true }).count(),
-        0,
-      );
+      await dialog.getByRole("combobox", { name: /^旧版本/ }).click();
+      await revisionPage.locator(`[data-choice-value="${"d".repeat(64)}"]`).click();
+      await dialog.getByRole("region", { name: "逐行修改对比" }).waitFor();
+      assert.deepEqual(comparisons, [["c", "a"], ["d", "c"]], "reversions compare different text in chronological order");
+      await dialog.getByRole("button", { name: "关闭", exact: true }).last().click();
+      const nextHistory = revisionPage.waitForResponse((response) => {
+        const url = new URL(response.url());
+        return url.pathname === "/api/syllabus/revisions" && url.searchParams.get("code") === secondEntry.code;
+      });
+      await revisionPage.locator('[data-syllabus-card="example124"]').getByRole("radio").click();
+      await nextHistory;
+      await trigger.waitFor({ state: "hidden" });
+      assert.equal(comparisons.length, 2, "metadata-only history never loads a diff");
       assert.equal(fixture.errors.length, 0, fixture.errors.join("\n"));
       await fixture.context.close();
     }
     console.log(
-      "Revision history: rendered deletion/insertion, semantic tables, line-mode switch, focus, metadata-only status and responsive widths 1440/390/320 passed",
+      "Revision history: rendered deletion/insertion, semantic tables, line-mode switch, focus, reversion selection, hidden metadata-only history and responsive widths 1440/390/320 passed",
     );
     await browser.close();
     process.exit(0);
