@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 import { SearchField } from "@/components/ui/search-field";
 import { useActionNotice } from "@/hooks/use-action-notice";
 import { trackUmamiEvent } from "@/components/analytics/umami-analytics";
+import { Button } from "@/components/ui/button";
 import { ChoiceSelect } from "@/components/ui/choice-select";
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import {
@@ -998,49 +999,6 @@ export function SemesterBoard({
                               />
                             </div>
 
-                            <PlanningCatalogProvider
-                              campus={semesterCampus(plan, term)}
-                              term={context.term}
-                            >
-                              <div className="grid gap-2">
-                                <SemesterGroups
-                                  plan={plan}
-                                  term={term}
-                                  terms={terms}
-                                  locale={locale}
-                                  choose={chooseRequirement}
-                                  update={update}
-                                />
-                                {group.map((row, i) => (
-                                  <CourseCard
-                                    key={row.course.id ?? i}
-                                    row={row}
-                                    locale={locale}
-                                    terms={terms}
-                                    move={move}
-                                    inspect={(code) => {
-                                      if (term !== "unassigned")
-                                        setTargetTerm(term);
-                                      inspect(code);
-                                    }}
-                                    loaded={loaded}
-                                    remove={remove}
-                                    choose={choose}
-                                    annotate={(id, status) =>
-                                      update((p) =>
-                                        setCourseUserStatus(p, id, status),
-                                      )
-                                    }
-                                  />
-                                ))}
-                                {!group.length && (
-                                  <div className="course-credits preview-summary-label helper-text p-[24px_10px] text-center text-meta text-muted-foreground">
-                                    {t("Drop courses here", "拖入课程到此学期")}
-                                  </div>
-                                )}
-                              </div>
-                            </PlanningCatalogProvider>
-
                             {term !== "unassigned" && (
                               <div className="mb-2.5 flex w-fit max-w-full items-center gap-2">
                                 <CampusSelect
@@ -1084,21 +1042,50 @@ export function SemesterBoard({
                                   )}
                               </div>
                             )}
-                            {term !== "unassigned" && (
-                              <button
-                                className="ui-components-planning-semester-board-simulate filter-match-count mb-3 inline-flex min-h-8 w-full cursor-pointer items-center justify-center gap-1.5 rounded-[6px] border border-border bg-transparent p-[6px_9px] text-meta text-foreground transition-colors [background:var(--subtle-surface)] [border:1px_solid_var(--line)] [transition:background-color_0.16s,_box-shadow_0.16s] hover:bg-[var(--subtle-surface)] hover:[background:var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-default disabled:opacity-[0.55] [&:hover]:text-primary [&:hover]:[background:color-mix(in_srgb,_var(--primary)_10%,_var(--surface))] [@media_(prefers-reduced-motion:_reduce)]:[transition:none]"
-                                onClick={() => setSimulationTerm(term)}
-                              >
-                                <Iconify
-                                  iconify="lucide:calendar-clock"
-                                  size={14}
+                            <div>
+                            <PlanningCatalogProvider
+                              campus={semesterCampus(plan, term)}
+                              term={context.term}
+                            >
+                              <div className="grid gap-2">
+                                <SemesterGroups
+                                  plan={plan}
+                                  term={term}
+                                  terms={terms}
+                                  locale={locale}
+                                  choose={chooseRequirement}
+                                  update={update}
                                 />
-                                {t("Simulate schedule", "模拟排课")}
-                              </button>
-                            )}
-                            {term !== "unassigned"
-                              ? onTermActions?.(term)
-                              : null}
+                                {group.map((row, i) => (
+                                  <CourseCard
+                                    key={row.course.id ?? i}
+                                    row={row}
+                                    locale={locale}
+                                    terms={terms}
+                                    move={move}
+                                    inspect={(code) => {
+                                      if (term !== "unassigned")
+                                        setTargetTerm(term);
+                                      inspect(code);
+                                    }}
+                                    loaded={loaded}
+                                    remove={remove}
+                                    choose={choose}
+                                    annotate={(id, status) =>
+                                      update((p) =>
+                                        setCourseUserStatus(p, id, status),
+                                      )
+                                    }
+                                  />
+                                ))}
+                                {!group.length && (
+                                  <div className="course-credits preview-summary-label helper-text p-[24px_10px] text-center text-meta text-muted-foreground">
+                                    {t("Drop courses here", "拖入课程到此学期")}
+                                  </div>
+                                )}
+                              </div>
+                            </PlanningCatalogProvider>
+
                             {pending > 0 &&
                               original?.reportedCredits != null && (
                                 <small className="course-credits preview-summary-label helper-text mb-2 block text-meta leading-[1.6] text-muted-foreground">
@@ -1122,23 +1109,30 @@ export function SemesterBoard({
                               </small>
                             )}
                             {term !== "unassigned" && (
-                              <button
-                                className="mt-[9px] inline-flex min-h-8 w-full cursor-pointer items-center justify-center gap-1.5 rounded-[6px] border border-border bg-transparent p-[6px_9px] text-meta text-foreground transition-colors [border:1px_solid_var(--line)] [transition:background-color_0.16s,_box-shadow_0.16s] hover:bg-[var(--subtle-surface)] hover:[background:var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-default disabled:opacity-[0.55] [@media_(prefers-reduced-motion:_reduce)]:[transition:none]"
-                                onClick={() => {
-                                  if (term !== "unassigned")
+                              <div role="group" aria-label={semesterLabel(term, locale) + " " + t("actions", "操作")}
+                                className="sticky bottom-0 z-10 mt-2 grid gap-1 rounded-lg border border-border bg-card p-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] shadow-sm">
+                                <div className="grid grid-cols-2 gap-1">
+                                  <Button variant="secondary" size="sm" onClick={() => setSimulationTerm(term)}>
+                                    <Iconify iconify="lucide:calendar-clock" size={15} />
+                                    {t("Simulate schedule", "模拟排课")}
+                                  </Button>
+                                  <Button size="sm" onClick={() => {
                                     setTargetTerm(term);
-                                  setSelected(null);
-                                  setPanel("search");
-                                  setReplacing(null);
-                                  setSearchQuery("");
-                                  setActiveRequirement(null);
-                                  setDrawer(true);
-                                }}
-                              >
-                                <Iconify iconify="lucide:plus" size={15} />
-                                {t("Add a course", "添加课程")}
-                              </button>
+                                    setSelected(null);
+                                    setPanel("search");
+                                    setReplacing(null);
+                                    setSearchQuery("");
+                                    setActiveRequirement(null);
+                                    setDrawer(true);
+                                  }}>
+                                    <Iconify iconify="lucide:plus" size={15} />
+                                    {t("Add a course", "添加课程")}
+                                  </Button>
+                                </div>
+                                {onTermActions?.(term)}
+                              </div>
                             )}
+                            </div>
                           </TermColumn>
                         );
                       })}
