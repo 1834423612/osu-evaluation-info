@@ -18,7 +18,12 @@ import {
   copyShareField,
 } from "@/components/sharing/share-link-field";
 import { notify } from "@/lib/notify";
-import type { UserCalendar } from "@/lib/calendar/model";
+import {
+  DEFAULT_OFFICIAL_CALENDAR_PRESENTATION,
+  type OfficialCalendarPresentation,
+  type UserCalendar,
+} from "@/lib/calendar/model";
+import { selectionIncludesAcademic } from "@/lib/calendar/academic";
 import { countLabel, type Locale } from "@/lib/i18n";
 import type { CalendarShareStatus } from "@/lib/calendar/presentation";
 const categories = ["class", "assignment", "exam", "holiday", "event"];
@@ -33,6 +38,7 @@ export function CalendarShare({
   calendars,
   selected,
   locale,
+  presentation,
   persist,
   onClose,
   onSharesChange,
@@ -40,6 +46,7 @@ export function CalendarShare({
   calendars: UserCalendar[];
   selected: string;
   locale: Locale;
+  presentation: OfficialCalendarPresentation;
   persist: () => Promise<boolean>;
   onClose: () => void;
   onSharesChange: (links: CalendarShareStatus[]) => void;
@@ -125,6 +132,10 @@ export function CalendarShare({
       if (!(await persist())) throw Error("storage");
       await syncPlanning(account, "calendars");
       if (session !== generation.current) return;
+      const latest = await readSyncState(account);
+      if (!latest.enabled || !syncFeatures(latest).calendars)
+        throw Error("sync_paused");
+      if (session !== generation.current || planningScope() !== account) return;
       const current = planningState(account);
       if (
         current.conflict &&
@@ -136,6 +147,14 @@ export function CalendarShare({
         ).length
       )
         throw Error("conflict");
+      const publishedPresentation =
+        current.cloud?.schedule.officialCalendarPresentation ??
+        DEFAULT_OFFICIAL_CALENDAR_PRESENTATION;
+      if (
+        publishedPresentation.mode !== presentation.mode ||
+        publishedPresentation.locale !== presentation.locale
+      )
+        throw Error("calendar_not_synced");
       const response = await fetch("/api/calendar/links", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -176,10 +195,15 @@ export function CalendarShare({
                   "Open Calendar sync on this page to compare the conflicting changes before sharing.",
                   "请打开本页的日历同步，核对冲突改动后再分享。",
                 )
-              : t(
-                  "Could not publish. Check sign-in and calendar sync, then retry.",
-                  "发布未完成，请检查登录与日历同步后重试。",
-                ),
+              : code === "calendar_not_synced"
+                ? t(
+                    "Wait for calendar sync to finish, then create the link again.",
+                    "请等待日历同步完成，再次创建链接。",
+                  )
+                : t(
+                    "Could not publish. Check sign-in and calendar sync, then retry.",
+                    "发布未完成，请检查登录与日历同步后重试。",
+                  ),
         "error",
       );
     } finally {
@@ -278,6 +302,7 @@ export function CalendarShare({
                     <span>
                       <strong>{c.title}</strong>
                       <small>
+                        {c.kind === "official" && t("Official · ", "官方 · ")}
                         {countLabel(
                           locale,
                           c.events.length,
@@ -290,12 +315,14 @@ export function CalendarShare({
                   </button>
                 ))}
               </div>
-              {!calendars.length && (
-                <p className="filter-match-count m-0 text-meta leading-[1.7] text-muted-foreground">
-                  {t(
-                    "Create a personal calendar first.",
-                    "请先创建一个个人日历。",
-                  )}
+              {selectionIncludesAcademic(calendars, ids) && (
+                <p className="m-0 text-meta text-muted-foreground">
+                  {t("Official calendar dates", "官方校历日期")} ·{" "}
+                  {presentation.mode === "original"
+                    ? t("OSU original", "OSU 原文")
+                    : t("Concise", "简明") +
+                      " · " +
+                      (presentation.locale === "zh" ? "简体中文" : "English")}
                 </p>
               )}
             </section>

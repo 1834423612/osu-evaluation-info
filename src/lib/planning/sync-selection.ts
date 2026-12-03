@@ -10,13 +10,16 @@ export function projectSyncPlan(
   if (features.planning && features.calendars) return local;
   if (!features.planning && !features.calendars) return other;
   const source = features.planning ? local : other;
-  const calendars = features.calendars
-    ? local?.schedule.calendars
-    : other?.schedule.calendars;
-  if (!source && !calendars?.length) return null;
+  const schedule = (features.calendars ? local : other)?.schedule;
+  const calendars = schedule?.calendars;
+  const presentation = schedule?.officialCalendarPresentation;
+  if (!source && !calendars?.length && !presentation) return null;
   const result = structuredClone(source ?? emptyPlan());
   if (calendars === undefined) delete result.schedule.calendars;
   else result.schedule.calendars = structuredClone(calendars);
+  if (presentation)
+    result.schedule.officialCalendarPresentation = { ...presentation };
+  else delete result.schedule.officialCalendarPresentation;
   return result;
 }
 const same = (a: unknown, b: unknown) =>

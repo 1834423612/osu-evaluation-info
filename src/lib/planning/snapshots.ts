@@ -23,6 +23,9 @@ export function mergeSnapshots(current: Plan, incoming: Plan): Plan {
       ]),
     ],
     schedule: {
+      officialCalendarPresentation:
+        left.schedule.officialCalendarPresentation ??
+        right.schedule.officialCalendarPresentation,
       calendars: [
         ...new Map(
           [

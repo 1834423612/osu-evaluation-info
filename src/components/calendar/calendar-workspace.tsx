@@ -36,6 +36,7 @@ import { Button } from "@/components/ui/button";
 import { CalendarPreview } from "./calendar-preview";
 import { CalendarAgendaRow } from "./calendar-agenda-row";
 import { CalendarShare } from "./calendar-share";
+import { OfficialCalendarSettings } from "./official-calendar-settings";
 import { CalendarWeek } from "./calendar-week";
 import { CalendarMonth } from "./calendar-month";
 import { CalendarSettings } from "./calendar-settings";
@@ -45,6 +46,7 @@ import {
   combinedEvents,
   applyCalendarRefresh,
   availableSourceIds,
+  DEFAULT_OFFICIAL_CALENDAR_PRESENTATION,
   type UserCalendar,
   type CalendarEvent,
 } from "@/lib/calendar/model";
@@ -89,13 +91,15 @@ export function CalendarWorkspace() {
   const [academicStatus, setAcademicStatus] = useState("loading");
   const [academicUpdated, setAcademicUpdated] = useState<string | null>(null);
   const [academicRetry, setAcademicRetry] = useState(0);
+  const presentation =
+    plan.schedule.officialCalendarPresentation ?? DEFAULT_OFFICIAL_CALENDAR_PRESENTATION;
   const privateCalendars = useMemo(
     () => plan.schedule.calendars ?? [],
     [plan.schedule.calendars],
   );
   const calendars = useMemo(
-    () => [...privateCalendars, ...officialCalendars(academic, locale)],
-    [privateCalendars, academic, locale],
+    () => [...privateCalendars, ...officialCalendars(academic, locale, presentation)],
+    [privateCalendars, academic, locale, presentation],
   );
   const sourceEvents = useMemo(
     () => new Map(calendars.map((calendar) => [calendar.id, combinedEvents(calendars, calendar)])),
@@ -242,12 +246,7 @@ export function CalendarWorkspace() {
   } | null>(null);
   const shareCalendar =
     shareTarget?.account === account
-      ? privateCalendars.find(
-          (calendar) =>
-            calendar.id === shareTarget.id &&
-            calendar.kind !== "official" &&
-            !isOfficialCalendar(calendar.id),
-        )
+      ? calendars.find((calendar) => calendar.id === shareTarget.id)
       : undefined;
   const [shareSnapshot, setShareSnapshot] = useState<{
     account: typeof account;
@@ -302,11 +301,11 @@ export function CalendarWorkspace() {
       account && shareSnapshot.account === account
         ? activeSharedCalendarIds(
             shareSnapshot.links,
-            privateCalendars.map((c) => c.id),
+            calendars.map((c) => c.id),
             now,
           )
         : new Set<string>(),
-    [account, shareSnapshot, privateCalendars, now],
+    [account, shareSnapshot, calendars, now],
   );
   useEffect(() => {
     if (!account || shareSnapshot.account !== account) return;
@@ -594,7 +593,10 @@ export function CalendarWorkspace() {
   }, [ready, selected, calendars, account]);
   const weekStart = monday(week);
   const dates = Array.from({ length: 7 }, (_, i) => shift(weekStart, i));
-  const academicOverlay = useMemo(() => academicEvents(academic), [academic]);
+  const academicOverlay = useMemo(
+    () => academicEvents(academic, false, presentation),
+    [academic, presentation],
+  );
   const officialEvents = selected?.includeAcademic ? academicOverlay : [];
   const rangeStart =
     officialSelected && view !== "week" ? week.slice(0, 7) + "-01" : weekStart;
@@ -628,7 +630,7 @@ export function CalendarWorkspace() {
             selected.title,
             [
               ...events,
-              ...academicForCalendar(selected, events, academic).filter(
+              ...academicForCalendar(selected, events, academic, presentation).filter(
                 (event) => !events.some((item) => item.id === event.id),
               ),
             ].map((event) => ({
@@ -649,6 +651,18 @@ export function CalendarWorkspace() {
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
+  const officialSettings = ready && (
+    <OfficialCalendarSettings
+      locale={locale}
+      presentation={presentation}
+      onChange={(next) =>
+        setPlan((current) => ({
+          ...current,
+          schedule: { ...current.schedule, officialCalendarPresentation: next },
+        }))
+      }
+    />
+  );
   return (
     <>
       <AppHeader />
@@ -1025,8 +1039,7 @@ export function CalendarWorkspace() {
                     </p>
                   </div>
                   <div className="ui-components-calendar-calendar-actions flex flex-wrap gap-2 max-[800px]:[&_button]:min-w-10">
-                    {!officialSelected && (
-                      <Button
+                    <Button
                         className={cn(
                           "inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-[8px] border border-border bg-card px-3 py-2 text-meta text-inherit no-underline hover:border-[color-mix(in_srgb,var(--primary)_35%,var(--line))] hover:bg-[var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-primary",
                           simulationSelected &&
@@ -1046,8 +1059,7 @@ export function CalendarWorkspace() {
                         <span className="hidden max-[360px]:inline">
                           {t("Share", "分享")}
                         </span>
-                      </Button>
-                    )}
+                    </Button>
                     {!officialSelected && (
                       <Button
                         className={cn(
@@ -1127,6 +1139,11 @@ export function CalendarWorkspace() {
                     )}
                   </div>
                 </div>
+                {officialSelected && (
+                  <div className="mb-3 border-b border-border pb-3">
+                    {officialSettings}
+                  </div>
+                )}
                 {stale && (
                   <p
                     className={cn(
@@ -1340,8 +1357,13 @@ export function CalendarWorkspace() {
             )}
           </section>
         </div>
-        {!simulationSelected && (
+        {(!simulationSelected || selected?.includeAcademic) && (
           <div className="mt-3 flex flex-wrap items-center gap-2 rounded-[10px] bg-card p-[12px_14px] text-meta [border:1px_solid_var(--line)]">
+            {!officialSelected && (
+              <div className="w-full border-b border-border pb-2">
+                {officialSettings}
+              </div>
+            )}
             <ShieldCheck className="shrink-0 text-[#398675]" size={15} />
             <span>
               {t("Official calendar", "官方校历")} · OSU University Registrar
@@ -1350,7 +1372,7 @@ export function CalendarWorkspace() {
               {academicStatus === "loading"
                 ? t("Loading dates…", "正在加载日期…")
                 : academicStatus === "ready"
-                  ? `${countLabel(locale, academic.length, "date", "dates", "项日期")}${academicUpdated ? " · " + t("Updated ", "更新于 ") + new Intl.DateTimeFormat(locale === "zh" ? "zh-CN" : "en-US", { month: "short", day: "numeric" }).format(new Date(academicUpdated)) : ""}`
+                  ? `${countLabel(locale, academic.length, "date", "dates", "项日期")}${academicUpdated ? " · " + t("Dates updated ", "数据更新于 ") + new Intl.DateTimeFormat(locale === "zh" ? "zh-CN" : "en-US", { month: "short", day: "numeric" }).format(new Date(academicUpdated)) : ""}`
                   : t("Dates unavailable", "日期暂不可用")}
             </small>
             {academicStatus === "error" || academicStatus === "empty" ? (
@@ -1471,13 +1493,10 @@ export function CalendarWorkspace() {
         {shareCalendar && (
           <CalendarShare
             key={(account ?? "local") + ":" + shareCalendar.id}
-            calendars={privateCalendars.filter(
-              (calendar) =>
-                calendar.kind !== "official" &&
-                !isOfficialCalendar(calendar.id),
-            )}
+            calendars={calendars}
             selected={shareCalendar.id}
             locale={locale}
+            presentation={presentation}
             persist={persist}
             onClose={() => setShareTarget(null)}
             onSharesChange={updateShares}

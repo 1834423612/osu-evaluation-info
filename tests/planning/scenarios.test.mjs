@@ -193,3 +193,35 @@ test("older backups remain readable while outdated writers cannot strip new work
   }
   assert.equal(planUploadSchema.safeParse(emptyPlan()).success, true);
 });
+test("official calendar preferences follow the owner across scenarios and first device merges", () => {
+  const local = addPlanningCourse(
+    emptyPlan(),
+    { subject: "CSE", number: "2221" },
+    "Spring2027",
+    ids(),
+  );
+  const remote = addPlanningCourse(
+    emptyPlan(),
+    { subject: "MATH", number: "1151" },
+    "Autumn2027",
+    ids(),
+  );
+  const original = { mode: "original", locale: "zh" };
+  remote.schedule.officialCalendarPresentation = original;
+  const merged = reconcilePlans(null, local, remote);
+  assert.deepEqual(merged.schedule.officialCalendarPresentation, original);
+  const withScenario = createScenario(merged, "Alternate", "alt", remote);
+  assert.equal(
+    withScenario.scenarios[0].plan.schedule.officialCalendarPresentation,
+    undefined,
+  );
+  assert.deepEqual(
+    scenarioPlan(withScenario, "alt").schedule.officialCalendarPresentation,
+    original,
+  );
+  assert.deepEqual(
+    editScenario(withScenario, "alt", () => emptyPlan()).schedule
+      .officialCalendarPresentation,
+    original,
+  );
+});

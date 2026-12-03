@@ -9,6 +9,8 @@ export function scenarioPlan(workspace: Plan, id: string | null): Plan {
     schedule: {
       ...scenario.plan.schedule,
       calendars: workspace.schedule.calendars,
+      officialCalendarPresentation:
+        workspace.schedule.officialCalendarPresentation,
     },
   };
 }
@@ -23,6 +25,7 @@ export function createScenario(
   // Personal calendars stay in the account workspace, not an alternative plan.
   const schedule = { ...plan.schedule };
   delete schedule.calendars;
+  delete schedule.officialCalendarPresentation;
   return planSchema.parse({
     ...workspace,
     scenarios: [
@@ -45,6 +48,7 @@ export function editScenario(
   const edited = edit(scenarioPlan(workspace, id));
   const schedule = { ...edited.schedule };
   delete schedule.calendars;
+  delete schedule.officialCalendarPresentation;
   return planSchema.parse({
     ...workspace,
     schedule: {

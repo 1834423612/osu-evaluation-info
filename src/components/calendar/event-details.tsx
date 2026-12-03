@@ -23,7 +23,7 @@ export function EventDetails({
   preview: CalendarEventPreview | null;
   locale: Locale;
   onClose: () => void;
-  onEdit: (event: CalendarEvent) => void;
+  onEdit?: (event: CalendarEvent) => void;
   onCopy?: (event: CalendarEvent) => void;
 }) {
   const openingEditor = useRef(false);
@@ -35,6 +35,11 @@ export function EventDetails({
   }, [preview]);
   const event = preview?.event,
     zh = locale === "zh";
+  const description =
+    event?.officialScope &&
+    event.description.startsWith(event.officialScope + "\n")
+      ? event.description.slice(event.officialScope.length + 1)
+      : event?.description;
   const when = event ? calendarEventWhen(event, locale) : null;
   const online =
     !!event && /online|distance learning|zoom/i.test(event.location);
@@ -89,20 +94,22 @@ export function EventDetails({
                   }
                 </span>
                 <div>
-                  {!preview?.readOnly && !event.id.startsWith("official-") && (
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      aria-label={zh ? "编辑日程" : "Edit event"}
-                      onClick={() => {
-                        openingEditor.current = true;
-                        onEdit(event);
-                        onClose();
-                      }}
-                    >
-                      <Iconify iconify="lucide:pencil" size={15} />
-                    </Button>
-                  )}
+                  {onEdit &&
+                    !preview?.readOnly &&
+                    !event.id.startsWith("official-") && (
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={zh ? "编辑日程" : "Edit event"}
+                        onClick={() => {
+                          openingEditor.current = true;
+                          onEdit(event);
+                          onClose();
+                        }}
+                      >
+                        <Iconify iconify="lucide:pencil" size={15} />
+                      </Button>
+                    )}
                   <Popover.Close asChild>
                     <Button
                       variant="ghost"
@@ -116,6 +123,11 @@ export function EventDetails({
                 </div>
               </header>
               <h2 id={titleId}>{event.title}</h2>
+              {event.officialScope && (
+                <p className="my-1 text-control whitespace-pre-line text-muted-foreground">
+                  {event.officialScope}
+                </p>
+              )}
               {preview?.readOnly &&
                 !event.id.startsWith("official-") &&
                 onCopy && (
@@ -163,10 +175,10 @@ export function EventDetails({
                   <span>{event.location}</span>
                 </div>
               )}
-              {event.description && (
+              {description && (
                 <div className="mt-4 flex min-w-0 items-start gap-3 text-meta leading-[1.7] max-[600px]:mt-1.5 max-[600px]:gap-1.5 max-[600px]:text-meta max-[600px]:leading-[1.5] [&_>_:last-child]:min-w-0 [&_>_:last-child]:wrap-anywhere [&_>_svg]:mt-[3px] [&_>_svg]:shrink-0 [&_>_svg]:text-muted-foreground [&_p]:m-0 [&_p]:max-h-60 [&_p]:overflow-auto [&_p]:whitespace-pre-wrap max-[600px]:[&_p]:max-h-30 [&_small]:mt-[3px] [&_small]:block [&_small]:text-meta [&_small]:text-muted-foreground [&_strong]:block [&_strong]:font-medium">
                   <Iconify iconify="lucide:align-left" size={16} />
-                  <p>{event.description}</p>
+                  <p>{description}</p>
                 </div>
               )}
               {event.url && /^https?:\/\//i.test(event.url) && (

@@ -12,6 +12,7 @@ const output =
   process.env.CALENDAR_DAYS_OUTPUT ?? ".cache/calendar-days-browser";
 await mkdir(output, { recursive: true });
 const plan = emptyPlan();
+plan.schedule.officialCalendarPresentation = { mode: "original", locale: "en" };
 const days = [
   {
     id: "thanksgiving",

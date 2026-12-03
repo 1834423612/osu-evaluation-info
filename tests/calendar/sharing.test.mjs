@@ -1,11 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { registerHooks } from "node:module";
 import { PGlite } from "@electric-sql/pglite";
+import ICAL from "ical.js";
 import { snapshot } from "../user-data/fixtures.mjs";
 import { emptyPlan } from "../../src/lib/planning/model.ts";
 import { calendarSchema } from "../../src/lib/calendar/model.ts";
-test("calendar feeds stay current without exposing private sources, revoke old tokens, and permanent favorite codes renew only on request", async () => {
+test("calendar feeds stay current without exposing private sources, revoke old tokens, and permanent favorite codes renew only on request", async (t) => {
   process.env.USER_DATA_SCHEMA = "osu_calendar_test";
   process.env.DATABASE_URL = "postgresql://synthetic.invalid/test";
   process.env.USER_DATA_SECRET = "synthetic-calendar-test-secret-000000000000";
@@ -98,6 +100,187 @@ test("calendar feeds stay current without exposing private sources, revoke old t
       (await publicCalendar(officialLink.id, officialLink.token)).calendars[0]
         .events[0].title,
       "Updated official date",
+    );
+    await t.test(
+      "existing combined and direct official links render the owner’s current preference in JSON and iCalendar",
+      async () => {
+        const sourceTitle =
+          "Thanksgiving Day; no classes, offices closed | Autumn semester, 7-week session 2";
+        await query("UPDATE osu_planning_dev.academic_calendar SET data=$1", [
+          JSON.stringify({ ...official, title: sourceTitle }),
+        ]);
+        const personal = calendarSchema.parse({
+          id: "notes",
+          title: "My dates",
+          kind: "personal",
+          includeAcademic: false,
+          updatedAt: "2027-01-02",
+          events: [
+            {
+              id: "mine",
+              title: sourceTitle,
+              description: "My notes",
+              start: "2027-01-18",
+              end: "2027-01-19",
+              category: "event",
+              allDay: true,
+            },
+          ],
+        });
+        const imported = calendarSchema.parse({
+          ...personal,
+          id: "imported",
+          kind: "feed",
+          title: "Imported ICS",
+          refreshedAt: new Date().toISOString(),
+          events: [
+            { ...personal.events[0], id: "import", description: "Feed notes" },
+          ],
+        });
+        officialPlan.schedule.calendars.push(personal, imported);
+        officialPlan.schedule.calendars[0].sourceIds.push(
+          personal.id,
+          imported.id,
+        );
+        const updated = await writePlanningBackup(
+          "official-owner",
+          1,
+          officialPlan,
+        );
+        const linkInput = {
+          categories: ["holiday", "event"],
+          nickname: "",
+          expiresIn: 604800,
+        };
+        const mixed = await publishCalendar("official-owner", {
+          ...linkInput,
+          calendarIds: ["combined"],
+        });
+        const direct = await publishCalendar("official-owner", {
+          ...linkInput,
+          calendarIds: ["osu-official-holidays"],
+        });
+        const other = await publishCalendar("second-owner", {
+          ...linkInput,
+          calendarIds: ["osu-official-holidays"],
+        });
+        await assert.rejects(
+          publishCalendar("second-owner", {
+            ...linkInput,
+            calendarIds: ["combined"],
+          }),
+          { code: "calendar_not_synced" },
+        );
+        const hook = registerHooks({
+          resolve(specifier, context, nextResolve) {
+            if (specifier.startsWith("@/lib/"))
+              return nextResolve(
+                new URL(
+                  "../../src/" + specifier.slice(2) + ".ts",
+                  import.meta.url,
+                ).href,
+                context,
+              );
+            return nextResolve(specifier, context);
+          },
+        });
+        let publicGET, feedGET;
+        try {
+          ({ GET: publicGET } =
+            await import("../../src/app/api/calendar/public/route.ts"));
+          ({ GET: feedGET } =
+            await import("../../src/app/api/calendar/feed/route.ts"));
+        } finally {
+          hook.deregister();
+        }
+        const read = async (link) => {
+          const params = new URLSearchParams({ id: link.id, key: link.token });
+          const url = "https://example.org/api/calendar/";
+          const json = await publicGET(new Request(url + "public?" + params));
+          const feed = await feedGET(new Request(url + "feed?" + params));
+          assert.equal(json.status, 200);
+          assert.equal(feed.status, 200);
+          const data = await json.json();
+          assert.equal(
+            new Date(data.expiresAt).getTime(),
+            new Date(link.expiresAt).getTime(),
+          );
+          const events = data.calendars[0].events;
+          const feedEvents = ICAL.Component.fromString(await feed.text())
+            .getAllSubcomponents("vevent")
+            .map((entry) => new ICAL.Event(entry));
+          assert.equal(feedEvents.length, events.length);
+          for (const event of events) {
+            const uid =
+              link.id +
+              "-" +
+              (event.id.startsWith("official-")
+                ? event.id
+                : data.calendars[0].id + "-" + event.id) +
+              "@calendar.waho";
+            const exported = feedEvents.find((entry) => entry.uid === uid);
+            assert.ok(exported, uid);
+            assert.equal(exported.summary, event.title);
+            assert.equal(exported.description, event.description);
+            assert.equal(exported.startDate.toString(), event.start);
+            assert.equal(exported.endDate.toString(), event.end);
+          }
+          const officialEvent = events.find(
+            (event) => event.id === "official-holiday",
+          );
+          const personalEvents = events.filter(
+            (event) => event.id !== "official-holiday",
+          );
+          assert.equal(officialEvent.start, "2027-01-18");
+          assert.equal(officialEvent.end, "2027-01-19");
+          return { officialEvent, personalEvents };
+        };
+        const before = await read(mixed);
+        assert.equal(before.officialEvent.title, "Thanksgiving Day");
+        assert.equal(
+          (await read(direct)).officialEvent.title,
+          "Thanksgiving Day",
+        );
+        assert.equal(before.personalEvents.length, 2);
+        assert.ok(
+          before.personalEvents.every((event) => event.title === sourceTitle),
+        );
+        const set = (version, mode, locale) =>
+          writePlanningBackup("official-owner", version, {
+            ...officialPlan,
+            schedule: {
+              ...officialPlan.schedule,
+              officialCalendarPresentation: { mode, locale },
+            },
+          });
+        const saved = await set(updated.version, "concise", "zh");
+        for (const link of [mixed, direct]) {
+          const current = await read(link);
+          assert.equal(current.officialEvent.title, "感恩节");
+        }
+        assert.equal(
+          (await read(other)).officialEvent.title,
+          "Thanksgiving Day",
+        );
+        const oldClient = await writePlanningBackup(
+          "official-owner",
+          saved.version,
+          {
+            ...officialPlan,
+            reviewed: true,
+          },
+        );
+        assert.deepEqual(oldClient.plan.schedule.officialCalendarPresentation, {
+          mode: "concise",
+          locale: "zh",
+        });
+        await set(oldClient.version, "original", "zh");
+        const after = await read(mixed);
+        assert.deepEqual(after.personalEvents, before.personalEvents);
+        for (const current of [after, await read(direct)]) {
+          assert.equal(current.officialEvent.title, sourceTitle);
+        }
+      },
     );
     const plan = emptyPlan();
     plan.schedule.calendars = [

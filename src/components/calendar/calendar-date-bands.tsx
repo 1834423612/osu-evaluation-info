@@ -23,7 +23,7 @@ export function CalendarDateBands({
     <div className="relative grid min-w-0 grid-flow-row-dense grid-cols-7 content-start gap-y-0.5">
       {weekEventBands(daily).map(({ event, first, last }) => {
         const when = calendarEventWhen(event, locale);
-        const label = [event.title, when.date, when.time]
+        const label = [event.title, event.officialScope, when.date, when.time]
           .filter(Boolean)
           .join(", ");
         return (

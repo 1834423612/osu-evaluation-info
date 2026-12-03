@@ -17,6 +17,33 @@ const calendar = (title) =>
     events: [],
     updatedAt: "2026-11-19T00:00:00Z",
   });
+test("official date presentation belongs to calendar sync even without private calendars", () => {
+  const local = emptyPlan();
+  const cloud = emptyPlan();
+  const presentation = { mode: "original", locale: "zh" };
+  local.schedule.officialCalendarPresentation = presentation;
+  const calendars = { planning: false, calendars: true, favorites: false };
+  assert.deepEqual(
+    projectSyncPlan(local, null, calendars)?.schedule
+      .officialCalendarPresentation,
+    presentation,
+  );
+  const planning = { ...calendars, planning: true, calendars: false };
+  assert.equal(
+    projectSyncPlan(local, cloud, planning).schedule
+      .officialCalendarPresentation,
+    undefined,
+  );
+  assert.deepEqual(
+    projectSyncPlan(cloud, local, planning).schedule
+      .officialCalendarPresentation,
+    presentation,
+  );
+  assert.deepEqual(
+    planSchema.parse(local).schedule.officialCalendarPresentation,
+    presentation,
+  );
+});
 const fixture = (title, campus) => {
   const plan = emptyPlan();
   plan.schedule.calendars = [calendar(title)];
