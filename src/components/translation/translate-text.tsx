@@ -16,15 +16,11 @@ import {
 import type { ElementType } from "react";
 import { DropdownMenu } from "radix-ui";
 import {
-  Bilibili,
   Check,
   ChevronRight,
   Languages,
-  LaptopMinimal,
   LoaderCircle,
   Settings2,
-  Sparkles,
-  WandSparkles,
   WholeWord,
 } from "@/components/ui/icons";
 import type { Locale } from "@/lib/i18n";
@@ -44,7 +40,7 @@ import {
 import { createTranslationRetry } from "@/lib/translation/retry";
 import { TRANSLATION_SUCCESS_EVENT } from "@/lib/translation/onboarding";
 import { translationDisplayText } from "@/lib/translation/display-text";
-import { TranslationSources } from "./translation-sources";
+import { TranslationModelIcon, TranslationSources } from "./translation-sources";
 import { translationGuide } from "./translation-guide-store";
 import { TranslationSettingsGuide } from "./translation-guide";
 import { browserModel } from "./browser-model-store";
@@ -549,7 +545,6 @@ export function TranslateText({
       value: "auto",
       label: labels.automaticModel,
       hint: labels.automaticHint,
-      icon: WandSparkles,
     },
     {
       value: "chrome",
@@ -562,33 +557,28 @@ export function TranslateText({
             : localAvailability === "available"
               ? labels.localReady
               : labels.localDownload,
-      icon: LaptopMinimal,
     },
     {
       value: "bilibili-35b",
       label: locale === "zh" ? "Bilibili 翻译 API" : "Bilibili Translation API",
       hint: "Index-Translate · 35B-A3B",
-      icon: Bilibili,
     },
     {
       value: "bilibili-9b",
       label: locale === "zh" ? "Bilibili 翻译 API" : "Bilibili Translation API",
       hint: "Index-Translate · 9B",
-      icon: Bilibili,
     },
     {
       value: "ollama",
       label: "kjch ai service",
       hint: "HY-MT1.5 · 1.8B",
-      icon: Sparkles,
     },
     {
       value: "google",
       label: labels.googleProvider,
       hint: labels.googleHint,
-      icon: Languages,
     },
-  ];
+  ] satisfies { value: TranslationModel; label: string; hint: string }[];
   const selectedBilibili = model.startsWith("bilibili-");
   const selectedModel = modelOptions.find(
     (option) => option.value === model,
@@ -638,7 +628,7 @@ export function TranslateText({
     status === "loading" || status === "downloading" || status === "queued";
   const modelChoices = (
     <DropdownMenu.RadioGroup value={model} onValueChange={chooseModel}>
-      {modelOptions.map(({ value, label, hint, icon: Icon }) => (
+      {modelOptions.map(({ value, label, hint }) => (
         <DropdownMenu.RadioItem
           key={value}
           value={value}
@@ -651,14 +641,9 @@ export function TranslateText({
               event.preventDefault();
           }}
         >
-          <Icon
-            size={15}
-            className={`shrink-0 ${Icon === Bilibili ? "text-[#a32f62]" : value === "chrome" && localDisabled ? "text-muted-foreground" : value === "chrome" ? "text-[#6650a5]" : value === "google" ? "text-[#285ea8]" : value === "ollama" ? "text-[#166b50]" : "text-primary"}`}
-            data-model={value}
-            aria-hidden="true"
-          />
+          <TranslationModelIcon model={value} disabled={value === "chrome" && localDisabled} />
           <span className="grid min-w-0 gap-[3px] leading-[1.35]">
-            <span className={Icon === Bilibili ? "text-[#a32f62]" : undefined}>
+            <span className={value.startsWith("bilibili-") ? "text-[#a32f62]" : undefined}>
               {label}
             </span>
             <span className="filter-match-count text-meta text-muted-foreground">
@@ -898,15 +883,7 @@ export function TranslateText({
                   }}
                   className="flex min-h-[33px] cursor-pointer items-center gap-2 gap-[7px] rounded-[4px] bg-transparent p-[5px_7px] text-left text-meta whitespace-normal text-secondary-foreground [border:0] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px] [&:hover]:bg-accent [&:hover]:text-accent-foreground [&[data-highlighted]]:bg-accent [&[data-highlighted]]:text-accent-foreground [&[data-highlighted]]:[outline:none] [&[data-state='checked']]:bg-accent [&[data-state='checked']]:text-accent-foreground [&[data-state='checked']]:[outline:none] [&[data-state='open']]:bg-accent [&[data-state='open']]:text-accent-foreground [&[data-state='open']]:[outline:none] [@media_(pointer:_coarse)]:min-h-10.5"
                 >
-                  {selectedBilibili ? (
-                    <Bilibili size={15} className="shrink-0 text-[#a32f62]" />
-                  ) : (
-                    <WandSparkles
-                      className="shrink-0"
-                      size={13}
-                      aria-hidden="true"
-                    />
-                  )}
+                  <TranslationModelIcon model={model} disabled={model === "chrome" && localDisabled} />
                   <span className="shrink-0">{labels.model}</span>
                   <span
                     className={cn(
