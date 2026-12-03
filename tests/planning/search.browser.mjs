@@ -23,6 +23,15 @@ plan.semesters
     title: "Historical and Cultural Studies",
     kind: "placeholder",
   });
+// A long semester exercises the viewport and the lower edge of its own column.
+for (let i = 0; i < 16; i++) {
+  plan = addPlanningCourse(
+    plan,
+    { subject: "CSE", number: String(3000 + i) },
+    "Spring2027",
+    () => "scroll-course-" + i,
+  );
+}
 const variants = Array.from({ length: 8 }, (_, i) => ({
   ...course,
   id: `1272-CSE-2200.0${i + 1}-COL`,
@@ -129,6 +138,58 @@ try {
     const page = await context.newPage();
     page.on("pageerror", (e) => errors.push(e.stack ?? e.message));
     await page.goto(base + "/planning");
+    const spring = page.getByRole("region", {
+      name: "Spring 2027",
+      exact: true,
+    });
+    const campus = spring.getByRole("combobox", { name: "Spring 2027 campus" });
+    const firstCourse = spring
+      .getByRole("button", { name: "CSE 2200", exact: true })
+      .first();
+    await firstCourse.waitFor();
+    assert.ok(
+      (await campus.boundingBox()).y < (await firstCourse.boundingBox()).y,
+      "campus belongs above the course list",
+    );
+    const bar = spring.getByRole("group", { name: "Spring 2027 actions" });
+    const geometry = () =>
+      bar.evaluate((el) => {
+        const b = el.getBoundingClientRect(),
+          section = el.closest("section").getBoundingClientRect();
+        return {
+          top: b.top,
+          bottom: b.bottom,
+          sectionBottom: section.bottom,
+          viewport: innerHeight,
+        };
+      });
+    await spring.evaluate((el) =>
+      window.scrollBy({
+        top: el.getBoundingClientRect().top + 150,
+        behavior: "instant",
+      }),
+    );
+    const pinned = await geometry();
+    assert.ok(
+      pinned.sectionBottom > pinned.viewport + 30 &&
+        Math.abs(pinned.bottom - pinned.viewport) < 6,
+      JSON.stringify(pinned),
+    );
+    await page.screenshot({
+      path: output + "/semester-actions-" + width + ".png",
+    });
+    await spring.evaluate((el) =>
+      window.scrollBy({
+        top: el.getBoundingClientRect().bottom - innerHeight + 150,
+        behavior: "instant",
+      }),
+    );
+    const docked = await geometry();
+    assert.ok(
+      docked.bottom <= docked.sectionBottom &&
+        docked.bottom < docked.viewport - 50,
+      JSON.stringify(docked),
+    );
     await page
       .locator('[data-analytics-area="planning_board"]')
       .getByRole("button", { name: "CSE 2200", exact: true })
@@ -178,6 +239,10 @@ try {
     const field = search.getByRole("searchbox", {
       name: "Course code or keyword",
     });
+    await field.fill("CSE2200");
+    await field.press("Enter");
+    await search.getByRole("button", { name: /^CSE 2200.02/ }).waitFor();
+    assert.ok(queries.includes("CSE2200"));
     await field.fill('prereq:"MATH 1151.01"');
     await search
       .locator("form")
