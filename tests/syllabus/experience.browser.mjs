@@ -408,6 +408,9 @@ try {
       const waiting = Promise.withResolvers();
       const trigger = revisionPage.getByRole("button", { name: "内容修改历史", exact: true });
       const comparisons = [];
+      const available = new Set();
+      const recoveredLists = [];
+      const retryList = revisionPage.getByRole("button", { name: "无法检查大纲修改记录，重试" });
       await revisionPage.route("**/api/syllabus/revisions?*", async (route) => {
         const params = new URL(route.request().url()).searchParams;
         if (params.has("before")) {
@@ -418,6 +421,9 @@ try {
         }
         assert.equal(params.get("view"), "text");
         await waiting.promise;
+        const code = params.get("code");
+        if (!available.has(code)) return route.fulfill({ status: 503 });
+        recoveredLists.push(code);
         const source = params.get("code") === secondEntry.code ? rows.slice(0, 2) : rows;
         const versions = await listSyllabusTextRevisions((offset, limit) => source.slice(offset, offset + limit));
         return route.fulfill({ json: { versions } });
@@ -425,6 +431,10 @@ try {
       await openCourse(revisionPage);
       assert.equal(await trigger.count(), 0, "the unconfirmed history stays hidden");
       waiting.resolve();
+      await retryList.waitFor();
+      assert.equal(await trigger.count(), 0, "failed history lookup is not evidence of a revision");
+      available.add(document.entry.code);
+      await retryList.click();
       await revisionPage
         .getByRole("button", { name: "内容修改历史", exact: true })
         .click();
@@ -483,13 +493,23 @@ try {
       });
       await revisionPage.locator('[data-syllabus-card="example124"]').getByRole("radio").click();
       await nextHistory;
+      const recovered = revisionPage.waitForResponse((response) => {
+        const url = new URL(response.url());
+        return url.pathname === "/api/syllabus/revisions" && url.searchParams.get("code") === secondEntry.code && response.ok();
+      });
+      await retryList.waitFor();
+      available.add(secondEntry.code);
+      await retryList.click();
+      await recovered;
+      await retryList.waitFor({ state: "detached" });
       await trigger.waitFor({ state: "hidden" });
+      assert.deepEqual(recoveredLists, [document.entry.code, secondEntry.code], "both failed list requests recover in the current reader");
       assert.equal(comparisons.length, 2, "metadata-only history never loads a diff");
       assert.equal(fixture.errors.length, 0, fixture.errors.join("\n"));
       await fixture.context.close();
     }
     console.log(
-      "Revision history: rendered deletion/insertion, semantic tables, line-mode switch, focus, reversion selection, hidden metadata-only history and responsive widths 1440/390/320 passed",
+      "Revision history: rendered deletion/insertion, semantic tables, line-mode switch, focus, failed list retry, reversion selection, hidden metadata-only history and responsive widths 1440/390/320 passed",
     );
     await browser.close();
     process.exit(0);

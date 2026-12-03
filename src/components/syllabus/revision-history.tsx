@@ -20,7 +20,8 @@ export function SyllabusRevisionHistory({
   locale: Locale;
 }) {
   const [open, setOpen] = useState(false),
-    [versions, setVersions] = useState<SyllabusTextRevision[]>([]),
+    [versions, setVersions] = useState<SyllabusTextRevision[] | null>(),
+    [listAttempt, setListAttempt] = useState(0),
     [before, setBefore] = useState(""),
     [after, setAfter] = useState(""),
     [lines, setLines] = useState<SyllabusDiffLine[]>([]),
@@ -42,17 +43,18 @@ export function SyllabusRevisionHistory({
     )
       .then((r) => (r.ok ? r.json() : Promise.reject()))
       .then(({ versions }: { versions: SyllabusTextRevision[] }) => {
-        if (!c.signal.aborted && versions.length >= 2) {
-          setVersions(versions);
+        if (c.signal.aborted) return;
+        setVersions(versions);
+        if (versions.length >= 2) {
           setAfter(versions[0].id);
           setBefore(versions[1].id);
         }
       })
       .catch(() => {
-        // History is optional. Show the entry only after confirming a wording change.
+        if (!c.signal.aborted) setVersions(null);
       });
     return () => c.abort();
-  }, [code]);
+  }, [code, listAttempt]);
   useEffect(() => {
     if (!open || !before || !after) return;
     const c = new AbortController();
@@ -77,7 +79,27 @@ export function SyllabusRevisionHistory({
       });
     return () => c.abort();
   }, [open, code, before, after, retry]);
-  if (versions.length < 2) return null;
+  if (versions === null || (versions === undefined && listAttempt > 0)) {
+    return (
+      <Button
+        variant="outline"
+        size="sm"
+        disabled={versions === undefined}
+        onClick={() => {
+          setVersions(undefined);
+          setListAttempt((attempt) => attempt + 1);
+        }}
+      >
+        {versions === null
+          ? t(
+              "Could not check revision history. Retry",
+              "无法检查大纲修改记录，重试",
+            )
+          : t("Checking revision history…", "正在检查大纲修改记录…")}
+      </Button>
+    );
+  }
+  if (!versions || versions.length < 2) return null;
   const selectVersion = (side: "before" | "after", value: string) => {
     const index = versions.findIndex((v) => v.id === value);
     const other = versions.findIndex(
