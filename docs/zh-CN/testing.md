@@ -544,7 +544,7 @@ PGLITE_MODULE=/absolute/path/to/pglite/dist/index.js node --test tests/search/pr
 - `tests/planning/parser.test.mjs`: 合成版式、未知学分、占位项、冲突版本及打印顺序. `node --test tests/planning/parser.test.mjs`. 不连接服务、不写外部数据。
 - `tests/planning/curriculum.test.mjs`: 官方候选、独立域和导入验证. `node --test tests/planning/curriculum.test.mjs`. 不连接服务、不写外部数据。
 - `tests/planning/test_sync.py`: 公开 URL 限制和未知布局。 `python3 -m unittest discover -s tests/planning -p 'test_*.py'`. 离线，无数据库或网络写入。
-- `tests/planning/workspace.browser.mjs`: 本地导入、纠错、保存/导出、双语及响应式隐私流程。 `node tests/planning/workspace.browser.mjs`. 需本地运行应用、Playwright 和 Chromium；可设 `BASE_URL`、`PLAYWRIGHT_MODULE`、`PLAYWRIGHT_CHROMIUM_EXECUTABLE`。仅向隔离浏览器存储写入合成数据，截图保存在临时目录；不访问官方来源或生产数据库。
+- `tests/planning/workspace.browser.mjs`: 验证本地报告导入、课程移动、备份、双语布局与隐私。学业要求用例覆盖键盘导航、切换报告和专业、课程详情、关联固定学分及保留已有学期。320、390、768、1440 像素宽度的截图展示状态标记、候选课程名称和转学分，保存于 `/tmp/planning-evidence`。 `node tests/planning/workspace.browser.mjs`. 需本地运行应用、Playwright 和 Chromium；可设 `BASE_URL`、`PLAYWRIGHT_MODULE`、`PLAYWRIGHT_CHROMIUM_EXECUTABLE`。仅向隔离浏览器存储写入合成数据，截图保存在临时目录；不访问官方来源或生产数据库。
 - `tests/planning/pdf.integration.test.mjs`: 使用内存生成的 PDF 验证 PDF.js 提取到白名单规划的完整链路；`node --test tests/planning/pdf.integration.test.mjs`. 无需浏览器、数据库或网络。
 - `tests/planning/synthetic-pdf.mjs`: 上述浏览器和 PDF 集成测试共享的合成 PDF 生成器，不单独执行，不写私人数据。
 - `tests/planning/import-guard.test.mjs`: 导入较晚完成与编辑、载入、删除、新导入之间的竞争. `node --test tests/planning/import-guard.test.mjs`. 只用合成数据，不需网络服务、生产配置或凭据。
@@ -574,7 +574,7 @@ PGLITE_MODULE=/absolute/path/to/pglite/dist/index.js node --test tests/search/pr
 
 - `tests/planning/import-profile.test.mjs` 验证最小报告组合、明确的 Official/Planned 视图及专业标题。运行 `node --test tests/planning/import-profile.test.mjs`，仅合成输入，无网络或写入。
 
-- `tests/planning/course-catalog.test.mjs` 验证公开标识白名单、重复查询合并、失败重试与成功元数据缓存、浮动学分和先修前缀继承。运行 `node --test tests/planning/course-catalog.test.mjs`，模拟传输，无网络或写入。
+- `tests/planning/course-catalog.test.mjs` 验证公开标识白名单、重复查询合并、失败重试与成功元数据缓存、所选目录和校区的固定与浮动学分、先修前缀继承。运行 `node --test tests/planning/course-catalog.test.mjs`，模拟传输，无网络或写入。
 
 - `tests/planning/workspace.test.mjs` 验证课程位置复用、跨来源修读保护和学期默认值。运行 `node --test tests/planning/workspace.test.mjs`，仅合成输入，无网络或写入。
 
@@ -588,7 +588,7 @@ PGLITE_MODULE=/absolute/path/to/pglite/dist/index.js node --test tests/search/pr
 
 - `tests/planning/reconcile.test.mjs` 验证跨设备规划并发编辑、删除、请求期间修改及首次同步标识重映射，同时覆盖重复推荐生成的同学期容器与超过 100 门课程的合并。运行 `node --test tests/planning/reconcile.test.mjs`。仅使用合成输入与模拟请求，无外部服务或持久写入。
 
-- `tests/planning/groups.test.mjs` 课程与学分配额、备选组、已选备选课程跨学期移动或退回待安排区、重复审计视图和重复导入。 `node --test tests/planning/groups.test.mjs`. 仅使用合成输入与模拟请求，无外部服务或持久写入。
+- `tests/planning/groups.test.mjs` 课程与学分配额、保留已规划课程的学期并关联原记录、受保护的学分和审核候选项、备选组、已选备选课程跨学期移动或退回待安排区、重复审计视图和重复导入。 `node --test tests/planning/groups.test.mjs`. 仅使用合成输入与模拟请求，无外部服务或持久写入。
 
 - `tests/planning/simulation.test.mjs` 学分与待安排区域的课程缓存、固定班次、避开时段、分段学期重叠、未知日期及已满班次提示。 `node --test tests/planning/simulation.test.mjs`. 仅使用合成输入与模拟请求，无外部服务或持久写入。
 
@@ -654,7 +654,7 @@ PGLITE_MODULE=/absolute/path/to/pglite/dist/index.js node --test tests/search/pr
 | `tests/calendar/no-class-days.browser.mjs` | 在不同时区和屏宽验证单日与多日假期的日期跨度、整日底色、当日日程、美国东部时间的今天标记、课号字号和真实时长。 |
 | `tests/gestures/course-tabs.browser.mjs` | 实际触摸切换大纲标签、醒目的官方/RMP 来源及数量。 |
 | `tests/gestures/scroll-chain.browser.mjs` | 原生与同源 iframe 的滚轮、触摸边界衔接，以及模态框不带动背景。 |
-| `tests/planning/search.browser.mjs` | 在桌面和手机验证长学期顶部校区、操作栏吸附与解除、小数课号搜索、明确选择、返回路径与高级字段。 |
+| `tests/planning/search.browser.mjs` | 在桌面和手机验证长学期顶部校区、操作栏吸附与解除、小数课号搜索、明确选择、返回路径与高级字段。桌面测试还核对详情面板关联的来源要求、学分配额、原有占位项，以及单独加入先修课。 |
 
 `tests/planning/simulation.browser.mjs` 还会在班次全部完成前观察进度变化，检查足够宽的课程块确实显示准确时间，并继续覆盖余位刷新、排课方案切换、保存和响应式布局。`tests/syllabus/experience.browser.mjs` 增加文档/逐行切换、语义表格、颜色可区分、仅在正文变化时显示入口和手机焦点/布局检查。
 

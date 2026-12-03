@@ -551,7 +551,7 @@ Browser regression: open a new collection, search in both languages, filter cate
 - `tests/planning/parser.test.mjs`: Synthetic layouts, unknown credits, placeholders, conflicting versions and print ordering. `node --test tests/planning/parser.test.mjs`. No services or external writes.
 - `tests/planning/curriculum.test.mjs`: Official candidates, isolated namespace and import validation. `node --test tests/planning/curriculum.test.mjs`. No services or external writes.
 - `tests/planning/test_sync.py`: Public URL restrictions and unknown layouts. `python3 -m unittest discover -s tests/planning -p 'test_*.py'`. Offline; no database or network writes.
-- `tests/planning/workspace.browser.mjs`: Automatic local import, movement persistence, backup, bilingual responsive views and privacy. `node tests/planning/workspace.browser.mjs`. Requires a running local app, Playwright and Chromium; configure `BASE_URL`, `PLAYWRIGHT_MODULE`, `PLAYWRIGHT_CHROMIUM_EXECUTABLE` as needed. Writes synthetic data only to isolated browser storage and temporary screenshots; no official-source or production database calls.
+- `tests/planning/workspace.browser.mjs`: Local report import, moves, backup, bilingual layouts and privacy. The requirement tree fixture checks keyboard navigation, report and program selection, course details, fixed-credit assignment and existing placements. Screenshots in `/tmp/planning-evidence` cover status markers, alternative course titles and transfer credit at 320, 390, 768 and 1440 px. `node tests/planning/workspace.browser.mjs`. Requires a running local app, Playwright and Chromium; configure `BASE_URL`, `PLAYWRIGHT_MODULE`, `PLAYWRIGHT_CHROMIUM_EXECUTABLE` as needed. Writes synthetic data only to isolated browser storage and temporary screenshots; no official-source or production database calls.
 - `tests/planning/pdf.integration.test.mjs`: Exercises PDF.js extraction into the whitelist model using an in-memory generated PDF; `node --test tests/planning/pdf.integration.test.mjs`. No browser, database or network required.
 - `tests/planning/synthetic-pdf.mjs`: Shared synthetic PDF generator for the browser and PDF integration tests; not standalone and writes no private data.
 - `tests/planning/import-guard.test.mjs`: Late completion versus edits, loading, deletion and newer imports. `node --test tests/planning/import-guard.test.mjs`. Synthetic data only; no network service, production configuration or credentials.
@@ -581,7 +581,7 @@ Browser regression: open a new collection, search in both languages, filter cate
 
 - `tests/planning/import-profile.test.mjs` checks minimal report selection, explicit Official/Planned mode and program headers. Run `node --test tests/planning/import-profile.test.mjs`. Synthetic input, no network or writes.
 
-- `tests/planning/course-catalog.test.mjs` checks identifier allowlists, shared reads, failure retries without evicting successful metadata, variable credits and inherited prerequisite prefixes. Run `node --test tests/planning/course-catalog.test.mjs`. Mock transport, no network or writes.
+- `tests/planning/course-catalog.test.mjs` checks identifier allowlists, shared reads, failure retries without evicting successful metadata, fixed versus variable requirement credits for the selected catalog and campus, and inherited prerequisite prefixes. Run `node --test tests/planning/course-catalog.test.mjs`. Mock transport, no network or writes.
 
 - `tests/planning/workspace.test.mjs` checks duplicate-safe placement, protected records across sources and semester defaults. Run `node --test tests/planning/workspace.test.mjs`. Synthetic input, no network or writes.
 
@@ -595,7 +595,7 @@ Browser regression: open a new collection, search in both languages, filter cate
 
 - `tests/planning/reconcile.test.mjs` Concurrent plan changes, deletions, in-flight acknowledgements and identity remapping on first sync. It also checks repeated same-term recommendation containers and merges exceeding 100 courses. Run `node --test tests/planning/reconcile.test.mjs`. Synthetic inputs and mocked transports only. No external services or persistent writes.
 
-- `tests/planning/groups.test.mjs` Credit/course quotas, alternative groups, selected-course movement between semesters or back to the pending area, duplicate audit views and repeated imports. `node --test tests/planning/groups.test.mjs`. Synthetic inputs and mocked transports only. No external services or persistent writes.
+- `tests/planning/groups.test.mjs` Credit/course quotas, linking existing planned records without moving them, protected credit and audit options, alternative groups, selected-course movement between semesters or back to the pending area, duplicate audit views and repeated imports. `node --test tests/planning/groups.test.mjs`. Synthetic inputs and mocked transports only. No external services or persistent writes.
 
 - `tests/planning/simulation.test.mjs` Cached course details in credit/unassigned buckets, fixed sections, blocked times, session overlap, unknown dates and closed-section warnings. `node --test tests/planning/simulation.test.mjs`. Synthetic inputs and mocked transports only. No external services or persistent writes.
 
@@ -661,7 +661,7 @@ Browser scripts use controlled API fixtures and existing local browser tooling; 
 | `tests/calendar/no-class-days.browser.mjs` | Single-day and multiday holiday spans, whole-day shading, day agenda, Eastern today marker, course-code typography and true event duration across viewport sizes and browser time zones. |
 | `tests/gestures/course-tabs.browser.mjs` | Actual touch navigation to/from syllabus and visible official/RMP source counts. |
 | `tests/gestures/scroll-chain.browser.mjs` | Native and same-origin iframe wheel/touch handoff at boundaries, including modal background containment. |
-| `tests/planning/search.browser.mjs` | Long-semester campus placement, sticky actions and natural undocking, compact decimal course searches, explicit variant selection, search breadcrumbs and advanced fields at desktop and phone sizes. |
+| `tests/planning/search.browser.mjs` | Long-semester campus placement, sticky actions and natural undocking, compact decimal course searches, explicit variant selection, search breadcrumbs and advanced fields at desktop and phone sizes. The desktop flow checks the originating requirement, its credit quota, placeholder retention and separate prerequisite additions from course details. |
 
 `tests/planning/simulation.browser.mjs` additionally observes progress before all section reads complete and verifies that a sufficiently wide event retains its exact time. It continues to cover refreshed seat states, schedule alternatives, saved groups and responsive fitting. `tests/syllabus/experience.browser.mjs` additionally checks rendered/line comparison, semantic tables, color distinction, suppression of unchanged wording and mobile focus/layout.
 

@@ -8,7 +8,7 @@ Open **Your space → Schedule planning** at `/planning`. The workspace has Plan
 
 Select the campus at the top of each semester. As you scroll through a long semester, its simulation, import, save, share and add-course actions stay within reach at the bottom of the viewport.
 
-Open **Requirements** to browse a report by program, status and requirement. Expand a branch to inspect courses and their conditions. Select the destination semester before adding a course. Planning search uses the same keyword and advanced fields as course exploration. Searching a base code such as `TEST1234` includes published decimal variants in the selected catalog and campus. Select the specific course to add.
+Open **Requirements** to browse a report by program, status and requirement. Expand a branch to inspect courses and their conditions. In **Plans**, choose the destination semester in the sidebar. In **Progress**, the add button names the next semester. Assigning a course already in your plan links its existing record to the requirement and keeps its semester. Planning search uses the same keyword and advanced fields as course exploration. Searching a base code such as `TEST1234` includes published decimal variants in the selected catalog and campus. Select the specific course to add.
 
 ## Bring two reports
 
