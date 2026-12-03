@@ -661,9 +661,9 @@ Browser scripts use controlled API fixtures and existing local browser tooling; 
 | `tests/calendar/no-class-days.browser.mjs` | Single-day and multiday holiday spans, whole-day shading, day agenda, Eastern today marker, course-code typography and true event duration across viewport sizes and browser time zones. |
 | `tests/gestures/course-tabs.browser.mjs` | Actual touch navigation to/from syllabus and visible official/RMP source counts. |
 | `tests/gestures/scroll-chain.browser.mjs` | Native and same-origin iframe wheel/touch handoff at boundaries, including modal background containment. |
-| `tests/planning/search.browser.mjs` | Published decimal choices, explicit variant selection, return-to-all-search breadcrumb and advanced planning search on desktop/mobile. |
+| `tests/planning/search.browser.mjs` | Long-semester campus placement, sticky actions and natural undocking, compact decimal course searches, explicit variant selection, search breadcrumbs and advanced fields at desktop and phone sizes. |
 
-`tests/planning/simulation.browser.mjs` additionally observes progress before all section reads complete and verifies that a sufficiently wide event retains its exact time. It continues to cover refreshed seat states, schedule alternatives, saved groups and responsive fitting. `tests/syllabus/experience.browser.mjs` additionally checks rendered/line comparison, semantic tables, color distinction, zero-text explanations and mobile focus/layout.
+`tests/planning/simulation.browser.mjs` additionally observes progress before all section reads complete and verifies that a sufficiently wide event retains its exact time. It continues to cover refreshed seat states, schedule alternatives, saved groups and responsive fitting. `tests/syllabus/experience.browser.mjs` additionally checks rendered/line comparison, semantic tables, color distinction, suppression of unchanged wording and mobile focus/layout.
 
 ## Interface, account and translation modernization checks
 
@@ -756,3 +756,5 @@ Run `node tests/layout/navigation.browser.mjs` with `NAV_TEST_BASE_URL` to check
 - `BASE_URL=http://127.0.0.1:3436 node tests/layout/category-navigation.browser.mjs` checks paired filters, single-row category navigation, long history titles and focus restoration in both languages at 320, 390, 768 and 1440 pixels. Set `LAYOUT_TEST_OUTPUT` to select the screenshot directory.
 - `GUIDE_TEST_BASE_URL=http://127.0.0.1:3436 node tests/layout/update-notice.browser.mjs` checks pointer and keyboard activation above a course dialog and inside the normal page.
 - `USER_DATA_TEST_BASE_URL=http://127.0.0.1:3436 node tests/user-data/share-link-actions.browser.mjs` exercises link visibility, one automatic copy, clipboard failure, manual retry and mobile native sharing. The notice and sharing scripts accept `SHELL_TEST_OUTPUT`. All three use local browser fixtures.
+
+The planning workspace browser fixture checks report selection, keyboard tree navigation, status filters, and course-to-requirement assignment using synthetic records. The calendar sharing browser suite checks the top presentation controls and the Google subscription workflow. The translation browser suite checks provider icons in all six model options and the selected trigger.

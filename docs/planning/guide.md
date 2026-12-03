@@ -4,6 +4,12 @@ English · [简体中文](../zh-CN/planning/guide.md)
 
 Open **Your space → Schedule planning** at `/planning`. The workspace has Plans, Progress, Four-year examples and Reports. Import creates a usable plan immediately and saves changes automatically on this device. There is no mandatory row-by-row review or save approval.
 
+## Plan a semester
+
+Select the campus at the top of each semester. As you scroll through a long semester, its simulation, import, save, share and add-course actions stay within reach at the bottom of the viewport.
+
+Open **Requirements** to browse a report by program, status and requirement. Expand a branch to inspect courses and their conditions. Select the destination semester before adding a course. Planning search uses the same keyword and advanced fields as course exploration. Searching a base code such as `TEST1234` includes published decimal variants in the selected catalog and campus. Select the specific course to add.
+
 ## Bring two reports
 
 1. **Student Plan**: in BDP **Plan your Path**, print/export the plan. This supplies semester placement, actual courses, transfer credits and exam credits.

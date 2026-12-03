@@ -654,9 +654,9 @@ PGLITE_MODULE=/absolute/path/to/pglite/dist/index.js node --test tests/search/pr
 | `tests/calendar/no-class-days.browser.mjs` | 在不同时区和屏宽验证单日与多日假期的日期跨度、整日底色、当日日程、美国东部时间的今天标记、课号字号和真实时长。 |
 | `tests/gestures/course-tabs.browser.mjs` | 实际触摸切换大纲标签、醒目的官方/RMP 来源及数量。 |
 | `tests/gestures/scroll-chain.browser.mjs` | 原生与同源 iframe 的滚轮、触摸边界衔接，以及模态框不带动背景。 |
-| `tests/planning/search.browser.mjs` | 桌面和手机的小数点课程候选、明确选择、返回整体搜索的面包屑与规划高级搜索。 |
+| `tests/planning/search.browser.mjs` | 在桌面和手机验证长学期顶部校区、操作栏吸附与解除、小数课号搜索、明确选择、返回路径与高级字段。 |
 
-`tests/planning/simulation.browser.mjs` 还会在班次全部完成前观察进度变化，检查足够宽的课程块确实显示准确时间，并继续覆盖余位刷新、排课方案切换、保存和响应式布局。`tests/syllabus/experience.browser.mjs` 增加文档/逐行切换、语义表格、颜色可区分、零文字变化说明和手机焦点/布局检查。
+`tests/planning/simulation.browser.mjs` 还会在班次全部完成前观察进度变化，检查足够宽的课程块确实显示准确时间，并继续覆盖余位刷新、排课方案切换、保存和响应式布局。`tests/syllabus/experience.browser.mjs` 增加文档/逐行切换、语义表格、颜色可区分、仅在正文变化时显示入口和手机焦点/布局检查。
 
 ## 界面、账号与翻译更新检查
 
@@ -749,3 +749,5 @@ BILIBILI_TRANSLATION_TEST=1 node --test tests/translation/bilibili-api.integrati
 - `BASE_URL=http://127.0.0.1:3436 node tests/layout/category-navigation.browser.mjs` 在 320、390、768、1440px 下验证两种语言的筛选排列、单行分类条、历史长标题和关闭菜单后的焦点。通过 `LAYOUT_TEST_OUTPUT` 指定截图目录。
 - `GUIDE_TEST_BASE_URL=http://127.0.0.1:3436 node tests/layout/update-notice.browser.mjs` 检查页面和课程弹窗上的更新通知能否用鼠标或键盘操作。
 - `USER_DATA_TEST_BASE_URL=http://127.0.0.1:3436 node tests/user-data/share-link-actions.browser.mjs` 验证链接显示、自动复制一次、剪贴板失败、手动重试及移动端系统分享。更新和分享脚本均可用 `SHELL_TEST_OUTPUT` 指定截图目录。这三项测试都使用本地浏览器夹具。
+
+规划工作区浏览器测试通过合成数据核对报告选择、课程树键盘操作、状态筛选及课程归属。日历分享测试覆盖顶部显示控件和 Google 订阅流程。翻译测试核对六个模型选项及选择后的按钮图标。
