@@ -18,6 +18,7 @@ import {
   copyShareField,
 } from "@/components/sharing/share-link-field";
 import { notify } from "@/lib/notify";
+import { CalendarSubscription } from "./calendar-subscription";
 import {
   DEFAULT_OFFICIAL_CALENDAR_PRESENTATION,
   type OfficialCalendarPresentation,
@@ -53,7 +54,6 @@ export function CalendarShare({
 }) {
   const t = (en: string, zh: string) => (locale === "zh" ? zh : en);
   const viewField = useRef<HTMLInputElement>(null);
-  const feedField = useRef<HTMLInputElement>(null);
   const generation = useRef(0);
   const listRevision = useRef(0);
   const initialSettings = useRef({
@@ -105,9 +105,6 @@ export function CalendarShare({
         links.map(({ calendarIds, expiresAt }) => ({ calendarIds, expiresAt })),
       );
   }, [links, loading, failed, onSharesChange]);
-  const feed = (link: SavedLink) =>
-    `${location.origin}/api/calendar/feed?` +
-    new URLSearchParams({ id: link.id, key: link.token });
   const view = (link: SavedLink) =>
     `${location.origin}/calendar/shared?id=${link.id}#k=${link.token}`;
   async function copy(field: HTMLInputElement | null) {
@@ -421,12 +418,15 @@ export function CalendarShare({
                 <Iconify iconify="lucide:check" size={16} />
                 <h3>{t("Share link ready", "分享链接已生成")}</h3>
               </div>
-              <div className="flex min-w-0 items-center gap-2 [&_input]:w-full [&_input]:min-w-0 [&_input]:[flex:1] [&_input]:rounded-[8px] [&_input]:bg-card [&_input]:p-[10px_11px] [&_input]:text-meta [&_input]:text-foreground [&_input]:[border:1px_solid_var(--line)]">
-                <ShareLinkField
-                  ref={viewField}
-                  value={view(current)}
-                  label={t("Calendar share link", "日历分享链接")}
-                />
+              <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-end gap-2">
+                <label className="grid gap-1 text-control font-medium">
+                  {t("Share page", "分享网页")}
+                  <ShareLinkField
+                    ref={viewField}
+                    value={view(current)}
+                    label={t("Calendar share link", "日历分享链接")}
+                  />
+                </label>
                 <Button
                   variant="outline"
                   size="sm"
@@ -442,46 +442,13 @@ export function CalendarShare({
                     : t("Copy", "复制")}
                 </Button>
               </div>
-              <p className="filter-match-count m-0 text-meta leading-[1.7] text-muted-foreground">
-                {t(
-                  "This subscription URL stays the same as the calendar changes.",
-                  "日历更新时沿用同一个订阅地址。",
-                )}
-              </p>
-              <div className="flex flex-wrap gap-2 [&_a]:inline-flex [&_a]:items-center [&_a]:gap-[5px] [&_a]:rounded-[7px] [&_a]:bg-card [&_a]:p-[7px_9px] [&_a]:text-meta [&_a]:text-foreground [&_a]:no-underline [&_a]:[border:1px_solid_var(--line)] [&_a:focus-visible]:[outline:2px_solid_var(--primary)] [&_a:focus-visible]:outline-offset-[2px] [&_a:hover]:[filter:brightness(0.98)]">
-                <ShareLinkField
-                  ref={feedField}
-                  value={feed(current)}
-                  label={t("Subscription URL", "订阅地址")}
-                />
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => void copy(feedField.current)}
-                >
-                  <Iconify iconify="lucide:copy" size={13} />
-                  {t("Copy subscription URL", "复制订阅地址")}
-                </Button>
-                <a
-                  target="_blank"
-                  rel="noreferrer"
-                  href={`https://calendar.google.com/calendar/r?cid=${encodeURIComponent(feed(current))}`}
-                >
-                  Google Calendar{" "}
-                  <Iconify iconify="lucide:external-link" size={12} />
-                </a>
-                <a
-                  target="_blank"
-                  rel="noreferrer"
-                  href={`https://outlook.live.com/calendar/0/addfromweb?url=${encodeURIComponent(feed(current))}&name=Calendar`}
-                >
-                  Outlook <Iconify iconify="lucide:external-link" size={12} />
-                </a>
-                <a href={feed(current).replace(/^https?:/, "webcal:")}>
-                  <Iconify iconify="lucide:globe2" size={13} />
-                  {t("System calendar", "系统日历")}
-                </a>
-              </div>
+              <CalendarSubscription
+                id={current.id}
+                token={current.token}
+                locale={locale}
+                onCopy={copy}
+                otherClients
+              />
             </section>
           )}
           <section className="grid gap-3">
