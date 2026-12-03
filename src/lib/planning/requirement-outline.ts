@@ -13,6 +13,8 @@ export type CourseOption = CourseRef & {
   title?: string;
   boardState?: BoardCourse["course"]["status"];
   term?: string;
+  creditOrigin?: "transfer" | "exam";
+  assignExisting?: boolean;
 };
 export type RuleView = {
   id: string;
@@ -94,6 +96,16 @@ export function auditProgramView(
 ) {
   const t = (en: string, zh: string) => plannerText(locale, en, zh);
   const roster = makeBoardIndex(plan);
+  const optionTitles = new Map<string, string>();
+  const originsById = new Map<string, Plan["semesters"][number]["creditOrigin"]>();
+  for (const semester of plan.semesters) {
+    for (const course of semester.courses) {
+      if (course.id) originsById.set(course.id, semester.creditOrigin);
+      if (course.evidenceRole === "option" && course.title && course.subject && course.number) {
+        optionTitles.set(course.subject + " " + course.number, course.title);
+      }
+    }
+  }
   const unavailable = [...roster]
     .filter(
       ([, row]) =>
@@ -143,6 +155,7 @@ export function auditProgramView(
     .filter((rule) => rule.programId === program.id)
     .map((rule) => {
       const coverage = requirementCoverage(plan, rule.id);
+      const assignedIds = new Set(coverage.courses.map(course => course.id));
       const courses: CourseOption[] = [
         ...new Map(
           requirementCodes(rule).map((option) => {
@@ -152,10 +165,14 @@ export function auditProgramView(
               subject: option.subject,
               number: option.number,
             };
-            if (row?.course.title) course.title = row.course.title;
+            course.title = row?.course.title || optionTitles.get(key);
             if (row) {
               course.boardState = row.course.status;
+              course.assignExisting = row.course.status === "planned" && !row.protectedRecord &&
+                !!row.course.id && !assignedIds.has(row.course.id);
               course.term = semesterLabel(row.term, locale);
+              const origin = row.semester.creditOrigin;
+              if (origin === "transfer" || origin === "exam") course.creditOrigin = origin;
             }
             return [key, course] as const;
           }),
@@ -191,9 +208,7 @@ export function auditProgramView(
           subject: course.subject,
           number: course.number,
         });
-        const row = roster.get(key);
-        if (!row) continue;
-        const creditOrigin = row.semester.creditOrigin;
+        const creditOrigin = course.id && originsById.get(course.id);
         if (creditOrigin === "transfer")
           evidence.push(`${key} · ${t("Transfer credit", "转学学分")}`);
         if (creditOrigin === "exam")

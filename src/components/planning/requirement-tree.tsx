@@ -4,6 +4,7 @@ import { useId, useMemo, useState, type ReactNode } from "react";
 import type { Locale } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Iconify } from "@/components/ui/icons";
+import styles from "./requirement-tree.module.css";
 import { ChoiceSelect } from "@/components/ui/choice-select";
 
 import { normalizeLocalSearchText } from "@/lib/search/local-text";
@@ -19,7 +20,7 @@ type ExplorerProps = {
   remainingOnly?: boolean;
   targetLabel?: string;
   addCourse: (course: CourseRef, ruleId: string) => void;
-  inspectCourse?: (course: CourseRef) => void;
+  inspectCourse?: (course: CourseRef, ruleId: string) => void;
   onReview: () => void;
   renderChoices?: (rule: RuleView, program: ProgramView) => ReactNode;
 };
@@ -267,45 +268,60 @@ type RuleForestProps = {
 
 function ForestJoint({ last, depth }: { last: boolean; depth: number }) {
   if (!depth) return null;
-  const width = depth < 3 ? "w-[12px] @min-[560px]:w-5" : depth < 5 ? "w-[6px] @min-[560px]:w-4" : "w-[6px]";
-  return <>
-    <span aria-hidden="true" className={`pointer-events-none absolute left-0 top-0 w-px bg-[color-mix(in_srgb,var(--muted)_25%,var(--line))] ${last ? "h-6" : "bottom-0"}`} />
-    <span aria-hidden="true" className={`pointer-events-none absolute left-0 top-6 h-px bg-[color-mix(in_srgb,var(--muted)_25%,var(--line))] ${width}`} />
-  </>;
+  return <span aria-hidden="true" className={styles.joint} data-last={last || undefined}/>;
 }
 
 function forestGutter(depth: number) {
-  if (!depth) return "";
-  if (depth < 3) return "pl-[12px] @min-[560px]:pl-5";
-  if (depth < 5) return "pl-[6px] @min-[560px]:pl-4";
-  return "pl-0";
+  return depth ? styles.indent : "";
+}
+
+const markerIcon: Record<Exclude<Status, "remaining">, string> = {
+  completed: "check", "in-progress": "clock3", planned: "calendar-days", unknown: "circle-help",
+};
+
+function StatusMark({state}: {state: Status}) {
+  return <span aria-hidden="true" className={styles.marker} data-status={state}>
+    {state !== "remaining" && <Glyph name={markerIcon[state]} size={14}/>}
+  </span>;
+}
+
+function RuleTitle({title}: {title: string}) {
+  const code = title.match(/^([A-Z][A-Z&]*(?: [A-Z][A-Z&]+)?\s+\d{3,5}(?:\.\d+)?[A-Z]?)\b/);
+  return code ? <><strong>{code[0]}</strong>{title.slice(code[0].length)}</> : <>{title}</>;
+}
+
+function placementDetail(course: CourseOption, zh: boolean) {
+  if (course.creditOrigin === "transfer") return zh ? "转学学分" : "Transfer credit";
+  if (course.creditOrigin === "exam") return zh ? "考试学分" : "Exam credit";
+  return [boardLabel(course, zh), course.term].filter(Boolean).join(" · ");
 }
 
 function ForestCourse({ course, rule, view }: { course: CourseOption; rule: RuleView; view: ExplorerProps }) {
   const zh = view.locale === "zh";
-  const code = `${course.subject} ${course.number}`;
+  const code = course.subject + " " + course.number;
   const placed = boardLabel(course, zh);
   const titleId = useId();
-  const courseContent = <>
-    <span className="inline-flex shrink-0 items-center justify-center text-muted-foreground"><Glyph name="book-open" size={15} /></span>
-    <span className="min-w-0">
-      <span className="flex min-w-0 flex-wrap items-center gap-1 text-control font-semibold leading-snug text-foreground wrap-anywhere">{code}{view.inspectCourse && <Glyph name="arrow-up-right" size={13} />}</span>
-      {course.title && <span id={titleId} className="mt-0.5 block text-control leading-snug text-muted-foreground wrap-anywhere">{course.title}</span>}
+  const state = course.boardState;
+  const known = state === "completed" || state === "in-progress" || state === "planned";
+  const content = <>
+    {known ? <StatusMark state={state}/> : <Glyph name="book-open" size={15}/>}
+    <span className={styles.courseText}><strong>{code}</strong>
+      {view.inspectCourse && <Glyph name="arrow-up-right" size={12}/>}
+      {course.title && <span id={titleId} className={styles.courseTitle}>{course.title}</span>}
     </span>
   </>;
-  return (
-    <div className="grid min-w-0 grid-cols-1 gap-1 rounded-md bg-muted/40 px-2.5 py-2 @min-[560px]:grid-cols-[minmax(0,1fr)_auto] @min-[560px]:items-center @min-[560px]:gap-3 @min-[560px]:px-3">
-      {view.inspectCourse ? <button type="button" data-tree-nav="" aria-label={code} aria-describedby={course.title ? titleId : undefined}
-        className="inline-flex min-h-11 w-full min-w-0 items-center gap-2 rounded-sm py-1 text-left hover:underline focus-visible:ring-2 focus-visible:ring-ring"
-        onClick={() => view.inspectCourse?.(course)}>{courseContent}</button>
-        : <div className="flex min-h-11 min-w-0 items-center gap-2 py-1 text-left">{courseContent}</div>}
-      {placed ? <span className="inline-flex max-w-full flex-wrap items-center gap-1.5 pl-6 text-meta leading-snug text-muted-foreground @min-[560px]:pl-0">
-        <Glyph name={course.boardState === "completed" ? "circle-check" : "calendar-days"} size={13} />{[placed, course.term].filter(Boolean).join(" · ")}
-      </span> : rule.status !== "completed" && <Button type="button" variant="outline" size="sm" className="min-h-11 min-w-0 max-w-full justify-self-start whitespace-normal text-left text-control wrap-anywhere" aria-label={[zh ? "加入" : "Add to plan", code, view.targetLabel].filter(Boolean).join(" ")} onClick={() => view.addCourse(course, rule.id)}>
-        <Glyph name="plus" size={14} />{view.targetLabel ? (zh ? "加入 " : "Add to ") + view.targetLabel : zh ? "加入计划" : "Add to plan"}
-      </Button>}
-    </div>
-  );
+  const assignExisting = Boolean(course.assignExisting);
+  const action = assignExisting ? (zh ? "关联此要求" : "Assign to requirement") : (zh ? "加入" : "Add");
+  const addLabel = [action, code, assignExisting ? null : view.targetLabel].filter(Boolean).join(" ");
+  return <div className={styles.course} data-status={known ? state : "option"}>
+    {view.inspectCourse ? <button type="button" className={styles.courseLink} data-tree-nav="" aria-label={code}
+      aria-describedby={course.title ? titleId : undefined} onClick={() => view.inspectCourse?.(course, rule.id)}>{content}</button>
+      : <span className={styles.courseLink}>{content}</span>}
+    {placed && <span className={styles.credit}>{placementDetail(course, zh)}</span>}
+    {(!placed || assignExisting) && rule.status !== "completed" &&
+      <Button type="button" variant="outline" size="sm" className={styles.add} aria-label={addLabel} title={addLabel}
+        onClick={() => view.addCourse(course, rule.id)}><Glyph name="plus" size={13}/>{action}</Button>}
+  </div>;
 }
 
 function RuleForest({ nodes, program, view, openIds, toggle, matchingIds, filtering }: RuleForestProps) {
@@ -369,62 +385,55 @@ function RuleForest({ nodes, program, view, openIds, toggle, matchingIds, filter
     const firstPlacement = scheduled[0];
     const placementLabel = firstPlacement ? [
       courses.length > 1 ? firstPlacement.subject + " " + firstPlacement.number : "",
-      boardLabel(firstPlacement, zh), firstPlacement.term,
+      firstPlacement.boardState === rule.status && !firstPlacement.creditOrigin && firstPlacement.term
+        ? firstPlacement.term : placementDetail(firstPlacement, zh),
       scheduled.length > 1 ? (zh ? `另有 ${scheduled.length - 1} 门` : `+${scheduled.length - 1} more`) : "",
     ].filter(Boolean).join(" · ") : "";
     const showLookup = !rule.constraint && !childCount && !courses.length && rule.status !== "completed";
-    const railInset = root ? "ml-[24px] @min-[560px]:ml-8" : depth < 3 ? "ml-[16px] @min-[560px]:ml-5" : "ml-0";
+    const railInset = depth < 3 ? styles.railInset : styles.deepInset;
     const conditions = [rule.condition, rule.placeholder ? (zh ? "占位要求" : "Placeholder") : "", rule.constraint ? (zh ? "毕业条件" : "Constraint") : ""].filter(Boolean);
     const reportNotes = rule.evidence?.filter(Boolean) ?? [];
     const showProvenance = reportNotes.length > 0 || rule.assigned > 0 || rule.source === "estimate" || name !== rule.title || (!childCount && !courses.length);
     const source = rule.source === "report" ? (zh ? "BDP 报告" : "BDP report") : (zh ? "本站推算" : "Local estimate");
-    const rowColor = root
-      ? expanded ? "border border-[color-mix(in_srgb,var(--positive)_30%,var(--line))] bg-[color-mix(in_srgb,var(--positive)_7%,var(--surface))]" : "border border-border bg-card"
-      : active ? "bg-[color-mix(in_srgb,var(--positive)_7%,var(--surface))]" : "bg-transparent";
+    const label = (distinguishReport ? "BDP " : "") + stateText[rule.status][zh ? 1 : 0];
     return (
-      <li key={rule.id} data-tree-node={rule.id} className={`relative m-0 min-w-0 list-none ${forestGutter(depth)} ${root ? "pb-2" : "pb-1"}`}>
+      <li key={rule.id} data-tree-node={rule.id} className={`relative m-0 min-w-0 list-none ${forestGutter(depth)} ${root ? styles.root : styles.branch}`}>
         <ForestJoint last={last} depth={depth} />
-        <button type="button" id={headerId} data-tree-nav="" data-rule-id={rule.id} aria-expanded={expanded} aria-controls={detailId} onClick={() => toggle(rule.id)}
-          className={`flex min-h-11 w-full min-w-0 items-start gap-2 rounded-lg px-2 py-2.5 text-left text-foreground transition-colors hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring @min-[560px]:items-center @min-[560px]:gap-3 @min-[560px]:px-3 ${rowColor}`}>
-          {root ? <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-md bg-[color-mix(in_srgb,var(--positive)_13%,var(--surface))] text-[var(--positive)]">
-            <Glyph name={expanded ? "folder-open" : "folder"} size={18} />
-          </span> : <span className="mt-0.5 inline-flex size-5 shrink-0 items-center justify-center text-muted-foreground @min-[560px]:mt-0">
-            <Glyph name={childCount ? (expanded ? "folder-open" : "folder") : rule.constraint ? "list-checks" : "git-branch"} size={15} />
-          </span>}
-          <span className="min-w-0 flex-1">
-            <span className={`block wrap-anywhere ${root ? "text-card-title font-semibold leading-snug" : "text-control font-semibold leading-snug"}`}>{name}</span>
-            <span className={`mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-meta leading-snug text-muted-foreground ${countLabel || conditions.length || placementLabel ? "" : "@min-[560px]:hidden"}`}>
-              {conditions.length > 0 && <span className="wrap-anywhere">{conditions.join(" · ")}</span>}
+        <div className={styles.rule} data-root={root || undefined} data-status={rule.status}
+          data-match={active || undefined} data-evidence={expanded && showProvenance || undefined}>
+          <button type="button" id={headerId} className={styles.row} data-tree-nav="" data-rule-id={rule.id}
+            aria-expanded={expanded} aria-controls={detailId} onClick={() => toggle(rule.id)}>
+            <StatusMark state={rule.status}/>
+            <span className={styles.body}>
+              <span className={styles.title}><RuleTitle title={name}/></span>
+              {conditions.length > 0 && <span>{conditions.join(" · ")}</span>}
               {countLabel && <span>{countLabel}</span>}
-              {placementLabel && <span className="inline-flex min-w-0 items-center gap-1 wrap-anywhere"><Glyph name="calendar-days" size={13}/>{placementLabel}</span>}
-              <span className="inline-flex items-center gap-1.5 @min-[560px]:hidden"><StatusLabel state={rule.status} locale={view.locale} reportLabel={distinguishReport} />{rule.source === "estimate" && <span>{zh ? "推算" : "Est."}</span>}</span>
+              {placementLabel && <span className={styles.placement} data-status={firstPlacement?.boardState}>
+                <Glyph name="calendar-days" size={13}/>{placementLabel}
+              </span>}
+              <span className={styles.badge}>{label}</span>
+              {rule.source === "estimate" && <span>{zh ? "推算" : "Est."}</span>}
             </span>
-          </span>
-          <span className="hidden items-center gap-1.5 @min-[560px]:inline-flex"><StatusLabel state={rule.status} locale={view.locale} reportLabel={distinguishReport} />{rule.source === "estimate" && <span className="text-meta text-muted-foreground">{zh ? "推算" : "Est."}</span>}</span>
-          <span className="mt-0.5 inline-flex size-5 shrink-0 items-center justify-center text-muted-foreground @min-[560px]:mt-0">
-            <Glyph name={expanded ? "chevron-down" : "chevron-right"} size={16} />
-          </span>
-        </button>
-
+            <Glyph name={expanded ? "chevron-down" : "chevron-right"} size={15}/>
+          </button>
+          {expanded && showProvenance && <details className={styles.notes}>
+            <summary aria-label={source} title={source}><Glyph name="info" size={13}/></summary>
+            <div>
+              <strong>{source}{rule.assigned > 0 && (zh ? ` · 已关联 ${rule.assigned}` : ` · ${rule.assigned} assigned`)}</strong>
+              {name !== rule.title && <p>{rule.title}</p>}
+              {reportNotes.map((note, i) => <p key={i}>{note}</p>)}
+            </div>
+          </details>}
+        </div>
         <div id={detailId} hidden={!expanded}>
           {expanded && <>
             {(children.length > 0 || courses.length > 0) && <ul aria-labelledby={headerId} className={`m-0 min-w-0 list-none p-0 ${railInset}`}>
               {children.map((branch, i) => renderBranch(branch, depth + 1, i === children.length - 1 && courses.length === 0))}
-              {courses.map((course, i) => <li key={`course-${course.subject}-${course.number}-${i}`} className={`relative m-0 min-w-0 list-none pb-1 pt-1 ${forestGutter(depth + 1)}`}>
+              {courses.map((course, i) => <li key={`course-${course.subject}-${course.number}-${i}`} className={`relative m-0 min-w-0 list-none ${forestGutter(depth + 1)}`}>
                 <ForestJoint last={i === courses.length - 1} depth={depth + 1} />
                 <ForestCourse course={course} rule={rule} view={view} />
               </li>)}
             </ul>}
-            {showProvenance && <details className={`min-w-0 px-2 text-meta leading-snug text-muted-foreground ${railInset}`}>
-              <summary className="min-h-11 cursor-pointer rounded-sm py-3 text-left focus-visible:ring-2 focus-visible:ring-ring">
-                {source}{rule.assigned > 0 && (zh ? ` · 已关联 ${rule.assigned}` : ` · ${rule.assigned} assigned`)}
-              </summary>
-              <div className="grid min-w-0 gap-1.5 border-l border-border pb-2 pl-3">
-                {name !== rule.title && <p className="m-0 wrap-anywhere">{rule.title}</p>}
-                {reportNotes.map((note, i) => <p key={i} className="m-0 wrap-anywhere">{note}</p>)}
-                {!reportNotes.length && name === rule.title && <p className="m-0 wrap-anywhere">{rule.source === "estimate" ? (zh ? "状态依据本站规划数据推算。" : "Status is estimated from this plan.") : (zh ? "状态来自已导入的 BDP 报告。" : "Status comes from the imported BDP report.")}</p>}
-              </div>
-            </details>}
             {(rule.constraint || showLookup) && <div className={`min-w-0 pb-2 pt-1 ${railInset}`}>
               {showLookup && view.renderChoices ? view.renderChoices(rule, program) :
                 <Button type="button" variant="outline" size="sm" className="min-h-11" onClick={view.onReview}><Glyph name="file-text" size={14} />{zh ? "查看报告" : "View report"}</Button>}

@@ -40,7 +40,7 @@ export function PlanningAssistantFrame({
     { key: "suggestions", title: zh ? "推荐课程" : "Suggested", icon: "sparkles" },
   ];
   return (
-    <section aria-label={zh ? "选课工具" : "Planning tools"} className="grid min-w-0 gap-3">
+    <section aria-label={zh ? "学期选课助手" : "Semester course assistant"} className="grid min-w-0 gap-3">
       <div className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] items-end gap-3">
         <div className="grid min-w-0 gap-1">
           <label htmlFor={termId} className="text-meta font-medium text-muted-foreground">{zh ? "加入学期" : "Add courses to"}</label>

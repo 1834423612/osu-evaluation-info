@@ -23,7 +23,7 @@ type Props = {
   locale: Locale;
   addCourse: (course: CourseRef, requirementId: string) => void;
   onReview: () => void;
-  inspectCourse?: (course: CourseRef) => void;
+  inspectCourse?: (course: CourseRef, requirementId: string) => void;
   onChooseRequirement?: (id: string) => void;
   remainingOnly?: boolean;
   compact?: boolean;
@@ -145,7 +145,7 @@ export function RequirementMap({
           </Button>
         ) : (
           <RequirementChoices title={rule.title} locale={locale} relatedSubjects={report.relatedSubjects}
-            unavailable={report.unavailable} add={course => addCourse(course, rule.id)} inspect={inspectCourse} />
+            unavailable={report.unavailable} add={course => addCourse(course, rule.id)} inspect={inspectCourse && (code => inspectCourse(code, rule.id))} />
         ),
       }}/> : <>{renderHeader()}
       <div className="grid justify-items-start gap-3 p-5">

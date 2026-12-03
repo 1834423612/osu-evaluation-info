@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { course as catalogCourse } from "../user-data/fixtures.mjs";
 import {
   emptyPlan,
   PLAN_STORAGE_KEY,
@@ -21,6 +22,11 @@ export async function checkRequirementTree(page) {
       style: screenshotStyle,
     });
   }
+  await page.route("**/api/catalog/course?**", route => {
+    const query = new URL(route.request().url()).searchParams;
+    if (query.get("subject") !== "MATH" || query.get("catalog") !== "1151") return route.fallback();
+    return route.fulfill({ json: { course: { ...catalogCourse, creditsMin: 5, creditsMax: 5 } } });
+  });
   const plan = emptyPlan();
   for (const mode of ["planned", "official"]) {
     const documentId = "audit-" + mode;
@@ -100,46 +106,9 @@ export async function checkRequirementTree(page) {
   const root = panel.getByRole("button", { name: /^Core studies/ });
   const math = panel.getByRole("button", { name: /^Mathematics sequence/ });
   const calculus = panel.getByRole("button", { name: /^Calculus/ });
-  // Compare resolved colors so a missing Tailwind rule cannot silently fall back to transparent.
-  const palette = await root.evaluate((button) => {
-    const panel = button.closest("section");
-    const header = panel.querySelector("header");
-    const folder = button.firstElementChild;
-    const sample = document.createElement("span");
-    sample.style.transition = "none";
-    panel.append(sample);
-    const color = (value) => {
-      sample.style.backgroundColor = value;
-      return getComputedStyle(sample).backgroundColor;
-    };
-    try {
-      return [
-        [
-          getComputedStyle(header).backgroundColor,
-          color("color-mix(in srgb, var(--positive) 5%, var(--surface))"),
-        ],
-        [
-          getComputedStyle(button).backgroundColor,
-          color("color-mix(in srgb, var(--positive) 7%, var(--surface))"),
-        ],
-        [
-          getComputedStyle(button).borderTopColor,
-          color("color-mix(in srgb, var(--positive) 30%, var(--line))"),
-        ],
-        [
-          getComputedStyle(folder).backgroundColor,
-          color("color-mix(in srgb, var(--positive) 13%, var(--surface))"),
-        ],
-        [getComputedStyle(folder).color, color("var(--positive)")],
-      ];
-    } finally {
-      sample.remove();
-    }
-  });
-  assert.deepEqual(
-    palette.map(([actual]) => actual),
-    palette.map(([, expected]) => expected),
-  );
+  const marker = root.locator(':scope > [data-status="remaining"]');
+  assert.equal(await marker.evaluate(el => getComputedStyle(el).borderTopColor), "rgb(165, 62, 70)");
+  assert.equal(await root.evaluate(el => getComputedStyle(el).backgroundColor), "rgb(244, 246, 242)");
   await panel.getByRole("button", { name: "Collapse all" }).click();
   await root.focus();
   await root.press("ArrowRight");
@@ -185,7 +154,8 @@ export async function checkRequirementTree(page) {
     true,
   );
   await search.fill("ＭＡＴＨ１１５１");
-  await panel.getByRole("button", { name: /^Add to plan MATH 1151/ }).click();
+  await panel.getByRole("button", { name: "MATH 1151", exact:true }).click();
+  await page.getByRole("dialog").getByRole("button", {name: /Add to selected semester/}).click();
   await page.waitForFunction((key) => {
     const plan = JSON.parse(localStorage.getItem(key));
     return plan.allocations.some(
@@ -199,9 +169,28 @@ export async function checkRequirementTree(page) {
   await panel.getByText(/In plan · /).waitFor();
   assert.match(await calculus.innerText(), /BDP Remaining/);
   assert.equal(
-    await panel.getByRole("button", { name: /^Add to plan MATH 1151/ }).count(),
+    await panel.getByRole("button", { name: /^Add MATH 1151/ }).count(),
     0,
   );
+  const placement = await page.evaluate(key => {
+    const plan = JSON.parse(localStorage.getItem(key));
+    const semester = plan.semesters.find(s => s.courses.some(c => c.subject === "MATH"));
+    const id = semester.courses.find(c=>c.subject === "MATH").id;
+    const group = plan.schedule.groups.find(g => g.requirementId === "calculus-official");
+    return {term: semester.term, id, credits: group.credits[id]};
+  }, PLAN_STORAGE_KEY);
+  assert.equal(placement.credits, 5);
+  await panel.getByRole("button", { name: "Planned", exact:true }).click();
+  await search.fill("math1151");
+  await panel.getByRole("button", {name: /^Assign to requirement MATH 1151/}).click();
+  await page.waitForFunction(({key, id, term}) => {
+    const plan = JSON.parse(localStorage.getItem(key));
+    const rows = plan.semesters.flatMap(s => s.courses.filter(c => c.subject === "MATH").map(c => ({id:c.id,term:s.term})));
+    return rows.length === 1 && rows[0].id === id && rows[0].term === term &&
+      plan.allocations.some(a => a.courseId === id && a.requirementId === "calculus-planned" && a.confirmed);
+  }, {key:PLAN_STORAGE_KEY,...placement});
+  await page.getByRole("button", { name:"Progress", exact:true }).click();
+  await panel.getByRole("button", { name:"Official", exact:true }).click();
   await page
     .getByRole("button", { name: "Switch to Chinese", exact: true })
     .click();
@@ -217,4 +206,76 @@ export async function checkRequirementTree(page) {
     true,
   );
   await capturePanel(chinese, "requirements-mobile-zh");
+  // An audit can list an alternative with a title without placing it on the student's plan.
+  const degree = emptyPlan();
+  degree.documents.push(plan.documents[0]);
+  degree.programs.push({ ...plan.programs[0], title: "Information Systems - BSBUSADM - INFOSYS-BS" });
+  const degreeRule = (id, parentId, title, status, courses = [], kind = "courses") => ({
+    ...plan.requirements[0], id, parentId, title, reportedStatus: status, kind,
+    minimumCourses: kind === "courses" && courses.length === 1 ? 1 : null,
+    alternatives: courses.map(([subject, number]) => ({subject, number})),
+  });
+  const record = (subject, number, title, status, evidenceRole = "observation") => ({
+    id: (subject + number).toLowerCase().replaceAll(".", "-"), subject, number, title, status, evidenceRole, kind: "course", credits: 3, page: 1,
+  });
+  degree.semesters.push(
+    { term: "Autumn2026", reportedCredits:null, courses: [record("MATH", "1131", "Calculus for Business", "in-progress"),
+      record("MATH", "1151", "Calculus", "unknown", "option")] },
+    { term: null, reportedCredits:null, creditOrigin: "transfer", courses: [record("ECON", "2001.01", "Principles of Microeconomics", "completed")] },
+    { term: "Autumn2027", reportedCredits:null, courses: [record("ACCTMIS", "2200", "Financial Accounting", "planned")] },
+    { term: "Spring2027", reportedCredits:null, courses: [record("CSE", "2111", "Modeling and Problem Solving with Spreadsheets and Databases", "planned")] },
+  );
+  degree.requirements.push(
+    degreeRule("foundation", null, "Business Foundation Courses", "remaining", [], "all"),
+    degreeRule("calculus-choice", "foundation", "MATH 1131 or 1151 Calculus", "in-progress", [["MATH","1131"],["MATH","1151"]], "any"),
+    degreeRule("microecon", "foundation", "ECON 2001.01 Principles of Microeconomics", "completed", [["ECON","2001.01"]]),
+    degreeRule("accounting", "foundation", "ACCTMIS 2200 Financial Accounting", "planned", [["ACCTMIS","2200"]]),
+    degreeRule("stats", "foundation", "STAT 1430 Statistics", "remaining", [["STAT","1430"]]),
+    degreeRule("sheets", "foundation", "CSE 2111 Modeling and Problem Solving with Spreadsheets and Databases", "remaining", [["CSE","2111"]]),
+    degreeRule("writing-choice", "foundation", "Advanced Writing Literacy", "planned", [], "any"),
+    degreeRule("writing-group", "foundation", "Writing and Information Literacy", "completed", [], "any"),
+    degreeRule("core", null, "Major Core", "remaining", [], "all"),
+    degreeRule("business", "core", "Business Skills & Environment", "remaining", [], "courses"),
+    degreeRule("survey", null, "University Survey", "remaining", [], "all"),
+    degreeRule("grad", null, "Graduation Requirements", "remaining", [], "all"),
+  );
+  await page.evaluate(({key,value}) => localStorage.setItem(key,value), {
+    key: PLAN_STORAGE_KEY, value: serializePlan(degree),
+  });
+  await page.reload();
+  const progress = page.getByRole("button", {name: /^(Progress|进度|学业进度)$/});
+  await progress.click();
+  const toChinese = page.getByRole("button", {name: "Switch to Chinese", exact:true});
+  if (await toChinese.isVisible()) await toChinese.click();
+  const business = page.getByRole("region", {name:"学业要求", exact:true});
+  await business.getByRole("button",{name:/^Business Foundation Courses/}).waitFor();
+  const outline = business.getByRole("list",{name:"学位要求目录"});
+  const candidate = outline.getByRole("button", {name:"MATH 1151",exact:true});
+  assert.match(await candidate.innerText(), /Calculus/);
+  const statusColors = {
+    "calculus-choice":"rgb(146, 88, 35)", microecon:"rgb(51, 114, 83)", accounting:"rgb(62, 90, 172)",
+  };
+  for (const [id,color] of Object.entries(statusColors)) {
+    const mark = outline.locator(`[data-rule-id="${id}"] > [data-status]`);
+    assert.equal(await mark.evaluate(el => getComputedStyle(el).backgroundColor), color);
+  }
+  assert.match(await outline.locator('[data-rule-id="microecon"]').innerText(), /转学学分/);
+  assert.match(await outline.locator('[data-rule-id="sheets"]').innerText(), /BDP 待完成/);
+  await outline.getByRole("button",{name:/^Major Core/}).click();
+  for (const width of [1440, 768, 390, 320]) {
+    await page.setViewportSize({width, height:1000});
+    const layout = await outline.evaluate(el => {
+      const row = el.querySelector('[data-rule-id="microecon"]');
+      const badge = row.querySelector('strong');
+      const placed = row.querySelector('[data-status="completed"]:not(:first-child)');
+      const b=badge.getBoundingClientRect(), p=placed.getBoundingClientRect();
+      const overflow = [...el.querySelectorAll('button, summary')].filter(node=>node.getClientRects().length)
+        .some(node=>node.getBoundingClientRect().right>el.getBoundingClientRect().right+1);
+      return {overflow, sameLine: Math.abs(b.y-p.y)<8, documentOverflow:document.documentElement.scrollWidth>innerWidth};
+    });
+    assert.equal(layout.overflow || layout.documentOverflow,false,`overflow at ${width}px`);
+    if (width===1440) assert.equal(layout.sameLine,true);
+    await capturePanel(outline, "business-tree-"+width);
+  }
+
 }
