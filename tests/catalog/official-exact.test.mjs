@@ -113,6 +113,58 @@ describe("exact course upstream reconciliation", () => {
     }
   });
 
+  it("reserves bounded suggestions for decimal variants encountered after nearby courses", async () => {
+    const nearby = ["12340", "12341", "12342", "12343", "12344", "12345"];
+    for (const exact of [true, false]) {
+      const pages = [
+        nearby,
+        [...(exact ? ["1234"] : []), "1234.02H", "1234.02H", "1234.01"],
+      ];
+      const client = createOfficialCatalogClient(
+        OFFICIAL_ENDPOINTS,
+        async (url) => {
+          const parsed = new URL(url);
+          if (parsed.pathname.endsWith("searchableTermsV2"))
+            return Response.json({
+              data: {
+                data: [
+                  { classSearch: "Y", strm: "1272", descr: "Spring 2027" },
+                ],
+              },
+            });
+          const numbers = pages[Number(parsed.searchParams.get("p")) - 1];
+          return Response.json({
+            data: {
+              totalPages: 2,
+              totalItems: pages.flat().length,
+              courses: numbers.map((number, i) =>
+                course(number, "COL", String(i)),
+              ),
+            },
+          });
+        },
+      );
+      const result = await client.searchOfficialCatalog({
+        q: "math1234",
+        term: "1272",
+      });
+      assert.deepEqual(
+        result.courses.map((item) => item.catalogNumber),
+        exact ? ["1234"] : [],
+      );
+      const suggestions = result.searchInfo.suggestions.map(
+        (item) => item.query,
+      );
+      assert.deepEqual(suggestions, [
+        "MATH 1234.02H",
+        "MATH 1234.01",
+        ...(exact
+          ? []
+          : ["MATH 12340", "MATH 12341", "MATH 12342", "MATH 12343"]),
+      ]);
+    }
+  });
+
   it("returns no course for conflicting explicit subject and course code", async () => {
     const originalFetch = globalThis.fetch;
     globalThis.fetch = async () =>
