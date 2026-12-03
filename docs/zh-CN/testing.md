@@ -544,7 +544,7 @@ PGLITE_MODULE=/absolute/path/to/pglite/dist/index.js node --test tests/search/pr
 - `tests/planning/parser.test.mjs`: 合成版式、未知学分、占位项、冲突版本及打印顺序. `node --test tests/planning/parser.test.mjs`. 不连接服务、不写外部数据。
 - `tests/planning/curriculum.test.mjs`: 官方候选、独立域和导入验证. `node --test tests/planning/curriculum.test.mjs`. 不连接服务、不写外部数据。
 - `tests/planning/test_sync.py`: 公开 URL 限制和未知布局。 `python3 -m unittest discover -s tests/planning -p 'test_*.py'`. 离线，无数据库或网络写入。
-- `tests/planning/workspace.browser.mjs`: 验证本地报告导入、课程移动、备份、双语布局与隐私。学业要求用例覆盖键盘导航、切换报告和专业、课程详情、固定学分加入指定学期、保留已有排课，以及跨规划切换时旧查询不会中断新报告导入。320、390、768、1440 像素宽度的截图展示状态标记、候选课程名称和转学分，保存于 `/tmp/planning-evidence`。 `node tests/planning/workspace.browser.mjs`. 需本地运行应用、Playwright 和 Chromium；可设 `BASE_URL`、`PLAYWRIGHT_MODULE`、`PLAYWRIGHT_CHROMIUM_EXECUTABLE`。仅向隔离浏览器存储写入合成数据，截图保存在临时目录；不访问官方来源或生产数据库。
+- `tests/planning/workspace.browser.mjs`: 验证本地报告导入、课程移动、备份、双语布局与隐私。学业要求用例覆盖键盘导航、切换报告和专业、课程详情、按实际排课校区计入固定学分、指定学期、展开控件的键盘焦点，以及跨规划切换时旧查询不会中断新报告导入。320、390、768、1440 像素宽度的截图展示状态标记、候选课程名称和转学分，保存于 `/tmp/planning-evidence`。 `node tests/planning/workspace.browser.mjs`. 需本地运行应用、Playwright 和 Chromium；可设 `BASE_URL`、`PLAYWRIGHT_MODULE`、`PLAYWRIGHT_CHROMIUM_EXECUTABLE`。仅向隔离浏览器存储写入合成数据，截图保存在临时目录；不访问官方来源或生产数据库。
 - `tests/planning/pdf.integration.test.mjs`: 使用内存生成的 PDF 验证 PDF.js 提取到白名单规划的完整链路；`node --test tests/planning/pdf.integration.test.mjs`. 无需浏览器、数据库或网络。
 - `tests/planning/synthetic-pdf.mjs`: 上述浏览器和 PDF 集成测试共享的合成 PDF 生成器，不单独执行，不写私人数据。
 - `tests/planning/import-guard.test.mjs`: 导入较晚完成与编辑、载入、删除、新导入之间的竞争. `node --test tests/planning/import-guard.test.mjs`. 只用合成数据，不需网络服务、生产配置或凭据。
