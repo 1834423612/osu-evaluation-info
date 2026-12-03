@@ -85,6 +85,19 @@ export function createPlanningCatalog(fetcher: typeof fetch) {
   };
 }
 
+/** A variable offering needs the student's chosen credits. Only a fixed catalog value confirms a quota. */
+export async function fixedCatalogCredits(
+  reader: ReturnType<typeof createPlanningCatalog>,
+  query: CourseLookup,
+): Promise<number | null> {
+  try {
+    const { course } = await reader.read(query, new AbortController().signal);
+    return course.creditsMin === course.creditsMax ? course.creditsMin : null;
+  } catch {
+    return null;
+  }
+}
+
 export function planningCredits(
   course: Pick<PlanCourse, "kind" | "credits">,
   detail?: PlanningCourseDetail,

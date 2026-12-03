@@ -150,20 +150,32 @@ export function addPlanningCourse(
   code: { subject: string; number: string },
   term: string | null,
   id: () => string,
+  { keepPlannedPlacement = false }: { keepPlannedPlacement?: boolean } = {},
 ) {
-  const existing = boardCourses({
-    ...plan,
-    schedule: {
-      ...plan.schedule,
-      groups: plan.schedule.groups?.filter((g) => g.kind !== "alternatives"),
-    },
-  }).find(
-    (r) =>
-      !["withdrawn", "dropped", "failed"].includes(r.course.status) &&
-      r.course.kind === "course" &&
-      r.course.subject === code.subject &&
-      r.course.number === code.number,
-  );
+  const visible =
+    keepPlannedPlacement &&
+    boardCourses(plan).find(
+      (row) =>
+        row.course.kind === "course" &&
+        row.course.status === "planned" &&
+        row.course.subject === code.subject &&
+        row.course.number === code.number,
+    );
+  const existing =
+    visible ||
+    boardCourses({
+      ...plan,
+      schedule: {
+        ...plan.schedule,
+        groups: plan.schedule.groups?.filter((g) => g.kind !== "alternatives"),
+      },
+    }).find(
+      (r) =>
+        !["withdrawn", "dropped", "failed"].includes(r.course.status) &&
+        r.course.kind === "course" &&
+        r.course.subject === code.subject &&
+        r.course.number === code.number,
+    );
   if (existing) {
     if (
       existing.protectedRecord ||
@@ -172,15 +184,42 @@ export function addPlanningCourse(
       existing.term === "credit"
     )
       throw Error("Course already completed or in progress");
-    if (existing.course.id) {
-      const next = placeCourse(plan, existing.course.id, term);
-      next.schedule.groups = next.schedule.groups?.map((g) =>
-        g.kind === "alternatives" && g.courseIds.includes(existing.course.id!)
-          ? { ...g, selectedCourseId: existing.course.id, term }
-          : g,
+    let courseId = existing.course.id;
+    if (!courseId) {
+      // Version-one records may predate IDs. Assign the existing observation an ID in place.
+      const original = existing.semester.courses.find(
+        (c) =>
+          !c.id &&
+          c.kind === "course" &&
+          c.subject === code.subject &&
+          c.number === code.number &&
+          c.evidenceRole !== "option" &&
+          !["withdrawn", "dropped", "failed"].includes(c.status),
       );
-      return next;
+      if (!original) throw Error("Missing source course");
+      courseId = id();
+      plan = {
+        ...plan,
+        semesters: plan.semesters.map((s) =>
+          s !== existing.semester
+            ? s
+            : {
+                ...s,
+                courses: s.courses.map((c) =>
+                  c === original ? { ...c, id: courseId } : c,
+                ),
+              },
+        ),
+      };
     }
+    if (visible) return plan;
+    const next = placeCourse(plan, courseId, term);
+    next.schedule.groups = next.schedule.groups?.map((g) =>
+      g.kind === "alternatives" && g.courseIds.includes(courseId)
+        ? { ...g, selectedCourseId: courseId, term }
+        : g,
+    );
+    return next;
   }
   const document = plan.documents.find((d) => d.source === "manual") ?? {
     id: id(),
@@ -190,7 +229,8 @@ export function addPlanningCourse(
     catalogTerm: null,
   };
   const course: PlanCourse = {
-    ...code,
+    subject: code.subject,
+    number: code.number,
     id: id(),
     documentId: document.id,
     kind: "course",

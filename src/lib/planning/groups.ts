@@ -2,7 +2,7 @@ import { planSchema, type Plan } from "./model.ts";
 import { planningPrograms, requirementCodes } from "./programs.ts";
 import { requirementSearch } from "./requirement-search.ts";
 import { placeCourse } from "./schedule.ts";
-import { addPlanningCourse } from "./workspace.ts";
+import { addPlanningCourse, boardCourses } from "./workspace.ts";
 export type CourseGroup = NonNullable<Plan["schedule"]["groups"]>[number];
 export function actionableRequirements(plan: Plan) {
   const selected = new Map<string, string>();
@@ -143,39 +143,42 @@ export function assignRequirement(
   credits: number | null,
   id: () => string,
 ) {
+  const prepared = addPlanningCourse(plan, code, term, id, {
+    keepPlannedPlacement: true,
+  });
+  const row = boardCourses(prepared).find(
+    ({ course }) =>
+      course.kind === "course" &&
+      course.status === "planned" &&
+      course.subject === code.subject &&
+      course.number === code.number,
+  );
+  if (!row?.course.id || row.protectedRecord)
+    throw Error("Missing eligible planned course");
+  const courseId = row.course.id;
   const next = reserveRequirement(
-    addPlanningCourse(plan, code, term, id),
+    prepared,
     requirementId,
-    term,
+    row.term === "unassigned" ? null : row.term,
     id,
   );
-  const course = next.semesters
-    .flatMap((s) => s.courses)
-    .find(
-      (c) =>
-        c.subject === code.subject &&
-        c.number === code.number &&
-        c.kind === "course" &&
-        c.status === "planned",
-    );
-  if (!course?.id) throw Error("Missing course");
   next.schedule.groups = next.schedule.groups!.map((g) =>
     g.requirementId === requirementId
       ? {
           ...g,
-          courseIds: [...new Set([...g.courseIds, course.id!])],
+          courseIds: [...new Set([...g.courseIds, courseId])],
           credits: {
             ...g.credits,
-            ...(credits === null ? {} : { [course.id!]: credits }),
+            ...(credits === null ? {} : { [courseId]: credits }),
           },
         }
       : g,
   );
   next.allocations = next.allocations.filter(
-    (a) => !(a.courseId === course.id && a.requirementId === requirementId),
+    (a) => !(a.courseId === courseId && a.requirementId === requirementId),
   );
   next.allocations.push({
-    courseId: course.id,
+    courseId,
     requirementId,
     confirmed: true,
   });

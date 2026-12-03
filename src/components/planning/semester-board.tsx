@@ -31,6 +31,7 @@ import {
   catalogKey,
   planningCredits,
   creditLabel,
+  fixedCatalogCredits,
   type PlanningCourseDetail,
 } from "@/lib/planning/course-catalog";
 import {
@@ -54,7 +55,7 @@ import {
   usePlanningCourse,
   usePlanningCatalog,
 } from "./course-catalog";
-import { CourseInspector } from "./course-inspector";
+import { CourseInspector, useCourseInspection } from "./course-inspector";
 import { PendingRequirements, SemesterGroups } from "./course-groups";
 import { RequirementChoices } from "./requirement-choices";
 import { assignRequirement, requirementCoverage } from "@/lib/planning/groups";
@@ -350,10 +351,12 @@ export function SemesterBoard({
   const [panel, setPanel] = useState<"requirements" | "search" | "suggestions">(
     "requirements",
   );
-  const [selected, setSelected] = useState<{
-    subject: string;
-    number: string;
-  } | null>(null);
+  const {
+    selected,
+    inspect,
+    navigate,
+    close: closeInspection,
+  } = useCourseInspection();
   const [filter, setFilter] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [activeRequirement, setActiveRequirement] = useState<string | null>(
@@ -412,30 +415,25 @@ export function SemesterBoard({
       ),
     [],
   );
-  const inspect = (code: { subject: string; number: string }) => {
-    setSelected(code);
-  };
+  function inspectSearchChoice(code: { subject: string; number: string }) {
+    inspect(code, activeRequirement ?? undefined, replacing?.course.id);
+  }
+  function addSearchChoice(code: { subject: string; number: string }) {
+    return add(code, activeRequirement ?? undefined, replacing?.course.id);
+  }
   async function add(
     code: { subject: string; number: string },
-    explicitRequirementId?: string,
+    requirementId?: string,
+    replacementId?: string,
   ) {
-    const requirementId = explicitRequirementId ?? activeRequirement;
     try {
-      let credits: number | null = null;
-      if (requirementId) {
-        try {
-          const detail = await context.reader.read(
-            {
-              ...code,
-              campus: semesterCampus(plan, targetTerm),
-              term: context.term,
-            },
-            new AbortController().signal,
-          );
-          if (detail.course.creditsMin === detail.course.creditsMax)
-            credits = detail.course.creditsMin;
-        } catch {}
-      }
+      const credits = requirementId
+        ? await fixedCatalogCredits(context.reader, {
+            ...code,
+            campus: semesterCampus(plan, targetTerm),
+            term: context.term,
+          })
+        : null;
       update((current) => {
         const next = requirementId
           ? assignRequirement(
@@ -448,19 +446,22 @@ export function SemesterBoard({
             )
           : addPlanningCourse(current, code, targetTerm, browserUuid);
         if (
-          !explicitRequirementId &&
-          replacing?.course.id &&
+          replacementId &&
           (!requirementId || requirementCoverage(next, requirementId).fulfilled)
         )
           next.semesters = next.semesters.map((s) => ({
             ...s,
-            courses: s.courses.filter((c) => c.id !== replacing.course.id),
+            courses: s.courses.filter(
+              (c) => c.id !== replacementId || c.kind !== "placeholder",
+            ),
           }));
         return next;
       });
-      if (!requirementId) setReplacing(null);
+      if (replacementId && !requirementId) setReplacing(null);
       setMessage(
-        `${code.subject} ${code.number} · ${semesterLabel(targetTerm, locale)} · ${t("Added", "已加入")}`,
+        requirementId
+          ? `${code.subject} ${code.number} · ${t("Assigned to requirement", "已关联要求")}`
+          : `${code.subject} ${code.number} · ${semesterLabel(targetTerm, locale)} · ${t("Added", "已加入")}`,
       );
     } catch {
       setMessage(
@@ -476,7 +477,7 @@ export function SemesterBoard({
     if (!rule) return;
     setActiveRequirement(id);
     setReplacing(null);
-    setSelected(null);
+    closeInspection();
     setPanel("search");
     setSearchQuery(rule.title ?? "");
     setDrawer(true);
@@ -500,7 +501,7 @@ export function SemesterBoard({
         ? `${row.course.subject} ${row.course.number}`
         : (row.course.title ?? ""),
     );
-    setSelected(null);
+    closeInspection();
     setPanel("search");
     setDrawer(true);
   }
@@ -664,13 +665,13 @@ export function SemesterBoard({
                     >
                       <button
                         className="inline-flex min-h-8 cursor-pointer items-center justify-center gap-1.5 rounded-[6px] border border-border bg-transparent p-[6px_9px] text-meta text-foreground transition-colors [border:1px_solid_var(--line)] [transition:background-color_0.16s,_box-shadow_0.16s] hover:bg-[var(--subtle-surface)] hover:[background:var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-default disabled:opacity-[0.55] [@media_(prefers-reduced-motion:_reduce)]:[transition:none]"
-                        onClick={() => inspect(code)}
+                        onClick={() => inspectSearchChoice(code)}
                       >
                         {code.subject} {code.number}
                       </button>
                       <button
                         className="inline-flex min-h-8 cursor-pointer items-center justify-center gap-1.5 rounded-[6px] border border-border bg-transparent p-[6px_9px] text-meta text-foreground transition-colors [border:1px_solid_var(--line)] [transition:background-color_0.16s,_box-shadow_0.16s] hover:bg-[var(--subtle-surface)] hover:[background:var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-default disabled:opacity-[0.55] [@media_(prefers-reduced-motion:_reduce)]:[transition:none]"
-                        onClick={() => void add(code)}
+                        onClick={() => void addSearchChoice(code)}
                       >
                         <Iconify iconify="lucide:plus" size={14} />
                         {t("Add", "添加")}
@@ -694,8 +695,8 @@ export function SemesterBoard({
                         ["completed", "in-progress"].includes(r.course.status),
                       )
                       .map((r) => `${r.course.subject} ${r.course.number}`)}
-                    add={(code) => void add(code)}
-                    inspect={inspect}
+                    add={addSearchChoice}
+                    inspect={inspectSearchChoice}
                   />
                 )}
               </section>
@@ -714,8 +715,8 @@ export function SemesterBoard({
               )
               .map((r) => `${r.course.subject} ${r.course.number}`)}
             requirementLabel={replacing?.course.title}
-            inspect={inspect}
-            add={add}
+            inspect={inspectSearchChoice}
+            add={addSearchChoice}
           />
         )}
       </PlanningAssistantFrame>
@@ -763,7 +764,7 @@ export function SemesterBoard({
             <button
               className="ui-components-planning-semester-board-primary inline-flex min-h-8 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-[6px] border border-border bg-transparent p-[6px_9px] text-meta text-foreground transition-colors [border:1px_solid_var(--line)] [transition:background-color_0.16s,_box-shadow_0.16s] hover:bg-[var(--subtle-surface)] hover:[background:var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-default disabled:opacity-[0.55] [@media_(prefers-reduced-motion:_reduce)]:[transition:none]"
               onClick={() => {
-                setSelected(null);
+                closeInspection();
                 setReplacing(null);
                 setSearchQuery("");
                 setActiveRequirement(null);
@@ -791,7 +792,7 @@ export function SemesterBoard({
                 <button
                   className="ui-components-planning-semester-board-mobileTools inline-flex min-h-8 cursor-pointer items-center justify-center gap-1.5 rounded-[6px] border border-border bg-transparent p-[6px_9px] text-meta text-foreground transition-colors [border:1px_solid_var(--line)] [transition:background-color_0.16s,_box-shadow_0.16s] hover:bg-[var(--subtle-surface)] hover:[background:var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-default disabled:opacity-[0.55] max-[1050px]:inline-flex [@media_(prefers-reduced-motion:_reduce)]:[transition:none]"
                   onClick={() => {
-                    setSelected(null);
+                    closeInspection();
                     setPanel("requirements");
                     setDrawer(true);
                   }}
@@ -1086,7 +1087,7 @@ export function SemesterBoard({
                                       size="sm"
                                       onClick={() => {
                                         setTargetTerm(term);
-                                        setSelected(null);
+                                        closeInspection();
                                         setPanel("search");
                                         setReplacing(null);
                                         setSearchQuery("");
@@ -1125,7 +1126,7 @@ export function SemesterBoard({
                             }));
                             setTargetTerm(term);
                             setPanel("search");
-                            setSelected(null);
+                            closeInspection();
                             setReplacing(null);
                             setSearchQuery("");
                             setActiveRequirement(null);
@@ -1261,7 +1262,7 @@ export function SemesterBoard({
               guard={false}
               open={selected !== null}
               onOpenChange={(open) => {
-                if (!open) setSelected(null);
+                if (!open) closeInspection();
               }}
               title={t("Course details", "课程详情")}
               description={semesterLabel(targetTerm, locale)}
@@ -1273,12 +1274,15 @@ export function SemesterBoard({
               >
                 {selected && (
                   <CourseInspector
-                    code={selected}
+                    code={selected.code}
+                    requirementId={selected.requirementId}
                     plan={plan}
                     locale={locale}
-                    back={() => setSelected(null)}
-                    add={add}
-                    inspect={inspect}
+                    back={closeInspection}
+                    add={(code) =>
+                      add(code, selected.requirementId, selected.replacementId)
+                    }
+                    inspect={navigate}
                   />
                 )}
               </PlanningCatalogProvider>

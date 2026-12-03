@@ -260,6 +260,130 @@ try {
       ),
       true,
     );
+    if (width === 1440) {
+      // A second tab imports an audit, while the current tab keeps its local plan.
+      await page.evaluate((key) => {
+        const saved = JSON.parse(localStorage.getItem(key));
+        const documentId = "course-choice-audit",
+          programId = "course-choice-program";
+        saved.documents.push({
+          id: documentId,
+          source: "expanded-audit",
+          pdfOrigin: "export",
+          catalogTerm: null,
+          auditMode: "official",
+        });
+        saved.programs.push({
+          id: programId,
+          documentId,
+          code: "CSE",
+          title: "Computer Science",
+          appliedVersion: null,
+          catalogTerm: null,
+          declaration: "declared",
+          remainingCredits: null,
+        });
+        const rule = {
+          documentId,
+          programId,
+          parentId: null,
+          kind: "courses",
+          minimumCourses: 1,
+          minimumCredits: null,
+          reportedStatus: "remaining",
+          page: 1,
+        };
+        saved.requirements.push(
+          {
+            ...rule,
+            id: "previous-rule",
+            title: "Historical and Cultural Studies",
+            alternatives: [],
+          },
+          {
+            ...rule,
+            id: "current-rule",
+            title: "Programming core",
+            alternatives: [{ subject: "CSE", number: "2200.02" }],
+          },
+        );
+        localStorage.setItem(key, JSON.stringify(saved));
+        window.dispatchEvent(new StorageEvent("storage", { key }));
+      }, PLAN_STORAGE_KEY);
+      await page
+        .getByRole("button", {
+          name: "Select a course to fulfill this requirement",
+        })
+        .click();
+      await page
+        .getByRole("region", { name: "Semester course assistant" })
+        .getByText("Historical and Cultural Studies", { exact: true })
+        .first()
+        .waitFor();
+      await page
+        .getByRole("group", { name: "Choose a tool" })
+        .getByRole("button", { name: "Requirements", exact: true })
+        .click();
+      const tree = page.getByRole("region", { name: "Degree requirements" });
+      await tree
+        .getByRole("searchbox", { name: "Find a requirement or course" })
+        .fill("CSE2200.02");
+      await tree
+        .getByRole("button", { name: "CSE 2200.02", exact: true })
+        .click();
+      await details
+        .getByRole("button", { name: "Add to selected semester" })
+        .click();
+      await page.waitForFunction(
+        (key) =>
+          JSON.parse(localStorage.getItem(key)).allocations.some(
+            (a) => a.requirementId === "current-rule",
+          ),
+        PLAN_STORAGE_KEY,
+      );
+      const saved = await page.evaluate(
+        (key) => JSON.parse(localStorage.getItem(key)),
+        PLAN_STORAGE_KEY,
+      );
+      const assignment = saved.allocations.find(
+        (a) => a.requirementId === "current-rule",
+      );
+      assert.equal(
+        saved.allocations.some((a) => a.requirementId === "previous-rule"),
+        false,
+      );
+      assert.equal(
+        saved.semesters
+          .flatMap((s) => s.courses)
+          .some((c) => c.id === "category-placeholder"),
+        true,
+      );
+      assert.equal(
+        saved.schedule.groups.find((g) => g.requirementId === "current-rule")
+          .credits[assignment.courseId],
+        course.creditsMin,
+      );
+      await details
+        .getByRole("button", { name: "MATH 1151.01", exact: true })
+        .click();
+      await details
+        .getByRole("button", { name: "Add to selected semester" })
+        .click();
+      await page.waitForFunction(
+        (key) =>
+          JSON.parse(localStorage.getItem(key)).semesters.some((s) =>
+            s.courses.some(
+              (c) => c.subject === "MATH" && c.number === "1151.01",
+            ),
+          ),
+        PLAN_STORAGE_KEY,
+      );
+      const afterPrerequisite = await page.evaluate(
+        (key) => JSON.parse(localStorage.getItem(key)),
+        PLAN_STORAGE_KEY,
+      );
+      assert.deepEqual(afterPrerequisite.allocations, saved.allocations);
+    }
     assert.deepEqual(errors, []);
     await context.close();
     console.log(

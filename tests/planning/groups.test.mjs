@@ -251,3 +251,64 @@ test("a completed alternative stays visible after a later report update", () => 
   assert.equal(boardCourses(p).length, 1);
   assert.equal(boardCourses(p)[0].course.status, "completed");
 });
+
+test("assigning a planned course keeps its effective semester and excludes audit options", () => {
+  const code = { subject: "MATH", number: "1151" };
+  const p = fixture();
+  p.semesters.push({
+    documentId: "d",
+    term: "Spring2027",
+    reportedCredits: null,
+    courses: [
+      {
+        ...code,
+        id: "option",
+        kind: "course",
+        evidenceRole: "option",
+        status: "planned",
+        credits: null,
+        page: 1,
+      },
+    ],
+  });
+  const added = addPlanningCourse(p, code, "Spring2027", id);
+  const recordId = boardCourses(added)[0].course.id;
+  const before = placeCourse(added, recordId, "Summer2027");
+  const assigned = assignRequirement(before, "r", code, "Autumn2027", 3, id);
+  assert.deepEqual(assigned.schedule.placements, before.schedule.placements);
+  assert.deepEqual(assigned.allocations, [
+    { courseId: recordId, requirementId: "r", confirmed: true },
+  ]);
+  assert.equal(assigned.schedule.groups[0].term, "Summer2027");
+  assert.equal(requirementCoverage(assigned, "r").credits, 3);
+  assert.equal(boardCourses(assigned).length, 1);
+  const legacy = addPlanningCourse(fixture(), code, "Spring2027", id);
+  delete legacy.semesters[0].courses[0].id;
+  const linked = assignRequirement(legacy, "r", code, "Autumn2027", 3, id);
+  assert.equal(linked.semesters.flatMap((s) => s.courses).length, 1);
+  assert.equal(boardCourses(linked)[0].term, "Spring2027");
+  assert.equal(
+    linked.semesters[0].courses[0].id,
+    linked.allocations[0].courseId,
+  );
+  for (const creditOrigin of ["transfer", "exam"]) {
+    const transcript = {
+      ...legacy.semesters[0],
+      term: null,
+      creditOrigin,
+      courses: [
+        { ...legacy.semesters[0].courses[0], id: "earned", status: "unknown" },
+      ],
+    };
+    assert.throws(() =>
+      assignRequirement(
+        { ...legacy, semesters: [...legacy.semesters, transcript] },
+        "r",
+        code,
+        "Autumn2027",
+        3,
+        id,
+      ),
+    );
+  }
+});

@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   createPlanningCatalog,
+  fixedCatalogCredits,
   catalogDetailUrl,
   planningCredits,
   prerequisiteText,
@@ -140,4 +141,36 @@ test("failed planning metadata retries while successful course reads stay cached
   assert.equal(cached.course.catalogNumber, "1111");
   assert.equal(retried.course.catalogNumber, "4444");
   assert.deepEqual(calls, ["1111", "4444", "4444"]);
+});
+
+test("requirement assignments use fixed credits for the requested campus and catalog term", async () => {
+  const query = {
+    subject: "MATH",
+    number: "1151",
+    campus: "LMA",
+    term: "1272",
+  };
+  for (const [range, expected] of [
+    [[3, 3], 3],
+    [[0, 0], 0],
+    [[1, 4], null],
+    [null, null],
+  ]) {
+    const reader = createPlanningCatalog(async (url) => {
+      assert.equal(
+        url,
+        "/api/catalog/course?subject=MATH&catalog=1151&term=1272&campus=lma",
+      );
+      if (!range) return new Response(null, { status: 404 });
+      return Response.json({
+        course: {
+          subject: "MATH",
+          catalogNumber: "1151",
+          creditsMin: range[0],
+          creditsMax: range[1],
+        },
+      });
+    });
+    assert.equal(await fixedCatalogCredits(reader, query), expected);
+  }
 });

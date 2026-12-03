@@ -33,6 +33,7 @@ import { useDraftGuard } from "@/components/forms/draft-guard";
 import { text } from "@/lib/i18n";
 import { emptyPlan, serializePlan, type Plan } from "@/lib/planning/model";
 import { extractPlan } from "@/lib/planning/pdf";
+import { fixedCatalogCredits } from "@/lib/planning/course-catalog";
 import { assignRequirement } from "@/lib/planning/groups";
 import { pruneAllocations, removeSnapshot } from "@/lib/planning/snapshots";
 import { importPlanningFiles } from "@/lib/planning/batch-import";
@@ -47,10 +48,11 @@ import {
   boardCourses,
   nextSemester,
   semesterLabel,
+  semesterCampus,
 } from "@/lib/planning/workspace";
 import { browserUuid } from "@/lib/uuid";
-import { PlanningCatalogProvider } from "./course-catalog";
-import { CourseInspector } from "./course-inspector";
+import { PlanningCatalogProvider, usePlanningCatalog } from "./course-catalog";
+import { CourseInspector, useCourseInspection } from "./course-inspector";
 import {
   planningScope,
   subscribePlanningScope,
@@ -77,9 +79,28 @@ export function PlanningWorkspace() {
     planningScope,
     () => null,
   );
-  return <PlanningWorkspaceBody key={account ?? "guest"} account={account} />;
+  return (
+    <PlanningWorkspaceCatalog key={account ?? "guest"} account={account} />
+  );
 }
-function PlanningWorkspaceBody({ account }: { account: string | null }) {
+function PlanningWorkspaceCatalog({ account }: { account: string | null }) {
+  const [catalogTerm, setCatalogTerm] = useState("");
+  return (
+    <PlanningCatalogProvider campus="COL" term={catalogTerm}>
+      <PlanningWorkspaceBody
+        account={account}
+        onCatalogTermChange={setCatalogTerm}
+      />
+    </PlanningCatalogProvider>
+  );
+}
+function PlanningWorkspaceBody({
+  account,
+  onCatalogTermChange,
+}: {
+  account: string | null;
+  onCatalogTermChange: (value: string) => void;
+}) {
   const { locale } = usePreferences();
   const t = (en: string, zh: string) => text(locale, en, zh);
   const workspace = usePlanningWorkspace(account);
@@ -104,7 +125,7 @@ function PlanningWorkspaceBody({ account }: { account: string | null }) {
   const [tab, setTab] = useState<"board" | "map" | "official" | "import">(
     "board",
   );
-  const [catalogTerm, setCatalogTerm] = useState("");
+  const catalog = usePlanningCatalog();
   const [confirmClear, setConfirmClear] = useState(false);
   const [busy, setBusy] = useState(false),
     [message, setMessage] = useActionNotice();
@@ -122,10 +143,12 @@ function PlanningWorkspaceBody({ account }: { account: string | null }) {
     if (id && workspace.plan.scenarios?.some((s) => s.id === id))
       queueMicrotask(() => selectPlan(id));
   }, [ready, workspace.plan.scenarios]);
-  const [inspected, setInspected] = useState<{
-    subject: string;
-    number: string;
-  } | null>(null);
+  const {
+    selected: inspected,
+    inspect,
+    navigate,
+    close: closeInspection,
+  } = useCourseInspection();
   const fingerprint = JSON.stringify(plan);
   useEffect(() => {
     const current = guard.current;
@@ -249,23 +272,33 @@ function PlanningWorkspaceBody({ account }: { account: string | null }) {
       if (backupInput.current) backupInput.current.value = "";
     }
   }
-  function addCourse(
+  const progressTarget = nextSemester();
+  const progressCampus = semesterCampus(plan, progressTarget);
+  async function addCourse(
     code: { subject: string; number: string },
     requirementId?: string,
   ) {
     try {
-      const target = nextSemester();
-      const next = requirementId
-        ? assignRequirement(
-            plan,
-            requirementId,
-            code,
-            target,
-            null,
-            browserUuid,
-          )
-        : addPlanningCourse(plan, code, target, browserUuid);
-      update(() => next);
+      const credits = requirementId
+        ? await fixedCatalogCredits(catalog.reader, {
+            ...code,
+            campus: progressCampus,
+            term: catalog.term,
+          })
+        : null;
+      update((current) =>
+        requirementId
+          ? assignRequirement(
+              current,
+              requirementId,
+              code,
+              progressTarget,
+              credits,
+              browserUuid,
+            )
+          : addPlanningCourse(current, code, progressTarget, browserUuid),
+      );
+      closeInspection();
       setTab("board");
     } catch {
       setMessage(
@@ -288,7 +321,10 @@ function PlanningWorkspaceBody({ account }: { account: string | null }) {
     };
   rows.forEach((r) => counts[r.course.status]++);
   return (
-    <PlanningCatalogProvider campus="COL" term={catalogTerm}>
+    <PlanningCatalogProvider
+      campus={tab === "map" ? progressCampus : catalog.campus}
+      term={catalog.term}
+    >
       <div
         className="rr-block min-h-[100vh] bg-background text-foreground"
         data-analytics-area="planning"
@@ -378,7 +414,7 @@ function PlanningWorkspaceBody({ account }: { account: string | null }) {
               select={(id) => {
                 guard.current.invalidate();
                 selectPlan(id);
-                setInspected(null);
+                closeInspection();
               }}
               locale={locale}
               disabled={!ready || busy}
@@ -645,7 +681,7 @@ function PlanningWorkspaceBody({ account }: { account: string | null }) {
               locale={locale}
               update={update}
               persist={persist}
-              onCatalogTermChange={setCatalogTerm}
+              onCatalogTermChange={onCatalogTermChange}
               onReview={() => setTab("import")}
               onTermActions={(term) => (
                 <PlanningExchange
@@ -669,8 +705,8 @@ function PlanningWorkspaceBody({ account }: { account: string | null }) {
               plan={plan}
               locale={locale}
               addCourse={addCourse}
-              targetLabel={semesterLabel(nextSemester(), locale)}
-              inspectCourse={setInspected}
+              targetLabel={semesterLabel(progressTarget, locale)}
+              inspectCourse={inspect}
               onReview={() => setTab("import")}
             />
           )}
@@ -679,26 +715,26 @@ function PlanningWorkspaceBody({ account }: { account: string | null }) {
             wide
             open={!!inspected}
             onOpenChange={(open) => {
-              if (!open) setInspected(null);
+              if (!open) closeInspection();
             }}
             title={t("Course details", "课程详情")}
             description={
-              inspected ? `${inspected.subject} ${inspected.number}` : ""
+              inspected
+                ? `${inspected.code.subject} ${inspected.code.number} · ${semesterLabel(progressTarget, locale)}`
+                : ""
             }
             closeLabel={t("Close", "关闭")}
             guard={false}
           >
             {inspected && (
               <CourseInspector
-                code={inspected}
+                code={inspected.code}
+                requirementId={inspected.requirementId}
                 plan={plan}
                 locale={locale}
-                back={() => setInspected(null)}
-                add={(course) => {
-                  addCourse(course);
-                  setInspected(null);
-                }}
-                inspect={setInspected}
+                back={closeInspection}
+                add={(course) => addCourse(course, inspected.requirementId)}
+                inspect={navigate}
               />
             )}
           </PlanningDialog>
