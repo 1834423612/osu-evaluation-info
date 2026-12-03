@@ -206,7 +206,13 @@ export async function checkRequirementTree(page) {
   await panel.getByText("No matching requirements").waitFor();
   await panel.getByRole("button", { name: "Show all requirements" }).click();
   await panel.getByRole("button", { name: "Completed 1" }).click();
-  await panel.getByRole("button", { name: /^Writing/ }).waitFor();
+  const writing = panel.getByRole("button", { name: /^Writing/ });
+  await writing.waitFor();
+  if (await writing.getAttribute("aria-expanded") === "false") await writing.press("ArrowRight");
+  const writingPanel = page.locator('[id="' + await writing.getAttribute("aria-controls") + '"]');
+  await writingPanel.locator("summary").waitFor();
+  await writing.press("ArrowRight");
+  assert.ok(await writingPanel.evaluate(node => node.contains(document.activeElement)));
   assert.equal(await calculus.count(), 0);
   await panel.getByRole("button", { name: "Official", exact: true }).click();
   await panel

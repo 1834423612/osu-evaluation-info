@@ -358,7 +358,7 @@ function RuleForest({ nodes, program, view, openIds, toggle, matchingIds, filter
     const index = controls.indexOf(button);
     const expanded = button.getAttribute("aria-expanded");
     const nodeId = button.dataset.ruleId;
-    let target: HTMLButtonElement | undefined | null;
+    let target: HTMLElement | undefined | null;
     switch (event.key) {
       case "ArrowDown": target = controls[index + 1]; break;
       case "ArrowUp": target = controls[index - 1]; break;
@@ -366,7 +366,12 @@ function RuleForest({ nodes, program, view, openIds, toggle, matchingIds, filter
       case "End": target = controls[controls.length - 1]; break;
       case "ArrowRight":
         if (expanded === "false" && nodeId) toggle(nodeId);
-        else if (expanded === "true") target = button.ownerDocument.getElementById(button.getAttribute("aria-controls") ?? "")?.querySelector<HTMLButtonElement>(nav);
+        else if (expanded === "true") {
+          const panel = button.ownerDocument.getElementById(button.getAttribute("aria-controls") ?? "");
+          target = panel?.querySelector<HTMLElement>(nav) ??
+            panel?.querySelector<HTMLElement>('button:not([disabled]), a[href]') ??
+            panel?.querySelector<HTMLElement>('summary');
+        }
         else return;
         break;
       case "ArrowLeft":
@@ -412,46 +417,48 @@ function RuleForest({ nodes, program, view, openIds, toggle, matchingIds, filter
     return (
       <li key={rule.id} data-tree-node={rule.id} className={`relative m-0 min-w-0 list-none ${forestGutter(depth)} ${root ? "pt-[3px] pb-[5px]" : "py-px"}`}>
         <ForestJoint last={last} depth={depth} />
-        <div className={`group/rule relative min-w-0 ${statusTone({ state: rule.status })}`} data-root={root || undefined} data-status={rule.status}
-          data-match={active || undefined} data-evidence={expanded && showProvenance || undefined}>
-          <button type="button" id={headerId} className="flex min-h-9 w-full min-w-0 items-center gap-2 rounded-[4px] bg-(--state-row) px-2 py-[5px] text-start text-foreground hover:shadow-[inset_0_0_0_1px_var(--state-ink)] focus-visible:shadow-[inset_0_0_0_1px_var(--state-ink)] group-data-match/rule:shadow-[inset_0_0_0_1px_var(--state-ink)] group-data-root/rule:border-y group-data-root/rule:border-[#dce3dc] group-data-root/rule:bg-[#f4f6f2] @max-[560px]:items-start @max-[560px]:gap-1.5 @max-[560px]:[&>svg:last-child]:mt-[3px]" data-tree-nav="" data-rule-id={rule.id}
-            aria-expanded={expanded} aria-controls={detailId} onClick={() => toggle(rule.id)}>
-            <StatusMark state={rule.status}/>
-            <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 gap-y-0.5 text-[length:var(--text-meta)] leading-[1.45] wrap-anywhere text-muted-foreground group-data-evidence/rule:me-[18px] @max-[560px]:gap-x-1.5">
-              <span className="text-[length:var(--type-interface)] text-foreground group-data-root/rule:text-[length:var(--text-card-title)] group-data-root/rule:font-[650] @max-[560px]:basis-full"><RuleTitle title={name}/></span>
-              {conditions.length > 0 && <span>{conditions.join(" · ")}</span>}
-              {countLabel && <span>{countLabel}</span>}
-              {placementLabel && <span className={`inline-flex items-center gap-[3px] text-[length:var(--text-meta)] text-(--state-ink) ${statusTone({state: firstPlacement?.boardState === "in-progress" || firstPlacement?.boardState === "completed" || firstPlacement?.boardState === "planned" ? firstPlacement.boardState : "option"})}`} data-status={firstPlacement?.boardState}>
-                <Glyph name="calendar-days" size={13}/>{placementLabel}
-              </span>}
-              <span className="rounded-[4px] bg-(--state-chip) px-[5px] whitespace-nowrap text-(--state-ink)">{label}</span>
-              {rule.source === "estimate" && <span>{zh ? "推算" : "Est."}</span>}
-            </span>
-            <Glyph name={expanded ? "chevron-down" : "chevron-right"} size={15}/>
-          </button>
-          {expanded && showProvenance && <details>
-            <summary className="absolute end-[23px] top-1 grid h-7 w-6 cursor-pointer list-none place-items-center rounded-[4px] text-muted-foreground [&::-webkit-details-marker]:hidden" aria-label={source} title={source}><Glyph name="info" size={13}/></summary>
-            <div className="m-[2px_8px_4px_35px] border-s-2 border-border px-2 py-1 text-[length:var(--text-meta)] text-muted-foreground [&_p]:my-0.5">
-              <strong>{source}{rule.assigned > 0 && (zh ? ` · 已关联 ${rule.assigned}` : ` · ${rule.assigned} assigned`)}</strong>
-              {name !== rule.title && <p>{rule.title}</p>}
-              {reportNotes.map((note, i) => <p key={i}>{note}</p>)}
-            </div>
-          </details>}
-        </div>
-        <div id={detailId} hidden={!expanded}>
-          {expanded && <>
-            {(children.length > 0 || courses.length > 0) && <ul aria-labelledby={headerId} className={`m-0 min-w-0 list-none p-0 ${railInset}`}>
-              {children.map((branch, i) => renderBranch(branch, depth + 1, i === children.length - 1 && courses.length === 0))}
-              {courses.map((course, i) => <li key={`course-${course.subject}-${course.number}-${i}`} className={`relative m-0 min-w-0 list-none ${forestGutter(depth + 1)}`}>
-                <ForestJoint last={i === courses.length - 1} depth={depth + 1} />
-                <ForestCourse course={course} rule={rule} view={view} />
-              </li>)}
-            </ul>}
-            {(rule.constraint || showLookup) && <div className={`min-w-0 pb-2 pt-1 ${railInset}`}>
-              {showLookup && view.renderChoices ? view.renderChoices(rule, program) :
-                <Button type="button" variant="outline" size="sm" className="min-h-11" onClick={view.onReview}><Glyph name="file-text" size={14} />{zh ? "查看报告" : "View report"}</Button>}
-            </div>}
-          </>}
+        <div className="relative">
+          <div className={`group/rule relative min-w-0 ${statusTone({ state: rule.status })}`} data-root={root || undefined} data-status={rule.status}
+            data-match={active || undefined} data-evidence={expanded && showProvenance || undefined}>
+            <button type="button" id={headerId} className="flex min-h-9 w-full min-w-0 items-center gap-2 rounded-[4px] bg-(--state-row) px-2 py-[5px] text-start text-foreground hover:shadow-[inset_0_0_0_1px_var(--state-ink)] focus-visible:shadow-[inset_0_0_0_1px_var(--state-ink)] group-data-match/rule:shadow-[inset_0_0_0_1px_var(--state-ink)] group-data-root/rule:border-y group-data-root/rule:border-[#dce3dc] group-data-root/rule:bg-[#f4f6f2] @max-[560px]:items-start @max-[560px]:gap-1.5 @max-[560px]:[&>svg:last-child]:mt-[3px]" data-tree-nav="" data-rule-id={rule.id}
+              aria-expanded={expanded} aria-controls={detailId} onClick={() => toggle(rule.id)}>
+              <StatusMark state={rule.status}/>
+              <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 gap-y-0.5 text-[length:var(--text-meta)] leading-[1.45] wrap-anywhere text-muted-foreground group-data-evidence/rule:me-[18px] @max-[560px]:gap-x-1.5">
+                <span className="text-[length:var(--type-interface)] text-foreground group-data-root/rule:text-[length:var(--text-card-title)] group-data-root/rule:font-[650] @max-[560px]:basis-full"><RuleTitle title={name}/></span>
+                {conditions.length > 0 && <span>{conditions.join(" · ")}</span>}
+                {countLabel && <span>{countLabel}</span>}
+                {placementLabel && <span className={`inline-flex items-center gap-[3px] text-[length:var(--text-meta)] text-(--state-ink) ${statusTone({state: firstPlacement?.boardState === "in-progress" || firstPlacement?.boardState === "completed" || firstPlacement?.boardState === "planned" ? firstPlacement.boardState : "option"})}`} data-status={firstPlacement?.boardState}>
+                  <Glyph name="calendar-days" size={13}/>{placementLabel}
+                </span>}
+                <span className="rounded-[4px] bg-(--state-chip) px-[5px] whitespace-nowrap text-(--state-ink)">{label}</span>
+                {rule.source === "estimate" && <span>{zh ? "推算" : "Est."}</span>}
+              </span>
+              <Glyph name={expanded ? "chevron-down" : "chevron-right"} size={15}/>
+            </button>
+          </div>
+          <div id={detailId} hidden={!expanded}>
+            {expanded && showProvenance && <details>
+              <summary className="absolute end-[23px] top-1 grid h-7 w-6 cursor-pointer list-none place-items-center rounded-[4px] text-muted-foreground [&::-webkit-details-marker]:hidden" aria-label={source} title={source}><Glyph name="info" size={13}/></summary>
+              <div className="m-[2px_8px_4px_35px] border-s-2 border-border px-2 py-1 text-[length:var(--text-meta)] text-muted-foreground [&_p]:my-0.5">
+                <strong>{source}{rule.assigned > 0 && (zh ? ` · 已关联 ${rule.assigned}` : ` · ${rule.assigned} assigned`)}</strong>
+                {name !== rule.title && <p>{rule.title}</p>}
+                {reportNotes.map((note, i) => <p key={i}>{note}</p>)}
+              </div>
+            </details>}
+            {expanded && <>
+              {(children.length > 0 || courses.length > 0) && <ul aria-labelledby={headerId} className={`m-0 min-w-0 list-none p-0 ${railInset}`}>
+                {children.map((branch, i) => renderBranch(branch, depth + 1, i === children.length - 1 && courses.length === 0))}
+                {courses.map((course, i) => <li key={`course-${course.subject}-${course.number}-${i}`} className={`relative m-0 min-w-0 list-none ${forestGutter(depth + 1)}`}>
+                  <ForestJoint last={i === courses.length - 1} depth={depth + 1} />
+                  <ForestCourse course={course} rule={rule} view={view} />
+                </li>)}
+              </ul>}
+              {(rule.constraint || showLookup) && <div className={`min-w-0 pb-2 pt-1 ${railInset}`}>
+                {showLookup && view.renderChoices ? view.renderChoices(rule, program) :
+                  <Button type="button" variant="outline" size="sm" className="min-h-11" onClick={view.onReview}><Glyph name="file-text" size={14} />{zh ? "查看报告" : "View report"}</Button>}
+              </div>}
+            </>}
+          </div>
         </div>
       </li>
     );
