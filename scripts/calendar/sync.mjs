@@ -1,4 +1,5 @@
 import { existsSync } from "node:fs";
+import { pathToFileURL } from "node:url";
 import { Pool } from "pg";
 import { normalizeAcademicEntries } from "../../src/lib/calendar/academic.ts";
 import { planningSchema } from "../../src/lib/planning/namespace.ts";
@@ -155,7 +156,10 @@ export async function applyAcademicCalendar(
   );
 }
 
-if (import.meta.main) {
+if (
+  process.argv[1] &&
+  pathToFileURL(process.argv[1]).href === import.meta.url
+) {
   for (const path of [".env.local", ".env"])
     if (existsSync(path)) process.loadEnvFile(path);
   if (process.argv.includes("--production"))

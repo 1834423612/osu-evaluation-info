@@ -158,7 +158,7 @@ test("new scope from a verified Content row remains visible for known labels and
     [record(from, title, "Reading Day", "Lima campus only")],
   );
   const [event] = academicEvents(days, true, zh);
-  assert.equal(event.officialScope, "Lima campus only");
+  assert.equal(event.officialScope, "OSU 校历补充：Lima campus only");
   assert.ok(event.description.includes("Lima campus only"));
   assert.equal(academicEvents(days, true)[0].officialScope, undefined);
 });
@@ -204,4 +204,50 @@ test("the fee assessment verb and total amount are independent official facts", 
   assert.equal(events[0].officialScope, "$300");
   assert.match(events[1].title, /assessed/i);
   assert.equal(events[1].officialScope, "$200 total");
+});
+test("supplemental scope uses whole tokens and identifies the source of differing session numbers", () => {
+  const title = "Reading Day | 7-week session 10";
+  const [day] = normalizeAcademicEntries(
+    [registrar(1, from, title)],
+    [record(from, title, "Reading Day", "7-week session 1")],
+  );
+  const [en] = academicEvents([day], true, short);
+  assert.match(
+    en.officialScope,
+    /7-week session 10.*OSU Content.*7-week session 1$/,
+  );
+  assert.ok(en.description.includes(title));
+  const [cn] = academicEvents([day], true, zh);
+  assert.match(cn.description, /OSU.*补充.*7-week session 1/);
+  assert.ok(cn.description.includes(title));
+  const same = {
+    ...day,
+    content: { text: "Reading Day", secondaryText: "7 WEEK SESSION 10." },
+  };
+  const [event] = academicEvents([same], true, short);
+  assert.equal(event.officialScope, "7-week session 10");
+  assert.doesNotMatch(event.description, /7 WEEK SESSION 10\.|OSU Content/);
+});
+
+test("named and explicitly categorized holidays are visible without assuming classes are canceled", () => {
+  const days = normalizeAcademicEntries([
+    registrar(1, from, "Thanksgiving Day | Autumn semester"),
+    registrar(2, from, "Founders Day", "0001-01-01", [
+      "Academic Calendar",
+      "Holidays & Office Closures",
+    ]),
+    registrar(3, from, "Request a Thanksgiving Day payment extension"),
+  ]);
+  assert.deepEqual(
+    days.map((day) => day.kind),
+    ["holiday", "holiday", "deadline"],
+  );
+  const legacy = days.map((day) => ({ ...day, kind: "deadline" }));
+  const holidays = officialCalendars(legacy)[1].events;
+  assert.deepEqual(
+    holidays.map((event) => event.id),
+    ["official-1", "official-2"],
+  );
+  assert.ok(holidays.every((event) => event.noClasses === false));
+  assert.equal(isNoClassDate(from, days), false);
 });

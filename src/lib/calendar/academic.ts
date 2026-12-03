@@ -5,7 +5,7 @@ import type {
   OfficialCalendarPresentation,
   UserCalendar,
 } from "./model.ts";
-import { formatAcademicDay } from "./academic-label.ts";
+import { formatAcademicDay, isAcademicHolidayName } from "./academic-label.ts";
 
 const date = z.iso.date();
 const contentSchema = z.object({
@@ -43,11 +43,17 @@ function entryKey(date: string, title: string) {
   return date + "|" + title.trim().replace(/\s+/g, " ").toLowerCase();
 }
 
-function classify(title: string): AcademicDay["kind"] {
+function classify(title: string, categories: string[]): AcademicDay["kind"] {
   // Session/campus qualifiers do not determine the event's category.
   const topic = title.split("|", 1)[0];
   if (/\bexams?\b|\bexaminations?\b/i.test(topic)) return "exam";
-  if (/no classes|holiday|offices? closed|\bbreak\b|\brecess\b/i.test(topic))
+  if (
+    /no classes|holiday|offices? closed|\bbreak\b|\brecess\b/i.test(topic) ||
+    isAcademicHolidayName(topic) ||
+    categories.some((category) =>
+      /^holidays?(?:\s*(?:&|and)\s*office closures?)?$/i.test(category.trim()),
+    )
+  )
     return "holiday";
   if (
     /^(first day of classes|last day of classes|commencement|reading day|asynchronous learning and civic engagement day)\b/i.test(
@@ -93,7 +99,7 @@ export function normalizeAcademicEntries(
         title: item.Title,
         categories,
         noClasses: /\bno classes\b/i.test(item.Title),
-        kind: classify(item.Title),
+        kind: classify(item.Title, categories),
       });
       groups.set(id, { day, dates: new Set([start]) });
     }
@@ -162,7 +168,9 @@ function effectiveNoClasses(day: AcademicDay) {
 
 function effectiveKind(day: AcademicDay) {
   // Reclassify legacy snapshots as well as newly synchronized rows.
-  return day.kind === "deadline" ? classify(day.title) : day.kind;
+  return day.kind === "deadline"
+    ? classify(day.title, day.categories)
+    : day.kind;
 }
 
 export function isNoClassDate(date: string, days: AcademicDay[]) {

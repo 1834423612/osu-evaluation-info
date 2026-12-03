@@ -2,7 +2,7 @@ import type { AcademicDay } from "./academic.ts";
 import type { OfficialCalendarPresentation } from "./model.ts";
 
 type Label = [en: string, zh: string];
-const names: Label[] = [
+const holidayNames: Label[] = [
   ["Spring Break", "春假"],
   ["Autumn Break", "秋假"],
   ["Academic Winter Recess", "冬季休假"],
@@ -21,6 +21,9 @@ const names: Label[] = [
   ["Independence Day (observed)", "独立日（调休）"],
   ["Juneteenth National Independence Day", "六月节"],
   ["Martin Luther King Jr. Day", "马丁·路德·金纪念日"],
+];
+const names: Label[] = [
+  ...holidayNames,
   ["First Day of Classes", "开课日"],
   ["Last Day of Classes", "最后上课日"],
   ["Reading Day", "复习日"],
@@ -50,6 +53,24 @@ const names: Label[] = [
   ["Last day to petition to use Grade Forgiveness Rule", "申请成绩替换截止"],
 ];
 const labels = new Map(names.map((item) => [item[0].toLowerCase(), item]));
+
+function canonicalName(topic: string) {
+  return topic
+    .replace(/^Martin Luther King Day$/i, "Martin Luther King Jr. Day")
+    .replace(/^Independence Day Observed$/i, "Independence Day (observed)")
+    .replace(
+      /^Appeal Deadline\s*-\s*Ohio Residency for Tuition$/i,
+      "Appeal deadline for Ohio Residency for Tuition",
+    );
+}
+const holidayKey = (name: string) =>
+  canonicalName(name.trim())
+    .toLowerCase()
+    .replace(/ \(observed\)$/, "");
+const holidayKeys = new Set(holidayNames.map(([name]) => holidayKey(name)));
+export function isAcademicHolidayName(topic: string) {
+  return holidayKeys.has(holidayKey(topic));
+}
 
 function translateScope(scope: string, zh: boolean) {
   if (!zh) return scope;
@@ -85,14 +106,7 @@ function translateScope(scope: string, zh: boolean) {
 // in its title or context. Unknown phrasing stays available verbatim.
 function academicLabel(topic: string, zh: boolean) {
   const pick = (en: string, cn: string) => (zh ? cn : en);
-  const standard = topic
-    .replace(/^Martin Luther King Day$/i, "Martin Luther King Jr. Day")
-    .replace(/^Independence Day Observed$/i, "Independence Day (observed)")
-    .replace(
-      /^Appeal Deadline\s*-\s*Ohio Residency for Tuition$/i,
-      "Appeal deadline for Ohio Residency for Tuition",
-    );
-  const name = labels.get(standard.toLowerCase());
+  const name = labels.get(canonicalName(topic).toLowerCase());
   if (name) return { title: name[zh ? 1 : 0] };
   let match =
     /^(last day of classes and )?final (?:exams|examinations)(?: \((session courses may have other exam dates)\)| - (finals for session courses may be designated to other dates))?$/i.exec(
@@ -376,32 +390,37 @@ export function formatAcademicDay(
     scope,
   ];
   if (secondary) {
-    // The Content feed often repeats the Registrar's scope with different
-    // capitalization, hyphens or separators. Keep genuinely additional text.
-    const normalize = (value: string) =>
-      value
-        .toLowerCase()
-        .replace(/\band\b|[^\p{L}\p{N}]+/gu, " ")
-        .replace(/\s+/g, " ")
-        .trim();
-    const known = normalize(day.title);
+    // Only whole tokens can represent a repeated phrase: session 1 and
+    // session 10 remain distinct. Retain meaningful currency and percent signs.
+    const words = (text: string) =>
+      " " +
+      (text.toLowerCase().match(/[\p{L}\p{N}]+|[%$£€]/gu) ?? [])
+        .filter((word) => word !== "and")
+        .join(" ") +
+      " ";
+    const known = [day.title, title, ...context]
+      .filter((part): part is string => !!part)
+      .map(words);
+    const additional: string[] = [];
     for (const phrase of secondary.split(/\.\s+(?=[A-Z])/)) {
+      const normalized = words(phrase);
       if (
-        !known.includes(normalize(phrase)) &&
-        !context.some(
-          (part) => part && normalize(part).includes(normalize(phrase)),
-        )
-      )
-        context.push(translateScope(phrase, zh));
+        normalized.trim() &&
+        !known.some((text) => text.includes(normalized))
+      ) {
+        additional.push(phrase);
+        known.push(normalized);
+      }
     }
+    // Separately identify source wording, including a scope that differs
+    // from what the Registrar published. Its exact text remains in the detail.
+    if (additional.length)
+      context.push(
+        (zh ? "OSU 校历补充：" : "OSU Content: ") + additional.join(". "),
+      );
   }
   const officialScope = context.filter(Boolean).join(" · ");
   const details = [officialScope];
-  if (
-    secondary &&
-    !officialScope.toLowerCase().includes(secondary.toLowerCase())
-  )
-    details.push(secondary);
   details.push(
     (zh ? "OSU 注册办公室原文：" : "OSU University Registrar: ") + day.title,
   );

@@ -1,4 +1,6 @@
 import test from "node:test";
+import { execFileSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
 import { PGlite } from "@electric-sql/pglite";
 import {
@@ -149,4 +151,23 @@ test("HTTP success with invalid or incomplete canonical events is retried withou
   assert.equal(days.length, 20);
   assert.equal(canonicalCalls, 3);
   assert.equal(contentCalls, 1);
+});
+test("running the sync CLI directly performs a dry run on supported Node versions", () => {
+  const fixture = `globalThis.fetch = async (url) => Response.json(String(url).includes("content.osu.edu")
+    ? {status:"success",data:{calendar:[{date:"2027-03-01",title:"Event 0",text:"First event"}]}}
+    : {Entries:Array.from({length:20},(_,ID)=>({ID, DateTime:"2027-03-01", EndDateTime:"0001-01-01", Title:"Event "+ID, Type:[]}))});`;
+  const script = fileURLToPath(
+    new URL("../../scripts/calendar/sync.mjs", import.meta.url),
+  );
+  const stdout = execFileSync(
+    process.execPath,
+    ["--import", "data:text/javascript," + encodeURIComponent(fixture), script],
+    { encoding: "utf8", timeout: 10000 },
+  );
+  assert.deepEqual(JSON.parse(stdout), {
+    entries: 20,
+    contentRows: 1,
+    matched: 1,
+    apply: false,
+  });
 });
