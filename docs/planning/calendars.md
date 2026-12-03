@@ -32,11 +32,11 @@ Choose one or more calendars and visible event categories. All categories are in
 
 Recipients can view the week grid and copy selected calendars to their own workspace. A copied calendar is independent of subsequent source changes. Capability links grant access to anyone who possesses them. Event titles, descriptions, locations and ordinary event URLs in selected categories are shared; private subscription source URLs and private account identifiers are excluded. Recipient copies cannot be recalled.
 
-The subscription URL works with calendar clients supporting ICS subscriptions. Google and Outlook launch links are convenience shortcuts; provider interfaces and sign-in flows can change. If the address is not prefilled, copy the URL and use [Google's From URL workflow](https://support.google.com/calendar/answer/37100?hl=en) or [Outlook's Subscribe from web workflow](https://support.microsoft.com/en-us/outlook/import-or-subscribe-to-a-calendar-in-outlook-com-or-outlook-on-the-web). Calendar clients control their refresh frequency. An exported ICS file is a snapshot.
+Publishers and recipients can use **Copy subscription URL** to copy the ICS feed. On a computer, **Google Calendar** copies the feed and opens **From URL**. Paste the address there and select **Add calendar**. If clipboard access is blocked, select and copy the visible subscription URL. Existing subscriptions keep working. An exported ICS file is a snapshot. [Google Calendar instructions](https://support.google.com/calendar/answer/37100?hl=en) · [Outlook instructions](https://support.microsoft.com/en-us/outlook/import-or-subscribe-to-a-calendar-in-outlook-com-or-outlook-on-the-web).
 
 ## Official dates and operations
 
-In **My calendars**, select a calendar with official dates. **Concise** separates the event from its semester, session or conditions. Refund deadlines retain the percentage, and exam periods retain exceptions for session courses. Open an event for the exact Registrar wording. **OSU original** displays the published English title. You can choose the summary language separately.
+In **My calendars**, use the official date controls at the top of the workspace. **Concise** separates the event from its semester, session or conditions. Refund deadlines retain the percentage, and exam periods retain exceptions for session courses. Open an event for the exact Registrar wording. **OSU original** displays the published English title. You can choose the summary language separately.
 
 After calendar sync, existing share pages and ICS subscriptions use the owner's saved view and summary language. Subscribers see changes on their calendar app's next refresh. Event identifiers and links stay stable. A downloaded ICS file keeps the presentation used at export.
 

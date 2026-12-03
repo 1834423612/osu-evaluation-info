@@ -8,6 +8,7 @@ import {
   currentSemester,
 } from "../../src/lib/planning/workspace.ts";
 import { calendarSchema } from "../../src/lib/calendar/model.ts";
+import { recordShareCopies } from "../user-data/share-clipboard.mjs";
 
 const { chromium } = await import(
   process.env.PLAYWRIGHT_MODULE ?? "playwright"
@@ -83,6 +84,7 @@ try {
       timezoneId: "Asia/Shanghai",
     });
     const t = (en, zh) => (locale === "zh" ? zh : en);
+    await context.addInitScript(recordShareCopies);
     await context.addInitScript(
       ({ key, plan, locale, shareIds }) => {
         if (!localStorage.getItem(key))
@@ -231,6 +233,22 @@ try {
     const select = page.getByRole("combobox", {
       name: t("Calendar view", "日历视图"),
     });
+    const formats = page.getByRole("radiogroup", {
+      name: t("Official calendar dates", "官方校历日期"),
+    });
+    const checkFormatPosition = async () => {
+      await formats.waitFor();
+      assert.equal(await formats.count(), 1);
+      const sourceList = page.getByRole("complementary", {
+        name: t("Calendars", "日历清单"),
+      });
+      const formatBox = await formats.boundingBox();
+      assert.ok(
+        formatBox.y + formatBox.height <= (await sourceList.boundingBox()).y,
+        "the format control precedes the source list and calendar content",
+      );
+    };
+    await checkFormatPosition();
     await select.click();
     await page.getByRole("option", { name: t("Agenda", "日程清单") }).click();
     const row = page.getByRole("button", {
@@ -337,11 +355,11 @@ try {
       .click();
     await create.waitFor({ state: "hidden" });
     await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.locator('[data-calendar-id="osu-official-deadlines"]').getByRole("button").click();
+    await checkFormatPosition();
     const official = page.locator('[data-calendar-id="osu-official-academic"]');
     await official.getByRole("button").click();
-    const formats = page.getByRole("radiogroup", {
-      name: t("Official calendar dates", "官方校历日期"),
-    });
+    await checkFormatPosition();
     const concise = formats.getByRole("radio", { name: t("Concise", "简明"), exact: true });
     const original = formats.getByRole("radio", { name: t("OSU original", "OSU 原文"), exact: true });
     assert.equal(await concise.isChecked(), true, "legacy plans start in concise English");
@@ -431,6 +449,7 @@ try {
     await page.keyboard.press("Escape");
     const holidays = page.locator('[data-calendar-id="osu-official-holidays"]');
     await holidays.getByRole("button").click();
+    await checkFormatPosition();
     await page.getByRole("button", { name: t("Previous month", "上个月"), exact: true }).click();
     const holidayBand = page.locator("[data-date-band]");
     await holidayBand.filter({ hasText: thanksgivingTitle }).waitFor();
@@ -474,6 +493,7 @@ try {
         ).href,
       );
       if (id === "missing" || id === "expired") {
+        assert.equal(await page.getByRole("textbox", { name: t("Subscription URL", "订阅地址") }).count(), 0);
         const link = page.getByRole("link", {
           name: t("Go to my calendar", "返回我的日历"),
         });
@@ -493,6 +513,19 @@ try {
           )
           .waitFor();
       } else if (id === "published") {
+        const field = page.getByRole("textbox", { name: t("Subscription URL", "订阅地址") });
+        const subscription = new URL(await field.inputValue());
+        assert.equal(subscription.pathname, "/api/calendar/feed.ics");
+        assert.equal(subscription.searchParams.get("id"), shareIds.published);
+        assert.equal(subscription.searchParams.get("key"), "X".repeat(43));
+        assert.equal(subscription.hash, "");
+        assert.equal(await page.getByRole("link", { name: "Google Calendar" }).getAttribute("href"),
+          "https://calendar.google.com/calendar/u/0/r/settings/addbyurl");
+        await page.evaluate(() => { window.denyCopy = true; });
+        await page.getByRole("button", { name: t("Copy subscription URL", "复制订阅地址") }).click();
+        await page.getByText(t("Select the link and copy it manually.", "请选择链接后手动复制。"), { exact: true }).waitFor();
+        await field.focus();
+        assert.equal(await field.evaluate(input => input.value.slice(input.selectionStart, input.selectionEnd)), subscription.href);
         assert.equal(await formats.count(), 0, "recipients use the owner's published format");
         await page.getByRole("button", { name: /^感恩节, 停课/ }).click();
         const detail = page.getByRole("dialog", { name: "感恩节", exact: true });

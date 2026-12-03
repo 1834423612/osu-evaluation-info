@@ -47,6 +47,21 @@ Eight subsequent Release records were reconstructed on November 26, 2026. Code d
 | [v1.11.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.11.0) | 2026-12-02 | `v1.11.0` | Course search, calendar dates and semester planning |
 | [v1.11.1](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.11.1) | 2026-12-02 | `v1.11.1` | Faster catalog coverage validation |
 | [v1.12.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.12.0) | 2026-12-03 | `v1.12.0` | Clearer official calendar dates and stable subscriptions |
+| [v1.13.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.13.0) | 2026-12-03 | `v1.13.0` | Degree requirement trees and semester planning |
+
+## v1.13.0 — Degree requirement trees and semester planning
+
+Explore imported degree requirements as a tree. Compare report status with courses on the plan, see transfer credit, and assign a course to a requirement. An existing planned course keeps its semester. Fixed catalog credits count toward the requirement.
+
+Each semester starts with its campus selector and keeps actions within reach while scrolling. Course search in the planner and explorer includes decimal variants such as `1234.01`.
+
+Find official calendar controls above the calendar sources. From a shared calendar, copy its ICS URL and paste it into Google Calendar’s **From URL** settings. Existing feed links continue to work.
+
+Syllabus history shows versions with distinct readable text and lets readers retry a failed lookup. Translation controls show the selected provider’s icon.
+
+No database migration or saved-plan conversion is required.
+
+[v1.12.0 → v1.13.0](https://github.com/1834423612/osu-evaluation-info/compare/v1.12.0...v1.13.0)
 
 ## v1.12.0 — Clearer official calendar dates and stable subscriptions
 

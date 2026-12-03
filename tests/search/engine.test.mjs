@@ -173,3 +173,36 @@ test("corrections display actual query and catalog words rather than internal st
     kind: "word",
   });
 });
+
+test("an unsuffixed compact code includes its decimal courses after an exact base", () => {
+  const engine = new CourseSearchEngine(
+    ["1234.02", "12345", "1234", "1234.01"].map((number) =>
+      doc("TEST", "Test Studies", number, "Studio"),
+    ),
+  );
+  assert.deepEqual(
+    engine.search("test1234").hits.map((hit) => hit.id),
+    ["TEST-1234", "TEST-1234.01", "TEST-1234.02"],
+  );
+  assert.deepEqual(
+    engine.search("test1234.02").hits.map((hit) => hit.id),
+    ["TEST-1234.02"],
+  );
+});
+
+test("numeric prefix search keeps decimal, suffix and longer numbers when the exact base is absent", () => {
+  const engine = new CourseSearchEngine(
+    ["1234.01", "12345", "1234H", "1235"].map((number) =>
+      doc("TEST", "Test Studies", number, "Studio"),
+    ),
+  );
+  for (const query of ["TEST1234", "1234"]) {
+    const hits = engine.search(query).hits;
+    assert.deepEqual(hits.map((hit) => hit.id).sort(), [
+      "TEST-1234.01",
+      "TEST-12345",
+      "TEST-1234H",
+    ]);
+    assert(hits.every((hit) => hit.evidence.mode === "prefix"));
+  }
+});

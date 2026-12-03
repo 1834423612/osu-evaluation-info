@@ -328,9 +328,25 @@ async function verifyShareLifecycle() {
     await backgroundMark.waitFor();
     const view = await shares.getByRole("textbox", {name:"Calendar share link"}).inputValue();
     const feed = await shares.getByRole("textbox", {name:"Subscription URL"}).inputValue();
+    const subscription = new URL(feed);
+    assert.equal(subscription.pathname, "/api/calendar/feed.ics");
+    assert.equal(subscription.searchParams.get("id"), published.id);
+    assert.equal(subscription.searchParams.get("key"), published.token);
+    assert.equal(subscription.hash, "");
+    assert.equal(new URL(view).pathname, "/calendar/shared");
     assert.deepEqual(await page.evaluate(() => window.shareCopies), [{value:view, revealed:true}]);
     await shares.getByRole("button", {name:"Copy subscription URL"}).click();
     assert.deepEqual(await page.evaluate(() => window.shareCopies), [{value:view, revealed:true},{value:feed, revealed:true}]);
+    const google = shares.getByRole("link", { name: "Google Calendar" });
+    assert.equal(await shares.getByRole("link", { name: "Outlook" }).getAttribute("href"),
+      "https://outlook.live.com/calendar/0/addfromweb");
+    assert.equal(await shares.getByRole("link", { name: "System calendar" }).getAttribute("href"),
+      feed.replace(/^https?:/, "webcal:"));
+    assert.equal(await google.getAttribute("href"), "https://calendar.google.com/calendar/u/0/r/settings/addbyurl");
+    const popup = page.waitForEvent("popup");
+    await google.click();
+    await (await popup).close();
+    assert.deepEqual((await page.evaluate(() => window.shareCopies)).at(-1), {value:feed, revealed:true});
 
     assert.deepEqual(
       publications.map((body) => body.calendarIds),

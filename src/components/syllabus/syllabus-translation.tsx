@@ -5,7 +5,7 @@ import { Iconify } from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
 import { useDraftGuard } from "@/components/forms/draft-guard";
 import { useTranslationPreferences } from "@/components/translation/translate-text";
-import { TranslationSources } from "@/components/translation/translation-sources";
+import { TranslationModelIcon, TranslationSources } from "@/components/translation/translation-sources";
 import type { TranslationModel, TranslationProvider } from "@/lib/translation/service";
 import {
   type DisplayTranslation,
@@ -167,7 +167,7 @@ export function SyllabusTranslation({
             <ChoiceSelect
               disabled={busy}
               value={model}
-              optionIcon={(id) => id.startsWith("bilibili-") && <Iconify iconify="simple-icons:bilibili" className="text-[#a32f62]" size={15} />}
+              optionIcon={(id) => <TranslationModelIcon model={id as TranslationModel} />}
               onValueChange={(value) => setModelOverride(value as TranslationModel)}
             >
               <option value="auto">

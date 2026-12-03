@@ -2,15 +2,11 @@
 
 English · [简体中文](../zh-CN/syllabus/history.md)
 
-A syllabus source can publish a new version without changing its readable words. The old history UI counted text lines only, so an updated source could legitimately show zero additions and deletions. The missing explanation made source changes look like a broken comparison.
+The syllabus reader shows **History** when the archive contains at least two distinct versions of its readable wording. Consecutive copies with the same text share one entry. If a later version restores earlier wording, that change remains in sequence.
 
-## What the comparison means
+## Comparing versions
 
-History now offers **Document** and **Line diff** views. Document view preserves headings, lists and tables, marks insertions in green and deletions in red with a strikethrough. Both views use sanitized archived content. Comparison detects archived link destinations and image URLs/alt text; it does not fetch or version remote PDF/image bytes at an unchanged URL, so identical archived text cannot establish that those remote files are unchanged. Links, images, document layout and source metadata can change while the readable text remains identical; the comparison labels these cases rather than implying that the wording changed.
-
-Identical archive copies are folded in the displayed history when their source identity, modification time, component metadata and canonical rendering agree. A later official modification time remains a source version even when the words are unchanged. The original stored rows are retained. The visible history limit applies after duplicate folding.
-
-Volatile Simple Syllabus editor IDs such as `editor-0.12345` are removed before rendering and hashing. Stable anchor IDs remain intact. This avoids creating new content hashes solely because an editor generated another transient ID. Existing content hashes and archive rows are never rewritten.
+Choose two different wordings to compare the document or its individual lines. The document view preserves headings, lists and tables and marks additions and deletions. Formatting, line wrapping, timestamps and URL-only edits do not create a reader history entry. The archive API retains source versions and their metadata. The archive records links to external files without storing the remote file bytes.
 
 ## Recorded audit: November 26, 2026
 

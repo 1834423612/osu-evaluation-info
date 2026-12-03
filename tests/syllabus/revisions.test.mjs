@@ -236,3 +236,44 @@ test("missing layout in one component cannot hide known layout or media changes 
     2,
   );
 });
+
+test("content history skips empty archives and scans past repeated formatting, keeping dated reversions", async () => {
+  const row = (id, html) => ({
+    id,
+    document: document(html, { modifiedAt: null }),
+    fetchedAt: "2026-12-01T00:00:00Z",
+  });
+  const rows = [
+    row("latest", "<p>Final exam 40%</p>"),
+    ...Array.from({ length: 95 }, (_, i) =>
+      row("layout" + i, "<p>Final&nbsp;exam</p><p>40%</p>"),
+    ),
+    row("uploaded-file", "<p><br></p>"),
+    row("changed", "<p>Final exam 50%</p>"),
+    row("original", "<p>Final exam 40%</p>"),
+  ];
+  const list = (source) =>
+    revisions.listSyllabusTextRevisions((offset, limit) =>
+      source.slice(offset, offset + limit),
+    );
+  assert.equal(typeof revisions.listSyllabusTextRevisions, "function");
+  const history = await list(rows);
+  assert.deepEqual(
+    history.map(({ id, textId }) => [id, textId]),
+    [
+      ["latest", "latest"],
+      ["changed", "changed"],
+      ["original", "latest"],
+    ],
+  );
+  assert.deepEqual(await list([]), []);
+  assert.equal((await list(rows.slice(0, 97))).length, 1);
+});
+
+test("line wrapping and HTML whitespace alone never count as a text revision", () => {
+  const result = revisions.compareSyllabusRevisions(
+    document("<p>Final exam counts 40%.</p>"),
+    document("<p>Final&nbsp;exam</p><p>counts 40%.</p>"),
+  );
+  assert.equal(result.changes.text, false);
+});

@@ -1,10 +1,9 @@
 "use client";
 import { CampusSelect } from "@/components/ui/campus-select";
-import { CourseSearchHelp } from "./course-search-help";
+import { CourseSearchBox } from "./course-search-box";
 import { CampusIcon, CampusLabel } from "@/components/ui/campus-label";
 import { AppShell } from "@/components/layout/app-shell";
 import { PageHeader } from "@/components/ui/page-header";
-import { SearchField } from "@/components/ui/search-field";
 import {
   useCallback,
   useEffect,
@@ -579,33 +578,13 @@ export function CourseExplorer() {
             </>
           }
         />
-        <CourseSearchHelp
+        <CourseSearchBox
           locale={locale}
           scope={catalogQuery}
           query={draft.value}
+          onChange={(value) => setDraft({ source: catalogQuery, value })}
           onSearch={chooseSearch}
         >
-          <form
-            className="search-bar flex w-full min-w-0 flex-1 basis-full items-center gap-2 rounded-lg border border-border bg-card p-1.5 transition-colors focus-within:border-primary max-sm:gap-2 sm:basis-48 [&_>svg]:ml-2 [&_>svg]:shrink-0 [&_>svg]:text-muted-foreground [&_button]:h-11 [&_button]:px-6 max-sm:[&_button]:h-9 max-sm:[&_button]:px-3 [&_input]:min-h-11 [&_input]:min-w-0 [&_input]:flex-1 [&_input]:border-0 [&_input]:bg-transparent [&_input]:px-1 [&_input]:text-control [&_input]:outline-none max-sm:[&_input]:min-h-9 sm:[&_input]:text-body"
-            onSubmit={(event) => {
-              event.preventDefault();
-              const value = String(
-                new FormData(event.currentTarget).get("q") ?? "",
-              ).trim();
-              chooseSearch(value);
-            }}
-          >
-            <Iconify iconify="lucide:search" size={20} />
-            <SearchField
-              name="q"
-              type="search"
-              aria-label={text(locale, "Search courses", "搜索课程")}
-              placeholder={text(locale, "Course or topic…", "课程或关键词…")}
-              value={draft.value}
-              onValueChange={(value) => setDraft({ source: catalogQuery, value })}
-            />
-            <Button type="submit">{text(locale, "Search", "搜索")}</Button>
-          </form>
           <div className="catalog-campus-context min-w-0">
             <label className="sr-only" htmlFor="search-campus">
               {text(locale, "Search campus", "查询校区")}
@@ -619,7 +598,7 @@ export function CourseExplorer() {
               onValueChange={(value) => updateParam("campus", value)}
             />
           </div>
-        </CourseSearchHelp>
+        </CourseSearchBox>
         <RecentSearches
           locale={locale}
           onRestore={(href) => {

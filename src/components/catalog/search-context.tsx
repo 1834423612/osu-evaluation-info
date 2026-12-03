@@ -13,7 +13,7 @@ export function SearchContext({
   result: CatalogResponse;
   locale: Locale;
   onChoose: (query: string, clearSubject?: boolean) => void;
-  onClearSubject: () => void;
+  onClearSubject?: () => void;
   onSwitchMode?: (mode: "live" | "index") => void;
   liveMode?: boolean;
 }) {
@@ -105,7 +105,7 @@ export function SearchContext({
               )}
         </button>
       ) : null}
-      {info.conflict ? (
+      {info.conflict && onClearSubject ? (
         <button
           className="mt-2 text-meta text-primary underline [text-underline-offset:3px]"
           type="button"

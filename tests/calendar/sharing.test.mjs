@@ -184,12 +184,14 @@ test("calendar feeds stay current without exposing private sources, revoke old t
             return nextResolve(specifier, context);
           },
         });
-        let publicGET, feedGET;
+        let publicGET, feedGET, subscriptionGET;
         try {
           ({ GET: publicGET } =
             await import("../../src/app/api/calendar/public/route.ts"));
           ({ GET: feedGET } =
             await import("../../src/app/api/calendar/feed/route.ts"));
+          ({ GET: subscriptionGET } =
+            await import("../../src/app/api/calendar/feed.ics/route.ts"));
         } finally {
           hook.deregister();
         }
@@ -197,9 +199,17 @@ test("calendar feeds stay current without exposing private sources, revoke old t
           const params = new URLSearchParams({ id: link.id, key: link.token });
           const url = "https://example.org/api/calendar/";
           const json = await publicGET(new Request(url + "public?" + params));
-          const feed = await feedGET(new Request(url + "feed?" + params));
+          const feed = await subscriptionGET(new Request(url + "feed.ics?" + params));
+          const legacy = await feedGET(new Request(url + "feed?" + params));
           assert.equal(json.status, 200);
           assert.equal(feed.status, 200);
+          assert.equal(legacy.status, 200);
+          assert.match(feed.headers.get("content-type"), /^text\/calendar\b/i);
+          assert.doesNotMatch(feed.headers.get("content-disposition") ?? "", /attachment/i);
+          assert.match(feed.headers.get("cache-control"), /no-store/);
+          assert.equal(feed.headers.get("location"), null);
+          assert.equal(feed.headers.get("set-cookie"), null);
+          assert.match(await legacy.text(), /^BEGIN:VCALENDAR\r\n/);
           const data = await json.json();
           assert.equal(
             new Date(data.expiresAt).getTime(),
@@ -236,6 +246,15 @@ test("calendar feeds stay current without exposing private sources, revoke old t
           return { officialEvent, personalEvents };
         };
         const before = await read(mixed);
+        for (const [route, get] of [["feed.ics", subscriptionGET], ["feed", feedGET]]) {
+          const unavailable = await get(new Request(
+            "https://example.org/api/calendar/" + route + "?" +
+              new URLSearchParams({ id: mixed.id, key: "X".repeat(43) }),
+          ));
+          assert.equal(unavailable.status, 404);
+          assert.equal(unavailable.headers.get("location"), null);
+          assert.doesNotMatch(await unavailable.text(), /VCALENDAR|official-owner/);
+        }
         assert.equal(before.officialEvent.title, "Thanksgiving Day");
         assert.equal(
           (await read(direct)).officialEvent.title,

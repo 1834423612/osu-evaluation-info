@@ -1,10 +1,11 @@
 "use client";
 import { CampusSelect } from "@/components/ui/campus-select";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { PlanningAssistantFrame } from "./planning-assistant-frame";
 import { cn } from "@/lib/utils";
 import { SearchField } from "@/components/ui/search-field";
 import { useActionNotice } from "@/hooks/use-action-notice";
 import { trackUmamiEvent } from "@/components/analytics/umami-analytics";
+import { Button } from "@/components/ui/button";
 import { ChoiceSelect } from "@/components/ui/choice-select";
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import {
@@ -23,13 +24,14 @@ import { LayoutGroup, motion, useReducedMotion } from "motion/react";
 import { CourseStatus } from "./course-status";
 import { CatalogTermSelect } from "./catalog-term";
 import dynamic from "next/dynamic";
-import { Iconify, Search, GitBranch, Sparkles } from "@/components/ui/icons";
+import { Iconify, Search, GitBranch } from "@/components/ui/icons";
 import type { Plan } from "@/lib/planning/model";
 import { setCourseUserStatus } from "@/lib/planning/course-status";
 import {
   catalogKey,
   planningCredits,
   creditLabel,
+  fixedCatalogCredits,
   type PlanningCourseDetail,
 } from "@/lib/planning/course-catalog";
 import {
@@ -39,6 +41,7 @@ import {
   nextSemester,
   currentSemester,
   type BoardCourse,
+  assignmentCampus,
   semesterCampus,
   removeEmptySemester,
 } from "@/lib/planning/workspace";
@@ -53,7 +56,7 @@ import {
   usePlanningCourse,
   usePlanningCatalog,
 } from "./course-catalog";
-import { CourseInspector } from "./course-inspector";
+import { CourseInspector, useCourseInspection } from "./course-inspector";
 import { PendingRequirements, SemesterGroups } from "./course-groups";
 import { RequirementChoices } from "./requirement-choices";
 import { assignRequirement, requirementCoverage } from "@/lib/planning/groups";
@@ -158,7 +161,7 @@ function CourseCard({
       layoutId={c.id}
       transition={{ type: "spring", stiffness: 420, damping: 30, mass: 0.75 }}
       className={cn(
-        "ui-components-planning-semester-board-card min-w-0 rounded-[7px] bg-card p-3 max-sm:px-2 max-sm:py-1.5 [border:1px_solid_var(--line)] [&[data-dragging='true']]:opacity-[0.25] [&[data-placeholder='true']]:[background:color-mix(in_srgb,_#d6ad49_4%,_var(--surface))] [&[data-placeholder='true']]:[border:1px_dashed_color-mix(in_srgb,_#bd861f_55%,_var(--line))] [&[data-status='planned']:not([data-placeholder='true'])]:[border-left:3px_solid_#729dcb]",
+        "ui-components-planning-semester-board-card min-w-0 rounded-[7px] bg-card p-3 [border:1px_solid_var(--line)] max-sm:px-2 max-sm:py-1.5 [&[data-dragging='true']]:opacity-[0.25] [&[data-placeholder='true']]:[background:color-mix(in_srgb,_#d6ad49_4%,_var(--surface))] [&[data-placeholder='true']]:[border:1px_dashed_color-mix(in_srgb,_#bd861f_55%,_var(--line))] [&[data-status='planned']:not([data-placeholder='true'])]:[border-left:3px_solid_#729dcb]",
         compact && "p-2.5",
       )}
       data-status={c.status}
@@ -325,6 +328,7 @@ function CourseCard({
   );
 }
 export function SemesterBoard({
+  assignmentSignal,
   plan,
   locale,
   update,
@@ -335,6 +339,7 @@ export function SemesterBoard({
 }: {
   plan: Plan;
   locale: Locale;
+  assignmentSignal: () => AbortSignal;
   update: (fn: (p: Plan) => Plan) => void;
   persist: () => Promise<boolean>;
   onReview: () => void;
@@ -349,10 +354,12 @@ export function SemesterBoard({
   const [panel, setPanel] = useState<"requirements" | "search" | "suggestions">(
     "requirements",
   );
-  const [selected, setSelected] = useState<{
-    subject: string;
-    number: string;
-  } | null>(null);
+  const {
+    selected,
+    inspect,
+    navigate,
+    close: closeInspection,
+  } = useCourseInspection();
   const [filter, setFilter] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [activeRequirement, setActiveRequirement] = useState<string | null>(
@@ -411,51 +418,58 @@ export function SemesterBoard({
       ),
     [],
   );
-  const inspect = (code: { subject: string; number: string }) => {
-    setSelected(code);
-  };
-  async function add(code: { subject: string; number: string }) {
+  function inspectSearchChoice(code: { subject: string; number: string }) {
+    inspect(code, activeRequirement ?? undefined, replacing?.course.id);
+  }
+  function addSearchChoice(code: { subject: string; number: string }) {
+    return add(code, activeRequirement ?? undefined, replacing?.course.id);
+  }
+  async function add(
+    code: { subject: string; number: string },
+    requirementId?: string,
+    replacementId?: string,
+  ) {
+    const signal = assignmentSignal();
+    const campus = requirementId ? assignmentCampus(plan, code, targetTerm) : undefined;
     try {
-      let credits: number | null = null;
-      if (activeRequirement) {
-        try {
-          const detail = await context.reader.read(
-            {
-              ...code,
-              campus: semesterCampus(plan, targetTerm),
-              term: context.term,
-            },
-            new AbortController().signal,
-          );
-          if (detail.course.creditsMin === detail.course.creditsMax)
-            credits = detail.course.creditsMin;
-        } catch {}
-      }
+      const credits = campus
+        ? await fixedCatalogCredits(context.reader, {
+            ...code,
+            campus,
+            term: context.term,
+          }, signal)
+        : null;
+      if (signal.aborted) return;
       update((current) => {
-        const next = activeRequirement
+        const next = requirementId
           ? assignRequirement(
               current,
-              activeRequirement,
+              requirementId,
               code,
               targetTerm,
               credits,
               browserUuid,
+              campus,
             )
           : addPlanningCourse(current, code, targetTerm, browserUuid);
+        if (next === current) return current;
         if (
-          replacing?.course.id &&
-          (!activeRequirement ||
-            requirementCoverage(next, activeRequirement).fulfilled)
+          replacementId &&
+          (!requirementId || requirementCoverage(next, requirementId).fulfilled)
         )
           next.semesters = next.semesters.map((s) => ({
             ...s,
-            courses: s.courses.filter((c) => c.id !== replacing.course.id),
+            courses: s.courses.filter(
+              (c) => c.id !== replacementId || c.kind !== "placeholder",
+            ),
           }));
         return next;
       });
-      if (!activeRequirement) setReplacing(null);
+      if (replacementId && !requirementId) setReplacing(null);
       setMessage(
-        `${code.subject} ${code.number} · ${semesterLabel(targetTerm, locale)} · ${t("Added", "已加入")}`,
+        requirementId
+          ? `${code.subject} ${code.number} · ${t("Assigned to requirement", "已关联要求")}`
+          : `${code.subject} ${code.number} · ${semesterLabel(targetTerm, locale)} · ${t("Added", "已加入")}`,
       );
     } catch {
       setMessage(
@@ -471,7 +485,7 @@ export function SemesterBoard({
     if (!rule) return;
     setActiveRequirement(id);
     setReplacing(null);
-    setSelected(null);
+    closeInspection();
     setPanel("search");
     setSearchQuery(rule.title ?? "");
     setDrawer(true);
@@ -495,7 +509,7 @@ export function SemesterBoard({
         ? `${row.course.subject} ${row.course.number}`
         : (row.course.title ?? ""),
     );
-    setSelected(null);
+    closeInspection();
     setPanel("search");
     setDrawer(true);
   }
@@ -516,7 +530,8 @@ export function SemesterBoard({
     terms: terms.filter(
       (term) =>
         Number(term.slice(-4)) -
-          Number(term.startsWith("Spring") || term.startsWith("Summer")) === year,
+          Number(term.startsWith("Spring") || term.startsWith("Summer")) ===
+        year,
     ),
   }));
   if (narrow) {
@@ -560,68 +575,15 @@ export function SemesterBoard({
   }
   const assistant = (
     <div className="min-w-0 p-4 max-[1050px]:p-0">
-      <div className="mb-3 grid grid-cols-[minmax(0,_1fr)_minmax(0,_1fr)] items-end gap-2">
-        <label className="course-credits preview-summary-label helper-text grid grid-cols-[minmax(0,_1fr)] items-center gap-2 text-meta text-muted-foreground">
-          {t("Add courses to", "添加课程到")}
-          <ChoiceSelect
-            className="text-meta"
-            value={targetTerm}
-            onValueChange={(value) => setTargetTerm(value)}
-          >
-            {terms.map((term) => (
-              <option key={term} value={term}>
-                {semesterLabel(term, locale)}
-              </option>
-            ))}
-          </ChoiceSelect>
-        </label>
-        <div className="course-credits preview-summary-label helper-text m-0 grid grid-cols-[minmax(0,_1fr)] items-center gap-2 text-meta text-muted-foreground">
-          <span>{t("Course catalog", "课程目录")}</span>
-          <CatalogTermSelect
-            value={context.term}
-            onChange={onCatalogTermChange}
-            locale={locale}
-            className="text-meta focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-          />
-        </div>
-      </div>
-      <>
-        <ToggleGroup
-          type="single"
-          value={panel}
-          onValueChange={(next) => {
-            if (
-              next === "requirements" ||
-              next === "search" ||
-              next === "suggestions"
-            )
-              setPanel(next);
-          }}
-          aria-label={t("Planning tools", "选课工具")}
-          className="my-3 w-full"
-          size="sm"
-        >
-          {(
-            [
-              {
-                id: "requirements",
-                title: t("Remaining", "剩余要求"),
-                Icon: GitBranch,
-              },
-              { id: "search", title: t("Search", "搜索课程"), Icon: Search },
-              {
-                id: "suggestions",
-                title: t("Recommend", "推荐课程"),
-                Icon: Sparkles,
-              },
-            ] as const
-          ).map(({ id, title, Icon }) => (
-            <ToggleGroupItem value={id} key={id}>
-              <Icon size={15} />
-              {title}
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
+      <PlanningAssistantFrame
+        locale={locale}
+        terms={terms}
+        targetTerm={targetTerm}
+        onTargetTermChange={setTargetTerm}
+        panel={panel}
+        onPanelChange={setPanel}
+        catalogPicker={<CatalogTermSelect value={context.term} onChange={onCatalogTermChange} locale={locale} className="w-full text-control" />}
+      >
         {panel === "requirements" && (
           <RequirementMap
             plan={plan}
@@ -629,12 +591,8 @@ export function SemesterBoard({
             addCourse={add}
             onReview={onReview}
             inspectCourse={inspect}
-            searchRequirement={(title) => {
-              setSearchQuery(title);
-              setReplacing(null);
-              setActiveRequirement(null);
-              setPanel("search");
-            }}
+            targetLabel={semesterLabel(targetTerm, locale)}
+            onChooseRequirement={chooseRequirement}
             compact
             remainingOnly
           />
@@ -715,13 +673,13 @@ export function SemesterBoard({
                     >
                       <button
                         className="inline-flex min-h-8 cursor-pointer items-center justify-center gap-1.5 rounded-[6px] border border-border bg-transparent p-[6px_9px] text-meta text-foreground transition-colors [border:1px_solid_var(--line)] [transition:background-color_0.16s,_box-shadow_0.16s] hover:bg-[var(--subtle-surface)] hover:[background:var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-default disabled:opacity-[0.55] [@media_(prefers-reduced-motion:_reduce)]:[transition:none]"
-                        onClick={() => inspect(code)}
+                        onClick={() => inspectSearchChoice(code)}
                       >
                         {code.subject} {code.number}
                       </button>
                       <button
                         className="inline-flex min-h-8 cursor-pointer items-center justify-center gap-1.5 rounded-[6px] border border-border bg-transparent p-[6px_9px] text-meta text-foreground transition-colors [border:1px_solid_var(--line)] [transition:background-color_0.16s,_box-shadow_0.16s] hover:bg-[var(--subtle-surface)] hover:[background:var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-default disabled:opacity-[0.55] [@media_(prefers-reduced-motion:_reduce)]:[transition:none]"
-                        onClick={() => void add(code)}
+                        onClick={() => void addSearchChoice(code)}
                       >
                         <Iconify iconify="lucide:plus" size={14} />
                         {t("Add", "添加")}
@@ -745,8 +703,8 @@ export function SemesterBoard({
                         ["completed", "in-progress"].includes(r.course.status),
                       )
                       .map((r) => `${r.course.subject} ${r.course.number}`)}
-                    add={(code) => void add(code)}
-                    inspect={inspect}
+                    add={addSearchChoice}
+                    inspect={inspectSearchChoice}
                   />
                 )}
               </section>
@@ -765,11 +723,11 @@ export function SemesterBoard({
               )
               .map((r) => `${r.course.subject} ${r.course.number}`)}
             requirementLabel={replacing?.course.title}
-            inspect={inspect}
-            add={add}
+            inspect={inspectSearchChoice}
+            add={addSearchChoice}
           />
         )}
-      </>
+      </PlanningAssistantFrame>
       <p
         className="course-credits preview-summary-label helper-text text-meta leading-[1.6] text-muted-foreground [&:empty]:hidden"
         role="status"
@@ -814,7 +772,7 @@ export function SemesterBoard({
             <button
               className="ui-components-planning-semester-board-primary inline-flex min-h-8 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-[6px] border border-border bg-transparent p-[6px_9px] text-meta text-foreground transition-colors [border:1px_solid_var(--line)] [transition:background-color_0.16s,_box-shadow_0.16s] hover:bg-[var(--subtle-surface)] hover:[background:var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-default disabled:opacity-[0.55] [@media_(prefers-reduced-motion:_reduce)]:[transition:none]"
               onClick={() => {
-                setSelected(null);
+                closeInspection();
                 setReplacing(null);
                 setSearchQuery("");
                 setActiveRequirement(null);
@@ -842,7 +800,7 @@ export function SemesterBoard({
                 <button
                   className="ui-components-planning-semester-board-mobileTools inline-flex min-h-8 cursor-pointer items-center justify-center gap-1.5 rounded-[6px] border border-border bg-transparent p-[6px_9px] text-meta text-foreground transition-colors [border:1px_solid_var(--line)] [transition:background-color_0.16s,_box-shadow_0.16s] hover:bg-[var(--subtle-surface)] hover:[background:var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-default disabled:opacity-[0.55] max-[1050px]:inline-flex [@media_(prefers-reduced-motion:_reduce)]:[transition:none]"
                   onClick={() => {
-                    setSelected(null);
+                    closeInspection();
                     setPanel("requirements");
                     setDrawer(true);
                   }}
@@ -895,7 +853,8 @@ export function SemesterBoard({
                         </h3>
                         <span className="text-meta text-muted-foreground">
                           {courseCount(
-                            rows.filter((r) => yearTerms.includes(r.term)).length,
+                            rows.filter((r) => yearTerms.includes(r.term))
+                              .length,
                           )}
                         </span>
                       </header>
@@ -998,49 +957,6 @@ export function SemesterBoard({
                               />
                             </div>
 
-                            <PlanningCatalogProvider
-                              campus={semesterCampus(plan, term)}
-                              term={context.term}
-                            >
-                              <div className="grid gap-2">
-                                <SemesterGroups
-                                  plan={plan}
-                                  term={term}
-                                  terms={terms}
-                                  locale={locale}
-                                  choose={chooseRequirement}
-                                  update={update}
-                                />
-                                {group.map((row, i) => (
-                                  <CourseCard
-                                    key={row.course.id ?? i}
-                                    row={row}
-                                    locale={locale}
-                                    terms={terms}
-                                    move={move}
-                                    inspect={(code) => {
-                                      if (term !== "unassigned")
-                                        setTargetTerm(term);
-                                      inspect(code);
-                                    }}
-                                    loaded={loaded}
-                                    remove={remove}
-                                    choose={choose}
-                                    annotate={(id, status) =>
-                                      update((p) =>
-                                        setCourseUserStatus(p, id, status),
-                                      )
-                                    }
-                                  />
-                                ))}
-                                {!group.length && (
-                                  <div className="course-credits preview-summary-label helper-text p-[24px_10px] text-center text-meta text-muted-foreground">
-                                    {t("Drop courses here", "拖入课程到此学期")}
-                                  </div>
-                                )}
-                              </div>
-                            </PlanningCatalogProvider>
-
                             {term !== "unassigned" && (
                               <div className="mb-2.5 flex w-fit max-w-full items-center gap-2">
                                 <CampusSelect
@@ -1084,61 +1000,120 @@ export function SemesterBoard({
                                   )}
                               </div>
                             )}
-                            {term !== "unassigned" && (
-                              <button
-                                className="ui-components-planning-semester-board-simulate filter-match-count mb-3 inline-flex min-h-8 w-full cursor-pointer items-center justify-center gap-1.5 rounded-[6px] border border-border bg-transparent p-[6px_9px] text-meta text-foreground transition-colors [background:var(--subtle-surface)] [border:1px_solid_var(--line)] [transition:background-color_0.16s,_box-shadow_0.16s] hover:bg-[var(--subtle-surface)] hover:[background:var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-default disabled:opacity-[0.55] [&:hover]:text-primary [&:hover]:[background:color-mix(in_srgb,_var(--primary)_10%,_var(--surface))] [@media_(prefers-reduced-motion:_reduce)]:[transition:none]"
-                                onClick={() => setSimulationTerm(term)}
+                            <div>
+                              <PlanningCatalogProvider
+                                campus={semesterCampus(plan, term)}
+                                term={context.term}
                               >
-                                <Iconify
-                                  iconify="lucide:calendar-clock"
-                                  size={14}
-                                />
-                                {t("Simulate schedule", "模拟排课")}
-                              </button>
-                            )}
-                            {term !== "unassigned"
-                              ? onTermActions?.(term)
-                              : null}
-                            {pending > 0 &&
-                              original?.reportedCredits != null && (
+                                <div className="grid gap-2">
+                                  <SemesterGroups
+                                    plan={plan}
+                                    term={term}
+                                    terms={terms}
+                                    locale={locale}
+                                    choose={chooseRequirement}
+                                    update={update}
+                                  />
+                                  {group.map((row, i) => (
+                                    <CourseCard
+                                      key={row.course.id ?? i}
+                                      row={row}
+                                      locale={locale}
+                                      terms={terms}
+                                      move={move}
+                                      inspect={(code) => {
+                                        if (term !== "unassigned")
+                                          setTargetTerm(term);
+                                        inspect(code);
+                                      }}
+                                      loaded={loaded}
+                                      remove={remove}
+                                      choose={choose}
+                                      annotate={(id, status) =>
+                                        update((p) =>
+                                          setCourseUserStatus(p, id, status),
+                                        )
+                                      }
+                                    />
+                                  ))}
+                                  {!group.length && (
+                                    <div className="course-credits preview-summary-label helper-text p-[24px_10px] text-center text-meta text-muted-foreground">
+                                      {t(
+                                        "Drop courses here",
+                                        "拖入课程到此学期",
+                                      )}
+                                    </div>
+                                  )}
+                                </div>
+                              </PlanningCatalogProvider>
+
+                              {pending > 0 &&
+                                original?.reportedCredits != null && (
+                                  <small className="course-credits preview-summary-label helper-text mb-2 block text-meta leading-[1.6] text-muted-foreground">
+                                    {t("BDP export total", "BDP 导出时合计")} ·{" "}
+                                    {original.reportedCredits}{" "}
+                                    {t("credits", "学分")}
+                                  </small>
+                                )}
+                              {pending > 0 && (
                                 <small className="course-credits preview-summary-label helper-text mb-2 block text-meta leading-[1.6] text-muted-foreground">
-                                  {t("BDP export total", "BDP 导出时合计")} ·{" "}
-                                  {original.reportedCredits}{" "}
-                                  {t("credits", "学分")}
+                                  {pending}{" "}
+                                  {t("credit values pending", "项学分待补充")}
                                 </small>
                               )}
-                            {pending > 0 && (
-                              <small className="course-credits preview-summary-label helper-text mb-2 block text-meta leading-[1.6] text-muted-foreground">
-                                {pending}{" "}
-                                {t("credit values pending", "项学分待补充")}
-                              </small>
-                            )}
-                            {min > ceiling && (
-                              <small className="course-credits preview-summary-label helper-text mb-2 block text-meta leading-[1.6] text-muted-foreground">
-                                {t(
-                                  "Above your credit ceiling",
-                                  "超过你的学分上限",
-                                )}
-                              </small>
-                            )}
-                            {term !== "unassigned" && (
-                              <button
-                                className="mt-[9px] inline-flex min-h-8 w-full cursor-pointer items-center justify-center gap-1.5 rounded-[6px] border border-border bg-transparent p-[6px_9px] text-meta text-foreground transition-colors [border:1px_solid_var(--line)] [transition:background-color_0.16s,_box-shadow_0.16s] hover:bg-[var(--subtle-surface)] hover:[background:var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-default disabled:opacity-[0.55] [@media_(prefers-reduced-motion:_reduce)]:[transition:none]"
-                                onClick={() => {
-                                  if (term !== "unassigned")
-                                    setTargetTerm(term);
-                                  setSelected(null);
-                                  setPanel("search");
-                                  setReplacing(null);
-                                  setSearchQuery("");
-                                  setActiveRequirement(null);
-                                  setDrawer(true);
-                                }}
-                              >
-                                <Iconify iconify="lucide:plus" size={15} />
-                                {t("Add a course", "添加课程")}
-                              </button>
-                            )}
+                              {min > ceiling && (
+                                <small className="course-credits preview-summary-label helper-text mb-2 block text-meta leading-[1.6] text-muted-foreground">
+                                  {t(
+                                    "Above your credit ceiling",
+                                    "超过你的学分上限",
+                                  )}
+                                </small>
+                              )}
+                              {term !== "unassigned" && (
+                                <div
+                                  role="group"
+                                  aria-label={
+                                    semesterLabel(term, locale) +
+                                    " " +
+                                    t("actions", "操作")
+                                  }
+                                  className="sticky bottom-0 z-10 mt-2 grid gap-1 rounded-lg border border-border bg-card p-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] shadow-sm"
+                                >
+                                  <div className="grid grid-cols-2 gap-1">
+                                    <Button
+                                      variant="secondary"
+                                      size="sm"
+                                      onClick={() => setSimulationTerm(term)}
+                                    >
+                                      <Iconify
+                                        iconify="lucide:calendar-clock"
+                                        size={15}
+                                      />
+                                      {t("Simulate schedule", "模拟排课")}
+                                    </Button>
+                                    <Button
+                                      size="sm"
+                                      onClick={() => {
+                                        setTargetTerm(term);
+                                        closeInspection();
+                                        setPanel("search");
+                                        setReplacing(null);
+                                        setSearchQuery("");
+                                        setActiveRequirement(null);
+                                        setDrawer(true);
+                                      }}
+                                    >
+                                      <Iconify
+                                        iconify="lucide:plus"
+                                        size={15}
+                                      />
+                                      {t("Add a course", "添加课程")}
+                                    </Button>
+                                  </div>
+                                  {onTermActions?.(term)}
+                                </div>
+                              )}
+                            </div>
                           </TermColumn>
                         );
                       })}
@@ -1159,7 +1134,7 @@ export function SemesterBoard({
                             }));
                             setTargetTerm(term);
                             setPanel("search");
-                            setSelected(null);
+                            closeInspection();
                             setReplacing(null);
                             setSearchQuery("");
                             setActiveRequirement(null);
@@ -1295,7 +1270,7 @@ export function SemesterBoard({
               guard={false}
               open={selected !== null}
               onOpenChange={(open) => {
-                if (!open) setSelected(null);
+                if (!open) closeInspection();
               }}
               title={t("Course details", "课程详情")}
               description={semesterLabel(targetTerm, locale)}
@@ -1307,12 +1282,15 @@ export function SemesterBoard({
               >
                 {selected && (
                   <CourseInspector
-                    code={selected}
+                    code={selected.code}
+                    requirementId={selected.requirementId}
                     plan={plan}
                     locale={locale}
-                    back={() => setSelected(null)}
-                    add={add}
-                    inspect={inspect}
+                    back={closeInspection}
+                    add={(code) =>
+                      add(code, selected.requirementId, selected.replacementId)
+                    }
+                    inspect={navigate}
                   />
                 )}
               </PlanningCatalogProvider>

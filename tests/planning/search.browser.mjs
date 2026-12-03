@@ -23,6 +23,15 @@ plan.semesters
     title: "Historical and Cultural Studies",
     kind: "placeholder",
   });
+// A long semester exercises the viewport and the lower edge of its own column.
+for (let i = 0; i < 16; i++) {
+  plan = addPlanningCourse(
+    plan,
+    { subject: "CSE", number: String(3000 + i) },
+    "Spring2027",
+    () => "scroll-course-" + i,
+  );
+}
 const variants = Array.from({ length: 8 }, (_, i) => ({
   ...course,
   id: `1272-CSE-2200.0${i + 1}-COL`,
@@ -129,6 +138,58 @@ try {
     const page = await context.newPage();
     page.on("pageerror", (e) => errors.push(e.stack ?? e.message));
     await page.goto(base + "/planning");
+    const spring = page.getByRole("region", {
+      name: "Spring 2027",
+      exact: true,
+    });
+    const campus = spring.getByRole("combobox", { name: "Spring 2027 campus" });
+    const firstCourse = spring
+      .getByRole("button", { name: "CSE 2200", exact: true })
+      .first();
+    await firstCourse.waitFor();
+    assert.ok(
+      (await campus.boundingBox()).y < (await firstCourse.boundingBox()).y,
+      "campus belongs above the course list",
+    );
+    const bar = spring.getByRole("group", { name: "Spring 2027 actions" });
+    const geometry = () =>
+      bar.evaluate((el) => {
+        const b = el.getBoundingClientRect(),
+          section = el.closest("section").getBoundingClientRect();
+        return {
+          top: b.top,
+          bottom: b.bottom,
+          sectionBottom: section.bottom,
+          viewport: innerHeight,
+        };
+      });
+    await spring.evaluate((el) =>
+      window.scrollBy({
+        top: el.getBoundingClientRect().top + 150,
+        behavior: "instant",
+      }),
+    );
+    const pinned = await geometry();
+    assert.ok(
+      pinned.sectionBottom > pinned.viewport + 30 &&
+        Math.abs(pinned.bottom - pinned.viewport) < 6,
+      JSON.stringify(pinned),
+    );
+    await page.screenshot({
+      path: output + "/semester-actions-" + width + ".png",
+    });
+    await spring.evaluate((el) =>
+      window.scrollBy({
+        top: el.getBoundingClientRect().bottom - innerHeight + 150,
+        behavior: "instant",
+      }),
+    );
+    const docked = await geometry();
+    assert.ok(
+      docked.bottom <= docked.sectionBottom &&
+        docked.bottom < docked.viewport - 50,
+      JSON.stringify(docked),
+    );
     await page
       .locator('[data-analytics-area="planning_board"]')
       .getByRole("button", { name: "CSE 2200", exact: true })
@@ -178,6 +239,10 @@ try {
     const field = search.getByRole("searchbox", {
       name: "Course code or keyword",
     });
+    await field.fill("CSE2200");
+    await field.press("Enter");
+    await search.getByRole("button", { name: /^CSE 2200.02/ }).waitFor();
+    assert.ok(queries.includes("CSE2200"));
     await field.fill('prereq:"MATH 1151.01"');
     await search
       .locator("form")
@@ -195,6 +260,130 @@ try {
       ),
       true,
     );
+    if (width === 1440) {
+      // A second tab imports an audit, while the current tab keeps its local plan.
+      await page.evaluate((key) => {
+        const saved = JSON.parse(localStorage.getItem(key));
+        const documentId = "course-choice-audit",
+          programId = "course-choice-program";
+        saved.documents.push({
+          id: documentId,
+          source: "expanded-audit",
+          pdfOrigin: "export",
+          catalogTerm: null,
+          auditMode: "official",
+        });
+        saved.programs.push({
+          id: programId,
+          documentId,
+          code: "CSE",
+          title: "Computer Science",
+          appliedVersion: null,
+          catalogTerm: null,
+          declaration: "declared",
+          remainingCredits: null,
+        });
+        const rule = {
+          documentId,
+          programId,
+          parentId: null,
+          kind: "courses",
+          minimumCourses: 1,
+          minimumCredits: null,
+          reportedStatus: "remaining",
+          page: 1,
+        };
+        saved.requirements.push(
+          {
+            ...rule,
+            id: "previous-rule",
+            title: "Historical and Cultural Studies",
+            alternatives: [],
+          },
+          {
+            ...rule,
+            id: "current-rule",
+            title: "Programming core",
+            alternatives: [{ subject: "CSE", number: "2200.02" }],
+          },
+        );
+        localStorage.setItem(key, JSON.stringify(saved));
+        window.dispatchEvent(new StorageEvent("storage", { key }));
+      }, PLAN_STORAGE_KEY);
+      await page
+        .getByRole("button", {
+          name: "Select a course to fulfill this requirement",
+        })
+        .click();
+      await page
+        .getByRole("region", { name: "Semester course assistant" })
+        .getByText("Historical and Cultural Studies", { exact: true })
+        .first()
+        .waitFor();
+      await page
+        .getByRole("group", { name: "Choose a tool" })
+        .getByRole("button", { name: "Requirements", exact: true })
+        .click();
+      const tree = page.getByRole("region", { name: "Degree requirements" });
+      await tree
+        .getByRole("searchbox", { name: "Find a requirement or course" })
+        .fill("CSE2200.02");
+      await tree
+        .getByRole("button", { name: "CSE 2200.02", exact: true })
+        .click();
+      await details
+        .getByRole("button", { name: "Add to selected semester" })
+        .click();
+      await page.waitForFunction(
+        (key) =>
+          JSON.parse(localStorage.getItem(key)).allocations.some(
+            (a) => a.requirementId === "current-rule",
+          ),
+        PLAN_STORAGE_KEY,
+      );
+      const saved = await page.evaluate(
+        (key) => JSON.parse(localStorage.getItem(key)),
+        PLAN_STORAGE_KEY,
+      );
+      const assignment = saved.allocations.find(
+        (a) => a.requirementId === "current-rule",
+      );
+      assert.equal(
+        saved.allocations.some((a) => a.requirementId === "previous-rule"),
+        false,
+      );
+      assert.equal(
+        saved.semesters
+          .flatMap((s) => s.courses)
+          .some((c) => c.id === "category-placeholder"),
+        true,
+      );
+      assert.equal(
+        saved.schedule.groups.find((g) => g.requirementId === "current-rule")
+          .credits[assignment.courseId],
+        course.creditsMin,
+      );
+      await details
+        .getByRole("button", { name: "MATH 1151.01", exact: true })
+        .click();
+      await details
+        .getByRole("button", { name: "Add to selected semester" })
+        .click();
+      await page.waitForFunction(
+        (key) =>
+          JSON.parse(localStorage.getItem(key)).semesters.some((s) =>
+            s.courses.some(
+              (c) => c.subject === "MATH" && c.number === "1151.01",
+            ),
+          ),
+        PLAN_STORAGE_KEY,
+      );
+      const afterPrerequisite = await page.evaluate(
+        (key) => JSON.parse(localStorage.getItem(key)),
+        PLAN_STORAGE_KEY,
+      );
+      assert.deepEqual(afterPrerequisite.allocations, saved.allocations);
+    }
     assert.deepEqual(errors, []);
     await context.close();
     console.log(

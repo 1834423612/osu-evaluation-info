@@ -337,14 +337,16 @@ export function PlanningExchange({
   return (
     <>
       <div
-        className="mb-4.5 flex flex-wrap items-center gap-2 max-[600px]:[&_>_button]:[flex:1] [&[data-scoped]]:m-[10px_12px] [&[data-scoped]]:grid [&[data-scoped]]:grid-cols-[repeat(3,_minmax(0,_1fr))] [&[data-scoped]]:gap-1.5 [&[data-scoped]_>_button]:min-h-13.5 [&[data-scoped]_>_button]:min-w-0 [&[data-scoped]_>_button]:flex-col [&[data-scoped]_>_button]:gap-1 [&[data-scoped]_>_button]:p-[7px_4px] [&[data-scoped]_>_button]:text-center [&[data-scoped]_>_button]:text-meta [&[data-scoped]_>_button]:leading-[1.3] [&[data-scoped]_>_button]:whitespace-normal [&[data-scoped]_[data-scoped-action-label]]:max-w-full [&[data-scoped]_[data-scoped-action-label]]:min-w-0 [&[data-scoped]_[data-scoped-action-label]]:wrap-anywhere [&[data-scoped]_[data-scoped-action-label]]:whitespace-normal"
+        className={contextTerm
+          ? "grid grid-cols-3 gap-1 border-t border-border pt-1 [&>button]:h-8 [&>button]:min-w-0 [&>button]:gap-1 [&>button]:px-1 [&>button]:text-meta"
+          : "mb-4.5 flex flex-wrap items-center gap-2 max-[600px]:[&_>_button]:flex-1"}
         data-planning-tools
         data-global={!contextTerm || undefined}
         data-scoped={!!contextTerm || undefined}
         data-telemetry-private
       >
         <Button
-          variant="outline"
+          variant={contextTerm ? "ghost" : "outline"}
           disabled={disabled || !favoritesReady}
           aria-label={
             t("Import favorites", "从收藏导入") +
@@ -355,12 +357,12 @@ export function PlanningExchange({
           <Iconify iconify="lucide:folder-input" size={15} />
           <span data-scoped-action-label>
             {contextTerm
-              ? t("Import favorites", "收藏导入")
+              ? t("Import", "导入")
               : t("Import favorites", "从收藏导入")}
           </span>
         </Button>
         <Button
-          variant="outline"
+          variant={contextTerm ? "ghost" : "outline"}
           disabled={
             disabled ||
             !favoritesReady ||
@@ -375,12 +377,12 @@ export function PlanningExchange({
           <Iconify iconify="lucide:folder-output" size={15} />
           <span data-scoped-action-label>
             {contextTerm
-              ? t("Save favorites", "转存收藏")
+              ? t("Save", "转存")
               : t("Save to a folder", "转存至收藏夹")}
           </span>
         </Button>
         <Button
-          variant="outline"
+          variant={contextTerm ? "ghost" : "outline"}
           disabled={disabled}
           aria-label={
             t("Share semester plan", "分享学期规划") +
@@ -391,7 +393,7 @@ export function PlanningExchange({
           <Iconify iconify="lucide:share2" size={15} />
           <span data-scoped-action-label>
             {contextTerm
-              ? t("Share semester", "分享学期")
+              ? t("Share", "分享")
               : t("Share semester plan", "分享学期规划")}
           </span>
         </Button>

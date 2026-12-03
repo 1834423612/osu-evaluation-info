@@ -32,11 +32,11 @@ ICS 导出和设备订阅包含相对开始时间的 `VALARM`，使用 `ACTION:D
 
 接收者可以查看周视图，选择日历复制到自己的工作区。副本独立于后续来源变化。持有链接的人都可以访问。选中类型中的事件标题、介绍、地点和普通事件网址会分享，私密订阅来源地址和私有账号标识不会分享。接收者保存的副本无法召回。
 
-订阅地址适用于支持 ICS 订阅的客户端。Google、Outlook 跳转是便捷入口，服务商界面与登录流程可能变化。没有预填地址时，请复制网址，按 [Google 通过网址添加](https://support.google.com/calendar/answer/37100?hl=en)或 [Outlook 从 Web 订阅](https://support.microsoft.com/en-us/outlook/import-or-subscribe-to-a-calendar-in-outlook-com-or-outlook-on-the-web)操作。刷新频率由客户端决定，导出的 ICS 文件是快照。
+发布者和收件人都可以点击「复制订阅地址」取得 ICS 链接。在电脑上点击「Google Calendar」会复制地址并打开「通过网址添加」，粘贴后选择「添加日历」即可。浏览器阻止复制时，可以手动复制输入框中的订阅地址。已有订阅继续有效。导出的 ICS 文件为当次快照。[Google 日历说明](https://support.google.com/calendar/answer/37100?hl=zh-Hans) · [Outlook 说明](https://support.microsoft.com/en-us/outlook/import-or-subscribe-to-a-calendar-in-outlook-com-or-outlook-on-the-web)。
 
 ## 官方日期与运维
 
-在「我的日程」选择包含官方日期的日历。「简明」将事项与适用学期、教学时段或办理条件分开显示。退款截止日保留退款比例，考试期保留短学期课程可能另有安排的说明。打开条目即可查看教务处原文。「OSU 原文」直接显示官方英文标题。摘要语言可单独选择。
+在「我的日程」顶部切换官方校历的显示方式。「简明」将事项与适用学期、教学时段或办理条件分开显示。退款截止日保留退款比例，考试期保留短学期课程可能另有安排的说明。打开条目即可查看教务处原文。「OSU 原文」直接显示官方英文标题。摘要语言可单独选择。
 
 日历同步后，现有分享页和 ICS 订阅会采用发布者保存的视图与摘要语言。订阅者会在日历应用下次刷新时看到变化。事件标识和链接保持稳定。已下载的 ICS 文件保留导出时的内容。
 

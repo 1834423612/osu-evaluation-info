@@ -7,7 +7,10 @@ import type {
   CatalogSection,
   CatalogTerm,
 } from "./types";
-import { parseExactCourseQuery } from "./exact-search.ts";
+import {
+  isDecimalCourseVariant,
+  parseExactCourseQuery,
+} from "./exact-search.ts";
 import { feesForCampus, isFeeAttribute } from "./fees.ts";
 import { searchRankedCatalog } from "./ranked-search.ts";
 import { editDistance, normalizeSearchText } from "./search-query.ts";
@@ -363,13 +366,20 @@ export function createOfficialCatalogClient(
           query,
           kind: "course",
           complete: exact.complete,
-          suggestions: courses.length
-            ? []
-            : exact.alternatives.map((course) => ({
-                query: `${course.subject} ${course.catalogNumber}`,
-                label: `${course.subject} ${course.catalogNumber} · ${course.title}`,
-                kind: "course",
-              })),
+          suggestions: exact.alternatives
+            .filter(
+              (course) =>
+                !courses.length ||
+                isDecimalCourseVariant(
+                  exactQuery.catalogNumber,
+                  course.catalogNumber,
+                ),
+            )
+            .map((course) => ({
+              query: `${course.subject} ${course.catalogNumber}`,
+              label: `${course.subject} ${course.catalogNumber} · ${course.title}`,
+              kind: "course",
+            })),
         },
       };
     }
@@ -504,7 +514,11 @@ export function createOfficialCatalogClient(
         params.set(key, input.filters[key].slice(0, 200));
     const startedAt = Date.now();
     const grouped = new Map<string, CatalogCourse>();
-    const alternatives = new Map<string, CatalogCourse>();
+    const maxAlternatives = 6;
+    const decimalVariants = new Map<string, CatalogCourse>();
+    const nearbyNumbers = new Map<string, CatalogCourse>();
+    const requestedNumber = input.catalog.toUpperCase();
+    const requestedSubject = input.subject.toUpperCase();
     let fetchedAt = "";
     let complete = false;
     // Bound expansion work even for unusually large independent-study subjects.
@@ -526,28 +540,24 @@ export function createOfficialCatalogClient(
       for (const item of list(data.courses)) {
         const raw = object(item.course);
         const other = str(raw.catalogNumber).toUpperCase();
-        if (
-          str(raw.subject).toUpperCase() === input.subject.toUpperCase() &&
-          other !== input.catalog.toUpperCase() &&
-          (other.startsWith(input.catalog.toUpperCase()) ||
-            editDistance(
-              other.replace(/[A-Z].*$/, "").split(".")[0],
-              input.catalog.toUpperCase(),
-              1,
-            ) <= 1)
-        ) {
-          const candidate = normalizeOfficialCourse(item, term);
-          if (alternatives.size < 6)
-            alternatives.set(
-              `${candidate.subject}:${candidate.catalogNumber}`,
-              candidate,
-            );
-        }
-        if (
-          str(raw.subject).toUpperCase() !== input.subject.toUpperCase() ||
-          str(raw.catalogNumber).toUpperCase() !== input.catalog.toUpperCase()
-        )
+        if (str(raw.subject).toUpperCase() !== requestedSubject) continue;
+        if (other !== requestedNumber) {
+          const alternatives = isDecimalCourseVariant(requestedNumber, other)
+            ? decimalVariants
+            : nearbyNumbers;
+          if (
+            alternatives.size < maxAlternatives &&
+            (other.startsWith(requestedNumber) ||
+              editDistance(
+                other.replace(/[A-Z].*$/, "").split(".")[0],
+                requestedNumber,
+                1,
+              ) <= 1)
+          ) {
+            alternatives.set(other, normalizeOfficialCourse(item, term));
+          }
           continue;
+        }
         const normalized = normalizeOfficialCourse(item, term, {
           source: "official",
           fetchedAt: fetchedTimes.get(data) ?? new Date().toISOString(),
@@ -577,7 +587,10 @@ export function createOfficialCatalogClient(
       // Detail requests select one campus; exact all-campus searches use the full list.
       course: courses[0] ?? null,
       courses,
-      alternatives: [...alternatives.values()],
+      alternatives: [
+        ...decimalVariants.values(),
+        ...nearbyNumbers.values(),
+      ].slice(0, maxAlternatives),
       fetchedAt,
       complete,
       source: "https://classes.osu.edu/",

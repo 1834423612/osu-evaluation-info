@@ -1,4 +1,6 @@
 "use client";
+import { requirementProgress } from "@/lib/planning/snapshots";
+import { useState } from "react";
 import { CampusLabel } from "@/components/ui/campus-label";
 import { Iconify } from "@/components/ui/icons";
 import subjectVocabulary from "../../../data/planning/subjects.json";
@@ -18,11 +20,35 @@ import { CourseStatus } from "./course-status";
 import { boardCourses } from "@/lib/planning/workspace";
 import { usePlanningCourse } from "./course-catalog";
 import { text, type Locale } from "@/lib/i18n";
+type CourseCode = { subject: string; number: string };
+type Inspection = {
+  code: CourseCode;
+  requirementId?: string;
+  replacementId?: string;
+};
+
+export function useCourseInspection() {
+  const [selected, setSelected] = useState<Inspection | null>(null);
+  function inspect(
+    code: CourseCode,
+    requirementId?: string,
+    replacementId?: string,
+  ) {
+    setSelected({ code, requirementId, replacementId });
+  }
+  function navigate(code: CourseCode, relation: "variant" | "prerequisite") {
+    setSelected((current) =>
+      relation === "variant" && current ? { ...current, code } : { code },
+    );
+  }
+  return { selected, inspect, navigate, close: () => setSelected(null) };
+}
 export function CourseInspector({
   code,
   plan,
   locale,
   back,
+  requirementId,
   add,
   inspect,
 }: {
@@ -33,8 +59,9 @@ export function CourseInspector({
   plan: Plan;
   locale: Locale;
   back: () => void;
+  requirementId?: string;
   add: (code: { subject: string; number: string }) => void;
-  inspect: (code: { subject: string; number: string }) => void;
+  inspect: (code: CourseCode, relation: "variant" | "prerequisite") => void;
 }) {
   const t = (en: string, zh: string) => text(locale, en, zh);
   const lookup = usePlanningCourse(code.subject, code.number, true);
@@ -57,6 +84,16 @@ export function CourseInspector({
         c.number === code.number &&
         c.evidenceRole !== "option",
     );
+  const board = boardCourses(plan);
+  const matching = board.filter(
+    (row) =>
+      row.course.kind === "course" &&
+      row.course.subject === code.subject &&
+      row.course.number === code.number,
+  );
+  const alreadyPlanned = matching.some(
+    (row) => row.course.status === "planned",
+  );
   const rating = course?.evaluation?.primary;
   return (
     <div className="min-w-0" data-analytics-area="planning_course_details">
@@ -92,10 +129,13 @@ export function CourseInspector({
               className="flex min-h-8 cursor-pointer items-center justify-between gap-2 rounded-[6px] border border-border bg-transparent p-[10px_0] text-foreground transition-colors [border-bottom:1px_solid_var(--line)] hover:bg-[var(--subtle-surface)] disabled:cursor-default disabled:opacity-55"
               key={variant.id}
               onClick={() =>
-                inspect({
-                  subject: variant.subject,
-                  number: variant.catalogNumber,
-                })
+                inspect(
+                  {
+                    subject: variant.subject,
+                    number: variant.catalogNumber,
+                  },
+                  "variant",
+                )
               }
             >
               <strong>
@@ -153,13 +193,19 @@ export function CourseInspector({
         )}
         <button
           className="ui-components-planning-semester-board-primary inline-flex min-h-8 cursor-pointer items-center justify-center gap-1.5 rounded-[7px] border border-primary bg-card p-[7px_10px] text-meta text-white transition-colors [border:1px_solid_var(--line)] hover:bg-[var(--subtle-surface)] disabled:cursor-default disabled:opacity-[0.5]"
-          disabled={observations.some(
-            (c) => c.status === "completed" || c.status === "in-progress",
-          )}
+          disabled={
+            (!!requirementId && requirementProgress(plan, requirementId).state === "satisfied") ||
+            matching.some((row) => row.protectedRecord) ||
+            observations.some(
+              (c) => c.status === "completed" || c.status === "in-progress",
+            )
+          }
           onClick={() => add(code)}
         >
           <Iconify iconify="lucide:plus" size={16} />
-          {t("Add to selected semester", "加入所选学期")}
+          {requirementId && alreadyPlanned
+            ? t("Assign to requirement", "关联此要求")
+            : t("Add to selected semester", "加入所选学期")}
         </button>
       </div>
       <div className="m-[18px_0] grid grid-cols-[minmax(0,_1fr)] gap-4 max-[750px]:grid-cols-[1fr] max-[750px]:gap-4">
@@ -188,7 +234,7 @@ export function CourseInspector({
           {references.length > 0 && (
             <ul className="m-[12px_0] grid grid-cols-[repeat(auto-fit,_minmax(160px,_1fr))] gap-[7px] p-0 [list-style:none]">
               {references.map((c) => {
-                const recorded = boardCourses(plan).filter((row) =>
+                const recorded = board.filter((row) =>
                   matchesPrerequisite(c, row.course, prereq ?? ""),
                 );
                 const status = [
@@ -211,7 +257,7 @@ export function CourseInspector({
                   >
                     <button
                       className="inline-flex min-h-8 cursor-pointer items-center justify-center gap-1.5 rounded-[7px] border border-border bg-transparent p-[3px_0] text-meta text-foreground transition-colors [border:0] hover:bg-[var(--subtle-surface)] hover:[background:var(--subtle-surface)] disabled:cursor-default disabled:opacity-55"
-                      onClick={() => inspect(c)}
+                      onClick={() => inspect(c, "prerequisite")}
                     >
                       {c.subject} {c.number}
                     </button>

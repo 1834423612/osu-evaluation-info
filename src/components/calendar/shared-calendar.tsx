@@ -17,6 +17,7 @@ import { eventInDateRange, newYorkDate } from "@/lib/calendar/dates";
 import { browserUuid } from "@/lib/uuid";
 import { linkCapability } from "@/lib/saved/share-links";
 import { CalendarPreview } from "./calendar-preview";
+import { CalendarSubscription } from "./calendar-subscription";
 import { CalendarWeek } from "./calendar-week";
 import { EventDetails, type CalendarEventPreview } from "./event-details";
 const shift = (date: string, days: number) =>
@@ -43,6 +44,7 @@ export function SharedCalendar() {
     { plan, setPlan, ready, persist } = usePlanningWorkspace(account);
   const [data, setData] = useState<{
       calendars: UserCalendar[];
+      subscription: { id: string; token: string };
       author: {
         nickname?: string;
       };
@@ -74,7 +76,7 @@ export function SharedCalendar() {
             updatedAt: new Date().toISOString(),
           }),
         );
-        setData({ ...body, calendars });
+        setData({ ...body, calendars, subscription: { id, token } });
         const events = calendars
           .flatMap((calendar) => calendar.events)
           .sort((a, b) => a.start.localeCompare(b.start));
@@ -156,6 +158,11 @@ export function SharedCalendar() {
             </button>
           )}
         </header>
+        {data && (
+          <section className="mb-4 rounded-xl border border-border bg-card p-4">
+            <CalendarSubscription {...data.subscription} locale={locale} />
+          </section>
+        )}
         {data && !account && (
           <p>
             {t(

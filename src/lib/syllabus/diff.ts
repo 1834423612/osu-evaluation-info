@@ -129,7 +129,9 @@ export function compareSyllabusRevisions(
 ) {
   const left = documentRepresentation(before),
     right = documentRepresentation(after);
-  const lines = syllabusDiff(syllabusLines(before), syllabusLines(after));
+  const beforeLines = syllabusLines(before);
+  const afterLines = syllabusLines(after);
+  const lines = syllabusDiff(beforeLines, afterLines);
   const knownLeft: string[] = [],
     knownRight: string[] = [];
   let archiveRepresentation = false;
@@ -153,7 +155,7 @@ export function compareSyllabusRevisions(
     }
   });
   const changes: SyllabusRevisionChanges = {
-    text: lines.some((line) => line.kind !== "same"),
+    text: readableText(beforeLines) !== readableText(afterLines),
     links:
       attributes(left.semantic, "a", ["href"]) !==
       attributes(right.semantic, "a", ["href"]),
@@ -273,6 +275,42 @@ export function syllabusLines(document: SyllabusDocument) {
     .flatMap((component) => syllabusText(component.html).split("\n"))
     .filter((line) => line.trim());
 }
+function readableText(lines: string[]) {
+  return lines.join(" ").replace(/\s+/gu, " ").trim();
+}
+
+export type SyllabusTextRevision = {
+  id: string;
+  textId: string;
+  modifiedAt: string | null;
+  fetchedAt: string;
+};
+
+/** Keep one representative per consecutive wording, including a return to older wording. */
+export async function listSyllabusTextRevisions(
+  readPage: (
+    offset: number,
+    limit: number,
+  ) => Promise<SyllabusArchiveRevision[]>,
+): Promise<SyllabusTextRevision[]> {
+  const versions: SyllabusTextRevision[] = [];
+  const textIds = new Map<string, string>();
+  const pageSize = 12;
+  for (let offset = 0; ; offset += pageSize) {
+    const rows = await readPage(offset, pageSize);
+    for (const { id, document, fetchedAt } of rows) {
+      const content = readableText(syllabusLines(document));
+      if (!content) continue;
+      const textId = textIds.get(content) ?? id;
+      if (textId === versions.at(-1)?.textId) continue;
+      textIds.set(content, textId);
+      versions.push({ id, textId, modifiedAt: document.modifiedAt, fetchedAt });
+      if (versions.length === 30) return versions;
+    }
+    if (rows.length < pageSize) return versions;
+  }
+}
+
 /** Line diff with bounded matrix memory; large changes stay exact as a replacement block. */
 export function syllabusDiff(
   before: string[],

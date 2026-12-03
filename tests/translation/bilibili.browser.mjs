@@ -307,6 +307,12 @@ try {
       1,
     );
     const menu = page.locator("[data-translation-model-menu]");
+    const menuIcons = new Map();
+    for (const item of await menu.locator("[data-translation-model]").all()) {
+      menuIcons.set(await item.getAttribute("data-translation-model"), await item.locator("svg").first().innerHTML());
+    }
+    assert.equal(menuIcons.size, 6);
+    assert.equal(new Set(menuIcons.values()).size, 5, "only the two Bilibili models share a mark");
     assert.equal(await menu.getAttribute("role"), "menu");
     assert.equal(await modelTrigger.getAttribute("aria-haspopup"), "menu");
     assert.equal(await modelTrigger.getAttribute("aria-controls"), await menu.getAttribute("id"));
@@ -363,6 +369,10 @@ try {
     await page.screenshot({
       path: `${output}/bilibili-model-menu-${width}-${language}.png`,
     });
+    await page.locator('[data-translation-model="google"]').click();
+    await control.click();
+    assert.equal(await modelTrigger.locator("svg").first().innerHTML(), menuIcons.get("google"));
+    await modelTrigger.click();
     if (width < 600) await nine.tap();
     else await nine.click();
     assert.equal(
@@ -474,7 +484,7 @@ try {
       4,
       "unchanged glossary reuses the displayed result",
     );
-    if (width === 1440) {
+    if (language === "zh") {
       await page
         .getByRole("button", { name: "教学大纲", exact: true })
         .first()
@@ -509,9 +519,18 @@ try {
         name: "翻译全文",
         exact: true,
       });
-      await page
-        .getByRole("combobox", { name: /^翻译服务/ })
-        .click();
+      const modelSelect = page.getByRole("combobox", { name: /^翻译服务/ });
+      for (const [model, icon] of menuIcons) {
+        await modelSelect.click();
+        const option = page.locator(`[data-choice-value="${model}"]`);
+        const optionIcons = await option.locator("svg").evaluateAll((nodes) =>
+          nodes.filter((node) => !node.closest("[data-slot=select-item-indicator]")).map((node) => node.innerHTML),
+        );
+        assert.deepEqual(optionIcons, [icon], `the syllabus option displays the ${model} icon`);
+        await option.click();
+        assert.equal(await modelSelect.locator("svg").first().innerHTML(), icon, `selected ${model} icon`);
+      }
+      await modelSelect.click();
       await page.getByRole("option", { name: "Bilibili 翻译 API · Index-Translate · 9B", exact: true }).click();
       const fullDocumentStart = modes.length;
       await fullButton.click();
@@ -524,6 +543,8 @@ try {
       const documentSource = documentControls.locator('[data-translation-provider="bilibili-35b"]');
       assert.equal(await documentControls.locator('[data-translation-provider="ollama"]').innerText(), "kjch ai service");
       assert.equal(await documentSource.innerText(), providerName);
+      assert.equal(await documentSource.locator("svg").innerHTML(), menuIcons.get("bilibili-35b"));
+      assert.equal(await documentControls.locator('[data-translation-provider="ollama"] svg').innerHTML(), menuIcons.get("ollama"));
       assert.match(await documentSource.getAttribute("title"), /Index-Translate-35B-A3B/);
       const requestsBeforeReplay = modes.length;
       await documentControls.getByRole("button", { name: "查看原文", exact: true }).click();
