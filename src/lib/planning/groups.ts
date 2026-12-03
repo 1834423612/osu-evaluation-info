@@ -2,6 +2,7 @@ import { planSchema, type Plan } from "./model.ts";
 import { planningPrograms, requirementCodes } from "./programs.ts";
 import { requirementSearch } from "./requirement-search.ts";
 import { placeCourse } from "./schedule.ts";
+import { requirementProgress } from "./snapshots.ts";
 import { addPlanningCourse, boardCourses, semesterCampus, plannedPlacement } from "./workspace.ts";
 export type CourseGroup = NonNullable<Plan["schedule"]["groups"]>[number];
 export function actionableRequirements(plan: Plan) {
@@ -144,6 +145,7 @@ export function assignRequirement(
   id: () => string,
   creditCampus?: string,
 ) {
+  if (requirementProgress(plan, requirementId).state === "satisfied") return plan;
   const prepared = addPlanningCourse(plan, code, term, id, {
     keepPlannedPlacement: true,
   });

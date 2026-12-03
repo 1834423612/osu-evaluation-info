@@ -1,4 +1,5 @@
 "use client";
+import { requirementProgress } from "@/lib/planning/snapshots";
 import { useState } from "react";
 import { CampusLabel } from "@/components/ui/campus-label";
 import { Iconify } from "@/components/ui/icons";
@@ -193,6 +194,7 @@ export function CourseInspector({
         <button
           className="ui-components-planning-semester-board-primary inline-flex min-h-8 cursor-pointer items-center justify-center gap-1.5 rounded-[7px] border border-primary bg-card p-[7px_10px] text-meta text-white transition-colors [border:1px_solid_var(--line)] hover:bg-[var(--subtle-surface)] disabled:cursor-default disabled:opacity-[0.5]"
           disabled={
+            (!!requirementId && requirementProgress(plan, requirementId).state === "satisfied") ||
             matching.some((row) => row.protectedRecord) ||
             observations.some(
               (c) => c.status === "completed" || c.status === "in-progress",

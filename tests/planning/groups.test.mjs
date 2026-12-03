@@ -330,3 +330,12 @@ test("requirement assignments use the kept campus and discard a superseded credi
   assert.equal(requirementCoverage(moved, "r").credits, 0);
   assert.equal(boardCourses(moved)[0].term, "Spring2027");
 });
+
+test("a completed report requirement cannot acquire an unused course from the inspector", () => {
+  const plan = fixture();
+  plan.requirements[0].reportedStatus = "completed";
+  const result = assignRequirement(plan, "r", { subject: "MATH", number: "1151" }, "Spring2027", 3, id);
+  assert.equal(result, plan);
+  assert.equal(result.allocations.length, 0);
+  assert.equal(boardCourses(result).length, 0);
+});

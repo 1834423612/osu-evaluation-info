@@ -452,6 +452,7 @@ export function SemesterBoard({
               campus,
             )
           : addPlanningCourse(current, code, targetTerm, browserUuid);
+        if (next === current) return current;
         if (
           replacementId &&
           (!requirementId || requirementCoverage(next, requirementId).fulfilled)
