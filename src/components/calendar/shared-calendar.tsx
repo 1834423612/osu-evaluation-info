@@ -12,10 +12,13 @@ import {
 } from "@/lib/planning/client-sync";
 import { usePlanningWorkspace } from "@/components/planning/use-planning-workspace";
 import { calendarSchema, type UserCalendar } from "@/lib/calendar/model";
+import { isOfficialCalendar } from "@/lib/calendar/academic";
+import { eventInDateRange, newYorkDate } from "@/lib/calendar/dates";
 import { browserUuid } from "@/lib/uuid";
 import { linkCapability } from "@/lib/saved/share-links";
 import { CalendarPreview } from "./calendar-preview";
 import { CalendarWeek } from "./calendar-week";
+import { EventDetails, type CalendarEventPreview } from "./event-details";
 const shift = (date: string, days: number) =>
   new Date(Date.parse(date + "T12:00:00Z") + days * 86400000)
     .toISOString()
@@ -31,6 +34,7 @@ export function SharedCalendar() {
   const [week, setWeek] = useState(() =>
     monday(new Date().toISOString().slice(0, 10)),
   );
+  const [preview, setPreview] = useState<CalendarEventPreview | null>(null);
   const account = useSyncExternalStore(
       subscribePlanningScope,
       planningScope,
@@ -63,7 +67,7 @@ export function SharedCalendar() {
       .then((r) => (r.ok ? r.json() : Promise.reject()))
       .then((body) => {
         if (c.signal.aborted) return;
-        const calendars = body.calendars.map((calendar: unknown) =>
+        const calendars: UserCalendar[] = body.calendars.map((calendar: unknown) =>
           calendarSchema.parse({
             ...(calendar as object),
             kind: "personal",
@@ -71,15 +75,17 @@ export function SharedCalendar() {
           }),
         );
         setData({ ...body, calendars });
-        const first = calendars
-          .flatMap((calendar: UserCalendar) => calendar.events)
-          .sort(
-            (
-              a: UserCalendar["events"][number],
-              b: UserCalendar["events"][number],
-            ) => a.start.localeCompare(b.start),
-          )[0];
-        if (first) setWeek(monday(first.start.slice(0, 10)));
+        const events = calendars
+          .flatMap((calendar) => calendar.events)
+          .sort((a, b) => a.start.localeCompare(b.start));
+        const today = newYorkDate();
+        if (calendars.some((calendar) => isOfficialCalendar(calendar.id))) {
+          const next = events.find((event) => event.start >= today);
+          const active = events.some((event) => eventInDateRange(event, today, today));
+          setWeek(monday(active ? today : (next ?? events.at(-1))?.start.slice(0, 10) ?? today));
+        } else if (events.length) {
+          setWeek(monday(events[0].start.slice(0, 10)));
+        }
         setSelected(calendars.map((calendar: UserCalendar) => calendar.id));
       })
       .catch(() => {
@@ -258,6 +264,10 @@ export function SharedCalendar() {
                   <CalendarWeek
                     locale={locale}
                     dates={Array.from({ length: 7 }, (_, i) => shift(week, i))}
+                    onEvent={(event, opener) => {
+                      const rect = opener.getBoundingClientRect();
+                      setPreview({ event, opener, readOnly: true, left: rect.left, top: rect.bottom });
+                    }}
                     events={
                       data?.calendars
                         .filter((calendar) => selected.includes(calendar.id))
@@ -274,6 +284,7 @@ export function SharedCalendar() {
             </div>
           </>
         )}
+        <EventDetails preview={preview} locale={locale} onClose={() => setPreview(null)} />
       </AppShell>
       <AppFooter />
     </>

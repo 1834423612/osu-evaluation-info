@@ -1,6 +1,9 @@
 import { z } from "zod";
 import { academicTitle } from "./academic-text.ts";
-import { calendarSchema } from "../calendar/model.ts";
+import {
+  calendarSchema,
+  officialCalendarPresentationSchema,
+} from "../calendar/model.ts";
 const title = z.string().max(400).transform(academicTitle).optional();
 
 // Academic labels only; no identity fields, filenames, raw documents, notes or URLs.
@@ -130,6 +133,8 @@ const planObject = z
     schedule: z
       .object({
         calendars: z.array(calendarSchema).max(40).optional(),
+        officialCalendarPresentation:
+          officialCalendarPresentationSchema.optional(),
         groups: z
           .array(
             z

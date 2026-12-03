@@ -4,14 +4,19 @@ import { getDatabasePool } from "../db.ts";
 import { userDataTable as table } from "../user-data/namespace.ts";
 import { privateDigest, checkBudget } from "../user-data/rate-limit.ts";
 import { UserDataError } from "../user-data/http.ts";
-import { readPlanningBackup } from "../planning/cloud.ts";
-import { combinedEvents, calendarSchema } from "./model.ts";
+import {
+  combinedEvents,
+  calendarSchema,
+  officialCalendarPresentationSchema,
+  DEFAULT_OFFICIAL_CALENDAR_PRESENTATION,
+} from "./model.ts";
 import { planningTable } from "../planning/namespace.ts";
 import {
   academicForCalendar,
   academicDaySchema,
   officialCalendars,
   isOfficialCalendar,
+  selectionIncludesAcademic,
 } from "./academic.ts";
 import { refreshStoredFeeds } from "./refresh.ts";
 export const calendarLinkInput = z.object({
@@ -63,12 +68,16 @@ export async function publishCalendar(
   input: z.infer<typeof calendarLinkInput>,
 ) {
   await checkBudget("calendar-publish", owner, 3600, 30);
-  const ids = [...new Set(input.calendarIds)].sort(),
-    backup = await readPlanningBackup(owner);
-  if (
-    ids.some((id) => !backup.plan?.schedule.calendars?.some((c) => c.id === id))
-  )
-    throw new UserDataError("calendar_not_synced", 409);
+  const ids = [...new Set(input.calendarIds)].sort();
+  const privateIds = ids.filter((id) => !isOfficialCalendar(id));
+  if (privateIds.length) {
+    const owned = await getDatabasePool().query(
+      `SELECT id FROM ${table("calendar")} WHERE owner_id=$1 AND id=ANY($2::text[])`,
+      [owner, privateIds],
+    );
+    if (owned.rows.length !== privateIds.length)
+      throw new UserDataError("calendar_not_synced", 409);
+  }
   const key = privateDigest(JSON.stringify(ids), "calendar-selection");
   const db = await getDatabasePool().connect();
   try {
@@ -110,59 +119,71 @@ export async function publicCalendar(id: string, provided: string) {
     throw new UserDataError("unavailable", 404);
   const row = (
     await getDatabasePool().query(
-      `SELECT * FROM ${table("calendar_link")} WHERE id=$1 AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at>now())`,
+      `SELECT link.*, backup.plan #> '{schedule,officialCalendarPresentation}' AS presentation
+       FROM ${table("calendar_link")} link
+       LEFT JOIN ${table("planning_backup")} backup ON backup.account_id=link.owner_id
+       WHERE link.id=$1 AND link.revoked_at IS NULL AND (link.expires_at IS NULL OR link.expires_at>now())`,
       [id],
     )
-  ).rows[0] as LinkRow | undefined;
+  ).rows[0] as (LinkRow & { presentation: unknown }) | undefined;
   if (!row || !timingSafeEqual(Buffer.from(token(row)), Buffer.from(provided)))
     throw new UserDataError("unavailable", 404);
-  const rows = await getDatabasePool().query(
-    `SELECT data FROM ${table("calendar")} WHERE owner_id=$1`,
-    [row.owner_id],
+  const presentation = officialCalendarPresentationSchema.parse(
+    row.presentation ?? DEFAULT_OFFICIAL_CALENDAR_PRESENTATION,
   );
+  const rows = row.calendar_ids.some((id) => !isOfficialCalendar(id))
+    ? await getDatabasePool().query(
+        `SELECT data FROM ${table("calendar")} WHERE owner_id=$1`,
+        [row.owner_id],
+      )
+    : { rows: [] };
   const all = await refreshStoredFeeds(
     row.owner_id,
     row.calendar_ids,
     rows.rows.map((record) => calendarSchema.parse(record.data)),
   );
-  const selected = all.filter((calendar) =>
-    row.calendar_ids.includes(calendar.id),
-  );
-  const academic =
-    selected.some((calendar) => calendar.includeAcademic) ||
-    all.some((calendar) => calendar.sourceIds.some(isOfficialCalendar))
-      ? await getDatabasePool().query(
-          `SELECT data FROM ${planningTable("academic_calendar")}`,
-        )
-      : { rows: [] };
+  const academic = selectionIncludesAcademic(all, row.calendar_ids)
+    ? await getDatabasePool().query(
+        `SELECT data FROM ${planningTable("academic_calendar")}`,
+      )
+    : { rows: [] };
   const days = academic.rows.map((record) =>
     academicDaySchema.parse(record.data),
   );
-  const sources = [...all, ...officialCalendars(days)];
+  const sources = [
+    ...all.filter((calendar) => !isOfficialCalendar(calendar.id)),
+    ...officialCalendars(days, presentation.locale, presentation),
+  ];
+  const selected = sources.filter((calendar) =>
+    row.calendar_ids.includes(calendar.id),
+  );
   return {
     id,
     author: row.author,
     expiresAt: row.expires_at,
-    calendars: selected.map((c) => ({
-      id: c.id,
-      title: c.title,
-      description: c.description,
-      icon: c.icon,
-      color: c.color,
-      includeAcademic: false,
-      events: [
-        ...new Map(
-          [
-            ...combinedEvents(sources, c),
-            ...academicForCalendar(c, combinedEvents(sources, c), days),
-          ].map((event) => [event.id, event]),
-        ).values(),
-      ]
-        .filter((e) => row.categories.includes(e.category))
-        .map((event) => ({
-          ...event,
-          reminders: event.reminders ?? c.reminders,
-        })),
-    })),
+    calendars: selected.map((c) => {
+      const events = combinedEvents(sources, c);
+      return {
+        id: c.id,
+        title: c.title,
+        description: c.description,
+        icon: c.icon,
+        color: c.color,
+        includeAcademic: false,
+        events: [
+          ...new Map(
+            [
+              ...events,
+              ...academicForCalendar(c, events, days, presentation),
+            ].map((event) => [event.id, event]),
+          ).values(),
+        ]
+          .filter((e) => row.categories.includes(e.category))
+          .map((event) => ({
+            ...event,
+            reminders: event.reminders ?? c.reminders,
+          })),
+      };
+    }),
   };
 }

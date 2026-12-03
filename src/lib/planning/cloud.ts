@@ -6,6 +6,7 @@ import { UserDataError } from "../user-data/http.ts";
 import { checkBudget } from "../user-data/rate-limit.ts";
 import { planSchema } from "./model.ts";
 import { genericRequirementTemplates } from "./generic-template.ts";
+import { officialCalendarPresentationSchema } from "../calendar/model.ts";
 
 type Query = Pick<PoolClient, "query">;
 export async function readPlanningBackup(
@@ -47,22 +48,38 @@ export async function writePlanningBackup(
       [accountId],
     );
     const locked = await db.query(
-      "SELECT plan IS NOT DISTINCT FROM $2::jsonb AS same FROM " +
+      "SELECT version, plan #> '{schedule,officialCalendarPresentation}' AS presentation FROM " +
         table("planning_backup") +
         " WHERE account_id=$1 FOR UPDATE",
-      [accountId, plan === null ? null : JSON.stringify(plan)],
+      [accountId],
     );
-    const current = await readPlanningBackup(accountId, db);
-    const same = locked.rows[0].same === true;
-    if (current.version !== base && !same)
-      throw new UserDataError("planning_conflict", 409);
-    if (!same)
+    const current = locked.rows[0];
+    // Previous version-3 clients omit this optional field from every upload.
+    if (
+      plan &&
+      !plan.schedule.officialCalendarPresentation &&
+      current.presentation
+    )
+      plan.schedule.officialCalendarPresentation =
+        officialCalendarPresentationSchema.parse(current.presentation);
+    const values = [accountId, plan === null ? null : JSON.stringify(plan)];
+    if (Number(current.version) !== base) {
+      const retry = await db.query(
+        "SELECT plan IS NOT DISTINCT FROM $2::jsonb AS same FROM " +
+          table("planning_backup") +
+          " WHERE account_id=$1",
+        values,
+      );
+      if (!retry.rows[0].same)
+        throw new UserDataError("planning_conflict", 409);
+    } else {
       await db.query(
         "UPDATE " +
           table("planning_backup") +
-          " SET plan=$2::jsonb,version=version+1,updated_at=now() WHERE account_id=$1",
-        [accountId, plan === null ? null : JSON.stringify(plan)],
+          " SET plan=$2::jsonb,version=version+1,updated_at=now() WHERE account_id=$1 AND plan IS DISTINCT FROM $2::jsonb",
+        values,
       );
+    }
     // Keep independently addressable calendars in the same transaction as the backup.
     const calendars = plan?.schedule.calendars ?? [];
     await db.query(

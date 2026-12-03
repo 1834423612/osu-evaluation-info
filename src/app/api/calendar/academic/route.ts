@@ -4,12 +4,12 @@ export const runtime = "nodejs";
 export async function GET() {
   try {
     const result = await getDatabasePool().query(
-      `SELECT data,fetched_at FROM ${planningTable("academic_calendar")} ORDER BY data->>'date'`,
+      `SELECT data, max(fetched_at) OVER () AS last_change FROM ${planningTable("academic_calendar")} ORDER BY data->>'date'`,
     );
     return Response.json(
       {
         days: result.rows.map((row) => row.data),
-        fetchedAt: result.rows[0]?.fetched_at ?? null,
+        fetchedAt: result.rows[0]?.last_change ?? null,
       },
       { headers: { "Cache-Control": "public, max-age=300, s-maxage=3600" } },
     );

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { mkdir } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
+import ICAL from "ical.js";
 import { resolve } from "node:path";
 import { emptyPlan, PLAN_STORAGE_KEY } from "../../src/lib/planning/model.ts";
 import {
@@ -26,8 +27,11 @@ const shareIds = {
   valid: "dc1b6c84-1f67-44ef-a22f-dd4311c86f01",
   expired: "dc1b6c84-1f67-44ef-a22f-dd4311c86f02",
   empty: "dc1b6c84-1f67-44ef-a22f-dd4311c86f03",
+  published: "dc1b6c84-1f67-44ef-a22f-dd4311c86f04",
 };
 const academicTitle = "Reading Day | Autumn semester 7-week session 2";
+const thanksgivingTitle =
+  "Thanksgiving Day; no classes, offices closed | Autumn semester, 7-week session 2";
 const title =
   "Integrated design studio: final presentation " +
   "with supporting materials ".repeat(5) +
@@ -81,7 +85,8 @@ try {
     const t = (en, zh) => (locale === "zh" ? zh : en);
     await context.addInitScript(
       ({ key, plan, locale, shareIds }) => {
-        localStorage.setItem(key, JSON.stringify(plan));
+        if (!localStorage.getItem(key))
+          localStorage.setItem(key, JSON.stringify(plan));
         localStorage.setItem("course-atlas:locale:v1", locale);
         localStorage.setItem("course-atlas:translation-guide:v1", "done");
         for (const id of Object.values(shareIds))
@@ -104,7 +109,16 @@ try {
                 calendars: [
                   id === shareIds.empty
                     ? { ...calendar, events: [] }
-                    : calendar,
+                    : id === shareIds.published
+                      ? {
+                          ...calendar, id: "osu-official-holidays", title: "假期与停课",
+                          events: [{
+                            id: "official-thanksgiving", title: "感恩节", officialScope: "停课 · 办公室关闭",
+                            description: thanksgivingTitle, start: "2026-11-26", end: "2026-11-27",
+                            allDay: true, category: "holiday",
+                          }],
+                        }
+                      : calendar,
                 ],
                 author: { nickname: "Fixture" },
               },
@@ -114,6 +128,10 @@ try {
         return route.fulfill({
           json: {
             days: [
+              {
+                id: "thanksgiving", date: "2026-11-26", end: "2026-11-26",
+                title: thanksgivingTitle, categories: [], kind: "holiday", noClasses: true,
+              },
               {
                 id: "reading",
                 date: "2026-12-10",
@@ -321,6 +339,13 @@ try {
     await page.emulateMedia({ reducedMotion: "reduce" });
     const official = page.locator('[data-calendar-id="osu-official-academic"]');
     await official.getByRole("button").click();
+    const formats = page.getByRole("radiogroup", {
+      name: t("Official calendar dates", "官方校历日期"),
+    });
+    const concise = formats.getByRole("radio", { name: t("Concise", "简明"), exact: true });
+    const original = formats.getByRole("radio", { name: t("OSU original", "OSU 原文"), exact: true });
+    assert.equal(await concise.isChecked(), true, "legacy plans start in concise English");
+    await original.click();
     const officialEvent = page
       .locator("[data-date-band]")
       .filter({ hasText: academicTitle });
@@ -404,7 +429,44 @@ try {
     assert.ok(detailBox.width <= 300 && detailBox.height < 220);
     await capture("official-details");
     await page.keyboard.press("Escape");
-    for (const id of ["missing", "expired", "empty", "valid"]) {
+    const holidays = page.locator('[data-calendar-id="osu-official-holidays"]');
+    await holidays.getByRole("button").click();
+    await page.getByRole("button", { name: t("Previous month", "上个月"), exact: true }).click();
+    const holidayBand = page.locator("[data-date-band]");
+    await holidayBand.filter({ hasText: thanksgivingTitle }).waitFor();
+    await concise.click();
+    assert.equal(await holidayBand.innerText(), "Thanksgiving Day");
+    const language = page.getByRole("combobox", { name: t("Summary language", "摘要语言"), exact: true });
+    await language.click();
+    await page.getByRole("option", { name: "简体中文", exact: true }).click();
+    await holidayBand.filter({ hasText: "感恩节" }).waitFor();
+    assert.match(await holidayBand.getAttribute("aria-label"), /停课/);
+    await holidayBand.click();
+    const conciseDetail = page.getByRole("dialog", { name: "感恩节", exact: true });
+    await conciseDetail.getByText(/停课/).first().waitFor();
+    await page.keyboard.press("Escape");
+    await select.click();
+    await page.getByRole("option", { name: t("Agenda", "日程清单"), exact: true }).click();
+    const holidayRow = page.locator("[data-agenda-row]").filter({ hasText: "感恩节" });
+    await holidayRow.getByText(/停课/).waitFor();
+    const download = page.waitForEvent("download");
+    await page.getByRole("button", { name: t("Export", "导出"), exact: true }).click();
+    const file = new ICAL.Component(ICAL.parse(await readFile(await (await download).path(), "utf8")));
+    assert.equal(file.getFirstSubcomponent("vevent").getFirstPropertyValue("summary"), "感恩节");
+    await page.getByRole("button", { name: t("Share & subscribe", "分享与订阅") }).click();
+    const share = page.getByRole("dialog", { name: t("Share calendars", "分享日历") });
+    assert.equal(await share.getByRole("checkbox", { name: new RegExp(t("Holidays & breaks", "假期与停课")) }).isChecked(), true);
+    await share.getByRole("button", { name: t("Close", "关闭"), exact: true }).first().click();
+    await share.waitFor({ state: "hidden" });
+    await page.waitForFunction((key) => {
+      const pref = JSON.parse(localStorage.getItem(key)).schedule.officialCalendarPresentation;
+      return pref?.mode === "concise" && pref?.locale === "zh";
+    }, PLAN_STORAGE_KEY);
+    await page.reload();
+    await concise.waitFor();
+    assert.equal(await concise.isChecked(), true);
+    assert.equal(await language.innerText(), "简体中文");
+    for (const id of ["missing", "expired", "empty", "valid", "published"]) {
       await page.goto(
         new URL(
           "/calendar/shared" + (id === "missing" ? "" : "?id=" + shareIds[id]),
@@ -430,6 +492,14 @@ try {
             t("These calendars have no events.", "这些日历中还没有日程。"),
           )
           .waitFor();
+      } else if (id === "published") {
+        assert.equal(await formats.count(), 0, "recipients use the owner's published format");
+        await page.getByRole("button", { name: /^感恩节, 停课/ }).click();
+        const detail = page.getByRole("dialog", { name: "感恩节", exact: true });
+        await detail.getByText("停课 · 办公室关闭").waitFor();
+        await detail.getByText(thanksgivingTitle, { exact: true }).waitFor();
+        assert.equal(await detail.getByRole("button", { name: t("Edit event", "编辑日程") }).count(), 0);
+        await page.keyboard.press("Escape");
       } else {
         const source = page.getByRole("checkbox", { name: /Studio schedule/ });
         await source.waitFor();

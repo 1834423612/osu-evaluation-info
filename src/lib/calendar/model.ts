@@ -1,4 +1,16 @@
 import { z } from "zod";
+export const officialCalendarPresentationSchema = z.object({
+  mode: z.enum(["concise", "original"]),
+  locale: z.enum(["en", "zh"]),
+});
+export type OfficialCalendarPresentation = z.infer<
+  typeof officialCalendarPresentationSchema
+>;
+export const DEFAULT_OFFICIAL_CALENDAR_PRESENTATION: OfficialCalendarPresentation =
+  {
+    mode: "concise",
+    locale: "en",
+  };
 const id = z.string().min(1).max(100);
 /** Minutes before the start. Empty means no alarms; missing inherits defaults. */
 export const reminderSchema = z
@@ -25,6 +37,8 @@ export const calendarEventSchema = z
     category: z.enum(["class", "assignment", "exam", "holiday", "event"]),
     /** Registrar no-class dates; ordinary all-day events do not imply a closure. */
     noClasses: z.boolean().optional(),
+    /** Short impact and scope for official events in concise mode. */
+    officialScope: z.string().max(2500).optional(),
     description: z.string().max(4000).default(""),
     location: z.string().max(500).default(""),
     url: z.string().url().max(1500).optional(),
@@ -69,6 +83,16 @@ export const calendarSchema = z
   .strip();
 export type CalendarEvent = z.infer<typeof calendarEventSchema>;
 export type UserCalendar = z.infer<typeof calendarSchema>;
+export function reachableCalendarIds(all: UserCalendar[], selected: string[]) {
+  const involved = new Set<string>();
+  function visit(id: string) {
+    if (involved.has(id)) return;
+    involved.add(id);
+    all.find((calendar) => calendar.id === id)?.sourceIds.forEach(visit);
+  }
+  selected.forEach(visit);
+  return involved;
+}
 /** Missing sources must not consume a combined calendar's selection capacity. */
 export function availableSourceIds(
   calendar: UserCalendar,

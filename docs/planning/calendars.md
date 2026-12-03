@@ -4,7 +4,7 @@ English · [简体中文](../zh-CN/planning/calendars.md)
 
 ## Use
 
-Three official sources appear automatically: **Terms & exams**, **Holidays & breaks**, and **Registration deadlines**. They read the shared academic-calendar database, rather than copying events into each account. Open a source for a month, week or agenda view; select a date for its complete title and Registrar link. The source bar shows the latest successful collection time, and offers retry when dates cannot load. These sources are read-only and can be referenced by a combined calendar.
+Three official sources appear automatically: **Terms & exams**, **Holidays & breaks**, and **Registration deadlines**. They read the shared academic-calendar database, rather than copying events into each account. Open a source for a month, week or agenda view; select a date for its complete title and Registrar link. The source bar shows the most recent change to a stored date, and offers retry when dates cannot load. These sources are read-only and can be referenced by a combined calendar.
 
 **New calendar** starts with a choice between a personal calendar, a live subscription and a combined calendar. The settings form previews the name, icon and color before saving. An empty new calendar does not count as an unfinished edit until its settings change.
 
@@ -36,7 +36,11 @@ The subscription URL works with calendar clients supporting ICS subscriptions. G
 
 ## Official dates and operations
 
-The source is the [OSU University Registrar calendar](https://registrar.osu.edu/academic-calendar/), using its public `umbraco/api/calendar/getentries` endpoint. Collection covers the previous year through five years ahead and consolidates repeated daily entries. General holidays, no-class periods, session boundaries and examination periods are available; individual final-exam appointments are not inferred. Explicit no-class dates suppress generated class meetings. Office closures alone do not suppress classes. General official dates can be included per calendar; exports include dates within that calendar's range.
+In **My calendars**, select a calendar with official dates. **Concise** separates the event from its semester, session or conditions. Refund deadlines retain the percentage, and exam periods retain exceptions for session courses. Open an event for the exact Registrar wording. **OSU original** displays the published English title. You can choose the summary language separately.
+
+After calendar sync, existing share pages and ICS subscriptions use the owner's saved view and summary language. Subscribers see changes on their calendar app's next refresh. Event identifiers and links stay stable. A downloaded ICS file keeps the presentation used at export.
+
+The Registrar supplies event IDs, dates, titles and categories. A scheduled job requests published dates from the previous year through five years ahead and consolidates daily occurrences of the same event. OSU's mobile feed covers a shorter window. Its titles and notes supplement unambiguous matches on date and original title. A date outside this window still appears from the Registrar record. Office closures alone do not cancel scheduled classes. Check the course for individual exam appointments. [Registrar calendar](https://registrar.osu.edu/academic-calendar/) · [OSU mobile academic calendar](https://content.osu.edu/v2/calendar/academic)
 
 ```sh
 pnpm user-data:migrate
@@ -45,7 +49,9 @@ pnpm calendar:sync
 pnpm calendar:sync --apply
 ```
 
-Both commands default to preview; `--apply` writes to the configured database. Development uses `_dev` schemas. For a deliberate production operation, add `--production` with the production database configuration. The catalog workflow runs calendar sync independently after search preparation, including when an earlier source step fails; retries and response validation preserve existing rows on source failure. Monitor the workflow rather than assuming every external source succeeds.
+Both commands default to preview; `--apply` writes to the configured database. Development uses `_dev` schemas. For a deliberate production operation, add `--production` with the production database configuration. The catalog workflow is scheduled every four hours and runs calendar sync independently after search preparation, including when an earlier source step fails; retries and response validation preserve existing rows on source failure. Monitor the workflow rather than assuming every external source succeeds.
+
+A successful sync writes changed rows only. If more than 10% of previously stored IDs in the requested dates disappear and more than five IDs are affected, the transaction rolls back. Compare the years and sessions returned by the Registrar before retrying.
 
 Private `calendar` and `calendar_link` tables are in `osu_identity` / `osu_identity_dev`. Planning backups retain the same calendar snapshot for atomic account sync and recovery. Public `academic_calendar` belongs to `osu_planning` / `osu_planning_dev`. Domain schema backups include the new tables. Maintenance removes orphaned private calendars and expired/revoked links after their retention period.
 

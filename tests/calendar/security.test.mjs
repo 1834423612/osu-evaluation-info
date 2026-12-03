@@ -118,6 +118,29 @@ test("course colors remain stable across section labels and categories stay dist
     eventColor("Reading", "exam"),
   );
 });
+test("official events retain their calendar colors across wording and language changes", () => {
+  const dates = [
+    {
+      id: "official-1",
+      title: "First day of classes | Spring semester",
+      category: "event",
+    },
+    {
+      id: "official-2",
+      title: "Reading Day | Autumn semester",
+      category: "event",
+    },
+    { id: "studio", title: "Studio", category: "event" },
+  ];
+  assert.deepEqual(
+    eventColors(dates),
+    eventColors([
+      { ...dates[0], title: "开课日" },
+      { ...dates[1], title: "复习日" },
+      dates[2],
+    ]),
+  );
+});
 test("a displayed set of courses avoids color collisions and ignores event order", () => {
   const events = ["CSE 1111", "CSE 2222", "CSE 3333", "PSYCH 1100"].map(
     (title, id) => ({ id: String(id), title, category: "class" }),

@@ -37,7 +37,7 @@ export function CalendarWeek({
   events: CalendarEvent[];
   dates: string[];
   locale: Locale;
-  onEvent?: (event: CalendarEvent, anchor?: HTMLElement) => void;
+  onEvent?: (event: CalendarEvent, anchor: HTMLElement) => void;
   fit?: boolean;
   /** Let a standalone week grow on phones to retain complete chart labels. */
   mobilePageFlow?: boolean;

@@ -18,6 +18,8 @@ const fields: Record<string, [string, string]> = {
   semesters: ["Semesters", "学期"],
   schedule: ["Schedule", "日程"],
   calendars: ["Calendars", "日历"],
+  officialCalendarPresentation: ["Official calendar display", "官方校历显示"],
+  mode: ["Display mode", "显示模式"],
   events: ["Events", "事件"],
   requirements: ["Requirements", "要求"],
   scenarios: ["Plans", "方案"],

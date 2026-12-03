@@ -609,6 +609,9 @@ Browser regression: open a new collection, search in both languages, filter cate
 
 The saved-preview entry point is covered by `tests/catalog/detail-refresh.test.mjs`. `tests/catalog/change-budgets.test.mjs` also checks rollback and smaller-batch retry after a statement timeout. The planning database integration test checks immutable catalog releases, repeat publication, complete public template round trips and rollback using in-memory PGlite and repository public fixtures. These tests run through `pnpm test` without network services or external database writes.
 
+- `node --test tests/calendar/academic-sync.test.mjs` writes disposable fixtures to an in-memory PGlite database and mocks upstream responses to exercise rollback, repeat syncs and retries. It requires no flags, external PostgreSQL or network access.
+- `node --test tests/calendar/academic-source.test.mjs` checks date ranges, ambiguous matches, refunds and enrollment conditions using local fixtures. It requires no flags or services and performs no database writes or network requests.
+- `tests/calendar/sharing.test.mjs` exercises the same public and subscription URLs against an isolated database after the owner changes presentation, including event UIDs and private-calendar entries.
 - `tests/calendar/ical.test.mjs` covers bounded ICS recurrence, exclusions, stable identities, all-day feeds, UTF-8 folding, holiday-aware class generation, daylight-saving offsets and stable, partitioned official calendar sources, Eastern Today/month boundaries, exclusive all-day ends and missing-source replacement capacity. Run `node --test tests/calendar/ical.test.mjs`. Synthetic fixtures only, with no external services or persistent writes.
 - `tests/planning/eligibility.test.mjs` checks that a same-term planned prerequisite cannot unlock its successor and that standing restrictions remain unresolved. Run `node --test tests/planning/eligibility.test.mjs`. Offline synthetic inputs, no writes.
 
