@@ -2,7 +2,11 @@ import { getDatabasePool } from "../db.ts";
 import { userDataTable as table } from "../user-data/namespace.ts";
 import { readPlanningBackup, writePlanningBackup } from "../planning/cloud.ts";
 import { checkBudget } from "../user-data/rate-limit.ts";
-import { calendarSchema, type UserCalendar } from "./model.ts";
+import {
+  calendarSchema,
+  reachableCalendarIds,
+  type UserCalendar,
+} from "./model.ts";
 import { readRemoteCalendar } from "./remote.ts";
 import { parseCalendar } from "./ical.ts";
 const stale = (calendar: UserCalendar) =>
@@ -18,13 +22,7 @@ export async function refreshStoredFeeds(
   all: UserCalendar[],
   read = readRemoteCalendar,
 ) {
-  const involved = new Set<string>();
-  function visit(id: string) {
-    if (involved.has(id)) return;
-    involved.add(id);
-    all.find((calendar) => calendar.id === id)?.sourceIds.forEach(visit);
-  }
-  selected.forEach(visit);
+  const involved = reachableCalendarIds(all, selected);
   const feeds = all
     .filter((calendar) => involved.has(calendar.id) && stale(calendar))
     .slice(0, 2);

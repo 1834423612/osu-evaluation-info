@@ -1,3 +1,4 @@
+import { selectionIncludesAcademic } from "../../src/lib/calendar/academic.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -85,4 +86,20 @@ test("shared calendar marks require a current active link to an owned calendar",
     ["owned"],
   );
   assert.equal(activeSharedCalendarIds(links, [], now).size, 0);
+});
+
+test("only reachable official sources and selected overlays affect a share", () => {
+  const sources = [
+    { id: "outer", sourceIds: ["inner"] },
+    { id: "inner", sourceIds: ["outer", "osu-official-holidays"] },
+    { id: "plain", sourceIds: [] },
+    { id: "overlay", includeAcademic: true, sourceIds: [] },
+  ];
+  assert.equal(selectionIncludesAcademic(sources, ["outer"]), true);
+  assert.equal(selectionIncludesAcademic(sources, ["plain"]), false);
+  assert.equal(selectionIncludesAcademic(sources, ["overlay"]), true);
+  assert.equal(
+    selectionIncludesAcademic(sources, ["osu-official-deadlines"]),
+    true,
+  );
 });
