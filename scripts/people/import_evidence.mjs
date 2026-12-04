@@ -110,6 +110,11 @@ const client = new pg.Client({
 await client.connect();
 try {
   await client.query(values.apply ? "BEGIN" : "BEGIN READ ONLY");
+  // Concurrent reviewed imports may contain different appointments for one person.
+  if (values.apply)
+    await client.query(
+      "SELECT pg_advisory_xact_lock(hashtextextended('osu_directory.reviewed_import', 0))",
+    );
   const {
     rows: [state],
   } = await client.query(
