@@ -13,12 +13,12 @@ Anonymous checks on 2026-11-10 established that PNGs are thumbnails and publishe
 | Endpoint                                       | Purpose                                                                                                                                                     |
 | ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `/api2/app-state?locale=en-US`                 | `items[0].state.terms`: term UUIDs, labels, status, publication and dates; only term fields are extracted                                                   |
-| `/api2/doc-library-search?term_id=UUID&page=0` | Zero-based pagination checked against total/returned/page/page_size; records include code/entity/term/title/visibility; supports subject_name/course_number |
+| `/api2/doc-library-search?term_ids[]=UUID&page=0` | Zero-based pagination checked against total/returned/page/page_size; records include code/entity/term/title/visibility; supports subject_name/course_number |
 | `/api2/doc-full-page-get?code=CODE`            | Published document, term, snapshot, modification and ordered public components                                                                              |
 | `/api2/doc-png/CODE/...`                       | Thumbnail, never body content                                                                                                                               |
 | `/api2/doc-version-check?...`                  | Sample versioning flags cannot prove content unchanged; not an archive-skip signal                                                                          |
 
-Accept only published, nonworking documents and public English components from the published snapshot. Reject unknown envelopes, invalid IDs, repeated/drifting pages, cross-term results and oversized responses. Preserve nondigit section identifiers. Term UUIDs and availability come from discovery, never fixed current-term assumptions. The 2026-11-10 sample published AU2026 but did not establish readable documents for SU2026, SP2026, Demo or future terms.
+Accept only published, nonworking documents and public English components from the published snapshot. Reject unknown envelopes, invalid IDs, repeated/drifting pages, cross-term results and oversized responses. Preserve nondigit section identifiers. Term UUIDs and availability come from discovery, never fixed current-term assumptions. On December 4, 2026 the official library selected a single term with the array parameter `term_ids[]`. The singular `term_id` returned Autumn 2026 records for a Spring 2027 request. For Spring 2027, the corrected filter returned zero entries for STAT 1350.01 and a published syllabus for AEDECON 3680.
 
 ## Retrieval and failure states
 

@@ -107,7 +107,7 @@ Windows 测试进程无法解析 Linux 包链接时，`FONT_TEST_DOCUMENT_FILE` 
 | [tests/planning/course-status.test.mjs](../../tests/planning/course-status.test.mjs)             | 单元   | 个人注册标注独立保存、原状态保留及刷新报告后保留标注                                               |
 | [tests/user-data/share-groups.test.mjs](../../tests/user-data/share-groups.test.mjs)             | 单元   | 课程／学期／校区分组、教师身份隔离及旧版父课程上下文的保守恢复                                     |
 | [tests/catalog/workflow-diagnostics.test.mjs](../../tests/catalog/workflow-diagnostics.test.mjs) | 单元   | 可定位的工作流注解与摘要、覆盖率差异表、日志上限及凭据／命令注入保护                               |
-| [tests/calendar/workspace.browser.mjs](../../tests/calendar/workspace.browser.mjs)               | 浏览器 | 受限滚动、不同来源的周预览、预览下方的个人日历操作、方向键导航、手机详情、多次提醒及模拟登录分享／撤销时序 |
+| [tests/calendar/workspace.browser.mjs](../../tests/calendar/workspace.browser.mjs)               | 浏览器 | 重新进入和延迟订阅刷新时的日历选中状态、受限滚动、不同来源的周预览、预览下方的个人日历操作、方向键导航、手机详情、多次提醒及模拟登录分享／撤销时序 |
 | [tests/planning/simulation.browser.mjs](../../tests/planning/simulation.browser.mjs)             | 浏览器 | 主按钮悬停对比度、关闭按钮焦点方向键、实时余位／候补、自动／固定方案与响应式保存 覆盖会议详情开关、外部控件焦点和 Escape。 |
 | [tests/planning/workspaces.browser.mjs](../../tests/planning/workspaces.browser.mjs)             | 浏览器 | 检查方案隔离、导入导出、分享复制，以及桌面和手机的备选课边框、选择与移除操作和紧凑培养要求。 |
 
@@ -201,7 +201,7 @@ node tests/planning/workspaces.browser.mjs
 
 | 脚本                                                                             | 类型   | 用途                    |
 | -------------------------------------------------------------------------------- | ------ | ----------------------- |
-| [tests/layout/navigation.browser.mjs](../../tests/layout/navigation.browser.mjs) | 浏览器 | navigation 的行为与边界 |
+| [tests/layout/navigation.browser.mjs](../../tests/layout/navigation.browser.mjs) | 浏览器 | 导航选中状态、嵌套菜单、手机宽度及键盘操作，同时检查个人菜单没有空标记 |
 
 ### people
 
@@ -308,7 +308,7 @@ node tests/planning/workspaces.browser.mjs
 | [tests/syllabus/storage.integration.test.mjs](../../tests/syllabus/storage.integration.test.mjs) | 集成     | 索引版本、归档、断点和数据库回退                                                                                                               |
 | [tests/syllabus/teacher-data.test.mjs](../../tests/syllabus/teacher-data.test.mjs)               | 单元     | 教师精确评分、来源和颜色                                                                                                                       |
 | [tests/syllabus/time.test.mjs](../../tests/syllabus/time.test.mjs)                               | 单元     | 浏览器时区中的官方更新时间                                                                                                                     |
-| [tests/syllabus/transport.test.mjs](../../tests/syllabus/transport.test.mjs)                     | 单元     | 官方大纲直连、兼容和缓存更新                                                                                                                   |
+| [tests/syllabus/transport.test.mjs](../../tests/syllabus/transport.test.mjs)                     | 单元     | 官方大纲直连、转发和缓存更新，模拟官方学期筛选，验证春季 STAT 1350.01 不混入秋季班次                                                                                                                   |
 
 ### tests
 
@@ -670,7 +670,7 @@ PGLITE_MODULE=/absolute/path/to/pglite/dist/index.js node --test tests/search/pr
 | `tests/rmp/assistance-sources.test.mjs` | 任务组来源范围、严格公开字段白名单、完整评论／课程介绍分页、过期来源与隐私边界。 |
 | `tests/search/local-text.test.mjs` | 一次规范化、重音、词序变化、紧凑课程代码与每快照一次字段提取。 |
 | `tests/search/query-builder.test.mjs` | 可视字段编辑和移除标签保留关键词、精确条件与查询上限。 |
-| `tests/search/query-builder.browser.mjs` | 受控 API 下检查双语字段、验证、条件标签及桌面／手机溢出。 |
+| `tests/search/query-builder.browser.mjs` | 受控 API 下检查双语主搜索框按姓名找教师、按校区展示档案、字段编辑、验证、条件标签及桌面／手机溢出。 |
 | `tests/translation/academic-glossary.test.mjs` | 学术术语辨义、双向匹配、有界验证、提示词数据边界和按版本失效的网关缓存。 |
 | `tests/translation/bilibili.test.mjs` | 模拟传输检查固定官方地址／模型、优先模型回退、输出验证和冷却／限流。 |
 | `tests/translation/bilibili-api.integration.test.mjs` | 设置 BILIBILI_TRANSLATION_TEST=1 后，向两个 Bilibili 模型发送合成大学文本的真实调用。 |
@@ -742,7 +742,7 @@ BILIBILI_TRANSLATION_TEST=1 node --test tests/translation/bilibili-api.integrati
 
 运行 `node --test tests/catalog/section-availability.test.mjs tests/catalog/course-roster.test.mjs`，验证预览缓存、到期和进入详情后的重新查询。为隔离应用设置 `GUIDE_TEST_BASE_URL` 并运行 `node tests/catalog/seat-cache.browser.mjs`，统计刷新页面、进入详情及缓存过期后的官方余位 fixture 请求次数。在同一隔离服务运行 `node tests/catalog/course-roster-cache.browser.mjs` 检查完整班次名册。
 
-设置 `NAV_TEST_BASE_URL` 并运行 `node tests/layout/navigation.browser.mjs`，验证关闭置顶导航后焦点和阅读位置。设置 `USER_DATA_TEST_BASE_URL` 并运行 `node tests/user-data/workspace-sync.browser.mjs`，分别在收藏、规划和日历中对比本地与云端字段并处理冲突。通过 `USER_DATA_SCREENSHOT_DIR` 将私有验证截图保存在仓库外。
+设置 `NAV_TEST_BASE_URL` 并运行 `node tests/layout/navigation.browser.mjs`，验证关闭置顶导航后焦点和阅读位置。设置 `USER_DATA_TEST_BASE_URL` 并运行 `node tests/user-data/workspace-sync.browser.mjs`，分别在收藏、规划和日历中对比本地与云端字段并处理冲突。通过 `USER_DATA_SCREENSHOT_DIR` 将私有验证截图保存在仓库外。 手机与桌面以模拟数据验证红色冲突状态、具体字段的两端值，以及仅有时间差异时的说明。
 
 ### 分类、更新通知与分享控件
 

@@ -109,7 +109,7 @@ Each row identifies the script's primary check. Open the file for fixtures, exac
 | [tests/planning/course-status.test.mjs](../tests/planning/course-status.test.mjs)             | Unit        | Separate personal enrollment labels, preserved source statuses and labels retained across report refresh                                                                                           |
 | [tests/user-data/share-groups.test.mjs](../tests/user-data/share-groups.test.mjs)             | Unit        | Course/term/campus grouping, isolated teacher identities and conservative recovery of legacy parent context                                                                                        |
 | [tests/catalog/workflow-diagnostics.test.mjs](../tests/catalog/workflow-diagnostics.test.mjs) | Unit        | Actionable workflow annotations/summaries, coverage tables, bounded output and credential/command-injection protection                                                                             |
-| [tests/calendar/workspace.browser.mjs](../tests/calendar/workspace.browser.mjs)               | Browser     | Bounded scrolling, week previews for mixed sources, private-calendar actions below the preview, keyboard navigation, compact mobile details, reminders and mocked authenticated share/revoke ordering |
+| [tests/calendar/workspace.browser.mjs](../tests/calendar/workspace.browser.mjs)               | Browser     | Last-selected calendar after reopening and delayed subscription refresh, bounded scrolling, week previews for mixed sources, private-calendar actions below the preview, keyboard navigation, compact mobile details, reminders and mocked authenticated share/revoke ordering |
 | [tests/planning/simulation.browser.mjs](../tests/planning/simulation.browser.mjs)             | Browser     | Primary-action hover contrast, initial Close-focus arrows, fresh seat/waitlist reads, automatic/fixed alternatives and fitted responsive saving Includes event toggling, outside focus and Escape. |
 | [tests/planning/workspaces.browser.mjs](../tests/planning/workspaces.browser.mjs)             | Browser     | Plan isolation, import/export, share copying, bordered alternative-course selection/removal and compact pending requirements at desktop and phone widths. |
 
@@ -203,7 +203,7 @@ node tests/planning/workspaces.browser.mjs
 
 | Script                                                                        | Type    | Purpose                                                                |
 | ----------------------------------------------------------------------------- | ------- | ---------------------------------------------------------------------- |
-| [tests/layout/navigation.browser.mjs](../tests/layout/navigation.browser.mjs) | Browser | Route selection, nested menus, mobile bounds, keyboard and form values |
+| [tests/layout/navigation.browser.mjs](../tests/layout/navigation.browser.mjs) | Browser | Route selection, nested menus, mobile bounds, keyboard and form values. The personal menu has no empty update badge. |
 
 ### people
 
@@ -310,7 +310,7 @@ node tests/planning/workspaces.browser.mjs
 | [tests/syllabus/storage.integration.test.mjs](../tests/syllabus/storage.integration.test.mjs) | Integration    | sync options require bounded, explicit refresh controls                                                                                                                                                              |
 | [tests/syllabus/teacher-data.test.mjs](../tests/syllabus/teacher-data.test.mjs)               | Unit           | teacher ratings require exact OSU identities and never mix instruments or people                                                                                                                                     |
 | [tests/syllabus/time.test.mjs](../tests/syllabus/time.test.mjs)                               | Unit           | official timestamps follow the browser zone with an explicit timezone label                                                                                                                                          |
-| [tests/syllabus/transport.test.mjs](../tests/syllabus/transport.test.mjs)                     | Unit           | explicit update checks replace the document cache without replaying stale versions                                                                                                                                   |
+| [tests/syllabus/transport.test.mjs](../tests/syllabus/transport.test.mjs)                     | Unit           | explicit update checks replace stale document cache entries. A mocked official term filter keeps autumn entries out of the spring STAT 1350.01 list                                                                                                                                   |
 
 ### tests
 
@@ -677,7 +677,7 @@ The following additions run with `pnpm test` when named `*.test.mjs`, except exp
 | `tests/rmp/assistance-sources.test.mjs` | Job-group source scope, strict public field allowlists, complete paginated comments/course descriptions, stale sources and privacy boundaries. |
 | `tests/search/local-text.test.mjs` | One-time normalization, accents, reordered words, compact course codes and field extraction once per snapshot. |
 | `tests/search/query-builder.test.mjs` | Visual field edits and chip removal preserve existing keywords, exact clauses and query bounds. |
-| `tests/search/query-builder.browser.mjs` | English/Chinese builder fields, validation, chips and overflow across phone and desktop widths using controlled APIs. |
+| `tests/search/query-builder.browser.mjs` | English/Chinese primary instructor search, campus-scoped profile results, field editing, validation, chips and overflow across phone and desktop widths using controlled APIs. |
 | `tests/translation/academic-glossary.test.mjs` | Academic term disambiguation, bidirectional matching, bounded validation, prompt-data boundaries and version-sensitive gateway caches. |
 | `tests/translation/bilibili.test.mjs` | Fixed official endpoint/model requests, preferred-model failover, output validation and cooldown/rate-limit handling with mock transport. |
 | `tests/translation/bilibili-api.integration.test.mjs` | Opt-in real calls to both Bilibili models with synthetic university text; set BILIBILI_TRANSLATION_TEST=1. |
@@ -749,7 +749,7 @@ Run `tests/catalog/section-details-layout.browser.mjs`, `tests/layout/workspace-
 
 Run `node --test tests/catalog/section-availability.test.mjs tests/catalog/course-roster.test.mjs` for persistent preview caches, expiry and forced detail refreshes. With an isolated local app, run `node tests/catalog/seat-cache.browser.mjs` using `GUIDE_TEST_BASE_URL`. Run `node tests/catalog/course-roster-cache.browser.mjs` against the same fixture origin for persistent full meeting rosters. The seat test counts official-seat fixture requests across a reload, entry into details and cache expiry.
 
-Run `node tests/layout/navigation.browser.mjs` with `NAV_TEST_BASE_URL` to check keyboard focus and reading position after closing the sticky navigation. Run `node tests/user-data/workspace-sync.browser.mjs` with `USER_DATA_TEST_BASE_URL` to compare device/cloud field values and resolve conflicts from saved items, planning and calendar. Use `USER_DATA_SCREENSHOT_DIR` for private test evidence.
+Run `node tests/layout/navigation.browser.mjs` with `NAV_TEST_BASE_URL` to check keyboard focus and reading position after closing the sticky navigation. Run `node tests/user-data/workspace-sync.browser.mjs` with `USER_DATA_TEST_BASE_URL` to compare device/cloud field values and resolve conflicts from saved items, planning and calendar. Use `USER_DATA_SCREENSHOT_DIR` for private test evidence. With mocked sync data, the phone and desktop cases check the red conflict state, both field values, and an explanation when only timestamps differ.
 
 ### Category, update notice and share controls
 

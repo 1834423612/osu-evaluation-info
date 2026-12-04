@@ -15,14 +15,14 @@
 | 接口                                           | 用途与重要字段                                                                                                                                             |
 | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `/api2/app-state?locale=en-US`                 | `items[0].state.terms` 提供学期 UUID、名称、状态、发布标记和起止日期。只提取学期字段。                                                                     |
-| `/api2/doc-library-search?term_id=UUID&page=0` | 从 0 开始分页，核对 `pagination.total/returned/page/page_size`；记录包含 `code/entity_id/term_id/title/visibility`。支持 `subject_name`、`course_number`。 |
+| `/api2/doc-library-search?term_ids[]=UUID&page=0` | 从 0 开始分页，核对 `pagination.total/returned/page/page_size`；记录包含 `code/entity_id/term_id/title/visibility`。支持 `subject_name`、`course_number`。 |
 | `/api2/doc-full-page-get?code=CODE`            | `items[0].doc_data` 包含正文、发布状态、学期、`published_snapshot_id` 和 `modified`。组件包含顺序、语言、HTML、公开标记与 snapshot。                       |
 | `/api2/doc-png/CODE/...`                       | 列表预览图，不作为正文来源。                                                                                                                               |
 | `/api2/doc-version-check?...`                  | 样本仅有 `id/has_versioning`，无法证明正文未变，不用于跳过归档。                                                                                           |
 
 只接收已发布、非 working 文档，以及属于发布 snapshot、标记为公开的英语组件。拒绝未知 envelope、无效标识、重复页、分页总数漂移、跨学期结果和过大响应。非数字班次标识保留为 `sectionIdentifier`。
 
-AU2026 在样本中已发布；SU2026、SP2026 和 Demo Term 虽存在于学期列表，样本中未发布，不能解释为已有可用大纲。SP2027 的 UUID 和发布时间仍由未来官方返回决定。代码不将 `current` 固定为某学期，也不预设未知学期 UUID。
+学期 UUID 和发布状态以官方学期列表为准。2026 年 12 月 4 日核对官方页面时，选择单个学期发送的参数为 `term_ids[]`。用单数 `term_id` 查询 2027 春季会收到 2026 秋季记录。使用正确参数后，STAT 1350.01 的春季结果为零，AEDECON 3680 则有已发布的春季大纲。
 
 ## 数据获取
 
