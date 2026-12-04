@@ -742,7 +742,7 @@ BILIBILI_TRANSLATION_TEST=1 node --test tests/translation/bilibili-api.integrati
 
 运行 `node --test tests/catalog/section-availability.test.mjs tests/catalog/course-roster.test.mjs`，验证预览缓存、到期和进入详情后的重新查询。为隔离应用设置 `GUIDE_TEST_BASE_URL` 并运行 `node tests/catalog/seat-cache.browser.mjs`，统计刷新页面、进入详情及缓存过期后的官方余位 fixture 请求次数。在同一隔离服务运行 `node tests/catalog/course-roster-cache.browser.mjs` 检查完整班次名册。
 
-设置 `NAV_TEST_BASE_URL` 并运行 `node tests/layout/navigation.browser.mjs`，验证关闭置顶导航后焦点和阅读位置。设置 `USER_DATA_TEST_BASE_URL` 并运行 `node tests/user-data/workspace-sync.browser.mjs`，分别在收藏、规划和日历中对比本地与云端字段并处理冲突。通过 `USER_DATA_SCREENSHOT_DIR` 将私有验证截图保存在仓库外。 手机与桌面以模拟数据验证红色冲突状态、具体字段的两端值，以及仅有时间差异时的说明。
+设置 `NAV_TEST_BASE_URL` 并运行 `node tests/layout/navigation.browser.mjs`，验证关闭置顶导航后焦点和阅读位置。设置 `USER_DATA_TEST_BASE_URL` 并运行 `node tests/user-data/workspace-sync.browser.mjs`，分别在收藏、规划和日历中对比本地与云端字段并处理冲突。通过 `USER_DATA_SCREENSHOT_DIR` 将私有验证截图保存在仓库外。桌面和手机用例验证暂停同步时旧的检查时间误报会自动清除，并保留本机检查时间。课程号或班号冲突仍显示红色提示和两端的值。同步模型测试覆盖离线检查和请求期间的修改。可选的 PostgreSQL 同步集成测试发送旧客户端的纯时间更新，核对云端版本和重试回执。
 
 ### 分类、更新通知与分享控件
 
