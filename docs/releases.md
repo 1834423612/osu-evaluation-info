@@ -48,6 +48,18 @@ Eight subsequent Release records were reconstructed on November 26, 2026. Code d
 | [v1.11.1](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.11.1) | 2026-12-02 | `v1.11.1` | Faster catalog coverage validation |
 | [v1.12.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.12.0) | 2026-12-03 | `v1.12.0` | Clearer official calendar dates and stable subscriptions |
 | [v1.13.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.13.0) | 2026-12-03 | `v1.13.0` | Degree requirement trees and semester planning |
+| [v1.14.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.14.0) | 2026-12-04 | `v1.14.0` | Course and instructor search |
+
+## v1.14.0 — Course and instructor search
+
+- Enter an instructor’s name in course search to find matching sections and campus-specific RMP faculty profiles. The catalog identifies instructors on their sections. The RMP links open separately labelled profiles. Shortcuts below the search box open the instructor, course title and prerequisite fields.
+- Reopening the calendar restores the last calendar selected on this device. Subscription refreshes keep the active calendar and source order.
+- Sync review highlights conflicts in red and compares the affected fields. For saved syllabi, a timestamp-only difference identifies the matching course, class and versions.
+- A syllabus update appears as a round indicator in the personal menu. The official syllabus lookup now sends the same term filter as the university library and validates the term on every returned entry.
+
+Upgrade requires no database migration or saved-data conversion.
+
+[v1.13.0 → v1.14.0](https://github.com/1834423612/osu-evaluation-info/compare/v1.13.0...v1.14.0)
 
 ## v1.13.0 — Degree requirement trees and semester planning
 
