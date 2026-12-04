@@ -210,6 +210,7 @@ node tests/planning/workspaces.browser.mjs
 | Script                                                                                | Type | Purpose                                                                        |
 | ------------------------------------------------------------------------------------- | ---- | ------------------------------------------------------------------------------ |
 | [tests/people/identity-research.test.mjs](../tests/people/identity-research.test.mjs) | Unit | upgrades old official links and follows only bounded official redirects        |
+| [tests/people/evidence.browser.mjs](../tests/people/evidence.browser.mjs) | Browser | Current and archived public appointments, empty records and retry |
 | [tests/people/people-cache.test.mjs](../tests/people/people-cache.test.mjs)           | Unit | verified directory cache                                                       |
 | [tests/people/people-directory.test.mjs](../tests/people/people-directory.test.mjs)   | Unit | compact badges preserve academic ranks, research jobs and qualified assistants |
 | [tests/people/photo.test.mjs](../tests/people/photo.test.mjs)                         | Unit | direct official instructor photos                                              |
@@ -758,3 +759,9 @@ Run `node tests/layout/navigation.browser.mjs` with `NAV_TEST_BASE_URL` to check
 - `USER_DATA_TEST_BASE_URL=http://127.0.0.1:3436 node tests/user-data/share-link-actions.browser.mjs` exercises link visibility, one automatic copy, clipboard failure, manual retry and mobile native sharing. The notice and sharing scripts accept `SHELL_TEST_OUTPUT`. All three use local browser fixtures.
 
 The planning workspace browser fixture checks report selection, keyboard tree navigation, status filters, and course-to-requirement assignment using synthetic records. The calendar sharing browser suite checks the top presentation controls and the Google subscription workflow. The translation browser suite checks provider icons in all six model options and the selected trigger.
+
+
+The bilingual RMP course-panel browser fixtures also cover a course with zero reviews, verified instructors’ all-course ratings, original course labels, on-demand comment previews and an unlinked namesake. The people-cache regression exercises recent department appointments. Historical directory sources retain their observation dates separately.
+
+
+Run `node tests/people/evidence.browser.mjs` to check current appointments, archived rosters, empty records and retry. Set `PEOPLE_TEST_BASE_URL` for the test site and `PEOPLE_TEST_OUTPUT` to save screenshots. Fixtures are the default. Set `PEOPLE_EVIDENCE_LIVE=1` to read actual records through an instance configured with a read-only database connection.

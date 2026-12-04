@@ -134,3 +134,13 @@ outages. Fresh live checks verified the Lecturer profile for `mejiacordero.2`
 and retained official source provenance through the database cache. Desktop and
 mobile browser checks cover visible automatic lookup, the concurrency ceiling,
 local cache hydration, role captions, two-row popovers, and unchanged row height.
+
+
+## Reviewed personnel records
+
+The identity popover shows departmental rosters, archived directories, academic documents and official teaching assignments by exact OSU account. Each entry gives its source and available observation date or teaching term. An archive date identifies the captured page. A departmental appointment observed within 30 days can supply a role on the identity card. Automated lookups keep writing their usual cache while attributed observations persist in `osu_directory.person_evidence`.
+
+Install the additive table with `pnpm db:people:init`. Preview a reviewed JSONL file with `node --env-file=.env.local scripts/people/import_evidence.mjs --file reviewed.jsonl`. Inspect the record and account counts, then add `--apply --expected-sha256 <preview digest>` with the same file. Replaying identical facts is idempotent. Import public appointment and teaching facts only.
+
+
+The importer warms the shared `osu_directory.person_cache` in the same transaction as the evidence write. The receipt's `cacheRows` counts inserted or updated cache rows. Official department appointments qualify for 30 days from observation. The website and RMP's exact-account scan read the same rows. The scan reuses a row when the name and independently documented campus agree. Name searches still query OSU to enumerate namesakes. Historical records load on demand in the popover.

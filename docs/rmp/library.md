@@ -12,13 +12,11 @@ Grid/list mode is stored locally as `course-atlas:rmp-view:v1`. Switching still 
 
 ## Course groups and score eligibility
 
-The course panel separates current-term teachers from historical profiles using the current official section roster, never the age of a review. Exact OSU account matches take precedence. A unique normalized full name can place an unconfirmed profile in a group, but cannot verify identity or qualify its score. Historical SEI/SSLE rosters are not current teaching rosters.
+The course panel opens on reviews for the selected course and campus. It shows confirmed course reviews separately from matching course labels whose instructor or teaching association still needs verification. Only verified course and teaching links contribute to course quality, difficulty and tags. Teacher cards show the number of recent reviews and identify historical course means when recent samples are absent. Comments support expansion, pagination and translation.
 
-Both verified and unconfirmed profiles have inline expandable, paginated, translatable comments. Identity and teaching association are distinct: a known person with insufficient teaching evidence is labelled as an unconfirmed teaching link.
+The instructors tab follows the current official section roster. An exact OSU account links a roster entry to each verified RMP profile, including archived profiles. A matching name alone leaves the association open. A linked profile can have other-course reviews even with zero reviews of the selected course. Missing account, no verified profile, zero reviews and a failed lookup have distinct presentations.
 
-Course quality, difficulty and tag totals use only profiles with verified identity and teaching association. An unconfirmed profile keeps its own scores and comments even when it is the only source, but never enters course totals. Counts and links remain visible without inventing zero or mixed scores. Individual teacher APIs remain scoped to the selected official account.
-
-Teacher cards prefer reviews from the last two years. When recent samples are absent, the course-specific historical mean is shown explicitly as historical; the recent sample count stays zero. The course preview's recent aggregate remains a separate measure.
+Each profile shows RMP's reported all-course ratings alongside the locally saved review counts for each original course label. Select a label to compare its quality and difficulty and read the latest two saved comments. The full profile link opens the complete collection. The course-level score uses the selected course and campus throughout.
 
 Course leads require the same RMP campus and an exact code or evidence-backed course mapping. Similar names, number fragments and other campuses are insufficient. Preview and pagination use the same profile predicate. Unknown names never produce invented OSU email addresses. Search cards without RMP data show a text entry, without an empty-result illustration.
 

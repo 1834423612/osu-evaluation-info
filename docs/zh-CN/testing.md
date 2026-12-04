@@ -208,6 +208,7 @@ node tests/planning/workspaces.browser.mjs
 | 脚本                                                                                     | 类型 | 用途                         |
 | ---------------------------------------------------------------------------------------- | ---- | ---------------------------- |
 | [tests/people/identity-research.test.mjs](../../tests/people/identity-research.test.mjs) | 单元 | 姓名证据与来源判定           |
+| [tests/people/evidence.browser.mjs](../../tests/people/evidence.browser.mjs) | 浏览器 | 公开人员来源、历史任职、无资料和失败重试 |
 | [tests/people/people-cache.test.mjs](../../tests/people/people-cache.test.mjs)           | 单元 | 人员缓存、失败与过期状态     |
 | [tests/people/people-directory.test.mjs](../../tests/people/people-directory.test.mjs)   | 单元 | 官方账号、姓名查询及员工标签 |
 | [tests/people/photo.test.mjs](../../tests/people/photo.test.mjs)                         | 单元 | 固定照片来源与响应校验       |
@@ -751,3 +752,9 @@ BILIBILI_TRANSLATION_TEST=1 node --test tests/translation/bilibili-api.integrati
 - `USER_DATA_TEST_BASE_URL=http://127.0.0.1:3436 node tests/user-data/share-link-actions.browser.mjs` 验证链接显示、自动复制一次、剪贴板失败、手动重试及移动端系统分享。更新和分享脚本均可用 `SHELL_TEST_OUTPUT` 指定截图目录。这三项测试都使用本地浏览器夹具。
 
 规划工作区浏览器测试通过合成数据核对报告选择、课程树键盘操作、状态筛选及课程归属。日历分享测试覆盖顶部显示控件和 Google 订阅流程。翻译测试核对六个模型选项及选择后的按钮图标。
+
+
+RMP 课程面板的双语浏览器夹具还覆盖本课程零评价、已核验教师的跨课程评分、原始课程标注、按需评论预览和相同姓名的未绑定档案。人员缓存测试覆盖最近的院系任职资料；历史名册单独保留日期。
+
+
+运行 `node tests/people/evidence.browser.mjs` 检查职位、历史名册、无资料及失败重试。设置 `PEOPLE_TEST_BASE_URL` 指向测试站点，`PEOPLE_TEST_OUTPUT` 用于保存截图。默认使用夹具，`PEOPLE_EVIDENCE_LIVE=1` 改为读取指定站点真实资料。真实测试实例使用只读数据库连接。
