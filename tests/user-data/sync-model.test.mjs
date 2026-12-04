@@ -170,3 +170,137 @@ test("account storage keys stay separate from guest data and other accounts", ()
   assert.equal(scopedSavedKey(key), key);
   assert.throws(() => setSavedScope("../bad"));
 });
+
+const savedSyllabus = snapshot.items.find((item) => item.kind === "syllabus");
+const syllabusKey = itemKey(savedSyllabus);
+const laterCheck = {
+  ...savedSyllabus,
+  payload: { ...savedSyllabus.payload, checkedAt: "2026-12-04T01:00:00Z" },
+};
+const cloudSyllabus = { key: syllabusKey, version: 1, item: savedSyllabus };
+function syllabusState() {
+  const state = newSyncState("a");
+  initializeMerge(
+    state,
+    response([cloudSyllabus]),
+    [savedSyllabus],
+    randomUUID,
+  );
+  return state;
+}
+test("checking the same syllabus on two devices keeps the local observation and never queues a write", () => {
+  const state = newSyncState("a");
+  assert.equal(
+    mergeConflictCount(state, response([cloudSyllabus]), [laterCheck]),
+    0,
+  );
+  assert.deepEqual(
+    initializeMerge(state, response([cloudSyllabus]), [laterCheck], randomUUID),
+    [laterCheck],
+  );
+  captureChanges(state, [laterCheck], randomUUID);
+  assert.deepEqual(state.outbox, []);
+  assert.deepEqual(
+    acceptResponse(state, response([{ ...cloudSyllabus, version: 2 }], [], 2), [
+      laterCheck,
+    ]),
+    [laterCheck],
+  );
+  const deleted = { key: syllabusKey, version: 3, item: null };
+  assert.deepEqual(
+    acceptResponse(state, response([deleted], [], 3), [laterCheck]),
+    [],
+  );
+  assert.deepEqual(state.conflicts, []);
+});
+test("legacy check-only conflicts and queued checks clear against live content, preserving genuine changes", () => {
+  for (const field of [
+    "checkedAt",
+    "savedAt",
+    "acknowledged",
+    "latest",
+    "entry",
+    "deleted",
+  ]) {
+    const state = syllabusState();
+    state.conflicts = [
+      { key: syllabusKey, local: laterCheck, remote: cloudSyllabus },
+    ];
+    const edited = structuredClone(laterCheck);
+    if (field === "savedAt") edited.payload.savedAt = edited.payload.checkedAt;
+    if (field === "acknowledged" || field === "latest")
+      edited.payload[field].snapshotId = "different";
+    if (field === "entry") edited.payload.entry.catalogNumber = "1200";
+    captureChanges(state, field === "deleted" ? [] : [edited], randomUUID);
+    assert.equal(state.conflicts.length, field === "checkedAt" ? 0 : 1, field);
+    assert.deepEqual(state.outbox, []);
+  }
+  const state = syllabusState();
+  state.outbox = [
+    { id: randomUUID(), key: syllabusKey, base: 1, item: laterCheck },
+  ];
+  state.seen[syllabusKey] = laterCheck;
+  const edited = structuredClone(laterCheck);
+  edited.payload.acknowledged = edited.payload.latest;
+  captureChanges(state, [edited], randomUUID);
+  assert.deepEqual(
+    state.outbox.map((op) => [op.base, op.item]),
+    [[1, edited]],
+  );
+});
+test("a stale legacy clock revision can be rebased without losing a concurrent local edit", () => {
+  const state = syllabusState();
+  const local = structuredClone(laterCheck);
+  local.payload.acknowledged = local.payload.latest;
+  captureChanges(state, [local], randomUUID);
+  const op = state.outbox[0];
+  const row = { ...cloudSyllabus, version: 2, item: laterCheck };
+  const next = acceptResponse(
+    state,
+    response([row], [{ id: op.id, status: "conflict", record: row }], 2),
+    [local],
+  );
+  assert.deepEqual(state.conflicts, []);
+  captureChanges(state, next, randomUUID);
+  assert.deepEqual(
+    state.outbox.map((op) => [op.base, op.item]),
+    [[2, local]],
+  );
+  assert.notEqual(state.outbox[0].id, op.id);
+  const remote = structuredClone(savedSyllabus);
+  remote.payload.latest.snapshotId = "newer";
+  const divergent = { ...cloudSyllabus, version: 3, item: remote };
+  acceptResponse(
+    state,
+    response(
+      [divergent],
+      [{ id: state.outbox[0].id, status: "conflict", record: divergent }],
+      3,
+    ),
+    next,
+  );
+  assert.equal(state.conflicts.length, 1);
+});
+
+test("a replayed syllabus receipt cannot hide a newer cloud revision or an in-flight local acknowledgement", () => {
+  const state = syllabusState();
+  const published = structuredClone(savedSyllabus);
+  published.payload.latest.snapshotId = "published";
+  captureChanges(state, [published], randomUUID);
+  const op = state.outbox[0];
+  const accepted = { ...cloudSyllabus, item: published, version: 2 };
+  const newer = structuredClone(published);
+  newer.payload.latest.snapshotId = "subsequent";
+  const cloud = { ...accepted, version: 3, item: newer };
+  const local = structuredClone(published);
+  local.payload.acknowledged = local.payload.latest;
+  const next = acceptResponse(
+    state,
+    response([cloud], [{ id: op.id, status: "applied", record: accepted }], 3),
+    [local],
+  );
+  assert.deepEqual(next, [local]);
+  assert.deepEqual(state.conflicts, [
+    { key: syllabusKey, local, remote: cloud },
+  ]);
+});

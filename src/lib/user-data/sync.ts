@@ -6,7 +6,7 @@ import { privateDigest, checkBudget } from "./rate-limit.ts";
 import { UserDataError } from "./http.ts";
 import { syncItemKey as itemKey } from "../sync/items.ts";
 import {
-  sameItem,
+  sameSyncContent,
   syncRequestSchema,
   type SyncRecord,
   type SyncReceipt,
@@ -85,9 +85,9 @@ export async function exchangeSync(
         ? record(row)
         : { key: op.key, version: 0, item: null };
       let status: SyncReceipt["status"] = "applied";
-      if (op.base !== current.version && !sameItem(op.item, current.item))
-        status = "conflict";
-      else if (!sameItem(op.item, current.item) || !row) {
+      const unchanged = sameSyncContent(op.item, current.item);
+      if (op.base !== current.version && !unchanged) status = "conflict";
+      else if (!unchanged || !row) {
         current = { key: op.key, version: ++sequence, item: op.item };
         await db.query(
           "INSERT INTO " +

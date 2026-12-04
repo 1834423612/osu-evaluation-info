@@ -1,11 +1,11 @@
 import type { SyncState } from "./model.ts";
 import { syncItemKey, type SyncItem } from "./items.ts";
-import { sameItem } from "./protocol.ts";
+import { sameSyncContent } from "./protocol.ts";
 export function cloudHasItem(state: SyncState | null, item: SyncItem) {
   const key = syncItemKey(item);
   return (
     !!state?.baseline[key]?.item &&
-    sameItem(item, state.baseline[key].item) &&
+    sameSyncContent(item, state.baseline[key].item) &&
     !state.outbox.some((op) => op.key === key) &&
     !state.conflicts.some((conflict) => conflict.key === key)
   );
@@ -18,7 +18,7 @@ export function hasPendingSavedChanges(state: SyncState, items: SyncItem[]) {
     state.needsReview ||
     items.some(
       (item) =>
-        !sameItem(item, state.baseline[syncItemKey(item)]?.item ?? null),
+        !sameSyncContent(item, state.baseline[syncItemKey(item)]?.item ?? null),
     ) ||
     Object.values(state.baseline).some(
       (record) => record.item && !live.has(record.key),

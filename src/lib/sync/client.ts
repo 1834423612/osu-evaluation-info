@@ -18,6 +18,7 @@ import { SAVED_WORKSPACE_KEY, SAVED_STORAGE_KEYS } from "../saved/workspace.ts";
 import { readSyncState, updateSyncState } from "./database.ts";
 import {
   captureChanges,
+  reconcileSyllabusConflicts,
   acceptResponse,
   resolveConflict,
   initializeMerge,
@@ -25,7 +26,12 @@ import {
   type SyncConflict,
   type SyncState,
 } from "./model.ts";
-import { sameItem, syncResponseSchema, type SyncResponse } from "./protocol.ts";
+import {
+  sameItem,
+  sameSyncContent,
+  syncResponseSchema,
+  type SyncResponse,
+} from "./protocol.ts";
 export const SYNC_EVENT = "course-atlas:sync-change";
 function changed() {
   window.dispatchEvent(new Event(SYNC_EVENT));
@@ -71,6 +77,14 @@ export async function syncCycle(accountId: string) {
       validAccount(accountId);
       if (s.enabled && syncFeatures(s).favorites && !s.needsReview)
         captureChanges(s, readSyncItems(), () => browserUuid());
+      else if (
+        !s.needsReview &&
+        s.conflicts.some((c) => c.local?.kind === "syllabus")
+      )
+        reconcileSyllabusConflicts(
+          s,
+          new Map(readSyncItems().map((item) => [itemKey(item), item])),
+        );
       if (!navigator.onLine) s.problem = "offline";
       return structuredClone(s);
     });
@@ -271,7 +285,7 @@ export async function chooseConflict(
       if (
         !conflict ||
         !sameItem(conflict.remote, expected.remote) ||
-        !sameItem(local, expected.local)
+        !sameSyncContent(local, expected.local)
       )
         throw new Error("conflict_changed");
       applySyncedItems(() =>

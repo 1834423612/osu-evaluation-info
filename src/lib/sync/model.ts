@@ -2,7 +2,7 @@ import { browserUuid } from "../uuid.ts";
 import type { SyncFeatures } from "./features.ts";
 import { syncItemKey as itemKey, type SyncItem } from "./items.ts";
 import {
-  sameItem,
+  sameSyncContent,
   type SyncRecord,
   type SyncResponse,
   type SyncOperation,
@@ -56,7 +56,7 @@ export function mergePreviewConflicts(
   for (const key of new Set([...rows.keys(), ...local.keys()])) {
     const own = local.get(key) ?? null,
       remote = rows.get(key)?.item ?? null;
-    if (sameItem(own, remote)) continue;
+    if (sameSyncContent(own, remote)) continue;
     if (
       (own && (rows.has(key) || state.initialized || response.floor > 0)) ||
       (state.initialized && !own && remote)
@@ -96,7 +96,8 @@ export function initializeMerge(
   );
   state.outbox = [];
   for (const row of response.records)
-    if (!conflicts.has(row.key) && row.item) live.set(row.key, row.item);
+    if (!conflicts.has(row.key) && row.item && !live.has(row.key))
+      live.set(row.key, row.item);
   state.initialized = true;
   state.enabled = true;
   state.needsReview = false;
@@ -105,23 +106,52 @@ export function initializeMerge(
   captureChanges(state, merged, uuid);
   return merged;
 }
+/** Retire old clock-only conflicts only if the current workspace still agrees with the cloud. */
+export function reconcileSyllabusConflicts(
+  state: SyncState,
+  live: Map<string, SyncItem>,
+) {
+  state.conflicts = state.conflicts.filter((conflict) => {
+    const own = live.get(conflict.key);
+    if (own?.kind !== "syllabus") return true;
+    const baseline = state.baseline[conflict.key];
+    const remote =
+      baseline && baseline.version > conflict.remote.version
+        ? baseline
+        : conflict.remote;
+    if (!sameSyncContent(own, remote.item)) return true;
+    state.baseline[conflict.key] = remote;
+    state.seen[conflict.key] = own;
+    return false;
+  });
+}
 export function captureChanges(
   state: SyncState,
   items: SyncItem[],
   uuid: () => string,
 ) {
   const live = new Map(items.map((x) => [itemKey(x), x]));
+  if (state.needsReview) return;
+  reconcileSyllabusConflicts(state, live);
+  // Older clients queued checks. Discard one only when its original base is known.
+  state.outbox = state.outbox.filter((op) => {
+    const base = state.baseline[op.key];
+    return (
+      op.item?.kind !== "syllabus" ||
+      base?.version !== op.base ||
+      !sameSyncContent(op.item, base.item)
+    );
+  });
   const pending = new Set([
     ...state.outbox.map((x) => x.key),
     ...state.conflicts.map((x) => x.key),
   ]);
   for (const conflict of state.conflicts)
     conflict.local = live.get(conflict.key) ?? null;
-  if (state.needsReview) return;
   for (const key of new Set([...Object.keys(state.seen), ...live.keys()])) {
     if (pending.has(key)) continue;
     const item = live.get(key) ?? null;
-    if (sameItem(item, state.seen[key] ?? null)) continue;
+    if (sameSyncContent(item, state.seen[key] ?? null)) continue;
     state.outbox.push({
       id: uuid(),
       key,
@@ -148,26 +178,41 @@ export function acceptResponse(
       ...state.outbox.map((x) => x.key),
       ...state.conflicts.map((x) => x.key),
     ]);
-  for (const receipt of response.receipts) {
-    const op = pending.get(receipt.id);
-    if (!op) throw new Error("Unknown operation receipt");
-    state.outbox = state.outbox.filter((x) => x.id !== receipt.id);
-    if (receipt.status === "conflict") {
-      state.conflicts = state.conflicts.filter((x) => x.key !== op.key);
-      state.conflicts.push({
-        key: op.key,
-        local: live.get(op.key) ?? null,
-        remote: receipt.record,
-      });
-    } else if (sameItem(live.get(op.key) ?? null, op.item))
-      dirty.delete(op.key);
-    // A local edit made during the request remains different from 'seen' and is queued next time.
-  }
   const records = new Map(response.records.map((x) => [x.key, x]));
   for (const receipt of response.receipts) {
     const old = records.get(receipt.record.key);
     if (!old || old.version < receipt.record.version)
       records.set(receipt.record.key, receipt.record);
+  }
+  for (const receipt of response.receipts) {
+    const op = pending.get(receipt.id);
+    if (!op) throw new Error("Unknown operation receipt");
+    state.outbox = state.outbox.filter((x) => x.id !== receipt.id);
+    const local = live.get(op.key) ?? null;
+    const base = state.baseline[op.key];
+    const received = records.get(op.key)!;
+    const remote = base && base.version > received.version ? base : received;
+    records.set(op.key, remote);
+    if (op.item?.kind === "syllabus" || base?.item?.kind === "syllabus") {
+      // Compare both sides with a known common ancestor, including edits made in flight.
+      // An applied receipt is an acknowledgement of exactly that operation, even on replay.
+      const ancestor =
+        receipt.status === "applied"
+          ? receipt.record
+          : base?.version === op.base
+            ? base
+            : undefined;
+      if (ancestor || sameSyncContent(local, remote.item)) {
+        state.seen[op.key] = ancestor ? ancestor.item : local;
+        dirty.delete(op.key);
+        continue;
+      }
+    }
+    if (receipt.status === "conflict") {
+      state.conflicts = state.conflicts.filter((x) => x.key !== op.key);
+      state.conflicts.push({ key: op.key, local, remote });
+    } else if (sameSyncContent(local, op.item)) dirty.delete(op.key);
+    // A local edit made during the request remains different from 'seen' and is queued next time.
   }
   for (const row of records.values()) {
     if ((state.baseline[row.key]?.version ?? 0) > row.version) continue;
@@ -175,14 +220,16 @@ export function acceptResponse(
     const conflict = state.conflicts.find((x) => x.key === row.key);
     if (conflict) conflict.remote = row;
     if (dirty.has(row.key)) continue;
-    if (!sameItem(live.get(row.key) ?? null, state.seen[row.key] ?? null)) {
-      if (!sameItem(live.get(row.key) ?? null, row.item))
-        state.conflicts.push({
-          key: row.key,
-          local: live.get(row.key) ?? null,
-          remote: row,
-        });
-      else state.seen[row.key] = row.item;
+    const local = live.get(row.key) ?? null;
+    const seen = state.seen[row.key] ?? null;
+    if (sameSyncContent(local, row.item)) {
+      state.seen[row.key] = local;
+      continue;
+    }
+    if (!sameSyncContent(local, seen)) {
+      if (row.key.startsWith("syllabus:") && sameSyncContent(seen, row.item))
+        continue;
+      state.conflicts.push({ key: row.key, local, remote: row });
       continue;
     }
     if (row.item) live.set(row.key, row.item);

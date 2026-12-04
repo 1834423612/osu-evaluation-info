@@ -7,6 +7,7 @@ import {
   planSchema,
 } from "../../src/lib/planning/model.ts";
 import { addPlanningCourse } from "../../src/lib/planning/workspace.ts";
+import { exchangeItemSchema } from "../../src/lib/saved/exchange.ts";
 import { syllabus } from "./fixtures.mjs";
 import { newSyncState } from "../../src/lib/sync/model.ts";
 import { collectionSchema } from "../../src/lib/saved/collection-schema.ts";
@@ -74,7 +75,12 @@ const collection = (name) => ({
 const folder = collection("Device folder"),
   cloudFolder = collection("Cloud folder");
 const key = "collection:" + folder.payload.id;
-async function seed(page, needsReview = false, initialState = {}) {
+async function seed(
+  page,
+  needsReview = false,
+  initialState = {},
+  syllabi = [],
+) {
   const state = {
     ...newSyncState(account),
     initialized: true,
@@ -99,6 +105,7 @@ async function seed(page, needsReview = false, initialState = {}) {
     ),
     collections: [folder.payload],
   };
+  workspace.records["course-atlas:saved-syllabi:v1"] = JSON.stringify(syllabi);
   await page.evaluate(
     async ({ planKey, savedKey, state, plan, workspace }) => {
       localStorage.setItem(planKey, JSON.stringify(plan));
@@ -367,62 +374,83 @@ try {
         0,
       );
       await screenshot("development-preview");
-      const localItem = {
+      const localItem = exchangeItemSchema.parse({
         kind: "syllabus",
         payload: { ...syllabus, checkedAt: "2026-12-02T02:51:03.347Z" },
-      };
-      const remoteItem = {
+      });
+      const remoteItem = exchangeItemSchema.parse({
         kind: "syllabus",
         payload: { ...syllabus, checkedAt: "2026-12-01T19:33:44.565Z" },
-      };
+      });
       const syllabusKey = "syllabus:" + syllabus.id;
       await go("/qa-sync-fixture");
-      await seed(page, false, {
-        enabled: false,
-        conflicts: [
-          {
-            key: syllabusKey,
-            local: localItem,
-            remote: { key: syllabusKey, version: 2, item: remoteItem },
-          },
-        ],
-      });
-      await go("/saved");
-      dialog = await open("favorites");
-      await dialog
-        .getByText(
-          t(
-            "The course number, class number and syllabus versions match. Only the last check time differs.",
-            "两边的课程号、班号和大纲版本一致。 仅最近检查时间不同。",
-          ),
-        )
-        .waitFor();
-      const timestamp = dialog.locator('[data-sync-field="checkedAt"]');
-      await timestamp
-        .getByText(t("Last checked", "最近检查时间"), { exact: true })
-        .waitFor();
-      assert.deepEqual(
-        await timestamp
-          .locator("dd time")
-          .evaluateAll((nodes) => nodes.map((node) => node.dateTime)),
-        [localItem.payload.checkedAt, remoteItem.payload.checkedAt],
+      await seed(
+        page,
+        false,
+        {
+          enabled: false,
+          conflicts: [
+            {
+              key: syllabusKey,
+              local: localItem,
+              remote: { key: syllabusKey, version: 2, item: remoteItem },
+            },
+          ],
+        },
+        [localItem.payload],
       );
-      await screenshot("favorites-last-checked");
+      await go("/saved");
+      await page.waitForFunction(async (account) => {
+        const db = await new Promise((resolve) => {
+          const req = indexedDB.open("waho-user-data", 2);
+          req.onsuccess = () => resolve(req.result);
+        });
+        const state = await new Promise((resolve) => {
+          const req = db.transaction("sync").objectStore("sync").get(account);
+          req.onsuccess = () => resolve(req.result);
+        });
+        db.close();
+        return state?.conflicts.length === 0;
+      }, account);
+      assert.equal((await readSettings(page)).enabled, false);
+      assert.equal(
+        await page
+          .locator('[data-sync-feature="favorites"][data-conflict="true"]')
+          .count(),
+        0,
+      );
+      assert.equal(
+        await page.evaluate(
+          (key) =>
+            JSON.parse(
+              JSON.parse(localStorage.getItem(key)).records[
+                "course-atlas:saved-syllabi:v1"
+              ],
+            )[0].checkedAt,
+          savedKey,
+        ),
+        localItem.payload.checkedAt,
+      );
       const changedItem = structuredClone(remoteItem);
       changedItem.payload.entry.catalogNumber = "1200";
       changedItem.payload.entry.classNumber = "29740";
       changedItem.payload.section.classNumber = "29740";
       await go("/qa-sync-fixture");
-      await seed(page, false, {
-        enabled: false,
-        conflicts: [
-          {
-            key: syllabusKey,
-            local: localItem,
-            remote: { key: syllabusKey, version: 3, item: changedItem },
-          },
-        ],
-      });
+      await seed(
+        page,
+        false,
+        {
+          enabled: false,
+          conflicts: [
+            {
+              key: syllabusKey,
+              local: localItem,
+              remote: { key: syllabusKey, version: 3, item: changedItem },
+            },
+          ],
+        },
+        [localItem.payload],
+      );
       await go("/saved");
       const urgent = page
         .locator('[data-sync-feature="favorites"][data-conflict="true"]')

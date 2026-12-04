@@ -17,6 +17,7 @@ import {
 } from "@/lib/planning/client-sync";
 import { debugFlag } from "@/lib/debug/flags";
 import { pullDevelopmentAccount } from "@/lib/development/client";
+import { sameSyncContent } from "@/lib/sync/protocol";
 import { syncFeatures } from "@/lib/sync/features";
 export function SyncProvider() {
   const { data: session, isPending } = authClient.useSession();
@@ -71,6 +72,17 @@ export function SyncProvider() {
           }
           failures = 0;
           retryAfter = 0;
+        } else if (
+          state.initialized &&
+          !state.needsReview &&
+          state.conflicts.some(
+            (c) =>
+              c.local?.kind === "syllabus" &&
+              sameSyncContent(c.local, c.remote.item),
+          )
+        ) {
+          // Clear legacy check-only prompts locally even while uploads are paused.
+          await syncCycle(accountId);
         }
       } catch {
         failures++;

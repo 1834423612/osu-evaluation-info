@@ -25,3 +25,17 @@ test("storage status never claims cloud persistence before an acknowledgement", 
   state.outbox.push({ id: "pending", key, base: 1, item });
   assert.equal(cloudHasItem(state, item), false);
 });
+
+test("rechecking a saved syllabus keeps its cloud status current", () => {
+  const state = newSyncState("account");
+  const item = structuredClone(
+    snapshot.items.find((item) => item.kind === "syllabus"),
+  );
+  const key = itemKey(item);
+  state.baseline[key] = { key, version: 1, item: structuredClone(item) };
+  item.payload.checkedAt = null;
+  assert.equal(cloudHasItem(state, item), true);
+  assert.equal(hasPendingSavedChanges(state, [item]), false);
+  item.payload.acknowledged = null;
+  assert.equal(hasPendingSavedChanges(state, [item]), true);
+});

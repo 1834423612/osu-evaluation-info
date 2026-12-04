@@ -79,3 +79,17 @@ export function sameItem(a: unknown, b: unknown): boolean {
   }
   return JSON.stringify(canonical(a)) === JSON.stringify(canonical(b));
 }
+
+/** A syllabus check observes a revision without editing the saved favorite. */
+export function sameSyncContent(
+  a: SyncItem | null,
+  b: SyncItem | null,
+): boolean {
+  if (a === b) return true;
+  if (a?.kind === "syllabus" && b?.kind === "syllabus")
+    return sameItem(
+      { ...a.payload, checkedAt: null },
+      { ...b.payload, checkedAt: null },
+    );
+  return sameItem(a, b);
+}

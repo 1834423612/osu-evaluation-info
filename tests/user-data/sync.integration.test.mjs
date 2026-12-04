@@ -149,6 +149,37 @@ test(
         .records.length,
       0,
     );
+    const syllabus = snapshot.items.find((item) => item.kind === "syllabus");
+    const check = (checkedAt, base) => ({
+      id: randomUUID(),
+      key: itemKey(syllabus),
+      base,
+      item: { ...syllabus, payload: { ...syllabus.payload, checkedAt } },
+    });
+    const exchangeCheck = (op) =>
+      exchangeSync("syllabus", { cursor: 0, operations: [op] });
+    const original = await exchangeCheck(check(null, 0));
+    for (const base of [0, 1]) {
+      const op = check("2026-12-04T06:00:00Z", base);
+      const result = await exchangeCheck(op);
+      assert.equal(result.receipts[0].status, "applied");
+      assert.equal(result.cursor, 1);
+      assert.deepEqual(result.receipts[0].record, original.receipts[0].record);
+      assert.deepEqual((await exchangeCheck(op)).receipts, result.receipts);
+      await assert.rejects(
+        exchangeCheck({ ...op, item: syllabus }),
+        (e) => e.code === "operation_reused",
+      );
+    }
+    const changedRevision = check(null, 0);
+    changedRevision.item.payload.latest = {
+      snapshotId: "new-snapshot",
+      modifiedAt: null,
+    };
+    assert.equal(
+      (await exchangeCheck(changedRevision)).receipts[0].status,
+      "conflict",
+    );
     const bad = { ...first, id: randomUUID(), key: "course:wrong" };
     await assert.rejects(exchangeSync("a", { cursor: 5, operations: [bad] }));
     await assert.rejects(
