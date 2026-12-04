@@ -50,6 +50,15 @@ Eight subsequent Release records were reconstructed on November 26, 2026. Code d
 | [v1.13.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.13.0) | 2026-12-03 | `v1.13.0` | Degree requirement trees and semester planning |
 | [v1.14.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.14.0) | 2026-12-04 | `v1.14.0` | Course and instructor search |
 | [v1.14.1](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.14.1) | 2026-12-04 | `v1.14.1` | Saved syllabus sync |
+| [v1.14.2](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.14.2) | 2026-12-04 | `v1.14.2` | RMP faculty and course reconciliation |
+
+## v1.14.2 — RMP faculty and course reconciliation
+
+RMP reconciliation restores missing decimal points in course labels when official campus records establish the exact course. Official instructor evidence and documented faculty profiles resolve additional identity links. The weekly job runs the same matcher after saving source data.
+
+Upgrade requires no database migration.
+
+[v1.14.1 → v1.14.2](https://github.com/1834423612/osu-evaluation-info/compare/v1.14.1...v1.14.2)
 
 ## v1.14.1 — Saved syllabus sync
 

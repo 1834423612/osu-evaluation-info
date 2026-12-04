@@ -50,6 +50,15 @@ GitHub Release 名称与标签完全相同，例如 `v1.7.1`。数字部分不�
 | [v1.13.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.13.0) | 2026-12-03 | `v1.13.0` | 学业要求课程树与学期规划 |
 | [v1.14.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.14.0) | 2026-12-04 | `v1.14.0` | 课程与教师搜索 |
 | [v1.14.1](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.14.1) | 2026-12-04 | `v1.14.1` | 收藏大纲同步修复 |
+| [v1.14.2](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.14.2) | 2026-12-04 | `v1.14.2` | RMP 教授与课程关联修复 |
+
+## v1.14.2 — RMP 教授与课程关联修复
+
+RMP 对账根据同校区官方课程证据恢复连号标签中缺失的小数点，并通过任课记录与院系官网补全教授绑定。每周任务保存源数据后使用同一套规则。
+
+升级无需数据库迁移。
+
+[v1.14.1 → v1.14.2](https://github.com/1834423612/osu-evaluation-info/compare/v1.14.1...v1.14.2)
 
 ## v1.14.1 — 收藏大纲同步修复
 
