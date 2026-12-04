@@ -80,7 +80,18 @@ async function verifyShareLifecycle() {
     updatedAt: "2027-01-01",
   });
   const sharingPlan = emptyPlan();
-  sharingPlan.schedule.calendars = [privateCalendar];
+  const feedCalendar = calendarSchema.parse({
+    id: "selection-feed",
+    title: "Subscribed timetable",
+    kind: "feed",
+    feedUrl: "https://calendar.example.test/schedule.ics",
+    events: [],
+    updatedAt: "2020-01-01",
+  });
+  sharingPlan.schedule.calendars = [feedCalendar, privateCalendar];
+  let cloudPlan = sharingPlan;
+  let cloudVersion = 1;
+  const refresh = Promise.withResolvers();
   const published = {
     id: "db86554a-e4ad-42ca-a781-89ec78f1909c",
     token: "S".repeat(43),
@@ -167,10 +178,21 @@ async function verifyShareLifecycle() {
       });
     if (url.pathname === "/api/calendar/academic")
       return route.fulfill({ json: { days: [], fetchedAt: "2027-01-01" } });
-    if (url.pathname === "/api/planning/backup")
+    if (url.pathname === "/api/calendar/import") {
+      await refresh.promise;
       return route.fulfill({
-        json: { accountId: account, version: 1, plan: sharingPlan },
+        json: { events: [], refreshedAt: new Date().toISOString() },
       });
+    }
+    if (url.pathname === "/api/planning/backup") {
+      if (request.method() === "PUT") {
+        cloudPlan = request.postDataJSON().plan;
+        cloudVersion++;
+      }
+      return route.fulfill({
+        json: { accountId: account, version: cloudVersion, plan: cloudPlan },
+      });
+    }
     if (url.pathname === "/api/calendar/links") {
       if (request.method() === "GET") {
         const snapshot = structuredClone(serverLinks);
@@ -265,6 +287,7 @@ async function verifyShareLifecycle() {
         response.request().method() === "GET" &&
         new URL(response.url()).pathname === "/api/calendar/links",
     );
+    const initialRefresh = page.waitForRequest("**/api/calendar/import");
     await page.goto(new URL("/calendar", base).href, {
       waitUntil: "domcontentloaded",
     });
@@ -277,6 +300,44 @@ async function verifyShareLifecycle() {
     );
     const card = page.locator('[data-calendar-id="sharing-owned"]');
     await card.waitFor();
+    const official = page.locator('[data-calendar-id="osu-official-holidays"]');
+    await initialRefresh;
+    await official.locator("button[aria-pressed]").click();
+    refresh.resolve();
+    await page.getByText("Calendar updated", { exact: true }).waitFor();
+    assert.equal(
+      await official.getAttribute("data-active"),
+      "true",
+      "a delayed subscription refresh keeps the user's official calendar open",
+    );
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await card.waitFor();
+    assert.equal(
+      await official.getAttribute("data-active"),
+      "true",
+      "reopening the signed-in workspace restores the last official calendar",
+    );
+    await card.locator("button[aria-pressed]").click();
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await card.waitFor();
+    assert.equal(
+      await card.getAttribute("data-active"),
+      "true",
+      "reopening the signed-in workspace restores the last private calendar",
+    );
+    await page.route("**/api/auth/get-session", (route) =>
+      route.fulfill({ json: null }),
+    );
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await official.locator("button[aria-pressed]").click();
+    await page.unroute("**/api/auth/get-session");
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await card.waitFor();
+    assert.equal(
+      await card.getAttribute("data-active"),
+      "true",
+      "choosing a guest calendar preserves the account's saved selection",
+    );
     const mark = card.getByRole("img", {
       name: "Shared calendar",
       exact: true,
@@ -414,7 +475,7 @@ async function verifyShareLifecycle() {
     );
     assert.deepEqual(errors, []);
     console.log(
-      "PASS calendar sharing: delayed read guard, active/expired marks, revocation and stale-read isolation",
+      "PASS calendar selection and sharing: delayed refresh, guest and account selections, delayed link reads, share marks and revocation",
     );
   } catch (error) {
     await page
@@ -425,6 +486,7 @@ async function verifyShareLifecycle() {
       .catch(() => {});
     throw error;
   } finally {
+    refresh.resolve();
     await Promise.all(
       heldReads.map(({ route }) => route.abort().catch(() => {})),
     );
@@ -794,9 +856,11 @@ try {
         .click();
       await editor.waitFor({ state: "hidden" });
       await page.reload({ waitUntil: "domcontentloaded" });
-      await sidebar
-        .getByRole("button", { name: /^Synthetic busy calendar/ })
-        .click();
+      const rememberedCalendar = sidebar.getByRole("button", {
+        name: /^Synthetic busy calendar/,
+      });
+      await rememberedCalendar.waitFor();
+      assert.equal(await rememberedCalendar.getAttribute("aria-pressed"), "true");
       await dense.waitFor();
       const saved = (await stored()).schedule.calendars.find(
         (calendar) => calendar.id === "calendar-0",

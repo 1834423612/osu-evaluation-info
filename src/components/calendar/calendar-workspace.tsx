@@ -105,7 +105,31 @@ export function CalendarWorkspace() {
     () => new Map(calendars.map((calendar) => [calendar.id, combinedEvents(calendars, calendar)])),
     [calendars],
   );
-  const [selectedId, setSelectedId] = useState("");
+  const selectionKey =
+    "course-atlas:last-calendar:" + (account ? "account:" + account : "guest");
+  const [choice, setChoice] = useState<{ key: string; id: string } | null>(
+    null,
+  );
+  const selectedId = useMemo(() => {
+    if (choice?.key === selectionKey) return choice.id;
+    if (!ready) return null;
+    try {
+      return localStorage.getItem(selectionKey);
+    } catch {
+      return null;
+    }
+  }, [choice, ready, selectionKey]);
+  const selectCalendar = useCallback(
+    (id: string) => {
+      setChoice({ key: selectionKey, id });
+      try {
+        localStorage.setItem(selectionKey, id);
+      } catch {
+        // Keep the current page's selection when browser storage is unavailable.
+      }
+    },
+    [selectionKey],
+  );
   const selected = calendars.find((c) => c.id === selectedId) ?? calendars[0];
   const simulationSelected = selected?.kind === "simulation";
   const showOfficialControls = !simulationSelected || selected.includeAcademic;
@@ -163,11 +187,11 @@ export function CalendarWorkspace() {
             simulationCalendars.length
         ];
       if (!next) return;
-      setSelectedId(next.id);
+      selectCalendar(next.id);
       setView("week");
       contentRef.current?.scrollTo({ top: 0 });
     },
-    [simulationCalendars, selected?.id],
+    [simulationCalendars, selected?.id, selectCalendar],
   );
   useEffect(() => {
     if (!ready || !selected) return;
@@ -392,7 +416,7 @@ export function CalendarWorkspace() {
           },
         };
       });
-      setSelectedId(value.id);
+      selectCalendar(value.id);
       return true;
     } catch {
       setMessage(
@@ -453,7 +477,7 @@ export function CalendarWorkspace() {
     );
     if (owner && original && (owner.kind !== "feed" || copyFeed)) {
       setEventDirty(false);
-      setSelectedId(owner.id);
+      selectCalendar(owner.id);
       setEventEditor(structuredClone(original));
     }
   }
@@ -497,26 +521,28 @@ export function CalendarWorkspace() {
         updatedAt: data.refreshedAt,
       });
       setPlan((p) => {
-        const live = p.schedule.calendars?.find(
-          (item) => item.id === calendar.id,
-        );
+        const current = p.schedule.calendars ?? [];
+        const live = current.find((item) => item.id === calendar.id);
         if (existing && (!live || live.feedUrl !== existing.feedUrl)) return p;
         return {
           ...p,
           schedule: {
             ...p.schedule,
-            calendars: [
-              ...(p.schedule.calendars ?? []).filter(
-                (item) => item.id !== calendar.id,
-              ),
-              live ? applyCalendarRefresh(live, calendar) : calendar,
-            ],
+            calendars: live
+              ? current.map((item) =>
+                  item.id === calendar.id
+                    ? applyCalendarRefresh(item, calendar)
+                    : item,
+                )
+              : [...current, calendar],
           },
         };
       });
-      setSelectedId(calendar.id);
-      setFeed(false);
-      setFeedUrl("");
+      if (!existing) {
+        selectCalendar(calendar.id);
+        setFeed(false);
+        setFeedUrl("");
+      }
       if (await persist()) setMessage(t("Calendar updated", "日历已更新"));
     } catch (error) {
       setMessage(
@@ -781,7 +807,7 @@ export function CalendarWorkspace() {
                   JSON.stringify(calendar.events),
               );
               if (existing) {
-                setSelectedId(existing.id);
+                selectCalendar(existing.id);
                 setMessage(
                   t("This calendar is already imported", "此日历已导入"),
                 );
@@ -855,7 +881,7 @@ export function CalendarWorkspace() {
                     className="ui-components-calendar-calendar-calendarSelect grid h-full w-full min-w-0 cursor-pointer grid-cols-[minmax(0,1fr)] content-between items-center justify-stretch gap-1.5 rounded-[inherit] border-0 bg-transparent p-2.5 text-left whitespace-normal hover:bg-muted/60 focus-visible:-outline-offset-2"
                     aria-pressed={c.id === selected?.id}
                     onClick={() => {
-                      setSelectedId(c.id);
+                      selectCalendar(c.id);
                       if (
                         simulationSelected &&
                         c.kind === "simulation" &&
