@@ -49,6 +49,15 @@ GitHub Release 名称与标签完全相同，例如 `v1.7.1`。数字部分不�
 | [v1.12.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.12.0) | 2026-12-03 | `v1.12.0` | 官方校历简明视图与稳定订阅 |
 | [v1.13.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.13.0) | 2026-12-03 | `v1.13.0` | 学业要求课程树与学期规划 |
 | [v1.14.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.14.0) | 2026-12-04 | `v1.14.0` | 课程与教师搜索 |
+| [v1.14.1](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.14.1) | 2026-12-04 | `v1.14.1` | 收藏大纲同步修复 |
+
+## v1.14.1 — 收藏大纲同步修复
+
+再次检查同一版大纲时，设备保留自己的检查时间，云端版本号保持不变。打开账号工作区后，系统核对当前收藏内容，自动清除仅由检查时间引起的旧冲突。两台设备对课程号、班号、大纲版本或已读状态的修改发生冲突时，仍会提示核对。
+
+升级无需数据库迁移。
+
+[v1.14.0 → v1.14.1](https://github.com/1834423612/osu-evaluation-info/compare/v1.14.0...v1.14.1)
 
 ## v1.14.0 — 课程与教师搜索
 

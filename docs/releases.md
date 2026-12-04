@@ -49,6 +49,15 @@ Eight subsequent Release records were reconstructed on November 26, 2026. Code d
 | [v1.12.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.12.0) | 2026-12-03 | `v1.12.0` | Clearer official calendar dates and stable subscriptions |
 | [v1.13.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.13.0) | 2026-12-03 | `v1.13.0` | Degree requirement trees and semester planning |
 | [v1.14.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.14.0) | 2026-12-04 | `v1.14.0` | Course and instructor search |
+| [v1.14.1](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.14.1) | 2026-12-04 | `v1.14.1` | Saved syllabus sync |
+
+## v1.14.1 — Saved syllabus sync
+
+Rechecking an unchanged syllabus keeps the device’s check time and leaves the cloud revision unchanged. Existing conflicts caused solely by different check times clear automatically after the account workspace compares the saved content. Concurrent changes to the course, class, syllabus revision or read status still appear for review.
+
+Upgrade requires no database migration.
+
+[v1.14.0 → v1.14.1](https://github.com/1834423612/osu-evaluation-info/compare/v1.14.0...v1.14.1)
 
 ## v1.14.0 — Course and instructor search
 
