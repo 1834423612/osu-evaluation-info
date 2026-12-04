@@ -861,6 +861,11 @@ try {
       .getByText("来源版本更新", { exact: true })
       .waitFor();
     assert(syllabusHasUpdate((await savedData(page))[0]));
+    const updateDot = page.locator('[data-nav-group="personal"]').getByRole("status", {
+      name: "1 份大纲有更新",
+    });
+    const dot = await updateDot.boundingBox();
+    assert(dot && dot.width === 7 && dot.height === dot.width, "the update dot is visible and square-sized");
     const card = page.locator('[data-saved-syllabus="example123"]');
     assert.match(
       await card
@@ -891,6 +896,7 @@ try {
       "6edc5037-bd43-4e05-8f95-d08385a3976a",
     );
     assert.equal(syllabusHasUpdate((await savedData(page))[0]), false);
+    await updateDot.waitFor({ state: "detached" });
     assert(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth + 1,

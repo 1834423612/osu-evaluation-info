@@ -55,6 +55,11 @@ export function AppHeader({
     savedInstructors.length +
     savedSyllabi.length;
   const updates = savedSyllabi.filter(syllabusHasUpdate).length;
+  const updateLabel = text(
+    locale,
+    `${updates} syllabus updates`,
+    `${updates} 份大纲有更新`,
+  );
   const pathname = usePathname();
   const current = pathname.startsWith("/admin/")
     ? undefined
@@ -175,26 +180,16 @@ export function AppHeader({
               locale={locale}
               page={current}
               status={
-                <>
-                  {updates ? (
-                    <span
-                      className="h-[7px] w-[7px] [flex:0_0_7px] rounded-full bg-primary [box-shadow:0_0_0_3px_var(--accent-soft)]"
-                      role="status"
-                      aria-label={text(
-                        locale,
-                        `${updates} syllabus updates`,
-                        `${updates} 份大纲有更新`,
-                      )}
-                      title={text(
-                        locale,
-                        `${updates} syllabus updates`,
-                        `${updates} 份大纲有更新`,
-                      )}
-                    />
-                  ) : null}
-                </>
+                updates > 0 ? (
+                  <span
+                    className="size-[7px] shrink-0 rounded-full bg-primary"
+                    role="status"
+                    aria-label={updateLabel}
+                    title={updateLabel}
+                  />
+                ) : null
               }
-            />{" "}
+            />
           </nav>
           <div className="header-actions ml-auto flex items-center gap-2 max-md:col-start-2 max-md:row-start-1 max-md:gap-0.5">
             <AdminMenu locale={locale} />

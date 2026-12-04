@@ -340,11 +340,7 @@ function NavigationMenu({
             {text(locale, "DEV", "开发")}
           </span>
         )}
-        {status ? (
-          <span className="max-md:max-w-24 max-md:min-w-0 max-md:truncate">
-            {status}
-          </span>
-        ) : null}
+        {status}
         <Iconify
           className={`size-3.5 shrink-0 transition-transform group-data-[state=open]:rotate-180 motion-reduce:transition-none ${primary ? "" : "max-xl:hidden"}`}
           iconify="lucide:chevron-down"

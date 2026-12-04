@@ -67,6 +67,12 @@ async function auditDestinations(page, header, locale, width) {
   }
   for (const group of ["explore", "saved", "personal", "guides"]) {
     const trigger = header.locator(`[data-nav-group="${group}"]`);
+    if (group === "personal")
+      assert.equal(
+        await trigger.locator(":scope > span:empty:not([role=status])").count(),
+        0,
+        "the personal menu has no empty status badge",
+      );
     const disclosure = trigger.locator("svg").last();
     assert.equal(await trigger.getAttribute("aria-expanded"), "false");
     if (group !== "guides") assert(await disclosure.isVisible());
