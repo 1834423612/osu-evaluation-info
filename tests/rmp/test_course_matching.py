@@ -47,6 +47,45 @@ class CourseMatchingTests(unittest.TestCase):
         self.assertEqual(course_parts("BIOLOGY1100"), ("BIOLOGY", "1100"))
         self.assertEqual(course_token("ＢＩＯ－１１００"), "BIO1100")
 
+    def test_compact_decimal_requires_exact_official_course_and_preserves_suffix(self):
+        available = {"MATH1151.01", "MATH1151.02H", "BIOLOGY1151.01"}
+        self.assertEqual(resolve_course("MATH115101", available, self.lexicon)["reason"], "compact_decimal")
+        self.assertEqual(resolve_course("MATH115102H", available, self.lexicon)["course_key"], "MATH1151.02H")
+        self.assertEqual(resolve_course("BIO115101", available, self.lexicon, department="Biology")["course_key"],
+                         "BIOLOGY1151.01")
+        self.assertEqual(resolve_course("BIO115101", available | {"BIOMSCI1151"},
+                                       self.lexicon, department="Biology")["course_key"], "BIOLOGY1151.01")
+        for raw in ["115101", "MATH115103", "MATH11511", "MATH115101H", "MATH115102"]:
+            self.assertNotEqual(resolve_course(raw, available, self.lexicon)["state"], "accepted", raw)
+        collision = available | {"MATH115101"}
+        self.assertEqual(resolve_course("MATH115101", collision, self.lexicon)["state"], "ambiguous")
+        base_and_decimal = available | {"MATH1151"}
+        self.assertEqual(resolve_course("MATH115101", base_and_decimal, self.lexicon)["candidates"],
+                         ["MATH1151", "MATH1151.01"])
+        self.assertEqual(resolve_course("MATH115101", base_and_decimal, self.lexicon,
+                                       taught={"MATH1151.01"})["course_key"], "MATH1151.01")
+        self.assertEqual(resolve_course("MATH115101", base_and_decimal, self.lexicon,
+                                       taught={"MATH1151", "MATH1151.01"})["state"], "ambiguous")
+
+    def test_middle_name_variation_requires_two_campus_courses_and_academic_evidence(self):
+        first = ("field.1", "official_catalog", "r1", "MNS", "MATH1151.01", "MATH", "1151.01", "1272")
+        second = ("field.1", "official_evaluation", "r2", "MNS", "MATH1131", "MATH", "1131", "AU25")
+        identity = {"names": ["Avery Q Field"], "course_facts": [first, second]}
+        profile = {"legacy_id": 11, "first_name": "Avery", "last_name": "Field", "department": "Mathematics",
+                   "school_ids": [1], "review_codes": ["MATH115101", "MATH1131"]}
+        def match(items, source=profile):
+            return catalog_candidates([source], items, {1: "MNS"}, {}, subject_lexicon=self.lexicon)
+        row, = match({"field.1": identity})
+        self.assertEqual(row["state"], "accepted")
+        self.assertEqual(row["evidence"]["name_match_kind"], "compatible_middle_name")
+        self.assertEqual(row["course_matches"], ["MATH1131", "MATH1151.01"])
+        row, = match({"field.1": {**identity, "course_facts": [first]}})
+        self.assertNotEqual(row["state"], "accepted")
+        self.assertEqual(match({"field.1": identity}, {**profile, "first_name": "Avery Z"}), [])
+        self.assertFalse(any(row["state"] == "accepted" for row in match({
+            "field.1": identity, "field.2": {**identity, "names": ["Avery Field"]},
+        })))
+
     def test_number_only_reviews_need_an_academic_department(self):
         available = {"MATH1151", "BIOLOGY1151"}
         self.assertEqual(resolve_course("1151", available, self.lexicon, department="Mathematics")["candidates"], ["MATH1151"])

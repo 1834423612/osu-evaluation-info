@@ -45,7 +45,9 @@ test(
         FROM osu_rmp.course_identity_match m JOIN osu_rmp.review r
           ON r.professor_id=m.professor_id AND osu_rmp.review_course_token(r.class_name)=m.raw_course_token
         JOIN osu_rmp.professor p ON p.legacy_id=r.professor_id
-        WHERE m.state='accepted' AND r.active AND p.active
+        LEFT JOIN osu_rmp.course_decision d ON (d.professor_id,d.campus_code,d.raw_course_token)
+          =(m.professor_id,m.campus_code,m.raw_course_token)
+        WHERE m.state='accepted' AND r.active AND p.active AND d.professor_id IS NULL
       ) SELECT count(*)::int missing FROM expected e WHERE NOT EXISTS (
         SELECT 1 FROM osu_rmp.course_review_query q WHERE q.legacy_id=e.legacy_id
           AND q.campus_code=e.campus_code AND q.matched_course_key=e.course_key)`);
@@ -58,7 +60,12 @@ test(
           const numbers =
             await client.query(`SELECT count(*)::int changed FROM osu_rmp.course_identity_match
             WHERE state='accepted' AND regexp_replace(raw_course_token,'^[A-Z]+','')
-              <>regexp_replace(course_key,'^[A-Z]+','')`);
+              <>regexp_replace(course_key,'^[A-Z]+','')
+              AND NOT (reason='compact_decimal' AND
+                regexp_replace(raw_course_token,'^[A-Z]+','') ~ '^[0-9]{6}[A-Z]{0,2}$'
+                AND regexp_replace(course_key,'^[A-Z]+','') ~ '^[0-9]{4}[.][0-9]{2}[A-Z]{0,2}$'
+                AND regexp_replace(raw_course_token,'^[A-Z]+','') =
+                    replace(regexp_replace(course_key,'^[A-Z]+',''),'.',''))`);
           assert.equal(numbers.rows[0].changed, 0);
         },
       );
@@ -68,7 +75,7 @@ test(
       FROM osu_rmp.course_identity_match m JOIN osu_rmp.professor_identity_map i USING(professor_id)
       WHERE m.state='accepted' AND i.state='accepted'
         AND (i.method='manual' OR i.evidence->'campus_codes' ? m.campus_code)
-        AND (m.reason IN ('subject_alias','number_with_department')
+        AND (m.reason IN ('subject_alias','number_with_department','compact_decimal')
           OR (m.campus_code='MNS' AND m.course_key IN ('MATH1131','MATH1151')))
         AND (m.evidence->>'review_count')::int>0
       ORDER BY m.campus_code,m.reason,m.professor_id LIMIT 16`);
@@ -84,10 +91,13 @@ test(
             ];
             const expected = await client.query(
               `SELECT count(*)::int total FROM osu_rmp.review r
-        WHERE r.active AND r.professor_id=$1::bigint AND (osu_rmp.course_key(r.class_name)=$3
+        LEFT JOIN osu_rmp.course_decision d ON d.professor_id=r.professor_id AND d.campus_code=$2
+          AND d.raw_course_token=osu_rmp.review_course_token(r.class_name)
+        WHERE r.active AND r.professor_id=$1::bigint AND CASE WHEN d.professor_id IS NOT NULL
+          THEN d.action='bind' AND d.course_key=$3 ELSE osu_rmp.course_key(r.class_name)=$3
           OR EXISTS(SELECT 1 FROM osu_rmp.course_identity_match m WHERE m.professor_id=r.professor_id
             AND m.campus_code=$2 AND m.course_key=$3 AND m.state='accepted'
-            AND m.raw_course_token=osu_rmp.review_course_token(r.class_name)))`,
+            AND m.raw_course_token=osu_rmp.review_course_token(r.class_name)) END`,
               [row.professor_id, row.campus_code, row.course_key],
             );
             const summary = await queryCourse([...params, "2024-11-13", true]);

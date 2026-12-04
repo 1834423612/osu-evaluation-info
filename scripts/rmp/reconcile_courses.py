@@ -15,29 +15,11 @@ from pathlib import Path
 import sys
 
 if __package__:
-    from .matching_data import reference_data, load_professors, review_groups, audit_course_links, save_course_links
+    from .matching_data import reference_data, load_professors, review_groups, audit_course_links, save_course_links, semantic_diff, plan_fingerprint, stored_course_links
     from .sync_rmp_mappings import connect_database, load_dsn, LOCK_ID
 else:
-    from matching_data import reference_data, load_professors, review_groups, audit_course_links, save_course_links
+    from matching_data import reference_data, load_professors, review_groups, audit_course_links, save_course_links, semantic_diff, plan_fingerprint, stored_course_links
     from sync_rmp_mappings import connect_database, load_dsn, LOCK_ID
-
-
-def semantic_diff(existing, proposed):
-    before = {(r["professor_id"], r["campus_code"], r["raw_course_token"]): r for r in existing}
-    after = {(r["professor_id"], r["campus_code"], r["raw_course_token"]): r for r in proposed}
-    changes = []
-    for key in sorted(before.keys() | after.keys()):
-        old, new = before.get(key), after.get(key)
-        old_value = {name: old.get(name) for name in ("state", "course_key", "reason", "candidates")} if old else None
-        new_value = {name: new.get(name) for name in ("state", "course_key", "reason", "candidates")} if new else {"state": "stale", "course_key": None}
-        if old_value != new_value:
-            changes.append({"professor_id": key[0], "campus_code": key[1], "raw_course_token": key[2], "before": old_value, "after": new_value})
-    return changes
-
-
-def plan_fingerprint(records):
-    stable = [{**r, "evidence": {k: v for k, v in r["evidence"].items() if k != "before_available"}} for r in records]
-    return hashlib.sha256(json.dumps(stable, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
 
 
 def before_fingerprint(records, manual_decisions):
@@ -89,9 +71,7 @@ def main(argv=None):
             candidates.append({"professor_id": pid, "username": username, "state": state, "campus_codes": evidence.get("campus_codes", []) if method != "manual" else sorted(set(schools.values()))})
         lexicon, inventory = reference_data(conn, course_rows)
         records, summary = audit_course_links(professors, reviews, candidates, dict(identities), schools, inventory, lexicon, existing_identities)
-        old_rows = conn.execute("SELECT professor_id,campus_code,raw_course_token,course_key,state,reason,candidates,evidence FROM osu_rmp.course_identity_match ORDER BY professor_id,campus_code,raw_course_token").fetchall()
-        columns = ("professor_id", "campus_code", "raw_course_token", "course_key", "state", "reason", "candidates", "evidence")
-        before_records = [dict(zip(columns, row)) for row in old_rows]
+        before_records = stored_course_links(conn)
         has_decisions = conn.execute("SELECT to_regclass('osu_rmp.course_decision') IS NOT NULL").fetchone()[0]
         manual_decisions = [row[0] for row in conn.execute("SELECT to_jsonb(d) FROM osu_rmp.course_decision d ORDER BY professor_id,campus_code,raw_course_token").fetchall()] if has_decisions else []
         before_sha = before_fingerprint(before_records, manual_decisions)

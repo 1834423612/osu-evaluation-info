@@ -8,7 +8,8 @@ from collections import defaultdict
 from functools import lru_cache
 from typing import Iterable
 
-VERSION = "catalog-evidence-v4"
+VERSION = "catalog-evidence-v5"
+COMPACT_DECIMAL = re.compile(r"([A-Z]{2,40})([0-9]{4})([0-9]{2})([A-Z]{0,2})")
 STOP = {"and", "of", "the", "department", "school", "college", "for", "in"}
 
 
@@ -82,10 +83,37 @@ def resolve_course(
     Taught-course evidence can disambiguate abbreviations; known official subject
     codes never expand into another subject. For an already verified identity,
     number-only values use official taught subjects before department context.
-    Decimal/honors suffixes are not stripped or guessed. Passing `taught` must
+    A compact four-digit course with a two-digit decimal suffix can recover
+    its missing separator against official campus evidence. Passing `taught` must
     never be used to establish that same identity from numeric labels.
     """
-    parsed = course_parts(raw)
+    token = course_token(raw)
+    compact = COMPACT_DECIMAL.fullmatch(token)
+    if compact:
+        prefix, whole, decimal, suffix = compact.groups()
+        restored = resolve_course(prefix + whole + "." + decimal + suffix, available, lexicon,
+                                  department=department, taught=taught)
+        literal = {code + whole + decimal + suffix for code in lexicon.resolve(prefix)} & available
+        base = resolve_course(prefix + whole + suffix, available, lexicon,
+                              department=department, taught=taught)
+        bases = set(base["candidates"]) & available
+        if base["course_key"]:
+            bases.add(base["course_key"])
+        target = restored["course_key"]
+        # A compact suffix can be a section number if the undotted base is a
+        # real course. Same-campus teaching evidence can separate the variants.
+        taught_keys = taught or set()
+        ambiguous_base = target is not None and bool(bases) and (
+            target not in taught_keys or not bases.isdisjoint(taught_keys)
+        )
+        if literal or ambiguous_base:
+            candidates = literal | bases | set(restored["candidates"])
+            if target:
+                candidates.add(target)
+            return {"state": "ambiguous", "course_key": None, "reason": "compact_decimal_collision",
+                    "candidates": sorted(candidates)}
+        return {**restored, "reason": "compact_decimal"} if restored["state"] == "accepted" else restored
+    parsed = course_parts(token)
     result = {"state": "unresolved", "course_key": None, "reason": "invalid_course", "candidates": []}
     if not parsed:
         return result

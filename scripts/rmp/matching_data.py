@@ -15,6 +15,26 @@ else:
     from mapping_coverage import summarize_profile_coverage
 
 
+def semantic_diff(existing, proposed):
+    before = {(r["professor_id"], r["campus_code"], r["raw_course_token"]): r for r in existing}
+    after = {(r["professor_id"], r["campus_code"], r["raw_course_token"]): r for r in proposed}
+    changes = []
+    for key in sorted(before.keys() | after.keys()):
+        old, new = before.get(key), after.get(key)
+        old_value = {name: old.get(name) for name in ("state", "course_key", "reason", "candidates")} if old else None
+        new_value = {name: new.get(name) for name in ("state", "course_key", "reason", "candidates")} if new else {"state": "stale", "course_key": None}
+        if not new and old and old["state"] == "stale":
+            continue
+        if old_value != new_value:
+            changes.append({"professor_id": key[0], "campus_code": key[1], "raw_course_token": key[2], "before": old_value, "after": new_value})
+    return changes
+
+
+def plan_fingerprint(records):
+    stable = [{**r, "evidence": {k: v for k, v in r["evidence"].items() if k != "before_available"}} for r in records]
+    return hashlib.sha256(json.dumps(stable, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+
+
 def reference_data(conn, course_rows):
     labels = set(conn.execute("SELECT code,code FROM osu_eval.subject").fetchall()) if conn.execute(
         "SELECT to_regclass('osu_eval.subject') IS NOT NULL"
@@ -196,6 +216,16 @@ def audit_course_links(professors, reviews, candidates, identities, schools, inv
         "campuses": {campus: dict(stats) for campus, stats in sorted(campus_stats.items())},
     }
     return records, summary
+
+
+def stored_course_links(conn):
+    columns = ("professor_id", "campus_code", "raw_course_token", "course_key",
+               "state", "reason", "candidates", "evidence")
+    snapshot = conn.execute(
+        "SELECT " + ",".join(columns) + " FROM osu_rmp.course_identity_match "
+        "ORDER BY professor_id,campus_code,raw_course_token"
+    )
+    return [dict(zip(columns, row)) for row in snapshot]
 
 
 def execute_json_batches(conn, sql, records, batch_size=500):

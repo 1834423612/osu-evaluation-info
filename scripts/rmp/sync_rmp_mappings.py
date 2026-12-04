@@ -16,11 +16,21 @@ from typing import Any
 
 if __package__:
     from .course_matching import SubjectLexicon, course_token, course_parts, resolve_course
-    from .matching_data import reference_data, review_groups, audit_course_links, save_course_links, load_professors, execute_json_batches
+    from .identity_research import compatible_name_index, compatible_official_users
+    from .matching_data import (
+        reference_data, review_groups, audit_course_links, save_course_links,
+        load_professors, execute_json_batches, stored_course_links, semantic_diff,
+        plan_fingerprint,
+    )
     from .mapping_coverage import stored_profile_coverage
 else:
     from course_matching import SubjectLexicon, course_token, course_parts, resolve_course
-    from matching_data import reference_data, review_groups, audit_course_links, save_course_links, load_professors, execute_json_batches
+    from identity_research import compatible_name_index, compatible_official_users
+    from matching_data import (
+        reference_data, review_groups, audit_course_links, save_course_links,
+        load_professors, execute_json_batches, stored_course_links, semantic_diff,
+        plan_fingerprint,
+    )
     from mapping_coverage import stored_profile_coverage
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -113,6 +123,7 @@ def parse_args(argv: list[str] | None = None):
     parser.add_argument("--audit-report", metavar="PATH", help="Write the full course/identity coverage audit as JSON.")
     parser.add_argument("--coverage-only", action="store_true",
                         help="Read stored profile totals and missing counts for every campus; never write or install schemas.")
+    parser.add_argument("--expected-plan-sha256", help="Apply only the exact plan from a read-only audit.")
     parser.add_argument("--dry-run", action="store_true", help="Report candidates without changing mapping rows.")
     parser.add_argument(
         "--export-candidates",
@@ -123,18 +134,30 @@ def parse_args(argv: list[str] | None = None):
                         help="Record a reviewed accepted mapping; repeat for multiple decisions.")
     parser.add_argument("--reject", action="append", default=[], metavar="RMP_ID:OSU_USERNAME",
                         help="Record a reviewed rejected mapping; repeat for multiple decisions.")
+    parser.add_argument("--reviewed-identities", type=Path,
+                        help="JSON object mapping RMP_ID:OSU_USERNAME to an individual source-backed reason.")
     parser.add_argument("--reason", default="Manual review through the mapping CLI",
                         help="Reason retained in the local mapping decision audit log.")
     args = parser.parse_args(argv)
     if not 0 <= args.term_window <= 16:
         parser.error("--term-window must be between 0 and 16.")
+    if args.expected_plan_sha256 and (
+        not re.fullmatch(r"[a-f0-9]{64}", args.expected_plan_sha256)
+        or not args.require_schema or args.dry_run or args.coverage_only or not args.audit_report
+    ):
+        parser.error("--expected-plan-sha256 requires --require-schema and --audit-report on an apply run.")
     if args.export_candidates and not args.dry_run:
         parser.error("--export-candidates requires --dry-run.")
-    if args.coverage_only and (args.accept or args.reject or args.export_candidates):
+    if args.coverage_only and (args.accept or args.reject or args.export_candidates or args.reviewed_identities):
         parser.error("--coverage-only cannot change decisions or export candidate proposals.")
     try:
-        args.decisions = parse_decisions(args.accept, args.reject)
-    except ValueError as exc:
+        reviewed = json.loads(args.reviewed_identities.read_text(encoding="utf-8")) if args.reviewed_identities else {}
+        if not isinstance(reviewed, dict) or any(not isinstance(reason, str) or not reason.strip()
+                                                or len(reason) > 2500 for reason in reviewed.values()):
+            raise ValueError("Reviewed identities need one nonempty source-backed reason per RMP_ID:OSU_USERNAME.")
+        args.decisions = parse_decisions([*args.accept, *reviewed], args.reject)
+        args.decision_reasons = {key.lower(): reason.strip() for key, reason in reviewed.items()}
+    except (OSError, ValueError) as exc:
         parser.error(str(exc))
     return args
 
@@ -542,6 +565,7 @@ def catalog_candidates(
             if normalized and username not in by_name[normalized]:
                 by_name[normalized].append(username)
 
+    name_index = compatible_name_index(identities)
     potential: list[dict[str, Any]] = []
     professor_counts: Counter[int] = Counter()
     for profile in professors:
@@ -556,7 +580,11 @@ def catalog_candidates(
         professor_courses = {key for raw in raw_courses if (key := normalize_course_key(raw))}
         rmp_departments = normalize_name(str(profile.get("department") or ""))
         rmp_campuses = {schools[sid] for sid in profile.get("school_ids", []) if sid in schools}
-        for username in by_name.get(normalized, []):
+        exact_users = set(by_name.get(normalized, []))
+        profile_name = {field: str(profile.get(field) or "") for field in ("first_name", "last_name")}
+        compatible_users = compatible_official_users(profile_name, name_index)
+        for username in sorted(exact_users | compatible_users):
+            name_exact = username in exact_users
             item = identities[username]
             osu_campuses = {fact[3] for fact in item.get("course_facts", [])}
             campus_intersection = sorted(rmp_campuses & osu_campuses)
@@ -565,6 +593,7 @@ def catalog_candidates(
             dept_match = bool(rmp_departments and (rmp_departments in official_depts or alias_matches))
             academic_subjects = subject_lexicon.resolve(str(profile.get("department") or "")) if subject_lexicon else set()
             course_details, qualifying_campuses, course_intersection = [], [], set()
+            supported = False
             for campus in campus_intersection:
                 same_campus_courses = {fact[4] for fact in item.get("course_facts", []) if fact[3] == campus}
                 taught_subjects = {course_token(fact[5]) for fact in item.get("course_facts", []) if fact[3] == campus}
@@ -583,7 +612,9 @@ def catalog_candidates(
                             course_details.append({"raw": raw, "campus": campus, **resolved})
                 course_intersection.update(matches)
                 if matches and (dept_match or academic_match):
-                    qualifying_campuses.append(campus)
+                    supported = True
+                    if name_exact or len(matches) >= 2:
+                        qualifying_campuses.append(campus)
             # Regional evaluation "departments" are often campus administrative
             # labels. An official subject taught at this same campus supplies the
             # academic signal; no campus or department aliases are invented.
@@ -596,9 +627,14 @@ def catalog_candidates(
             entry = {
                 "professor_id": professor_id,
                 "username": username,
-                "name_exact": True,
+                "name_exact": name_exact,
+                "name_match_kind": "exact" if name_exact else "compatible_middle_name",
                 "official_name_matches": sorted(
-                    name for name in item["names"] if normalize_name(name) == normalized
+                    name for name in item["names"] if normalize_name(name) == normalized or (
+                        not name_exact and compatible_official_users(
+                            profile_name, compatible_name_index({username: {"names": [name]}})
+                        )
+                    )
                 ),
                 "campus_match": bool(campus_intersection),
                 "campus_codes": qualifying_campuses or campus_intersection,
@@ -617,12 +653,13 @@ def catalog_candidates(
             potential.append(entry)
             # Same-name entries without matching course and department evidence
             # do not compete with a complete, exact identity candidate.
-            if qualifying_campuses:
+            if supported:
                 professor_counts[professor_id] += 1
     for entry in potential:
         entry["identity_candidate_count"] = professor_counts[entry["professor_id"]]
         accepted = should_auto_accept(
-            name_exact=entry["name_exact"], campus_match=entry["campus_match"],
+            name_exact=entry["name_exact"] or bool(entry["qualifying_campuses"]),
+            campus_match=entry["campus_match"],
             department_match=entry["department_match"], course_overlap=len(entry["course_matches"]) if entry["qualifying_campuses"] else 0,
             unique_for_professor=professor_counts[entry["professor_id"]] == 1,
         )
@@ -647,6 +684,11 @@ def _manual_candidates(args, candidates: list[dict[str, Any]]) -> None:
             item["evidence"]["manual_decision_reserved"] = True
 
 
+def stable_sha256(value):
+    return hashlib.sha256(json.dumps(value, sort_keys=True, ensure_ascii=False,
+                                     default=str).encode()).hexdigest()
+
+
 def refresh_fingerprint(candidates: list[dict[str, Any]], source_terms: list[dict[str, Any]]) -> str:
     """Stable snapshot identity: unchanged evidence does not create audit churn."""
     snapshot = {
@@ -656,16 +698,20 @@ def refresh_fingerprint(candidates: list[dict[str, Any]], source_terms: list[dic
     return hashlib.sha256(json.dumps(snapshot, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
 
-def _write_manual_decisions(conn, decisions: list[tuple[int, str, str]], reason: str) -> None:
-    for professor_id, username, state in decisions:
+def _write_manual_decisions(conn, args) -> None:
+    for professor_id, username, state in args.decisions:
+        reason = args.decision_reasons.get(f"{professor_id}:{username}", args.reason)
+        evidence = {"method": "manual", "reason": reason}
         if not conn.execute("SELECT 1 FROM osu_rmp.professor WHERE legacy_id=%s", (professor_id,)).fetchone():
             raise RuntimeError(f"RMP profile {professor_id} does not exist.")
         if not conn.execute("SELECT 1 FROM osu_rmp.instructor_identity WHERE name_dot_number=%s", (username,)).fetchone():
             raise RuntimeError(f"OSU identity {username} does not exist in the recent official snapshots.")
         old = conn.execute(
-            "SELECT state,method FROM osu_rmp.professor_identity_map WHERE professor_id=%s AND name_dot_number=%s",
+            "SELECT state,method,evidence FROM osu_rmp.professor_identity_map WHERE professor_id=%s AND name_dot_number=%s",
             (professor_id, username),
         ).fetchone()
+        if old == (state, "manual", evidence):
+            continue
         if state == "accepted":
             conflicts = conn.execute(
                 """SELECT m.professor_id,m.name_dot_number,m.method FROM osu_rmp.professor_identity_map m
@@ -688,7 +734,6 @@ def _write_manual_decisions(conn, decisions: list[tuple[int, str, str]], reason:
                        VALUES (%s,%s,'accepted','stale',%s)""",
                     (old_professor_id, old_username, f"Superseded: {reason}"),
                 )
-        evidence = {"method": "manual", "reason": reason}
         conn.execute(
             """INSERT INTO osu_rmp.professor_identity_map
                    (professor_id,name_dot_number,state,method,score,evidence)
@@ -810,6 +855,18 @@ def main(argv: list[str] | None = None) -> int:
             if (item["professor_id"], item["username"]) in rejected:
                 item["state"] = "candidate"
                 item["evidence"]["manual_rejection_reserved"] = True
+        research = {}
+        if conn.execute("SELECT to_regclass('osu_rmp.identity_research_result') IS NOT NULL").fetchone()[0]:
+            research = {pid: {"state": state, "reason": reason} for pid, state, reason in conn.execute(
+                "SELECT professor_id,state,reason FROM osu_rmp.identity_research_result"
+            )}
+        existing_pairs = {(pid, user) for pid, user, state, _method in existing if state == "accepted"}
+        for item in candidates:
+            pid, user = item["professor_id"], item["username"]
+            if (item["state"] == "accepted" and (pid, user) not in existing_pairs
+                and research.get(pid, {}).get("state") == "ambiguous"):
+                item["state"] = "candidate"
+                item["evidence"]["competing_official_research_accounts"] = True
         course_links, audit_summary = audit_course_links(
             professors, reviews, candidates, identities, school_codes, inventory, subject_lexicon, existing, args.decisions,
         )
@@ -842,16 +899,52 @@ def main(argv: list[str] | None = None) -> int:
                 after_pairs.add((pid, user))
         identity_changes = {"before_accepted": len(before_pairs), "proposed_accepted": len(after_pairs),
             "newly_accepted": sorted(after_pairs - before_pairs), "no_longer_unambiguous": sorted(before_pairs - after_pairs)}
+        report = {}
+        if args.audit_report:
+            stored_links = stored_course_links(conn)
+            has_decisions = conn.execute("SELECT to_regclass('osu_rmp.course_decision') IS NOT NULL").fetchone()[0]
+            manual_course_decisions = [r[0] for r in conn.execute("""
+                SELECT to_jsonb(d) FROM osu_rmp.course_decision d
+                ORDER BY professor_id,campus_code,raw_course_token
+            """)] if has_decisions else []
+            course_changes = semantic_diff(stored_links, course_links)
+            report = {
+                "summary": audit_summary, "source_terms": terms, "course_links": course_links,
+                "identity_candidates": candidates, "identity_changes": identity_changes,
+                "course_changes": course_changes, "manual_course_decision_count": len(manual_course_decisions),
+                "reviewed_identity_decisions": [
+                    {"professor_id": pid, "username": user, "state": state,
+                     "reason": args.decision_reasons.get(f"{pid}:{user}", args.reason)}
+                    for pid, user, state in args.decisions
+                ],
+                "profiles": [
+                    {"professor_id": pid, "school_ids": profile["school_ids"], "research": research.get(pid)}
+                    for pid, profile in profile_index.items()
+                ],
+                "plan_sha256": stable_sha256({
+                    "sources": audit_summary["source_fingerprints"],
+                    "terms": terms, "official_facts": sorted(course_rows),
+                    "identity_candidates": candidates, "existing_identities": sorted(existing),
+                    "identity_decisions": args.decisions, "decision_reasons": args.decision_reasons,
+                    "default_decision_reason": args.reason if args.decisions else None,
+                    "course_plan": plan_fingerprint(course_links),
+                    "current_courses": plan_fingerprint(stored_links),
+                    "manual_course_decisions": manual_course_decisions,
+                }),
+            }
+            if args.expected_plan_sha256 and report["plan_sha256"] != args.expected_plan_sha256:
+                raise RuntimeError("The reviewed RMP plan is stale. Run another read-only audit.")
         conn.execute("COMMIT")
         print("[course-audit] " + json.dumps(audit_summary, sort_keys=True))
         if args.audit_report:
             destination = Path(args.audit_report)
             destination.parent.mkdir(parents=True, exist_ok=True)
-            destination.write_text(json.dumps({"summary": audit_summary, "source_terms": terms,
-                "course_links": course_links, "identity_candidates": candidates, "identity_changes": identity_changes},
-                ensure_ascii=False, sort_keys=True, default=str), encoding="utf-8")
+            with destination.open("x" if args.expected_plan_sha256 else "w", encoding="utf-8") as output:
+                json.dump({**report, "status": "dry-run" if args.dry_run else "prepared"}, output,
+                          ensure_ascii=False, sort_keys=True, default=str)
+            print(f"[mapping] plan_sha256={report['plan_sha256']} course_transitions={len(report['course_changes'])}")
         print(f"[mapping] terms={','.join(terms)} identities={len(identities)} profiles={len(professors)} "
-              f"exact-name evidence candidates={len(candidates)} accepted={sum(c['state']=='accepted' for c in candidates)}")
+              f"name evidence candidates={len(candidates)} accepted={sum(c['state']=='accepted' for c in candidates)}")
         if args.dry_run:
             if args.decisions:
                 print("[mapping] dry-run: manual decisions were validated but not saved")
@@ -991,9 +1084,14 @@ def main(argv: list[str] | None = None) -> int:
                  AND ROW(osu_rmp.professor_identity_map.state,osu_rmp.professor_identity_map.score,
                    osu_rmp.professor_identity_map.evidence) IS DISTINCT FROM
                    ROW(EXCLUDED.state,EXCLUDED.score,EXCLUDED.evidence)""")
-            _write_manual_decisions(conn, args.decisions, args.reason)
+            _write_manual_decisions(conn, args)
             save_course_links(conn, course_links, audit_summary)
             conn.execute("UPDATE osu_rmp.app_migration SET applied_at=now() WHERE version=%s", (SCHEMA_VERSION,))
+        if args.audit_report:
+            receipt = destination.with_name(destination.name + ".receipt.json")
+            receipt.write_text(json.dumps({"status": "committed", "plan_sha256": report["plan_sha256"],
+                "identity_changes": identity_changes, "course_transitions": len(report["course_changes"])},
+                indent=2), encoding="utf-8")
         print(f"[mapping] saved {len(identities)} identities, {len(course_rows)} official course facts, {len(candidates)} mapping candidates")
         return 0
     except Exception as exc:
