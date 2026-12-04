@@ -18,7 +18,13 @@ export type SearchEvidence = {
   coverage: number;
   fields: string[];
   corrections: SearchCorrection[];
+  instructorNames?: string[];
   snippet: string;
 };
-export type SearchHit = { id: string; score: number; evidence: SearchEvidence };
+export type SearchHit = {
+  id: string;
+  score: number;
+  evidence: SearchEvidence;
+  instructorTerms?: string[];
+};
 export type SubjectMatch = { code: string; label: string; score: number };

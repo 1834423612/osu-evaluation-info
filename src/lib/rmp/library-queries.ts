@@ -113,3 +113,24 @@ export const LIBRARY_SUPPLEMENTS_SQL = `SELECT source_key AS key,
   FROM osu_rmp.legacy_supplement WHERE kind='review' AND matched_review_id IS NULL AND professor_id=$1::bigint
   AND ($2::text IS NULL OR btrim(coalesce(payload#>>'{record,course}',''))=$2)
   ORDER BY source_key LIMIT 1000`;
+
+// The catalog's compact profile lookup reads names only, independently of course or review matches.
+export const LIBRARY_NAME_SEARCH_SQL = `WITH names AS (
+  SELECT p.legacy_id::text id, concat_ws(' ',p.first_name,p.last_name) name,
+    coalesce(p.department,'') department, m.name_dot_number username, p.active, p.num_ratings,
+    regexp_split_to_array(lower(concat_ws(' ',p.first_name,p.last_name)), '[[:space:][:punct:]]+') words
+  FROM osu_rmp.professor p
+  LEFT JOIN osu_rmp.professor_identity_map m ON m.professor_id=p.legacy_id AND m.state='accepted'
+  WHERE $1='ALL' OR EXISTS (
+    SELECT 1 FROM osu_rmp.professor_school ps JOIN osu_rmp.school s ON s.legacy_id=ps.school_id
+    WHERE ps.professor_id=p.legacy_id AND s.campus_code=$1
+  )
+)
+SELECT id,name,department,username FROM names
+WHERE NOT EXISTS (
+  SELECT 1 FROM unnest($2::text[]) token WHERE NOT EXISTS (
+    SELECT 1 FROM unnest(words) word WHERE starts_with(word,token)
+  )
+)
+ORDER BY (words=$2::text[]) DESC, (words @> $2::text[]) DESC, active DESC, num_ratings DESC NULLS LAST, name, id
+LIMIT 4`;

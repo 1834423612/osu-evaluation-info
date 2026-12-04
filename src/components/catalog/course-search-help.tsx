@@ -159,6 +159,12 @@ export function CourseSearchHelp({
   const panelId = useId();
   const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
+  const panel = useRef<HTMLDivElement>(null);
+  const opener = useRef<HTMLButtonElement | null>(null);
+  function closeFields() {
+    setOpen(false);
+    (opener.current ?? trigger.current)?.focus();
+  }
   let parsed: CourseQuery | undefined;
   try {
     parsed = parseCourseQuery(query);
@@ -166,8 +172,7 @@ export function CourseSearchHelp({
     /* The submitted query stays available for correction in the main search box. */
   }
   function apply(next: string) {
-    setOpen(false);
-    trigger.current?.focus();
+    closeFields();
     onSearch?.(next);
   }
   return (
@@ -184,7 +189,10 @@ export function CourseSearchHelp({
           aria-expanded={open}
           aria-controls={panelId}
           className="min-h-10 gap-1.5 aria-expanded:border-primary/50 aria-expanded:bg-accent"
-          onClick={() => setOpen(!open)}
+          onClick={(event) => {
+            opener.current = event.currentTarget;
+            setOpen(!open);
+          }}
         >
           <Iconify
             iconify="lucide:sliders-horizontal"
@@ -200,13 +208,46 @@ export function CourseSearchHelp({
         </Button>
       </div>
       <div
+        role="group"
+        aria-label={text(locale, "Common search fields", "常用搜索字段")}
+        className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-0.5 text-meta"
+      >
+        <span className="mr-1 text-muted-foreground">
+          {text(locale, "Search by", "按字段搜索")}
+        </span>
+        {(["instructor", "title", "prereq"] as const).map((field) => {
+          const [, en, zh] = fields.find(([name]) => name === field)!;
+          return (
+            <Button
+              key={field}
+              type="button"
+              variant="link"
+              size="sm"
+              aria-controls={panelId}
+              className="h-auto min-h-8 px-2 text-meta"
+              onClick={(event) => {
+                opener.current = event.currentTarget;
+                setOpen(true);
+                requestAnimationFrame(() =>
+                  panel.current
+                    ?.querySelector<HTMLInputElement>(`input[name="${field}"]`)
+                    ?.focus(),
+                );
+              }}
+            >
+              {text(locale, en, zh)}
+            </Button>
+          );
+        })}
+      </div>
+      <div
         id={panelId}
+        ref={panel}
         hidden={!open}
         onKeyDown={(event) => {
           if (event.key === "Escape") {
             event.stopPropagation();
-            setOpen(false);
-            trigger.current?.focus();
+            closeFields();
           }
         }}
       >

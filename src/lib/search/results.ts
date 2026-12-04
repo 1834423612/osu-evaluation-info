@@ -3,7 +3,7 @@ import {
   courseQueryScore,
   type CourseQuery,
 } from "../catalog/course-query.ts";
-import { fieldMatchMode } from "./field-match.ts";
+import { fieldMatchMode, fieldTextScore } from "./field-match.ts";
 import { createHash } from "node:crypto";
 import { CatalogInputError } from "../catalog/official-client.ts";
 import type { CatalogResponse, CatalogSearch } from "../catalog/types";
@@ -11,7 +11,7 @@ import type { CatalogCorpus } from "./catalog-source";
 import { matchingSections, activeSectionFilters } from "./filters.ts";
 import type { SearchEvidence, SearchHit } from "./types";
 
-export const SEARCH_VERSION = "bm25-2";
+export const SEARCH_VERSION = "bm25-3";
 export function searchSignature(input: CatalogSearch) {
   const query = (input.q ?? "").trim();
   const hasFields = /\b(?:prereq|title|instructor|subject|number):/i.test(
@@ -140,11 +140,11 @@ export function searchCorpus(
       "Search generation changed. Start the search again.",
     );
   const query = parseCourseQuery(input.q ?? "");
-  const { allowed, sectionsFor, matchCost } = courseSearchScope(
-    corpus,
-    input,
-    query,
-  );
+  const {
+    allowed,
+    sectionsFor: scopedSections,
+    matchCost,
+  } = courseSearchScope(corpus, input, query);
   const found =
     query.text || !query.filters.length
       ? corpus.engine.search(query.text, (doc) => allowed(doc.id))
@@ -172,6 +172,41 @@ export function searchCorpus(
             })
             .sort((a, b) => b.score - a.score || a.id.localeCompare(b.id)),
         };
+  // The prepared index combines names at course level. Verify instructor hits against
+  // individual people in eligible sections before calculating totals or slicing a page.
+  const instructorSections = new Map<
+    string,
+    ReturnType<typeof scopedSections>
+  >();
+  const wholeNameScore = fieldTextScore(query.text, { instructor: true });
+  found.hits = found.hits.filter((hit) => {
+    if (!hit.evidence.fields.includes("instructors")) return true;
+    const required = hit.instructorTerms ?? [];
+    const nameScore =
+      required.length && hit.evidence.fields.length > 1
+        ? fieldTextScore(required.join(" "), { instructor: true })
+        : wholeNameScore;
+    const names = new Set<string>();
+    const sections = scopedSections(hit.id).filter((section) => {
+      const matches = section.instructors.filter((person) =>
+        Number.isFinite(nameScore(person.name)),
+      );
+      for (const person of matches) {
+        if (
+          nameScore === wholeNameScore ||
+          Number.isFinite(wholeNameScore(person.name))
+        )
+          names.add(person.name);
+      }
+      return matches.length > 0;
+    });
+    if (names.size) hit.evidence.instructorNames = [...names].slice(0, 4);
+    if (!required.length) return true;
+    instructorSections.set(hit.id, sections);
+    return sections.length > 0;
+  });
+  const sectionsFor = (id: string) =>
+    instructorSections.get(id) ?? scopedSections(id);
   if (input.sort && input.sort !== "relevance")
     found.hits.sort((a, b) => {
       const x = corpus.courses.get(a.id)!,

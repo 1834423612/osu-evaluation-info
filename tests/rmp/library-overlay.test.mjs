@@ -2,7 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { PGlite } from "@electric-sql/pglite";
 import { readFileSync } from "node:fs";
-import { LIBRARY_SEARCH_SQL } from "../../src/lib/rmp/library-queries.ts";
+import {
+  LIBRARY_NAME_SEARCH_SQL,
+  LIBRARY_SEARCH_SQL,
+} from "../../src/lib/rmp/library-queries.ts";
 import {
   rmpServingSQL,
   rmpAdminSQL,
@@ -107,6 +110,17 @@ test("library course search retains profile-only mappings and applies campus-sco
   await db.exec(`INSERT INTO osu_rmp.professor(legacy_id,first_name,last_name,department,num_ratings) VALUES
     (2,'Sam','Fieldwork','Mathematics',500),(3,'Other','Teacher','Sam Field',1000);
     INSERT INTO osu_rmp.professor_school VALUES(2,1),(3,1);`);
+  const names = (campus, tokens) =>
+    db.query(LIBRARY_NAME_SEARCH_SQL, [campus, tokens]);
+  assert.deepEqual(
+    (await names("COL", ["field", "sam"])).rows.map((profile) => profile.id),
+    ["1", "2"],
+    "exact name words precede prefixes, independently of course or department text",
+  );
+  assert.deepEqual(
+    (await names("MNS", ["field"])).rows.map((profile) => profile.id),
+    ["1"],
+  );
   const ranked = await db.query(rmpServingSQL(LIBRARY_SEARCH_SQL), [
     "COL",
     "all",

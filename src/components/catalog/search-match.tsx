@@ -9,7 +9,9 @@ export function SearchMatch({
 }) {
   if (
     !evidence ||
-    (evidence.mode === "exact" && !evidence.fields.includes("description"))
+    (evidence.mode === "exact" &&
+      !evidence.fields.includes("description") &&
+      !evidence.instructorNames?.length)
   )
     return null;
   const description =
@@ -21,14 +23,21 @@ export function SearchMatch({
       data-search-match={evidence.mode}
     >
       <span className="shrink-0 font-semibold">
-        {evidence.mode === "relaxed"
-          ? text(locale, "Partial match", "部分关键词匹配")
-          : evidence.mode === "fuzzy"
-            ? text(locale, "Close match", "相近匹配")
-            : description
-              ? text(locale, "Description match", "介绍片段匹配")
-              : text(locale, "Prefix match", "前缀匹配")}
+        {evidence.instructorNames?.length
+          ? evidence.mode === "fuzzy"
+            ? text(locale, "Similar instructor name", "相近的教师姓名")
+            : text(locale, "Matching instructor", "匹配的授课教师")
+          : evidence.mode === "relaxed"
+            ? text(locale, "Partial match", "部分关键词匹配")
+            : evidence.mode === "fuzzy"
+              ? text(locale, "Close match", "相近匹配")
+              : description
+                ? text(locale, "Description match", "介绍片段匹配")
+                : text(locale, "Prefix match", "前缀匹配")}
       </span>
+      {evidence.instructorNames?.length ? (
+        <span>{evidence.instructorNames.join(" · ")}</span>
+      ) : null}
       {evidence.corrections.length ? (
         <span>
           {evidence.corrections

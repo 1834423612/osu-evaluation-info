@@ -42,8 +42,8 @@ export function CourseSearchBox({
         <Iconify iconify="lucide:search" size={20} />
         <SearchField
           name="q"
-          aria-label={label ?? text(locale, "Search courses", "搜索课程")}
-          placeholder={text(locale, "Course or topic…", "课程或关键词…")}
+          aria-label={label ?? text(locale, "Search courses and instructors", "搜索课程与教师")}
+          placeholder={text(locale, "Course, topic or instructor…", "课程、关键词或教师姓名…")}
           value={query}
           onValueChange={onChange}
         />

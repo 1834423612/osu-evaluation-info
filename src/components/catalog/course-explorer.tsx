@@ -1,5 +1,6 @@
 "use client";
 import { CampusSelect } from "@/components/ui/campus-select";
+import { FacultySearchResults } from "./faculty-search-results";
 import { CourseSearchBox } from "./course-search-box";
 import { CampusIcon, CampusLabel } from "@/components/ui/campus-label";
 import { AppShell } from "@/components/layout/app-shell";
@@ -540,7 +541,7 @@ export function CourseExplorer() {
       <SharedCourseFallback courses={courses} />
       <AppShell className="saved-shell explorer-shell">
         <PageHeader
-          title={text(locale, "Search courses", "搜索课程")}
+          title={text(locale, "Search courses and instructors", "搜索课程与教师")}
           actions={
             <>
               <div className="term-control flex min-w-0 flex-col gap-1.5 [&_[data-slot=select-trigger]]:min-h-10 [&_label]:text-control [&_label]:font-medium [&_label]:text-muted-foreground">
@@ -606,6 +607,9 @@ export function CourseExplorer() {
             applySearch(params, params.get("q") ?? "");
           }}
         />
+        {preferencesReady && keyword && (
+          <FacultySearchResults locale={locale} query={keyword} campus={selectedCampus} />
+        )}
         <div className="workspace-layout mt-5 min-w-0">
           <section
             className="results-area @container/results min-w-0"

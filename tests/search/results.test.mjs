@@ -374,3 +374,52 @@ test("field vocabularies follow the restored generation and retain distinct raw 
     ["Laboratory Safety"],
   );
 });
+
+test("a plain instructor name returns only sections with one matching person in scope", () => {
+  const source = rows(2);
+  source.sections[0].data.meetings = [
+    { instructors: [{ displayName: "Jane Smith" }] },
+  ];
+  source.sections[1].data.meetings = [
+    { instructors: [{ displayName: "Ben Park" }] },
+  ];
+  source.sections[2].data.meetings = [
+    {
+      instructors: [{ displayName: "Jane Lee" }, { displayName: "Paul Smith" }],
+    },
+  ];
+  const corpus = buildCatalogCorpus(source.courses, source.sections, snapshot);
+  const result = searchCorpus(corpus, { q: "Smith, Jane" });
+  assert.deepEqual(
+    result.courses.map((course) => course.catalogNumber),
+    ["2200"],
+  );
+  assert.deepEqual(result.courses[0].searchMatch.instructorNames, [
+    "Jane Smith",
+  ]);
+  assert.equal(result.matchedSections, 1);
+  assert.equal(result.courses[0].sections[0].classNumber, "01");
+  assert.equal(result.courses[0].sectionsPartial, true);
+  assert.equal(
+    searchCorpus(corpus, { q: "Jane Smith", filters: { component: "lab" } })
+      .totalCourses,
+    0,
+  );
+  const mixed = searchCorpus(corpus, { q: "laboratory Jane" });
+  assert.equal(mixed.matchedSections, 2);
+  assert.ok(
+    mixed.courses.every((course) => !course.searchMatch.instructorNames),
+    "a mixed-field result must not claim the whole query matched an instructor name",
+  );
+  assert.equal(
+    searchCorpus(corpus, {
+      q: "laboratory Jane",
+      filters: { component: "lab" },
+    }).totalCourses,
+    0,
+  );
+  assert.equal(
+    searchCorpus(corpus, { q: "Laboratory Methods" }).matchedSections,
+    4,
+  );
+});

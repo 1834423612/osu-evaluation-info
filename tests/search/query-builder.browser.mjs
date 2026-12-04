@@ -5,6 +5,7 @@ import {
   officialEndpointPlan,
   OFFICIAL_ENDPOINTS,
 } from "../../src/lib/catalog/official-endpoints.ts";
+import { searchCorpus } from "../../src/lib/search/results.ts";
 import { buildCatalogCorpus } from "../../src/lib/search/catalog-source.ts";
 import {
   collectFieldValues,
@@ -130,6 +131,26 @@ try {
           },
         });
       }
+      if (url.pathname === "/api/rmp/professors/names") {
+        assert.equal(url.searchParams.get("campus"), "col");
+        const profiles = [
+          {
+            id: "37",
+            name: "Jane Smith",
+            department: "Chemistry",
+            username: null,
+          },
+          { id: "71", name: "Morgan Lee", department: "Music", username: null },
+        ].filter((profile) => profile.name === url.searchParams.get("q"));
+        return route.fulfill({ json: { profiles } });
+      }
+      if (
+        url.pathname === "/api/catalog/search" &&
+        url.searchParams.get("q") === "Jane Smith"
+      )
+        return route.fulfill({
+          json: searchCorpus(corpus, parseCatalogSearch(url.searchParams)),
+        });
       if (url.pathname === "/api/catalog/search")
         return route.fulfill({
           json: {
@@ -195,6 +216,28 @@ try {
       .first()
       .waitFor();
     await page.evaluate(() => document.fonts.ready);
+    const shortcuts = builder.getByRole("group", {
+      name: zh ? "常用搜索字段" : "Common search fields",
+    });
+    for (const [field, label] of [
+      ["instructor", zh ? "教师姓名" : "Instructor"],
+      ["title", zh ? "课程标题" : "Course title"],
+      ["prereq", zh ? "先修课程" : "Prerequisite"],
+    ]) {
+      const shortcut = shortcuts.getByRole("button", {
+        name: label,
+        exact: true,
+      });
+      await shortcut.press("Enter", { timeout: 5000 });
+      const target = builder.locator('input[name="' + field + '"]');
+      await page.waitForFunction(
+        (el) => el === document.activeElement,
+        await target.elementHandle(),
+      );
+      await target.press("Escape");
+      assert.equal(await trigger.getAttribute("aria-expanded"), "false");
+      assert.ok(await shortcut.evaluate((el) => el === document.activeElement));
+    }
     const before = await primary.boundingBox();
     await trigger.focus();
     await trigger.press("Enter");
@@ -352,16 +395,53 @@ try {
         () => document.documentElement.scrollWidth <= innerWidth + 1,
       ),
     );
+    await primary.fill("Jane Smith");
+    await primary.press("Enter");
+    await page.waitForURL((url) => url.searchParams.get("q") === "Jane Smith");
+    const profiles = page.getByRole("region", {
+      name: zh ? "RMP 教师档案" : "RMP faculty profiles",
+    });
+    await profiles
+      .getByRole("link", { name: /Jane Smith/ })
+      .waitFor({ timeout: 5000 });
+    assert.equal(
+      await profiles
+        .getByRole("link", { name: /Jane Smith/ })
+        .getAttribute("href"),
+      "/rmp/37",
+    );
+    await page
+      .locator(".course-card [data-search-match]")
+      .filter({ hasText: "Jane Smith" })
+      .waitFor();
+    assert.ok(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth + 1,
+      ),
+    );
+    await primary.fill("Morgan Lee");
+    await primary.press("Enter");
+    await profiles.getByRole("link", { name: /Morgan Lee/ }).waitFor();
+    await page
+      .getByRole("heading", {
+        name: zh ? "未找到匹配课程" : "No matching classes",
+      })
+      .waitFor();
+    assert.equal(
+      await profiles.getByRole("link", { name: /Jane Smith/ }).count(),
+      0,
+    );
     await primary.fill("biology");
     await primary.press("Enter");
     await page.waitForURL((url) => url.searchParams.get("q") === "biology");
     assert.equal(new URL(page.url()).searchParams.get("term"), "1272");
     assert.equal(new URL(page.url()).searchParams.get("campus"), "col");
+    await profiles.waitFor({ state: "detached" });
     assert.deepEqual(errors, []);
     await context.close();
   }
   console.log(
-    "Visual course filters: add/edit/remove/clear, keywords+term+campus retained, en/zh and 320/390/1440 passed.",
+    "Search field shortcuts, plain instructor names and scoped course filters passed in English and Chinese at 320/390/1440 px.",
   );
 } catch (error) {
   if (active && !active.isClosed()) {

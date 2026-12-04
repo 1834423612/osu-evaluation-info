@@ -183,7 +183,7 @@ export class CourseSearchEngine {
     id: string,
     groups: Group[],
     relaxed: boolean,
-  ): SearchEvidence | null {
+  ): Pick<SearchHit, "evidence" | "instructorTerms"> | null {
     const fields = this.fieldTerms.get(id)!;
     const doc = this.documents.get(id)!;
     const surface = (word: string) => {
@@ -198,6 +198,7 @@ export class CourseSearchEngine {
     const all = new Set([...fields.values()].flatMap((set) => [...set]));
     const corrections: SearchEvidence["corrections"] = [],
       matchedFields = new Set<string>();
+    const instructorTerms: string[] = [];
     let covered = 0,
       prefix = false,
       matchedWeight = 0,
@@ -227,6 +228,17 @@ export class CourseSearchEngine {
       for (const [field, words] of fields)
         if (chosen.actual.some((word) => words.has(word)))
           matchedFields.add(field);
+      if (
+        chosen.actual.some(
+          (word) =>
+            fields.get("instructors")!.has(word) &&
+            !FIELDS.some(
+              (field) =>
+                field !== "instructors" && fields.get(field)!.has(word),
+            ),
+        )
+      )
+        instructorTerms.push(group.display);
       if (chosen.option.cost)
         corrections.push({
           from: group.display,
@@ -271,18 +283,21 @@ export class CourseSearchEngine {
     );
     const start = starts[0];
     return {
-      mode:
-        covered < groups.length
-          ? "relaxed"
-          : corrections.length
-            ? "fuzzy"
-            : prefix
-              ? "prefix"
-              : "exact",
-      coverage: covered / groups.length,
-      fields: [...matchedFields],
-      corrections,
-      snippet: `${start ? "…" : ""}${body.slice(start, start + 190)}${body.length > start + 190 ? "…" : ""}`,
+      instructorTerms,
+      evidence: {
+        mode:
+          covered < groups.length
+            ? "relaxed"
+            : corrections.length
+              ? "fuzzy"
+              : prefix
+                ? "prefix"
+                : "exact",
+        coverage: covered / groups.length,
+        fields: [...matchedFields],
+        corrections,
+        snippet: `${start ? "…" : ""}${body.slice(start, start + 190)}${body.length > start + 190 ? "…" : ""}`,
+      },
     };
   }
   private codeHits(
@@ -431,8 +446,9 @@ export class CourseSearchEngine {
           relaxed = true;
         }
         hits = candidates.flatMap((candidate) => {
-          const evidence = this.evidence(String(candidate.id), groups, relaxed);
-          if (!evidence) return [];
+          const match = this.evidence(String(candidate.id), groups, relaxed);
+          if (!match) return [];
+          const { evidence } = match;
           const streams = this.phrases.get(String(candidate.id))!;
           const phraseWords = groups
             .map((group) => {
@@ -458,7 +474,7 @@ export class CourseSearchEngine {
           return [
             {
               id: String(candidate.id),
-              evidence,
+              ...match,
               score:
                 tier * 100000 +
                 evidence.coverage * 10000 -

@@ -39,3 +39,16 @@ export function rmpSearchTokens(query: string) {
     .slice(0, 10)
     .map((token) => token.replace(/[%_\\]/g, "\\$&"));
 }
+
+/** Only plain names go to the home-page profile lookup. Course codes and field clauses stay in the catalog. */
+export function rmpNameTokens(input: string) {
+  const name = input.normalize("NFKC").trim();
+  if (
+    name.length < 2 ||
+    name.length > 100 ||
+    !/^[\p{L}\p{M}\s.,'’‘‐‑-]+$/u.test(name)
+  )
+    return [];
+  const words = name.toLocaleLowerCase("en-US").match(/[\p{L}\p{M}]+/gu) ?? [];
+  return words.length <= 10 ? words : [];
+}
