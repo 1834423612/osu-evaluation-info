@@ -257,7 +257,7 @@ node tests/planning/workspaces.browser.mjs
 | [tests/rmp/rmp-insights.test.mjs](../../tests/rmp/rmp-insights.test.mjs)                                     | 单元   | 已确认评分汇总和未确认隔离         |
 | [tests/rmp/rmp-pagination.test.mjs](../../tests/rmp/rmp-pagination.test.mjs)                                 | 单元   | 评论分页、数量和可达范围           |
 | [tests/rmp/source-retention.integration.test.mjs](../../tests/rmp/source-retention.integration.test.mjs)     | 集成   | 源档案与评论删除保护               |
-| [tests/rmp/test_course_matching.py](../../tests/rmp/test_course_matching.py)                                 | 单元   | 课程别名推导、歧义和校区边界       |
+| [tests/rmp/test_course_matching.py](../../tests/rmp/test_course_matching.py)                                 | 单元   | 课程别名、小数点恢复、后缀和姓名变体证据       |
 | [tests/rmp/test_mapping_batches.py](../../tests/rmp/test_mapping_batches.py)                                 | 单元   | 关联批次、事务和冲突重试           |
 | [tests/rmp/test_mapping_coverage.py](../../tests/rmp/test_mapping_coverage.py)                               | 单元   | 全目录证据覆盖与可重复映射         |
 | [tests/rmp/test_rmp_collector.py](../../tests/rmp/test_rmp_collector.py)                                     | 单元   | RMP 查询、游标、限额与异常恢复     |

@@ -18,10 +18,10 @@ ratings must retain exact catalog numbers, decimals and honors/track suffixes.
   unrelated subject is insufficient evidence.
 - Number-only labels require verified same-campus official taught-subject evidence and exact catalog candidates; department-only guesses remain pending. No digit
   substitution, reversal, old-to-new numbering conversion or suffix removal is
-  used to assign ratings.
+  used to assign ratings. A subject followed by four digits and a two-digit suffix can recover a missing decimal if the full restored key exists in the same campus’s published catalog or official teaching history. The digits and honors/track letters must match exactly. A competing literal course key makes the label ambiguous. If the undotted base is also offered, official teaching evidence must distinguish the decimal course from a possible section number.
 - Teacher links require exact observed names, the same campus, academic evidence,
   overlapping courses and exactly one fully supported official identity per RMP
-  profile. Several independently verified source profiles can reference the same
+  profile. A compatible variation in the middle name requires two distinct exact course matches at the same campus. A second supported account or a previous ambiguous official research result holds a new automatic link for review. Several independently verified source profiles can reference the same
   OSU username; their profiles/reviews are not merged or rewritten. Competing
   official identities stay pending. A regional administrative
   department can be supplemented by the official subject taught at that campus.
@@ -97,9 +97,20 @@ prioritizes accepted links over pending candidates to avoid double counting.
 The default `--term-window 0` reads all available history. `--dry-run` never
 installs schemas or changes mapping rows. JSON reports include every profile/
 campus/course label, accepted target or missing reason, review counts, source
-counts/fingerprints, identity changes and unresolved legacy supplement evidence.
+counts/fingerprints, identity changes, course transitions, prior research outcomes by profile and unresolved legacy supplement evidence.
 Reports contain source-derived identifiers; keep them outside Git, for example
 under ignored `data/local/rmp/`.
+
+To apply the exact result of a reviewed audit, use a new output path for the apply report. This uses the installed schema and the same PostgreSQL advisory lock as the scheduled mapping job.
+
+```sh
+umask 077
+pnpm rmp:mappings --require-schema --dry-run --audit-report /tmp/rmp-plan.json
+plan_sha=$(python3 -c 'import json; print(json.load(open("/tmp/rmp-plan.json"))["plan_sha256"])')
+pnpm rmp:mappings --require-schema --audit-report /tmp/rmp-applied.json --expected-plan-sha256 "$plan_sha"
+```
+
+The guarded run rereads the source and refuses to write if the plan or its baseline changed. A committed run writes a receipt next to its apply report. For deliberately reviewed identity exceptions, pass the same optional `--reviewed-identities <file>` to both runs. It accepts a JSON object whose keys are `RMP_ID:OSU_USERNAME` and whose values explain the official evidence with source links. Exact repeats preserve the existing decision. Omit this option for unattended operation.
 
 After successful scheduled catalog synchronization/pruning, the existing workflow
 runs `--require-schema`. That mode requires installed migrations and indexes and
