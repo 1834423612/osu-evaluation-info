@@ -58,9 +58,28 @@ test("reads official data in browser with no credentials and a fixed term UUID",
   const search = new URL(
     seen.find((call) => call.url.includes("doc-library")).url,
   );
-  assert.equal(search.searchParams.get("term_id"), term.id);
+  assert.equal(search.searchParams.get("term_ids[]"), term.id);
   assert.equal(search.searchParams.has("term_statuses[]"), false);
   assert.equal((await client.document("example123")).data.components.length, 1);
+});
+test("returns an empty spring index for STAT 1350.01 when only autumn sections exist", async () => {
+  const springId = "a259583d-e17d-4982-92b8-a69cfd9713e1";
+  const spring = { ...term, id: springId, name: "Spring 2027", code: "1272" };
+  const query = { subject: "STAT", catalogNumber: "1350.01", termCode: "1272" };
+  const result = await readSyllabusPage(spring, 0, query, async (url) => {
+    const params = new URL(url).searchParams;
+    assert.equal(params.get("course_number"), "1350.01");
+    assert.equal(params.get("subject_name"), "STAT");
+    return Response.json(
+      envelope(
+        params.get("term_ids[]") === spring.id
+          ? []
+          : [{ ...rawEntry, title: "STAT 1350.01 15019" }],
+      ),
+    );
+  });
+  assert.deepEqual(result.entries, []);
+  assert.equal(result.total, 0);
 });
 test("CORS failure uses the anonymous relay and avoids repeated direct probes", async () => {
   let direct = 0,

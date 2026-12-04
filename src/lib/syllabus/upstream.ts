@@ -93,7 +93,10 @@ export async function readSyllabusPage(
     (query && !validQuery(query))
   )
     throw new SyllabusError("invalid");
-  const params = new URLSearchParams({ term_id: term.id, page: String(page) });
+  const params = new URLSearchParams({
+    "term_ids[]": term.id,
+    page: String(page),
+  });
   if (query) {
     params.set("subject_name", query.subject.toUpperCase());
     params.set("course_number", query.catalogNumber.toUpperCase());
