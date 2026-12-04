@@ -51,6 +51,15 @@ GitHub Release 名称与标签完全相同，例如 `v1.7.1`。数字部分不�
 | [v1.14.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.14.0) | 2026-12-04 | `v1.14.0` | 课程与教师搜索 |
 | [v1.14.1](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.14.1) | 2026-12-04 | `v1.14.1` | 收藏大纲同步修复 |
 | [v1.14.2](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.14.2) | 2026-12-04 | `v1.14.2` | RMP 教授与课程关联修复 |
+| [v1.15.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.15.0) | 2026-12-04 | `v1.15.0` | 课程评价、教师档案与人员来源 |
+
+## v1.15.0 — 课程评价、教师档案与人员来源
+
+课程详情按课程与校区展示评价。任课教师另有跨课程评分、其他课程的评论预览和完整档案入口。人员身份卡可展示已核实的院系职称、历史名册和有学期的官方授课记录，附有来源及日期。
+
+运行 `pnpm db:people:init` 安装新增的人员来源表。人工核实的档案可按文件摘要重复导入。RMP 原始评价、自动采集表和既有人员缓存继续沿用。
+
+[v1.14.2 → v1.15.0](https://github.com/1834423612/osu-evaluation-info/compare/v1.14.2...v1.15.0)
 
 ## v1.14.2 — RMP 教授与课程关联修复
 

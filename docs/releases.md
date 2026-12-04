@@ -51,6 +51,15 @@ Eight subsequent Release records were reconstructed on November 26, 2026. Code d
 | [v1.14.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.14.0) | 2026-12-04 | `v1.14.0` | Course and instructor search |
 | [v1.14.1](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.14.1) | 2026-12-04 | `v1.14.1` | Saved syllabus sync |
 | [v1.14.2](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.14.2) | 2026-12-04 | `v1.14.2` | RMP faculty and course reconciliation |
+| [v1.15.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.15.0) | 2026-12-04 | `v1.15.0` | Course reviews, instructor profiles and directory sources |
+
+## v1.15.0 — Course reviews, instructor profiles and directory sources
+
+Course details show reviews for the selected course and campus. Current instructors have separate all-course ratings, previews from other courses and full profiles. Personnel popovers include verified department appointments, archived directories and dated teaching records with provenance.
+
+Run `pnpm db:people:init` to install the additive people-evidence table. Reviewed observations can be replayed with their file fingerprint. Existing RMP source reviews, collector tables and directory cache are preserved.
+
+[v1.14.2 → v1.15.0](https://github.com/1834423612/osu-evaluation-info/compare/v1.14.2...v1.15.0)
 
 ## v1.14.2 — RMP faculty and course reconciliation
 
