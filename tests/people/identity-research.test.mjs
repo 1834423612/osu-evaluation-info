@@ -147,3 +147,46 @@ it("projects only needed public identity facts and campus, excluding contact det
   assert.equal(person.email, undefined);
   assert.equal(person.address, undefined);
 });
+
+it("shares fresh exact-account faculty appointments without promoting historical roles", async () => {
+  const { reviewedCacheEntries } =
+    await import("../../scripts/people/reviewed_cache.mjs");
+  const { cachedAccountCandidate } =
+    await import("../../scripts/rmp/scan_directory.mjs");
+  const base = {
+    name_dot_number: "example.17",
+    display_name: "Ada Example",
+    source_url: "https://physics.osu.edu/people/example.17",
+    source_kind: "department_directory",
+    observed_on: "2026-12-04",
+    title: "Emeritus Professor",
+    organization: "Physics",
+  };
+  const [person] = reviewedCacheEntries(
+    [
+      base,
+      { ...base, organization: "Astronomy" },
+      { ...base, source_kind: "archived_directory", title: "Lecturer" },
+      { ...base, name_dot_number: "someone.3" },
+      { ...base, observed_on: "2012-07-21", title: "Senior Lecturer" },
+    ],
+    new Date("2026-12-04T18:00:00Z"),
+  );
+  assert.equal(person.appointments.length, 2);
+  assert.deepEqual(person.roles, ["professor", "employee"]);
+  const cached = { ...person, source: "department-profile", campuses: ["COL"] };
+  const profile = {
+    first_name: "Ada",
+    last_name: "Example",
+    campuses: ["COL"],
+  };
+  assert.equal(cachedAccountCandidate(cached, profile).user, "example.17");
+  assert.equal(
+    cachedAccountCandidate(cached, { ...profile, campuses: ["LMA"] }),
+    null,
+  );
+  assert.equal(
+    cachedAccountCandidate(cached, { ...profile, first_name: "Adrian" }),
+    null,
+  );
+});

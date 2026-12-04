@@ -13,6 +13,8 @@ import {
   normalizeLegacyRecord,
 } from "../../src/lib/people/directory.ts";
 
+import { verifiedOfficialProfileSource } from "../../src/lib/people/profile-source.ts";
+
 export const foldName = (value) =>
   (value ?? "")
     .normalize("NFKD")
@@ -56,6 +58,53 @@ export function projectPerson(record, legacy = false) {
     ),
     last: String(legacy ? attributes.lastName : (attributes.last_name ?? "")),
   };
+}
+
+export function cachedAccountCandidate(row, profile) {
+  if (
+    !row ||
+    (row.source === "department-profile" &&
+      !verifiedOfficialProfileSource(row.source_url, row.name_dot_number))
+  )
+    return null;
+  // Name search still enumerates homonyms upstream. Reuse an exact-account row only when
+  // its full name and a known campus independently agree with this profile.
+  const first = profile.first_name.trim();
+  const last = profile.last_name.trim();
+  if (
+    foldName(row.display_name) !== foldName(first + last) ||
+    !row.campuses.some((campus) => profile.campuses.includes(campus))
+  )
+    return null;
+  return {
+    user: row.name_dot_number,
+    name: row.display_name,
+    first,
+    last,
+    middle: "",
+    roles: row.roles,
+    appointments: row.appointments,
+    campuses: row.campuses,
+    cache_source: row.source,
+    source_url: row.source_url,
+    verified_at: row.verified_at,
+  };
+}
+
+export async function readAccountCache(client, accounts) {
+  if (!accounts.length) return new Map();
+  const { rows } = await client.query(
+    `SELECT c.name_dot_number,c.display_name,c.roles,c.appointments,c.source,c.source_url,
+            c.verified_at::text,
+            ARRAY(SELECT DISTINCT campus_code FROM osu_rmp.instructor_course t
+                   WHERE t.name_dot_number=c.name_dot_number AND t.active
+                     AND t.source IN ('official_catalog','official_evaluation')) AS campuses
+       FROM osu_directory.person_cache c WHERE c.name_dot_number=ANY($1::text[]) AND c.cache_version >= 3
+        AND c.verified_at > now() - interval '30 days' AND c.verified_at <= now() + interval '1 minute'
+        AND (jsonb_array_length(c.appointments)>0 OR jsonb_array_length(c.roles)>0)`,
+    [accounts],
+  );
+  return new Map(rows.map((row) => [row.name_dot_number, row]));
 }
 
 export async function scanDirectory({
@@ -159,6 +208,10 @@ export async function scanDirectory({
     profiles = profiles.filter((p) => !completed.has(p.id));
     const alreadyScanned = total - profiles.length;
     profiles = profiles.slice(0, limit);
+    const accountCache = await readAccountCache(client, [
+      ...new Set(profiles.flatMap((p) => p.accountQueries ?? [])),
+    ]);
+    let cacheHits = 0;
     console.log(
       JSON.stringify({
         event: "start",
@@ -183,9 +236,6 @@ export async function scanDirectory({
       for (;;) {
         const profile = profiles[index++];
         if (!profile) return;
-        const slot = Math.max(Date.now(), nextStart);
-        nextStart = slot + intervalMs;
-        await delay(Math.max(0, slot - Date.now()));
         const first = profile.first_name
           .replace(/\([^)]*\)/g, "")
           .trim()
@@ -196,7 +246,22 @@ export async function scanDirectory({
         const query = queries.join(",");
         let records = [],
           anyFailure = false;
+        const reused = [];
+        let remoteQueries = 0;
         for (const term of queries) {
+          const cached = cachedAccountCandidate(
+            accountCache.get(term),
+            profile,
+          );
+          if (cached) {
+            reused.push(cached);
+            cacheHits++;
+            continue;
+          }
+          const slot = Math.max(Date.now(), nextStart);
+          nextStart = slot + intervalMs;
+          await delay(Math.max(0, slot - Date.now()));
+          remoteQueries++;
           const lookup = () =>
             legacy
               ? searchLegacy(term, Date.now() + 10000)
@@ -212,7 +277,7 @@ export async function scanDirectory({
               ...(accounts ? found.filter((r) => r.id === term) : found),
             );
         }
-        if (anyFailure && !records.length) records = null;
+        if (anyFailure && !records.length && !reused.length) records = null;
         const candidates = (records ?? [])
           .map((record) => projectPerson(record, legacy))
           .filter(Boolean);
@@ -225,10 +290,17 @@ export async function scanDirectory({
           },
           query,
           status: records === null ? "unavailable" : "available",
-          source: legacy ? "content-api-v2" : "osu-search",
+          source: reused.length
+            ? remoteQueries
+              ? "mixed-directory"
+              : "directory-cache"
+            : legacy
+              ? "content-api-v2"
+              : "osu-search",
           checked_at: new Date().toISOString(),
-          possibly_truncated: records?.length === 15,
-          candidates,
+          cache_hits: reused.length,
+          possibly_truncated: anyFailure || records?.length === 15,
+          candidates: [...reused, ...candidates],
         };
         // Journal each response before cache writes; retries never erase earlier evidence.
         await appendFile(output, JSON.stringify(row) + "\n");
@@ -251,17 +323,17 @@ export async function scanDirectory({
               JSON.stringify(person.roles),
               JSON.stringify(person.appointments),
               row.checked_at,
-              row.source,
+              legacy ? "content-api-v2" : "osu-search",
             ],
           );
         }
         await appendFile(
           output,
-          JSON.stringify({ ...row, cache_saved: true }) + "\n",
+          JSON.stringify({ ...row, cache_saved: !anyFailure }) + "\n",
         );
         finished++;
-        if (candidates.length) found++;
-        if (records === null) failed++;
+        if (row.candidates.length) found++;
+        if (anyFailure) failed++;
         if (finished % 50 === 0 || finished === profiles.length)
           console.log(
             JSON.stringify({
@@ -277,6 +349,7 @@ export async function scanDirectory({
     await Promise.all(Array.from({ length: workers }, worker));
     return {
       scanned: finished,
+      cacheHits,
       withCandidates: found,
       sourceFailures: failed,
       output,

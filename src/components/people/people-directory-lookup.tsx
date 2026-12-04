@@ -21,7 +21,9 @@ import {
   visibleDirectoryRoles,
   type DirectoryInstructor,
 } from "@/lib/people/identity";
+import { verifiedOfficialProfileSource } from "@/lib/people/profile-source";
 import { directoryRoleBadgeLabel } from "@/lib/people/role-labels";
+import { DirectoryEvidence } from "./directory-evidence";
 import { InstructorAvatar } from "./instructor-avatar";
 import type { Locale } from "@/lib/i18n";
 type Props = DirectoryInstructor & {
@@ -176,7 +178,10 @@ function isDirectoryCandidate(value: unknown): value is DirectoryCandidate {
     )
   );
 }
-function isAvailableResult(value: unknown): value is AvailableDirectoryResult {
+function isAvailableResult(
+  value: unknown,
+  identity: string,
+): value is AvailableDirectoryResult {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
   const result = value as Partial<AvailableDirectoryResult>;
   return (
@@ -184,10 +189,11 @@ function isAvailableResult(value: unknown): value is AvailableDirectoryResult {
     (result.source === "osu-search" ||
       result.source === "content-api-v2" ||
       result.source === "department-profile") &&
-    (result.sourceUrl === undefined ||
-      /^https:\/\/math\.osu\.edu\/people\/[a-z0-9_-]+\.\d{1,10}$/.test(
-        result.sourceUrl,
-      )) &&
+    (result.source === "department-profile"
+      ? /^[a-z0-9_-]+\.\d{1,10}$/i.test(identity) &&
+        verifiedOfficialProfileSource(result.sourceUrl, identity)
+      : result.sourceUrl === undefined ||
+        verifiedOfficialProfileSource(result.sourceUrl, identity)) &&
     ["source", "memory", "database"].includes(result.cache ?? "") &&
     typeof result.verifiedAt === "string" &&
     Number.isFinite(Date.parse(result.verifiedAt)) &&
@@ -217,7 +223,7 @@ function readLocal(
     const record = (parsed as Record<string, StoredDirectoryResult>)[identity];
     if (
       !record ||
-      !isAvailableResult(record.result) ||
+      !isAvailableResult(record.result, identity) ||
       !resultIsFresh(record.result, subject) ||
       Date.parse(record.verifiedAt) > Date.now() + 60000 ||
       record.verifiedAt !== record.result.verifiedAt ||
@@ -252,7 +258,7 @@ function writeLocal(
     for (const [key, value] of Object.entries(parsed))
       if (
         !value ||
-        !isAvailableResult(value.result) ||
+        !isAvailableResult(value.result, key) ||
         !resultIsFresh(value.result)
       )
         delete parsed[key];
@@ -288,7 +294,7 @@ function lookup(
           if (!response.ok)
             return { status: "unavailable", source: null, results: [] };
           const body: unknown = await response.json();
-          if (!isAvailableResult(body))
+          if (!isAvailableResult(body, term))
             return { status: "unavailable", source: null, results: [] };
           return body;
         })
@@ -709,8 +715,8 @@ export function InstructorDirectoryIdentity({
                     : "The directory is unavailable. Click to retry later."
                   : effectiveResult?.status === "available"
                     ? props.locale === "zh"
-                      ? "没有唯一匹配的目录记录，暂不显示身份。"
-                      : "No unique directory record matched; no role is shown."
+                      ? "当前官方目录未列出可核实的任职。"
+                      : "The current directory has no verified appointment for this person."
                     : props.locale === "zh"
                       ? "点击教师姓名，通过 OSU 官方目录核验。"
                       : "Verify this instructor against the official OSU directory."}
@@ -744,6 +750,13 @@ export function InstructorDirectoryIdentity({
                 : ""}
             </p>
           ) : null}
+          {open && identity && (
+            <DirectoryEvidence
+              key={identity}
+              account={identity}
+              locale={props.locale}
+            />
+          )}
           <Popover.Close asChild>
             <button
               type="button"
