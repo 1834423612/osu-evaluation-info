@@ -38,7 +38,7 @@ test("collection member differences show exact additions and removals without re
   ]);
 });
 
-test("removal conflicts and metadata-only changes remain distinguishable", () => {
+test("removals identify the saved state; syllabus review lists content changes without observation timestamps", () => {
   const item = snapshot.items[3];
   const removed = comparison.syncItemDifferences(null, item);
   assert.deepEqual(removed[0], { path: ["saved"], local: false, cloud: true });
@@ -48,11 +48,32 @@ test("removal conflicts and metadata-only changes remain distinguishable", () =>
   );
   const cloud = structuredClone(item);
   cloud.payload.checkedAt = "2026-11-28T12:00:00Z";
-  assert.deepEqual(comparison.syncItemDifferences(item, cloud), [
+  cloud.payload.savedAt = "2026-11-28T11:00:00Z";
+  assert.deepEqual(comparison.favoriteConflictDetails(item, cloud), {
+    changes: [],
+    timestamps: [
+      {
+        path: ["savedAt"],
+        local: item.payload.savedAt,
+        cloud: cloud.payload.savedAt,
+      },
+      {
+        path: ["checkedAt"],
+        local: item.payload.checkedAt,
+        cloud: cloud.payload.checkedAt,
+      },
+    ],
+  });
+  cloud.payload.latest.modifiedAt = "2026-12-02T00:00:00Z";
+  cloud.payload.entry.catalogNumber = "1200";
+  cloud.payload.entry.classNumber = "29740";
+  assert.deepEqual(comparison.favoriteConflictDetails(item, cloud).changes, [
+    { path: ["entry", "catalogNumber"], local: "1151", cloud: "1200" },
+    { path: ["entry", "classNumber"], local: "12345", cloud: "29740" },
     {
-      path: ["checkedAt"],
-      local: "2026-11-14T12:00:00Z",
-      cloud: "2026-11-28T12:00:00Z",
+      path: ["latest", "modifiedAt"],
+      local: null,
+      cloud: "2026-12-02T00:00:00Z",
     },
   ]);
 });

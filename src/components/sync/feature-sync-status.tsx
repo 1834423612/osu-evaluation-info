@@ -165,7 +165,9 @@ function SyncStatus({
     : !state || !state.initialized
       ? t("Checking sync", "核对同步中")
       : !enabled
-        ? t("Sync paused", "同步已暂停")
+        ? conflict
+          ? t("Sync conflict · paused", "同步冲突 · 已暂停")
+          : t("Sync paused", "同步已暂停")
         : conflict
           ? t("Resolve sync conflict", "处理同步冲突")
           : problem
@@ -175,13 +177,14 @@ function SyncStatus({
               : date
                 ? t("Synced", "已同步")
                 : t("Checking sync", "核对同步中");
-  const Icon = !enabled
-    ? CloudOff
-    : conflict || problem
-      ? CloudAlert
-      : pending
-        ? Cloud
-        : CircleCheck;
+  const Icon =
+    !enabled && !conflict
+      ? CloudOff
+      : conflict || problem
+        ? CloudAlert
+        : pending
+          ? Cloud
+          : CircleCheck;
   const title =
     feature === "favorites"
       ? t("Favorites sync", "收藏同步")
@@ -216,7 +219,7 @@ function SyncStatus({
       <Button
         variant="outline"
         size="sm"
-        className="min-w-0 text-meta"
+        className="min-w-0 text-meta data-[conflict]:border-destructive data-[conflict]:bg-destructive/10 data-[conflict]:font-semibold data-[conflict]:text-destructive data-[conflict]:hover:bg-destructive/15"
         data-conflict={conflict || undefined}
         aria-label={label}
         aria-haspopup="dialog"
@@ -225,7 +228,7 @@ function SyncStatus({
         data-sync-feature={feature}
         onClick={() => setOpen(true)}
       >
-        <Icon size={15} />
+        <Icon size={15} aria-hidden="true" />
         <span>{label}</span>
       </Button>
       <WorkspaceDialog
@@ -349,8 +352,11 @@ function SyncStatus({
               {feature !== "favorites" &&
                 plan?.conflict &&
                 !!differences.length && (
-                  <section aria-label={t("Conflicting changes", "冲突改动")}>
-                    <h3 className="text-card-title font-semibold">
+                  <section
+                    className="rounded-lg border border-destructive/35 bg-destructive/5 p-3"
+                    aria-label={t("Conflicting changes", "冲突改动")}
+                  >
+                    <h3 className="text-card-title font-semibold text-destructive">
                       {t("Conflicting changes", "冲突改动")} (
                       {differences.length})
                     </h3>

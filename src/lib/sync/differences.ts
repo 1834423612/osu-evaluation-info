@@ -99,3 +99,24 @@ export function syncItemDifferences(
   }
   return differences;
 }
+
+export function favoriteConflictDetails(
+  local: SyncItem | null,
+  cloud: SyncItem | null,
+) {
+  const changes: SyncDifference[] = [];
+  const timestamps: SyncDifference[] = [];
+  for (const field of syncItemDifferences(local, cloud)) {
+    if (
+      local?.kind === "syllabus" &&
+      cloud?.kind === "syllabus" &&
+      field.path.length === 1 &&
+      (field.path[0] === "savedAt" || field.path[0] === "checkedAt")
+    ) {
+      timestamps.push(field);
+    } else {
+      changes.push(field);
+    }
+  }
+  return { changes, timestamps };
+}

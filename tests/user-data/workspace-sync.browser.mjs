@@ -367,20 +367,113 @@ try {
         0,
       );
       await screenshot("development-preview");
-      const localItem = { kind: "syllabus", payload: { ...syllabus, checkedAt: "2026-12-02T02:51:03.347Z" } };
-      const remoteItem = { kind: "syllabus", payload: { ...syllabus, checkedAt: "2026-12-01T19:33:44.565Z" } };
+      const localItem = {
+        kind: "syllabus",
+        payload: { ...syllabus, checkedAt: "2026-12-02T02:51:03.347Z" },
+      };
+      const remoteItem = {
+        kind: "syllabus",
+        payload: { ...syllabus, checkedAt: "2026-12-01T19:33:44.565Z" },
+      };
       const syllabusKey = "syllabus:" + syllabus.id;
       await go("/qa-sync-fixture");
-      await seed(page, false, { enabled: false, conflicts: [
-        { key: syllabusKey, local: localItem, remote: { key: syllabusKey, version: 2, item: remoteItem } },
-      ] });
+      await seed(page, false, {
+        enabled: false,
+        conflicts: [
+          {
+            key: syllabusKey,
+            local: localItem,
+            remote: { key: syllabusKey, version: 2, item: remoteItem },
+          },
+        ],
+      });
       await go("/saved");
       dialog = await open("favorites");
+      await dialog
+        .getByText(
+          t(
+            "The course number, class number and syllabus versions match. Only the last check time differs.",
+            "两边的课程号、班号和大纲版本一致。 仅最近检查时间不同。",
+          ),
+        )
+        .waitFor();
       const timestamp = dialog.locator('[data-sync-field="checkedAt"]');
-      await timestamp.getByText(t("Last checked", "最近检查时间"), { exact: true }).waitFor();
-      assert.deepEqual(await timestamp.locator("dd time").evaluateAll(nodes => nodes.map(node => node.dateTime)),
-        [localItem.payload.checkedAt, remoteItem.payload.checkedAt]);
+      await timestamp
+        .getByText(t("Last checked", "最近检查时间"), { exact: true })
+        .waitFor();
+      assert.deepEqual(
+        await timestamp
+          .locator("dd time")
+          .evaluateAll((nodes) => nodes.map((node) => node.dateTime)),
+        [localItem.payload.checkedAt, remoteItem.payload.checkedAt],
+      );
       await screenshot("favorites-last-checked");
+      const changedItem = structuredClone(remoteItem);
+      changedItem.payload.entry.catalogNumber = "1200";
+      changedItem.payload.entry.classNumber = "29740";
+      changedItem.payload.section.classNumber = "29740";
+      await go("/qa-sync-fixture");
+      await seed(page, false, {
+        enabled: false,
+        conflicts: [
+          {
+            key: syllabusKey,
+            local: localItem,
+            remote: { key: syllabusKey, version: 3, item: changedItem },
+          },
+        ],
+      });
+      await go("/saved");
+      const urgent = page
+        .locator('[data-sync-feature="favorites"][data-conflict="true"]')
+        .first();
+      await urgent.waitFor();
+      assert.equal(
+        await urgent.evaluate((el) => {
+          const probe = document.createElement("span");
+          probe.style.color = "var(--color-destructive)";
+          el.append(probe);
+          const expected = getComputedStyle(probe).color;
+          probe.remove();
+          return (
+            getComputedStyle(el).color === expected &&
+            getComputedStyle(el).borderTopColor === expected
+          );
+        }),
+        true,
+        "A pending conflict uses the urgent foreground and border",
+      );
+      dialog = await open("favorites");
+      const courseField = dialog.locator(
+        '[data-sync-field="entry.catalogNumber"]',
+      );
+      await courseField
+        .getByText(t("Syllabus · Course number", "课程大纲 · 课程号"), {
+          exact: true,
+        })
+        .waitFor();
+      assert.deepEqual(await courseField.locator("dd").allTextContents(), [
+        "1151",
+        "1200",
+      ]);
+      const classField = dialog.locator(
+        '[data-sync-field="entry.classNumber"]',
+      );
+      await classField
+        .getByText(t("Syllabus · Class number", "课程大纲 · 班号"), {
+          exact: true,
+        })
+        .waitFor();
+      assert.deepEqual(await classField.locator("dd").allTextContents(), [
+        "12345",
+        "29740",
+      ]);
+      assert.equal(
+        await dialog.locator('[data-sync-field="checkedAt"]').isVisible(),
+        false,
+      );
+      await screenshot("favorites-course-class");
+
       console.log(
         locale,
         width,

@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { text, type Locale } from "@/lib/i18n";
 import { syncItemTitle, syncItemContext } from "@/lib/sync/items";
 import {
-  syncItemDifferences,
+  favoriteConflictDetails,
   type SyncDifference,
 } from "@/lib/sync/differences";
 import type { SyncConflict } from "@/lib/sync/model";
@@ -48,7 +48,37 @@ const fields: Record<string, [string, string]> = {
   endDate: ["End date", "结束日期"],
   days: ["Weekdays", "星期"],
   location: ["Location", "地点"],
+  catalogNumber: ["Course number", "课程号"],
   classNumber: ["Class number", "班号"],
+  sectionIdentifier: ["Section identifier", "教学班编号"],
+  subject: ["Subject code", "学科代码"],
+  subjectName: ["Subject name", "学科名称"],
+  courseLabel: ["Course code", "课程代码"],
+  courseTitle: ["Course title", "课程名称"],
+  courseId: ["Course ID", "课程标识"],
+  courseIds: ["Course IDs", "课程标识"],
+  officialCourseId: ["Official course ID", "官方课程标识"],
+  courseOfferingNumber: ["Course offering number", "开课编号"],
+  termCode: ["Term code", "学期代码"],
+  termName: ["Term name", "学期名称"],
+  campusCode: ["Campus code", "校区代码"],
+  sessionCode: ["Session code", "学期阶段代码"],
+  code: ["Syllabus code", "大纲代码"],
+  entityId: ["Syllabus entity ID", "大纲实体标识"],
+  termId: ["Term ID", "学期标识"],
+  subtitle: ["Subtitle", "副标题"],
+  visibility: ["Visibility", "可见范围"],
+  hasUploads: ["Has attachments", "含附件"],
+  sectionsPartial: ["Partial section list", "班级列表不完整"],
+  academicCareers: ["Academic careers", "学业层次"],
+  reason: ["Archive reason", "归档原因"],
+  snapshotAt: ["Snapshot date", "快照日期"],
+  label: ["Label", "标签"],
+  username: ["Username", "用户名"],
+  department: ["Department", "院系"],
+  quality: ["Quality rating", "质量评分"],
+  difficulty: ["Difficulty rating", "难度评分"],
+  reviewCount: ["Review count", "评价数"],
   component: ["Component", "教学形式"],
   instructionMode: ["Instruction mode", "授课方式"],
   session: ["Session", "学期阶段"],
@@ -196,13 +226,17 @@ function Conflict({
 }) {
   const [expanded, setExpanded] = useState(false);
   const item = conflict.local ?? conflict.remote.item;
-  const differences = syncItemDifferences(conflict.local, conflict.remote.item);
-  const visible = expanded ? differences : differences.slice(0, 2);
+  const { changes, timestamps } = favoriteConflictDetails(
+    conflict.local,
+    conflict.remote.item,
+  );
+  const visible = expanded ? changes : changes.slice(0, 2);
+  const timeOnly = !changes.length && timestamps.length > 0;
   return (
     <article className="min-w-0 space-y-2 border-t border-border py-3">
       <div className="flex items-start gap-2">
         <AlertCircle
-          className="mt-0.5 shrink-0 text-primary"
+          className="mt-0.5 shrink-0 text-destructive"
           size={18}
           aria-hidden="true"
         />
@@ -217,6 +251,8 @@ function Conflict({
             title={conflict.key}
           >
             {[
+              item?.kind === "syllabus" &&
+                text(locale, "Saved syllabus", "已收藏的大纲"),
               item?.kind === "collection"
                 ? text(locale, "Collection", "收藏夹")
                 : item && syncItemContext(item),
@@ -226,6 +262,28 @@ function Conflict({
           </p>
         </div>
       </div>
+      {timeOnly && (
+        <p className="text-control text-foreground">
+          {text(
+            locale,
+            "The course number, class number and syllabus versions match.",
+            "两边的课程号、班号和大纲版本一致。",
+          )}{" "}
+          {timestamps.length === 2
+            ? text(
+                locale,
+                "Only the save and last check times differ.",
+                "仅收藏时间和最近检查时间不同。",
+              )
+            : timestamps[0].path[0] === "checkedAt"
+              ? text(
+                  locale,
+                  "Only the last check time differs.",
+                  "仅最近检查时间不同。",
+                )
+              : text(locale, "Only the save time differs.", "仅收藏时间不同。")}
+        </p>
+      )}
       <div className="min-w-0">
         {visible.map((difference) => (
           <Difference
@@ -235,10 +293,11 @@ function Conflict({
           />
         ))}
       </div>
-      {differences.length > 2 ? (
+      {changes.length > 2 ? (
         <Button
           variant="ghost"
           size="sm"
+          aria-expanded={expanded}
           onClick={() => setExpanded(!expanded)}
         >
           <ChevronDown size={14} className={expanded ? "rotate-180" : ""} />
@@ -246,11 +305,28 @@ function Conflict({
             ? text(locale, "Show fewer fields", "收起字段")
             : text(
                 locale,
-                `Compare all ${differences.length} fields`,
-                `查看全部 ${differences.length} 处差异`,
+                `Compare all ${changes.length} fields`,
+                `查看全部 ${changes.length} 处差异`,
               )}
         </Button>
       ) : null}
+      {!!timestamps.length && (
+        <details
+          className="text-meta text-muted-foreground"
+          open={timeOnly || undefined}
+        >
+          <summary className="w-fit cursor-pointer rounded-sm py-1 font-medium focus-visible:outline-2 focus-visible:outline-primary">
+            {text(locale, "Save and check times", "收藏与检查时间")}
+          </summary>
+          {timestamps.map((difference) => (
+            <Difference
+              key={difference.path[0]}
+              difference={difference}
+              locale={locale}
+            />
+          ))}
+        </details>
+      )}
       {onChoose && (
         <div className="flex flex-wrap gap-2">
           <Button
@@ -301,16 +377,16 @@ export function SyncConflicts({
   const [limit, setLimit] = useState(3);
   return (
     <section
-      className="mt-3 min-w-0"
+      className="mt-3 min-w-0 rounded-lg border border-destructive/35 bg-destructive/5 p-3 sm:p-4"
       data-telemetry-private
       aria-label={text(locale, "Sync conflicts", "同步冲突")}
     >
-      <h3 className="mb-1 text-card-title font-semibold text-foreground">
+      <h3 className="mb-1 text-card-title font-semibold text-destructive">
         {onChoose
           ? text(locale, "Choose a version", "选择保留的版本")
           : text(locale, "Conflicting changes", "冲突改动")}
       </h3>
-      <p className="mb-2 text-meta text-muted-foreground">
+      <p role="status" className="mb-2 text-meta text-muted-foreground">
         {text(
           locale,
           `${conflicts.length} ${conflicts.length === 1 ? "item" : "items"} to compare`,
