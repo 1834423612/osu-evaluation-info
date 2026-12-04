@@ -21,8 +21,9 @@ const publicReviewFields = Object.entries(PUBLIC_RMP_REVIEW_SOURCE_SQL)
   .map(([key, sql]) => `'${key}',${sql}`)
   .join(",");
 // Raw source profiles stay accessible independently of identity reconciliation.
-export const LIBRARY_PROFILE_FIELDS = `${publicProfileFields},p.avg_rating::float8 quality,p.avg_difficulty::float8 difficulty,
-  p.would_take_again_percent::float8 "wouldTakeAgain",p.num_ratings "sourceReviewCount",
+export const PROFILE_RATING_FIELDS = `p.avg_rating::float8 quality,p.avg_difficulty::float8 difficulty,
+  p.would_take_again_percent::float8 "wouldTakeAgain",p.num_ratings "sourceReviewCount"`;
+export const LIBRARY_PROFILE_FIELDS = `${publicProfileFields},${PROFILE_RATING_FIELDS},
   p.rating_tags tags,p.ratings_distribution distribution,
   m.name_dot_number username,i.display_name "officialName",
   ARRAY(SELECT DISTINCT s.campus_code FROM osu_rmp.professor_school ps JOIN osu_rmp.school s ON s.legacy_id=ps.school_id WHERE ps.professor_id=p.legacy_id ORDER BY s.campus_code) campuses,
@@ -86,10 +87,11 @@ export const LIBRARY_SEARCH_SQL = `WITH tokens AS MATERIALIZED (
   LEFT JOIN osu_rmp.professor_identity_map m ON m.professor_id=p.legacy_id AND m.state='accepted'
   LEFT JOIN osu_rmp.instructor_identity i USING(name_dot_number)
   ORDER BY selected.relevance DESC,p.active DESC,p.num_ratings DESC,p.last_name,p.first_name,p.legacy_id`;
-export const LIBRARY_COURSES_SQL = `SELECT btrim(coalesce(class_name,'')) code,count(*)::int count,
-  count(*) FILTER(WHERE active)::int "activeCount",
+const courseLabelRatings = `count(*)::int count,
   avg(coalesce((helpful_rating+clarity_rating)/2,helpful_rating,clarity_rating)) FILTER(WHERE active)::float8 quality,
-  avg(difficulty_rating) FILTER(WHERE active)::float8 difficulty
+  avg(difficulty_rating) FILTER(WHERE active)::float8 difficulty`;
+export const LIBRARY_COURSES_SQL = `SELECT btrim(coalesce(class_name,'')) code,${courseLabelRatings},
+  count(*) FILTER(WHERE active)::int "activeCount"
   FROM osu_rmp.review WHERE professor_id=$1::bigint GROUP BY 1 ORDER BY count(*) DESC,1`;
 export const LIBRARY_REVIEWS_SQL = `WITH matching AS (
   SELECT * FROM osu_rmp.review WHERE professor_id=$1::bigint AND ($2::text IS NULL OR btrim(coalesce(class_name,''))=$2)
@@ -134,3 +136,20 @@ WHERE NOT EXISTS (
 )
 ORDER BY (words=$2::text[]) DESC, (words @> $2::text[]) DESC, active DESC, num_ratings DESC NULLS LAST, name, id
 LIMIT 4`;
+
+// Accepted identity links are independent of the campus or course on a particular review.
+// The three raw review labels link to the library's exact, trimmed course filter.
+export const ROSTER_PROFILES_SQL = `SELECT p.legacy_id::text id, m.name_dot_number username,
+  concat_ws(' ',p.first_name,p.last_name) name, coalesce(p.department,'') department,
+  p.active,${PROFILE_RATING_FIELDS},
+  ARRAY(SELECT DISTINCT s.campus_code FROM osu_rmp.professor_school ps
+    JOIN osu_rmp.school s ON s.legacy_id=ps.school_id
+    WHERE ps.professor_id=p.legacy_id ORDER BY s.campus_code) campuses,
+  coalesce((SELECT jsonb_agg(to_jsonb(labels) ORDER BY labels.count DESC, labels.code)
+    FROM (SELECT btrim(r.class_name) code,${courseLabelRatings} FROM osu_rmp.review r
+      WHERE r.professor_id=p.legacy_id AND length(btrim(r.class_name)) BETWEEN 1 AND 100
+      GROUP BY btrim(r.class_name) ORDER BY count(*) DESC, btrim(r.class_name) LIMIT 3) labels
+  ),'[]'::jsonb) courses
+  FROM osu_rmp.professor_identity_map m JOIN osu_rmp.professor p ON p.legacy_id=m.professor_id
+  WHERE m.state='accepted' AND m.name_dot_number=ANY($1::text[])
+  ORDER BY m.name_dot_number,p.active DESC,p.num_ratings DESC,p.legacy_id`;

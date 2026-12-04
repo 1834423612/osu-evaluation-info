@@ -11,15 +11,15 @@ import {
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
 import type { CatalogCourse } from "@/lib/catalog/types";
-import { groupCourseRmp } from "@/lib/rmp/course-groups";
+import { courseRmpRoster, groupCourseRmp } from "@/lib/rmp/course-groups";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import type { CourseRmpSummary } from "@/lib/rmp/types";
 import { REVIEW_PAGE_SIZE, reviewPagination } from "@/lib/rmp/pagination";
-import { nameDotNumberFromEmail } from "@/lib/evaluations/scoring";
+import { CampusLabel } from "@/components/ui/campus-label";
+import { CourseProfessorProfiles } from "./course-professor-profiles";
 import { text, type Locale } from "@/lib/i18n";
 import { InstructorDirectoryIdentity } from "@/components/people/people-directory-lookup";
 import { RmpReviewContent } from "./review-content";
-import { SceneMascot } from "@/components/brand/scene-mascot";
 import { DataSourceBadge } from "@/components/ui/data-source-badge";
 import { RmpIdentityBadge } from "./library-shared";
 function score(value: number | null) {
@@ -40,16 +40,9 @@ export default function RmpPanel({
   course: CatalogCourse;
   locale: Locale;
 }) {
-  const usernames = [
-    ...new Set(
-      course.sections.flatMap((section) =>
-        section.instructors.flatMap((instructor) => {
-          const identity = nameDotNumberFromEmail(instructor.email);
-          return identity ? [identity] : [];
-        }),
-      ),
-    ),
-  ]
+  const roster = courseRmpRoster(course);
+  const usernames = roster
+    .flatMap(({ username }) => (username ? [username] : []))
     .sort()
     .slice(0, 120);
   const params = new URLSearchParams({
@@ -61,6 +54,10 @@ export default function RmpPanel({
   for (const identity of usernames) params.append("instructor", identity);
   const query = params.toString();
   const [attempt, setAttempt] = useState(0);
+  const [scope, setScope] = useState<{ key: string; value: string } | null>(
+    null,
+  );
+  const scopeKey = `${course.id}:${query}`;
   const [result, setResult] = useState<{
     query: string;
     summary: CourseRmpSummary | null;
@@ -88,212 +85,205 @@ export default function RmpPanel({
   const summary = loaded ? result.summary : null;
   const unavailable = loaded && (!summary || summary.status === "unavailable");
   const groups = groupCourseRmp(summary?.instructors ?? [], course);
+  const total =
+    summary?.instructors.reduce((sum, row) => sum + row.reviewCount, 0) ?? 0;
+  function retry() {
+    setResult(null);
+    setAttempt((value) => value + 1);
+  }
   return (
     <section
-      className="pt-3 text-foreground [border-top:1px_solid_var(--line)]"
+      className="min-w-0 border-t border-border pt-4 text-foreground"
       data-analytics-area="rmp_reviews"
       aria-label={text(locale, "Rate My Professors reviews", "RMP 学生评论")}
     >
-      <div className="grid grid-cols-[auto_minmax(0,_1fr)_auto] items-center gap-[7px]">
-        <h3 className="m-0 text-card-title font-semibold max-[480px]:text-card-title max-[480px]:whitespace-nowrap">
+      <header className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="m-0 text-section-title font-semibold">
           Rate My Professors
         </h3>
-        <span
-          className="filter-match-count inline-flex items-center gap-1 text-meta leading-[1.4] whitespace-nowrap text-muted-foreground max-[480px]:text-meta"
-          title={text(locale, "Synced", "定期同步")}
-        >
-          <Iconify iconify="lucide:refresh-cw" size={11} aria-hidden="true" />
-          {text(locale, "Synced", "定期同步")}
+        <DataSourceBadge source="unofficial">
+          {text(locale, "Student reviews · Unofficial", "学生评价 · 非官方")}
+        </DataSourceBadge>
+      </header>
+      <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-meta text-muted-foreground">
+        <span className="font-medium text-foreground">
+          {course.subject} {course.catalogNumber}
         </span>
-        <div
-          className="ml-auto flex flex-wrap items-center justify-end gap-1.5 max-[480px]:min-w-0"
-          title={text(locale, "Not official OSU data", "非 OSU 官方数据")}
-        >
-          <DataSourceBadge source="unofficial">
-            <Iconify
-              iconify="lucide:alert-triangle"
-              size={14}
-              aria-hidden="true"
-            />
-            <span className="max-[480px]:hidden">
-              {text(locale, "Not official OSU data", "非 OSU 官方数据")}
-            </span>
-            <span className="hidden max-[480px]:inline">
-              {text(locale, "Unofficial", "非官方")}
-            </span>
-          </DataSourceBadge>
-        </div>
+        <CampusLabel value={course.campusCode} locale={locale} />
+        {loaded && !unavailable && (
+          <span>
+            {text(
+              locale,
+              total
+                ? `${total} course ${total === 1 ? "review" : "reviews"}`
+                : "No course reviews",
+              total ? `本课程 ${total} 条评价` : "暂无本课程评价",
+            )}
+          </span>
+        )}
       </div>
-      <p className="m-[10px_0] text-meta leading-[1.7] text-muted-foreground">
-        {text(
-          locale,
-          `${course.subject} ${course.catalogNumber} · Recent ratings first; historical averages are labeled.`,
-          `${course.subject} ${course.catalogNumber} · 近两年优先，历史均分单独标注。`,
-        )}
-      </p>
-      <p className="flex items-start gap-2 rounded-[7px] p-[10px_12px] text-meta leading-[1.55] [color:#76510d] [background:#fff8e6] [border:1px_solid_#f0d294]">
-        <Iconify
-          className="mt-[1px] [flex:0_0_auto]"
-          iconify="lucide:alert-triangle"
-          size={15}
-          aria-hidden="true"
-        />
-        {text(
-          locale,
-          "Unofficial student opinions from Rate My Professors.",
-          "Rate My Professors 非官方学生主观评价。",
-        )}
-      </p>
-      {course.sectionsPartial ? (
-        <p className="m-[10px_0] text-meta leading-[1.7] text-muted-foreground">
-          {text(
-            locale,
-            "Instructor coverage follows the loaded sections; some sections are not available.",
-            "教师范围基于已加载班次，部分班次可能尚未获取。",
-          )}
-        </p>
-      ) : null}
       {!loaded ? (
-        <p className="flex items-center gap-2 text-meta" role="status">
+        <p className="mt-4 flex items-center gap-2 text-control" role="status">
           <Iconify
             iconify="lucide:loader-circle"
             size={15}
-            className="[animation:spin_1s_linear_infinite] [@media_(prefers-reduced-motion:_reduce)]:[animation:none]!"
+            className="animate-spin motion-reduce:animate-none"
           />
-          {text(locale, "Loading course reviews…", "正在读取课程评论…")}
-        </p>
-      ) : null}
-      {unavailable ? (
-        <p className="text-meta leading-[1.7]" role="status">
           {text(
             locale,
-            "RMP data is temporarily unavailable.",
-            "RMP 数据暂时无法读取。",
-          )}{" "}
-          <Button
-            variant="link"
-            size="sm"
-            type="button"
-            data-analytics-action="rmp_retry"
-            onClick={() => {
-              setResult(null);
-              setAttempt((value) => value + 1);
-            }}
-          >
-            {text(locale, "Retry", "重试")}
-          </Button>
+            "Loading reviews and profiles…",
+            "正在读取课程评价与教师档案…",
+          )}
         </p>
-      ) : null}
-      {summary && summary.status !== "unavailable" ? (
-        <>
-          {summary.status === "no-data" ? (
-            <div
-              className="mt-3 grid min-w-0 grid-cols-[72px_minmax(0,_1fr)_22px] items-center gap-3 rounded-[7px] p-[11px_13px] [background:var(--subtle-surface)] [border:1px_solid_var(--line)] max-[480px]:grid-cols-[60px_minmax(0,_1fr)_18px] max-[480px]:gap-2 max-[480px]:p-2.5 max-[360px]:grid-cols-[52px_minmax(0,_1fr)]"
-              role="status"
-            >
-              <SceneMascot
-                scene="rmp-empty"
-                size={88}
-                className="h-18 w-18 object-contain max-[480px]:h-15 max-[480px]:w-15 max-[360px]:h-13 max-[360px]:w-13"
-              />
-              <div className="min-w-0">
-                <strong className="text-meta leading-[1.5] text-foreground">
-                  {text(locale, "No course reviews", "暂无本课程评价")}
-                </strong>
-                <p className="m-[4px_0_0] text-meta leading-[1.65] text-muted-foreground">
-                  {text(
-                    locale,
-                    "Browse the RMP library for other courses.",
-                    "可前往 RMP 教师库查看其他课程。",
-                  )}
-                </p>
-              </div>
-              <Iconify
-                className="[color:var(--accent)] max-[480px]:h-4.5 max-[480px]:w-4.5 max-[360px]:hidden"
-                iconify="lucide:search-x"
-                size={22}
-                strokeWidth={1.5}
-                aria-hidden="true"
-              />
-            </div>
-          ) : null}
-          {summary.status === "available" ? (
-            <Tabs
-              key={`${course.id}:${query}`}
-              defaultValue={groups.current.length ? "current" : "history"}
-              className="mt-4"
-            >
-              <TabsList
-                variant="navigation"
-                className="mx-0"
-                aria-label={text(
+      ) : (
+        <Tabs
+          key={scopeKey}
+          value={
+            scope?.key === scopeKey
+              ? scope.value
+              : summary?.status === "no-data" && roster.length
+                ? "profiles"
+                : "course"
+          }
+          onValueChange={(value) => setScope({ key: scopeKey, value })}
+          className="mt-4 min-w-0 gap-0"
+        >
+          <TabsList
+            variant="sources"
+            className="mx-0 max-w-lg"
+            aria-label={text(locale, "RMP review scope", "RMP 评价范围")}
+          >
+            <TabsTrigger value="course">
+              {text(locale, "Course reviews", "本课程评价")}
+            </TabsTrigger>
+            <TabsTrigger value="profiles">
+              {text(locale, "Professor profiles", "教师全部课程")}
+            </TabsTrigger>
+          </TabsList>
+          <TabsContent value="profiles" className="min-w-0 p-0">
+            <CourseProfessorProfiles
+              roster={roster}
+              summary={summary}
+              locale={locale}
+              queried={new Set(usernames)}
+              onRetry={retry}
+            />
+            {course.sectionsPartial && (
+              <p className="mt-2 text-meta text-muted-foreground">
+                {text(
                   locale,
-                  "RMP instructor groups",
-                  "RMP 教师分区",
+                  "Some sections are unavailable. Only instructors in loaded sections are listed.",
+                  "部分班次尚未加载，此处仅列出已加载班次的教师。",
                 )}
-              >
-                <TabsTrigger value="current">
-                  {text(locale, "This term", "本学期")}
-                  <span className="tabular-nums">{groups.current.length}</span>
-                </TabsTrigger>
-                <TabsTrigger value="history">
-                  {text(locale, "Historical reviews", "历史评价")}
-                  <span className="tabular-nums">{groups.history.length}</span>
-                </TabsTrigger>
-              </TabsList>
-              {(["current", "history"] as const).map((period) => (
-                <TabsContent
-                  key={period}
-                  value={period}
-                  data-rmp-period={period}
-                >
-                  {groups[period].length ? (
-                    groups[period].map((instructor) => (
-                      <InstructorReviews
-                        key={`${instructor.professorId}:${query}`}
-                        instructor={instructor}
-                        summary={summary}
-                        locale={locale}
-                        courseQuery={query}
-                        subject={course.subject}
-                      />
-                    ))
-                  ) : (
-                    <p className="text-meta leading-[1.7]">
-                      {period === "current"
-                        ? text(
-                            locale,
-                            "No reviews for this term’s teachers.",
-                            "本学期教师暂无评价。",
-                          )
-                        : text(
-                            locale,
-                            "No historical profiles.",
-                            "暂无历史档案。",
-                          )}
-                    </p>
-                  )}
-                </TabsContent>
-              ))}
-            </Tabs>
-          ) : null}
-          <footer className="filter-match-count mt-3.5 text-meta leading-[1.7] text-muted-foreground">
-            {text(
-              locale,
-              "Comments are ordered newest first.",
-              "评论按日期从新到旧排列。",
+              </p>
             )}
-            {summary.refreshedAt ? (
-              <time dateTime={summary.refreshedAt}>
-                {text(locale, " Data refreshed ", " 数据更新于 ")}
+          </TabsContent>
+          <TabsContent value="course" className="min-w-0 p-0">
+            {unavailable ? (
+              <p className="mt-4 text-control" role="status">
+                {text(
+                  locale,
+                  "Course reviews are temporarily unavailable.",
+                  "课程评价暂时无法读取。",
+                )}{" "}
+                <Button
+                  variant="link"
+                  size="sm"
+                  type="button"
+                  data-analytics-action="rmp_retry"
+                  onClick={retry}
+                >
+                  {text(locale, "Retry", "重试")}
+                </Button>
+              </p>
+            ) : summary?.status === "no-data" ? (
+              <p className="mt-4 text-control text-muted-foreground">
+                {text(
+                  locale,
+                  "No RMP reviews match this course at this campus.",
+                  "暂无匹配本课程及校区的 RMP 评价。",
+                )}
+              </p>
+            ) : (
+              summary && (
+                <Tabs
+                  defaultValue={groups.current.length ? "current" : "history"}
+                  className="mt-4 gap-0"
+                >
+                  <TabsList
+                    variant="line"
+                    className="mx-0 gap-3"
+                    aria-label={text(
+                      locale,
+                      "RMP instructor groups",
+                      "RMP 教师分区",
+                    )}
+                  >
+                    <TabsTrigger value="current">
+                      {text(locale, "This term", "本学期")}{" "}
+                      <span className="tabular-nums">
+                        {groups.current.length}
+                      </span>
+                    </TabsTrigger>
+                    <TabsTrigger value="history">
+                      {text(locale, "Other profiles", "其他档案")}{" "}
+                      <span className="tabular-nums">
+                        {groups.history.length}
+                      </span>
+                    </TabsTrigger>
+                  </TabsList>
+                  {(["current", "history"] as const).map((period) => (
+                    <TabsContent
+                      key={period}
+                      value={period}
+                      className="p-0"
+                      data-rmp-period={period}
+                    >
+                      {groups[period].length ? (
+                        groups[period].map((instructor) => (
+                          <InstructorReviews
+                            key={instructor.professorId}
+                            instructor={instructor}
+                            summary={summary}
+                            locale={locale}
+                            courseQuery={query}
+                            subject={course.subject}
+                          />
+                        ))
+                      ) : (
+                        <p className="mt-3 text-meta text-muted-foreground">
+                          {period === "current"
+                            ? text(
+                                locale,
+                                "No course reviews linked to this term’s instructors.",
+                                "暂无已关联到本学期教师的本课程评价。",
+                              )
+                            : text(
+                                locale,
+                                "No other profiles have reviews for this course.",
+                                "暂无其他档案收录本课程评价。",
+                              )}
+                        </p>
+                      )}
+                    </TabsContent>
+                  ))}
+                </Tabs>
+              )
+            )}
+            {summary?.refreshedAt && (
+              <time
+                className="mt-3 block text-meta text-muted-foreground"
+                dateTime={summary.refreshedAt}
+              >
+                {text(locale, "Course reviews updated ", "课程评论更新于 ")}
                 {new Date(summary.refreshedAt).toLocaleDateString(
                   locale === "zh" ? "zh-CN" : "en-US",
                 )}
               </time>
-            ) : null}
-          </footer>
-        </>
-      ) : null}
+            )}
+          </TabsContent>
+        </Tabs>
+      )}
     </section>
   );
 }
@@ -399,7 +389,7 @@ function InstructorReviews({
     });
   return (
     <Collapsible
-      className="mt-3.5 cursor-pointer rounded-[8px] p-[13px_15px] [border:1px_solid_var(--line)] max-[480px]:p-[13px]"
+      className="mt-3 min-w-0 cursor-pointer rounded-lg border border-border bg-card p-3 sm:p-4"
       data-rmp-card
       data-professor-id={instructor.professorId}
       data-association={instructor.association}
@@ -452,19 +442,20 @@ function InstructorReviews({
             </strong>
           )}
         </div>
-        <a
-          className="inline-flex items-center gap-[3px] text-meta text-primary"
-          href={instructor.profileUrl}
+        <Link
+          href={`/rmp/${instructor.professorId}`}
+          prefetch={false}
           target="_blank"
-          rel="noreferrer"
+          rel="noopener"
+          className="inline-flex min-h-8 items-center gap-1 text-meta text-primary underline-offset-4 hover:underline"
         >
-          RMP{" "}
+          {text(locale, "Full profile", "完整档案")}
           <Iconify
             iconify="lucide:arrow-up-right"
             size={13}
             aria-hidden="true"
           />
-        </a>
+        </Link>
       </div>
       <div
         className="filter-match-count mt-[9px] flex flex-wrap items-center gap-[4px_8px] text-meta text-muted-foreground"
@@ -569,6 +560,23 @@ function InstructorReviews({
         </ul>
       ) : null}
       <CollapsibleContent className="cursor-auto" data-rmp-review-content>
+        <a
+          href={instructor.profileUrl}
+          target="_blank"
+          rel="noreferrer"
+          className="mt-3 inline-flex items-center gap-1 text-meta text-primary underline-offset-4 hover:underline"
+        >
+          {text(
+            locale,
+            "Source profile on Rate My Professors",
+            "查看 Rate My Professors 原站档案",
+          )}
+          <Iconify
+            iconify="lucide:external-link"
+            size={13}
+            aria-hidden="true"
+          />
+        </a>
         <dl className="m-[17px_0_10px] grid grid-cols-[repeat(3,_minmax(0,_1fr))] gap-3.5 max-[480px]:gap-[9px]">
           <div>
             <dt className="text-meta text-muted-foreground max-[480px]:text-meta">
@@ -641,19 +649,7 @@ function InstructorReviews({
                 `${instructor.name} 的课程评论`,
               )}
             </h5>
-            <Link
-              className="m-[8px_0] inline-flex items-center gap-[5px] text-meta text-primary"
-              href={`/rmp/${instructor.professorId}`}
-              target="_blank"
-              rel="noopener"
-            >
-              {text(
-                locale,
-                "This teacher’s reviews across all courses",
-                "查看该教师全部课程评价",
-              )}{" "}
-              <Iconify iconify="lucide:arrow-up-right" size={12} />
-            </Link>
+
             <div
               className={
                 showAllReviews

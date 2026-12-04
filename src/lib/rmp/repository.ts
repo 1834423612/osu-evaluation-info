@@ -1,4 +1,5 @@
 import { COURSE_SQL, REVIEW_PAGE_SQL } from "./queries";
+import { ROSTER_PROFILES_SQL } from "./library-queries";
 import { rmpServingSQL } from "./admin-namespace";
 import { isDatabaseConfigured, queryDatabase } from "@/lib/db";
 import { normalizeRmpInput } from "./input";
@@ -11,6 +12,7 @@ import type {
   CourseRmpInput,
   CourseRmpSummary,
   RmpInstructor,
+  RmpRosterProfile,
   RmpReview,
 } from "./types";
 
@@ -70,14 +72,25 @@ export async function getCourseRmp(
   const request = (async (): Promise<CourseRmpSummary> => {
     try {
       if (!isDatabaseConfigured()) throw new Error("RMP database unavailable");
-      const result = await queryDatabase<CourseRow>(rmpServingSQL(COURSE_SQL), [
-        input.usernames,
-        input.campus,
-        `${input.subject}${input.catalogNumber}`.replace(/[\s_-]/g, ""),
-        recentSince,
-        !options.preview,
-        input.instructorScope === "course-history",
+      const [result, rosterProfiles] = await Promise.all([
+        queryDatabase<CourseRow>(rmpServingSQL(COURSE_SQL), [
+          input.usernames,
+          input.campus,
+          `${input.subject}${input.catalogNumber}`.replace(/[\s_-]/g, ""),
+          recentSince,
+          !options.preview,
+          input.instructorScope === "course-history",
+        ]).catch(() => null),
+        options.preview || !input.usernames.length
+          ? []
+          : queryDatabase<RmpRosterProfile>(ROSTER_PROFILES_SQL, [
+              input.usernames,
+            ])
+              .then(({ rows }) => rows)
+              .catch(() => null),
       ]);
+      const context = options.preview ? {} : { rosterProfiles };
+      if (!result) return { ...empty, ...context, status: "unavailable" };
       const instructors: RmpInstructor[] = result.rows.map((row) => ({
         professorId: row.professor_id,
         nameDotNumber: row.name_dot_number,
@@ -103,6 +116,7 @@ export async function getCourseRmp(
         .sort();
       return {
         ...empty,
+        ...context,
         status: instructors.some((item) => item.reviewCount > 0)
           ? "available"
           : "no-data",
@@ -124,6 +138,7 @@ export async function getCourseRmp(
   try {
     const value = await request;
     cache.delete(key);
+    if (value.rosterProfiles === null) return value;
     while (cache.size >= MAX_ENTRIES) {
       const oldest = cache.keys().next().value;
       if (oldest === undefined) break;

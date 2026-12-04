@@ -20,7 +20,9 @@ export async function GET(request: Request) {
     return Response.json(summary, {
       headers: {
         "Cache-Control":
-          summary.status === "unavailable" ? "no-store" : "private, max-age=60",
+          summary.status === "unavailable" || summary.rosterProfiles === null
+            ? "no-store"
+            : "private, max-age=60",
       },
     });
   } catch (error) {

@@ -1,5 +1,8 @@
 import { parseReviewOffset } from "@/lib/rmp/pagination";
-import { getRmpProfileDetail } from "@/lib/rmp/library-repository";
+import {
+  getRmpProfileDetail,
+  getRmpReviewPreview,
+} from "@/lib/rmp/library-repository";
 export const runtime = "nodejs";
 export async function GET(
   request: Request,
@@ -8,11 +11,12 @@ export async function GET(
   try {
     const { id } = await context.params;
     const params = new URL(request.url).searchParams;
-    const result = await getRmpProfileDetail(
-      id,
-      params.get("course"),
-      parseReviewOffset(params.get("offset") ?? "0"),
-    );
+    const course = params.get("course");
+    const offset = parseReviewOffset(params.get("offset") ?? "0");
+    const result =
+      params.get("preview") === "1"
+        ? await getRmpReviewPreview(id, course)
+        : await getRmpProfileDetail(id, course, offset);
     return result
       ? Response.json(result, {
           headers: {

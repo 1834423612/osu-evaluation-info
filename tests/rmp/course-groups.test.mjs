@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { groupCourseRmp } from "../../src/lib/rmp/course-groups.ts";
+import {
+  groupCourseRmp,
+  courseRmpRoster,
+} from "../../src/lib/rmp/course-groups.ts";
 const profile = (id, name, username = null, association = "unconfirmed") => ({
   professorId: id,
   name,
@@ -35,11 +38,11 @@ test("current sections determine the group, not historical evaluations or the da
   );
   assert.deepEqual(
     groups.current.map((p) => p.professorId),
-    ["c", "n"],
+    ["c"],
   );
   assert.deepEqual(
     groups.history.map((p) => p.professorId),
-    ["h"],
+    ["n", "h"],
   );
   assert.equal(nameLead.association, "unconfirmed");
   assert.equal(nameLead.recentQuality, 4);
@@ -68,22 +71,33 @@ test("unavailable or refreshed rosters keep every profile and recompute grouping
     current: [],
     history: [p],
   });
-  assert.equal(groupCourseRmp([p], course).current[0], p);
+  assert.equal(groupCourseRmp([p], course).history[0], p);
 });
 
-test("repeated roster entries without an email do not make one known teacher ambiguous", () => {
-  const roster = {
+test("the current roster retains teachers without profiles and separates same-name accounts", () => {
+  const roster = courseRmpRoster({
     sections: [
       {
         instructors: [
-          { name: "Pamela Foster", email: "foster.2@osu.edu" },
-          { name: "Pamela Foster", email: null },
+          { name: "Alex Teacher", email: "teacher.1@osu.edu" },
+          { name: "Teacher, Alex", email: "teacher.1@osu.edu" },
+          { name: "Alex Teacher", email: "teacher.2@osu.edu" },
+          { name: "No Account", email: null },
+          { name: "No Account", email: null },
         ],
       },
     ],
-  };
+  });
+  assert.deepEqual(
+    roster.map((person) => [person.name, person.username]),
+    [
+      ["Alex Teacher", "teacher.1"],
+      ["Alex Teacher", "teacher.2"],
+      ["No Account", null],
+    ],
+  );
   assert.equal(
-    groupCourseRmp([profile("p", "Pamela Foster")], roster).current.length,
-    1,
+    groupCourseRmp([profile("p", "Alex Teacher")], course).current.length,
+    0,
   );
 });

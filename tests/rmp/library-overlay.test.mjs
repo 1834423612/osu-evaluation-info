@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import {
   LIBRARY_NAME_SEARCH_SQL,
   LIBRARY_SEARCH_SQL,
+  ROSTER_PROFILES_SQL,
 } from "../../src/lib/rmp/library-queries.ts";
 import {
   rmpServingSQL,
@@ -138,4 +139,29 @@ test("library course search retains profile-only mappings and applies campus-sco
     3,
     "all matching source profiles remain reachable",
   );
+  await db.exec(`INSERT INTO osu_rmp.professor_identity_map VALUES
+    (1,'field.1','accepted'),(2,'field.1','accepted'),(3,'field.1','candidate');
+    UPDATE osu_rmp.professor SET avg_rating=3.75, num_ratings=21 WHERE legacy_id=1;
+    UPDATE osu_rmp.professor SET active=false WHERE legacy_id=2;
+    INSERT INTO osu_rmp.review VALUES(11,1,' 1151 ','MATH1151',false),(12,1,'OTHER COURSE',NULL,true);`);
+  await db.exec(`ALTER TABLE osu_rmp.review ADD COLUMN helpful_rating numeric, ADD COLUMN clarity_rating numeric,
+    ADD COLUMN difficulty_rating numeric;
+    UPDATE osu_rmp.review SET helpful_rating=4, clarity_rating=5, difficulty_rating=2 WHERE legacy_id=10;
+    UPDATE osu_rmp.review SET helpful_rating=1, clarity_rating=1, difficulty_rating=5 WHERE legacy_id=11;`);
+  const roster = (
+    await db.query(ROSTER_PROFILES_SQL, [["field.1", "missing.1"]])
+  ).rows;
+  assert.deepEqual(
+    roster.map((profile) => profile.id),
+    ["1", "2"],
+    "only accepted identities are linked, including separate archived profiles",
+  );
+  assert.equal(roster[0].quality, 3.75);
+  assert.equal(roster[0].sourceReviewCount, 21);
+  assert.deepEqual(roster[0].campuses, ["COL", "MNS"]);
+  assert.deepEqual(roster[0].courses, [
+    { code: "1151", count: 2, quality: 4.5, difficulty: 2 },
+    { code: "OTHER COURSE", count: 1, quality: null, difficulty: null },
+  ]);
+  assert.deepEqual(roster[1].courses, []);
 });

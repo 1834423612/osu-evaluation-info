@@ -112,6 +112,7 @@ try {
       .getByRole("tab", { name: /RMP/ })
       .click();
     const leads = page.locator('[data-analytics-area="rmp_reviews"]');
+    await leads.locator('[role=tab][data-tab-value="history"]').click();
     const card = leads.locator('[data-professor-id="1117448"]');
     await card.waitFor();
     assert((await card.innerText()).includes("身份待确认"));
@@ -146,7 +147,7 @@ try {
       assert(await review.locator("details[open] dl").isVisible());
     }
     const link = card.getByRole("link", {
-      name: "查看该教师全部课程评价",
+      name: "完整档案",
       exact: true,
     });
     assert.equal(await link.getAttribute("href"), "/rmp/1117448");

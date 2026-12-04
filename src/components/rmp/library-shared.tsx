@@ -70,13 +70,19 @@ export function RmpProfileSource({
 export function RmpLibraryReviewCard({
   review,
   locale,
+  compact = false,
 }: {
   review: RmpLibraryReview;
   locale: Locale;
+  compact?: boolean;
 }) {
   return (
     <article
-      className="mt-3 rounded-[10px] bg-card p-4 [border:1px_solid_var(--line)]"
+      className={
+        compact
+          ? "mt-3 border-t border-border pt-3"
+          : "mt-3 rounded-[10px] bg-card p-4 [border:1px_solid_var(--line)]"
+      }
       data-library-review={review.id}
     >
       <div className="course-credits preview-summary-label helper-text flex flex-wrap items-center gap-[7px_12px] text-meta text-muted-foreground [&_strong]:text-meta [&_strong]:text-foreground">

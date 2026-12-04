@@ -43,19 +43,27 @@ export async function searchRmpLibrary(
         : null,
   };
 }
+function validateProfileFilter(id: string, course: string | null) {
+  rmpProfessorId(id);
+  if ((course?.length ?? 0) > 100 || /[\x00-\x1f]/.test(course ?? ""))
+    throw new RangeError("Invalid RMP review filters.");
+}
+
+export async function getRmpReviewPreview(id: string, course: string | null) {
+  validateProfileFilter(id, course);
+  const result = await getDatabasePool().query<
+    Pick<RmpProfileDetail, "reviews" | "total">
+  >(LIBRARY_REVIEWS_SQL, [id, course, 2, 0]);
+  return result.rows[0];
+}
+
 export async function getRmpProfileDetail(
   id: string,
   course: string | null,
   offset: number,
 ): Promise<RmpProfileDetail | null> {
-  rmpProfessorId(id);
-  if (
-    (course?.length ?? 0) > 100 ||
-    /[\x00-\x1f]/.test(course ?? "") ||
-    !Number.isSafeInteger(offset) ||
-    offset < 0 ||
-    offset > 100000
-  )
+  validateProfileFilter(id, course);
+  if (!Number.isSafeInteger(offset) || offset < 0 || offset > 100000)
     throw new RangeError("Invalid RMP review filters.");
   const connection = await getDatabasePool().connect();
   try {

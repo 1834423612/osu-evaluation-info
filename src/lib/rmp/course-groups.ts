@@ -2,52 +2,36 @@ import type { CatalogCourse } from "../catalog/types.ts";
 import type { RmpInstructor } from "./types.ts";
 import { nameDotNumberFromEmail } from "../evaluations/scoring.ts";
 
-const nameKey = (name: string) =>
-  name
-    .normalize("NFKD")
-    .replace(/\p{M}/gu, "")
-    .toLowerCase()
-    .match(/[\p{L}\p{N}]+/gu)
-    ?.sort()
-    .join(" ") ?? "";
+export function courseRmpRoster(course: Pick<CatalogCourse, "sections">) {
+  const roster = new Map<string, { name: string; username: string | null }>();
+  for (const section of course.sections) {
+    for (const person of section.instructors) {
+      const username = nameDotNumberFromEmail(person.email);
+      const name = person.name.trim() || username;
+      if (!name) continue;
+      const key = username ?? `name:${name.toLowerCase()}`;
+      if (!roster.has(key)) roster.set(key, { name, username });
+    }
+  }
+  return [...roster.values()];
+}
 
-/** Group by this term's official roster; review dates do not establish a teaching term. */
+/** Only a confirmed account on this term's roster can establish the current-instructor group. */
 export function groupCourseRmp(
   instructors: RmpInstructor[],
   course: Pick<CatalogCourse, "sections">,
 ) {
-  const roster = course.sections.flatMap((section) => section.instructors);
   const usernames = new Set(
-    roster.flatMap((person) => {
-      const username = nameDotNumberFromEmail(person.email);
-      return username ? [username] : [];
-    }),
+    courseRmpRoster(course).map((person) => person.username),
   );
-  const names = new Map<string, Set<string>>();
-  for (const person of roster) {
-    const key = nameKey(person.name);
-    if (!key) continue;
-    const identities = names.get(key) ?? new Set<string>();
-    const username = nameDotNumberFromEmail(person.email);
-    if (username) identities.add(username);
-    names.set(key, identities);
-  }
-  for (const [key, identities] of names)
-    if (!identities.size) identities.add(key);
   const current: RmpInstructor[] = [],
     history: RmpInstructor[] = [];
   for (const instructor of instructors) {
     if (instructor.reviewCount <= 0) continue;
-    const official = names.get(nameKey(instructor.name));
-    const byAccount =
-      !!instructor.nameDotNumber && usernames.has(instructor.nameDotNumber);
-    // A unique name is only a grouping hint. It never changes association or scoring eligibility.
-    const byName =
-      official?.size === 1 &&
-      (!instructor.nameDotNumber ||
-        official.has(instructor.nameDotNumber) ||
-        official.has(nameKey(instructor.name)));
-    (byAccount || byName ? current : history).push(instructor);
+    (instructor.nameDotNumber && usernames.has(instructor.nameDotNumber)
+      ? current
+      : history
+    ).push(instructor);
   }
   return { current, history };
 }

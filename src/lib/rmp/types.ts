@@ -39,7 +39,28 @@ export type RmpInstructor = {
   topTags: { tag: string; count: number }[];
 };
 
+export type RmpRosterProfile = {
+  id: string;
+  username: string;
+  name: string;
+  department: string;
+  campuses: string[];
+  active: boolean;
+  quality: number | null;
+  difficulty: number | null;
+  wouldTakeAgain: number | null;
+  sourceReviewCount: number;
+  courses: {
+    code: string;
+    count: number;
+    quality: number | null;
+    difficulty: number | null;
+  }[];
+};
+
 export type CourseRmpSummary = {
+  /** Profile-wide source figures for requested roster identities, independent of course matches. */
+  rosterProfiles?: RmpRosterProfile[] | null;
   status: "available" | "no-data" | "unavailable";
   instructors: RmpInstructor[];
   requestedInstructorCount: number;

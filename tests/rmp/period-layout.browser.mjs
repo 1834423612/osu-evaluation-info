@@ -120,7 +120,44 @@ const course = {
     },
   ],
 };
+course.sections[0].instructors.push({
+  name: "Professor Only",
+  email: "only.2@osu.edu",
+});
+const wideProfile = {
+  id: "1001",
+  username: usernames.current,
+  name: names.current,
+  department: "Mathematics",
+  campuses: ["MNS"],
+  active: true,
+  quality: 3.2,
+  difficulty: 3.7,
+  wouldTakeAgain: 55,
+  sourceReviewCount: 67,
+  courses: [{ code: "MATH 2100", count: 24, quality: 4.7, difficulty: 3.3 }],
+};
 const summary = {
+  rosterProfiles: [
+    wideProfile,
+    {
+      ...wideProfile,
+      id: "2001",
+      username: "only.2",
+      name: "Professor Only",
+      campuses: ["COL"],
+      sourceReviewCount: 42,
+    },
+    {
+      ...wideProfile,
+      id: "2002",
+      username: "only.2",
+      name: "Professor Only",
+      campuses: ["MNS"],
+      active: false,
+      wouldTakeAgain: null,
+    },
+  ],
   status: "available",
   instructors,
   requestedInstructorCount: 1,
@@ -246,6 +283,9 @@ try {
       page.setDefaultTimeout(30000);
       const errors = [];
       page.on("pageerror", (e) => errors.push(e.message));
+      let noCourseReviews = false;
+      let previewRequests = 0;
+      let previewOffline = true;
       await page.route("**/api/**", (route) => {
         const url = new URL(route.request().url());
         if (url.pathname === "/api/auth/get-session")
@@ -259,8 +299,40 @@ try {
               expiresAt: null,
             },
           });
+        if (url.pathname === "/api/rmp/professors/1001") {
+          assert.equal(url.searchParams.get("preview"), "1");
+          previewRequests++;
+          if (previewOffline)
+            return route.fulfill({
+              status: 503,
+              json: { error: "Unavailable" },
+            });
+          return route.fulfill({
+            json: {
+              total: 24,
+              reviews: [
+                {
+                  ...review("51"),
+                  course: url.searchParams.get("course") ?? "MATH 2100",
+                  active: true,
+                  comment: "Distinct cross-course feedback.",
+                },
+                {
+                  ...review("52"),
+                  course: url.searchParams.get("course") ?? "MATH 1151",
+                  active: false,
+                  comment: "Earlier saved review.",
+                },
+              ],
+            },
+          });
+        }
         if (url.pathname === "/api/rmp/course")
-          return route.fulfill({ json: summary });
+          return route.fulfill({
+            json: noCourseReviews
+              ? { ...summary, status: "no-data", instructors: [] }
+              : summary,
+          });
         if (url.pathname === "/api/catalog/course")
           return route.fulfill({
             json: {
@@ -271,6 +343,8 @@ try {
               source: "fixture",
             },
           });
+        if (url.pathname === "/api/people/evidence")
+          return route.fulfill({ json: { entries: [], nextOffset: null } });
         if (url.pathname === "/api/people/lookup") {
           const term = route.request().postDataJSON().term;
           const key = Object.keys(usernames).find(
@@ -400,14 +474,104 @@ try {
         })
         .click();
       const panel = page.locator('[data-analytics-area="rmp_reviews"]');
+      const scope = panel.getByRole("tablist", {
+        name: locale === "zh" ? "RMP 评价范围" : "RMP review scope",
+      });
+      const courseScope = scope.getByRole("tab").nth(0),
+        profileScope = scope.getByRole("tab").nth(1);
+      await profileScope.click();
+      const rosterPanel = panel.locator("[data-rmp-roster]");
+      await rosterPanel
+        .getByRole("heading", { name: "Professor Only", exact: true })
+        .waitFor();
+      const matched = rosterPanel.locator('[data-roster-profile="1001"]');
+      assert((await matched.innerText()).includes("67"));
+      assert((await matched.innerText()).includes("3.2"));
+      assert((await matched.innerText()).includes("55%"));
+      assert.equal(
+        await rosterPanel.locator("[data-roster-profile]").count(),
+        3,
+      );
+      assert.equal(previewRequests, 0);
+      const courseRow = matched.locator("tbody tr").first();
+      assert((await courseRow.innerText()).includes("4.7"));
+      assert((await courseRow.innerText()).includes("3.3"));
+      await courseRow
+        .getByRole("button", { name: "MATH 2100", exact: true })
+        .click();
+      const preview = matched.locator("[data-rmp-profile-preview]");
+      const retryPreview = preview.getByRole("button", {
+        name: locale === "zh" ? "重试" : "Retry",
+        exact: true,
+      });
+      await retryPreview.waitFor();
+      previewOffline = false;
+      await retryPreview.click();
+      await preview
+        .getByText("Distinct cross-course feedback.", { exact: true })
+        .waitFor();
+      assert.equal(await preview.locator("[data-library-review]").count(), 2);
+      assert.equal(
+        await preview.locator('a[href="/rmp/1001?course=MATH+2100"]').count(),
+        1,
+      );
+      if (width === 320 || width === 1440) {
+        await preview.scrollIntoViewIfNeeded();
+        await page.screenshot({
+          path: `${output}/preview-${locale}-${width}.png`,
+        });
+      }
+      await matched
+        .getByRole("button", {
+          name:
+            locale === "zh"
+              ? "各课程最新评论"
+              : "Recent reviews across courses",
+          exact: true,
+        })
+        .click();
+      await preview.getByText("MATH 1151", { exact: true }).waitFor();
+      assert(previewRequests >= 3);
+      await matched
+        .getByRole("button", {
+          name:
+            locale === "zh"
+              ? "各课程最新评论"
+              : "Recent reviews across courses",
+          exact: true,
+        })
+        .click();
+      assert.equal(
+        await rosterPanel.locator('a[href*="Jordan+Ellis"]').count(),
+        1,
+      );
+      assert.equal(
+        await rosterPanel.locator('[data-roster-profile="1002"]').count(),
+        0,
+      );
+      assert(
+        (
+          await rosterPanel.locator('[data-roster-profile="2001"]').innerText()
+        ).includes(locale === "zh" ? "哥伦布" : "Columbus"),
+      );
+      assert(
+        await rosterPanel.evaluate(
+          (el) => el.scrollWidth <= el.clientWidth + 1,
+        ),
+      );
+      await scope.scrollIntoViewIfNeeded();
+      await page.screenshot({
+        path: `${output}/profiles-${locale}-${width}.png`,
+      });
+      await courseScope.click();
       const periods = panel.getByRole("tablist", {
         name: locale === "zh" ? "RMP 教师分区" : "RMP instructor groups",
       });
       const current = periods.getByRole("tab").nth(0),
         history = periods.getByRole("tab").nth(1);
       assert.equal(await current.getAttribute("aria-selected"), "true");
-      assert((await current.innerText()).includes("2"));
-      assert((await history.innerText()).includes("2"));
+      assert((await current.innerText()).includes("1"));
+      assert((await history.innerText()).includes("3"));
       const boxes = await periods.evaluate((node) => {
         const { left, right } = node.getBoundingClientRect();
         return [...node.querySelectorAll('[role="tab"]')].map((tab) => {
@@ -424,8 +588,7 @@ try {
       );
       const verified = panel.locator('[data-professor-id="1001"]'),
         pending = panel.locator('[data-professor-id="1002"]');
-      await pending.waitFor();
-      assert((await pending.innerText()).includes("4.60 / 5"));
+      assert.equal(await pending.count(), 0);
       assert.equal(
         await panel.locator('[data-professor-id="1003"]').count(),
         0,
@@ -445,11 +608,14 @@ try {
         (await email.innerText()).includes(usernames.current + "@osu.edu"),
       );
       await geometry(verified);
-      await geometry(pending);
       await periods.scrollIntoViewIfNeeded();
       await page.screenshot({
         path: `${output}/current-${locale}-${width}.png`,
       });
+      await history.click();
+      await pending.waitFor();
+      assert((await pending.innerText()).includes("4.60 / 5"));
+      await geometry(pending);
       await pending
         .getByRole("button", {
           name:
@@ -482,13 +648,14 @@ try {
       await page.screenshot({
         path: `${output}/details-${locale}-${width}.png`,
       });
+      await current.click();
       await current.focus();
       await page.keyboard.press("ArrowRight");
       await history.locator("xpath=self::*[@aria-selected='true']").waitFor();
       assert(await history.evaluate((node) => node === document.activeElement));
       assert.equal(
         await history.getAttribute("aria-controls"),
-        await panel.getByRole("tabpanel").getAttribute("id"),
+        await panel.locator("[data-rmp-period=history]").getAttribute("id"),
       );
       const past = panel.locator('[data-professor-id="1003"]');
       await past.waitFor();
@@ -626,12 +793,29 @@ try {
           () => document.documentElement.scrollWidth <= innerWidth + 1,
         ),
       );
+      if (width === 320 || width === 1440) {
+        noCourseReviews = true;
+        // The detail and selected evaluation source are restored from the saved page URL.
+        await page.reload({ waitUntil: "networkidle" });
+        await matched.waitFor();
+        assert.equal(await profileScope.getAttribute("aria-selected"), "true");
+        await courseScope.click();
+        assert.equal(await panel.locator("[data-rmp-card]").count(), 0);
+        await panel
+          .getByText(
+            locale === "zh"
+              ? "暂无匹配本课程及校区的 RMP 评价。"
+              : "No RMP reviews match this course at this campus.",
+            { exact: true },
+          )
+          .waitFor();
+      }
       assert.deepEqual(errors, []);
       await context.close();
     }
   }
   console.log(
-    "RMP periods and controls: bilingual 320/390/480/768/1440px, unconfirmed scores, long names/emails, non-overlap, directory popovers, keyboard details and read-only feedback passed",
+    "RMP course and professor scopes passed at the requested widths and locales, including roster identities, cross-course statistics, keyboard controls, review details and scrolling",
   );
 } catch (e) {
   await active?.screenshot({ path: `${output}/failure.png` }).catch(() => {});
