@@ -85,6 +85,19 @@ try {
             await row.waitFor();
             await row.getByText("SEI", { exact: true }).first().waitFor();
             await dialog.getByText("已刷新 1/1", { exact: true }).waitFor();
+            const fragments = await row
+              .locator(".dw-small-score > :is(span:first-child,strong,small)")
+              .evaluateAll((nodes) =>
+                nodes.map((node) => {
+                  const range = document.createRange();
+                  range.selectNodeContents(node);
+                  return range.getClientRects().length;
+                }),
+              );
+            assert(
+              fragments.length >= 9 && fragments.every((count) => count === 1),
+              "A score or source name wraps within a word",
+            );
             const meetings = row.locator("[data-section-meeting]");
             assert.equal(await meetings.count(), section.meetings.length);
             for (const [index, meeting] of section.meetings.entries())

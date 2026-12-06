@@ -1073,6 +1073,9 @@ const appearance = `
   flex-wrap: wrap;
 }
 .dw-small-score {
+  min-width: max-content;
+  white-space: nowrap;
+  overflow-wrap: normal;
   display: inline-flex;
   align-items: baseline;
   gap: 4px;
@@ -1510,6 +1513,7 @@ const appearance = `
   }
 }
 @container details (max-width:380px) {
+  .dw-small-score { gap: 2px; padding-inline: 4px; }
   .dw-header {
     padding: 15px 13px;
   }
