@@ -1,4 +1,5 @@
 "use client";
+import { courseConversionInstructions } from "@/lib/rmp/assistance-course-conversions";
 import { RmpAssistanceAccessPanel } from "./rmp-assistance-access-panel";
 import { CampusIcon } from "@/components/ui/campus-label";
 import { useEffect, useState, useRef, useCallback } from "react";
@@ -461,7 +462,8 @@ export function RmpAssistancePanel({
                 const instructions = [
                   "Research the course bindings for this scoped RMP task using your own current web research.",
                   `GET ${credential.url}`,
-                  `Authorization: Bearer ${credential.token}`,
+                  "Authorization: Bearer <separately provided job token>",
+                  courseConversionInstructions,
                   "Read the returned sources manifest. For each group, GET /sources with kind=profile, reviews, or courses, its professorId/campus/token, limit=100, and offset=0. Follow nextOffset until null; never treat the excerpt samples as the full review set.",
                   "Use only public evidence and cite original URLs. Supplied names and course labels do not prove identity or a teaching assignment. Keep uncertain groups pending.",
                   `POST proposals in the returned proposalSchema to ${credential.url} using the same Authorization header and application/json. Preserve IDs, fingerprints and expectedVersion. Proposals require human approval before any binding is saved.`,

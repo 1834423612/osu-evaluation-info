@@ -49,6 +49,22 @@ test("AI jobs scope hashed tokens, expire/revoke access, recheck creator roles a
     env,
     1000000,
   );
+  const conversions = job.export.sources.courseConversions;
+  assert.deepEqual(
+    [
+      conversions.search,
+      conversions.data,
+      conversions.manifest,
+      conversions.authentication,
+    ],
+    [
+      "/api/course-conversions?q={query}",
+      "/data/course-conversions/quarter-semester.jsonl",
+      "/data/course-conversions/manifest.json",
+      "none",
+    ],
+  );
+  assert.match(job.export.instructions, /original PDF page/);
   assert.match(job.token, /^waho-rmp-ai_[A-Za-z0-9_-]{43}$/);
   const saved = (
     await db.query("SELECT token_hash FROM assistance_test.assistance_job")

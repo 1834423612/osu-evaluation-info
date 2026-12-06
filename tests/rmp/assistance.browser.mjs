@@ -500,6 +500,19 @@ try {
         .click();
       const prompt = await page.evaluate(() => window.testCopies.at(-1));
       assert.ok(prompt.includes("Follow nextOffset until null"));
+      for (const instructions of [readPrompt, prompt]) {
+        assert.equal(instructions.includes(token), false);
+        assert.ok(instructions.includes("/api/course-conversions?q="));
+        assert.ok(
+          instructions.includes(
+            "/data/course-conversions/quarter-semester.jsonl",
+          ),
+        );
+        assert.ok(
+          instructions.includes("/data/course-conversions/manifest.json"),
+        );
+        assert.ok(instructions.includes("original PDF page"));
+      }
       assert.ok(prompt.includes("human approval"));
       assert.ok(prompt.includes("kind=profile, reviews, or courses"));
       assert.equal(

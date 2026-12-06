@@ -34,6 +34,22 @@ test("independent grants scope pages, evidence and atomic publication, and retai
   assert.equal(readAccess.permission, "read");
   assert.equal(readAccess.scope, "all");
   const page1 = await bindingPage(query, readAccess, { limit: 1 }, env);
+  const conversions = page1.sources.courseConversions;
+  assert.deepEqual(
+    [
+      conversions.search,
+      conversions.data,
+      conversions.manifest,
+      conversions.authentication,
+    ],
+    [
+      "/api/course-conversions?q={query}",
+      "/data/course-conversions/quarter-semester.jsonl",
+      "/data/course-conversions/manifest.json",
+      "none",
+    ],
+  );
+  assert.match(page1.instructions, /original PDF page/);
   assert.equal(page1.items.length, 1);
   assert.equal(page1.items[0].name, "Sam Field");
   assert.ok(page1.items[0].candidates.some((i) => i.key === "MATH1131"));
