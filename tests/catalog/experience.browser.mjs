@@ -1205,8 +1205,15 @@ try {
       Math.abs(firstTextBox.x - versionTextBox.x) < 1,
       "version text aligns to the left of its column",
     );
-    if (Math.abs(hashBox.y + hashBox.height / 2 - arrowBox.y - arrowBox.height / 2) < 2)
-      assert(arrowBox.x - hashBox.right <= 8, "update disclosure sits next to the visible build badge");
+    if (
+      Math.abs(
+        hashBox.y + hashBox.height / 2 - arrowBox.y - arrowBox.height / 2,
+      ) < 2
+    )
+      assert(
+        arrowBox.x - hashBox.right <= 8,
+        "update disclosure sits next to the visible build badge",
+      );
     if (width <= 640) {
       assert(
         Math.abs(
@@ -1310,7 +1317,8 @@ try {
     assert.equal(await page.locator("main [data-open-source]").count(), 0);
     const heading = page.getByRole("heading", {
       level: 1,
-      name: locale === "zh" ? "搜索课程" : "Search courses",
+      name:
+        locale === "zh" ? "搜索课程与教师" : "Search courses and instructors",
       exact: true,
     });
     await heading.waitFor();
@@ -1329,8 +1337,14 @@ try {
       "The term control fits beside or below the page title",
     );
     const stampBox = await release.boundingBox();
-    assert(stampBox.x >= 0 && stampBox.x + stampBox.width <= width, "the intrinsic-width build stamp fits the viewport");
-    assert(stampBox.width - (arrowBox.right - iconBox.x) <= 26, "the stamp wraps its contents without a trailing empty track");
+    assert(
+      stampBox.x >= 0 && stampBox.x + stampBox.width <= width,
+      "the intrinsic-width build stamp fits the viewport",
+    );
+    assert(
+      stampBox.width - (arrowBox.right - iconBox.x) <= 26,
+      "the stamp wraps its contents without a trailing empty track",
+    );
     assert.equal(
       await page.locator("footer [data-open-source]").getAttribute("href"),
       "https://github.com/1834423612/osu-evaluation-info",
@@ -1475,41 +1489,23 @@ try {
         exact: true,
       })
       .click();
-    const official = dialog.locator('[data-source="official"]');
-    await official.waitFor();
-    const officialRect = await official.boundingBox();
-    await page
-      .getByRole("tab", {
-        name: locale === "zh" ? /^RMP 学生评论/ : /^RMP student reviews/,
-      })
-      .click();
-    await page
-      .getByRole("heading", { name: "Rate My Professors", exact: true })
+    const picker = dialog.getByRole("tablist", {
+      name: locale === "zh" ? "评价来源" : "Evaluation source",
+    });
+    const official = picker.getByRole("tab", { name: /OSU/ });
+    const unofficial = picker.getByRole("tab", { name: /RMP/ });
+    assert.equal(await official.getAttribute("aria-selected"), "true");
+    const a = await official.boundingBox(),
+      b = await unofficial.boundingBox();
+    assert(
+      a.x + a.width <= b.x + 1 && Math.abs(a.y - b.y) < 2,
+      "Both sources are visible side by side",
+    );
+    await unofficial.click();
+    await unofficial.locator(":scope[aria-selected=true]").waitFor();
+    await dialog
+      .locator('[data-analytics-area="rmp_reviews"] .we-context-line')
       .waitFor();
-    const title = await page
-      .getByRole("heading", { name: "Rate My Professors", exact: true })
-      .boundingBox();
-    const sync = await dialog
-      .getByText(locale === "zh" ? "定期同步" : "Synced", { exact: true })
-      .boundingBox();
-    const unofficial = await dialog
-      .locator('[data-source="unofficial"]')
-      .boundingBox();
-    assert(
-      sync.x >= title.x + title.width - 1 &&
-        Math.abs(sync.y + sync.height / 2 - title.y - title.height / 2) < 5,
-      "sync note stays beside the heading",
-    );
-    assert(
-      sync.x + sync.width <= unofficial.x + 1,
-      "sync text cannot overlap the source badge",
-    );
-    assert(
-      Math.abs(
-        unofficial.x + unofficial.width - officialRect.x - officialRect.width,
-      ) < 2,
-      `source badges share the same right edge: ${JSON.stringify({ officialRect, unofficial, title, sync })}`,
-    );
     await noOverflow(page, '[role="dialog"]');
     await noOverflow(page, '[data-analytics-area="rmp_reviews"]');
     await noOverflow(page, ".course-details");
@@ -1720,7 +1716,11 @@ try {
       .locator('[data-debug-tools] input[type="password"]')
       .fill("wrong");
     await page.getByRole("button", { name: "解锁", exact: true }).click();
-    await page.locator("[data-debug-tools]").getByRole("alert").filter({ hasText: "密钥不匹配" }).waitFor();
+    await page
+      .locator("[data-debug-tools]")
+      .getByRole("alert")
+      .filter({ hasText: "密钥不匹配" })
+      .waitFor();
     await page
       .locator('[data-debug-tools] input[type="password"]')
       .fill(process.env.GUIDE_TEST_DEBUG_KEY ?? "local-regression-debug-key");
