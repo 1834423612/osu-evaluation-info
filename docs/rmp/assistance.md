@@ -2,7 +2,38 @@
 
 [简体中文](../zh-CN/rmp/assistance.md) · [RMP administration](administration.md) · [Documentation](../README.md)
 
-The RMP administration panel can export selected records for offline review, local AI or a remote AI client. It does not call an AI provider. Every returned recommendation is unverified and remains pending until an administrator reviews it.
+The **AI access** view in `/admin/rmp` issues independent credentials for a local or remote AI client. The operator chooses which binding records it can read and whether it can publish bindings. A separate proposal queue supports offline research and human review. The application does not call an AI provider.
+
+## Independent binding credentials
+
+1. Open **AI access → AI credentials**. **All binding records** includes every campus and binding state, regardless of the table’s current page or filters. To restrict access, select 1–100 records in the course bindings table and choose **Selected records**.
+2. Choose **Read only** (default) or **Read and publish bindings**, select a lifetime and click **Issue credential**. The panel offers 15 minutes, one hour or four hours. Copy the endpoint, token and client instructions before closing. The token is displayed once and is stored as a SHA-256 hash. A client needs only that bearer token.
+3. The issued-credentials table shows scope, permission and expiry. **Revoke** ends access. The issue and revocation record remains in the RMP administration schema and links each published decision to the credential that authorized it. Each production request checks the issuer’s current verified administrator role.
+
+Set `RMP_ASSISTANCE_TOKEN` through your secret manager or terminal. The example commands use only the credential ID and your chosen origin.
+
+```sh
+node scripts/rmp/assistance-client.mjs bindings --base https://YOUR_APPLICATION_ORIGIN --access ACCESS_UUID --limit 30 > page.json
+node scripts/rmp/assistance-client.mjs bindings --base https://YOUR_APPLICATION_ORIGIN --access ACCESS_UUID --cursor NEXT_CURSOR > next-page.json
+node scripts/rmp/assistance-client.mjs source --base https://YOUR_APPLICATION_ORIGIN --access ACCESS_UUID --file source-request.json
+node scripts/rmp/assistance-client.mjs publish --base https://YOUR_APPLICATION_ORIGIN --access ACCESS_UUID --file bindings.json
+```
+
+| Request relative to `/api/admin/rmp/assistance/access/ACCESS_UUID` | Result |
+| --- | --- |
+| `GET ?limit=30&cursor=…` | A page of binding records, current course and state, campus, automatic match reason, current decision reason and citations, source availability, version, fingerprint, official candidates and teaching evidence. Follow `nextCursor` until null. Limits are 1–100. |
+| `GET /sources` | Public profile, full review comments or published course descriptions for one in-scope record. Copy its `professorId`, `campus`, `token` (course-label key) and `recordFingerprint` into the request. Set `kind` to `profile`, `reviews` or `courses` and follow `nextOffset`. The CLI accepts these query fields as JSON. |
+| `POST /publish` | Atomically applies up to 100 bindings with a publish credential. Use the returned `publish.schema` for the JSON body. A successful response lists each record and its new decision version. |
+
+A page uses a consistent database snapshot and a cursor ordered by professor ID, campus and raw course label. Later pages reflect later commits. Re-scan from the beginning to include records inserted behind the cursor. Teaching and official candidate summaries are bounded at 50 per instructor and per record respectively. The existing proposal workflow below exports a frozen selection.
+
+For publication, submit `{"items":[...]}`. Each item copies the record identifiers, `recordFingerprint` and `decisionVersion` as `expectedVersion`, sets `action` to `bind`, and supplies `courseKey`, an evidence-based `reason` and at least one HTTPS citation in `evidenceUrls`. Verify the instructor, course and campus against original evidence. Submitted links are recorded with the decision. The server validates the current version, source fingerprint and official target at the same campus. An out-of-scope record or stale item prevents the entire batch from committing. After a conflict, re-read the affected records before retrying. If the response was lost, a successful earlier write is visible at its new version.
+
+A number-only label such as `2320` requires an accepted instructor identity and an active official catalog or evaluation teaching record at the same campus. Exactly one distinct course taught by that instructor must match the full catalog number, including its decimal and suffix, and it must be the proposed target. A department name, a catalog listing or a previous manual binding cannot supply missing teaching evidence.
+
+A change to the number, decimal or suffix requires the automatic matcher’s accepted target and its deterministic evidence: a reviewed quarter-to-semester equivalence with dates and citations, or an unambiguous restored decimal. For example, `BIO1131` does not authorize `BIOLOGY1113`. Changing the subject while keeping the number requires a recognized automatic alias or rename, or a plausible catalog candidate or abbreviation corroborated by the matching department or a unique official teaching record. A conflicting literal course on that campus requires review. A teacher who taught BUSOBA 2320 does not establish that a source label of SOC 2320 refers to that course. A failed evidence check returns HTTP 400 `batch_invalid` with the record identifiers, a reason code and explanation for each affected row. The CLI prints those issues. Send uncertain records through the proposal queue for human review.
+
+The audit records the actor as `ai:ACCESS_UUID`, the before/after decisions, reason and submitted citations. The independent credential cannot remove or reject mappings. Existing proposal tokens retain their original job-only permissions. Include `assistance_access` alongside `course_decision_audit` when backing up the administration namespace.
 
 ## Export and review
 
@@ -25,6 +56,15 @@ Enable **Remote AI · 1-hour token** when creating a task. The token is returned
 The token has 256 random bits and only its SHA-256 hash is stored. It scopes access to one job's public evidence and proposal submission. The API permits a lifetime of 5–240 minutes; the panel uses one hour. Every production request checks expiry, revocation and whether the job creator is still a verified administrator. **Revoke remote access** disables the token immediately. Already submitted proposals remain available for human review, subject to administrator access and fresh source checks.
 
 Machine tokens cannot call ordinary administrator or batch-apply endpoints, including through development access. Machine requests use only `Authorization: Bearer …`; do not give an AI session cookies, an administrator unlock, a maintenance key or a database URL.
+
+## Quarter-to-semester course references
+
+Both job exports and independent credential pages include `sources.courseConversions`. Use the chosen application origin and fetch these public resources without an authorization header:
+
+- Search `/api/course-conversions?q=…` with a URL-encoded course number, subject or title.
+- Read `/data/course-conversions/manifest.json` for provenance and `/data/course-conversions/quarter-semester.jsonl` for the complete dataset.
+
+Incomplete wording, missing terms and approximate matches produce candidates to investigate. Check both course identifiers, the direction and any conditions on the original PDF page; cite its page URL in the proposal or binding. Confirm the instructor and campus against separate teaching evidence.
 
 ## Complete public sources
 
@@ -63,7 +103,7 @@ A job may receive multiple immutable, non-overlapping batches. Repeating an iden
 `scripts/rmp/setup_admin.mjs` installs `db/schemas/rmp-admin.sql` followed by `db/schemas/rmp-assistance.sql` in the validated RMP namespace. This command writes schema changes; use `--production` only for an explicitly approved production installation. Development uses an isolated RMP schema. Task and proposal endpoints return `no-store` and `no-referrer`, and streamed request bodies are bounded at 2 MB before parsing.
 
 ```sh
-node --test tests/rmp/assistance.test.mjs tests/rmp/assistance-queue.test.mjs tests/rmp/assistance-client.test.mjs tests/rmp/assistance-evidence.test.mjs tests/rmp/admin-batch.test.mjs
+node --test tests/rmp/assistance-access.test.mjs tests/rmp/assistance.test.mjs tests/rmp/assistance-queue.test.mjs tests/rmp/assistance-client.test.mjs tests/rmp/assistance-evidence.test.mjs tests/rmp/admin-batch.test.mjs
 RMP_TEST_BASE_URL=http://localhost:3103 node tests/rmp/assistance.browser.mjs
 ```
 

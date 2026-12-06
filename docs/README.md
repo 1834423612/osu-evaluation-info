@@ -20,6 +20,7 @@ Run commands from the repository root. English is the default; the Chinese tree 
 ## Catalog
 
 - [Course update history](catalog/changes.md)
+- [Historical OSU course numbers and conversion dataset](catalog/quarter-semester.md)
 
 - [Official class catalog](catalog/api.md)
 - [OSU course and faculty services](catalog/content-and-photos.md)

@@ -25,7 +25,7 @@ Course search is the home page. The faculty library, saved workspace, planning, 
 - Official catalog and syllabus reads have separately labelled archived fallbacks. Enrollment is a separate fresh official read.
 - Official SEI and SSLE evaluations retain their instruments and identities. RMP profiles and reviews are a separate source. Equal names or course labels do not establish an official teaching assignment.
 - Saved items, collections, planning and calendar data use existing versioned formats. Sync conflicts require explicit choices; imports and mutations preserve capacity and transaction rules.
-- Verified accounts and current database roles govern production administration. AI assistance creates proposals for human approval and cannot bind records.
+- Verified accounts and current database roles govern production administration. Administrators can grant time-limited AI access to read or publish course bindings, or review proposals before applying them.
 - PostgreSQL supports historical data and complete catalog browsing. Browser storage supports durable local work. Some official and translation services may be unavailable.
 
 ## Brand Commitments

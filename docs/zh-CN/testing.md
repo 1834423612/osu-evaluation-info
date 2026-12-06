@@ -2,6 +2,8 @@
 
 [English](../testing.md) · 简体中文
 
+`tests/test_quarter_semester.py` 以离线样本检查注册处课号转换指南的解析，包括历史年份、组合课程、小数课号范围和学分审核例外。运行 `python3 -m unittest tests.test_quarter_semester`。如需重建并核对全部 405 页，安装 `PyMuPDF==1.26.7`，将 `CONVERSION_GUIDE_TEST_PDF` 设为官方 PDF 的本地路径。测试把输出写入临时目录，无需联网或连接数据库。
+
 单元测试把一条规则放在可控输入下执行，并核对输出，通常不需要浏览器或外部服务。例如课程代码解析、评分权重、身份判定和滚动手势归属。它能防止改代码时破坏既有行为，但通过单元测试不能证明官方接口、真实数据库和页面布局都正常。
 
 集成测试核对多个模块协作，包括 SQL、事务和恢复；浏览器脚本核对实际渲染、键盘／触摸、导航和接口到页面的链路。三者互补，不能相互代替。
@@ -636,6 +638,7 @@ PGLITE_MODULE=/absolute/path/to/pglite/dist/index.js node --test tests/search/pr
 | `tests/rmp/admin-batch.test.mjs` | 批量变更的必填源指纹、版本冲突、官方目标校验、原子回滚和逐组审计。 |
 | `tests/rmp/official-courses.test.mjs` | 精确课程和校区匹配、已发布目录学期范围、官方授课历史及批量查询。 |
 | `tests/rmp/library-overlay.test.mjs` | PGlite 中核验没有有效评论的档案级课程搜索、人工绑定/解绑/排除优先级、校区隔离及原始评论精确搜索回退；`node --test tests/rmp/library-overlay.test.mjs`，无网络或持久写入。 |
+| `tests/rmp/assistance-access.test.mjs` | PGlite 验证全库和所选范围、读写权限、证据校验、事务审计、到期与撤销。运行 `node --test tests/rmp/assistance-access.test.mjs`，使用内存库和本地样本。 |
 | `tests/rmp/assistance.test.mjs` · `tests/rmp/assistance-queue.test.mjs` | 任务范围、短期令牌、不可变提案、分页、部分审核、重放及实时授课证据变化失效；PGlite 中执行真实 SQL。 |
 | `tests/rmp/assistance-evidence.test.mjs` | 批量导出、校区隔离、抽样标识、公开证据裁剪和 Unicode 边界。 |
 | `tests/rmp/assistance-client.test.mjs` | 显式目标、TLS/内网范围、令牌保密及拒绝重定向；模拟传输。 |
@@ -643,7 +646,7 @@ PGLITE_MODULE=/absolute/path/to/pglite/dist/index.js node --test tests/search/pr
 | `tests/syllabus/revisions.test.mjs` | 语义文档差异、来源与格式分类、重复版本合并和不完整旧归档。 |
 | `tests/syllabus/revision-storage.test.mjs` | PGlite 中的真实归档插入与去重，不重写已有内容。 |
 
-`tests/rmp/test_numeric_reconciliation.py` 检查数字课号的官方学科证据、校区核验和多学科同号冲突；`tests/rmp/test_reconciliation_plan.py` 检查仅课程关联的变更计划与摘要。除默认测试外运行 `pnpm test:python`。
+`tests/rmp/test_numeric_reconciliation.py` 检查数字课号的官方学科证据、校区核验和多学科同号冲突。`tests/rmp/test_course_matching.py` 检查学季转换日期、Fisher 更名前后的课程编号以及学生缩写所需的教师证据。`tests/rmp/test_reconciliation_plan.py` 检查仅课程关联的变更计划与摘要。除默认测试外运行 `pnpm test:python`。这些测试使用本地样本，另行启用的课程匹配数据库测试会在只读事务内独立核对已接受的学季制映射中所有评论的日期。
 
 浏览器脚本使用受控 API 样例和本地已安装浏览器，不给生产账号授权，也不修改生产 RMP 记录。配置脚本的基础 URL；需要时通过 `PLAYWRIGHT_MODULE` 与 `PLAYWRIGHT_CHROMIUM_EXECUTABLE` 指向已安装运行环境。
 
@@ -651,8 +654,8 @@ PGLITE_MODULE=/absolute/path/to/pglite/dist/index.js node --test tests/search/pr
 | --- | --- |
 | `tests/auth/admin-users.browser.mjs` | 桌面和手机账号搜索、理由校验、授权请求、审计预览、最后管理员报错和无权限状态隐私。 |
 | `tests/rmp/admin.browser.mjs` | 中英文 320/390/768/1440px 紧凑列表、筛选、分页、分组详情、人工决定与开发警示。 |
-| `tests/rmp/admin-batch.browser.mjs` | 中英双语的批量选择、唯一候选预填、原因模板、确认及冲突恢复，覆盖 320–1440px。 |
-| `tests/rmp/assistance.browser.mjs` | 导出、一次性凭证、待审队列、编辑和部分确认、实际结果与原始建议区分及手机布局。 |
+| `tests/rmp/admin-batch.browser.mjs` | 中英文批量填充、粘贴单列、键盘移行、跨筛选保留草稿、逐格高亮、原子提交及冲突恢复。使用拦截 API 的浏览器样本，无生产写入。 |
+| `tests/rmp/assistance.browser.mjs` | 全库只读、所选数据发布、签发和撤销凭证、离线导出及部分审批的中英文桌面与移动端样本。 |
 | `tests/calendar/no-class-days.browser.mjs` | 在不同时区和屏宽验证单日与多日假期的日期跨度、整日底色、当日日程、美国东部时间的今天标记、课号字号和真实时长。 |
 | `tests/gestures/course-tabs.browser.mjs` | 实际触摸切换大纲标签、醒目的官方/RMP 来源及数量。 |
 | `tests/gestures/scroll-chain.browser.mjs` | 原生与同源 iframe 的滚轮、触摸边界衔接，以及模态框不带动背景。 |
@@ -759,3 +762,9 @@ RMP 课程面板的双语浏览器夹具还覆盖本课程零评价、已核验�
 
 
 运行 `node tests/people/evidence.browser.mjs` 检查职位、历史名册、无资料及失败重试。设置 `PEOPLE_TEST_BASE_URL` 指向测试站点，`PEOPLE_TEST_OUTPUT` 用于保存截图。默认使用夹具，`PEOPLE_EVIDENCE_LIVE=1` 改为读取指定站点真实资料。真实测试实例使用只读数据库连接。
+
+`node --test tests/rmp/course-conversion-query.test.mjs` 验证历史课号的精确、近似、歧义和信息不足查询。它只读取本地参考数据和测试样例，无需数据库或网络。
+
+运行 `node --test tests/catalog/course-conversion-download.test.mjs` 检查明文和 gzip 下载、清单、HEAD、缓存验证和归档错误。测试使用内存样例，无需联网或连接数据库。
+
+运行 `node --test tests/catalog/course-conversion-archive.test.mjs`，在 PGlite 中检查版次不可变性、校验和、重复导入、备份及还原。测试只写本地临时文件。运行检索测试时设置 `CONVERSION_GUIDE_TEST_DIR` 指向导出目录，可额外核对完整指南。

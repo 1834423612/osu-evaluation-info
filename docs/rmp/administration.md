@@ -2,7 +2,7 @@
 
 English · [简体中文](../zh-CN/rmp/administration.md)
 
-`/admin/rmp` manages course-label associations. It shows the original RMP label, profile, campus, current match, reasons, official teaching evidence, candidates and review samples. Filters combine course code or official title, professor/profile ID, review/evidence keywords, state and campus. Pagination is bounded. Desktop uses a compact table; mobile keeps core identity and state visible and opens the full record in a detail panel.
+The binding grid at `/admin/rmp` shows one row per professor, campus and source label across all matching states. Search by instructor, username, original label or official course, filter by campus and state, sort using the column headers and page through 30, 50 or 100 records at a time. Open a source label to inspect official teaching facts, OSU identity candidates, source reviews and decision history.
 
 ## Evidence and human decisions
 
@@ -12,7 +12,9 @@ A course-label association does not prove that the professor officially taught t
 
 Manual decisions have the key **profile + campus + normalized original label**, and affect every active review in that group. Preview the review count and samples before binding; mixed historical uses of the same number should remain ambiguous. Bind, unbind and reject are durable overrides; unbind/reject also suppress the old exact-key fallback for that group. Reconciliation and schema reruns do not remove decisions. Concurrent changes return a conflict instead of overwriting a newer administrator decision.
 
-Batch controls and editable reason templates support quick review of clear cases, with an explicit preview of each target and affected group before confirmation. AI assistance produces pending suggestions for human review; it never assigns production course bindings by itself. See [AI review assistance](assistance.md) and [interface references](../design/reconciliation.md).
+Edit the course, decision and reason directly in the grid. Paste multiple values into one column, move between rows with Enter or the arrow keys, or select rows across pages and fill shared values. Highlighted cells show local changes. The Changes tab collects edits across pages. Saving previews the original and new values, then commits up to 100 rows together. If the version or evidence changed, open the affected row to compare the latest record before keeping an edit.
+
+AI access can cover all course bindings or a selection. Read credentials retrieve records. Credentials granted publication rights can submit source-backed bindings. The human-reviewed proposal workflow is also available. [AI access and CLI](assistance.md) · [Interface references](../design/reconciliation.md)
 
 ## Install and access
 
@@ -64,7 +66,7 @@ If restoring derived rows after a committed run, use the recorded previous rows 
 
 ## Retention and visible updates
 
-Back up the whole administration schema, including `course_decision`, `course_decision_audit`, `admin_migration` and assistance records/routines. Production uses `osu_rmp`, development `osu_rmp_dev`. Decisions and audit are retained; deletion/truncation is blocked, and audit updates are blocked. Restore the domain with its functions, triggers and views, rather than restoring only derived matching tables. Identity-role backup/restore is handled separately in the identity domain.
+Back up the whole administration schema, including `assistance_access`, `course_decision`, `course_decision_audit`, `admin_migration` and assistance records/routines. Production uses `osu_rmp`, development `osu_rmp_dev`. Decisions and audit are retained; deletion/truncation is blocked, and audit updates are blocked. Restore the domain with its functions, triggers and views, rather than restoring only derived matching tables. Identity-role backup/restore is handled separately in the identity domain.
 
 Administration details read current state. Existing public summary caches can take up to five minutes to reflect a binding. Repeated collection retains the override marker and audit provenance.
 

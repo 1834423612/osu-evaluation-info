@@ -20,6 +20,7 @@
 ## 课程目录
 
 - [课程更新记录](catalog/changes.md)
+- [OSU 历史课号与转换数据集](catalog/quarter-semester.md)
 
 - [官方课程接口与浏览器传输](catalog/api.md)
 - [课程内容与教师照片](catalog/content-and-photos.md)

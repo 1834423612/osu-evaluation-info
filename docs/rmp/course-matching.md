@@ -11,13 +11,13 @@ ratings must retain exact catalog numbers, decimals and honors/track suffixes.
 ## Evidence and ambiguity
 
 - Official subject names and codes generate initials, word prefixes and shortened
-  subject forms. There is no hand-maintained course or subject alias dictionary.
+  subject forms. Documented historical equivalents are evaluated separately on review groups.
 - Known official subject codes retain their identities. Unknown abbreviations
   need a unique interpretation compatible with the RMP academic department or
   the identified teacher's official taught subjects. A number existing under an
   unrelated subject is insufficient evidence.
 - Number-only labels require verified same-campus official taught-subject evidence and exact catalog candidates; department-only guesses remain pending. No digit
-  substitution, reversal, old-to-new numbering conversion or suffix removal is
+  substitution, reversal, inferred renumbering or suffix removal is
   used to assign ratings. A subject followed by four digits and a two-digit suffix can recover a missing decimal if the full restored key exists in the same campus’s published catalog or official teaching history. The digits and honors/track letters must match exactly. A competing literal course key makes the label ambiguous. If the undotted base is also offered, official teaching evidence must distinguish the decimal course from a possible section number.
 - Teacher links require exact observed names, the same campus, academic evidence,
   overlapping courses and exactly one fully supported official identity per RMP
@@ -27,6 +27,14 @@ ratings must retain exact catalog numbers, decimals and honors/track suffixes.
   department can be supplemented by the official subject taught at that campus.
 - Unresolved and ambiguous rows retain their reasons and candidates. Reviewed
   accept/reject decisions take priority over automatic proposals.
+
+### Historical course evidence
+
+Historical inference requires a single known campus on the source profile because reviews carry no campus of their own.
+
+- OSU lists quarter Biology 113 as the equivalent of semester Biology 1113. A `BIO113` group can link to the unsuffixed `BIOLOGY1113` when its department unambiguously identifies Biology, the campus has that exact target and every active review predates June 18, 2012. A missing date or a group spanning the switch leaves the historical inference pending. Review dates are posting dates. Unsuffixed labels do not establish a specific lecture, honors or decimal variant. [Registrar conversion guide, Biology](https://registrar.osu.edu/media/1526/q2s_guide.pdf#page=50) · [OSU calendar transition](https://news.osu.edu/ohio-state-marks-400th-commencement/)
+- Biology 1131 was a separate, one-credit peer-led workshop accompanying Biology 1113. It entered limbo in May 2025. A `BIO1131` review alone cannot establish a 1113 match. [OSU workshop syllabus](https://ascnet.osu.edu/storage/request_documents/3474/Biology%201131%20New%20Course.pdf#page=4) · [Registrar limbo report](https://registrar.osu.edu/media/ia4mt3v2/final-limbo-courses-report_summer-2025.pdf#page=6)
+- Fisher documents `BUSMGT 2320` and `BUSOBA 2320` as Decision Sciences: Statistical Techniques, and `BUSMGT 7334` and `BUSOBA 7334` as Sports Analytics. The matcher checks the campus for the exact target and dates all reviews to the semester system or, for 7334, to Summer 2019 or later. For the student abbreviations `BMGT2320`, `BMNGT2320` and `BUSMG2320`, a verified instructor must also have taught the exact target at that campus with no competing same-number teaching record. Bare `2320` follows the regular numeric rules. These equivalences only classify course labels. [Fisher 2320 syllabus](https://files.fisher.osu.edu/public/2320_fall_2017.pdf) · [Registrar 7334 course approval](https://registrar.osu.edu/media/2057/feb2019.pdf#page=2) · [Fisher department rename](https://fisher.osu.edu/news/fisher-announces-renamed-department-focusing-operations-and-business-analytics) · [Fisher course listings](https://fisher.osu.edu/people/draper.34)
 
 For example, `BIO` can mean more than one official subject. In the audited local
 snapshot, `BIOLOGY1101` exists, while `BIOLOGY1100` was not present. A Biology

@@ -2,6 +2,8 @@
 
 English · [简体中文](zh-CN/testing.md)
 
+`tests/test_quarter_semester.py` checks the Registrar guide parser with offline examples for historical years, combined courses, explicit decimal ranges and degree-audit exceptions. Run `python3 -m unittest tests.test_quarter_semester`. To rebuild and verify all 405 source pages, install `PyMuPDF==1.26.7` and set `CONVERSION_GUIDE_TEST_PDF` to the local official PDF path. The test uses a temporary output directory and requires no network or database.
+
 A unit test exercises one rule with controlled inputs and checks its output, usually without a browser or external service. Here that includes course-code parsing, score weighting, identity evidence and scroll ownership. These checks catch regressions when implementation changes; passing them does not prove that a remote source, database or layout works.
 
 Integration tests check components together, including SQL, transactions and recovery. Browser scripts check rendering, keyboard/touch input, navigation and API-to-UI behavior. They complement unit tests rather than replacing them.
@@ -643,6 +645,7 @@ The default JavaScript suite includes these additional rules and real SQL checks
 | `tests/rmp/admin-batch.test.mjs` | Required source fingerprints, version conflicts, official targets, atomic rollback and per-group audit. |
 | `tests/rmp/official-courses.test.mjs` | Exact course/campus matching, published term scope, official teaching history and batched lookups. |
 | `tests/rmp/library-overlay.test.mjs` | Profile-only course search, manual bind/unbind/reject precedence, campus isolation and raw-review exact fallback in PGlite; `node --test tests/rmp/library-overlay.test.mjs`, without network or persistent writes. |
+| `tests/rmp/assistance-access.test.mjs` | PGlite tests for full and selected access, read and publish permissions, evidence, atomic audit, expiry and revocation. Run `node --test tests/rmp/assistance-access.test.mjs` with an in-memory database and local fixtures. |
 | `tests/rmp/assistance.test.mjs` · `tests/rmp/assistance-queue.test.mjs` | Scoped tokens, immutable proposals, paging, partial review, replay and invalidation when live teaching evidence changes; real SQL in PGlite. |
 | `tests/rmp/assistance-evidence.test.mjs` | Batched export, campus isolation, sampling flags, public evidence clipping and Unicode boundaries. |
 | `tests/rmp/assistance-client.test.mjs` | Explicit destinations, TLS/private-network boundaries, token privacy and rejected redirects; mocked transport. |
@@ -650,7 +653,7 @@ The default JavaScript suite includes these additional rules and real SQL checks
 | `tests/syllabus/revisions.test.mjs` | Semantic rendered diff, source/format categories, duplicate folding and incomplete historical rendering. |
 | `tests/syllabus/revision-storage.test.mjs` | Real PGlite archive insertion/deduplication without rewriting existing content. |
 
-`tests/rmp/test_numeric_reconciliation.py` checks official-subject numeric candidates, campus verification and multi-subject collisions. `tests/rmp/test_reconciliation_plan.py` checks course-only diff and plan fingerprints. Run with `pnpm test:python` alongside the default suite.
+`tests/rmp/test_numeric_reconciliation.py` checks official-subject numeric candidates, campus verification and multi-subject collisions. `tests/rmp/test_course_matching.py` checks dated quarter conversions, Fisher course renames and verified instructor evidence for student shorthand. `tests/rmp/test_reconciliation_plan.py` checks course-only diff and plan fingerprints. Run with `pnpm test:python` alongside the default suite. These tests use local fixtures. The opt-in course matching database check independently verifies review dates for accepted quarter-course equivalents in a read-only transaction.
 
 Browser scripts use controlled API fixtures and existing local browser tooling; they do not grant production roles or modify production RMP records. Set the script's base URL and, where necessary, `PLAYWRIGHT_MODULE` and `PLAYWRIGHT_CHROMIUM_EXECUTABLE` to your installed browser runtime.
 
@@ -658,8 +661,8 @@ Browser scripts use controlled API fixtures and existing local browser tooling; 
 | --- | --- |
 | `tests/auth/admin-users.browser.mjs` | Desktop/mobile account search, reason validation, role mutation payloads, audit preview, final-admin errors and forbidden-state privacy. |
 | `tests/rmp/admin.browser.mjs` | English/Chinese compact tables at 320/390/768/1440px, filters, pagination, detail scope, manual decisions and development warning. |
-| `tests/rmp/admin-batch.browser.mjs` | English/Chinese bulk selection, unique-candidate prefills, reason templates, confirmation and conflict recovery at 320–1440px. |
-| `tests/rmp/assistance.browser.mjs` | Exports, one-time credentials, pending queue, edits, partial approval, original-versus-applied outcomes and mobile layouts. |
+| `tests/rmp/admin-batch.browser.mjs` | English and Chinese fixtures cover bulk fill, column paste, keyboard navigation, edits retained across filters, cell highlights, atomic save and conflict recovery. API requests are intercepted. |
+| `tests/rmp/assistance.browser.mjs` | Bilingual desktop and mobile fixtures cover full read access, selected publication, credential issue and revocation, offline export and partial approval. |
 | `tests/calendar/no-class-days.browser.mjs` | Single-day and multiday holiday spans, whole-day shading, day agenda, Eastern today marker, course-code typography and true event duration across viewport sizes and browser time zones. |
 | `tests/gestures/course-tabs.browser.mjs` | Actual touch navigation to/from syllabus and visible official/RMP source counts. |
 | `tests/gestures/scroll-chain.browser.mjs` | Native and same-origin iframe wheel/touch handoff at boundaries, including modal background containment. |
@@ -766,3 +769,9 @@ The bilingual RMP course-panel browser fixtures also cover a course with zero re
 
 
 Run `node tests/people/evidence.browser.mjs` to check current appointments, archived rosters, empty records and retry. Set `PEOPLE_TEST_BASE_URL` for the test site and `PEOPLE_TEST_OUTPUT` to save screenshots. Fixtures are the default. Set `PEOPLE_EVIDENCE_LIVE=1` to read actual records through an instance configured with a read-only database connection.
+
+`node --test tests/rmp/course-conversion-query.test.mjs` exercises the public historical course lookup with exact, approximate, ambiguous and incomplete queries. It reads local reference data and fixtures without a database or network access.
+
+Run `node --test tests/catalog/course-conversion-download.test.mjs` to verify uncompressed and gzip downloads, the manifest, HEAD, cache validation and archive errors using an in-memory fixture. No network or database access.
+
+Run `node --test tests/catalog/course-conversion-archive.test.mjs` for immutable editions, checksums, repeat import, an exact backup and restore in PGlite. This uses only local temporary files. Set `CONVERSION_GUIDE_TEST_DIR` to an exported edition directory when running the query suite to check the full guide.

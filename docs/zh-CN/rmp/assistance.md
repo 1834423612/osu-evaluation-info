@@ -2,7 +2,38 @@
 
 [English](../../rmp/assistance.md) · [RMP 管理](administration.md) · [文档目录](../README.md)
 
-RMP 管理面板可将所选记录导出，供离线核对、本地 AI 或远程 AI 客户端查证。系统不会调用 AI 服务商。所有返回的建议均未经核实，必须由管理员核对后才可能生效。
+在 `/admin/rmp` 的 **AI 协作**视图中，管理员可向本地或远程 AI 客户端签发独立访问凭证，指定可读取的绑定记录，并决定是否授予发布绑定的权限。独立的建议队列也支持离线查证和人工审批。应用不会主动调用 AI 服务商。
+
+## 独立绑定凭证
+
+1. 打开 **AI 协作 → AI 访问凭证**。默认的**全部绑定记录**覆盖所有校区和绑定状态，当前表格的筛选或页码不会缩小授权范围。需要缩小范围时，先在课程绑定表中选择 1 至 100 条记录，再选择**已选记录**。
+2. 选择**只读**（默认）或**读取并发布绑定**、选择有效期，然后点击**签发凭证**。面板提供 15 分钟、1 小时和 4 小时三档。关闭前复制绑定接口、访问令牌和客户端说明。令牌只显示一次，数据库保存其 SHA-256 哈希。客户端仅需持有该 Bearer 令牌。
+3. 已签发凭证列表显示范围、权限与到期时间。点击**撤销**即可终止访问。签发和撤销记录保存在 RMP 管理命名空间内，可追溯每项决定的授权来源。生产环境在每次请求时重新核验签发人是否仍为已验证的管理员。
+
+通过密钥管理器或终端设置 `RMP_ASSISTANCE_TOKEN`。以下命令仅需填写凭证 ID 和指定的站点来源。
+
+```sh
+node scripts/rmp/assistance-client.mjs bindings --base https://YOUR_APPLICATION_ORIGIN --access ACCESS_UUID --limit 30 > page.json
+node scripts/rmp/assistance-client.mjs bindings --base https://YOUR_APPLICATION_ORIGIN --access ACCESS_UUID --cursor NEXT_CURSOR > next-page.json
+node scripts/rmp/assistance-client.mjs source --base https://YOUR_APPLICATION_ORIGIN --access ACCESS_UUID --file source-request.json
+node scripts/rmp/assistance-client.mjs publish --base https://YOUR_APPLICATION_ORIGIN --access ACCESS_UUID --file bindings.json
+```
+
+| 相对于 `/api/admin/rmp/assistance/access/ACCESS_UUID` 的请求 | 返回内容 |
+| --- | --- |
+| `GET ?limit=30&cursor=…` | 返回一页绑定记录，包括当前课程、状态、校区、自动匹配原因、当前决定理由和引用、来源可用性、版本、指纹、官方候选课程和授课证据。沿 `nextCursor` 继续读取，直至其为 null。每页 1 至 100 条。 |
+| `GET /sources` | 返回授权记录的公开档案、完整评论或已发布课程说明。传入该记录的 `professorId`、`campus`、`token`（原始课程标签键）和 `recordFingerprint`。`kind` 可选 `profile`、`reviews` 或 `courses`，沿 `nextOffset` 继续读取。命令行客户端以 JSON 文件接收这些查询参数。 |
+| `POST /publish` | 持有发布权限可在一次事务中应用最多 100 项绑定。请求体遵循接口返回的 `publish.schema`，成功响应列出各记录及其新版本。 |
+
+每页使用一致的数据库快照，游标按教师 ID、校区、原始课程标签排序。后续页面可反映新的提交。如需获取插入到游标之前的新记录，请从头扫描。每位教师最多返回 50 条授课记录，每组最多返回 50 个官方候选。下方的建议任务支持导出固定的所选记录快照。
+
+发布时提交 `{"items":[...]}`。每项复制记录标识、`recordFingerprint`，并将 `decisionVersion` 填入 `expectedVersion`，同时提供 `action: "bind"`、`courseKey`、有证据支持的 `reason` 和至少一条 HTTPS 引用 `evidenceUrls`。使用原始资料核对教师、课程及校区，提交的链接随绑定一起记录。服务端重新验证当前版本、来源指纹以及该校区的官方目标课程。越权记录或过期数据会使整批回滚。遇到冲突时请重新读取相关记录再重试。若客户端未收到成功响应，可通过新版本确认先前提交的结果。
+
+对于 `2320` 这类只有课号的标签，教师身份必须已确认，且官方课程目录或官方教学评价中须有该教师在同一校区的有效授课记录。按完整课号（含小数和后缀）检查后，只能有一门该教师教过的课程，且须与拟发布目标一致。院系名称、目录中存在该课程或已有的人工绑定，均不能补足缺失的授课证据。
+
+若数字、小数或后缀发生变化，必须与自动匹配器已接受的确定性结果一致，并有带日期和引用的学季转学期对照，或无歧义的小数点还原。例如，不能单凭 `BIO1131` 发布 `BIOLOGY1113`。保留完整课号而改变学科，须有自动匹配器认定的别名或更名，或有合理的目录候选或缩写，并由相符院系或唯一官方授课记录佐证。若该校区确有与原标签同名的另一门课，须转人工核对。教师教过 BUSOBA 2320，也不足以将 SOC 2320 绑定为这门课。证据检查失败会返回 HTTP 400 `batch_invalid`，每个问题行包括记录标识、原因代码及说明，命令行也会输出。需要人工判断的记录可提交到建议队列。
+
+审计保存操作主体 `ai:ACCESS_UUID`、修改前后内容、理由和引用链接。独立凭证只支持发布课程绑定，无法删除或排除关联。旧建议令牌继续保留原任务权限。备份管理命名空间时，应一并保留 `assistance_access` 和 `course_decision_audit`。
 
 ## 导出与核对
 
@@ -17,6 +48,15 @@ RMP 管理面板可将所选记录导出，供离线核对、本地 AI 或远程
 姓名、原始课程标签、评价和引用链接均属于不可信来源数据。AI 和操作员都不应执行这些字段中夹带的指令；导出协议会明确说明这一边界。
 
 任务队列支持待核对、等待建议、已核对历史筛选，完整任务 ID 筛选，以及每页 20 条的分页。待核对建议优先排列，已完成条目不会永久挡住较早的待处理批次。
+
+## 学季与学期课程对照来源
+
+建议任务导出和独立凭证的分页响应均提供 `sources.courseConversions`。在指定的应用站点下直接访问以下公开资源，省略授权请求头。
+
+- 在 `/api/course-conversions?q=…` 中查询经过 URL 编码的课号、学科或标题。
+- 查阅 `/data/course-conversions/manifest.json` 获取来源信息，通过 `/data/course-conversions/quarter-semester.jsonl` 读取全量数据。
+
+缺词、不完整标题和近似匹配仅供查找候选。在原始 PDF 对应页核对两侧课号、转换方向及适用条件，并在建议或绑定中引用该页链接。教师与校区另依据官方授课资料确认。
 
 ## 可选的远程访问
 
@@ -63,7 +103,7 @@ node scripts/rmp/assistance-client.mjs submit --base https://YOUR_APPLICATION_OR
 `scripts/rmp/setup_admin.mjs` 会依次将 `db/schemas/rmp-admin.sql` 和 `db/schemas/rmp-assistance.sql` 安装到经过校验的 RMP 命名空间。该命令会写入数据库结构；只有明确批准的生产安装才应使用 `--production`。开发环境使用独立的 RMP 命名空间。任务和建议接口返回 `no-store` 与 `no-referrer`，流式请求体在解析前限制为 2 MB。
 
 ```sh
-node --test tests/rmp/assistance.test.mjs tests/rmp/assistance-queue.test.mjs tests/rmp/assistance-client.test.mjs tests/rmp/assistance-evidence.test.mjs tests/rmp/admin-batch.test.mjs
+node --test tests/rmp/assistance-access.test.mjs tests/rmp/assistance.test.mjs tests/rmp/assistance-queue.test.mjs tests/rmp/assistance-client.test.mjs tests/rmp/assistance-evidence.test.mjs tests/rmp/admin-batch.test.mjs
 RMP_TEST_BASE_URL=http://localhost:3103 node tests/rmp/assistance.browser.mjs
 ```
 
