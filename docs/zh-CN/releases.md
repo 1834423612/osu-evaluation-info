@@ -54,6 +54,13 @@ GitHub Release 名称与标签完全相同，例如 `v1.7.1`。数字部分不�
 | [v1.15.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.15.0) | 2026-12-04 | `v1.15.0` | 课程评价、教师档案与人员来源 |
 | [v1.15.1](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.15.1) | 2026-12-05 | `v1.15.1` | RMP 评价分页续传修复 |
 | [v1.16.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.16.0) | 2026-12-06 | `v1.16.0` | RMP 绑定工作台与 AI 授权 |
+| [v1.16.1](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.16.1) | 2026-12-06 | `v1.16.1` | 可直接读取的归档下载 |
+
+## v1.16.1 — 可直接读取的归档下载
+
+JSONL 下载对支持 HTTP 压缩的客户端同样逐行输出可解析的文本，独立的 gzip 下载可直接保存。两种形式均已通过 Next.js 实际下载并核对同一数据 SHA-256。本次升级复用已归档的版次。
+
+[v1.16.0 → v1.16.1](https://github.com/1834423612/osu-evaluation-info/compare/v1.16.0...v1.16.1)
 
 ## v1.16.0 — RMP 绑定工作台与 AI 授权
 

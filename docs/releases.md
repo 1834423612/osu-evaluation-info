@@ -54,6 +54,13 @@ Eight subsequent Release records were reconstructed on November 26, 2026. Code d
 | [v1.15.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.15.0) | 2026-12-04 | `v1.15.0` | Course reviews, instructor profiles and directory sources |
 | [v1.15.1](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.15.1) | 2026-12-05 | `v1.15.1` | RMP review pagination recovery |
 | [v1.16.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.16.0) | 2026-12-06 | `v1.16.0` | RMP binding workspace and scoped AI access |
+| [v1.16.1](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.16.1) | 2026-12-06 | `v1.16.1` | Readable archive downloads |
+
+## v1.16.1 — Readable archive downloads
+
+The JSONL download now streams decoded records for clients that accept HTTP compression. The explicit gzip download remains available for offline storage. Both representations were read back through Next.js and verified against the same dataset SHA-256. This release uses the existing catalog edition.
+
+[v1.16.0 → v1.16.1](https://github.com/1834423612/osu-evaluation-info/compare/v1.16.0...v1.16.1)
 
 ## v1.16.0 — RMP binding workspace and scoped AI access
 
