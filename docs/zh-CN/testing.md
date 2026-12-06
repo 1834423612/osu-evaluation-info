@@ -261,6 +261,7 @@ node tests/planning/workspaces.browser.mjs
 | [tests/rmp/test_course_matching.py](../../tests/rmp/test_course_matching.py)                                 | 单元   | 课程别名、小数点恢复、后缀和姓名变体证据       |
 | [tests/rmp/test_mapping_batches.py](../../tests/rmp/test_mapping_batches.py)                                 | 单元   | 关联批次、事务和冲突重试           |
 | [tests/rmp/test_mapping_coverage.py](../../tests/rmp/test_mapping_coverage.py)                               | 单元   | 全目录证据覆盖与可重复映射         |
+| [tests/rmp/test_review_resume.py](../../tests/rmp/test_review_resume.py) | 集成 | 分页偏移、跨运行续传、重试上限和停用保护。提供用于测试的 PostgreSQL 连接串 `RMP_COLLECTOR_TEST_DSN` 后运行 `python3 -m unittest discover -s tests/rmp -p test_review_resume.py`。需要 psycopg 和建库权限。每个用例创建并清理独立数据库，使用模拟 RMP 响应。 |
 | [tests/rmp/test_rmp_collector.py](../../tests/rmp/test_rmp_collector.py)                                     | 单元   | RMP 查询、游标、限额与异常恢复     |
 | [tests/rmp/test_rmp_mapping.py](../../tests/rmp/test_rmp_mapping.py)                                         | 单元   | 教师身份候选、证据和人工决定       |
 | [tests/rmp/test_rmp_supplement.py](../../tests/rmp/test_rmp_supplement.py)                                   | 单元   | 旧 SQLite 补充导入与幂等           |
