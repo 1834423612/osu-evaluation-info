@@ -24,6 +24,7 @@ import {
   type GridFields,
 } from "@/lib/rmp/admin-draft";
 import { RmpReasonTemplates } from "./rmp-reason-templates";
+import { RmpConversionLookup } from "./rmp-conversion-lookup";
 export default function RmpGridInspector({
   row,
   draft,
@@ -186,6 +187,7 @@ export default function RmpGridInspector({
               />
             </label>
           </section>
+          <RmpConversionLookup token={token} zh={zh} />
           <section className="grid gap-1 border-t border-border pt-4">
             <h3 className="flex items-center gap-2 font-semibold">
               <UserRound size={16} />

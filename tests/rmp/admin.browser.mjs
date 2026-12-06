@@ -213,6 +213,69 @@ try {
         .click();
       const dialog = page.getByRole("dialog");
       await dialog.getByText("Clear explanations of proofs.").waitFor();
+      if (width === 1440) {
+        let queryCount = 0;
+        await page.route("**/api/course-conversions?*", (route) => {
+          queryCount++;
+          const q = new URL(route.request().url()).searchParams.get("q");
+          return route.fulfill({
+            json:
+              q === "Biology 113"
+                ? {
+                    match: "exact",
+                    total: 1,
+                    items: [
+                      {
+                        quarter: {
+                          subject: "Biology",
+                          number: "113",
+                          title: "Biology",
+                        },
+                        rows: [
+                          {
+                            group: "p50",
+                            page: 50,
+                            semester: {
+                              subject: "BIOLOGY",
+                              number: "1113",
+                              title: "Energy Transf&Dev",
+                            },
+                            raw: "Biology 113: Biological Sciences - Energy, Transfer, and Development.",
+                          },
+                        ],
+                      },
+                    ],
+                  }
+                : { match: "insufficient", total: 0, items: [] },
+          });
+        });
+        await dialog
+          .getByText(t("Quarter course lookup", "旧学季课号查询"), {
+            exact: true,
+          })
+          .click();
+        await dialog
+          .getByText(
+            t(
+              "Add a subject or more of the original course label.",
+              "请补充学科或更完整的旧课程标签。",
+            ),
+          )
+          .waitFor();
+        await dialog
+          .getByLabel(t("Quarter course or subject", "旧课号或学科"))
+          .fill("Biology 113");
+        await dialog
+          .getByRole("button", { name: t("Look up", "查询"), exact: true })
+          .click();
+        await dialog.getByRole("link", { name: /PDF.*50/ }).waitFor();
+        await dialog
+          .getByText(t("Original conversion entry", "查看转换原文"))
+          .click();
+        await dialog.getByText(/Biology 113: Biological Sciences/).waitFor();
+        assert.equal(queryCount, 2);
+        assert.equal(writes.length, 0);
+      }
       await dialog
         .getByRole("button", {
           name: t("Label correction", "标签修正"),
