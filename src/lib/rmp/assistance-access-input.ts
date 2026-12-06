@@ -19,7 +19,19 @@ export const accessGrantInput = z
 
 export const accessManagementInput = z.discriminatedUnion("action", [
   accessGrantInput.safeExtend({ action: z.literal("issue") }),
-  z.object({ action: z.literal("revoke"), id: z.uuid() }).strict(),
+  z
+    .object({
+      action: z.enum(["revoke", "details", "reveal", "delete"]),
+      id: z.uuid(),
+    })
+    .strict(),
+  z
+    .object({
+      action: z.literal("rotate"),
+      id: z.uuid(),
+      confirmed: z.literal(true),
+    })
+    .strict(),
 ]);
 
 export const accessPageInput = z

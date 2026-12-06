@@ -2,8 +2,12 @@ import { createHmac } from "node:crypto";
 import { queryDatabase } from "../db.ts";
 import { userDataTable } from "./namespace.ts";
 import { UserDataError } from "./http.ts";
-export function privateDigest(value: string, purpose: string) {
-  const secret = process.env.USER_DATA_SECRET || process.env.BETTER_AUTH_SECRET;
+export function privateDigest(
+  value: string,
+  purpose: string,
+  env: NodeJS.ProcessEnv = process.env,
+) {
+  const secret = env.USER_DATA_SECRET || env.BETTER_AUTH_SECRET;
   if (!secret || secret.length < 32)
     throw new Error("User data secret is not configured");
   return createHmac("sha256", secret)

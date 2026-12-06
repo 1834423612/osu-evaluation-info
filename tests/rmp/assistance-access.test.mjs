@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
-import { fixture, env } from "./admin-database-fixture.mjs";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { fixture, env as dbEnv } from "./admin-database-fixture.mjs";
 import { rmpAdminSQL } from "../../src/lib/rmp/admin-namespace.ts";
+
+const env = { ...dbEnv, USER_DATA_SECRET: randomBytes(32).toString("hex") };
 
 test("independent grants scope pages, evidence and atomic publication, and retain a revocable audit identity", async (t) => {
   const { db, query } = await fixture(t);
@@ -202,7 +205,7 @@ test("independent grants scope pages, evidence and atomic publication, and retai
   await revokeAccess(query, selected.id, actor.actor, env);
   await assert.rejects(authenticate(selected), /revoked/);
   await assert.rejects(publish(selected, [a]), /revoked/);
-  const list = await listAccess(query, 1, env);
+  const list = await listAccess(query, 1, actor, env);
   assert.equal(list.items.length, 2);
   assert(!JSON.stringify(list).includes(selected.token));
   assert(!JSON.stringify(list).includes("token_hash"));
@@ -322,5 +325,290 @@ test("AI publication separates number evidence, aliases and reviewed equivalence
       },
     ]),
     (error) => error.issues?.[0]?.code === "ai_teaching_target_unverified",
+  );
+});
+
+test("active independent credentials can be reopened only by their issuer without leaking secrets in grant metadata", async (t) => {
+  const { db, query } = await fixture(t);
+  await db.exec(
+    rmpAdminSQL(readFileSync("db/schemas/rmp-assistance.sql", "utf8"), env),
+  );
+  const {
+    issueAccess,
+    listAccess,
+    accessDetails,
+    revealAccess,
+    rotateLegacyAccess,
+    revokeAccess,
+    deleteExpiredAccess,
+  } = await import("../../src/lib/rmp/assistance-access.ts");
+  const issuer = { actor: "account:owner", userId: "owner" };
+  const other = { actor: "account:other", userId: "other" };
+  const groups = [{ professorId: "1", campus: "COL", token: "1131" }];
+  const grant = await issueAccess(
+    query,
+    { scope: "selected", groups, permission: "publish" },
+    issuer,
+    env,
+  );
+  assert.equal(grant.canReveal, true);
+  assert.equal(grant.isIssuer, true);
+  const details = await accessDetails(query, grant.id, other, env);
+  assert.deepEqual(details.groups, groups);
+  assert.equal(details.createdBy, issuer.actor);
+  assert.equal(details.isIssuer, false);
+  const list = await listAccess(query, 1, issuer, env);
+  assert.equal(list.items[0].isIssuer, true);
+  assert.equal(
+    (await listAccess(query, 1, other, env)).items[0].isIssuer,
+    false,
+  );
+  assert(!JSON.stringify([list, details]).includes(grant.token));
+  const row = (
+    await db.query(
+      "SELECT * FROM rmp_batch_test.assistance_access WHERE id=$1",
+      [grant.id],
+    )
+  ).rows[0];
+  assert.equal(JSON.stringify(row).includes(grant.token), false);
+  assert.equal(JSON.stringify([list, details]).includes(row.token_hash), false);
+  assert.equal(
+    JSON.stringify([list, details]).includes(row.token_ciphertext),
+    false,
+  );
+  for (let i = 0; i < 2; i++)
+    assert.equal(
+      (await revealAccess(query, grant.id, issuer, env)).token === grant.token,
+      true,
+    );
+  await assert.rejects(revealAccess(query, grant.id, other, env), /forbidden/);
+  await assert.rejects(
+    revealAccess(query, grant.id, issuer, {
+      ...env,
+      USER_DATA_SECRET: "different key".repeat(4),
+    }),
+    /credential_unavailable/,
+  );
+  await assert.rejects(
+    rotateLegacyAccess(query, grant.id, issuer, true, env),
+    /already_recoverable/,
+  );
+  await assert.rejects(
+    deleteExpiredAccess(query, grant.id, issuer.actor, env),
+    /not_expired/,
+  );
+  const dev = {
+    actor: "development:private-network",
+    userId: null,
+    development: true,
+  };
+  const devEnv = { ...env, NODE_ENV: "development" };
+  const localGrant = await issueAccess(query, {}, dev, devEnv);
+  assert.equal(
+    (await revealAccess(query, localGrant.id, dev, devEnv)).token ===
+      localGrant.token,
+    true,
+  );
+  for (const identity of [
+    issuer,
+    { ...dev, actor: "development:other" },
+    { ...dev, development: false },
+  ])
+    await assert.rejects(
+      revealAccess(query, localGrant.id, identity, devEnv),
+      /forbidden/,
+    );
+  await assert.rejects(
+    revealAccess(query, localGrant.id, dev, { ...env, NODE_ENV: "production" }),
+    /forbidden/,
+  );
+  await assert.rejects(
+    issueAccess(query, {}, issuer, {
+      ...env,
+      USER_DATA_SECRET: "",
+      BETTER_AUTH_SECRET: "",
+    }),
+    /credential_unavailable/,
+  );
+  // Copying the envelope to another grant must fail authentication even under the same server key.
+  const copiedId = randomUUID();
+  await query(
+    `INSERT INTO rmp_batch_test.assistance_access(id,token_hash,created_by,creator_user_id,expires_at,permission,scope,groups,token_ciphertext)
+    SELECT $1,token_hash,created_by,creator_user_id,expires_at,permission,scope,groups,token_ciphertext
+    FROM rmp_batch_test.assistance_access WHERE id=$2`,
+    [copiedId, grant.id],
+  );
+  await assert.rejects(
+    revealAccess(query, copiedId, issuer, env),
+    /credential_unavailable/,
+  );
+  // An overlapping old deployment revokes with the original two-column UPDATE.
+  await query(
+    "UPDATE rmp_batch_test.assistance_access SET revoked_at=now(),revoked_by=$2 WHERE id=$1",
+    [localGrant.id, dev.actor],
+  );
+  const oldRevocation = (
+    await query(
+      "SELECT token_ciphertext,revoked_by FROM rmp_batch_test.assistance_access WHERE id=$1",
+      [localGrant.id],
+    )
+  ).rows[0];
+  assert.equal(oldRevocation.token_ciphertext === null, true);
+  assert.equal(oldRevocation.revoked_by, dev.actor);
+  await assert.rejects(
+    revealAccess(query, localGrant.id, dev, devEnv),
+    /revoked/,
+  );
+  await revokeAccess(query, grant.id, issuer.actor, env);
+  await assert.rejects(revealAccess(query, grant.id, issuer, env), /revoked/);
+  await assert.rejects(
+    deleteExpiredAccess(query, grant.id, issuer.actor, env),
+    /not_expired/,
+  );
+});
+
+test("migration retains hash-only grants until confirmed rotation and deleting an expired grant preserves decision provenance", async (t) => {
+  const { db, query } = await fixture(t);
+  const sql = rmpAdminSQL(
+    readFileSync("db/schemas/rmp-assistance.sql", "utf8"),
+    env,
+  );
+  await db.exec(`CREATE TABLE rmp_batch_test.assistance_access (
+    id uuid PRIMARY KEY, token_hash text NOT NULL, created_by text NOT NULL, creator_user_id text,
+    created_at timestamptz NOT NULL DEFAULT now(), expires_at timestamptz NOT NULL,
+    permission text NOT NULL, scope text NOT NULL, groups jsonb NOT NULL, revoked_at timestamptz, revoked_by text)`);
+  const issuer = { actor: "account:owner", userId: "owner" };
+  const other = { actor: "account:other", userId: "other" };
+  const id = randomUUID(),
+    expired = randomUUID();
+  const legacyToken =
+    "waho-rmp-ai_access_" + randomBytes(32).toString("base64url");
+  const groups = [{ professorId: "1", campus: "COL", token: "1131" }];
+  const digest = createHash("sha256").update(legacyToken).digest("hex");
+  await query(
+    `INSERT INTO rmp_batch_test.assistance_access(id,token_hash,created_by,creator_user_id,expires_at,permission,scope,groups)
+    VALUES($1,$3,$4,$5,now()+interval '1 hour','publish','selected',$6),($2,$3,$4,$5,now()-interval '1 second','publish','selected',$6)`,
+    [id, expired, digest, issuer.actor, issuer.userId, JSON.stringify(groups)],
+  );
+  await db.exec(sql);
+  await db.exec(sql);
+  const {
+    accessDetails,
+    listAccess,
+    authorizeAccess,
+    revealAccess,
+    rotateLegacyAccess,
+    deleteExpiredAccess,
+  } = await import("../../src/lib/rmp/assistance-access.ts");
+  const { accessManagementInput } =
+    await import("../../src/lib/rmp/assistance-access-input.ts");
+  assert.equal(
+    accessManagementInput.safeParse({ action: "rotate", id, confirmed: true })
+      .success,
+    true,
+  );
+  assert.equal(
+    accessManagementInput.safeParse({ action: "rotate", id }).success,
+    false,
+  );
+  const before = await accessDetails(query, id, issuer, env);
+  assert.equal(before.canReveal, false);
+  await assert.rejects(revealAccess(query, id, issuer, env), /legacy_token/);
+  await assert.rejects(
+    rotateLegacyAccess(query, id, issuer, false, env),
+    /confirmation_required/,
+  );
+  await assert.rejects(
+    rotateLegacyAccess(query, id, other, true, env),
+    /forbidden/,
+  );
+  await authorizeAccess(query, id, legacyToken, { env });
+  const results = await Promise.allSettled(
+    [1, 2].map(() => rotateLegacyAccess(query, id, issuer, true, env)),
+  );
+  assert.equal(
+    results.filter((result) => result.status === "fulfilled").length,
+    1,
+  );
+  assert.equal(
+    results.find((result) => result.status === "rejected").reason.code,
+    "already_recoverable",
+  );
+  const rotated = results.find((result) => result.status === "fulfilled").value;
+  for (const field of [
+    "id",
+    "scope",
+    "groups",
+    "permission",
+    "createdAt",
+    "expiresAt",
+    "createdBy",
+  ])
+    assert.deepEqual(rotated[field], before[field], field);
+  assert.equal(rotated.token === legacyToken, false);
+  await assert.rejects(
+    authorizeAccess(query, id, legacyToken, { env }),
+    /token/,
+  );
+  await authorizeAccess(query, id, rotated.token, { env });
+  assert.equal(
+    (await revealAccess(query, id, issuer, env)).token === rotated.token,
+    true,
+  );
+  await assert.rejects(
+    rotateLegacyAccess(query, expired, issuer, true, env),
+    /expired/,
+  );
+  await assert.rejects(revealAccess(query, expired, issuer, env), /expired/);
+  await query(
+    `INSERT INTO rmp_batch_test.course_decision(professor_id,campus_code,raw_course_token,action,course_key,reason,decided_by)
+    VALUES(1,'COL','1131','bind','MATH1131','Verified original course',$1)`,
+    ["ai:" + expired],
+  );
+  await deleteExpiredAccess(query, expired, other.actor, env);
+  await deleteExpiredAccess(query, expired, other.actor, env);
+  await db.exec(sql);
+  assert.equal(
+    (await revealAccess(query, id, issuer, env)).token === rotated.token,
+    true,
+  );
+  assert.equal(
+    (await listAccess(query, 1, issuer, env)).items.some(
+      (row) => row.id === expired,
+    ),
+    false,
+  );
+  await assert.rejects(accessDetails(query, expired, issuer, env), /missing/);
+  await assert.rejects(
+    authorizeAccess(query, expired, legacyToken, { env }),
+    /token/,
+  );
+  const audit = (
+    await query(
+      `SELECT a.created_by,a.groups,a.deleted_by,a.token_hash,a.token_ciphertext,d.decision->>'reason' AS reason
+    FROM rmp_batch_test.assistance_access a JOIN rmp_batch_test.course_decision_audit d ON d.decision->>'decided_by'='ai:'||a.id WHERE a.id=$1`,
+      [expired],
+    )
+  ).rows[0];
+  assert.deepEqual(audit, {
+    created_by: issuer.actor,
+    groups,
+    deleted_by: other.actor,
+    token_hash: null,
+    token_ciphertext: null,
+    reason: "Verified original course",
+  });
+  await assert.rejects(
+    query(
+      "UPDATE rmp_batch_test.assistance_access SET deleted_at=NULL WHERE id=$1",
+      [expired],
+    ),
+    /Immutable/,
+  );
+  await assert.rejects(
+    query("DELETE FROM rmp_batch_test.assistance_access WHERE id=$1", [
+      expired,
+    ]),
+    /retained/,
   );
 });

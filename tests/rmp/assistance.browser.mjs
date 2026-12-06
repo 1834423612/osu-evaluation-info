@@ -160,8 +160,25 @@ try {
         })),
         proposalSchema: { type: "object" },
       };
-      let grants = [],
+      const expired = {
+        id: "33333333-3333-4333-8333-333333333333",
+        scope: "all",
+        permission: "read",
+        selectedCount: 0,
+        createdAt: "2020-01-01T00:00:00Z",
+        expiresAt: "2020-01-02T00:00:00Z",
+        revokedAt: null,
+        canReveal: false,
+        isIssuer: true,
+      };
+      const legacy = {
+        ...expired,
+        id: "44444444-4444-4444-8444-444444444444",
+        expiresAt: "2099-01-01T00:00:00Z",
+      };
+      let grants = [expired, legacy],
         issuedInputs = [];
+      const grantActions = [];
       let approved = [],
         rejected = [],
         outcomes = [];
@@ -214,6 +231,7 @@ try {
             value = { page: 1, hasMore: false, items: grants };
           else {
             const command = request.postDataJSON();
+            grantActions.push(command.action);
             if (command.action === "issue") {
               issuedInputs.push(command);
               const added = {
@@ -221,19 +239,50 @@ try {
                 scope: command.scope,
                 permission: command.permission,
                 selectedCount: command.groups.length,
+                createdAt: new Date().toISOString(),
                 expiresAt: "2099-01-01T00:00:00Z",
                 revokedAt: null,
+                isIssuer: true,
+                canReveal: true,
               };
-              grants = [added];
+              grants = [
+                added,
+                ...grants.filter((item) => item.id !== added.id),
+              ];
               value = {
                 ...added,
+                groups: command.groups,
                 token: "waho-rmp-ai_access_" + "c".repeat(43),
               };
+            } else if (command.action === "delete") {
+              assert.equal(command.id, expired.id);
+              grants = grants.filter((item) => item.id !== command.id);
+              value = { deleted: true };
+            } else if (
+              ["details", "reveal", "rotate"].includes(command.action)
+            ) {
+              const grant = grants.find((item) => item.id === command.id);
+              assert(grant);
+              if (command.action === "rotate") {
+                assert.equal(command.confirmed, true);
+                assert.equal(grant.canReveal, false);
+                grant.canReveal = true;
+              }
+              value = {
+                ...grant,
+                groups: command.id === jobId ? issuedInputs.at(-1).groups : [],
+              };
+              if (command.action !== "details")
+                value.token =
+                  "waho-rmp-ai_access_" +
+                  (command.id === legacy.id ? "d" : "c").repeat(43);
             } else {
-              grants = grants.map((item) => ({
-                ...item,
-                revokedAt: new Date().toISOString(),
-              }));
+              assert.equal(command.action, "revoke");
+              grants = grants.map((item) =>
+                item.id === command.id
+                  ? { ...item, revokedAt: new Date().toISOString() }
+                  : item,
+              );
               value = { revoked: true };
             }
           }
@@ -336,6 +385,44 @@ try {
       const access = panel.getByRole("region", {
         name: zh ? "AI 访问凭证" : "AI credentials",
       });
+      const expiredRow = access
+        .getByRole("row")
+        .filter({ hasText: expired.id.slice(0, 8) });
+      const deleteExpired = expiredRow.getByRole("button", {
+        name: zh ? "删除" : "Delete",
+        exact: true,
+      });
+      page.once("dialog", (dialog) => dialog.dismiss());
+      await deleteExpired.click();
+      assert(!grantActions.includes("delete"));
+      page.once("dialog", (dialog) => dialog.accept());
+      await deleteExpired.click();
+      await expiredRow.waitFor({ state: "detached" });
+      const legacyRow = access
+        .getByRole("row")
+        .filter({ hasText: legacy.id.slice(0, 8) });
+      await legacyRow
+        .getByRole("button", { name: zh ? "查看凭证" : "View credential" })
+        .click();
+      const replace = access.getByRole("button", {
+        name: zh ? "更换旧版令牌" : "Replace legacy token",
+      });
+      page.once("dialog", (dialog) => dialog.dismiss());
+      await replace.click();
+      assert(!grantActions.includes("rotate"));
+      page.once("dialog", (dialog) => dialog.accept());
+      await replace.click();
+      const accessToken = access.getByLabel(zh ? "访问令牌" : "Access token", {
+        exact: true,
+      });
+      await accessToken.waitFor();
+      assert.equal(
+        await accessToken.inputValue(),
+        "waho-rmp-ai_access_" + "d".repeat(43),
+      );
+      await access
+        .getByRole("button", { name: zh ? "隐藏凭证" : "Hide credential" })
+        .click();
       await access
         .getByRole("button", { name: zh ? "签发凭证" : "Issue credential" })
         .click();
@@ -370,7 +457,26 @@ try {
         readPrompt.includes("reading only") &&
           !readPrompt.includes("waho-rmp-ai_access_"),
       );
+      const issuedRow = access
+        .getByRole("row")
+        .filter({ hasText: jobId.slice(0, 8) });
       await access
+        .getByRole("button", { name: zh ? "隐藏凭证" : "Hide credential" })
+        .click();
+      await issuedRow
+        .getByRole("button", { name: zh ? "查看凭证" : "View credential" })
+        .click();
+      await access
+        .getByRole("button", {
+          name: zh ? "获取访问令牌" : "Retrieve access token",
+        })
+        .click();
+      await accessToken.waitFor();
+      assert.equal(
+        await accessToken.inputValue(),
+        "waho-rmp-ai_access_" + "c".repeat(43),
+      );
+      await issuedRow
         .getByRole("button", { name: zh ? "撤销" : "Revoke", exact: true })
         .click();
       await access

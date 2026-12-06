@@ -5,7 +5,11 @@ import {
   issueAccess,
   listAccess,
   revokeAccess,
-} from "@/lib/rmp/assistance-access";
+  accessDetails,
+  revealAccess,
+  rotateLegacyAccess,
+  deleteExpiredAccess,
+} from "@/lib/rmp/assistance-access-management";
 import { accessManagementInput } from "@/lib/rmp/assistance-access-input";
 import { accessRoute } from "@/lib/rmp/assistance-access-http";
 import { readJson, userJson } from "@/lib/user-data/http";
@@ -13,7 +17,7 @@ import { checkBudget } from "@/lib/user-data/rate-limit";
 export const runtime = "nodejs";
 export async function GET(request: Request) {
   return accessRoute(async () => {
-    await authorizeAdminRequest(request);
+    const admin = await authorizeAdminRequest(request);
     const page = z.coerce
       .number()
       .int()
@@ -22,7 +26,7 @@ export async function GET(request: Request) {
       .parse(new URL(request.url).searchParams.get("page") ?? 1);
     const pool = getDatabasePool();
     return userJson(
-      await listAccess((sql, values) => pool.query(sql, values), page),
+      await listAccess((sql, values) => pool.query(sql, values), page, admin),
     );
   });
 }
@@ -35,18 +39,27 @@ export async function POST(request: Request) {
     const input = await readJson(request, accessManagementInput);
     const pool = getDatabasePool(),
       query = (sql: string, values?: unknown[]) => pool.query(sql, values);
-    if (input.action === "revoke") {
-      await revokeAccess(query, input.id, admin.actor);
-      return userJson({ revoked: true });
+    switch (input.action) {
+      case "details":
+        return userJson(await accessDetails(query, input.id, admin));
+      case "reveal":
+        return userJson(await revealAccess(query, input.id, admin));
+      case "rotate":
+        return userJson(
+          await rotateLegacyAccess(query, input.id, admin, input.confirmed),
+        );
+      case "delete":
+        return userJson(
+          await deleteExpiredAccess(query, input.id, admin.actor),
+        );
+      case "revoke":
+        await revokeAccess(query, input.id, admin.actor);
+        return userJson({ revoked: true });
+      case "issue": {
+        const { action, ...settings } = input;
+        void action;
+        return userJson(await issueAccess(query, settings, admin), 201);
+      }
     }
-    const { action, ...settings } = input;
-    void action;
-    return userJson(
-      await issueAccess(query, settings, {
-        actor: admin.actor,
-        userId: admin.userId ?? null,
-      }),
-      201,
-    );
   });
 }

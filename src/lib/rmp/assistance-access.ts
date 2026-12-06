@@ -1,13 +1,22 @@
 import {
+  bindingTokenPattern,
+  bindingTokenHash,
+} from "./assistance-access-management.ts";
+export {
+  bindingTokenPattern,
+  issueAccess,
+  listAccess,
+  revokeAccess,
+  accessDetails,
+  revealAccess,
+  rotateLegacyAccess,
+  deleteExpiredAccess,
+} from "./assistance-access-management.ts";
+import {
   publicCourseConversions,
   courseConversionInstructions,
 } from "./assistance-course-conversions.ts";
-import {
-  randomUUID,
-  randomBytes,
-  createHash,
-  timingSafeEqual,
-} from "node:crypto";
+import { timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { hasAdminRole } from "../auth/admin-roles.ts";
 import {
@@ -20,7 +29,6 @@ import { rmpAdminTable } from "./admin-namespace.ts";
 import { rmpRecordFingerprint } from "./admin-fingerprint.ts";
 import type { AdminQuery } from "./admin-store.ts";
 import {
-  accessGrantInput,
   accessPublishSchema,
   accessPageInput,
   accessPublishInput,
@@ -53,70 +61,6 @@ type Options = {
   consume?: (query: AdminQuery) => Promise<void>;
 };
 const table = (env: Env) => rmpAdminTable("assistance_access", env);
-const summaryFields = `id,scope,permission,jsonb_array_length(groups) AS "selectedCount",created_at AS "createdAt",expires_at AS "expiresAt",revoked_at AS "revokedAt"`;
-const tokenHash = (value: string) =>
-  createHash("sha256").update(value).digest();
-export const bindingTokenPattern = /^waho-rmp-ai_access_[A-Za-z0-9_-]{43}$/;
-
-export async function issueAccess(
-  query: AdminQuery,
-  raw: unknown,
-  owner: { actor: string; userId: string | null },
-  env: Env = process.env,
-) {
-  const input = accessGrantInput.parse(raw);
-  if (env.NODE_ENV === "production" && !owner.userId)
-    throw new AssistanceError("forbidden");
-  if (input.scope === "selected") {
-    const rows = await currentRmpAdminRows(query, input.groups, env);
-    if (rows.length !== input.groups.length)
-      throw new AssistanceError("missing");
-  }
-  const id = randomUUID(),
-    token = "waho-rmp-ai_access_" + randomBytes(32).toString("base64url");
-  const result = await query(
-    `INSERT INTO ${table(env)}
-    (id,token_hash,created_by,creator_user_id,expires_at,scope,permission,groups)
-    VALUES($1,$2,$3,$4,now()+$5::int*interval '1 minute',$6,$7,$8::jsonb) RETURNING ${summaryFields}`,
-    [
-      id,
-      tokenHash(token).toString("hex"),
-      owner.actor,
-      owner.userId,
-      input.minutes,
-      input.scope,
-      input.permission,
-      JSON.stringify(input.groups),
-    ],
-  );
-  return { ...result.rows[0], id, token };
-}
-
-export async function revokeAccess(
-  query: AdminQuery,
-  id: string,
-  actor: string,
-  env: Env = process.env,
-) {
-  z.uuid().parse(id);
-  await query(
-    `UPDATE ${table(env)} SET revoked_at=now(),revoked_by=$2 WHERE id=$1 AND revoked_at IS NULL`,
-    [id, actor],
-  );
-}
-export async function listAccess(
-  query: AdminQuery,
-  page: number,
-  env: Env = process.env,
-) {
-  z.number().int().min(1).max(10000).parse(page);
-  const { rows } = await query(
-    `SELECT ${summaryFields} FROM ${table(env)} ORDER BY created_at DESC,id DESC LIMIT 21 OFFSET $1`,
-    [(page - 1) * 20],
-  );
-  return { items: rows.slice(0, 20), page, hasMore: rows.length > 20 };
-}
-
 export async function authorizeAccess(
   query: AdminQuery,
   id: string,
@@ -128,14 +72,14 @@ export async function authorizeAccess(
   const env = options.env ?? process.env;
   const result = await query(
     `SELECT id,scope,permission,groups,creator_user_id,expires_at,revoked_at,token_hash FROM ${table(env)}
-    WHERE id=$1${options.lock ? " FOR SHARE" : ""}`,
+    WHERE id=$1 AND deleted_at IS NULL${options.lock ? " FOR SHARE" : ""}`,
     [id],
   );
   const row = result.rows[0];
   if (
     !row ||
     !timingSafeEqual(
-      tokenHash(token),
+      bindingTokenHash(token),
       Buffer.from(String(row.token_hash), "hex"),
     )
   )

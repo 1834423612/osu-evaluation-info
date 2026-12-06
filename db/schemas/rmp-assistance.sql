@@ -1,4 +1,6 @@
 BEGIN;
+SET LOCAL lock_timeout='2s';
+SET LOCAL statement_timeout='60s';
 CREATE SCHEMA IF NOT EXISTS __RMP_ADMIN__;
 CREATE TABLE IF NOT EXISTS __RMP_ADMIN__.assistance_job (
  id uuid PRIMARY KEY,
@@ -94,7 +96,7 @@ CREATE TRIGGER audit_assistance_proposal AFTER INSERT OR UPDATE ON __RMP_ADMIN__
 -- decision audit to its original issuer, scope and permission.
 CREATE TABLE IF NOT EXISTS __RMP_ADMIN__.assistance_access (
  id uuid PRIMARY KEY,
- token_hash text NOT NULL CHECK(token_hash ~ '^[a-f0-9]{64}$'),
+ token_hash text CHECK(token_hash ~ '^[a-f0-9]{64}$'),
  created_by text NOT NULL,
  creator_user_id text,
  created_at timestamptz NOT NULL DEFAULT now(),
@@ -105,9 +107,51 @@ CREATE TABLE IF NOT EXISTS __RMP_ADMIN__.assistance_access (
  revoked_at timestamptz,
  revoked_by text
 );
+-- NULL ciphertext identifies a legacy hash-only credential. Never regenerate it during migration.
+ALTER TABLE __RMP_ADMIN__.assistance_access
+ ALTER COLUMN token_hash DROP NOT NULL,
+ ADD COLUMN IF NOT EXISTS token_ciphertext text,
+ ADD COLUMN IF NOT EXISTS rotated_at timestamptz,
+ ADD COLUMN IF NOT EXISTS rotated_by text,
+ ADD COLUMN IF NOT EXISTS deleted_at timestamptz,
+ ADD COLUMN IF NOT EXISTS deleted_by text;
+DO $$ BEGIN
+ IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='__RMP_ADMIN__.assistance_access'::regclass AND conname='assistance_access_credential_state') THEN
+  ALTER TABLE __RMP_ADMIN__.assistance_access ADD CONSTRAINT assistance_access_credential_state CHECK (
+    (token_hash IS NULL)=(deleted_at IS NOT NULL) AND (deleted_at IS NULL)=(deleted_by IS NULL)
+    AND (rotated_at IS NULL)=(rotated_by IS NULL)
+    AND ((deleted_at IS NULL AND revoked_at IS NULL) OR token_ciphertext IS NULL)
+  );
+ END IF;
+END $$;
 CREATE INDEX IF NOT EXISTS assistance_access_created ON __RMP_ADMIN__.assistance_access(created_at DESC,id DESC);
 DROP TRIGGER IF EXISTS retain_assistance_access ON __RMP_ADMIN__.assistance_access;
 CREATE TRIGGER retain_assistance_access BEFORE DELETE OR TRUNCATE ON __RMP_ADMIN__.assistance_access FOR EACH STATEMENT EXECUTE FUNCTION __RMP_ADMIN__.retain_assistance();
 DROP TRIGGER IF EXISTS protect_assistance_access ON __RMP_ADMIN__.assistance_access;
-CREATE TRIGGER protect_assistance_access BEFORE UPDATE ON __RMP_ADMIN__.assistance_access FOR EACH ROW EXECUTE FUNCTION __RMP_ADMIN__.protect_assistance_job();
+CREATE OR REPLACE FUNCTION __RMP_ADMIN__.protect_assistance_access() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+ IF OLD.deleted_at IS NULL THEN
+  -- Only expired credential material may be erased. Retain all decision provenance.
+  IF OLD.expires_at<=statement_timestamp() AND NEW.deleted_at IS NOT NULL AND length(coalesce(NEW.deleted_by,''))>=3
+    AND NEW.token_hash IS NULL AND NEW.token_ciphertext IS NULL
+    AND (to_jsonb(NEW)-ARRAY['deleted_at','deleted_by','token_hash','token_ciphertext'])
+      = (to_jsonb(OLD)-ARRAY['deleted_at','deleted_by','token_hash','token_ciphertext']) THEN RETURN NEW; END IF;
+  IF OLD.revoked_at IS NULL AND NEW.revoked_at IS NOT NULL AND length(coalesce(NEW.revoked_by,''))>=3
+    AND (NEW.token_ciphertext IS NULL OR NEW.token_ciphertext IS NOT DISTINCT FROM OLD.token_ciphertext)
+    AND (to_jsonb(NEW)-ARRAY['revoked_at','revoked_by','token_ciphertext'])
+      = (to_jsonb(OLD)-ARRAY['revoked_at','revoked_by','token_ciphertext']) THEN
+    -- A server on the previous version writes just the two revocation fields.
+    NEW.token_ciphertext := NULL;
+    RETURN NEW;
+  END IF;
+  -- A legacy grant can be rotated exactly once, by its issuer, without changing what it authorizes.
+  IF OLD.revoked_at IS NULL AND OLD.expires_at>statement_timestamp() AND OLD.token_ciphertext IS NULL AND OLD.rotated_at IS NULL
+    AND NEW.token_ciphertext IS NOT NULL AND NEW.token_hash IS NOT NULL AND NEW.token_hash<>OLD.token_hash
+    AND NEW.rotated_at IS NOT NULL AND NEW.rotated_by=OLD.created_by
+    AND (to_jsonb(NEW)-ARRAY['token_ciphertext','token_hash','rotated_at','rotated_by'])
+      = (to_jsonb(OLD)-ARRAY['token_ciphertext','token_hash','rotated_at','rotated_by']) THEN RETURN NEW; END IF;
+ END IF;
+ RAISE EXCEPTION 'Immutable AI access grant';
+END $$;
+CREATE TRIGGER protect_assistance_access BEFORE UPDATE ON __RMP_ADMIN__.assistance_access FOR EACH ROW EXECUTE FUNCTION __RMP_ADMIN__.protect_assistance_access();
 COMMIT;

@@ -17,6 +17,17 @@ export function accessBearer(request: Request) {
     throw new UserDataError("token", 403);
   return header.slice(7);
 }
+const accessErrorStatus: Record<string, number> = {
+  credential_unavailable: 503,
+  stale: 409,
+  legacy_token: 409,
+  already_recoverable: 409,
+  not_expired: 409,
+  missing: 404,
+  cursor: 400,
+  confirmation_required: 400,
+};
+
 export function accessRoute(action: () => Promise<Response>) {
   return userRoute(async () => {
     try {
@@ -27,17 +38,11 @@ export function accessRoute(action: () => Promise<Response>) {
           { error: error.code, issues: error.issues },
           error.code === "batch_conflict" ? 409 : 400,
         );
-      if (error instanceof AssistanceError) {
-        const status =
-          error.code === "stale"
-            ? 409
-            : error.code === "missing"
-              ? 404
-              : error.code === "cursor"
-                ? 400
-                : 403;
-        throw new UserDataError(error.code, status);
-      }
+      if (error instanceof AssistanceError)
+        throw new UserDataError(
+          error.code,
+          accessErrorStatus[error.code] ?? 403,
+        );
       throw error;
     }
   });
