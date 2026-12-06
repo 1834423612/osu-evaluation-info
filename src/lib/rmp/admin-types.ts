@@ -7,6 +7,10 @@ export type RmpAdminRow = {
   campus: string;
   token: string;
   courseKey: string | null;
+  automaticState: string;
+  automaticCourseKey: string | null;
+  sourcePresent: boolean;
+  mappingSource: "manual" | "automatic";
   state: string;
   reason: string;
   candidates: string[];
@@ -19,7 +23,19 @@ export type RmpAdminRow = {
   identityState: string;
   reviewCount: number;
 };
+export type RmpAdminIdentityCandidate = {
+  username: string;
+  name: string;
+  state: string;
+  method: string;
+  score: number;
+  campuses: string[];
+  departments: string[];
+  sources: string[];
+  courseMatches: string[];
+};
 export type RmpAdminDetail = {
+  identityCandidates: RmpAdminIdentityCandidate[];
   row: RmpAdminRow;
   teaching: {
     source: string;

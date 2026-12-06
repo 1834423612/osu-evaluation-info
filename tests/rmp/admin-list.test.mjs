@@ -19,10 +19,10 @@ test("admin filters combine course, professor, keyword, status and campus with s
   });
   await db.exec(`CREATE SCHEMA osu_rmp;
     CREATE SCHEMA osu_catalog;
-    CREATE TABLE osu_catalog.course_snapshots(subject text,catalog_number text,data jsonb,last_seen_run text);
-    INSERT INTO osu_catalog.course_snapshots VALUES('MATH','1131','{"title":"Business Calculus"}','run');
+    CREATE TABLE osu_catalog.course_snapshots(subject text,catalog_number text,data jsonb,last_seen_run text,term_code text,campus_code text,title text);
+    INSERT INTO osu_catalog.course_snapshots VALUES('MATH','1131','{}','run','1268','COL','Business Calculus');
     CREATE TABLE osu_catalog.snapshot_versions(run_id text,published_at timestamptz); INSERT INTO osu_catalog.snapshot_versions VALUES('run',now());
-    CREATE TABLE osu_catalog.sync_runs(id text,status text); INSERT INTO osu_catalog.sync_runs VALUES('run','complete');
+    CREATE TABLE osu_catalog.sync_runs(id text,status text,terms jsonb); INSERT INTO osu_catalog.sync_runs VALUES('run','complete','["1268"]');
     CREATE TABLE osu_rmp.professor(legacy_id bigint PRIMARY KEY,first_name text,last_name text,department text,course_codes jsonb DEFAULT '[]',active boolean DEFAULT true,updated_at timestamptz DEFAULT now());
     INSERT INTO osu_rmp.professor(legacy_id,first_name,last_name,department) VALUES(1,'Sam','Field','Mathematics'),(2,'Nia','Tide','Biology');
     CREATE TABLE osu_rmp.school(legacy_id bigint,campus_code text); INSERT INTO osu_rmp.school VALUES(1,'COL'),(2,'MNS');
@@ -36,12 +36,9 @@ test("admin filters combine course, professor, keyword, status and campus with s
     INSERT INTO osu_rmp.course_identity_match VALUES(1,'COL','1131',NULL,'ambiguous','ambiguous_subject','["MATH1131","STAT1131"]','{}',now()),(2,'MNS','BIO1100','BIOLOGY1100','accepted','subject_alias','["BIOLOGY1100"]','{}',now());
     CREATE FUNCTION osu_rmp.review_course_token(value text) RETURNS text LANGUAGE sql IMMUTABLE AS $$SELECT regexp_replace(upper(value),'[^A-Z0-9.]','','g')$$;`);
   await db.exec(rmpAdminSQL(readFileSync("db/schemas/rmp-admin.sql", "utf8")));
-  const search = (args) =>
+  const search = (args, { q = "", sort, direction } = {}) =>
     db
-      .query(adminListSQL(), [
-        ...args,
-        args[0] === "Business Calculus" ? ["MATH1131"] : [],
-      ])
+      .query(adminListSQL(sort, direction), [...args, q])
       .then((result) => result.rows[0]);
   let result = await search([
     "MATH1131",
@@ -71,6 +68,32 @@ test("admin filters combine course, professor, keyword, status and campus with s
   assert.equal(result.total, 2);
   assert.equal(result.items.length, 1);
   assert.equal(result.items[0].professorId, "2");
+  const all = ["", "", "all", "ALL", "", 30, 0];
+  for (const q of ["Field", "field.1", "MATH 1131", "Sam Field"]) {
+    const page = await search(all, { q });
+    assert.deepEqual(
+      page.items.map((row) => row.professorId),
+      ["1"],
+      q,
+    );
+  }
+  assert.equal((await search(all, { q: "Business Calculus" })).total, 1);
+  assert.equal((await search(all, { q: "nonexistent" })).total, 0);
+  assert.deepEqual(
+    (await search(all, { sort: "professor", direction: "asc" })).items.map(
+      (row) => row.name,
+    ),
+    ["Nia Tide", "Sam Field"],
+  );
+  assert.deepEqual(
+    (await search(all, { sort: "token", direction: "desc" })).items.map(
+      (row) => row.token,
+    ),
+    ["BIO1100", "1131"],
+  );
+  assert.equal(result.items[0].sourcePresent, true);
+  assert.equal(result.items[0].mappingSource, "automatic");
+  assert.equal(result.items[0].automaticCourseKey, "BIOLOGY1100");
   result = await search(["", "", "all", "ALL", "", 30, 30]);
   assert.equal(result.total, 2);
   assert.deepEqual(result.items, []);
@@ -84,10 +107,33 @@ test("admin filters combine course, professor, keyword, status and campus with s
   );
   result = await search(["", "", "all", "ALL", "", 1, 1]);
   assert.equal(result.items[0].professorId, "1");
+  await db.exec(`INSERT INTO rmp_admin_test.course_decision(professor_id,campus_code,raw_course_token,action,course_key,reason,decided_by)
+    VALUES(1,'COL','1131','bind','STAT1131','reviewed both targets','tester'),
+          (1,'COL','001','reject',NULL,'source removed','tester')`);
+  result = await search(all, { sort: "token", direction: "asc" });
+  assert.deepEqual(
+    result.items.map((r) => [
+      r.token,
+      r.sourcePresent,
+      r.mappingSource,
+      r.automaticState,
+      r.automaticCourseKey,
+      r.courseKey,
+    ]),
+    [
+      ["001", false, "manual", "stale", null, null],
+      ["1131", true, "manual", "accepted", "MATH1131", "STAT1131"],
+      ["BIO1100", true, "automatic", "unresolved", null, null],
+    ],
+  );
 });
 test("administration input rejects unbounded, injected and inconsistent decisions", () => {
   for (const input of [
     { page: 0 },
+    { pageSize: 0 },
+    { pageSize: 101 },
+    { sort: "arbitrary" },
+    { direction: "other" },
     { page: 1000000 },
     { status: "x' OR 1=1" },
     { keyword: "a".repeat(201) },
@@ -110,4 +156,45 @@ test("administration input rejects unbounded, injected and inconsistent decision
     { ...base, courseKey: "MATH1131;DELETE" },
   ])
     assert.equal(courseDecisionInput.safeParse(input).success, false);
+});
+
+test("identity evidence is bounded, ordered and scoped to one RMP profile", async (t) => {
+  const { listIdentityCandidates } =
+    await import("../../src/lib/rmp/admin-service.ts");
+  const db = new PGlite();
+  t.after(() => db.close());
+  await db.exec(`CREATE SCHEMA osu_rmp;
+    CREATE TABLE osu_rmp.professor_identity_map(professor_id bigint,name_dot_number text,state text,method text,score integer,evidence jsonb);
+    CREATE TABLE osu_rmp.instructor_identity(name_dot_number text,display_name text,departments jsonb);
+    INSERT INTO osu_rmp.instructor_identity SELECT 'field.'||n, 'Sam Field '||n, '["Math"]'::jsonb FROM generate_series(1,15) n;
+    INSERT INTO osu_rmp.professor_identity_map SELECT 1,'field.'||n, CASE WHEN n=2 THEN 'accepted' ELSE 'candidate' END,'evidence-v1',100-n,
+      jsonb_build_object('course_matches',(SELECT jsonb_agg('MATH'||k ORDER BY k) FROM generate_series(1001,1020) k),
+      'campus_codes',jsonb_build_array('COL'),'official_sources',jsonb_build_array('official_catalog'),'private_raw','excluded')
+      FROM generate_series(1,14) n;
+    INSERT INTO osu_rmp.professor_identity_map VALUES (2,'field.15','accepted','manual',100,'{}');`);
+  const rows = await listIdentityCandidates(
+    (sql, values) => db.query(sql, values),
+    "1",
+  );
+  assert.equal(rows.length, 12);
+  assert.deepEqual(rows[0], {
+    username: "field.2",
+    name: "Sam Field 2",
+    state: "accepted",
+    method: "evidence-v1",
+    score: 98,
+    campuses: ["COL"],
+    departments: ["Math"],
+    sources: ["official_catalog"],
+    courseMatches: Array.from(
+      { length: 12 },
+      (_, index) => "MATH" + (1001 + index),
+    ),
+  });
+  assert.equal(rows[1].username, "field.1");
+  assert.ok(rows.every((row) => row.username !== "field.15"));
+  assert.deepEqual(
+    await listIdentityCandidates((sql, values) => db.query(sql, values), "3"),
+    [],
+  );
 });

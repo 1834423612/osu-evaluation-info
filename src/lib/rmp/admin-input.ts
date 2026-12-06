@@ -1,5 +1,19 @@
 import { z } from "zod";
 export const adminFiltersSchema = z.object({
+  q: z.string().trim().max(120).default(""),
+  sort: z
+    .enum([
+      "priority",
+      "professor",
+      "campus",
+      "token",
+      "courseKey",
+      "state",
+      "updatedAt",
+    ])
+    .default("priority"),
+  direction: z.enum(["asc", "desc"]).default("asc"),
+  pageSize: z.coerce.number().int().min(1).max(100).default(30),
   course: z.string().trim().max(80).default(""),
   professor: z.string().trim().max(120).default(""),
   keyword: z.string().trim().max(200).default(""),
@@ -19,7 +33,7 @@ export const adminFiltersSchema = z.object({
   campus: z
     .enum(["ALL", "COL", "MNS", "LMA", "MRN", "NWK", "WST"])
     .default("ALL"),
-  page: z.coerce.number().int().min(1).max(3334).default(1),
+  page: z.coerce.number().int().min(1).max(100000).default(1),
 });
 export const adminDetailSchema = z.object({
   professorId: z.string().regex(/^[1-9]\d{0,17}$/),

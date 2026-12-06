@@ -14,7 +14,41 @@ export type AdminQuery = (
   sql: string,
   values?: unknown[],
 ) => Promise<{ rows: Record<string, unknown>[] }>;
-/** One compare-and-swap statement; the trigger commits the audit atomically. */
+type AppliedDecision = Pick<
+  CourseDecisionInput,
+  "professorId" | "campus" | "token"
+> & { version: number };
+
+/** Both arms use compare-and-swap. Only successful rows fire the existing audit trigger. */
+export async function writeCourseDecisionRows(
+  query: AdminQuery,
+  items: CourseDecisionInput[],
+  actor: string,
+  env: NodeJS.ProcessEnv,
+  proposalId?: string,
+): Promise<AppliedDecision[]> {
+  const table = rmpAdminTable("course_decision", env);
+  const result = await query(
+    `WITH requested AS MATERIALIZED (
+      SELECT * FROM jsonb_to_recordset($1::jsonb) AS r("professorId" bigint,campus text,token text,action text,
+        "courseKey" text,reason text,"evidenceUrls" jsonb,"expectedVersion" integer)
+    ), inserted AS (
+      INSERT INTO ${table} (professor_id,campus_code,raw_course_token,action,course_key,reason,evidence_urls,decided_by,proposal_id)
+      SELECT "professorId",campus,token,action,"courseKey",reason,"evidenceUrls",$2,$3 FROM requested WHERE "expectedVersion"=0
+      ON CONFLICT(professor_id,campus_code,raw_course_token) DO NOTHING
+      RETURNING professor_id,campus_code,raw_course_token,version
+    ), updated AS (
+      UPDATE ${table} d SET action=r.action,course_key=r."courseKey",reason=r.reason,evidence_urls=r."evidenceUrls",
+        decided_by=$2,proposal_id=$3,version=d.version+1,updated_at=now() FROM requested r
+      WHERE r."expectedVersion">0 AND (d.professor_id,d.campus_code,d.raw_course_token)=(r."professorId",r.campus,r.token)
+        AND d.version=r."expectedVersion" RETURNING d.professor_id,d.campus_code,d.raw_course_token,d.version
+    )
+    SELECT professor_id::text "professorId",campus_code campus,raw_course_token token,version
+    FROM (SELECT * FROM inserted UNION ALL SELECT * FROM updated) applied`,
+    [JSON.stringify(items), actor, proposalId ?? null],
+  );
+  return result.rows as AppliedDecision[];
+}
 export async function writeCourseDecision(
   query: AdminQuery,
   raw: CourseDecisionInput,
@@ -22,31 +56,14 @@ export async function writeCourseDecision(
   env: NodeJS.ProcessEnv = process.env,
   provenance: { proposalId?: string } = {},
 ) {
-  const input = courseDecisionInput.parse(raw),
-    table = rmpAdminTable("course_decision", env);
-  const values = [
-    input.professorId,
-    input.campus,
-    input.token,
-    input.action,
-    input.courseKey,
-    input.reason,
-    JSON.stringify(input.evidenceUrls),
+  const input = courseDecisionInput.parse(raw);
+  const [applied] = await writeCourseDecisionRows(
+    query,
+    [input],
     actor,
-    provenance.proposalId ?? null,
-    input.expectedVersion,
-  ];
-  const result = await query(
-    input.expectedVersion === 0
-      ? `INSERT INTO ${table}
-    (professor_id,campus_code,raw_course_token,action,course_key,reason,evidence_urls,decided_by,proposal_id)
-    VALUES($1::bigint,$2,$3,$4,$5,$6,$7::jsonb,$8,$9)
-    ON CONFLICT(professor_id,campus_code,raw_course_token) DO NOTHING RETURNING version`
-      : `UPDATE ${table}
-    SET action=$4,course_key=$5,reason=$6,evidence_urls=$7::jsonb,decided_by=$8,proposal_id=$9,version=version+1,updated_at=now()
-    WHERE professor_id=$1::bigint AND campus_code=$2 AND raw_course_token=$3 AND version=$10 RETURNING version`,
-    input.expectedVersion === 0 ? values.slice(0, 9) : values,
+    env,
+    provenance.proposalId,
   );
-  if (!result.rows.length) throw new RmpDecisionError("conflict");
-  return { version: Number(result.rows[0].version) };
+  if (!applied) throw new RmpDecisionError("conflict");
+  return { version: applied.version };
 }

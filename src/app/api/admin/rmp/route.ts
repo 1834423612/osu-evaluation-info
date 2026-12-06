@@ -54,6 +54,7 @@ export async function GET(request: Request) {
           input.professorId,
           input.campus,
           input.token,
+          { includeIdentityCandidates: true },
         );
       if (!detail) throw new UserDataError("not_found", 404);
       return userJson({ ...detail, development: access.development });

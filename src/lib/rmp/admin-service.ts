@@ -4,12 +4,21 @@ import {
   adminListSQL,
   adminRowFields,
   adminSourceFingerprint,
+  reviewCountSQL,
 } from "./admin-queries.ts";
 import { rmpRecordFingerprint } from "./admin-fingerprint.ts";
 import { rmpAdminTable } from "./admin-namespace.ts";
-import { writeCourseDecision, RmpDecisionError } from "./admin-store.ts";
+import {
+  writeCourseDecision,
+  RmpDecisionError,
+  type AdminQuery,
+} from "./admin-store.ts";
 import type { AdminFilters, CourseDecisionInput } from "./admin-input.ts";
-import type { RmpAdminRow, RmpAdminDetail } from "./admin-types.ts";
+import type {
+  RmpAdminRow,
+  RmpAdminDetail,
+  RmpAdminIdentityCandidate,
+} from "./admin-types.ts";
 import {
   loadOfficialCourseReferences,
   lookupOfficialCourseMetadata,
@@ -41,29 +50,18 @@ async function officialReferences() {
 }
 const escaped = (value: string) => value.replace(/[\\%_]/g, "\\$&");
 export async function listRmpAdmin(input: AdminFilters) {
-  const titleKeys = input.course
-    ? [
-        ...new Set(
-          (await officialReferences())
-            .filter((row) =>
-              row.title.toLowerCase().includes(input.course.toLowerCase()),
-            )
-            .map((row) => row.key),
-        ),
-      ]
-    : [];
   const result = await getDatabasePool().query<{
     total: number;
     items: RmpAdminRow[];
-  }>(adminListSQL(), [
+  }>(adminListSQL(input.sort, input.direction), [
     escaped(input.course),
     escaped(input.professor),
     input.status,
     input.campus,
     escaped(input.keyword),
-    30,
-    (input.page - 1) * 30,
-    titleKeys,
+    input.pageSize,
+    (input.page - 1) * input.pageSize,
+    escaped(input.q),
   ]);
   return {
     ...result.rows[0],
@@ -72,23 +70,45 @@ export async function listRmpAdmin(input: AdminFilters) {
       recordFingerprint: rmpRecordFingerprint(row),
     })),
     page: input.page,
-    pageSize: 30,
+    pageSize: input.pageSize,
   };
+}
+// Only these public-facing facts from a mapping may appear in the private inspector.
+const evidenceStrings = (value: string) => `ARRAY(SELECT left(v #>> '{}',200)
+  FROM jsonb_array_elements(CASE WHEN jsonb_typeof(${value})='array' THEN ${value} ELSE '[]'::jsonb END) v
+  WHERE jsonb_typeof(v)='string' LIMIT 12)`;
+export async function listIdentityCandidates(
+  query: AdminQuery,
+  professorId: string,
+) {
+  const result = await query(
+    `SELECT m.name_dot_number username,i.display_name name,m.state,
+    coalesce(nullif(m.evidence->>'reviewer',''),m.method) method,m.score,
+    ${evidenceStrings("m.evidence->'campus_codes'")} campuses,
+    ${evidenceStrings("i.departments")} departments,${evidenceStrings("m.evidence->'official_sources'")} sources,
+    ${evidenceStrings("m.evidence->'course_matches'")} AS "courseMatches"
+    FROM osu_rmp.professor_identity_map m JOIN osu_rmp.instructor_identity i USING(name_dot_number)
+    WHERE m.professor_id=$1::bigint ORDER BY CASE m.state WHEN 'accepted' THEN 0 WHEN 'candidate' THEN 1
+      WHEN 'rejected' THEN 2 ELSE 3 END,m.score DESC,m.name_dot_number LIMIT 12`,
+    [professorId],
+  );
+  return result.rows as RmpAdminIdentityCandidate[];
 }
 export async function rmpAdminDetail(
   professorId: string,
   campus: string,
   token: string,
+  options: { includeIdentityCandidates?: boolean } = {},
 ): Promise<RmpAdminDetail | null> {
   const db = getDatabasePool();
   const item = await db.query<RmpAdminRow>(
-    `${adminRowsSQL()} SELECT ${adminRowFields},(SELECT count(*)::int FROM osu_rmp.review rv WHERE rv.professor_id=rows.professor_id AND rv.active AND osu_rmp.review_course_token(rv.class_name)=rows.raw_course_token) AS "reviewCount",${adminSourceFingerprint("rows")} AS "sourceFingerprint" FROM rows WHERE professor_id=$1::bigint AND campus_code=$2 AND raw_course_token=$3`,
+    `${adminRowsSQL(process.env, "detail")} SELECT ${adminRowFields},${reviewCountSQL("rows")} AS "reviewCount",${adminSourceFingerprint("rows")} AS "sourceFingerprint" FROM rows`,
     [professorId, campus, token],
   );
   const row = item.rows[0];
   if (!row) return null;
   row.recordFingerprint = rmpRecordFingerprint(row);
-  const [teaching, reviews, history] = await Promise.all([
+  const [teaching, reviews, history, identityCandidates] = await Promise.all([
     db.query<RmpAdminDetail["teaching"][number]>(
       `SELECT source,source_record_key,course_key,latest_term,campus_code FROM osu_rmp.instructor_course WHERE name_dot_number=$1 AND active ORDER BY campus_code,course_key,latest_term DESC LIMIT 300`,
       [row.username],
@@ -101,9 +121,16 @@ export async function rmpAdminDetail(
       `SELECT id::text,previous_decision,decision,recorded_at::text FROM ${rmpAdminTable("course_decision_audit")} WHERE professor_id=$1::bigint AND campus_code=$2 AND raw_course_token=$3 ORDER BY id DESC LIMIT 30`,
       [professorId, campus, token],
     ),
+    options.includeIdentityCandidates
+      ? listIdentityCandidates(
+          (sql, values) => db.query(sql, values),
+          professorId,
+        )
+      : [],
   ]);
   return {
     row,
+    identityCandidates,
     teaching: teaching.rows,
     reviews: reviews.rows,
     history: history.rows,
