@@ -641,11 +641,11 @@ The default JavaScript suite includes these additional rules and real SQL checks
 | `tests/rmp/admin-auth.test.mjs` | Valid site session, verified account, current role and machine-token rejection; development ingress remains isolated. |
 | `tests/rmp/dev-ingress.test.mjs` | Real HTTP socket proof, header replacement, HMAC expiry and private-network ranges. |
 | `tests/rmp/admin-decisions.test.mjs` | Manual overlays, rejection of stale writes, audit retention, transaction rollback and schema rebuild persistence in PGlite. |
-| `tests/rmp/admin-list.test.mjs` | Validated combined filters and bounded pagination. |
+| `tests/rmp/admin-list.test.mjs` | Effective binding, decision origin and campus filters, including counts and pagination. |
 | `tests/rmp/admin-batch.test.mjs` | Required source fingerprints, version conflicts, official targets, atomic rollback and per-group audit. |
 | `tests/rmp/official-courses.test.mjs` | Exact course/campus matching, published term scope, official teaching history and batched lookups. |
 | `tests/rmp/library-overlay.test.mjs` | Profile-only course search, manual bind/unbind/reject precedence, campus isolation and raw-review exact fallback in PGlite; `node --test tests/rmp/library-overlay.test.mjs`, without network or persistent writes. |
-| `tests/rmp/assistance-access.test.mjs` | PGlite tests for full and selected access, read and publish permissions, evidence, atomic audit, expiry and revocation. Run `node --test tests/rmp/assistance-access.test.mjs` with an in-memory database and local fixtures. |
+| `tests/rmp/assistance-access.test.mjs` | Run `node --test tests/rmp/assistance-access.test.mjs` with in-memory PGlite fixtures. Checks scope, read and publish permissions, candidate evidence, atomic audit, expiry, revocation, issuer-only retrieval, legacy rotation and expired credential erasure. |
 | `tests/rmp/assistance.test.mjs` · `tests/rmp/assistance-queue.test.mjs` | Scoped tokens, immutable proposals, paging, partial review, replay and invalidation when live teaching evidence changes; real SQL in PGlite. |
 | `tests/rmp/assistance-evidence.test.mjs` | Batched export, campus isolation, sampling flags, public evidence clipping and Unicode boundaries. |
 | `tests/rmp/assistance-client.test.mjs` | Explicit destinations, TLS/private-network boundaries, token privacy and rejected redirects; mocked transport. |
@@ -660,9 +660,9 @@ Browser scripts use controlled API fixtures and existing local browser tooling; 
 | Browser script | Checks |
 | --- | --- |
 | `tests/auth/admin-users.browser.mjs` | Desktop/mobile account search, reason validation, role mutation payloads, audit preview, final-admin errors and forbidden-state privacy. |
-| `tests/rmp/admin.browser.mjs` | English/Chinese compact tables at 320/390/768/1440px, filters, pagination, detail scope, manual decisions and development warning. |
+| `tests/rmp/admin.browser.mjs` | English and Chinese at 320/390/768/1440px, combined filters, pagination, ambiguity, candidate evidence and decision editing. |
 | `tests/rmp/admin-batch.browser.mjs` | English and Chinese fixtures cover bulk fill, column paste, keyboard navigation, edits retained across filters, cell highlights, atomic save and conflict recovery. API requests are intercepted. |
-| `tests/rmp/assistance.browser.mjs` | Bilingual desktop and mobile fixtures cover full read access, selected publication, credential issue and revocation, offline export and partial approval. |
+| `tests/rmp/assistance.browser.mjs` | Bilingual desktop and mobile fixtures exercise issuing, reopening, copying and revoking credentials, legacy replacement, expired deletion, offline export and partial approval. |
 | `tests/calendar/no-class-days.browser.mjs` | Single-day and multiday holiday spans, whole-day shading, day agenda, Eastern today marker, course-code typography and true event duration across viewport sizes and browser time zones. |
 | `tests/gestures/course-tabs.browser.mjs` | Actual touch navigation to/from syllabus and visible official/RMP source counts. |
 | `tests/gestures/scroll-chain.browser.mjs` | Native and same-origin iframe wheel/touch handoff at boundaries, including modal background containment. |
@@ -678,7 +678,7 @@ The following additions run with `pnpm test` when named `*.test.mjs`, except exp
 | --- | --- |
 | `tests/auth/devices.test.mjs` | Active sessions throughout session lifetime, owner-only revocation lookup, token exclusion and optional-location failure isolation in PGlite. |
 | `tests/auth/account-session.browser.mjs` | Old active sessions, independent passkey/device errors, live administrator access and bounded field comparisons while preserving collection metadata. |
-| `tests/rmp/admin-draft.test.mjs` | Corrected bulk targets clear validation errors while retaining evidence and version conflicts. |
+| `tests/rmp/admin-draft.test.mjs` | Bulk target corrections, version conflicts, and bilingual ambiguity and candidate evidence descriptions. |
 | `tests/rmp/assistance-sources.test.mjs` | Job-group source scope, strict public field allowlists, complete paginated comments/course descriptions, stale sources and privacy boundaries. |
 | `tests/search/local-text.test.mjs` | One-time normalization, accents, reordered words, compact course codes and field extraction once per snapshot. |
 | `tests/search/query-builder.test.mjs` | Visual field edits and chip removal preserve existing keywords, exact clauses and query bounds. |

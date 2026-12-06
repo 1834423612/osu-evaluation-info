@@ -634,11 +634,11 @@ PGLITE_MODULE=/absolute/path/to/pglite/dist/index.js node --test tests/search/pr
 | `tests/rmp/admin-auth.test.mjs` | 有效站点会话、已验证账号、当前角色和机器令牌拒绝；开发入口保持隔离。 |
 | `tests/rmp/dev-ingress.test.mjs` | 真实 HTTP socket 签名、替换伪造请求头、签名过期和可信内网范围。 |
 | `tests/rmp/admin-decisions.test.mjs` | 人工覆盖、过期写入冲突、审计保留、事务回滚、重建后人工决定仍有效；使用 PGlite。 |
-| `tests/rmp/admin-list.test.mjs` | 组合筛选校验与有上限的分页。 |
+| `tests/rmp/admin-list.test.mjs` | 验证绑定状态、决定来源和校区的组合筛选，以及总数和分页。 |
 | `tests/rmp/admin-batch.test.mjs` | 批量变更的必填源指纹、版本冲突、官方目标校验、原子回滚和逐组审计。 |
 | `tests/rmp/official-courses.test.mjs` | 精确课程和校区匹配、已发布目录学期范围、官方授课历史及批量查询。 |
 | `tests/rmp/library-overlay.test.mjs` | PGlite 中核验没有有效评论的档案级课程搜索、人工绑定/解绑/排除优先级、校区隔离及原始评论精确搜索回退；`node --test tests/rmp/library-overlay.test.mjs`，无网络或持久写入。 |
-| `tests/rmp/assistance-access.test.mjs` | PGlite 验证全库和所选范围、读写权限、证据校验、事务审计、到期与撤销。运行 `node --test tests/rmp/assistance-access.test.mjs`，使用内存库和本地样本。 |
+| `tests/rmp/assistance-access.test.mjs` | 运行 `node --test tests/rmp/assistance-access.test.mjs`，使用内存 PGlite 样本验证授权范围、读写权限、候选依据、事务审计、到期撤销、限签发人取回、旧令牌更换及过期删除。 |
 | `tests/rmp/assistance.test.mjs` · `tests/rmp/assistance-queue.test.mjs` | 任务范围、短期令牌、不可变提案、分页、部分审核、重放及实时授课证据变化失效；PGlite 中执行真实 SQL。 |
 | `tests/rmp/assistance-evidence.test.mjs` | 批量导出、校区隔离、抽样标识、公开证据裁剪和 Unicode 边界。 |
 | `tests/rmp/assistance-client.test.mjs` | 显式目标、TLS/内网范围、令牌保密及拒绝重定向；模拟传输。 |
@@ -653,9 +653,9 @@ PGLITE_MODULE=/absolute/path/to/pglite/dist/index.js node --test tests/search/pr
 | 浏览器脚本 | 检查内容 |
 | --- | --- |
 | `tests/auth/admin-users.browser.mjs` | 桌面和手机账号搜索、理由校验、授权请求、审计预览、最后管理员报错和无权限状态隐私。 |
-| `tests/rmp/admin.browser.mjs` | 中英文 320/390/768/1440px 紧凑列表、筛选、分页、分组详情、人工决定与开发警示。 |
+| `tests/rmp/admin.browser.mjs` | 中英文 320/390/768/1440px 列表、组合筛选、分页、歧义原因、候选依据和决定编辑。 |
 | `tests/rmp/admin-batch.browser.mjs` | 中英文批量填充、粘贴单列、键盘移行、跨筛选保留草稿、逐格高亮、原子提交及冲突恢复。使用拦截 API 的浏览器样本，无生产写入。 |
-| `tests/rmp/assistance.browser.mjs` | 全库只读、所选数据发布、签发和撤销凭证、离线导出及部分审批的中英文桌面与移动端样本。 |
+| `tests/rmp/assistance.browser.mjs` | 中英文桌面和移动端样本验证凭证签发、复看、复制与撤销，旧版令牌更换、过期删除、离线导出及部分审批。 |
 | `tests/calendar/no-class-days.browser.mjs` | 在不同时区和屏宽验证单日与多日假期的日期跨度、整日底色、当日日程、美国东部时间的今天标记、课号字号和真实时长。 |
 | `tests/gestures/course-tabs.browser.mjs` | 实际触摸切换大纲标签、醒目的官方/RMP 来源及数量。 |
 | `tests/gestures/scroll-chain.browser.mjs` | 原生与同源 iframe 的滚轮、触摸边界衔接，以及模态框不带动背景。 |
@@ -671,7 +671,7 @@ PGLITE_MODULE=/absolute/path/to/pglite/dist/index.js node --test tests/search/pr
 | --- | --- |
 | `tests/auth/devices.test.mjs` | PGlite 检查会话全期有效设备、归属校验、token 不外发及可选归属地失败隔离。 |
 | `tests/auth/account-session.browser.mjs` | 旧有效会话、通行密钥／设备错误隔离、实时管理员权限和有界字段比较，并保留分类元数据。 |
-| `tests/rmp/admin-draft.test.mjs` | 批量目标修正后清除对应校验错误，保留证据和版本冲突。 |
+| `tests/rmp/admin-draft.test.mjs` | 验证批量目标修改、版本冲突及歧义候选与授课证据的双语说明。 |
 | `tests/rmp/assistance-sources.test.mjs` | 任务组来源范围、严格公开字段白名单、完整评论／课程介绍分页、过期来源与隐私边界。 |
 | `tests/search/local-text.test.mjs` | 一次规范化、重音、词序变化、紧凑课程代码与每快照一次字段提取。 |
 | `tests/search/query-builder.test.mjs` | 可视字段编辑和移除标签保留关键词、精确条件与查询上限。 |

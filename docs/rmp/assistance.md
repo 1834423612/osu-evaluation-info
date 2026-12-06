@@ -7,8 +7,11 @@ The **AI access** view in `/admin/rmp` issues independent credentials for a loca
 ## Independent binding credentials
 
 1. Open **AI access → AI credentials**. **All binding records** includes every campus and binding state, regardless of the table’s current page or filters. To restrict access, select 1–100 records in the course bindings table and choose **Selected records**.
-2. Choose **Read only** (default) or **Read and publish bindings**, select a lifetime and click **Issue credential**. The panel offers 15 minutes, one hour or four hours. Copy the endpoint, token and client instructions before closing. The token is displayed once and is stored as a SHA-256 hash. A client needs only that bearer token.
-3. The issued-credentials table shows scope, permission and expiry. **Revoke** ends access. The issue and revocation record remains in the RMP administration schema and links each published decision to the credential that authorized it. Each production request checks the issuer’s current verified administrator role.
+2. Choose **Read only** (default) or **Read and publish bindings**, select a lifetime and click **Issue credential**. The panel offers 15 minutes, one hour or four hours. Copy the endpoint and client instructions, then copy the bearer token separately.
+3. Use **View credential** to inspect its permissions, expiry and selected records. While it is active, the issuing administrator can choose **Retrieve access token** to copy or show the same token. The server stores a SHA-256 authentication digest and an AES-256-GCM encrypted copy. Keep `USER_DATA_SECRET` (or its `BETTER_AUTH_SECRET` fallback) stable across instances for the lifetime of issued tokens. Changing that key prevents retrieval of earlier encrypted tokens.
+4. Older credentials contain only a hash. Their issuer can explicitly **Replace legacy token** within the original scope and expiry. Clients using the old token will need the replacement. **Revoke** ends access immediately. After expiry, **Delete** removes the credential from the list and erases its token material. The issuer, scope and binding history remain available for audit.
+
+An ambiguous automatic course match includes `courseMatch.explanation` and the specific competing course keys with their teaching evidence. The broader `candidates` list also includes other relevant official courses.
 
 Set `RMP_ASSISTANCE_TOKEN` through your secret manager or terminal. The example commands use only the credential ID and your chosen origin.
 

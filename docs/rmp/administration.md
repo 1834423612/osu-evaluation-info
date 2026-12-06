@@ -4,6 +4,8 @@ English · [简体中文](../zh-CN/rmp/administration.md)
 
 The binding grid at `/admin/rmp` shows one row per professor, campus and source label across all matching states. Search by instructor, username, original label or official course, filter by campus and state, sort using the column headers and page through 30, 50 or 100 records at a time. Open a source label to inspect official teaching facts, OSU identity candidates, source reviews and decision history.
 
+Select a binding state such as **Unresolved** or **Ambiguous** to see only that effective state. Review status distinguishes records with no saved decision, an administrator decision and an AI publication. Combine it with campus and binding state. Open an ambiguous label to compare competing courses and the available teaching evidence.
+
 ## Evidence and human decisions
 
 A numeric label such as `1131` has no subject. The matcher uses an accepted professor identity at the same campus, its official taught subjects and exact official course inventory to find candidates. A department name alone can supply suggestions, but cannot establish a numeric association. Multiple matching subjects remain ambiguous even if one has an exact observed teaching fact. Numeric inference never supplies evidence back into professor-identity verification.
