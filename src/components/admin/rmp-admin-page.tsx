@@ -87,6 +87,10 @@ function params(filters: Filters) {
   const result = new URLSearchParams();
   for (const [k, v] of Object.entries(filters))
     if (v !== "") result.set(k, String(v));
+  if (filters.sort === "priority" && filters.direction === "asc") {
+    result.delete("sort");
+    result.delete("direction");
+  }
   return result;
 }
 export function RmpAdminPage({
@@ -477,12 +481,13 @@ function BindingWorkspace({
   const pageCount = data
     ? Math.max(1, Math.ceil(data.total / data.pageSize))
     : filters.page;
-  const sort = (s: string) => {
-    changeFilters({
-      sort: s,
-      direction:
-        filters.sort === s && filters.direction === "asc" ? "desc" : "asc",
-    });
+  const sort = (column: string) => {
+    const active = filters.sort === column;
+    if (active && filters.direction === "desc") {
+      changeFilters({ sort: "priority", direction: "asc" });
+      return;
+    }
+    changeFilters({ sort: column, direction: active ? "desc" : "asc" });
   };
   const cols: [string, string, number, string?][] = [
     [t("Source label", "原始标签"), "token", 142],
@@ -663,7 +668,9 @@ function BindingWorkspace({
                   className={filterClass}
                   aria-label={t("Sort order", "排序")}
                   value={filters.sort}
-                  onChange={(e) => changeFilters({ sort: e.target.value })}
+                  onChange={(e) =>
+                    changeFilters({ sort: e.target.value, direction: "asc" })
+                  }
                 >
                   {Object.entries({
                     priority: t("Review priority", "核对优先级"),
@@ -821,7 +828,7 @@ function BindingWorkspace({
                     <TableHead
                       key={label}
                       aria-sort={
-                        by && filters.sort === by
+                        view === "records" && by && filters.sort === by
                           ? filters.direction === "desc"
                             ? "descending"
                             : "ascending"

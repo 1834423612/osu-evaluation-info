@@ -191,6 +191,47 @@ try {
         .getByLabel(t("State filter", "状态筛选"))
         .selectOption("ambiguous");
       await page.getByLabel(t("Campus filter", "校区筛选")).selectOption("COL");
+      if (width === 1440 || width === 390) {
+        const source = table.getByRole("columnheader", {
+          name: t("Source label", "原始标签"),
+        });
+        const faculty = table.getByRole("columnheader", {
+          name: t("Faculty", "教师"),
+        });
+        await source.getByRole("button").click();
+        await page.waitForURL(
+          (url) =>
+            url.searchParams.get("sort") === "token" &&
+            url.searchParams.get("direction") === "asc",
+        );
+        assert.equal(await source.getAttribute("aria-sort"), "ascending");
+        await source.getByRole("button").press("Enter");
+        await page.waitForURL(
+          (url) => url.searchParams.get("direction") === "desc",
+        );
+        assert.equal(await source.getAttribute("aria-sort"), "descending");
+        await source.getByRole("button").click();
+        await page.waitForURL(
+          (url) =>
+            !url.searchParams.has("sort") && !url.searchParams.has("direction"),
+        );
+        assert.equal(await source.getAttribute("aria-sort"), null);
+        await table.getByText("Sam Field").waitFor();
+        assert(
+          filters.some(
+            (p) =>
+              p.get("q") === "Field" &&
+              p.get("campus") === "COL" &&
+              !p.has("sort") &&
+              !p.has("direction"),
+          ),
+        );
+        await source.getByRole("button").click();
+        await source.getByRole("button").click();
+        await faculty.getByRole("button").click();
+        assert.equal(await faculty.getAttribute("aria-sort"), "ascending");
+        assert.equal(await source.getAttribute("aria-sort"), null);
+      }
       await page
         .getByRole("button", { name: t("Next page", "下一页") })
         .click();
