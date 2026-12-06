@@ -33,6 +33,10 @@ import {
   type AssistanceSourceInput,
 } from "./assistance-sources.ts";
 import { validateAiPublication } from "./assistance-publication.ts";
+import {
+  courseMatchReason,
+  candidateTeachingEvidence,
+} from "./course-match-reason.ts";
 import { lookupOfficialCourseMetadata } from "./official-courses.ts";
 type Env = NodeJS.ProcessEnv;
 type Access = {
@@ -267,6 +271,16 @@ async function bindingFacts(
     state: row.state,
     currentCourseKey: row.courseKey,
     sourceReason: row.reason,
+    ...(row.automaticState === "ambiguous" && {
+      courseMatch: {
+        state: row.automaticState,
+        explanation: courseMatchReason(row, false),
+        candidates: row.candidates.map((key) => ({
+          key,
+          teachingEvidence: candidateTeachingEvidence(key, row.evidence, false),
+        })),
+      },
+    }),
     decisionReason: row.manualReason,
     decisionEvidenceUrls: row.evidenceUrls
       .filter((url) => safeEvidenceUrl.safeParse(url).success)

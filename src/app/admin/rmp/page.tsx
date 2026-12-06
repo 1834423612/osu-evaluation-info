@@ -10,11 +10,5 @@ export default async function Page({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const parsed = adminFiltersSchema.safeParse(await searchParams);
-  return (
-    <RmpAdminPage
-      initialFilters={
-        parsed.success ? parsed.data : adminFiltersSchema.parse({})
-      }
-    />
-  );
+  return <RmpAdminPage initialFilters={parsed.success ? parsed.data : null} />;
 }

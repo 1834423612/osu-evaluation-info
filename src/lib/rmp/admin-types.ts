@@ -1,3 +1,4 @@
+import type { OfficialCourseMetadata } from "./official-courses.ts";
 export type RmpAdminRow = {
   sourceFingerprint?: string | null;
   recordFingerprint?: string;
@@ -11,6 +12,7 @@ export type RmpAdminRow = {
   automaticCourseKey: string | null;
   sourcePresent: boolean;
   mappingSource: "manual" | "automatic";
+  reviewState: "unreviewed" | "reviewed" | "ai";
   state: string;
   reason: string;
   candidates: string[];
@@ -35,6 +37,7 @@ export type RmpAdminIdentityCandidate = {
   courseMatches: string[];
 };
 export type RmpAdminDetail = {
+  candidateCourses: OfficialCourseMetadata[];
   identityCandidates: RmpAdminIdentityCandidate[];
   row: RmpAdminRow;
   teaching: {

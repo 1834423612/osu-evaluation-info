@@ -17,9 +17,14 @@ import {
 } from "@/components/ui/icons";
 import type { RmpAdminDetail, RmpAdminRow } from "@/lib/rmp/admin-types";
 import {
+  candidateTeachingEvidence,
+  courseMatchReason,
+} from "@/lib/rmp/course-match-reason";
+import {
   gridFields,
   gridError,
   gridStates,
+  gridReviewStates,
   type GridDraft,
   type GridFields,
 } from "@/lib/rmp/admin-draft";
@@ -73,6 +78,11 @@ export default function RmpGridInspector({
   const fields = draft?.fields ?? gridFields(row);
   const conflict = issue === "version_conflict" || issue === "evidence_changed";
   const latest = detail?.row;
+  // Pair a candidate with catalog facts from the same version of the match.
+  const candidateMetadata =
+    detail && latest?.recordFingerprint === row.recordFingerprint
+      ? detail.candidateCourses
+      : undefined;
   return (
     <Sheet
       open
@@ -131,6 +141,23 @@ export default function RmpGridInspector({
             <h3 className="font-semibold">
               {t("Course decision", "课程绑定")}
             </h3>
+            <p className="text-meta">
+              {t("Binding status", "绑定状态")} ·{" "}
+              {gridStates[row.state]?.[zh ? 1 : 0] ?? row.state}
+              {" · "}
+              {gridReviewStates[row.reviewState]?.[zh ? 1 : 0]}
+            </p>
+            <p>
+              {row.mappingSource === "manual" && (
+                <span>
+                  {t("Underlying automatic match", "原自动匹配")} ·{" "}
+                  {gridStates[row.automaticState]?.[zh ? 1 : 0] ??
+                    row.automaticState}{" "}
+                  {row.automaticCourseKey} ·{" "}
+                </span>
+              )}
+              {courseMatchReason(row, zh)}
+            </p>
             <label>
               {t("Official course code", "官方课号")}
               <Input
@@ -141,21 +168,64 @@ export default function RmpGridInspector({
               />
             </label>
             {row.candidates.length > 0 && (
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-xs text-muted-foreground">
-                  {t("Candidates", "候选课程")}
-                </span>
-                {row.candidates.map((k) => (
-                  <Button
-                    key={k}
-                    size="xs"
-                    variant="outline"
-                    disabled={disabled}
-                    onClick={() => edit(row, { course: k })}
-                  >
-                    {k}
-                  </Button>
-                ))}
+              <div>
+                <h4 className="text-control font-medium">
+                  {t("Candidate courses", "候选课程")} · {row.candidates.length}
+                </h4>
+                <ul className="mt-1 divide-y divide-border rounded-md border border-border px-2">
+                  {row.candidates.map((key) => {
+                    const course = candidateMetadata?.find(
+                      (candidate) => candidate.key === key,
+                    );
+                    return (
+                      <li key={key} className="grid gap-1 py-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Button
+                            size="xs"
+                            variant="outline"
+                            disabled={disabled}
+                            aria-label={
+                              t("Fill course code", "填入课号") + " " + key
+                            }
+                            onClick={() => edit(row, { course: key })}
+                          >
+                            {key}
+                          </Button>
+                          {course?.title && <span>{course.title}</span>}
+                        </div>
+                        {course ? (
+                          <p className="text-meta text-muted-foreground">
+                            {course.source === "official_catalog"
+                              ? t("Official catalog", "官方目录")
+                              : course.source === "official_evaluation"
+                                ? t(
+                                    "Official evaluation history",
+                                    "官方评教历史",
+                                  )
+                                : t(
+                                    "Official catalog history",
+                                    "官方目录历史",
+                                  )}{" "}
+                            · {course.campus}
+                            {course.term && " · " + course.term}
+                          </p>
+                        ) : (
+                          candidateMetadata && (
+                            <p className="text-meta text-muted-foreground">
+                              {t(
+                                "No matching official course record on this campus.",
+                                "本校区未找到此候选的官方课程记录。",
+                              )}
+                            </p>
+                          )
+                        )}
+                        <p className="text-meta">
+                          {candidateTeachingEvidence(key, row.evidence, zh)}
+                        </p>
+                      </li>
+                    );
+                  })}
+                </ul>
               </div>
             )}
             <label>
@@ -203,22 +273,12 @@ export default function RmpGridInspector({
               <ExternalLink size={12} />
             </a>
             <p>
-              {row.username ??
-                t("No verified OSU username", "暂无已核实的 OSU 用户名")}{" "}
-              · {row.identityState || "—"}
+              {row.username
+                ? t("Verified OSU identity", "已核实 OSU 身份") +
+                  " · " +
+                  row.username
+                : t("No verified OSU username", "暂无已核实的 OSU 用户名")}
             </p>
-            <p className="text-xs text-muted-foreground">
-              {t("Course match", "课程匹配")} ·{" "}
-              {gridStates[row.state]?.[zh ? 1 : 0] ?? row.state} · {row.reason}
-            </p>
-            {row.mappingSource === "manual" && (
-              <p className="text-xs text-muted-foreground">
-                {t("Underlying automatic match", "原自动匹配")} ·{" "}
-                {row.automaticCourseKey || "—"} ·{" "}
-                {gridStates[row.automaticState]?.[zh ? 1 : 0] ??
-                  row.automaticState}
-              </p>
-            )}
             {Array.isArray(row.evidence.raw_values) && (
               <p className="text-xs text-muted-foreground">
                 {t("Original spellings", "原始写法")} ·{" "}
@@ -316,7 +376,7 @@ export default function RmpGridInspector({
                 ))}
                 {!detail.history.length && (
                   <span className="text-muted-foreground">
-                    {t("No recorded decisions.", "暂无人工决定。")}
+                    {t("No recorded decisions.", "暂无绑定决定。")}
                   </span>
                 )}
               </section>

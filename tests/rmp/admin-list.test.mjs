@@ -36,9 +36,9 @@ test("admin filters combine course, professor, keyword, status and campus with s
     INSERT INTO osu_rmp.course_identity_match VALUES(1,'COL','1131',NULL,'ambiguous','ambiguous_subject','["MATH1131","STAT1131"]','{}',now()),(2,'MNS','BIO1100','BIOLOGY1100','accepted','subject_alias','["BIOLOGY1100"]','{}',now());
     CREATE FUNCTION osu_rmp.review_course_token(value text) RETURNS text LANGUAGE sql IMMUTABLE AS $$SELECT regexp_replace(upper(value),'[^A-Z0-9.]','','g')$$;`);
   await db.exec(rmpAdminSQL(readFileSync("db/schemas/rmp-admin.sql", "utf8")));
-  const search = (args, { q = "", sort, direction } = {}) =>
+  const search = (args, { q = "", sort, direction, review = "all" } = {}) =>
     db
-      .query(adminListSQL(sort, direction), [...args, q])
+      .query(adminListSQL(sort, direction), [...args, q, review])
       .then((result) => result.rows[0]);
   let result = await search([
     "MATH1131",
@@ -126,10 +126,68 @@ test("admin filters combine course, professor, keyword, status and campus with s
       ["BIO1100", true, "automatic", "unresolved", null, null],
     ],
   );
+  await db.exec(`INSERT INTO osu_rmp.course_identity_match VALUES
+    (1,'COL','A',NULL,'ambiguous','ambiguous_subject','[]','{}',now()),
+    (1,'COL','S',NULL,'stale','invalid_course','[]','{}',now()),
+    (1,'COL','Y','MATH1131','accepted','exact','[]','{}',now()),
+    (1,'COL','U',NULL,'unresolved','invalid_course','[]','{}',now());
+    INSERT INTO rmp_admin_test.course_decision(professor_id,campus_code,raw_course_token,action,course_key,reason,decided_by)
+    VALUES(1,'COL','U','unbind',NULL,'reviewed unbind','ai:9178607a-6907-4e64-b325-6ef1d239302b')`);
+  for (const [status, expected] of Object.entries({
+    unresolved: ["BIO1100"],
+    ambiguous: ["A"],
+    stale: ["S"],
+    accepted: ["Y"],
+    bound: ["1131"],
+    unbound: ["U"],
+    rejected: ["001"],
+    pending: ["A", "BIO1100", "S"],
+  })) {
+    const page = await search(["", "", status, "ALL", "", 30, 0], {
+      sort: "token",
+    });
+    assert.deepEqual(
+      page.items.map((r) => r.token),
+      expected,
+      status,
+    );
+    assert.equal(page.total, expected.length);
+  }
+  for (const [review, expected] of [
+    ["reviewed", ["001", "1131"]],
+    ["ai", ["U"]],
+    ["unreviewed", ["A", "BIO1100", "S", "Y"]],
+  ]) {
+    const page = await search(all, { sort: "token", review });
+    assert.ok(page.items.every((row) => row.reviewState === review));
+    assert.deepEqual(
+      page.items.map((r) => r.token),
+      expected,
+    );
+    assert.equal(page.total, expected.length);
+  }
+  assert.deepEqual(
+    (
+      await search(["", "", "unresolved", "ALL", "", 30, 0], {
+        review: "reviewed",
+      })
+    ).items,
+    [],
+  );
+  const pendingPage = await search(["", "", "pending", "ALL", "", 1, 1], {
+    sort: "token",
+    review: "unreviewed",
+  });
+  assert.equal(pendingPage.total, 3);
+  assert.deepEqual(
+    pendingPage.items.map((r) => r.token),
+    ["BIO1100"],
+  );
 });
 test("administration input rejects unbounded, injected and inconsistent decisions", () => {
   for (const input of [
     { page: 0 },
+    { review: "unknown" },
     { pageSize: 0 },
     { pageSize: 101 },
     { sort: "arbitrary" },

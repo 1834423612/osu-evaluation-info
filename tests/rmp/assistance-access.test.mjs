@@ -52,6 +52,11 @@ test("independent grants scope pages, evidence and atomic publication, and retai
   assert.match(page1.instructions, /original PDF page/);
   assert.equal(page1.items.length, 1);
   assert.equal(page1.items[0].name, "Sam Field");
+  assert.match(page1.items[0].courseMatch.explanation, /subject/i);
+  assert.deepEqual(
+    page1.items[0].courseMatch.candidates.map(({ key }) => key),
+    ["MATH1131", "STAT1131"],
+  );
   assert.ok(page1.items[0].candidates.some((i) => i.key === "MATH1131"));
   const page2 = await bindingPage(
     query,

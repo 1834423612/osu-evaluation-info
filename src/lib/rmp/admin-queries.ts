@@ -16,6 +16,7 @@ function recordsSQL(env: NodeJS.ProcessEnv, keys?: "requested" | "page") {
       coalesce(m.candidates,'[]'::jsonb) candidates,coalesce(m.evidence,'{}'::jsonb) evidence,
       CASE d.action WHEN 'bind' THEN 'bound' WHEN 'unbind' THEN 'unbound' WHEN 'reject' THEN 'rejected' ELSE coalesce(m.state,'stale') END state,
       CASE WHEN d.action='bind' THEN d.course_key WHEN d.action IS NULL THEN m.course_key END course_key,
+      CASE WHEN d.action IS NULL THEN 'unreviewed' WHEN d.decided_by LIKE 'ai:%' THEN 'ai' ELSE 'reviewed' END review_state,
       d.action,d.reason manual_reason,d.evidence_urls,coalesce(d.version,0) version,
       coalesce(d.updated_at,m.updated_at)::text updated_at ${source}`;
 }
@@ -39,7 +40,7 @@ export const adminRowFields = `professor_id::text AS "professorId",concat_ws(' '
   coalesce(department,'') department,campus_code campus,raw_course_token token,course_key AS "courseKey",state,reason,candidates,evidence,
   automatic_state AS "automaticState", automatic_course_key AS "automaticCourseKey", source_present AS "sourcePresent",
   CASE WHEN action IS NULL THEN 'automatic' ELSE 'manual' END AS "mappingSource",
-  version,manual_reason AS "manualReason",coalesce(evidence_urls,'[]'::jsonb) AS "evidenceUrls",updated_at AS "updatedAt",
+  review_state AS "reviewState",version,manual_reason AS "manualReason",coalesce(evidence_urls,'[]'::jsonb) AS "evidenceUrls",updated_at AS "updatedAt",
   name_dot_number username,identity_state AS "identityState"`;
 export const adminSourceFingerprint = (alias: string) =>
   `encode(sha256(convert_to(
@@ -108,6 +109,7 @@ export function adminListSQL(
     WHERE ($1='' OR ${courseMatch("$1", "titles.course_keys")})
       AND ($2='' OR ${professorMatch("$2")})
       AND ($3='all' OR ($3='pending' AND r.state IN ('ambiguous','unresolved','stale')) OR r.state=$3)
+      AND ($9='all' OR r.review_state=$9)
       AND ($4='ALL' OR campus_code=$4)
       AND ($5='' OR concat_ws(' ',department,r.evidence::text,manual_reason) ILIKE '%'||$5||'%' ESCAPE '\\'
         OR EXISTS(SELECT 1 FROM osu_rmp.review rv WHERE rv.professor_id=r.professor_id

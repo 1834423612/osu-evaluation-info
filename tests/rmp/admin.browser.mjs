@@ -48,11 +48,16 @@ const original = {
   token: "1131",
   courseKey: null,
   state: "ambiguous",
+  automaticState: "ambiguous",
+  automaticCourseKey: null,
+  mappingSource: "automatic",
+  reviewState: "unreviewed",
   reason: "ambiguous_subject",
   candidates: ["MATH1131", "STAT1131"],
   evidence: {
     raw_values: ["1131"],
     verified_subjects: ["MATH", "STAT"],
+    official_teaching_courses: ["MATH1131"],
     resolution_kind: "inferred_course_label",
   },
   version: 0,
@@ -115,6 +120,8 @@ try {
               ...row,
               version: row.version + 1,
               state: "bound",
+              mappingSource: "manual",
+              reviewState: "reviewed",
               courseKey: input.courseKey,
               manualReason: input.reason,
             };
@@ -135,6 +142,15 @@ try {
           else if (url.searchParams.has("professorId"))
             body = {
               row,
+              candidateCourses: [
+                {
+                  campus: "COL",
+                  key: "MATH1131",
+                  title: "Business Calculus",
+                  source: "official_catalog",
+                  term: "1272",
+                },
+              ],
               teaching: [
                 {
                   source: "official_catalog",
@@ -156,9 +172,46 @@ try {
             };
           else {
             filters.push(url.searchParams);
+            const status = url.searchParams.get("status") ?? "all";
+            const review = url.searchParams.get("review") ?? "all";
+            const displayed = [
+              row,
+              {
+                ...original,
+                professorId: "789",
+                name: "Lee Vale",
+                token: "MATH1131",
+                state: "bound",
+                courseKey: "MATH1131",
+                mappingSource: "manual",
+                reviewState: "ai",
+              },
+              {
+                ...original,
+                professorId: "567",
+                name: "Nia Brook",
+                token: "X",
+                state: "unresolved",
+                automaticState: "unresolved",
+                reason: "invalid_course",
+                candidates: [],
+              },
+            ].filter(
+              (candidate) =>
+                (status === "all" ||
+                  status === candidate.state ||
+                  (status === "pending" &&
+                    ["unresolved", "ambiguous", "stale"].includes(
+                      candidate.state,
+                    ))) &&
+                (review === "all" || review === candidate.reviewState) &&
+                candidate.name
+                  .toLowerCase()
+                  .includes((url.searchParams.get("q") ?? "").toLowerCase()),
+            );
             body = {
-              items: [row],
-              total: 61,
+              items: displayed,
+              total: displayed.length ? 61 : 0,
               page: Number(url.searchParams.get("page") ?? 1),
               pageSize: 30,
               development: true,
@@ -185,6 +238,35 @@ try {
         ),
         locale + "/" + width + " page overflow",
       );
+      const stateFilter = page.getByLabel(t("State filter", "状态筛选"));
+      const reviewFilter = page.getByLabel(
+        t("Review decision filter", "核对决定筛选"),
+      );
+      await reviewFilter.selectOption("ai");
+      await table.getByText("Lee Vale").waitFor();
+      await table.getByText(t("AI published", "AI 已发布")).waitFor();
+      assert.equal(await table.getByText("Sam Field").count(), 0);
+      await reviewFilter.selectOption("all");
+      await stateFilter.selectOption("unresolved");
+      await table.getByText("Nia Brook").waitFor();
+      assert.equal(await table.getByText("Sam Field").count(), 0);
+      await reviewFilter.selectOption("reviewed");
+      await table
+        .getByText(t("No matching records.", "没有匹配记录。"))
+        .waitFor();
+      await reviewFilter.selectOption("unreviewed");
+      await table.getByText("Nia Brook").waitFor();
+      await stateFilter.selectOption("ambiguous");
+      await table.getByText("Sam Field").waitFor();
+      assert.equal(await table.getByText("Nia Brook").count(), 0);
+      await table
+        .getByText(
+          t(
+            "The label omits the subject and several subjects use this number.",
+            "原标签缺少学科，多个学科使用相同课号。",
+          ),
+        )
+        .waitFor();
       await page.getByLabel(t("Search bindings", "搜索绑定")).fill("Field");
       await page.waitForURL(/q=Field/);
       await page
@@ -246,6 +328,47 @@ try {
             p.get("status") === "ambiguous",
         ),
       );
+      if (width === 1440) {
+        // Hold the old filter's response until the next filter has rendered.
+        const started = Promise.withResolvers();
+        const release = Promise.withResolvers();
+        const finished = Promise.withResolvers();
+        await page.route(
+          (url) =>
+            url.pathname === "/api/admin/rmp" &&
+            url.searchParams.get("status") === "unresolved",
+          async (route) => {
+            started.resolve();
+            await release.promise;
+            try {
+              await route.fulfill({
+                json: {
+                  total: 0,
+                  items: [],
+                  page: 1,
+                  pageSize: 30,
+                  development: true,
+                },
+              });
+            } finally {
+              finished.resolve();
+            }
+          },
+          { times: 1 },
+        );
+        await stateFilter.selectOption("unresolved");
+        await started.promise;
+        await stateFilter.selectOption("ambiguous");
+        await page.waitForURL(
+          (url) =>
+            url.searchParams.get("page") === "1" &&
+            url.searchParams.get("status") === "ambiguous",
+        );
+        await table.getByText("Sam Field").waitFor();
+        release.resolve();
+        await finished.promise;
+        await table.getByText("Sam Field").waitFor();
+      }
       await page.screenshot({
         path: output + "/grid-" + locale + "-" + width + ".png",
       });
@@ -254,6 +377,37 @@ try {
         .click();
       const dialog = page.getByRole("dialog");
       await dialog.getByText("Clear explanations of proofs.").waitFor();
+      const math = dialog
+        .getByRole("listitem")
+        .filter({ has: page.getByRole("button", { name: /MATH1131/ }) });
+      await math.getByText("Business Calculus").waitFor();
+      await math
+        .getByText(
+          t(
+            "Instructor taught this course on this campus",
+            "教师在本校区有该课程的授课记录",
+          ),
+        )
+        .waitFor();
+      const stat = dialog
+        .getByRole("listitem")
+        .filter({ has: page.getByRole("button", { name: /STAT1131/ }) });
+      await stat
+        .getByText(
+          t(
+            "No matching official course record on this campus.",
+            "本校区未找到此候选的官方课程记录。",
+          ),
+        )
+        .waitFor();
+      await stat
+        .getByText(
+          t(
+            "Instructor’s subject verified on this campus",
+            "已核实教师在本校区教授此学科",
+          ),
+        )
+        .waitFor();
       if (width === 1440) {
         let queryCount = 0;
         await page.route("**/api/course-conversions?*", (route) => {
@@ -340,6 +494,9 @@ try {
       await page
         .getByText(t("Saved 1 binding change.", "已保存 1 行绑定修改。"))
         .waitFor();
+      await table
+        .getByText(t("No matching records.", "没有匹配记录。"))
+        .waitFor();
       assert.equal(writes[0].courseKey, "MATH1131");
       assert.deepEqual(writes[0].evidenceUrls, [
         "https://math.osu.edu/courses",
@@ -361,6 +518,23 @@ try {
           })
           .click();
         await page.getByRole("table").waitFor();
+      }
+      if (width === 1440) {
+        const listCalls = filters.length;
+        await page.goto(base + "/admin/rmp?status=unresolved&page=broken", {
+          waitUntil: "domcontentloaded",
+        });
+        await page
+          .getByRole("alert")
+          .filter({
+            hasText: t(
+              "This link contains an invalid filter.",
+              "链接中的筛选条件无效。",
+            ),
+          })
+          .waitFor();
+        assert.equal(await page.getByRole("table").count(), 0);
+        assert.equal(filters.length, listCalls);
       }
       assert.deepEqual(errors, []);
       await context.close();

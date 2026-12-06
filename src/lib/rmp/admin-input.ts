@@ -30,6 +30,7 @@ export const adminFiltersSchema = z.object({
       "rejected",
     ])
     .default("all"),
+  review: z.enum(["all", "unreviewed", "reviewed", "ai"]).default("all"),
   campus: z
     .enum(["ALL", "COL", "MNS", "LMA", "MRN", "NWK", "WST"])
     .default("ALL"),

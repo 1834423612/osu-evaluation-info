@@ -4,12 +4,14 @@ import { Eye, Pencil, RotateCcw } from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
 import { TableCell, TableRow } from "@/components/ui/table";
 import type { RmpAdminRow } from "@/lib/rmp/admin-types";
+import { courseMatchReason } from "@/lib/rmp/course-match-reason";
 import {
   editedFields,
   gridError,
   gridFields,
   gridKey,
   gridStates,
+  gridReviewStates,
   type GridDraft,
   type GridFields,
   type GridAction,
@@ -149,6 +151,25 @@ export const RmpGridRow = memo(function RmpGridRow({
           />
           {gridStates[row.state]?.[zh ? 1 : 0] ?? row.state}
         </span>
+        <span className="mt-0.5 block text-meta text-muted-foreground">
+          {gridReviewStates[row.reviewState]?.[zh ? 1 : 0]}
+        </span>
+        {(row.state === "ambiguous" || row.state === "unresolved") && (
+          <button
+            type="button"
+            onClick={() => inspect(row)}
+            className="mt-1 block max-w-full rounded-sm text-left text-meta hover:underline"
+          >
+            {courseMatchReason(row, zh)}
+            {row.candidates.length > 0 && (
+              <span className="block break-words text-muted-foreground">
+                {t("Candidates", "候选")} ·{" "}
+                {row.candidates.slice(0, 2).join(" / ")}
+                {row.candidates.length > 2 && ` +${row.candidates.length - 2}`}
+              </span>
+            )}
+          </button>
+        )}
         {issue && (
           <button
             type="button"

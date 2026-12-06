@@ -55,6 +55,7 @@ import {
   gridFields,
   gridKey,
   gridStates,
+  gridReviewStates,
   updateFields,
   type GridDraft,
   type GridFields,
@@ -74,6 +75,7 @@ type Filters = {
   professor: string;
   keyword: string;
   status: string;
+  review: string;
   campus: string;
   page: number;
   pageSize: number;
@@ -96,7 +98,7 @@ function params(filters: Filters) {
 export function RmpAdminPage({
   initialFilters,
 }: {
-  initialFilters: AdminFilters;
+  initialFilters: AdminFilters | null;
 }) {
   const access = useAdminAccess(),
     { locale } = usePreferences(),
@@ -146,6 +148,19 @@ export function RmpAdminPage({
                 {zh ? "检查权限" : "Check access"}
               </Button>
             </div>
+          </section>
+        ) : !initialFilters ? (
+          <section className="grid justify-items-start gap-3">
+            <p role="alert">
+              {zh
+                ? "链接中的筛选条件无效。"
+                : "This link contains an invalid filter."}
+            </p>
+            <Button asChild variant="outline">
+              <Link href="/admin/rmp">
+                {zh ? "重置筛选条件" : "Reset filters"}
+              </Link>
+            </Button>
           </section>
         ) : (
           <BindingWorkspace
@@ -493,7 +508,7 @@ function BindingWorkspace({
     [t("Source label", "原始标签"), "token", 142],
     [t("Faculty", "教师"), "professor", 168],
     [t("Campus", "校区"), "campus", 70],
-    [t("Status", "状态"), "state", 125],
+    [t("Binding status", "绑定状态"), "state", 210],
     [t("Official course", "官方课号"), "courseKey", 156, "edit"],
     [t("Decision", "绑定操作"), "", 96, "edit"],
     [t("Reason", "修改理由"), "", 200, "edit"],
@@ -608,6 +623,18 @@ function BindingWorkspace({
                 {Object.entries(gridStates).map(([k, v]) => (
                   <option key={k} value={k}>
                     {v[zh ? 1 : 0]}
+                  </option>
+                ))}
+              </select>
+              <select
+                className={filterClass}
+                aria-label={t("Review decision filter", "核对决定筛选")}
+                value={filters.review}
+                onChange={(e) => changeFilters({ review: e.target.value })}
+              >
+                {Object.entries(gridReviewStates).map(([key, labels]) => (
+                  <option key={key} value={key}>
+                    {labels[zh ? 1 : 0]}
                   </option>
                 ))}
               </select>

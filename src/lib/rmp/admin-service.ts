@@ -62,6 +62,7 @@ export async function listRmpAdmin(input: AdminFilters) {
     input.pageSize,
     (input.page - 1) * input.pageSize,
     escaped(input.q),
+    input.review,
   ]);
   return {
     ...result.rows[0],
@@ -98,7 +99,7 @@ export async function rmpAdminDetail(
   professorId: string,
   campus: string,
   token: string,
-  options: { includeIdentityCandidates?: boolean } = {},
+  options: { inspector?: boolean } = {},
 ): Promise<RmpAdminDetail | null> {
   const db = getDatabasePool();
   const item = await db.query<RmpAdminRow>(
@@ -108,29 +109,37 @@ export async function rmpAdminDetail(
   const row = item.rows[0];
   if (!row) return null;
   row.recordFingerprint = rmpRecordFingerprint(row);
-  const [teaching, reviews, history, identityCandidates] = await Promise.all([
-    db.query<RmpAdminDetail["teaching"][number]>(
-      `SELECT source,source_record_key,course_key,latest_term,campus_code FROM osu_rmp.instructor_course WHERE name_dot_number=$1 AND active ORDER BY campus_code,course_key,latest_term DESC LIMIT 300`,
-      [row.username],
-    ),
-    db.query<RmpAdminDetail["reviews"][number]>(
-      `SELECT legacy_id::text id,class_name course,coalesce(comment,'') comment,date_text date FROM osu_rmp.review WHERE professor_id=$1::bigint AND active AND osu_rmp.review_course_token(class_name)=$2 ORDER BY legacy_id DESC LIMIT 5`,
-      [professorId, token],
-    ),
-    db.query<RmpAdminDetail["history"][number]>(
-      `SELECT id::text,previous_decision,decision,recorded_at::text FROM ${rmpAdminTable("course_decision_audit")} WHERE professor_id=$1::bigint AND campus_code=$2 AND raw_course_token=$3 ORDER BY id DESC LIMIT 30`,
-      [professorId, campus, token],
-    ),
-    options.includeIdentityCandidates
-      ? listIdentityCandidates(
-          (sql, values) => db.query(sql, values),
-          professorId,
-        )
-      : [],
-  ]);
+  const [teaching, reviews, history, identityCandidates, candidateCourses] =
+    await Promise.all([
+      db.query<RmpAdminDetail["teaching"][number]>(
+        `SELECT source,source_record_key,course_key,latest_term,campus_code FROM osu_rmp.instructor_course WHERE name_dot_number=$1 AND active ORDER BY campus_code,course_key,latest_term DESC LIMIT 300`,
+        [row.username],
+      ),
+      db.query<RmpAdminDetail["reviews"][number]>(
+        `SELECT legacy_id::text id,class_name course,coalesce(comment,'') comment,date_text date FROM osu_rmp.review WHERE professor_id=$1::bigint AND active AND osu_rmp.review_course_token(class_name)=$2 ORDER BY legacy_id DESC LIMIT 5`,
+        [professorId, token],
+      ),
+      db.query<RmpAdminDetail["history"][number]>(
+        `SELECT id::text,previous_decision,decision,recorded_at::text FROM ${rmpAdminTable("course_decision_audit")} WHERE professor_id=$1::bigint AND campus_code=$2 AND raw_course_token=$3 ORDER BY id DESC LIMIT 30`,
+        [professorId, campus, token],
+      ),
+      options.inspector
+        ? listIdentityCandidates(
+            (sql, values) => db.query(sql, values),
+            professorId,
+          )
+        : [],
+      options.inspector && row.candidates.length
+        ? lookupOfficialCourseMetadata(
+            (sql, values) => db.query(sql, values),
+            row.candidates.map((key) => ({ campus, key })),
+          )
+        : [],
+    ]);
   return {
     row,
     identityCandidates,
+    candidateCourses,
     teaching: teaching.rows,
     reviews: reviews.rows,
     history: history.rows,

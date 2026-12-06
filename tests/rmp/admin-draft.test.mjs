@@ -64,3 +64,44 @@ test("grid tracks changed cells and reverts a restored course to its original st
   );
   assert.equal(updateFields(row, fields, { action: "reject" }).course, "");
 });
+
+test("match explanations distinguish candidate interpretations and teaching evidence", async () => {
+  const { courseMatchReason, candidateTeachingEvidence } =
+    await import("../../src/lib/rmp/course-match-reason.ts");
+  const base = {
+    automaticState: "ambiguous",
+    reason: "ambiguous_subject",
+    token: "1100",
+  };
+  assert.match(courseMatchReason(base, true), /缺少学科/);
+  assert.match(
+    courseMatchReason({ ...base, token: "CS202" }, false),
+    /abbreviation/,
+  );
+  assert.match(
+    courseMatchReason({ ...base, reason: "compact_decimal_collision" }, true),
+    /分班号/,
+  );
+  assert.match(
+    courseMatchReason({ ...base, reason: "unverified_subject" }, false),
+    /unverified/,
+  );
+  assert.match(
+    courseMatchReason({ ...base, automaticState: "stale" }, true),
+    /失效/,
+  );
+  const evidence = {
+    official_teaching_courses: ["MATH1100"],
+    verified_subjects: ["MATH", "STAT"],
+  };
+  assert.match(candidateTeachingEvidence("MATH1100", evidence, true), /该课程/);
+  assert.match(candidateTeachingEvidence("STAT1100", evidence, true), /此学科/);
+  assert.match(
+    candidateTeachingEvidence("ART1100", evidence, false),
+    /No teaching evidence/,
+  );
+  assert.match(
+    candidateTeachingEvidence("MATH1100", {}, false),
+    /No teaching evidence/,
+  );
+});

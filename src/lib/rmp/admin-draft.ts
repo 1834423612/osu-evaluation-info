@@ -108,16 +108,22 @@ export function decisionItem({ row, fields }: GridDraft): BatchDecisionItem {
   };
 }
 export const gridStates: Record<string, [string, string]> = {
-  all: ["All states", "全部状态"],
-  pending: ["Needs review", "待核对"],
+  all: ["All binding states", "全部绑定状态"],
+  pending: ["Unresolved, ambiguous or stale", "未解析、有歧义或来源已变"],
   accepted: ["Auto-matched", "自动匹配"],
   ambiguous: ["Ambiguous", "有歧义"],
   unresolved: ["Unresolved", "未解析"],
   stale: ["Stale source", "来源已变"],
-  bound: ["Manually bound", "人工绑定"],
+  bound: ["Bound", "已绑定"],
   unbound: ["Unbound", "已解绑"],
   rejected: ["Rejected", "已拒绝"],
 };
+export const gridReviewStates = {
+  all: ["All review states", "全部核对状态"],
+  unreviewed: ["No review decision", "未核对（无决定）"],
+  reviewed: ["Administrator reviewed", "管理员已核对"],
+  ai: ["AI published", "AI 已发布"],
+} as const;
 export function gridError(code: string, zh: boolean) {
   const errors: Record<string, [string, string]> = {
     version_conflict: [
