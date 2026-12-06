@@ -68,6 +68,7 @@ export async function applyRmpDecisionBatch(
   actor: string,
   options: {
     env?: NodeJS.ProcessEnv;
+    authorize?: (query: AdminQuery) => Promise<void>;
     beforeApply?: (
       query: AdminQuery,
       items: BatchDecisionItem[],
@@ -85,6 +86,7 @@ export async function applyRmpDecisionBatch(
   await query("BEGIN", []);
   try {
     await query("SET LOCAL lock_timeout='3s'", []);
+    await options.authorize?.(query);
     await query("SELECT pg_advisory_xact_lock(7241102917::bigint)", []);
     const rows = await currentRmpAdminRows(query, input.items, env),
       byKey = new Map(rows.map((row) => [rmpDecisionKey(row), row]));

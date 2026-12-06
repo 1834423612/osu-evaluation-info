@@ -2,14 +2,23 @@ import { readFile, stat } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import { isIP } from "node:net";
 import { assistanceProposalInput } from "../../src/lib/rmp/assistance-types.ts";
+import {
+  accessPageInput,
+  accessPublishInput,
+} from "../../src/lib/rmp/assistance-access-input.ts";
+import { accessSourceInput } from "../../src/lib/rmp/assistance-sources.ts";
+
 export function parseAssistanceClient(args) {
   const command = args[0];
-  if (!["export", "submit"].includes(command))
-    throw Error("Use export or submit");
+  const independent = ["bindings", "source", "publish"].includes(command);
+  if (!independent && !["export", "submit"].includes(command))
+    throw Error("Use export, submit, bindings, source or publish");
   const result = {
     command,
     base: "",
     job: "",
+    access: "",
+    independent,
     file: "",
     allowLocalHttp: false,
     allowPrivateHttp: false,
@@ -22,7 +31,12 @@ export function parseAssistanceClient(args) {
     if (flag === "--allow-local-http") result.allowLocalHttp = true;
     else if (flag === "--allow-private-http") result.allowPrivateHttp = true;
     else if (
-      ["--base", "--job", "--file"].includes(flag) &&
+      [
+        "--base",
+        independent ? "--access" : "--job",
+        "--file",
+        ...(command === "bindings" ? ["--limit", "--cursor"] : []),
+      ].includes(flag) &&
       args[index + 1] &&
       !args[index + 1].startsWith("--")
     )
@@ -64,13 +78,20 @@ export function parseAssistanceClient(args) {
     );
   if (
     !/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(
-      result.job,
+      independent ? result.access : result.job,
     )
   )
-    throw Error("A job UUID is required");
-  if (command === "submit" && !result.file)
+    throw Error("A job or access UUID is required");
+  if (["submit", "publish", "source"].includes(command) && !result.file)
     throw Error("Submission requires --file");
-  return { ...result, base: base.origin, job: result.job.toLowerCase() };
+  if (command === "bindings")
+    accessPageInput.parse({ limit: result.limit, cursor: result.cursor });
+  return {
+    ...result,
+    base: base.origin,
+    job: result.job.toLowerCase(),
+    access: result.access.toLowerCase(),
+  };
 }
 async function boundedJson(response) {
   const reader = response.body?.getReader();
@@ -100,21 +121,39 @@ export async function runAssistanceClient(
 ) {
   const input = parseAssistanceClient(args),
     token = env.RMP_ASSISTANCE_TOKEN;
-  if (!/^waho-rmp-ai_[A-Za-z0-9_-]{43}$/.test(token ?? ""))
-    throw Error("Set RMP_ASSISTANCE_TOKEN to the scoped job token");
-  let body;
-  if (input.command === "submit") {
-    const information = await stat(input.file);
-    if (information.size > 2_000_000)
-      throw Error("Proposal exceeded byte limit");
-    body = assistanceProposalInput.parse(
-      JSON.parse(await readFile(input.file, "utf8")),
+  const pattern = input.independent
+    ? /^waho-rmp-ai_access_[A-Za-z0-9_-]{43}$/
+    : /^waho-rmp-ai_[A-Za-z0-9_-]{43}$/;
+  if (!pattern.test(token ?? ""))
+    throw Error(
+      "Set RMP_ASSISTANCE_TOKEN to the credential issued for this operation",
     );
-    if (body.jobId !== input.job)
-      throw Error("Proposal job does not match the requested job");
+  let body;
+  let path =
+    "/api/admin/rmp/assistance/" +
+    (input.independent ? "access/" + input.access : "job/" + input.job);
+  let params = new URLSearchParams();
+  if (input.command === "bindings") {
+    if (input.cursor) params.set("cursor", input.cursor);
+    if (input.limit) params.set("limit", input.limit);
+  } else if (["submit", "source", "publish"].includes(input.command)) {
+    const information = await stat(input.file);
+    if (information.size > 2_000_000) throw Error("Input exceeded byte limit");
+    const data = JSON.parse(await readFile(input.file, "utf8"));
+    if (input.command === "source") {
+      path += "/sources";
+      params = new URLSearchParams(accessSourceInput.parse(data));
+    } else if (input.command === "publish") {
+      path += "/publish";
+      body = accessPublishInput.parse(data);
+    } else {
+      body = assistanceProposalInput.parse(data);
+      if (body.jobId !== input.job)
+        throw Error("Proposal job does not match the requested job");
+    }
   }
   const response = await fetcher(
-    input.base + "/api/admin/rmp/assistance/job/" + input.job,
+    input.base + path + (params.size ? "?" + params : ""),
     {
       method: body ? "POST" : "GET",
       redirect: "error",

@@ -32,6 +32,7 @@ const inputSchema = adminDetailSchema
     limit: z.coerce.number().int().min(1).max(100).default(50),
   })
   .strict();
+export const accessSourceInput = inputSchema.extend({ recordFingerprint:z.string().regex(/^[a-f0-9]{64}$/) }).strict();
 export type AssistanceSourceInput = z.infer<typeof inputSchema>;
 export function parseAssistanceSourceInput(params: URLSearchParams) {
   return inputSchema.parse(Object.fromEntries(params));

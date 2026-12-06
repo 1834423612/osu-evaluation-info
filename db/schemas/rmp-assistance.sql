@@ -89,4 +89,25 @@ DROP TRIGGER IF EXISTS audit_assistance_job ON __RMP_ADMIN__.assistance_job;
 CREATE TRIGGER audit_assistance_job AFTER INSERT OR UPDATE ON __RMP_ADMIN__.assistance_job FOR EACH ROW EXECUTE FUNCTION __RMP_ADMIN__.audit_assistance();
 DROP TRIGGER IF EXISTS audit_assistance_proposal ON __RMP_ADMIN__.assistance_proposal;
 CREATE TRIGGER audit_assistance_proposal AFTER INSERT OR UPDATE ON __RMP_ADMIN__.assistance_proposal FOR EACH ROW EXECUTE FUNCTION __RMP_ADMIN__.audit_assistance();
+-- Independent machine credentials delegate read or binding publication.
+-- Retaining the immutable grant and its revocation links every ai:<uuid>
+-- decision audit to its original issuer, scope and permission.
+CREATE TABLE IF NOT EXISTS __RMP_ADMIN__.assistance_access (
+ id uuid PRIMARY KEY,
+ token_hash text NOT NULL CHECK(token_hash ~ '^[a-f0-9]{64}$'),
+ created_by text NOT NULL,
+ creator_user_id text,
+ created_at timestamptz NOT NULL DEFAULT now(),
+ expires_at timestamptz NOT NULL,
+ permission text NOT NULL CHECK(permission IN ('read','publish')),
+ scope text NOT NULL CHECK(scope IN ('all','selected')),
+ groups jsonb NOT NULL CHECK(jsonb_typeof(groups)='array' AND jsonb_array_length(groups)<=100 AND ((scope='selected')=(jsonb_array_length(groups)>0))),
+ revoked_at timestamptz,
+ revoked_by text
+);
+CREATE INDEX IF NOT EXISTS assistance_access_created ON __RMP_ADMIN__.assistance_access(created_at DESC,id DESC);
+DROP TRIGGER IF EXISTS retain_assistance_access ON __RMP_ADMIN__.assistance_access;
+CREATE TRIGGER retain_assistance_access BEFORE DELETE OR TRUNCATE ON __RMP_ADMIN__.assistance_access FOR EACH STATEMENT EXECUTE FUNCTION __RMP_ADMIN__.retain_assistance();
+DROP TRIGGER IF EXISTS protect_assistance_access ON __RMP_ADMIN__.assistance_access;
+CREATE TRIGGER protect_assistance_access BEFORE UPDATE ON __RMP_ADMIN__.assistance_access FOR EACH ROW EXECUTE FUNCTION __RMP_ADMIN__.protect_assistance_job();
 COMMIT;

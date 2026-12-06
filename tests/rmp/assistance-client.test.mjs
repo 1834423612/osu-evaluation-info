@@ -145,3 +145,110 @@ test("AI submissions reject chunked oversized bodies before parsing and citation
     true,
   );
 });
+test("independent CLI reads the requested cursor and rejects proposal tokens for direct access", async () => {
+  const id = "11111111-1111-4111-8111-111111111111",
+    options = [
+      "bindings",
+      "--base",
+      "https://example.test",
+      "--access",
+      id,
+      "--cursor",
+      "YWJj",
+      "--limit",
+      "10",
+    ];
+  let called = null;
+  await runAssistanceClient(
+    options,
+    { RMP_ASSISTANCE_TOKEN: "waho-rmp-ai_access_" + "a".repeat(43) },
+    async (url, settings) => {
+      called = { url, settings };
+      return Response.json({ items: [], nextCursor: null });
+    },
+  );
+  assert.equal(
+    called.url,
+    "https://example.test/api/admin/rmp/assistance/access/" +
+      id +
+      "?cursor=YWJj&limit=10",
+  );
+  assert.equal(called.settings.credentials, "omit");
+  assert.equal(called.settings.redirect, "error");
+  await assert.rejects(
+    runAssistanceClient(options, {
+      RMP_ASSISTANCE_TOKEN: "waho-rmp-ai_" + "a".repeat(43),
+    }),
+  );
+  assert.throws(
+    () =>
+      parseAssistanceClient([
+        "publish",
+        "--base",
+        "https://example.test",
+        "--access",
+        id,
+      ]),
+    /file/,
+  );
+});
+
+test("independent CLI collects scoped sources and publishes through the dedicated endpoint", async (t) => {
+  const { mkdtemp, writeFile, rm } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const dir = await mkdtemp(join(tmpdir(), "rmp-assistance-client-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const id = "11111111-1111-4111-8111-111111111111",
+    origin = "https://example.test";
+  const env = { RMP_ASSISTANCE_TOKEN: "waho-rmp-ai_access_" + "c".repeat(43) };
+  const source = {
+    professorId: "1",
+    campus: "COL",
+    token: "1131",
+    recordFingerprint: "a".repeat(64),
+  };
+  const mock = async (url, options) =>
+    Response.json({ url, method: options.method, body: options.body ?? null });
+  const args = [
+    "--base",
+    origin,
+    "--access",
+    id,
+    "--file",
+    join(dir, "input.json"),
+  ];
+  await writeFile(
+    args.at(-1),
+    JSON.stringify({ ...source, kind: "reviews", offset: 40, limit: 20 }),
+  );
+  const read = await runAssistanceClient(["source", ...args], env, mock);
+  const url = new URL(read.url);
+  assert.equal(url.pathname, `/api/admin/rmp/assistance/access/${id}/sources`);
+  assert.equal(url.searchParams.get("offset"), "40");
+  assert.equal(
+    url.searchParams.get("recordFingerprint"),
+    source.recordFingerprint,
+  );
+  assert.equal(read.method, "GET");
+  const payload = {
+    items: [
+      {
+        ...source,
+        expectedVersion: 0,
+        action: "bind",
+        courseKey: "MATH1131",
+        reason: "Published catalog reference",
+        evidenceUrls: ["https://osu.edu/course"],
+      },
+    ],
+  };
+  await writeFile(args.at(-1), JSON.stringify(payload));
+  const write = await runAssistanceClient(["publish", ...args], env, mock);
+  assert.equal(
+    write.url,
+    origin + "/api/admin/rmp/assistance/access/" + id + "/publish",
+  );
+  assert.equal(write.method, "POST");
+  assert.deepEqual(JSON.parse(write.body), payload);
+});

@@ -1,4 +1,5 @@
 "use client";
+import { RmpAssistanceAccessPanel } from "./rmp-assistance-access-panel";
 import { CampusIcon } from "@/components/ui/campus-label";
 import { useEffect, useState, useRef, useCallback } from "react";
 import { FileDown, Upload, Copy, RefreshCw } from "@/components/ui/icons";
@@ -350,13 +351,14 @@ export function RmpAssistancePanel({
     );
   return (
     <section
-      className="m-[20px_0] rounded-[10px] bg-card p-4.5 [border:1px_solid_var(--line)] max-[600px]:p-3.5"
+      className="min-w-0 space-y-4 bg-card p-4 max-sm:p-3"
       data-development={development || undefined}
       aria-label={t("AI evidence assistance", "AI 查证辅助")}
     >
+      <RmpAssistanceAccessPanel selected={selected} />
       <div className="flex items-start justify-between gap-3 [&_h2]:m-0 [&_h2]:text-section-title [&_h2]:font-semibold [&_p]:m-[6px_0_14px] [&_p]:max-w-[75ch] [&_p]:text-meta [&_p]:leading-[1.7] [&_p]:text-muted-foreground">
         <div>
-          <h2>{t("AI evidence assistance", "AI 查证辅助")}</h2>
+          <h2>{t("Proposals for review", "待人工核对的建议")}</h2>
           <p>
             {t(
               "Export public evidence for an AI or review it offline. Every suggestion stays pending until you approve it.",
@@ -643,17 +645,18 @@ export function RmpAssistancePanel({
         </ul>
       )}
       {queueTotal > 20 && (
-        <div className="mt-3 flex flex-wrap items-center justify-end gap-2.5 text-meta [&_button]:h-auto [&_button]:min-h-8 [&_button]:min-w-0 [&_button]:whitespace-normal">
+        <div className="mt-3 flex flex-wrap items-center gap-2.5 text-meta [&_button]:h-auto [&_button]:min-h-8 [&_button]:min-w-0 [&_button]:whitespace-normal">
           <Button
             size="sm"
             variant="outline"
+            aria-label={t("Previous task page", "上一页任务")}
             disabled={loading || queuePage === 1}
             onClick={() => {
               setQueuePage((n) => n - 1);
               setLoading(true);
             }}
           >
-            {t("Previous task page", "上一页任务")}
+            {t("Previous", "上一页")}
           </Button>
           <span>
             {queuePage} / {Math.max(1, Math.ceil(queueTotal / 20))}
@@ -661,13 +664,14 @@ export function RmpAssistancePanel({
           <Button
             size="sm"
             variant="outline"
+            aria-label={t("Next task page", "下一页任务")}
             disabled={loading || queuePage * 20 >= queueTotal}
             onClick={() => {
               setQueuePage((n) => n + 1);
               setLoading(true);
             }}
           >
-            {t("Next task page", "下一页任务")}
+            {t("Next", "下一页")}
           </Button>
         </div>
       )}
@@ -1006,7 +1010,7 @@ export function RmpAssistancePanel({
                       )}
                     </label>
                     {notice && <p role="alert">{notice}</p>}
-                    <div className="flex flex-wrap items-center gap-2 max-[600px]:[&_button]:h-auto max-[600px]:[&_button]:min-h-8 max-[600px]:[&_button]:whitespace-normal">
+                    <div className="flex flex-wrap items-center gap-2 max-sm:flex-col max-sm:items-start max-[600px]:[&_button]:h-auto max-[600px]:[&_button]:min-h-8 max-[600px]:[&_button]:whitespace-normal">
                       <Button
                         onClick={() => decide(true)}
                         disabled={busy || !confirmed || !valid}
