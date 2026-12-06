@@ -242,7 +242,7 @@ class RmpCollectorTests(unittest.TestCase):
                     raise AssertionError("Completeness checks ran before writes were flushed")
                 self.statements.append(sql)
                 if "SELECT rp.professor_id" in sql:
-                    return Result([(1, "teacher-1", None, None)])
+                    return Result([(1, "teacher-1", None, None, 0)])
                 if "SELECT count(*) FROM osu_rmp.review" in sql:
                     return Result([(2,)])
                 if "SELECT reviews_loaded" in sql:

@@ -59,6 +59,10 @@ ALTER TABLE osu_rmp.run_professor
     ADD COLUMN IF NOT EXISTS refresh_mode text NOT NULL DEFAULT 'pending',
     ADD COLUMN IF NOT EXISTS previous_cursor text;
 
+-- Existing checkpoints and reviews belong to the initial scan of their collection run.
+ALTER TABLE osu_rmp.run_professor ADD COLUMN IF NOT EXISTS review_scan integer NOT NULL DEFAULT 0;
+ALTER TABLE osu_rmp.review ADD COLUMN IF NOT EXISTS review_scan integer NOT NULL DEFAULT 0;
+
 CREATE TABLE IF NOT EXISTS osu_rmp.page_cursor (
     run_id      bigint NOT NULL REFERENCES osu_rmp.collection_run(id) ON DELETE CASCADE,
     scope       text NOT NULL CHECK (scope IN ('school', 'professor')),
@@ -88,6 +92,6 @@ CREATE TABLE IF NOT EXISTS osu_rmp.collector_migration (
     applied_at timestamptz NOT NULL DEFAULT now()
 );
 INSERT INTO osu_rmp.collector_migration (version)
-VALUES ('rmp-collector-v1'), ('rmp-collector-v2') ON CONFLICT DO NOTHING;
+VALUES ('rmp-collector-v1'), ('rmp-collector-v2'), ('rmp-collector-v3') ON CONFLICT DO NOTHING;
 
 COMMIT;

@@ -22,7 +22,7 @@ GRAPHQL_URL = "https://www.ratemyprofessors.com/graphql"
 SOURCE_PAGE = "https://www.ratemyprofessors.com/school/724"
 SCHEMA_PATH = ROOT / "db" / "schemas" / "rmp.sql"
 COLLECTOR_SCHEMA_PATH = ROOT / "db" / "schemas" / "rmp-collector.sql"
-COLLECTOR_SCHEMA_VERSION = "rmp-collector-v2"
+COLLECTOR_SCHEMA_VERSION = "rmp-collector-v3"
 MIN_REQUEST_INTERVAL = 10.0
 MAX_PAGE_SIZE = 100
 SCHOOLS = (
@@ -62,6 +62,10 @@ REVIEW_FIELDS = """id legacyId comment date class helpfulRating clarityRating
 
 class CollectionError(RuntimeError):
     pass
+
+
+class ReviewSnapshotMismatch(CollectionError):
+    """The pages read for a professor do not form a complete set of review IDs."""
 
 
 class RequestLimitReached(RuntimeError):
@@ -591,7 +595,7 @@ def upsert_professor(conn, run_id: int, teacher: dict[str, Any], Jsonb, profile:
     return int(legacy_id)
 
 
-def upsert_review(conn, run_id: int, professor_id: int, review: dict[str, Any], Jsonb) -> None:
+def upsert_review(conn, run_id: int, professor_id: int, review: dict[str, Any], Jsonb, scan: int = 0) -> None:
     if review.get("legacyId") is None or not review.get("id"):
         raise CollectionError("A review record is missing its RMP identity.")
     teacher_note = review.get("teacherNote")
@@ -602,8 +606,8 @@ def upsert_review(conn, run_id: int, professor_id: int, review: dict[str, Any], 
               attendance_mandatory, would_take_again, grade, textbook_use,
               is_for_online_class, is_for_credit, created_by_user, flag_status,
               admin_reviewed_at, thumbs_up_total, thumbs_down_total, teacher_note,
-              raw_payload, last_seen_run_id)
-           VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+              raw_payload, last_seen_run_id, review_scan)
+           VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
            ON CONFLICT (legacy_id) DO UPDATE SET
              graphql_id = EXCLUDED.graphql_id,
              professor_id = EXCLUDED.professor_id,
@@ -628,6 +632,7 @@ def upsert_review(conn, run_id: int, professor_id: int, review: dict[str, Any], 
              teacher_note = EXCLUDED.teacher_note,
              raw_payload = EXCLUDED.raw_payload,
              last_seen_run_id = EXCLUDED.last_seen_run_id,
+             review_scan = EXCLUDED.review_scan,
              active = true,
              updated_at = now()""",
         (
@@ -641,7 +646,7 @@ def upsert_review(conn, run_id: int, professor_id: int, review: dict[str, Any], 
             review.get("flagStatus"), review.get("adminReviewedAt"),
             int(review.get("thumbsUpTotal") or 0), int(review.get("thumbsDownTotal") or 0),
             Jsonb(teacher_note) if teacher_note is not None else None,
-            Jsonb(review), run_id,
+            Jsonb(review), run_id, scan,
         ),
     )
     conn.execute(
@@ -822,12 +827,86 @@ def prepare_review_refresh(conn, run_id: int, full_refresh: bool, refresh_days: 
     return search_differences
 
 
+def save_review_page(conn, Jsonb, run_id: int, item: dict, teacher: dict | None, allow_deletion: bool) -> None:
+    if not teacher or teacher.get("legacyId") is None:
+        raise CollectionError(
+            f"RMP returned no teacher for professor {item['professor_id']}; "
+            "the run is paused without marking the professor complete."
+        )
+    if int(teacher["legacyId"]) != item["professor_id"]:
+        raise CollectionError("RMP returned a different teacher identity in a review batch.")
+    professor_id = upsert_professor(conn, run_id, teacher, Jsonb, profile=True)
+    rating_connection = teacher.get("ratings")
+    if not isinstance(rating_connection, dict):
+        raise CollectionError(f"RMP omitted ratings for professor {professor_id}.")
+    edges = rating_connection.get("edges") or []
+    page_info = rating_connection.get("pageInfo") or {}
+    has_next = bool(page_info.get("hasNextPage"))
+    next_cursor = page_info.get("endCursor") if has_next else None
+    validate_page_progress(
+        item["cursor"], next_cursor, has_next, edges,
+        f"professor {professor_id}", item["previous_cursor"],
+    )
+    save_page_cursor(conn, run_id, "professor", professor_id, item["cursor"], next_cursor)
+    pipeline = getattr(conn, "pipeline", None)
+    with pipeline() if callable(pipeline) else contextlib.nullcontext():
+        for edge in edges:
+            review = edge.get("node") or {}
+            if review:
+                upsert_review(conn, run_id, professor_id, review, Jsonb, item["scan"])
+    conn.execute(
+        """UPDATE osu_rmp.run_professor
+           SET previous_cursor = cursor, cursor = %s, reviews_loaded = reviews_loaded + %s,
+               expected_count = %s, reviews_complete = %s, updated_at = now()
+           WHERE run_id = %s AND professor_id = %s""",
+        (next_cursor, len(edges), int(teacher.get("numRatings") or 0), not has_next, run_id, professor_id),
+    )
+    if not has_next:
+        stored = conn.execute(
+            "SELECT count(*) FROM osu_rmp.review WHERE professor_id = %s AND last_seen_run_id = %s AND review_scan = %s",
+            (professor_id, run_id, item["scan"]),
+        ).fetchone()[0]
+        distribution_total = (teacher.get("ratingsDistribution") or {}).get("total")
+        expected = int(distribution_total) if distribution_total is not None else int(teacher.get("numRatings") or 0)
+        loaded = conn.execute(
+            "SELECT reviews_loaded FROM osu_rmp.run_professor WHERE run_id = %s AND professor_id = %s",
+            (run_id, professor_id),
+        ).fetchone()[0]
+        if loaded != stored:
+            raise ReviewSnapshotMismatch(
+                f"RMP returned repeated review IDs for professor {professor_id}: "
+                f"loaded {loaded} rows but stored {stored} distinct reviews."
+            )
+        if distribution_total is not None and stored != expected:
+            raise ReviewSnapshotMismatch(
+                f"RMP review completeness failed for professor {professor_id}: "
+                f"distribution total {expected}, stored {stored} distinct reviews."
+            )
+        if distribution_total is None and expected > 0 and stored == 0:
+            raise ReviewSnapshotMismatch(f"RMP returned no reviews for rated professor {professor_id}.")
+        conn.execute(
+            "UPDATE osu_rmp.run_professor SET expected_count = %s, stored_count = %s "
+            "WHERE run_id = %s AND professor_id = %s",
+            (expected, stored, run_id, professor_id),
+        )
+        if stored == expected and allow_deletion:
+            conn.execute(
+                "UPDATE osu_rmp.review SET active = false, updated_at = now() "
+                "WHERE professor_id = %s AND active AND (last_seen_run_id <> %s OR review_scan <> %s)",
+                (professor_id, run_id, item["scan"]),
+            )
+        conn.execute(
+            "UPDATE osu_rmp.professor SET last_full_refresh_at = now() WHERE legacy_id = %s",
+            (professor_id,),
+        )
+
+
 def collect_reviews(
     conn, Jsonb, client: GraphQLClient, run_id: int, allow_deletion: bool = True
 ) -> None:
     while not client.at_limit:
         rows = conn.execute(
-            """SELECT rp.professor_id, p.graphql_id, rp.cursor, rp.previous_cursor
+            """SELECT rp.professor_id, p.graphql_id, rp.cursor, rp.previous_cursor, rp.review_scan
                FROM osu_rmp.run_professor rp
                JOIN osu_rmp.professor p ON p.legacy_id = rp.professor_id
                WHERE rp.run_id = %s AND rp.reviews_complete = false
@@ -838,85 +917,36 @@ def collect_reviews(
         if not rows:
             return
         batch = [
-            {"professor_id": int(row[0]), "graphql_id": row[1], "cursor": row[2], "previous_cursor": row[3]}
+            {"professor_id": int(row[0]), "graphql_id": row[1], "cursor": row[2],
+             "previous_cursor": row[3], "scan": row[4]}
             for row in rows
         ]
         query, variables = build_review_batch_query(batch, client.page_size)
         data = client.request("BatchRatings", query, variables)
         for index, item in enumerate(batch):
-            with conn.transaction():
-                teacher = data.get(f"p{index}")
-                if not teacher or teacher.get("legacyId") is None:
-                    raise CollectionError(
-                        f"RMP returned no teacher for professor {item['professor_id']}; "
-                        "the run is paused without marking the professor complete."
-                    )
-                if int(teacher["legacyId"]) != item["professor_id"]:
-                    raise CollectionError("RMP returned a different teacher identity in a review batch.")
-                professor_id = upsert_professor(conn, run_id, teacher, Jsonb, profile=True)
-                rating_connection = teacher.get("ratings")
-                if not isinstance(rating_connection, dict):
-                    raise CollectionError(f"RMP omitted ratings for professor {professor_id}.")
-                edges = rating_connection.get("edges") or []
-                page_info = rating_connection.get("pageInfo") or {}
-                has_next = bool(page_info.get("hasNextPage"))
-                next_cursor = page_info.get("endCursor") if has_next else None
-                validate_page_progress(
-                    item["cursor"], next_cursor, has_next, edges,
-                    f"professor {professor_id}", item["previous_cursor"],
-                )
-                save_page_cursor(conn, run_id, "professor", professor_id, item["cursor"], next_cursor)
-                pipeline = getattr(conn, "pipeline", None)
-                with pipeline() if callable(pipeline) else contextlib.nullcontext():
-                    for edge in edges:
-                        review = edge.get("node") or {}
-                        if review:
-                            upsert_review(conn, run_id, professor_id, review, Jsonb)
-                conn.execute(
-                    """UPDATE osu_rmp.run_professor
-                       SET previous_cursor = cursor, cursor = %s, reviews_loaded = reviews_loaded + %s,
-                           expected_count = %s, reviews_complete = %s, updated_at = now()
-                       WHERE run_id = %s AND professor_id = %s""",
-                    (next_cursor, len(edges), int(teacher.get("numRatings") or 0), not has_next, run_id, professor_id),
-                )
-                if not has_next:
-                    stored = conn.execute(
-                        "SELECT count(*) FROM osu_rmp.review WHERE professor_id = %s AND last_seen_run_id = %s",
-                        (professor_id, run_id),
-                    ).fetchone()[0]
-                    distribution_total = (teacher.get("ratingsDistribution") or {}).get("total")
-                    expected = int(distribution_total) if distribution_total is not None else int(teacher.get("numRatings") or 0)
-                    loaded = conn.execute(
-                        "SELECT reviews_loaded FROM osu_rmp.run_professor WHERE run_id = %s AND professor_id = %s",
+            try:
+                with conn.transaction():
+                    save_review_page(conn, Jsonb, run_id, item, data.get(f"p{index}"), allow_deletion)
+            except ReviewSnapshotMismatch as error:
+                if item["cursor"] is None:
+                    raise
+                # The terminal page has rolled back. Keep source observations and all other checkpoints.
+                professor_id = item["professor_id"]
+                with conn.transaction():
+                    conn.execute(
+                        """UPDATE osu_rmp.run_professor
+                           SET cursor = NULL, previous_cursor = NULL, reviews_loaded = 0,
+                               review_scan = review_scan + 1, updated_at = now()
+                           WHERE run_id = %s AND professor_id = %s""",
                         (run_id, professor_id),
-                    ).fetchone()[0]
-                    if loaded != stored:
-                        raise CollectionError(
-                            f"RMP returned repeated review IDs for professor {professor_id}: "
-                            f"loaded {loaded} rows but stored {stored} distinct reviews."
-                        )
-                    if distribution_total is not None and stored != expected:
-                        raise CollectionError(
-                            f"RMP review completeness failed for professor {professor_id}: "
-                            f"distribution total {expected}, stored {stored} distinct reviews."
-                        )
-                    if distribution_total is None and expected > 0 and stored == 0:
-                        raise CollectionError(f"RMP returned no reviews for rated professor {professor_id}.")
-                    conn.execute(
-                        "UPDATE osu_rmp.run_professor SET expected_count = %s, stored_count = %s "
-                        "WHERE run_id = %s AND professor_id = %s",
-                        (expected, stored, run_id, professor_id),
                     )
-                    if stored == expected and allow_deletion:
-                        conn.execute(
-                            "UPDATE osu_rmp.review SET active = false, updated_at = now() "
-                            "WHERE professor_id = %s AND last_seen_run_id <> %s AND active",
-                            (professor_id, run_id),
-                        )
                     conn.execute(
-                        "UPDATE osu_rmp.professor SET last_full_refresh_at = now() WHERE legacy_id = %s",
-                        (professor_id,),
+                        "DELETE FROM osu_rmp.page_cursor WHERE run_id = %s AND scope = 'professor' AND entity_id = %s",
+                        (run_id, professor_id),
                     )
+                if item["scan"] > 0:
+                    raise
+                print(f"[reviews] {error} Restarting professor {professor_id} from the first page.", flush=True)
         print(
             f"[reviews] batch {len(batch)} professors; "
             f"{sum(int((data.get(f'p{i}') or {}).get('ratings', {}).get('edges') and len(data[f'p{i}']['ratings']['edges']) or 0) for i in range(len(batch)))} reviews; "
