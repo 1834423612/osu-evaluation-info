@@ -53,6 +53,19 @@ GitHub Release 名称与标签完全相同，例如 `v1.7.1`。数字部分不�
 | [v1.14.2](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.14.2) | 2026-12-04 | `v1.14.2` | RMP 教授与课程关联修复 |
 | [v1.15.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.15.0) | 2026-12-04 | `v1.15.0` | 课程评价、教师档案与人员来源 |
 | [v1.15.1](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.15.1) | 2026-12-05 | `v1.15.1` | RMP 评价分页续传修复 |
+| [v1.16.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.16.0) | 2026-12-06 | `v1.16.0` | RMP 绑定工作台与 AI 授权 |
+
+## v1.16.0 — RMP 绑定工作台与 AI 授权
+
+管理员可在表格内跨页编辑、粘贴和保存最多 100 行。所选记录或全库课程绑定可以向独立 AI 凭证开放，只读和发布分别授权。发布绑定时保留证据、版本和审计记录。
+
+按校区、评价年代及官方课程证据核验 Biology 学季制课号和 Fisher 商科旧代码。2026 年 12 月 6 日的核验在 28 个课程标签组确认了 215 条评论的归属。
+
+上线时运行 `pnpm rmp:admin:migrate --production` 安装 AI 授权表。已存在的建议令牌继续走人工审核。
+
+按运维文档运行一次归档导入，将注册处原版 PDF、JSONL 和清单存入 catalog 数据库。转换指南已整理为公开数据集，支持 API 查询和离线命令行检索。管理员与外部 AI 可共用 PDF 原始页码和转换条件。[数据集与用法](catalog/quarter-semester.md)
+
+[v1.15.1 → v1.16.0](https://github.com/1834423612/osu-evaluation-info/compare/v1.15.1...v1.16.0)
 
 ## v1.15.1 — RMP 评价分页续传修复
 

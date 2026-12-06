@@ -53,6 +53,19 @@ Eight subsequent Release records were reconstructed on November 26, 2026. Code d
 | [v1.14.2](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.14.2) | 2026-12-04 | `v1.14.2` | RMP faculty and course reconciliation |
 | [v1.15.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.15.0) | 2026-12-04 | `v1.15.0` | Course reviews, instructor profiles and directory sources |
 | [v1.15.1](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.15.1) | 2026-12-05 | `v1.15.1` | RMP review pagination recovery |
+| [v1.16.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.16.0) | 2026-12-06 | `v1.16.0` | RMP binding workspace and scoped AI access |
+
+## v1.16.0 — RMP binding workspace and scoped AI access
+
+Administrators can edit across pages, paste a column and save up to 100 changed rows together. Independent AI credentials can cover selected course bindings or the full binding dataset, with separate read and publish permissions. Published bindings carry evidence, version checks and an audit record.
+
+Campus inventory, review dates and official course records distinguish quarter-era Biology labels and former Fisher course codes. The December 6, 2026 review confirmed course associations for 215 reviews across 28 label groups.
+
+Run `pnpm rmp:admin:migrate --production` at deployment to install the AI access table. Existing proposal tokens continue to use human review.
+
+Archive the Registrar’s source PDF, JSONL and manifest once in the catalog database using the documented import command. The quarter-to-semester guide is available as a public dataset with a searchable API, offline CLI, physical page references and original conversion conditions. Administrators and external AI clients use the same historical evidence. [Dataset and usage](catalog/quarter-semester.md)
+
+[v1.15.1 → v1.16.0](https://github.com/1834423612/osu-evaluation-info/compare/v1.15.1...v1.16.0)
 
 ## v1.15.1 — RMP review pagination recovery
 
