@@ -1,33 +1,44 @@
-import { Readable } from "node:stream";
-import { createGunzip } from "node:zlib";
+import { getEditionReaders } from "./archive.server.ts";
 import {
-  getCompressedConversions,
-  getConversionManifest,
-} from "./archive.server.ts";
-import { ACTIVE_CONVERSION_EDITION as edition } from "./edition.ts";
+  ACTIVE_CONVERSION_EDITION,
+  conversionEditionPath,
+  type ConversionEdition,
+} from "./edition.ts";
 
 const dataFile = "quarter-semester.jsonl";
 const manifestFile = "manifest.json";
-const readers = { getCompressedConversions, getConversionManifest };
 
 export async function downloadConversions(
   request: Request,
   file: string,
-  archive = readers,
+  archive = getEditionReaders(ACTIVE_CONVERSION_EDITION),
+  edition: ConversionEdition = ACTIVE_CONVERSION_EDITION,
+  pinned = false,
 ) {
   const manifest = file === manifestFile;
   const gzFile = file === dataFile + ".gz";
   if (!manifest && !gzFile && file !== dataFile)
-    return new Response(null, { status: 404 });
+    return new Response(null, {
+      status: 404,
+      headers: { "Cache-Control": "no-store" },
+    });
   const hash = manifest ? edition.manifestSha256 : edition.datasetSha256;
   const etag = `W/"${hash}${gzFile ? "-gzip" : manifest ? "" : "-jsonl"}"`;
+  const canonical = conversionEditionPath(edition) + "/" + file;
+  const edge = pinned
+    ? "public, max-age=31536000, immutable"
+    : "public, max-age=60, must-revalidate";
   const headers = new Headers({
     "Content-Type": manifest
       ? "application/json; charset=utf-8"
       : gzFile
         ? "application/gzip"
         : "application/x-ndjson; charset=utf-8",
-    "Cache-Control": "public, max-age=3600, s-maxage=86400",
+    "Cache-Control": pinned ? edge : "public, max-age=0, must-revalidate",
+    "CDN-Cache-Control": edge,
+    "Cloudflare-CDN-Cache-Control": edge,
+    "Content-Location": canonical,
+    Link: "<" + canonical + '>; rel="canonical"',
     "X-Content-Type-Options": "nosniff",
     ETag: etag,
   });
@@ -37,22 +48,49 @@ export async function downloadConversions(
     .get("if-none-match")
     ?.split(",")
     .map((t) => t.trim().replace(/^W\//, ""));
-  if (validators?.includes("*") || validators?.includes(etag.slice(2)))
-    return new Response(null, { status: 304, headers });
   try {
+    const cached =
+      validators?.includes("*") || validators?.includes(etag.slice(2));
+    if (cached || request.method === "HEAD") {
+      const gzipBytes = await archive.getGzipLength();
+      if (cached) return new Response(null, { status: 304, headers });
+      headers.set(
+        "Content-Length",
+        String(
+          manifest
+            ? edition.manifestBytes
+            : gzFile
+              ? gzipBytes
+              : edition.datasetBytes,
+        ),
+      );
+      return new Response(null, { headers });
+    }
     if (manifest) {
       const { text } = await archive.getConversionManifest();
-      return new Response(request.method === "HEAD" ? null : text, { headers });
+      return new Response(text, { headers });
     }
-    const { gzip: packed, bytes } = await archive.getCompressedConversions();
-    if (gzFile || request.method === "HEAD")
-      headers.set("Content-Length", String(gzFile ? packed.length : bytes));
-    if (request.method === "HEAD") return new Response(null, { headers });
-    if (gzFile) return new Response(new Uint8Array(packed), { headers });
-    const stream = Readable.from([packed]).pipe(createGunzip());
-    return new Response(Readable.toWeb(stream) as ReadableStream<Uint8Array>, {
-      headers,
+    if (gzFile) {
+      const gzip = await archive.getGzip();
+      headers.set("Content-Length", String(gzip.length));
+      return new Response(new Uint8Array(gzip), { headers });
+    }
+    // Let the HTTP platform negotiate transfer encoding. Stream bounded slices
+    // of the validated buffer with backpressure, including on large responses.
+    const data = await archive.getData();
+    let offset = 0;
+    const stream = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        if (offset === data.length) {
+          controller.close();
+          return;
+        }
+        const chunk = data.subarray(offset, offset + 65536);
+        offset += chunk.length;
+        controller.enqueue(chunk);
+      },
     });
+    return new Response(stream, { headers });
   } catch {
     return Response.json(
       { error: "Course conversion archive unavailable." },
