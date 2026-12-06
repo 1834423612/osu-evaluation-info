@@ -323,7 +323,8 @@ export function searchGuide(index: Index, input: GuideQuery) {
   const output = (
     entries: Entry[],
     match: Match,
-    classify: (entry: Entry) => ItemMatch = () => match === "subject" || match === "exact" ? match : "approximate",
+    classify: (entry: Entry) => ItemMatch = () =>
+      match === "subject" || match === "exact" ? match : "approximate",
   ) => ({
     query: q,
     match,

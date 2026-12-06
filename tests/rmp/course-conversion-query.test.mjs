@@ -1,12 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {execFile} from "node:child_process";
-import {createHash} from "node:crypto";
-import {mkdtemp,rm,writeFile} from "node:fs/promises";
-import {tmpdir} from "node:os";
-import {join} from "node:path";
-import {fileURLToPath} from "node:url";
-import {promisify} from "node:util";
+import { execFile } from "node:child_process";
+import { createHash } from "node:crypto";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 import * as lookup from "../../src/lib/course-conversions/search.ts";
 
 const course = (subject, number, title) => ({ subject, number, title });
@@ -302,17 +302,34 @@ test(
   },
 );
 
-test("offline CLI works outside the checkout and rejects a corrupted archive",async(t)=>{
- const dir=await mkdtemp(join(tmpdir(),"osu-course-guide-query-"));
- t.after(()=>rm(dir,{recursive:true,force:true}));
- const data=rows.map(r=>JSON.stringify(r)).join("\n")+"\n";
- await writeFile(join(dir,"quarter-semester.jsonl"),data);
- await writeFile(join(dir,"manifest.json"),JSON.stringify({schemaVersion:1,title:"Fixture",sourceUrl:"https://example.test/guide.pdf",
-  rowCount:rows.length,groupCount:new Set(rows.map(r=>r.group)).size,datasetSha256:createHash("sha256").update(data).digest("hex")}));
- const script=fileURLToPath(new URL("../../scripts/rmp/query-course-conversions.mjs",import.meta.url));
- const cli=()=>promisify(execFile)(process.execPath,[script,"BIO113","--data-dir",dir],{cwd:dir});
- const result=JSON.parse((await cli()).stdout);
- assert.equal(result.items[0].quarter.subject,"Biology");assert.equal(result.source.title,"Fixture");
- await writeFile(join(dir,"quarter-semester.jsonl"),data+"\n");
- await assert.rejects(cli(),/checksum/);
+test("offline CLI works outside the checkout and rejects a corrupted archive", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "osu-course-guide-query-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const data = rows.map((r) => JSON.stringify(r)).join("\n") + "\n";
+  await writeFile(join(dir, "quarter-semester.jsonl"), data);
+  await writeFile(
+    join(dir, "manifest.json"),
+    JSON.stringify({
+      schemaVersion: 1,
+      title: "Fixture",
+      sourceUrl: "https://example.test/guide.pdf",
+      rowCount: rows.length,
+      groupCount: new Set(rows.map((r) => r.group)).size,
+      datasetSha256: createHash("sha256").update(data).digest("hex"),
+    }),
+  );
+  const script = fileURLToPath(
+    new URL("../../scripts/rmp/query-course-conversions.mjs", import.meta.url),
+  );
+  const cli = () =>
+    promisify(execFile)(
+      process.execPath,
+      [script, "BIO113", "--data-dir", dir],
+      { cwd: dir },
+    );
+  const result = JSON.parse((await cli()).stdout);
+  assert.equal(result.items[0].quarter.subject, "Biology");
+  assert.equal(result.source.title, "Fixture");
+  await writeFile(join(dir, "quarter-semester.jsonl"), data + "\n");
+  await assert.rejects(cli(), /checksum/);
 });
