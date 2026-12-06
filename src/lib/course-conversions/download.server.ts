@@ -25,6 +25,15 @@ export async function downloadConversions(
   const hash = manifest ? edition.manifestSha256 : edition.datasetSha256;
   const etag = `W/"${hash}${gzFile ? "-gzip" : manifest ? "" : "-jsonl"}"`;
   const canonical = conversionEditionPath(edition) + "/" + file;
+  if (new URL(request.url).search) {
+    return new Response(null, {
+      status: 308,
+      headers: {
+        Location: pinned ? canonical : "/data/course-conversions/" + file,
+        "Cache-Control": "no-store",
+      },
+    });
+  }
   const edge = pinned
     ? "public, max-age=31536000, immutable"
     : "public, max-age=60, must-revalidate";

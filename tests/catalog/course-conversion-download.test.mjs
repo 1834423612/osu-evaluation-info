@@ -78,6 +78,17 @@ test("immutable edition downloads are allowlisted, cacheable and verify presence
       file: "manifest.json",
     }),
   });
+  const tagged = await downloadConversions(
+    new Request("https://example.org/?tracking=x"),
+    "manifest.json",
+    {},
+  );
+  assert.equal(tagged.status, 308);
+  assert.equal(
+    tagged.headers.get("location"),
+    "/data/course-conversions/manifest.json",
+  );
+  assert.equal(tagged.headers.get("cache-control"), "no-store");
   assert.equal(unknown.status, 404);
   const call = (headers, archive) =>
     downloadConversions(
