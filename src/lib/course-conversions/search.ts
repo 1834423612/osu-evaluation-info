@@ -440,9 +440,11 @@ export function searchGuide(index: Index, input: GuideQuery) {
     match: Match,
     classify: (entry: Entry) => ItemMatch = () =>
       match === "subject" || match === "exact" ? match : "approximate",
+    ambiguity?: "subject" | "entries" | "title",
   ) => ({
     query: q,
     match,
+    ...(match === "ambiguous" && { ambiguity }),
     total: entries.length,
     page,
     pageSize,
@@ -492,6 +494,7 @@ export function searchGuide(index: Index, input: GuideQuery) {
             ? "exact"
             : "approximate",
       () => (subject.exact ? "exact" : "approximate"),
+      subject.codes.size > 1 ? "subject" : "entries",
     );
   }
   // A malformed course identifier must not silently become a title search.
@@ -513,6 +516,7 @@ export function searchGuide(index: Index, input: GuideQuery) {
           ? "exact"
           : "approximate",
       (entry) => ((costs.get(entry) ?? 0) < 0 ? "exact" : "approximate"),
+      "title",
     );
   }
   const subject = resolveSubjects(index, q);
@@ -525,6 +529,8 @@ export function searchGuide(index: Index, input: GuideQuery) {
           ? "ambiguous"
           : "approximate"
         : "none",
+      undefined,
+      "subject",
     );
   }
   return output([], "none");

@@ -15,6 +15,7 @@ type GuideEntry = {
   note?: string | null;
 };
 type Search = {
+  ambiguity?: "subject" | "entries" | "title";
   match:
     "exact" | "approximate" | "ambiguous" | "subject" | "none" | "insufficient";
   total: number;
@@ -135,10 +136,20 @@ export function RmpConversionLookup({
                           "以下为候选结果，请核对原文。",
                         )
                       : result.match === "ambiguous"
-                        ? t(
-                            "Several interpretations. Check the subject and conversion notes.",
-                            "有多种解释，请核对学科及转换说明。",
-                          )
+                        ? result.ambiguity === "subject"
+                          ? t(
+                              "The subject text matches multiple subject codes. Check the printed subject in each entry.",
+                              "所填学科名称可对应多个学科代码，请对照各条原文中的学科。",
+                            )
+                          : result.ambiguity === "title"
+                            ? t(
+                                "Several course titles match equally well. Compare their numbers and conversion notes.",
+                                "多门课程名称的匹配程度相同，请对照各自的课号和转换说明。",
+                              )
+                            : t(
+                                "Several guide entries match this identifier. Compare the quarter course, semester course and references in the notes.",
+                                "多条指南记录匹配此课号，请对照学季课号、学期课号及备注引用的课程。",
+                              )
                         : t("Historical course references", "历史课程依据")}
                 {result.total > 0 &&
                   ` · ${result.total} ${t("results", "项结果")}`}

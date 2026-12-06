@@ -105,6 +105,29 @@ const subjects = [
 const index = () => lookup.createGuideIndex(rows, subjects);
 const find = (q, opts = {}) =>
   lookup.searchGuide(index(), { q, page: 1, pageSize: 10, ...opts });
+test("ambiguous results identify matched guide entries or equally ranked titles across pages", () => {
+  const extra = make(
+    "another",
+    180,
+    course("ART", "331", "Financial Accounting"),
+    course("ART", "101", "Studio Art"),
+  );
+  const withSecondCourse = lookup.createGuideIndex([...rows, extra], subjects);
+  assert.equal(
+    lookup.searchGuide(withSecondCourse, { q: "ART 101", page: 1, pageSize: 1 })
+      .ambiguity,
+    "entries",
+  );
+  assert.equal(
+    lookup.searchGuide(withSecondCourse, {
+      q: "Financial Accounting",
+      pageSize: 1,
+      page: 2,
+    }).ambiguity,
+    "title",
+  );
+  assert.equal(find("Dance 489").ambiguity, undefined);
+});
 test("exact quarter queries retain every target, sibling, note and PDF page before pagination", () => {
   const result = find("artscol350", { pageSize: 1 });
   assert.equal(result.match, "exact");
