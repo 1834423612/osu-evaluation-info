@@ -19,6 +19,9 @@ const nextConfig: NextConfig = {
   ],
   typedRoutes: true,
   serverExternalPackages: ["pg"],
+  outputFileTracingIncludes: {
+    "/api/course-conversions": ["./data/planning/subjects.json"],
+  },
 };
 
 export default nextConfig;
