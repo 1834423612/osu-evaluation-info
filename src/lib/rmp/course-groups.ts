@@ -28,7 +28,9 @@ export function groupCourseRmp(
     history: RmpInstructor[] = [];
   for (const instructor of instructors) {
     if (instructor.reviewCount <= 0) continue;
-    (instructor.nameDotNumber && usernames.has(instructor.nameDotNumber)
+    (instructor.association === "verified" &&
+    instructor.nameDotNumber &&
+    usernames.has(instructor.nameDotNumber)
       ? current
       : history
     ).push(instructor);

@@ -1,4 +1,4 @@
-import { COURSE_SQL, REVIEW_PAGE_SQL } from "./queries";
+import { COURSE_SQL, courseReviewPageSql } from "./queries";
 import { ROSTER_PROFILES_SQL } from "./library-queries";
 import { rmpServingSQL } from "./admin-namespace";
 import { isDatabaseConfigured, queryDatabase } from "@/lib/db";
@@ -44,14 +44,18 @@ type CourseRow = {
   top_tags: { tag: string; count: number }[];
 };
 
+function recentReviewStart() {
+  const today = new Date();
+  today.setUTCFullYear(today.getUTCFullYear() - 2);
+  return today.toISOString().slice(0, 10);
+}
+
 export async function getCourseRmp(
   rawInput: CourseRmpInput,
   options: { preview?: boolean; bypassCache?: boolean } = {},
 ): Promise<CourseRmpSummary> {
   const input = normalizeRmpInput(rawInput);
-  const today = new Date();
-  today.setUTCFullYear(today.getUTCFullYear() - 2);
-  const recentSince = today.toISOString().slice(0, 10);
+  const recentSince = recentReviewStart();
   const empty: CourseRmpSummary = {
     status: "no-data",
     instructors: [],
@@ -160,6 +164,7 @@ export async function getInstructorRmpReviews(
   rawInput: CourseRmpInput,
   rawProfessorId: string,
   rawOffset = 0,
+  recent = false,
 ): Promise<{ reviews: RmpReview[]; total: number; nextOffset: number | null }> {
   const input = normalizeRmpInput(rawInput);
   if (!/^\d{1,18}$/.test(rawProfessorId))
@@ -168,7 +173,7 @@ export async function getInstructorRmpReviews(
   if (!input.usernames.length && input.instructorScope !== "course-history")
     return { reviews: [], total: 0, nextOffset: null };
   const result = await queryDatabase<{ total: number; reviews: RmpReview[] }>(
-    rmpServingSQL(REVIEW_PAGE_SQL),
+    rmpServingSQL(courseReviewPageSql(recent)),
     [
       input.usernames,
       input.campus,
@@ -177,6 +182,7 @@ export async function getInstructorRmpReviews(
       rawProfessorId,
       offset,
       input.instructorScope === "course-history",
+      ...(recent ? [recentReviewStart()] : []),
     ],
   );
   const row = result.rows[0] ?? { total: 0, reviews: [] };

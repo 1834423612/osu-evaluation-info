@@ -31,6 +31,7 @@ test("current sections determine the group, not historical evaluations or the da
     [
       current,
       nameLead,
+      profile("u", "Current Teacher", "teacher.1", "unconfirmed"),
       past,
       { ...current, professorId: "empty", reviewCount: 0 },
     ],
@@ -42,7 +43,7 @@ test("current sections determine the group, not historical evaluations or the da
   );
   assert.deepEqual(
     groups.history.map((p) => p.professorId),
-    ["n", "h"],
+    ["n", "u", "h"],
   );
   assert.equal(nameLead.association, "unconfirmed");
   assert.equal(nameLead.recentQuality, 4);

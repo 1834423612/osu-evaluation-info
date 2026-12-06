@@ -19,6 +19,7 @@ export async function GET(request: Request) {
       },
       params.get("professor") ?? "",
       offset,
+      params.get("period") === "recent",
     );
     return Response.json(result, {
       headers: { "Cache-Control": "private, max-age=60" },

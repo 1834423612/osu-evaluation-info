@@ -113,13 +113,15 @@ export const COURSE_SQL = `
   ORDER BY (m.association='verified') DESC, m.display_name, m.professor_id
 `;
 
-export const REVIEW_PAGE_SQL = `
+export function courseReviewPageSql(recent: boolean) {
+  return `
   WITH ${profiles(7)}, professor AS (
     SELECT professor_id FROM matched WHERE professor_id=$5::bigint
   ), matching AS (
     SELECT r.* FROM professor p
     JOIN osu_rmp.course_review_query r ON r.professor_id=p.professor_id
     WHERE r.matched_course_key=$3 AND r.campus_code=$2
+      ${recent ? "AND r.review_date BETWEEN $8::date AND CURRENT_DATE" : ""}
   ), page AS (
     SELECT * FROM matching
     ORDER BY review_date DESC NULLS LAST, legacy_id DESC
@@ -138,3 +140,6 @@ export const REVIEW_PAGE_SQL = `
       FILTER (WHERE page.legacy_id IS NOT NULL),'[]'::jsonb) AS reviews
   FROM page
 `;
+}
+
+export const REVIEW_PAGE_SQL = courseReviewPageSql(false);

@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import pg from "pg";
-import { COURSE_SQL, REVIEW_PAGE_SQL } from "../../src/lib/rmp/queries.ts";
+import {
+  COURSE_SQL,
+  REVIEW_PAGE_SQL,
+  courseReviewPageSql,
+} from "../../src/lib/rmp/queries.ts";
 import { LIBRARY_REVIEWS_SQL } from "../../src/lib/rmp/library-queries.ts";
 
 test(
@@ -41,6 +45,20 @@ test(
           true,
         ])
       ).rows[0].reviews;
+      const recentPage = (
+        await c.query(courseReviewPageSql(true), [
+          [],
+          "MNS",
+          "MATH1151",
+          6,
+          profile.professor_id,
+          0,
+          true,
+          "2024-11-13",
+        ])
+      ).rows[0];
+      assert.equal(recentPage.total, profile.recent_review_count);
+      assert(recentPage.reviews.every((row) => row.date >= "2024-11-13"));
       const library = (
         await c.query(LIBRARY_REVIEWS_SQL, [profile.professor_id, null, 12, 0])
       ).rows[0].reviews;
