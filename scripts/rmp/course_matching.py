@@ -12,6 +12,19 @@ VERSION = "catalog-evidence-v5"
 COMPACT_DECIMAL = re.compile(r"([A-Z]{2,40})([0-9]{4})([0-9]{2})([A-Z]{0,2})")
 STOP = {"and", "of", "the", "department", "school", "college", "for", "in"}
 
+SEMESTER_START = "2012-06-18"
+FISHER_RENAME = "https://fisher.osu.edu/news/fisher-announces-renamed-department-focusing-operations-and-business-analytics"
+FISHER_COURSES = "https://fisher.osu.edu/people/draper.34"
+COURSE_EQUIVALENCES = {
+    "BIOLOGY1113": ("https://registrar.osu.edu/media/1526/q2s_guide.pdf#page=50",
+                    "https://news.osu.edu/ohio-state-marks-400th-commencement/"),
+    "BUSOBA2320": ("https://files.fisher.osu.edu/public/2320_fall_2017.pdf", FISHER_RENAME, FISHER_COURSES),
+    "BUSOBA7334": ("https://registrar.osu.edu/media/2057/feb2019.pdf#page=2", FISHER_RENAME, FISHER_COURSES,
+                   "https://registrar.osu.edu/policies-information/about-the-university-registrar/archives/academic-calendar-5-year-view-2018-2023/"),
+}
+BUSINESS_SHORTHAND = {"BMGT2320", "BMNGT2320", "BUSMG2320"}
+REVIEWED_TOKENS = {"BIO113", "BUSMGT2320", "BUSMGT7334"} | BUSINESS_SHORTHAND
+
 
 def course_token(value: str | None) -> str:
     return re.sub(r"[^A-Z0-9.]", "", unicodedata.normalize("NFKC", value or "").upper())
@@ -72,6 +85,34 @@ class SubjectLexicon:
                 elif len(pieces) > 1 and prefix_alignment(compact, pieces):
                     matches.add(code)
         return frozenset(exact_labels or matches)
+
+
+def reviewed_course_equivalence(token, available, lexicon, department, taught, period):
+    """Resolve a reviewed course label after ordinary matching, never to establish identity."""
+    if token not in REVIEWED_TOKENS or not period:
+        return None
+    prefix, number = course_parts(token)
+    # A literal or competing campus course takes precedence over a historical reading.
+    if token in available or any(code + number in available for code in lexicon.resolve(prefix)):
+        return None
+    first_day, last_day = period
+    if token == "BIO113":
+        if last_day >= SEMESTER_START or lexicon.resolve(department) != {"BIOLOGY"}:
+            return None
+        target, reason = "BIOLOGY1113", "quarter_course_equivalent"
+    else:
+        target = "BUSOBA" + number
+        if first_day < ("2019-05-08" if number == "7334" else SEMESTER_START):
+            return None
+        reason = "renamed_course_subject"
+        if token in BUSINESS_SHORTHAND:
+            same_number = {key for key in taught if (parts := course_parts(key)) and parts[1] == number}
+            if prefix in lexicon.codes or same_number != {target}:
+                return None
+            reason = "verified_legacy_shorthand"
+    if target not in available:
+        return None
+    return {"state": "accepted", "course_key": target, "reason": reason, "candidates": [target]}
 
 
 def resolve_course(

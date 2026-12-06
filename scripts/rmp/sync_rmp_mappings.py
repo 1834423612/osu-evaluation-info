@@ -18,7 +18,7 @@ if __package__:
     from .course_matching import SubjectLexicon, course_token, course_parts, resolve_course
     from .identity_research import compatible_name_index, compatible_official_users
     from .matching_data import (
-        reference_data, review_groups, audit_course_links, save_course_links,
+        reference_data, review_groups, reviewed_label_periods, audit_course_links, save_course_links,
         load_professors, execute_json_batches, stored_course_links, semantic_diff,
         plan_fingerprint,
     )
@@ -27,7 +27,7 @@ else:
     from course_matching import SubjectLexicon, course_token, course_parts, resolve_course
     from identity_research import compatible_name_index, compatible_official_users
     from matching_data import (
-        reference_data, review_groups, audit_course_links, save_course_links,
+        reference_data, review_groups, reviewed_label_periods, audit_course_links, save_course_links,
         load_professors, execute_json_batches, stored_course_links, semantic_diff,
         plan_fingerprint,
     )
@@ -869,6 +869,7 @@ def main(argv: list[str] | None = None) -> int:
                 item["evidence"]["competing_official_research_accounts"] = True
         course_links, audit_summary = audit_course_links(
             professors, reviews, candidates, identities, school_codes, inventory, subject_lexicon, existing, args.decisions,
+            review_periods=reviewed_label_periods(conn),
         )
         audit_summary["database_source_counts"] = dict_rows(conn.execute("""SELECT
             (SELECT count(*) FROM osu_rmp.professor) profiles,

@@ -15,10 +15,10 @@ from pathlib import Path
 import sys
 
 if __package__:
-    from .matching_data import reference_data, load_professors, review_groups, audit_course_links, save_course_links, semantic_diff, plan_fingerprint, stored_course_links
+    from .matching_data import reference_data, load_professors, review_groups, reviewed_label_periods, audit_course_links, save_course_links, semantic_diff, plan_fingerprint, stored_course_links
     from .sync_rmp_mappings import connect_database, load_dsn, LOCK_ID
 else:
-    from matching_data import reference_data, load_professors, review_groups, audit_course_links, save_course_links, semantic_diff, plan_fingerprint, stored_course_links
+    from matching_data import reference_data, load_professors, review_groups, reviewed_label_periods, audit_course_links, save_course_links, semantic_diff, plan_fingerprint, stored_course_links
     from sync_rmp_mappings import connect_database, load_dsn, LOCK_ID
 
 
@@ -70,7 +70,8 @@ def main(argv=None):
         for pid, username, state, method, evidence in conn.execute("SELECT professor_id,name_dot_number,state,method,evidence FROM osu_rmp.professor_identity_map WHERE state='accepted'"):
             candidates.append({"professor_id": pid, "username": username, "state": state, "campus_codes": evidence.get("campus_codes", []) if method != "manual" else sorted(set(schools.values()))})
         lexicon, inventory = reference_data(conn, course_rows)
-        records, summary = audit_course_links(professors, reviews, candidates, dict(identities), schools, inventory, lexicon, existing_identities)
+        records, summary = audit_course_links(professors, reviews, candidates, dict(identities), schools, inventory, lexicon,
+                                              existing_identities, review_periods=reviewed_label_periods(conn))
         before_records = stored_course_links(conn)
         has_decisions = conn.execute("SELECT to_regclass('osu_rmp.course_decision') IS NOT NULL").fetchone()[0]
         manual_decisions = [row[0] for row in conn.execute("SELECT to_jsonb(d) FROM osu_rmp.course_decision d ORDER BY professor_id,campus_code,raw_course_token").fetchall()] if has_decisions else []

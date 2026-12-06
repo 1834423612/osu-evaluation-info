@@ -23,6 +23,44 @@ class CourseMatchingTests(unittest.TestCase):
         self.assertEqual(result["course_key"], "COSENG3100")
         self.assertEqual(self.lexicon.resolve("Mathematics"), {"MATH"})
 
+    def test_reviewed_course_equivalences_respect_dates_campus_and_competing_courses(self):
+        lexicon = SubjectLexicon([("BIOLOGY", "Biology"), ("BIOCHEM", "Biochemistry"),
+                                  ("BUSOBA", "Operations and Business Analytics"), ("SOCIOL", "Sociology")])
+        def audit(label, campus_courses, period, department="Biology", taught=(), verified_campus="COL",
+                  school_ids=(1,)):
+            profile = {"legacy_id": 17, "department": department, "school_ids": school_ids, "course_codes": []}
+            identity = {"course_facts": [("user.1", "official_catalog", key, "COL", key)
+                                         for key in taught]}
+            candidate = {"professor_id": 17, "username": "user.1", "state": "accepted",
+                         "campus_codes": [verified_campus]}
+            records, _ = audit_course_links([profile], [(17, label, 1)], [candidate], {"user.1": identity},
+                {1: "COL", 2: "NWK"}, {"COL": set(campus_courses)}, lexicon, [],
+                review_periods={(17, label): period} if period else {})
+            return records[0]
+
+        quarter = ("2011-04-11", "2012-06-17")
+        semester = ("2019-08-01", "2025-04-01")
+        linked = audit("BIO113", {"BIOLOGY1113"}, quarter)
+        self.assertEqual(linked["course_key"], "BIOLOGY1113")
+        self.assertIn("registrar.osu.edu", linked["evidence"]["course_equivalence"]["sources"][0])
+        for period in [None, semester, ("2011-04-11", "2012-06-18")]:
+            self.assertIsNone(audit("BIO113", {"BIOLOGY1113"}, period)["course_key"])
+        for label in ["BIO1131", "BIO1113"]:
+            self.assertIsNone(audit(label, {"BIOLOGY1113.01", "BIOLOGY1113.02"}, semester)["course_key"])
+        self.assertIsNone(audit("BIO113", {"BIOLOGY1113.01"}, quarter)["course_key"])
+        self.assertIsNone(audit("BIO113", {"BIOLOGY1113"}, quarter, "Chemistry")["course_key"])
+        self.assertIsNone(audit("BIO113", {"BIOLOGY1113"}, quarter, school_ids=(1, 2))["course_key"])
+
+        self.assertEqual(audit("BUSMGT7334", {"BUSOBA7334"}, semester)["course_key"], "BUSOBA7334")
+        self.assertIsNone(audit("BUSMGT7334", {"BUSOBA7334"}, quarter)["course_key"])
+        for token in ["BMGT2320", "BMNGT2320", "BUSMG2320"]:
+            courses = {"BUSOBA2320", "SOCIOL2320"}
+            self.assertIsNone(audit(token, courses, semester, "Business")["course_key"])
+            self.assertIsNone(audit(token, courses, semester, "Business", courses)["course_key"])
+            self.assertIsNone(audit(token, courses, semester, "Business", {"BUSOBA2320"}, "NWK")["course_key"])
+            self.assertEqual(audit(token, courses, semester, "Business", {"BUSOBA2320"})["course_key"], "BUSOBA2320")
+        self.assertIsNone(audit("2320", {"BUSOBA2320", "SOCIOL2320"}, semester, "Sociology")["course_key"])
+
     def test_ambiguous_abbreviations_require_catalog_or_teacher_disambiguation(self):
         both = {"BIOLOGY1100", "BIOCHEM1100"}
         self.assertEqual(resolve_course("BIO1100", both, self.lexicon)["state"], "ambiguous")

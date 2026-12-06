@@ -58,14 +58,20 @@ test(
         GROUP BY 1,2,3 HAVING count(*)>1) d`);
           assert.equal(duplicates.rows[0].duplicates, 0);
           const numbers =
-            await client.query(`SELECT count(*)::int changed FROM osu_rmp.course_identity_match
+            await client.query(`SELECT count(*)::int changed FROM osu_rmp.course_identity_match m
             WHERE state='accepted' AND regexp_replace(raw_course_token,'^[A-Z]+','')
               <>regexp_replace(course_key,'^[A-Z]+','')
               AND NOT (reason='compact_decimal' AND
                 regexp_replace(raw_course_token,'^[A-Z]+','') ~ '^[0-9]{6}[A-Z]{0,2}$'
                 AND regexp_replace(course_key,'^[A-Z]+','') ~ '^[0-9]{4}[.][0-9]{2}[A-Z]{0,2}$'
                 AND regexp_replace(raw_course_token,'^[A-Z]+','') =
-                    replace(regexp_replace(course_key,'^[A-Z]+',''),'.',''))`);
+                    replace(regexp_replace(course_key,'^[A-Z]+',''),'.',''))
+              AND NOT (reason='quarter_course_equivalent' AND raw_course_token='BIO113'
+                AND course_key='BIOLOGY1113' AND EXISTS (
+                  SELECT 1 FROM osu_rmp.review r WHERE r.active AND r.professor_id=m.professor_id
+                    AND osu_rmp.review_course_token(r.class_name)=m.raw_course_token
+                  HAVING count(*)>0 AND count(*)=count(osu_rmp.review_day(r.date_text))
+                    AND max(osu_rmp.review_day(r.date_text)) < DATE '2012-06-18'))`);
           assert.equal(numbers.rows[0].changed, 0);
         },
       );

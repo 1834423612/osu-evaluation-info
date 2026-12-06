@@ -8,10 +8,12 @@ import json
 import base64
 
 if __package__:
-    from .course_matching import VERSION, SubjectLexicon, course_parts, course_token, resolve_course
+    from .course_matching import (VERSION, COURSE_EQUIVALENCES, REVIEWED_TOKENS, SubjectLexicon,
+                                  course_parts, course_token, resolve_course, reviewed_course_equivalence)
     from .mapping_coverage import summarize_profile_coverage
 else:
-    from course_matching import VERSION, SubjectLexicon, course_parts, course_token, resolve_course
+    from course_matching import (VERSION, COURSE_EQUIVALENCES, REVIEWED_TOKENS, SubjectLexicon,
+                                 course_parts, course_token, resolve_course, reviewed_course_equivalence)
     from mapping_coverage import summarize_profile_coverage
 
 
@@ -87,6 +89,16 @@ def review_groups(conn):
     return rows
 
 
+def reviewed_label_periods(conn):
+    """A group with any undated review cannot support a date-limited equivalence."""
+    rows = conn.execute("""SELECT professor_id, token, min(day), max(day)
+        FROM (SELECT professor_id, osu_rmp.review_course_token(class_name) token,
+                     osu_rmp.review_day(date_text) AS day
+              FROM osu_rmp.review WHERE active AND osu_rmp.review_course_token(class_name)=ANY(%s)) r
+        GROUP BY professor_id, token HAVING count(*)=count(day)""", (sorted(REVIEWED_TOKENS),))
+    return {(pid, token): (first.isoformat(), last.isoformat()) for pid, token, first, last in rows}
+
+
 def load_professors(conn):
     """Bound JSON transfer and verify payload integrity before making decisions."""
     result, after = [], 0
@@ -113,7 +125,8 @@ def load_professors(conn):
         after = next_id
 
 
-def audit_course_links(professors, reviews, candidates, identities, schools, inventory, lexicon, existing, decisions=()):
+def audit_course_links(professors, reviews, candidates, identities, schools, inventory, lexicon, existing, decisions=(),
+                       *, review_periods=None):
     proposed = {item["professor_id"]: item["username"] for item in candidates if item["state"] == "accepted"}
     # Reviewed decisions have priority, including accepted links outside the
     # current automatic evidence set. Rejected profiles are not auto-approved.
@@ -171,8 +184,20 @@ def audit_course_links(professors, reviews, candidates, identities, schools, inv
         for campus in campuses:
             identity_in_scope = professor in manual_profiles or campus in accepted_scopes.get(professor, set())
             taught = {fact[4] for fact in identities.get(username, {}).get("course_facts", []) if fact[3] == campus} if identity_in_scope else set()
-            resolved = resolve_course(token, inventory.get(campus, set()), lexicon,
-                                      department=profile.get("department") or "", taught=taught)
+            available = inventory.get(campus, set())
+            department = profile.get("department") or ""
+            resolved = resolve_course(token, available, lexicon, department=department, taught=taught)
+            equivalence_evidence = {}
+            period = (review_periods or {}).get((professor, token))
+            # The review has a profile ID but no independent campus field.
+            if resolved["state"] == "unresolved" and period and len(campuses) == 1:
+                equivalent = reviewed_course_equivalence(token, available, lexicon, department, taught, period)
+                if equivalent:
+                    resolved = equivalent
+                    equivalence_evidence["course_equivalence"] = {
+                        "first_review": period[0], "last_review": period[1],
+                        "sources": list(COURSE_EQUIVALENCES[resolved["course_key"]]),
+                    }
             result_state = identity_state if identity_state != "accepted" else resolved["reason"]
             outcomes[professor, token].add("available" if username and resolved["state"] == "accepted" else result_state)
             parsed = course_parts(token)
@@ -197,6 +222,7 @@ def audit_course_links(professors, reviews, candidates, identities, schools, inv
                     "official_teaching_courses": sorted(taught),
                     "resolution_kind": "source_label" if resolved["reason"] == "exact" else "inferred_course_label",
                     "before_available": before_available,
+                    **equivalence_evidence,
                 },
             })
     coverage = Counter()
