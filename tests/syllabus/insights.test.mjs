@@ -169,3 +169,205 @@ test("serialized week paragraphs, W ranges, modules and explicitly headed bare w
   assert.equal(dates.length, 2);
   assert.equal(dates[0].topic, "E100. Intro");
 });
+
+const sourceSchedule = (html) =>
+  extractSyllabusSchedule({ title: "Course Schedule", html, text: "" }).items;
+
+test("keeps the archive's week lists and ranges distinct in both languages", async () => {
+  const { formatScheduleLabel } =
+    await import("../../src/lib/syllabus/insights.ts");
+  for (const [heading, english, chinese] of [
+    ["Week 1 & 2", "Weeks 1 and 2", "第 1、2 周"],
+    ["Week 9 & 11", "Weeks 9 and 11", "第 9、11 周"],
+    ["Weeks 11, 12, & 13", "Weeks 11, 12 and 13", "第 11、12、13 周"],
+    ["Weeks 2, 6 and 7", "Weeks 2, 6 and 7", "第 2、6、7 周"],
+    ["Weeks 4–5, 8–9", "Weeks 4–5 and 8–9", "第 4–5、8–9 周"],
+    ["Weeks 8 – 13, and 15", "Weeks 8–13 and 15", "第 8–13、15 周"],
+    ["Week1/Week2", "Weeks 1 and 2", "第 1、2 周"],
+    ["Weeks 1 + 2", "Weeks 1 and 2", "第 1、2 周"],
+    ["Week # 4", "Week 4", "第 4 周"],
+    ["Week: THREE", "Week 3", "第 3 周"],
+    ["Week XIV", "Week 14", "第 14 周"],
+    ["Weeks Three to Eleven", "Weeks 3–11", "第 3–11 周"],
+    ["(Week 4)", "Week 4", "第 4 周"],
+    ["Topics for Week 5", "Week 5", "第 5 周"],
+    ["First week", "Week 1", "第 1 周"],
+    ["Week 4 ~ Week 10", "Weeks 4–10", "第 4–10 周"],
+    ["Week 12/13", "Weeks 12 and 13", "第 12、13 周"],
+    ["• Week 4", "Week 4", "第 4 周"],
+    ["第2至4周", "Weeks 2–4", "第 2–4 周"],
+  ]) {
+    const [item, ...additional] = sourceSchedule(
+      "<p>" +
+        heading +
+        " - <a href='https://example.edu/topic'>Discussion</a></p>",
+    );
+    assert.equal(item?.topic, "Discussion", heading);
+    assert.equal(additional.length, 0, heading);
+    assert.equal(
+      item.topicParts.find((p) => p.href)?.text,
+      "Discussion",
+      heading,
+    );
+    assert.equal(formatScheduleLabel(item, "en"), english, heading);
+    assert.equal(formatScheduleLabel(item, "zh"), chinese, heading);
+  }
+});
+
+test("preserves dates, decimals and qualified labels and reads bare weeks only with column evidence", async () => {
+  const { formatScheduleLabel } =
+    await import("../../src/lib/syllabus/insights.ts");
+  const [w1, w2, w3] = sourceSchedule(
+    "<p>Week 1 - 8/25 to 8/30</p><p>Week 2, 9/3: Exam</p><p>Week 3 & 4 - Lab</p>",
+  );
+  assert.deepEqual(
+    [w1.weekEnd, w1.topic, w2.weekEnd, w2.topic],
+    [1, "8/25 to 8/30", 2, "9/3: Exam"],
+  );
+  assert.equal(formatScheduleLabel(w3, "zh"), "第 3、4 周");
+  const table = (head, label) =>
+    sourceSchedule(
+      "<table><tr><th>" +
+        head +
+        "</th><th>Topic</th></tr><tr><td>" +
+        label +
+        "</td><td>Readings</td></tr></table>",
+    ).at(-1);
+  assert.equal(
+    formatScheduleLabel(table("Week(s)", "13 & 15"), "zh"),
+    "第 13、15 周",
+  );
+  assert.equal(
+    formatScheduleLabel(table("Week", "Week 3 (9/7–9/13)"), "zh"),
+    "第 3 周 (9/7–9/13)",
+  );
+  for (const label of ["8/25", "W 8/26", "WEEK 1.1"])
+    assert.equal(formatScheduleLabel(table("Date", label), "zh"), label);
+  assert.equal(table("Class", "2 and 4").weekStart, null);
+  assert.equal(
+    sourceSchedule("<p>What we will do in week 4 depends on the weather.</p>")
+      .length,
+    0,
+  );
+});
+
+test("restores single-column table rows and bare-week outlines without discarding readings or links", () => {
+  const items = sourceSchedule(
+    '<h2>Schedule</h2><table><tr><td>Week One</td></tr><tr><td><a href="https://example.edu/read">Reading</a></td></tr><tr><td>Week Two</td></tr></table>',
+  );
+  assert.equal(items.length, 2);
+  assert.equal(items[0].blocks[0].parts[0].href, "https://example.edu/read");
+  const outline = sourceSchedule(
+    "<p>Week(s) Topics</p><p>1-2 Intro</p><p>3 to 5 Project</p>",
+  );
+  assert.deepEqual(
+    outline.map((i) => [i.weekStart, i.weekEnd, i.topic]),
+    [
+      [1, 2, "Intro"],
+      [3, 5, "Project"],
+    ],
+  );
+});
+
+test("reads explicitly repeated trailing week labels and leaves references in prose alone", async () => {
+  const { formatScheduleLabel } =
+    await import("../../src/lib/syllabus/insights.ts");
+  const items = sourceSchedule(
+    "<p>Chapter 1: <a href='https://example.edu/intro'>Introduction</a> Week 1</p><p>Chapter 2: Methods Week 2</p>",
+  );
+  assert.deepEqual(
+    items.map((i) => [formatScheduleLabel(i, "zh"), i.topic]),
+    [
+      ["第 1 周", "Chapter 1: Introduction"],
+      ["第 2 周", "Chapter 2: Methods"],
+    ],
+  );
+  assert.equal(items[0].topicParts.find((p) => p.href)?.text, "Introduction");
+  assert.equal(
+    sourceSchedule(
+      "<p>Review material before Week 4</p><p>Work is due in Week 6</p>",
+    ).length,
+    0,
+  );
+});
+
+test("keeps date-led weeks, dotted subweek identifiers and teaching days in the source's own units", () => {
+  const items = sourceSchedule(
+    "<p>Week of August 24: Field work</p><p>Week of August 31: Debrief</p>",
+  );
+  assert.deepEqual(
+    items.map((i) => [i.label, i.weekStart, i.topic]),
+    [
+      ["Week of August 24", null, "Field work"],
+      ["Week of August 31", null, "Debrief"],
+    ],
+  );
+  const dated = sourceSchedule("<p>W 8/26: Welcome</p><p>W 9/2: Review</p>");
+  assert.deepEqual(
+    dated.map((i) => i.label),
+    ["W 8/26", "W 9/2"],
+  );
+  const units = sourceSchedule(
+    "<p>Week 1.1: Intro</p><p>Week 1.2: More</p><p>Days 3 and 4: Practice</p><p>Unit IV: Closing</p>",
+  );
+  assert.deepEqual(
+    units.map((i) => [i.label, i.topic, i.weekStart]),
+    [
+      ["Week 1.1", "Intro", null],
+      ["Week 1.2", "More", null],
+      ["Days 3 and 4", "Practice", null],
+      ["Unit IV", "Closing", null],
+    ],
+  );
+});
+
+test("uses each table's own header when class numbers and week numbers coexist", async () => {
+  const { formatScheduleLabel } =
+    await import("../../src/lib/syllabus/insights.ts");
+  const items = sourceSchedule(
+    "<table><tr><td>Fall schedule</td><td></td></tr><tr><td>Week</td><td>Topic</td></tr><tr><td>4 and 6</td><td>Lab</td></tr></table><table><tr><td>Class</td><td>Topic</td></tr><tr><td>2</td><td>Studio</td></tr></table>",
+  );
+  assert.equal(
+    formatScheduleLabel(
+      items.find((i) => i.topic === "Lab"),
+      "zh",
+    ),
+    "第 4、6 周",
+  );
+  assert.equal(
+    formatScheduleLabel(
+      items.find((i) => i.topic === "Studio"),
+      "zh",
+    ),
+    "2",
+  );
+});
+
+test("handles the archive's glued headings, explicit week zero and open-ended or suffixed source labels", async () => {
+  const { formatScheduleLabel } =
+    await import("../../src/lib/syllabus/insights.ts");
+  for (const [line, label, topic] of [
+    ["Week 1Inequalities", "第 1 周", "Inequalities"],
+    ["WK14Nov 23-27", "第 14 周", "Nov 23-27"],
+    ["WK1_Intro", "第 1 周", "Intro"],
+    ["Week 00 - Auditions", "第 0 周", "Auditions"],
+    ["Weeks 5+: project execution", "第 5 周起", "project execution"],
+    ["Weeks 13-15+: Presentations", "Weeks 13-15+", "Presentations"],
+    ["Week 8f: Special Topic", "Week 8f", "Special Topic"],
+    ["Week 16/Finals Week: Wrap-up", "Week 16/Finals Week", "Wrap-up"],
+    [
+      "Week of August 24th-28th: Field work",
+      "Week of August 24th-28th",
+      "Field work",
+    ],
+  ]) {
+    const [item] = sourceSchedule("<p>" + line + "</p>");
+    assert.ok(item, line);
+    assert.equal(formatScheduleLabel(item, "zh"), label, line);
+    assert.equal(item.topic, topic, line);
+  }
+  const date = sourceSchedule(
+    "<table><tr><td>Week/Date</td><td>Topic</td></tr><tr><td>27 August</td><td>Meet</td></tr></table>",
+  )[0];
+  assert.equal(formatScheduleLabel(date, "zh"), "27 August");
+});

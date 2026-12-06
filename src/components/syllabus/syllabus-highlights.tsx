@@ -5,6 +5,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { extractSyllabusSections } from "@/lib/syllabus/content";
 import {
   extractSyllabusSchedule,
+  formatScheduleLabel,
   syllabusSectionBody,
   scheduleBlockText,
   type ScheduleBlock,
@@ -104,13 +105,7 @@ export function SyllabusHighlights({
                       {section.schedule.items.map((item, index) => (
                         <li key={`${index}-${item.label}`}>
                           <span className="rounded-[5px] bg-card p-[5px_7px] text-center text-meta font-semibold text-secondary-foreground tabular-nums [border:1px_solid_var(--line)]">
-                            {item.weekStart !== null
-                              ? text(
-                                  locale,
-                                  `Week ${item.weekStart}${item.weekEnd !== item.weekStart ? `–${item.weekEnd}` : ""}`,
-                                  `第 ${item.weekStart}${item.weekEnd !== item.weekStart ? `–${item.weekEnd}` : ""} 周`,
-                                )
-                              : item.label}
+                            {formatScheduleLabel(item, locale)}
                           </span>
                           <div>
                             <span className="absolute top-3 -left-1 h-[7px] w-[7px] rounded-full bg-primary [box-shadow:0_0_0_3px_var(--subtle-surface)]" />

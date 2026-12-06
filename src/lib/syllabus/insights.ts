@@ -1,3 +1,5 @@
+import { matchScheduleWeek, type WeekRange } from "./schedule-weeks.ts";
+export { formatScheduleLabel } from "./schedule-weeks.ts";
 import { Parser } from "htmlparser2";
 import type { SyllabusSection } from "./content.ts";
 
@@ -10,6 +12,8 @@ export type SyllabusScheduleItem = {
   topicParts?: SchedulePart[];
   weekStart: number | null;
   weekEnd: number | null;
+  weekRanges: WeekRange[];
+  weekQualifier?: string;
   blocks: ScheduleBlock[];
   sessions: ScheduleSession[];
 };
@@ -31,70 +35,79 @@ function withoutHeading(value: string, title: string) {
     : lines;
 }
 
-function weeks(label: string, allowBare = false) {
-  const match =
-    /^(?:weeks?\s*|wk\.?\s*|w\s*|第\s*)?(\d{1,2})(?:\s*[-–—~至到]\s*(\d{1,2}))?\s*(?:周)?$/i.exec(
-      label.trim(),
-    );
-  if (!match || (!allowBare && !/^(?:week|wk|w|第)/i.test(label)))
-    return { weekStart: null, weekEnd: null };
-  const start = Number(match[1]),
-    end = Number(match[2] ?? match[1]);
-  return start >= 1 && end >= start && end <= 52
-    ? { weekStart: start, weekEnd: end }
-    : { weekStart: null, weekEnd: null };
-}
-
-const weekHeading =
-  /^(?:Weeks?|Wk\.?|W|第)\s*\d{1,2}(?:\s*[-–—~至到]\s*\d{1,2})?\s*(?:周)?(?=[:：.\s–—-]|$)/iu;
 const moduleHeading =
-  /^(?:Modules?|Units?|Lessons?|Sessions?)\s*\d{1,3}(?:\s*[-–—]\s*\d{1,3})?(?=[:：.\s–—-]|$)/iu;
-const bareHeading = /^\d{1,2}(?:\s*[-–—~至到]\s*\d{1,2})?(?=[:：.\s]|$)/u;
+  /^(?:weeks?\s+\d{1,2}(?:\.\d{1,2}|[a-z](?=[:.\s])|\s*[-–—]\s*\d{1,2}\+|\/finals\s+week)|(?:modules?|units?|lessons?|sessions?|days?|class(?:es)?)\s*(?:\d{1,3}|[ivxl]+)(?:\s*(?:[-–—&]|and)\s*\d{1,3})?)(?=[:：.\s–—-]|$)/iu;
+
 const months =
   "(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\\.?";
 const day = "(?:0?[1-9]|[12]\\d|3[01])(?:st|nd|rd|th)?";
 const weekday =
-  "(?:(?:Mon(?:day)?|Tue(?:s(?:day)?)?|Wed(?:nesday)?|Thu(?:rs(?:day)?)?|Fri(?:day)?|Sat(?:urday)?|Sun(?:day)?)\\.?[, \\t]+)?";
+  "(?:(?:Mon(?:day)?|Tue(?:s(?:day)?)?|Wed(?:nesday)?|Thu(?:rs(?:day)?)?|Fri(?:day)?|Sat(?:urday)?|Sun(?:day)?|[MTWRF])\\.?[, \\t]+)?";
+const dateRangeEnd = `(?:\\s*[-–—]\\s*(?:${months}\\s+)?${day})?`;
 const dateHeading = new RegExp(
-  `^${weekday}(?:${months}\\s+${day}(?:,?\\s+20\\d{2})?|${day}\\s+${months}(?:,?\\s+20\\d{2})?|20\\d{2}-\\d{1,2}-\\d{1,2}|(?:0?[1-9]|1[0-2])\\/${day}(?:\\/(?:20)?\\d{2})?|\\d{1,2}月\\d{1,2}日)(?=[:：., \\t–—-]|$)`,
+  `^(?:week\\s+of\\s+)?${weekday}(?:${months}\\s+${day}${dateRangeEnd}(?:,?\\s+20\\d{2})?|${day}\\s+${months}(?:,?\\s+20\\d{2})?|20\\d{2}-\\d{1,2}-\\d{1,2}|(?:0?[1-9]|1[0-2])\\/${day}(?:\\/(?:20)?\\d{2})?|\\d{1,2}月\\d{1,2}日)(?=[:：., \\t–—-]|$)`,
   "iu",
 );
 
+function sliceParts(parts: SchedulePart[], start: number, end: number) {
+  let cursor = 0;
+  return parts.flatMap((part) => {
+    const from = Math.max(0, start - cursor),
+      to = Math.min(part.text.length, end - cursor);
+    cursor += part.text.length;
+    return to > from ? [{ ...part, text: part.text.slice(from, to) }] : [];
+  });
+}
+
+function trailingWeek(block: ScheduleBlock) {
+  if (block.reading) return null;
+  const raw = block.parts.map((p) => p.text).join("");
+  // Chapter outlines and parenthesized suffixes use the week as a separate column.
+  const suffix =
+    /(?:\s+\((weeks?\s+[^()]+)\)|^chapter\s+\d+\b.*?\s+(weeks?\s+\S+(?:\s*[-–—&]\s*\d+)?))\s*$/i.exec(
+      raw,
+    );
+  if (!suffix) return null;
+  const label = suffix[1] ?? suffix[2];
+  const parsed = matchScheduleWeek(label);
+  if (!parsed || parsed.rest) return null;
+  const rest = raw.slice(0, raw.lastIndexOf(label)).replace(/[\s(]+$/, "");
+  if (!rest) return null;
+  return {
+    label,
+    rest,
+    restParts: sliceParts(block.parts, 0, rest.length),
+    kind: "week",
+  };
+}
+
 function heading(block: ScheduleBlock, allowBare = false) {
   const value = scheduleBlockText(block);
-  const week =
-    weekHeading.exec(value) ?? (allowBare ? bareHeading.exec(value) : null);
+  const week = matchScheduleWeek(value, allowBare);
   const unitMatch = moduleHeading.exec(value);
-  const match = week ?? unitMatch ?? dateHeading.exec(value);
+  const label = week?.label ?? (unitMatch ?? dateHeading.exec(value))?.[0];
   if (
-    !match ||
+    !label ||
     (block.reading &&
       !week &&
       !unitMatch &&
-      !/^\s*[:：]/.test(value.slice(match[0].length)))
+      !/^\s*[:：]/.test(value.slice(label.length)))
   )
     return null;
-  const rest = value
-    .slice(match[0].length)
-    .replace(/^\s*[:：.–—-]\s*/, "")
-    .trim();
+  const rest =
+    week?.rest ??
+    value
+      .slice(label.length)
+      .replace(/^\s*[:：.–—-]\s*/, "")
+      .trim();
   const raw = block.parts.map((part) => part.text).join("");
-  const start = rest ? raw.indexOf(rest, match[0].length) : -1;
-  let cursor = 0;
+  const start = rest ? raw.indexOf(rest, label.length) : -1;
   const restParts =
-    start >= 0
-      ? block.parts.flatMap((part) => {
-          const end = cursor + part.text.length;
-          const text = part.text.slice(Math.max(0, start - cursor));
-          cursor = end;
-          return end > start && text ? [{ ...part, text }] : [];
-        })
-      : [{ text: rest }];
+    start >= 0 ? sliceParts(block.parts, start, raw.length) : [{ text: rest }];
   return {
-    label: match[0].trim(),
+    label: label.trim(),
     rest,
     restParts,
-    week: weeks(match[0], allowBare),
     kind: week ? "week" : unitMatch ? "module" : "date",
   };
 }
@@ -102,15 +115,17 @@ function heading(block: ScheduleBlock, allowBare = false) {
 /** Read block boundaries and inline links once, without flattening readings into a heading. */
 function readBlocks(html: string) {
   const outside: ScheduleBlock[] = [];
-  const rows: ScheduleBlock[][][] = [];
+  const ordered: ScheduleBlock[] = [];
+  const rows: { table: number; cells: ScheduleBlock[][] }[] = [];
+  const tables: number[] = [];
+  let nextTable = 0;
   const stack: { cells: ScheduleBlock[][]; current: ScheduleBlock[] | null }[] =
     [];
-  let tableDepth = 0,
+  let listDepth = 0,
     parts: SchedulePart[] = [],
-    reading = false,
     href: string | undefined;
   const destination = () =>
-    stack.at(-1)?.current ?? (tableDepth ? null : outside);
+    stack.at(-1)?.current ?? (tables.length ? null : outside);
   function flush() {
     const target = destination();
     const normalized = parts.map((part) => ({
@@ -123,8 +138,11 @@ function readBlocks(html: string) {
         .at(-1)!
         .text.trimEnd();
     }
-    if (target && normalized.some((part) => part.text.trim()))
-      target.push({ parts: normalized, reading });
+    if (target && normalized.some((part) => part.text.trim())) {
+      const block = { parts: normalized, reading: listDepth > 0 };
+      target.push(block);
+      ordered.push(block);
+    }
     parts = [];
   }
   const parser = new Parser(
@@ -132,7 +150,7 @@ function readBlocks(html: string) {
       onopentag(tag, attrs) {
         if (tag === "table") {
           flush();
-          tableDepth++;
+          tables.push(++nextTable);
         }
         if (tag === "tr") {
           flush();
@@ -145,7 +163,7 @@ function readBlocks(html: string) {
         }
         if (/^(?:p|li|h[1-6])$/.test(tag)) {
           flush();
-          reading = tag === "li";
+          if (tag === "li") listDepth++;
         }
         if (tag === "br") flush();
         if (tag === "a") href = safeLink(attrs.href ?? "");
@@ -160,7 +178,7 @@ function readBlocks(html: string) {
         if (tag === "a") href = undefined;
         if (/^(?:p|div|li|h[1-6])$/.test(tag)) {
           flush();
-          reading = false;
+          if (tag === "li") listDepth--;
         }
         if (tag === "td" || tag === "th") {
           flush();
@@ -173,11 +191,12 @@ function readBlocks(html: string) {
         if (tag === "tr") {
           flush();
           const row = stack.pop();
-          if (row && row.cells.length >= 2) rows.push(row.cells);
+          if (row && row.cells.length >= 2)
+            rows.push({ table: tables.at(-1)!, cells: row.cells });
         }
         if (tag === "table") {
           flush();
-          tableDepth = Math.max(0, tableDepth - 1);
+          tables.pop();
         }
       },
     },
@@ -186,7 +205,7 @@ function readBlocks(html: string) {
   parser.write(html);
   parser.end();
   flush();
-  return { outside, rows };
+  return { outside, ordered, rows };
 }
 
 function append(item: SyllabusScheduleItem, block: ScheduleBlock) {
@@ -204,7 +223,19 @@ function item(
   topic = "",
   allowBare = false,
 ): SyllabusScheduleItem {
-  return { label, topic, ...weeks(label, allowBare), blocks: [], sessions: [] };
+  const week = matchScheduleWeek(label, allowBare);
+  const ranges = week?.ranges ?? [];
+  const span = ranges.length === 1 && !ranges[0].openEnded ? ranges[0] : null;
+  return {
+    label,
+    topic,
+    weekRanges: ranges,
+    weekStart: span?.start ?? null,
+    weekEnd: span?.end ?? null,
+    ...(week?.rest ? { weekQualifier: week.rest } : {}),
+    blocks: [],
+    sessions: [],
+  };
 }
 
 function splitInlineHeadings(block: ScheduleBlock): ScheduleBlock[] {
@@ -216,18 +247,21 @@ function splitInlineHeadings(block: ScheduleBlock): ScheduleBlock[] {
   const raw = block.parts.map((part) => part.text).join("");
   const pattern =
     /(?:^|[;\s]+)((?:weeks?|wk\.?|modules?|units?)\s*\d{1,2}(?:\s*[-–—~至到]\s*\d{1,2})?)(?=[:：.\s–—-]|$)/giu;
-  const matches = [...raw.matchAll(pattern)];
+  const matches: RegExpExecArray[] = [];
+  let consumed = 0;
+  for (const match of raw.matchAll(pattern)) {
+    const start = match.index! + match[0].indexOf(match[1]);
+    if (start < consumed) continue;
+    matches.push(match);
+    consumed =
+      start +
+      (matchScheduleWeek(raw.slice(start))?.label.length ?? match[1].length);
+  }
   if (matches.length < 2) return [block];
   return matches.map((match, index) => {
-    const start = match.index + match[0].indexOf(match[1]);
+    const start = match.index! + match[0].indexOf(match[1]);
     const end = matches[index + 1]?.index ?? raw.length;
-    let cursor = 0;
-    const parts = block.parts.flatMap((part) => {
-      const from = Math.max(0, start - cursor),
-        to = Math.min(part.text.length, end - cursor);
-      cursor += part.text.length;
-      return to > from ? [{ ...part, text: part.text.slice(from, to) }] : [];
-    });
+    const parts = sliceParts(block.parts, start, end);
     return { ...block, parts };
   });
 }
@@ -236,22 +270,20 @@ function splitInlineHeadings(block: ScheduleBlock): ScheduleBlock[] {
 export function extractSyllabusSchedule(
   section: Pick<SyllabusSection, "html" | "text" | "title">,
 ): SyllabusSchedule {
-  const { outside, rows } = readBlocks(section.html);
+  const { outside, ordered, rows } = readBlocks(section.html);
   if (rows.length) {
-    const first = rows[0].map((cell) => cell.map(scheduleBlockText).join(" "));
-    const weekHeader = /^(weeks?|wk\.?|周次|周|week\s*\/\s*date)$/i.test(
-      first[0],
-    );
-    const items = rows.flatMap((cells) => {
+    const weekTables = new Set<number>();
+    const items = rows.flatMap(({ table, cells }) => {
       const label = compact(cells[0].map(scheduleBlockText).join(" "));
       const body = cells.slice(1).flat();
       if (
-        !label ||
-        !body.length ||
-        /^(weeks?|wk\.?|date|日期|周次|周|week\s*\/\s*date)$/i.test(label)
-      )
+        /^(?:weeks?(?:\(s\))?|wk\.?|周次|周|week\s*\/\s*dates?)$/i.test(label)
+      ) {
+        weekTables.add(table);
         return [];
-      const result = item(label, "", weekHeader);
+      }
+      if (!label || !body.length || /^(?:dates?|日期)$/i.test(label)) return [];
+      const result = item(label, "", weekTables.has(table));
       for (const block of body) {
         if (
           !block.reading &&
@@ -276,23 +308,28 @@ export function extractSyllabusSchedule(
       };
   }
   const blocks = (
-    outside.length
-      ? outside
+    ordered.length
+      ? ordered
       : section.text.split(/\n+/).filter(Boolean).map(plainBlock)
   ).flatMap(splitInlineHeadings);
   const allowBare = blocks.some((block) =>
-    /^(?:week\s*(?:and|[|/])?\s*topic|周次\s*主题)$/i.test(
+    /^(?:weeks?(?:\(s\))?(?:\s*(?:number|and|[|/.–—-]+)?\s*(?:topics?|lecture(?: topics?)?|reading assignments?|date lecture(?: topic homework| assignments?)?)?)?|周次\s*主题)$/i.test(
       scheduleBlockText(block),
     ),
   );
   const items: SyllabusScheduleItem[] = [];
   const notes: string[] = [];
-  const hasWeeks = blocks.some((block) => {
-    const kind = heading(block, allowBare)?.kind;
-    return kind === "week" || kind === "module";
-  });
-  for (const block of blocks) {
-    const h = heading(block, allowBare);
+  const trailing = blocks.map(trailingWeek);
+  const hasTrailingColumn = trailing.filter(Boolean).length >= 2;
+  const headings = blocks.map(
+    (block, index) =>
+      heading(block, allowBare) ?? (hasTrailingColumn ? trailing[index] : null),
+  );
+  const hasWeeks = headings.some(
+    (h) => h?.kind === "week" || h?.kind === "module",
+  );
+  for (const [index, block] of blocks.entries()) {
+    const h = headings[index];
     if (h && (h.kind !== "date" || !hasWeeks)) {
       items.push({
         ...item(h.label, h.rest, allowBare),
