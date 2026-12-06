@@ -115,6 +115,10 @@ Browser settings: `PLAYWRIGHT_MODULE`, `PLAYWRIGHT_CHROMIUM_EXECUTABLE`, `SYLLAB
 
 The read-only structure audit visits all retained versions in batches of 100. Its 2026-11-13 run covered 9,578 versions: 8,285 structured and 1,293 source fallbacks, including independent study, internships and flexible schedules. It never fetches, remaps or deletes data.
 
+The audit reads one repeatable database snapshot with a read-only cursor. The JSON report lists every version, its schedule component fingerprints, extraction outcome, source-form counts and representative labels. Latest means the newest archived version of each syllabus code. Historical versions are older revisions of that code. A structured schedule has at least one timeline item. Source-only outcomes distinguish blank sections, placeholders, links, flexible schedules, unresolved markers and unclassified text.
+
+On 2026-12-06 the archive contained 25,058 versions across 8,415 codes. One latest version had no schedule section. Of the 25,057 schedule sections, 22,790 yielded timeline entries and 2,267 retained their original presentation, including 192 blank sections. English and Chinese labels preserve explicitly listed weeks, ranges and combinations such as `Weeks 8–13 and 15`. Dates, subweek identifiers and open-ended labels retain their source meaning. Run `node --test tests/syllabus/insights.test.mjs` for local parser checks without a database, network access or writes.
+
 ## Full-document translation
 
 The syllabus toolbar shares the existing translation client. It offers automatic, browser, kjch service and Google routing, Chinese/English targets, and replace/bilingual output. Bilingual appends translated text to source paragraphs; replacement retains source links, images and tables. Two workers translate bounded Unicode-safe chunks with progress and reusable results. Failed/cancelled runs do not publish partial documents. The limit is 600 text blocks / 350,000 source characters. This does not OCR scanned uploads or translate attachments that the official API does not expose as readable content.

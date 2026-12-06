@@ -12,7 +12,7 @@ Grid/list mode is stored locally as `course-atlas:rmp-view:v1`. Switching still 
 
 ## Course groups and score eligibility
 
-The course panel opens on reviews for the selected course and campus. It shows confirmed course reviews separately from matching course labels whose instructor or teaching association still needs verification. Only verified course and teaching links contribute to course quality, difficulty and tags. Teacher cards show the number of recent reviews and identify historical course means when recent samples are absent. Comments support expansion, pagination and translation.
+The course panel opens on reviews for the selected course and campus. It shows confirmed course reviews separately from matching course labels whose instructor or teaching association still needs verification. Only verified course and teaching links contribute to course quality, difficulty and tags. The instructor overview shows course-specific quality, difficulty and sample sizes for the selected window. Choose the past two years or all time. Selecting an instructor opens the corresponding reviews, with pagination and translation.
 
 The instructors tab follows the current official section roster. An exact OSU account links a roster entry to each verified RMP profile, including archived profiles. A matching name alone leaves the association open. A linked profile can have other-course reviews even with zero reviews of the selected course. Missing account, no verified profile, zero reviews and a failed lookup have distinct presentations.
 

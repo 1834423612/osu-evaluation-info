@@ -253,9 +253,9 @@ node tests/planning/workspaces.browser.mjs
 | [tests/rmp/counts.browser.mjs](../../tests/rmp/counts.browser.mjs) | 浏览器 | 英文教师目录中 0、1、2 个教师档案及评价数的单复数。 |
 | [tests/rmp/library.browser.mjs](../../tests/rmp/library.browser.mjs)                                         | 浏览器 | 教师库、原始课程过滤与返回导航     |
 | [tests/rmp/library.integration.test.mjs](../../tests/rmp/library.integration.test.mjs)                       | 集成   | 教师库、原始课程过滤与返回导航     |
-| [tests/rmp/period-layout.browser.mjs](../../tests/rmp/period-layout.browser.mjs)                             | 浏览器 | 教师分区、长标签布局和真实触摸滚动 |
+| [tests/rmp/period-layout.browser.mjs](../../tests/rmp/period-layout.browser.mjs)                             | 浏览器 | 整门课程与教师评分、日期与教师筛选、身份、分页及嵌套滚动 |
 | [tests/rmp/review-facts.test.mjs](../../tests/rmp/review-facts.test.mjs)                                     | 单元   | 评论字段、未知值与只读点赞         |
-| [tests/rmp/review-fields.integration.test.mjs](../../tests/rmp/review-fields.integration.test.mjs)           | 集成   | 预览、分页和教师页完整保留评论字段 |
+| [tests/rmp/review-fields.integration.test.mjs](../../tests/rmp/review-fields.integration.test.mjs)           | 集成   | 预览、日期筛选分页与教师页的计数及完整评论字段 |
 | [tests/rmp/rmp-input.test.mjs](../../tests/rmp/rmp-input.test.mjs)                                           | 单元   | RMP 请求身份和参数校验             |
 | [tests/rmp/rmp-insights.test.mjs](../../tests/rmp/rmp-insights.test.mjs)                                     | 单元   | 已确认评分汇总和未确认隔离         |
 | [tests/rmp/rmp-pagination.test.mjs](../../tests/rmp/rmp-pagination.test.mjs)                                 | 单元   | 评论分页、数量和可达范围           |
@@ -297,7 +297,7 @@ node tests/planning/workspaces.browser.mjs
 | [tests/syllabus/choices.test.mjs](../../tests/syllabus/choices.test.mjs)                         | 单元     | 大纲默认顺序、教师与评分筛选                                                                                                                   |
 | [tests/syllabus/experience.browser.mjs](../../tests/syllabus/experience.browser.mjs)             | 浏览器   | 完整页面操作、响应式布局与滚动                                                                                                                 |
 | [tests/syllabus/fonts.browser.mjs](../../tests/syllabus/fonts.browser.mjs)                       | 浏览器   | 真实官方 CDN 字体的跨域和 CSP                                                                                                                  |
-| [tests/syllabus/insights.test.mjs](../../tests/syllabus/insights.test.mjs)                       | 单元     | 周次、日期、表格与课程安排提取                                                                                                                 |
+| [tests/syllabus/insights.test.mjs](../../tests/syllabus/insights.test.mjs)                       | 单元     | 归档周次列举、混合区间、原始日期、双语标签与主题链接                                                                                                                 |
 | [tests/syllabus/normalize.test.mjs](../../tests/syllabus/normalize.test.mjs)                     | 单元     | 官方大纲结构、分页和精确身份                                                                                                                   |
 | [tests/syllabus/official-render.test.mjs](../../tests/syllabus/official-render.test.mjs)         | 单元     | 官方 DOM、样式清理与隔离 CSP                                                                                                                   |
 | [tests/syllabus/pdf-content.test.mjs](../../tests/syllabus/pdf-content.test.mjs)                 | 单元     | PDF 文字、标题、链接及下划线范围                                                                                                               |
@@ -768,3 +768,11 @@ RMP 课程面板的双语浏览器夹具还覆盖本课程零评价、已核验�
 运行 `node --test tests/catalog/course-conversion-download.test.mjs` 检查明文和 gzip 下载、清单、HEAD、缓存验证和归档错误。测试使用内存样例，无需联网或连接数据库。
 
 运行 `node --test tests/catalog/course-conversion-archive.test.mjs`，在 PGlite 中检查版次不可变性、校验和、重复导入、备份及还原。测试只写本地临时文件。运行检索测试时设置 `CONVERSION_GUIDE_TEST_DIR` 指向导出目录，可额外核对完整指南。
+
+### 真实课程抽屉截图
+
+以接入课程、官方评价和大纲数据的实例运行。脚本使用干净的匿名上下文，依次检查春季 2027 Mansfield BUSOBA 2320 的三个页签和 320、390、768、1024 像素视口，核对两条会议、课程汇总、已发布的大纲、溢出和关闭路由。截图与清单写入指定的仓库外目录。需要 Chromium 和 Playwright，可设置 `PLAYWRIGHT_MODULE` 和 `PLAYWRIGHT_CHROMIUM_EXECUTABLE`。课程读请求会使用服务正常的缓存逻辑。
+
+```sh
+BASE_URL=http://localhost:3000 WORKSPACE_SCREENSHOT_DIR=/tmp/workspace-captures node tests/catalog/course-workspace-live.browser.mjs
+```
