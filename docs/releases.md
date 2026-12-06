@@ -52,6 +52,15 @@ Eight subsequent Release records were reconstructed on November 26, 2026. Code d
 | [v1.14.1](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.14.1) | 2026-12-04 | `v1.14.1` | Saved syllabus sync |
 | [v1.14.2](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.14.2) | 2026-12-04 | `v1.14.2` | RMP faculty and course reconciliation |
 | [v1.15.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.15.0) | 2026-12-04 | `v1.15.0` | Course reviews, instructor profiles and directory sources |
+| [v1.15.1](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.15.1) | 2026-12-05 | `v1.15.1` | RMP review pagination recovery |
+
+## v1.15.1 — RMP review pagination recovery
+
+When reviews change between collection pages and the distinct count or source total no longer matches, the collector rereads that professor from the first page. The new checkpoint survives request-budget pauses. If the reread is still inconsistent, the job reports the error and retains a retryable checkpoint.
+
+The collector applies its v3 migration on first use. Two additive columns identify the scan that saw each review. Existing checkpoints start at scan zero.
+
+[v1.15.0 → v1.15.1](https://github.com/1834423612/osu-evaluation-info/compare/v1.15.0...v1.15.1)
 
 ## v1.15.0 — Course reviews, instructor profiles and directory sources
 

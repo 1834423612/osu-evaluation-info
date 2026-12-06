@@ -52,6 +52,15 @@ GitHub Release 名称与标签完全相同，例如 `v1.7.1`。数字部分不�
 | [v1.14.1](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.14.1) | 2026-12-04 | `v1.14.1` | 收藏大纲同步修复 |
 | [v1.14.2](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.14.2) | 2026-12-04 | `v1.14.2` | RMP 教授与课程关联修复 |
 | [v1.15.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.15.0) | 2026-12-04 | `v1.15.0` | 课程评价、教师档案与人员来源 |
+| [v1.15.1](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.15.1) | 2026-12-05 | `v1.15.1` | RMP 评价分页续传修复 |
+
+## v1.15.1 — RMP 评价分页续传修复
+
+当上游在两次采集之间插入或移除评价，导致页间重复或总数不符时，采集器会从首页重读受影响的教师。新进度可以跨请求额度暂停后继续。若重读后评价数量仍然不符，任务会保留断点并报告异常。
+
+采集器首次运行时自动安装 v3 迁移，在采集进度和评价记录上标记读取轮次。已有断点默认属于第零轮。
+
+[v1.15.0 → v1.15.1](https://github.com/1834423612/osu-evaluation-info/compare/v1.15.0...v1.15.1)
 
 ## v1.15.0 — 课程评价、教师档案与人员来源
 
