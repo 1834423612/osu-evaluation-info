@@ -173,6 +173,71 @@ try {
           sizes,
         });
       }
+      if (width === 390) {
+        const query = new URLSearchParams({
+          q: "CSE 2231",
+          campus: "col",
+          term: "1268",
+          course: "1268-CSE-2231-COL",
+          detailTab: "syllabus",
+          focusSection: "5177",
+        });
+        await page.goto(origin + "/?" + query, {
+          waitUntil: "domcontentloaded",
+        });
+        const choices = dialog.getByRole("radiogroup", {
+          name: "选择班次大纲",
+        });
+        const selected = choices.locator('[data-syllabus-card="15pv5qx16"]');
+        await selected.getByRole("radio").waitFor();
+        const size = await choices.evaluate((el) => ({
+          height: el.clientHeight,
+          contentHeight: el.scrollHeight,
+          rows: el.childElementCount,
+        }));
+        assert(
+          size.rows > 4 &&
+            size.contentHeight > size.height &&
+            size.height <= height / 2,
+          JSON.stringify(size),
+        );
+        const panel = dialog.locator("[data-scroll-panel]");
+        const outerTop = await panel.evaluate((el) => el.scrollTop);
+        await choices.evaluate((el) => {
+          el.scrollTop = 100;
+        });
+        assert((await choices.evaluate((el) => el.scrollTop)) >= 99);
+        assert.equal(await panel.evaluate((el) => el.scrollTop), outerTop);
+        if (!(await selected.getByRole("radio").isChecked()))
+          await selected.locator(".dw-syllabus-radio").click();
+        const highlights = dialog.getByRole("region", { name: "大纲速览" });
+        await highlights.getByRole("tab", { name: "课程安排" }).first().click();
+        const week = highlights.getByText("第 2、3 周", { exact: true });
+        await week.waitFor();
+        assert(
+          (await week.locator("..").innerText()).includes(
+            "Kernel implementations",
+          ),
+        );
+        await dialog.locator(".dw-title").click();
+        await position(dialog, highlights);
+        await page.screenshot({
+          path: join(output, "390-cse2231-week-list.png"),
+        });
+        await writeFile(
+          join(output, "long-syllabus.json"),
+          JSON.stringify(
+            {
+              course: "1268-CSE-2231-COL",
+              section: "5177",
+              week: await week.innerText(),
+              ...size,
+            },
+            null,
+            2,
+          ),
+        );
+      }
       await dialog
         .getByRole("button", { name: "关闭课程详情", exact: true })
         .click();

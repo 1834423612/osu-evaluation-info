@@ -1,4 +1,5 @@
 "use client";
+import { cn } from "@/lib/utils";
 import { ChoiceSelect } from "@/components/ui/choice-select";
 import { useId, useState } from "react";
 import { EmptyResult } from "@/components/brand/empty-result";
@@ -222,7 +223,10 @@ export function SyllabusSectionPicker({
         </EmptyResult>
       ) : null}
       <div
-        className={`dw-syllabus-choices${rows.length > 4 ? "dw-many-choices" : ""}`}
+        className={cn(
+          "dw-syllabus-choices",
+          rows.length > 4 && "dw-many-choices",
+        )}
         role="radiogroup"
         tabIndex={0}
         aria-label={text(locale, "Choose a section syllabus", "选择班次大纲")}
