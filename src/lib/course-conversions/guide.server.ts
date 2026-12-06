@@ -3,11 +3,13 @@ import { join } from "node:path";
 import { createHash } from "node:crypto";
 import {
   createGuideIndex,
+  insufficientGuideQuery,
   searchGuide,
   type GuideQuery,
   type GuideRow,
 } from "./search.ts";
 
+import { ACTIVE_CONVERSION_EDITION } from "./edition.ts";
 import type { ConversionManifest } from "./archive.server.ts";
 type GuideSource = ConversionManifest;
 type Archive = { manifest: unknown; data: Buffer };
@@ -62,6 +64,25 @@ export async function queryCourseConversions(
   input: GuideQuery,
   root = process.cwd(),
 ) {
+  if (insufficientGuideQuery(input.q))
+    return {
+      query: input.q,
+      match: "insufficient" as const,
+      total: 0,
+      page: input.page,
+      pageSize: input.pageSize,
+      items: [],
+      source: {
+        title: "Quarter to Semester Conversion Guide",
+        sourceUrl: "https://registrar.osu.edu/media/1526/q2s_guide.pdf",
+        sourceSha256: ACTIVE_CONVERSION_EDITION.sourceSha256,
+        datasetSha256: ACTIVE_CONVERSION_EDITION.datasetSha256,
+        equivalenciesAsOf: "2014-07-03",
+        pageCount: 405,
+        groupCount: 11847,
+        rowCount: 14128,
+      },
+    };
   pending ??= publishedGuide(root).catch((error) => {
     pending = undefined;
     throw error;

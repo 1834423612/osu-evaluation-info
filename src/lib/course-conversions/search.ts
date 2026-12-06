@@ -43,8 +43,15 @@ const historicalNames: Record<string, string[]> = {
   acctmis: ["Accounting and Management Information Systems"],
 };
 export function parseGuideQuery(params: URLSearchParams): GuideQuery {
-  const q = (params.get("q") ?? "").trim();
-  if (q.length > 150)
+  const seen = new Set<string>();
+  for (const name of params.keys()) {
+    if (!["q", "page", "pageSize", "limit"].includes(name) || seen.has(name))
+      throw new GuideQueryError("Unknown or repeated query parameter.");
+    seen.add(name);
+  }
+  const raw = params.get("q") ?? "";
+  const q = raw.trim();
+  if (raw.length > 150)
     throw new GuideQueryError("Query exceeds 150 characters.");
   const integer = (raw: string | null, fallback: number, max: number) => {
     if (raw === null) return fallback;
@@ -52,11 +59,7 @@ export function parseGuideQuery(params: URLSearchParams): GuideQuery {
       throw new GuideQueryError("Invalid pagination.");
     return Number(raw);
   };
-  if (
-    params.has("pageSize") &&
-    params.has("limit") &&
-    params.get("pageSize") !== params.get("limit")
-  )
+  if (params.has("pageSize") && params.has("limit"))
     throw new GuideQueryError("Conflicting page sizes.");
   return {
     q,
@@ -71,7 +74,11 @@ export function createGuideIndex(
 ) {
   const groups = new Map<string, GuideRow[]>();
   const entries = new Map<string, Entry>();
-  const byNumber = new Map<string, Entry[]>();
+  const byCourse = new Map<string, Entry[]>();
+  const quarterSubjects = new Map<string, Entry[]>();
+  const titleFields = new Map<string, { text: string; words: string[] }>();
+  const subjectKeys = new Map<string, Set<string>>();
+  const indexedLabels = new Map<string, { code: string; words: string[] }[]>();
   const subjects = new Map<string, Set<string>>();
   const titleWords = new Map<string, Set<Entry>>();
   const currentNames = new Map(vocabulary.map((x) => [key(x.code), x.title]));
@@ -112,10 +119,15 @@ export function createGuideIndex(
         entry = { side, course, groups: new Set(), titles: new Set() };
         entries.set(id, entry);
         if (code) {
-          const n = course.number.toUpperCase(),
-            numbered = byNumber.get(n);
+          const id = courseKey(course);
+          const numbered = byCourse.get(id);
           if (numbered) numbered.push(entry);
-          else byNumber.set(n, [entry]);
+          else byCourse.set(id, [entry]);
+          if (side === "quarter") {
+            const list = quarterSubjects.get(code);
+            if (list) list.push(entry);
+            else quarterSubjects.set(code, [entry]);
+          }
           let labels = subjects.get(code);
           if (!labels) {
             labels = new Set();
@@ -130,7 +142,15 @@ export function createGuideIndex(
       entry.groups.add(row.group);
       if (course.title && !entry.titles.has(course.title)) {
         entry.titles.add(course.title);
-        for (const word of guideWords(course.title)) {
+        let field = titleFields.get(course.title);
+        if (!field) {
+          field = {
+            text: exactText(course.title),
+            words: guideWords(course.title),
+          };
+          titleFields.set(course.title, field);
+        }
+        for (const word of field.words) {
           let found = titleWords.get(word);
           if (!found) {
             found = new Set();
@@ -141,12 +161,31 @@ export function createGuideIndex(
       }
     }
   }
+  for (const [code, labels] of subjects) {
+    for (const label of labels) {
+      const normalized = key(label),
+        codes = subjectKeys.get(normalized);
+      if (codes) codes.add(code);
+      else subjectKeys.set(normalized, new Set([code]));
+      const words = guideWords(label),
+        lookup = words.join(" "),
+        refs = indexedLabels.get(lookup);
+      if (refs) refs.push({ code, words });
+      else indexedLabels.set(lookup, [{ code, words }]);
+    }
+  }
+  // Corpus-only structures. Lazy subject sorting avoids charging the first course-number request.
   return {
     groups,
-    entries: [...entries.values()],
-    byNumber,
-    subjects,
+    byCourse,
+    quarterSubjects,
+    sortedSubjects: new Set<string>(),
+    subjectKeys,
+    indexedLabels,
     titleWords,
+    titleFields,
+    similarWords: wordLookup(titleWords),
+    titleCache: new Map<string, { entry: Entry; cost: number }[]>(),
   };
 }
 type Index = ReturnType<typeof createGuideIndex>;
@@ -161,6 +200,55 @@ function wordCost(a: string, b: string) {
   if (Math.abs(a.length - b.length) > budget) return Infinity;
   const d = editDistance(a, b, budget);
   return d <= budget ? d : Infinity;
+}
+// With k insertions, deletions, substitutions or adjacent swaps, at least one of k+1
+// disjoint fragments separated by a character must survive unchanged. Verify every shortlist
+// member with the original distance function; all printed course numbers stay literal.
+function wordLookup(postings: Map<string, Set<Entry>>) {
+  let fragments: Map<string, string[]> | undefined;
+  const cache = new Map<string, string[]>();
+  return (word: string): string[] => {
+    if (word.length < 4 || /\d/.test(word) || word.length > 64)
+      return postings.has(word) ? [word] : [];
+    const cached = cache.get(word);
+    if (cached) {
+      cache.delete(word);
+      cache.set(word, cached);
+      return cached;
+    }
+    if (!fragments) {
+      fragments = new Map();
+      for (const token of postings.keys()) {
+        if (token.length < 4 || /\d/.test(token)) continue;
+        const unique = new Set<string>();
+        for (let i = 0; i < token.length; i++)
+          for (let width = 1; width <= 3 && i + width <= token.length; width++)
+            unique.add(token.slice(i, i + width));
+        for (const part of unique) {
+          const list = fragments.get(part);
+          if (list) list.push(token);
+          else fragments.set(part, [token]);
+        }
+      }
+    }
+    const k = word.length >= 8 ? 2 : 1,
+      width = Math.min(3, Math.floor((word.length - k) / (k + 1)));
+    const candidates = new Set<string>();
+    for (let i = 0; i <= k; i++) {
+      const start = i * (width + 1),
+        part = word.slice(start, start + width);
+      for (const token of fragments.get(part) ?? [])
+        if (Math.abs(token.length - word.length) <= k) candidates.add(token);
+    }
+    const matches = [...candidates].filter((token) =>
+      Number.isFinite(wordCost(word, token)),
+    );
+    if (postings.has(word)) {
+      if (cache.size >= 128) cache.delete(cache.keys().next().value!);
+      cache.set(word, matches);
+    }
+    return matches;
+  };
 }
 function scoreWords(wanted: string[], actual: string[]) {
   if (!wanted.length || !actual.length) return Infinity;
@@ -194,63 +282,74 @@ function scoreWords(wanted: string[], actual: string[]) {
 }
 function resolveSubjects(index: Index, value: string) {
   const code = key(value);
-  const exact = [...index.subjects].filter(
-    ([k, labels]) =>
-      k === code || [...labels].some((label) => key(label) === code),
-  );
-  if (exact.length)
-    return { codes: new Set(exact.map(([k]) => k)), exact: true };
+  const exact = index.subjectKeys.get(code);
+  if (exact) return { codes: exact, exact: true };
   // BIO is the reviewed RMP shorthand for old Biology 113; its number still has to match the guide.
-  if (code === "bio" && index.subjects.has("biology"))
+  if (code === "bio" && index.subjectKeys.has("biology"))
     return { codes: new Set(["biology"]), exact: false };
   const wanted = guideWords(value);
   const specificWords = wanted.filter(
     (word) => !["college", "department", "school"].includes(word),
   );
   if (specificWords.length >= 2 && specificWords.length < wanted.length) {
-    const named = [...index.subjects].filter(([, labels]) =>
-      [...labels].some(
-        (label) => guideWords(label).join(" ") === specificWords.join(" "),
-      ),
-    );
-    if (named.length)
-      return { codes: new Set(named.map(([k]) => k)), exact: false };
+    const named = index.indexedLabels.get(specificWords.join(" "));
+    if (named)
+      return { codes: new Set(named.map((v) => v.code)), exact: false };
   }
   if (code.length < 4 || !wanted.length)
     return { codes: new Set<string>(), exact: false };
-  const ranked = [...index.subjects]
-    .map(([k, labels]) => {
-      let score = Infinity;
-      for (const label of labels) {
-        const actual = guideWords(label);
-        // A single shared word cannot identify a multi-word department.
-        if (wanted.length === 1 && actual.length !== 1) continue;
-        if (wanted.length > 1 && actual.length === 1) continue;
-        if (Math.abs(wanted.length - actual.length) > 1) continue;
-        score = Math.min(score, scoreWords(wanted, actual));
-      }
-      return { k, score };
-    })
-    .filter((x) => Number.isFinite(x.score))
-    .sort((a, b) => a.score - b.score);
-  return {
-    codes: new Set(
-      ranked.filter((x) => x.score === ranked[0]?.score).map((x) => x.k),
-    ),
-    exact: false,
-  };
+  let best = Infinity;
+  const codes = new Set<string>();
+  for (const labels of index.indexedLabels.values()) {
+    const actual = labels[0].words;
+    if (
+      (wanted.length === 1) !== (actual.length === 1) ||
+      Math.abs(wanted.length - actual.length) > 1
+    )
+      continue;
+    const score = scoreWords(wanted, actual);
+    if (!Number.isFinite(score) || score > best) continue;
+    if (score < best) {
+      best = score;
+      codes.clear();
+    }
+    for (const { code } of labels) codes.add(code);
+  }
+  return { codes, exact: false };
+}
+function quarterEntries(index: Index, codes: Set<string>) {
+  let result: Entry[] = [];
+  for (const code of codes) {
+    const list = index.quarterSubjects.get(code);
+    if (!list) continue;
+    if (!index.sortedSubjects.has(code)) {
+      list.sort((a, b) => compareText(a.course.number, b.course.number));
+      index.sortedSubjects.add(code);
+    }
+    if (codes.size === 1) return list;
+    result = result.concat(list);
+  }
+  return result.sort((a, b) =>
+    compareText(courseKey(a.course), courseKey(b.course)),
+  );
 }
 function titleHits(index: Index, value: string) {
   const wanted = guideWords(value);
   if (!wanted.length || wanted.length > 20 || wanted.every((w) => w.length < 3))
     return [];
+  const text = exactText(value),
+    cacheKey = JSON.stringify([text, wanted]),
+    cached = index.titleCache.get(cacheKey);
+  if (cached) {
+    index.titleCache.delete(cacheKey);
+    index.titleCache.set(cacheKey, cached);
+    return cached;
+  }
   const candidates = new Map<Entry, number>();
   for (const word of wanted) {
     const entries = new Set<Entry>();
-    for (const [w, posting] of index.titleWords) {
-      if (Number.isFinite(wordCost(word, w)))
-        for (const entry of posting) entries.add(entry);
-    }
+    for (const token of index.similarWords(word))
+      for (const entry of index.titleWords.get(token)!) entries.add(entry);
     for (const entry of entries)
       candidates.set(entry, (candidates.get(entry) ?? 0) + 1);
   }
@@ -260,11 +359,12 @@ function titleHits(index: Index, value: string) {
       continue;
     let cost = Infinity;
     for (const title of entry.titles) {
-      if (exactText(title) === exactText(value)) {
+      const field = index.titleFields.get(title)!;
+      if (field.text === text) {
         cost = -1;
         break;
       }
-      cost = Math.min(cost, scoreWords(wanted, guideWords(title)));
+      cost = Math.min(cost, scoreWords(wanted, field.words));
     }
     if (Number.isFinite(cost)) hits.push({ entry, cost });
   }
@@ -281,11 +381,24 @@ function titleHits(index: Index, value: string) {
       .filter((h) => h.entry.side === "quarter")
       .flatMap((h) => [...h.entry.groups]),
   );
-  return hits.filter(
+  const ranked = hits.filter(
     ({ entry }) =>
       entry.side === "quarter" ||
       [...entry.groups].some((g) => !quarterGroups.has(g)),
   );
+  // Cache only exact titles or individual words present in the corpus, never arbitrary
+  // unsuccessful searches. The 32-entry/512-hit limits cap retained result references.
+  if (
+    ranked.length > 0 &&
+    ranked.length <= 512 &&
+    (ranked[0].cost < 0 ||
+      (wanted.length === 1 && text === wanted[0] && index.titleWords.has(text)))
+  ) {
+    if (index.titleCache.size >= 32)
+      index.titleCache.delete(index.titleCache.keys().next().value!);
+    index.titleCache.set(cacheKey, ranked);
+  }
+  return ranked;
 }
 function resultItem(index: Index, entry: Entry, match: ItemMatch) {
   const rows = [...entry.groups].flatMap((g) => index.groups.get(g) ?? []);
@@ -318,6 +431,8 @@ function resultItem(index: Index, entry: Entry, match: ItemMatch) {
     pages: [...new Set(rows.map((r) => r.page))].sort((a, b) => a - b),
   };
 }
+export const insufficientGuideQuery = (q: string) =>
+  !q || !/\p{L}/u.test(q) || key(q).length < 2;
 export function searchGuide(index: Index, input: GuideQuery) {
   const { q, page, pageSize } = input;
   const output = (
@@ -335,21 +450,20 @@ export function searchGuide(index: Index, input: GuideQuery) {
       .slice((page - 1) * pageSize, page * pageSize)
       .map((entry) => resultItem(index, entry, classify(entry))),
   });
-  if (!q || !/\p{L}/u.test(q) || key(q).length < 2)
-    return output([], "insufficient");
+  if (insufficientGuideQuery(q)) return output([], "insufficient");
   const course =
     /^([^\d]+?)\s*[-:#]?\s*(\d{2,5}(?:\.\d{1,4})?[a-z]{0,2})$/i.exec(q);
   if (course) {
     let subjectText = course[1].trim(),
       number = course[2].toUpperCase();
-    let subject = resolveSubjects(index, subjectText);
+    let subject;
     // Older bulletins print H241, 241H and sometimes E251. Only split a compact prefix
     // after recognizing the complete subject; a trailing H in ENGLISH belongs to its code.
     const honors = /^(.*?)([HE])$/i.exec(subjectText);
     if (
       honors &&
       honors[1].trim() &&
-      (!subject.exact || /\s[HE]$/i.test(subjectText))
+      (!index.subjectKeys.has(key(subjectText)) || /\s[HE]$/i.test(subjectText))
     ) {
       const shorter = resolveSubjects(index, honors[1].trim());
       if (
@@ -362,10 +476,11 @@ export function searchGuide(index: Index, input: GuideQuery) {
         number = honors[2].toUpperCase() + number;
       }
     }
+    subject ??= resolveSubjects(index, subjectText);
     if (key(subjectText).length < 2 && !subject.exact)
       return output([], "insufficient");
-    const entries = (index.byNumber.get(number) ?? [])
-      .filter((e) => subject.codes.has(key(e.course.subject)))
+    const entries = [...subject.codes]
+      .flatMap((code) => index.byCourse.get(code + ":" + number) ?? [])
       .sort((a, b) => Number(a.side === "note") - Number(b.side === "note"));
     return output(
       entries,
@@ -382,13 +497,9 @@ export function searchGuide(index: Index, input: GuideQuery) {
   // A malformed course identifier must not silently become a title search.
   if (/^\D*\d[\d\s.\-/:a-z]*$/i.test(q) && /\d\s*[-/:]\s*\d/.test(q))
     return output([], "insufficient");
-  const subject = resolveSubjects(index, q);
-  if (subject.exact) {
-    const entries = index.entries
-      .filter(
-        (e) => e.side === "quarter" && subject.codes.has(key(e.course.subject)),
-      )
-      .sort((a, b) => compareText(courseKey(a.course), courseKey(b.course)));
+  const exact = index.subjectKeys.get(key(q));
+  if (exact) {
+    const entries = quarterEntries(index, exact);
     if (entries.length) return output(entries, "subject");
   }
   const hits = titleHits(index, q);
@@ -404,12 +515,9 @@ export function searchGuide(index: Index, input: GuideQuery) {
       (entry) => ((costs.get(entry) ?? 0) < 0 ? "exact" : "approximate"),
     );
   }
+  const subject = resolveSubjects(index, q);
   if (subject.codes.size) {
-    const candidates = index.entries
-      .filter(
-        (e) => e.side === "quarter" && subject.codes.has(key(e.course.subject)),
-      )
-      .sort((a, b) => compareText(courseKey(a.course), courseKey(b.course)));
+    const candidates = quarterEntries(index, subject.codes);
     return output(
       candidates,
       candidates.length

@@ -299,6 +299,12 @@ test(
       ),
     );
     assert.equal(notes.source.pageCount, 405);
+    const { queryCourseConversions } =
+      await import("../../src/lib/course-conversions/guide.server.ts");
+    assert.deepEqual(
+      (await queryCourseConversions({ q: "", page: 1, pageSize: 20 })).source,
+      notes.source,
+    );
   },
 );
 
@@ -332,4 +338,122 @@ test("offline CLI works outside the checkout and rejects a corrupted archive", a
   assert.equal(result.source.title, "Fixture");
   await writeFile(join(dir, "quarter-semester.jsonl"), data + "\n");
   await assert.rejects(cli(), /checksum/);
+});
+
+test("unbounded parameter variations fail before lookup and insufficient queries need no archive", async () => {
+  const { GET } = await import("../../src/app/api/course-conversions/route.ts");
+  for (const search of [
+    "q=Bio&q=Math",
+    "q=Bio&extra=1",
+    "q=Biology&page=1&page=2",
+    "q=Bio&pageSize=20&limit=20",
+  ]) {
+    const res = await GET(
+      new Request("https://example.test/api/course-conversions?" + search),
+    );
+    assert.equal(res.status, 400, search);
+    assert.equal(res.headers.get("cache-control"), "no-store");
+  }
+  for (const q of ["", "  ", "113", "x"]) {
+    const res = await GET(
+      new Request(
+        "https://example.test/api/course-conversions?" +
+          new URLSearchParams({ q }),
+      ),
+    );
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    assert.equal(body.match, "insufficient");
+    assert.equal(body.source.pageCount, 405);
+    assert.equal(res.headers.get("cache-control"), "no-store");
+  }
+});
+test("positive queries negotiate a matching ETag and only canonical published terms enter the shared cache", async () => {
+  const { createGuideHttpHandler } =
+    await import("../../src/lib/course-conversions/query-http.ts");
+  const request = (path, headers) =>
+    new Request("https://example.test/api/course-conversions?" + path, {
+      headers,
+    });
+  let loads = 0;
+  const guideHttpResponse = createGuideHttpHandler(async (input) => {
+    loads++;
+    return { ...find(input.q, input), source: { title: "Fixture" } };
+  });
+  const url = "q=ArtsCol350";
+  const first = await guideHttpResponse(request(url));
+  assert.equal(first.status, 200);
+  assert.match(first.headers.get("cache-control"), /s-maxage/);
+  const tag = first.headers.get("etag");
+  assert.ok(tag);
+  const cached = await guideHttpResponse(
+    request(url, { "If-None-Match": tag }),
+  );
+  assert.equal(cached.status, 304);
+  assert.equal(await cached.text(), "");
+  assert.equal(
+    loads,
+    1,
+    "conditional hits reuse the verified tag without recreating the query or JSON",
+  );
+  const head = await guideHttpResponse(
+    new Request("https://example.test/api/course-conversions?" + url, {
+      method: "HEAD",
+    }),
+  );
+  assert.equal(head.headers.get("etag"), tag);
+  assert.equal(await head.text(), "");
+  assert.equal(loads, 1);
+  for (const path of [
+    "q=ArTsCol350",
+    "q=ArtsCol%33%35%30",
+    "q=Biolgy+113",
+    "q=BIO113",
+    "q=Financial+advanced+accounting",
+  ]) {
+    const res = await guideHttpResponse(request(path));
+    assert.equal(res.status, 200);
+    assert.doesNotMatch(
+      res.headers.get("cache-control"),
+      /s-maxage|public/,
+      path,
+    );
+  }
+  const miss = await guideHttpResponse(request("q=ZZZ9999"));
+  assert.equal(miss.headers.get("cache-control"), "no-store");
+});
+
+test("indexed title lookup preserves two edit matches across fragment boundaries", () => {
+  const titles = [
+    "financial",
+    "animation",
+    "accounting",
+    "statistics",
+    "notation",
+    "science",
+    "arts",
+    "animationist",
+    "animation2",
+  ];
+  const guide = lookup.createGuideIndex(
+    titles.map((title, i) =>
+      make("term-" + i, i + 1, course("TEST", String(i + 100), title), null),
+    ),
+  );
+  // Include two transpositions, two insertions/deletions and short words near the one-edit boundary.
+  for (const [query, want] of [
+    ["ifnancila", "financial"],
+    ["animaoitn", "animation"],
+    ["acocunting", "accounting"],
+    ["satatistic", "statistics"],
+    ["noation", "notation"],
+    ["sciance", "science"],
+    ["arxs", "arts"],
+  ]) {
+    const res = lookup.searchGuide(guide, { q: query, page: 1, pageSize: 20 });
+    assert.ok(
+      res.items.some((i) => i.quarter.title === want),
+      query,
+    );
+  }
 });
