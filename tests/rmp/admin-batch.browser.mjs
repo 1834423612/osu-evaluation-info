@@ -73,7 +73,7 @@ const second = {
   username: null,
 };
 let active;
-let activeCase;
+
 async function setup(locale, width, conflict = false) {
   console.log(
     `Checking RMP batch ${locale} ${width} ${typeof conflict === "string" ? conflict : conflict ? "version conflict" : "success"}`,
@@ -95,7 +95,7 @@ async function setup(locale, width, conflict = false) {
     writes = [];
   active = page;
   const postResponses = [];
-  activeCase = { locale, width, conflict, writes, postResponses };
+
   page.on("response", async (response) => {
     if (new URL(response.url()).pathname.endsWith("/api/admin/rmp/batch")) {
       postResponses.push({
@@ -135,7 +135,7 @@ async function setup(locale, width, conflict = false) {
             /^[a-f0-9]{64}$/.test(item.recordFingerprint),
           ),
         );
-        if (conflict && (conflict !== "invalid" || writes.length === 1)) {
+        if (conflict && writes.length === 1) {
           await route.fulfill({
             status: 409,
             contentType: "application/json",
@@ -177,6 +177,15 @@ async function setup(locale, width, conflict = false) {
             version: row.version,
           })),
         };
+      } else if (url.searchParams.has("professorId")) {
+        body = {
+          row: { ...rows[0], version: 1, recordFingerprint: "c".repeat(64) },
+          teaching: [],
+          reviews: [],
+          history: [],
+        };
+      } else if (url.searchParams.has("catalog")) {
+        body = { items: [] };
       } else if (url.pathname.endsWith("/assistance"))
         body = { jobs: [], development: true };
       else if (url.searchParams.get("access") === "1")
@@ -187,7 +196,7 @@ async function setup(locale, width, conflict = false) {
         };
       else
         body = {
-          items: rows,
+          items: url.searchParams.get("q") === "none-matching" ? [] : rows,
           total: 2,
           page: 1,
           pageSize: 30,
@@ -201,179 +210,124 @@ async function setup(locale, width, conflict = false) {
     },
   );
   await page.goto(base + "/admin/rmp", { waitUntil: "domcontentloaded" });
+  const zh = locale === "zh",
+    t = (en, cn) => (zh ? cn : en);
+  const table = page.getByRole("table"),
+    dialog = page.getByRole("dialog");
+  await table.getByText("Sam Field").waitFor();
   await page
-    .getByRole("button", {
-      name: locale === "zh" ? "批量处理 (0)" : "Batch decisions (0)",
-      exact: true,
-    })
-    .waitFor();
-  await page
-    .getByRole("checkbox", {
-      name: locale === "zh" ? "选择当前页" : "Select current page",
-      exact: true,
-    })
+    .getByRole("checkbox", { name: t("Select current page", "选择当前页") })
     .check();
   await page
-    .getByRole("button", {
-      name: locale === "zh" ? "批量处理 (2)" : "Batch decisions (2)",
-      exact: true,
-    })
+    .getByRole("button", { name: t("Fill selected", "批量填充") })
     .click();
-  const dialog = page.getByRole("dialog");
-  await dialog.waitFor();
-  const target = dialog.getByLabel(
-    locale === "zh" ? "Sam Field 的目标课程" : "Target for Sam Field",
-    { exact: true },
-  );
-  assert.equal(await target.inputValue(), "");
-  assert.equal(
-    await dialog
-      .getByLabel(
-        locale === "zh" ? "Nia Tide 的目标课程" : "Target for Nia Tide",
-        { exact: true },
-      )
-      .inputValue(),
-    "BIOLOGY1100",
-  );
-  const review = dialog.getByRole("button", {
-    name: locale === "zh" ? "核对整批" : "Review batch",
-    exact: true,
-  });
-  assert(await review.isDisabled());
+  await dialog
+    .getByLabel(t("Shared reason", "共用理由"))
+    .fill("Checked official campus teaching records.");
   await dialog
     .getByRole("button", {
-      name: locale === "zh" ? "标签修正" : "Label correction",
-      exact: true,
+      name: t("Stage changes for 2 rows", "暂存 2 行修改"),
     })
     .click();
-  assert(
-    await review.isDisabled(),
-    "ambiguous target must stay empty until human selects",
-  );
-  await target.fill("MATH1131");
-  assert(
-    (
-      await dialog
-        .getByRole("textbox", {
-          name: locale === "zh" ? "Sam Field 的理由" : "Reason for Sam Field",
-          exact: true,
-        })
-        .inputValue()
-    ).length > 3,
-  );
-  await review.click();
-  const apply = dialog.getByRole("button", {
-    name: locale === "zh" ? "确认并应用整批" : "Confirm and apply batch",
-    exact: true,
-  });
-  assert(await apply.isDisabled());
-  await dialog
-    .getByRole("checkbox", {
-      name: locale === "zh" ? /我已核对全部 2 组/ : /I reviewed all 2 groups/,
-    })
-    .check();
-  await page.screenshot({
-    path: `${output}/batch-preview-${locale}-${width}${conflict ? "-conflict" : ""}.png`,
-    fullPage: true,
-  });
-  assert(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth <= innerWidth + 1,
-    ),
-  );
-  await apply.click();
-  if (conflict === "invalid") {
-    await dialog.getByRole("alert").waitFor();
-    await dialog
-      .getByRole("button", { name: "Back to edit", exact: true })
-      .click();
-    await dialog
-      .getByLabel("Shared target course", { exact: true })
-      .fill("CSE2221");
-    await dialog
-      .getByRole("button", { name: "Fill action & target", exact: true })
-      .click();
-    await review.click();
-    await dialog
-      .getByRole("checkbox", { name: /I reviewed all 2 groups/ })
-      .check();
-    assert.equal(
-      await apply.isDisabled(),
-      false,
-      "a corrected bulk target clears ordinary validation issues",
+  await dialog.waitFor({ state: "hidden" });
+  const firstCell = table.locator('input[data-col="course"]').first();
+  await firstCell.focus();
+  await firstCell.evaluate((el) => {
+    const clip = new DataTransfer();
+    clip.setData("text/plain", "MATH1131\nBIOLOGY1113");
+    el.dispatchEvent(
+      new ClipboardEvent("paste", {
+        clipboardData: clip,
+        bubbles: true,
+        cancelable: true,
+      }),
     );
-    await apply.click();
+  });
+  await page.waitForFunction(
+    () =>
+      document.querySelectorAll('input[data-col="course"]')[1]?.value ===
+      "BIOLOGY1113",
+  );
+  await firstCell.focus();
+  await page.keyboard.press("Enter");
+  assert.equal(
+    await table
+      .locator('input[data-col="course"]')
+      .nth(1)
+      .evaluate((el) => el === document.activeElement),
+    true,
+  );
+  assert.equal(await table.locator('[data-dirty="true"]').count(), 2);
+  assert.equal(writes.length, 0);
+  await page.screenshot({
+    path: output + "/staged-" + locale + "-" + width + ".png",
+  });
+  // Drafts survive a list reload even when neither edited row matches the new filter.
+  await page.getByLabel(t("Search bindings", "搜索绑定")).fill("none-matching");
+  await page.getByText(t("No matching records.", "没有匹配记录。")).waitFor();
+  await page.getByRole("button", { name: /^(Changes|待保存)/ }).click();
+  assert.equal(await table.locator('[data-dirty="true"]').count(), 2);
+  const review = () =>
+    page.getByRole("button", { name: /^(Save changes|保存修改)/ }).click();
+  const confirm = () =>
+    dialog
+      .getByRole("button", { name: t("Save 2 changes", "确认保存 2 行") })
+      .click();
+  await review();
+  await confirm();
+  await dialog.waitFor({ state: "hidden" });
+  if (conflict) {
+    if (conflict === "invalid") {
+      await table
+        .getByText(
+          t("Course not found on this campus.", "该校区未找到此课程。"),
+        )
+        .waitFor();
+      await table.locator('input[data-col="course"]').first().fill("MATH1151");
+    } else {
+      await table
+        .getByRole("button", { name: /^(Inspect evidence|查看证据)/ })
+        .first()
+        .click();
+      await dialog
+        .getByRole("button", {
+          name: t("Keep edits against this version", "保留修改并使用此版本"),
+        })
+        .click();
+      await page.keyboard.press("Escape");
+      await dialog.waitFor({ state: "hidden" });
+    }
+    await review();
+    await confirm();
     await dialog.waitFor({ state: "hidden" });
     assert.equal(writes.length, 2);
-    assert.ok(writes[1].items.every((item) => item.courseKey === "CSE2221"));
-  } else if (conflict) {
-    await dialog.getByRole("alert").waitFor();
-    assert(
-      (await dialog.getByRole("alert").innerText()).includes(
-        "No batch changes were saved",
-      ),
-    );
-    assert(await apply.isDisabled());
-    assert.equal(
-      writes.length,
-      1,
-      "a version conflict cannot submit a second batch",
-    );
-  } else {
-    await dialog.waitFor({ state: "hidden" });
-    assert.equal(writes.length, 1, "confirmation submits one batch only");
-    assert.equal(writes[0].items[0].courseKey, "MATH1131");
-    assert.equal(writes[0].items[1].courseKey, "BIOLOGY1100");
-    await page
-      .getByText(
-        locale === "zh"
-          ? "0 条跨页记录已选 · 最多 100 条"
-          : "0 selected across pages · maximum 100",
-        { exact: true },
-      )
-      .waitFor();
-    await page.screenshot({
-      path: `${output}/batch-result-${locale}-${width}.png`,
-      fullPage: true,
-    });
-    await page
-      .getByRole("checkbox", {
-        name: locale === "zh" ? "选择当前页" : "Select current page",
-        exact: true,
-      })
-      .check();
-    await page.locator("form input[data-search-field]").first().fill("MATH");
-    await page
-      .getByRole("button", {
-        name: locale === "zh" ? "筛选" : "Filter",
-        exact: true,
-      })
-      .click();
-    await page
-      .getByText(
-        locale === "zh"
-          ? "0 条跨页记录已选 · 最多 100 条"
-          : "0 selected across pages · maximum 100",
-        { exact: true },
-      )
-      .waitFor();
+    if (conflict !== "invalid")
+      assert.equal(writes[1].items[0].expectedVersion, 1);
   }
+  await page
+    .getByText(t("Saved 2 binding changes.", "已保存 2 行绑定修改。"))
+    .waitFor();
+  assert.deepEqual(
+    writes[0].items.map((i) => i.courseKey),
+    ["MATH1131", "BIOLOGY1113"],
+  );
+  assert.equal(await table.locator('[data-dirty="true"]').count(), 0);
   assert.deepEqual(errors, []);
   await context.close();
 }
 try {
-  for (const locale of ["en", "zh"])
-    for (const width of [320, 390, 768, 1440]) await setup(locale, width);
-  await setup("en", 390, true);
-  await setup("en", 390, "invalid");
+  for (const locale of ["en", "zh"]) {
+    await setup(locale, 1440);
+    await setup(locale, 390, "invalid");
+    await setup(locale, 768, true);
+  }
   console.log(
-    "RMP batch browser: page selection, unique-only prefill, editable templates, per-row targets, second confirmation, scope preview, conflict rollback, corrected bulk-target retry, filter reset; en/zh × 320/390/768/1440 plus both recovery cases passed.",
+    "Grid bulk fill, clipboard, navigation, staged highlights, atomic save and row conflict recovery passed.",
   );
 } catch (error) {
-  console.error("RMP batch failure context", JSON.stringify(activeCase));
   if (active && !active.isClosed()) {
-    await active.screenshot({ path: `${output}/failed.png`, fullPage: true });
-    console.error((await active.locator("body").innerText()).slice(-5000));
+    await active.screenshot({ path: output + "/failed.png" });
+    console.error((await active.locator("body").innerText()).slice(0, 2400));
   }
   throw error;
 } finally {

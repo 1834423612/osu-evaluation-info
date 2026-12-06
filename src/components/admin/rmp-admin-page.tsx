@@ -1,1008 +1,1014 @@
 "use client";
-import { CampusSelect } from "@/components/ui/campus-select";
-import { CampusLabel } from "@/components/ui/campus-label";
-import { PageHeader } from "@/components/ui/page-header";
-import { WorkspacePanel } from "@/components/ui/workspace-panel";
-import { AppShell } from "@/components/layout/app-shell";
-
-import { useEffect, useState } from "react";
-import Link from "next/link";
-import type { AdminFilters } from "@/lib/rmp/admin-input";
 import {
-  AlertTriangle,
-  LockKeyhole,
-  RefreshCw,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from "react";
+import dynamic from "next/dynamic";
+import Link from "next/link";
+import { AppHeader } from "@/components/layout/app-header";
+import { AppShell } from "@/components/layout/app-shell";
+import { PageHeader } from "@/components/ui/page-header";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  Table,
+  TableHead,
+  TableHeader,
+  TableBody,
+  TableRow,
+  TableCell,
+} from "@/components/ui/table";
+import {
+  Check,
   ChevronLeft,
   ChevronRight,
+  Database,
   ExternalLink,
+  Layers,
+  ListFilter,
+  LockKeyhole,
+  Pencil,
+  RefreshCw,
+  Save,
+  Search,
+  Sparkles,
+  Users,
+  X,
 } from "@/components/ui/icons";
-import { AppHeader } from "@/components/layout/app-header";
-import { AppFooter } from "@/components/layout/app-footer";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { Button } from "@/components/ui/button";
-import { SearchField } from "@/components/ui/search-field";
-import { ChoiceSelect } from "@/components/ui/choice-select";
-import { WorkspaceDialog } from "@/components/ui/workspace-dialog";
-import { RmpBatchPanel } from "./rmp-batch-panel";
-import { RmpAssistancePanel } from "./rmp-assistance-panel";
-import { RmpReasonTemplates } from "./rmp-reason-templates";
-import { usePreferences } from "@/hooks/use-preferences";
+import { useDraftGuard } from "@/components/forms/draft-guard";
 import { useAdminAccess } from "@/hooks/use-admin-access";
-import type {
-  RmpAdminRow,
-  RmpAdminDetail,
-  RmpAdminResult,
-} from "@/lib/rmp/admin-types";
-const statuses = {
-  all: ["All states", "全部状态"],
-  pending: ["Needs review", "待核对"],
-  accepted: ["Automatic match", "自动匹配"],
-  ambiguous: ["Ambiguous", "有歧义"],
-  unresolved: ["Unresolved", "未解析"],
-  stale: ["Stale", "已过期"],
-  bound: ["Manually bound", "人工绑定"],
-  unbound: ["Unbound", "已解绑"],
-  rejected: ["Rejected", "已拒绝"],
+import { usePreferences } from "@/hooks/use-preferences";
+import { localizedCampus } from "@/lib/i18n";
+import type { AdminFilters } from "@/lib/rmp/admin-input";
+import type { BatchIssue } from "@/lib/rmp/admin-batch";
+import type { RmpAdminRow, RmpAdminResult } from "@/lib/rmp/admin-types";
+import {
+  GRID_LIMIT,
+  decisionItem,
+  draftIssue,
+  editedFields,
+  gridError,
+  gridFields,
+  gridKey,
+  gridStates,
+  updateFields,
+  type GridDraft,
+  type GridFields,
+} from "@/lib/rmp/admin-draft";
+import { cn } from "@/lib/utils";
+import { RmpGridRow } from "./rmp-grid-row";
+import { FillRows, SaveGridDialog } from "./rmp-grid-dialogs";
+
+const Inspector = dynamic(() => import("./rmp-grid-inspector"));
+const AiWorkspace = dynamic(() =>
+  import("./rmp-assistance-panel").then((m) => m.RmpAssistancePanel),
+);
+type View = "records" | "changes" | "ai";
+type Filters = {
+  q: string;
+  course: string;
+  professor: string;
+  keyword: string;
+  status: string;
+  campus: string;
+  page: number;
+  pageSize: number;
+  sort: string;
+  direction: string;
 };
-const rowKey = (row: RmpAdminRow) =>
-  JSON.stringify([row.professorId, row.campus, row.token]);
-async function read<T>(url: string, signal?: AbortSignal): Promise<T> {
-  const response = await fetch(url, { signal, cache: "no-store" });
-  if (!response.ok)
-    throw Error(response.status === 403 ? "forbidden" : "unavailable");
-  return response.json();
+const emptyRows: RmpAdminRow[] = [];
+const filterClass =
+  "h-9 max-w-full rounded-md border border-input bg-card px-2 text-sm text-foreground focus-visible:outline-primary";
+function params(filters: Filters) {
+  const result = new URLSearchParams();
+  for (const [k, v] of Object.entries(filters))
+    if (v !== "") result.set(k, String(v));
+  return result;
 }
 export function RmpAdminPage({
   initialFilters,
 }: {
   initialFilters: AdminFilters;
 }) {
-  const { locale } = usePreferences(),
-    zh = locale === "zh",
-    t = (en: string, cn: string) => (zh ? cn : en);
-  const access = useAdminAccess();
-  const { page: initialPage, ...initialFields } = initialFilters;
-  const [draft, setDraft] = useState(initialFields),
-    [filters, setFilters] = useState(initialFields),
-    [page, setPage] = useState(initialPage),
-    [retry, setRetry] = useState(0);
-  const [development, setDevelopment] = useState(false);
-  const [selection, setSelection] = useState<Map<string, RmpAdminRow>>(
-    () => new Map(),
-  );
-  const [developmentCourseView, setDevelopmentCourseView] = useState(false);
-  const [data, setData] = useState<RmpAdminResult | null>(null),
-    [loading, setLoading] = useState(true),
-    [error, setError] = useState("");
-  const [detail, setDetail] = useState<RmpAdminDetail | null>(null),
-    [opening, setOpening] = useState(false);
-  const [target, setTarget] = useState(""),
-    [reason, setReason] = useState(""),
-    [links, setLinks] = useState(""),
-    [dirty, setDirty] = useState(false);
-  const [saving, setSaving] = useState(false),
-    [saveError, setSaveError] = useState(""),
-    [catalog, setCatalog] = useState<
-      {
-        key: string;
-        title: string;
-        source?: string;
-        term?: string | null;
-      }[]
-    >([]);
-  useEffect(() => {
-    const controller = new AbortController();
-    void read<{
-      development: boolean;
-      developmentCourseView?: boolean;
-    }>("/api/admin/rmp?access=1", controller.signal)
-      .then((access) => {
-        if (!controller.signal.aborted) {
-          setDevelopment(access.development);
-          setDevelopmentCourseView(!!access.developmentCourseView);
-        }
-      })
-      .catch(() => {});
-    void read<RmpAdminResult>(
-      "/api/admin/rmp?" +
-        new URLSearchParams({ ...filters, page: String(page) }),
-      controller.signal,
-    )
-      .then((value) => {
-        if (!controller.signal.aborted) {
-          setData(value);
-          setError("");
-        }
-      })
-      .catch((e) => {
-        if (!controller.signal.aborted) {
-          setData(null);
-          setError(e.message);
-        }
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setLoading(false);
-      });
-    return () => controller.abort();
-  }, [filters, page, retry, access.admin]);
-  useEffect(() => {
-    if (!detail || target.trim().length < 2) {
-      return;
-    }
-    const controller = new AbortController(),
-      timer = setTimeout(() => {
-        void read<{
-          items: {
-            key: string;
-            title: string;
-          }[];
-        }>(
-          "/api/admin/rmp?catalog=" +
-            encodeURIComponent(target) +
-            "&campus=" +
-            encodeURIComponent(detail.row.campus),
-          controller.signal,
-        )
-          .then((result) => setCatalog(result.items))
-          .catch(() => {});
-      }, 250);
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [target, detail]);
-  async function open(row: RmpAdminRow, preserveDraft = false) {
-    setOpening(true);
-    setSaveError("");
-    try {
-      const next = await read<RmpAdminDetail>(
-        "/api/admin/rmp?" +
-          new URLSearchParams({
-            professorId: row.professorId,
-            campus: row.campus,
-            token: row.token,
-          }),
-      );
-      setDetail(next);
-      if (!preserveDraft) {
-        setTarget(next.row.courseKey ?? next.row.candidates[0] ?? "");
-        setReason("");
-        setLinks("");
-        setDirty(false);
-      }
-    } catch {
-      setError("unavailable");
-    } finally {
-      setOpening(false);
-    }
-  }
-  async function decide(action: "bind" | "unbind" | "reject", advance = false) {
-    if (!detail || saving) return;
-    setSaving(true);
-    setSaveError("");
-    try {
-      const response = await fetch("/api/admin/rmp", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          professorId: detail.row.professorId,
-          campus: detail.row.campus,
-          token: detail.row.token,
-          action,
-          courseKey:
-            action === "bind"
-              ? target.toUpperCase().replace(/[^A-Z0-9.]/g, "")
-              : null,
-          reason,
-          evidenceUrls: links
-            .split(/\n/)
-            .map((url) => url.trim())
-            .filter(Boolean),
-          expectedVersion: detail.row.version,
-        }),
-      });
-      if (!response.ok) {
-        const body = await response.json();
-        throw Error(body.error ?? "unavailable");
-      }
-      setDirty(false);
-      setReason("");
-      setLinks("");
-      if (advance) {
-        const index =
-          data?.items.findIndex((row) => rowKey(row) === rowKey(detail.row)) ??
-          -1;
-        const next = data?.items
-          .slice(index + 1)
-          .find(
-            (row) => !["bound", "accepted", "rejected"].includes(row.state),
-          );
-        if (next) await open(next);
-        else setDetail(null);
-      } else await open(detail.row);
-      setSelection((old) => {
-        const next = new Map(old);
-        next.delete(rowKey(detail.row));
-        return next;
-      });
-      setRetry((value) => value + 1);
-    } catch (e) {
-      setSaveError(e instanceof Error ? e.message : "unavailable");
-    } finally {
-      setSaving(false);
-    }
-  }
-  const stateLabel = (state: string) =>
-    statuses[state as keyof typeof statuses]?.[zh ? 1 : 0] ?? state;
-  const refresh = () => {
-    setSelection(new Map());
-    setLoading(true);
-    setRetry((value) => value + 1);
-  };
-  const selectedRows = [...selection.values()];
-  const allSelected =
-    !!data?.items.length &&
-    data.items.every((row) => selection.has(rowKey(row)));
+  const access = useAdminAccess(),
+    { locale } = usePreferences(),
+    zh = locale === "zh";
   return (
     <>
       <AppHeader active="rmp" />
-      <AppShell className="saved-shell explorer-shell">
+      <AppShell className="max-w-none pb-4 2xl:max-w-[1920px]">
         <PageHeader
-          title={t("RMP reconciliation", "RMP 数据核对")}
-          description={t(
-            "Review course labels and their evidence",
-            "核对课程标签及其证据",
-          )}
+          className="mb-3 sm:mb-4"
+          title={zh ? "RMP 绑定工作台" : "RMP binding workspace"}
           actions={
-            <div className="flex flex-wrap items-center gap-2">
-              <Link href="/admin/users">
-                {t("Accounts & permissions", "账号与权限")}
-              </Link>
-              <Link href="/rmp">{t("Browse RMP", "浏览 RMP")}</Link>
-            </div>
+            <>
+              <Button asChild variant="ghost" size="sm">
+                <Link href="/rmp">
+                  <ExternalLink />
+                  {zh ? "教师库" : "Faculty library"}
+                </Link>
+              </Button>
+              <Button asChild variant="outline" size="sm">
+                <Link href="/admin/users">
+                  <Users />
+                  {zh ? "账号与权限" : "Access"}
+                </Link>
+              </Button>
+            </>
           }
         />
-        {development || data?.development ? (
-          <aside
-            className="mb-5 flex gap-3 rounded-[12px] p-[16px_18px] text-foreground [background:color-mix(in_srgb,_#e0a132_15%,_var(--surface))] [border:2px_solid_var(--warning,_#a15c00)] max-[700px]:p-3"
-            role="status"
-          >
-            <AlertTriangle
-              className="[flex:0_0_auto] [color:var(--warning,_#a15c00)]"
-              size={22}
-            />
-            <div>
-              <strong>
-                {t(
-                  "Development mode · administrator checks relaxed",
-                  "开发模式 · 管理员认证已放宽",
-                )}
-              </strong>
-              <p className="m-[4px_0_0] text-control">
-                {t(
-                  "Private network access verified. Decisions are written to the development schema.",
-                  "已验证私有网络访问；人工决定写入开发数据库命名空间。",
-                )}
-                {!developmentCourseView ? (
-                  <>
-                    {" "}
-                    {t(
-                      "Development course preview is inactive; public RMP pages still show published bindings.",
-                      "开发课程预览未启用；公开 RMP 页面仍显示已发布的绑定。",
-                    )}
-                  </>
-                ) : null}
-              </p>
-            </div>
-          </aside>
-        ) : null}
-        {error === "forbidden" || (!access.loading && !access.admin) ? (
-          <WorkspacePanel>
-            <h2 className="m-[0_0_12px] flex items-center gap-2 text-section-title font-semibold">
-              <LockKeyhole size={18} />
-              {t("Administrator access required", "需要管理员权限")}
+        {access.loading ? (
+          <p role="status">{zh ? "正在检查权限…" : "Checking access…"}</p>
+        ) : !access.admin ? (
+          <section className="grid justify-items-start gap-3 rounded-lg border border-border bg-card p-5">
+            <LockKeyhole />
+            <h2 className="text-section-title font-semibold">
+              {zh ? "需要管理员权限" : "Administrator access required"}
             </h2>
             <p>
-              {t(
-                "Sign in with a verified administrator account. Permission changes apply to your current session.",
-                "请使用已验证的管理员账号登录。权限变更会应用于当前会话。",
-              )}
+              {zh
+                ? "请使用已验证的管理员账号登录。"
+                : "Sign in with a verified administrator account."}
             </p>
-            <div className="flex flex-wrap items-center gap-2">
-              <Button asChild variant="outline">
-                <a href="/account">{t("Account", "账号")}</a>
+            <div className="flex gap-2">
+              <Button asChild>
+                <Link href="/account">{zh ? "账号" : "Account"}</Link>
               </Button>
-              <Button
-                variant="ghost"
-                onClick={() => {
-                  access.refresh();
-                  refresh();
-                }}
-              >
-                {t("Check access", "检查权限")}
+              <Button variant="outline" onClick={access.refresh}>
+                {zh ? "检查权限" : "Check access"}
               </Button>
             </div>
-          </WorkspacePanel>
+          </section>
         ) : (
-          <>
-            <form
-              className="flex flex-wrap items-end gap-2.5 rounded-[10px] bg-card p-3.5 [border:1px_solid_var(--line)]"
-              onSubmit={(event) => {
-                event.preventDefault();
-                setSelection(new Map());
-                setLoading(true);
-                setFilters({ ...draft });
-                setPage(1);
-                window.history.replaceState(
-                  null,
-                  "",
-                  "?" + new URLSearchParams(draft),
-                );
-              }}
-            >
+          <BindingWorkspace
+            key={access.accountId ?? "dev"}
+            initial={initialFilters}
+            zh={zh}
+            development={access.development}
+          />
+        )}
+      </AppShell>
+    </>
+  );
+}
+function BindingWorkspace({
+  initial,
+  zh,
+  development,
+}: {
+  initial: AdminFilters;
+  zh: boolean;
+  development: boolean;
+}) {
+  const t = (en: string, cn: string) => (zh ? cn : en);
+  const [filters, setFilters] = useState<Filters>(initial);
+  const [query, setQuery] = useState(filters.q),
+    [advanced, setAdvanced] = useState(
+      Boolean(initial.course || initial.professor || initial.keyword),
+    );
+  const [fetchId, refresh] = useState(0),
+    [result, setResult] = useState<{
+      key: string;
+      data: RmpAdminResult;
+    } | null>(null),
+    [loadError, setLoadError] = useState("");
+  const [view, setView] = useState<View>("records"),
+    [selection, setSelection] = useState<Map<string, RmpAdminRow>>(new Map());
+  const [drafts, setDrafts] = useState<Map<string, GridDraft>>(new Map()),
+    draftRef = useRef(drafts);
+  const [issues, setIssues] = useState<Map<string, string>>(new Map()),
+    [notice, setNotice] = useState("");
+  const [inspected, setInspected] = useState<RmpAdminRow | null>(null),
+    [dialog, setDialog] = useState<"fill" | "save" | null>(null);
+  const [saving, setSaving] = useState(false),
+    saveLock = useRef(false),
+    [saved, setSaved] = useState(0);
+  const [lookupTerm, setLookup] = useState({ campus: "", q: "" }),
+    [catalog, setCatalog] = useState<{ key: string; title: string }[]>([]);
+  const [devPreview, setDevPreview] = useState<boolean | null>(null);
+  const searchKey = params(filters).toString(),
+    requestKey = searchKey + "#" + fetchId;
+  const data = result?.key === requestKey ? result.data : null;
+  const selectedRows = useMemo(
+    () => Array.from(selection.values()),
+    [selection],
+  );
+  const draftList = useMemo(() => Array.from(drafts.values()), [drafts]);
+  const rows = useMemo(
+    () =>
+      view === "changes"
+        ? draftList.map((d) => d.row)
+        : (data?.items ?? emptyRows),
+    [view, draftList, data],
+  );
+  const allSelected =
+    rows.length > 0 && rows.every((r) => selection.has(gridKey(r)));
+  useDraftGuard(drafts.size > 0);
+  const changeFilters = useCallback((patch: Partial<Filters>) => {
+    setFilters((old) => ({ ...old, page: 1, ...patch }));
+    setLoadError("");
+  }, []);
+  useEffect(() => {
+    if (query === filters.q) return;
+    const timer = setTimeout(() => changeFilters({ q: query.trim() }), 260);
+    return () => clearTimeout(timer);
+  }, [query, filters.q, changeFilters]);
+  useEffect(() => {
+    const ctrl = new AbortController();
+    const url = new URL(window.location.href);
+    url.search = searchKey;
+    window.history.replaceState(window.history.state, "", url);
+    fetch("/api/admin/rmp?" + searchKey, {
+      cache: "no-store",
+      signal: ctrl.signal,
+    })
+      .then(async (res) => {
+        if (!res.ok)
+          throw Error(res.status === 403 ? "forbidden" : "unavailable");
+        return res.json() as Promise<RmpAdminResult>;
+      })
+      .then((value) => {
+        if (!ctrl.signal.aborted) {
+          setResult({ key: requestKey, data: value });
+          setLoadError("");
+        }
+      })
+      .catch((e) => {
+        if (!ctrl.signal.aborted) setLoadError(e.message);
+      });
+    return () => ctrl.abort();
+  }, [searchKey, requestKey]);
+  useEffect(() => {
+    if (!development) return;
+    const ctrl = new AbortController();
+    fetch("/api/admin/rmp?access=1", { cache: "no-store", signal: ctrl.signal })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((v) => {
+        if (v && !ctrl.signal.aborted) setDevPreview(!!v.developmentCourseView);
+      })
+      .catch(() => {});
+    return () => ctrl.abort();
+  }, [development]);
+  useEffect(() => {
+    if (lookupTerm.q.trim().length < 2) return;
+    const ctrl = new AbortController(),
+      timer = setTimeout(() => {
+        fetch(
+          "/api/admin/rmp?" +
+            new URLSearchParams({
+              catalog: lookupTerm.q,
+              campus: lookupTerm.campus,
+            }),
+          { signal: ctrl.signal, cache: "no-store" },
+        )
+          .then((r) => (r.ok ? r.json() : { items: [] }))
+          .then((v) => {
+            if (!ctrl.signal.aborted) setCatalog(v.items);
+          })
+          .catch(() => {});
+      }, 200);
+    return () => {
+      clearTimeout(timer);
+      ctrl.abort();
+    };
+  }, [lookupTerm]);
+  const lookup = useCallback((campus: string, q: string) => {
+    setCatalog([]);
+    setLookup({ campus, q });
+  }, []);
+  const replaceDrafts = useCallback((next: Map<string, GridDraft>) => {
+    draftRef.current = next;
+    setDrafts(next);
+  }, []);
+  const stage = useCallback(
+    (changes: { row: RmpAdminRow; patch: Partial<GridFields> }[]) => {
+      if (saveLock.current) return false;
+      const next = new Map(draftRef.current);
+      for (const { row, patch } of changes) {
+        if (row.sourcePresent === false) continue;
+        const key = gridKey(row),
+          old = next.get(key),
+          base = old?.row ?? row,
+          fields = updateFields(base, old?.fields ?? gridFields(base), patch);
+        if (editedFields(base, fields).length)
+          next.set(key, { row: base, fields });
+        else next.delete(key);
+      }
+      if (next.size > GRID_LIMIT) {
+        setNotice("capacity");
+        return false;
+      }
+      replaceDrafts(next);
+      setNotice("");
+      setSaved(0);
+      setIssues((old) => {
+        const current = new Map(old);
+        for (const { row } of changes) {
+          const key = gridKey(row),
+            issue = current.get(key);
+          if (
+            !next.has(key) ||
+            (issue !== "version_conflict" && issue !== "evidence_changed")
+          )
+            current.delete(key);
+        }
+        return current;
+      });
+      return true;
+    },
+    [replaceDrafts],
+  );
+  const edit = useCallback(
+    (row: RmpAdminRow, patch: Partial<GridFields>) => {
+      stage([{ row, patch }]);
+    },
+    [stage],
+  );
+  const select = useCallback(
+    (row: RmpAdminRow) =>
+      setSelection((old) => {
+        const next = new Map(old),
+          key = gridKey(row);
+        if (next.has(key)) next.delete(key);
+        else next.set(key, row);
+        return next;
+      }),
+    [],
+  );
+  const inspect = useCallback((row: RmpAdminRow) => setInspected(row), []);
+  const undo = useCallback(
+    (row: RmpAdminRow) => {
+      if (saveLock.current) return;
+      const next = new Map(draftRef.current),
+        key = gridKey(row);
+      next.delete(key);
+      replaceDrafts(next);
+      setIssues((old) => {
+        const copy = new Map(old);
+        copy.delete(key);
+        return copy;
+      });
+      setNotice("");
+    },
+    [replaceDrafts],
+  );
+  const paste = useCallback(
+    (row: RmpAdminRow, col: "course" | "reason", values: string[]) => {
+      const start = rows.findIndex((r) => gridKey(r) === gridKey(row)),
+        range = rows.slice(start, start + values.length);
+      if (
+        start < 0 ||
+        range.length !== values.length ||
+        values.some((s) => s.includes("\t")) ||
+        range.some((r) => r.sourcePresent === false)
+      ) {
+        setNotice("paste_range");
+        return;
+      }
+      stage(range.map((r, i) => ({ row: r, patch: { [col]: values[i] } })));
+    },
+    [rows, stage],
+  );
+  function rebase(row: RmpAdminRow) {
+    const key = gridKey(row),
+      old = draftRef.current.get(key);
+    if (!old || saveLock.current) return;
+    const next = new Map(draftRef.current),
+      fields = gridFields(row);
+    for (const k of editedFields(old.row, old.fields))
+      Object.assign(fields, { [k]: old.fields[k] });
+    if (editedFields(row, fields).length) next.set(key, { row, fields });
+    else next.delete(key);
+    replaceDrafts(next);
+    setInspected(row);
+    setIssues((old) => {
+      const n = new Map(old);
+      n.delete(key);
+      return n;
+    });
+    refresh((v) => v + 1);
+  }
+  function reviewSave() {
+    if (!draftRef.current.size || saveLock.current) return;
+    const invalid = new Map(issues);
+    for (const [key, d] of draftRef.current) {
+      const code = draftIssue(d);
+      if (code && !invalid.has(key)) invalid.set(key, code);
+    }
+    setInspected(null);
+    setIssues(invalid);
+    if (invalid.size) {
+      setView("changes");
+      setDialog(null);
+    } else setDialog("save");
+  }
+  async function save() {
+    if (saveLock.current || !draftRef.current.size) return;
+    saveLock.current = true;
+    setSaving(true);
+    const list = Array.from(draftRef.current.values());
+    try {
+      const res = await fetch("/api/admin/rmp/batch", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          confirmed: true,
+          items: list.map(decisionItem),
+        }),
+      });
+      const body = await res.json();
+      if (!res.ok) {
+        if (body.issues?.length)
+          setIssues(
+            new Map(
+              (body.issues as BatchIssue[]).map((i) => [gridKey(i), i.code]),
+            ),
+          );
+        else setNotice(res.status === 403 ? "forbidden" : "unavailable");
+        setView("changes");
+        return;
+      }
+      replaceDrafts(new Map());
+      setIssues(new Map());
+      setSelection(new Map());
+      setSaved(list.length);
+      setNotice("");
+      setView("records");
+      refresh((n) => n + 1);
+    } catch {
+      setNotice("unavailable");
+    } finally {
+      setDialog(null);
+      saveLock.current = false;
+      setSaving(false);
+    }
+  }
+  function navigateCell(e: KeyboardEvent<HTMLTableElement>) {
+    if (
+      !(e.target instanceof HTMLInputElement) ||
+      !e.target.dataset.col ||
+      e.nativeEvent.isComposing ||
+      e.altKey ||
+      e.ctrlKey ||
+      e.metaKey
+    )
+      return;
+    if (!["ArrowDown", "ArrowUp", "Enter"].includes(e.key)) return;
+    const fields = Array.from(
+      e.currentTarget.querySelectorAll<HTMLInputElement>(
+        'input[data-col="' + e.target.dataset.col + '"]:enabled',
+      ),
+    );
+    const next =
+      fields[
+        fields.indexOf(e.target) +
+          (e.key === "ArrowUp" || (e.key === "Enter" && e.shiftKey) ? -1 : 1)
+      ];
+    if (next) {
+      e.preventDefault();
+      next.focus();
+      next.select();
+    }
+  }
+  const pageCount = data
+    ? Math.max(1, Math.ceil(data.total / data.pageSize))
+    : filters.page;
+  const sort = (s: string) => {
+    changeFilters({
+      sort: s,
+      direction:
+        filters.sort === s && filters.direction === "asc" ? "desc" : "asc",
+    });
+  };
+  const cols: [string, string, number, string?][] = [
+    [t("Source label", "原始标签"), "token", 142],
+    [t("Faculty", "教师"), "professor", 168],
+    [t("Campus", "校区"), "campus", 70],
+    [t("Status", "状态"), "state", 125],
+    [t("Official course", "官方课号"), "courseKey", 156, "edit"],
+    [t("Decision", "绑定操作"), "", 96, "edit"],
+    [t("Reason", "修改理由"), "", 200, "edit"],
+    [t("Reviews", "评价数"), "", 68],
+    [t("Record", "记录"), "", 78],
+  ];
+  const pagesize = Number(filters.pageSize);
+  const canFill =
+    selectedRows.length > 0 &&
+    selectedRows.length <= GRID_LIMIT &&
+    selectedRows.every((r) => r.sourcePresent !== false);
+  const refreshData = () => {
+    setLoadError("");
+    refresh((v) => v + 1);
+  };
+  return (
+    <section
+      aria-label={t("Binding editor", "绑定编辑器")}
+      className="min-w-0"
+      onKeyDown={(e) => {
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+          e.preventDefault();
+          reviewSave();
+        }
+      }}
+    >
+      <nav
+        className="flex flex-wrap items-center gap-1 border-b border-border"
+        aria-label={t("Workspace views", "工作区视图")}
+      >
+        {(
+          [
+            {
+              id: "records",
+              label: t("Course bindings", "课程绑定"),
+              Icon: Database,
+            },
+            { id: "changes", label: t("Changes", "待保存"), Icon: Pencil },
+            { id: "ai", label: t("AI access", "AI 协作"), Icon: Sparkles },
+          ] as const
+        ).map(({ id, label, Icon }) => (
+          <button
+            key={id}
+            aria-current={view === id ? "page" : undefined}
+            onClick={() => setView(id)}
+            className={cn(
+              "flex shrink-0 items-center gap-2 border-b-2 border-transparent px-3 py-2.5 text-control font-medium text-muted-foreground sm:px-4",
+              view === id && "border-primary text-primary",
+            )}
+          >
+            <Icon size={16} />
+            {label}
+            {id === "changes" && drafts.size > 0 && (
+              <span className="rounded bg-amber-100 px-1.5 text-xs text-amber-900 tabular-nums">
+                {drafts.size}
+              </span>
+            )}
+          </button>
+        ))}
+        {development && (
+          <span
+            title={
+              devPreview === false
+                ? t(
+                    "Public pages use published bindings.",
+                    "公开页面使用生产绑定。",
+                  )
+                : undefined
+            }
+            className="ml-auto shrink-0 rounded border border-amber-300 bg-amber-50 px-2 py-0.5 text-xs text-amber-900"
+          >
+            {t("Development database", "开发数据库")}
+          </span>
+        )}
+      </nav>
+      {view === "ai" ? (
+        <div className="mt-3">
+          <AiWorkspace
+            selected={selectedRows}
+            onApplied={refreshData}
+            development={development}
+          />
+        </div>
+      ) : (
+        <>
+          {view === "records" && (
+            <div className="flex flex-wrap items-center gap-2 py-3">
+              <label className="relative max-w-xl min-w-48 flex-[2]">
+                <Search
+                  size={17}
+                  className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground"
+                />
+                <Input
+                  type="search"
+                  aria-label={t("Search bindings", "搜索绑定")}
+                  className="h-9 min-h-9 rounded-md pl-9 max-sm:pl-9"
+                  maxLength={120}
+                  placeholder={t(
+                    "Course, instructor or OSU username",
+                    "搜索课号、教师或 OSU 用户名",
+                  )}
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                />
+              </label>
+              <select
+                className={filterClass}
+                aria-label={t("State filter", "状态筛选")}
+                value={filters.status}
+                onChange={(e) => changeFilters({ status: e.target.value })}
+              >
+                {Object.entries(gridStates).map(([k, v]) => (
+                  <option key={k} value={k}>
+                    {v[zh ? 1 : 0]}
+                  </option>
+                ))}
+              </select>
+              <select
+                className={filterClass}
+                aria-label={t("Campus filter", "校区筛选")}
+                value={filters.campus}
+                onChange={(e) => changeFilters({ campus: e.target.value })}
+              >
+                {["ALL", "COL", "MNS", "LMA", "MRN", "NWK", "WST"].map((k) => (
+                  <option key={k} value={k}>
+                    {k === "ALL"
+                      ? t("All campuses", "全部校区")
+                      : localizedCampus(k, zh ? "zh" : "en")}
+                  </option>
+                ))}
+              </select>
+              <Button
+                size="sm"
+                variant={advanced ? "secondary" : "outline"}
+                aria-expanded={advanced}
+                onClick={() => setAdvanced((v) => !v)}
+              >
+                <ListFilter />
+                {t("More filters", "更多筛选")}
+              </Button>
+            </div>
+          )}
+          {view === "records" && advanced && (
+            <div className="mb-3 grid gap-2 rounded-md border border-border bg-card p-2 sm:grid-cols-3">
               {(
                 [
-                  ["course", "Course", "课程"],
-                  ["professor", "Professor / profile ID", "教授 / 档案 ID"],
-                  [
-                    "keyword",
-                    "Keyword in evidence or reviews",
-                    "证据或评论关键词",
-                  ],
+                  ["course", t("Course or title", "课程号或名称")],
+                  ["professor", t("Instructor", "教师")],
+                  ["keyword", t("Review text or evidence", "评价或证据关键词")],
                 ] as const
-              ).map(([key, en, cn]) => (
-                <label
-                  className="grid min-w-0 [flex:1_1_160px] gap-[5px] text-meta text-muted-foreground max-[700px]:[flex:1_1_calc(50%_-_10px)] max-[700px]:[&:nth-child(3)]:[flex-basis:100%] [&:nth-child(n_+_4)]:[flex:0_1_145px] max-[700px]:[&:nth-child(n_+_4)]:[flex:1_1_calc(50%_-_10px)]"
-                  key={key}
-                >
-                  {t(en, cn)}
-                  <SearchField
-                    className="min-h-9.5 w-full rounded-[6px] bg-background p-[8px_10px] text-control text-foreground [border:1px_solid_var(--line)] focus-visible:[outline:2px_solid_var(--primary)] focus-visible:outline-offset-[2px]"
-                    value={draft[key]}
+              ).map(([key, label]) => (
+                <label className="text-xs text-muted-foreground" key={key}>
+                  {label}
+                  <Input
                     maxLength={
                       key === "keyword" ? 200 : key === "professor" ? 120 : 80
                     }
-                    onValueChange={(value) =>
-                      setDraft({ ...draft, [key]: value })
-                    }
+                    defaultValue={filters[key]}
+                    onBlur={(e) => {
+                      if (e.target.value !== filters[key])
+                        changeFilters({ [key]: e.target.value });
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") e.currentTarget.blur();
+                    }}
                   />
                 </label>
               ))}
-              <label className="grid min-w-0 [flex:1_1_160px] gap-[5px] text-meta text-muted-foreground max-[700px]:[flex:1_1_calc(50%_-_10px)] max-[700px]:[&:nth-child(3)]:[flex-basis:100%] [&:nth-child(n_+_4)]:[flex:0_1_145px] max-[700px]:[&:nth-child(n_+_4)]:[flex:1_1_calc(50%_-_10px)]">
-                {t("Status", "状态")}
-                <ChoiceSelect
-                  value={draft.status}
-                  onValueChange={(value) =>
-                    setDraft({
-                      ...draft,
-                      status: value as AdminFilters["status"],
-                    })
-                  }
+              <label className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground sm:col-span-3">
+                {t("Sort order", "排序")}
+                <select
+                  className={filterClass}
+                  aria-label={t("Sort order", "排序")}
+                  value={filters.sort}
+                  onChange={(e) => changeFilters({ sort: e.target.value })}
                 >
-                  {Object.keys(statuses).map((state) => (
-                    <option key={state} value={state}>
-                      {stateLabel(state)}
+                  {Object.entries({
+                    priority: t("Review priority", "核对优先级"),
+                    updatedAt: t("Last updated", "更新时间"),
+                    token: t("Source label", "原始标签"),
+                    professor: t("Faculty", "教师"),
+                    campus: t("Campus", "校区"),
+                    state: t("Status", "状态"),
+                    courseKey: t("Official course", "官方课号"),
+                  }).map(([k, label]) => (
+                    <option value={k} key={k}>
+                      {label}
                     </option>
                   ))}
-                </ChoiceSelect>
+                </select>
+                <select
+                  className={filterClass}
+                  aria-label={t("Direction", "排序方向")}
+                  value={filters.direction}
+                  onChange={(e) => changeFilters({ direction: e.target.value })}
+                >
+                  <option value="asc">{t("Ascending", "升序")}</option>
+                  <option value="desc">{t("Descending", "降序")}</option>
+                </select>
               </label>
-              <label className="grid min-w-0 [flex:1_1_160px] gap-[5px] text-meta text-muted-foreground max-[700px]:[flex:1_1_calc(50%_-_10px)] max-[700px]:[&:nth-child(3)]:[flex-basis:100%] [&:nth-child(n_+_4)]:[flex:0_1_145px] max-[700px]:[&:nth-child(n_+_4)]:[flex:1_1_calc(50%_-_10px)]">
-                {t("Campus", "校区")}
-                <CampusSelect
-                  locale={locale} includeAll
-                  value={draft.campus}
-                  onValueChange={(value) =>
-                    setDraft({
-                      ...draft,
-                      campus: value as AdminFilters["campus"],
-                    })
-                  }
-                />
-              </label>
-              <Button type="submit">{t("Filter", "筛选")}</Button>
-              <Button
-                type="button"
-                variant="ghost"
-                aria-label={t("Refresh", "刷新")}
-                disabled={loading}
-                onClick={refresh}
-              >
-                <RefreshCw size={16} />
-              </Button>
-            </form>
-            <div className="my-3 flex flex-wrap items-center gap-2">
-              <ToggleGroup
-                type="single"
-                value={filters.status}
-                onValueChange={(status) => {
-                  if (!Object.hasOwn(statuses, status)) return;
-                  const next = {
-                    ...draft,
-                    status: status as AdminFilters["status"],
-                  };
-                  setDraft(next);
-                  setFilters(next);
-                  setPage(1);
-                  setLoading(true);
-                  setSelection(new Map());
-                  window.history.replaceState(
-                    null,
-                    "",
-                    "?" + new URLSearchParams(next),
-                  );
-                }}
-                layout="categories"
-                aria-label={t("Review queue", "核对队列")}
-              >
-                {(
-                  [
-                    "all",
-                    "pending",
-                    "ambiguous",
-                    "unresolved",
-                    "bound",
-                  ] as const
-                ).map((status) => (
-                  <ToggleGroupItem key={status} value={status}>
-                    {stateLabel(status)}
-                  </ToggleGroupItem>
-                ))}
-              </ToggleGroup>
-              <span className="course-credits preview-summary-label helper-text text-meta text-muted-foreground">
-                {t(
-                  "Pending first · bound records last",
-                  "待处理在前 · 已绑定在后",
-                )}
-              </span>
             </div>
-            {error ? (
-              <p
-                role="alert"
-                className="rounded-[8px] p-[12px_14px] text-control wrap-anywhere [background:var(--subtle-surface)] [border:1px_solid_var(--line)]"
-              >
-                {t(
-                  "Data unavailable. Check the RMP administration migration and database connection.",
-                  "数据暂不可用，请检查 RMP 管理迁移和数据库连接。",
-                )}
-              </p>
-            ) : null}
-            <div className="m-[18px_0_10px] flex items-center justify-between gap-3 text-control">
-              <strong aria-live="polite">
-                {loading
-                  ? t("Loading…", "读取中…")
-                  : `${data?.total.toLocaleString() ?? 0} ${t(data?.total === 1 ? "record" : "records", "条记录")}`}
+          )}
+          {view === "changes" && (
+            <p className="py-3 text-control text-muted-foreground">
+              {t(
+                "Edited cells are highlighted. Changes across pages are saved together.",
+                "已修改的单元格会高亮，跨页修改可一起保存。",
+              )}
+            </p>
+          )}
+          <div className="overflow-hidden rounded-lg border border-border bg-card">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 border-b border-border px-2.5 py-2">
+              <strong className="mr-1 flex items-center gap-2 text-sm">
+                <Layers size={16} />
+                {view === "records"
+                  ? t("Records", "数据表")
+                  : t("Changed rows", "已修改行")}
               </strong>
-              <span className="text-meta text-muted-foreground max-[700px]:hidden">
-                {t(
-                  "One profile · campus · source label per record",
-                  "每条记录对应一个档案、校区与原始标签",
-                )}
+              <span className="mr-auto text-xs text-muted-foreground tabular-nums">
+                {view === "changes"
+                  ? drafts.size.toLocaleString()
+                  : (data?.total.toLocaleString() ?? "…")}
               </span>
-            </div>
-            <div className="course-credits preview-summary-label helper-text m-[10px_0] flex flex-wrap items-center gap-2.5 text-meta text-muted-foreground">
-              <label className="flex min-h-9 cursor-pointer items-center gap-[7px] text-foreground max-[700px]:min-h-11">
-                <input
-                  className="h-4 w-4 [accent-color:var(--primary)]"
-                  type="checkbox"
-                  checked={allSelected}
-                  ref={(node) => {
-                    if (node)
-                      node.indeterminate =
-                        !!data?.items.some((row) =>
-                          selection.has(rowKey(row)),
-                        ) && !allSelected;
-                  }}
-                  disabled={loading || !data?.items.length}
-                  onChange={(event) =>
-                    setSelection((old) => {
-                      const next = new Map(old);
-                      for (const row of data?.items ?? []) {
-                        if (!event.target.checked) next.delete(rowKey(row));
-                        else if (next.size < 100) next.set(rowKey(row), row);
-                      }
-                      return next;
-                    })
-                  }
-                />
-                {t("Select current page", "选择当前页")}
-              </label>
-              <span aria-live="polite">
-                {selectedRows.length}{" "}
-                {t(
-                  "selected across pages · maximum 100",
-                  "条跨页记录已选 · 最多 100 条",
-                )}
-              </span>
-              <RmpBatchPanel
-                selected={selectedRows}
-                onApplied={refresh}
-                development={development}
-              />
-              {selectedRows.length ? (
+              {selection.size > 0 && (
                 <Button
-                  className="max-[700px]:min-h-11"
+                  size="xs"
                   variant="ghost"
                   onClick={() => setSelection(new Map())}
                 >
-                  {t("Clear selection", "清除选择")}
+                  {t("Selected", "已选")} {selection.size}
+                  <X />
                 </Button>
-              ) : null}
-            </div>
-            <div
-              className="overflow-x-auto rounded-[10px] [border:1px_solid_var(--line)]"
-              aria-busy={loading}
-            >
-              <table className="w-full [border-collapse:collapse] bg-card text-control leading-[1.35] max-[700px]:block max-[700px]:w-full!">
-                <thead className="max-[700px]:hidden">
-                  <tr className="group/rmp-table-row max-[700px]:grid max-[700px]:w-full max-[700px]:grid-cols-[minmax(0,_1fr)_auto] max-[700px]:p-[10px_0] max-[700px]:[border-bottom:1px_solid_var(--line)]">
-                    <th className="p-[10px_12px] text-left font-semibold text-muted-foreground [background:var(--surface-alt,_var(--canvas))] [border-bottom:1px_solid_var(--line)]">
-                      {t("Professor", "教授")}
-                    </th>
-                    <th className="p-[10px_12px] text-left font-semibold text-muted-foreground [background:var(--surface-alt,_var(--canvas))] [border-bottom:1px_solid_var(--line)]">
-                      {t("Source → course", "原始标签 → 课程")}
-                    </th>
-                    <th className="p-[10px_12px] text-left font-semibold text-muted-foreground [background:var(--surface-alt,_var(--canvas))] [border-bottom:1px_solid_var(--line)]">
-                      {t("Status", "状态")}
-                    </th>
-                    <th className="p-[10px_12px] text-left font-semibold text-muted-foreground [background:var(--surface-alt,_var(--canvas))] [border-bottom:1px_solid_var(--line)]">
-                      {t("Evidence", "证据")}
-                    </th>
-                    <th className="p-[10px_12px] text-left font-semibold text-muted-foreground [background:var(--surface-alt,_var(--canvas))] [border-bottom:1px_solid_var(--line)]">
-                      <span className="sr-only">{t("Actions", "操作")}</span>
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="max-[700px]:block max-[700px]:w-full!">
-                  {(data?.items ?? []).map((row) => (
-                    <tr
-                      className="group/rmp-table-row hover:[background:color-mix(in_srgb,_var(--primary)_4%,_var(--surface))] max-[700px]:grid max-[700px]:w-full max-[700px]:grid-cols-[minmax(0,_1fr)_auto] max-[700px]:p-[10px_0] max-[700px]:[border-bottom:1px_solid_var(--line)]"
-                      key={`${row.professorId}:${row.campus}:${row.token}`}
-                    >
-                      <td className="p-[6px_12px] [vertical-align:middle] [border-bottom:1px_solid_var(--line)] group-last/rmp-table-row:border-b-0 first:w-[25%] last:w-22.5 last:text-right max-[700px]:block max-[700px]:w-full! max-[700px]:min-w-0 max-[700px]:p-[4px_12px] max-[700px]:[border:0] max-[700px]:first:col-[1] max-[700px]:last:col-[2] max-[700px]:last:row-[3_/_5] max-[700px]:last:self-end [&:nth-child(2)]:w-[25%] max-[700px]:[&:nth-child(2)]:col-[1] max-[700px]:[&:nth-child(3)]:col-[2] max-[700px]:[&:nth-child(3)]:row-[1_/_3] max-[700px]:[&:nth-child(3)]:text-right max-[700px]:[&:nth-child(4)]:col-[1]">
-                        <div className="flex min-w-0 items-center gap-2">
-                          <label className="flex min-h-8 min-w-6 cursor-pointer items-center justify-center max-[700px]:min-h-11 max-[700px]:min-w-7">
-                            <input
-                              className="h-4 w-4 [accent-color:var(--primary)]"
-                              type="checkbox"
-                              aria-label={t(
-                                `Select ${row.name} ${row.campus} ${row.token}`,
-                                `选择 ${row.name} ${row.campus} ${row.token}`,
-                              )}
-                              checked={selection.has(rowKey(row))}
-                              disabled={
-                                loading ||
-                                (selection.size >= 100 &&
-                                  !selection.has(rowKey(row)))
-                              }
-                              onChange={(event) =>
-                                setSelection((old) => {
-                                  const next = new Map(old);
-                                  if (event.target.checked)
-                                    next.set(rowKey(row), row);
-                                  else next.delete(rowKey(row));
-                                  return next;
-                                })
-                              }
-                            />
-                          </label>
-                          <div className="min-w-0 wrap-anywhere">
-                            <strong>{row.name}</strong>
-                            <small className="block text-meta leading-[1.25] wrap-anywhere text-muted-foreground">
-                              {row.department}
-                            </small>
-                            <small className="block text-meta leading-[1.25] wrap-anywhere text-muted-foreground">
-                              #{row.professorId} ·{" "}
-                              <CampusLabel value={row.campus} locale={locale} />
-                            </small>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="p-[6px_12px] [vertical-align:middle] [border-bottom:1px_solid_var(--line)] group-last/rmp-table-row:border-b-0 first:w-[25%] last:w-22.5 last:text-right max-[700px]:block max-[700px]:w-full! max-[700px]:min-w-0 max-[700px]:p-[4px_12px] max-[700px]:[border:0] max-[700px]:first:col-[1] max-[700px]:last:col-[2] max-[700px]:last:row-[3_/_5] max-[700px]:last:self-end [&:nth-child(2)]:w-[25%] max-[700px]:[&:nth-child(2)]:col-[1] max-[700px]:[&:nth-child(3)]:col-[2] max-[700px]:[&:nth-child(3)]:row-[1_/_3] max-[700px]:[&:nth-child(3)]:text-right max-[700px]:[&:nth-child(4)]:col-[1]">
-                        <code>{row.token || "∅"}</code>
-                        <span className="[display:inline-block] p-[0_8px] text-muted-foreground">
-                          →
-                        </span>
-                        <strong>{row.courseKey ?? "—"}</strong>
-                        <small className="block text-meta leading-[1.25] wrap-anywhere text-muted-foreground">
-                          {row.reviewCount} {t("reviews", "条评论")}
-                        </small>
-                      </td>
-                      <td className="p-[6px_12px] [vertical-align:middle] [border-bottom:1px_solid_var(--line)] group-last/rmp-table-row:border-b-0 first:w-[25%] last:w-22.5 last:text-right max-[700px]:block max-[700px]:w-full! max-[700px]:min-w-0 max-[700px]:p-[4px_12px] max-[700px]:[border:0] max-[700px]:first:col-[1] max-[700px]:last:col-[2] max-[700px]:last:row-[3_/_5] max-[700px]:last:self-end [&:nth-child(2)]:w-[25%] max-[700px]:[&:nth-child(2)]:col-[1] max-[700px]:[&:nth-child(3)]:col-[2] max-[700px]:[&:nth-child(3)]:row-[1_/_3] max-[700px]:[&:nth-child(3)]:text-right max-[700px]:[&:nth-child(4)]:col-[1]">
-                        <span
-                          className="inline-flex items-center rounded-[20px] p-[3px_8px] text-meta whitespace-nowrap [border:1px_solid_var(--line)] [&[data-state='accepted']]:[background:color-mix(in_srgb,_#20855d_12%,_var(--surface))] [&[data-state='ambiguous']]:[background:color-mix(in_srgb,_#d59a26_12%,_var(--surface))] [&[data-state='bound']]:[background:color-mix(in_srgb,_#20855d_12%,_var(--surface))] [&[data-state='rejected']]:[background:color-mix(in_srgb,_#be3838_12%,_var(--surface))] [&[data-state='unresolved']]:[background:color-mix(in_srgb,_#d59a26_12%,_var(--surface))]"
-                          data-state={row.state}
-                        >
-                          {stateLabel(row.state)}
-                        </span>
-                        {row.version > 0 ? (
-                          <small className="block text-meta leading-[1.25] wrap-anywhere text-muted-foreground">
-                            v{row.version} · {t("manual", "人工")}
-                          </small>
-                        ) : null}
-                      </td>
-                      <td className="p-[6px_12px] [vertical-align:middle] [border-bottom:1px_solid_var(--line)] group-last/rmp-table-row:border-b-0 first:w-[25%] last:w-22.5 last:text-right max-[700px]:block max-[700px]:w-full! max-[700px]:min-w-0 max-[700px]:p-[4px_12px] max-[700px]:[border:0] max-[700px]:first:col-[1] max-[700px]:last:col-[2] max-[700px]:last:row-[3_/_5] max-[700px]:last:self-end [&:nth-child(2)]:w-[25%] max-[700px]:[&:nth-child(2)]:col-[1] max-[700px]:[&:nth-child(3)]:col-[2] max-[700px]:[&:nth-child(3)]:row-[1_/_3] max-[700px]:[&:nth-child(3)]:text-right max-[700px]:[&:nth-child(4)]:col-[1]">
-                        <small className="block text-meta leading-[1.25] wrap-anywhere text-muted-foreground">
-                          {row.username
-                            ? `${t("Verified identity", "已核实身份")}: ${row.username}`
-                            : t("Identity unconfirmed", "身份未核实")}
-                        </small>
-                        <small className="block text-meta leading-[1.25] wrap-anywhere text-muted-foreground">
-                          {row.candidates.length}{" "}
-                          {t("course candidates", "个课程候选")}
-                        </small>
-                      </td>
-                      <td className="p-[6px_12px] [vertical-align:middle] [border-bottom:1px_solid_var(--line)] group-last/rmp-table-row:border-b-0 first:w-[25%] last:w-22.5 last:text-right max-[700px]:block max-[700px]:w-full! max-[700px]:min-w-0 max-[700px]:p-[4px_12px] max-[700px]:[border:0] max-[700px]:first:col-[1] max-[700px]:last:col-[2] max-[700px]:last:row-[3_/_5] max-[700px]:last:self-end [&:nth-child(2)]:w-[25%] max-[700px]:[&:nth-child(2)]:col-[1] max-[700px]:[&:nth-child(3)]:col-[2] max-[700px]:[&:nth-child(3)]:row-[1_/_3] max-[700px]:[&:nth-child(3)]:text-right max-[700px]:[&:nth-child(4)]:col-[1]">
-                        <Button
-                          className="max-[700px]:min-h-11"
-                          variant="ghost"
-                          disabled={opening}
-                          onClick={() => void open(row)}
-                        >
-                          {t("Preview", "预览")}
-                        </Button>
-                        <RmpBatchPanel
-                          selected={[row]}
-                          onApplied={refresh}
-                          compact
-                        />
-                      </td>
-                    </tr>
-                  ))}
-                  {!loading && !data?.items.length ? (
-                    <tr className="group/rmp-table-row hover:[background:color-mix(in_srgb,_var(--primary)_4%,_var(--surface))] max-[700px]:grid max-[700px]:w-full max-[700px]:grid-cols-[minmax(0,_1fr)_auto] max-[700px]:p-[10px_0] max-[700px]:[border-bottom:1px_solid_var(--line)]">
-                      <td
-                        colSpan={5}
-                        className="ui-components-admin-rmp-admin-empty p-8! p-[6px_12px] text-center [vertical-align:middle] text-muted-foreground [border-bottom:1px_solid_var(--line)] group-last/rmp-table-row:border-b-0 first:w-[25%] last:w-22.5 last:text-right max-[700px]:col-[1_/_-1] max-[700px]:block max-[700px]:w-full! max-[700px]:min-w-0 max-[700px]:p-[4px_12px] max-[700px]:[border:0] max-[700px]:first:col-[1] max-[700px]:last:col-[2] max-[700px]:last:row-[3_/_5] max-[700px]:last:self-end [&:nth-child(2)]:w-[25%] max-[700px]:[&:nth-child(2)]:col-[1] max-[700px]:[&:nth-child(3)]:col-[2] max-[700px]:[&:nth-child(3)]:row-[1_/_3] max-[700px]:[&:nth-child(3)]:text-right max-[700px]:[&:nth-child(4)]:col-[1]"
-                      >
-                        {t(
-                          "No records match these filters.",
-                          "没有符合筛选的记录。",
-                        )}
-                      </td>
-                    </tr>
-                  ) : null}
-                </tbody>
-              </table>
-            </div>
-            <nav
-              className="mt-3.5 flex items-center justify-end gap-2 text-control"
-              aria-label={t("Result pages", "结果分页")}
-            >
-              <span className="mr-auto text-muted-foreground">
-                {t("Page", "第")} {page} /{" "}
-                {Math.max(1, Math.ceil((data?.total ?? 0) / 30))}
-                {zh ? " 页" : ""}
-              </span>
+              )}
               <Button
-                className="max-[700px]:min-h-11"
+                size="sm"
                 variant="outline"
-                disabled={loading || page === 1}
-                onClick={() => {
-                  setLoading(true);
-                  setPage((n) => n - 1);
-                }}
+                disabled={!canFill || saving}
+                onClick={() => setDialog("fill")}
               >
-                <ChevronLeft size={16} />
-                {t("Previous", "上一页")}
+                <Pencil />
+                {t("Fill selected", "批量填充")}
               </Button>
               <Button
-                className="max-[700px]:min-h-11"
-                variant="outline"
-                disabled={loading || page * 30 >= (data?.total ?? 0)}
-                onClick={() => {
-                  setLoading(true);
-                  setPage((n) => n + 1);
-                }}
+                variant="default"
+                size="sm"
+                disabled={!drafts.size || saving}
+                onClick={reviewSave}
               >
-                {t("Next", "下一页")}
-                <ChevronRight size={16} />
+                <Save />
+                {t("Save changes", "保存修改")}
+                {drafts.size > 0 && " (" + drafts.size + ")"}
               </Button>
-            </nav>
-            <RmpAssistancePanel
-              selected={selectedRows}
-              onApplied={refresh}
-              development={development}
-            />
-          </>
-        )}
-      </AppShell>
-      <AppFooter />
-      <WorkspaceDialog
-        open={!!detail && access.admin}
-        onOpenChange={(open) => {
-          if (!open) setDetail(null);
-        }}
-        title={
-          detail
-            ? `${detail.row.name} · ${detail.row.token}`
-            : t("Record preview", "记录预览")
-        }
-        description={t(
-          "Review source evidence before saving a course decision.",
-          "保存人工课程决定前，请核对来源证据。",
-        )}
-        closeLabel={t("Close", "关闭")}
-        wide
-        dirty={dirty}
-        detectFormChanges={false}
-      >
-        {detail ? (
-          <div className="grid min-w-0 gap-5.5">
-            <div className="flex flex-wrap items-center gap-2.5 text-control">
-              <span
-                className="inline-flex items-center rounded-[20px] p-[3px_8px] text-meta whitespace-nowrap [border:1px_solid_var(--line)] [&[data-state='accepted']]:[background:color-mix(in_srgb,_#20855d_12%,_var(--surface))] [&[data-state='ambiguous']]:[background:color-mix(in_srgb,_#d59a26_12%,_var(--surface))] [&[data-state='bound']]:[background:color-mix(in_srgb,_#20855d_12%,_var(--surface))] [&[data-state='rejected']]:[background:color-mix(in_srgb,_#be3838_12%,_var(--surface))] [&[data-state='unresolved']]:[background:color-mix(in_srgb,_#d59a26_12%,_var(--surface))]"
-                data-state={detail.row.state}
+              <Button
+                size="icon-sm"
+                variant="ghost"
+                aria-label={t("Refresh records", "刷新数据")}
+                onClick={refreshData}
               >
-                {stateLabel(detail.row.state)}
-              </span>
-              <span>
-                <CampusLabel value={detail.row.campus} locale={locale} /> · v
-                {detail.row.version}
-              </span>
-              <a
-                className="ml-auto inline-flex items-center gap-[5px]"
-                href={`https://www.ratemyprofessors.com/professor/${detail.row.professorId}`}
-                target="_blank"
-                rel="noreferrer"
-              >
-                RMP <ExternalLink size={14} />
-              </a>
+                <RefreshCw />
+              </Button>
             </div>
-            <p className="m-0 p-3 text-control text-muted-foreground [background:var(--surface-alt,_var(--canvas))] [border-left:3px_solid_var(--line)]">
-              {t(
-                "Course-label inference does not verify an official teaching assignment. Identity and official teaching evidence are shown separately.",
-                "课程标签推断不代表官方授课关系。身份与官方授课证据分别展示。",
-              )}
-            </p>
-            <section>
-              <h3 className="m-[0_0_10px] text-card-title font-semibold">
-                {t("Official teaching evidence", "官方授课证据")}
-              </h3>
-              {detail.teaching.length ? (
-                <div className="grid max-h-55 grid-cols-[repeat(auto-fill,_minmax(170px,_1fr))] gap-1.5 overflow-auto">
-                  {detail.teaching.map((fact) => (
-                    <div
-                      className="rounded-[6px] p-2 text-control [border:1px_solid_var(--line)]"
-                      key={`${fact.source}:${fact.source_record_key}`}
-                    >
-                      <strong>{fact.course_key}</strong>
-                      <small className="block text-meta text-muted-foreground">
-                        {fact.campus_code} · {fact.latest_term} ·{" "}
-                        {fact.source === "official_catalog"
-                          ? t("Official OSU catalog", "OSU 官方课程目录")
-                          : fact.source === "official_evaluation"
-                            ? t("Official OSU evaluations", "OSU 官方教学评价")
-                            : fact.source}
-                      </small>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <p>
-                  {t(
-                    "No verified official teaching evidence for this identity.",
-                    "该身份暂无已核实的官方授课证据。",
-                  )}
-                </p>
-              )}
-            </section>
-            <section>
-              <h3 className="m-[0_0_10px] text-card-title font-semibold">
-                {t("Course candidates", "课程候选")}
-              </h3>
-              <div className="flex flex-wrap items-center gap-2">
-                {detail.row.candidates.map((course) => (
-                  <Button
-                    className="max-[700px]:min-h-11"
-                    key={course}
-                    variant="outline"
-                    onClick={() => {
-                      setTarget(course);
-                      setDirty(true);
-                    }}
-                  >
-                    {course}
-                  </Button>
-                ))}
-                {!detail.row.candidates.length ? (
-                  <span>{t("No automatic candidates", "暂无自动候选")}</span>
-                ) : null}
-              </div>
-            </section>
-            <section className="grid gap-3 rounded-[10px] p-4 [border:1px_solid_var(--line)]">
-              <h3 className="m-[0_0_10px] text-card-title font-semibold">
-                {t("Manual decision", "人工决定")}
-              </h3>
-              <p className="m-0 text-control text-muted-foreground">
+            {notice && (
+              <p
+                role="alert"
+                className="m-0 border-b border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive"
+              >
+                {gridError(notice, zh)}
+              </p>
+            )}
+            {issues.size > 0 && (
+              <p
+                role="alert"
+                className="m-0 border-b border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900"
+              >
                 {t(
-                  `Applies to all ${detail.row.reviewCount} active reviews with this source label for this profile and campus. If the group mixes different courses, leave it ambiguous.`,
-                  `此决定作用于该档案、该校区下所有 ${detail.row.reviewCount} 条使用此原始标签的有效评论；若混合了不同课程，请保留歧义。`,
+                  "Review the marked rows before saving.",
+                  "请先处理表中标记的问题。",
+                )}{" "}
+                ({issues.size})
+              </p>
+            )}
+            {saved > 0 && (
+              <p
+                role="status"
+                className="m-0 flex items-center gap-2 border-b border-border px-3 py-1 text-sm text-emerald-800"
+              >
+                <Check size={16} />
+                {t(
+                  "Saved " +
+                    saved +
+                    (saved === 1 ? " binding change." : " binding changes."),
+                  "已保存 " + saved + " 行绑定修改。",
                 )}
               </p>
-              <label className="grid gap-[5px] text-control">
-                {t("Official course code", "官方课程代码")}
-                <SearchField
-                  className="min-h-9.5 w-full rounded-[6px] bg-background p-[8px_10px] text-control text-foreground [border:1px_solid_var(--line)] focus-visible:[outline:2px_solid_var(--primary)] focus-visible:outline-offset-[2px]"
-                  value={target}
-                  list="rmp-official-courses"
-                  onValueChange={(value) => {
-                    setTarget(value);
-                    setDirty(true);
-                  }}
-                  placeholder="MATH 1131"
-                  autoComplete="off"
-                />
-                <datalist id="rmp-official-courses">
-                  {catalog.map((course) => (
-                    <option
-                      key={`${course.key}:${course.title}`}
-                      value={course.key}
-                    >
-                      {[
-                        course.title,
-                        course.source === "official_evaluation"
-                          ? t("Official evaluation history", "官方教学评价历史")
-                          : course.source === "official_catalog_history"
-                            ? t("Official catalog history", "官方课程目录历史")
-                            : t("Published catalog", "已发布课程目录"),
-                        course.term,
-                      ]
-                        .filter(Boolean)
-                        .join(" · ")}
-                    </option>
-                  ))}
-                </datalist>
-              </label>
-              <label className="grid gap-[5px] text-control">
-                {t("Reason (required)", "理由（必填）")}
-                <textarea
-                  className="min-h-9.5 w-full rounded-[6px] bg-background p-[8px_10px] text-control text-foreground [border:1px_solid_var(--line)] focus-visible:[outline:2px_solid_var(--primary)] focus-visible:outline-offset-[2px]"
-                  value={reason}
-                  minLength={3}
-                  maxLength={2000}
-                  onChange={(event) => {
-                    setReason(event.target.value);
-                    setDirty(true);
-                  }}
-                  rows={3}
-                />
-              </label>
-              <RmpReasonTemplates
-                zh={zh}
-                onSelect={(value) => {
-                  setReason(value);
-                  setDirty(true);
-                }}
-              />
-              <label className="grid gap-[5px] text-control">
-                {t(
-                  "Evidence URLs · one HTTPS link per line",
-                  "证据链接 · 每行一个 HTTPS 链接",
-                )}
-                <textarea
-                  className="min-h-9.5 w-full rounded-[6px] bg-background p-[8px_10px] text-control text-foreground [border:1px_solid_var(--line)] focus-visible:[outline:2px_solid_var(--primary)] focus-visible:outline-offset-[2px]"
-                  value={links}
-                  onChange={(event) => {
-                    setLinks(event.target.value);
-                    setDirty(true);
-                  }}
-                  rows={2}
-                />
-              </label>
-              {detail.row.manualReason ? (
-                <p>
-                  {t("Current decision:", "当前人工理由：")}{" "}
-                  {detail.row.manualReason}
-                </p>
-              ) : null}
-              {saveError ? (
-                <p
-                  role="alert"
-                  className="rounded-[8px] p-[12px_14px] text-control wrap-anywhere [background:var(--subtle-surface)] [border:1px_solid_var(--line)]"
-                >
-                  {saveError === "conflict"
-                    ? t(
-                        "Another administrator changed this record. Reload and review the new version before saving.",
-                        "其他管理员已修改此记录，请重新读取并核对新版本后再保存。",
-                      )
-                    : t(
-                        "Could not save. Use a published official course, a reason of at least 3 characters and valid HTTPS evidence links.",
-                        "保存失败。请填写已发布的官方课程、至少 3 个字符的理由及有效的 HTTPS 证据链接。",
+            )}
+            <Table
+              onKeyDown={navigateCell}
+              aria-label={t("Course binding sheet", "课程绑定表")}
+              containerClassName="max-h-[clamp(17rem,59dvh,55rem)] overflow-auto rounded-none border-0"
+              className="w-full min-w-[1110px] table-fixed"
+            >
+              <colgroup>
+                <col style={{ width: 40 }} />
+                {cols.map(([label, , w]) => (
+                  <col key={label} style={{ width: w }} />
+                ))}
+              </colgroup>
+              <TableHeader className="sticky top-0 z-[3] bg-muted">
+                <TableRow className="hover:bg-muted">
+                  <TableHead className="sticky left-0 z-10 w-10 bg-muted p-0 text-center">
+                    <input
+                      type="checkbox"
+                      className="size-4 align-middle accent-primary"
+                      aria-label={t("Select current page", "选择当前页")}
+                      checked={allSelected}
+                      disabled={!rows.length || saving}
+                      onChange={() =>
+                        setSelection((old) => {
+                          const next = new Map(old);
+                          for (const r of rows) {
+                            if (allSelected) next.delete(gridKey(r));
+                            else next.set(gridKey(r), r);
+                          }
+                          return next;
+                        })
+                      }
+                    />
+                  </TableHead>
+                  {cols.map(([label, by, , kind], i) => (
+                    <TableHead
+                      key={label}
+                      aria-sort={
+                        by && filters.sort === by
+                          ? filters.direction === "desc"
+                            ? "descending"
+                            : "ascending"
+                          : undefined
+                      }
+                      className={cn(
+                        "h-9 border-l border-border/60 px-2 text-xs font-semibold whitespace-nowrap",
+                        i === 0 && "sticky left-10 z-10 bg-muted",
+                        kind && "text-foreground",
                       )}
-                </p>
-              ) : null}
-              <div className="flex flex-wrap items-center gap-2">
-                <Button
-                  className="max-[700px]:min-h-11"
-                  disabled={
-                    saving || reason.trim().length < 3 || !target.trim()
-                  }
-                  onClick={() => void decide("bind", true)}
-                >
-                  {t("Bind & next", "绑定并处理下一条")}
-                </Button>
-                <Button
-                  className="max-[700px]:min-h-11"
-                  variant="outline"
-                  disabled={
-                    saving || reason.trim().length < 3 || !target.trim()
-                  }
-                  onClick={() => void decide("bind")}
-                >
-                  {t("Bind course", "绑定课程")}
-                </Button>
-                <Button
-                  className="max-[700px]:min-h-11"
-                  variant="outline"
-                  disabled={saving || reason.trim().length < 3}
-                  onClick={() => void decide("unbind")}
-                >
-                  {t("Unbind", "解绑")}
-                </Button>
-                <Button
-                  className="max-[700px]:min-h-11"
-                  variant="destructive"
-                  disabled={saving || reason.trim().length < 3}
-                  onClick={() => void decide("reject")}
-                >
-                  {t("Reject match", "拒绝匹配")}
-                </Button>
-                {saveError === "conflict" ? (
-                  <Button
-                    className="max-[700px]:min-h-11"
-                    variant="ghost"
-                    onClick={() => void open(detail.row, true)}
+                    >
+                      {by && view === "records" ? (
+                        <button
+                          className="inline-flex w-full items-center gap-1 text-left"
+                          onClick={() => sort(by)}
+                        >
+                          {label}
+                          {filters.sort === by ? (
+                            filters.direction === "desc" ? (
+                              " ↓"
+                            ) : (
+                              " ↑"
+                            )
+                          ) : kind ? (
+                            <Pencil size={11} />
+                          ) : null}
+                        </button>
+                      ) : (
+                        <span className="inline-flex items-center gap-1">
+                          {label}
+                          {kind && <Pencil size={11} />}
+                        </span>
+                      )}
+                    </TableHead>
+                  ))}
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {rows.map((row, i) => (
+                  <RmpGridRow
+                    key={gridKey(row)}
+                    row={row}
+                    draft={drafts.get(gridKey(row))}
+                    issue={issues.get(gridKey(row))}
+                    selected={selection.has(gridKey(row))}
+                    zh={zh}
+                    index={
+                      (view === "changes" ? 0 : (filters.page - 1) * pagesize) +
+                      i +
+                      1
+                    }
+                    locked={saving}
+                    edit={edit}
+                    select={select}
+                    inspect={inspect}
+                    undo={undo}
+                    lookup={lookup}
+                    paste={paste}
+                  />
+                ))}
+                {!rows.length && (
+                  <TableRow>
+                    <TableCell
+                      colSpan={10}
+                      className="h-32 text-left align-middle text-muted-foreground"
+                    >
+                      <div className="sticky left-0 w-fit max-w-[80vw] px-4">
+                        {view === "changes" ? (
+                          t("No unsaved changes.", "没有待保存的修改。")
+                        ) : loadError ? (
+                          <>
+                            <span role="alert">
+                              {loadError === "forbidden"
+                                ? gridError("forbidden", zh)
+                                : t(
+                                    "Could not load records.",
+                                    "未能读取记录。",
+                                  )}
+                            </span>{" "}
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={refreshData}
+                            >
+                              {t("Retry", "重试")}
+                            </Button>
+                          </>
+                        ) : !data ? (
+                          t("Loading records…", "正在读取数据…")
+                        ) : (
+                          t("No matching records.", "没有匹配记录。")
+                        )}
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                )}
+              </TableBody>
+            </Table>
+            <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-card px-3 py-2 text-xs text-muted-foreground">
+              <span>
+                {drafts.size
+                  ? t(drafts.size + " unsaved rows", drafts.size + " 行未保存")
+                  : t("No unsaved changes", "无待保存修改")}
+              </span>
+              {view === "records" && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <select
+                    className="rounded border border-border bg-card px-1.5 py-1"
+                    aria-label={t("Rows per page", "每页行数")}
+                    value={pagesize}
+                    onChange={(e) =>
+                      changeFilters({ pageSize: Number(e.target.value) })
+                    }
                   >
-                    {t("Reload record", "重新读取记录")}
+                    {[30, 50, 100].map((n) => (
+                      <option key={n} value={n}>
+                        {n} {t("/ page", "行 / 页")}
+                      </option>
+                    ))}
+                  </select>
+                  <Button
+                    size="icon-sm"
+                    variant="outline"
+                    aria-label={t("Previous page", "上一页")}
+                    disabled={filters.page <= 1}
+                    onClick={() => changeFilters({ page: filters.page - 1 })}
+                  >
+                    <ChevronLeft />
                   </Button>
-                ) : null}
-              </div>
-            </section>
-            <details>
-              <summary className="cursor-pointer text-control font-semibold">
-                {t("Resolution evidence", "解析证据")}
-              </summary>
-              <pre className="max-h-70 overflow-auto rounded-[8px] p-3 text-meta wrap-anywhere whitespace-pre-wrap [border:1px_solid_var(--line)]">
-                {JSON.stringify(detail.row.evidence, null, 2)}
-              </pre>
-            </details>
-            <section>
-              <h3 className="m-[0_0_10px] text-card-title font-semibold">
-                {t("Source review samples", "原始评论样本")}
-              </h3>
-              {detail.reviews.map((review) => (
-                <blockquote
-                  className="m-[10px_0] pl-3 text-control [border-left:2px_solid_var(--line)]"
-                  key={review.id}
-                >
-                  <small className="text-meta text-muted-foreground">
-                    {review.course} · {review.date ?? "—"} · #{review.id}
-                  </small>
-                  <p className="m-[6px_0]">{review.comment}</p>
-                </blockquote>
-              ))}
-            </section>
-            <details>
-              <summary className="cursor-pointer text-control font-semibold">
-                {t("Decision audit history", "人工决定审计历史")} (
-                {detail.history.length})
-              </summary>
-              {detail.history.map((entry) => (
-                <pre
-                  className="max-h-70 overflow-auto rounded-[8px] p-3 text-meta wrap-anywhere whitespace-pre-wrap [border:1px_solid_var(--line)]"
-                  key={entry.id}
-                >
-                  {JSON.stringify(
-                    { recordedAt: entry.recorded_at, ...entry.decision },
-                    null,
-                    2,
-                  )}
-                </pre>
-              ))}
-            </details>
+                  <span className="tabular-nums">
+                    {filters.page} / {data ? pageCount : "…"}
+                  </span>
+                  <Button
+                    size="icon-sm"
+                    variant="outline"
+                    aria-label={t("Next page", "下一页")}
+                    disabled={!data || filters.page >= pageCount}
+                    onClick={() => changeFilters({ page: filters.page + 1 })}
+                  >
+                    <ChevronRight />
+                  </Button>
+                </div>
+              )}
+            </footer>
           </div>
-        ) : null}
-      </WorkspaceDialog>
-    </>
+          <datalist id="rmp-grid-courses">
+            {catalog.map((c, i) => (
+              <option key={c.key + i} value={c.key}>
+                {c.title}
+              </option>
+            ))}
+          </datalist>
+        </>
+      )}
+      {inspected && (
+        <Inspector
+          key={gridKey(inspected)}
+          row={drafts.get(gridKey(inspected))?.row ?? inspected}
+          draft={drafts.get(gridKey(inspected))}
+          issue={issues.get(gridKey(inspected))}
+          zh={zh}
+          disabled={saving || inspected.sourcePresent === false}
+          onClose={() => setInspected(null)}
+          edit={edit}
+          rebase={rebase}
+        />
+      )}
+      {dialog === "fill" && (
+        <FillRows
+          zh={zh}
+          count={selectedRows.length}
+          close={() => setDialog(null)}
+          apply={(patch) => {
+            stage(selectedRows.map((row) => ({ row, patch })));
+            setDialog(null);
+          }}
+        />
+      )}
+      {dialog === "save" && (
+        <SaveGridDialog
+          zh={zh}
+          drafts={draftList}
+          saving={saving}
+          close={() => setDialog(null)}
+          save={save}
+        />
+      )}
+    </section>
   );
 }

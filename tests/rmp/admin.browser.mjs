@@ -62,6 +62,8 @@ const original = {
   username: "field.1",
   identityState: "accepted",
   reviewCount: 4,
+  recordFingerprint: "a".repeat(64),
+  sourcePresent: true,
 };
 let active;
 try {
@@ -107,7 +109,7 @@ try {
             url = new URL(req.url());
           let body;
           if (req.method() === "POST") {
-            const input = req.postDataJSON();
+            const input = req.postDataJSON().items[0];
             writes.push(input);
             row = {
               ...row,
@@ -170,164 +172,92 @@ try {
         },
       );
       await page.goto(base + "/admin/rmp", { waitUntil: "domcontentloaded" });
+      const zh = locale === "zh",
+        t = (en, cn) => (zh ? cn : en);
       await page
-        .getByText(
-          locale === "zh"
-            ? "开发模式 · 管理员认证已放宽"
-            : "Development mode · administrator checks relaxed",
-        )
+        .getByText(t("Development database", "开发数据库"), { exact: true })
         .waitFor();
+      const table = page.getByRole("table");
+      await table.getByText("Sam Field").waitFor();
       assert(
         await page.evaluate(
           () => document.documentElement.scrollWidth <= innerWidth + 1,
         ),
-        `${locale}/${width} page overflow`,
+        locale + "/" + width + " page overflow",
       );
-      const queue = page.getByRole("radiogroup", {
-        name: locale === "zh" ? "核对队列" : "Review queue",
-      });
-      const pending = queue.getByRole("radio", {
-        name: locale === "zh" ? "待核对" : "Needs review",
-      });
-      await pending.focus();
-      await page.keyboard.press("Space");
-      await page.waitForFunction(
-        () => new URLSearchParams(location.search).get("status") === "pending",
-      );
-      assert.equal(await pending.getAttribute("aria-checked"), "true");
-      await page.keyboard.press("ArrowRight");
-      const ambiguous = queue.getByRole("radio", {
-        name: locale === "zh" ? "有歧义" : "Ambiguous",
-      });
-      await page.waitForFunction(
-        (element) => element === document.activeElement,
-        await ambiguous.elementHandle(),
-      );
-      await page.keyboard.press("Space");
-      await page.waitForFunction(
-        () =>
-          new URLSearchParams(location.search).get("status") === "ambiguous",
-      );
-      const fields = page.locator("form input[data-search-field]");
-      await fields.nth(0).fill("MATH1131");
-      await fields.nth(1).fill("field.1");
-      await fields.nth(2).fill("proofs");
+      await page.getByLabel(t("Search bindings", "搜索绑定")).fill("Field");
+      await page.waitForURL(/q=Field/);
       await page
-        .getByRole("button", {
-          name: locale === "zh" ? "筛选" : "Filter",
-          exact: true,
-        })
-        .click();
-      await page.waitForFunction(() => location.search.includes("MATH1131"));
+        .getByLabel(t("State filter", "状态筛选"))
+        .selectOption("ambiguous");
+      await page.getByLabel(t("Campus filter", "校区筛选")).selectOption("COL");
       await page
-        .getByRole("button", {
-          name: locale === "zh" ? "下一页" : "Next",
-          exact: true,
-        })
+        .getByRole("button", { name: t("Next page", "下一页") })
         .click();
-      await page.waitForTimeout(100);
+      await page.waitForURL(/page=2/);
+      await table.getByText("Sam Field").waitFor();
       assert(
         filters.some(
-          (params) =>
-            params.get("course") === "MATH1131" &&
-            params.get("professor") === "field.1" &&
-            params.get("keyword") === "proofs",
-        ),
-      );
-      assert(filters.some((params) => params.get("page") === "2"));
-      await page
-        .getByRole("button", {
-          name: locale === "zh" ? "预览" : "Preview",
-          exact: true,
-        })
-        .click();
-      const dialog = page.getByRole("dialog");
-      await dialog.waitFor();
-      await dialog.getByText("Clear explanations of proofs.").waitFor();
-      assert(
-        (await dialog.innerText()).includes(
-          locale === "zh" ? "所有 4 条" : "all 4 active reviews",
+          (p) =>
+            p.get("page") === "2" &&
+            p.get("q") === "Field" &&
+            p.get("campus") === "COL" &&
+            p.get("status") === "ambiguous",
         ),
       );
       await page.screenshot({
-        path: `${output}/admin-detail-${locale}-${width}.png`,
-        fullPage: true,
+        path: output + "/grid-" + locale + "-" + width + ".png",
       });
+      await table
+        .getByRole("button", { name: /^(Inspect evidence|查看证据)/ })
+        .click();
+      const dialog = page.getByRole("dialog");
+      await dialog.getByText("Clear explanations of proofs.").waitFor();
       await dialog
         .getByRole("button", {
-          name: locale === "zh" ? "标签修正" : "Label correction",
+          name: t("Label correction", "标签修正"),
           exact: true,
         })
         .click();
-      assert.equal(
-        await dialog
-          .getByLabel(locale === "zh" ? "理由（必填）" : "Reason (required)")
-          .inputValue(),
-        locale === "zh"
-          ? "人工修正原始课程标签。"
-          : "Manual correction of the source course label.",
-      );
       await dialog
-        .getByLabel(locale === "zh" ? "官方课程代码" : "Official course code")
+        .getByLabel(t("Official course code", "官方课号"), { exact: true })
         .fill("MATH1131");
-      await dialog
-        .getByRole("button", {
-          name: locale === "zh" ? "绑定课程" : "Bind course",
-          exact: true,
-        })
+      await dialog.getByLabel(/HTTPS/).fill("https://math.osu.edu/courses");
+      await page.keyboard.press("Escape");
+      await dialog.waitFor({ state: "hidden" });
+      assert.equal(writes.length, 0);
+      await page
+        .getByRole("button", { name: /^(Save changes|保存修改)/ })
         .click();
       await dialog
-        .getByText(locale === "zh" ? "人工绑定" : "Manually bound", {
-          exact: true,
-        })
+        .getByRole("button", { name: t("Save 1 change", "确认保存 1 行") })
+        .click();
+      await dialog.waitFor({ state: "hidden" });
+      await page
+        .getByText(t("Saved 1 binding change.", "已保存 1 行绑定修改。"))
         .waitFor();
-      assert.equal(writes[0].expectedVersion, 0);
       assert.equal(writes[0].courseKey, "MATH1131");
+      assert.deepEqual(writes[0].evidenceUrls, [
+        "https://math.osu.edu/courses",
+      ]);
       if (width === 1440) {
         adminAllowed = false;
         await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-        await dialog.waitFor({ state: "hidden" });
         await page
-          .getByText(
-            locale === "zh"
-              ? "需要管理员权限"
-              : "Administrator access required",
-            { exact: true },
-          )
+          .getByText(t("Administrator access required", "需要管理员权限"), {
+            exact: true,
+          })
           .waitFor();
-        assert.equal(
-          await page
-            .getByRole("checkbox", {
-              name: locale === "zh" ? "选择当前页" : "Select current page",
-              exact: true,
-            })
-            .count(),
-          0,
-        );
+        assert.equal(await page.getByRole("table").count(), 0);
         adminAllowed = true;
         await page
           .getByRole("button", {
-            name: locale === "zh" ? "检查权限" : "Check access",
+            name: t("Check access", "检查权限"),
             exact: true,
           })
           .click();
-        // Access hides the editor without discarding its saved detail. Once
-        // granted again it reopens; Radix keeps background Preview controls
-        // out of the accessibility tree while that editor is open.
-        await dialog.waitFor();
+        await page.getByRole("table").waitFor();
       }
-      await dialog
-        .getByRole("button", {
-          name: locale === "zh" ? "关闭" : "Close",
-          exact: true,
-        })
-        .last()
-        .click();
-      await dialog.waitFor({ state: "hidden" });
-      await page.screenshot({
-        path: `${output}/admin-list-${locale}-${width}.png`,
-        fullPage: true,
-      });
       assert.deepEqual(errors, []);
       await context.close();
     }

@@ -23,3 +23,44 @@ test("bulk target edits clear corrected validation errors while retaining eviden
     "unchanged rows retain their validation errors",
   );
 });
+
+test("grid tracks changed cells and reverts a restored course to its original state", async () => {
+  const { gridFields, updateFields, editedFields, draftIssue, decisionItem } =
+    await import("../../src/lib/rmp/admin-draft.ts");
+  const row = {
+    professorId: "1",
+    campus: "COL",
+    token: "BIO113",
+    courseKey: null,
+    state: "unresolved",
+    version: 4,
+    recordFingerprint: "a".repeat(64),
+    evidenceUrls: [],
+    manualReason: null,
+  };
+  const before = gridFields(row),
+    typed = updateFields(row, before, { course: "BIOLOGY 1113" });
+  assert.deepEqual(editedFields(row, typed), ["action", "course"]);
+  assert.equal(draftIssue({ row, fields: typed }), "invalid_reason");
+  assert.deepEqual(
+    editedFields(row, updateFields(row, typed, { course: "" })),
+    [],
+  );
+  const fields = updateFields(row, typed, {
+    reason: "Checked the quarter conversion.",
+    links: "https://registrar.osu.edu",
+  });
+  assert.equal(draftIssue({ row, fields }), null);
+  const item = decisionItem({ row, fields });
+  assert.equal(item.courseKey, "BIOLOGY1113");
+  assert.equal(item.expectedVersion, 4);
+  assert.equal(item.recordFingerprint, row.recordFingerprint);
+  assert.equal(
+    draftIssue({
+      row,
+      fields: { ...fields, links: "https://user:pass@example.org" },
+    }),
+    "invalid_links",
+  );
+  assert.equal(updateFields(row, fields, { action: "reject" }).course, "");
+});

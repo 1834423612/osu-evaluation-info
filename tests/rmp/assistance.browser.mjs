@@ -160,6 +160,8 @@ try {
         })),
         proposalSchema: { type: "object" },
       };
+      let grants = [],
+        issuedInputs = [];
       let approved = [],
         rejected = [],
         outcomes = [];
@@ -207,6 +209,34 @@ try {
               { professorId: "123", campus: "COL", token: "1131", version: 1 },
             ],
           };
+        } else if (url.pathname === "/api/admin/rmp/assistance/access") {
+          if (request.method() === "GET")
+            value = { page: 1, hasMore: false, items: grants };
+          else {
+            const command = request.postDataJSON();
+            if (command.action === "issue") {
+              issuedInputs.push(command);
+              const added = {
+                id: jobId,
+                scope: command.scope,
+                permission: command.permission,
+                selectedCount: command.groups.length,
+                expiresAt: "2099-01-01T00:00:00Z",
+                revokedAt: null,
+              };
+              grants = [added];
+              value = {
+                ...added,
+                token: "waho-rmp-ai_access_" + "c".repeat(43),
+              };
+            } else {
+              grants = grants.map((item) => ({
+                ...item,
+                revokedAt: new Date().toISOString(),
+              }));
+              value = { revoked: true };
+            }
+          }
         } else if (url.pathname === "/api/admin/rmp/assistance") {
           if (request.method() === "POST") {
             const input = request.postDataJSON();
@@ -290,7 +320,118 @@ try {
         panel = page.getByRole("region", {
           name: zh ? "AI 查证辅助" : "AI evidence assistance",
         });
+      await page
+        .getByRole("checkbox", {
+          name: zh ? "选择当前页" : "Select current page",
+          exact: true,
+        })
+        .check();
+      await page
+        .getByRole("button", {
+          name: zh ? "AI 协作" : "AI access",
+          exact: true,
+        })
+        .click();
       await panel.waitFor();
+      const access = panel.getByRole("region", {
+        name: zh ? "AI 访问凭证" : "AI credentials",
+      });
+      await access
+        .getByRole("button", { name: zh ? "签发凭证" : "Issue credential" })
+        .click();
+      await access
+        .getByLabel(zh ? "访问令牌" : "Access token", { exact: true })
+        .waitFor();
+      assert.deepEqual(issuedInputs[0], {
+        action: "issue",
+        scope: "all",
+        permission: "read",
+        minutes: 60,
+        groups: [],
+      });
+      await access
+        .getByRole("button", {
+          name: zh ? "复制访问令牌" : "Copy access token",
+          exact: true,
+        })
+        .click();
+      assert.equal(
+        await page.evaluate(() => window.testCopies.at(-1)),
+        "waho-rmp-ai_access_" + "c".repeat(43),
+      );
+      await access
+        .getByRole("button", {
+          name: zh ? "复制客户端说明" : "Copy client instructions",
+          exact: true,
+        })
+        .click();
+      const readPrompt = await page.evaluate(() => window.testCopies.at(-1));
+      assert(
+        readPrompt.includes("reading only") &&
+          !readPrompt.includes("waho-rmp-ai_access_"),
+      );
+      await access
+        .getByRole("button", { name: zh ? "撤销" : "Revoke", exact: true })
+        .click();
+      await access
+        .getByText(zh ? "已撤销" : "Revoked", { exact: true })
+        .waitFor();
+      assert.equal(
+        await access
+          .getByLabel(zh ? "访问令牌" : "Access token", { exact: true })
+          .count(),
+        0,
+      );
+      await access
+        .getByRole("combobox", {
+          name: zh ? "记录范围" : "Record scope",
+          exact: true,
+        })
+        .click();
+      await page
+        .getByRole("option", {
+          name: zh ? "已选记录（2）" : "Selected records (2)",
+          exact: true,
+        })
+        .click();
+      await access
+        .getByRole("combobox", {
+          name: zh ? "凭证权限" : "Credential permission",
+          exact: true,
+        })
+        .click();
+      await page
+        .getByRole("option", {
+          name: zh ? "读取并发布绑定" : "Read and publish bindings",
+          exact: true,
+        })
+        .click();
+      await access
+        .getByRole("button", { name: zh ? "签发凭证" : "Issue credential" })
+        .click();
+      await access
+        .getByLabel(zh ? "访问令牌" : "Access token", { exact: true })
+        .waitFor();
+      assert.equal(issuedInputs[1].permission, "publish");
+      assert.equal(issuedInputs[1].scope, "selected");
+      assert.deepEqual(
+        issuedInputs[1].groups,
+        rows.map(({ professorId, campus, token }) => ({
+          professorId,
+          campus,
+          token,
+        })),
+      );
+      await access
+        .getByRole("button", {
+          name: zh ? "隐藏凭证" : "Hide credential",
+          exact: true,
+        })
+        .click();
+      await page.evaluate(() => {
+        window.testCopies = [];
+      });
+
       await panel
         .getByRole("button", {
           name: zh ? "下一页任务" : "Next task page",
@@ -305,12 +446,7 @@ try {
           exact: true,
         })
         .click();
-      await page
-        .getByRole("checkbox", {
-          name: zh ? "选择当前页" : "Select current page",
-          exact: true,
-        })
-        .check();
+
       const [downloaded] = await Promise.all([
         page.waitForEvent("download"),
         panel

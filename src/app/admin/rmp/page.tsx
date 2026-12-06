@@ -1,7 +1,7 @@
 import { RmpAdminPage } from "@/components/admin/rmp-admin-page";
 import { adminFiltersSchema } from "@/lib/rmp/admin-input";
 export const metadata = {
-  title: "RMP reconciliation",
+  title: "RMP binding workspace",
   robots: { index: false, follow: false },
 };
 export default async function Page({
