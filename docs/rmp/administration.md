@@ -90,3 +90,5 @@ A same-query serving comparison, preserving the old exact/alias union, found 551
 Manual binding and AI export use the same course/campus validation: published catalogs plus official teaching-evaluation history. A historical course is not rejected simply because the current catalog lacks it. Title suggestions read the latest complete published generation per term; exact validation retains historical published rows and active same-campus teaching facts. Results identify source and term.
 
 The record fingerprint includes raw profiles/reviews, accepted identity, live official teaching evidence and the current manual version. A teaching-fact change invalidates an old batch preview or AI proposal even before the automatic mapper runs again.
+
+Click a column heading to cycle through ascending, descending and default review priority. Changing columns starts a new ascending sort.

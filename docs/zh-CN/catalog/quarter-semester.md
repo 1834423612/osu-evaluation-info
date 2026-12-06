@@ -6,7 +6,7 @@ OSU 于 2012 年夏季切换为学期制。注册处在 2014 年 8 月 7 日发�
 
 ## 下载与查询
 
-- [gzip 压缩包](https://osu-course.kjch.net/data/course-conversions/quarter-semester.jsonl.gz)
+- [gzip 压缩包](https://osu-course.kjch.net/data/course-conversions/editions/844e3e08a6b28cc7d652c6bbc3e2097b2948bc7ac9574e46e88eace091edc730/quarter-semester.jsonl.gz)
 - [全量 JSON Lines 数据集](https://osu-course.kjch.net/data/course-conversions/quarter-semester.jsonl)
 - [来源与逐页覆盖清单](https://osu-course.kjch.net/data/course-conversions/manifest.json)
 - [查询 Biology 113](https://osu-course.kjch.net/api/course-conversions?q=Biology%20113)
@@ -20,6 +20,8 @@ OSU 于 2012 年夏季切换为学期制。注册处在 2014 年 8 月 7 日发�
 ```sh
 node scripts/rmp/query-course-conversions.mjs "Biology 113"
 ```
+
+批量下载优先使用版次固定的 gzip 链接。它只传输 489,003 字节，解压后是 6,552,095 字节 JSONL。在同一 `/data/course-conversions/editions/{datasetSha256}/` 目录读取 `manifest.json`，核对解压后的 SHA-256，再将这份数据用于后续任务。固定版址允许长缓存，当前版入口使用短缓存和 ETag。清单仅涵盖校方公开资料。
 
 ## 用于 RMP 核验
 
@@ -56,3 +58,5 @@ node "$archive" backup --production "${pins[@]}" --directory /path/to/new-backup
 ```
 
 恢复三文件备份时，在目标数据库运行同一 CLI 的 `restore`，提供相同的三项指纹及备份目录 `--directory`。离线检索可直接将备份目录传给 `--data-dir`。公开查询与下载无需凭证。
+
+案例中的导入、导出、精确查询和逐行更新开销见 [PostgreSQL 存储基准](course-conversion-storage-benchmark.md)。

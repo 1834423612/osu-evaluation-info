@@ -6,7 +6,7 @@ Ohio State first used semesters in summer 2012. Its Registrar published the *Qua
 
 ## Download and query
 
-- [Gzip download](https://osu-course.kjch.net/data/course-conversions/quarter-semester.jsonl.gz)
+- [Gzip download](https://osu-course.kjch.net/data/course-conversions/editions/844e3e08a6b28cc7d652c6bbc3e2097b2948bc7ac9574e46e88eace091edc730/quarter-semester.jsonl.gz)
 - [Full JSON Lines dataset](https://osu-course.kjch.net/data/course-conversions/quarter-semester.jsonl)
 - [Source and coverage manifest](https://osu-course.kjch.net/data/course-conversions/manifest.json)
 - [Query Biology 113](https://osu-course.kjch.net/api/course-conversions?q=Biology%20113)
@@ -20,6 +20,8 @@ The public endpoint accepts `q`, `page` and `pageSize`. A result contains candid
 ```sh
 node scripts/rmp/query-course-conversions.mjs "Biology 113"
 ```
+
+Prefer the pinned gzip URL for bulk downloads. It transfers 489,003 bytes for 6,552,095 bytes of JSONL. Fetch `manifest.json` from the same `/data/course-conversions/editions/{datasetSha256}/` directory, check the SHA-256 after decompression, and reuse the local copy. Immutable edition URLs allow long-lived caches. Current-edition links use short cache lifetimes and ETags. The manifest covers public Registrar records.
 
 ## Use in RMP research
 
@@ -56,3 +58,5 @@ node "$archive" backup --production "${pins[@]}" --directory /path/to/new-backup
 ```
 
 To restore the portable three-file backup, run the same CLI with `restore`, the same pins and its `--directory` on the target database. For an offline query, pass the backup directory to `--data-dir`. Normal public searches and downloads need no credentials.
+
+See the [PostgreSQL storage benchmark](course-conversion-storage-benchmark.md) for measured import, export, point lookup and update costs.

@@ -58,7 +58,11 @@ Eight subsequent Release records were reconstructed on November 26, 2026. Code d
 
 ## v1.16.1 — Readable archive downloads
 
+The admin grid cycles each column through ascending, descending and default review priority. Pinned archive URLs support long-lived CDN caching and verified downloads.
+
 The JSONL download now streams decoded records for clients that accept HTTP compression. The explicit gzip download remains available for offline storage. Both representations were read back through Next.js and verified against the same dataset SHA-256. This release uses the existing catalog edition.
+
+Three isolated PostgreSQL 18 runs compared the 14,128-row guide with an indexed relational model. The immutable archive retains a compressed publication and the application reuses its search index. [Storage benchmark](catalog/course-conversion-storage-benchmark.md)
 
 [v1.16.0 → v1.16.1](https://github.com/1834423612/osu-evaluation-info/compare/v1.16.0...v1.16.1)
 
