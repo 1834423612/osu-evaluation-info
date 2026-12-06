@@ -55,6 +55,15 @@ GitHub Release 名称与标签完全相同，例如 `v1.7.1`。数字部分不�
 | [v1.15.1](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.15.1) | 2026-12-05 | `v1.15.1` | RMP 评价分页续传修复 |
 | [v1.16.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.16.0) | 2026-12-06 | `v1.16.0` | RMP 绑定工作台与 AI 授权 |
 | [v1.16.1](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.16.1) | 2026-12-06 | `v1.16.1` | 可直接读取的归档下载 |
+| [v1.17.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.17.0) | 2026-12-06 | `v1.17.0` | RMP 核对筛选与凭证管理 |
+
+## v1.17.0 — RMP 核对筛选与凭证管理
+
+工作台可以组合筛选生效绑定状态、核对来源和校区。有歧义的记录显示竞争课号、歧义原因和已有授课证据，AI 读取接口也提供对应候选。旧课号查询解释匹配多个条目的原因。
+
+签发人可在有效期内重新取回独立 AI 令牌，旧版仅存哈希的令牌可在确认后更换。删除过期凭证会清除令牌材料并保留绑定历史。发布前运行 `pnpm rmp:admin:migrate --production`。各实例需使用一致的 `USER_DATA_SECRET` 或 `BETTER_AUTH_SECRET`。
+
+[v1.16.1 → v1.17.0](https://github.com/1834423612/osu-evaluation-info/compare/v1.16.1...v1.17.0)
 
 ## v1.16.1 — 可直接读取的归档下载
 
