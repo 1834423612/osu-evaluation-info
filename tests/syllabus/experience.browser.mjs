@@ -252,6 +252,7 @@ async function setup(width = 1440, seed = false, locale = "zh") {
                   },
                 ],
                 difficulty: 3,
+                identityBasis: "verified",
                 quality: item.usernames?.[0] === "holmes.1" ? 4.5 : 2.5,
                 qualityCount: 3,
                 difficultyCount: 3,
@@ -544,22 +545,12 @@ try {
   await first.getByText("讲师", { exact: true }).waitFor();
   await first.getByText("4.70", { exact: true }).waitFor();
   await first.getByText("4.60", { exact: true }).waitFor();
-  assert.equal(
-    await first
-      .getByLabel("Miranda Holmes 的评分")
-      .locator('[data-tone="positive"]')
-      .first()
-      .evaluate((node) => getComputedStyle(node).color),
-    "rgb(40, 99, 71)",
-  );
-  assert.equal(
-    await first
-      .getByLabel("Alex Teacher 的评分")
-      .locator('[data-tone="caution"]')
-      .first()
-      .evaluate((node) => getComputedStyle(node).color),
-    "rgb(186, 12, 47)",
-  );
+  for (const [person, tone] of [["Miranda Holmes", "positive"], ["Alex Teacher", "caution"]]) {
+    const rating = first.getByLabel(person+" 的评分").locator(".dw-score-rmp");
+    assert.equal(await rating.getAttribute("data-tone"),tone);
+    assert.equal(await rating.evaluate(node=>getComputedStyle(node).color),"rgb(56, 101, 132)");
+    assert(await rating.locator(".dw-score-meter i").isVisible());
+  }
   const secondCard = page.locator('[data-syllabus-card="example124"]');
   const choices = page.locator("[data-native-syllabus-scroll]");
   const coursePanel = page.locator(".course-detail-panel [data-scroll-panel]");
@@ -914,7 +905,7 @@ try {
         .click();
       await page.getByRole("tab", { name: /^课程/ }).click();
       await page.getByRole("button", { name: "教学大纲", exact: true }).click();
-      const outer = page.locator(".course-detail-drawer > .course-details");
+      const outer = page.locator(".course-detail-drawer [data-scroll-panel]");
       const iframe = page.locator("[data-syllabus-viewer] iframe");
       await iframe.scrollIntoViewIfNeeded();
       const frame = await iframe
@@ -977,7 +968,7 @@ try {
       });
       await page.waitForFunction(
         (previous) =>
-          document.querySelector(".course-detail-drawer > .course-details")
+          document.querySelector(".course-detail-drawer [data-scroll-panel]")
             .scrollTop <
           previous - 20,
         before,

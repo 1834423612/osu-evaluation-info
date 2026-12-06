@@ -10,6 +10,7 @@ import {
   CourseIdentityFacts,
 } from "@/components/catalog/course-facts";
 import SectionsPanel from "@/components/catalog/sections-panel";
+import { WorkspaceAppearance } from "@/components/catalog/workspace-appearance";
 import { EnrollmentWatchControl } from "@/components/catalog/enrollment-watch-control";
 import { SeatWatchPanel } from "@/components/catalog/seat-watch-panel";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
@@ -41,7 +42,8 @@ export function CourseDetailTabs({
   const current = watch.course;
   const t = (en: string, zh: string) => text(locale, en, zh);
   return (
-    <section className="mt-5 min-w-0 text-meta wrap-anywhere">
+    <section className="waho-detail dw-workspace mt-5 min-w-0 overflow-visible! rounded-none! border-0! text-meta wrap-anywhere shadow-none!">
+      <WorkspaceAppearance />
       <CourseIdentityFacts course={current} locale={locale} compact />
       <Tabs value={tab} onValueChange={setTab} swipeable>
         <TabsList
@@ -95,18 +97,19 @@ export function CourseDetailTabs({
             onRefresh={() => void watch.refresh()}
             refreshing={watch.loading}
             onRefreshSection={(number) => void watch.refreshSection(number)}
-            compact={true}
           />
         </TabsContent>
         <TabsContent value="ratings" className="min-w-0 p-3.5">
           <Tabs
             value={ratingSource}
             onValueChange={setRatingSource}
-            className="rating-source-tabs mt-[15px] min-w-0 gap-4.5"
+            className="waho-eval we-panel rating-source-tabs mt-[15px] min-w-0 gap-4.5"
           >
             <EvaluationSourcePicker course={current} locale={locale} />
             <TabsContent value="official" className="min-w-0 p-3.5">
               <EvaluationPanel
+                courseCode={current.subject + " " + current.catalogNumber}
+                campus={current.campusCode || current.campus}
                 summary={current.evaluation}
                 locale={locale}
                 subject={current.subject}

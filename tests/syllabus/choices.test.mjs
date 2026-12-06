@@ -18,13 +18,13 @@ const items = sections
   .map((section) => ({ section, entry: { code: section.classNumber } }));
 const data = {
   "one.1": {
-    rmp: { quality: 5 },
+    rmp: { identityBasis: "verified", quality: 5 },
     SEI: { score: 2 },
     roles: [{ category: "professor" }],
   },
-  "two.2": { rmp: { quality: null } },
+  "two.2": { rmp: { identityBasis: "verified", quality: null } },
   "three.3": {
-    rmp: { quality: 3 },
+    rmp: { identityBasis: "verified", quality: 3 },
     SEI: { score: 4 },
     roles: [{ category: "teaching-assistant" }],
   },
@@ -72,4 +72,18 @@ test("staff/score nonmatches remain visible below, while scores never mix source
   assert.equal(rating[0].score, 5);
   assert.equal(rating[1].matches, false);
   assert.equal(rating[2].score, null);
+});
+
+test("unconfirmed RMP candidates keep their section but cannot match a minimum score", () => {
+  const [row] = syllabusChoices(
+    items.slice(0, 1),
+    sections.slice(0, 1),
+    {
+      "one.1": { rmp: { identityBasis: "unconfirmed", quality: 5 } },
+    },
+    new Set(),
+    { ...DEFAULT_SYLLABUS_FILTERS, minimum: 4 },
+  );
+  assert.equal(row.matches, false);
+  assert.equal(row.score, null);
 });

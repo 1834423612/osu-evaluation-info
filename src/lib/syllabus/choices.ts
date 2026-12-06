@@ -1,6 +1,10 @@
 import type { CatalogSection } from "../catalog/types.ts";
 import { directoryRoleTone } from "../people/role-labels.ts";
-import { syllabusTeacherKey, type SyllabusTeacherMap } from "./teacher-data.ts";
+import {
+  syllabusTeacherKey,
+  verifiedCourseInsight,
+  type SyllabusTeacherMap,
+} from "./teacher-data.ts";
 import type { SyllabusEntry } from "./types.ts";
 
 export type SyllabusChoice = {
@@ -45,7 +49,7 @@ export function syllabusChoices(
     const values = people.flatMap((person) => {
       const score =
         filters.source === "RMP"
-          ? person?.rmp?.quality
+          ? verifiedCourseInsight(person)?.quality
           : person?.[filters.source]?.score;
       return typeof score === "number" &&
         Number.isFinite(score) &&

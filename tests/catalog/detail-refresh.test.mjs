@@ -94,5 +94,5 @@ test("saved cards hydrate visible previews independently of opening a detail dia
     "utf8",
   );
   assert.match(saved, /<CourseCard[\s\S]*?refreshPreview/);
-  assert.match(card, /visible && \(refreshPreview \|\| !course.courseId\)/);
+  assert.match(card, /visible &&\s*\(refreshPreview \|\| !course.courseId\)/);
 });

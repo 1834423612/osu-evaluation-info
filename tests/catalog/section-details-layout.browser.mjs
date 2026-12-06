@@ -22,6 +22,12 @@ first.instructors = [
 ];
 first.meetings[0].location =
   "Mathematics and Interdisciplinary Sciences Building, Room 124";
+first.meetings.push({
+  ...first.meetings[0],
+  startDate: "2026-10-21",
+  endDate: "2026-12-04",
+  location: "Hitchcock Hall, Room 207",
+});
 course.sections[1].component = "Recitation";
 course.sections[1].meetings[0].days = [1, 3, 5, 6];
 const measurements = [];
@@ -29,7 +35,7 @@ const browser = await chromium.launch({
   executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE,
 });
 try {
-  for (const width of [320, 390, 768, 1440]) {
+  for (const width of [320, 390, 768, 1024, 1440]) {
     for (const locale of ["en", "zh"]) {
       const context = await browser.newContext({
         viewport: { width, height: 900 },
@@ -47,6 +53,18 @@ try {
         `[data-class-number="${first.classNumber}"]`,
       );
       await section.scrollIntoViewIfNeeded();
+      assert.equal(
+        await section
+          .locator(
+            ":scope > .dw-section-grid > .dw-section-left + .dw-section-meetings + .dw-section-seats",
+          )
+          .count(),
+        1,
+      );
+      assert.equal(
+        await section.locator(".dw-section-people .dw-person").count(),
+        first.instructors.length,
+      );
       const geometry = await section.evaluate((el) => {
         const boxes = [...el.querySelectorAll(".week-strip > span")].map(
           (day) => day.getBoundingClientRect(),
@@ -88,7 +106,7 @@ try {
           overflow: el.scrollWidth - el.clientWidth,
         };
       });
-      assert.equal(geometry.count, 14);
+      assert.equal(geometry.count, 21);
       assert.deepEqual(
         geometry.weekdays,
         locale === "en"
@@ -96,16 +114,15 @@ try {
           : [..."一二三四五六日"],
       );
       assert.deepEqual(geometry.activeDays, [0, 2]);
-      assert.deepEqual(geometry.activeColors, [
-        "rgb(32, 32, 36)",
-        "rgb(255, 255, 255)",
-      ]);
+      assert.notEqual(geometry.activeColors[0], geometry.activeColors[1]);
       assert(
         geometry.equalWidths && geometry.continuous && geometry.passive,
         JSON.stringify(geometry),
       );
       assert(
-        geometry.dayHeight <= 20 && geometry.maxDayWidth <= 27,
+        geometry.dayHeight >= 19 &&
+          geometry.dayHeight <= 24 &&
+          geometry.maxDayWidth <= 27,
         JSON.stringify(geometry),
       );
       assert(
@@ -114,7 +131,7 @@ try {
       );
       assert.deepEqual(
         await section.locator(".meeting-time").allTextContents(),
-        ["09:00 – 10:00", "10:00 – 10:55"],
+        ["09:00 – 10:00", "10:00 – 10:55", "09:00 – 10:00"],
       );
       assert.deepEqual(
         await section
@@ -123,13 +140,82 @@ try {
             groups.map((group) => group.getAttribute("aria-label")),
           ),
         locale === "en"
-          ? ["Monday, Wednesday", "Friday"]
-          : ["星期一、星期三", "星期五"],
+          ? ["Monday, Wednesday", "Friday", "Monday, Wednesday"]
+          : ["星期一、星期三", "星期五", "星期一、星期三"],
       );
       assert.equal(
         await section.locator("[data-directory-identity]").count(),
         2,
       );
+      const meetings = section.locator("[data-section-meeting]");
+      assert.equal(await meetings.count(), 3);
+      for (const [index, meeting] of first.meetings.entries()) {
+        const visible = await meetings.nth(index).innerText();
+        for (const value of [
+          meeting.startDate,
+          meeting.endDate,
+          meeting.location,
+        ]) {
+          if (value) assert(visible.includes(value), visible);
+        }
+      }
+      for (const person of first.instructors) {
+        const scoreLabel =
+          locale === "en"
+            ? `Scores for ${person.name}`
+            : `${person.name} 的评分`;
+        const mini = section.locator(`[aria-label="${scoreLabel}"]`);
+        assert.equal(await mini.locator("[data-tone]").count(), 3);
+      }
+      if (width === 390) {
+        const teacherSave = section
+          .locator("[data-analytics-action=instructor_course_favorite]")
+          .first();
+        const sectionSave = section.locator(
+          "[data-analytics-action=section_favorite]",
+        );
+        const initialTeacher = await teacherSave.getAttribute("aria-pressed");
+        const initialSection = await sectionSave.getAttribute("aria-pressed");
+        for (const [button, initial, independent, unaffected] of [
+          [teacherSave, initialTeacher, sectionSave, initialSection],
+          [sectionSave, initialSection, teacherSave, initialTeacher],
+        ]) {
+          for (const target of [
+            initial === "true" ? "false" : "true",
+            initial,
+          ]) {
+            await button.click();
+            await button
+              .and(section.locator(`[aria-pressed="${target}"]`))
+              .waitFor();
+            if (target === "true") {
+              await page
+                .getByRole("button", {
+                  name:
+                    locale === "en"
+                      ? /^(Save folders|Keep unfiled)$/
+                      : /^(保存分类|暂不分类)$/,
+                })
+                .click();
+            }
+            assert.equal(
+              await independent.getAttribute("aria-pressed"),
+              unaffected,
+            );
+          }
+        }
+        const watch = dialog.getByRole("switch", {
+          name: locale === "en" ? "Seat watch" : "抢课模式",
+        });
+        await watch.check();
+        const checked = section.getByRole("checkbox", {
+          name: locale === "en" ? /^Watch section/ : /^监控班次/,
+        });
+        await checked.check();
+        assert(await checked.isChecked());
+        await checked.uncheck();
+        await watch.uncheck();
+      }
       await section.screenshot({
         path: join(output, `${locale}-${width}.png`),
       });
@@ -143,16 +229,18 @@ try {
         })
         .click();
       await section.locator("[data-section-availability] button").click();
-      await dialog
-        .locator("[data-section-filter-disclosure] > summary")
-        .click();
+      const disclosure = dialog.locator("[data-section-filter-disclosure]");
+      const filterToggle = disclosure
+        .locator(".dw-filter-heading button")
+        .first();
+      if ((await filterToggle.getAttribute("aria-expanded")) === "false")
+        await filterToggle.click();
       const days = dialog
         .getByRole("group", {
-          name: locale === "en" ? "Meeting days" : "上课日期",
+          name: locale === "en" ? "Days" : "上课日期",
           exact: true,
         })
-        .locator("[data-slot=toggle-group-item]");
-      const disclosure = dialog.locator("[data-section-filter-disclosure]");
+        .getByRole("button");
       const filterLayout = await disclosure.evaluate((el) => {
         const buttons = [
           ...el.querySelectorAll("[data-analytics-label=meeting_day]"),
@@ -160,6 +248,11 @@ try {
         return {
           width: el.clientWidth,
           height: el.offsetHeight,
+          fieldColumns: new Set(
+            [...el.querySelectorAll(".dw-filter-line")].map((line) =>
+              Math.round(line.getBoundingClientRect().left),
+            ),
+          ).size,
           dayRows: new Set(
             buttons.map((button) => button.getBoundingClientRect().top),
           ).size,
@@ -171,7 +264,12 @@ try {
         };
       });
       assert.equal(await days.count(), 7);
-      assert.equal(filterLayout.dayRows, 1, JSON.stringify(filterLayout));
+      if (filterLayout.width >= 640)
+        assert(filterLayout.fieldColumns > 1, JSON.stringify(filterLayout));
+      assert(
+        filterLayout.dayRows >= 1 && filterLayout.dayRows <= 2,
+        JSON.stringify(filterLayout),
+      );
       assert(
         filterLayout.buttonsFit && filterLayout.overflow <= 1,
         JSON.stringify(filterLayout),
@@ -183,27 +281,48 @@ try {
         path: join(output, `filters-${locale}-${width}.png`),
       });
       const early = disclosure.getByRole("combobox", {
-        name: locale === "en" ? "Early class cutoff" : "最早上课时间",
+        name: locale === "en" ? "Earliest start" : "最早上课时间",
       });
+      assert(await early.isDisabled());
+      await disclosure
+        .getByRole("checkbox", {
+          name: locale === "en" ? "Exclude before" : "排除早于",
+        })
+        .check();
       await early.click();
       await page
         .getByRole("option", {
-          name: locale === "en" ? "10:15 AM" : "10:15",
+          name: "10:15",
           exact: true,
         })
         .click();
       assert.equal(
         await disclosure
           .getByRole("checkbox", {
-            name: locale === "en" ? "No classes before" : "排除早于",
+            name: locale === "en" ? "Exclude before" : "排除早于",
           })
           .isChecked(),
         true,
       );
       assert.equal(await section.getAttribute("data-matches"), "false");
+      assert.equal(
+        await dialog.locator("[data-class-number]").count(),
+        course.sections.length,
+      );
+      assert.match(
+        await section.evaluate((el) => getComputedStyle(el).backgroundImage),
+        /repeating-linear-gradient/,
+      );
+      assert(
+        await section
+          .getByText(
+            locale === "en" ? "Outside current preferences" : "不符合当前筛选",
+          )
+          .isVisible(),
+      );
       await disclosure
         .getByRole("checkbox", {
-          name: locale === "en" ? "No weekends" : "排除周末",
+          name: locale === "en" ? "Exclude weekends" : "排除周末",
         })
         .check();
       await days.nth(0).click();
@@ -215,14 +334,11 @@ try {
       await days.nth(0).locator(":scope:focus").waitFor();
       await dialog
         .getByRole("button", {
-          name: locale === "en" ? /Clear filters/ : /清除筛选/,
+          name: locale === "en" ? "Reset" : "重置",
         })
         .click();
       assert.equal(await days.nth(0).getAttribute("aria-pressed"), "false");
-      assert.equal(
-        await early.innerText(),
-        locale === "en" ? "9:00 AM" : "09:00",
-      );
+      assert.equal(await early.innerText(), "09:00");
       if (width === 320) {
         await page.evaluate(() => {
           document.documentElement.style.fontSize = "200%";

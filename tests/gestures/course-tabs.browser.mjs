@@ -174,7 +174,11 @@ try {
     const details = page.locator(".course-details");
     await details.waitFor();
     const tabs = details.locator(".detail-tabs");
-    await swipe(page, details.locator(".detail-note").first(), "left");
+    await swipe(
+      page,
+      details.locator("[data-official-course-summary] h3").first(),
+      "left",
+    );
     await page.waitForFunction(
       () =>
         new URLSearchParams(location.search).get("detailTab") === "syllabus",

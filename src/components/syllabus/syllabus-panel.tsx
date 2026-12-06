@@ -125,25 +125,6 @@ export default function SyllabusPanel({
         </p>
       ) : (
         <>
-          {!chosen && !checking ? (
-            <HistoricalSyllabi
-              key={[
-                subject,
-                catalogNumber,
-                termCode,
-                course.campusCode,
-                focusClassNumber,
-              ].join(":")}
-              query={{
-                subject,
-                catalogNumber,
-                termCode,
-                campusCode: course.campusCode,
-                classNumber: focusClassNumber ?? undefined,
-              }}
-              locale={locale}
-            />
-          ) : null}
           <SyllabusSectionPicker
             course={course}
             documentState={documentState}
@@ -166,6 +147,25 @@ export default function SyllabusPanel({
               />
               {text(locale, "Checking published syllabi…", "正在核验可用大纲…")}
             </p>
+          ) : null}
+          {!chosen && !checking ? (
+            <HistoricalSyllabi
+              key={[
+                subject,
+                catalogNumber,
+                termCode,
+                course.campusCode,
+                focusClassNumber,
+              ].join(":")}
+              query={{
+                subject,
+                catalogNumber,
+                termCode,
+                campusCode: course.campusCode,
+                classNumber: focusClassNumber ?? undefined,
+              }}
+              locale={locale}
+            />
           ) : null}
         </>
       )}

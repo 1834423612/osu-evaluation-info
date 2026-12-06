@@ -50,3 +50,7 @@ export function teacherScoreTone(value: number | null | undefined) {
         ? "mixed"
         : "caution";
 }
+
+export function verifiedCourseInsight(data: SyllabusTeacherData | undefined) {
+  return data?.rmp?.identityBasis === "verified" ? data.rmp : undefined;
+}

@@ -1,0 +1,419 @@
+"use client";
+import type { ReactNode } from "react";
+import dynamic from "next/dynamic";
+import { Iconify } from "@/components/ui/icons";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
+import { DrawerTitle, DrawerDescription } from "@/components/ui/drawer";
+import { SheetTitle, SheetDescription } from "@/components/ui/sheet";
+import { Tabs as RadixTabs } from "radix-ui";
+import { WorkspaceAppearance } from "./workspace-appearance";
+import { Button } from "@/components/ui/button";
+import { trackUmamiEvent } from "@/components/analytics/umami-analytics";
+import { EvaluationSourcePicker } from "@/components/evaluations/evaluation-source-picker";
+import { useNestedPanelScroll } from "@/hooks/use-syllabus-scroll";
+import type { useSectionAvailability } from "@/hooks/use-section-availability";
+import type { CourseDetailState } from "@/lib/catalog/detail-refresh";
+import type { EnrollmentWatchInterval } from "@/hooks/use-preferences";
+import { courseAcademicCareerLabel } from "@/lib/catalog/presentation";
+import { localizedCampus, localizedTerm, text, type Locale } from "@/lib/i18n";
+import { CourseFees, CourseIdentityFacts } from "./course-facts";
+import { EnrollmentWatchControl } from "./enrollment-watch-control";
+import { SeatWatchPanel } from "./seat-watch-panel";
+import SectionsPanel from "./sections-panel";
+const EvaluationPanel = dynamic(
+  () => import("@/components/evaluations/evaluation-panel"),
+  {
+    loading: () => (
+      <div className="inline-loading flex items-center justify-center gap-2.5 p-5 text-meta text-primary">
+        <Iconify
+          iconify="lucide:loader-circle"
+          size={16}
+          className="[animation:spin_1s_linear_infinite] [@media_(prefers-reduced-motion:_reduce)]:[animation:none]!"
+        />
+      </div>
+    ),
+  },
+);
+const RmpPanel = dynamic(() => import("@/components/rmp/rmp-panel"), {
+  loading: () => (
+    <div className="inline-loading flex items-center justify-center gap-2.5 p-5 text-meta text-primary">
+      <Iconify
+        iconify="lucide:loader-circle"
+        size={16}
+        className="[animation:spin_1s_linear_infinite] [@media_(prefers-reduced-motion:_reduce)]:[animation:none]!"
+      />
+    </div>
+  ),
+});
+const SyllabusPanel = dynamic(
+  () => import("@/components/syllabus/syllabus-panel"),
+  {
+    loading: () => (
+      <div className="inline-loading flex items-center justify-center gap-2.5 p-5 text-meta text-primary">
+        <Iconify
+          iconify="lucide:loader-circle"
+          size={16}
+          className="[animation:spin_1s_linear_infinite] [@media_(prefers-reduced-motion:_reduce)]:[animation:none]!"
+        />
+      </div>
+    ),
+  },
+);
+
+type DetailTab = "sections" | "ratings" | "syllabus";
+type CourseDetailWorkspaceProps = {
+  seatChecks: ReturnType<typeof useSectionAvailability>;
+  detailSource: CourseDetailState["source"];
+  loading: boolean;
+  error: boolean;
+  mobile: boolean;
+  tab: DetailTab;
+  detailId: string;
+  focusSection: string | null;
+  locale: Locale;
+  headerActions: ReactNode;
+  description: ReactNode;
+  onClose: () => void;
+  onRetry: () => void;
+  onTabChange: (tab: DetailTab) => void;
+  ratingSource: "official" | "rmp";
+  setRatingSource: (source: string) => void;
+  enrollmentWatch: boolean;
+  enrollmentWatchInterval: EnrollmentWatchInterval;
+  onEnrollmentWatchChange: (enabled: boolean) => void;
+  onEnrollmentWatchIntervalChange: (seconds: EnrollmentWatchInterval) => void;
+};
+
+export function CourseDetailWorkspace(props: CourseDetailWorkspaceProps) {
+  return <DetailWorkspaceView key={props.seatChecks.course.id} {...props} />;
+}
+
+function DetailWorkspaceView({
+  seatChecks,
+  detailSource,
+  loading,
+  error,
+  mobile,
+  tab,
+  detailId,
+  focusSection,
+  locale,
+  headerActions,
+  description,
+  onClose,
+  onRetry,
+  onTabChange,
+  ratingSource,
+  setRatingSource,
+  enrollmentWatch,
+  enrollmentWatchInterval,
+  onEnrollmentWatchChange,
+  onEnrollmentWatchIntervalChange,
+}: CourseDetailWorkspaceProps) {
+  const current = seatChecks.course;
+  const code = `${current.subject} ${current.catalogNumber}`;
+  const Title = mobile ? DrawerTitle : SheetTitle;
+  const Description = mobile ? DrawerDescription : SheetDescription;
+  const scrollPanelRef = useNestedPanelScroll();
+  const navigation = [
+    {
+      key: "sections",
+      icon: "lucide:calendar-days",
+      labels: text(locale, "Class sections", "开课班次"),
+      short: text(locale, "Sections", "开课班次"),
+    },
+    {
+      key: "ratings",
+      icon: "lucide:bar-chart-3",
+      labels: text(locale, "Evaluations & trends", "教学评价与趋势"),
+      short: text(locale, "Evaluations", "教学评价"),
+    },
+    {
+      key: "syllabus",
+      icon: "lucide:file-text",
+      labels: text(locale, "Syllabus", "教学大纲"),
+      short: text(locale, "Syllabus", "教学大纲"),
+    },
+  ];
+  const detailContent = (
+    <div
+      id={detailId}
+      ref={scrollPanelRef}
+      data-scroll-panel
+      className="course-details min-h-0 min-w-0 flex-1 touch-pan-y overflow-y-auto pb-[max(16px,env(safe-area-inset-bottom))]"
+    >
+      <Tabs
+        value={tab}
+        className="w-full gap-0"
+        swipeable
+        onValueChange={(value) => onTabChange(value as DetailTab)}
+        onSwipeChange={(next) =>
+          trackUmamiEvent("ui_interaction", {
+            action: "course_detail_swipe",
+            direction: next,
+            area: "course_details",
+            path: window.location.pathname,
+          })
+        }
+      >
+        <div className="dw-nav-shell detail-tabs-row sticky top-0 z-10">
+          <RadixTabs.List
+            className="dw-main-tabs detail-tabs"
+            aria-label={text(locale, "Course details", "课程详情")}
+          >
+            {navigation.map(({ key, icon, labels, short }) => (
+              <RadixTabs.Trigger
+                key={key}
+                value={key}
+                aria-label={labels}
+                data-slot="tabs-trigger"
+                data-tab-value={key}
+                className="dw-main-tab"
+              >
+                <Iconify iconify={icon} size={16} aria-hidden="true" />
+                <span>{short}</span>
+              </RadixTabs.Trigger>
+            ))}
+          </RadixTabs.List>
+        </div>
+        <TabsContent className="dw-tab-content min-w-0" value="sections">
+          <div
+            role="region"
+            aria-label={text(locale, "Course detail", "课程详情")}
+          >
+            {detailSource?.mode === "mirror" ? (
+              <p className="detail-note filter-match-count snapshot-note m-[11px_0] rounded-[7px] bg-accent p-[11px_13px] text-meta leading-[1.6] text-accent-foreground text-muted-foreground [border:1px_solid_var(--accent-border)]">
+                {text(
+                  locale,
+                  `Saved snapshot · ${new Date(detailSource.snapshotAt ?? "").toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })}`,
+                  `备份资料 · ${new Date(detailSource.snapshotAt ?? "").toLocaleString("zh-CN", { dateStyle: "medium", timeStyle: "short" })}`,
+                )}
+              </p>
+            ) : null}
+            <div className="dw-course-description">{description}</div>
+            <div className="dw-course-context attribute-list empty:hidden">
+              <CourseFees course={current} locale={locale} compact />
+              {current.attributes.length > 0 && (
+                <ul
+                  className="dw-attributes"
+                  aria-label={text(locale, "Course attributes", "课程属性")}
+                >
+                  {current.attributes.map((attribute, index) => (
+                    <li key={index}>{attribute}</li>
+                  ))}
+                </ul>
+              )}
+            </div>
+            <div className="dw-watch">
+              <div className="dw-watch-top">
+                <EnrollmentWatchControl
+                  className="dw-native-watch"
+                  enabled={enrollmentWatch}
+                  intervalSeconds={enrollmentWatchInterval}
+                  locale={locale}
+                  onEnabledChange={onEnrollmentWatchChange}
+                  onIntervalChange={onEnrollmentWatchIntervalChange}
+                />
+              </div>
+              <div className="dw-seat-watch">
+                <SeatWatchPanel
+                  course={current}
+                  locale={locale}
+                  selected={seatChecks.selected}
+                  onSelect={seatChecks.select}
+                  running={seatChecks.running}
+                  onStart={seatChecks.start}
+                  onStop={seatChecks.stop}
+                  countdown={seatChecks.countdown}
+                  intervalSeconds={seatChecks.intervalSeconds}
+                  enabled={enrollmentWatch}
+                />
+              </div>
+            </div>
+            {loading ? (
+              <div className="inline-loading flex items-center justify-center gap-2.5 p-5 text-meta text-primary">
+                <Iconify
+                  iconify="lucide:loader-circle"
+                  className="[animation:spin_1s_linear_infinite] [@media_(prefers-reduced-motion:_reduce)]:[animation:none]!"
+                  size={17}
+                />
+                {text(locale, "Fetching all sections…", "正在获取完整班次…")}
+              </div>
+            ) : null}
+            {error ? (
+              <div className="inline-error p-[12px_0] text-meta leading-[1.7] text-accent-foreground">
+                {text(
+                  locale,
+                  "Course details could not be refreshed. Seat checks are shown separately.",
+                  "课程资料暂无法刷新；空位查询结果单独展示。",
+                )}{" "}
+                <button
+                  className="underline"
+                  data-analytics-action="enrollment_retry"
+                  onClick={onRetry}
+                >
+                  {text(locale, "Retry", "重试")}
+                </button>
+              </div>
+            ) : null}
+            {current.archive ? (
+              <p
+                className="detail-note filter-match-count m-[11px_0] text-meta leading-[1.6] text-muted-foreground"
+                role="status"
+              >
+                {current.archive.reason === "term-not-listed"
+                  ? text(
+                      locale,
+                      "Archived term · Latest saved complete snapshot",
+                      "学期已归档 · 显示最近完整副本",
+                    )
+                  : text(
+                      locale,
+                      "Not in the latest catalog · Showing the saved course",
+                      "最近目录未收录 · 显示已保存课程",
+                    )}
+              </p>
+            ) : null}
+            <SectionsPanel
+              course={current}
+              locale={locale}
+              focusClassNumber={focusSection}
+              watch={enrollmentWatch}
+              selected={seatChecks.selected}
+              onSelect={seatChecks.select}
+              onRefresh={() => void seatChecks.refresh()}
+              refreshing={seatChecks.loading}
+              onRefreshSection={(classNumber) =>
+                void seatChecks.refreshSection(classNumber)
+              }
+            />
+          </div>
+        </TabsContent>
+        <TabsContent
+          className="dw-tab-content dw-evaluations min-w-0"
+          value="ratings"
+        >
+          <div
+            role="region"
+            aria-label={text(locale, "Course detail", "课程详情")}
+          >
+            {loading ? (
+              <p
+                className="inline-loading flex items-center justify-center gap-2.5 p-5 text-meta text-primary"
+                role="status"
+              >
+                <Iconify
+                  iconify="lucide:loader-circle"
+                  size={16}
+                  className="[animation:spin_1s_linear_infinite] [@media_(prefers-reduced-motion:_reduce)]:[animation:none]!"
+                />
+                {text(
+                  locale,
+                  "Loading current instructors…",
+                  "正在获取当前授课教师…",
+                )}
+              </p>
+            ) : error ? (
+              <p
+                className="inline-error p-[12px_0] text-meta leading-[1.7] text-accent-foreground"
+                role="status"
+              >
+                {text(
+                  locale,
+                  "Current sections could not be refreshed. Verified course history remains available.",
+                  "当前班次暂无法刷新，仍可查看已核实的课程历史评价。",
+                )}{" "}
+                <button className="underline" onClick={onRetry}>
+                  {text(locale, "Retry", "重试")}
+                </button>
+              </p>
+            ) : null}
+            <Tabs
+              value={ratingSource}
+              onValueChange={setRatingSource}
+              className="waho-eval we-panel rating-source-tabs min-w-0"
+            >
+              <EvaluationSourcePicker course={current} locale={locale} />
+              <TabsContent className="min-w-0" value="official">
+                <EvaluationPanel
+                  key={current.id}
+                  courseCode={code}
+                  campus={current.campusCode || current.campus}
+                  onRetry={onRetry}
+                  summary={current.evaluation}
+                  locale={locale}
+                  subject={current.subject}
+                />
+              </TabsContent>
+              <TabsContent className="min-w-0" value="rmp">
+                <RmpPanel course={current} locale={locale} />
+              </TabsContent>
+            </Tabs>
+          </div>
+        </TabsContent>
+        <TabsContent
+          className="dw-tab-content dw-syllabus min-w-0"
+          value="syllabus"
+        >
+          <SyllabusPanel
+            course={current}
+            locale={locale}
+            focusClassNumber={focusSection}
+          />
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+
+  return (
+    <article
+      aria-label={text(locale, `${code} course details`, `${code} 课程详情`)}
+      className="waho-detail dw-workspace flex min-h-0 min-w-0 flex-1 flex-col"
+    >
+      <WorkspaceAppearance />
+      <header className="dw-header course-detail-header max-h-[36dvh] shrink-0 overflow-y-auto">
+        <div className="dw-eyebrow">
+          <strong>{code}</strong>
+          <span>
+            {localizedCampus(current.campusCode, locale) || current.campus}
+          </span>
+          {courseAcademicCareerLabel(current, locale) && (
+            <span>{courseAcademicCareerLabel(current, locale)}</span>
+          )}
+          <span>{localizedTerm(current.term, locale)}</span>
+        </div>
+        <Title className="dw-title">{current.title || code}</Title>
+        <Description
+          className="sr-only"
+          id={mobile ? undefined : `${detailId}-description`}
+        >
+          {text(
+            locale,
+            "Section times, instructors, enrollment, and historical evaluations.",
+            "查看班次时间、教师、选课人数与历史评价。",
+          )}
+        </Description>
+        <div className="dw-header-meta course-facts-share">
+          <CourseIdentityFacts
+            course={current}
+            locale={locale}
+            className="dw-identity-facts"
+          />
+          <div className="dw-header-actions">{headerActions}</div>
+        </div>
+        {
+          <Button
+            type="button"
+            variant="ghost"
+            className="dw-icon-button dw-close"
+            onClick={onClose}
+            aria-label={text(locale, "Close course details", "关闭课程详情")}
+          >
+            <Iconify iconify="lucide:x" size={19} />
+          </Button>
+        }
+      </header>
+      {detailContent}
+    </article>
+  );
+}

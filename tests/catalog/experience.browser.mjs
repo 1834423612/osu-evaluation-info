@@ -1445,22 +1445,20 @@ try {
     const section = dialog
       .locator('[data-analytics-action="section_favorite"]')
       .first();
-    assert(
-      (await teacher.innerText()).includes(
-        locale === "zh" ? "教师" : "Instructor",
-      ),
+    assert.match(
+      await teacher.getAttribute("aria-label"),
+      locale === "zh" ? /教师与课程/ : /with this course/i,
     );
-    assert(
-      (await section.innerText()).includes(
-        locale === "zh" ? "班次" : "Section",
-      ),
+    assert.match(
+      await section.getAttribute("aria-label"),
+      locale === "zh" ? /班次/ : /section/i,
     );
     if (width < 640) {
       const a = await teacher.boundingBox(),
         b = await section.boundingBox();
       assert(
-        a.y > b.y + 20,
-        "teacher and section save controls belong on separate rows",
+        a.y + a.height <= b.y || b.y + b.height <= a.y,
+        "teacher and section favorites have separate rows",
       );
     }
     await noOverflow(page, '[role="dialog"]');

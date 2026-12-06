@@ -88,7 +88,7 @@ try {
       await official.waitFor();
       await dialog
         .getByRole("heading", {
-          name: locale === "zh" ? /学生教学评价/ : /Student evaluations/,
+          name: locale === "zh" ? /整门课程汇总/ : /Course summary/,
         })
         .waitFor();
       await sources.scrollIntoViewIfNeeded();
@@ -222,7 +222,7 @@ try {
     assert.equal(row.navigationOverflowY, 0, JSON.stringify(row));
     if (row.width <= 600) {
       assert(
-        row.navigationHeight >= 32 && row.navigationHeight <= 40,
+        row.navigationHeight >= 44 && row.navigationHeight <= 52,
         JSON.stringify(row),
       );
     }

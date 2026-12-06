@@ -13,7 +13,7 @@ import { useEffect, useSyncExternalStore } from "react";
 import type { CatalogCourse } from "@/lib/catalog/types";
 import type { CatalogSection } from "@/lib/catalog/types";
 import type { Locale } from "@/lib/i18n";
-import { nameDotNumberFromEmail } from "@/lib/evaluations/scoring";
+import { instructorKey } from "@/lib/catalog/saved-instructor";
 
 import {
   withoutCourseAvailability,
@@ -204,9 +204,6 @@ function notifySaved(added: boolean, label: string, undo: () => void) {
       },
     }),
   );
-}
-function instructorKey(identity: string) {
-  return nameDotNumberFromEmail(identity) ?? identity.trim().toLowerCase();
 }
 export function usePreferences() {
   useEffect(() => {

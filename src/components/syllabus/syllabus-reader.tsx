@@ -124,9 +124,8 @@ export function SyllabusReader({
       </p>
     );
   return (
-    <div className="min-w-0 rounded-[10px] p-3 [border:1px_solid_var(--line)]">
-      <SyllabusRevisionHistory key={code} code={code} locale={locale} />
-      <div className="filter-match-count m-[4px_0_12px] flex flex-wrap items-center gap-[7px_10px] text-meta text-muted-foreground [&_a]:ml-auto [&_a]:inline-flex [&_a]:min-h-7.5 [&_a]:items-center [&_a]:gap-1 [&_a]:text-primary">
+    <div className="dw-document min-w-0">
+      <div className="dw-document-meta">
         <DataSourceBadge
           source={result.source === "backup" ? "sync" : "official"}
         >
@@ -185,17 +184,21 @@ export function SyllabusReader({
       ) : null}
       {result.data.components.length ? (
         <>
-          <SyllabusHighlights
-            document={result.data}
-            locale={locale}
-            onNavigate={(id) => viewer.current?.goToSection(id, true)}
-          />
-          <SyllabusTranslation
-            key={result.data.snapshotId}
-            document={result.data}
-            onDocument={setTranslated}
-            locale={locale}
-          />
+          <div className="dw-native-highlights">
+            <SyllabusHighlights
+              document={result.data}
+              locale={locale}
+              onNavigate={(id) => viewer.current?.goToSection(id, true)}
+            />
+          </div>
+          <div className="dw-document-translation">
+            <SyllabusTranslation
+              key={result.data.snapshotId}
+              document={result.data}
+              onDocument={setTranslated}
+              locale={locale}
+            />
+          </div>
           <SyllabusViewer
             ref={viewer}
             document={translated ?? result.data}
@@ -218,6 +221,7 @@ export function SyllabusReader({
           )}
         </EmptyResult>
       )}
+      <SyllabusRevisionHistory key={code} code={code} locale={locale} />
     </div>
   );
 }

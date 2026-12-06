@@ -1,15 +1,17 @@
+import { InstructorDirectoryIdentity } from "@/components/people/people-directory-lookup";
 import Link from "next/link";
 import { ProfileCourseReviews } from "./profile-course-reviews";
 import { CampusLabel } from "@/components/ui/campus-label";
 import { Button } from "@/components/ui/button";
 import { Iconify } from "@/components/ui/icons";
-import { Stat } from "@/components/ui/workspace-panel";
+import { MiniRatingScale } from "./mini-rating-scale";
 import { text, type Locale } from "@/lib/i18n";
 import type { courseRmpRoster } from "@/lib/rmp/course-groups";
-import { formatRmpPercent, formatRmpRating } from "@/lib/rmp/display";
+import { formatRmpPercent } from "@/lib/rmp/display";
 import type { CourseRmpSummary } from "@/lib/rmp/types";
 
 type Props = {
+  subject?: string;
   roster: ReturnType<typeof courseRmpRoster>;
   summary: CourseRmpSummary | null;
   queried: ReadonlySet<string>;
@@ -19,6 +21,7 @@ type Props = {
 
 export function CourseProfessorProfiles({
   roster,
+  subject,
   summary,
   queried,
   locale,
@@ -29,13 +32,15 @@ export function CourseProfessorProfiles({
     profiles === null ||
     (!profiles && (!summary || summary.status === "unavailable"));
   return (
-    <section className="mt-5 min-w-0" data-rmp-roster>
-      <h4 className="m-0 text-card-title font-semibold">
-        {text(locale, "This term’s instructors", "本学期任课教师")}
-        <span className="ml-2 text-meta font-normal text-muted-foreground tabular-nums">
-          {roster.length}
-        </span>
-      </h4>
+    <section className="we-available-profiles" data-rmp-roster>
+      <div className="we-overview-heading">
+        <h3>
+          {text(locale, "This term’s instructors", "本学期任课教师")}
+          <span className="ml-2 text-meta font-normal text-muted-foreground tabular-nums">
+            {roster.length}
+          </span>
+        </h3>
+      </div>
       {!roster.length && (
         <p className="my-2 text-control text-muted-foreground">
           {text(
@@ -57,17 +62,30 @@ export function CourseProfessorProfiles({
           </Button>
         </p>
       )}
-      <ul className="mt-2 divide-y divide-border border-y border-border">
+      <ul
+        className="max-h-[min(58dvh,34rem)] [scrollbar-width:thin] overflow-y-auto px-1"
+        aria-label={text(locale, "Instructors and profiles", "教师与档案")}
+        tabIndex={0}
+      >
         {roster.map(({ name, username }) => {
           const matches = username
             ? (profiles?.filter((profile) => profile.username === username) ??
               [])
             : [];
           return (
-            <li className="min-w-0 py-4" key={username ?? name}>
-              <h5 className="m-0 text-card-title font-semibold wrap-anywhere">
-                {name}
-              </h5>
+            <li
+              className="we-roster-profile min-w-0 py-3"
+              key={username ?? name}
+            >
+              <div role="heading" aria-level={5} aria-label={name}>
+                <InstructorDirectoryIdentity
+                  name={name}
+                  email={username ? username + "@osu.edu" : null}
+                  subject={subject}
+                  locale={locale}
+                  showUnknownLabel
+                />
+              </div>
               {username && (
                 <p className="mt-0.5 text-meta wrap-anywhere text-muted-foreground">
                   {username}
@@ -105,7 +123,17 @@ export function CourseProfessorProfiles({
                         `已核验 RMP #${profile.id}`,
                       )}
                     </span>
-                    {profile.name !== name && <span>{profile.name}</span>}
+                    {profile.name !== name && (
+                      <Link
+                        prefetch={false}
+                        target="_blank"
+                        rel="noopener"
+                        href={`/rmp/${profile.id}`}
+                        className="text-primary underline"
+                      >
+                        {profile.name}
+                      </Link>
+                    )}
                     {profile.department && <span>{profile.department}</span>}
                     <CampusLabel value={profile.campuses} locale={locale} />
                     {!profile.active && (
@@ -114,42 +142,45 @@ export function CourseProfessorProfiles({
                       </span>
                     )}
                   </div>
-                  <div className="rounded-lg bg-muted/60 px-3 py-2.5">
-                    <p className="text-meta font-semibold">
-                      {text(locale, "All courses", "全部课程")}{" "}
-                      <span className="font-normal text-muted-foreground">
-                        ·{" "}
-                        {text(
-                          locale,
-                          `${profile.sourceReviewCount} ${profile.sourceReviewCount === 1 ? "rating" : "ratings"} on RMP`,
-                          `RMP 原站 ${profile.sourceReviewCount} 条评分`,
-                        )}
+                  <div className="we-teacher-row we-teacher-row-rmp we-teacher-row-static">
+                    <span className="we-overview-person">
+                      <span>
+                        <strong>
+                          {text(locale, "All-course profile", "跨课程档案")}
+                        </strong>
+                        <small>
+                          {text(
+                            locale,
+                            `${profile.sourceReviewCount} ratings on RMP`,
+                            `RMP 原站 ${profile.sourceReviewCount} 条评分`,
+                          )}
+                        </small>
                       </span>
-                    </p>
-                    <dl className="mt-1 grid grid-cols-3 gap-x-2 [&_.d-stat]:row-span-2 [&_.d-stat]:grid-rows-subgrid [&_.d-stat]:gap-y-1 [&_.d-stat]:border-0 [&_.d-stat]:p-0 [&_.d-stat-value]:text-card-title">
-                      <Stat
-                        label={text(locale, "Quality", "教学评价")}
-                        value={formatRmpRating(profile.quality)}
-                        unit={
-                          formatRmpRating(profile.quality) === "—"
-                            ? undefined
-                            : "/5"
-                        }
+                    </span>
+                    <span className="we-overview-rmp-scores">
+                      <MiniRatingScale
+                        label={text(locale, "Quality", "教学")}
+                        value={profile.quality}
+                        count={null}
+                        tone="blue"
+                        locale={locale}
                       />
-                      <Stat
+                      <MiniRatingScale
                         label={text(locale, "Difficulty", "难度")}
-                        value={formatRmpRating(profile.difficulty)}
-                        unit={
-                          formatRmpRating(profile.difficulty) === "—"
-                            ? undefined
-                            : "/5"
-                        }
+                        value={profile.difficulty}
+                        count={null}
+                        tone="amber"
+                        locale={locale}
                       />
-                      <Stat
-                        label={text(locale, "Would take again", "愿意再选")}
-                        value={formatRmpPercent(profile.wouldTakeAgain)}
-                      />
-                    </dl>
+                    </span>
+                    <span className="we-overview-action">
+                      <strong>
+                        {formatRmpPercent(profile.wouldTakeAgain)}
+                      </strong>
+                      <span>
+                        {text(locale, "Would take again", "愿意再选")}
+                      </span>
+                    </span>
                   </div>
                   <ProfileCourseReviews profile={profile} locale={locale} />
                 </div>

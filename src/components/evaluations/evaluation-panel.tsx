@@ -1,4 +1,13 @@
 "use client";
+import { Button } from "@/components/ui/button";
+import { CampusLabel } from "@/components/ui/campus-label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { ReferenceInfo } from "@/components/reference/reference-info";
 import { useEffect, useId, useRef, useState } from "react";
@@ -9,13 +18,8 @@ import type {
   EvaluationMetric,
 } from "@/lib/evaluations/types";
 import { text, type Locale } from "@/lib/i18n";
-import {
-  confidenceLabel,
-  evaluationLabels,
-  EvaluationSignalLabel,
-} from "./rating-summary";
+import { confidenceLabel, EvaluationSignalLabel } from "./rating-summary";
 import { InstructorDirectoryIdentity } from "@/components/people/people-directory-lookup";
-import { DataSourceBadge } from "@/components/ui/data-source-badge";
 import {
   Collapsible,
   CollapsibleContent,
@@ -156,7 +160,7 @@ function TrendChart({
   const labelCount = Math.min(
     6,
     points.length,
-    Math.max(2, Math.floor(plotWidth / 64) + 1),
+    Math.max(2, Math.floor(plotWidth / 96) + 1),
   );
   const labelIndices = new Set(
     Array.from({ length: labelCount }, (_, index) =>
@@ -349,9 +353,25 @@ function TrendChart({
               />
               {labelIndices.has(index) ? (
                 <text
-                  x={pointX}
+                  x={
+                    points.length === 1
+                      ? pointX
+                      : index === 0
+                        ? 2
+                        : index === points.length - 1
+                          ? width - 2
+                          : pointX
+                  }
                   y={height - 10}
-                  textAnchor="middle"
+                  textAnchor={
+                    points.length === 1
+                      ? "middle"
+                      : index === 0
+                        ? "start"
+                        : index === points.length - 1
+                          ? "end"
+                          : "middle"
+                  }
                   className={`[fill:var(--muted)] [font-family:inherit] text-meta ${activePoint === index ? "[fill:var(--primary)] font-bold" : ""}`}
                   pointerEvents="none"
                   aria-hidden="true"
@@ -478,159 +498,256 @@ function TrendChart({
     </div>
   );
 }
-function MiniTrend({
+function OfficialMiniScore({
   metric,
+  instrument,
   locale,
 }: {
-  metric: EvaluationMetric;
+  metric: EvaluationMetric | undefined;
+  instrument: EvaluationMetric["instrument"];
   locale: Locale;
 }) {
-  const points = metric.trend.toSorted((a, b) => a.sortKey - b.sortKey);
-  const width = 86;
-  const height = 24;
-  const coordinates = points.map((point, index) => {
-    const x =
-      points.length < 2 ? width / 2 : (index / (points.length - 1)) * width;
-    const y = 2 + ((5 - point.score) / 4) * (height - 4);
-    return { x, y, point };
-  });
+  const points = [...(metric?.trend ?? [])]
+    .filter(
+      (point) => Number.isFinite(point.score) && Number.isFinite(point.sortKey),
+    )
+    .sort((a, b) => a.sortKey - b.sortKey)
+    .slice(-6);
+  const first = points[0]?.sortKey ?? 0;
+  const last = points.at(-1)?.sortKey ?? first;
+  const x = (sortKey: number) =>
+    last === first ? 52 : 6 + ((sortKey - first) / (last - first)) * 92;
+  const y = (score: number) =>
+    29 - ((Math.max(1, Math.min(5, score)) - 1) / 4) * 24;
+  const description = points
+    .map((point) => `${point.term}: ${point.score.toFixed(2)}`)
+    .join("; ");
   return (
-    <svg
-      className="block h-6 w-21.5 overflow-visible max-[520px]:h-4.5 max-[520px]:w-[57px]"
-      viewBox={`0 0 ${width} ${height}`}
-      aria-label={`${metric.instrument} ${text(locale, "trend", "趋势")}`}
+    <span
+      className={`we-mini-official we-mini-official-${instrument.toLowerCase()}`}
     >
-      {coordinates.length > 1 ? (
-        <polyline
-          className="[fill:none] [stroke:var(--ring)] [stroke-width:1.5]"
-          points={coordinates.map(({ x, y }) => `${x},${y}`).join(" ")}
-        />
-      ) : null}
-      {coordinates.map(({ x, y, point }) => (
-        <circle
-          className="[fill:var(--primary)]"
-          key={point.term}
-          cx={x}
-          cy={y}
-          r="2"
-        />
-      ))}
-    </svg>
+      <span className="we-mini-rating-heading">
+        <span>{instrument}</span>
+        <strong>{metric?.score.toFixed(2) ?? "—"}</strong>
+        <small>/ 5</small>
+      </span>
+      {points.length > 0 ? (
+        <svg
+          className="we-mini-sparkline"
+          viewBox="0 0 104 34"
+          role="img"
+          aria-label={`${instrument} ${text(locale, "term scores, 1–5 scale", "逐学期评分，1–5 分")}: ${description}`}
+        >
+          <title>{description}</title>
+          <line
+            x1="6"
+            y1="29"
+            x2="98"
+            y2="29"
+            className="we-mini-chart-baseline"
+          />
+          {points.length > 1 && (
+            <polyline
+              points={points
+                .map((point) => `${x(point.sortKey)},${y(point.score)}`)
+                .join(" ")}
+              fill="none"
+            />
+          )}
+          {points.map((point) => (
+            <circle
+              key={`${point.term}:${point.sortKey}`}
+              cx={x(point.sortKey)}
+              cy={y(point.score)}
+              r="2.6"
+            />
+          ))}
+        </svg>
+      ) : (
+        <span className="we-mini-missing">
+          {metric
+            ? text(locale, "No term-level data", "暂无逐学期数据")
+            : text(locale, "No published score", "暂无公开评分")}
+        </span>
+      )}
+      <small>
+        {metric
+          ? `${number(metric.responseCount, locale)} ${text(locale, "responses", "份回答")} · ${metric.lastTerm}`
+          : "—"}
+      </small>
+    </span>
   );
 }
-function gradeTone(score: number) {
-  return score >= 4.2 ? "positive" : score <= 3.3 ? "caution" : "mixed";
+
+type OfficialInstructor = CourseEvaluationSummary["instructors"][number];
+
+function exactMetrics(instructor: OfficialInstructor) {
+  return instructor.match === "exact-email" && instructor.nameDotNumber
+    ? instructor.metrics
+    : [];
 }
-function instructorDataSortKey(
-  instructor: CourseEvaluationSummary["instructors"][number],
-) {
-  return instructor.metrics.reduce(
-    (latest, metric) => Math.max(latest, metric.lastTermSortKey),
-    instructor.primary?.lastTermSortKey ?? Number.NEGATIVE_INFINITY,
+
+function SurveyPicker({
+  metrics,
+  value,
+  onChange,
+  locale,
+}: {
+  metrics: EvaluationMetric[];
+  value: string;
+  onChange: (value: string) => void;
+  locale: Locale;
+}) {
+  if (metrics.length < 2)
+    return (
+      <span className="text-meta font-semibold text-success">{value}</span>
+    );
+  return (
+    <Select value={value} onValueChange={onChange}>
+      <SelectTrigger
+        className="we-select"
+        size="sm"
+        aria-label={text(locale, "Survey instrument", "问卷量表")}
+      >
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent className="waho-eval we-select-popup">
+        {metrics.map((metric) => (
+          <SelectItem value={metric.instrument} key={metric.instrument}>
+            {metric.instrument}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   );
 }
-function MetricPanel({
+
+function SurveySummary({
   metric,
   locale,
-  primary,
-  compact = false,
-  separated = false,
 }: {
   metric: EvaluationMetric;
   locale: Locale;
-  primary: boolean;
-  compact?: boolean;
-  separated?: boolean;
 }) {
   const labels = copy[locale];
-  const stats = [
-    { label: labels.responses, value: number(metric.responseCount, locale) },
-    {
-      label: labels.responseRate,
-      value:
-        metric.responseRate === null
-          ? "—"
-          : `${metric.responseRate.toFixed(0)}%`,
-    },
-    { label: labels.records, value: number(metric.sectionCount, locale) },
-    { label: labels.terms, value: number(metric.termCount, locale) },
-  ];
+  const t = (en: string, zh: string) => text(locale, en, zh);
   return (
-    <section
-      className={`ui-components-evaluations-evaluation-panel-metricPanel min-w-0 ${separated ? "border-t border-border pt-5" : ""}`}
-      aria-label={`${metric.instrument} ${labels.title}`}
-    >
-      <div
-        className={`ui-components-evaluations-evaluation-panel-metricHeading relative ${compact ? "mb-2" : "mb-[13px]"} max-[480px]:gap-[7px]`}
-      >
-        <div>
-          <h4 className="m-0 pr-32.5 text-card-title leading-[1.5] font-semibold">
-            {metric.instrument}
-            <ReferenceInfo
-              topic={metric.instrument === "SEI" ? "sei" : "ssle"}
-              locale={locale}
-            />
-          </h4>
-          <span className="ui-components-evaluations-evaluation-panel-subtle filter-match-count block text-meta leading-[1.6] text-muted-foreground">
-            {labels[metric.instrument]}
-          </span>
-          <span className="ui-components-evaluations-evaluation-panel-subtle filter-match-count block text-meta leading-[1.6] text-muted-foreground">
-            {primary ? labels.current : labels.older} · {metric.firstTerm}–
-            {metric.lastTerm}
-          </span>
-        </div>
-        <span className="course-credits preview-summary-label helper-text absolute top-0.5 right-0 inline-flex items-center gap-1 text-meta whitespace-nowrap text-muted-foreground max-[480px]:text-meta">
-          <Iconify iconify="lucide:shield-check" size={13} aria-hidden="true" />
-          {confidenceLabel(metric.confidence, locale)}
-        </span>
+    <>
+      <div className="we-summary-scope">
+        <span className="we-survey-badge">{metric.instrument}</span>
+        {labels[metric.instrument]}{" "}
+        <ReferenceInfo
+          topic={metric.instrument === "SEI" ? "sei" : "ssle"}
+          locale={locale}
+        />
       </div>
-      <div className="mb-[19px] flex items-center justify-between gap-3 max-[480px]:mb-[15px]">
-        <div>
-          <div
-            className={`ui-components-evaluations-evaluation-panel-bigScore ${compact ? "text-section-title" : "text-metric"} leading-[1.2] font-semibold tracking-[0] tabular-nums`}
-          >
-            {metric.score.toFixed(2)}
-            <span className="text-control font-normal tracking-[0] text-muted-foreground">
-              {" "}
-              / 5
-            </span>
-          </div>
-          <span className="ui-components-evaluations-evaluation-panel-subtle filter-match-count block text-meta leading-[1.6] text-muted-foreground">
-            {labels.weightedScore}
-          </span>
-        </div>
-        <EvaluationSignalLabel signal={metric.recommendation} locale={locale} />
+      <div className="we-stat-strip">
+        <SurveyStat
+          icon="shield-check"
+          label={t("Teaching score", "教学评分")}
+          value={metric.score.toFixed(2)}
+          unit="/ 5"
+          detail={metric.firstTerm + " – " + metric.lastTerm}
+        />
+        <SurveyStat
+          icon="message-square-text"
+          label={t("Survey responses", "问卷回答")}
+          value={number(metric.responseCount, locale)}
+          unit={t("responses", "份")}
+          detail={t(
+            `${number(metric.termCount, locale)} terms`,
+            `覆盖 ${number(metric.termCount, locale)} 个学期`,
+          )}
+        />
+        <SurveyStat
+          icon="users"
+          label={labels.responseRate}
+          value={metric.responseRate?.toFixed(1) ?? "—"}
+          unit={metric.responseRate === null ? "" : "%"}
+          detail={t(
+            `${number(metric.invitedCount, locale)} invitations`,
+            `${number(metric.invitedCount, locale)} 份邀请`,
+          )}
+        />
       </div>
-      <dl className="m-0 grid grid-cols-[repeat(4,_minmax(0,_1fr))] gap-3 p-[0_0_13px] max-[480px]:gap-2">
-        {stats.map((stat) => (
-          <div key={stat.label}>
-            <dt className="text-meta leading-[1.5] text-muted-foreground max-[480px]:text-meta">
-              {stat.label}
-            </dt>
-            <dd className="m-[2px_0_0] text-body leading-[1.8] font-medium tabular-nums max-[480px]:text-control">
-              {stat.value}
-            </dd>
-          </div>
-        ))}
-      </dl>
-      <TrendChart metric={metric} locale={locale} />
-    </section>
+      <div className="we-summary-scope mt-2 flex-wrap">
+        <EvaluationSignalLabel signal={metric.recommendation} locale={locale} />{" "}
+        {confidenceLabel(metric.confidence, locale)} ·{" "}
+        {number(metric.sectionCount, locale)} {labels.sections}
+      </div>
+    </>
   );
 }
+function SurveyStat({
+  icon,
+  label,
+  value,
+  unit,
+  detail,
+}: {
+  icon: string;
+  label: string;
+  value: string;
+  unit: string;
+  detail: string;
+}) {
+  return (
+    <div className="we-stat we-stat-green">
+      <span className="we-stat-label">
+        <Iconify iconify={`lucide:${icon}`} size={15} aria-hidden="true" />
+        {label}
+      </span>
+      <div className="we-stat-number">
+        {value}
+        {unit && <span>{unit}</span>}
+      </div>
+      <span className="we-stat-detail">{detail}</span>
+    </div>
+  );
+}
+function InstructorIdentity({
+  instructor,
+  subject,
+  locale,
+}: {
+  instructor: OfficialInstructor;
+  subject?: string;
+  locale: Locale;
+}) {
+  return (
+    <InstructorDirectoryIdentity
+      name={instructor.name}
+      email={instructor.email}
+      size={32}
+      subject={subject}
+      locale={locale}
+      showUnknownLabel
+      contentClassName="font-medium"
+    />
+  );
+}
+
 export function EvaluationPanel({
   summary,
   locale,
   subject,
+  courseCode,
+  campus,
+  onRetry,
   className,
 }: {
   summary?: CourseEvaluationSummary;
   locale: Locale;
   subject?: string;
+  courseCode?: string;
+  campus?: string;
+  onRetry?: () => void;
   className?: string;
 }) {
   const labels = copy[locale];
-  const unavailable = summary?.status === "unavailable";
-  const primary = summary?.primary;
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const [courseSurvey, setCourseSurvey] = useState("");
+  const [instructorSurvey, setInstructorSurvey] = useState("");
   const importedDate = summary?.source.importedAt
     ? new Date(summary.source.importedAt)
     : null;
@@ -638,201 +755,220 @@ export function EvaluationPanel({
     importedDate && !Number.isNaN(importedDate.getTime())
       ? importedDate.toISOString().slice(0, 10)
       : null;
-  const metrics =
-    summary?.metrics.toSorted(
-      (a, b) => b.lastTermSortKey - a.lastTermSortKey,
-    ) ?? [];
-  const instructors =
-    summary?.instructors.toSorted((a, b) => {
-      const aHasData = Number(Boolean(a.primary || a.metrics.length));
-      const bHasData = Number(Boolean(b.primary || b.metrics.length));
-      return (
-        bHasData - aHasData ||
-        (bHasData
-          ? instructorDataSortKey(b) - instructorDataSortKey(a)
-          : Number(b.currentlyListed) - Number(a.currentlyListed))
-      );
-    }) ?? [];
+  const metrics = summary?.status === "available" ? summary.metrics : [];
+  const courseMetric =
+    metrics.find((item) => item.instrument === courseSurvey) ??
+    metrics.find((item) => item.instrument === summary?.primary?.instrument) ??
+    metrics[0];
+  const instructors = (
+    summary?.status === "unavailable" ? [] : (summary?.instructors ?? [])
+  )
+    .map((instructor, index) => ({
+      instructor,
+      key:
+        instructor.nameDotNumber ??
+        instructor.email ??
+        instructor.name + ":" + index,
+    }))
+    .sort(
+      (a, b) =>
+        Number(Boolean(exactMetrics(b.instructor).length)) -
+          Number(Boolean(exactMetrics(a.instructor).length)) ||
+        Number(b.instructor.currentlyListed) -
+          Number(a.instructor.currentlyListed) ||
+        (b.instructor.primary?.lastTermSortKey ?? 0) -
+          (a.instructor.primary?.lastTermSortKey ?? 0),
+    );
+  const selected = instructors.find(
+    (person) => person.key === selectedKey,
+  )?.instructor;
+  const teacherMetrics = selected ? exactMetrics(selected) : [];
+  const detailMetric = selected
+    ? (teacherMetrics.find((item) => item.instrument === instructorSurvey) ??
+      teacherMetrics.find(
+        (item) => item.instrument === selected.primary?.instrument,
+      ) ??
+      teacherMetrics[0])
+    : courseMetric;
   return (
-    <section
-      className={cn(
-        "min-w-0 pt-3 text-control text-foreground [border-top:1px_solid_var(--line)]",
-        className,
-      )}
-      aria-label={labels.title}
-    >
-      <div className="mb-3 flex items-center justify-between gap-3 max-[520px]:gap-1.5">
-        <h3 className="m-0 text-card-title leading-[1.5] font-semibold">
-          {labels.title}
-          <ReferenceInfo topic="scoring" locale={locale} />
-        </h3>
-        <DataSourceBadge source="official">
-          <Iconify iconify="lucide:shield-check" size={14} aria-hidden="true" />
-          {text(locale, "Official OSU data", "OSU 官方数据")}
-        </DataSourceBadge>
+    <section className={cn("we-official", className)} aria-label={labels.title}>
+      <div className="we-context-line">
+        <span>
+          <strong>{courseCode}</strong>
+          <span className="we-dot">·</span>
+          {campus && <CampusLabel value={campus} locale={locale} />}
+        </span>
+        <span>
+          {text(locale, "Published survey results", "已公开的问卷结果")}
+        </span>
       </div>
-      <p className="m-[0_0_12px] text-meta font-semibold text-secondary-foreground">
-        {labels.courseTotal}
-      </p>
-      {!primary ? (
-        <div className="flex items-start gap-[11px] p-[16px_0] text-muted-foreground">
-          <SceneMascot scene="no-results" size={56} />
-          <div>
-            <strong className="block text-control font-medium text-foreground">
-              {unavailable ? labels.unavailable : labels.noData}
-            </strong>
-            <p className="m-[5px_0_0] max-w-125 text-meta leading-[1.7]">
-              {labels.noDataDetail}
-            </p>
-          </div>
+      <section className="we-official-summary" data-official-course-summary>
+        <div className="we-section-heading">
+          <h3>
+            {text(
+              locale,
+              "Course summary · All instructors",
+              "整门课程汇总 · 全部教师",
+            )}
+          </h3>
+          {courseMetric && (
+            <SurveyPicker
+              metrics={metrics}
+              value={courseMetric.instrument}
+              onChange={setCourseSurvey}
+              locale={locale}
+            />
+          )}
         </div>
-      ) : (
-        <>
-          <p className="m-[0_0_18px] max-w-155 text-meta leading-[1.6] text-muted-foreground max-[480px]:text-meta">
-            {labels.instruments}
-          </p>
-          <div className="ui-components-evaluations-evaluation-panel-metricList flex flex-col gap-5.5">
-            {metrics.map((metric, index) => (
-              <MetricPanel
-                key={metric.instrument}
-                metric={metric}
-                locale={locale}
-                primary={metric.instrument === primary.instrument}
-                separated={index > 0}
-              />
-            ))}
+        {courseMetric ? (
+          <SurveySummary metric={courseMetric} locale={locale} />
+        ) : (
+          <div className="we-empty" role="status">
+            <SceneMascot scene="no-results" size={40} />
+            <h3>
+              {summary?.status === "unavailable"
+                ? labels.unavailable
+                : labels.noData}
+            </h3>
+            {summary?.status === "unavailable" && onRetry && (
+              <Button variant="outline" className="we-button" onClick={onRetry}>
+                {text(locale, "Try again", "重新读取")}
+              </Button>
+            )}
           </div>
-        </>
-      )}
-      {instructors.length > 0 ? (
+        )}
+      </section>
+      {instructors.length > 0 && (
         <section
-          className="mt-5 pt-4.5 [border-top:1px_solid_var(--line)]"
+          className="we-teacher-overview"
           aria-label={labels.instructors}
         >
-          <h4 className="m-0 mb-[9px] text-card-title leading-[1.5] font-semibold">
-            {labels.instructors}
-          </h4>
-          <p className="filter-match-count m-[0_0_8px] text-meta leading-[1.6] text-muted-foreground">
-            {labels.unscoredNote}
-          </p>
-          {instructors.map((instructor, index) => (
-            <Collapsible
-              className="[border-bottom:1px_solid_var(--line)]"
-              key={`${instructor.email ?? instructor.name}-${index}`}
+          <div className="we-overview-heading">
+            <h3>{labels.instructors}</h3>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="we-text-button"
+              aria-pressed={!selected}
+              onClick={() => setSelectedKey(null)}
             >
-              <div className="ui-components-evaluations-evaluation-panel-instructorRow grid w-full grid-cols-[minmax(0,_1fr)_235px] items-center justify-between gap-2.5 p-[12px_0] max-[520px]:grid-cols-[minmax(0,_1fr)] max-[520px]:gap-2">
-                <div className="min-w-0">
-                  <InstructorDirectoryIdentity
-                    name={instructor.name}
-                    email={instructor.email}
-                    size={32}
-                    subject={subject}
-                    locale={locale}
-                  />
-                  <span className="ui-components-evaluations-evaluation-panel-subtle filter-match-count block text-meta leading-[1.6] text-muted-foreground">
-                    {instructor.currentlyListed
-                      ? labels.currentOffering
-                      : labels.pastOffering}
-                    {" · "}
-                    {instructor.match === "unmatched"
-                      ? labels.noInstructorMatch
-                      : instructor.primary
-                        ? `${number(instructor.primary.responseCount, locale)} ${evaluationLabels[locale].responses} · ${instructor.primary.lastTerm}`
-                        : labels.noInstructorData}
-                  </span>
-                </div>
-                <CollapsibleTrigger
-                  className="group/evaluation-instructor grid min-w-0 cursor-pointer grid-cols-[minmax(0,_150px)_60px_15px] items-center gap-2.5 rounded-[7px] bg-transparent p-[3px_0] text-left [border:0] max-[520px]:grid-cols-[minmax(0,_1fr)_60px_14px] max-[520px]:gap-2 max-[520px]:pl-10 [&:focus-visible]:rounded-[7px] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[3px]"
-                  aria-label={text(
-                    locale,
-                    `View ${instructor.name}'s official evaluation trends`,
-                    `查看 ${instructor.name} 的官方评价趋势`,
+              {text(locale, "Course summary", "课程汇总")}
+            </Button>
+          </div>
+          <div
+            className="we-teacher-matrix max-h-[min(44dvh,23rem)] [scrollbar-width:thin] overflow-y-auto!"
+            role="region"
+            aria-label={labels.instructors}
+            tabIndex={0}
+            data-evaluation-instructors
+          >
+            {instructors.map(({ instructor, key }) => {
+              const scores = exactMetrics(instructor);
+              const active = key === selectedKey;
+              return (
+                <div
+                  key={key}
+                  className={cn(
+                    "we-teacher-row we-teacher-row-official relative",
+                    active &&
+                      "border-l-[var(--we-brand)]! bg-[var(--we-green-soft)]!",
                   )}
+                  data-selected={active}
                 >
-                  <span className="flex flex-col gap-[3px] max-[520px]:col-[1] max-[520px]:row-[1] max-[520px]:flex-row max-[520px]:flex-wrap max-[520px]:gap-2">
-                    {(["SSLE", "SEI"] as const).map((instrument) => {
-                      const metric = instructor.metrics.find(
-                        (item) => item.instrument === instrument,
-                      );
-                      return (
-                        <span
-                          className="course-credits preview-summary-label helper-text grid grid-cols-[27px_1fr_28px] items-center gap-[5px] text-meta text-muted-foreground max-[520px]:grid-cols-[25px_57px_25px]"
-                          key={instrument}
-                        >
-                          <span>{instrument}</span>
-                          {metric ? (
-                            <>
-                              <MiniTrend metric={metric} locale={locale} />
-                              <strong
-                                className="text-meta [&[data-tone='caution']]:[color:#b43d3f] [&[data-tone='positive']]:[color:#087549]"
-                                data-tone={gradeTone(metric.score)}
-                              >
-                                {metric.score.toFixed(2)}
-                              </strong>
-                            </>
-                          ) : (
-                            <small>—</small>
-                          )}
-                        </span>
-                      );
-                    })}
-                  </span>
-                  {instructor.primary ? (
-                    <span
-                      className="flex flex-col gap-0.5 rounded-[6px] bg-secondary p-[5px] text-right text-meta whitespace-nowrap text-secondary-foreground max-[520px]:col-[2] max-[520px]:row-[1] [&[data-tone='caution']]:[color:#b43d3f] [&[data-tone='caution']]:[background:#fff0ed] [&[data-tone='positive']]:[color:#087549] [&[data-tone='positive']]:[background:#e7f6ed]"
-                      data-tone={gradeTone(instructor.primary.score)}
-                    >
-                      <strong className="text-section-title font-semibold tabular-nums">
-                        {instructor.primary.score.toFixed(2)}
-                        <small className="ml-0.5 text-meta font-normal text-muted-foreground">
-                          /5
-                        </small>
-                      </strong>
-                      <span>{instructor.primary.instrument}</span>
-                    </span>
-                  ) : (
-                    <span className="flex flex-col gap-0.5 rounded-[6px] bg-secondary p-[5px] text-right text-meta whitespace-nowrap text-secondary-foreground max-[520px]:col-[2] max-[520px]:row-[1] [&[data-tone='caution']]:[color:#b43d3f] [&[data-tone='caution']]:[background:#fff0ed] [&[data-tone='positive']]:[color:#087549] [&[data-tone='positive']]:[background:#e7f6ed]">
-                      —
-                    </span>
-                  )}
-                  <Iconify
-                    className="h-[15px] w-[15px] text-muted-foreground [transition:transform_160ms_ease] group-data-[state=open]/evaluation-instructor:[transform:rotate(180deg)] max-[520px]:col-[3] max-[520px]:row-[1]"
-                    iconify="lucide:chevron-down"
-                    aria-hidden="true"
-                  />
-                </CollapsibleTrigger>
-              </div>
-              <CollapsibleContent className="mb-3 rounded-[6px] p-[4px_12px_18px] [background:var(--subtle-surface)]">
-                {instructor.match === "unmatched" ? (
-                  <p className="ui-components-evaluations-evaluation-panel-subtle filter-match-count block text-meta leading-[1.6] text-muted-foreground">
-                    {labels.noInstructorMatch}
-                  </p>
-                ) : instructor.metrics.length ? (
-                  <div className="ui-components-evaluations-evaluation-panel-metricList flex flex-col gap-3.5 pt-3">
-                    {instructor.metrics.map((metric, index) => (
-                      <MetricPanel
-                        key={metric.instrument}
-                        metric={metric}
+                  <div className="we-overview-person">
+                    <div className="relative z-[1] min-w-0">
+                      <InstructorIdentity
+                        instructor={instructor}
+                        subject={subject}
                         locale={locale}
-                        compact
-                        separated={index > 0}
-                        primary={
-                          metric.instrument === instructor.primary?.instrument
-                        }
+                      />
+                      <small className="ml-10 block text-muted-foreground">
+                        {instructor.currentlyListed
+                          ? labels.currentOffering
+                          : labels.pastOffering}
+                      </small>
+                    </div>
+                  </div>
+                  <span className="we-overview-official-scores">
+                    {(["SEI", "SSLE"] as const).map((instrument) => (
+                      <OfficialMiniScore
+                        key={instrument}
+                        instrument={instrument}
+                        metric={scores.find(
+                          (item) => item.instrument === instrument,
+                        )}
+                        locale={locale}
                       />
                     ))}
-                  </div>
-                ) : (
-                  <p className="ui-components-evaluations-evaluation-panel-subtle filter-match-count block text-meta leading-[1.6] text-muted-foreground">
-                    {labels.noInstructorData}
-                  </p>
-                )}
-              </CollapsibleContent>
-            </Collapsible>
-          ))}
+                  </span>
+                  <button
+                    className="we-overview-action cursor-pointer after:absolute after:inset-0 focus-visible:outline-2 focus-visible:outline-ring"
+                    type="button"
+                    aria-pressed={active}
+                    aria-label={text(
+                      locale,
+                      `View ${instructor.name}'s official evaluation trends`,
+                      `查看 ${instructor.name} 的官方评价趋势`,
+                    )}
+                    onClick={() => setSelectedKey(active ? null : key)}
+                  >
+                    <span>
+                      {active
+                        ? text(locale, "Viewing", "正在查看")
+                        : text(locale, "Details", "查看详情")}
+                    </span>
+                    <Iconify iconify="lucide:chevron-right" size={15} />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
         </section>
-      ) : null}
-      <Collapsible className="mt-[17px] text-meta leading-[1.7] text-muted-foreground">
+      )}
+      {(courseMetric || selected) && (
+        <section className="we-trend">
+          <div className="we-section-heading">
+            <h3>
+              {selected
+                ? text(locale, "Instructor results by term", "教师逐学期评价")
+                : text(locale, "Course results by term", "课程逐学期评价")}
+            </h3>
+            {selected && detailMetric ? (
+              <SurveyPicker
+                metrics={teacherMetrics}
+                value={detailMetric.instrument}
+                onChange={setInstructorSurvey}
+                locale={locale}
+              />
+            ) : (
+              <span>{courseMetric?.instrument} · 1–5</span>
+            )}
+          </div>
+          {selected && (
+            <div className="we-official-summary mb-3">
+              <InstructorIdentity
+                instructor={selected}
+                subject={subject}
+                locale={locale}
+              />
+              {detailMetric ? (
+                <SurveySummary metric={detailMetric} locale={locale} />
+              ) : (
+                <p className="we-quiet">{labels.noInstructorData}</p>
+              )}
+            </div>
+          )}
+          {detailMetric && (
+            <TrendChart
+              key={(selectedKey ?? "course") + detailMetric.instrument}
+              metric={detailMetric}
+              locale={locale}
+            />
+          )}
+        </section>
+      )}
+      <Collapsible className="we-method">
         <CollapsibleTrigger className="group/evaluation-disclosure inline-flex w-[fit-content] items-center gap-1.5 p-[2px_0] text-left [font-size:inherit] text-muted-foreground [&:focus-visible]:rounded-[2px] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[4px] [&:hover]:text-primary">
           <Iconify
             className="last:h-[13px] last:w-[13px] last:[transition:transform_160ms_ease]"
@@ -852,7 +988,7 @@ export function EvaluationPanel({
         </CollapsibleContent>
       </Collapsible>
       {summary ? (
-        <footer className="mt-[17px] flex flex-wrap gap-[3px_14px] pt-3 text-meta leading-[1.7] text-muted-foreground [border-top:1px_solid_var(--line)] max-[480px]:gap-[2px_10px]">
+        <footer className="we-data-footer mt-[17px] flex flex-wrap gap-[3px_14px] pt-3 text-meta leading-[1.7] text-muted-foreground [border-top:1px_solid_var(--line)] max-[480px]:gap-[2px_10px]">
           <span className="inline-flex items-center gap-1">
             <Iconify iconify="lucide:database" size={12} aria-hidden="true" />
             {labels.source}:{" "}

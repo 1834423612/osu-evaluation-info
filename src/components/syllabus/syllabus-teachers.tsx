@@ -4,6 +4,7 @@ import { InstructorDirectoryIdentity } from "@/components/people/people-director
 import { useSyllabusTeachers } from "@/hooks/use-syllabus-teachers";
 import {
   syllabusTeacherKey,
+  verifiedCourseInsight,
   teacherScoreTone,
   type SyllabusTeacherData,
   type SyllabusTeacherMap,
@@ -12,7 +13,66 @@ import { usePreferences } from "@/hooks/use-preferences";
 import { nameDotNumberFromEmail } from "@/lib/evaluations/scoring";
 import type { CatalogCourse, CatalogInstructor } from "@/lib/catalog/types";
 import { text, type Locale } from "@/lib/i18n";
+import { isInstructorSavedForCourse } from "@/lib/catalog/saved-instructor";
 import { cn } from "@/lib/utils";
+export function TeacherMiniScores({
+  person,
+  data,
+  locale,
+}: {
+  person: CatalogInstructor;
+  data: SyllabusTeacherData | undefined;
+  locale: Locale;
+}) {
+  const insight = verifiedCourseInsight(data);
+  return (
+    <div
+      className="dw-teacher-scores"
+      aria-label={text(
+        locale,
+        `Scores for ${person.name}`,
+        `${person.name} 的评分`,
+      )}
+    >
+      {(["RMP", "SEI", "SSLE"] as const).map((source) => {
+        const score =
+          source === "RMP" ? insight?.quality : data?.[source]?.score;
+        const count =
+          source === "RMP"
+            ? insight?.qualityCount
+            : data?.[source]?.responseCount;
+        const tone = teacherScoreTone(score);
+        const valid = tone !== "unknown" && score != null && !!count;
+        const period =
+          source === "RMP" ? insight?.recentSince : data?.[source]?.lastTerm;
+        return (
+          <div
+            key={source}
+            data-tone={valid ? tone : "unknown"}
+            title={[
+              source,
+              text(locale, "This course", "本课程"),
+              period,
+              count != null
+                ? text(locale, `${count} responses`, `${count} 份评价`)
+                : null,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+            className={`dw-small-score dw-score-${source.toLowerCase()} relative`}
+          >
+            <span>{source}</span>
+            <strong>{valid ? score.toFixed(2) : "—"}</strong>
+            <small>/5</small>
+            <span aria-hidden="true" className="dw-score-meter">
+              {valid && <i style={{ width: `${(score / 5) * 100}%` }} />}
+            </span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
 function Teacher({
   person,
   course,
@@ -28,37 +88,26 @@ function Teacher({
 }) {
   const { savedInstructors, toggleInstructor } = usePreferences();
   const identity = nameDotNumberFromEmail(person.email);
-  const saved = savedInstructors.some((item) =>
-    identity
-      ? (nameDotNumberFromEmail(item.email) ?? item.id) === identity
-      : !item.email &&
-        item.name.trim().toLowerCase() === person.name.trim().toLowerCase(),
-  );
-  const insight = data?.rmp;
+  const saved = isInstructorSavedForCourse(savedInstructors, course.id, person);
+  const insight = verifiedCourseInsight(data);
   return (
-    <div
-      className="min-w-0 max-[600px]:not-first:border-t max-[600px]:not-first:border-dashed max-[600px]:not-first:border-border max-[600px]:not-first:pt-3"
-      data-syllabus-teacher={person.name}
-    >
-      <div className="grid min-w-0 grid-cols-1 gap-2">
-        <div className="flex min-w-0 flex-wrap items-start gap-2 text-meta font-semibold text-foreground">
+    <div className="min-w-0" data-syllabus-teacher={person.name}>
+      <div className="dw-syllabus-teacher">
+        <div className="dw-person">
           <InstructorDirectoryIdentity
-            className="min-w-0 flex-[1_1_8rem]"
+            className="dw-person-main min-w-0"
             contentClassName="flex-col items-start gap-1"
             triggerClassName={interactiveClassName}
             name={person.name}
             email={person.email}
             subject={course.subject}
             locale={locale}
-            size={24}
+            size={28}
             showUnknownLabel
           />
           <button
             type="button"
-            className={cn(
-              "inline-flex min-h-7.5 shrink-0 cursor-pointer items-center justify-center gap-1.25 rounded-[5px] border border-[#d4d8de] bg-card px-1.75 py-1 text-meta font-medium whitespace-nowrap text-secondary-foreground hover:bg-secondary hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-pressed:border-[var(--accent-border)] aria-pressed:bg-accent aria-pressed:text-primary",
-              interactiveClassName,
-            )}
+            className={cn("dw-icon-button", interactiveClassName)}
             aria-pressed={saved}
             aria-label={text(
               locale,
@@ -69,10 +118,10 @@ function Teacher({
           >
             <Iconify
               iconify="lucide:star"
-              size={12}
+              size={15}
               fill={saved ? "currentColor" : "none"}
             />
-            <span>
+            <span className="sr-only">
               {text(
                 locale,
                 saved ? "Saved teacher" : "Save teacher",
@@ -81,43 +130,9 @@ function Teacher({
             </span>
           </button>
         </div>
-        <div
-          className="grid grid-cols-[repeat(3,_minmax(0,_1fr))] gap-1.5"
-          aria-label={text(
-            locale,
-            `Scores for ${person.name}`,
-            `${person.name} 的评分`,
-          )}
-        >
-          {(["RMP", "SEI", "SSLE"] as const).map((source) => {
-            const value =
-              source === "RMP" ? insight?.quality : data?.[source]?.score;
-            const count =
-              source === "RMP"
-                ? insight?.qualityCount
-                : data?.[source]?.responseCount;
-            return (
-              <span
-                key={source}
-                className="flex items-baseline justify-center gap-1 rounded-[5px] p-[5px_4px] text-meta text-muted-foreground tabular-nums [background:#fafbfc] [border:1px_solid_var(--line)] [&[data-tone='caution']]:[border-color:var(--accent-border)] [&[data-tone='caution']]:bg-accent [&[data-tone='caution']]:text-primary [&[data-tone='mixed']]:[border-color:#e8d7ad] [&[data-tone='mixed']]:[color:#86600e] [&[data-tone='mixed']]:[background:#fcf7e9] [&[data-tone='positive']]:[border-color:var(--positive-border)] [&[data-tone='positive']]:[color:var(--positive)] [&[data-tone='positive']]:[background:var(--positive-soft)]"
-                data-tone={teacherScoreTone(value)}
-                title={text(
-                  locale,
-                  `${source} · Current course · ${source === "RMP" ? "Recent two years · Student reviews" : "Official response-weighted score"} · ${count ?? 0} responses`,
-                  `${source} · 本课程 · ${source === "RMP" ? "近两年学生评价" : "官方按回答数量及时间加权"} · ${count ?? 0} 份回答`,
-                )}
-              >
-                <span>{source}</span>
-                <b className="text-meta font-semibold">
-                  {value == null ? "—" : value.toFixed(2)}
-                </b>
-                <small className="text-meta opacity-80">/ 5</small>
-              </span>
-            );
-          })}
-        </div>
+        <TeacherMiniScores person={person} data={data} locale={locale} />
         <span
-          className="filter-match-count flex flex-wrap items-center gap-1 text-meta leading-[1.5] text-muted-foreground"
+          className="dw-syllabus-choice-bottom col-span-full flex-wrap"
           aria-label={text(
             locale,
             `RMP tags for ${person.name}`,
@@ -129,7 +144,7 @@ function Teacher({
             insight.tags.slice(0, 2).map((tag) => (
               <span
                 key={tag.tag}
-                className="rounded bg-[#f1f3f5] px-1.25 py-0.25 text-secondary-foreground"
+                className="dw-feedback-tag"
                 title={text(
                   locale,
                   `${tag.count} student mentions · Unofficial`,
@@ -141,9 +156,10 @@ function Teacher({
             ))
           ) : (
             <small className="text-meta">
-              {identity && insight === undefined
+              {identity && data?.rmp === undefined
                 ? text(locale, "Loading tags…", "正在读取标签…")
-                : insight?.status === "unavailable" || (identity && !insight)
+                : data?.rmp?.status === "unavailable" ||
+                    (identity && data?.rmp === null)
                   ? text(locale, "Tags unavailable", "标签暂不可用")
                   : text(locale, "No review tags", "暂无评价标签")}
             </small>
@@ -169,7 +185,7 @@ export function SyllabusTeachers({
   const loaded = useSyllabusTeachers(course, people, data === undefined);
   const teachers = data ?? loaded;
   return (
-    <div className="grid grid-cols-[repeat(auto-fit,_minmax(min(240px,_100%),_1fr))] gap-3 p-3 max-[600px]:gap-3 max-[600px]:p-2.5">
+    <div className="grid min-w-0">
       {people.length ? (
         people.map((person) => (
           <Teacher

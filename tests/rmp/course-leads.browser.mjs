@@ -112,19 +112,16 @@ try {
       .getByRole("tab", { name: /RMP/ })
       .click();
     const leads = page.locator('[data-analytics-area="rmp_reviews"]');
-    await leads.locator('[role=tab][data-tab-value="history"]').click();
+    await leads.getByRole("combobox", { name: "教师范围" }).click();
+    await page.getByRole("option", { name: /其他档案/ }).click();
+    await leads.getByRole("combobox", { name: "评论时间" }).click();
+    await page.getByRole("option", { name: /全部时间/ }).click();
     const card = leads.locator('[data-professor-id="1117448"]');
     await card.waitFor();
-    assert((await card.innerText()).includes("身份待确认"));
     assert.equal(await card.getAttribute("data-association"), "unconfirmed");
-    if (teacher.recentQuality === null)
-      assert(
-        (await card.innerText()).includes(
-          `历史评分 · ${teacher.reviewCount} 条`,
-        ),
-      );
-    const quality = teacher.recentQuality ?? teacher.historicalQuality;
-    assert((await card.innerText()).includes(`${quality.toFixed(2)} / 5`));
+    assert(
+      (await card.innerText()).includes(teacher.historicalQuality.toFixed(2)),
+    );
     const toggle = card.getByRole("button", {
       name: "查看 Pamela Foster 的评论",
       exact: true,
@@ -132,9 +129,11 @@ try {
     await toggle.scrollIntoViewIfNeeded();
     await page.screenshot({ path: `${output}/course-identity-${width}.png` });
     await toggle.click();
-    await card.locator("[data-rmp-review-content]").waitFor();
-    assert((await card.innerText()).includes("课程评论"));
-    const review = card.locator("[data-rmp-review]").first();
+    const reader = leads.locator('[data-rmp-selected="1117448"]');
+    await reader.locator("[data-rmp-review-content]").waitFor();
+    assert((await reader.innerText()).includes("身份待确认"));
+    assert((await reader.innerText()).includes("课程评论"));
+    const review = reader.locator("[data-rmp-review]").first();
     await review.waitFor();
     assert((await review.innerText()).includes("帮助度"));
     assert((await review.innerText()).includes("清晰度"));
@@ -146,13 +145,13 @@ try {
       await details.click();
       assert(await review.locator("details[open] dl").isVisible());
     }
-    const link = card.getByRole("link", {
+    const link = reader.getByRole("link", {
       name: "完整档案",
       exact: true,
     });
     assert.equal(await link.getAttribute("href"), "/rmp/1117448");
     assert.equal(await link.getAttribute("target"), "_blank");
-    const all = card.getByRole("button", {
+    const all = reader.getByRole("button", {
       name: `查看全部 ${teacher.reviewCount} 条评论`,
       exact: true,
     });
@@ -164,7 +163,7 @@ try {
       await all.click();
       const payload = await (await response).json();
       assert.equal(payload.total, teacher.reviewCount);
-      await card
+      await reader
         .locator("[data-rmp-review]")
         .nth(Math.min(6, teacher.reviewCount) - 1)
         .waitFor();

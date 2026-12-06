@@ -151,7 +151,9 @@ try {
         )
         .waitFor();
       const filters = page.locator("[data-section-filter-disclosure]");
-      await filters.locator("summary").click();
+      const toggle = filters.locator("button[aria-expanded]").first();
+      if ((await toggle.getAttribute("aria-expanded")) === "false")
+        await toggle.click();
       for (const topic of ["components", "instruction-modes"]) {
         const trigger = filters
           .locator(`[data-reference-info="${topic}"]`)

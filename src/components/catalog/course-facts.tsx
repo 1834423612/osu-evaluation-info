@@ -68,9 +68,9 @@ export function CourseIdentityFacts({
         >
           <Iconify iconify="lucide:hash" size={12} aria-hidden="true" />
           {!compact ? <span>{text(locale, "Code", "课程代码")}</span> : null}
-          <code className="[font-family:inherit] text-meta font-semibold wrap-anywhere text-foreground tabular-nums select-text">
+          <span className="[font-family:inherit] text-meta font-semibold wrap-anywhere text-foreground tabular-nums select-text">
             {ids}
-          </code>
+          </span>
           {copied ? (
             <Iconify
               iconify="lucide:check"

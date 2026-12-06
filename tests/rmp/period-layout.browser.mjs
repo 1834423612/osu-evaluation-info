@@ -200,8 +200,8 @@ const evaluations = {
       nameDotNumber: usernames.current,
       currentlyListed: true,
       match: "exact-email",
-      primary: metric,
-      metrics: [metric],
+      primary: { ...metric, score: 4.81 },
+      metrics: [{ ...metric, score: 4.81 }],
     },
   ],
   source: {
@@ -260,7 +260,7 @@ try {
     : ["zh", "en"]) {
     for (const width of process.env.RMP_TEST_WIDTH
       ? [Number(process.env.RMP_TEST_WIDTH)]
-      : [320, 390, 480, 768, 1440]) {
+      : [320, 390, 480, 768, 1024, 1440]) {
       const context = await browser.newContext({
         viewport: { width, height: 1000 },
         isMobile: width <= 800,
@@ -383,6 +383,8 @@ try {
         if (url.pathname === "/api/rmp/summaries")
           return route.fulfill({ json: { summaries: {} } });
         if (url.pathname === "/api/rmp/course/reviews") {
+          assert.equal(url.searchParams.get("professor"), "1001");
+          assert.equal(url.searchParams.get("period"), "recent");
           const offset = Number(url.searchParams.get("offset") ?? 0);
           return route.fulfill({
             json: {
@@ -426,28 +428,60 @@ try {
           exact: true,
         })
         .click();
-      const outer = page.locator("[role=dialog] > .course-details");
+      const outer = page.locator("[role=dialog] .course-details");
       const chart = page.locator("[data-trend-chart]").first();
       await chart.waitFor();
-      await chart.hover();
-      const chartBefore = await outer.evaluate((node) => node.scrollTop);
-      await page.mouse.wheel(0, 140);
-      await page.waitForFunction(
-        ({ selector, before }) =>
-          document.querySelector(selector).scrollTop > before + 20,
-        {
-          selector: "[role=dialog] > .course-details",
-          before: chartBefore,
-        },
+      const courseSummary = page.locator("[data-official-course-summary]");
+      assert((await courseSummary.innerText()).includes("4.30"));
+      const teacherRow = page.locator("[data-evaluation-instructors]").first();
+      await teacherRow.locator("button[aria-pressed]").click();
+      assert((await courseSummary.innerText()).includes("4.30"));
+      assert((await teacherRow.innerText()).includes("4.81"));
+      assert.equal(await teacherRow.locator("svg[aria-label*=SEI]").count(), 1);
+      await chart.locator("[data-trend-point]").first().focus();
+      await chart.locator("[data-trend-tooltip]").waitFor();
+      await page.keyboard.press("ArrowRight");
+      assert.equal(
+        await chart
+          .locator("[data-trend-point]:focus")
+          .getAttribute("data-trend-point"),
+        "1",
       );
+      await page.keyboard.press("Escape");
+      await teacherRow.locator("button[aria-pressed]").click();
+      await chart.hover();
+      const chartPosition = await outer.evaluate((node) => ({
+        before: node.scrollTop,
+        remaining: node.scrollHeight - node.clientHeight - node.scrollTop,
+      }));
+      const delta = chartPosition.remaining >= 30 ? 120 : -120;
+      if (chartPosition.remaining >= 30 || chartPosition.before >= 30) {
+        await page.mouse.wheel(0, delta);
+        await page.waitForFunction(
+          ({ before, delta }) =>
+            (document.querySelector("[role=dialog] .course-details").scrollTop -
+              before) *
+              Math.sign(delta) >
+            15,
+          { before: chartPosition.before, delta },
+        );
+      }
       if (width === 390) {
         await outer.evaluate((node) => (node.scrollTop = 0));
         await chart.scrollIntoViewIfNeeded();
-        const box = await chart.boundingBox(),
-          x = box.x + box.width / 2,
-          y = Math.max(box.y + 25, Math.min(780, box.y + box.height / 2));
-        const before = await outer.evaluate((node) => node.scrollTop),
-          touch = await context.newCDPSession(page);
+        const box = await chart.boundingBox();
+        const area = await outer.boundingBox();
+        const x = box.x + box.width / 2;
+        const y =
+          (Math.max(box.y, area.y + 52) +
+            Math.min(box.y + box.height, area.y + area.height)) /
+          2;
+        const { before, remaining } = await outer.evaluate((node) => ({
+          before: node.scrollTop,
+          remaining: node.scrollHeight - node.clientHeight - node.scrollTop,
+        }));
+        const direction = remaining > 90 ? -1 : 1;
+        const touch = await context.newCDPSession(page);
         await touch.send("Input.dispatchTouchEvent", {
           type: "touchStart",
           touchPoints: [{ x, y }],
@@ -455,7 +489,7 @@ try {
         for (let d = 15; d <= 90; d += 15)
           await touch.send("Input.dispatchTouchEvent", {
             type: "touchMove",
-            touchPoints: [{ x, y: y - d }],
+            touchPoints: [{ x, y: y + direction * d }],
           });
         await touch.send("Input.dispatchTouchEvent", {
           type: "touchEnd",
@@ -463,8 +497,20 @@ try {
         });
         await page.waitForTimeout(350);
         assert(
-          (await outer.evaluate((node) => node.scrollTop)) > before + 20,
-          "Trend charts must allow vertical page scrolling",
+          -direction *
+            ((await outer.evaluate((node) => node.scrollTop)) - before) >
+            20,
+          JSON.stringify({
+            message: "Trend charts must allow vertical page scrolling",
+            before,
+            remaining,
+            direction,
+            x,
+            y,
+            box,
+            area,
+            after: await outer.evaluate((node) => node.scrollTop),
+          }),
         );
         await touch.detach();
       }
@@ -564,42 +610,30 @@ try {
         path: `${output}/profiles-${locale}-${width}.png`,
       });
       await courseScope.click();
-      const periods = panel.getByRole("tablist", {
-        name: locale === "zh" ? "RMP 教师分区" : "RMP instructor groups",
+      const group = panel.getByRole("combobox", {
+        name: locale === "zh" ? "教师范围" : "Instructor group",
       });
-      const current = periods.getByRole("tab").nth(0),
-        history = periods.getByRole("tab").nth(1);
-      assert.equal(await current.getAttribute("aria-selected"), "true");
-      assert((await current.innerText()).includes("1"));
-      assert((await history.innerText()).includes("3"));
-      const boxes = await periods.evaluate((node) => {
-        const { left, right } = node.getBoundingClientRect();
-        return [...node.querySelectorAll('[role="tab"]')].map((tab) => {
-          const bounds = tab.getBoundingClientRect();
-          return {
-            contained: bounds.left >= left - 1 && bounds.right <= right + 1,
-            fits: tab.scrollWidth <= tab.clientWidth + 1,
-          };
-        });
+      const dates = panel.getByRole("combobox", {
+        name: locale === "zh" ? "评论时间" : "Review dates",
       });
-      assert(
-        boxes.every((box) => box.contained && box.fits),
-        JSON.stringify({ locale, width, boxes }),
-      );
-      const verified = panel.locator('[data-professor-id="1001"]'),
-        pending = panel.locator('[data-professor-id="1002"]');
-      assert.equal(await pending.count(), 0);
-      assert.equal(
-        await panel.locator('[data-professor-id="1003"]').count(),
-        0,
-      );
-      const role = verified.locator("[data-directory-role-trigger]");
-      await role.click();
+      const choose = async (select, name) => {
+        await select.focus();
+        await page.keyboard.press("Enter");
+        const option = page.getByRole("option", { name });
+        await option.focus();
+        await page.keyboard.press("Enter");
+      };
+      assert.equal(await panel.locator("[data-rmp-card]").count(), 4);
+      await choose(group, locale === "zh" ? /本学期/ : /This term/);
+      assert.equal(await panel.locator("[data-rmp-card]").count(), 1);
+      const verified = panel.locator('[data-professor-id="1001"]');
+      await verified.locator("[data-directory-role-trigger]").click();
       await verified
         .locator('[data-directory-role-trigger][data-role="professor"]')
         .waitFor();
       await page.keyboard.press("Escape");
-      const email = verified.locator(
+      const selected = panel.locator("[data-rmp-selected]");
+      const email = selected.locator(
         '[data-analytics-action="instructor_email_reveal"]',
       );
       await email.click();
@@ -608,89 +642,84 @@ try {
         (await email.innerText()).includes(usernames.current + "@osu.edu"),
       );
       await geometry(verified);
-      await periods.scrollIntoViewIfNeeded();
+      await group.scrollIntoViewIfNeeded();
       await page.screenshot({
         path: `${output}/current-${locale}-${width}.png`,
       });
-      await history.click();
-      await pending.waitFor();
-      assert((await pending.innerText()).includes("4.60 / 5"));
+      await choose(group, locale === "zh" ? /其他档案/ : /Other profiles/);
+      assert.equal(await panel.locator("[data-rmp-card]").count(), 3);
+      const pending = panel.locator('[data-professor-id="1002"]');
       await geometry(pending);
-      await pending
-        .getByRole("button", {
-          name:
-            locale === "zh"
-              ? `查看 ${names.pending} 的评论`
-              : `View ${names.pending}'s reviews`,
-          exact: true,
-        })
-        .click();
-      const details = pending.locator("[data-rmp-review-details]");
-      await details.scrollIntoViewIfNeeded();
-      const button = await details.boundingBox();
-      assert(button.height >= 32);
-      const css = await details.evaluate((el) => ({
-        border: getComputedStyle(el).borderTopStyle,
-        font: parseFloat(getComputedStyle(el).fontSize),
-      }));
-      assert.equal(css.border, "solid");
-      assert(css.font >= 11);
+      assert.equal(await pending.locator('a[href="/rmp/1002"]').count(), 1);
+      await pending.locator("[data-rmp-summary-toggle]").click();
+      await selected
+        .getByText(
+          locale === "zh"
+            ? "此时间范围暂无评论。"
+            : "No reviews in this date range.",
+        )
+        .waitFor();
+      await choose(dates, locale === "zh" ? /全部时间/ : /All time/);
+      assert((await pending.innerText()).includes("4.60"));
+      const details = selected.locator("[data-rmp-review-details]");
       await details.focus();
       await page.keyboard.press("Enter");
-      assert(await pending.locator("details[open] dl").isVisible());
-      const feedback = pending.getByRole("group", {
+      assert(await selected.locator("details[open] dl").isVisible());
+      const feedback = selected.getByRole("group", {
         name:
           locale === "zh"
             ? "RMP 原站反馈（只读）"
             : "Feedback recorded on RMP (read only)",
       });
       assert.equal(await feedback.locator("button,a,input").count(), 0);
+      assert(
+        (await selected.innerText()).includes(
+          locale === "zh" ? "愿意再选" : "Would take again",
+        ),
+      );
+      assert(
+        (await selected.innerText()).includes(
+          locale === "zh" ? "清晰度" : "Clarity",
+        ),
+      );
+      assert(
+        (await selected.innerText()).includes(
+          locale === "zh" ? "帮助度" : "Helpfulness",
+        ),
+      );
+      assert.equal(
+        await selected.locator("time").first().getAttribute("datetime"),
+        "2026-11-01",
+      );
       await page.screenshot({
         path: `${output}/details-${locale}-${width}.png`,
       });
-      await current.click();
-      await current.focus();
-      await page.keyboard.press("ArrowRight");
-      await history.locator("xpath=self::*[@aria-selected='true']").waitFor();
-      assert(await history.evaluate((node) => node === document.activeElement));
-      assert.equal(
-        await history.getAttribute("aria-controls"),
-        await panel.locator("[data-rmp-period=history]").getAttribute("id"),
-      );
       const past = panel.locator('[data-professor-id="1003"]');
-      await past.waitFor();
       assert(
         (await past.innerText()).includes(
           locale === "zh" ? "任课关联待确认" : "Teaching link unconfirmed",
         ),
       );
-      await past
-        .locator('[data-analytics-action="instructor_email_reveal"]')
-        .click();
       await geometry(past);
       await geometry(panel.locator('[data-professor-id="1004"]'));
-      await periods.scrollIntoViewIfNeeded();
+      await group.scrollIntoViewIfNeeded();
       await page.screenshot({
         path: `${output}/history-${locale}-${width}.png`,
       });
-      await current.click();
-      assert.equal(await current.getAttribute("aria-selected"), "true");
-      const reviewCard = panel.locator('[data-professor-id="1001"]');
-      await reviewCard
-        .getByRole("button", {
-          name:
-            locale === "zh"
-              ? `查看 ${names.current} 的评论`
-              : `View ${names.current}'s reviews`,
-          exact: true,
-        })
-        .click();
+      await choose(group, locale === "zh" ? /本学期/ : /This term/);
+      await choose(dates, locale === "zh" ? /近两年/ : /Past 2 years/);
+      const reviewCard = panel.locator('[data-rmp-selected="1001"]');
       await reviewCard
         .getByRole("button", {
           name: locale === "zh" ? "查看全部 18 条评论" : "View all 18 reviews",
           exact: true,
         })
         .click();
+      await reviewCard.locator('[data-rmp-review="10010"]').waitFor();
+      await reviewCard
+        .locator('[data-analytics-action="rmp_review_page_next"]')
+        .click();
+      await reviewCard.locator('[data-rmp-review="10016"]').waitFor();
       const viewport = reviewCard.locator("[data-rmp-review-viewport]");
       await viewport.waitFor();
       await viewport.hover();
@@ -726,7 +755,7 @@ try {
         ({ selector, before }) =>
           document.querySelector(selector).scrollTop > before + 15,
         {
-          selector: "[role=dialog] > .course-details",
+          selector: "[role=dialog] .course-details",
           before: beforeBoundary,
         },
       );
