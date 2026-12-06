@@ -9,6 +9,8 @@ test("independent grants scope pages, evidence and atomic publication, and retai
   await db.exec(
     rmpAdminSQL(readFileSync("db/schemas/rmp-assistance.sql", "utf8"), env),
   );
+  await db.exec(`INSERT INTO osu_rmp.instructor_course(name_dot_number,source,source_record_key,campus_code,course_key,subject,catalog_number,latest_term,active)
+    VALUES('field.1','official_catalog','section-1','COL','MATH1131','MATH','1131','1268',true)`);
   const schema = await db.query(
     "SELECT to_regclass('rmp_batch_test.assistance_access') AS grants",
   );
@@ -189,5 +191,115 @@ test("independent grants scope pages, evidence and atomic publication, and retai
       [readOnly.id],
     ),
     /Immutable/,
+  );
+});
+test("AI publication separates number evidence, aliases and reviewed equivalences for each record", async (t) => {
+  const { db, query } = await fixture(t);
+  const { issueAccess, authorizeAccess, bindingPage, publishBindings } =
+    await import("../../src/lib/rmp/assistance-access.ts");
+  await db.exec(
+    rmpAdminSQL(readFileSync("db/schemas/rmp-assistance.sql", "utf8"), env),
+  );
+  await db.exec(`INSERT INTO osu_catalog.course_snapshots(last_seen_run,campus_code,subject,catalog_number,data) VALUES
+    ('run','COL','BIOLOGY','1113','{}'),('run','COL','BUSOBA','2320','{}'),('run','COL','CHEM','1200.01H','{}'),('run','COL','CHEM','1200','{}');
+    INSERT INTO osu_rmp.course_identity_match VALUES
+    (2,'COL','2320','BUSOBA2320','accepted','number_with_department','[]','{}',now()),
+    (2,'COL','BIO1131',NULL,'unresolved','outside_official_evidence','[]','{}',now()),
+    (1,'COL','SOC2320',NULL,'ambiguous','ambiguous_subject','["SOCIOL2320"]','{}',now()),
+    (1,'COL','CHM1200.01H',NULL,'ambiguous','ambiguous_subject','["CHEM1200.01H"]','{}',now()),
+    (2,'COL','BUSMGT2320','BUSOBA2320','accepted','renamed_course_subject','["BUSOBA2320"]','{}',now()),
+    (2,'COL','BIO1113',NULL,'unresolved','unknown_subject','[]','{}',now()),
+    (2,'COL','BIO113','BIOLOGY1113','accepted','quarter_course_equivalent','[]','{"course_equivalence":{"first_review":"2010-06-05","last_review":"2011-01-01","sources":["https://registrar.osu.edu/quarter"]}}',now()),
+    (1,'COL','1200.01H',NULL,'unresolved','missing_subject','[]','{}',now()),
+    (1,'COL','1200H',NULL,'unresolved','missing_subject','[]','{}',now()),
+    (1,'COL','CHEM120001H','CHEM1200.01H','accepted','compact_decimal','[]','{}',now());
+    INSERT INTO osu_rmp.instructor_course(name_dot_number,source,source_record_key,campus_code,course_key,subject,catalog_number,latest_term,active) VALUES
+    ('field.1','official_catalog','f6','COL','BUSOBA2320','BUSOBA','2320','1272',true),
+    ('field.1','official_catalog','f1','COL','MATH1131','MATH','1131','1272',true),
+    ('field.1','official_evaluation','f2','COL','STAT1131','STAT','1131','1238',true),
+    ('field.1','official_evaluation','f3','COL','CHEM1200.01H','CHEM','1200.01H','1268',true),
+    ('field.1','official_catalog','f4','MNS','MATH1200.01H','MATH','1200.01H','1268',true),
+    ('field.1','official_catalog','f5','COL','MATH1200.01H','MATH','1200.01H','1208',false);
+    INSERT INTO rmp_batch_test.course_decision(professor_id,campus_code,raw_course_token,action,course_key,reason,decided_by)
+    VALUES(2,'COL','BIO1131','bind','BIOLOGY1113','Prior manual guess','account:maintainer')`);
+  const gate = await issueAccess(
+    query,
+    { permission: "publish" },
+    { actor: "account:owner", userId: "owner" },
+    env,
+  );
+  const access = await authorizeAccess(query, gate.id, gate.token, { env });
+  const rows = (await bindingPage(query, access, { limit: 100 }, env)).items;
+  const item = (token, courseKey) => {
+    const row = rows.find((row) => row.token === token);
+    return {
+      professorId: row.professorId,
+      campus: row.campus,
+      token,
+      courseKey,
+      expectedVersion: row.decisionVersion,
+      recordFingerprint: row.recordFingerprint,
+      action: "bind",
+      reason: "Considered original sources",
+      evidenceUrls: ["https://example.org/claim"],
+    };
+  };
+  const publish = (items) =>
+    publishBindings({ query }, gate.id, gate.token, { items }, { env });
+  const pass = [
+    item("BIO1113", "BIOLOGY1113"),
+    item("BUSMGT2320", "BUSOBA2320"),
+    item("CHM1200.01H", "CHEM1200.01H"),
+    item("BIO113", "BIOLOGY1113"),
+    item("1200.01H", "CHEM1200.01H"),
+    item("CHEM120001H", "CHEM1200.01H"),
+  ];
+  const fail = [
+    item("2320", "BUSOBA2320"),
+    item("SOC2320", "BUSOBA2320"),
+    item("BIO1131", "BIOLOGY1113"),
+    item("1131", "MATH1131"),
+    item("1200H", "CHEM1200"),
+  ];
+  await assert.rejects(publish([...pass, ...fail]), (error) => {
+    assert.equal(error.code, "batch_invalid");
+    assert.deepEqual(
+      new Map(error.issues.map((row) => [row.token, row.code])),
+      new Map([
+        ["2320", "ai_verified_instructor_required"],
+        ["SOC2320", "ai_course_subject_unverified"],
+        ["BIO1131", "ai_course_number_change_unverified"],
+        ["1131", "ai_teaching_number_ambiguous"],
+        ["1200H", "ai_course_number_change_unverified"],
+      ]),
+    );
+    assert(
+      error.issues.every((row) => row.reason && row.professorId && row.campus),
+    );
+    return true;
+  });
+  assert.equal(
+    (
+      await db.query(
+        "SELECT count(*)::int n FROM rmp_batch_test.course_decision_audit",
+      )
+    ).rows[0].n,
+    1,
+  );
+  assert.equal((await publish(pass)).items.length, pass.length);
+  // An archived class, a different campus, or an instructor's other classes cannot establish this assignment.
+  await db.exec(
+    "DELETE FROM osu_rmp.instructor_course WHERE source_record_key IN ('f1','f2')",
+  );
+  const freshRows = await bindingPage(query, access, { limit: 100 }, env);
+  const current = freshRows.items.find((row) => row.token === "1131");
+  await assert.rejects(
+    publish([
+      {
+        ...item("1131", "MATH1131"),
+        recordFingerprint: current.recordFingerprint,
+      },
+    ]),
+    (error) => error.issues?.[0]?.code === "ai_teaching_target_unverified",
   );
 });

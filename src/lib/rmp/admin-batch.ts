@@ -22,6 +22,7 @@ export type BatchIssue = {
   campus: string;
   token: string;
   code: string;
+  reason?: string;
   actualVersion?: number;
 };
 export class RmpBatchError extends RmpDecisionError {
@@ -72,6 +73,7 @@ export async function applyRmpDecisionBatch(
     beforeApply?: (
       query: AdminQuery,
       items: BatchDecisionItem[],
+      rows: RmpAdminRow[],
     ) => Promise<void>;
     afterApply?: (query: AdminQuery, items: Applied[]) => Promise<void>;
   } = {},
@@ -143,7 +145,7 @@ export async function applyRmpDecisionBatch(
           });
       if (issues.length) throw new RmpBatchError("batch_invalid", issues);
     }
-    await options.beforeApply?.(query, input.items);
+    await options.beforeApply?.(query, input.items, rows);
     const written = await writeCourseDecisionRows(
       query,
       input.items,

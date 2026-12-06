@@ -1,6 +1,8 @@
 import { readFile, stat } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import { isIP } from "node:net";
+import { z } from "zod";
+import { adminDetailSchema } from "../../src/lib/rmp/admin-input.ts";
 import { assistanceProposalInput } from "../../src/lib/rmp/assistance-types.ts";
 import {
   accessPageInput,
@@ -114,6 +116,20 @@ async function boundedJson(response) {
   }
   return JSON.parse(Buffer.concat(chunks).toString("utf8"));
 }
+const publicationFailure = z.object({
+  error: z.enum(["batch_invalid", "batch_conflict"]),
+  issues: z
+    .array(
+      adminDetailSchema.extend({
+        code: z.string().regex(/^[a-z_]{1,80}$/),
+        reason: z.string().max(400).optional(),
+        actualVersion: z.number().int().nonnegative().optional(),
+      }),
+    )
+    .min(1)
+    .max(100),
+});
+class PublicationError extends Error {}
 export async function runAssistanceClient(
   args,
   env = process.env,
@@ -165,8 +181,16 @@ export async function runAssistanceClient(
       ...(body ? { body: JSON.stringify(body) } : {}),
     },
   );
-  if (!response.ok)
+  if (!response.ok) {
+    if (input.command === "publish" && [400, 409].includes(response.status)) {
+      const failure = publicationFailure.safeParse(
+        await boundedJson(response).catch(() => null),
+      );
+      if (failure.success)
+        throw new PublicationError(JSON.stringify(failure.data));
+    }
     throw Error("Assistance request failed (" + response.status + ")");
+  }
   return boundedJson(response);
 }
 if (
@@ -177,9 +201,11 @@ if (
     console.log(
       JSON.stringify(await runAssistanceClient(process.argv.slice(2)), null, 2),
     );
-  } catch {
+  } catch (error) {
     console.error(
-      "Assistance client failed. Check the explicit base origin, job, scoped token and input file.",
+      error instanceof PublicationError
+        ? error.message
+        : "Assistance client failed. Check the explicit base origin, job, scoped token and input file.",
     );
     process.exitCode = 1;
   }

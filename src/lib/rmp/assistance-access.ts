@@ -27,6 +27,7 @@ import {
   readAssistanceSourcePage,
   type AssistanceSourceInput,
 } from "./assistance-sources.ts";
+import { validateAiPublication } from "./assistance-publication.ts";
 import { lookupOfficialCourseMetadata } from "./official-courses.ts";
 type Env = NodeJS.ProcessEnv;
 type Access = {
@@ -326,6 +327,7 @@ export async function publishBindings(
   const { items } = accessPublishInput.parse(raw);
   return applyRmpDecisionBatch(db, { items, confirmed: true }, "ai:" + id, {
     env: options.env,
+    beforeApply: validateAiPublication,
     authorize: async (query) => {
       const grant = await authorizeAccess(query, id, token, {
         ...options,

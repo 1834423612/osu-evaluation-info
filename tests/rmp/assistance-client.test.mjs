@@ -251,4 +251,29 @@ test("independent CLI collects scoped sources and publishes through the dedicate
   );
   assert.equal(write.method, "POST");
   assert.deepEqual(JSON.parse(write.body), payload);
+  const issue = {
+    professorId: "1",
+    campus: "COL",
+    token: "1131",
+    code: "ai_teaching_target_unverified",
+    reason: "No official teaching record",
+  };
+  await assert.rejects(
+    runAssistanceClient(["publish", ...args], env, async () =>
+      Response.json(
+        {
+          error: "batch_invalid",
+          issues: [{ ...issue, privateField: "unrelated" }],
+        },
+        { status: 400 },
+      ),
+    ),
+    (error) => {
+      assert.deepEqual(JSON.parse(error.message), {
+        error: "batch_invalid",
+        issues: [issue],
+      });
+      return true;
+    },
+  );
 });
