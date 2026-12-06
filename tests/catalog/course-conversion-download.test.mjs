@@ -24,14 +24,17 @@ test("the public catalog archive serves identical JSONL in identity and gzip rep
   const plain = await get(file, { "Accept-Encoding": "gzip;q=0, *;q=1" });
   assert.equal(plain.headers.get("content-encoding"), null);
   assert.equal(await plain.text(), data.toString());
-  for (const [name, encoding] of [
-    [file, "gzip"],
-    [file + ".gz", null],
-  ]) {
-    const res = await get(name, { "Accept-Encoding": "gzip" });
-    assert.equal(res.headers.get("content-encoding"), encoding);
-    assert.deepEqual(gunzipSync(Buffer.from(await res.arrayBuffer())), data);
-  }
+  const negotiated = await get(file, {
+    "Accept-Encoding": "gzip, deflate, br",
+  });
+  assert.equal(negotiated.headers.get("content-encoding"), null);
+  assert.equal(await negotiated.text(), data.toString());
+  const compressed = await get(file + ".gz", { "Accept-Encoding": "gzip" });
+  assert.equal(compressed.headers.get("content-encoding"), null);
+  assert.deepEqual(
+    gunzipSync(Buffer.from(await compressed.arrayBuffer())),
+    data,
+  );
   const head = await get(file, {}, "HEAD");
   assert.equal(head.headers.get("content-length"), String(data.length));
   assert.equal(head.body, null);

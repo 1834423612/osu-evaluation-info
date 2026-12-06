@@ -10,20 +10,6 @@ const dataFile = "quarter-semester.jsonl";
 const manifestFile = "manifest.json";
 const readers = { getCompressedConversions, getConversionManifest };
 
-function acceptsGzip(value: string) {
-  const weights = new Map(
-    value
-      .toLowerCase()
-      .split(",")
-      .map((item) => {
-        const [coding, ...params] = item.trim().split(";");
-        const q = params.find((p) => p.trim().startsWith("q="));
-        return [coding, q === undefined ? 1 : Number(q.trim().slice(2))];
-      }),
-  );
-  return (weights.get("gzip") ?? weights.get("*") ?? 0) > 0;
-}
-
 export async function downloadConversions(
   request: Request,
   file: string,
@@ -33,12 +19,8 @@ export async function downloadConversions(
   const gzFile = file === dataFile + ".gz";
   if (!manifest && !gzFile && file !== dataFile)
     return new Response(null, { status: 404 });
-  const gzip =
-    !manifest &&
-    !gzFile &&
-    acceptsGzip(request.headers.get("accept-encoding") || "");
   const hash = manifest ? edition.manifestSha256 : edition.datasetSha256;
-  const etag = `W/"${hash}${gzFile ? "-gzip" : ""}"`;
+  const etag = `W/"${hash}${gzFile ? "-gzip" : manifest ? "" : "-jsonl"}"`;
   const headers = new Headers({
     "Content-Type": manifest
       ? "application/json; charset=utf-8"
@@ -49,8 +31,6 @@ export async function downloadConversions(
     "X-Content-Type-Options": "nosniff",
     ETag: etag,
   });
-  if (file === dataFile) headers.set("Vary", "Accept-Encoding");
-  if (gzip) headers.set("Content-Encoding", "gzip");
   if (!manifest)
     headers.set("Content-Disposition", `attachment; filename="${file}"`);
   const validators = request.headers
@@ -65,14 +45,10 @@ export async function downloadConversions(
       return new Response(request.method === "HEAD" ? null : text, { headers });
     }
     const { gzip: packed, bytes } = await archive.getCompressedConversions();
-    if (gzip || gzFile || request.method === "HEAD")
-      headers.set(
-        "Content-Length",
-        String(gzip || gzFile ? packed.length : bytes),
-      );
+    if (gzFile || request.method === "HEAD")
+      headers.set("Content-Length", String(gzFile ? packed.length : bytes));
     if (request.method === "HEAD") return new Response(null, { headers });
-    if (gzip || gzFile)
-      return new Response(new Uint8Array(packed), { headers });
+    if (gzFile) return new Response(new Uint8Array(packed), { headers });
     const stream = Readable.from([packed]).pipe(createGunzip());
     return new Response(Readable.toWeb(stream) as ReadableStream<Uint8Array>, {
       headers,
