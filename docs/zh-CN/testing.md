@@ -771,7 +771,7 @@ RMP 课程面板的双语浏览器夹具还覆盖本课程零评价、已核验�
 
 ### 真实课程抽屉截图
 
-以接入课程、官方评价和大纲数据的实例运行。脚本使用干净的匿名上下文，依次检查春季 2027 Mansfield BUSOBA 2320 的三个页签和 320、390、768、1024 像素视口，核对两条会议、课程汇总、已发布的大纲、溢出和关闭路由。截图与清单写入指定的仓库外目录。需要 Chromium 和 Playwright，可设置 `PLAYWRIGHT_MODULE` 和 `PLAYWRIGHT_CHROMIUM_EXECUTABLE`。课程读请求会使用服务正常的缓存逻辑。
+以接入课程、官方评价和大纲数据的实例运行。脚本使用干净的匿名上下文，依次检查春季 2027 Mansfield BUSOBA 2320 的三个页签和 320、390、768、1024 像素视口，核对两条会议、课程汇总、已发布的大纲、溢出和关闭路由。截图与清单写入指定的仓库外目录。需要 Chromium 和 Playwright，可设置 `PLAYWRIGHT_MODULE` 和 `PLAYWRIGHT_CHROMIUM_EXECUTABLE`。课程读请求会使用服务正常的缓存逻辑。另用 CSE 2231 #5177 验证长列表独立滚动和「第 2、3 周」。
 
 ```sh
 BASE_URL=http://localhost:3000 WORKSPACE_SCREENSHOT_DIR=/tmp/workspace-captures node tests/catalog/course-workspace-live.browser.mjs

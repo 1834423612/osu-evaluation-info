@@ -778,7 +778,7 @@ Run `node --test tests/catalog/course-conversion-archive.test.mjs` for immutable
 
 ### Real course drawer screenshots
 
-Run against an instance connected to real catalog, official evaluations and syllabus data. An isolated anonymous browser visits all three tabs for spring 2027 Mansfield BUSOBA 2320 at 320, 390, 768 and 1024 pixels. It checks distinct meetings, the official aggregate, the published document, overflow and the close route, then saves screenshots and a manifest outside the checkout. Supply Chromium and Playwright via `PLAYWRIGHT_MODULE` and `PLAYWRIGHT_CHROMIUM_EXECUTABLE` if needed. Course reads use the service’s usual caching behavior.
+Run against an instance connected to real catalog, official evaluations and syllabus data. An isolated anonymous browser visits all three tabs for spring 2027 Mansfield BUSOBA 2320 at 320, 390, 768 and 1024 pixels. It checks distinct meetings, the official aggregate, the published document, overflow and the close route, then saves screenshots and a manifest outside the checkout. Supply Chromium and Playwright via `PLAYWRIGHT_MODULE` and `PLAYWRIGHT_CHROMIUM_EXECUTABLE` if needed. Course reads use the service’s usual caching behavior. At 390px it also verifies independent scrolling and the week 2 and 3 label for CSE 2231 section 5177.
 
 ```sh
 BASE_URL=http://localhost:3000 WORKSPACE_SCREENSHOT_DIR=/tmp/workspace-captures node tests/catalog/course-workspace-live.browser.mjs
