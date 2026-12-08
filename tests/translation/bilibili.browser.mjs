@@ -429,11 +429,27 @@ try {
     if (language === "en") {
       await page.locator('[data-analytics-action="course_open"]').first().click();
       const detail = page.getByRole("dialog").locator(".full-description");
+      const size = (locator) => locator.evaluate((el) => getComputedStyle(el).fontSize);
+      const mobile = width === 320;
+      assert.equal(await size(detail.locator("[data-translation-copy]")), mobile ? "10px" : "16px");
       await detail.locator("[data-translation-action]").click();
       const detailText = detail.locator("[lang]");
       await detailText.waitFor();
       assert.equal(await detailText.textContent(), descriptionLines().join("\n"));
       assert.equal(await clamp(detailText), "none");
+      const actionLabel = detail.locator("[data-translation-action] > span");
+      const providerLabel = detail.locator("[data-translation-provider] > span");
+      const checkDetailType = async () => {
+        assert.equal(await size(detailText), mobile ? "10px" : "16px");
+        assert.equal(await size(actionLabel), mobile ? "8px" : "9px");
+        assert.equal(await size(providerLabel), mobile ? "7px" : "8px");
+      };
+      await checkDetailType();
+      if (mobile) {
+        await page.setViewportSize({ width: 700, height: 1000 });
+        await checkDetailType();
+        await page.setViewportSize({ width, height: 1000 });
+      }
       assert.equal(await detail.getByRole("button", { name: "Show more" }).count(), 0);
       if (width === 320) {
         await page.route("**/api/catalog?*", (route) =>
@@ -527,6 +543,11 @@ try {
           nodes.filter((node) => !node.closest("[data-slot=select-item-indicator]")).map((node) => node.innerHTML),
         );
         assert.deepEqual(optionIcons, [icon], `the syllabus option displays the ${model} icon`);
+        if (model === "chrome") {
+          assert.equal(await option.getAttribute("aria-disabled"), "true", "this browser has no Translator API");
+          await page.keyboard.press("Escape");
+          continue;
+        }
         await option.click();
         assert.equal(await modelSelect.locator("svg").first().innerHTML(), icon, `selected ${model} icon`);
       }

@@ -20,6 +20,7 @@ import type { CatalogCourse } from "@/lib/catalog/types";
 import { courseAcademicCareerLabel } from "@/lib/catalog/presentation";
 import { localizedTerm, text, type Locale } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Drawer, DrawerContent } from "@/components/ui/drawer";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
@@ -291,7 +292,12 @@ export function CourseCard({
         <TranslateText
           text={current.description}
           locale={locale}
-          className="full-description max-w-[75ch] text-body leading-relaxed text-foreground max-sm:text-[13px] max-sm:leading-[1.6] max-sm:[&_[data-translation-action]]:min-h-6! max-sm:[&_[data-translation-action]]:text-[11px]! max-sm:[&_[data-translation-provider]]:text-[10.5px]! max-sm:[&_[data-translation-settings]]:size-6!"
+          className={cn(
+            "full-description max-w-[75ch] text-foreground",
+            isMobile
+              ? "text-[0.625rem] leading-[1.6] [&_[data-translation-action]>span]:text-[0.5rem] [&_[data-translation-action]>svg]:size-2.5 [&_[data-translation-provider]]:px-1 [&_[data-translation-provider]]:text-[0.4375rem] [&_[data-translation-provider]>svg]:size-2"
+              : "text-body leading-relaxed [&_[data-translation-action]>span]:text-[0.5625rem] [&_[data-translation-provider]]:text-[0.5rem]",
+          )}
         />
       }
       headerActions={
