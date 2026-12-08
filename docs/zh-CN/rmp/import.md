@@ -2,9 +2,9 @@
 
 [English](../../rmp/import.md) · 简体中文
 
-采集器通过受限节奏的 GraphQL 请求保存原始教授、评论和校区关系。遵守已有采集授权与请求预算，不因用户打开页面就全量抓取。每批教师、分页、重试与间隔都有上限；429 尊重 Retry-After。
+采集器通过受限节奏的 GraphQL 请求保存原始教授、评论和校区关系。每次默认重新扫描所有校区、教师与评论分页，单页超时 180 秒，不因用户打开页面就全量抓取。每批教师、分页、重试与间隔都有上限；429 尊重 Retry-After。
 
-教授和评论使用稳定源 ID，保留完整原始 JSON、时间、独立分数、评论详情和运行游标。数据与断点一起提交，失败可续跑。显式迁移先于采集和映射，正常计划任务不能夹带 DDL。
+教授和评论使用稳定源 ID，保留完整原始 JSON、时间、独立分数、评论详情和运行游标。数据与断点一起提交，可用 `--resume` 继续断点。显式迁移先于采集和映射，正常计划任务不能夹带 DDL。
 
 采集、身份关联、课程关联按顺序运行；自动规则可重复，已确认人工决定保留。官方源删除／缺失采用软状态，无法匹配不删除 RMP 原数据。
 
@@ -20,7 +20,7 @@ pnpm rmp:collect --confirm-authorization
 
 ```sh
 pnpm rmp:collect --confirm-authorization --max-requests 1
-pnpm rmp:collect --confirm-authorization
+pnpm rmp:collect --confirm-authorization --resume
 ```
 
 ```sh

@@ -12,7 +12,7 @@ Only run the collector when prior authorization from Rate My Professors is in pl
 
 ## Run
 
-The supported collector is `scripts/rmp/collect_rmp_osu.py`. The obsolete SQLite collector has been retired; keep `db/osu_rmp.sqlite` as a local source archive and `db/osu_rmp.sql` as the existing dump. The collector reads `DATABASE_URL` from the environment or `.env.local`, records each successful page, and resumes a compatible paused run by default. Python requires `psycopg[binary]`.
+The supported collector is `scripts/rmp/collect_rmp_osu.py`. The obsolete SQLite collector has been retired; keep `db/osu_rmp.sqlite` as a local source archive and `db/osu_rmp.sql` as the existing dump. The collector reads `DATABASE_URL` from the environment or `.env.local`, records each successful page, and starts a fresh full sweep by default. Python requires `psycopg[binary]`.
 
 ```sh
 pnpm rmp:collect --confirm-authorization
@@ -22,12 +22,10 @@ For a bounded connectivity check, collect one page and resume later:
 
 ```sh
 pnpm rmp:collect --confirm-authorization --max-requests 1
-pnpm rmp:collect --confirm-authorization
+pnpm rmp:collect --confirm-authorization --resume
 ```
 
-After a completed run, another invocation starts a new incremental run automatically. `--new-run` abandons a paused cursor and starts fresh. Do not lower `--min-interval` below 10 seconds. `--batch-size` controls how many professor review connections share one GraphQL request (default 10, maximum 20); `--page-size` is capped at 100.
-
-Every run scans school search summaries to discover profiles and changes. Review pages are fetched only for changed summaries, missing local reviews, or profiles whose verified refresh is older than `--refresh-days` (default 30). This bounded recheck also detects review edits/deletions that leave summary counts unchanged. RMP has no reliable change feed, so local comparison cannot eliminate the school search scan. Use a periodic full refresh for a complete review audit:
+By default the collector fetches every campus and all review pages, including profiles with unchanged summaries and zero ratings. Requests are paced at least 10 seconds apart. The per-page timeout includes retries. Use `--resume` for an interrupted full run. A deliberately limited check exits nonzero when work remains.
 
 ```sh
 pnpm rmp:collect --confirm-authorization --new-run --full-refresh
@@ -35,7 +33,7 @@ pnpm rmp:collect --confirm-authorization --new-run --full-refresh
 
 Do not add `--full-refresh` when resuming an incremental run; start a new run for that mode. The saved run retains its original mode across interruptions. Cursor history detects repeated, stalled, empty intermediate, or duplicate review pages. Review completeness uses `ratingsDistribution.total`, since `numRatings` can differ from the published connection. Source search count drift is recorded and suppresses deletion synchronization. Only a verified professor page scan may mark missing reviews inactive; global review reconciliation requires a complete full refresh. Deletion is soft (`active=false`), with source IDs and audit history retained.
 
-The collector uses a nonblocking session advisory lock, connection/statement/lock timeouts, and short page transactions. Network waits happen outside page writes. Installed schema versions skip repeated DDL. An interrupted transaction rolls back before progress is marked paused; rerun the same command to resume.
+The collector uses a nonblocking session advisory lock, connection/statement/lock timeouts, and short page transactions. Network waits happen outside page writes. Installed schema versions skip repeated DDL. An interrupted transaction rolls back before progress is marked paused; add `--resume` to continue its checkpoints.
 
 ## Identity mapping and application queries
 

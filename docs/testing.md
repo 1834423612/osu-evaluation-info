@@ -783,3 +783,8 @@ Run against an instance connected to real catalog, official evaluations and syll
 ```sh
 BASE_URL=http://localhost:3000 WORKSPACE_SCREENSHOT_DIR=/tmp/workspace-captures node tests/catalog/course-workspace-live.browser.mjs
 ```
+
+
+## Full source collection
+
+Run `SYLLABUS_DATABASE_TEST=1 node --test tests/syllabus/refresh-cache.integration.test.mjs` to verify two fresh sweeps, individual document timeouts and recovery from a missing term index. Run `CATALOG_DATABASE_TEST=1 node --test tests/catalog/sync-cli.integration.test.mjs` for catalog coverage and publication. Both use disposable schemas on `DATABASE_URL` and simulated upstream responses. Run `python3 -m unittest discover -s tests/rmp` for profile failure isolation. Setting `RMP_COLLECTOR_TEST_DSN` also creates and drops isolated databases for cursor recovery and zero-rating profiles. The two-source calendar failure check uses simulated HTTP in `node --test tests/calendar/academic-sync.test.mjs`.

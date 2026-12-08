@@ -42,7 +42,7 @@ pnpm rmp:library:migrate
 
 Pages read the local database: 24 profiles or 12 reviews per page, with short API caching and the actual sync time. Reload reads this copy; the source link opens current RMP content.
 
-`.github/workflows/rmp-sync.yml` targets Saturday 03:30 America/New_York. Each run allows at most 120 requests, batches at most 20 teachers, waits at least 10 seconds between requests, and normally refreshes changed profiles or pages unchecked for 30 days. Budget exhaustion preserves checkpoints. A weekly schedule does not guarantee that the entire backlog refreshes in one run.
+`.github/workflows/rmp-sync.yml` targets Saturday 03:30 America/New_York. Each run fetches all six directories and every profile’s review pages. It batches up to 20 teachers and waits at least 10 seconds between requests. Incomplete runs exit with an error after checking independent profiles.
 
 Collection does not run on each page visit. It is followed by identity and course reconciliation; explicit manual decisions survive. Mapping conflicts have bounded retries, leaving collected data for a later job. Unconfirmed new profiles are immediately browsable. GitHub schedules may be delayed; see its [schedule documentation](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule).
 

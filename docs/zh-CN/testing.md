@@ -776,3 +776,8 @@ RMP 课程面板的双语浏览器夹具还覆盖本课程零评价、已核验�
 ```sh
 BASE_URL=http://localhost:3000 WORKSPACE_SCREENSHOT_DIR=/tmp/workspace-captures node tests/catalog/course-workspace-live.browser.mjs
 ```
+
+
+## 全量采集回归
+
+`SYLLABUS_DATABASE_TEST=1 node --test tests/syllabus/refresh-cache.integration.test.mjs` 使用临时 schema 验证连续两轮读取所有正文、单文档超时和缺失索引的恢复。课程目录的对应命令为 `CATALOG_DATABASE_TEST=1 node --test tests/catalog/sync-cli.integration.test.mjs`。两者使用 `DATABASE_URL` 和模拟来源。运行 `python3 -m unittest discover -s tests/rmp` 验证失败教师隔离；设置 `RMP_COLLECTOR_TEST_DSN` 后还会创建并删除独立测试数据库，验证游标恢复和零评价教师。校历双来源失败测试使用模拟 HTTP，运行 `node --test tests/calendar/academic-sync.test.mjs`。

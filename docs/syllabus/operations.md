@@ -76,9 +76,9 @@ SELECT document_status,count(*) FROM osu_syllabus.entry_observations WHERE run_i
 
 ## Schedule and recovery
 
-See [scheduled source synchronization](../catalog/scheduled-sync.md) for the 25-minute work budget, rotating freshness intervals and migration 5. Document progress survives a fresh index run; cache reuse does not advance the last network-check time.
+Each sweep rechecks all indexes and documents with a 120-second per-item timeout. See [scheduled source synchronization](../catalog/scheduled-sync.md).
 
-`.github/workflows/osu-syllabus-sync.yml` targets 03:43 America/New_York daily, using the `DATABASE_URL` Actions secret. Migrate before enabling the schedule. Requests are serial and anonymous, spaced by 350 ms, with bounded retry/backoff for 429/recoverable 5xx. Pages and checkpoints commit together. Index publication follows full term count verification; an advisory lock prevents overlap. Five consecutive document failures stop the run without losing history or resume state.
+`.github/workflows/osu-syllabus-sync.yml` targets 03:43 America/New_York daily, using the `DATABASE_URL` Actions secret. Migrate before enabling the schedule. Requests are serial and anonymous, spaced by 350 ms, with bounded retry/backoff for 429/recoverable 5xx. Pages and checkpoints commit together. Index publication follows full term count verification; an advisory lock prevents overlap. Document failures retain the previous archive and checks continue with subsequent documents.
 
 Historical terms remain retained. Explicit source removal/restriction skips invalid old work and continues other terms. Repeated pages or count drift reject publication; a failed generation is rescanned. Unknown structures require adapter inspection and sometimes an explicit new run.
 

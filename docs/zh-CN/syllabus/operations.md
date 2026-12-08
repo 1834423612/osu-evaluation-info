@@ -86,11 +86,11 @@ SELECT document_status, count(*) FROM osu_syllabus.entry_observations WHERE run_
 
 ## 每日同步和恢复
 
-25 分钟处理预算、轮转刷新间隔和迁移 5 见[定时来源同步](../catalog/scheduled-sync.md)。重新扫描索引仍保留正文处理进度；缓存复用不会推进上次网络检查时间。
+每轮重新扫描索引及正文，默认每项超时 120 秒。见[定时来源同步](../catalog/scheduled-sync.md)。
 
 `.github/workflows/osu-syllabus-sync.yml` 每天纽约时间 03:43 运行一次，使用现有 Actions secret `DATABASE_URL`。先迁移数据库，再推送至启用 Actions 的默认分支；仅本地 Git 提交不会启动远程计划任务。
 
-默认串行匿名请求，间隔 350 ms，对 429 和可恢复 5xx 有有限重试与退避。分页批量写入，断点与数据一起提交；完整学期分页数量核对后，才原子发布索引。独占 advisory lock 防止重叠，正文逐份校验留存。连续 5 次正文失败即停止，保留旧版本和可续跑状态。
+默认串行匿名请求，间隔 350 ms，对 429 和可恢复 5xx 有有限重试与退避。分页批量写入，断点与数据一起提交；完整学期分页数量核对后，才原子发布索引。独占 advisory lock 防止重叠，正文逐份校验留存。逐份记录失败并继续检查余下文档，保留历史版本。
 
 已知历史学期即使不再 current，也会保留。官方明确删除或拒绝旧学期时，继续其他学期并保留旧归档。分页漂移或重复项拒绝发布，下次重新扫描失败 generation；未知结构需检查解析器，必要时使用 `--new-run`。
 
