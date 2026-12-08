@@ -64,16 +64,18 @@ function SheetContent({
   children,
   side = "right",
   showCloseButton = true,
+  overlayZIndex,
   ...props
 }: React.ComponentProps<typeof SheetPrimitive.Content> & {
   side?: "top" | "right" | "bottom" | "left";
   showCloseButton?: boolean;
+  overlayZIndex?: number;
 }) {
   const dismiss = React.useContext(SheetDismiss);
   const { locale } = usePreferences();
   return (
     <SheetPortal>
-      <SheetOverlay />
+      <SheetOverlay style={overlayZIndex === undefined ? undefined : { zIndex: overlayZIndex }} />
       <SheetPrimitive.Content
         data-slot="sheet-content"
         data-side={side}

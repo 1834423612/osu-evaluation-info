@@ -6,14 +6,17 @@ import type { Locale } from "@/lib/i18n";
 export function ReferenceContent({
   topic,
   locale,
+  compact = false,
 }: {
   topic: ReferenceTopic;
   locale: Locale;
+  compact?: boolean;
 }) {
   const copy = locale === "zh" ? zh : en;
   return (
     <div
-      className="text-secondary-foreground [&_h3]:mt-0 [&_h3]:mb-3 [&_h3]:text-card-title [&_h3]:text-foreground [&_p]:my-2 [&_p]:text-body [&_p]:leading-[1.8] [&_section]:py-6 [&_section+section]:border-t [&_section+section]:border-border"
+      className="data-[compact]:[&_h3]:text-sm data-[compact]:[&_section]:py-3 data-[compact]:[&_li]:py-1.5 data-[compact]:[&_li>div>div]:text-[13px] data-[compact]:[&_p]:text-[13px] data-[compact]:[&_p]:leading-relaxed text-secondary-foreground [&_h3]:mt-0 [&_h3]:mb-3 [&_h3]:text-card-title [&_h3]:text-foreground [&_p]:my-2 [&_p]:text-body [&_p]:leading-[1.8] [&_section]:py-6 [&_section+section]:border-t [&_section+section]:border-border"
+      data-compact={compact || undefined}
       data-reference-content={topic.id}
     >
       {topic.sections.map((section) => (
