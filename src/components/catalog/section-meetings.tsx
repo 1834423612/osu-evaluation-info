@@ -11,19 +11,7 @@ export function SectionMeetings({
   section: CatalogSection;
   locale: Locale;
 }) {
-  const meetings = section.meetings;
-  const first = meetings[0];
-  const commonDates =
-    first &&
-    (first.startDate || first.endDate) &&
-    meetings.every(
-      (meeting) =>
-        meeting.startDate === first.startDate &&
-        meeting.endDate === first.endDate,
-    )
-      ? `${first.startDate ?? "—"} — ${first.endDate ?? "—"}`
-      : null;
-  if (!first)
+  if (!section.meetings.length)
     return (
       <MeetingStrip
         detail
@@ -35,8 +23,23 @@ export function SectionMeetings({
         timeClassName="dw-meeting-time"
       />
     );
-  return (
-    <>
+
+  const byDates = new Map<string, CatalogSection["meetings"]>();
+  for (const meeting of section.meetings) {
+    const range =
+      meeting.startDate || meeting.endDate
+        ? `${meeting.startDate || "—"} — ${meeting.endDate || "—"}`
+        : text(locale, "Dates not posted", "日期待公布");
+    const group = byDates.get(range);
+    if (group) group.push(meeting);
+    else byDates.set(range, [meeting]);
+  }
+  return Array.from(byDates, ([range, meetings]) => (
+    <div key={range} role="group" aria-label={range} className="grid min-w-0 gap-2.5">
+      <span className="dw-meeting-dates inline-flex items-center gap-1 text-[11px] text-muted-foreground">
+        <Iconify iconify="lucide:calendar-days" size={12} />
+        {range}
+      </span>
       {meetings.map((meeting, index) => {
         const online = isOnlineMeeting(meeting, section.instructionMode);
         return (
@@ -55,12 +58,10 @@ export function SectionMeetings({
               className="dw-meeting-location dw-meeting-place"
               title={meeting.location || undefined}
             >
-              {meeting.location && (
-                <Iconify
-                  iconify={online ? "lucide:monitor" : "lucide:map-pin"}
-                  size={12}
-                />
-              )}
+              <Iconify
+                iconify={online ? "lucide:monitor" : "lucide:map-pin"}
+                size={12}
+              />
               {meeting.location ||
                 (online
                   ? text(
@@ -70,22 +71,9 @@ export function SectionMeetings({
                     )
                   : text(locale, "Location to be announced", "地点待公布"))}
             </span>
-            {!commonDates && (
-              <span className="dw-meeting-dates">
-                {meeting.startDate || meeting.endDate
-                  ? `${meeting.startDate ?? "—"} — ${meeting.endDate ?? "—"}`
-                  : text(locale, "Dates not posted", "日期待公布")}
-              </span>
-            )}
           </div>
         );
       })}
-      {commonDates && (
-        <span className="dw-meeting-dates">
-          <Iconify iconify="lucide:calendar-days" size={12} />
-          {commonDates}
-        </span>
-      )}
-    </>
-  );
+    </div>
+  ));
 }

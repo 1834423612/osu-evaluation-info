@@ -17,7 +17,6 @@ import {
   type SyllabusTeacherMap,
 } from "@/lib/syllabus/teacher-data";
 import { instructorKey } from "@/lib/catalog/saved-instructor";
-import { unpostedMeetingLabel } from "@/lib/catalog/presentation";
 import { FeePills } from "./course-facts";
 import { SectionAvailabilityView } from "./section-availability";
 import { SectionMeetings } from "./section-meetings";
@@ -268,47 +267,6 @@ export function SectionRow({
                 </div>
               ))}
             </dl>
-            <div className="dw-meeting-details">
-              {section.meetings.map((meeting, index) => (
-                <div key={index}>
-                  <span>
-                    {meeting.days.length
-                      ? meeting.days
-                          .map((day) =>
-                            locale === "zh"
-                              ? `周${"一二三四五六日"[day]}`
-                              : [
-                                  "Mon",
-                                  "Tue",
-                                  "Wed",
-                                  "Thu",
-                                  "Fri",
-                                  "Sat",
-                                  "Sun",
-                                ][day],
-                          )
-                          .join(" · ")
-                      : text(locale, "Days not posted", "日期未定")}
-                  </span>
-                  <strong>
-                    {meeting.startTime
-                      ? `${meeting.startTime} – ${meeting.endTime ?? "—"}`
-                      : unpostedMeetingLabel(
-                          locale,
-                          section.instructionMode,
-                          meeting,
-                        )}
-                  </strong>
-                  <span>
-                    {meeting.location ||
-                      text(locale, "Location not posted", "地点待公布")}
-                  </span>
-                  <span>
-                    {meeting.startDate ?? "—"} — {meeting.endDate ?? "—"}
-                  </span>
-                </div>
-              ))}
-            </div>
           </>
         )}
       </div>

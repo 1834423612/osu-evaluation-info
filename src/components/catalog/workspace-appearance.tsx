@@ -218,6 +218,9 @@ const appearance = `
 }
 .dw-identity-facts > span,
 .dw-identity-facts > button {
+  align-self: center;
+  line-height: 17px !important;
+  white-space: nowrap;
   min-height: 29px !important;
   border-radius: 5px !important;
   padding: 4px 7px !important;
@@ -1067,6 +1070,7 @@ const appearance = `
   padding: 7px 0;
 }
 .dw-teacher-scores {
+  margin-block-start: 5px;
   display: flex;
   gap: 5px;
   align-items: center;
@@ -1649,9 +1653,7 @@ const appearance = `
   .dw-time-control .dw-select {
     font-size: 16px !important;
   }
-  .dw-header-meta .dw-identity-facts > button {
-    min-height: 44px !important;
-  }
+
   .dw-syllabus-radio {
     min-height: 44px;
   }
@@ -3787,8 +3789,13 @@ const appearance = `
 }
 .dw-filter-content {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 125px), 1fr));
   align-items: start;
+}
+.dw-filter-content .dw-filter-line {
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
 }
 .dw-filter-content .dw-time-preferences {
   grid-column: 1/-1;

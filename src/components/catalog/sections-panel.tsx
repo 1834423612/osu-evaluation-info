@@ -275,7 +275,7 @@ export default function SectionsPanel({
               },
             ] as const
           ).map((group) => (
-            <div key={group.key} className="dw-filter-line">
+            <div key={group.key} className={group.key === "days" ? "dw-filter-line col-span-full" : "dw-filter-line"}>
               <div className="dw-filter-label" id={`${id}-${group.key}`}>
                 {group.title}
                 {group.topic && (

@@ -291,13 +291,14 @@ export function CourseCard({
         <TranslateText
           text={current.description}
           locale={locale}
-          className="full-description max-w-[75ch] text-body leading-relaxed text-foreground"
+          className="full-description max-w-[75ch] text-body leading-relaxed text-foreground max-sm:text-[13px] max-sm:leading-[1.6] max-sm:[&_[data-translation-action]]:min-h-6! max-sm:[&_[data-translation-action]]:text-[11px]! max-sm:[&_[data-translation-provider]]:text-[10.5px]! max-sm:[&_[data-translation-settings]]:size-6!"
         />
       }
       headerActions={
         <>
           <PageShare locale={locale} course={current} compact />
           <CourseSaveButton
+            compact={isMobile}
             course={current}
             saved={saved}
             locale={locale}
@@ -515,7 +516,7 @@ export function CourseCard({
           handleOnly
         >
           <DrawerContent
-            className="course-detail-drawer h-[94dvh] max-h-[94dvh] w-full max-w-full overflow-hidden overflow-y-auto rounded-[16px_16px_0_0] border-border bg-white p-0 data-[vaul-drawer-direction=bottom]:max-h-[94dvh] [&::after]:hidden [@media_(hover:_none),_(pointer:_coarse)]:rounded-[17px_17px_0_0]"
+            className="course-detail-drawer h-[94dvh] max-h-[94dvh] w-full max-w-full overflow-clip overscroll-none rounded-[16px_16px_0_0] border-border bg-white p-0 data-[vaul-drawer-direction=bottom]:max-h-[94dvh] [&::after]:hidden [@media_(hover:_none),_(pointer:_coarse)]:rounded-[17px_17px_0_0]"
             onHandleDismiss={closeDetails}
             handleLabel={text(
               locale,
@@ -559,7 +560,7 @@ export function CourseCard({
         >
           <SheetContent
             side="right"
-            className={`course-detail-panel ${tab === "syllabus" ? "w-[min(1120px,_96vw)]" : "w-[min(760px,_91vw)]"} max-w-none gap-0 overflow-hidden [border-left-color:var(--line)] bg-white p-0`}
+            className={`course-detail-panel ${tab === "syllabus" ? "w-[min(1120px,_96vw)]" : "w-[min(760px,_91vw)]"} max-w-none gap-0 overflow-clip [border-left-color:var(--line)] bg-white p-0`}
             showCloseButton={false}
             aria-describedby={`${detailId}-description`}
             onCloseAutoFocus={(event) => {

@@ -410,7 +410,9 @@ function DetailWorkspaceView({
             locale={locale}
             className="dw-identity-facts"
           />
-          <div className="dw-header-actions">{headerActions}</div>
+          <div className="dw-header-actions max-sm:[&_button]:size-8! max-sm:[&_button]:min-h-8! max-sm:[&_button]:min-w-8! max-sm:[&_button]:p-0! max-sm:[&_svg]:size-3.5!">
+            {headerActions}
+          </div>
         </div>
         {
           <Button

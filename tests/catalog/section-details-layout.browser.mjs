@@ -149,16 +149,35 @@ try {
       );
       const meetings = section.locator("[data-section-meeting]");
       assert.equal(await meetings.count(), 3);
-      for (const [index, meeting] of first.meetings.entries()) {
-        const visible = await meetings.nth(index).innerText();
-        for (const value of [
-          meeting.startDate,
-          meeting.endDate,
-          meeting.location,
-        ]) {
-          if (value) assert(visible.includes(value), visible);
-        }
+      const ranges = new Set(
+        first.meetings.map(
+          (m) => `${m.startDate || "—"} — ${m.endDate || "—"}`,
+        ),
+      );
+      assert.equal(
+        await section.locator(".dw-meeting-dates").count(),
+        ranges.size,
+      );
+      for (const meeting of first.meetings) {
+        const group = section.getByRole("group", {
+          name: `${meeting.startDate || "—"} — ${meeting.endDate || "—"}`,
+          exact: true,
+        });
+        if (meeting.location)
+          await group
+            .getByText(meeting.location, { exact: true })
+            .first()
+            .waitFor();
       }
+      const scrolled = await dialog.evaluate((el) => {
+        el.scrollTop = el.scrollHeight;
+        return el.scrollTop;
+      });
+      assert.equal(
+        scrolled,
+        0,
+        "The drawer shell must not scroll beyond the workspace",
+      );
       for (const person of first.instructors) {
         const scoreLabel =
           locale === "en"
@@ -168,6 +187,31 @@ try {
         assert.equal(await mini.locator("[data-tone]").count(), 3);
       }
       if (width === 390) {
+        await page.evaluate(() => {
+          const key = "course-atlas:saved-workspace:v1";
+          const records = Object.fromEntries(
+            [
+              "saved",
+              "saved-sections",
+              "saved-instructors",
+              "saved-syllabi",
+            ].map((kind) => {
+              const k = "course-atlas:" + kind + ":v1";
+              return [k, localStorage.getItem(k)];
+            }),
+          );
+          const workspace = JSON.parse(localStorage.getItem(key) ?? "null") ?? {
+            records,
+          };
+          workspace.version = 2;
+          workspace.collections = Array.from({ length: 24 }, (_, index) => ({
+            id: crypto.randomUUID(),
+            name: "Semester " + (index + 1),
+            members: [],
+            tags: ["Spring"],
+          }));
+          localStorage.setItem(key, JSON.stringify(workspace));
+        });
         const teacherSave = section
           .locator("[data-analytics-action=instructor_course_favorite]")
           .first();
@@ -189,7 +233,25 @@ try {
               .and(section.locator(`[aria-pressed="${target}"]`))
               .waitFor();
             if (target === "true") {
-              await page
+              const picker = page.locator("[data-save-collection-picker]");
+              await picker.waitFor();
+              // Floating UI initially places its portal outside the viewport until layout settles.
+              await page.waitForFunction(
+                (node) => !node.parentElement.style.transform.includes("-200%"),
+                await picker.elementHandle(),
+                { timeout: 3000 },
+              );
+              const rect = await picker.boundingBox();
+              assert(
+                rect.width <= 280 &&
+                  rect.x >= -1 &&
+                  rect.x + rect.width <= width + 1 &&
+                  rect.y >= -1 &&
+                  rect.y + rect.height <= 901,
+                JSON.stringify({ width, locale, rect }),
+              );
+              await picker.getByRole("checkbox").last().check();
+              await picker
                 .getByRole("button", {
                   name:
                     locale === "en"
@@ -264,7 +326,7 @@ try {
         };
       });
       assert.equal(await days.count(), 7);
-      if (filterLayout.width >= 640)
+      if (filterLayout.width >= 280)
         assert(filterLayout.fieldColumns > 1, JSON.stringify(filterLayout));
       assert(
         filterLayout.dayRows >= 1 && filterLayout.dayRows <= 2,

@@ -89,7 +89,7 @@ export function MeetingStrip({
         className,
       )}
     >
-      {days.length || !online ? (
+      {detail || days.length || !online ? (
         <WeekdayStrip days={days} locale={locale} className={weekClassName} />
       ) : null}
       <span
