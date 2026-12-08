@@ -18,6 +18,7 @@ from scripts.rmp.collect_rmp_osu import (
     GraphQLClient,
     RequestLimitReached,
     collect_reviews,
+    connection_page,
     connect_database,
     main,
     save_paused_run,
@@ -25,41 +26,42 @@ from scripts.rmp.collect_rmp_osu import (
 
 
 class RmpCollectorTests(unittest.TestCase):
-    def test_runtime_budget_pauses_before_a_pacing_wait_or_request(self):
+    def test_item_timeout_does_not_stop_following_requests(self):
         database = MagicMock()
         with patch("scripts.rmp.collect_rmp_osu.time.monotonic", return_value=0), \
              patch("scripts.rmp.collect_rmp_osu.time.time", return_value=0), \
              patch("scripts.rmp.collect_rmp_osu.time.sleep") as sleep, \
              patch("scripts.rmp.collect_rmp_osu.urllib.request.urlopen") as request:
             client = GraphQLClient(database, 1, 0, 10, 100, 100, 20, 5)
-            with self.assertRaisesRegex(RequestLimitReached, "runtime budget"):
+            with self.assertRaisesRegex(CollectionError, "source page timed out"):
                 client.request("Test", "query {}", {})
-        self.assertTrue(client.at_limit)
+        self.assertFalse(client.at_limit)
         sleep.assert_not_called()
         request.assert_not_called()
         database.execute.assert_not_called()
 
-    def test_retry_after_longer_than_remaining_runtime_saves_budget_instead_of_sleeping(self):
+    def test_item_timeout_remembers_source_retry_after(self):
         clock = [0.0]
         with patch("scripts.rmp.collect_rmp_osu.time.monotonic", side_effect=lambda: clock[0]), \
              patch("scripts.rmp.collect_rmp_osu.time.time", side_effect=lambda: clock[0]), \
              patch("scripts.rmp.collect_rmp_osu.time.sleep", side_effect=lambda n: clock.__setitem__(0, clock[0]+n)), \
              patch("scripts.rmp.collect_rmp_osu.urllib.request.urlopen", side_effect=urllib.error.HTTPError("https://example.invalid",429,"limited",{"Retry-After":"3600"},None)) as request:
             client = GraphQLClient(MagicMock(), 1, 0, 10, 100, 100, 20, 30)
-            with self.assertRaisesRegex(RequestLimitReached, "runtime budget"):
+            with self.assertRaisesRegex(CollectionError, "source page timed out"):
                 client.request("Test", "query {}", {})
+        self.assertEqual(client.retry_after_epoch, 3610)
         self.assertEqual(clock[0],10)
         self.assertEqual(request.call_count,1)
 
-    def test_runtime_pause_is_successful_and_never_finalizes_or_deletes_a_partial_run(self):
+    def test_incomplete_exit_is_nonzero_and_does_not_finalize_or_delete(self):
         database=MagicMock()
         with patch("scripts.rmp.collect_rmp_osu.load_database_url",return_value="test-dsn"), \
              patch("scripts.rmp.collect_rmp_osu.connect_database",return_value=(database,object())), \
              patch("scripts.rmp.collect_rmp_osu.start_or_resume_run",return_value=(7,None,False)), \
-             patch("scripts.rmp.collect_rmp_osu.collect_search_pages",side_effect=RequestLimitReached("runtime budget")), \
+             patch("scripts.rmp.collect_rmp_osu.collect_search_pages",side_effect=RequestLimitReached("request budget")), \
              patch("scripts.rmp.collect_rmp_osu.save_paused_run",return_value=True) as paused, \
              patch("scripts.rmp.collect_rmp_osu.mark_missing_professors") as inactive, redirect_stdout(io.StringIO()):
-            self.assertEqual(main(["--confirm-authorization","--max-runtime-seconds","60"]),0)
+            self.assertEqual(main(["--confirm-authorization","--max-requests","1"]),1)
         paused.assert_called_once_with(database,7)
         inactive.assert_not_called()
         database.close.assert_called_once()
@@ -242,7 +244,7 @@ class RmpCollectorTests(unittest.TestCase):
                     raise AssertionError("Completeness checks ran before writes were flushed")
                 self.statements.append(sql)
                 if "SELECT rp.professor_id" in sql:
-                    return Result([(1, "teacher-1", None, None, 0)])
+                    return Result([] if 1 in params[1] else [(1, "teacher-1", None, None, 0)])
                 if "SELECT count(*) FROM osu_rmp.review" in sql:
                     return Result([(2,)])
                 if "SELECT reviews_loaded" in sql:
@@ -277,6 +279,33 @@ class RmpCollectorTests(unittest.TestCase):
         self.assertFalse(database.pipeline_open)
         self.assertFalse(any("SET active = false" in sql for sql in database.statements))
         self.assertFalse(any("SET last_full_refresh_at" in sql for sql in database.statements))
+
+    def test_bad_alias_does_not_block_other_teachers_or_later_batches(self):
+        db = MagicMock()
+        rows = [(i, f"teacher-{i}", None, None, 0) for i in range(1, 4)]
+        saved = []
+        def select(sql, params):
+            result = MagicMock()
+            result.fetchall.return_value = [r for r in rows if r[0] not in params[1] and r[0] not in saved][:params[-1]]
+            return result
+        db.execute.side_effect = select
+        client = MagicMock(at_limit=False, page_size=50, batch_size=2)
+        def request(operation, query, variables):
+            if "teacher-1" in variables.values():
+                raise CollectionError("fixture source timeout")
+            return {}
+        client.request.side_effect = request
+        def save(conn, jsonb, run_id, item, teacher, allow_deletion):
+            saved.append(item["professor_id"])
+        with patch("scripts.rmp.collect_rmp_osu.save_review_page", side_effect=save):
+            with self.assertRaisesRegex(CollectionError, "1 professor profiles require retry"):
+                collect_reviews(db, None, client, 1)
+        self.assertEqual(saved, [2, 3])
+
+    def test_missing_page_info_cannot_certify_an_empty_profile(self):
+        with self.assertRaisesRegex(CollectionError, "Incomplete RMP pagination"):
+            connection_page({"edges": []}, "teacher 1")
+        self.assertEqual(connection_page({"edges": [], "pageInfo":{"hasNextPage":False}}, "teacher 1"), ([], False, None))
 
     def test_review_query_batches_distinct_cursors(self):
         query, variables = build_review_batch_query(

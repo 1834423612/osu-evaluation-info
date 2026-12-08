@@ -72,6 +72,18 @@ class RequestLimitReached(RuntimeError):
     pass
 
 
+def connection_page(connection: dict, scope: str):
+    edges = connection.get("edges")
+    page_info = connection.get("pageInfo")
+    if not isinstance(edges, list) or not isinstance(page_info, dict) or not isinstance(page_info.get("hasNextPage"), bool):
+        raise CollectionError(f"Incomplete RMP pagination for {scope}.")
+    if any(not isinstance(edge, dict) or not isinstance(edge.get("node"), dict)
+           or not str(edge["node"].get("legacyId", "")).isdigit() for edge in edges):
+        raise CollectionError(f"RMP returned a record without an identity for {scope}.")
+    more = page_info["hasNextPage"]
+    return edges, more, page_info.get("endCursor") if more else None
+
+
 def validate_page_progress(
     current_cursor: str | None,
     next_cursor: str | None,
@@ -245,7 +257,7 @@ class GraphQLClient:
         max_requests: int,
         page_size: int,
         batch_size: int,
-        max_runtime_seconds: int = 0,
+        item_timeout_seconds: int = 180,
     ):
         self.conn = conn
         self.run_id = run_id
@@ -256,12 +268,13 @@ class GraphQLClient:
         self.page_size = page_size
         self.batch_size = batch_size
         self.at_limit = False
-        self.deadline = time.monotonic() + max_runtime_seconds if max_runtime_seconds else None
+        self.item_timeout_seconds = item_timeout_seconds
+        self.retry_after_epoch = 0.0
+        self.deadline = None
 
     def _check_runtime(self, wait_seconds: float = 0) -> None:
         if self.deadline is not None and time.monotonic() + wait_seconds >= self.deadline:
-            self.at_limit = True
-            raise RequestLimitReached("runtime budget")
+            raise CollectionError("RMP source page timed out.")
 
     def _wait(self, seconds: float) -> None:
         self._check_runtime(max(seconds, 0))
@@ -273,6 +286,11 @@ class GraphQLClient:
             {"operationName": operation_name, "query": query, "variables": variables},
             separators=(",", ":"),
         ).encode("utf-8")
+        # Retry-After applies to the source, including subsequent batches.
+        cooldown = self.retry_after_epoch - time.time()
+        if cooldown > 0:
+            time.sleep(cooldown)
+        self.deadline = time.monotonic() + self.item_timeout_seconds
         backoff = self.interval
         for attempt in range(5):
             if self.max_requests and self.requests_made >= self.max_requests:
@@ -306,11 +324,17 @@ class GraphQLClient:
                 self._check_runtime()
                 timeout = min(40, max(0.1, self.deadline - time.monotonic())) if self.deadline is not None else 40
                 with urllib.request.urlopen(request, timeout=timeout) as response:
-                    payload = json.loads(response.read())
+                    body_bytes = bytearray()
+                    while chunk := response.read1(64 * 1024):
+                        self._check_runtime()
+                        body_bytes.extend(chunk)
+                    payload = json.loads(body_bytes)
                     if response.status != 200:
                         raise CollectionError(f"RMP returned HTTP {response.status}.")
             except urllib.error.HTTPError as exc:
                 retry_after = parse_retry_after(exc.headers.get("Retry-After"))
+                if retry_after and exc.code in (429, 503):
+                    self.retry_after_epoch = time.time() + retry_after
                 if exc.code in (429, 500, 502, 503, 504) and attempt < 4:
                     self._wait(max(self.interval, retry_after or backoff))
                     backoff = min(backoff * 2, 300.0)
@@ -322,6 +346,7 @@ class GraphQLClient:
                     backoff = min(backoff * 2, 300.0)
                     continue
                 raise CollectionError(f"RMP request failed after retries ({type(exc).__name__}).") from None
+            self._check_runtime()
             errors = payload.get("errors") or []
             if errors:
                 message = str(errors[0].get("message", "GraphQL error"))[:240]
@@ -666,94 +691,98 @@ def upsert_review(conn, run_id: int, professor_id: int, review: dict[str, Any], 
 
 def collect_search_pages(conn, Jsonb, client: GraphQLClient, run_id: int) -> None:
     for legacy_id, graphql_id, campus_code, campus_name in SCHOOLS:
-        progress = conn.execute(
-            "SELECT cursor, complete, previous_cursor FROM osu_rmp.run_school WHERE run_id = %s AND school_id = %s",
-            (run_id, legacy_id),
-        ).fetchone()
-        conn.commit()
-        cursor, complete, previous_cursor = progress
-        while not complete:
-            if client.at_limit:
-                return
-            data = client.request(
-                "TeacherSearchPaginationQuery",
-                SEARCH_QUERY,
-                {
-                    "count": client.page_size,
-                    "cursor": cursor,
-                    "query": {"text": "", "schoolID": graphql_id, "fallback": True, "departmentID": ""},
-                },
+        try:
+            collect_school(conn, Jsonb, client, run_id, legacy_id, graphql_id, campus_code, campus_name)
+        except CollectionError as error:
+            print(f"[search] {campus_code} ({legacy_id}): {error}", file=sys.stderr, flush=True)
+
+
+def collect_school(conn, Jsonb, client, run_id, legacy_id, graphql_id, campus_code, campus_name):
+    progress = conn.execute(
+        "SELECT cursor, complete, previous_cursor FROM osu_rmp.run_school WHERE run_id = %s AND school_id = %s",
+        (run_id, legacy_id),
+    ).fetchone()
+    conn.commit()
+    cursor, complete, previous_cursor = progress
+    while not complete:
+        if client.at_limit:
+            return
+        data = client.request(
+            "TeacherSearchPaginationQuery",
+            SEARCH_QUERY,
+            {
+                "count": client.page_size,
+                "cursor": cursor,
+                "query": {"text": "", "schoolID": graphql_id, "fallback": True, "departmentID": ""},
+            },
+        )
+        connection = data.get("search", {}).get("teachers")
+        if not isinstance(connection, dict):
+            raise CollectionError(f"Invalid teacher page for RMP campus {campus_name}.")
+        raw_result_count = connection.get("resultCount")
+        if not isinstance(raw_result_count, int) or raw_result_count < 0:
+            raise CollectionError(f"Invalid teacher result count for RMP campus {campus_name}.")
+        result_count = raw_result_count
+        edges, has_next, next_cursor = connection_page(connection, campus_name)
+        validate_page_progress(
+            cursor,
+            next_cursor,
+            has_next,
+            edges,
+            f"campus {campus_name}",
+            previous_cursor,
+        )
+        with conn.transaction():
+            save_page_cursor(conn, run_id, "school", legacy_id, cursor, next_cursor)
+            teacher_ids = [
+                int(edge["node"]["legacyId"])
+                for edge in edges
+                if (edge.get("node") or {}).get("legacyId") is not None
+            ]
+            previous = {
+                int(row[0]): tuple(float(value) if value is not None else None for value in row[1:])
+                for row in conn.execute(
+                    "SELECT legacy_id, num_ratings, avg_rating, avg_difficulty, would_take_again_percent "
+                    "FROM osu_rmp.professor WHERE legacy_id = ANY(%s)",
+                    (teacher_ids,),
+                ).fetchall()
+            }
+            conn.execute(
+                "UPDATE osu_rmp.school SET search_result_count = %s, updated_at = now() WHERE legacy_id = %s",
+                (result_count, legacy_id),
             )
-            connection = data.get("search", {}).get("teachers")
-            if not isinstance(connection, dict):
-                raise CollectionError(f"Invalid teacher page for RMP campus {campus_name}.")
-            raw_result_count = connection.get("resultCount")
-            if not isinstance(raw_result_count, int) or raw_result_count < 0:
-                raise CollectionError(f"Invalid teacher result count for RMP campus {campus_name}.")
-            result_count = raw_result_count
-            edges = connection.get("edges") or []
-            page_info = connection.get("pageInfo") or {}
-            has_next = bool(page_info.get("hasNextPage"))
-            next_cursor = page_info.get("endCursor") if has_next else None
-            validate_page_progress(
-                cursor,
-                next_cursor,
-                has_next,
-                edges,
-                f"campus {campus_name}",
-                previous_cursor,
+            pipeline = getattr(conn, "pipeline", None)
+            with pipeline() if callable(pipeline) else contextlib.nullcontext():
+                for edge in edges:
+                    teacher = edge.get("node") or {}
+                    if not teacher:
+                        continue
+                    professor_id = upsert_professor(conn, run_id, teacher, Jsonb)
+                    total = int(teacher.get("numRatings") or 0)
+                    signature = tuple(
+                        float(value) if value is not None else None
+                        for value in (total, teacher.get("avgRating"), teacher.get("avgDifficulty"), teacher.get("wouldTakeAgainPercent"))
+                    )
+                    conn.execute(
+                        """INSERT INTO osu_rmp.run_professor
+                               (run_id, professor_id, expected_count, source_changed)
+                           VALUES (%s, %s, %s, %s)
+                           ON CONFLICT (run_id, professor_id) DO NOTHING""",
+                        (run_id, professor_id, total, previous.get(professor_id) != signature),
+                    )
+            conn.execute(
+                """UPDATE osu_rmp.run_school
+                   SET previous_cursor = cursor, cursor = %s, page_count = page_count + 1, result_count = %s,
+                       expected_count = %s, loaded_count = loaded_count + %s,
+                       complete = %s, updated_at = now()
+                   WHERE run_id = %s AND school_id = %s""",
+                (next_cursor, result_count, result_count, len(edges), not has_next, run_id, legacy_id),
             )
-            with conn.transaction():
-                save_page_cursor(conn, run_id, "school", legacy_id, cursor, next_cursor)
-                teacher_ids = [
-                    int(edge["node"]["legacyId"])
-                    for edge in edges
-                    if (edge.get("node") or {}).get("legacyId") is not None
-                ]
-                previous = {
-                    int(row[0]): tuple(float(value) if value is not None else None for value in row[1:])
-                    for row in conn.execute(
-                        "SELECT legacy_id, num_ratings, avg_rating, avg_difficulty, would_take_again_percent "
-                        "FROM osu_rmp.professor WHERE legacy_id = ANY(%s)",
-                        (teacher_ids,),
-                    ).fetchall()
-                }
-                conn.execute(
-                    "UPDATE osu_rmp.school SET search_result_count = %s, updated_at = now() WHERE legacy_id = %s",
-                    (result_count, legacy_id),
-                )
-                pipeline = getattr(conn, "pipeline", None)
-                with pipeline() if callable(pipeline) else contextlib.nullcontext():
-                    for edge in edges:
-                        teacher = edge.get("node") or {}
-                        if not teacher:
-                            continue
-                        professor_id = upsert_professor(conn, run_id, teacher, Jsonb)
-                        total = int(teacher.get("numRatings") or 0)
-                        signature = tuple(
-                            float(value) if value is not None else None
-                            for value in (total, teacher.get("avgRating"), teacher.get("avgDifficulty"), teacher.get("wouldTakeAgainPercent"))
-                        )
-                        conn.execute(
-                            """INSERT INTO osu_rmp.run_professor
-                                   (run_id, professor_id, expected_count, source_changed)
-                               VALUES (%s, %s, %s, %s)
-                               ON CONFLICT (run_id, professor_id) DO NOTHING""",
-                            (run_id, professor_id, total, previous.get(professor_id) != signature),
-                        )
-                conn.execute(
-                    """UPDATE osu_rmp.run_school
-                       SET previous_cursor = cursor, cursor = %s, page_count = page_count + 1, result_count = %s,
-                           expected_count = %s, loaded_count = loaded_count + %s,
-                           complete = %s, updated_at = now()
-                       WHERE run_id = %s AND school_id = %s""",
-                    (next_cursor, result_count, result_count, len(edges), not has_next, run_id, legacy_id),
-                )
-            previous_cursor, cursor, complete = cursor, next_cursor, not has_next
-            print(
-                f"[search] {campus_code} {campus_name}: {len(edges)} rows; "
-                f"{result_count} listed; cursor {'next' if has_next else 'complete'}"
-            )
+        previous_cursor, cursor, complete = cursor, next_cursor, not has_next
+        print(
+            f"[search] {campus_code} {campus_name}: {len(edges)} rows; "
+            f"{result_count} listed; cursor {'next' if has_next else 'complete'}"
+        )
 
 
 def prepare_review_refresh(conn, run_id: int, full_refresh: bool, refresh_days: int) -> int:
@@ -780,13 +809,12 @@ def prepare_review_refresh(conn, run_id: int, full_refresh: bool, refresh_days: 
                 (observed, run_id, school_id),
             )
             if expected is None:
-                raise CollectionError(
-                    f"RMP omitted the result count for {campus_name}; "
-                    "review refresh and deletion checks were withheld."
-                )
+                search_differences += 1
+                continue
             difference = abs(int(expected) - int(observed))
             if difference:
                 search_differences += difference
+                print(f"[search] {campus_name}: expected {expected}, observed {observed} distinct profiles.", file=sys.stderr)
         conn.execute(
             "UPDATE osu_rmp.collection_run SET validation_status = CASE WHEN %s = 0 "
             "THEN validation_status ELSE 'search_count_warning' END WHERE id = %s",
@@ -800,16 +828,18 @@ def prepare_review_refresh(conn, run_id: int, full_refresh: bool, refresh_days: 
                        THEN (p.ratings_distribution->>'total')::integer
                        ELSE rp.expected_count END,
                    refresh_mode = CASE
+                       WHEN %s THEN 'full'
                        WHEN rp.expected_count = 0 AND counts.actual = 0 THEN 'unchanged'
-                       WHEN %s OR rp.source_changed OR (
+                       WHEN rp.source_changed OR (
                            jsonb_typeof(p.ratings_distribution->'total') = 'number'
                            AND counts.actual <> (p.ratings_distribution->>'total')::integer)
                          OR p.last_full_refresh_at IS NULL
                          OR p.last_full_refresh_at < now() - (%s * interval '1 day')
                        THEN 'full' ELSE 'unchanged' END,
                    reviews_complete = CASE
+                       WHEN %s THEN false
                        WHEN rp.expected_count = 0 AND counts.actual = 0 THEN true
-                       WHEN %s OR rp.source_changed OR (
+                       WHEN rp.source_changed OR (
                            jsonb_typeof(p.ratings_distribution->'total') = 'number'
                            AND counts.actual <> (p.ratings_distribution->>'total')::integer)
                          OR p.last_full_refresh_at IS NULL
@@ -831,7 +861,7 @@ def save_review_page(conn, Jsonb, run_id: int, item: dict, teacher: dict | None,
     if not teacher or teacher.get("legacyId") is None:
         raise CollectionError(
             f"RMP returned no teacher for professor {item['professor_id']}; "
-            "the run is paused without marking the professor complete."
+            "the profile remains pending."
         )
     if int(teacher["legacyId"]) != item["professor_id"]:
         raise CollectionError("RMP returned a different teacher identity in a review batch.")
@@ -839,10 +869,7 @@ def save_review_page(conn, Jsonb, run_id: int, item: dict, teacher: dict | None,
     rating_connection = teacher.get("ratings")
     if not isinstance(rating_connection, dict):
         raise CollectionError(f"RMP omitted ratings for professor {professor_id}.")
-    edges = rating_connection.get("edges") or []
-    page_info = rating_connection.get("pageInfo") or {}
-    has_next = bool(page_info.get("hasNextPage"))
-    next_cursor = page_info.get("endCursor") if has_next else None
+    edges, has_next, next_cursor = connection_page(rating_connection, f"professor {professor_id}")
     validate_page_progress(
         item["cursor"], next_cursor, has_next, edges,
         f"professor {professor_id}", item["previous_cursor"],
@@ -904,32 +931,53 @@ def save_review_page(conn, Jsonb, run_id: int, item: dict, teacher: dict | None,
 def collect_reviews(
     conn, Jsonb, client: GraphQLClient, run_id: int, allow_deletion: bool = True
 ) -> None:
+    deferred = {}
+    def defer(professor_id, error):
+        deferred[professor_id] = str(error)
+        print(f"[reviews] professor {professor_id}: {error}", file=sys.stderr, flush=True)
+
+    def fetch_batch(batch):
+        query, variables = build_review_batch_query(batch, client.page_size)
+        try:
+            data = client.request("BatchRatings", query, variables)
+        except CollectionError as error:
+            if len(batch) == 1:
+                defer(batch[0]["professor_id"], error)
+            else:
+                # A single broken GraphQL alias must not discard its healthy neighbours.
+                mid = len(batch) // 2
+                yield from fetch_batch(batch[:mid])
+                yield from fetch_batch(batch[mid:])
+            return
+        for index, item in enumerate(batch):
+            yield item, data.get(f"p{index}")
+
     while not client.at_limit:
         rows = conn.execute(
             """SELECT rp.professor_id, p.graphql_id, rp.cursor, rp.previous_cursor, rp.review_scan
                FROM osu_rmp.run_professor rp
                JOIN osu_rmp.professor p ON p.legacy_id = rp.professor_id
                WHERE rp.run_id = %s AND rp.reviews_complete = false
+                 AND NOT (rp.professor_id = ANY(%s::bigint[]))
                ORDER BY rp.professor_id LIMIT %s""",
-            (run_id, client.batch_size),
+            (run_id, list(deferred), client.batch_size),
         ).fetchall()
         conn.commit()
         if not rows:
-            return
+            break
         batch = [
             {"professor_id": int(row[0]), "graphql_id": row[1], "cursor": row[2],
              "previous_cursor": row[3], "scan": row[4]}
             for row in rows
         ]
-        query, variables = build_review_batch_query(batch, client.page_size)
-        data = client.request("BatchRatings", query, variables)
-        for index, item in enumerate(batch):
+        for item, teacher in fetch_batch(batch):
             try:
                 with conn.transaction():
-                    save_review_page(conn, Jsonb, run_id, item, data.get(f"p{index}"), allow_deletion)
+                    save_review_page(conn, Jsonb, run_id, item, teacher, allow_deletion)
             except ReviewSnapshotMismatch as error:
                 if item["cursor"] is None:
-                    raise
+                    defer(item["professor_id"], error)
+                    continue
                 # The terminal page has rolled back. Keep source observations and all other checkpoints.
                 professor_id = item["professor_id"]
                 with conn.transaction():
@@ -945,13 +993,15 @@ def collect_reviews(
                         (run_id, professor_id),
                     )
                 if item["scan"] > 0:
-                    raise
+                    defer(professor_id, error)
+                    continue
                 print(f"[reviews] {error} Restarting professor {professor_id} from the first page.", flush=True)
-        print(
-            f"[reviews] batch {len(batch)} professors; "
-            f"{sum(int((data.get(f'p{i}') or {}).get('ratings', {}).get('edges') and len(data[f'p{i}']['ratings']['edges']) or 0) for i in range(len(batch)))} reviews; "
-            f"request {client.requests_made}"
-        )
+            except CollectionError as error:
+                defer(item["professor_id"], error)
+        print(f"[reviews] batch {len(batch)} professors; deferred this run={len(deferred)}")
+    if deferred:
+        first_id = next(iter(deferred))
+        raise CollectionError(f"{len(deferred)} professor profiles require retry; first: {first_id}: {deferred[first_id]}")
 
 
 def latest_progress(conn, run_id: int) -> tuple[int, int, int]:
@@ -970,11 +1020,13 @@ def latest_progress(conn, run_id: int) -> tuple[int, int, int]:
 def parse_args(argv: list[str] | None = None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--confirm-authorization", action="store_true", help="Confirm the user-provided RMP authorization for this run.")
-    parser.add_argument("--new-run", action="store_true", help="Start a new snapshot instead of resuming the latest paused run.")
+    parser.add_argument("--resume", dest="new_run", action="store_false", help="Resume a saved run instead of starting a fresh inventory.")
+    parser.add_argument("--new-run", action="store_true", default=True, help="Start a new snapshot instead of resuming the latest paused run.")
+    parser.add_argument("--incremental", dest="full_refresh", action="store_false", help="Opt into refreshing only changed/stale profiles.")
     parser.add_argument(
-        "--full-refresh",
+        "--full-refresh", default=True,
         action="store_true",
-        help="Fetch every professor's review pages and detect deleted reviews; default refreshes changed/stale profiles only.",
+        help="Fetch every professor's review pages and detect deleted reviews; the default for every new run.",
     )
     parser.add_argument(
         "--refresh-days",
@@ -985,7 +1037,7 @@ def parse_args(argv: list[str] | None = None):
     parser.add_argument("--min-interval", type=float, default=MIN_REQUEST_INTERVAL, help="Minimum seconds between HTTP requests; values below 10 are rejected.")
     parser.add_argument("--page-size", type=int, default=MAX_PAGE_SIZE, help="Teacher/review page size (maximum 100).")
     parser.add_argument("--batch-size", type=int, default=10, help="Professor review queries per GraphQL request (1-20).")
-    parser.add_argument("--max-runtime-seconds", type=int, default=0, help="Pause safely at the wall-clock budget; 0 means unlimited.")
+    parser.add_argument("--item-timeout-seconds", type=int, default=180, help="Time available for one source page, including retries.")
     parser.add_argument("--max-requests", type=int, default=0, help="Pause after this many requests; 0 means no limit.")
     args = parser.parse_args(argv)
     if args.min_interval < MIN_REQUEST_INTERVAL:
@@ -994,8 +1046,8 @@ def parse_args(argv: list[str] | None = None):
         parser.error(f"--page-size must be between 1 and {MAX_PAGE_SIZE}.")
     if not 1 <= args.batch_size <= 20:
         parser.error("--batch-size must be between 1 and 20.")
-    if args.max_runtime_seconds < 0:
-        parser.error("--max-runtime-seconds cannot be negative.")
+    if args.item_timeout_seconds < 1:
+        parser.error("--item-timeout-seconds must be positive.")
     if args.max_requests < 0:
         parser.error("--max-requests cannot be negative.")
     if args.refresh_days < 1:
@@ -1023,36 +1075,46 @@ def main(argv: list[str] | None = None) -> int:
             args.max_requests,
             args.page_size,
             args.batch_size,
-            args.max_runtime_seconds,
+            args.item_timeout_seconds,
         )
-        print(f"[run] {run_id}; resuming saved cursors; minimum interval {args.min_interval:g}s")
+        print(f"[run] {run_id}; full_refresh={full_refresh}; minimum interval {args.min_interval:g}s")
         try:
-            search_differences = 0
             collect_search_pages(conn, Jsonb, client, run_id)
             incomplete_schools = conn.execute(
                 "SELECT count(*) FROM osu_rmp.run_school WHERE run_id = %s AND complete = false",
                 (run_id,),
             ).fetchone()[0]
-            if not incomplete_schools:
-                search_differences = prepare_review_refresh(
-                    conn, run_id, full_refresh, args.refresh_days
+            if incomplete_schools and full_refresh and not client.at_limit:
+                # A failed search cursor prevents discovery of new profiles on that campus.
+                # Revisit its known active profiles while leaving coverage incomplete.
+                conn.execute(
+                    """INSERT INTO osu_rmp.run_professor (run_id, professor_id, expected_count)
+                       SELECT DISTINCT rs.run_id, p.legacy_id, coalesce(p.num_ratings, 0)
+                       FROM osu_rmp.run_school rs
+                       JOIN osu_rmp.professor_school ps ON ps.school_id=rs.school_id
+                       JOIN osu_rmp.professor p ON p.legacy_id=ps.professor_id AND p.active
+                       WHERE rs.run_id=%s AND NOT rs.complete
+                       ON CONFLICT (run_id, professor_id) DO NOTHING""", (run_id,)
                 )
-                if not client.at_limit:
-                    collect_reviews(
-                        conn, Jsonb, client, run_id,
-                        allow_deletion=search_differences == 0,
-                    )
+                conn.commit()
+            search_differences = prepare_review_refresh(
+                conn, run_id, full_refresh, args.refresh_days
+            )
+            if not client.at_limit:
+                collect_reviews(
+                    conn, Jsonb, client, run_id,
+                    allow_deletion=not incomplete_schools and search_differences == 0,
+                )
             pending = conn.execute(
                 "SELECT count(*) FROM osu_rmp.run_professor WHERE run_id = %s AND reviews_complete = false",
-                (run_id,),
-            ).fetchone()[0]
-            incomplete_schools = conn.execute(
-                "SELECT count(*) FROM osu_rmp.run_school WHERE run_id = %s AND complete = false",
                 (run_id,),
             ).fetchone()[0]
             counts = validate_run_counts(conn, run_id) if not incomplete_schools and not pending else None
             if not incomplete_schools and not pending and counts is not None:
                 exact_snapshot = search_differences == 0 and counts["count_differences"] == 0
+                if full_refresh and not exact_snapshot:
+                    raise CollectionError(f"Incomplete RMP snapshot: school count difference={search_differences}, "
+                                          f"profiles with review count differences={counts['count_differences']}.")
                 if exact_snapshot:
                     mark_missing_professors(conn, run_id)
                 if full_refresh and exact_snapshot:
@@ -1083,20 +1145,24 @@ def main(argv: list[str] | None = None) -> int:
                     (run_id,),
                 )
                 conn.commit()
-                print(f"[run] paused; unfinished schools={incomplete_schools}, professors={pending}")
+                print(f"[run] incomplete; unfinished schools={incomplete_schools}, professors={pending}")
             complete_schools, complete_professors, reviews = latest_progress(conn, run_id)
             print(
                 f"[progress] schools={complete_schools}/{len(SCHOOLS)}; "
                 f"professor reviews complete={complete_professors}; reviews loaded={reviews}"
             )
+            if incomplete_schools or pending:
+                return 1
         except RequestLimitReached as exc:
             if not save_paused_run(conn, run_id):
                 return 1
             print(f"[run] {exc or 'request budget'} reached; saved progress can be resumed", flush=True)
+            return 1
         except KeyboardInterrupt:
             if not save_paused_run(conn, run_id):
                 return 1
             print("\n[run] interrupted; saved progress can be resumed")
+            return 130
         except Exception as exc:
             saved = save_paused_run(conn, run_id, exc)
             print(

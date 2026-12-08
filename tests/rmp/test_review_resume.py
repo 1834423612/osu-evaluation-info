@@ -28,6 +28,8 @@ class ReviewFeed:
     def request(self, operation, query, variables):
         cursor = variables["cursor0"]
         self.cursors.append(cursor)
+        if cursor == "other":
+            raise collector.CollectionError("independent fixture profile offline")
         start = int(cursor or 0)
         ids = self.ids[start:start + self.page_size]
         end = start + len(ids)
@@ -91,6 +93,15 @@ class ReviewResumeTests(unittest.TestCase):
         self.assertEqual([row[0] for row in active], [1, 2, 3, 4, 5] + ([] if allow_deletion else [99]))
         self.assertEqual(self.conn.execute("SELECT count(*) FROM osu_rmp.review_observation").fetchone()[0], 6)
 
+    def test_full_sweep_includes_stable_and_previously_unrated_profiles(self):
+        for school_id, gid, campus, name in collector.SCHOOLS:
+            self.conn.execute("INSERT INTO osu_rmp.school(legacy_id,graphql_id,campus_code,name) VALUES(%s,%s,%s,%s)", (school_id, gid, campus, name))
+            self.conn.execute("INSERT INTO osu_rmp.run_school(run_id,school_id,result_count,complete) VALUES(%s,%s,0,true)", (self.run_id, school_id))
+        self.conn.execute("UPDATE osu_rmp.professor SET last_full_refresh_at=now()")
+        self.conn.execute("UPDATE osu_rmp.run_professor SET source_changed=false")
+        collector.prepare_review_refresh(self.conn, self.run_id, True, 30)
+        self.assertEqual(self.conn.execute("SELECT refresh_mode,reviews_complete FROM osu_rmp.run_professor ORDER BY professor_id").fetchall(), [("full",False),("full",False)])
+
     def test_shifted_pages_recover_across_request_budgets(self):
         self.shifted_feed(True)
 
@@ -101,7 +112,7 @@ class ReviewResumeTests(unittest.TestCase):
         feed = ReviewFeed([5, 4, 3, 2, 1], 12, total=6)
         with self.assertRaisesRegex(collector.CollectionError, "distribution total 6"):
             self.collect(feed)
-        self.assertEqual(feed.cursors, [None, "3", None, "3"])
+        self.assertEqual(feed.cursors, [None, "3", None, "3", "other"])
         self.assertEqual(self.state(1), (None, 0, False))
         self.assertEqual(self.state(9), ("other", 8, False))
         self.assertIsNone(self.conn.execute(
