@@ -585,8 +585,8 @@ try {
       await initialRange.waitFor();
       assert.equal(
         await sidebar.locator("[aria-pressed]").count(),
-        23,
-        "20 private and 3 official calendar sources remain accessible",
+        24,
+        "20 private and 4 official calendar sources remain accessible",
       );
       assert.equal(
         await sidebar.locator("button button").count(),
@@ -594,7 +594,7 @@ try {
         "calendar selection and quick actions never nest buttons",
       );
       const officialCards = sidebar.locator('[data-official="true"]');
-      assert.equal(await officialCards.count(), 3);
+      assert.equal(await officialCards.count(), 4);
       assert.equal(
         await officialCards.getByRole("group").count(),
         0,
@@ -604,7 +604,7 @@ try {
         await officialCards
           .getByText(t("Official", "官方"), { exact: true })
           .count(),
-        3,
+        4,
       );
       const layout = await workspace.evaluate((node) => ({
         height: node.getBoundingClientRect().height,
@@ -1504,7 +1504,7 @@ try {
         "Saved timetable 2",
         "quick removal does not change the active calendar",
       );
-      assert.equal(await sidebar.locator('[data-official="true"]').count(), 3);
+      assert.equal(await sidebar.locator('[data-official="true"]').count(), 4);
       await page.screenshot({
         path: resolve(out, `saved-timetable-${width}.png`),
         fullPage: width > 600,

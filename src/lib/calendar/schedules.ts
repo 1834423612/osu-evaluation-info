@@ -1,3 +1,5 @@
+import { newYorkTime } from "./dates.ts";
+export { newYorkTime } from "./dates.ts";
 import type { Plan } from "../planning/model.ts";
 import { boardCourses, semesterCampus } from "../planning/workspace.ts";
 import { meetingSlots, type SimulationChoice } from "../planning/simulation.ts";
@@ -22,36 +24,6 @@ export function semesterFingerprint(plan: Plan, term: string) {
       ])
       .sort((a, b) => String(a[0]).localeCompare(String(b[0]))),
   ]);
-}
-/** Convert wall time using the actual date's New York DST offset. */
-export function newYorkTime(date: string, minute: number) {
-  const wall = Date.parse(date + "T00:00:00Z") + minute * 60000;
-  let time = wall;
-  const formatter = new Intl.DateTimeFormat("en-US", {
-    timeZone: "America/New_York",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hourCycle: "h23",
-  });
-  for (let pass = 0; pass < 2; pass++) {
-    const parts = Object.fromEntries(
-      formatter.formatToParts(new Date(time)).map((p) => [p.type, p.value]),
-    );
-    const displayed = Date.UTC(
-      Number(parts.year),
-      Number(parts.month) - 1,
-      Number(parts.day),
-      Number(parts.hour),
-      Number(parts.minute),
-      Number(parts.second),
-    );
-    time += wall - displayed;
-  }
-  return new Date(time).toISOString();
 }
 export function calendarFromSimulation(
   plan: Plan,

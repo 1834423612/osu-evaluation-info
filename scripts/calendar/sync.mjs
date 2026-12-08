@@ -1,7 +1,10 @@
 import { existsSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { Pool } from "pg";
-import { normalizeAcademicEntries } from "../../src/lib/calendar/academic.ts";
+import {
+  academicDaySchema,
+  normalizeAcademicEntries,
+} from "../../src/lib/calendar/academic.ts";
 import { planningSchema } from "../../src/lib/planning/namespace.ts";
 
 const contentUrl = "https://content.osu.edu/v2/calendar/academic";
@@ -81,7 +84,7 @@ export async function applyAcademicCalendar(
   client,
   schema,
   load,
-  { sourceUrl, start, end },
+  { sourceUrl, start, end, ssle = false },
 ) {
   const table =
     '"' + planningSchema({ PLANNING_SCHEMA: schema }) + '".academic_calendar';
@@ -90,6 +93,20 @@ export async function applyAcademicCalendar(
   for (let attempt = 0; attempt < 2; attempt++) {
     const before = await storedRevision(client, table);
     const { days, ambiguousIds = [], contentRows, matched } = await load();
+    const terms = ssle
+      ? [
+          ...new Set(
+            days.map((day) => {
+              const parsed = academicDaySchema.parse(day);
+              if (!parsed.ssle || !parsed.id.startsWith("ssle-"))
+                throw Error("Unexpected SSLE calendar record");
+              return parsed.ssle.term;
+            }),
+          ),
+        ]
+      : [];
+    if (ssle && !terms.length)
+      throw Error("Empty SSLE schedule; retained previous dates.");
     await client.query("BEGIN");
     try {
       await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [
@@ -106,17 +123,25 @@ export async function applyAcademicCalendar(
           " (id text PRIMARY KEY, data jsonb NOT NULL, source_url text NOT NULL, fetched_at timestamptz NOT NULL DEFAULT now())",
       );
       const ids = days.map((day) => day.id);
-      const coverage = await client.query(
-        `SELECT count(*)::int AS previous, count(*) FILTER (WHERE NOT(id=ANY($3::text[])))::int AS missing FROM ${table} WHERE data->>'date' BETWEEN $1 AND $2`,
-        [start, end, ids],
-      );
-      const { previous, missing } = coverage.rows[0];
-      // A valid JSON response can contain only a single semester. Permit small
-      // withdrawals, but keep the last complete snapshot on a large disappearance.
-      if (missing > Math.max(5, Math.floor(previous * 0.1)))
-        throw Error(
-          `Incomplete Registrar snapshot: ${missing} of ${previous} stored entries missing in ${start} through ${end}`,
+      // Each source may withdraw rows only from the inventory it just verified.
+      const scope = ssle
+        ? "(data ? 'ssle' AND data->'ssle'->>'term' = ANY($1::text[]))"
+        : "(NOT (data ? 'ssle') AND data->>'date' BETWEEN $1 AND $2)";
+      const scopeArgs = ssle ? [terms] : [start, end];
+      const idsParam = "$" + (scopeArgs.length + 1) + "::text[]";
+      if (!ssle) {
+        const coverage = await client.query(
+          `SELECT count(*)::int AS previous, count(*) FILTER (WHERE NOT(id=ANY(${idsParam})))::int AS missing FROM ${table} WHERE ${scope}`,
+          [...scopeArgs, ids],
         );
+        const { previous, missing } = coverage.rows[0];
+        // A valid JSON response can contain only a single semester. Permit small
+        // withdrawals, but keep the last complete snapshot on a large disappearance.
+        if (missing > Math.max(5, Math.floor(previous * 0.1)))
+          throw Error(
+            `Incomplete Registrar snapshot: ${missing} of ${previous} stored entries missing in ${start} through ${end}`,
+          );
+      }
       const changed = await client.query(
         `WITH incoming AS (SELECT value AS data FROM jsonb_array_elements($1::jsonb)),
        resolved AS (
@@ -128,14 +153,14 @@ export async function applyAcademicCalendar(
          FROM incoming n LEFT JOIN ${table} old ON old.id = n.data->>'id'
        )
        INSERT INTO ${table} AS current(id,data,source_url)
-       SELECT id,data,$2 FROM resolved
+       SELECT id,data,COALESCE(data->'ssle'->>'sourceUrl',$2) FROM resolved
        ON CONFLICT(id) DO UPDATE SET data=excluded.data, source_url=excluded.source_url, fetched_at=now()
        WHERE (current.data,current.source_url) IS DISTINCT FROM (excluded.data,excluded.source_url)`,
         [JSON.stringify(days), sourceUrl, ambiguousIds],
       );
       const removed = await client.query(
-        `DELETE FROM ${table} WHERE data->>'date' BETWEEN $1 AND $2 AND NOT (id = ANY($3::text[]))`,
-        [start, end, ids],
+        `DELETE FROM ${table} WHERE ${scope} AND NOT (id = ANY(${idsParam}))`,
+        [...scopeArgs, ids],
       );
 
       await client.query("COMMIT");

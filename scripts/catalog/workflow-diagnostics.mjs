@@ -16,6 +16,7 @@ const stages = [
   ["Catalog compaction", "COMPACTION_OUTCOME", "catalog-compaction"],
   ["Search indexes", "INDEX_OUTCOME", "search-prepare"],
   ["Calendar", "CALENDAR_OUTCOME", "calendar-sync"],
+  ["SSLE dates", "SSLE_OUTCOME", "ssle-sync"],
 ];
 
 function text(value, length = 1200) {

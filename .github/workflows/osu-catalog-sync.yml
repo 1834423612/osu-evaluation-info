@@ -103,6 +103,15 @@ jobs:
         shell: bash
         run: node scripts/calendar/sync.mjs --apply 2>&1 | tee "$RUNNER_TEMP/calendar-sync.log"
 
+      - name: Refresh official SSLE dates
+        id: ssle
+        if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          NODE_ENV: production
+        shell: bash
+        run: node scripts/calendar/sync-ssle.mjs --apply 2>&1 | tee "$RUNNER_TEMP/ssle-sync.log"
+
       - name: Summarize catalog maintenance
         if: ${{ always() }}
         env:
@@ -116,6 +125,7 @@ jobs:
           CHANGES_OUTCOME: ${{ steps.changes.outcome }}
           COMPACTION_OUTCOME: ${{ steps.compaction.outcome }}
           INDEX_OUTCOME: ${{ steps.indexes.outcome }}
+          SSLE_OUTCOME: ${{ steps.ssle.outcome }}
           CALENDAR_OUTCOME: ${{ steps.calendar.outcome }}
         shell: bash
         run: |

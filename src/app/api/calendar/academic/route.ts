@@ -1,10 +1,11 @@
 import { getDatabasePool } from "@/lib/db";
 import { planningTable } from "@/lib/planning/namespace";
 export const runtime = "nodejs";
-export async function GET() {
+export async function GET(request: Request) {
   try {
+    const ssleOnly = new URL(request.url).searchParams.get("scope") === "ssle";
     const result = await getDatabasePool().query(
-      `SELECT data, max(fetched_at) OVER () AS last_change FROM ${planningTable("academic_calendar")} ORDER BY data->>'date'`,
+      `SELECT data, max(fetched_at) OVER () AS last_change FROM ${planningTable("academic_calendar")} ${ssleOnly ? "WHERE data ? 'ssle'" : ""} ORDER BY data->>'date',id`,
     );
     return Response.json(
       {

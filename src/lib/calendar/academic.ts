@@ -1,4 +1,5 @@
 import { reachableCalendarIds } from "./model.ts";
+import { ssleInstant, ssleMetadataSchema } from "./ssle.ts";
 import { z } from "zod";
 import type {
   CalendarEvent,
@@ -22,6 +23,7 @@ export const academicDaySchema = z.object({
   noClasses: z.boolean(),
   kind: z.enum(["holiday", "exam", "term", "deadline"]),
   content: contentSchema.optional(),
+  ssle: ssleMetadataSchema.optional(),
 });
 export type AcademicDay = z.infer<typeof academicDaySchema>;
 
@@ -187,19 +189,23 @@ export function academicEvents(
     .filter((day) => includeDeadlines || effectiveKind(day) !== "deadline")
     .map((day) => {
       const kind = effectiveKind(day);
+      const instant = day.ssle ? ssleInstant({ ...day, ssle: day.ssle }) : null;
       return {
         id: "official-" + day.id,
         ...formatAcademicDay(day, options),
-        start: day.date,
-        end: new Date(Date.parse(day.end + "T12:00:00Z") + 86400000)
-          .toISOString()
-          .slice(0, 10),
-        allDay: true,
+        start: instant ?? day.date,
+        end:
+          instant ??
+          new Date(Date.parse(day.end + "T12:00:00Z") + 86400000)
+            .toISOString()
+            .slice(0, 10),
+        allDay: !instant,
         noClasses: effectiveNoClasses(day),
         category:
           kind === "exam" ? "exam" : kind === "holiday" ? "holiday" : "event",
         location: "",
-        url: "https://registrar.osu.edu/academic-calendar/",
+        url:
+          day.ssle?.sourceUrl ?? "https://registrar.osu.edu/academic-calendar/",
       };
     });
 }
@@ -207,6 +213,7 @@ export const OFFICIAL_CALENDAR_IDS = [
   "osu-official-academic",
   "osu-official-holidays",
   "osu-official-deadlines",
+  "osu-official-ssle",
 ] as const;
 /** Shared database sources are references, never duplicate private event copies. */
 export function officialCalendars(
@@ -217,16 +224,26 @@ export function officialCalendars(
   return OFFICIAL_CALENDAR_IDS.map((id, index) => ({
     id,
     title: (locale === "zh"
-      ? ["学期与考试", "假期与停课", "注册与缴费截止"]
-      : ["Terms & exams", "Holidays & breaks", "Registration deadlines"])[
-      index
-    ],
+      ? ["学期与考试", "假期与停课", "注册与缴费截止", "SSLE 教学评价"]
+      : [
+          "Terms & exams",
+          "Holidays & breaks",
+          "Registration deadlines",
+          "SSLE surveys",
+        ])[index],
     description:
       locale === "zh"
         ? "OSU University Registrar 官方校历"
         : "Official dates from OSU University Registrar",
     icon: index === 0 ? "graduation" : index === 1 ? "calendar" : "book",
-    color: index === 0 ? "blue" : index === 1 ? "amber" : "violet",
+    color:
+      index === 0
+        ? "blue"
+        : index === 1
+          ? "amber"
+          : index === 3
+            ? "rose"
+            : "violet",
     kind: "official",
     sourceIds: [],
     includeAcademic: false,
@@ -234,14 +251,16 @@ export function officialCalendars(
     updatedAt: "",
     events: academicEvents(
       days.filter((day) =>
-        index === 0
-          ? ["term", "exam"].includes(effectiveKind(day))
-          : index === 1
-            ? effectiveKind(day) === "holiday"
-            : effectiveKind(day) === "deadline",
+        day.ssle
+          ? index === 3
+          : index === 0
+            ? ["term", "exam"].includes(effectiveKind(day))
+            : index === 1
+              ? effectiveKind(day) === "holiday"
+              : index === 2 && effectiveKind(day) === "deadline",
       ),
       true,
-      options,
+      options ?? { mode: "original", locale },
     ),
   }));
 }

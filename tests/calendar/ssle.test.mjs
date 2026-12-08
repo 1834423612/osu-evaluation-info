@@ -1,0 +1,122 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { PGlite } from "@electric-sql/pglite";
+import { applyAcademicCalendar } from "../../scripts/calendar/sync.mjs";
+import { ssleNotices } from "../../src/lib/calendar/ssle.ts";
+import {
+  officialCalendars,
+  academicDaySchema,
+} from "../../src/lib/calendar/academic.ts";
+
+const source =
+  "https://registrar.osu.edu/faculty-support/survey-of-student-learning-experience-ssle/ssle-dates-autumn/";
+function event(action, date, time, term = "Autumn 2026") {
+  return {
+    id: `ssle-${term.replace(" ", "-")}-full-${action}`,
+    date,
+    end: date,
+    title: "SSLE " + action,
+    categories: ["SSLE"],
+    kind: "deadline",
+    noClasses: false,
+    ssle: {
+      term,
+      session: action === "reports" ? "" : "Full Term",
+      action,
+      time,
+      timeZoneLabel: time ? "EST" : null,
+      sourceUrl: source,
+    },
+  };
+}
+const opens = event("opens", "2026-11-28", "04:00"),
+  closes = event("closes", "2026-12-10", "23:59"),
+  report = event("reports", "2026-12-22", null);
+const autumn = [opens, closes, report];
+test("SSLE notices use the published minute, Eastern report date and selected term", () => {
+  const at = (time, term) =>
+    ssleNotices(autumn, new Date(time), term).map((n) => n.phase);
+  assert.deepEqual(at("2026-11-28T08:59:59Z"), []);
+  assert.deepEqual(at("2026-11-28T09:00:00Z", "1268"), ["open"]);
+  assert.deepEqual(at("2026-12-08T16:00:00Z", "1272"), []);
+  assert.deepEqual(at("2026-12-11T04:59:59Z"), ["closing"]);
+  assert.deepEqual(at("2026-12-11T05:00:00Z"), []);
+  assert.deepEqual(at("2026-12-22T04:59:59Z"), []);
+  assert.deepEqual(at("2026-12-22T05:00:00Z"), ["reports"]);
+  assert.deepEqual(at("2026-12-23T05:00:00Z"), []);
+});
+test("SSLE calendar preserves official time and source in shared events and keeps registration deadlines separate", () => {
+  const sources = officialCalendars(
+    autumn.map((row) => academicDaySchema.parse(row)),
+    "zh",
+    { mode: "concise", locale: "zh" },
+  );
+  const events = sources.find((c) => c.id === "osu-official-ssle").events;
+  assert.equal(events.length, 3);
+  assert.match(events[0].title, /问卷开放/);
+  assert.match(events[0].officialScope, /全学期/);
+  assert.equal(events[0].start, "2026-11-28T09:00:00.000Z");
+  assert.equal(events[0].url, source);
+  assert.deepEqual(
+    [events[2].allDay, events[2].start, events[2].end],
+    [true, "2026-12-22", "2026-12-23"],
+  );
+  assert.equal(
+    sources.filter((c) => c.id !== "osu-official-ssle").flatMap((c) => c.events)
+      .length,
+    0,
+  );
+});
+test("SSLE refresh reconciles only published terms, retains other calendars and preserves the last good schedule on failure", async () => {
+  const db = new PGlite();
+  const sync = (days, config) =>
+    applyAcademicCalendar(
+      db,
+      "osu_planning_test",
+      async () => ({ days }),
+      config,
+    );
+  const registrar = {
+    id: "101",
+    date: opens.date,
+    end: opens.end,
+    title: "Registration",
+    categories: [],
+    kind: "deadline",
+    noClasses: false,
+  };
+  const base = {
+    start: "2025-01-01",
+    end: "2028-12-31",
+    sourceUrl: "https://registrar.osu.edu/academic-calendar/",
+  };
+  try {
+    await sync([registrar], base);
+    const scope = { ssle: true };
+    await sync(autumn, scope);
+    assert.equal((await sync(autumn, scope)).upserted, 0);
+    await sync([event("reports", "2027-05-11", null, "Spring 2027")], scope);
+    await sync([registrar], base);
+    const revised = { ...closes, date: "2026-12-11", end: "2026-12-11" };
+    assert.equal((await sync([opens, revised], scope)).removed, 1);
+    await assert.rejects(sync([], scope), /Empty SSLE schedule/);
+    const rows = (
+      await db.query(
+        "SELECT id,data,source_url FROM osu_planning_test.academic_calendar ORDER BY id",
+      )
+    ).rows;
+    assert.equal(rows.length, 4);
+    assert.equal(
+      rows.find((row) => row.id === revised.id).data.date,
+      revised.date,
+    );
+    assert.equal(rows.find((row) => row.id === revised.id).source_url, source);
+    assert.equal(
+      rows.find((row) => row.id === registrar.id).source_url,
+      base.sourceUrl,
+    );
+    assert.ok(rows.some((row) => row.data.ssle?.term === "Spring 2027"));
+  } finally {
+    await db.close();
+  }
+});

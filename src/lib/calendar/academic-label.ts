@@ -1,3 +1,4 @@
+import { ssleSessionLabel, ssleTermLabel } from "./ssle.ts";
 import type { AcademicDay } from "./academic.ts";
 import type { OfficialCalendarPresentation } from "./model.ts";
 
@@ -365,6 +366,35 @@ export function formatAcademicDay(
   day: AcademicDay,
   options?: OfficialCalendarPresentation,
 ) {
+  if (day.ssle) {
+    const { action, term, session, time, timeZoneLabel } = day.ssle;
+    const locale = options?.locale ?? "en";
+    const label = (
+      locale === "zh"
+        ? {
+            opens: "SSLE 问卷开放",
+            closes: "SSLE 问卷截止",
+            reports: "SSLE 教师报告发布",
+          }
+        : {
+            opens: "SSLE surveys open",
+            closes: "SSLE surveys close",
+            reports: "SSLE instructor reports available",
+          }
+    )[action];
+    const scope = [
+      ssleTermLabel(term, locale),
+      ssleSessionLabel(session, locale),
+      time && [time, timeZoneLabel].filter(Boolean).join(" "),
+    ]
+      .filter(Boolean)
+      .join(" · ");
+    return {
+      title: options?.mode === "original" ? day.title : label,
+      officialScope: scope,
+      description: [label, scope, "OSU University Registrar"].join("\n"),
+    };
+  }
   if (options?.mode !== "concise")
     return { title: day.title, description: "OSU University Registrar" };
   const zh = options.locale === "zh";
