@@ -266,6 +266,7 @@ try {
         isMobile: width <= 800,
         hasTouch: width <= 800,
         reducedMotion: "reduce",
+        permissions: ["clipboard-read", "clipboard-write"],
       });
       await context.addInitScript(
         ({ course, locale }) => {
@@ -433,11 +434,38 @@ try {
       await chart.waitFor();
       const courseSummary = page.locator("[data-official-course-summary]");
       assert((await courseSummary.innerText()).includes("4.30"));
+      assert.equal(await courseSummary.getAttribute("data-score-tone"), "high");
+      assert.equal(await courseSummary.locator("[data-score-tone=high]").count(), 1);
+      const source = page.getByText(locale === "zh" ? "来源：OSU SEI & SSLE Scores Data" : "Source: OSU SEI & SSLE Scores Data", { exact: true });
+      await source.waitFor();
+      assert.equal(await source.locator("a").count(), 0);
+      const termValues = courseSummary.getByRole("button", { name: locale === "zh" ? "查看各学期准确数据" : "View exact term values" });
+      await termValues.click();
+      const termTable = courseSummary.getByRole("table");
+      assert.equal(await termTable.locator("tbody tr").count(), metric.trend.length);
+      await termValues.click();
       const teacherRow = page.locator("[data-evaluation-instructors]").first();
-      await teacherRow.locator("button[aria-pressed]").click();
-      assert((await courseSummary.innerText()).includes("4.30"));
+      const teacherButton = teacherRow.getByRole("button", { name: /official evaluation trends|官方评价趋势/ });
       assert((await teacherRow.innerText()).includes("4.81"));
       assert.equal(await teacherRow.locator("svg[aria-label*=SEI]").count(), 1);
+      await teacherButton.click();
+      await page.locator("[data-official-instructor]").waitFor();
+      assert.equal(await courseSummary.count(), 0);
+      assert.equal(await teacherRow.count(), 0);
+      assert((await page.locator("[data-official-instructor]").innerText()).includes("4.81"));
+      assert.equal(new URL(page.url()).searchParams.get("ratingInstructor"), usernames.current);
+      const detailUrl = page.url();
+      await page.goBack();
+      await teacherRow.waitFor();
+      assert.equal(new URL(page.url()).searchParams.get("ratingInstructor"), null);
+      await page.goForward();
+      await page.locator("[data-official-instructor]").waitFor();
+      assert.equal(page.url(), detailUrl);
+      if (width === 390) {
+        await page.reload();
+        await page.locator("[data-official-instructor]").getByText("4.81", { exact: false }).first().waitFor();
+        assert.equal(await teacherRow.count(), 0);
+      }
       await chart.locator("[data-trend-point]").first().focus();
       await chart.locator("[data-trend-tooltip]").waitFor();
       await page.keyboard.press("ArrowRight");
@@ -448,7 +476,10 @@ try {
         "1",
       );
       await page.keyboard.press("Escape");
-      await teacherRow.locator("button[aria-pressed]").click();
+      await page.getByRole("navigation", { name: /Evaluation navigation|教学评价导航/ }).getByRole("button").click();
+      await teacherRow.waitFor();
+      assert.equal(new URL(page.url()).searchParams.get("ratingInstructor"), null);
+      assert((await courseSummary.innerText()).includes("4.30"));
       await chart.hover();
       const chartPosition = await outer.evaluate((node) => ({
         before: node.scrollTop,
@@ -527,16 +558,37 @@ try {
         profileScope = scope.getByRole("tab").nth(1);
       await profileScope.click();
       const rosterPanel = panel.locator("[data-rmp-roster]");
-      await rosterPanel
-        .getByRole("heading", { name: "Professor Only", exact: true })
-        .waitFor();
+      const rosterList = rosterPanel.getByRole("list", {
+        name: locale === "zh" ? "教师与档案" : "Instructors and profiles",
+      });
+      const back = panel.locator("[data-rmp-instructor-back]");
+      async function openRosterInstructor(key) {
+        await rosterList.locator(`[data-rmp-open="${key}"]`).click();
+        await page.waitForURL((url) => url.searchParams.get("ratingInstructor") === key);
+        await rosterPanel.locator(`[data-rmp-roster-selected="${key}"]`).waitFor();
+      }
+      assert.equal(await rosterList.locator("[data-rmp-open]").count(), 3);
+      assert.equal(await rosterPanel.locator("[data-roster-profile]").count(), 0);
+      const tabs = await scope.getByRole("tab").evaluateAll((items) =>
+        items.map((item) => {
+          const bounds = item.getBoundingClientRect();
+          const range = document.createRange();
+          range.selectNodeContents(item);
+          return { y: bounds.y, lines: range.getClientRects().length, overflow: item.scrollWidth > item.clientWidth + 1 };
+        }),
+      );
+      assert.equal(tabs[0].y, tabs[1].y);
+      assert(tabs.every((tab) => tab.lines === 1 && !tab.overflow));
+      await openRosterInstructor("roster:" + usernames.current);
+      assert.equal(await rosterList.count(), 0);
+      await page.reload({ waitUntil: "networkidle" });
       const matched = rosterPanel.locator('[data-roster-profile="1001"]');
       assert((await matched.innerText()).includes("67"));
       assert((await matched.innerText()).includes("3.2"));
       assert((await matched.innerText()).includes("55%"));
       assert.equal(
         await rosterPanel.locator("[data-roster-profile]").count(),
-        3,
+        1,
       );
       assert.equal(previewRequests, 0);
       const courseRow = matched.locator("tbody tr").first();
@@ -587,6 +639,8 @@ try {
           exact: true,
         })
         .click();
+      await back.click();
+      await openRosterInstructor("roster:name:" + names.pending.toLowerCase());
       assert.equal(
         await rosterPanel.locator('a[href*="Jordan+Ellis"]').count(),
         1,
@@ -595,6 +649,9 @@ try {
         await rosterPanel.locator('[data-roster-profile="1002"]').count(),
         0,
       );
+      await back.click();
+      await openRosterInstructor("roster:only.2");
+      assert.equal(await rosterPanel.locator("[data-roster-profile]").count(), 2);
       assert(
         (
           await rosterPanel.locator('[data-roster-profile="2001"]').innerText()
@@ -623,6 +680,7 @@ try {
         await option.focus();
         await page.keyboard.press("Enter");
       };
+      await group.waitFor();
       assert.equal(await panel.locator("[data-rmp-card]").count(), 4);
       await choose(group, locale === "zh" ? /本学期/ : /This term/);
       assert.equal(await panel.locator("[data-rmp-card]").count(), 1);
@@ -632,16 +690,21 @@ try {
         .locator('[data-directory-role-trigger][data-role="professor"]')
         .waitFor();
       await page.keyboard.press("Escape");
+      await geometry(verified);
       const selected = panel.locator("[data-rmp-selected]");
-      const email = selected.locator(
-        '[data-analytics-action="instructor_email_reveal"]',
-      );
+      assert.equal(await selected.count(), 0);
+      await verified.locator("[data-rmp-summary-toggle]").click();
+      await page.waitForURL((url) => url.searchParams.get("ratingInstructor") === "1001");
+      await panel.locator('[data-rmp-selected="1001"]').waitFor();
+      assert.equal(await panel.locator("[data-rmp-card]").count(), 0);
+      const email = selected.locator('[data-analytics-action="instructor_email_reveal"]');
       await email.click();
       assert.equal(await email.getAttribute("aria-pressed"), "true");
-      assert(
-        (await email.innerText()).includes(usernames.current + "@osu.edu"),
-      );
-      await geometry(verified);
+      assert((await email.innerText()).includes(usernames.current + "@osu.edu"));
+      await selected.locator('[data-analytics-action="instructor_email_copy"]').click();
+      assert.equal(await page.evaluate(() => navigator.clipboard.readText()), usernames.current + "@osu.edu");
+      await back.click();
+      assert(await verified.locator("[data-rmp-summary-toggle]").evaluate((el) => document.activeElement === el));
       await group.scrollIntoViewIfNeeded();
       await page.screenshot({
         path: `${output}/current-${locale}-${width}.png`,
@@ -650,7 +713,7 @@ try {
       assert.equal(await panel.locator("[data-rmp-card]").count(), 3);
       const pending = panel.locator('[data-professor-id="1002"]');
       await geometry(pending);
-      assert.equal(await pending.locator('a[href="/rmp/1002"]').count(), 1);
+
       await pending.locator("[data-rmp-summary-toggle]").click();
       await selected
         .getByText(
@@ -660,7 +723,17 @@ try {
         )
         .waitFor();
       await choose(dates, locale === "zh" ? /全部时间/ : /All time/);
-      assert((await pending.innerText()).includes("4.60"));
+      assert((await selected.innerText()).includes("4.60"));
+      assert.equal(await selected.locator('a[href="/rmp/1002"]').first().getAttribute("target"), "_blank");
+      const themes = selected.locator(".we-feedback-row [data-tone]");
+      const colors = await themes.evaluateAll((tags) => tags.map((tag) => {
+        const style = getComputedStyle(tag);
+        return [tag.dataset.tone, style.color, style.borderTopColor, style.borderTopWidth];
+      }));
+      assert.equal(new Set(colors.map((value) => value[1])).size, 3);
+      assert.equal(new Set(colors.map((value) => value[2])).size, 3);
+      assert(colors.every((value) => value[3] === "1px"));
+      assert.equal(await selected.locator("[data-rmp-review] [data-tone=praise]").count(), 2);
       const details = selected.locator("[data-rmp-review-details]");
       await details.focus();
       await page.keyboard.press("Enter");
@@ -694,6 +767,7 @@ try {
       await page.screenshot({
         path: `${output}/details-${locale}-${width}.png`,
       });
+      await back.click();
       const past = panel.locator('[data-professor-id="1003"]');
       assert(
         (await past.innerText()).includes(
@@ -708,6 +782,7 @@ try {
       });
       await choose(group, locale === "zh" ? /本学期/ : /This term/);
       await choose(dates, locale === "zh" ? /近两年/ : /Past 2 years/);
+      await verified.locator("[data-rmp-summary-toggle]").click();
       const reviewCard = panel.locator('[data-rmp-selected="1001"]');
       await reviewCard
         .getByRole("button", {
@@ -826,7 +901,7 @@ try {
         noCourseReviews = true;
         // The detail and selected evaluation source are restored from the saved page URL.
         await page.reload({ waitUntil: "networkidle" });
-        await matched.waitFor();
+        await rosterList.waitFor();
         assert.equal(await profileScope.getAttribute("aria-selected"), "true");
         await courseScope.click();
         assert.equal(await panel.locator("[data-rmp-card]").count(), 0);

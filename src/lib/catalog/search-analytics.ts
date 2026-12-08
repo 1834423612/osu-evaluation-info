@@ -13,6 +13,7 @@ const CONTROLS = new Set([
   "course",
   "detailTab",
   "ratingSource",
+  "ratingInstructor",
   "focusSection",
   "relatedFrom",
   "via",

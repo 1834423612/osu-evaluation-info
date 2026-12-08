@@ -78,6 +78,8 @@ type CourseDetailWorkspaceProps = {
   onTabChange: (tab: DetailTab) => void;
   ratingSource: "official" | "rmp";
   setRatingSource: (source: string) => void;
+  ratingInstructor: string | null;
+  setRatingInstructor: (key: string | null) => void;
   enrollmentWatch: boolean;
   enrollmentWatchInterval: EnrollmentWatchInterval;
   onEnrollmentWatchChange: (enabled: boolean) => void;
@@ -105,6 +107,8 @@ function DetailWorkspaceView({
   onTabChange,
   ratingSource,
   setRatingSource,
+  ratingInstructor,
+  setRatingInstructor,
   enrollmentWatch,
   enrollmentWatchInterval,
   onEnrollmentWatchChange,
@@ -331,12 +335,14 @@ function DetailWorkspaceView({
             <Tabs
               value={ratingSource}
               onValueChange={setRatingSource}
-              className="waho-eval we-panel rating-source-tabs min-w-0"
+              className="waho-eval we-panel rating-source-tabs min-w-0 px-0!"
             >
               <EvaluationSourcePicker course={current} locale={locale} />
               <TabsContent className="min-w-0" value="official">
                 <EvaluationPanel
                   key={current.id}
+                  selectedInstructor={ratingInstructor}
+                  onInstructorChange={setRatingInstructor}
                   courseCode={code}
                   campus={current.campusCode || current.campus}
                   onRetry={onRetry}
@@ -346,7 +352,12 @@ function DetailWorkspaceView({
                 />
               </TabsContent>
               <TabsContent className="min-w-0" value="rmp">
-                <RmpPanel course={current} locale={locale} />
+                <RmpPanel
+                  course={current}
+                  locale={locale}
+                  selectedInstructor={ratingInstructor}
+                  onInstructorChange={setRatingInstructor}
+                />
               </TabsContent>
             </Tabs>
           </div>

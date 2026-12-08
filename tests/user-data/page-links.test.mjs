@@ -36,7 +36,7 @@ test("course sharing preserves its exact identity, term, campus and selected det
       c,
       "course=" +
         c.id +
-        "&detailTab=ratings&ratingSource=rmp&focusSection=12345&cursor=old",
+        "&detailTab=ratings&ratingSource=rmp&ratingInstructor=4321&focusSection=12345&cursor=old",
     ),
     "https://site.test",
   );
@@ -44,7 +44,19 @@ test("course sharing preserves its exact identity, term, campus and selected det
   assert.equal(url.searchParams.get("term"), c.termCode);
   assert.equal(url.searchParams.get("campus"), c.campusCode.toLowerCase());
   assert.equal(url.searchParams.get("detailTab"), "ratings");
+  assert.equal(url.searchParams.get("ratingSource"), "rmp");
+  assert.equal(url.searchParams.get("ratingInstructor"), "4321");
   assert.equal(url.searchParams.get("cursor"), null);
+  assert.equal(
+    new URL(
+      courseShareHref(
+        c,
+        `course=${c.id}&detailTab=sections&ratingInstructor=stale`,
+      ),
+      "https://site.test",
+    ).searchParams.get("ratingInstructor"),
+    null,
+  );
   assert.equal(
     new URL(
       courseShareHref(c, "course=other&detailTab=syllabus"),

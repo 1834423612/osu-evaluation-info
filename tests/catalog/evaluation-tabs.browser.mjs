@@ -91,6 +91,11 @@ try {
           name: locale === "zh" ? /整门课程汇总/ : /Course summary/,
         })
         .waitFor();
+      for (const topic of ["sei", "ssle", "scoring"]) {
+        assert(
+          await dialog.locator(`[data-reference-info="${topic}"]`).isVisible(),
+        );
+      }
       await sources.scrollIntoViewIfNeeded();
       const layout = await dialog.evaluate((root) => {
         const row = root
@@ -111,6 +116,10 @@ try {
           .querySelector(":scope > [role=tabpanel][data-state=active]")
           .getBoundingClientRect();
         return {
+          evaluationPadding: [
+            getComputedStyle(stack).paddingLeft,
+            getComputedStyle(stack).paddingRight,
+          ],
           navigationOverflowX: navigation.scrollWidth - navigation.clientWidth,
           navigationOverflowY:
             navigation.scrollHeight - navigation.clientHeight,
@@ -214,6 +223,11 @@ try {
         row.bottomSpill <= 1 &&
         row.clearance >= 0 &&
         !row.outside,
+      JSON.stringify(row),
+    );
+    assert.deepEqual(
+      row.evaluationPadding,
+      ["0px", "0px"],
       JSON.stringify(row),
     );
     assert(row.tallestChoice >= 44, JSON.stringify(row));

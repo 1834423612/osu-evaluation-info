@@ -168,6 +168,21 @@ export function CourseCard({
       );
     }
   }, [course.id, isSelected]);
+  function updateDetailLocation(params: URLSearchParams, rememberInstructor = false) {
+    const state = window.history.state;
+    const depth =
+      state?.courseDetail === course.id &&
+      Number.isSafeInteger(state.courseDetailDepth)
+        ? state.courseDetailDepth
+        : 0;
+    const nextState = { courseDetail: course.id, courseDetailDepth: depth + Number(!isSelected || depth > 0) };
+    const url = `${window.location.pathname}?${params}${window.location.hash}`;
+    // Direct course links have no underlying catalog entry. Preserve their existing
+    // tab navigation, while allowing Back/Forward between an instructor and the list.
+    if (!isSelected || depth > 0 || rememberInstructor)
+      window.history.pushState(nextState, "", url);
+    else window.history.replaceState(nextState, "", url);
+  }
   function openTab(
     next: "sections" | "ratings" | "syllabus",
     keepOpen = false,
@@ -187,27 +202,16 @@ export function CourseCard({
       params.get("detailTab") !== nextTab ||
       (source !== undefined &&
         (params.get("ratingSource") ?? "official") !== source);
+    if (params.get("course") !== course.id) {
+      params.delete("ratingSource");
+      params.delete("focusSection");
+    }
+    if (needsHistoryEntry) params.delete("ratingInstructor");
     params.set("course", course.id);
     params.set("detailTab", nextTab);
     if (nextTab !== "ratings") params.delete("ratingSource");
     else if (source) params.set("ratingSource", source);
-    if (needsHistoryEntry) {
-      const query = params.toString();
-      const currentDepth =
-        window.history.state?.courseDetail === course.id &&
-        Number.isSafeInteger(window.history.state?.courseDetailDepth)
-          ? window.history.state.courseDetailDepth
-          : 0;
-      const state = {
-        courseDetail: course.id,
-        courseDetailDepth:
-          currentDepth + Number(!isSelected || currentDepth > 0),
-      };
-      const url = `${window.location.pathname}${query ? `?${query}` : ""}${window.location.hash}`;
-      if (!isSelected || currentDepth > 0)
-        window.history.pushState(state, "", url);
-      else window.history.replaceState(state, "", url);
-    }
+    if (needsHistoryEntry) updateDetailLocation(params);
     if (error) void loadDetail();
   }
   function closeDetails() {
@@ -224,6 +228,7 @@ export function CourseCard({
     params.delete("course");
     params.delete("detailTab");
     params.delete("ratingSource");
+    params.delete("ratingInstructor");
     params.delete("focusSection");
     params.delete("sharedItem");
     const query = params.toString();
@@ -245,19 +250,20 @@ export function CourseCard({
     params.set("course", course.id);
     params.set("detailTab", "ratings");
     params.set("ratingSource", value);
-    const query = params.toString();
-    const currentDepth =
-      window.history.state?.courseDetail === course.id &&
-      Number.isSafeInteger(window.history.state?.courseDetailDepth)
-        ? window.history.state.courseDetailDepth
-        : 0;
-    const state = {
-      courseDetail: course.id,
-      courseDetailDepth: currentDepth + Number(currentDepth > 0),
-    };
-    const url = `${window.location.pathname}${query ? `?${query}` : ""}${window.location.hash}`;
-    if (currentDepth > 0) window.history.pushState(state, "", url);
-    else window.history.replaceState(state, "", url);
+    params.delete("ratingInstructor");
+    updateDetailLocation(params);
+  }
+  function setRatingInstructor(value: string | null) {
+    const params = new URLSearchParams(window.location.search);
+    if (
+      params.get("course") !== course.id ||
+      params.get("detailTab") !== "ratings"
+    )
+      return;
+    if (params.get("ratingInstructor") === value) return;
+    if (value) params.set("ratingInstructor", value);
+    else params.delete("ratingInstructor");
+    updateDetailLocation(params, true);
   }
   const detailContent = tab ? (
     <CourseDetailWorkspace
@@ -275,6 +281,8 @@ export function CourseCard({
       onTabChange={(value) => openTab(value, true)}
       ratingSource={ratingSource}
       setRatingSource={setRatingSource}
+      ratingInstructor={searchParams.get("ratingInstructor")}
+      setRatingInstructor={setRatingInstructor}
       enrollmentWatch={enrollmentWatch}
       enrollmentWatchInterval={enrollmentWatchInterval}
       onEnrollmentWatchChange={onEnrollmentWatchChange}

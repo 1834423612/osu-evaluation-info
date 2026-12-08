@@ -67,6 +67,7 @@ test("history round-trips complete catalog searches and details without collecti
     detailTab: "ratings",
     focusSection: "0010",
     ratingSource: "rmp",
+    ratingInstructor: "12345",
   });
   const raw =
     "/?" +
@@ -86,7 +87,9 @@ test("history round-trips complete catalog searches and details without collecti
 
 test("search replay freezes empty filters and captures effective term and campus", () => {
   const result = searchHistorySnapshot(
-    new URLSearchParams("q=math&course=old&focusSection=123&cursor=private"),
+    new URLSearchParams(
+      "q=math&course=old&focusSection=123&ratingInstructor=someone.1&cursor=private",
+    ),
     "1268",
   );
   assert.deepEqual(result, {

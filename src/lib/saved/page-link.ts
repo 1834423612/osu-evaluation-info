@@ -20,6 +20,7 @@ const allowed = new Set([
   "detailTab",
   "focusSection",
   "ratingSource",
+  "ratingInstructor",
   "sort",
   "career",
 ]);
@@ -36,6 +37,12 @@ export function pageShareHref(value: string) {
     throw new Error("Unsupported page");
   const params = new URLSearchParams();
   for (const key of allowed) {
+    if (
+      key === "ratingInstructor" &&
+      (!url.searchParams.get("course") ||
+        url.searchParams.get("detailTab") !== "ratings")
+    )
+      continue;
     const v = url.searchParams.get(key);
     if (v && v.length <= 320) {
       if (key === "q" && safeSearchTerm(v) === "[redacted]")
@@ -61,7 +68,12 @@ export function courseShareHref(course: CatalogCourse, current = "") {
       campus: course.campusCode.toLowerCase(),
     });
   if (source.get("course") === course.id)
-    for (const key of ["detailTab", "focusSection", "ratingSource"]) {
+    for (const key of [
+      "detailTab",
+      "focusSection",
+      "ratingSource",
+      "ratingInstructor",
+    ]) {
       const value = source.get(key);
       if (value) params.set(key, value);
     }

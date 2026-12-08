@@ -81,6 +81,7 @@ function catalogParams(value: string) {
     "course",
     "detailTab",
     "ratingSource",
+    "ratingInstructor",
     "focusSection",
     "relatedFrom",
     "via",
@@ -376,6 +377,7 @@ export function CourseExplorer() {
       params.delete("course");
       params.delete("detailTab");
       params.delete("ratingSource");
+      params.delete("ratingInstructor");
       params.delete("focusSection");
       params.delete("relatedFrom");
       const targetIndex =
@@ -448,6 +450,7 @@ export function CourseExplorer() {
             fetchParams.delete("course");
             fetchParams.delete("detailTab");
             fetchParams.delete("ratingSource");
+            fetchParams.delete("ratingInstructor");
             fetchParams.delete("focusSection");
             fetchParams.delete("relatedFrom");
             skipQueryFetch.current = fetchParams.toString();

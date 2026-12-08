@@ -12,7 +12,13 @@ export type HistoryEntry = {
 export const HISTORY_KEY = "course-atlas:history:v1";
 export const HISTORY_ENABLED_KEY = "course-atlas:history-enabled:v1";
 export const HISTORY_EVENT = "course-atlas:history-change";
-const detailKeys = ["course", "detailTab", "focusSection", "ratingSource"];
+const detailKeys = [
+  "course",
+  "detailTab",
+  "focusSection",
+  "ratingSource",
+  "ratingInstructor",
+];
 const searchKeys = [
   "q",
   "term",

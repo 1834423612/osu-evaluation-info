@@ -103,10 +103,10 @@ export function CourseDetailTabs({
           <Tabs
             value={ratingSource}
             onValueChange={setRatingSource}
-            className="waho-eval we-panel rating-source-tabs mt-[15px] min-w-0 gap-4.5"
+            className="waho-eval we-panel rating-source-tabs mt-[15px] min-w-0 gap-4.5 px-0!"
           >
             <EvaluationSourcePicker course={current} locale={locale} />
-            <TabsContent value="official" className="min-w-0 p-3.5">
+            <TabsContent value="official" className="min-w-0">
               <EvaluationPanel
                 courseCode={current.subject + " " + current.catalogNumber}
                 campus={current.campusCode || current.campus}
@@ -116,7 +116,7 @@ export function CourseDetailTabs({
                 className="px-0 py-2.5"
               />
             </TabsContent>
-            <TabsContent value="rmp" className="min-w-0 p-3.5">
+            <TabsContent value="rmp" className="min-w-0">
               <RmpPanel course={current} locale={locale} />
             </TabsContent>
           </Tabs>
