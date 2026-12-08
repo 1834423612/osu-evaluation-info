@@ -301,7 +301,7 @@ test("default official calendars partition shared dates and retain stable source
   );
   assert.deepEqual(
     defaults.map((calendar) => calendar.events.length),
-    [2, 1, 1],
+    [2, 1, 1, 0],
   );
   assert.ok(
     defaults.every((calendar) => calendarSchema.safeParse(calendar).success),
