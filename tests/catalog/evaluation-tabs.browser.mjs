@@ -19,6 +19,31 @@ const browser = await chromium.launch({
 });
 const measurements = [];
 course.attributes = ["General Education", "Quantitative reasoning"];
+const sourceUrl =
+  "https://registrar.osu.edu/faculty-support/survey-of-student-learning-experience-ssle/ssle-dates-autumn/";
+const ssleDays = [
+  ["Full Term", "opens", "2026-11-28", "04:00"],
+  ["7-week Session 2", "opens", "2026-12-03", "04:00"],
+  ["Full Term", "closes", "2026-12-10", "23:59"],
+  ["7-week Session 2", "closes", "2026-12-10", "23:59"],
+  ["", "reports", "2026-12-22", null],
+].map(([session, action, date, time]) => ({
+  id: [session, action].join("-"),
+  date,
+  end: date,
+  title: "SSLE " + action,
+  noClasses: false,
+  kind: "deadline",
+  categories: ["SSLE"],
+  ssle: {
+    term: "Autumn 2026",
+    session,
+    action,
+    time,
+    timeZoneLabel: time ? "EST" : null,
+    sourceUrl,
+  },
+}));
 
 try {
   for (const width of [320, 390, 600, 768, 1024, 1440]) {
@@ -28,6 +53,13 @@ try {
         reducedMotion: "reduce",
       });
       await isolate(ctx, origin, "home", locale, new Set());
+      let ssleRequests = 0;
+      await ctx.route("**/api/calendar/academic?scope=ssle", (route) => {
+        ssleRequests++;
+        return route.fulfill({
+          json: { days: ssleDays, fetchedAt: "2026-12-08T05:00:00Z" },
+        });
+      });
       if (width <= 600)
         await ctx.route("**/api/syllabus?**", (route) => {
           const resource = new URL(route.request().url()).searchParams.get(
@@ -50,6 +82,7 @@ try {
           return route.fulfill({ json: body });
         });
       const page = await ctx.newPage();
+      await page.clock.install({ time: new Date("2026-12-10T16:00:00Z") });
       await page.goto(origin + "/");
       await page
         .locator(".course-card [data-analytics-action=course_open]")
@@ -79,6 +112,11 @@ try {
       const ratings = navigation.getByRole("tab", {
         name: locale === "zh" ? "教学评价与趋势" : "Evaluations & trends",
       });
+      assert.equal(
+        ssleRequests,
+        0,
+        "opening a course does not fetch SSLE dates until the evaluation tab is shown",
+      );
       await ratings.click();
       const sources = dialog.getByRole("tablist", {
         name: locale === "zh" ? "评价来源" : "Evaluation source",
@@ -86,6 +124,41 @@ try {
       });
       const official = sources.getByRole("tab", { name: /OSU/ });
       await official.waitFor();
+      const notice = dialog.getByRole("complementary", { name: /^SSLE · / });
+      await notice
+        .getByText(
+          locale === "zh"
+            ? "常规问卷时段即将截止"
+            : "General survey window closes soon",
+        )
+        .waitFor();
+      assert.equal(await notice.getByRole("listitem").count(), 1);
+      const noticeText = await notice.innerText();
+      assert.match(
+        noticeText,
+        locale === "zh" ? /全学期.*7 周时段 2/ : /Full Term.*7-week Session 2/,
+      );
+      assert.match(noticeText, /EST/);
+      assert.equal(
+        await notice
+          .getByRole("link", {
+            name:
+              locale === "zh"
+                ? /参与班次及各班开放日期/
+                : /participating classes and opening dates/,
+          })
+          .getAttribute("href"),
+        "https://registrar-apps.osu.edu/ssle/onlinesslelist.asp",
+      );
+      assert.equal(
+        await notice
+          .getByRole("link", {
+            name:
+              locale === "zh" ? "OSU 注册办公室日程" : "OSU Registrar dates",
+          })
+          .getAttribute("href"),
+        sourceUrl,
+      );
       await dialog
         .getByRole("heading", {
           name: locale === "zh" ? /整门课程汇总/ : /Course summary/,
@@ -154,8 +227,34 @@ try {
       await page.keyboard.press("ArrowRight");
       const rmp = sources.getByRole("tab", { name: /RMP/ });
       await rmp.locator(":scope[aria-selected=true]").waitFor();
+      await notice.waitFor({ state: "hidden" });
       await rmp.press("ArrowLeft");
       await official.locator(":scope[aria-selected=true]").waitFor();
+      await notice.waitFor();
+      assert.equal(
+        ssleRequests,
+        1,
+        "reopening the official tab reuses the shared schedule",
+      );
+      if (width === 390) {
+        await page.clock.setSystemTime(new Date("2026-12-11T05:00:00Z"));
+        await page.evaluate(() =>
+          document.dispatchEvent(new Event("visibilitychange")),
+        );
+        await notice.waitFor({ state: "hidden" });
+        await page.clock.setSystemTime(new Date("2026-12-22T05:00:00Z"));
+        await page.evaluate(() =>
+          document.dispatchEvent(new Event("visibilitychange")),
+        );
+        await notice
+          .getByText(
+            locale === "zh"
+              ? "今日为教师及院系报告发布日期"
+              : "Instructor and unit reports scheduled today",
+          )
+          .waitFor();
+        assert.equal(await notice.getByRole("link").count(), 1);
+      }
       if (width <= 600) {
         await navigation
           .getByRole("tab", {

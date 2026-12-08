@@ -109,6 +109,7 @@ export function CourseDetailTabs({
             <TabsContent value="official" className="min-w-0">
               <EvaluationPanel
                 courseCode={current.subject + " " + current.catalogNumber}
+                term={current.termCode || current.term}
                 campus={current.campusCode || current.campus}
                 summary={current.evaluation}
                 locale={locale}

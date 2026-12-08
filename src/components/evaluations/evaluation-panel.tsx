@@ -20,6 +20,7 @@ import type {
 import { localizedTerm, text, type Locale } from "@/lib/i18n";
 import { SCORING_POLICY } from "@/lib/evaluations/scoring";
 import { confidenceLabel, EvaluationSignalLabel } from "./rating-summary";
+import { SsleNotice } from "./ssle-notice";
 import { InstructorDirectoryIdentity } from "@/components/people/people-directory-lookup";
 import {
   Collapsible,
@@ -745,6 +746,7 @@ function InstructorIdentity({
 export function EvaluationPanel({
   summary,
   locale,
+  term,
   subject,
   courseCode,
   campus,
@@ -755,6 +757,7 @@ export function EvaluationPanel({
 }: {
   summary?: CourseEvaluationSummary;
   locale: Locale;
+  term: string;
   subject?: string;
   courseCode?: string;
   campus?: string;
@@ -834,6 +837,7 @@ export function EvaluationPanel({
         : "middle");
   return (
     <section className={cn("we-official", className)} aria-label={labels.title}>
+      {term && <SsleNotice term={term} locale={locale} />}
       {selectedKey ? (
         <nav
           className="mb-3 flex min-w-0 flex-wrap items-center gap-2 text-control"

@@ -344,6 +344,7 @@ function DetailWorkspaceView({
                   selectedInstructor={ratingInstructor}
                   onInstructorChange={setRatingInstructor}
                   courseCode={code}
+                  term={current.termCode || current.term}
                   campus={current.campusCode || current.campus}
                   onRetry={onRetry}
                   summary={current.evaluation}
