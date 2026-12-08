@@ -8,7 +8,7 @@ import {
 import { anonymousSyllabusFetch } from "../../src/lib/syllabus/anonymous-fetch.ts";
 import { markFreshDocuments, recordDocumentCheck } from "./refresh.mjs";
 import { SyllabusError } from "../../src/lib/syllabus/normalize.ts";
-import { syllabusBudget, SyllabusBudgetReached } from "./budget.mjs";
+import { syllabusBudget } from "./budget.mjs";
 import {
   discoverSyllabusTerms,
   readSyllabusDocument,
@@ -27,24 +27,25 @@ export function parseSyncOptions(args) {
   const options = {
     discoverOnly: false,
     indexOnly: false,
-    newRun: false,
+    newRun: true,
     delayMs: 350,
     maxDocuments: Infinity,
-    maxRuntimeSeconds: 0,
-    refreshHours: 24,
-    archiveRefreshHours: 720,
-    missingRefreshHours: 24,
+    itemTimeoutSeconds: 120,
+    refreshHours: 0,
+    archiveRefreshHours: 0,
+    missingRefreshHours: 0,
   };
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
     if (arg === "--discover-only") options.discoverOnly = true;
     else if (arg === "--index-only") options.indexOnly = true;
     else if (arg === "--new-run") options.newRun = true;
+    else if (arg === "--resume") options.newRun = false;
     else if (
       [
         "--delay-ms",
         "--max-documents",
-        "--max-runtime-seconds",
+        "--item-timeout-seconds",
         "--refresh-hours",
         "--archive-refresh-hours",
         "--missing-refresh-hours",
@@ -54,7 +55,7 @@ export function parseSyncOptions(args) {
         key = {
           "--delay-ms": "delayMs",
           "--max-documents": "maxDocuments",
-          "--max-runtime-seconds": "maxRuntimeSeconds",
+          "--item-timeout-seconds": "itemTimeoutSeconds",
           "--refresh-hours": "refreshHours",
           "--archive-refresh-hours": "archiveRefreshHours",
           "--missing-refresh-hours": "missingRefreshHours",
@@ -64,7 +65,7 @@ export function parseSyncOptions(args) {
         value <
           (arg === "--delay-ms" ? 200 : arg === "--max-documents" ? 1 : 0) ||
         (arg.endsWith("hours") && value > 87600) ||
-        (arg === "--max-runtime-seconds" && value > 86400)
+        (arg === "--item-timeout-seconds" && (value < 1 || value > 86400))
       )
         throw Error("Invalid " + arg);
       options[key] = value;
@@ -117,12 +118,19 @@ export async function syncSyllabus(
   {
     createClient = createCatalogClient,
     fetcher: providedFetcher,
-    budget: providedBudget,
+    createBudget = syllabusBudget,
   } = {},
 ) {
-  const budget = providedBudget ?? syllabusBudget(options.maxRuntimeSeconds);
-  const fetcher = providedFetcher ?? pacedFetch(options.delayMs, budget);
-  const discovered = await discoverSyllabusTerms(fetcher);
+  async function readItem(read) {
+    const budget = createBudget(options.itemTimeoutSeconds);
+    const result = await read(
+      providedFetcher ?? pacedFetch(options.delayMs, budget),
+      budget.signal(),
+    );
+    budget.check();
+    return result;
+  }
+  const discovered = await readItem(discoverSyllabusTerms);
   if (options.discoverOnly) {
     console.log(JSON.stringify(discovered, null, 2));
     return;
@@ -158,7 +166,7 @@ export async function syncSyllabus(
       ? null
       : (
           await client.query(
-            "SELECT r.id,r.terms FROM osu_syllabus.sync_runs r WHERE r.status IN ('running','partial') AND EXISTS(SELECT 1 FROM osu_syllabus.sync_partitions p WHERE p.run_id=r.id AND p.published_at IS NULL AND p.unavailable_at IS NULL) ORDER BY r.started_at DESC LIMIT 1",
+            "SELECT r.id,r.terms FROM osu_syllabus.sync_runs r WHERE r.status IN ('running','partial') ORDER BY r.started_at DESC LIMIT 1",
           )
         ).rows[0];
     if (!run) {
@@ -202,6 +210,7 @@ export async function syncSyllabus(
       "UPDATE osu_syllabus.sync_runs SET status='running',error=NULL WHERE id=$1",
       [runId],
     );
+    const failedIndexes = [];
     for (const term of run.terms) {
       let partition = (
         await client.query(
@@ -225,15 +234,35 @@ export async function syncSyllabus(
       );
       if (partition.published_at) continue;
       try {
-        for (let page = partition.next_page; page <= 2000; page++) {
-          budget.check();
-          const result = await readSyllabusPage(term, page, undefined, fetcher);
+        for (let page = partition.next_page; ; page++) {
+          let result;
+          try {
+            result = await readItem((fetcher, signal) =>
+              readSyllabusPage(term, page, undefined, fetcher, signal),
+            );
+          } catch (error) {
+            if (
+              error instanceof SyllabusError &&
+              ["restricted", "missing"].includes(error.kind) &&
+              page === 0
+            )
+              throw error;
+            failedIndexes.push(term.id);
+            console.error(
+              JSON.stringify({
+                runId,
+                term: term.id,
+                page,
+                error: error.message,
+              }),
+            );
+            break;
+          }
           await savePage(client, runId, term, page, result);
           console.log(
             `${term.name}: page ${page + 1}, ${result.total} indexed syllabi expected.`,
           );
           if (!result.hasMore) break;
-          if (page === 2000) throw new Error("Syllabus page limit reached.");
         }
       } catch (error) {
         // An expired historic term must not block discovery of a new current term.
@@ -253,11 +282,17 @@ export async function syncSyllabus(
         if (
           error instanceof SyllabusIndexChangedError ||
           error.code === "23505"
-        )
+        ) {
           await client.query(
             "UPDATE osu_syllabus.sync_runs SET status='failed' WHERE id=$1",
             [runId],
           );
+          failedIndexes.push(term.id);
+          console.error(
+            JSON.stringify({ runId, term: term.id, error: error.message }),
+          );
+          continue;
+        }
         throw error;
       }
     }
@@ -266,21 +301,85 @@ export async function syncSyllabus(
         "UPDATE osu_syllabus.sync_runs SET status='partial' WHERE id=$1",
         [runId],
       );
+      if (failedIndexes.length)
+        throw Error("Incomplete term indexes: " + failedIndexes.join(", "));
       console.log("Index published. Document archival remains pending.");
       return;
     }
-    reused = await markFreshDocuments(
-      client,
-      runId,
-      run.terms.filter((term) => termIsAvailableForSync(term, discovered)),
-      options,
-    );
+    if (
+      options.refreshHours ||
+      options.archiveRefreshHours ||
+      options.missingRefreshHours
+    )
+      reused = await markFreshDocuments(
+        client,
+        runId,
+        run.terms.filter((term) => termIsAvailableForSync(term, discovered)),
+        options,
+      );
     console.log(JSON.stringify({ runId, reusedChecks: reused }));
-    let consecutiveFailures = 0;
+
     await client.query(
       "UPDATE osu_syllabus.entry_observations SET document_status=NULL WHERE run_id=$1 AND document_status='failed'",
       [runId],
     );
+    async function checkDocument(row) {
+      if (processed >= options.maxDocuments) {
+        await client.query(
+          "UPDATE osu_syllabus.sync_runs SET status='partial' WHERE id=$1",
+          [runId],
+        );
+        console.log(
+          JSON.stringify({
+            runId,
+            status: "partial",
+            reason: "document-budget",
+            processed,
+            reusedChecks: reused,
+          }),
+        );
+        throw Error(
+          "Document limit reached before the full archive was checked.",
+        );
+      }
+      let status = "saved";
+      let document;
+      try {
+        document = await readItem((fetcher, signal) =>
+          readSyllabusDocument(row.code, fetcher, signal),
+        );
+        if (
+          document.entry.entityId !== row.data.entityId ||
+          document.entry.termId !== row.data.termId
+        )
+          throw Error("Syllabus document identity changed");
+        if (!document.components.length && !document.entry.hasUploads)
+          status = "missing";
+        else if (document.entry.hasUploads) status = "uploaded";
+      } catch (error) {
+        status =
+          error instanceof SyllabusError &&
+          ["restricted", "missing"].includes(error.kind)
+            ? error.kind
+            : "failed";
+        if (status === "failed") {
+          failures++;
+          console.error(
+            JSON.stringify({ runId, code: row.code, error: error.message }),
+          );
+        }
+      }
+      if (status === "saved" || status === "uploaded")
+        await saveDocument(client, document);
+      if (status !== "failed")
+        await recordDocumentCheck(client, row.data, status);
+      processed++;
+      if (processed % 50 === 0)
+        console.log(
+          `Archived/checked ${processed} documents; ${failures} transient failures.`,
+        );
+      return status;
+    }
     // Keyset batches bound memory; saved checkpoints survive interruption.
     for (;;) {
       const batch = (
@@ -291,62 +390,30 @@ export async function syncSyllabus(
       ).rows;
       if (!batch.length) break;
       for (const row of batch) {
-        budget.check();
-        if (processed >= options.maxDocuments) {
-          await client.query(
-            "UPDATE osu_syllabus.sync_runs SET status='partial' WHERE id=$1",
-            [runId],
-          );
-          console.log(
-            JSON.stringify({
-              runId,
-              status: "partial",
-              reason: "document-budget",
-              processed,
-              reusedChecks: reused,
-            }),
-          );
-          return;
-        }
-        let status = "saved";
-        try {
-          const document = await readSyllabusDocument(row.code, fetcher);
-          if (
-            document.entry.entityId !== row.data.entityId ||
-            document.entry.termId !== row.data.termId
-          )
-            throw Error("Syllabus document identity changed");
-          if (!document.components.length && !document.entry.hasUploads)
-            status = "missing";
-          else {
-            await saveDocument(client, document);
-            if (document.entry.hasUploads) status = "uploaded";
-          }
-        } catch (error) {
-          if (error instanceof SyllabusBudgetReached) throw error;
-          status =
-            error instanceof SyllabusError &&
-            ["restricted", "missing"].includes(error.kind)
-              ? error.kind
-              : "failed";
-          if (status === "failed") failures++;
-        }
-        if (status !== "failed")
-          await recordDocumentCheck(client, row.data, status);
+        const status = await checkDocument(row);
         await client.query(
           "UPDATE osu_syllabus.entry_observations SET document_status=$3 WHERE run_id=$1 AND code=$2",
           [runId, row.code, status],
         );
-        consecutiveFailures = status === "failed" ? consecutiveFailures + 1 : 0;
-        if (consecutiveFailures >= 5)
-          throw new Error(
-            "Five consecutive document failures; stopped to preserve the archive and avoid a blocked crawl. Rerun to resume.",
-          );
-        processed++;
-        if (processed % 50 === 0)
-          console.log(
-            `Archived/checked ${processed} documents; ${failures} transient failures.`,
-          );
+      }
+    }
+    // A missing index page cannot certify a new index. Its last published
+    // inventory can still be used to check individual known documents.
+    for (const termId of failedIndexes) {
+      let after = "";
+      for (;;) {
+        const batch = (
+          await client.query(
+            `SELECT o.code,o.data FROM osu_syllabus.entry_observations o
+           WHERE o.run_id=(SELECT run_id FROM osu_syllabus.sync_partitions
+             WHERE term_id=$1 AND published_at IS NOT NULL ORDER BY published_at DESC LIMIT 1)
+             AND o.term_id=$1 AND o.code>$2 ORDER BY o.code LIMIT 50`,
+            [termId, after],
+          )
+        ).rows;
+        if (!batch.length) break;
+        for (const row of batch) await checkDocument(row);
+        after = batch.at(-1).code;
       }
     }
     const counts = (
@@ -355,18 +422,14 @@ export async function syncSyllabus(
         [runId],
       )
     ).rows;
-    const failed = counts.some((row) => row.document_status === "failed");
-    if (failed) {
-      await client.query(
-        "UPDATE osu_syllabus.entry_observations SET document_status=NULL WHERE run_id=$1 AND document_status='failed'",
-        [runId],
-      );
-      await client.query(
-        "UPDATE osu_syllabus.sync_runs SET status='partial',error='Some documents need retry' WHERE id=$1",
-        [runId],
-      );
+    if (
+      failedIndexes.length ||
+      counts.some(
+        (row) => !row.document_status || row.document_status === "failed",
+      )
+    ) {
       throw new Error(
-        "Some documents need retry; previous versions remain readable.",
+        `Some documents need retry: ${failures} failed documents, ${failedIndexes.length} incomplete term indexes.`,
       );
     }
     await client.query(
@@ -383,29 +446,12 @@ export async function syncSyllabus(
       }),
     );
   } catch (error) {
-    if (error instanceof SyllabusBudgetReached) {
-      if (runId)
-        await client.query(
-          "UPDATE osu_syllabus.sync_runs SET status='partial',error=NULL WHERE id=$1",
-          [runId],
-        );
-      console.log(
-        JSON.stringify({
-          runId,
-          status: "partial",
-          reason: "runtime-budget",
-          processed,
-          reusedChecks: reused,
-        }),
-      );
-      return;
-    }
     if (runId)
       await client
-        .query("UPDATE osu_syllabus.sync_runs SET error=$2 WHERE id=$1", [
-          runId,
-          "Synchronization interrupted; rerun to resume.",
-        ])
+        .query(
+          "UPDATE osu_syllabus.sync_runs SET status=CASE WHEN status='failed' THEN status ELSE 'partial' END,error=$2 WHERE id=$1",
+          [runId, error.message.slice(0, 1000)],
+        )
         .catch(() => {});
     throw error;
   } finally {
@@ -423,24 +469,14 @@ if (
 ) {
   if (process.argv.includes("--help"))
     console.log(
-      "Usage: pnpm syllabus:sync [--discover-only] [--index-only] [--new-run] [--delay-ms 350] [--max-documents N] [--max-runtime-seconds 0] [--refresh-hours 24] [--archive-refresh-hours 720] [--missing-refresh-hours 24]\nExplicit migration required. Sync archives anonymous official responses only; never reuses HAR credentials.",
+      "Usage: pnpm syllabus:sync [--discover-only] [--index-only] [--new-run | --resume] [--delay-ms 350] [--max-documents N] [--item-timeout-seconds 120] [--refresh-hours 0] [--archive-refresh-hours 0] [--missing-refresh-hours 0]\nExplicit migration required. Sync archives anonymous official responses only; never reuses HAR credentials.",
     );
   else {
     try {
       await syncSyllabus(parseSyncOptions(process.argv.slice(2)));
     } catch (error) {
-      if (error instanceof SyllabusBudgetReached)
-        console.log(
-          JSON.stringify({
-            status: "partial",
-            reason: "runtime-budget",
-            checkpoint: false,
-          }),
-        );
-      else {
-        console.error(`Syllabus sync failed: ${error.message}`);
-        process.exitCode = 1;
-      }
+      console.error(`Syllabus sync failed: ${error.message}`);
+      process.exitCode = 1;
     }
   }
 }

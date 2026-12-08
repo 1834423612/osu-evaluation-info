@@ -204,3 +204,21 @@ test("cancellation does not fall back to another transport", async () => {
   await assert.rejects(client.document("example123", controller.signal));
   assert.equal(calls, 0);
 });
+
+test("archival can read a late term index page while public course queries retain their limit", async () => {
+  const term = { id: "00000000-0000-4000-8000-000000000001" };
+  const fetcher = async () => new Response(null, { status: 404 });
+  await assert.rejects(
+    readSyllabusPage(term, 2001, undefined, fetcher),
+    (e) => e.kind === "missing",
+  );
+  await assert.rejects(
+    readSyllabusPage(
+      term,
+      2001,
+      { subject: "MATH", catalogNumber: "1151" },
+      fetcher,
+    ),
+    (e) => e.kind === "invalid",
+  );
+});

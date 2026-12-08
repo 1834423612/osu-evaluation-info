@@ -1,6 +1,6 @@
 export class SyllabusBudgetReached extends Error {
   constructor() {
-    super("Syllabus runtime budget reached");
+    super("Syllabus item timeout reached");
     this.name = "SyllabusBudgetReached";
   }
 }

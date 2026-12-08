@@ -77,6 +77,8 @@ test(
         parseSyncOptions([
           "--refresh-hours",
           "168",
+          "--archive-refresh-hours",
+          "720",
           "--missing-refresh-hours",
           "72",
           ...extra,
@@ -97,7 +99,7 @@ test(
             "utf8",
           ),
         );
-      await run(["--max-documents", "1"]);
+      await assert.rejects(run(["--max-documents", "1"]), /Document limit/);
       assert.equal(calls.get("example123"), 1);
       assert.equal(calls.has("example124"), false);
       await query("DROP TABLE osu_syllabus.document_checks");
@@ -234,21 +236,56 @@ test(
         },
       );
       let clock = 0;
-      await syncSyllabus(parseSyncOptions(["--refresh-hours", "168"]), {
-        createClient,
-        budget: syllabusBudget(1, () => clock),
-        fetcher: async (url, init) => {
-          const response = await fetcher(url, init);
-          if (new URL(url).searchParams.get("code") === "example126")
-            clock = 2000;
-          return response;
-        },
-      });
-      assert.equal(calls.get("example126"), 1);
-      assert.equal(calls.has("example127"), false);
-      await run([]);
-      assert.equal(calls.get("example126"), 1);
-      assert.equal(calls.get("example127"), 1);
+      const check = () =>
+        syncSyllabus(parseSyncOptions([]), {
+          createClient,
+          createBudget: () => syllabusBudget(1, () => clock),
+          fetcher: async (url, init) => {
+            const response = await fetcher(url, init);
+            if (new URL(url).searchParams.get("code") === "example126")
+              clock += 2000;
+            return response;
+          },
+        });
+      const previousCalls = new Map(calls);
+      await assert.rejects(check(), /1 failed documents/);
+      for (const entry of entries) {
+        assert.equal(
+          calls.get(entry.code),
+          (previousCalls.get(entry.code) ?? 0) + 1,
+        );
+      }
+      assert.equal(
+        (
+          await query(
+            "SELECT document_status FROM osu_syllabus.entry_observations WHERE code='example126'",
+          )
+        ).rows[0].document_status,
+        "failed",
+      );
+      await syncSyllabus(parseSyncOptions([]), { createClient, fetcher });
+      for (const entry of entries) {
+        assert.equal(
+          calls.get(entry.code),
+          (previousCalls.get(entry.code) ?? 0) + 2,
+        );
+      }
+      const beforeIndexFailure = new Map(calls);
+      await assert.rejects(
+        syncSyllabus(parseSyncOptions([]), {
+          createClient,
+          fetcher: (url, init) =>
+            new URL(url).pathname.endsWith("doc-library-search")
+              ? new Response(null, { status: 503 })
+              : fetcher(url, init),
+        }),
+        /1 incomplete term indexes/,
+      );
+      for (const entry of entries)
+        assert.equal(
+          calls.get(entry.code),
+          beforeIndexFailure.get(entry.code) + 1,
+        );
     } finally {
       await db.query("ROLLBACK").catch(() => {});
       await db.query('DROP SCHEMA IF EXISTS "' + schema + '" CASCADE');

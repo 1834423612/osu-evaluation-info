@@ -89,7 +89,7 @@ export async function readSyllabusPage(
     !validUuid(term.id) ||
     !Number.isSafeInteger(page) ||
     page < 0 ||
-    page > 2000 ||
+    (query && page > 2000) ||
     (query && !validQuery(query))
   )
     throw new SyllabusError("invalid");

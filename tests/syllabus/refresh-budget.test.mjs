@@ -31,8 +31,8 @@ test("syllabus budgets stop pacing and Retry-After waits without sending another
   now = 5000;
   assert.throws(() => budget.signal(), SyllabusBudgetReached);
   assert.equal(
-    parseSyncOptions(["--max-runtime-seconds", "1200"]).maxRuntimeSeconds,
+    parseSyncOptions(["--item-timeout-seconds", "1200"]).itemTimeoutSeconds,
     1200,
   );
-  assert.throws(() => parseSyncOptions(["--max-runtime-seconds", "-1"]));
+  assert.throws(() => parseSyncOptions(["--item-timeout-seconds", "-1"]));
 });
