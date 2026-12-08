@@ -1,3 +1,4 @@
+import { ssleRosterSchemaSql } from "./ssle-roster-schema.mjs";
 import { createHash } from "node:crypto";
 import { publicCatalogSchema } from "../../src/lib/planning/public-catalog.ts";
 import { readFile, writeFile } from "node:fs/promises";
@@ -60,7 +61,7 @@ try {
         "utf8",
       )
     ).replaceAll("osu_planning", '"' + schema + '"');
-    await client.query(sql);
+    await client.query(sql + "\n" + await ssleRosterSchemaSql(schema));
   } else if (action === "publish") {
     const read = async (name) =>
       JSON.parse(

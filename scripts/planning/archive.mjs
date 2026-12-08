@@ -1,3 +1,4 @@
+import { ssleRosterSchemaSql } from "./ssle-roster-schema.mjs";
 import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { resolve } from "node:path";
@@ -213,8 +214,9 @@ async function run() {
           "utf8",
         )
       ).replaceAll("osu_planning", '"' + planningSchema() + '"');
-      if (db.exec) await db.exec(sql);
-      else await db.query(sql);
+      const ddl = sql + "\n" + await ssleRosterSchemaSql(planningSchema());
+      if (db.exec) await db.exec(ddl);
+      else await db.query(ddl);
     }
     if (action === "archive") {
       if (!file) throw Error("Public directory file required");

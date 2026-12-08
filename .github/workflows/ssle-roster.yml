@@ -1,0 +1,56 @@
+name: Archive OSU SSLE class roster
+
+on:
+  schedule:
+    - cron: "43 6 * * *"
+      timezone: "America/New_York"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: osu-ssle-roster
+  cancel-in-progress: false
+
+jobs:
+  archive:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate database configuration
+        id: configuration
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        shell: bash
+        run: |
+          if [[ -z "${DATABASE_URL//[[:space:]]/}" ]]; then
+            echo "::error::Configure the repository Actions secret DATABASE_URL before the next scheduled run."
+            exit 1
+          fi
+
+      - name: Check out repository
+        id: checkout
+        shell: bash
+        run: |
+          {
+            git init --quiet .
+            git remote add origin "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git"
+            git -c protocol.version=2 fetch --no-tags --depth=1 origin "$GITHUB_SHA"
+            git checkout --detach --quiet FETCH_HEAD
+            test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          } 2>&1 | tee "$RUNNER_TEMP/catalog-checkout.log"
+
+      - name: Set up Node.js 24 and pinned pnpm
+        id: runtime
+        shell: bash
+        run: bash scripts/ci/setup-catalog-runtime.sh 2>&1 | tee "$RUNNER_TEMP/catalog-runtime.log"
+
+      - name: Install runtime dependencies
+        id: dependencies
+        shell: bash
+        run: pnpm install --prod --frozen-lockfile 2>&1 | tee "$RUNNER_TEMP/catalog-dependencies.log"
+
+      - name: Archive the complete Registrar roster
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          NODE_ENV: production
+        run: node scripts/calendar/sync-ssle-roster.mjs --apply
