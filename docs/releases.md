@@ -57,6 +57,15 @@ Eight subsequent Release records were reconstructed on November 26, 2026. Code d
 | [v1.16.1](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.16.1) | 2026-12-06 | `v1.16.1` | Readable archive downloads |
 | [v1.17.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.17.0) | 2026-12-06 | `v1.17.0` | RMP review filters and credential management |
 | [v1.18.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.18.0) | 2026-12-08 | `v1.18.0` | Course detail workspace and instructor evaluations |
+| [v1.18.1](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.18.1) | 2026-12-08 | `v1.18.1` | Full source refreshes and per-item timeouts |
+
+## v1.18.1 — Full source refreshes and per-item timeouts
+
+Daily syllabus refreshes visit every published term and document. Weekly RMP refreshes rediscover all six campuses and check each professor’s review pages. Independent items continue after an individual document or profile fails, with incomplete items available for retry.
+
+Catalog publication requires complete partition coverage. The academic calendar requires both official sources before replacement. This patch uses the existing database schemas.
+
+[v1.18.0 → v1.18.1](https://github.com/1834423612/osu-evaluation-info/compare/v1.18.0...v1.18.1)
 
 ## v1.18.0 — Course detail workspace and instructor evaluations
 

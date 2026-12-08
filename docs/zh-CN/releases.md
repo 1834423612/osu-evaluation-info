@@ -57,6 +57,15 @@ GitHub Release 名称与标签完全相同，例如 `v1.7.1`。数字部分不�
 | [v1.16.1](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.16.1) | 2026-12-06 | `v1.16.1` | 可直接读取的归档下载 |
 | [v1.17.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.17.0) | 2026-12-06 | `v1.17.0` | RMP 核对筛选与凭证管理 |
 | [v1.18.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.18.0) | 2026-12-08 | `v1.18.0` | 课程详情工作区与教师评价 |
+| [v1.18.1](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.18.1) | 2026-12-08 | `v1.18.1` | 采集器逐项全量刷新 |
+
+## v1.18.1 — 采集器逐项全量刷新
+
+教学大纲每天重新检查已发布学期的索引及每份正文。RMP 每周重新发现六个校区，读取每位教师的评价分页。单份文档或档案失败后，独立项目继续采集，失败项可以重试。
+
+课程目录逐个核对分区，仅发布完整快照。官方校历的两个来源都通过检查才更新。本次升级沿用现有数据库结构。
+
+[v1.18.0 → v1.18.1](https://github.com/1834423612/osu-evaluation-info/compare/v1.18.0...v1.18.1)
 
 ## v1.18.0 — 课程详情工作区与教师评价
 
