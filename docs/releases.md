@@ -56,6 +56,17 @@ Eight subsequent Release records were reconstructed on November 26, 2026. Code d
 | [v1.16.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.16.0) | 2026-12-06 | `v1.16.0` | RMP binding workspace and scoped AI access |
 | [v1.16.1](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.16.1) | 2026-12-06 | `v1.16.1` | Readable archive downloads |
 | [v1.17.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.17.0) | 2026-12-06 | `v1.17.0` | RMP review filters and credential management |
+| [v1.18.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.18.0) | 2026-12-08 | `v1.18.0` | Course detail workspace and instructor evaluations |
+
+## v1.18.0 — Course detail workspace and instructor evaluations
+
+Course details bring sections, teaching evaluations and syllabi into one drawer. Section filters keep other classes visible. Meetings retain their dates and rooms, and each instructor has separate scores and identity details.
+
+Official course summaries and individual instructor trends have separate views. RMP distinguishes reviews of this course from an instructor’s other courses. Instructor detail links support browser navigation.
+
+Weekly syllabus ranges stay together in the original and translated views. Mobile course descriptions, favorite folders and translation controls fit the drawer. Upgrade requires no database migration.
+
+[v1.17.0 → v1.18.0](https://github.com/1834423612/osu-evaluation-info/compare/v1.17.0...v1.18.0)
 
 ## v1.17.0 — RMP review filters and credential management
 
