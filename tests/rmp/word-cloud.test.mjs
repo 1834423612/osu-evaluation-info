@@ -4,15 +4,13 @@ import {
   cloudFontSize,
   cloudWordAngle,
   packWordCloud,
-  CLOUD_COLORS,
 } from "../../src/lib/rmp/word-cloud.ts";
 
-test("word weights determine a visible font hierarchy and every supported word has its own color", () => {
+test("word weights determine a visible font hierarchy", () => {
   const counts = [100, 50, 10, 1];
   const sizes = counts.map((count) => cloudFontSize(count, counts));
   for (let i = 1; i < sizes.length; i++) assert(sizes[i - 1] > sizes[i]);
   assert(sizes[0] - sizes.at(-1) >= 16);
-  assert.equal(new Set(CLOUD_COLORS).size, 12);
   assert.equal(cloudFontSize(5, [5, 5]), cloudFontSize(5, [5, 5]));
 });
 test("seeded clouds preserve every word and avoid overlaps or clipping across widths and translated lengths", () => {

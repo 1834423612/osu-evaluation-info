@@ -395,6 +395,7 @@ export async function readInstructorDirectory(props: DirectoryInstructor) {
 export function InstructorDirectoryIdentity({
   size = 30,
   showUnknownLabel = false,
+  showUsername = false,
   className,
   contentClassName,
   triggerClassName,
@@ -402,6 +403,7 @@ export function InstructorDirectoryIdentity({
 }: Props & {
   size?: number;
   showUnknownLabel?: boolean;
+  showUsername?: boolean;
   className?: string;
   contentClassName?: string;
   triggerClassName?: string;
@@ -546,11 +548,16 @@ export function InstructorDirectoryIdentity({
             contentClassName,
           )}
         >
-          <span>{props.name}</span>
+          <span>
+            {props.name}
+            {showUsername && identity && (
+              <small className="ml-1 inline-block text-[11px] font-normal text-muted-foreground">({identity})</small>
+            )}
+          </span>
           <Popover.Trigger asChild>
             <button
               className={cn(
-                `min-h-5 cursor-pointer gap-1 [transition:background-color_var(--motion-fast,_120ms)_ease,_border-color_var(--motion-fast,_120ms)_ease] [&_svg]:pointer-events-none [&_svg]:[flex:0_0_auto] [&_svg]:opacity-[0.7] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[3px] [&:hover]:[border-color:var(--accent-border)] [&:hover]:bg-accent [&[aria-expanded='true']]:[border-color:var(--accent-border)] [&[aria-expanded='true']]:bg-accent ${checked && roleCaption ? "inline-flex w-[fit-content] max-w-full items-center overflow-hidden rounded-[5px] bg-secondary p-[2px_6px] text-left text-meta leading-[1.35] font-semibold whitespace-nowrap text-secondary-foreground [border:1px_solid_var(--line)] [&[data-role-tone='assistant']]:[border-color:#ead6a7] [&[data-role-tone='assistant']]:[color:#76500b] [&[data-role-tone='assistant']]:[background:#fbf5e5] [&[data-role-tone='emeritus']]:[border-color:#d1d9e5] [&[data-role-tone='emeritus']]:[color:#555f73] [&[data-role-tone='emeritus']]:[background:#f0f4f9] [&[data-role-tone='faculty']]:[border-color:#bde3cc] [&[data-role-tone='faculty']]:[color:#285c42] [&[data-role-tone='faculty']]:[background:#eef9f1] [&[data-role-tone='research']]:[border-color:#d9cbea] [&[data-role-tone='research']]:[color:#5b4482] [&[data-role-tone='research']]:[background:#f5effb]" : "inline-flex w-[fit-content] max-w-full items-center rounded-[5px] p-[2px_6px] text-meta leading-[1.35] font-medium whitespace-nowrap text-muted-foreground [background:var(--muted-surface)] [border:1px_solid_var(--line)]"}`,
+                `min-h-[18px] cursor-pointer gap-0.5 text-[11px]! leading-[1.25]! [transition:background-color_var(--motion-fast,_120ms)_ease,_border-color_var(--motion-fast,_120ms)_ease] [&_svg]:pointer-events-none [&_svg]:[flex:0_0_auto] [&_svg]:opacity-[0.7] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[3px] [&:hover]:[border-color:var(--accent-border)] [&:hover]:bg-accent [&[aria-expanded='true']]:[border-color:var(--accent-border)] [&[aria-expanded='true']]:bg-accent ${checked && roleCaption ? "inline-flex w-[fit-content] max-w-full items-center overflow-hidden rounded-[5px] bg-secondary p-[2px_6px] text-left text-meta leading-[1.35] font-semibold whitespace-nowrap text-secondary-foreground [border:1px_solid_var(--line)] [&[data-role-tone='assistant']]:[border-color:#ead6a7] [&[data-role-tone='assistant']]:[color:#76500b] [&[data-role-tone='assistant']]:[background:#fbf5e5] [&[data-role-tone='emeritus']]:[border-color:#d1d9e5] [&[data-role-tone='emeritus']]:[color:#555f73] [&[data-role-tone='emeritus']]:[background:#f0f4f9] [&[data-role-tone='faculty']]:[border-color:#bde3cc] [&[data-role-tone='faculty']]:[color:#285c42] [&[data-role-tone='faculty']]:[background:#eef9f1] [&[data-role-tone='research']]:[border-color:#d9cbea] [&[data-role-tone='research']]:[color:#5b4482] [&[data-role-tone='research']]:[background:#f5effb]" : "inline-flex w-[fit-content] max-w-full items-center rounded-[5px] p-[1px_4px] text-[11px] leading-[1.25] font-medium whitespace-nowrap text-muted-foreground [background:var(--muted-surface)] [border:1px_solid_var(--line)]"}`,
                 triggerClassName,
               )}
               data-directory-role-trigger
@@ -591,7 +598,7 @@ export function InstructorDirectoryIdentity({
                 </span>
               ) : null}
               {additionalRoles > 0 ? (
-                <span className="[flex:0_0_auto] text-meta tabular-nums">
+                <span className="shrink-0 text-[10px] tabular-nums">
                   +{additionalRoles}
                 </span>
               ) : null}
@@ -773,7 +780,7 @@ export function InstructorDirectoryIdentity({
 }
 export function InstructorDirectoryBadge(props: Props) {
   return (
-    <span className="inline-flex w-[fit-content] max-w-full items-center rounded-[5px] p-[2px_6px] text-meta leading-[1.35] font-medium whitespace-nowrap text-muted-foreground [background:var(--muted-surface)] [border:1px_solid_var(--line)]">
+    <span className="inline-flex w-[fit-content] max-w-full items-center rounded-[5px] p-[1px_4px] text-[11px] leading-[1.25] font-medium whitespace-nowrap text-muted-foreground [background:var(--muted-surface)] [border:1px_solid_var(--line)]">
       {props.locale === "zh" ? "身份未核验" : "Unverified identity"}
     </span>
   );

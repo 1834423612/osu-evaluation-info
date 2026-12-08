@@ -146,7 +146,8 @@ export function RmpLibrary({
           <label>
             <span>{text(locale, "Campus", "校区")}</span>
             <CampusSelect
-              locale={locale} includeAll
+              locale={locale}
+              includeAll
               name="campus"
               defaultValue={campus}
             />
@@ -276,6 +277,11 @@ export function RmpLibrary({
                       href={`/rmp/${profile.id}`}
                     >
                       {profile.name}
+                      {profile.username && (
+                        <span className="ml-1 text-meta font-normal text-muted-foreground">
+                          ({profile.username})
+                        </span>
+                      )}
                     </Link>
                   </h2>
                   <p

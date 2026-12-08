@@ -5,21 +5,6 @@ export type CloudBox = {
   angle: number;
 };
 export type PlacedCloudWord = CloudBox & { x: number; y: number };
-export const CLOUD_COLORS = [
-  "#b43b58",
-  "#287b78",
-  "#7552a2",
-  "#9c6a23",
-  "#3f6fa8",
-  "#728033",
-  "#b75a3c",
-  "#595ca2",
-  "#397b52",
-  "#a34886",
-  "#347487",
-  "#8b6174",
-] as const;
-
 export function wordSeed(value: string) {
   let hash = 2166136261;
   for (const character of value)

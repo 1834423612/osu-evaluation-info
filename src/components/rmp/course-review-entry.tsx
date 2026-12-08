@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { TranslateText } from "@/components/translation/translate-text";
 import { text, type Locale } from "@/lib/i18n";
 import type { RmpReview } from "@/lib/rmp/types";
+import { RmpFeedbackTag } from "./feedback-tag";
 import { rmpReviewFact, rmpTextbookFact } from "@/lib/rmp/review-facts";
 
 export function CourseReviewEntry({
@@ -133,11 +134,13 @@ export function CourseReviewEntry({
         <div className="we-review-tagline">
           <ul
             id={tagsId}
-            className="we-review-tags"
+            className="m-0 flex list-none flex-wrap items-center gap-1.5 p-0"
             aria-label={t("原文评论标签", "Original review tags")}
           >
             {(allTags ? tags : tags.slice(0, 3)).map((tag) => (
-              <li key={tag}>{tag}</li>
+              <li key={tag}>
+                <RmpFeedbackTag tag={tag} />
+              </li>
             ))}
           </ul>
           {tags.length > 3 && (

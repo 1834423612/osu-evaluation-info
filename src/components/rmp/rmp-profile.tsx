@@ -86,18 +86,21 @@ export function RmpProfilePage({
                   </span>
                   <h1 className="my-1 text-page-title font-semibold wrap-anywhere">
                     {profile.name}
+                    {profile.username && (
+                      <span className="ml-1.5 text-meta font-normal text-muted-foreground">
+                        ({profile.username})
+                      </span>
+                    )}
                   </h1>
                   <div className="course-credits preview-summary-label helper-text flex flex-wrap items-center gap-2 text-meta text-muted-foreground">
                     <RmpIdentityBadge profile={profile} locale={locale} />
-                    {profile.username ? (
-                      <span className="wrap-anywhere">
-                        {profile.officialName &&
-                        profile.officialName !== profile.name
-                          ? `${profile.officialName} · `
-                          : ""}
-                        {profile.username}
-                      </span>
-                    ) : null}
+                    {profile.username &&
+                      profile.officialName &&
+                      profile.officialName !== profile.name && (
+                        <span className="wrap-anywhere">
+                          {profile.officialName}
+                        </span>
+                      )}
                   </div>
                   <RmpProfileSource profile={profile} locale={locale} />
                   <div className="mt-3">

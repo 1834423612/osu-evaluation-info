@@ -141,15 +141,6 @@ export function parseRmpPreviewBatch(
   });
 }
 
-export function rmpTagTone(tag: string) {
-  if (/homework|workload|assignment|attendance|reading/i.test(tag))
-    return "work";
-  if (/test|exam|quiz|grade|grader/i.test(tag)) return "assessment";
-  if (/tough|difficult|hard|strict/i.test(tag)) return "challenge";
-  if (/helpful|caring|clear|amazing|respected/i.test(tag)) return "positive";
-  return "neutral";
-}
-
 export type FeedbackTone = "praise" | "concern" | "mixed" | "neutral";
 
 // These are readings of a named tag, not sentiment labels for the review that used it.
@@ -162,6 +153,10 @@ const feedbackTerms: Record<
     "caring",
     "respected",
     "inspirational",
+    "inspirational lecturer",
+    "extra credit",
+    "offers extra credit",
+    "would take again",
     "clearly explains",
     "clear grading",
     "clear grading criteria",
@@ -175,6 +170,9 @@ const feedbackTerms: Record<
     "tough grader",
     "lots of homework",
     "test heavy",
+    "get ready to read",
+    "beware of pop quizzes",
+    "graded by few things",
     "heavy workload",
     "unclear grading criteria",
     "not helpful",

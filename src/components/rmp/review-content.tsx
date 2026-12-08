@@ -5,7 +5,7 @@ import { TranslateText } from "@/components/translation/translate-text";
 import { text, type Locale } from "@/lib/i18n";
 import type { RmpReview } from "@/lib/rmp/types";
 import { rmpReviewFact, rmpTextbookFact } from "@/lib/rmp/review-facts";
-import { rmpTagTone } from "@/lib/rmp/insights";
+import { RmpFeedbackTag } from "./feedback-tag";
 /** Source-only feedback: these are counts, never vote controls. */
 export function RmpReviewContent({
   review,
@@ -103,12 +103,8 @@ export function RmpReviewContent({
           aria-label={text(locale, "Review tags", "评论标签")}
         >
           {review.tags.map((tag) => (
-            <li
-              className="rounded-[3px] p-[2px_5px] [background:var(--subtle-surface)]"
-              key={tag}
-              data-tone={rmpTagTone(tag)}
-            >
-              {tag}
+            <li key={tag}>
+              <RmpFeedbackTag tag={tag} />
             </li>
           ))}
         </ul>

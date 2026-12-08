@@ -76,7 +76,14 @@ export function CourseRmpLeads({
           data-rmp-lead={p.id}
         >
           <div className="flex flex-wrap items-center gap-[7px_10px] [&_>_span]:inline-flex [&_>_span]:items-center [&_>_span]:gap-1 [&_>_span]:rounded-[4px] [&_>_span]:p-[3px_5px] [&_>_span]:text-meta [&_>_span]:[color:#875c23] [&_>_span]:[background:#fff0d3] [&_strong]:text-control [&_strong]:font-semibold [&_strong]:wrap-anywhere">
-            <strong>{p.name}</strong>
+            <strong>
+              {p.name}
+              {p.username && (
+                <small className="ml-1 text-meta font-normal text-muted-foreground">
+                  ({p.username})
+                </small>
+              )}
+            </strong>
             <span>
               <Iconify iconify="lucide:alert-triangle" size={11} />
               {p.username
@@ -86,7 +93,6 @@ export function CourseRmpLeads({
           </div>
           <p className="filter-match-count m-[7px_0] text-meta wrap-anywhere text-muted-foreground">
             {p.department} · <CampusLabel value={p.campuses} locale={locale} />
-            {p.username ? ` · ${p.username}` : ""}
           </p>
           <div className="m-[10px_0_12px] flex flex-wrap gap-[7px_14px] text-meta text-secondary-foreground [&_b]:ml-1 [&_b]:text-control">
             <span>

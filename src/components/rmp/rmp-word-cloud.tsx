@@ -2,10 +2,10 @@
 import { debugServiceControlled } from "@/lib/debug/services";
 import { useEffect, useId, useRef, useState } from "react";
 import { Iconify } from "@/components/ui/icons";
+import { RmpFeedbackTag } from "./feedback-tag";
 import { feedbackTagTone, type FeedbackTone } from "@/lib/rmp/insights";
 import { text, type Locale } from "@/lib/i18n";
 import {
-  CLOUD_COLORS,
   cloudFontSize,
   cloudWordAngle,
   packWordCloud,
@@ -16,7 +16,10 @@ import {
 } from "@/lib/translation/text-client";
 import { translationDisplayText } from "@/lib/translation/display-text";
 import { TranslationSources } from "@/components/translation/translation-sources";
-import { translationLanguagePair, type TranslationProvider } from "@/lib/translation/service";
+import {
+  translationLanguagePair,
+  type TranslationProvider,
+} from "@/lib/translation/service";
 import { useTranslationPreferences } from "@/components/translation/translate-text";
 import { browserModel } from "@/components/translation/browser-model-store";
 const toneLabels: Record<FeedbackTone, [string, string]> = {
@@ -69,7 +72,9 @@ export function RmpWordCloud({
     state?.key === key && (!state.automatic || automaticCloud) ? state : null;
   const translated = !!active?.visible && !!active.words;
   const labels = tags.map((item, index) =>
-    translated ? translationDisplayText(active!.words![index], item.tag) : item.tag,
+    translated
+      ? translationDisplayText(active!.words![index], item.tag)
+      : item.tag,
   );
   const tones = tags.map(({ tag }) => feedbackTagTone(tag));
   const mentions: Record<FeedbackTone, number> = {
@@ -304,15 +309,16 @@ export function RmpWordCloud({
             aria-hidden="true"
           >
             {tags.map((item, index) => (
-              <span
+              <RmpFeedbackTag
                 key={item.tag}
-                className="text-center [font-family:inherit] leading-[1.14] font-semibold wrap-anywhere whitespace-normal"
-                style={{
-                  fontSize: fontSize(item.count),
-                }}
+                tag={item.tag}
+                count={item.count}
+                showCount={false}
+                className="block text-center leading-[1.14] font-semibold whitespace-normal"
+                style={{ fontSize: fontSize(item.count) }}
               >
                 {labels[index]}
-              </span>
+              </RmpFeedbackTag>
             ))}
           </div>
           <ul
@@ -332,9 +338,6 @@ export function RmpWordCloud({
                 <li
                   key={item.tag}
                   className="text-center [font-family:inherit] leading-[1.14] font-semibold wrap-anywhere whitespace-normal"
-                  data-cloud-word
-                  data-count={item.count}
-                  data-original={item.tag}
                   lang={
                     translated
                       ? translationLanguagePair(item.tag).targetLanguage
@@ -342,7 +345,6 @@ export function RmpWordCloud({
                   }
                   title={`${item.tag} · ${item.count} ${text(locale, item.count === 1 ? "mention" : "mentions", "次提及")}`}
                   style={{
-                    color: CLOUD_COLORS[index % CLOUD_COLORS.length],
                     fontSize: fontSize(item.count),
                     left: box?.x,
                     top: box?.y,
@@ -351,7 +353,21 @@ export function RmpWordCloud({
                     transform: `translate(-50%, -50%) rotate(${box?.angle ?? 0}deg)`,
                   }}
                 >
-                  {labels[index]}
+                  <RmpFeedbackTag
+                    tag={item.tag}
+                    count={item.count}
+                    showCount={false}
+                    className="block text-center text-[length:inherit] leading-[1.14] font-semibold whitespace-normal"
+                    data-cloud-word
+                    data-original={item.tag}
+                    lang={
+                      translated
+                        ? translationLanguagePair(item.tag).targetLanguage
+                        : undefined
+                    }
+                  >
+                    {labels[index]}
+                  </RmpFeedbackTag>
                 </li>
               );
             })}
@@ -369,22 +385,24 @@ export function RmpWordCloud({
             .sort((a, b) => b.item.count - a.item.count || a.index - b.index)
             .slice(0, 4)
             .map(({ item, index }) => (
-              <li
-                key={item.tag}
-                className="inline-flex max-w-full items-baseline gap-1 rounded-md border border-border/70 bg-muted/40 px-1.5 py-0.5 text-meta wrap-anywhere text-foreground after:text-[0.75rem] after:font-semibold after:tabular-nums after:content-[attr(data-count)] data-[tone=concern]:border-rose-200 data-[tone=concern]:bg-rose-50 data-[tone=concern]:text-rose-900 data-[tone=mixed]:border-amber-200 data-[tone=mixed]:bg-amber-50 data-[tone=mixed]:text-amber-900 data-[tone=praise]:border-emerald-200 data-[tone=praise]:bg-emerald-50 data-[tone=praise]:text-emerald-900"
-                data-tone={tones[index]}
-                aria-label={`${labels[index]} · ${text(locale, ...toneLabels[tones[index]])} · ${item.count} ${text(locale, "mentions", "次提及")}`}
-                data-cloud-word
-                data-original={item.tag}
-                data-count={item.count}
-                title={`${item.tag} · ${item.count} ${text(locale, item.count === 1 ? "mention" : "mentions", "次提及")}`}
-                lang={
-                  translated
-                    ? translationLanguagePair(item.tag).targetLanguage
-                    : undefined
-                }
-              >
-                {labels[index]}
+              <li key={item.tag}>
+                <RmpFeedbackTag
+                  tag={item.tag}
+                  count={item.count}
+                  showCount={false}
+                  className="after:font-semibold after:tabular-nums after:content-[attr(data-count)]"
+                  aria-label={`${labels[index]} · ${text(locale, ...toneLabels[tones[index]])} · ${item.count} ${text(locale, "mentions", "次提及")}`}
+                  data-cloud-word
+                  data-original={item.tag}
+                  title={`${item.tag} · ${item.count} ${text(locale, item.count === 1 ? "mention" : "mentions", "次提及")}`}
+                  lang={
+                    translated
+                      ? translationLanguagePair(item.tag).targetLanguage
+                      : undefined
+                  }
+                >
+                  {labels[index]}
+                </RmpFeedbackTag>
               </li>
             ))}
         </ul>

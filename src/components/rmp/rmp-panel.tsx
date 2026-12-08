@@ -1,9 +1,11 @@
 "use client";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { Toggle } from "@/components/ui/toggle";
+import { RmpFeedbackTag } from "./feedback-tag";
+import { InstructorListBack } from "./instructor-list-back";
+import { InstructorEmail } from "./instructor-email";
 import { debugFetch } from "@/lib/debug/services";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Iconify } from "@/components/ui/icons";
 
 import type { CatalogCourse } from "@/lib/catalog/types";
@@ -25,13 +27,17 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { RmpIdentityBadge } from "./library-shared";
+type InstructorSelection = {
+  selectedInstructor?: string | null;
+  onInstructorChange?: (key: string | null) => void;
+};
+
 export default function RmpPanel({
   course,
   locale,
-}: {
-  course: CatalogCourse;
-  locale: Locale;
-}) {
+  selectedInstructor,
+  onInstructorChange,
+}: { course: CatalogCourse; locale: Locale } & InstructorSelection) {
   const roster = courseRmpRoster(course);
   const usernames = roster
     .flatMap(({ username }) => (username ? [username] : []))
@@ -50,6 +56,33 @@ export default function RmpPanel({
     null,
   );
   const scopeKey = `${course.id}:${query}`;
+  const [localSelection, setLocalSelection] = useState<{
+    key: string;
+    id: string | null;
+  } | null>(null);
+  const instructorId =
+    selectedInstructor === undefined
+      ? localSelection?.key === scopeKey
+        ? localSelection.id
+        : null
+      : selectedInstructor;
+  const root = useRef<HTMLElement>(null);
+  const previousSelection = useRef(instructorId);
+  useEffect(() => {
+    const previous = previousSelection.current;
+    previousSelection.current = instructorId;
+    if (previous === instructorId) return;
+    const selector = instructorId
+      ? "[data-rmp-instructor-back]"
+      : previous
+        ? `[data-rmp-open="${CSS.escape(previous)}"]`
+        : null;
+    if (selector) root.current?.querySelector<HTMLElement>(selector)?.focus();
+  }, [instructorId]);
+  function selectInstructor(id: string | null) {
+    setLocalSelection({ key: scopeKey, id });
+    onInstructorChange?.(id);
+  }
   const [result, setResult] = useState<{
     query: string;
     summary: CourseRmpSummary | null;
@@ -94,6 +127,7 @@ export default function RmpPanel({
   }
   return (
     <section
+      ref={root}
       className="min-w-0 text-foreground"
       data-analytics-area="rmp_reviews"
       aria-label={text(locale, "Rate My Professors reviews", "RMP 学生评论")}
@@ -139,25 +173,34 @@ export default function RmpPanel({
         <Tabs
           key={scopeKey}
           value={
-            scope?.key === scopeKey
-              ? scope.value
-              : summary?.status === "no-data" && roster.length
-                ? "profiles"
-                : "course"
+            instructorId?.startsWith("roster:")
+              ? "profiles"
+              : instructorId &&
+                  summary?.instructors.some(
+                    (row) => row.professorId === instructorId,
+                  )
+                ? "course"
+                : scope?.key === scopeKey
+                  ? scope.value
+                  : summary?.status === "no-data" && roster.length
+                    ? "profiles"
+                    : "course"
           }
-          onValueChange={(value) => setScope({ key: scopeKey, value })}
+          onValueChange={(value) => {
+            setScope({ key: scopeKey, value });
+            if (instructorId) selectInstructor(null);
+          }}
           className="mt-4 min-w-0 gap-0"
         >
           <TabsList
-            variant="line"
-            className="mx-0 mb-3 w-fit flex-nowrap gap-3"
+            className="mx-0 mb-3 grid w-full max-w-sm grid-cols-2 flex-nowrap gap-1 rounded-lg border border-border bg-muted p-1 [&_button]:whitespace-nowrap [&_button[data-state=active]]:border-border [&_button[data-state=active]]:bg-card [&_button[data-state=active]]:font-semibold [&_button[data-state=active]]:text-foreground"
             aria-label={text(locale, "RMP review scope", "RMP 评价范围")}
           >
             <TabsTrigger value="course">
               {text(locale, "Course reviews", "本课程评价")}
             </TabsTrigger>
             <TabsTrigger value="profiles">
-              {text(locale, "Professor profiles", "教师全部课程")}
+              {text(locale, "Teacher’s courses", "教师全部课程")}
             </TabsTrigger>
           </TabsList>
           <TabsContent value="profiles" className="min-w-0 p-0">
@@ -168,6 +211,11 @@ export default function RmpPanel({
               locale={locale}
               queried={new Set(usernames)}
               onRetry={retry}
+              selectedInstructor={instructorId}
+              onInstructorChange={(id) => {
+                setScope({ key: scopeKey, value: "profiles" });
+                selectInstructor(id);
+              }}
             />
             {course.sectionsPartial && (
               <p className="we-count-scope">
@@ -212,6 +260,11 @@ export default function RmpPanel({
                   summary={summary}
                   locale={locale}
                   query={query}
+                  selectedInstructor={instructorId}
+                  onInstructorChange={(id) => {
+                    setScope({ key: scopeKey, value: "course" });
+                    selectInstructor(id);
+                  }}
                 />
               )
             )}
@@ -256,6 +309,7 @@ function RmpTeacherIdentity({
         subject={subject}
         locale={locale}
         showUnknownLabel
+        showUsername
         contentClassName="font-medium"
       />
     );
@@ -278,21 +332,63 @@ function RmpTeacherIdentity({
   );
 }
 
+function InstructorScores({
+  instructor,
+  recent,
+  locale,
+}: {
+  instructor: RmpInstructor;
+  recent: boolean;
+  locale: Locale;
+}) {
+  return (
+    <span className="we-overview-rmp-scores">
+      <MiniRatingScale
+        label={text(locale, "Quality", "教学")}
+        value={recent ? instructor.recentQuality : instructor.historicalQuality}
+        count={
+          recent
+            ? instructor.recentQualityCount
+            : instructor.historicalQualityCount
+        }
+        tone="blue"
+        locale={locale}
+      />
+      <MiniRatingScale
+        label={text(locale, "Difficulty", "难度")}
+        value={
+          recent ? instructor.recentDifficulty : instructor.historicalDifficulty
+        }
+        count={
+          recent
+            ? instructor.recentDifficultyCount
+            : instructor.historicalDifficultyCount
+        }
+        tone="amber"
+        locale={locale}
+      />
+    </span>
+  );
+}
+
 function RmpInstructorOverview({
   course,
   summary,
   locale,
   query,
+  selectedInstructor,
+  onInstructorChange,
 }: {
   course: CatalogCourse;
   summary: CourseRmpSummary;
   locale: Locale;
   query: string;
+  selectedInstructor: string | null;
+  onInstructorChange: (id: string | null) => void;
 }) {
   const t = (en: string, zh: string) => text(locale, en, zh);
   const [period, setPeriod] = useState("recent");
   const [group, setGroup] = useState("all");
-  const [selectedId, setSelectedId] = useState("");
   const groups = groupCourseRmp(summary.instructors, course);
   const instructors =
     group === "current"
@@ -301,8 +397,9 @@ function RmpInstructorOverview({
         ? groups.history
         : [...groups.current, ...groups.history];
   const currentIds = new Set(groups.current.map((item) => item.professorId));
-  const selected =
-    instructors.find((row) => row.professorId === selectedId) ?? instructors[0];
+  const selected = summary.instructors.find(
+    (row) => row.professorId === selectedInstructor,
+  );
   const recent = period === "recent";
   const periodLabel = recent
     ? t("Past 2 years", "近两年")
@@ -317,29 +414,38 @@ function RmpInstructorOverview({
   return (
     <div className="we-rmp">
       <div className="we-overview-heading">
-        <h3>{t("Instructor review overview", "教师评价概览")}</h3>
+        {selected ? (
+          <InstructorListBack
+            locale={locale}
+            onClick={() => onInstructorChange(null)}
+          />
+        ) : (
+          <h3>{t("Instructor review overview", "教师评价概览")}</h3>
+        )}
         <div className="flex max-w-full flex-wrap gap-2">
-          <Select value={group} onValueChange={setGroup}>
-            <SelectTrigger
-              className="we-select"
-              aria-label={groupLabel}
-              size="sm"
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent className="waho-eval we-select-popup">
-              <SelectItem className="we-select-option" value="all">
-                {t("All instructors", "全部教师")} ·{" "}
-                {groups.current.length + groups.history.length}
-              </SelectItem>
-              <SelectItem className="we-select-option" value="current">
-                {t("This term", "本学期")} · {groups.current.length}
-              </SelectItem>
-              <SelectItem className="we-select-option" value="history">
-                {t("Other profiles", "其他档案")} · {groups.history.length}
-              </SelectItem>
-            </SelectContent>
-          </Select>
+          {!selected && (
+            <Select value={group} onValueChange={setGroup}>
+              <SelectTrigger
+                className="we-select"
+                aria-label={groupLabel}
+                size="sm"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent className="waho-eval we-select-popup">
+                <SelectItem className="we-select-option" value="all">
+                  {t("All instructors", "全部教师")} ·{" "}
+                  {groups.current.length + groups.history.length}
+                </SelectItem>
+                <SelectItem className="we-select-option" value="current">
+                  {t("This term", "本学期")} · {groups.current.length}
+                </SelectItem>
+                <SelectItem className="we-select-option" value="history">
+                  {t("Other profiles", "其他档案")} · {groups.history.length}
+                </SelectItem>
+              </SelectContent>
+            </Select>
+          )}
           <Select value={period} onValueChange={setPeriod}>
             <SelectTrigger
               className="we-select"
@@ -359,116 +465,90 @@ function RmpInstructorOverview({
           </Select>
         </div>
       </div>
-      {instructors.length > 0 ? (
-        <div
-          role="region"
-          aria-label={t("Course review instructors", "本课程评论教师")}
-          tabIndex={0}
-          data-evaluation-instructors
-          className="we-teacher-matrix we-rmp-matrix max-h-[min(44dvh,23rem)] [scrollbar-width:thin] overflow-y-auto!"
-        >
-          {instructors.map((instructor) => {
-            const active = instructor.professorId === selected?.professorId;
-            const count = recent
-              ? instructor.recentReviewCount
-              : instructor.reviewCount;
-            return (
-              <div
-                key={instructor.professorId}
-                data-rmp-card
-                data-professor-id={instructor.professorId}
-                data-association={instructor.association}
-                data-selected={active}
-                className={`we-teacher-row we-teacher-row-rmp relative ${active ? "border-l-[var(--we-brand)]! bg-[var(--we-blue-soft)]!" : ""}`}
-              >
-                <div className="we-overview-person" data-rmp-heading>
-                  <div className="relative z-[1] min-w-0">
-                    <RmpTeacherIdentity
-                      instructor={instructor}
-                      subject={course.subject}
-                      locale={locale}
-                    />
-                    <small
-                      data-rmp-identity-status
-                      className={
-                        instructor.association === "unconfirmed"
-                          ? "we-overview-unconfirmed"
-                          : undefined
-                      }
-                    >
-                      {scopeLabel(instructor)}
-                    </small>
-                  </div>
-                </div>
-                <span className="we-overview-rmp-scores">
-                  <MiniRatingScale
-                    label={t("Quality", "教学")}
-                    value={
-                      recent
-                        ? instructor.recentQuality
-                        : instructor.historicalQuality
-                    }
-                    count={
-                      recent
-                        ? instructor.recentQualityCount
-                        : instructor.historicalQualityCount
-                    }
-                    tone="blue"
-                    locale={locale}
-                  />
-                  <MiniRatingScale
-                    label={t("Difficulty", "难度")}
-                    value={
-                      recent
-                        ? instructor.recentDifficulty
-                        : instructor.historicalDifficulty
-                    }
-                    count={
-                      recent
-                        ? instructor.recentDifficultyCount
-                        : instructor.historicalDifficultyCount
-                    }
-                    tone="amber"
-                    locale={locale}
-                  />
-                </span>
-                <button
-                  type="button"
-                  data-rmp-summary-toggle
-                  className="we-overview-action cursor-pointer after:absolute after:inset-0 focus-visible:outline-2 focus-visible:outline-ring"
-                  aria-pressed={active}
-                  aria-label={t(
-                    `View ${instructor.name}'s reviews`,
-                    `查看 ${instructor.name} 的评论`,
-                  )}
-                  onClick={() => setSelectedId(instructor.professorId)}
+      {!selected &&
+        (instructors.length > 0 ? (
+          <div
+            role="region"
+            aria-label={t("Course review instructors", "本课程评论教师")}
+            tabIndex={0}
+            data-evaluation-instructors
+            className="we-teacher-matrix we-rmp-matrix max-h-[min(44dvh,23rem)] [scrollbar-width:thin] overflow-y-auto!"
+          >
+            {instructors.map((instructor) => {
+              const count = recent
+                ? instructor.recentReviewCount
+                : instructor.reviewCount;
+              return (
+                <div
+                  key={instructor.professorId}
+                  data-rmp-card
+                  data-professor-id={instructor.professorId}
+                  data-association={instructor.association}
+                  className="we-teacher-row we-teacher-row-rmp relative"
                 >
-                  <strong>
-                    {t(
-                      `${count} ${count === 1 ? "review" : "reviews"}`,
-                      `${count} 条评论`,
+                  <div className="we-overview-person" data-rmp-heading>
+                    <div className="pointer-events-none relative z-[1] min-w-0 [&_button]:pointer-events-auto">
+                      {instructor.nameDotNumber ? (
+                        <RmpTeacherIdentity
+                          instructor={instructor}
+                          subject={course.subject}
+                          locale={locale}
+                        />
+                      ) : (
+                        <strong>{instructor.name}</strong>
+                      )}
+                      <small
+                        data-rmp-identity-status
+                        className={
+                          instructor.association === "unconfirmed"
+                            ? "we-overview-unconfirmed"
+                            : undefined
+                        }
+                      >
+                        {scopeLabel(instructor)}
+                      </small>
+                    </div>
+                  </div>
+                  <InstructorScores
+                    instructor={instructor}
+                    recent={recent}
+                    locale={locale}
+                  />
+                  <button
+                    type="button"
+                    data-rmp-summary-toggle
+                    className="we-overview-action cursor-pointer after:absolute after:inset-0 focus-visible:outline-2 focus-visible:outline-ring"
+                    data-rmp-open={instructor.professorId}
+                    aria-label={t(
+                      `View ${instructor.name}'s reviews`,
+                      `查看 ${instructor.name} 的评论`,
                     )}
-                  </strong>
-                  <span>
-                    {active
-                      ? t("Viewing", "正在查看")
-                      : t("View reviews", "查看评论")}
-                    <Iconify iconify="lucide:chevron-right" size={14} />
-                  </span>
-                </button>
-              </div>
-            );
-          })}
-        </div>
-      ) : (
-        <p className="my-3 text-control text-muted-foreground">
-          {t(
-            "No course reviews in this instructor group.",
-            "此教师范围暂无课程评论。",
-          )}
-        </p>
-      )}
-      {!!instructors.length && (
+                    onClick={() => onInstructorChange(instructor.professorId)}
+                  >
+                    <strong>
+                      {t(
+                        `${count} ${count === 1 ? "review" : "reviews"}`,
+                        `${count} 条评论`,
+                      )}
+                    </strong>
+                    <span>
+                      {t("View reviews", "查看评论")}
+                      <Iconify iconify="lucide:chevron-right" size={14} />
+                    </span>
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <p className="my-3 text-control text-muted-foreground">
+            {t(
+              "No course reviews in this instructor group.",
+              "此教师范围暂无课程评论。",
+            )}
+          </p>
+        ))}
+      {!selected && !!instructors.length && (
         <p className="we-overview-caption">
           {t(
             "This course only · 1–5 scale · Higher difficulty means harder",
@@ -478,10 +558,10 @@ function RmpInstructorOverview({
       )}
       {selected && (
         <section
-          className="mt-5 min-w-0"
+          className="mt-2 min-w-0"
           data-rmp-selected={selected.professorId}
         >
-          <div className="we-selected-summary">
+          <div className="we-selected-summary mt-0! border-t-0! pt-2!">
             <div className="we-professor-heading">
               <div className="min-w-0">
                 <RmpTeacherIdentity
@@ -527,6 +607,13 @@ function RmpInstructorOverview({
                 <Iconify iconify="lucide:external-link" size={12} />
               </a>
             </div>
+            <div className="my-3 [&_.we-overview-rmp-scores]:pl-0">
+              <InstructorScores
+                instructor={selected}
+                recent={recent}
+                locale={locale}
+              />
+            </div>
             {selected.association === "unconfirmed" && (
               <p className="we-sample-note we-note-amber">
                 {t(
@@ -567,10 +654,7 @@ function RmpInstructorOverview({
               </span>
               <div>
                 {selected.topTags.slice(0, 5).map(({ tag, count }) => (
-                  <span key={tag} className="we-tag">
-                    {tag}
-                    <b>{count}</b>
-                  </span>
+                  <RmpFeedbackTag key={tag} tag={tag} count={count} />
                 ))}
               </div>
             </div>
@@ -586,37 +670,5 @@ function RmpInstructorOverview({
         </section>
       )}
     </div>
-  );
-}
-
-function InstructorEmail({
-  locale,
-  username,
-}: {
-  locale: Locale;
-  username: string;
-}) {
-  const [visible, setVisible] = useState(false);
-  return (
-    <Toggle
-      variant="outline"
-      size="sm"
-      className="h-auto max-w-full whitespace-normal"
-      data-analytics-action="instructor_email_reveal"
-      pressed={visible}
-      onPressedChange={setVisible}
-    >
-      <Iconify
-        className="[flex:0_0_auto]"
-        iconify="lucide:mail"
-        size={13}
-        aria-hidden="true"
-      />
-      <span className="min-w-0 wrap-anywhere">
-        {visible
-          ? `${username}@osu.edu`
-          : text(locale, "Show OSU email", "显示 OSU 邮箱")}
-      </span>
-    </Toggle>
   );
 }
