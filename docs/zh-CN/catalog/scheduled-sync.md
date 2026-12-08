@@ -43,6 +43,41 @@ node scripts/catalog/inspect-official.mjs --term 1272 --subject airsci --compare
 
 检查需要已安装运行依赖及官方请求，两分钟预算，命中数须低于 10,000。可附加 `--campus col` 缩小来源范围。不加 `--compare-archive` 时不加载数据库配置；加上该开关后，从环境或 `.env.local` 加载 `DATABASE_URL`，在只读事务中比较最新已接受存档。JSON 结果区分新增、本次学科遍历未返回、身份变化和存档父子关联异常。这些是带日期的差异，不代表确认删除或来源一定正确。异常响应以非零状态退出并提供字段诊断。
 
+## SSLE 日程
+
+课程目录工作流每四小时通过[注册处 SSLE 主页](https://registrar.osu.edu/faculty-support/survey-of-student-learning-experience-ssle/)发现当前发布的日期表。每个授课时段分别保存开放和截止时间；报告日期按学期保存。来源字段保留原始时区和公告链接，未公布的报告日期不推算。仅替换已成功读取学期的 SSLE 事件，保留历史学期及其他官方日历。
+
+```sh
+node scripts/calendar/sync-ssle.mjs
+node scripts/calendar/sync-ssle.mjs --apply
+```
+
+默认命令仅预览官方数据。写入时使用现有的 `DATABASE_URL` 和规划库命名空间。
+
+## 参与 SSLE 的班次
+
+[注册处班次名单](https://registrar-apps.osu.edu/ssle/onlinesslelist2.asp)按夜更新。独立工作流 `ssle-roster.yml` 每天美东时间 06:43 检查全部校区，在哥伦布校区逐系查询。无需账号、Cookie 或 HAR。可在仓库根目录运行：
+
+```sh
+node scripts/calendar/sync-ssle-roster.mjs
+node scripts/calendar/sync-ssle-roster.mjs --apply
+```
+
+默认预览完整批次。加上 `--apply` 会初始化规划库中的归档表，并在分区、学期及官方数据日期全部通过检查后写入事务。缺页或学期不明时沿用上一完整版本。快照保留同班多名教师、不同班次开放日期、原始备注和空分区。同一版本重复运行不增加明细。往期可按快照和发布顺序查询。班次表只公布激活日期，学期日程另列常规截止时间和报告日期。
+
+按学期、校区和班号查询最新一份完整记录：
+
+```sql
+SELECT r.subject, r.catalog_number, r.component, r.class_number,
+       r.first_name, r.last_name, r.activation_date, r.comments,
+       s.accurate_as_of
+FROM osu_planning.ssle_roster_current AS c
+JOIN osu_planning.ssle_roster_snapshot AS s ON s.id = c.snapshot_id
+JOIN osu_planning.ssle_roster_row AS r ON r.snapshot_id = s.id
+WHERE c.term = 'Autumn 2026' AND r.campus = 'COL' AND r.class_number = '39002'
+ORDER BY r.ordinal;
+```
+
 ## 大纲刷新
 
 每次从第一页重新发现各学期的文档，逐份访问正文，包括刚刚检查过、目录元数据未变和先前无法读取的文档。默认每项最长 120 秒，匿名请求保持 350 毫秒间隔。索引缺页时仍按上次完整清单核查已知文档。正文错误会记录学期或文档编号，并保留之前的可读版本。成功的网络检查才更新核验时间。

@@ -686,7 +686,7 @@ The following additions run with `pnpm test` when named `*.test.mjs`, except exp
 | `tests/translation/academic-glossary.test.mjs` | Academic term disambiguation, bidirectional matching, bounded validation, prompt-data boundaries and version-sensitive gateway caches. |
 | `tests/translation/bilibili.test.mjs` | Fixed official endpoint/model requests, preferred-model failover, output validation and cooldown/rate-limit handling with mock transport. |
 | `tests/translation/bilibili-api.integration.test.mjs` | Opt-in real calls to both Bilibili models with synthetic university text; set BILIBILI_TRANSLATION_TEST=1. |
-| `tests/translation/bilibili.browser.mjs` | Model choices, actual provider badges after fallback, escaped line breaks, line-limited original/bilingual/replacement previews, expansion and glossary revision refresh with mocked translations. Checks original, translation, action and provider font sizes in the course drawer at 320 and 700px and in the desktop panel. |
+| `tests/translation/bilibili.browser.mjs` | Model choices, actual provider badges after fallback, escaped line breaks, line-limited original/bilingual/replacement previews, expansion and glossary revision refresh with mocked translations. Checks original, translation, action and provider font sizes in the course drawer at 320, 390 and 700px and on desktop. Mobile text matches course tags. Desktop prose is 16px and both translation controls use 13px. |
 | `tests/translation/glossary-client.test.mjs` | Bounded public snapshot reads, request deduplication, monotonic versions, forced refresh and retention of the last valid glossary. |
 | `tests/translation/glossary-command.test.mjs` | Seed/show/local-file validation and apply commands, file bounds and revision-preserving edits using injected storage. |
 | `tests/translation/glossary-store.test.mjs` | Translation-domain JSONB snapshots, revision-zero seed and atomic optimistic replacements in PGlite. |
@@ -788,3 +788,9 @@ BASE_URL=http://localhost:3000 WORKSPACE_SCREENSHOT_DIR=/tmp/workspace-captures 
 ## Full source collection
 
 Run `SYLLABUS_DATABASE_TEST=1 node --test tests/syllabus/refresh-cache.integration.test.mjs` to verify two fresh sweeps, individual document timeouts and recovery from a missing term index. Run `CATALOG_DATABASE_TEST=1 node --test tests/catalog/sync-cli.integration.test.mjs` for catalog coverage and publication. Both use disposable schemas on `DATABASE_URL` and simulated upstream responses. Run `python3 -m unittest discover -s tests/rmp` for profile failure isolation. Setting `RMP_COLLECTOR_TEST_DSN` also creates and drops isolated databases for cursor recovery and zero-rating profiles. The two-source calendar failure check uses simulated HTTP in `node --test tests/calendar/academic-sync.test.mjs`.
+
+## SSLE dates and notices
+
+Run `node --test tests/calendar/ssle*.test.mjs` for offline source fixtures, time-zone and notice boundaries, and an in-memory PostgreSQL test of source isolation and term rollover. The date parser fixtures are in `tests/calendar/ssle-source.test.mjs`. Calendar storage and display boundaries are in `tests/calendar/ssle.test.mjs`. The evaluation tabs browser suite in `tests/catalog/evaluation-tabs.browser.mjs` also checks bilingual notices, grouped deadlines and source switching with fixture dates.
+
+The roster source and archive suites in `tests/calendar/ssle-roster-source.test.mjs` / `tests/calendar/ssle-roster-archive.test.mjs` run with the command above. Registrar form fixtures and in-memory PostgreSQL cover empty partitions, multiple instructors, same-day revisions, historical terms, transaction rollback and repeated writes.

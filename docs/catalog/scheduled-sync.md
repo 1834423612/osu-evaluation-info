@@ -43,6 +43,41 @@ node scripts/catalog/inspect-official.mjs --term 1272 --subject airsci --compare
 
 Inspection uses installed runtime dependencies and official requests, with a two-minute budget and fewer than 10,000 hits. Optional `--campus col` narrows the source. Without `--compare-archive` it does not load database configuration; with that flag it loads `DATABASE_URL` from the environment or `.env.local` and compares the latest accepted archive in a read-only transaction. The JSON result distinguishes additions, records not returned in this subject traversal, identity changes and broken archived parent links. These are dated differences, not proof of deletion or source correctness. Invalid responses exit nonzero with structured field diagnostics.
 
+## SSLE dates
+
+Every four hours the catalog workflow discovers published date tables from the [Registrar’s SSLE hub](https://registrar.osu.edu/faculty-support/survey-of-student-learning-experience-ssle/). Each session has separate opening and closing events. Report releases belong to the term. Records retain the published time zone and source URL. A report date is stored only when announced. Reconciliation replaces SSLE events for successfully parsed terms and preserves past terms and other calendar sources.
+
+```sh
+node scripts/calendar/sync-ssle.mjs
+node scripts/calendar/sync-ssle.mjs --apply
+```
+
+The default command previews official data. Apply uses the existing `DATABASE_URL` and planning namespace.
+
+## Participating SSLE classes
+
+The [Registrar’s class roster](https://registrar-apps.osu.edu/ssle/onlinesslelist2.asp) updates nightly. The independent `ssle-roster.yml` workflow checks every campus and each Columbus department daily at 06:43 America/New_York. The public form requires no account, cookies or HAR file. From the repository root:
+
+```sh
+node scripts/calendar/sync-ssle-roster.mjs
+node scripts/calendar/sync-ssle-roster.mjs --apply
+```
+
+The default command previews a complete batch. Apply initializes the archive in the planning schema and writes a transaction after validating the partitions, term and official data date. Missing pages or an unverified term leave the previous publication available. Snapshots retain multiple instructors per class, individual activation dates, official comments and empty partitions. Reprocessing the same snapshot reuses its rows. Historical snapshots and their publication order remain queryable. The roster publishes class activation dates. The term calendar separately publishes general deadlines and report dates.
+
+Retrieve the latest complete record by term, campus and class number:
+
+```sql
+SELECT r.subject, r.catalog_number, r.component, r.class_number,
+       r.first_name, r.last_name, r.activation_date, r.comments,
+       s.accurate_as_of
+FROM osu_planning.ssle_roster_current AS c
+JOIN osu_planning.ssle_roster_snapshot AS s ON s.id = c.snapshot_id
+JOIN osu_planning.ssle_roster_row AS r ON r.snapshot_id = s.id
+WHERE c.term = 'Autumn 2026' AND r.campus = 'COL' AND r.class_number = '39002'
+ORDER BY r.ordinal;
+```
+
 ## Syllabus refresh
 
 Every run starts from the first index page and fetches every listed document, including recent checks, unchanged index entries and previously inaccessible documents. Each item gets 120 seconds by default. Anonymous requests remain spaced by 350 ms. An incomplete term index still allows checking known documents from its last published inventory. Failed items are identified in the log and retain their readable versions. Only conclusive network checks advance the verification timestamp.

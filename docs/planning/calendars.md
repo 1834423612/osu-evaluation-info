@@ -4,7 +4,9 @@ English · [简体中文](../zh-CN/planning/calendars.md)
 
 ## Use
 
-Three official sources appear automatically: **Terms & exams**, **Holidays & breaks**, and **Registration deadlines**. They read the shared academic-calendar database, rather than copying events into each account. Open a source for a month, week or agenda view; select a date for its complete title and Registrar link. The source bar shows the most recent change to a stored date, and offers retry when dates cannot load. These sources are read-only and can be referenced by a combined calendar.
+Four official sources appear automatically: **Terms & exams**, **Holidays & breaks**, **Registration deadlines**, and **SSLE surveys**. They read the shared academic-calendar database, rather than copying events into each account. Open a source for a month, week or agenda view; select a date for its complete title and Registrar link. The source bar shows the most recent change to a stored date, and offers retry when dates cannot load. These sources are read-only and can be referenced by a combined calendar.
+
+The SSLE calendar lists survey opening and closing times by session and the scheduled release of instructor reports. Events link to the Registrar’s date announcement. Published times support subscription reminders, and date-only reports appear as all-day events. Official course evaluation panels show notices for the selected term during the relevant window.
 
 **New calendar** starts with a choice between a personal calendar, a live subscription and a combined calendar. The settings form previews the name, icon and color before saving. An empty new calendar does not count as an unfinished edit until its settings change.
 
