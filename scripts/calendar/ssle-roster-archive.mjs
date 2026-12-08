@@ -104,11 +104,7 @@ export function prepareSsleRoster(input) {
   return { metadata, rowCount: rows.length, snapshotId, rowJson };
 }
 
-async function readRevision(db, schemaName) {
-  const exists = await db.query("SELECT to_regclass($1) AS name", [
-    schemaName + ".ssle_roster_publication",
-  ]);
-  if (!exists.rows[0].name) return null;
+async function latestRevision(db, schemaName) {
   return (
     await db.query(
       `SELECT coalesce(max(revision),0)::text AS revision FROM ${schemaName}.ssle_roster_publication`,
@@ -119,7 +115,10 @@ async function readRevision(db, schemaName) {
 export async function applySsleRoster(db, schema, fetchRoster) {
   const name = '"' + planningSchema({ PLANNING_SCHEMA: schema }) + '"';
   for (let attempt = 0; attempt < 3; attempt++) {
-    const before = await readRevision(db, name);
+    const exists = await db.query("SELECT to_regclass($1) AS name", [
+      name + ".ssle_roster_publication",
+    ]);
+    const before = exists.rows[0].name ? await latestRevision(db, name) : null;
     const { metadata, rowCount, snapshotId, rowJson } = prepareSsleRoster(
       await fetchRoster(),
     );
@@ -130,14 +129,16 @@ export async function applySsleRoster(db, schema, fetchRoster) {
       await db.query("SELECT pg_advisory_xact_lock(hashtext($1))", [
         "ssle-roster:" + schema,
       ]);
-      if ((await readRevision(db, name)) !== before) {
-        await db.query("ROLLBACK");
-        continue;
-      }
       if (before === null) {
         const sql = await ssleRosterSchemaSql(schema);
         if (db.exec) await db.exec(sql);
         else await db.query(sql);
+      }
+      // A concurrent first publisher may have created the schema since the
+      // HTTP read started. Compare its actual revision after initialization.
+      if ((await latestRevision(db, name)) !== (before ?? "0")) {
+        await db.query("ROLLBACK");
+        continue;
       }
       const current = (
         await db.query(

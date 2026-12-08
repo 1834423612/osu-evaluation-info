@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { PGlite } from "@electric-sql/pglite";
@@ -150,3 +151,61 @@ test("atomic releases retain team teachers, duplicate public rows, previous term
     await db.close();
   }
 });
+test(
+  "two independent PostgreSQL writers refetch across first-time schema creation",
+  {
+    skip: !process.env.SSLE_ROSTER_TEST_DATABASE_URL,
+  },
+  async () => {
+    const { Client } = await import("pg");
+    const name = "osu_planning_test_ssle_" + randomUUID().replaceAll("-", "");
+    const clients = [0, 1].map(
+      () =>
+        new Client({
+          connectionString: process.env.SSLE_ROSTER_TEST_DATABASE_URL,
+        }),
+    );
+    await Promise.all(clients.map((client) => client.connect()));
+    try {
+      assert.equal(
+        (await clients[0].query("SELECT to_regnamespace($1) AS name", [name]))
+          .rows[0].name,
+        null,
+      );
+      let fetches = 0;
+      const bothReading = Promise.withResolvers();
+      const fetchRoster = async () => {
+        if (++fetches === 2) bothReading.resolve();
+        await bothReading.promise;
+        return snapshot;
+      };
+      try {
+        const settled = await Promise.allSettled(
+          clients.map((client) => applySsleRoster(client, name, fetchRoster)),
+        );
+        const results = settled.map((result) => {
+          if (result.status === "rejected") throw result.reason;
+          return result.value;
+        });
+        assert.equal(
+          fetches,
+          3,
+          "the writer that lost the bootstrap race must refresh its source",
+        );
+        assert.deepEqual(results.map((r) => r.changed).sort(), [false, true]);
+        assert.equal(
+          (
+            await clients[0].query(
+              `SELECT count(*)::int n FROM "${name}".ssle_roster_publication`,
+            )
+          ).rows[0].n,
+          1,
+        );
+      } finally {
+        await clients[0].query(`DROP SCHEMA IF EXISTS "${name}" CASCADE`);
+      }
+    } finally {
+      await Promise.all(clients.map((client) => client.end()));
+    }
+  },
+);
