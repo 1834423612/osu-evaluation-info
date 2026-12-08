@@ -149,7 +149,7 @@ export function SectionRow({
                   `${saved ? "取消收藏" : "收藏"}教师与课程的关联：${person.name}`,
                 );
                 return (
-                  <div key={key}>
+                  <div key={key} className="grid min-w-0 content-start gap-2.5">
                     <div className="dw-person">
                       <div className="dw-person-main">
                         <InstructorDirectoryIdentity

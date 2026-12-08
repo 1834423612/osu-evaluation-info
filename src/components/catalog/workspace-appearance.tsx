@@ -462,15 +462,26 @@ const appearance = `
 }
 .dw-filter-content {
   display: grid;
-  gap: 10px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 12px;
   padding: 10px 12px 12px;
   border-top: 1px solid var(--dw-line);
 }
 .dw-filter-line {
   display: grid;
-  grid-template-columns: 72px minmax(0, 1fr);
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
   gap: 6px;
-  align-items: center;
+  align-items: start;
+}
+@container details (min-width: 640px) {
+  .dw-filter-line {
+    grid-template-columns: 74px minmax(0, 1fr);
+  }
+  .dw-filter-label {
+    min-height: 28px;
+  }
 }
 .dw-filter-label {
   white-space: nowrap;
@@ -1070,9 +1081,8 @@ const appearance = `
   padding: 7px 0;
 }
 .dw-teacher-scores {
-  margin-block-start: 5px;
   display: flex;
-  gap: 5px;
+  gap: 8px 6px;
   align-items: center;
   flex-wrap: wrap;
 }
@@ -1453,10 +1463,7 @@ const appearance = `
   }
   .dw-syllabus-teacher {
     grid-template-columns: 1fr;
-    gap: 6px;
-  }
-  .dw-teacher-scores {
-    gap: 5px;
+    gap: 10px;
   }
   .dw-small-score {
     flex: 1;
@@ -1549,10 +1556,6 @@ const appearance = `
   }
   .dw-filter-content {
     padding: 10px;
-  }
-  .dw-filter-line {
-    grid-template-columns: 1fr;
-    gap: 5px;
   }
   .dw-time-control {
     flex-wrap: wrap;
@@ -3685,9 +3688,6 @@ const appearance = `
   }
 }
 @media (pointer: coarse) {
-  .dw-filter-line {
-    grid-template-columns: 100px minmax(0, 1fr);
-  }
   .dw-inline-help > summary {
     min-width: 44px;
     min-height: 44px;
@@ -3730,16 +3730,6 @@ const appearance = `
 }
 .dw-meeting-place + .dw-meeting-dates {
   margin-top: -2px;
-}
-.dw-filter-content {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 125px), 1fr));
-  align-items: start;
-}
-.dw-filter-content .dw-filter-line {
-  min-width: 0;
-  grid-template-columns: minmax(0, 1fr);
-  align-content: start;
 }
 .dw-filter-content .dw-time-preferences {
   grid-column: 1/-1;

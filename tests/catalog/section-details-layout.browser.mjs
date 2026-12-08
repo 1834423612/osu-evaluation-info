@@ -65,6 +65,12 @@ try {
         await section.locator(".dw-section-people .dw-person").count(),
         first.instructors.length,
       );
+      const scoreGaps = await section.locator(".dw-section-people .dw-person").evaluateAll(
+        (people) => people.map((person) =>
+          person.nextElementSibling.getBoundingClientRect().top - person.getBoundingClientRect().bottom,
+        ),
+      );
+      assert(scoreGaps.every((gap) => gap >= 8), JSON.stringify(scoreGaps));
       const geometry = await section.evaluate((el) => {
         const boxes = [...el.querySelectorAll(".week-strip > span")].map(
           (day) => day.getBoundingClientRect(),
@@ -237,7 +243,10 @@ try {
               await picker.waitFor();
               // Floating UI initially places its portal outside the viewport until layout settles.
               await page.waitForFunction(
-                (node) => !node.parentElement.style.transform.includes("-200%"),
+                (node) => {
+                  const rect = node.getBoundingClientRect();
+                  return rect.top >= -1 && rect.bottom <= innerHeight + 1;
+                },
                 await picker.elementHandle(),
                 { timeout: 3000 },
               );
@@ -307,7 +316,15 @@ try {
         const buttons = [
           ...el.querySelectorAll("[data-analytics-label=meeting_day]"),
         ];
+        const fields = [...el.querySelectorAll(".dw-filter-line")];
+        const [type, delivery, days] = fields.map((field) => field.getBoundingClientRect());
+        const tops = (selector) => fields.slice(0, 2).map((field) =>
+          field.querySelector(selector).getBoundingClientRect().top,
+        );
         return {
+          labelTops: tops(".dw-filter-label"),
+          firstChoiceTops: tops(".dw-choice"),
+          fieldsFillRow: Math.abs(type.left - days.left) <= 1 && Math.abs(delivery.right - days.right) <= 1,
           width: el.clientWidth,
           height: el.offsetHeight,
           fieldColumns: new Set(
@@ -326,6 +343,10 @@ try {
         };
       });
       assert.equal(await days.count(), 7);
+      for (const tops of [filterLayout.labelTops, filterLayout.firstChoiceTops]) {
+        assert(Math.abs(tops[1] - tops[0]) <= 1, JSON.stringify(filterLayout));
+      }
+      assert(filterLayout.fieldsFillRow, JSON.stringify(filterLayout));
       if (filterLayout.width >= 280)
         assert(filterLayout.fieldColumns > 1, JSON.stringify(filterLayout));
       assert(
