@@ -195,7 +195,8 @@ export function SaveCollectionPicker() {
       </Popover.Anchor>
       <Popover.Portal container={container ?? undefined}>
         <Popover.Content
-          className="rr-block pointer-events-auto z-[9200] w-[min(340px,_calc(100vw_-_24px))] rounded-[14px] bg-card p-4 text-foreground [box-shadow:0_12px_48px_#24152224] [border:1px_solid_var(--line)] [&_>_button]:w-full [&_>_p]:m-[7px_0_13px] [&_>_p]:text-meta [&_>_p]:leading-[1.6] [&_>_p]:wrap-anywhere [&_>_p]:text-muted-foreground [&_>_small]:mt-2 [&_>_small]:block [&_>_small]:text-meta [&_>_small]:leading-[1.6] [&_>_strong]:flex [&_>_strong]:items-center [&_>_strong]:gap-[7px] [&_>_strong]:text-control [&_>_strong]:text-primary"
+          className="rr-block pointer-events-auto z-[9200] flex max-h-[min(72dvh,var(--radix-popover-content-available-height))] w-[min(340px,_calc(100vw_-_24px))] flex-col overflow-y-auto overscroll-contain rounded-[14px] bg-card p-4 text-foreground [box-shadow:0_12px_48px_#24152224] [border:1px_solid_var(--line)] max-sm:max-h-[min(56dvh,var(--radix-popover-content-available-height))] max-sm:w-[min(268px,calc(100vw-16px))] max-sm:p-2.5 [&_>_button]:w-full [&_>_p]:m-[7px_0_13px] [&_>_p]:text-meta [&_>_p]:leading-[1.6] [&_>_p]:wrap-anywhere [&_>_p]:text-muted-foreground [&_>_small]:mt-2 [&_>_small]:block [&_>_small]:text-meta [&_>_small]:leading-[1.6] [&_>_strong]:flex [&_>_strong]:items-center [&_>_strong]:gap-[7px] [&_>_strong]:text-control [&_>_strong]:text-primary max-sm:[&>p]:my-1 max-sm:[&>p]:truncate max-sm:[&>p]:text-[11px] max-sm:[&>strong]:text-[13px]"
+          data-save-collection-picker
           data-telemetry-private
           align="end"
           sideOffset={8}
@@ -206,7 +207,7 @@ export function SaveCollectionPicker() {
             {text(locale, "Saved to favorites", "已加入收藏")}
           </strong>
           <p>{item?.title}</p>
-          <div className="mb-[9px] flex items-center justify-between gap-2 text-meta [&_>_span]:flex [&_>_span]:items-center [&_>_span]:gap-1.5 [&_small]:text-meta [&_small]:text-muted-foreground">
+          <div className="mb-[9px] flex shrink-0 items-center justify-between gap-2 text-meta max-sm:mb-1 [&_>_span]:flex [&_>_span]:items-center [&_>_span]:gap-1.5 [&_small]:text-meta [&_small]:text-muted-foreground">
             <span>
               <Iconify iconify="lucide:folder-open" size={14} />
               {text(locale, "Save in folders", "添加到分类")}
@@ -219,10 +220,10 @@ export function SaveCollectionPicker() {
               )}
             </small>
           </div>
-          <div className="grid max-h-[min(32dvh,_250px)] gap-1.5 overflow-auto p-[1px_4px_1px_1px]">
+          <div className="grid max-h-[min(32dvh,_250px)] min-h-[min(42px,12dvh)] shrink gap-1.5 overflow-y-auto overscroll-contain p-[1px_4px_1px_1px] max-sm:max-h-[min(21dvh,146px)] max-sm:gap-0.5">
             {groups.map((group) => (
               <label
-                className="flex min-w-0 cursor-pointer items-center gap-[9px] rounded-[9px] p-2.5 text-meta [border:1px_solid_var(--line)] [transition:background_160ms,_border-color_160ms] [&_b]:font-medium [&_em]:mt-[3px] [&_em]:block [&_em]:text-meta [&_em]:text-muted-foreground [&_em]:[font-style:normal] [&_input]:h-4 [&_input]:w-4 [&_input]:shrink-0 [&_input]:[accent-color:var(--primary)] [&_small]:ml-auto [&_small]:shrink-0 [&_small]:text-meta [&_small]:text-muted-foreground [&_span]:min-w-0 [&_span]:overflow-hidden [&_span]:text-ellipsis [&_span]:whitespace-nowrap [&:hover]:[border-color:color-mix(in_srgb,_var(--primary)_40%,_var(--line))] [&:hover]:[background:color-mix(in_srgb,_var(--primary)_5%,_var(--surface))] [&[data-selected]]:[border-color:color-mix(in_srgb,_var(--primary)_40%,_var(--line))] [&[data-selected]]:[background:color-mix(in_srgb,_var(--primary)_5%,_var(--surface))] [@media_(prefers-reduced-motion:_reduce)]:[transition:none]"
+                className="flex min-w-0 cursor-pointer items-center gap-[9px] rounded-[9px] p-2.5 text-meta [border:1px_solid_var(--line)] [transition:background_160ms,_border-color_160ms] max-sm:min-h-8 max-sm:gap-1.5 max-sm:rounded max-sm:px-1.5 max-sm:py-1 max-sm:text-xs [&_b]:font-medium [&_em]:mt-[3px] [&_em]:block [&_em]:text-meta [&_em]:text-muted-foreground [&_em]:[font-style:normal] max-sm:[&_em]:hidden [&_input]:h-4 [&_input]:w-4 [&_input]:shrink-0 [&_input]:[accent-color:var(--primary)] [&_small]:ml-auto [&_small]:shrink-0 [&_small]:text-meta [&_small]:text-muted-foreground max-sm:[&_small]:text-[11px] [&_span]:min-w-0 [&_span]:overflow-hidden [&_span]:text-ellipsis [&_span]:whitespace-nowrap [&:hover]:[border-color:color-mix(in_srgb,_var(--primary)_40%,_var(--line))] [&:hover]:[background:color-mix(in_srgb,_var(--primary)_5%,_var(--surface))] [&[data-selected]]:[border-color:color-mix(in_srgb,_var(--primary)_40%,_var(--line))] [&[data-selected]]:[background:color-mix(in_srgb,_var(--primary)_5%,_var(--surface))] [@media_(prefers-reduced-motion:_reduce)]:[transition:none]"
                 key={group.id}
                 data-selected={chosen.has(group.id) || undefined}
               >
@@ -259,7 +260,7 @@ export function SaveCollectionPicker() {
               </small>
             ) : null}
           </div>
-          <label className="flex items-center gap-2 p-[12px_0] text-muted-foreground [&_input]:min-w-0 [&_input]:[flex:1] [&_input]:rounded-[7px] [&_input]:bg-card [&_input]:p-2 [&_input]:text-meta [&_input]:text-foreground [&_input]:[border:1px_solid_var(--line)]">
+          <label className="flex shrink-0 items-center gap-2 p-[12px_0] text-muted-foreground max-sm:py-1.5 [&_input]:min-w-0 [&_input]:[flex:1] [&_input]:rounded-[7px] [&_input]:bg-card [&_input]:p-2 [&_input]:text-meta [&_input]:text-foreground [&_input]:[border:1px_solid_var(--line)] max-sm:[&_input]:py-1 max-sm:[&_input]:text-base">
             <Iconify iconify="lucide:folder-plus" size={15} />
             <input
               value={name}
@@ -274,57 +275,60 @@ export function SaveCollectionPicker() {
               aria-label={text(locale, "New collection name", "新建收藏夹名称")}
             />
           </label>
-          <Button size="sm" disabled={busy} onClick={() => void save()}>
-            {chosen.size || name.trim()
-              ? text(locale, "Save folders", "保存分类")
-              : text(locale, "Keep unfiled", "暂不分类")}
-          </Button>
           {notice ? <small role="status">{notice}</small> : null}
-          <Button
-            variant="ghost"
-            size="sm"
-            disabled={busy}
-            onClick={async () => {
-              if (!item) return;
-              const session = generation.current;
-              setBusy(true);
-              try {
-                const result = await withSavedMutation(() => {
-                  if (item.scope !== savedScope()) throw Error();
-                  return removeLocalItems(new Set([item.key]));
-                });
-                if (!result.keys.length || item.scope !== savedScope()) return;
-                if (session === generation.current) setItem(null);
-                window.dispatchEvent(
-                  new CustomEvent("course-atlas:toast", {
-                    detail: {
-                      added: false,
-                      label: item.title,
-                      undo: () =>
-                        withSavedMutation(() => {
-                          if (item.scope !== savedScope())
-                            throw Error("account_changed");
-                          restoreLocalRemoval(result);
-                        }).catch(notifySaveFailure),
-                    },
-                  }),
-                );
-              } catch {
-                if (session === generation.current)
-                  setNotice(
-                    text(
-                      locale,
-                      "Could not remove this favorite. Try again.",
-                      "未能取消收藏，请重试。",
-                    ),
+          <div className="grid shrink-0 gap-1 max-sm:grid-cols-2 max-sm:[&>button]:h-8 max-sm:[&>button]:px-1 max-sm:[&>button]:text-[11px]">
+            <Button size="sm" disabled={busy} onClick={() => void save()}>
+              {chosen.size || name.trim()
+                ? text(locale, "Save folders", "保存分类")
+                : text(locale, "Keep unfiled", "暂不分类")}
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={busy}
+              onClick={async () => {
+                if (!item) return;
+                const session = generation.current;
+                setBusy(true);
+                try {
+                  const result = await withSavedMutation(() => {
+                    if (item.scope !== savedScope()) throw Error();
+                    return removeLocalItems(new Set([item.key]));
+                  });
+                  if (!result.keys.length || item.scope !== savedScope())
+                    return;
+                  if (session === generation.current) setItem(null);
+                  window.dispatchEvent(
+                    new CustomEvent("course-atlas:toast", {
+                      detail: {
+                        added: false,
+                        label: item.title,
+                        undo: () =>
+                          withSavedMutation(() => {
+                            if (item.scope !== savedScope())
+                              throw Error("account_changed");
+                            restoreLocalRemoval(result);
+                          }).catch(notifySaveFailure),
+                      },
+                    }),
                   );
-              } finally {
-                if (session === generation.current) setBusy(false);
-              }
-            }}
-          >
-            {text(locale, "Remove from favorites", "取消此项收藏")}
-          </Button>
+                } catch {
+                  if (session === generation.current)
+                    setNotice(
+                      text(
+                        locale,
+                        "Could not remove this favorite. Try again.",
+                        "未能取消收藏，请重试。",
+                      ),
+                    );
+                } finally {
+                  if (session === generation.current) setBusy(false);
+                }
+              }}
+            >
+              {text(locale, "Remove from favorites", "取消此项收藏")}
+            </Button>
+          </div>
           <Popover.Arrow className="[fill:var(--surface)]" />
         </Popover.Content>
       </Popover.Portal>

@@ -110,10 +110,12 @@ try {
       ),
     );
     const toast = await page.locator(".action-toast").boundingBox();
-    const link = await field.boundingBox();
+    const viewport = page.viewportSize();
     assert(
-      toast.y >= link.y + link.height,
-      "copy feedback leaves the share link unobstructed",
+      toast.y >= 0 &&
+        toast.y < 32 &&
+        Math.abs(toast.x + toast.width / 2 - viewport.width / 2) < 2,
+      "copy feedback stays centered at the viewport top",
     );
     await page.screenshot({
       path: output + "/share-" + platform + ".png",
