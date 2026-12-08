@@ -78,7 +78,7 @@ export function SyllabusHighlights({
         </TabsList>
         {highlights.map((section) => (
           <TabsContent key={section.id} value={section.id} className="min-w-0">
-            <div className="max-h-48 [scrollbar-width:thin] overflow-y-auto border-t border-border px-3 py-2.5 sm:max-h-59">
+            <div className="max-h-48 [scrollbar-width:thin] overflow-y-auto border-t border-border p-3.5 sm:max-h-59 sm:p-4">
               <HighlightTranslation
                 key={document.snapshotId + section.id + model}
                 document={document}

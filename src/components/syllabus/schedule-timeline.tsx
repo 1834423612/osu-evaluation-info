@@ -29,24 +29,27 @@ export function ScheduleTimeline({
     ) : null;
   }
   return (
-    <>
+    <div className="grid min-w-0 gap-4">
       {schedule.note ? (
-        <p className="filter-match-count m-[0_0_14px] bg-card p-[8px_10px] text-meta leading-[1.6] [white-space:pre-line] text-muted-foreground [border-left:2px_solid_var(--accent-border)]">
+        <p className="filter-match-count bg-card p-[8px_10px] text-meta leading-[1.6] [white-space:pre-line] text-muted-foreground [border-left:2px_solid_var(--accent-border)]">
           {schedule.note}
           {translation(schedule.note)}
         </p>
       ) : null}
       <ol
         data-schedule-timeline
-        className="m-0 p-0 [list-style:none] [&_li]:grid [&_li]:grid-cols-[74px_minmax(0,_1fr)] [&_li]:items-start [&_li]:gap-3 max-[600px]:[&_li]:grid-cols-[65px_minmax(0,_1fr)] max-[600px]:[&_li]:gap-2.5 [&_li_>_div]:relative [&_li_>_div]:min-h-12 [&_li_>_div]:p-[4px_0_14px_18px] [&_li_>_div]:[border-left:1px_solid_var(--accent-border)] [&_li:last-child_>_div]:[border-left-color:transparent] [&_li:last-child_>_div]:pb-0 [&_p]:m-0 [&_p]:text-control [&_p]:leading-[1.7] [&_p]:wrap-anywhere [&_p]:text-foreground"
+        className="m-0 grid list-none grid-cols-[fit-content(42%)_minmax(0,1fr)] gap-x-3 gap-y-3 p-0 [&_p]:m-0 [&_p]:text-control [&_p]:leading-[1.7] [&_p]:wrap-anywhere [&_p]:text-foreground"
       >
         {schedule.items.map((item, index) => (
-          <li key={`${index}-${item.label}`}>
-            <span className="rounded-[5px] bg-card p-[5px_7px] text-center text-meta font-semibold text-secondary-foreground tabular-nums [border:1px_solid_var(--line)]">
+          <li
+            key={`${index}-${item.label}`}
+            className="group/week col-span-full grid grid-cols-subgrid items-start"
+          >
+            <span className="min-w-0 rounded-[5px] bg-card p-[5px_7px] text-center text-meta font-semibold text-secondary-foreground tabular-nums [border:1px_solid_var(--line)]">
               {formatScheduleLabel(item, locale)}
             </span>
-            <div>
-              <span className="absolute top-3 -left-1 h-[7px] w-[7px] rounded-full bg-primary [box-shadow:0_0_0_3px_var(--subtle-surface)]" />
+            <div className="relative min-w-0 self-stretch pt-1 pl-4 before:absolute before:top-0 before:-bottom-3 before:left-0 before:border-l before:border-[var(--accent-border)] group-last/week:before:bottom-auto group-last/week:before:h-3.5">
+              <span aria-hidden="true" className="absolute top-3 -left-[3px] h-[7px] w-[7px] rounded-full bg-primary [box-shadow:0_0_0_3px_var(--subtle-surface)]" />
               {item.topic ? (
                 item.topic.length > 240 ? (
                   <details className="[&_summary]:cursor-pointer [&_summary]:text-meta [&_summary]:leading-[1.7] [&_summary]:wrap-anywhere [&_summary]:text-foreground [&[open]_summary]:mb-1.5 [&[open]_summary]:text-muted-foreground">
@@ -118,7 +121,7 @@ export function ScheduleTimeline({
           </li>
         ))}
       </ol>
-    </>
+    </div>
   );
 }
 

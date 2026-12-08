@@ -32,7 +32,7 @@ const document = normalizeDocument(
       locale: "en-US",
       sort_order: index,
       component_type: "content",
-      html: `<div class="component" style="padding:0 24px"><h2 class="component-name app-name-view">${index === 0 ? "Syllabus - Grading" : index === 1 ? "Syllabus - Materials" : index === 2 ? "Syllabus - Schedule" : `Chapter ${index + 1}`}</h2><div class="fr-view">${index < 2 ? "<p>Short single-line information.</p>" : index === 2 ? `<table style="width:100%"><tr><th style="width:20%">Week</th><th>Topic</th></tr>${Array.from({ length: 16 }, (_, week) => `<tr><td>${week + 1}</td><td>Course topic ${week + 1}</td></tr>`).join("")}</table>` : Array.from({ length: 5 }, () => "<p>Full-width course content reaches across the document container, preserving balanced margins and readable typography in every section.</p>").join("")}</div></div>`,
+      html: `<div class="component" style="padding:0 24px"><h2 class="component-name app-name-view">${index === 0 ? "Syllabus - Grading" : index === 1 ? "Syllabus - Materials" : index === 2 ? "Syllabus - Schedule" : `Chapter ${index + 1}`}</h2><div class="fr-view">${index < 2 ? "<p>Short single-line information.</p>" : index === 2 ? `<p>Course Schedule by Week</p><table style="width:100%"><tr><th style="width:20%">Week</th><th>Topic</th></tr>${Array.from({ length: 16 }, (_, week) => `<tr><td>${week === 11 ? "12–13" : week + 1}</td><td>Course topic ${week + 1}</td></tr>`).join("")}</table>` : Array.from({ length: 5 }, () => "<p>Full-width course content reaches across the document container, preserving balanced margins and readable typography in every section.</p>").join("")}</div></div>`,
     })),
   }),
   "example123",
@@ -852,6 +852,22 @@ try {
         document.getElementById(button.getAttribute("aria-controls"))?.closest('[role="tabpanel"]')?.dataset.state === "active",
       ), "The action controls the selected section");
     }
+    const timeline = quickReference.locator("[data-schedule-timeline]");
+    const spacing = await timeline.evaluate((list) => {
+      const note = list.parentElement.querySelector("p");
+      const badges = [...list.children].map((row) => row.firstElementChild);
+      const range = document.createRange();
+      range.selectNodeContents(badges.find((badge) => badge.textContent === "第 12–13 周"));
+      return {
+        noteGap: badges[0].getBoundingClientRect().top - note.getBoundingClientRect().bottom,
+        labelLines: new Set([...range.getClientRects()].map((rect) => rect.top)).size,
+        badgeGaps: badges.slice(1).map((badge, i) =>
+          badge.getBoundingClientRect().top - badges[i].getBoundingClientRect().bottom,
+        ),
+      };
+    });
+    assert(spacing.noteGap >= 12 && spacing.labelLines === 1 && spacing.badgeGaps.every((gap) => gap >= 8),
+      JSON.stringify(spacing));
     assert.equal(view.errors.length, 0, view.errors.join("\n"));
     await view.context.close();
   }
