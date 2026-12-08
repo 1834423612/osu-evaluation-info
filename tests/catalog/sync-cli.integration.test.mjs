@@ -77,6 +77,7 @@ it(
         let counts=mode==='shift'?{math:3,physics:1}:mode==='keys'?{math:2,chem:2}:{math:2,physics:2};
         const subject=parsed.searchParams.get('subject'), page=parsed.searchParams.has('p');
         if(mode==='discovery-gap'&&!subject)counts={math:2};
+        if(mode==='unavailable' && page && subject==='math') return Response.json({}, {status:404});
         let count=subject?counts[subject]:4;
         if(page){pageCalls++;if(mode==='drift-always'||mode==='drift-once'&&pageCalls===1)count++;}
         const subjects={math:'MATH',physics:'PHYSICS',chem:'CHEM'};
@@ -200,11 +201,14 @@ it(
       await t.test(
         "unchanged checkpoint resumes the same run and leaves publication intact until complete",
         async () => {
-          await run("normal", ["--new-run", "--max-pages", "1"]);
+          await assert.rejects(
+            run("normal", ["--new-run", "--max-pages", "1"]),
+            (e) => e.code === 1 && e.stdout.includes("Checkpoint saved"),
+          );
           const partial = await latest();
           assert.equal(await published(), stable);
           assert.match(
-            (await run()).stdout,
+            (await run("normal", ["--resume"])).stdout,
             new RegExp(`Resuming run ${partial.id}`),
           );
           assert.equal(await published(), partial.id);
@@ -215,10 +219,16 @@ it(
         await t.test(
           `replaces stale ${mode} plan even though the overall total is unchanged`,
           async () => {
-            await run("normal", ["--new-run", "--max-pages", "1"]);
+            await assert.rejects(
+              run("normal", ["--new-run", "--max-pages", "1"]),
+              (e) => e.code === 1 && e.stdout.includes("Checkpoint saved"),
+            );
             const partial = await latest();
             assert.equal(await published(), stable);
-            assert.match((await run(mode)).stdout, /Discarded stale run/);
+            assert.match(
+              (await run(mode, ["--resume"])).stdout,
+              /Discarded stale run/,
+            );
             assert.notEqual(await published(), partial.id);
             assert.equal(
               (
@@ -242,6 +252,25 @@ it(
           );
           assert.equal(await totalRuns(), before);
           assert.equal(await published(), stable);
+        },
+      );
+      await t.test(
+        "a missing subject page leaves the old publication available and still collects the following subject",
+        async () => {
+          await assert.rejects(
+            run("unavailable"),
+            (e) =>
+              e.code === 1 && e.stderr.includes("CATALOG_SOURCE_INCOMPLETE"),
+          );
+          assert.equal(await published(), stable);
+          const partitions = await client.query(
+            `SELECT query->>'subject' AS subject,complete FROM ${schema}.sync_partitions WHERE run_id=$1 ORDER BY subject`,
+            [(await latest()).id],
+          );
+          assert.deepEqual(partitions.rows, [
+            { subject: "math", complete: false },
+            { subject: "physics", complete: true },
+          ]);
         },
       );
       for (const [mode, error] of [
@@ -293,13 +322,19 @@ it(
       await t.test(
         "invalid legacy staging identities are replaced even with an unchanged plan",
         async () => {
-          await run("normal", ["--new-run", "--max-pages", "1"]);
+          await assert.rejects(
+            run("normal", ["--new-run", "--max-pages", "1"]),
+            (e) => e.code === 1 && e.stdout.includes("Checkpoint saved"),
+          );
           const partial = await latest();
           await client.query(
             `UPDATE ${schema}.course_snapshot_rows SET offering_number='undefined' WHERE last_seen_run=$1`,
             [partial.id],
           );
-          assert.match((await run()).stdout, /Discarded stale run/);
+          assert.match(
+            (await run("normal", ["--resume"])).stdout,
+            /Discarded stale run/,
+          );
           assert.notEqual(await published(), partial.id);
           stable = await published();
         },
@@ -307,13 +342,19 @@ it(
       await t.test(
         "expired checkpoints are rebuilt instead of mixing arbitrarily old pages",
         async () => {
-          await run("normal", ["--new-run", "--max-pages", "1"]);
+          await assert.rejects(
+            run("normal", ["--new-run", "--max-pages", "1"]),
+            (e) => e.code === 1 && e.stdout.includes("Checkpoint saved"),
+          );
           const partial = await latest();
           await client.query(
             `UPDATE ${schema}.sync_runs SET started_at=now()-interval '7 hours' WHERE id=$1`,
             [partial.id],
           );
-          assert.match((await run()).stdout, /Discarded stale run/);
+          assert.match(
+            (await run("normal", ["--resume"])).stdout,
+            /Discarded stale run/,
+          );
           assert.notEqual(await published(), partial.id);
           stable = await published();
         },
@@ -321,7 +362,10 @@ it(
       await t.test(
         "replacement status, run and partitions roll back together on initialization failure",
         async () => {
-          await run("normal", ["--new-run", "--max-pages", "1"]);
+          await assert.rejects(
+            run("normal", ["--new-run", "--max-pages", "1"]),
+            (e) => e.code === 1 && e.stdout.includes("Checkpoint saved"),
+          );
           const before = await totalRuns(),
             partial = await latest();
           const scoped = {

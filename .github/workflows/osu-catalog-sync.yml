@@ -16,7 +16,7 @@ jobs:
   sync:
     if: github.event_name == 'schedule'
     runs-on: ubuntu-latest
-    timeout-minutes: 70
+    timeout-minutes: 360
     steps:
       - name: Validate database configuration
         id: configuration
@@ -56,7 +56,7 @@ jobs:
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         shell: bash
-        run: pnpm catalog:sync 2>&1 | tee "$RUNNER_TEMP/catalog-sync.log"
+        run: pnpm catalog:sync --new-run 2>&1 | tee "$RUNNER_TEMP/catalog-sync.log"
 
       - name: Refresh RMP identity and course evidence
         id: mapping

@@ -18,7 +18,11 @@ import {
   officialRequestContext,
   officialSearchPath,
 } from "./upstream.mjs";
-import { discoverPlan, samePlan } from "./plan.mjs";
+import {
+  discoverPlan,
+  samePlan,
+  partitionKey as partitionLabel,
+} from "./plan.mjs";
 import { selectRun } from "./checkpoints.mjs";
 import { preparePage } from "./rows.mjs";
 import { writePage } from "./writer.mjs";
@@ -36,7 +40,7 @@ async function main() {
   const args = process.argv.slice(2);
   if (args.includes("--help")) {
     console.log(
-      "Usage: node scripts/catalog/sync_osu_catalog.mjs [--term 1272] [--new-run] [--max-pages N] [--discover-only]\nReads DATABASE_URL and .env.local. Default: every searchable term, all campuses. Resume only compatible checkpoints. --max-pages deliberately checkpoints a partial run.",
+      "Usage: node scripts/catalog/sync_osu_catalog.mjs [--term 1272] [--new-run | --resume] [--max-pages N] [--discover-only]\nReads DATABASE_URL and .env.local. Default: every searchable term, all campuses. Each run starts fresh. --resume reopens compatible checkpoints. --max-pages deliberately checkpoints a partial run.",
     );
     return;
   }
@@ -48,7 +52,7 @@ async function main() {
       if (!value || value.startsWith("--") || values.has(name))
         throw new Error(`Invalid ${name} argument.`);
       values.set(name, value);
-    } else if (!["--new-run", "--discover-only"].includes(args[i]))
+    } else if (!["--new-run", "--resume", "--discover-only"].includes(args[i]))
       throw new Error(`Unknown argument: ${args[i]}`);
   }
   const requestedTerm = values.get("--term");
@@ -68,8 +72,6 @@ async function main() {
     : createCatalogClient("osu-catalog-sync");
   let locked = false,
     runId;
-  const deadline = Date.now() + 30 * 60 * 1000;
-  const signal = AbortSignal.timeout(30 * 60 * 1000);
   const search = (query) => {
     for (const key of [
       "term",
@@ -84,7 +86,7 @@ async function main() {
     Object.assign(context, officialRequestContext(officialSearchPath(query)), {
       operation: "official-request",
     });
-    return searchOfficial(query, { signal });
+    return searchOfficial(query);
   };
   let processed = 0;
   let stopping = false;
@@ -103,18 +105,16 @@ async function main() {
           CATALOG_LOCK,
         ])
       ).rows[0].locked;
-      if (!locked) {
-        console.log(
-          "Another catalog maintenance task is running; synchronization skipped.",
+      if (!locked)
+        throw Error(
+          "Another catalog maintenance task holds the synchronization lock.",
         );
-        return;
-      }
       stage("database-schema");
       await requireCatalogSchema(client);
     }
     stage("term-discovery", officialRequestContext("searchableTermsV2"));
     const available = searchableTerms(
-      await fetchOfficialJson("searchableTermsV2", { signal }),
+      await fetchOfficialJson("searchableTermsV2"),
     );
     const discovery = {
       terms: available.map((term) => term.strm),
@@ -145,13 +145,32 @@ async function main() {
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
         stage("partition-discovery");
-        const plan = await discoverPlan(terms, available, search);
+        const missing = [];
+        const recordFailure = (query, error) => {
+          missing.push(partitionLabel(query));
+          console.error(
+            JSON.stringify(
+              catalogFailure("catalog.item_incomplete", error, {
+                ...context,
+                ...query,
+              }),
+            ),
+          );
+        };
+        const plan = await discoverPlan(
+          terms,
+          available,
+          search,
+          recordFailure,
+        );
         stage("checkpoint-selection");
         runId = await selectRun(
           client,
           termCodes,
           plan,
-          args.includes("--new-run") || attempt > 0,
+          !args.includes("--resume") ||
+            args.includes("--new-run") ||
+            attempt > 0,
         );
         context.run = runId;
         const partitions = (
@@ -163,11 +182,11 @@ async function main() {
         stage("snapshot-ingestion", { run: runId });
         for (const partition of partitions) {
           for (let page = partition.next_page; ; page++) {
-            if (processed >= maxPages || stopping || Date.now() >= deadline) {
+            if (processed >= maxPages || stopping) {
               console.log(
                 `Checkpoint saved for run ${runId}; remaining work will resume on the next invocation.`,
               );
-              if (stopping) process.exitCode = 1;
+              process.exitCode = 1;
               return;
             }
             stage("snapshot-ingestion", {
@@ -176,10 +195,14 @@ async function main() {
               page,
               expectedSections: partition.expected_sections,
             });
-            const data = await search({
-              ...partition.query,
-              p: String(page),
-            });
+            const query = { ...partition.query, p: String(page) };
+            let data;
+            try {
+              data = await search(query);
+            } catch (error) {
+              recordFailure(query, error);
+              break;
+            }
             context.operation = "page-validation";
             const prepared = preparePage(data, partition, page);
             for (const resolution of prepared.identityResolutions)
@@ -200,13 +223,18 @@ async function main() {
             await delay(100);
           }
         }
-        if (stopping || Date.now() >= deadline) {
+        if (stopping) {
           console.log(
             `Checkpoint saved for run ${runId}; publication deferred.`,
           );
           if (stopping) process.exitCode = 1;
           return;
         }
+        if (missing.length)
+          throw catalogError(
+            `Incomplete catalog: ${missing.length} source items need retry. First: ${missing[0]}`,
+            "CATALOG_SOURCE_INCOMPLETE",
+          );
         stage("final-plan-validation", { run: runId });
         const finalPlan = await discoverPlan(terms, available, search);
         if (!samePlan(plan.partitions, finalPlan.partitions))
@@ -279,12 +307,7 @@ async function main() {
             )
             .catch(() => {});
         runId = undefined;
-        if (
-          error.code !== "CATALOG_INDEX_CHANGED" ||
-          attempt === 1 ||
-          stopping ||
-          Date.now() >= deadline
-        )
+        if (error.code !== "CATALOG_INDEX_CHANGED" || attempt === 1 || stopping)
           throw error;
         console.warn(
           "Official index changed; rebuilding once from a fresh validated plan.",

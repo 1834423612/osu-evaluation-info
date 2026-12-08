@@ -16,11 +16,24 @@ export async function discoverPlan(
   terms,
   availableTerms,
   search = searchOfficial,
+  onSourceFailure,
 ) {
+  let incomplete = false;
+  async function read(query) {
+    try {
+      return await search(query);
+    } catch (error) {
+      if (!onSourceFailure) throw error;
+      incomplete = true;
+      onSourceFailure(query, error);
+      return null;
+    }
+  }
   const discoveries = new Map();
   const universe = new Set();
   for (const term of availableTerms) {
-    const data = await search({ term: term.strm });
+    const data = await read({ term: term.strm });
+    if (!data) continue;
     discoveries.set(term.strm, data);
     for (const subject of facet(data, "subject")) universe.add(subject.term);
   }
@@ -40,7 +53,8 @@ export async function discoverPlan(
       throw catalogError(
         `Cannot safely partition ${partitionKey(query)} below the official cap.`,
       );
-    const data = await search(query);
+    const data = await read(query);
+    if (!data) return;
     if (actualCount(data) !== expected)
       throw catalogError(
         "Official index changed during partition discovery.",
@@ -54,41 +68,54 @@ export async function discoverPlan(
     for (const item of values)
       await divide({ ...query, [dimension]: item.term }, item.count, depth + 1);
   }
-  let expectedTotal = 0;
+  let sourceTotal = 0;
   for (const term of terms) {
     const data = discoveries.get(term.strm);
+    if (!data) continue;
     const expected = actualCount(data);
     // Empty terms would otherwise silently replace a usable publication.
     if (!expected)
       throw catalogError(
         `Official term ${term.strm} is empty; preserving existing publications.`,
       );
+    sourceTotal += expected;
     const subjects = new Map(
       facet(data, "subject").map((s) => [s.term, s.count]),
     );
     let discovered = [...subjects.values()].reduce((n, count) => n + count, 0);
+    let missingSubject = false;
     for (const subject of [...universe].sort()) {
       if (discovered >= expected) break;
       if (subjects.has(subject)) continue;
-      const count = actualCount(await search({ term: term.strm, subject }));
+      const supplement = await read({ term: term.strm, subject });
+      if (!supplement) {
+        missingSubject = true;
+        continue;
+      }
+      const count = actualCount(supplement);
       if (count) {
         subjects.set(subject, count);
         discovered += count;
       }
     }
-    if (discovered !== expected)
+    if (
+      discovered !== expected &&
+      !missingSubject &&
+      discoveries.size === availableTerms.length
+    )
       throw catalogError(
         `Subject discovery coverage mismatch for ${term.strm}: ${discovered} vs official ${expected} hits.`,
       );
-    expectedTotal += expected;
+
     for (const [subject, count] of [...subjects].sort(([a], [b]) =>
       a.localeCompare(b),
     ))
       await divide({ term: term.strm, subject }, count);
     console.log(
-      `${term.descr}: ${expected} official hits, ${subjects.size} subjects (reconciled)`,
+      `${term.descr}: ${expected} official hits, ${subjects.size} subjects discovered`,
     );
   }
+  const expectedTotal = partitions.reduce((n, p) => n + p.expected_sections, 0);
   const plan = {
     expectedTotal,
     partitions: partitions.sort((a, b) =>
@@ -98,7 +125,7 @@ export async function discoverPlan(
   if (
     new Set(partitions.map((p) => p.partition_key)).size !==
       partitions.length ||
-    partitions.reduce((n, p) => n + p.expected_sections, 0) !== expectedTotal
+    (!incomplete && expectedTotal !== sourceTotal)
   )
     throw catalogError("Partition plan does not reconcile exactly.");
   return plan;

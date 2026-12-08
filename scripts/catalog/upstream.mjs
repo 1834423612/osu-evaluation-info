@@ -45,7 +45,7 @@ export async function fetchOfficialJson(
   {
     fetcher = fetch,
     wait = delay,
-    signal,
+    signal = AbortSignal.timeout(120_000),
     report = (event) => console.warn(JSON.stringify(event)),
   } = {},
 ) {
@@ -123,7 +123,7 @@ export async function fetchOfficialJson(
         ),
       );
       report({ event: "catalog.upstream_retry", ...detail, waitMs });
-      await wait(waitMs);
+      await wait(waitMs, undefined, { signal });
     }
   }
 }
