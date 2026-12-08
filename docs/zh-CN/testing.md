@@ -133,7 +133,7 @@ node tests/planning/workspaces.browser.mjs
 | [tests/user-data/institutional-policy.test.mjs](../../tests/user-data/institutional-policy.test.mjs) | 单元 | 学校邮箱精确域名和主动公开字段；无服务或写入                                   |
 | [tests/user-data/network-fallback.test.mjs](../../tests/user-data/network-fallback.test.mjs)         | 单元 | 模拟降级、取消边界、无坐标／凭据及内网地址排除；不发送外部请求                 |
 | [tests/user-data/share-scope.test.mjs](../../tests/user-data/share-scope.test.mjs)                   | 单元 | 内存存储验证账号与游客切换时的能力缓存隔离                                     |
-| [tests/syllabus/translation.test.mjs](../../tests/syllabus/translation.test.mjs)                     | 单元 | Unicode、替换／双语 HTML、安全翻译文本、原文保留及取消；模拟翻译，无服务或写入 覆盖双语及替换模式的转义换行与安全 HTML 输出。 |
+| [tests/syllabus/translation.test.mjs](../../tests/syllabus/translation.test.mjs)                     | 单元 | 覆盖 Unicode 分块、双语与替换 HTML、安全换行、取消操作及翻译时间线中的活动和链接。模拟翻译，无需服务或写入。 |
 | [tests/syllabus/cjk-font.test.mjs](../../tests/syllabus/cjk-font.test.mjs)                           | 单元 | 本地 WOFF2 解码、真实中文字形和 OFL 署名；无写入                               |
 
 ### analytics
@@ -253,7 +253,7 @@ node tests/planning/workspaces.browser.mjs
 | [tests/rmp/counts.browser.mjs](../../tests/rmp/counts.browser.mjs) | 浏览器 | 英文教师目录中 0、1、2 个教师档案及评价数的单复数。 |
 | [tests/rmp/library.browser.mjs](../../tests/rmp/library.browser.mjs)                                         | 浏览器 | 教师库、原始课程过滤与返回导航     |
 | [tests/rmp/library.integration.test.mjs](../../tests/rmp/library.integration.test.mjs)                       | 集成   | 教师库、原始课程过滤与返回导航     |
-| [tests/rmp/period-layout.browser.mjs](../../tests/rmp/period-layout.browser.mjs)                             | 浏览器 | 整门课程与教师评分、日期与教师筛选、身份、分页及嵌套滚动 |
+| [tests/rmp/period-layout.browser.mjs](../../tests/rmp/period-layout.browser.mjs)                             | 浏览器 | 课程和教师评分、学期准确数据、教师直达链接与浏览器历史、邮箱复制、身份、分页及嵌套滚动 |
 | [tests/rmp/review-facts.test.mjs](../../tests/rmp/review-facts.test.mjs)                                     | 单元   | 评论字段、未知值与只读点赞         |
 | [tests/rmp/review-fields.integration.test.mjs](../../tests/rmp/review-fields.integration.test.mjs)           | 集成   | 预览、日期筛选分页与教师页的计数及完整评论字段 |
 | [tests/rmp/rmp-input.test.mjs](../../tests/rmp/rmp-input.test.mjs)                                           | 单元   | RMP 请求身份和参数校验             |
@@ -267,7 +267,7 @@ node tests/planning/workspaces.browser.mjs
 | [tests/rmp/test_rmp_collector.py](../../tests/rmp/test_rmp_collector.py)                                     | 单元   | RMP 查询、游标、限额与异常恢复     |
 | [tests/rmp/test_rmp_mapping.py](../../tests/rmp/test_rmp_mapping.py)                                         | 单元   | 教师身份候选、证据和人工决定       |
 | [tests/rmp/test_rmp_supplement.py](../../tests/rmp/test_rmp_supplement.py)                                   | 单元   | 旧 SQLite 补充导入与幂等           |
-| [tests/rmp/word-cloud.test.mjs](../../tests/rmp/word-cloud.test.mjs)                                         | 单元   | 关键词统计、权重与显示边界         |
+| [tests/rmp/word-cloud.test.mjs](../../tests/rmp/word-cloud.test.mjs)                                         | 单元   | 中英文词云的字号权重、不同宽度下的排布与碰撞检测         |
 
 ### search
 
@@ -295,7 +295,7 @@ node tests/planning/workspaces.browser.mjs
 | [tests/syllabus/assets.test.mjs](../../tests/syllabus/assets.test.mjs)                           | 单元     | 字体／图片白名单、文件签名和字节上限                                                                                                           |
 | [tests/syllabus/check-pdf.py](../../tests/syllabus/check-pdf.py)                                 | PDF 检查 | 生成 PDF 的页面、文本、链接与布局检查                                                                                                          |
 | [tests/syllabus/choices.test.mjs](../../tests/syllabus/choices.test.mjs)                         | 单元     | 大纲默认顺序、教师与评分筛选                                                                                                                   |
-| [tests/syllabus/experience.browser.mjs](../../tests/syllabus/experience.browser.mjs)             | 浏览器   | 完整页面操作、响应式布局与滚动                                                                                                                 |
+| [tests/syllabus/experience.browser.mjs](../../tests/syllabus/experience.browser.mjs)             | 浏览器   | 页面操作、响应式布局、滚动及大纲标题旁翻译按钮与所选分区的关联                                                                                                                 |
 | [tests/syllabus/fonts.browser.mjs](../../tests/syllabus/fonts.browser.mjs)                       | 浏览器   | 真实官方 CDN 字体的跨域和 CSP                                                                                                                  |
 | [tests/syllabus/insights.test.mjs](../../tests/syllabus/insights.test.mjs)                       | 单元     | 归档周次列举、混合区间、原始日期、双语标签与主题链接                                                                                                                 |
 | [tests/syllabus/normalize.test.mjs](../../tests/syllabus/normalize.test.mjs)                     | 单元     | 官方大纲结构、分页和精确身份                                                                                                                   |
@@ -393,7 +393,7 @@ ALLOW_SERVER_WRITES=1 node tests/user-data/sharing.browser.mjs
 
 | 脚本                                                                                                     | 类型        | 用途                                                                   |
 | -------------------------------------------------------------------------------------------------------- | ----------- | ---------------------------------------------------------------------- |
-| [tests/user-data/page-links.test.mjs](../../tests/user-data/page-links.test.mjs)                         | Unit        | 公开 URL 白名单、凭据剔除及课程和详情身份                              |
+| [tests/user-data/page-links.test.mjs](../../tests/user-data/page-links.test.mjs)                         | Unit        | 公开 URL 白名单、凭据剔除及课程、来源与教师选择                              |
 | [tests/user-data/page-links.integration.test.mjs](../../tests/user-data/page-links.integration.test.mjs) | Integration | 真实 SQL 的规范链接复用、公开快照和独立预览/打开计数                   |
 | [tests/user-data/page-links.browser.mjs](../../tests/user-data/page-links.browser.mjs)                   | Browser     | 真实链接创建与清理、爬虫预览、缺失结果时的课程抽屉、文档锚点和取消分享 |
 
@@ -737,11 +737,11 @@ BILIBILI_TRANSLATION_TEST=1 node --test tests/translation/bilibili-api.integrati
 
 `NAV_TEST_BASE_URL=http://localhost:3436 NAV_TEST_OUTPUT=.cache/component-contracts node tests/layout/component-contracts.browser.mjs` 测量中英文 1024 像素导航换行、筛选 Sheet 关闭目标、360 像素参考目录和账号子标题层级。需要回环地址的模拟数据和 Chromium，读取实际布局并在本地保存证据。
 
-运行 `BASE_URL=http://localhost:3438 EVALUATION_TABS_OUTPUT=.cache/evaluation-tabs node tests/catalog/evaluation-tabs.browser.mjs`。测试使用隔离 fixture，检查 320、390、600、768、1024、1440px 的中英文详情标签组居中、来源卡片与正文边界及键盘切换。
+运行 `BASE_URL=http://localhost:3438 EVALUATION_TABS_OUTPUT=.cache/evaluation-tabs node tests/catalog/evaluation-tabs.browser.mjs`。测试使用隔离 fixture，检查 320、390、600、768、1024、1440px 的中英文详情标签组居中、来源卡片与正文边界、键盘切换，以及评价与其他详情标签的水平对齐。
 
 运行 `node --test tests/ui-review/public-ratings.test.mjs` 检查本地只读评价桥接的请求边界。配置隔离数据库后，`node tests/ui-review/dev-public-ratings.mjs 3436` 启动使用公开课程评价的本机开发入口。可用该入口运行 `tests/rmp/course.browser.mjs` 与 `tests/rmp/course-leads.browser.mjs` 对照真实课程记录。
 
-在本机 Chromium 使用 Node 运行 `tests/catalog/section-details-layout.browser.mjs`、`tests/layout/workspace-controls.browser.mjs`、`tests/user-data/receiver-filters.browser.mjs`。三者使用隔离样例，分别复验多段班次与空位、账号及键盘选择、接收页筛选项边界。接收页测试也会刷新分享详情、前进与后退，并检查能否恢复指定条目、屏蔽缺失条目与失效分享。运行 `node tests/ui-review/dev-public-ratings.mjs 3443 --built --public-catalog` 可用已构建的本地应用匿名读取公开课程与评价；个人操作使用配置的本机数据库。
+在本机 Chromium 使用 Node 运行 `tests/catalog/section-details-layout.browser.mjs`、`tests/layout/workspace-controls.browser.mjs`、`tests/user-data/receiver-filters.browser.mjs`。三者使用隔离样例，分别复验多段班次与空位、账号及键盘选择、接收页筛选项边界。接收页测试也会刷新分享详情、前进与后退，并检查能否恢复指定条目、屏蔽缺失条目与失效分享。运行 `node tests/ui-review/dev-public-ratings.mjs 3443 --built --public-catalog` 可用已构建的本地应用匿名读取公开课程与评价；个人操作使用配置的本机数据库。 同时检查抽屉外层固定、班次日期分组，以及在手机上从 24 个本地收藏夹中选择最后一项并保存。
 
 ### 课程预览、导航与工作区同步
 
@@ -753,7 +753,7 @@ BILIBILI_TRANSLATION_TEST=1 node --test tests/translation/bilibili-api.integrati
 
 - `BASE_URL=http://127.0.0.1:3436 node tests/layout/category-navigation.browser.mjs` 在 320、390、768、1440px 下验证两种语言的筛选排列、单行分类条、历史长标题和关闭菜单后的焦点。通过 `LAYOUT_TEST_OUTPUT` 指定截图目录。
 - `GUIDE_TEST_BASE_URL=http://127.0.0.1:3436 node tests/layout/update-notice.browser.mjs` 检查页面和课程弹窗上的更新通知能否用鼠标或键盘操作。
-- `USER_DATA_TEST_BASE_URL=http://127.0.0.1:3436 node tests/user-data/share-link-actions.browser.mjs` 验证链接显示、自动复制一次、剪贴板失败、手动重试及移动端系统分享。更新和分享脚本均可用 `SHELL_TEST_OUTPUT` 指定截图目录。这三项测试都使用本地浏览器夹具。
+- `USER_DATA_TEST_BASE_URL=http://127.0.0.1:3436 node tests/user-data/share-link-actions.browser.mjs` 验证链接显示、复制提示在视口顶部居中、自动复制一次、剪贴板失败、手动重试及移动端系统分享。更新和分享脚本均可用 `SHELL_TEST_OUTPUT` 指定截图目录。这三项测试都使用本地浏览器夹具。
 
 规划工作区浏览器测试通过合成数据核对报告选择、课程树键盘操作、状态筛选及课程归属。日历分享测试覆盖顶部显示控件和 Google 订阅流程。翻译测试核对六个模型选项及选择后的按钮图标。
 
