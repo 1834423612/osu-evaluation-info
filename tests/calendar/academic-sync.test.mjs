@@ -171,3 +171,26 @@ test("running the sync CLI directly performs a dry run on supported Node version
     apply: false,
   });
 });
+
+test("a failed supplemental source leaves the calendar refresh incomplete", async (t) => {
+  const visited = [];
+  t.mock.method(globalThis, "fetch", async (url) => {
+    visited.push(String(url));
+    if (String(url).includes("content.osu.edu"))
+      return new Response(null, { status: 503 });
+    return Response.json({
+      Entries: Array.from({ length: 20 }, (_, ID) => ({
+        ID,
+        DateTime: "2027-03-01",
+        EndDateTime: "0001-01-01",
+        Title: "Event " + ID,
+        Type: [],
+      })),
+    });
+  });
+  await assert.rejects(
+    loadSources("https://fixture.invalid/calendar"),
+    /Incomplete OSU Content calendar/,
+  );
+  assert.ok(visited.includes("https://fixture.invalid/calendar"));
+});

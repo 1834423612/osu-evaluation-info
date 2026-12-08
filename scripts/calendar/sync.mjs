@@ -34,19 +34,16 @@ export async function loadSources(sourceUrl) {
     },
     2,
     10000,
-  ).catch((error) => {
-    console.warn(
-      "OSU Content calendar unavailable; retaining verified labels for unchanged entries:",
-      error.message,
-    );
-    return [];
-  });
-  return readJson(
+  ).then(
+    (data) => ({ data }),
+    (error) => ({ error }),
+  );
+  const canonical = await readJson(
     sourceUrl,
     async (json) => {
       if (!Array.isArray(json.Entries) || json.Entries.length < 20)
         throw Error("Incomplete Registrar calendar response");
-      const content = await supplemental;
+      const content = (await supplemental).data ?? [];
       const ambiguousIds = new Set();
       const days = normalizeAcademicEntries(
         json.Entries,
@@ -65,6 +62,9 @@ export async function loadSources(sourceUrl) {
     3,
     45000,
   );
+  const { error } = await supplemental;
+  if (error) throw Error("Incomplete OSU Content calendar: " + error.message);
+  return canonical;
 }
 
 async function storedRevision(client, table) {
