@@ -32,7 +32,7 @@ const course = {
   term: "Spring 2027",
   termCode: "1272",
   academicCareer: "Undergraduate",
-  attributes: [],
+  attributes: ["Level 1 CCP course"],
   sections: [
     {
       id: "fixture-section",
@@ -101,6 +101,7 @@ try {
     [1440, "zh"],
     [390, "zh"],
     [320, "en"],
+    [390, "en"],
     [1440, "en"],
   ]) {
     const context = await browser.newContext({
@@ -430,20 +431,32 @@ try {
       await page.locator('[data-analytics-action="course_open"]').first().click();
       const detail = page.getByRole("dialog").locator(".full-description");
       const size = (locator) => locator.evaluate((el) => getComputedStyle(el).fontSize);
-      const mobile = width === 320;
-      assert.equal(await size(detail.locator("[data-translation-copy]")), mobile ? "10px" : "16px");
-      await detail.locator("[data-translation-action]").click();
+      const mobile = width <= 800;
+      const tag = page.getByRole("dialog").getByRole("list", { name: "Course attributes" }).getByRole("listitem").first();
+      const tagSize = await size(tag);
+      const expectedCopy = mobile ? tagSize : "16px";
+      const expectedLabel = mobile ? tagSize : "13px";
+      const source = detail.locator("[data-translation-copy]:not([lang])");
+      const action = detail.locator("[data-translation-action]");
+      const actionLabel = action.locator("span");
+      assert.equal(await size(source), expectedCopy);
+      assert.equal(await size(actionLabel), expectedLabel);
+      await action.click();
       const detailText = detail.locator("[lang]");
       await detailText.waitFor();
       assert.equal(await detailText.textContent(), descriptionLines().join("\n"));
       assert.equal(await clamp(detailText), "none");
-      const actionLabel = detail.locator("[data-translation-action] > span");
       const providerLabel = detail.locator("[data-translation-provider] > span");
       const checkDetailType = async () => {
-        assert.equal(await size(detailText), mobile ? "10px" : "16px");
-        assert.equal(await size(actionLabel), mobile ? "8px" : "9px");
-        assert.equal(await size(providerLabel), mobile ? "7px" : "8px");
+        assert.equal(await size(detailText), expectedCopy);
+        assert.equal(await size(actionLabel), expectedLabel);
+        assert.equal(await size(providerLabel), expectedLabel);
+        assert(await detail.evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
       };
+      await checkDetailType();
+      await detail.locator("[data-translation-settings]").click();
+      await page.locator('[data-analytics-action="translation_mode_bilingual"]').click();
+      assert.equal(await size(source), expectedCopy);
       await checkDetailType();
       if (mobile) {
         await page.setViewportSize({ width: 700, height: 1000 });

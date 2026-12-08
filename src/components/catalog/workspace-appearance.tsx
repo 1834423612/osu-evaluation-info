@@ -5,6 +5,7 @@ export function WorkspaceAppearance() {
 
 const appearance = `
 .waho-detail {
+  --dw-course-tag-size: 0.6875rem;
   --dw-bg: light-dark(#ffffff, #191b1e);
   --dw-surface: light-dark(#f7f8fa, #22252a);
   --dw-soft: light-dark(#f1f3f5, #2b2e34);
@@ -333,7 +334,7 @@ const appearance = `
   gap: 6px;
 }
 .dw-attributes li {
-  font-size: 11px;
+  font-size: var(--dw-course-tag-size);
   color: var(--dw-muted);
   padding: 2px 7px;
   border: 1px solid var(--dw-line);

@@ -295,8 +295,8 @@ export function CourseCard({
           className={cn(
             "full-description max-w-[75ch] text-foreground",
             isMobile
-              ? "text-[0.625rem] leading-[1.6] [&_[data-translation-action]>span]:text-[0.5rem] [&_[data-translation-action]>svg]:size-2.5 [&_[data-translation-provider]]:px-1 [&_[data-translation-provider]]:text-[0.4375rem] [&_[data-translation-provider]>svg]:size-2"
-              : "text-body leading-relaxed [&_[data-translation-action]>span]:text-[0.5625rem] [&_[data-translation-provider]]:text-[0.5rem]",
+              ? "text-[length:var(--dw-course-tag-size)] leading-[1.6] [&_[data-translation-provider]]:[font-size:inherit]"
+              : "text-body leading-relaxed [&_[data-translation-action]>span]:text-meta",
           )}
         />
       }
