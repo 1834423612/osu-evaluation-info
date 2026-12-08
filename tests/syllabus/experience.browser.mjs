@@ -838,6 +838,20 @@ try {
           .evaluate((node) => node.scrollWidth <= node.clientWidth + 1),
       );
     }
+    const quickReference = view.page.getByRole("region", { name: "大纲速览", exact: true });
+    const title = quickReference.getByRole("heading", { name: "大纲速览", exact: true });
+    const action = quickReference.getByRole("button", { name: "翻译此分区", exact: true });
+    for (const tab of ["考核方式", "课程安排"]) {
+      await quickReference.getByRole("tab", { name: tab, exact: true }).click();
+      await action.waitFor();
+      const [titleBox, actionBox] = await Promise.all([title.boundingBox(), action.boundingBox()]);
+      assert(titleBox && actionBox);
+      assert(actionBox.x >= titleBox.x + titleBox.width - 1, "The section action sits beside the heading");
+      assert(Math.abs(titleBox.y + titleBox.height / 2 - actionBox.y - actionBox.height / 2) <= 2, "The heading and translation action share a row");
+      assert(await action.evaluate((button) =>
+        document.getElementById(button.getAttribute("aria-controls"))?.closest('[role="tabpanel"]')?.dataset.state === "active",
+      ), "The action controls the selected section");
+    }
     assert.equal(view.errors.length, 0, view.errors.join("\n"));
     await view.context.close();
   }

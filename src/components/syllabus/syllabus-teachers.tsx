@@ -1,4 +1,5 @@
 "use client";
+import { RmpFeedbackTag } from "@/components/rmp/feedback-tag";
 import { Iconify } from "@/components/ui/icons";
 import { InstructorDirectoryIdentity } from "@/components/people/people-directory-lookup";
 import { useSyllabusTeachers } from "@/hooks/use-syllabus-teachers";
@@ -132,7 +133,7 @@ function Teacher({
         </div>
         <TeacherMiniScores person={person} data={data} locale={locale} />
         <span
-          className="dw-syllabus-choice-bottom col-span-full flex-wrap"
+          className="col-span-full flex flex-wrap items-center justify-start gap-1.5 text-meta text-muted-foreground"
           aria-label={text(
             locale,
             `RMP tags for ${person.name}`,
@@ -141,19 +142,21 @@ function Teacher({
         >
           <small className="text-meta">RMP</small>
           {insight?.tags.length ? (
-            insight.tags.slice(0, 2).map((tag) => (
-              <span
-                key={tag.tag}
-                className="dw-feedback-tag"
-                title={text(
-                  locale,
-                  `${tag.count} student mentions · Unofficial`,
-                  `${tag.count} 次学生提及 · 非官方评价`,
-                )}
-              >
-                {tag.tag}
-              </span>
-            ))
+            insight.tags
+              .slice(0, 2)
+              .map((tag) => (
+                <RmpFeedbackTag
+                  key={tag.tag}
+                  tag={tag.tag}
+                  count={tag.count}
+                  showCount={false}
+                  title={text(
+                    locale,
+                    `${tag.count} student mentions · Unofficial`,
+                    `${tag.count} 次学生提及 · 非官方评价`,
+                  )}
+                />
+              ))
           ) : (
             <small className="text-meta">
               {identity && data?.rmp === undefined

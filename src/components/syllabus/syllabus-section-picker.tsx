@@ -19,7 +19,7 @@ import type { CatalogCourse, CatalogSection } from "@/lib/catalog/types";
 import type { SyllabusEntry } from "@/lib/syllabus/types";
 import { text, type Locale } from "@/lib/i18n";
 import { SyllabusTeachers } from "./syllabus-teachers";
-import { unpostedMeetingLabel } from "@/lib/catalog/presentation";
+import { SectionMeetings } from "@/components/catalog/section-meetings";
 import { ReferenceInfo } from "@/components/reference/reference-info";
 export function SyllabusSectionPicker({
   items,
@@ -315,49 +315,32 @@ export function SyllabusSectionPicker({
                 locale={locale}
                 data={teachers}
               />
-              <div className="dw-syllabus-choice-bottom">
-                <span>{section.instructionMode}</span>
-                <ReferenceInfo topic="instruction-modes" locale={locale} />
-              </div>
-              <div className="dw-syllabus-meetings">
-                {section.meetings.map((meeting, index) => (
-                  <span data-section-meeting key={index}>
-                    {meeting.days
-                      .map((day) =>
-                        locale === "zh"
-                          ? `周${["一", "二", "三", "四", "五", "六", "日"][day]}`
-                          : ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"][
-                              day
-                            ],
-                      )
-                      .join("/")}{" "}
-                    {meeting.startTime
-                      ? `${meeting.startTime}–${meeting.endTime ?? "—"}`
-                      : unpostedMeetingLabel(
-                          locale,
-                          section.instructionMode,
-                          meeting,
-                        )}
-                    {meeting.location && ` · ${meeting.location}`}
-                    {(meeting.startDate || meeting.endDate) &&
-                      ` · ${meeting.startDate ?? "—"} – ${meeting.endDate ?? "—"}`}
-                  </span>
-                ))}
+              <div className="mt-2 grid min-w-0 gap-2 border-t border-border pt-2">
+                {section.instructionMode && (
+                  <div className="flex w-fit items-center gap-1 text-meta font-medium text-secondary-foreground">
+                    {section.instructionMode}
+                    <ReferenceInfo topic="instruction-modes" locale={locale} />
+                  </div>
+                )}
+                <div className="dw-section-meetings">
+                  <SectionMeetings section={section} locale={locale} />
+                </div>
               </div>
               {result && (
-                <span className="dw-syllabus-choice-date">
+                <div className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-border pt-2 text-meta text-muted-foreground">
+                  <Iconify iconify="lucide:history" size={12} />
                   {result.source === "backup"
                     ? text(
                         locale,
                         "Archived · source updated",
                         "历史备份 · 官方更新",
                       )
-                    : text(locale, "Source updated", "官方更新")}{" "}
+                    : text(locale, "Source updated", "官方更新")}
                   <time dateTime={result.data.modifiedAt ?? undefined}>
                     {formatSyllabusTime(result.data.modifiedAt, locale) ||
                       text(locale, "Not provided", "未提供")}
                   </time>
-                </span>
+                </div>
               )}
               {!matches && (
                 <span className="dw-not-match">

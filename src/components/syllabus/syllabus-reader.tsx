@@ -23,9 +23,11 @@ import { SyllabusViewer, type SyllabusViewerHandle } from "./syllabus-viewer";
 export function SyllabusReader({
   entry,
   locale,
+  listedSnapshotId,
 }: {
   entry: SyllabusEntry;
   locale: Locale;
+  listedSnapshotId?: string;
 }) {
   const [result, setResult] = useState<SyllabusResult<SyllabusDocument> | null>(
     null,
@@ -133,19 +135,21 @@ export function SyllabusReader({
             ? text(locale, "Archived backup", "历史备份")
             : text(locale, "OSU official", "OSU 官方")}
         </DataSourceBadge>
-        <span>
-          {text(locale, "Official update", "官方更新")}{" "}
-          {formatSyllabusTime(result.data.modifiedAt, locale) ? (
-            <time
-              dateTime={result.data.modifiedAt!}
-              title={result.data.modifiedAt!}
-            >
-              {formatSyllabusTime(result.data.modifiedAt, locale)}
-            </time>
-          ) : (
-            text(locale, "Not provided", "未提供")
-          )}
-        </span>
+        {result.data.snapshotId !== listedSnapshotId && (
+          <span>
+            {text(locale, "Official update", "官方更新")}{" "}
+            {formatSyllabusTime(result.data.modifiedAt, locale) ? (
+              <time
+                dateTime={result.data.modifiedAt!}
+                title={result.data.modifiedAt!}
+              >
+                {formatSyllabusTime(result.data.modifiedAt, locale)}
+              </time>
+            ) : (
+              text(locale, "Not provided", "未提供")
+            )}
+          </span>
+        )}
         <span>
           {result.source === "backup"
             ? text(locale, "Archived", "备份于")

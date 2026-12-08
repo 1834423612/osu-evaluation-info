@@ -344,6 +344,22 @@ export function extractSyllabusSchedule(
   };
 }
 
+/** Translate activities as whole sentences while keeping their original date and link structure. */
+export function scheduleTranslationLines(schedule: SyllabusSchedule) {
+  const lines = new Set<string>([schedule.note]);
+  for (const item of schedule.items) {
+    lines.add(item.topic);
+    for (const block of item.blocks) lines.add(scheduleBlockText(block));
+    for (const session of item.sessions) {
+      for (const block of session.blocks) lines.add(scheduleBlockText(block));
+    }
+  }
+  return [...lines].filter(
+    (line) =>
+      /\p{L}/u.test(line) && !/^(?:https?:\/\/|mailto:)\S+$/i.test(line.trim()),
+  );
+}
+
 export function syllabusSectionBody(html: string) {
   return html.replace(/<h[1-6]\b[^>]*>[\s\S]*?<\/h[1-6]>/i, "");
 }

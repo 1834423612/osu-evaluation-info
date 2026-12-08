@@ -36,16 +36,28 @@ const blockTags = new Set([
   "figcaption",
   "caption",
 ]);
-export async function translateSyllabus(
+type TranslateLine = (
+  text: string,
+  context: TranslationContext,
+) => Promise<string>;
+type TranslationJob = {
+  signal: AbortSignal;
+  onProgress?: (done: number, total: number) => void;
+};
+
+export async function translateSyllabusLines(
   source: SyllabusDocument,
-  translate: (text: string, context: TranslationContext) => Promise<string>,
-  options: {
-    mode: SyllabusTranslationMode;
-    target: "en" | "zh-CN";
-    signal: AbortSignal;
-    onProgress?: (done: number, total: number) => void;
-  },
+  lines: string[],
+  translate: TranslateLine,
+  options: TranslationJob,
 ) {
+  if (
+    !lines.length ||
+    lines.length > 600 ||
+    lines.reduce((sum, line) => sum + line.length, 0) > 350000
+  ) {
+    throw Error("document_budget");
+  }
   const context: TranslationContext = {
     kind: "syllabus",
     course:
@@ -57,6 +69,36 @@ export async function translateSyllabus(
       ?.slice(0, 160)
       .replace(/[\u0000-\u001f\u007f]/gu, " "),
   };
+  const results: string[] = [];
+  let next = 0,
+    done = 0;
+  options.onProgress?.(0, lines.length);
+  async function worker() {
+    while (next < lines.length) {
+      const index = next++;
+      const original = lines[index].trim();
+      const parts: string[] = [];
+      for (const chunk of splitSyllabusText(original)) {
+        options.signal.throwIfAborted();
+        parts.push(await translate(chunk, context));
+      }
+      options.signal.throwIfAborted();
+      results[index] = translationDisplayText(parts.join(""), original);
+      options.onProgress?.(++done, lines.length);
+    }
+  }
+  await Promise.all([worker(), worker()]);
+  return results;
+}
+
+export async function translateSyllabus(
+  source: SyllabusDocument,
+  translate: TranslateLine,
+  options: TranslationJob & {
+    mode: SyllabusTranslationMode;
+    target: "en" | "zh-CN";
+  },
+) {
   const documents = source.components.map((component) =>
     parseDocument(component.officialHtml ?? component.html),
   );
@@ -115,74 +157,57 @@ export async function translateSyllabus(
     };
     visit(doc.children);
   }
-  if (
-    !blocks.length ||
-    blocks.length > 600 ||
-    blocks.reduce((sum, node) => sum + DomUtils.textContent(node).length, 0) >
-      350000
-  )
-    throw Error("document_budget");
-  let next = 0,
-    done = 0;
-  options.onProgress?.(0, blocks.length);
-  async function worker() {
-    while (next < blocks.length) {
-      options.signal.throwIfAborted();
-      const block = blocks[next++],
-        original = DomUtils.textContent(block).trim();
-      const parts: string[] = [];
-      for (const chunk of splitSyllabusText(original)) {
-        options.signal.throwIfAborted();
-        parts.push(await translate(chunk, context));
-      }
-      options.signal.throwIfAborted();
-      const translated =
-        '<span class="syllabus-translation" lang="' +
-        options.target +
-        '"' +
-        (options.mode === "bilingual"
-          ? ' style="display:block;margin-top:6px"'
-          : "") +
-        ">" +
-        escape(translationDisplayText(parts.join(""), original)).replaceAll("\n", "<br>") +
-        "</span>";
-      let html: string;
-      if (options.mode === "bilingual")
-        html =
-          DomUtils.getInnerHTML(block, { encodeEntities: "utf8" }) + translated;
-      else {
-        const assets = DomUtils.findAll((node) => {
-          if (node.name === "a" && node.attribs.href) return true;
-          if (node.name !== "img") return false;
-          let parent = node.parent;
-          while (parent && parent !== block) {
-            if ("name" in parent && parent.name === "a") return false;
-            parent = parent.parent;
-          }
-          return true;
-        }, block.children);
-        html =
-          translated +
-          (assets.length
-            ? '<span class="syllabus-translation-references">' +
-              assets
-                .map((node) =>
-                  DomUtils.getOuterHTML(node, { encodeEntities: "utf8" }),
-                )
-                .join(" ") +
-              "</span>"
-            : "");
-      }
-      block.children = parseDocument(html).children;
-      block.children.forEach((node, index) => {
-        node.parent = block;
-        node.prev = block.children[index - 1] ?? null;
-        node.next = block.children[index + 1] ?? null;
-      });
-      options.onProgress?.(++done, blocks.length);
+  const translatedLines = await translateSyllabusLines(
+    source,
+    blocks.map((block) => DomUtils.textContent(block)),
+    translate,
+    options,
+  );
+  for (const [index, block] of blocks.entries()) {
+    const translated =
+      '<span class="syllabus-translation" lang="' +
+      options.target +
+      '"' +
+      (options.mode === "bilingual"
+        ? ' style="display:block;margin-top:6px"'
+        : "") +
+      ">" +
+      escape(translatedLines[index]).replaceAll("\n", "<br>") +
+      "</span>";
+    let html: string;
+    if (options.mode === "bilingual")
+      html =
+        DomUtils.getInnerHTML(block, { encodeEntities: "utf8" }) + translated;
+    else {
+      const assets = DomUtils.findAll((node) => {
+        if (node.name === "a" && node.attribs.href) return true;
+        if (node.name !== "img") return false;
+        let parent = node.parent;
+        while (parent && parent !== block) {
+          if ("name" in parent && parent.name === "a") return false;
+          parent = parent.parent;
+        }
+        return true;
+      }, block.children);
+      html =
+        translated +
+        (assets.length
+          ? '<span class="syllabus-translation-references">' +
+            assets
+              .map((node) =>
+                DomUtils.getOuterHTML(node, { encodeEntities: "utf8" }),
+              )
+              .join(" ") +
+            "</span>"
+          : "");
     }
+    block.children = parseDocument(html).children;
+    block.children.forEach((node, index) => {
+      node.parent = block;
+      node.prev = block.children[index - 1] ?? null;
+      node.next = block.children[index + 1] ?? null;
+    });
   }
-  await Promise.all([worker(), worker()]);
   return {
     ...source,
     translation: { mode: options.mode, target: options.target },

@@ -3675,62 +3675,6 @@ const appearance = `
   padding: 4px 8px !important;
   border-radius: 5px !important;
 }
-.dw-document-translation > section {
-  margin: 0 !important;
-  padding: 9px 11px !important;
-  border-radius: 7px !important;
-}
-.dw-document-translation > section strong {
-  font-size: 12px !important;
-}
-.dw-document-translation > section small,
-.dw-document-translation > section label {
-  font-size: 11px !important;
-}
-.dw-document-translation > section > div:nth-child(2) {
-  margin-top: 10px !important;
-  gap: 9px !important;
-}
-.dw-document-translation > section button {
-  min-height: 30px !important;
-  height: auto !important;
-  font-size: 12px !important;
-  box-shadow: none !important;
-}
-.dw-document-translation > section p {
-  font-size: 11px !important;
-  line-height: 1.6 !important;
-  margin-top: 7px !important;
-}
-.dw-native-highlights > section {
-  margin: 12px 0 !important;
-  border-radius: 7px !important;
-}
-.dw-native-highlights [role="tablist"] {
-  min-height: 30px !important;
-  box-shadow: none !important;
-  margin: 5px 10px !important;
-}
-.dw-native-highlights [role="tab"] {
-  min-height: 28px !important;
-  height: auto !important;
-  font-size: 12px !important;
-  padding: 4px 8px !important;
-}
-.dw-native-highlights [role="tabpanel"] > div {
-  padding: 10px 12px !important;
-  max-height: 175px !important;
-}
-.dw-native-highlights [role="tabpanel"] p {
-  font-size: 12px !important;
-  line-height: 1.7 !important;
-}
-.dw-native-highlights [role="tabpanel"] > button {
-  min-height: 30px !important;
-  padding: 6px 12px !important;
-  font-size: 12px !important;
-}
-
 @media (pointer: coarse) {
   .dw-section-seats [data-section-availability] button {
     min-width: 44px;

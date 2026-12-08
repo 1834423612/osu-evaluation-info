@@ -2,8 +2,11 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   translateSyllabus,
+  translateSyllabusLines,
   splitSyllabusText,
 } from "../../src/lib/syllabus/translation.ts";
+import { extractSyllabusSchedule, scheduleTranslationLines } from "../../src/lib/syllabus/insights.ts";
+
 test("translation chunks preserve Unicode without splitting surrogate pairs or dropping content", () => {
   const source = "Detailed课程内容😀".repeat(800);
   const parts = splitSyllabusText(source);
@@ -96,4 +99,29 @@ test("syllabus renders translated line breaks and escapes provider markup in bot
     assert.ok(translated.components[0].html.includes("<pre>const example = 'a\\nb';</pre>"));
     assert.equal(source.components[0].html, html);
   }
+});
+
+
+test("schedule translation keeps dates, activities and original links tied to their timeline rows", async () => {
+  const html = '<p>Schedule</p><p>Read before class.</p><p>Week 1: Introduction</p><p>August 24: Discuss <a href="https://osu.edu/">the case</a>.</p><p>Week 2: Practice</p><p>August 31: Discuss <a href="https://osu.edu/">the case</a>.</p>';
+  const schedule = extractSyllabusSchedule({ html, text: "", title: "Schedule" });
+  const original = structuredClone(schedule);
+  const lines = scheduleTranslationLines(schedule);
+  assert.deepEqual(lines, ["Read before class.", "Introduction", "Discuss the case.", "Practice"]);
+  const translated = await translateSyllabusLines(
+    { entry: { subject: "ART", catalogNumber: "2000", title: "Art" } },
+    lines,
+    async (line, context) => {
+      assert.equal(context.kind, "syllabus");
+      assert.equal(context.course, "ART 2000 Art");
+      if (line === lines[0]) await new Promise((resolve) => setImmediate(resolve));
+      return "译文 " + line;
+    },
+    { signal: new AbortController().signal },
+  );
+  assert.deepEqual(translated, lines.map((line) => "译文 " + line));
+  assert.deepEqual(schedule, original);
+  assert.deepEqual(schedule.items.map((item) => item.sessions[0].label), ["August 24", "August 31"]);
+  for (const item of schedule.items)
+    assert.equal(item.sessions[0].blocks[0].parts.find((part) => part.href)?.href, "https://osu.edu/");
 });

@@ -134,7 +134,14 @@ export default function SyllabusPanel({
             locale={locale}
           />
           {chosen ? (
-            <SyllabusReader key={chosen.code} entry={chosen} locale={locale} />
+            <SyllabusReader
+              key={chosen.code}
+              entry={chosen}
+              locale={locale}
+              listedSnapshotId={
+                documentState.documents[chosen.code]?.data.snapshotId
+              }
+            />
           ) : checking ? (
             <p
               className="flex items-center gap-2 p-[20px_0] text-control text-muted-foreground"
