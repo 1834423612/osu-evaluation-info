@@ -679,7 +679,7 @@ PGLITE_MODULE=/absolute/path/to/pglite/dist/index.js node --test tests/search/pr
 | `tests/translation/academic-glossary.test.mjs` | 学术术语辨义、双向匹配、有界验证、提示词数据边界和按版本失效的网关缓存。 |
 | `tests/translation/bilibili.test.mjs` | 模拟传输检查固定官方地址／模型、优先模型回退、输出验证和冷却／限流。 |
 | `tests/translation/bilibili-api.integration.test.mjs` | 设置 BILIBILI_TRANSLATION_TEST=1 后，向两个 Bilibili 模型发送合成大学文本的真实调用。 |
-| `tests/translation/bilibili.browser.mjs` | 使用模拟译文验证模型项、实际回退服务标签、转义换行、原文／双语／替换译文摘要及展开、术语版本刷新。 |
+| `tests/translation/bilibili.browser.mjs` | 使用模拟译文验证模型项、实际回退服务标签、转义换行、原文／双语／替换译文摘要及展开、术语版本刷新。核对 320 和 700px 课程抽屉及桌面详情面板中，原文、译文、翻译按钮和服务标签的实际字号。 |
 | `tests/translation/glossary-client.test.mjs` | 公开快照有界读取、合并并发、版本单调、强制刷新和保留最近有效术语表。 |
 | `tests/translation/glossary-command.test.mjs` | 注入存储检查 seed/show、本地文件验证与 apply、文件上限及修订保留。 |
 | `tests/translation/glossary-store.test.mjs` | PGlite 检查翻译域 JSONB 快照、修订零内置内容和乐观锁原子替换。 |

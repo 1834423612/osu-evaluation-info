@@ -686,7 +686,7 @@ The following additions run with `pnpm test` when named `*.test.mjs`, except exp
 | `tests/translation/academic-glossary.test.mjs` | Academic term disambiguation, bidirectional matching, bounded validation, prompt-data boundaries and version-sensitive gateway caches. |
 | `tests/translation/bilibili.test.mjs` | Fixed official endpoint/model requests, preferred-model failover, output validation and cooldown/rate-limit handling with mock transport. |
 | `tests/translation/bilibili-api.integration.test.mjs` | Opt-in real calls to both Bilibili models with synthetic university text; set BILIBILI_TRANSLATION_TEST=1. |
-| `tests/translation/bilibili.browser.mjs` | Model choices, actual provider badges after fallback, escaped line breaks, line-limited original/bilingual/replacement previews, expansion and glossary revision refresh with mocked translations. |
+| `tests/translation/bilibili.browser.mjs` | Model choices, actual provider badges after fallback, escaped line breaks, line-limited original/bilingual/replacement previews, expansion and glossary revision refresh with mocked translations. Checks original, translation, action and provider font sizes in the course drawer at 320 and 700px and in the desktop panel. |
 | `tests/translation/glossary-client.test.mjs` | Bounded public snapshot reads, request deduplication, monotonic versions, forced refresh and retention of the last valid glossary. |
 | `tests/translation/glossary-command.test.mjs` | Seed/show/local-file validation and apply commands, file bounds and revision-preserving edits using injected storage. |
 | `tests/translation/glossary-store.test.mjs` | Translation-domain JSONB snapshots, revision-zero seed and atomic optimistic replacements in PGlite. |
