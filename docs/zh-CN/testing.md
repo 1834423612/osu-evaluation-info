@@ -789,3 +789,5 @@ BASE_URL=http://localhost:3000 WORKSPACE_SCREENSHOT_DIR=/tmp/workspace-captures 
 班次解析与归档回归位于 `tests/calendar/ssle-roster-source.test.mjs` / `tests/calendar/ssle-roster-archive.test.mjs`，包含于上述命令。使用固定的注册处表单样例和内存 PostgreSQL，检查空分区、多教师、同日修订、历史学期、回滚及重复写入。
 
 `tests/calendar/ssle-source.test.mjs` 检查日期表解析。`tests/calendar/ssle.test.mjs` 检查校历写入及提醒边界。
+
+设置 `SSLE_ROSTER_TEST_DATABASE_URL` 可启用两条真实 PostgreSQL 连接的首次发布竞态测试。请使用测试数据库，脚本会创建并删除独立测试命名空间。
