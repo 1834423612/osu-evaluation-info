@@ -58,6 +58,15 @@ GitHub Release 名称与标签完全相同，例如 `v1.7.1`。数字部分不�
 | [v1.17.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.17.0) | 2026-12-06 | `v1.17.0` | RMP 核对筛选与凭证管理 |
 | [v1.18.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.18.0) | 2026-12-08 | `v1.18.0` | 课程详情工作区与教师评价 |
 | [v1.18.1](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.18.1) | 2026-12-08 | `v1.18.1` | 采集器逐项全量刷新 |
+| [v1.19.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.19.0) | 2026-12-08 | `v1.19.0` | SSLE 日程与班次归档 |
+
+## v1.19.0 — SSLE 日程与班次归档
+
+日历显示注册处公布的问卷开放、截止和教师报告日期。课程官方评价区在对应学期显示提醒，并链接参与班次名单。手机课程简介、译文及翻译控件与课程标签字号一致；桌面翻译控件也已调大。
+
+每日班次归档保存各校区及哥伦布各系公开的教师、班号、激活日期与备注。首次运行 `node scripts/calendar/sync-ssle-roster.mjs --apply` 会在规划命名空间初始化归档对象。详见[定时采集](catalog/scheduled-sync.md)。
+
+[v1.18.1 → v1.19.0](https://github.com/1834423612/osu-evaluation-info/compare/v1.18.1...v1.19.0)
 
 ## v1.18.1 — 采集器逐项全量刷新
 

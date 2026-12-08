@@ -58,6 +58,15 @@ Eight subsequent Release records were reconstructed on November 26, 2026. Code d
 | [v1.17.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.17.0) | 2026-12-06 | `v1.17.0` | RMP review filters and credential management |
 | [v1.18.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.18.0) | 2026-12-08 | `v1.18.0` | Course detail workspace and instructor evaluations |
 | [v1.18.1](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.18.1) | 2026-12-08 | `v1.18.1` | Full source refreshes and per-item timeouts |
+| [v1.19.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.19.0) | 2026-12-08 | `v1.19.0` | SSLE dates and class roster archive |
+
+## v1.19.0 — SSLE dates and class roster archive
+
+The calendar includes published survey opening times, deadlines and instructor report dates. Official course evaluation panels show term-specific notices and link to the participating class list. Mobile descriptions, translations and controls match the course-tag type size. Desktop translation controls are larger.
+
+A daily roster archive preserves publicly listed instructors, class numbers, activation dates and comments across campuses and Columbus departments. The first `node scripts/calendar/sync-ssle-roster.mjs --apply` initializes the archive in the planning namespace. See the [scheduled collection guide](catalog/scheduled-sync.md).
+
+[v1.18.1 → v1.19.0](https://github.com/1834423612/osu-evaluation-info/compare/v1.18.1...v1.19.0)
 
 ## v1.18.1 — Full source refreshes and per-item timeouts
 
