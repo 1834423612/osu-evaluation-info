@@ -741,7 +741,7 @@ BILIBILI_TRANSLATION_TEST=1 node --test tests/translation/bilibili-api.integrati
 
 运行 `node --test tests/ui-review/public-ratings.test.mjs` 检查本地只读评价桥接的请求边界。配置隔离数据库后，`node tests/ui-review/dev-public-ratings.mjs 3436` 启动使用公开课程评价的本机开发入口。可用该入口运行 `tests/rmp/course.browser.mjs` 与 `tests/rmp/course-leads.browser.mjs` 对照真实课程记录。
 
-在本机 Chromium 使用 Node 运行 `tests/catalog/section-details-layout.browser.mjs`、`tests/layout/workspace-controls.browser.mjs`、`tests/user-data/receiver-filters.browser.mjs`。三者使用隔离样例，分别复验多段班次与空位、账号及键盘选择、接收页筛选项边界。接收页测试也会刷新分享详情、前进与后退，并检查能否恢复指定条目、屏蔽缺失条目与失效分享。运行 `node tests/ui-review/dev-public-ratings.mjs 3443 --built --public-catalog` 可用已构建的本地应用匿名读取公开课程与评价；个人操作使用配置的本机数据库。 同时检查抽屉外层固定、班次日期分组，以及在手机上从 24 个本地收藏夹中选择最后一项并保存。
+在本机 Chromium 使用 Node 运行 `tests/catalog/section-details-layout.browser.mjs`、`tests/layout/workspace-controls.browser.mjs`、`tests/user-data/receiver-filters.browser.mjs`。三者使用隔离样例，分别复验多段班次与空位、账号及键盘选择、接收页筛选项边界。接收页测试也会刷新分享详情、前进与后退，并检查能否恢复指定条目、屏蔽缺失条目与失效分享。运行 `node tests/ui-review/dev-public-ratings.mjs 3443 --built --public-catalog` 可用已构建的本地应用匿名读取公开课程与评价；个人操作使用配置的本机数据库。 同时检查抽屉外层固定、班次日期分组，以及在手机上从 24 个本地收藏夹中选择最后一项并保存。班次布局测试还测量每位教师与评分之间的距离，检查两组筛选的对齐与宽度。大纲体验测试测量说明与首周、相邻周次之间的间距，并检查两位数周次范围在同一行显示。
 
 ### 课程预览、导航与工作区同步
 
