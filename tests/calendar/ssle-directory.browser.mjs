@@ -2,6 +2,13 @@ import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
+import {
+  adaptSSLECourses,
+  buildSSLEWindows,
+  getSSLECatalogTermCode,
+  getSSLECourseNotice,
+} from "../../src/lib/calendar/ssle-lifecycle.ts";
+import { newYorkTime } from "../../src/lib/calendar/dates.ts";
 import { localOrigin } from "../ui-review/routes.mjs";
 
 const origin = localOrigin(process.env.BASE_URL ?? "http://localhost:3000");
@@ -104,6 +111,65 @@ try {
   const event = page.waitForEvent("download");
   await workspace.getByRole("button", { name: "导出日程" }).click();
   assert.match((await event).suggestedFilename(), /^SSLE-\d{4}\.ics$/);
+  if (process.env.SSLE_PREVIEW_CHECK === "1") {
+    const panel = page.locator("[data-ssle-preview]");
+    await panel.locator("summary").click();
+    await panel
+      .locator("select")
+      .selectOption({ label: "评价已更新（模拟一门课程）" });
+    await page
+      .locator('[data-ssle-global-banner][data-phase="updated"]')
+      .waitFor();
+    const windows = buildSSLEWindows(calendar.days).filter(
+      (w) => w.term === head.term,
+    );
+    const full =
+      windows.find((w) => /full.*term/i.test(w.session)) ?? windows[0];
+    const date = new Date(Date.parse(full.opens.date) + 86400000)
+      .toISOString()
+      .slice(0, 10);
+    await panel.locator('input[type="date"]').fill(date);
+    await page.locator("[data-ssle-global-banner] li").first().waitFor();
+    const termCode = getSSLECatalogTermCode(head.term);
+    const cycle = { termCode, windows, reportsAt: null };
+    const now = new Date(newYorkTime(date, 720));
+    const courses = adaptSSLECourses({
+      roster: {
+        ...head,
+        rows: rows.map((row) => ({ ...row, accurateAsOf: head.accurateAsOf })),
+      },
+      catalog,
+      days: calendar.days,
+      calendarFreshness: "current",
+      rosterFreshness: "current",
+    });
+    const course = courses.find(
+      (c) =>
+        getSSLECourseNotice(c, { cycle, calendarFreshness: "current" }, now)
+          .phase === "open",
+    );
+    assert(course, "a catalog-matched course must be open on the preview date");
+    await page.goto(
+      origin +
+        "/?" +
+        new URLSearchParams({
+          term: termCode,
+          campus: course.campusCode.toLowerCase(),
+          q: course.subject + " " + course.catalogNumber,
+        }),
+      { waitUntil: "domcontentloaded" },
+    );
+    await page
+      .locator("[data-ssle-ribbon]")
+      .filter({ hasText: "SSLE OPEN" })
+      .first()
+      .waitFor();
+    await page.getByRole("button", { name: "恢复真实时间" }).click();
+    assert.equal(
+      await page.evaluate(() => sessionStorage.getItem("ssle:dev-preview")),
+      null,
+    );
+  }
   console.log(
     JSON.stringify({
       term: head.term,

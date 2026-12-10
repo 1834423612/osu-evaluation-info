@@ -232,10 +232,12 @@ export function SSLECountdownDisplay({
   notice,
   now,
   onBoundary,
+  frozen = false,
 }: {
   notice: SSLELifecycleNotice;
   now: Date;
   onBoundary?: () => void;
+  frozen?: boolean;
 }) {
   const en = React.useContext(SSLEEnglish);
   const stamp = now.getTime();
@@ -244,7 +246,7 @@ export function SSLECountdownDisplay({
   const expiredRef = React.useRef(false);
   React.useEffect(() => {
     expiredRef.current = false;
-    if (notice.countdown?.precision !== "instant") return;
+    if (frozen || notice.countdown?.precision !== "instant") return;
     const base = Date.now();
     const tick = () => {
       if (!document.hidden) setTickTime({ stamp, elapsed: Date.now() - base });
@@ -257,12 +259,16 @@ export function SSLECountdownDisplay({
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", tick);
     };
-  }, [stamp, notice.dismissKey, notice.countdown?.precision]);
+  }, [stamp, notice.dismissKey, notice.countdown?.precision, frozen]);
   const countdown = notice.target
-    ? getSSLECountdown(notice.target, new Date(stamp + elapsed), {
-        closingMinuteInclusive:
-          notice.phase === "open" || notice.phase === "closing",
-      })
+    ? getSSLECountdown(
+        notice.target,
+        new Date(stamp + (frozen ? 0 : elapsed)),
+        {
+          closingMinuteInclusive:
+            notice.phase === "open" || notice.phase === "closing",
+        },
+      )
     : null;
   React.useEffect(() => {
     if (countdown?.expired && !expiredRef.current) {
@@ -349,6 +355,7 @@ export function SSLECountdownDisplay({
 export type SSLEBannerProps = {
   notice: SSLELifecycleNotice;
   now: Date;
+  frozen?: boolean;
   dismissedKey?: string | null;
   onDismiss?: (key: string) => void;
   onNavigate?: (action: SSLELifecycleNotice["action"]) => void;
@@ -361,6 +368,7 @@ export function SSLEGlobalBanner({
   notice,
   now,
   dismissedKey,
+  frozen,
   onDismiss,
   onNavigate,
   onBoundary,
@@ -444,6 +452,7 @@ export function SSLEGlobalBanner({
             ) : (
               <SSLECountdownDisplay
                 notice={notice}
+                frozen={frozen}
                 now={now}
                 onBoundary={onBoundary}
               />

@@ -8,7 +8,12 @@ import { usePreferences } from "@/hooks/use-preferences";
 import { ssleTermLabel } from "@/lib/calendar/ssle";
 import { SSLEPage } from "./SSLEWorkspaceV2";
 import { createSSLECalendarICS } from "@/lib/calendar/ssle-lifecycle";
-import { SSLEDirectoryProvider, useSSLEDirectory } from "./provider";
+import { SSLEPreviewControls } from "./preview";
+import {
+  SSLEDirectoryProvider,
+  useSSLEDirectory,
+  useSSLESchedule,
+} from "./provider";
 
 export function SSLEWorkspace({
   requestedTerm,
@@ -36,6 +41,7 @@ function DirectoryPage({
   status?: string;
 }) {
   const state = useSSLEDirectory()!;
+  const { enabled, preview } = useSSLESchedule();
   const router = useRouter();
   const { locale } = usePreferences();
   if (!state.now)
@@ -49,47 +55,67 @@ function DirectoryPage({
       </main>
     );
   return (
-    <SSLEPage
-      key={state.term}
-      courses={state.courses}
-      lifecycle={state.lifecycle}
-      now={state.now}
-      termControl={
-        state.terms.length > 0 && (
-          <ChoiceSelect
-            aria-label={locale === "zh" ? "调查学期" : "Survey term"}
-            value={state.term}
-            onValueChange={onTerm}
-          >
-            {state.terms.map((t) => (
-              <option value={t} key={t}>
-                {ssleTermLabel(t, locale)}
-              </option>
-            ))}
-          </ChoiceSelect>
-        )
-      }
-      accurateAsOf={state.snapshot?.accurateAsOf}
-      dataStatus={state.status}
-      onRetry={state.retry}
-      initialQuery={status === "updated" ? { status: "updated" } : undefined}
-      onExportCalendar={() => {
-        const link = document.createElement("a");
-        const url = URL.createObjectURL(
-          new Blob([createSSLECalendarICS(state.lifecycle.cycle, state.now!)], {
-            type: "text/calendar;charset=utf-8",
-          }),
-        );
-        link.href = url;
-        link.download = "SSLE-" + state.lifecycle.cycle.termCode + ".ics";
-        link.click();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
-      }}
-      onOpenCourse={(c) =>
-        router.push(
-          `/?${new URLSearchParams({ course: c.id, term: c.termCode, campus: c.campusCode.toLowerCase(), q: c.subject + " " + c.catalogNumber, detailTab: "sections" })}`,
-        )
-      }
-    />
+    <>
+      {enabled && (
+        <SSLEPreviewControls
+          cycle={state.lifecycle.cycle}
+          courseId={
+            state.courses.find((course) =>
+              course.sections.some(
+                (section) => section.evidence === "verified",
+              ),
+            )?.id
+          }
+          now={state.now}
+          preview={preview}
+          en={locale === "en"}
+        />
+      )}
+      <SSLEPage
+        key={state.term}
+        courses={state.courses}
+        lifecycle={state.lifecycle}
+        now={state.now}
+        termControl={
+          state.terms.length > 0 && (
+            <ChoiceSelect
+              aria-label={locale === "zh" ? "调查学期" : "Survey term"}
+              value={state.term}
+              onValueChange={onTerm}
+            >
+              {state.terms.map((t) => (
+                <option value={t} key={t}>
+                  {ssleTermLabel(t, locale)}
+                </option>
+              ))}
+            </ChoiceSelect>
+          )
+        }
+        accurateAsOf={state.snapshot?.accurateAsOf}
+        dataStatus={state.status}
+        onRetry={state.retry}
+        initialQuery={status === "updated" ? { status: "updated" } : undefined}
+        onExportCalendar={() => {
+          const link = document.createElement("a");
+          const url = URL.createObjectURL(
+            new Blob(
+              [createSSLECalendarICS(state.lifecycle.cycle, new Date())],
+              {
+                type: "text/calendar;charset=utf-8",
+              },
+            ),
+          );
+          link.href = url;
+          link.download = "SSLE-" + state.lifecycle.cycle.termCode + ".ics";
+          link.click();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+        }}
+        onOpenCourse={(c) =>
+          router.push(
+            `/?${new URLSearchParams({ course: c.id, term: c.termCode, campus: c.campusCode.toLowerCase(), q: c.subject + " " + c.catalogNumber, detailTab: "sections" })}`,
+          )
+        }
+      />
+    </>
   );
 }

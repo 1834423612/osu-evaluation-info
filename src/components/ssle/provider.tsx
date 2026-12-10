@@ -7,6 +7,8 @@ import {
   useEffect,
   type ReactNode,
 } from "react";
+import { usePreviewClock } from "./preview";
+import { newYorkDate } from "@/lib/calendar/dates";
 import { usePreferences } from "@/hooks/use-preferences";
 import { ssleTermLabel } from "@/lib/calendar/ssle";
 import type { AcademicDay } from "@/lib/calendar/academic";
@@ -40,6 +42,8 @@ const emptyCycle: SSLELifecycleInput = {
 };
 function useSchedule() {
   const { locale } = usePreferences();
+  const controls = usePreviewClock();
+  const { preview } = controls;
   const calendar = useSSLERead<{ days: AcademicDay[] }>(
     "/api/calendar/academic?scope=ssle",
   );
@@ -49,6 +53,7 @@ function useSchedule() {
     return Array.from(
       new Set(days.flatMap((day) => (day.ssle ? [day.ssle.term] : []))),
     ).map((term) => {
+      const termCode = getSSLECatalogTermCode(term)!;
       const reports = days.filter(
         (day) => day.ssle?.term === term && day.ssle.action === "reports",
       );
@@ -56,7 +61,7 @@ function useSchedule() {
       return {
         cycle: {
           locale,
-          termCode: getSSLECatalogTermCode(term)!,
+          termCode,
           termLabel: ssleTermLabel(term, locale),
           windows: windows.filter((w) => w.term === term),
           reportsAt: report?.ssle
@@ -68,12 +73,35 @@ function useSchedule() {
             : null,
           reportsSourceUrl: report?.ssle?.sourceUrl ?? null,
         },
+        publications:
+          preview?.term === termCode && preview.course
+            ? [
+                {
+                  termCode,
+                  revision: "dev-preview",
+                  publishedAt: new Date(preview.stamp).toISOString(),
+                  courseIds: [preview.course],
+                  coverage: "listed-courses",
+                  sourceUrl: SSLE_ROSTER_SOURCE,
+                  freshness: "current",
+                },
+              ]
+            : [],
         calendarFreshness: calendar.error ? "stale" : "current",
       } satisfies SSLELifecycleInput;
     });
-  }, [days, locale, calendar.error]);
-  const clock = useSSLEClock(emptyCycle);
-  return { locale, cycles, days, ...clock, retryCalendar: calendar.retry };
+  }, [days, locale, calendar.error, preview]);
+  const clock = useSSLEClock(emptyCycle, {
+    controlledNow: preview ? new Date(preview.stamp) : undefined,
+  });
+  return {
+    locale,
+    cycles,
+    days,
+    ...clock,
+    ...controls,
+    retryCalendar: calendar.retry,
+  };
 }
 const Schedule = createContext<ReturnType<typeof useSchedule> | null>(null);
 export function useSSLESchedule() {
@@ -105,24 +133,51 @@ export function SSLEProvider({ children }: { children: ReactNode }) {
       }))
       .find(
         ({ notice }) =>
-          notice.visible && !dismissed.includes(notice.dismissKey),
+          notice.visible &&
+          (state.preview || !dismissed.includes(notice.dismissKey)),
       );
   return (
     <SSLEEnglish.Provider value={state.locale === "en"}>
       <Schedule.Provider value={state}>
+        {state.preview && state.now && (
+          <div
+            className="flex flex-wrap items-center justify-center gap-x-4 border-b border-border bg-muted px-3 py-1 text-meta"
+            role="status"
+          >
+            <a className="underline" href="/ssle">
+              {state.locale === "en" ? "SSLE preview" : "SSLE 状态预览"} ·{" "}
+              {newYorkDate(state.now)} ET
+            </a>
+            <button
+              type="button"
+              className="underline"
+              onClick={() => state.setPreview(null)}
+            >
+              {state.locale === "en" ? "Restore live time" : "恢复真实时间"}
+            </button>
+          </div>
+        )}
         {active && state.now && (
           <SSLEGlobalBanner
             notice={active.notice}
             now={state.now}
             onBoundary={state.refresh}
             scheduleHref={"/ssle?term=" + active.input.cycle.termCode}
-            onDismiss={(key) => {
-              const next = [...dismissed, key].slice(-64);
-              setDismissed(next);
-              try {
-                sessionStorage.setItem("ssle:dismissed", JSON.stringify(next));
-              } catch {}
-            }}
+            frozen={!!state.preview}
+            onDismiss={
+              state.preview
+                ? undefined
+                : (key) => {
+                    const next = [...dismissed, key].slice(-64);
+                    setDismissed(next);
+                    try {
+                      sessionStorage.setItem(
+                        "ssle:dismissed",
+                        JSON.stringify(next),
+                      );
+                    } catch {}
+                  }
+            }
           />
         )}
         {children}
