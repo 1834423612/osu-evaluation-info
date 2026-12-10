@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Iconify } from "@/components/ui/icons";
 import { PageHeader } from "@/components/ui/page-header";
 import { cn } from "@/lib/utils";
+import { ssleSessionLabel } from "@/lib/calendar/ssle";
 import { newYorkDate } from "@/lib/calendar/dates";
 import {
   type SSLEMoment,
@@ -481,6 +482,25 @@ export function SSLEGlobalBanner({
           </SSLEAction>
         </div>
       </div>
+      {notice.sessions && (
+        <ul className="mx-auto mt-2 grid max-w-[1320px] gap-1.5 sm:grid-cols-[repeat(auto-fit,minmax(15rem,1fr))]">
+          {notice.sessions.map(({ window, phase }) => (
+            <li
+              key={window.id}
+              className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md border border-current/20 px-3 py-1.5 text-meta"
+            >
+              <strong>
+                {ssleSessionLabel(window.session, en ? "en" : "zh")}
+              </strong>
+              <SSLEStatusLabel notice={{ ...notice, phase }} />
+              <span className="sm:ml-auto">
+                {SSLEMomentLabel(window.opens, en)} –{" "}
+                {SSLEMomentLabel(window.closes, en)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
     </aside>
   );
 }

@@ -709,6 +709,7 @@ export type SSLELifecyclePhase =
   | "quiet"
   | "unknown";
 export type SSLELifecycleNotice = {
+  sessions?: { window: SSLEWindow; phase: SSLELifecyclePhase }[];
   phase: SSLELifecyclePhase;
   visible: boolean;
   tone: "blue" | "green" | "amber" | "coral" | "neutral";
@@ -1060,6 +1061,61 @@ export function getSSLEGlobalNotice(
   input: SSLELifecycleInput,
   now: Date,
   requestedPolicy: Partial<SSLELifecyclePolicy> = {},
+): SSLELifecycleNotice {
+  const notice = primaryGlobalNotice(input, now, requestedPolicy);
+  if (!["before-open", "open", "closing"].includes(notice.phase)) return notice;
+  const windows = scopedWindows(input);
+  const primary = windows.find(
+    (window) => window.session === notice.description,
+  );
+  if (!primary) return notice;
+  const sessions = windows
+    .filter(
+      (window) =>
+        window.opens.date <= primary.closes.date &&
+        window.closes.date >= primary.opens.date,
+    )
+    .sort(
+      (a, b) =>
+        a.opens.date.localeCompare(b.opens.date) ||
+        a.session.localeCompare(b.session),
+    )
+    .map((window) => {
+      const { phase } = getSSLESectionState(windowSection(window), now);
+      const label: SSLELifecyclePhase =
+        phase === "upcoming"
+          ? "before-open"
+          : phase === "closed"
+            ? "quiet"
+            : phase === "not-listed"
+              ? "unknown"
+              : phase;
+      return { window, phase: label };
+    });
+  return {
+    ...notice,
+    sessions,
+    visible: notice.visible || (sessions.length > 1 && notice.phase === "open"),
+    dismissKey: [
+      notice.dismissKey,
+      ...sessions.map(({ window, phase }) =>
+        [
+          window.id,
+          window.opens.date,
+          window.opens.time,
+          window.closes.date,
+          window.closes.time,
+          phase,
+        ].join("/"),
+      ),
+    ].join("|"),
+  };
+}
+
+function primaryGlobalNotice(
+  input: SSLELifecycleInput,
+  now: Date,
+  requestedPolicy: Partial<SSLELifecyclePolicy>,
 ): SSLELifecycleNotice {
   const policy = SSLEPolicy(requestedPolicy),
     cycle = input.cycle;

@@ -240,3 +240,18 @@ test("only a verified SSLE publication marks its own courses for exactly fourtee
     "updated",
   );
 });
+
+test("overlapping SSLE batches retain separate states until term reports", async () => {
+  const { buildSSLEWindows, getSSLEGlobalNotice } = await import("../../src/lib/calendar/ssle-lifecycle.ts");
+  const [full] = buildSSLEWindows(autumn);
+  const second = { ...full, id: "second", session: "7-week Session 2", opens: { ...full.opens, date: "2026-12-03" } };
+  const input = {cycle: {termCode: "1268", windows: [second, full], reportsAt: {date: report.date, time: null}}, calendarFreshness: "current"};
+  const at = (day) => getSSLEGlobalNotice(input, new Date(day + "T17:00Z"));
+  const between = at("2026-12-01"), both = at("2026-12-04");
+  assert.equal(between.visible, true);
+  assert.deepEqual(between.sessions.map(s => [s.window.session, s.phase]), [["Full Term", "open"], ["7-week Session 2", "before-open"]]);
+  assert.deepEqual(both.sessions.map(s => s.phase), ["open", "open"]);
+  assert.notEqual(between.dismissKey, both.dismissKey);
+  assert.deepEqual(at("2026-12-09").sessions.map(s => s.phase), ["closing", "closing"]);
+  assert.equal(at("2026-12-22").sessions, undefined);
+});
