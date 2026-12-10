@@ -135,7 +135,9 @@ try {
       .toISOString()
       .slice(0, 10);
     await panel.locator('input[type="date"]').fill(date);
-    await page.locator('[data-ssle-global-banner][data-phase="open"]').waitFor();
+    await page
+      .locator('[data-ssle-global-banner][data-phase="open"]')
+      .waitFor();
     const termCode = getSSLECatalogTermCode(head.term);
     const cycle = { termCode, windows, reportsAt: null };
     const now = new Date(newYorkTime(date, 720));
@@ -172,6 +174,40 @@ try {
       .waitFor();
     if ((await toggle.getAttribute("aria-expanded")) !== "true")
       await toggle.click();
+    if (!(await panel.evaluate((el) => el.open)))
+      await panel.locator("summary").click();
+    const second = windows.find((w) => /7.week session 2/i.test(w.session));
+    if (
+      second &&
+      full.opens.date < date &&
+      date < second.opens.date &&
+      second.opens.date < full.closes.date
+    ) {
+      const banner = page.locator("[data-ssle-global-banner]");
+      assert.match(await banner.innerText(), /全学期 SSLE 已开放/);
+      assert.match(await banner.innerText(), /7 周时段 2/);
+      await panel.locator('input[type="date"]').fill(second.opens.date);
+      await banner
+        .getByText("全部参与课程 SSLE 已开放", { exact: true })
+        .waitFor();
+      assert.doesNotMatch(await banner.innerText(), /7 周时段 2|全学期/);
+    }
+    await panel.getByLabel("预览阶段").selectOption({ label: "报告即将发布" });
+    const flag = page
+      .locator('.course-meta [data-ribbon-shape="flag"]')
+      .first();
+    await flag.waitFor();
+    assert.match(await flag.innerText(), /· .* SSLE 报告发布/);
+    await toggle.click();
+    for (const width of [320, 390, 1024]) {
+      await page.setViewportSize({ width, height: 900 });
+      const bounds = await flag.boundingBox();
+      assert(bounds && bounds.x >= 0 && bounds.x + bounds.width <= width);
+      await flag
+        .locator("xpath=ancestor::*[contains(@class,'course-card')][1]")
+        .screenshot({ path: join(output, `report-card-${width}.png`) });
+    }
+    await toggle.click();
     if (!(await panel.evaluate((el) => el.open)))
       await panel.locator("summary").click();
     await panel.getByRole("button", { name: "恢复真实时间" }).click();
