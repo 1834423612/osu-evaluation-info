@@ -784,12 +784,14 @@ BASE_URL=http://localhost:3000 WORKSPACE_SCREENSHOT_DIR=/tmp/workspace-captures 
 
 ## SSLE 日期和提醒
 
-`node --test tests/calendar/ssle*.test.mjs` 使用离线来源样例和内存 PostgreSQL，检查日期提取、时区、学期结束后的归档、源故障和提醒边界。`tests/catalog/evaluation-tabs.browser.mjs` 用模拟日期检查双语提醒、相同截止时间的分组，以及评价来源切换。
+`node --test tests/calendar/ssle*.test.mjs` 使用离线来源样例和内存 PostgreSQL，检查日期提取、时区、学期结束后的归档、源故障和提醒边界。`tests/catalog/evaluation-tabs.browser.mjs` 用模拟日期检查双语课程提醒、官方报告日边界，以及评价来源切换。
 
 班次解析与归档回归位于 `tests/calendar/ssle-roster-source.test.mjs` / `tests/calendar/ssle-roster-archive.test.mjs`，包含于上述命令。使用固定的注册处表单样例和内存 PostgreSQL，检查空分区、多教师、同日修订、历史学期、回滚及重复写入。
 
 `tests/calendar/ssle-source.test.mjs` 检查日期表解析。`tests/calendar/ssle.test.mjs` 检查校历写入及提醒边界。 课程彩带用例还覆盖相同时段启用日期对应不同截止时间、校区及带小数的课程编号。
 
-启动本地应用后运行 `node tests/catalog/evaluation-tabs.browser.mjs`，也会检查首页彩带、共享日程请求、班次搜索和名单页面宽度。脚本沿用上述 Playwright 配置和双语模拟响应，不调用外部服务，也不写入数据库。使用 `EVALUATION_TABS_OUTPUT` 指定临时截图目录。
+启动本地应用后运行 `node tests/catalog/evaluation-tabs.browser.mjs`，也会检查首页彩带、共享日程请求、同班多教师合并、班次搜索、名单页面宽度和 iCalendar 下载。脚本沿用上述 Playwright 配置和双语模拟响应，不调用外部服务，也不写入数据库。使用 `EVALUATION_TABS_OUTPUT` 指定临时截图目录。
+
+启动连接到已有班次归档和已发布课程目录的本地应用后，运行 `node tests/calendar/ssle-directory.browser.mjs`，核对真实名单、班次和课程数，并操作日程、搜索、分页与日历导出。脚本通过本地 API 只读访问已配置数据库。Chromium 使用隔离存储，截图写到 `SSLE_OUTPUT`（默认系统临时目录下的 `ssle-directory`）。脚本不写入数据库或提交官方问卷。
 
 设置 `SSLE_ROSTER_TEST_DATABASE_URL` 可启用两条真实 PostgreSQL 连接的首次发布竞态测试。请使用测试数据库，脚本会创建并删除独立测试命名空间。
