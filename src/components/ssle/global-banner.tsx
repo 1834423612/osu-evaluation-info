@@ -24,11 +24,13 @@ export function SSLECountdownDisplay({
   now,
   onBoundary,
   frozen = false,
+  sessionLabel,
 }: {
   notice: SSLELifecycleNotice;
   now: Date;
   onBoundary?: () => void;
   frozen?: boolean;
+  sessionLabel?: string;
 }) {
   const en = React.useContext(SSLEEnglish);
   const stamp = now.getTime();
@@ -80,12 +82,22 @@ export function SSLECountdownDisplay({
         : en
           ? "reports"
           : "报告发布";
+  const scopedLabel = sessionLabel
+    ? en
+      ? `${sessionLabel} opens in`
+      : `${sessionLabel} 开放倒计时`
+    : undefined;
   if (countdown.precision === "date")
     return (
       <span
         data-ssle-countdown
         className="inline-flex flex-wrap items-baseline gap-x-1 gap-y-0.5 leading-none tabular-nums sm:gap-1.5"
       >
+        {scopedLabel && (
+          <span className="text-[0.6875rem] font-semibold sm:text-meta">
+            {scopedLabel}
+          </span>
+        )}
         <strong className="text-[1.125rem] leading-none font-semibold sm:text-card-title">
           {countdown.calendarDays === 0
             ? en
@@ -99,7 +111,7 @@ export function SSLECountdownDisplay({
                 ? `${countdown.calendarDays} days`
                 : `${countdown.calendarDays} 天`}
         </strong>
-        {countdown.calendarDays! > 0 && (
+        {!scopedLabel && countdown.calendarDays! > 0 && (
           <span className="text-[0.6875rem] sm:text-meta">
             {en ? "until " : "后"}
             {targetLabel}
@@ -114,15 +126,16 @@ export function SSLECountdownDisplay({
       role="timer"
       aria-label={
         en
-          ? `${countdown.days} days ${countdown.hours} hours ${countdown.minutes} minutes until survey ${targetLabel}`
-          : `距${targetLabel} ${countdown.days} 天 ${countdown.hours} 小时 ${countdown.minutes} 分钟`
+          ? `${scopedLabel ?? targetLabel} · ${countdown.days} days ${countdown.hours} hours ${countdown.minutes} minutes`
+          : `${scopedLabel ?? `距${targetLabel}`} ${countdown.days} 天 ${countdown.hours} 小时 ${countdown.minutes} 分钟`
       }
       className="inline-flex flex-wrap items-baseline gap-x-1 gap-y-0.5 leading-none tabular-nums sm:gap-1.5"
     >
       <span className="text-[0.6875rem] sm:text-meta">
-        {en
-          ? `${targetLabel === "opens" ? "Opens" : targetLabel === "closes" ? "Closes" : "Reports"} in`
-          : `距${targetLabel}`}
+        {scopedLabel ??
+          (en
+            ? `${targetLabel === "opens" ? "Opens" : targetLabel === "closes" ? "Closes" : "Reports"} in`
+            : `距${targetLabel}`)}
       </span>
       {Boolean(countdown.days) && (
         <>
@@ -249,18 +262,44 @@ export function SSLEGlobalBanner({
         ].join("/"),
       ),
     ).size > 1;
-  const subline =
-    nextOpening && next
-      ? en
-        ? `${sessionName(next.window.session)} opens ${formatSurveyMoment(next.window.opens, en)}`
-        : `${sessionName(next.window.session)} · ${formatSurveyMoment(next.window.opens, en)} 开放`
-      : updating
-        ? en
-          ? `Updated ${formatSurveyDate(newYorkDate(new Date(notice.updatedAt!)))} · ${notice.updatedCourseCount ?? 0} courses`
-          : `${formatSurveyDate(newYorkDate(new Date(notice.updatedAt!)))} 更新 · ${notice.updatedCourseCount ?? 0} 门课程`
-        : notice.target
-          ? `${notice.phase === "before-open" ? (en ? "Opens" : "开放") : ["open", "closing"].includes(notice.phase) ? (en ? "Closes" : "截止") : en ? "Official reports" : "官方报告"} ${formatSurveyMoment(notice.target, en)}`
-          : notice.description;
+  const subline = updating
+    ? en
+      ? `Updated ${formatSurveyDate(newYorkDate(new Date(notice.updatedAt!)))} · ${notice.updatedCourseCount ?? 0} courses`
+      : `${formatSurveyDate(newYorkDate(new Date(notice.updatedAt!)))} 更新 · ${notice.updatedCourseCount ?? 0} 门课程`
+    : notice.target
+      ? `${notice.phase === "before-open" ? (en ? "Opens" : "开放") : ["open", "closing"].includes(notice.phase) ? (en ? "Closes" : "截止") : en ? "Official reports" : "官方报告"} ${formatSurveyMoment(notice.target, en)}`
+      : notice.description;
+  const action = (
+    <SSLEAction
+      asChild
+      variant="ghost"
+      className="h-8 shrink-0 border border-current/25 px-3 text-inherit hover:bg-current/10 hover:text-inherit max-sm:h-7 max-sm:min-h-7 max-sm:gap-1 max-sm:rounded-md max-sm:bg-current/10 max-sm:px-2 max-sm:text-[0.75rem] max-sm:pointer-coarse:min-h-8 max-sm:[&_svg]:size-3"
+    >
+      <a
+        href={target}
+        target={notice.action === "survey" ? "_blank" : undefined}
+        rel={notice.action === "survey" ? "noopener noreferrer" : undefined}
+        onClick={
+          notice.action !== "survey" && onNavigate
+            ? (e) => {
+                e.preventDefault();
+                onNavigate(notice.action);
+              }
+            : undefined
+        }
+      >
+        {actionText}
+        <Iconify
+          icon={
+            notice.action === "survey"
+              ? "lucide:arrow-up-right"
+              : "lucide:arrow-right"
+          }
+          size={15}
+        />
+      </a>
+    </SSLEAction>
+  );
   return (
     <aside
       data-ssle-global-banner
@@ -287,6 +326,7 @@ export function SSLEGlobalBanner({
               {subline}
             </p>
           </div>
+          {nextOpening ? action : null}
         </div>
         {onDismiss && (
           <SSLEIconButton
@@ -297,8 +337,28 @@ export function SSLEGlobalBanner({
             <Iconify icon="lucide:x" size={16} />
           </SSLEIconButton>
         )}
-        <div className="col-span-2 row-start-2 flex min-w-0 items-center justify-between gap-2 border-t border-current/20 pt-1 sm:contents">
-          <div className="min-w-0 sm:mx-2">
+        <div
+          className={cn(
+            "col-span-2 row-start-2 flex min-w-0 items-center justify-between gap-2",
+            nextOpening
+              ? "rounded-md bg-card px-2.5 py-1.5 text-foreground sm:ml-auto sm:px-3"
+              : "border-t border-current/20 pt-1 sm:contents",
+          )}
+        >
+          <div
+            className={cn(
+              "min-w-0",
+              nextOpening
+                ? "flex w-full flex-wrap items-center justify-between gap-x-3 gap-y-1"
+                : "sm:mx-2",
+            )}
+          >
+            {nextOpening && next ? (
+              <span className="inline-flex items-center gap-1 text-[0.6875rem] font-medium text-muted-foreground sm:text-meta">
+                <Iconify icon="lucide:calendar-clock" size={14} />
+                {formatSurveyMoment(next.window.opens, en)}
+              </span>
+            ) : null}
             {updating ? (
               <span className="inline-flex items-center gap-1 text-meta font-medium sm:text-control">
                 <Iconify icon="lucide:check" size={17} />
@@ -306,6 +366,11 @@ export function SSLEGlobalBanner({
               </span>
             ) : (
               <SSLECountdownDisplay
+                sessionLabel={
+                  nextOpening && next
+                    ? sessionName(next.window.session)
+                    : undefined
+                }
                 notice={clockNotice}
                 frozen={frozen}
                 now={now}
@@ -313,37 +378,7 @@ export function SSLEGlobalBanner({
               />
             )}
           </div>
-          <SSLEAction
-            asChild
-            variant="ghost"
-            className="h-8 shrink-0 border border-current/25 px-3 text-inherit hover:bg-current/10 hover:text-inherit max-sm:h-7 max-sm:min-h-7 max-sm:gap-1 max-sm:rounded-md max-sm:bg-current/10 max-sm:px-2 max-sm:text-[0.75rem] max-sm:pointer-coarse:min-h-8 max-sm:[&_svg]:size-3"
-          >
-            <a
-              href={target}
-              target={notice.action === "survey" ? "_blank" : undefined}
-              rel={
-                notice.action === "survey" ? "noopener noreferrer" : undefined
-              }
-              onClick={
-                notice.action !== "survey" && onNavigate
-                  ? (e) => {
-                      e.preventDefault();
-                      onNavigate(notice.action);
-                    }
-                  : undefined
-              }
-            >
-              {actionText}
-              <Iconify
-                icon={
-                  notice.action === "survey"
-                    ? "lucide:arrow-up-right"
-                    : "lucide:arrow-right"
-                }
-                size={15}
-              />
-            </a>
-          </SSLEAction>
+          {!nextOpening && action}
         </div>
       </div>
     </aside>

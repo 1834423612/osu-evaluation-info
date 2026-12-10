@@ -153,7 +153,9 @@ try {
           action: font(action),
           clear:
             timer.getBoundingClientRect().right <=
-            action.getBoundingClientRect().left,
+              action.getBoundingClientRect().left ||
+            timer.getBoundingClientRect().top >=
+              action.getBoundingClientRect().bottom,
         };
       });
       assert(
@@ -214,7 +216,18 @@ try {
     ) {
       const banner = page.locator("[data-ssle-global-banner]");
       assert.match(await banner.innerText(), /全学期 SSLE 已开放/);
-      assert.match(await banner.innerText(), /7 周时段 2/);
+      for (const width of [320, 390, 1024]) {
+        await page.setViewportSize({ width, height: 900 });
+        const timer = banner.locator("[data-ssle-countdown]");
+        assert.match(await timer.innerText(), /7 周时段 2 开放倒计时/);
+        if (second.opens.time)
+          assert.match(await timer.getAttribute("aria-label"), /7 周时段 2/);
+        assert.doesNotMatch(
+          await banner.locator("p + p").innerText(),
+          /7 周时段 2/,
+        );
+        assert(await banner.evaluate((el) => el.scrollWidth <= el.clientWidth));
+      }
       await panel.locator('input[type="date"]').fill(second.opens.date);
       await banner
         .getByText("全部参与课程 SSLE 已开放", { exact: true })
