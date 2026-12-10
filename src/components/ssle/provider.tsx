@@ -8,7 +8,6 @@ import {
   type ReactNode,
 } from "react";
 import { usePreferences } from "@/hooks/use-preferences";
-import { newYorkDate } from "@/lib/calendar/dates";
 import { ssleTermLabel } from "@/lib/calendar/ssle";
 import type { AcademicDay } from "@/lib/calendar/academic";
 import type { RosterRow, RosterSnapshot } from "@/lib/calendar/ssle-roster";
@@ -176,12 +175,7 @@ function useDirectory(
   const archive = useSSLERead<SSLECatalogCourse[]>(
     url ? url + "&view=catalog" : null,
   );
-  const today = now ? newYorkDate(now) : "";
-  // The Registrar refreshes its roster nightly. Allow one missed nightly publication.
-  const stale =
-    !!snapshot &&
-    (Date.parse(today) - Date.parse(snapshot.accurateAsOf) > 2 * 86400000 ||
-      snapshot.accurateAsOf > today);
+  // The source date changes only when the Registrar publishes a different roster.
   const status: SSLEDataStatus =
     heads.error || rows.error
       ? rows.data
@@ -189,9 +183,7 @@ function useDirectory(
         : "error"
       : !heads.data || (snapshot && !rows.data)
         ? "loading"
-        : stale
-          ? "stale"
-          : "ready";
+        : "ready";
   const courses = useMemo(() => {
     if (!snapshot || !rows.data) return [];
     const catalog = new Map(
