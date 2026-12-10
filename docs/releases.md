@@ -59,6 +59,11 @@ Eight subsequent Release records were reconstructed on November 26, 2026. Code d
 | [v1.18.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.18.0) | 2026-12-08 | `v1.18.0` | Course detail workspace and instructor evaluations |
 | [v1.18.1](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.18.1) | 2026-12-08 | `v1.18.1` | Full source refreshes and per-item timeouts |
 | [v1.19.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.19.0) | 2026-12-08 | `v1.19.0` | SSLE dates and class roster archive |
+| v1.20.0 | 2026-12-10 | `v1.20.0` | SSLE schedule and participating classes |
+
+## v1.20.0 — SSLE schedule and participating classes
+
+Browse the Registrar schedule and searchable campus class rosters at `/ssle`. Course search marks courses with a listed class whose activation date matches an open published window. The directory retains classes with individual activation dates. Uses the existing SSLE calendar and roster archive from v1.19.0; no additional migration.
 
 ## v1.19.0 — SSLE dates and class roster archive
 
