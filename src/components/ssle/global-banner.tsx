@@ -84,9 +84,9 @@ export function SSLECountdownDisplay({
     return (
       <span
         data-ssle-countdown
-        className="inline-flex items-baseline gap-1.5 whitespace-nowrap tabular-nums"
+        className="flex items-baseline gap-0.5 whitespace-nowrap text-[0.46875rem] leading-none tabular-nums sm:inline-flex sm:gap-1.5"
       >
-        <strong className="text-control font-semibold sm:text-card-title">
+        <strong className="text-[inherit] font-semibold sm:text-card-title">
           {countdown.calendarDays === 0
             ? en
               ? "Today"
@@ -100,7 +100,7 @@ export function SSLECountdownDisplay({
                 : `${countdown.calendarDays} 天`}
         </strong>
         {countdown.calendarDays! > 0 && (
-          <span className="text-meta">
+          <span className="text-[0.40625rem] sm:text-meta">
             {en ? "until " : "后"}
             {targetLabel}
           </span>
@@ -117,26 +117,26 @@ export function SSLECountdownDisplay({
           ? `${countdown.days} days ${countdown.hours} hours ${countdown.minutes} minutes until survey ${targetLabel}`
           : `距${targetLabel} ${countdown.days} 天 ${countdown.hours} 小时 ${countdown.minutes} 分钟`
       }
-      className="inline-flex items-baseline gap-1.5 whitespace-nowrap tabular-nums"
+      className="flex items-baseline gap-0.5 whitespace-nowrap text-[0.46875rem] leading-none tabular-nums sm:inline-flex sm:gap-1.5"
     >
-      <span className="text-meta">
+      <span className="text-[0.40625rem] sm:text-meta">
         {en
           ? `${targetLabel === "opens" ? "Opens" : targetLabel === "closes" ? "Closes" : "Reports"} in`
           : `距${targetLabel}`}
       </span>
       {Boolean(countdown.days) && (
         <>
-          <strong className="text-control font-semibold sm:text-card-title">
+          <strong className="text-[inherit] font-semibold sm:text-card-title">
             {countdown.days}
           </strong>
-          <span className="text-meta">{en ? "d" : "天"}</span>
+          <span className="text-[0.40625rem] sm:text-meta">{en ? "d" : "天"}</span>
         </>
       )}
-      <strong className="text-control font-semibold tracking-tight sm:text-card-title">
+      <strong className="text-[inherit] font-semibold tracking-tight sm:text-card-title">
         {pad(countdown.hours)}
-        <span className="mx-0.5 opacity-80">:</span>
+        <span className="opacity-80 sm:mx-0.5">:</span>
         {pad(countdown.minutes)}
-        <span className="mx-0.5 opacity-80">:</span>
+        <span className="opacity-80 sm:mx-0.5">:</span>
         {pad(countdown.seconds)}
       </strong>
     </span>
@@ -264,17 +264,17 @@ export function SSLEGlobalBanner({
       data-ssle-global-banner
       data-phase={notice.phase}
       aria-label={en ? "SSLE announcement" : "SSLE 重要日程"}
-      className={cn("relative px-3 py-1.5 sm:px-6 sm:py-2", style)}
+      className={cn("relative border-b border-current/15 px-2 py-1 sm:border-0 sm:px-6 sm:py-2", style)}
     >
-      <div className="mx-auto grid max-w-[1320px] grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 sm:flex sm:gap-4">
+      <div className="mx-auto grid max-w-[1320px] grid-cols-[auto_minmax(0,1fr)_auto_auto_auto] items-center gap-x-1 sm:flex sm:gap-4">
         <Iconify
           icon={surveyPhaseIcon(notice.phase)}
           size={22}
-          className="hidden shrink-0 sm:block"
+          className="size-5 shrink-0 rounded-md bg-current/10 p-1 ring-1 ring-inset ring-current/20 sm:size-[22px] sm:bg-transparent sm:p-0 sm:ring-0"
         />
         <div className="min-w-0 flex-1">
-          <p className="m-0 text-control leading-snug font-semibold">{title}</p>
-          <p className="m-0 mt-0.5 text-meta opacity-90">
+          <p className="m-0 text-[0.46875rem] leading-tight font-bold sm:text-control sm:font-semibold">{title}</p>
+          <p className="m-0 mt-px text-[0.40625rem] leading-tight opacity-90 sm:mt-0.5 sm:text-meta">
             {separateDeadlines && (en ? "First deadline · " : "最早截止 · ")}
             {subline}
           </p>
@@ -283,15 +283,15 @@ export function SSLEGlobalBanner({
           <SSLEIconButton
             label={en ? "Dismiss this SSLE notice" : "关闭本次 SSLE 提醒"}
             onClick={() => onDismiss(notice.dismissKey)}
-            className="col-start-2 row-start-1 size-7 bg-transparent text-inherit hover:bg-current/10 sm:order-last pointer-coarse:size-8"
+            className="col-start-5 row-start-1 size-6 bg-transparent text-inherit hover:bg-current/10 sm:order-last pointer-coarse:size-6 sm:pointer-coarse:size-8"
           >
             <Iconify icon="lucide:x" size={16} />
           </SSLEIconButton>
         )}
-        <div className="col-span-2 flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 sm:contents">
-          <div className="sm:mx-2">
+        <div className="contents">
+          <div className="col-start-3 row-start-1 rounded-md bg-current/10 px-1.5 py-1 ring-1 ring-inset ring-current/20 sm:mx-2 sm:bg-transparent sm:p-0 sm:ring-0">
             {updating ? (
-              <span className="inline-flex items-center gap-1.5 text-control font-medium">
+              <span className="inline-flex items-center gap-1 text-[0.46875rem] font-medium sm:text-control">
                 <Iconify icon="lucide:check" size={17} />
                 {en ? "New ratings available" : "新评价数据已上线"}
               </span>
@@ -307,7 +307,7 @@ export function SSLEGlobalBanner({
           <SSLEAction
             asChild
             variant="ghost"
-            className="h-8 shrink-0 border border-current/25 bg-current/0 px-3 text-inherit hover:bg-current/10 hover:text-inherit"
+            className="col-start-4 row-start-1 h-8 shrink-0 border border-current/25 px-3 text-inherit hover:bg-current/10 hover:text-inherit max-sm:h-6 max-sm:min-h-6 max-sm:gap-0.5 max-sm:rounded-full max-sm:bg-current/10 max-sm:px-1.5 max-sm:text-[0.46875rem] max-sm:pointer-coarse:min-h-6 max-sm:[&_svg]:size-2.5"
           >
             <a
               href={target}
