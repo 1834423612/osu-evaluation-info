@@ -194,7 +194,7 @@ try {
     }
     await panel.getByLabel("预览阶段").selectOption({ label: "报告即将发布" });
     const flag = page
-      .locator('.course-meta [data-ribbon-shape="flag"]')
+      .locator('.course-card > [data-ribbon-shape="flag"]')
       .first();
     await flag.waitFor();
     assert.match(await flag.innerText(), /· .* SSLE 报告发布/);
@@ -203,6 +203,31 @@ try {
       await page.setViewportSize({ width, height: 900 });
       const bounds = await flag.boundingBox();
       assert(bounds && bounds.x >= 0 && bounds.x + bounds.width <= width);
+      assert(
+        await flag.evaluate((el) => {
+          const box = el.getBoundingClientRect(),
+            card = el.parentElement;
+          const edge = card.getBoundingClientRect();
+          return (
+            Math.abs(edge.right - box.right) <= 2 &&
+            Math.abs(edge.top - box.top) <= 2 &&
+            [
+              ...card.querySelectorAll(
+                ".course-code, .course-eyeline button, h2",
+              ),
+            ].every((item) => {
+              const rect = item.getBoundingClientRect();
+              return (
+                rect.bottom <= box.top ||
+                rect.top >= box.bottom ||
+                rect.right <= box.left ||
+                rect.left >= box.right
+              );
+            })
+          );
+        }),
+        "Report flag must meet the upper-right corner and clear the identity and actions",
+      );
       await flag
         .locator("xpath=ancestor::*[contains(@class,'course-card')][1]")
         .screenshot({ path: join(output, `report-card-${width}.png`) });

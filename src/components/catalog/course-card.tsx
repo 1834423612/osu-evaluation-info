@@ -326,7 +326,8 @@ export function CourseCard({
       ref={cardRef}
       data-ssle-open={(notice?.phase==="open" || notice?.phase==="closing") || undefined}
       data-ssle-corner={corner || undefined}
-      className="course-card relative data-[ssle-corner]:[&_[data-search-match]]:pr-24 group/course @container/course min-w-0 cursor-pointer rounded-lg border border-border bg-card transition-colors hover:border-primary/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      data-ssle-report={flag || undefined}
+      className="course-card relative data-[ssle-corner]:[&_[data-search-match]]:pr-24 data-[ssle-report]:[&_[data-search-match]]:pt-5 group/course @container/course min-w-0 cursor-pointer rounded-lg border border-border bg-card transition-colors hover:border-primary/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       data-analytics-label="course_card"
       data-analytics-value={`${course.subject} ${course.catalogNumber}`}
       tabIndex={0}
@@ -362,14 +363,14 @@ export function CourseCard({
       }}
       aria-label={`${course.subject} ${course.catalogNumber}: ${current.title}`}
     >
-      {corner && notice && <SSLECourseRibbon notice={notice} />}
+      {(corner || flag) && notice && <SSLECourseRibbon notice={notice} />}
       {showSearchMatch ? (
         <SearchMatch evidence={course.searchMatch} locale={locale} />
       ) : null}
       <CourseSummary
         identity={
           <div className={cn("course-content min-w-0", corner && "pr-[76px]")}>
-            <div className="course-eyeline flex min-w-0 items-start justify-between gap-x-2">
+            <div className={cn("course-eyeline flex min-w-0 items-start justify-between gap-x-2", flag && "pt-1.5")}>
               <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 pt-1">
                 <span className="course-code text-control font-bold tracking-normal whitespace-nowrap text-primary">
                   {course.subject} {course.catalogNumber}
@@ -422,7 +423,6 @@ export function CourseCard({
               preview
             />
             <div className="course-meta flex flex-wrap items-center gap-x-3 gap-y-1 text-meta text-muted-foreground">
-              {flag && notice && <SSLECourseRibbon notice={notice} />}
               <CourseIdentityFacts
                 course={current}
                 locale={locale}

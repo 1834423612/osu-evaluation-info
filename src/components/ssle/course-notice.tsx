@@ -19,7 +19,7 @@ import {
 } from "./primitives";
 
 /** Corner geometry contract: reserve 88px in the header; actions must sit below it.
- * Scheduled release text uses an in-flow folded flag so its date stays readable.
+ * Report dates use a horizontal flag along the upper right edge.
  * No ribbon/space is rendered for quiet, unknown or expired updates. */
 export function SSLECourseRibbon({
   notice,
@@ -50,8 +50,8 @@ export function SSLECourseRibbon({
         data-ssle-ribbon
         data-ribbon-shape="flag"
         className={cn(
-          "inline-flex max-w-full items-center gap-1 rounded-r-sm py-0.5 pr-2 pl-3 text-meta leading-snug font-medium [clip-path:polygon(0_0,100%_0,100%_100%,0_100%,5px_50%)]",
-          "bg-[light-dark(#e6effb,#203853)] text-[light-dark(#214c80,#c8e3ff)]",
+          "pointer-events-none absolute top-0 right-0 z-[1] inline-flex items-center gap-1 rounded-tr-[inherit] py-0.5 pr-2.5 pl-3.5 text-[0.6875rem] leading-tight font-semibold whitespace-nowrap [clip-path:polygon(0_0,100%_0,100%_100%,0_100%,5px_50%)] sm:text-xs",
+          palette,
           className,
         )}
       >
