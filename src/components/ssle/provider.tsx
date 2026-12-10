@@ -14,7 +14,9 @@ import { ssleTermLabel } from "@/lib/calendar/ssle";
 import type { AcademicDay } from "@/lib/calendar/academic";
 import type { RosterRow, RosterSnapshot } from "@/lib/calendar/ssle-roster";
 import type { CatalogCourse } from "@/lib/catalog/types";
-import { SSLEEnglish, SSLEGlobalBanner, useSSLEClock } from "./SSLEWorkspaceV2";
+import { SSLEEnglish } from "./primitives";
+import { SSLEGlobalBanner } from "./global-banner";
+import { useSSLEClock } from "./use-ssle-clock";
 import {
   adaptSSLECourses,
   buildSSLEWindows,

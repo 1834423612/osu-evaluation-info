@@ -1,6 +1,6 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { SSLECourseNoticeStrip } from "@/components/ssle/SSLEWorkspaceV2";
+import { SSLECourseNoticeStrip } from "@/components/ssle/course-notice";
 import { getSSLECourseNotice } from "@/lib/calendar/ssle-lifecycle";
 import { SSLEDirectoryLink } from "@/components/ssle/presentation";
 import { useSSLECourse } from "@/components/ssle/provider";

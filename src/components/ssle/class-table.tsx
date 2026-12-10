@@ -1,0 +1,384 @@
+"use client";
+import * as React from "react";
+import { Iconify } from "@/components/ui/icons";
+import { cn } from "@/lib/utils";
+import {
+  type SSLECourse,
+  type SSLEDataStatus,
+  SSLE_ROSTER_SOURCE,
+  type SSLELifecycleInput,
+  getSSLECourseNotice,
+  type SSLEClassRow,
+} from "@/lib/calendar/ssle-lifecycle";
+import {
+  SSLEEnglish,
+  formatSurveyDate,
+  formatSurveyMoment,
+  SSLEAction,
+  SSLEIconButton,
+  SSLEStatusLabel,
+} from "./primitives";
+
+export function getClassNotice(
+  row: SSLEClassRow,
+  lifecycle: SSLELifecycleInput,
+  now: Date,
+) {
+  return getSSLECourseNotice(
+    { ...row.course, sections: [row.section] },
+    lifecycle,
+    now,
+  );
+}
+type SSLETableProps = {
+  rows: readonly SSLEClassRow[];
+  lifecycle: SSLELifecycleInput;
+  now: Date;
+  onOpenCourse?: (course: SSLECourse) => void;
+  dataStatus?: SSLEDataStatus;
+  onRetry?: () => void;
+};
+/** Responsive semantic table. Only the current page enters this component. */
+export const SSLECourseTable = React.memo(function SSLECourseTable({
+  rows,
+  lifecycle,
+  now,
+  onOpenCourse,
+  dataStatus = "ready",
+  onRetry,
+}: SSLETableProps) {
+  const en = React.useContext(SSLEEnglish);
+  const [expanded, setExpanded] = React.useState<string | null>(null);
+  const notices = React.useMemo(
+    () =>
+      new Map(
+        rows.map((row) => [
+          row.id,
+          getClassNotice(
+            dataStatus === "stale"
+              ? { ...row, section: { ...row.section, evidence: "stale" } }
+              : row,
+            lifecycle,
+            now,
+          ),
+        ]),
+      ),
+    [rows, lifecycle, now, dataStatus],
+  );
+  return (
+    <div className="overflow-hidden rounded-lg border border-border bg-card">
+      <table className="w-full table-fixed border-collapse text-left text-control max-lg:block">
+        <caption className="sr-only">
+          {en
+            ? "Participating SSLE classes. Expand a class for all instructors and dates."
+            : "SSLE 参与班次名单。同班次的多位教师合并显示，展开可查看全部教师和时间。"}
+        </caption>
+        <colgroup className="max-lg:hidden">
+          <col />
+          <col className="w-[13%]" />
+          <col className="w-[19%]" />
+          <col className="w-[18%]" />
+          <col className="w-[12%]" />
+          <col className="w-14" />
+        </colgroup>
+        <thead className="bg-muted/70 text-meta font-medium text-muted-foreground max-lg:hidden">
+          <tr>
+            <th scope="col" className="px-3 py-2 font-medium">
+              {en ? "Course" : "课程"}
+            </th>
+            <th scope="col" className="px-2 py-2 font-medium">
+              {en ? "Class" : "班次"}
+            </th>
+            <th scope="col" className="px-2 py-2 font-medium">
+              {en ? "Instructor" : "教师"}
+            </th>
+            <th scope="col" className="px-2 py-2 font-medium">
+              {en ? "Survey dates" : "评价日期"}
+            </th>
+            <th scope="col" className="px-2 py-2 font-medium">
+              {en ? "Status" : "状态"}
+            </th>
+            <th scope="col">
+              <span className="sr-only">{en ? "Details" : "详情"}</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-border max-lg:block">
+          {dataStatus === "loading" ? (
+            <tr>
+              <td
+                colSpan={6}
+                className="p-8 text-center text-muted-foreground"
+                role="status"
+              >
+                {en ? "Loading participating classes…" : "正在读取参与名单…"}
+              </td>
+            </tr>
+          ) : dataStatus === "error" ? (
+            <tr>
+              <td colSpan={6} className="p-6">
+                <div
+                  role="alert"
+                  className="flex flex-wrap items-center justify-center gap-3 text-control"
+                >
+                  <Iconify icon="lucide:cloud-off" size={20} />
+                  <span>
+                    {en ? "Class roster unavailable" : "参与名单暂时无法加载"}
+                  </span>
+                  {onRetry && (
+                    <SSLEAction variant="outline" onClick={onRetry}>
+                      {en ? "Retry" : "重试"}
+                    </SSLEAction>
+                  )}
+                  <a
+                    href={SSLE_ROSTER_SOURCE}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-primary underline underline-offset-4"
+                  >
+                    {en ? "Official list" : "查看官方名单"}
+                  </a>
+                </div>
+              </td>
+            </tr>
+          ) : !rows.length ? (
+            <tr>
+              <td colSpan={6} className="p-8 text-center">
+                <div className="flex items-center justify-center gap-2 text-muted-foreground">
+                  <Iconify icon="lucide:search-x" size={19} />
+                  {en ? "No matching classes" : "没有符合条件的班次"}
+                </div>
+              </td>
+            </tr>
+          ) : (
+            rows.map((row) => {
+              const { course, section } = row,
+                notice = notices.get(row.id)!;
+              const shown = expanded === row.id;
+              const detailId = `ssle-class-${encodeURIComponent(row.id)}`;
+              const names = section.instructors;
+              return (
+                <React.Fragment key={row.id}>
+                  <tr
+                    data-ssle-row
+                    className={cn(
+                      "group relative align-middle transition-colors hover:bg-muted/40 max-lg:grid max-lg:grid-cols-[minmax(0,1fr)_auto_44px] max-lg:items-center max-lg:gap-x-2 max-lg:px-3 max-lg:py-2",
+                      shown && "bg-muted/50",
+                    )}
+                  >
+                    <th
+                      scope="row"
+                      className="min-w-0 px-3 py-1.5 leading-5 font-normal max-lg:col-start-1 max-lg:row-start-1 max-lg:p-0"
+                    >
+                      <span className="flex min-w-0 items-baseline gap-2">
+                        <span className="shrink-0 font-semibold text-foreground">
+                          {course.subject} {course.catalogNumber}
+                        </span>
+                        <span className="truncate text-meta text-muted-foreground">
+                          {course.campusLabel}
+                        </span>
+                      </span>
+                      <span
+                        className="block truncate text-meta text-muted-foreground"
+                        data-tooltip={course.title}
+                      >
+                        {course.catalogMatched === false
+                          ? en
+                            ? "Title unavailable"
+                            : "课程名称暂缺"
+                          : course.title}
+                      </span>
+                    </th>
+                    <td className="min-w-0 px-2 py-1.5 text-meta max-lg:col-span-3 max-lg:col-start-1 max-lg:row-start-2 max-lg:mt-1 max-lg:p-0">
+                      <span className="font-medium tabular-nums">
+                        #{section.classNumber}
+                      </span>
+                      <span className="ml-2 text-muted-foreground lg:ml-0 lg:block">
+                        {section.component} {section.section}
+                      </span>
+                      <span className="ml-2 text-muted-foreground lg:hidden">
+                        {names[0]}
+                        {names.length > 1 ? ` +${names.length - 1}` : ""} ·{" "}
+                        {section.window
+                          ? en
+                            ? `Closes ${formatSurveyDate(section.window.closes.date)}`
+                            : `${formatSurveyDate(section.window.closes.date)} 截止`
+                          : en
+                            ? "Dates unverified"
+                            : "时间待核实"}
+                      </span>
+                    </td>
+                    <td className="min-w-0 px-2 py-1.5 text-meta max-lg:hidden">
+                      <span
+                        className="block truncate"
+                        data-tooltip={names.join(" · ")}
+                      >
+                        {names[0] ||
+                          (en ? "Instructor unlisted" : "教师待公布")}
+                      </span>
+                      {names.length > 1 && (
+                        <span className="text-muted-foreground">
+                          {en ? "+" : "另 "}
+                          {names.length - 1}
+                          {en ? " more" : " 位教师"}
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-2 py-1.5 text-meta tabular-nums max-lg:hidden">
+                      {section.window ? (
+                        <>
+                          <span className="block whitespace-nowrap">
+                            {formatSurveyDate(section.window.opens.date)}
+                            <span className="px-1.5 text-muted-foreground">
+                              —
+                            </span>
+                            {formatSurveyDate(section.window.closes.date)}
+                          </span>
+                          <span className="block text-muted-foreground">
+                            {section.window.closes.time
+                              ? en
+                                ? `${section.window.closes.time} ${section.window.closes.timeZoneLabel || "ET"} deadline`
+                                : `${section.window.closes.time} ${section.window.closes.timeZoneLabel || "ET"} 截止`
+                              : en
+                                ? "Time unlisted"
+                                : "具体时刻待公布"}
+                          </span>
+                        </>
+                      ) : (
+                        <span className="text-muted-foreground">
+                          {en ? "Dates unverified" : "开放时间待核实"}
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-2 py-1.5 max-lg:col-start-2 max-lg:row-start-1 max-lg:p-0">
+                      <SSLEStatusLabel notice={notice} />
+                    </td>
+                    <td className="py-1 pr-2 max-lg:col-start-3 max-lg:row-start-1 max-lg:p-0">
+                      <SSLEIconButton
+                        label={
+                          en
+                            ? `${shown ? (en ? "Collapse" : "收起") : en ? "Expand" : "展开"} ${course.subject} ${course.catalogNumber} class ${section.classNumber}`
+                            : `${shown ? (en ? "Collapse" : "收起") : en ? "Expand" : "展开"} ${course.subject} ${course.catalogNumber} 班次 ${section.classNumber}`
+                        }
+                        aria-expanded={shown}
+                        aria-controls={detailId}
+                        onClick={() => setExpanded(shown ? null : row.id)}
+                      >
+                        <Iconify
+                          icon={
+                            shown ? "lucide:chevron-up" : "lucide:chevron-down"
+                          }
+                          size={16}
+                        />
+                      </SSLEIconButton>
+                    </td>
+                  </tr>
+                  {shown && (
+                    <tr className="bg-muted/40 max-lg:block">
+                      <td colSpan={6} className="px-4 py-3 max-lg:block">
+                        <div
+                          id={detailId}
+                          className="grid gap-x-6 gap-y-3 text-meta sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]"
+                        >
+                          <div className="min-w-0">
+                            <p className="m-0 text-control font-semibold">
+                              {course.title}
+                            </p>
+                            <p className="m-0 mt-1 text-muted-foreground">
+                              {names.join(" · ") ||
+                                (en ? "Instructor unlisted" : "教师尚未公布")}
+                            </p>
+                            {section.rosterNotes?.map((note) => (
+                              <p
+                                className="m-0 mt-1 text-muted-foreground"
+                                key={note}
+                              >
+                                {note}
+                              </p>
+                            ))}
+                          </div>
+                          <dl className="grid grid-cols-[auto_1fr] content-start gap-x-3 gap-y-1">
+                            <dt className="text-muted-foreground">
+                              {en ? "Opens" : "开放"}
+                            </dt>
+                            <dd className="m-0">
+                              {formatSurveyMoment(
+                                section.window?.opens ??
+                                  (section.activationDate
+                                    ? {
+                                        date: section.activationDate,
+                                        time: null,
+                                        timeZoneLabel: null,
+                                      }
+                                    : null),
+                                en,
+                              )}
+                            </dd>
+                            <dt className="text-muted-foreground">
+                              {en ? "Closes" : "截止"}
+                            </dt>
+                            <dd className="m-0">
+                              {formatSurveyMoment(
+                                section.window?.closes ?? null,
+                                en,
+                              )}
+                            </dd>
+                            <dt className="text-muted-foreground">
+                              {en ? "Session" : "学段"}
+                            </dt>
+                            <dd className="m-0">
+                              {section.window?.session ??
+                                (en ? "Unverified" : "待核实")}
+                            </dd>
+                          </dl>
+                          <div className="flex flex-wrap items-start gap-2">
+                            {course.catalogMatched === false ? (
+                              <SSLEAction asChild variant="outline">
+                                <a
+                                  href={`/?${new URLSearchParams({ q: `${course.subject} ${course.catalogNumber}`, term: course.termCode, campus: course.campusCode.toLowerCase() })}`}
+                                >
+                                  {en ? "Catalog search" : "目录搜索"}
+                                  <Iconify icon="lucide:search" size={14} />
+                                </a>
+                              </SSLEAction>
+                            ) : (
+                              onOpenCourse && (
+                                <SSLEAction
+                                  variant="outline"
+                                  onClick={() => onOpenCourse(course)}
+                                >
+                                  {en ? "Course details" : "课程详情"}
+                                  <Iconify
+                                    icon="lucide:arrow-right"
+                                    size={14}
+                                  />
+                                </SSLEAction>
+                              )
+                            )}
+                            <SSLEAction asChild variant="ghost">
+                              <a
+                                href={SSLE_ROSTER_SOURCE}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                              >
+                                {en ? "Official record" : "官方记录"}
+                                <Iconify
+                                  icon="lucide:arrow-up-right"
+                                  size={14}
+                                />
+                              </a>
+                            </SSLEAction>
+                          </div>
+                        </div>
+                      </td>
+                    </tr>
+                  )}
+                </React.Fragment>
+              );
+            })
+          )}
+        </tbody>
+      </table>
+    </div>
+  );
+});

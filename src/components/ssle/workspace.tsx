@@ -6,7 +6,7 @@ import { AppFooter } from "@/components/layout/app-footer";
 import { ChoiceSelect } from "@/components/ui/choice-select";
 import { usePreferences } from "@/hooks/use-preferences";
 import { ssleTermLabel } from "@/lib/calendar/ssle";
-import { SSLEPage } from "./SSLEWorkspaceV2";
+import { SSLEPage } from "./roster-page";
 import { createSSLECalendarICS } from "@/lib/calendar/ssle-lifecycle";
 import { SSLEPreviewControls } from "./preview";
 import {

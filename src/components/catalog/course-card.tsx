@@ -1,5 +1,5 @@
 "use client";
-import { SSLECourseRibbon } from "@/components/ssle/SSLEWorkspaceV2";
+import { SSLECourseRibbon } from "@/components/ssle/course-notice";
 import { getSSLECourseNotice } from "@/lib/calendar/ssle-lifecycle";
 import { useSSLECourse } from "@/components/ssle/provider";
 import { CampusLabel } from "@/components/ui/campus-label";
