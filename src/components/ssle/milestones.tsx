@@ -37,8 +37,8 @@ export function SSLEMilestones({
       }
       className="min-w-0"
     >
-      <ol className="grid grid-cols-3 divide-x divide-border">
-        {stages.map((kind, index) => {
+      <ol className="grid grid-cols-3 divide-x divide-border rounded-lg border border-border bg-muted/35 py-2">
+        {stages.map((kind) => {
           const event = events.find((item) => item.kind === kind);
           const eventToday = event?.date === today;
           const selected = event?.date === selectedDate;
@@ -69,7 +69,7 @@ export function SSLEMilestones({
                 <Iconify
                   icon={calendarEventIcon(kind)}
                   size={14}
-                  className="hidden sm:block"
+                  className="shrink-0"
                 />
                 {label}
               </span>
@@ -97,17 +97,7 @@ export function SSLEMilestones({
             </>
           );
           return (
-            <li
-              key={kind}
-              className={cn(
-                "min-w-0",
-                index === 0
-                  ? "pr-2 sm:pr-5"
-                  : index === 2
-                    ? "pl-2 sm:pl-5"
-                    : "px-2 sm:px-5",
-              )}
-            >
+            <li key={kind} className="min-w-0 px-1.5 sm:px-3">
               {event && onSelectDate ? (
                 <button
                   type="button"

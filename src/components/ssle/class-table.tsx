@@ -1,5 +1,6 @@
 "use client";
 import * as React from "react";
+import { ssleSessionLabel } from "@/lib/calendar/ssle";
 import { Iconify } from "@/components/ui/icons";
 import { cn } from "@/lib/utils";
 import {
@@ -161,14 +162,15 @@ export const SSLECourseTable = React.memo(function SSLECourseTable({
                 <React.Fragment key={row.id}>
                   <tr
                     data-ssle-row
+                    onClick={() => setExpanded(shown ? null : row.id)}
                     className={cn(
-                      "group relative align-middle transition-colors hover:bg-muted/40 max-lg:grid max-lg:grid-cols-[minmax(0,1fr)_auto_44px] max-lg:items-center max-lg:gap-x-2 max-lg:px-3 max-lg:py-2",
-                      shown && "bg-muted/50",
+                      "group relative cursor-pointer align-middle transition-colors focus-within:bg-muted/60 hover:bg-accent/50 max-lg:grid max-lg:grid-cols-[minmax(0,1fr)_auto_28px] max-lg:items-center max-lg:gap-x-2 max-lg:px-3 max-lg:py-1",
+                      shown && "bg-accent/40",
                     )}
                   >
                     <th
                       scope="row"
-                      className="min-w-0 px-3 py-1.5 leading-5 font-normal max-lg:col-start-1 max-lg:row-start-1 max-lg:p-0"
+                      className="min-w-0 px-3 py-1 leading-tight font-normal max-lg:col-start-1 max-lg:row-start-1 max-lg:p-0"
                     >
                       <span className="flex min-w-0 items-baseline gap-2">
                         <span className="shrink-0 font-semibold text-foreground">
@@ -189,7 +191,7 @@ export const SSLECourseTable = React.memo(function SSLECourseTable({
                           : course.title}
                       </span>
                     </th>
-                    <td className="min-w-0 px-2 py-1.5 text-meta max-lg:col-span-3 max-lg:col-start-1 max-lg:row-start-2 max-lg:mt-1 max-lg:p-0">
+                    <td className="min-w-0 px-2 py-1 text-meta max-lg:col-span-3 max-lg:col-start-1 max-lg:row-start-2 max-lg:mt-0.5 max-lg:p-0">
                       <span className="font-medium tabular-nums">
                         #{section.classNumber}
                       </span>
@@ -208,7 +210,7 @@ export const SSLECourseTable = React.memo(function SSLECourseTable({
                             : "时间待核实"}
                       </span>
                     </td>
-                    <td className="min-w-0 px-2 py-1.5 text-meta max-lg:hidden">
+                    <td className="min-w-0 px-2 py-1 text-meta max-lg:hidden">
                       <span
                         className="block truncate"
                         data-tooltip={names.join(" · ")}
@@ -224,7 +226,7 @@ export const SSLECourseTable = React.memo(function SSLECourseTable({
                         </span>
                       )}
                     </td>
-                    <td className="px-2 py-1.5 text-meta tabular-nums max-lg:hidden">
+                    <td className="px-2 py-1 text-meta tabular-nums max-lg:hidden">
                       {section.window ? (
                         <>
                           <span className="block whitespace-nowrap">
@@ -250,19 +252,23 @@ export const SSLECourseTable = React.memo(function SSLECourseTable({
                         </span>
                       )}
                     </td>
-                    <td className="px-2 py-1.5 max-lg:col-start-2 max-lg:row-start-1 max-lg:p-0">
+                    <td className="px-2 py-1 max-lg:col-start-2 max-lg:row-start-1 max-lg:p-0">
                       <SSLEStatusLabel notice={notice} />
                     </td>
                     <td className="py-1 pr-2 max-lg:col-start-3 max-lg:row-start-1 max-lg:p-0">
                       <SSLEIconButton
+                        className="size-7 pointer-coarse:size-7"
                         label={
                           en
-                            ? `${shown ? (en ? "Collapse" : "收起") : en ? "Expand" : "展开"} ${course.subject} ${course.catalogNumber} class ${section.classNumber}`
-                            : `${shown ? (en ? "Collapse" : "收起") : en ? "Expand" : "展开"} ${course.subject} ${course.catalogNumber} 班次 ${section.classNumber}`
+                            ? `${shown ? "Collapse" : "Expand"} ${course.subject} ${course.catalogNumber} class ${section.classNumber}`
+                            : `${shown ? "收起" : "展开"} ${course.subject} ${course.catalogNumber} 班次 ${section.classNumber}`
                         }
                         aria-expanded={shown}
                         aria-controls={detailId}
-                        onClick={() => setExpanded(shown ? null : row.id)}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          setExpanded(shown ? null : row.id);
+                        }}
                       >
                         <Iconify
                           icon={
@@ -274,17 +280,25 @@ export const SSLECourseTable = React.memo(function SSLECourseTable({
                     </td>
                   </tr>
                   {shown && (
-                    <tr className="bg-muted/40 max-lg:block">
-                      <td colSpan={6} className="px-4 py-3 max-lg:block">
+                    <tr className="bg-muted/35 max-lg:block">
+                      <td
+                        colSpan={6}
+                        className="px-2 py-2 max-lg:block sm:px-3"
+                      >
                         <div
                           id={detailId}
-                          className="grid gap-x-6 gap-y-3 text-meta sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]"
+                          className="grid gap-x-5 gap-y-2 rounded-lg border border-l-2 border-border border-l-primary bg-card p-3 text-meta sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]"
                         >
                           <div className="min-w-0">
                             <p className="m-0 text-control font-semibold">
                               {course.title}
                             </p>
-                            <p className="m-0 mt-1 text-muted-foreground">
+                            <p className="m-0 mt-1 flex items-baseline gap-1.5 text-muted-foreground">
+                              <Iconify
+                                icon="lucide:users"
+                                size={14}
+                                className="shrink-0 self-center"
+                              />
                               {names.join(" · ") ||
                                 (en ? "Instructor unlisted" : "教师尚未公布")}
                             </p>
@@ -327,8 +341,14 @@ export const SSLECourseTable = React.memo(function SSLECourseTable({
                               {en ? "Session" : "学段"}
                             </dt>
                             <dd className="m-0">
-                              {section.window?.session ??
-                                (en ? "Unverified" : "待核实")}
+                              {section.window
+                                ? ssleSessionLabel(
+                                    section.window.session,
+                                    en ? "en" : "zh",
+                                  )
+                                : en
+                                  ? "Unverified"
+                                  : "待核实"}
                             </dd>
                           </dl>
                           <div className="flex flex-wrap items-start gap-2">

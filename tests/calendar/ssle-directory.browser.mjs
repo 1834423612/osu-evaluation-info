@@ -103,11 +103,13 @@ try {
     await workspace.getByLabel("下一页", { exact: true }).click();
   const field = workspace.getByLabel("搜索参与名单");
   await field.fill(rows[0].classNumber);
-  await workspace
-    .locator("[data-ssle-row]")
-    .first()
-    .getByRole("button")
-    .click();
+  const row = workspace.locator("[data-ssle-row]").first();
+  const disclosure = row.getByRole("button");
+  await row.getByRole("rowheader").click();
+  assert.equal(await disclosure.getAttribute("aria-expanded"), "true");
+  await disclosure.focus();
+  await disclosure.press("Enter");
+  assert.equal(await disclosure.getAttribute("aria-expanded"), "false");
   const event = page.waitForEvent("download");
   await workspace.getByRole("button", { name: "导出日程" }).click();
   assert.match((await event).suggestedFilename(), /^SSLE-\d{4}\.ics$/);

@@ -264,12 +264,17 @@ export function SSLEPage({
       />
       <section
         aria-label={en ? "SSLE schedule" : "SSLE 评价日程"}
-        className="mb-5 border-b border-border pb-4"
+        className="mb-4 rounded-xl border border-border bg-card p-3 sm:p-4"
       >
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="m-0 text-control font-semibold">
+          <h2 className="m-0 flex flex-wrap items-center gap-x-2 text-card-title font-semibold">
+            <Iconify
+              icon="lucide:calendar-days"
+              size={16}
+              className="text-primary"
+            />
             {en ? "Key dates" : "关键日期"}
-            <span className="ml-2 text-meta font-normal text-muted-foreground">
+            <span className="text-meta font-normal text-muted-foreground">
               {activeWindow
                 ? calendarSession(activeWindow.session, en)
                 : lifecycle.cycle.termLabel}
@@ -353,8 +358,11 @@ export function SSLEPage({
           </div>
         )}
       </section>
-      <section aria-labelledby="ssle-roster-heading">
-        <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+      <section
+        aria-labelledby="ssle-roster-heading"
+        className="rounded-xl border border-border bg-card p-2 sm:p-4"
+      >
+        <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
             <h2
               id="ssle-roster-heading"
@@ -398,7 +406,7 @@ export function SSLEPage({
             <option value="deadline">{en ? "Deadline" : "按截止日期"}</option>
           </SSLESelect>
         </div>
-        <div className="mb-3 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
+        <div className="mb-2 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
           <div className="relative col-span-2 min-w-0 sm:max-w-[340px] sm:flex-[1_1_240px]">
             <Iconify
               icon="lucide:search"
