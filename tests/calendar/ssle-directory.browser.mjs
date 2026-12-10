@@ -138,6 +138,35 @@ try {
     await page
       .locator('[data-ssle-global-banner][data-phase="open"]')
       .waitFor();
+    const banner = page.locator("[data-ssle-global-banner]");
+    for (const width of [320, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      const metrics = await banner.evaluate((el) => {
+        const font = (node) => parseFloat(getComputedStyle(node).fontSize);
+        const timer = el.querySelector("[data-ssle-countdown]");
+        const action = el.querySelector("a");
+        return {
+          header: font(document.querySelector(".brand-school")),
+          title: font(el.querySelector("p")),
+          date: font(el.querySelector("p + p")),
+          digits: font(timer.querySelector("strong:last-of-type")),
+          action: font(action),
+          clear:
+            timer.getBoundingClientRect().right <=
+            action.getBoundingClientRect().left,
+        };
+      });
+      assert(
+        metrics.date >= metrics.header &&
+          metrics.action >= metrics.header &&
+          metrics.digits > metrics.title &&
+          metrics.clear,
+        JSON.stringify(metrics),
+      );
+      await banner.screenshot({
+        path: join(output, `mobile-banner-${width}.png`),
+      });
+    }
     const termCode = getSSLECatalogTermCode(head.term);
     const cycle = { termCode, windows, reportsAt: null };
     const now = new Date(newYorkTime(date, 720));
