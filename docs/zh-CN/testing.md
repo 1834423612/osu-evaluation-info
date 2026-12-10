@@ -792,6 +792,6 @@ BASE_URL=http://localhost:3000 WORKSPACE_SCREENSHOT_DIR=/tmp/workspace-captures 
 
 启动本地应用后运行 `node tests/catalog/evaluation-tabs.browser.mjs`，也会检查首页彩带、共享日程请求、同班多教师合并、班次搜索、名单页面宽度和 iCalendar 下载。脚本沿用上述 Playwright 配置和双语模拟响应，不调用外部服务，也不写入数据库。使用 `EVALUATION_TABS_OUTPUT` 指定临时截图目录。
 
-启动连接到已有班次归档和已发布课程目录的本地应用后，运行 `node tests/calendar/ssle-directory.browser.mjs`，核对真实名单、班次和课程数，并操作日程、整行点击和键盘展开、搜索、分页与日历导出。脚本通过本地 API 只读访问已配置数据库。Chromium 使用隔离存储，截图写到 `SSLE_OUTPUT`（默认系统临时目录下的 `ssle-directory`）。在具有分批调查日程、报告日期及可匹配开放课程的开发服务器上，设置 `SSLE_PREVIEW_CHECK=1` 可额外在名单页和搜索页打开全站 DEV 面板，检查模拟评价更新、自选美东日期和恢复真实时间。若全学期与 7 周时段 2 的窗口重叠，还会检查分批及同时开放的横幅；脚本在 320、390、1024 像素宽度下检查课程信息中的报告条。脚本不写入数据库或提交官方问卷。
+启动连接到已有班次归档和已发布课程目录的本地应用后，运行 `node tests/calendar/ssle-directory.browser.mjs`，核对真实名单、班次和课程数，并操作日程、整行点击和键盘展开、搜索、分页与日历导出。脚本通过本地 API 只读访问已配置数据库。Chromium 使用隔离存储，截图写到 `SSLE_OUTPUT`（默认系统临时目录下的 `ssle-directory`）。在具有分批调查日程、报告日期及可匹配开放课程的开发服务器上，设置 `SSLE_PREVIEW_CHECK=1` 可额外在名单页和搜索页打开全站 DEV 面板，检查模拟评价更新、自选美东日期和恢复真实时间。若全学期与 7 周时段 2 的窗口重叠，还会检查分批及同时开放的横幅；脚本在 320 和 390 像素宽度下比较横幅与页头副标题的字号，并核对倒计时字号和按钮间距。在 320、390 和 1024 像素宽度下核对报告条是否贴合卡片右上角，并检查课号、标题与按钮的边界。脚本不写入数据库或提交官方问卷。
 
 设置 `SSLE_ROSTER_TEST_DATABASE_URL` 可启用两条真实 PostgreSQL 连接的首次发布竞态测试。请使用测试数据库，脚本会创建并删除独立测试命名空间。
