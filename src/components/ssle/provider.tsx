@@ -7,8 +7,7 @@ import {
   useEffect,
   type ReactNode,
 } from "react";
-import { usePreviewClock } from "./preview";
-import { newYorkDate } from "@/lib/calendar/dates";
+import { usePreviewClock } from "./use-preview-clock";
 import { usePreferences } from "@/hooks/use-preferences";
 import { ssleTermLabel } from "@/lib/calendar/ssle";
 import type { AcademicDay } from "@/lib/calendar/academic";
@@ -141,24 +140,6 @@ export function SSLEProvider({ children }: { children: ReactNode }) {
   return (
     <SSLEEnglish.Provider value={state.locale === "en"}>
       <Schedule.Provider value={state}>
-        {state.preview && state.now && (
-          <div
-            className="flex flex-wrap items-center justify-center gap-x-4 border-b border-border bg-muted px-3 py-1 text-meta"
-            role="status"
-          >
-            <a className="underline" href="/ssle">
-              {state.locale === "en" ? "SSLE preview" : "SSLE 状态预览"} ·{" "}
-              {newYorkDate(state.now)} ET
-            </a>
-            <button
-              type="button"
-              className="underline"
-              onClick={() => state.setPreview(null)}
-            >
-              {state.locale === "en" ? "Restore live time" : "恢复真实时间"}
-            </button>
-          </div>
-        )}
         {active && state.now && (
           <SSLEGlobalBanner
             notice={active.notice}

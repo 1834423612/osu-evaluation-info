@@ -112,10 +112,14 @@ try {
   await workspace.getByRole("button", { name: "导出日程" }).click();
   assert.match((await event).suggestedFilename(), /^SSLE-\d{4}\.ics$/);
   if (process.env.SSLE_PREVIEW_CHECK === "1") {
-    const panel = page.locator("[data-ssle-preview]");
+    const dev = page.locator("[data-debug-tools]");
+    const toggle = dev.getByRole("button", { name: "DEV", exact: true });
+    if ((await toggle.getAttribute("aria-expanded")) !== "true")
+      await toggle.click();
+    const panel = dev.locator("[data-ssle-preview]");
     await panel.locator("summary").click();
     await panel
-      .locator("select")
+      .getByLabel("预览阶段")
       .selectOption({ label: "评价已更新（模拟一门课程）" });
     await page
       .locator('[data-ssle-global-banner][data-phase="updated"]')
@@ -164,7 +168,11 @@ try {
       .filter({ hasText: "SSLE OPEN" })
       .first()
       .waitFor();
-    await page.getByRole("button", { name: "恢复真实时间" }).click();
+    if ((await toggle.getAttribute("aria-expanded")) !== "true")
+      await toggle.click();
+    if (!(await panel.evaluate((el) => el.open)))
+      await panel.locator("summary").click();
+    await panel.getByRole("button", { name: "恢复真实时间" }).click();
     assert.equal(
       await page.evaluate(() => sessionStorage.getItem("ssle:dev-preview")),
       null,

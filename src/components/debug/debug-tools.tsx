@@ -20,6 +20,7 @@ import {
 } from "@/lib/preferences/storage-migrations";
 import { usePreferences } from "@/hooks/use-preferences";
 import { text } from "@/lib/i18n";
+import { SSLEPreviewSection } from "./ssle-preview";
 import { BuildStamp } from "@/components/layout/build-stamp";
 function downloadJSON(name: string, value: unknown) {
   const url = URL.createObjectURL(
@@ -341,6 +342,7 @@ export function DebugTools() {
                 </small>
               </header>
               <BuildStamp locale={locale} />
+              <SSLEPreviewSection />
               {!state.authorized ? (
                 <form
                   onSubmit={async (event) => {
