@@ -50,13 +50,13 @@ export function SSLECourseRibbon({
         data-ssle-ribbon
         data-ribbon-shape="flag"
         className={cn(
-          "inline-flex max-w-full items-center gap-1.5 self-start py-1.5 pr-3 pl-5 text-meta font-semibold [clip-path:polygon(0_0,100%_0,100%_100%,0_100%,8px_50%)]",
-          palette,
+          "inline-flex max-w-full items-center gap-1 rounded-r-sm py-0.5 pr-2 pl-3 text-meta leading-snug font-medium [clip-path:polygon(0_0,100%_0,100%_100%,0_100%,5px_50%)]",
+          "bg-[light-dark(#e6effb,#203853)] text-[light-dark(#214c80,#c8e3ff)]",
           className,
         )}
       >
         <Iconify icon="lucide:calendar-days" size={13} />
-        <span>{notice.compactLabel.replace(" SSLE ", " · ")}</span>
+        <span>{notice.compactLabel}</span>
       </span>
     );
   const label =

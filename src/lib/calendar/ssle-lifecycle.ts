@@ -1043,10 +1043,10 @@ function reportNotice(
       : en
         ? "The official report date has arrived. New ratings have yet to be confirmed."
         : "已到官方报告安排日期，本站尚未确认新评价数据。",
-    compactLabel: before
+    compactLabel: before || phase === "release-day"
       ? en
-        ? `${short} SSLE ${dateShort(target)} reports`
-        : `${short} SSLE ${dateShort(target)} 报告`
+        ? `${short} · ${dateShort(target)} SSLE reports`
+        : `${short} · ${dateShort(target)} SSLE 报告发布`
       : en
         ? `${short} SSLE pending`
         : `${short} SSLE 待更新`,

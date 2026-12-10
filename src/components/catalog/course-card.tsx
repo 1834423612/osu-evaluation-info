@@ -363,7 +363,6 @@ export function CourseCard({
       aria-label={`${course.subject} ${course.catalogNumber}: ${current.title}`}
     >
       {corner && notice && <SSLECourseRibbon notice={notice} />}
-      {flag && notice && <div className="flex justify-end pt-3"><SSLECourseRibbon notice={notice} /></div>}
       {showSearchMatch ? (
         <SearchMatch evidence={course.searchMatch} locale={locale} />
       ) : null}
@@ -423,6 +422,7 @@ export function CourseCard({
               preview
             />
             <div className="course-meta flex flex-wrap items-center gap-x-3 gap-y-1 text-meta text-muted-foreground">
+              {flag && notice && <SSLECourseRibbon notice={notice} />}
               <CourseIdentityFacts
                 course={current}
                 locale={locale}
