@@ -791,7 +791,9 @@ Run `SYLLABUS_DATABASE_TEST=1 node --test tests/syllabus/refresh-cache.integrati
 
 ## SSLE dates and notices
 
-Run `node --test tests/calendar/ssle*.test.mjs` for offline source fixtures, time-zone and notice boundaries, and an in-memory PostgreSQL test of source isolation and term rollover. The date parser fixtures are in `tests/calendar/ssle-source.test.mjs`. Calendar storage and display boundaries are in `tests/calendar/ssle.test.mjs`. The evaluation tabs browser suite in `tests/catalog/evaluation-tabs.browser.mjs` also checks bilingual notices, grouped deadlines and source switching with fixture dates.
+Run `node --test tests/calendar/ssle*.test.mjs` for offline source fixtures, time-zone and notice boundaries, and an in-memory PostgreSQL test of source isolation and term rollover. The date parser fixtures are in `tests/calendar/ssle-source.test.mjs`. Calendar storage and display boundaries are in `tests/calendar/ssle.test.mjs`. The evaluation tabs browser suite in `tests/catalog/evaluation-tabs.browser.mjs` also checks bilingual notices, grouped deadlines and source switching with fixture dates. Course ribbon cases also cover conflicting session deadlines, campus and decimal course numbers.
+
+With the local app running, `node tests/catalog/evaluation-tabs.browser.mjs` also checks the home ribbon, shared calendar request, roster search and directory width using synthetic responses in both languages. Set `EVALUATION_TABS_OUTPUT` to a temporary screenshot directory. It uses the Playwright setup above without external service calls or database writes.
 
 The roster source and archive suites in `tests/calendar/ssle-roster-source.test.mjs` / `tests/calendar/ssle-roster-archive.test.mjs` run with the command above. Registrar form fixtures and in-memory PostgreSQL cover empty partitions, multiple instructors, same-day revisions, historical terms, transaction rollback and repeated writes.
 

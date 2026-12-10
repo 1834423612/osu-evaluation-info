@@ -788,6 +788,8 @@ BASE_URL=http://localhost:3000 WORKSPACE_SCREENSHOT_DIR=/tmp/workspace-captures 
 
 班次解析与归档回归位于 `tests/calendar/ssle-roster-source.test.mjs` / `tests/calendar/ssle-roster-archive.test.mjs`，包含于上述命令。使用固定的注册处表单样例和内存 PostgreSQL，检查空分区、多教师、同日修订、历史学期、回滚及重复写入。
 
-`tests/calendar/ssle-source.test.mjs` 检查日期表解析。`tests/calendar/ssle.test.mjs` 检查校历写入及提醒边界。
+`tests/calendar/ssle-source.test.mjs` 检查日期表解析。`tests/calendar/ssle.test.mjs` 检查校历写入及提醒边界。 课程彩带用例还覆盖相同时段启用日期对应不同截止时间、校区及带小数的课程编号。
+
+启动本地应用后运行 `node tests/catalog/evaluation-tabs.browser.mjs`，也会检查首页彩带、共享日程请求、班次搜索和名单页面宽度。脚本沿用上述 Playwright 配置和双语模拟响应，不调用外部服务，也不写入数据库。使用 `EVALUATION_TABS_OUTPUT` 指定临时截图目录。
 
 设置 `SSLE_ROSTER_TEST_DATABASE_URL` 可启用两条真实 PostgreSQL 连接的首次发布竞态测试。请使用测试数据库，脚本会创建并删除独立测试命名空间。
