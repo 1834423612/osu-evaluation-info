@@ -59,11 +59,17 @@ Eight subsequent Release records were reconstructed on November 26, 2026. Code d
 | [v1.18.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.18.0) | 2026-12-08 | `v1.18.0` | Course detail workspace and instructor evaluations |
 | [v1.18.1](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.18.1) | 2026-12-08 | `v1.18.1` | Full source refreshes and per-item timeouts |
 | [v1.19.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.19.0) | 2026-12-08 | `v1.19.0` | SSLE dates and class roster archive |
-| v1.20.0 | 2026-12-10 | `v1.20.0` | SSLE schedule and participating classes |
+| [v1.20.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.20.0) | 2026-12-10 | `v1.20.0` | SSLE schedule and participating classes |
 
 ## v1.20.0 — SSLE schedule and participating classes
 
-Browse the Registrar schedule and searchable campus class rosters at `/ssle`. Course search marks courses with a listed class whose activation date matches an open published window. The directory retains classes with individual activation dates. Uses the existing SSLE calendar and roster archive from v1.19.0; no additional migration.
+Browse verified survey windows and participating classes at `/ssle`. Search the class roster, expand a row for instructors and deadlines, and export the official schedule to a calendar. Course cards show open surveys for matched classes and the scheduled report date.
+
+When Full Term opens before 7-week Session 2, the banner groups the active survey link with its deadline and labels the next session’s opening countdown separately. Developer tools can preview phases or an Eastern date across pages.
+
+The official report date is a schedule. Site ratings show as updated only after a confirmed publication. This version reuses the v1.19.0 calendar and roster archive and requires no additional database migration.
+
+[v1.19.0 → v1.20.0](https://github.com/1834423612/osu-evaluation-info/compare/v1.19.0...v1.20.0)
 
 ## v1.19.0 — SSLE dates and class roster archive
 
