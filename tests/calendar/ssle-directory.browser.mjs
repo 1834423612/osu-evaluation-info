@@ -133,7 +133,7 @@ try {
       .toISOString()
       .slice(0, 10);
     await panel.locator('input[type="date"]').fill(date);
-    await page.locator("[data-ssle-global-banner] li").first().waitFor();
+    await page.locator('[data-ssle-global-banner][data-phase="open"]').waitFor();
     const termCode = getSSLECatalogTermCode(head.term);
     const cycle = { termCode, windows, reportsAt: null };
     const now = new Date(newYorkTime(date, 720));

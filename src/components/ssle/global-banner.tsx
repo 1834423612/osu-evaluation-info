@@ -16,7 +16,6 @@ import {
   SSLEAction,
   SSLEIconButton,
   surveyPhaseIcon,
-  SSLEStatusLabel,
 } from "./primitives";
 
 /** A second ticker belongs only here. The roster never rerenders once per second. */
@@ -87,7 +86,7 @@ export function SSLECountdownDisplay({
         data-ssle-countdown
         className="inline-flex items-baseline gap-1.5 whitespace-nowrap tabular-nums"
       >
-        <strong className="text-section-title font-semibold">
+        <strong className="text-control font-semibold sm:text-card-title">
           {countdown.calendarDays === 0
             ? en
               ? "Today"
@@ -127,13 +126,13 @@ export function SSLECountdownDisplay({
       </span>
       {Boolean(countdown.days) && (
         <>
-          <strong className="text-section-title font-semibold">
+          <strong className="text-control font-semibold sm:text-card-title">
             {countdown.days}
           </strong>
           <span className="text-meta">{en ? "d" : "天"}</span>
         </>
       )}
-      <strong className="text-section-title font-semibold tracking-tight">
+      <strong className="text-control font-semibold tracking-tight sm:text-card-title">
         {pad(countdown.hours)}
         <span className="mx-0.5 opacity-80">:</span>
         {pad(countdown.minutes)}
@@ -199,37 +198,92 @@ export function SSLEGlobalBanner({
       : updating
         ? ratingsHref
         : scheduleHref;
-  const subline = updating
+  const sessions = notice.sessions ?? [];
+  const active = sessions.filter(
+    (s) => s.phase === "open" || s.phase === "closing",
+  );
+  const next = sessions.find((s) => s.phase === "before-open");
+  const sessionName = (name: string) =>
+    ssleSessionLabel(name, en ? "en" : "zh");
+  const allOpen = active.length > 1 && active.length === sessions.length;
+  const nextOpening =
+    active.length &&
+    next &&
+    (notice.phase !== "closing" ||
+      next.window.opens.date < (notice.target?.date ?? ""));
+  const clockNotice: SSLELifecycleNotice =
+    nextOpening && next
+      ? {
+          ...notice,
+          phase: "before-open",
+          target: next.window.opens,
+          countdown: getSSLECountdown(next.window.opens, now),
+          dismissKey: notice.dismissKey + "/next",
+        }
+      : notice;
+  const scope = allOpen
     ? en
-      ? `Updated ${formatSurveyDate(newYorkDate(new Date(notice.updatedAt!)))} · ${notice.updatedCourseCount ?? 0} courses`
-      : `${formatSurveyDate(newYorkDate(new Date(notice.updatedAt!)))} 更新 · ${notice.updatedCourseCount ?? 0} 门课程`
-    : notice.target
-      ? `${notice.phase === "before-open" ? (en ? "Opens" : "开放") : ["open", "closing"].includes(notice.phase) ? (en ? "Closes" : "截止") : en ? "Official reports" : "官方报告"} ${formatSurveyMoment(notice.target, en)}`
-      : notice.description;
+      ? "All participating courses"
+      : "全部参与课程"
+    : active.length
+      ? active.map((s) => sessionName(s.window.session)).join(en ? " & " : "、")
+      : null;
+  const closing = active.every((s) => s.phase === "closing");
+  const title = scope
+    ? en
+      ? `${scope} · SSLE ${closing ? "closing soon" : "open"}`
+      : `${scope} SSLE ${closing ? "即将截止" : "已开放"}`
+    : next
+      ? `${sessionName(next.window.session)} · ${notice.title}`
+      : notice.title;
+  const separateDeadlines =
+    allOpen &&
+    new Set(
+      active.map((s) =>
+        [
+          s.window.closes.date,
+          s.window.closes.time,
+          s.window.closes.timeZoneLabel,
+        ].join("/"),
+      ),
+    ).size > 1;
+  const subline =
+    nextOpening && next
+      ? en
+        ? `${sessionName(next.window.session)} opens ${formatSurveyMoment(next.window.opens, en)}`
+        : `${sessionName(next.window.session)} · ${formatSurveyMoment(next.window.opens, en)} 开放`
+      : updating
+        ? en
+          ? `Updated ${formatSurveyDate(newYorkDate(new Date(notice.updatedAt!)))} · ${notice.updatedCourseCount ?? 0} courses`
+          : `${formatSurveyDate(newYorkDate(new Date(notice.updatedAt!)))} 更新 · ${notice.updatedCourseCount ?? 0} 门课程`
+        : notice.target
+          ? `${notice.phase === "before-open" ? (en ? "Opens" : "开放") : ["open", "closing"].includes(notice.phase) ? (en ? "Closes" : "截止") : en ? "Official reports" : "官方报告"} ${formatSurveyMoment(notice.target, en)}`
+          : notice.description;
   return (
     <aside
       data-ssle-global-banner
       data-phase={notice.phase}
       aria-label={en ? "SSLE announcement" : "SSLE 重要日程"}
-      className={cn("relative px-3 py-2.5 sm:px-6", style)}
+      className={cn("relative px-3 py-1.5 sm:px-6 sm:py-2", style)}
     >
-      <div className="mx-auto grid max-w-[1320px] grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 sm:flex sm:gap-4">
+      <div className="mx-auto grid max-w-[1320px] grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 sm:flex sm:gap-4">
         <Iconify
           icon={surveyPhaseIcon(notice.phase)}
           size={22}
           className="hidden shrink-0 sm:block"
         />
         <div className="min-w-0 flex-1">
-          <p className="m-0 text-control leading-snug font-semibold">
-            {notice.title}
+          <p className="m-0 text-control leading-snug font-semibold">{title}</p>
+          <p className="m-0 mt-0.5 text-meta opacity-90">
+            {separateDeadlines && (en ? "First deadline · " : "最早截止 · ")}
+            {subline}
           </p>
-          <p className="m-0 mt-0.5 text-meta opacity-90">{subline}</p>
         </div>
         {onDismiss && (
           <SSLEIconButton
             label={en ? "Dismiss this SSLE notice" : "关闭本次 SSLE 提醒"}
             onClick={() => onDismiss(notice.dismissKey)}
-            className="col-start-2 row-start-1 bg-transparent text-inherit hover:bg-current/10 sm:order-last"
+            className="col-start-2 row-start-1 size-7 bg-transparent text-inherit hover:bg-current/10 sm:order-last pointer-coarse:size-8"
           >
             <Iconify icon="lucide:x" size={16} />
           </SSLEIconButton>
@@ -243,7 +297,7 @@ export function SSLEGlobalBanner({
               </span>
             ) : (
               <SSLECountdownDisplay
-                notice={notice}
+                notice={clockNotice}
                 frozen={frozen}
                 now={now}
                 onBoundary={onBoundary}
@@ -283,25 +337,6 @@ export function SSLEGlobalBanner({
           </SSLEAction>
         </div>
       </div>
-      {notice.sessions && (
-        <ul className="mx-auto mt-2 grid max-w-[1320px] gap-1.5 sm:grid-cols-[repeat(auto-fit,minmax(15rem,1fr))]">
-          {notice.sessions.map(({ window, phase }) => (
-            <li
-              key={window.id}
-              className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md border border-current/20 px-3 py-1.5 text-meta"
-            >
-              <strong>
-                {ssleSessionLabel(window.session, en ? "en" : "zh")}
-              </strong>
-              <SSLEStatusLabel notice={{ ...notice, phase }} />
-              <span className="sm:ml-auto">
-                {formatSurveyMoment(window.opens, en)} –{" "}
-                {formatSurveyMoment(window.closes, en)}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
     </aside>
   );
 }
