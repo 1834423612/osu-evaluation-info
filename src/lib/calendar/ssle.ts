@@ -99,3 +99,17 @@ export function ssleNotices(
     (a.closes?.date ?? a.day.date).localeCompare(b.closes?.date ?? b.day.date),
   );
 }
+
+export function ssleDateLabel(day: SsleDay, locale: "en" | "zh") {
+  const { time, timeZoneLabel } = day.ssle;
+  // Format the published wall time without converting it to the reader's zone.
+  const label = new Intl.DateTimeFormat(locale === "zh" ? "zh-CN" : "en-US", {
+    timeZone: "UTC",
+    month: "short",
+    day: "numeric",
+    ...(time && { hour: "numeric", minute: "2-digit" }),
+  }).format(new Date(day.date + "T" + (time ?? "00:00") + ":00Z"));
+  return time
+    ? label + " " + (timeZoneLabel ?? (locale === "en" ? "ET" : "美东时间"))
+    : label;
+}

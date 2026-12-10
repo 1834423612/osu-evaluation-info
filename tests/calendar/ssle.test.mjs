@@ -2,6 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { PGlite } from "@electric-sql/pglite";
 import { applyAcademicCalendar } from "../../scripts/calendar/sync.mjs";
+import {
+  openActivationDates,
+  ssleCourseKey,
+} from "../../src/lib/calendar/ssle-roster.ts";
 import { ssleNotices } from "../../src/lib/calendar/ssle.ts";
 import {
   officialCalendars,
@@ -119,4 +123,38 @@ test("SSLE refresh reconciles only published terms, retains other calendars and 
   } finally {
     await db.close();
   }
+});
+
+test("course ribbons require a matching activation and agreement across possible sessions", () => {
+  const other = (day) => ({
+    ...day,
+    id: day.id + "-short",
+    ssle: { ...day.ssle, session: "Short" },
+  });
+  const days = [
+    ...autumn,
+    other(opens),
+    other({ ...closes, date: "2026-12-05" }),
+  ];
+  const dates = (at) => openActivationDates(days, new Date(at), "Autumn 2026");
+  assert.deepEqual([...dates("2026-11-28T09:00:00Z")], ["2026-11-28"]);
+  assert.equal(dates("2026-12-06T05:00:00Z").size, 0);
+  assert.equal(dates("2026-11-28T08:59:59Z").size, 0);
+  assert.equal(
+    openActivationDates(days, new Date("2026-12-01T12:00:00Z"), "Spring 2026")
+      .size,
+    0,
+  );
+  assert.equal(
+    ssleCourseKey("col", "art", "1234.01"),
+    ssleCourseKey("COL", "ART", "1234.01"),
+  );
+  assert.notEqual(
+    ssleCourseKey("col", "art", "1234.01"),
+    ssleCourseKey("mns", "art", "1234.01"),
+  );
+  assert.notEqual(
+    ssleCourseKey("col", "art", "1234.01"),
+    ssleCourseKey("col", "art", "1234"),
+  );
 });

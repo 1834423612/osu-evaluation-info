@@ -15,7 +15,10 @@ export function planningTable(
     | "directory_snapshot"
     | "template_seed"
     | "catalog_release"
-    | "academic_calendar",
+    | "academic_calendar"
+    | "ssle_roster_current"
+    | "ssle_roster_snapshot"
+    | "ssle_roster_row",
 ) {
   return `"${planningSchema()}"."${table}"`;
 }

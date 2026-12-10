@@ -60,6 +60,15 @@ try {
           json: { days: ssleDays, fetchedAt: "2026-12-08T05:00:00Z" },
         });
       });
+      const row = {
+        campus: course.campusCode, subject: course.subject, catalogNumber: course.catalogNumber,
+        activationDate: "2026-11-28", ordinal: 1, component: "LEC", classNumber: "12345",
+        firstName: "Taylor", lastName: "Example", comments: "",
+      };
+      await ctx.route("**/api/ssle/roster*", route => {
+        const params = new URL(route.request().url()).searchParams;
+        return route.fulfill({json: params.size ? [row] : [{id: "a".repeat(64), term: "Autumn 2026", accurateAsOf: "2026-12-09"}]});
+      });
       if (width <= 600)
         await ctx.route("**/api/syllabus?**", (route) => {
           const resource = new URL(route.request().url()).searchParams.get(
@@ -84,6 +93,7 @@ try {
       const page = await ctx.newPage();
       await page.clock.install({ time: new Date("2026-12-10T16:00:00Z") });
       await page.goto(origin + "/");
+      await page.locator(".course-card[data-ssle-open]").first().waitFor();
       await page
         .locator(".course-card [data-analytics-action=course_open]")
         .first()
@@ -114,8 +124,8 @@ try {
       });
       assert.equal(
         ssleRequests,
-        0,
-        "opening a course does not fetch SSLE dates until the evaluation tab is shown",
+        1,
+        "home course ribbons share one calendar request",
       );
       await ratings.click();
       const sources = dialog.getByRole("tablist", {
@@ -253,7 +263,7 @@ try {
               : "Instructor and unit reports scheduled today",
           )
           .waitFor();
-        assert.equal(await notice.getByRole("link").count(), 1);
+        assert.equal(await notice.getByRole("link").count(), 2);
       }
       if (width <= 600) {
         await navigation
@@ -305,6 +315,15 @@ try {
           });
         }
       }
+      await page.goto(origin + "/ssle");
+      const classes = page.locator("#classes");
+      await classes.getByText("Taylor Example").waitFor();
+      const search = classes.getByRole("searchbox");
+      await search.fill("unlisted");
+      await classes.getByText(locale === "en" ? "No matching classes." : "未找到匹配班次。").waitFor();
+      await search.fill("12345");
+      await classes.getByText("Taylor Example").waitFor();
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       await ctx.close();
     }
   }

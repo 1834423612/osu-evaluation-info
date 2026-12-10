@@ -1,4 +1,5 @@
 "use client";
+import { SsleRibbon } from "@/components/ssle/presentation";
 import { CampusLabel } from "@/components/ui/campus-label";
 import { confirmDiscard } from "@/components/forms/draft-guard";
 import { recordCourseOpen } from "@/lib/telemetry/client";
@@ -48,6 +49,7 @@ function useMobileViewport() {
 }
 export function CourseCard({
   course,
+  ssleOpen = false,
   showSearchMatch = false,
   refreshPreview = false,
   restrictPreviewSections = false,
@@ -60,6 +62,7 @@ export function CourseCard({
   onEnrollmentWatchIntervalChange,
 }: {
   course: CatalogCourse;
+  ssleOpen?: boolean;
   showSearchMatch?: boolean;
   refreshPreview?: boolean;
   restrictPreviewSections?: boolean;
@@ -317,7 +320,8 @@ export function CourseCard({
   return (
     <article
       ref={cardRef}
-      className="course-card group/course @container/course min-w-0 cursor-pointer rounded-lg border border-border bg-card transition-colors hover:border-primary/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      data-ssle-open={ssleOpen || undefined}
+      className="course-card relative data-[ssle-open]:[&_.course-eyeline]:pl-16 data-[ssle-open]:[&_[data-search-match]]:pl-24 group/course @container/course min-w-0 cursor-pointer rounded-lg border border-border bg-card transition-colors hover:border-primary/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       data-analytics-label="course_card"
       data-analytics-value={`${course.subject} ${course.catalogNumber}`}
       tabIndex={0}
@@ -353,6 +357,7 @@ export function CourseCard({
       }}
       aria-label={`${course.subject} ${course.catalogNumber}: ${current.title}`}
     >
+      {ssleOpen && <SsleRibbon locale={locale} />}
       {showSearchMatch ? (
         <SearchMatch evidence={course.searchMatch} locale={locale} />
       ) : null}
@@ -381,7 +386,7 @@ export function CourseCard({
                 />
               </div>
             </div>
-            <h2 className="mt-0 mb-1 text-left text-course-title font-semibold text-foreground">
+            <h2 className={cn(ssleOpen && "pl-10", "mt-0 mb-1 text-left text-course-title font-semibold text-foreground")}>
               <button
                 className="flex w-full flex-wrap items-baseline gap-x-2 gap-y-0.5 rounded-sm text-left wrap-anywhere [font:inherit] focus-visible:outline-2 focus-visible:outline-ring"
                 data-analytics-action="course_open"
