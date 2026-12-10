@@ -1,4 +1,5 @@
 "use client";
+import { SSLEDirectoryProvider } from "@/components/ssle/provider";
 import dynamic from "next/dynamic";
 import { useState } from "react";
 import type { CatalogCourse } from "@/lib/catalog/types";
@@ -107,7 +108,8 @@ export function CourseDetailTabs({
           >
             <EvaluationSourcePicker course={current} locale={locale} />
             <TabsContent value="official" className="min-w-0">
-              <EvaluationPanel
+              <SSLEDirectoryProvider term={current.termCode} catalog={[current]}><EvaluationPanel
+                courseId={current.id}
                 courseCode={current.subject + " " + current.catalogNumber}
                 term={current.termCode || current.term}
                 campus={current.campusCode || current.campus}
@@ -115,7 +117,7 @@ export function CourseDetailTabs({
                 locale={locale}
                 subject={current.subject}
                 className="px-0 py-2.5"
-              />
+              /></SSLEDirectoryProvider>
             </TabsContent>
             <TabsContent value="rmp" className="min-w-0">
               <RmpPanel course={current} locale={locale} />

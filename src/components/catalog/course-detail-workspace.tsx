@@ -340,6 +340,7 @@ function DetailWorkspaceView({
               <EvaluationSourcePicker course={current} locale={locale} />
               <TabsContent className="min-w-0" value="official">
                 <EvaluationPanel
+                courseId={current.id}
                   key={current.id}
                   selectedInstructor={ratingInstructor}
                   onInstructorChange={setRatingInstructor}

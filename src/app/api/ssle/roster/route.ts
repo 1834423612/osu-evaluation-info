@@ -1,3 +1,4 @@
+import { readSSLECatalog } from "@/lib/calendar/ssle-catalog";
 import { getDatabasePool } from "@/lib/db";
 import { planningTable } from "@/lib/planning/namespace";
 
@@ -19,6 +20,11 @@ export async function GET(request: Request) {
     const heads = planningTable("ssle_roster_current");
     const rows = planningTable("ssle_roster_row");
     // Search cards only need course identities and activation dates.
+    if (snapshot && params.get("view") === "catalog") {
+      return Response.json(await readSSLECatalog(snapshot), {
+        headers: { "Cache-Control": "public, max-age=300" },
+      });
+    }
     const result = term
       ? await db.query(
           `SELECT DISTINCT r.campus, r.subject, r.catalog_number AS "catalogNumber",

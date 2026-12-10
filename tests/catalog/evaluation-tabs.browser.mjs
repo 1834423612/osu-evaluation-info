@@ -61,13 +61,33 @@ try {
         });
       });
       const row = {
-        campus: course.campusCode, subject: course.subject, catalogNumber: course.catalogNumber,
-        activationDate: "2026-11-28", ordinal: 1, component: "LEC", classNumber: "12345",
-        firstName: "Taylor", lastName: "Example", comments: "",
+        campus: course.campusCode,
+        subject: course.subject,
+        catalogNumber: course.catalogNumber,
+        activationDate: "2026-11-28",
+        ordinal: 1,
+        component: "LEC",
+        classNumber: course.sections[0].classNumber,
+        firstName: "Taylor",
+        lastName: "Example",
+        comments: "",
       };
-      await ctx.route("**/api/ssle/roster*", route => {
+      await ctx.route("**/api/ssle/roster*", (route) => {
         const params = new URL(route.request().url()).searchParams;
-        return route.fulfill({json: params.size ? [row] : [{id: "a".repeat(64), term: "Autumn 2026", accurateAsOf: "2026-12-09"}]});
+        return route.fulfill({
+          json:
+            params.get("view") === "catalog"
+              ? [course]
+              : params.size
+                ? [row, { ...row, firstName: "Morgan", ordinal: 2 }]
+                : [
+                    {
+                      id: "a".repeat(64),
+                      term: "Autumn 2026",
+                      accurateAsOf: "2026-12-09",
+                    },
+                  ],
+        });
       });
       if (width <= 600)
         await ctx.route("**/api/syllabus?**", (route) => {
@@ -94,6 +114,33 @@ try {
       await page.clock.install({ time: new Date("2026-12-10T16:00:00Z") });
       await page.goto(origin + "/");
       await page.locator(".course-card[data-ssle-open]").first().waitFor();
+      const card = page.locator(".course-card[data-ssle-open]").first();
+      assert(
+        await card.evaluate((el) => {
+          const corner = el
+            .querySelector("[data-ssle-ribbon]")
+            .getBoundingClientRect();
+          return [
+            ...el.querySelectorAll(
+              ".course-eyeline button, .course-code, h2 button",
+            ),
+          ].every((node) => {
+            const box = node.getBoundingClientRect();
+            return box.top >= corner.bottom || box.right <= corner.left;
+          });
+        }),
+        "course identity and actions must clear the ribbon",
+      );
+      if (width === 390 && locale === "zh") {
+        await card.screenshot({ path: join(output, "course-ribbon-390.png") });
+        const banner = page.locator("[data-ssle-global-banner]");
+        const timer = banner.getByRole("timer");
+        const before = await timer.innerText();
+        await page.clock.runFor(1200);
+        assert.notEqual(await timer.innerText(), before);
+        await banner.getByRole("button").click();
+        await banner.waitFor({ state: "hidden" });
+      }
       await page
         .locator(".course-card [data-analytics-action=course_open]")
         .first()
@@ -134,40 +181,12 @@ try {
       });
       const official = sources.getByRole("tab", { name: /OSU/ });
       await official.waitFor();
-      const notice = dialog.getByRole("complementary", { name: /^SSLE · / });
-      await notice
-        .getByText(
-          locale === "zh"
-            ? "常规问卷时段即将截止"
-            : "General survey window closes soon",
-        )
-        .waitFor();
-      assert.equal(await notice.getByRole("listitem").count(), 1);
-      const noticeText = await notice.innerText();
-      assert.match(
-        noticeText,
-        locale === "zh" ? /全学期.*7 周时段 2/ : /Full Term.*7-week Session 2/,
-      );
-      assert.match(noticeText, /EST/);
+      const notice = dialog.locator("[data-ssle-course-notice]");
+      await notice.waitFor();
+      assert.match(await notice.innerText(), /EST/);
       assert.equal(
-        await notice
-          .getByRole("link", {
-            name:
-              locale === "zh"
-                ? /参与班次及各班开放日期/
-                : /participating classes and opening dates/,
-          })
-          .getAttribute("href"),
-        "https://registrar-apps.osu.edu/ssle/onlinesslelist.asp",
-      );
-      assert.equal(
-        await notice
-          .getByRole("link", {
-            name:
-              locale === "zh" ? "OSU 注册办公室日程" : "OSU Registrar dates",
-          })
-          .getAttribute("href"),
-        sourceUrl,
+        await notice.getByRole("link").first().getAttribute("href"),
+        "https://my-osu.bluera.com/",
       );
       await dialog
         .getByRole("heading", {
@@ -251,19 +270,18 @@ try {
         await page.evaluate(() =>
           document.dispatchEvent(new Event("visibilitychange")),
         );
-        await notice.waitFor({ state: "hidden" });
+        assert.equal(
+          await page.locator(".course-card[data-ssle-open]").count(),
+          0,
+        );
         await page.clock.setSystemTime(new Date("2026-12-22T05:00:00Z"));
         await page.evaluate(() =>
           document.dispatchEvent(new Event("visibilitychange")),
         );
-        await notice
-          .getByText(
-            locale === "zh"
-              ? "今日为教师及院系报告发布日期"
-              : "Instructor and unit reports scheduled today",
-          )
+        await page
+          .locator('[data-ssle-global-banner][data-phase="release-day"]')
           .waitFor();
-        assert.equal(await notice.getByRole("link").count(), 2);
+        assert.equal(await page.locator('[data-phase="updated"]').count(), 0);
       }
       if (width <= 600) {
         await navigation
@@ -316,14 +334,37 @@ try {
         }
       }
       await page.goto(origin + "/ssle");
-      const classes = page.locator("#classes");
-      await classes.getByText("Taylor Example").waitFor();
-      const search = classes.getByRole("searchbox");
+      const classes = page.locator("[data-ssle-workspace]");
+      const search = classes.getByRole("textbox");
+      await classes.locator("[data-ssle-row]").waitFor();
       await search.fill("unlisted");
-      await classes.getByText(locale === "en" ? "No matching classes." : "未找到匹配班次。").waitFor();
-      await search.fill("12345");
-      await classes.getByText("Taylor Example").waitFor();
-      assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      await classes
+        .getByText(
+          locale === "en" ? "No matching classes" : "没有符合条件的班次",
+        )
+        .waitFor();
+      await search.fill(course.sections[0].classNumber);
+      await classes.locator("[data-ssle-row] button").click();
+      await classes.getByText("Taylor Example · Morgan Example").waitFor();
+      const download = page.waitForEvent("download");
+      await classes
+        .getByRole("button", {
+          name: locale === "en" ? "Export dates" : "导出日程",
+        })
+        .click();
+      assert.match((await download).suggestedFilename(), /\.ics$/);
+      const overflow = await page.evaluate(() =>
+        [...document.querySelectorAll("main *")]
+          .filter((el) => el.getBoundingClientRect().right > innerWidth + 1)
+          .slice(0, 8)
+          .map((el) => [el.tagName, el.className, el.textContent.slice(0, 40)]),
+      );
+      assert(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+        JSON.stringify({ locale, width, overflow }),
+      );
       await ctx.close();
     }
   }

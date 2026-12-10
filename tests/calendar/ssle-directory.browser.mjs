@@ -1,0 +1,121 @@
+import assert from "node:assert/strict";
+import { mkdir } from "node:fs/promises";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { localOrigin } from "../ui-review/routes.mjs";
+
+const origin = localOrigin(process.env.BASE_URL ?? "http://localhost:3000");
+const output = process.env.SSLE_OUTPUT ?? join(tmpdir(), "ssle-directory");
+const { chromium } = await import(
+  process.env.PLAYWRIGHT_MODULE ?? "playwright"
+);
+const browser = await chromium.launch({
+  executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE,
+});
+await mkdir(output, { recursive: true });
+try {
+  const page = await browser.newPage({ reducedMotion: "reduce" });
+  await page.addInitScript(() => {
+    localStorage.setItem("course-atlas:locale:v1", "zh");
+    localStorage.setItem("course-atlas:translation-guide:v1", "done");
+  });
+  const json = async (path) => {
+    const res = await page.request.get(origin + path);
+    assert.equal(res.status(), 200, path);
+    return res.json();
+  };
+  const [head] = await json("/api/ssle/roster");
+  assert(head, "Publish a roster before running the live directory check.");
+  const snapshot = "/api/ssle/roster?snapshot=" + encodeURIComponent(head.id);
+  const [rows, catalog, calendar] = await Promise.all([
+    json(snapshot),
+    json(snapshot + "&view=catalog"),
+    json("/api/calendar/academic?scope=ssle"),
+  ]);
+  assert(catalog.length && rows.length && calendar.days.length);
+  const courseKey = (row) =>
+    JSON.stringify([row.campus, row.subject, row.catalogNumber]);
+  const courses = new Set(rows.map(courseKey)).size;
+  const classes = new Set(
+    rows.map((row) =>
+      JSON.stringify([courseKey(row), row.component, row.classNumber]),
+    ),
+  ).size;
+  await page.goto(origin + "/ssle?term=" + encodeURIComponent(head.term), {
+    waitUntil: "domcontentloaded",
+  });
+  const workspace = page.locator("[data-ssle-workspace]");
+  await workspace.locator("[data-ssle-row]").first().waitFor();
+  const catalogTitles = new Set(catalog.map((c) => c.title));
+  await page.waitForFunction(
+    (titles) =>
+      [...document.querySelectorAll("[data-ssle-row] th [data-tooltip]")].some(
+        (el) => titles.includes(el.textContent),
+      ),
+    [...catalogTitles],
+  );
+  const summary = await workspace
+    .locator("#ssle-roster-heading + p")
+    .innerText();
+  for (const count of [rows.length, classes, courses])
+    assert(summary.includes(count.toLocaleString("en-US")), summary);
+  // Minimal Linux browser installations may lack a CJK system font. Load the site's
+  // own Noto face under its existing CSS family without modifying layout styles.
+  await page.evaluate(async () => {
+    const face = await new FontFace(
+      "Noto Sans SC",
+      "url(/fonts/noto-sans-sc-regular.woff2)",
+    ).load();
+    document.fonts.add(face);
+    await document.fonts.ready;
+  });
+  for (const width of [320, 390, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    assert(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+      "overflow at " + width,
+    );
+    await page.screenshot({ path: join(output, "roster-" + width + ".png") });
+  }
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.setViewportSize({ width: 1024, height: 900 });
+  await page.screenshot({ path: join(output, "system-dark-1024.png") });
+  await workspace.getByRole("button", { name: "展开月历" }).click();
+  const month = workspace.locator("[data-ssle-calendar]");
+  await month.waitFor();
+  const sessions = month.getByRole("combobox");
+  if (await sessions.count()) await sessions.selectOption({ index: 1 });
+  await page.screenshot({ path: join(output, "calendar.png") });
+  await month.getByRole("button", { name: "下个月", exact: true }).click();
+  await month.getByRole("button", { name: "上个月", exact: true }).click();
+  await workspace.getByRole("button", { name: "收起月历" }).click();
+  await workspace.getByLabel("每页班次数").selectOption("25");
+  if (classes > 25)
+    await workspace.getByLabel("下一页", { exact: true }).click();
+  const field = workspace.getByLabel("搜索参与名单");
+  await field.fill(rows[0].classNumber);
+  await workspace
+    .locator("[data-ssle-row]")
+    .first()
+    .getByRole("button")
+    .click();
+  const event = page.waitForEvent("download");
+  await workspace.getByRole("button", { name: "导出日程" }).click();
+  assert.match((await event).suggestedFilename(), /^SSLE-\d{4}\.ics$/);
+  console.log(
+    JSON.stringify({
+      term: head.term,
+      accurateAsOf: head.accurateAsOf,
+      rows: rows.length,
+      classes,
+      courses,
+      matchedCatalog: catalog.length,
+      calendarEvents: calendar.days.length,
+      output,
+    }),
+  );
+} finally {
+  await browser.close();
+}

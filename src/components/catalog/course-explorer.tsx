@@ -30,9 +30,8 @@ import {
 } from "@/lib/i18n";
 import { RecentSearches } from "@/components/history/recent-searches";
 import { lastSearchHref, recordSearchHistory } from "@/lib/history/store";
-import { SsleDirectoryLink } from "@/components/ssle/presentation";
-import { useOpenSsleCourses } from "@/components/ssle/use-ssle";
-import { ssleCourseKey } from "@/lib/calendar/ssle-roster";
+import { SSLEDirectoryLink } from "@/components/ssle/presentation";
+import { SSLEDirectoryProvider } from "@/components/ssle/provider";
 import { usePreferences } from "@/hooks/use-preferences";
 import { AppHeader } from "@/components/layout/app-header";
 import { scrollPageToTop } from "@/lib/layout/scroll-to-top";
@@ -229,7 +228,6 @@ export function CourseExplorer() {
   const skipQueryFetch = useRef<string | null>(null);
   const renderedQuery = useRef<string | null>(null);
   const selectedTerm = searchParams.get("term") ?? result?.terms?.[0]?.code ?? "";
-  const openSsleCourses = useOpenSsleCourses(selectedTerm);
   const detailOpen = searchParams.has("course");
   useEffect(() => {
     if (!preferencesReady || detailOpen) return;
@@ -543,7 +541,7 @@ export function CourseExplorer() {
     codeSearch && exactCourse && result?.totalCourses === 1 && !restrictPreviewSections;
   const selectedCampus = searchParams.get("campus") ?? "col";
   return (
-    <>
+    <SSLEDirectoryProvider term={selectedTerm} catalog={courses}>
       <AppHeader />
       <SharedCourseFallback courses={courses} />
       <AppShell className="saved-shell explorer-shell">
@@ -551,7 +549,7 @@ export function CourseExplorer() {
           title={text(locale, "Search courses and instructors", "搜索课程与教师")}
           actions={
             <>
-              <SsleDirectoryLink locale={locale} />
+              <SSLEDirectoryLink locale={locale} />
               <div className="term-control flex min-w-0 flex-col gap-1.5 [&_[data-slot=select-trigger]]:min-h-10 [&_label]:text-control [&_label]:font-medium [&_label]:text-muted-foreground">
                 <label className="sr-only" htmlFor="term-select">
                   {text(locale, "Academic term", "开课学期")}
@@ -956,7 +954,6 @@ export function CourseExplorer() {
                   <CourseCard
                     key={course.id}
                     course={course}
-                    ssleOpen={course.termCode === selectedTerm && openSsleCourses.has(ssleCourseKey(course.campusCode, course.subject, course.catalogNumber))}
                     showSearchMatch
                     restrictPreviewSections={restrictPreviewSections}
                     refreshPreview={
@@ -1113,6 +1110,6 @@ export function CourseExplorer() {
         </div>
       </AppShell>
       <AppFooter />
-    </>
+    </SSLEDirectoryProvider>
   );
 }

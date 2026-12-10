@@ -158,3 +158,85 @@ test("course ribbons require a matching activation and agreement across possible
     ssleCourseKey("col", "art", "1234"),
   );
 });
+
+test("only a verified SSLE publication marks its own courses for exactly fourteen days", async () => {
+  const {
+    buildSSLEWindows,
+    getSSLECourseNotice,
+    getSSLEGlobalNotice,
+    createSSLECalendarICS,
+    getSSLEMomentInstant,
+  } = await import("../../src/lib/calendar/ssle-lifecycle.ts");
+  const cycle = {
+    termCode: "1268",
+    termLabel: "Autumn 2026",
+    windows: buildSSLEWindows(autumn),
+    reportsAt: { date: report.date, time: null, timeZoneLabel: null },
+    reportsSourceUrl: source,
+  };
+  const course = {
+    id: "listed",
+    termCode: "1268",
+    sections: [
+      { listed: true, evidence: "verified", window: cycle.windows[0] },
+    ],
+  };
+  const input = { cycle, calendarFreshness: "current" };
+  assert.equal(
+    getSSLEGlobalNotice(input, new Date("2026-12-22T12:00Z")).phase,
+    "release-day",
+  );
+  assert.equal(
+    getSSLECourseNotice(course, input, new Date("2026-12-11T05:00Z")).phase,
+    "awaiting-release",
+  );
+  assert.equal(
+    getSSLEGlobalNotice(input, new Date("2026-12-11T04:59:59Z")).phase,
+    "closing",
+  );
+  assert.match(
+    createSSLECalendarICS(cycle, new Date()),
+    /DTSTART;VALUE=DATE:20261222/,
+  );
+  assert.equal(
+    getSSLEMomentInstant({
+      date: "2026-11-01",
+      time: "01:30",
+      timeZoneLabel: "ET",
+    }),
+    null,
+  );
+  const publication = {
+    termCode: "1268",
+    revision: "first",
+    publishedAt: "2026-12-23T10:05:17Z",
+    courseIds: ["listed"],
+    coverage: "complete-term",
+    sourceUrl: source,
+    freshness: "current",
+  };
+  const published = {
+    ...input,
+    publications: [
+      publication,
+      {
+        ...publication,
+        revision: "second",
+        publishedAt: "2026-12-25T10:05:17Z",
+        courseIds: ["other"],
+      },
+    ],
+  };
+  const before = new Date("2027-01-06T10:05:16Z"),
+    after = new Date("2027-01-06T10:05:17Z");
+  assert.equal(getSSLECourseNotice(course, published, before).phase, "updated");
+  assert.equal(getSSLECourseNotice(course, published, after).phase, "quiet");
+  assert.equal(
+    getSSLECourseNotice({ ...course, id: "other" }, published, after).phase,
+    "updated",
+  );
+  assert.notEqual(
+    getSSLECourseNotice({ ...course, id: "absent" }, published, before).phase,
+    "updated",
+  );
+});

@@ -1,5 +1,7 @@
 "use client";
-import { SsleRibbon } from "@/components/ssle/presentation";
+import { SSLECourseRibbon } from "@/components/ssle/SSLEWorkspaceV2";
+import { getSSLECourseNotice } from "@/lib/calendar/ssle-lifecycle";
+import { useSSLECourse } from "@/components/ssle/provider";
 import { CampusLabel } from "@/components/ui/campus-label";
 import { confirmDiscard } from "@/components/forms/draft-guard";
 import { recordCourseOpen } from "@/lib/telemetry/client";
@@ -49,7 +51,6 @@ function useMobileViewport() {
 }
 export function CourseCard({
   course,
-  ssleOpen = false,
   showSearchMatch = false,
   refreshPreview = false,
   restrictPreviewSections = false,
@@ -62,7 +63,6 @@ export function CourseCard({
   onEnrollmentWatchIntervalChange,
 }: {
   course: CatalogCourse;
-  ssleOpen?: boolean;
   showSearchMatch?: boolean;
   refreshPreview?: boolean;
   restrictPreviewSections?: boolean;
@@ -74,6 +74,10 @@ export function CourseCard({
   onEnrollmentWatchChange: (enabled: boolean) => void;
   onEnrollmentWatchIntervalChange: (seconds: EnrollmentWatchInterval) => void;
 }) {
+  const survey = useSSLECourse(course.id);
+  const notice = survey && getSSLECourseNotice(survey.course, survey.lifecycle, survey.now);
+  const flag = notice?.visible && ["awaiting-release","release-soon","release-day"].includes(notice.phase);
+  const corner = notice?.visible && !flag;
   const searchParams = useSearchParams();
   const { ref: cardRef, visible } = useCourseVisible();
   const isMobile = useMobileViewport();
@@ -320,8 +324,9 @@ export function CourseCard({
   return (
     <article
       ref={cardRef}
-      data-ssle-open={ssleOpen || undefined}
-      className="course-card relative data-[ssle-open]:[&_.course-eyeline]:pl-16 data-[ssle-open]:[&_[data-search-match]]:pl-24 group/course @container/course min-w-0 cursor-pointer rounded-lg border border-border bg-card transition-colors hover:border-primary/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      data-ssle-open={(notice?.phase==="open" || notice?.phase==="closing") || undefined}
+      data-ssle-corner={corner || undefined}
+      className="course-card relative data-[ssle-corner]:[&_[data-search-match]]:pr-24 group/course @container/course min-w-0 cursor-pointer rounded-lg border border-border bg-card transition-colors hover:border-primary/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       data-analytics-label="course_card"
       data-analytics-value={`${course.subject} ${course.catalogNumber}`}
       tabIndex={0}
@@ -357,13 +362,14 @@ export function CourseCard({
       }}
       aria-label={`${course.subject} ${course.catalogNumber}: ${current.title}`}
     >
-      {ssleOpen && <SsleRibbon locale={locale} />}
+      {corner && notice && <SSLECourseRibbon notice={notice} />}
+      {flag && notice && <div className="flex justify-end pt-3"><SSLECourseRibbon notice={notice} /></div>}
       {showSearchMatch ? (
         <SearchMatch evidence={course.searchMatch} locale={locale} />
       ) : null}
       <CourseSummary
         identity={
-          <div className="course-content min-w-0">
+          <div className={cn("course-content min-w-0", corner && "pr-[76px]")}>
             <div className="course-eyeline flex min-w-0 items-start justify-between gap-x-2">
               <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 pt-1">
                 <span className="course-code text-control font-bold tracking-normal whitespace-nowrap text-primary">
@@ -386,7 +392,8 @@ export function CourseCard({
                 />
               </div>
             </div>
-            <h2 className={cn(ssleOpen && "pl-10", "mt-0 mb-1 text-left text-course-title font-semibold text-foreground")}>
+            {notice?.visible && !!notice.openSections && <p className="mb-1 text-meta text-muted-foreground">{notice.openSections} / {notice.totalSections} {text(locale,"sections open","个班次开放")}</p>}
+            <h2 className="mt-0 mb-1 text-left text-course-title font-semibold text-foreground">
               <button
                 className="flex w-full flex-wrap items-baseline gap-x-2 gap-y-0.5 rounded-sm text-left wrap-anywhere [font:inherit] focus-visible:outline-2 focus-visible:outline-ring"
                 data-analytics-action="course_open"
