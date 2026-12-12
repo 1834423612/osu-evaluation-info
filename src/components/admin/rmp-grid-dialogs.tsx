@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { WorkspaceDialog } from "@/components/ui/workspace-dialog";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Input, Textarea } from "@/components/ui/input";
 import {
   editedFields,
   gridFields,
@@ -40,7 +40,7 @@ export function FillRows({
       closeLabel={t("Close", "关闭")}
     >
       <form
-        className="grid gap-3"
+        className="grid gap-4"
         onSubmit={(e) => {
           e.preventDefault();
           apply({
@@ -52,32 +52,58 @@ export function FillRows({
           });
         }}
       >
-        <label>
-          {t("Decision", "绑定操作")}
-          <select
-            className="block h-10 w-full rounded-md border border-border bg-card px-2"
-            value={action}
-            onChange={(e) => setAction(e.target.value as GridAction)}
-          >
-            <option value="">
-              {t("Keep current decisions", "保留各行操作")}
-            </option>
-            <option value="bind">{t("Bind", "绑定")}</option>
-            <option value="unbind">{t("Unbind", "解绑")}</option>
-            <option value="reject">{t("Reject", "拒绝")}</option>
-          </select>
-        </label>
-        <label>
+        <fieldset>
+          <legend className="mb-2 text-control font-semibold">
+            {t("Decision", "绑定操作")}
+          </legend>
+          <div className="flex flex-wrap gap-x-4 gap-y-1">
+            {(
+              [
+                ["", t("Keep current decisions", "保留各行操作")],
+                ["bind", t("Bind", "绑定")],
+                ["unbind", t("Unbind", "解绑")],
+                ["reject", t("Reject", "拒绝")],
+              ] as const
+            ).map(([id, label]) => (
+              <label
+                key={id}
+                className="inline-flex min-h-9 cursor-pointer items-center gap-2 text-control has-checked:font-semibold has-checked:text-[#594386]"
+              >
+                <input
+                  type="radio"
+                  name="action"
+                  value={id}
+                  checked={id === action}
+                  onChange={() => setAction(id)}
+                  className="size-4 accent-[#61488b]"
+                />
+                {label}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <label className="grid gap-1.5 text-control font-medium">
           {t("Official course", "官方课号")}
           <Input
+            className="border-[#9f8cac]"
+            placeholder={t(
+              "Course code, e.g. MATH1151",
+              "输入课号，例如 MATH1151",
+            )}
             disabled={action === "reject" || action === "unbind"}
             value={course}
             onChange={(e) => setCourse(e.target.value)}
           />
         </label>
-        <label>
+        <label className="grid gap-1.5 text-control font-medium">
           {t("Shared reason", "共用理由")}
-          <Input
+          <Textarea
+            rows={3}
+            className="border-[#9f8cac]"
+            placeholder={t(
+              "Explain this change for all selected rows",
+              "为所选记录填写共同修改理由",
+            )}
             value={reason}
             maxLength={2000}
             onChange={(e) => setReason(e.target.value)}
@@ -141,11 +167,11 @@ export function SaveGridDialog({
       )}
       closeLabel={t("Close", "关闭")}
     >
-      <ul className="m-0 grid max-h-[52vh] list-none gap-0 overflow-auto rounded-md border border-border p-0">
+      <ul className="m-0 grid max-h-[52vh] list-none gap-0 overflow-auto border-y border-border p-0">
         {drafts.map(({ row, fields }) => (
           <li
             key={gridKey(row)}
-            className="grid gap-1 border-b border-border p-3 last:border-0"
+            className="grid min-w-0 gap-2 border-b border-border py-3 wrap-anywhere last:border-0"
           >
             <strong>
               {row.token || "∅"} · {row.campus} · {row.name}
@@ -153,14 +179,14 @@ export function SaveGridDialog({
             {editedFields(row, fields).map((k) => (
               <div
                 key={k}
-                className="grid grid-cols-[5rem_1fr] items-baseline gap-x-2 text-sm"
+                className="grid grid-cols-[4.5rem_minmax(0,1fr)] items-baseline gap-x-2 text-sm"
               >
                 <span className="text-muted-foreground">{labels[k]}</span>
-                <div className="min-w-0 break-words">
-                  <del className="mr-2 text-muted-foreground">
+                <div className="grid min-w-0 gap-1 wrap-anywhere sm:grid-cols-2">
+                  <del className="border-l-[3px] border-[#bd5868] bg-[#fff0ef] px-2 py-1 whitespace-pre-line text-muted-foreground">
                     {value(k, gridFields(row)[k])}
                   </del>
-                  <ins className="whitespace-pre-line text-foreground decoration-amber-600">
+                  <ins className="border-l-[3px] border-[#287561] bg-[#e9f8ed] px-2 py-1 whitespace-pre-line text-[#164835] no-underline">
                     {value(k, fields[k])}
                   </ins>
                 </div>
@@ -169,7 +195,7 @@ export function SaveGridDialog({
           </li>
         ))}
       </ul>
-      <div className="mt-4 flex justify-end gap-2">
+      <div className="mt-4 flex flex-wrap justify-end gap-2">
         <Button variant="outline" disabled={saving} onClick={close}>
           {t("Back to grid", "返回表格")}
         </Button>

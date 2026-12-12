@@ -118,6 +118,7 @@ export function AdminSearch({
   placeholder,
   value,
   onChange,
+  maxLength = 200,
   onClear,
   children,
   className,
@@ -127,6 +128,7 @@ export function AdminSearch({
   placeholder?: string;
   value: string;
   onChange: (next: string) => void;
+  maxLength?: number;
   onClear?: () => void;
   children?: ReactNode;
   className?: string;
@@ -151,6 +153,7 @@ export function AdminSearch({
       />
       <SearchField
         ref={search}
+        maxLength={maxLength}
         aria-label={label}
         value={value}
         placeholder={placeholder ?? label}

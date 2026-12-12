@@ -11,9 +11,10 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { AppHeader } from "@/components/layout/app-header";
 import { AppShell } from "@/components/layout/app-shell";
-import { PageHeader } from "@/components/ui/page-header";
+import { AdminHeading } from "./admin-tools";
+import { BindingFilters, type Filters } from "./binding-filters";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+
 import {
   Table,
   TableHead,
@@ -29,12 +30,10 @@ import {
   Database,
   ExternalLink,
   Layers,
-  ListFilter,
   LockKeyhole,
   Pencil,
   RefreshCw,
   Save,
-  Search,
   Sparkles,
   Users,
   X,
@@ -42,7 +41,7 @@ import {
 import { useDraftGuard } from "@/components/forms/draft-guard";
 import { useAdminAccess } from "@/hooks/use-admin-access";
 import { usePreferences } from "@/hooks/use-preferences";
-import { localizedCampus } from "@/lib/i18n";
+
 import type { AdminFilters } from "@/lib/rmp/admin-input";
 import type { BatchIssue } from "@/lib/rmp/admin-batch";
 import type { RmpAdminRow, RmpAdminResult } from "@/lib/rmp/admin-types";
@@ -54,8 +53,6 @@ import {
   gridError,
   gridFields,
   gridKey,
-  gridStates,
-  gridReviewStates,
   updateFields,
   type GridDraft,
   type GridFields,
@@ -69,22 +66,7 @@ const AiWorkspace = dynamic(() =>
   import("./rmp-assistance-panel").then((m) => m.RmpAssistancePanel),
 );
 type View = "records" | "changes" | "ai";
-type Filters = {
-  q: string;
-  course: string;
-  professor: string;
-  keyword: string;
-  status: string;
-  review: string;
-  campus: string;
-  page: number;
-  pageSize: number;
-  sort: string;
-  direction: string;
-};
 const emptyRows: RmpAdminRow[] = [];
-const filterClass =
-  "h-9 max-w-full rounded-md border border-input bg-card px-2 text-sm text-foreground focus-visible:outline-primary";
 function params(filters: Filters) {
   const result = new URLSearchParams();
   for (const [k, v] of Object.entries(filters))
@@ -106,9 +88,17 @@ export function RmpAdminPage({
   return (
     <>
       <AppHeader active="rmp" />
-      <AppShell className="max-w-none pb-4 2xl:max-w-[1920px]">
-        <PageHeader
-          className="mb-3 sm:mb-4"
+      <AppShell
+        className="rr-block max-w-none pb-4 2xl:max-w-[1920px]"
+        data-telemetry-private
+      >
+        <AdminHeading
+          section="bindings"
+          description={
+            zh
+              ? "比对 RMP 课程标签与校方记录，核实后再保存。"
+              : "Check RMP course labels against official records before saving."
+          }
           title={zh ? "RMP 绑定工作台" : "RMP binding workspace"}
           actions={
             <>
@@ -118,7 +108,7 @@ export function RmpAdminPage({
                   {zh ? "教师库" : "Faculty library"}
                 </Link>
               </Button>
-              <Button asChild variant="outline" size="sm">
+              <Button asChild variant="ghost" size="sm">
                 <Link href="/admin/users">
                   <Users />
                   {zh ? "账号与权限" : "Access"}
@@ -130,7 +120,7 @@ export function RmpAdminPage({
         {access.loading ? (
           <p role="status">{zh ? "正在检查权限…" : "Checking access…"}</p>
         ) : !access.admin ? (
-          <section className="grid justify-items-start gap-3 rounded-lg border border-border bg-card p-5">
+          <section className="grid justify-items-start gap-3 py-4">
             <LockKeyhole />
             <h2 className="text-section-title font-semibold">
               {zh ? "需要管理员权限" : "Administrator access required"}
@@ -185,10 +175,7 @@ function BindingWorkspace({
 }) {
   const t = (en: string, cn: string) => (zh ? cn : en);
   const [filters, setFilters] = useState<Filters>(initial);
-  const [query, setQuery] = useState(filters.q),
-    [advanced, setAdvanced] = useState(
-      Boolean(initial.course || initial.professor || initial.keyword),
-    );
+  const [query, setQuery] = useState(filters.q);
   const [fetchId, refresh] = useState(0),
     [result, setResult] = useState<{
       key: string;
@@ -536,7 +523,7 @@ function BindingWorkspace({
       }}
     >
       <nav
-        className="flex flex-wrap items-center gap-1 border-b border-border"
+        className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border"
         aria-label={t("Workspace views", "工作区视图")}
       >
         {(
@@ -555,8 +542,8 @@ function BindingWorkspace({
             aria-current={view === id ? "page" : undefined}
             onClick={() => setView(id)}
             className={cn(
-              "flex shrink-0 items-center gap-2 border-b-2 border-transparent px-3 py-2.5 text-control font-medium text-muted-foreground sm:px-4",
-              view === id && "border-primary text-primary",
+              "flex shrink-0 items-center gap-1.5 border-b-[3px] border-transparent py-2.5 text-meta font-medium text-muted-foreground sm:px-1.5 sm:text-control max-sm:[&_svg]:hidden",
+              view === id && "border-[#604883] font-semibold text-[#513972]",
             )}
           >
             <Icon size={16} />
@@ -578,7 +565,7 @@ function BindingWorkspace({
                   )
                 : undefined
             }
-            className="ml-auto shrink-0 rounded border border-amber-300 bg-amber-50 px-2 py-0.5 text-xs text-amber-900"
+            className="ml-auto shrink-0 border-l-2 border-[#d99b35] bg-[#fff0cd] px-2 py-0.5 text-meta text-amber-900"
           >
             {t("Development database", "开发数据库")}
           </span>
@@ -595,135 +582,13 @@ function BindingWorkspace({
       ) : (
         <>
           {view === "records" && (
-            <div className="flex flex-wrap items-center gap-2 py-3">
-              <label className="relative max-w-xl min-w-48 flex-[2]">
-                <Search
-                  size={17}
-                  className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground"
-                />
-                <Input
-                  type="search"
-                  aria-label={t("Search bindings", "搜索绑定")}
-                  className="h-9 min-h-9 rounded-md pl-9 max-sm:pl-9"
-                  maxLength={120}
-                  placeholder={t(
-                    "Course, instructor or OSU username",
-                    "搜索课号、教师或 OSU 用户名",
-                  )}
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                />
-              </label>
-              <select
-                className={filterClass}
-                aria-label={t("State filter", "状态筛选")}
-                value={filters.status}
-                onChange={(e) => changeFilters({ status: e.target.value })}
-              >
-                {Object.entries(gridStates).map(([k, v]) => (
-                  <option key={k} value={k}>
-                    {v[zh ? 1 : 0]}
-                  </option>
-                ))}
-              </select>
-              <select
-                className={filterClass}
-                aria-label={t("Review decision filter", "核对决定筛选")}
-                value={filters.review}
-                onChange={(e) => changeFilters({ review: e.target.value })}
-              >
-                {Object.entries(gridReviewStates).map(([key, labels]) => (
-                  <option key={key} value={key}>
-                    {labels[zh ? 1 : 0]}
-                  </option>
-                ))}
-              </select>
-              <select
-                className={filterClass}
-                aria-label={t("Campus filter", "校区筛选")}
-                value={filters.campus}
-                onChange={(e) => changeFilters({ campus: e.target.value })}
-              >
-                {["ALL", "COL", "MNS", "LMA", "MRN", "NWK", "WST"].map((k) => (
-                  <option key={k} value={k}>
-                    {k === "ALL"
-                      ? t("All campuses", "全部校区")
-                      : localizedCampus(k, zh ? "zh" : "en")}
-                  </option>
-                ))}
-              </select>
-              <Button
-                size="sm"
-                variant={advanced ? "secondary" : "outline"}
-                aria-expanded={advanced}
-                onClick={() => setAdvanced((v) => !v)}
-              >
-                <ListFilter />
-                {t("More filters", "更多筛选")}
-              </Button>
-            </div>
-          )}
-          {view === "records" && advanced && (
-            <div className="mb-3 grid gap-2 rounded-md border border-border bg-card p-2 sm:grid-cols-3">
-              {(
-                [
-                  ["course", t("Course or title", "课程号或名称")],
-                  ["professor", t("Instructor", "教师")],
-                  ["keyword", t("Review text or evidence", "评价或证据关键词")],
-                ] as const
-              ).map(([key, label]) => (
-                <label className="text-xs text-muted-foreground" key={key}>
-                  {label}
-                  <Input
-                    maxLength={
-                      key === "keyword" ? 200 : key === "professor" ? 120 : 80
-                    }
-                    defaultValue={filters[key]}
-                    onBlur={(e) => {
-                      if (e.target.value !== filters[key])
-                        changeFilters({ [key]: e.target.value });
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") e.currentTarget.blur();
-                    }}
-                  />
-                </label>
-              ))}
-              <label className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground sm:col-span-3">
-                {t("Sort order", "排序")}
-                <select
-                  className={filterClass}
-                  aria-label={t("Sort order", "排序")}
-                  value={filters.sort}
-                  onChange={(e) =>
-                    changeFilters({ sort: e.target.value, direction: "asc" })
-                  }
-                >
-                  {Object.entries({
-                    priority: t("Review priority", "核对优先级"),
-                    updatedAt: t("Last updated", "更新时间"),
-                    token: t("Source label", "原始标签"),
-                    professor: t("Faculty", "教师"),
-                    campus: t("Campus", "校区"),
-                    state: t("Status", "状态"),
-                    courseKey: t("Official course", "官方课号"),
-                  }).map(([k, label]) => (
-                    <option value={k} key={k}>
-                      {label}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  className={filterClass}
-                  aria-label={t("Direction", "排序方向")}
-                  value={filters.direction}
-                  onChange={(e) => changeFilters({ direction: e.target.value })}
-                >
-                  <option value="asc">{t("Ascending", "升序")}</option>
-                  <option value="desc">{t("Descending", "降序")}</option>
-                </select>
-              </label>
-            </div>
+            <BindingFilters
+              filters={filters}
+              changeFilters={changeFilters}
+              query={query}
+              setQuery={setQuery}
+              zh={zh}
+            />
           )}
           {view === "changes" && (
             <p className="py-3 text-control text-muted-foreground">
@@ -733,8 +598,11 @@ function BindingWorkspace({
               )}
             </p>
           )}
-          <div className="overflow-hidden rounded-lg border border-border bg-card">
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 border-b border-border px-2.5 py-2">
+          <div className="min-w-0">
+            <div
+              data-selected={selection.size > 0}
+              className="my-1 flex min-h-12 flex-wrap items-center gap-x-2 gap-y-1.5 py-1.5 data-[selected=true]:bg-[#e6f2ec] data-[selected=true]:px-2"
+            >
               <strong className="mr-1 flex items-center gap-2 text-sm">
                 <Layers size={16} />
                 {view === "records"
@@ -756,25 +624,29 @@ function BindingWorkspace({
                   <X />
                 </Button>
               )}
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={!canFill || saving}
-                onClick={() => setDialog("fill")}
-              >
-                <Pencil />
-                {t("Fill selected", "批量填充")}
-              </Button>
-              <Button
-                variant="default"
-                size="sm"
-                disabled={!drafts.size || saving}
-                onClick={reviewSave}
-              >
-                <Save />
-                {t("Save changes", "保存修改")}
-                {drafts.size > 0 && " (" + drafts.size + ")"}
-              </Button>
+              {selection.size > 0 && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={!canFill || saving}
+                  onClick={() => setDialog("fill")}
+                >
+                  <Pencil />
+                  {t("Fill selected", "批量填充")}
+                </Button>
+              )}
+              {drafts.size > 0 && (
+                <Button
+                  variant="default"
+                  size="sm"
+                  disabled={!drafts.size || saving}
+                  onClick={reviewSave}
+                >
+                  <Save />
+                  {t("Save changes", "保存修改")}
+                  {drafts.size > 0 && " (" + drafts.size + ")"}
+                </Button>
+              )}
               <Button
                 size="icon-sm"
                 variant="ghost"
@@ -821,8 +693,8 @@ function BindingWorkspace({
             <Table
               onKeyDown={navigateCell}
               aria-label={t("Course binding sheet", "课程绑定表")}
-              containerClassName="max-h-[clamp(17rem,59dvh,55rem)] overflow-auto rounded-none border-0"
-              className="w-full min-w-[1110px] table-fixed"
+              containerClassName="max-h-[clamp(19rem,62dvh,55rem)] overflow-auto rounded-none border-0 border-y border-border bg-transparent [scrollbar-width:thin]"
+              className="w-full max-xl:block xl:min-w-[1228px] xl:table-fixed max-xl:[&_colgroup]:hidden max-xl:[&_tbody]:block max-xl:[&_thead]:block"
             >
               <colgroup>
                 <col style={{ width: 40 }} />
@@ -831,8 +703,8 @@ function BindingWorkspace({
                 ))}
               </colgroup>
               <TableHeader className="sticky top-0 z-[3] bg-muted">
-                <TableRow className="hover:bg-muted">
-                  <TableHead className="sticky left-0 z-10 w-10 bg-muted p-0 text-center">
+                <TableRow className="hover:bg-muted max-xl:grid max-xl:grid-cols-[2rem_minmax(0,1fr)_minmax(0,1fr)_4.25rem] max-xl:items-center">
+                  <TableHead className="sticky left-0 z-10 w-10 bg-muted p-0 text-center max-xl:w-8">
                     <input
                       type="checkbox"
                       className="size-4 align-middle accent-primary"
@@ -864,7 +736,10 @@ function BindingWorkspace({
                       className={cn(
                         "h-9 border-l border-border/60 px-2 text-xs font-semibold whitespace-nowrap",
                         i === 0 && "sticky left-10 z-10 bg-muted",
-                        kind && "text-foreground",
+                        kind && "bg-[#e8e1f1] text-[#57427e]",
+                        i > 1 && "max-xl:hidden",
+                        i < 2 &&
+                          "max-xl:flex max-xl:items-center max-xl:px-0.5 max-xl:py-2",
                       )}
                     >
                       {by && view === "records" ? (
@@ -920,7 +795,7 @@ function BindingWorkspace({
                   <TableRow>
                     <TableCell
                       colSpan={10}
-                      className="h-32 text-left align-middle text-muted-foreground"
+                      className="h-32 text-left align-middle text-muted-foreground max-xl:block"
                     >
                       <div className="sticky left-0 w-fit max-w-[80vw] px-4">
                         {view === "changes" ? (
@@ -954,7 +829,7 @@ function BindingWorkspace({
                 )}
               </TableBody>
             </Table>
-            <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-card px-3 py-2 text-xs text-muted-foreground">
+            <footer className="flex flex-wrap items-center justify-between gap-2 py-2 text-meta text-muted-foreground">
               <span>
                 {drafts.size
                   ? t(drafts.size + " unsaved rows", drafts.size + " 行未保存")

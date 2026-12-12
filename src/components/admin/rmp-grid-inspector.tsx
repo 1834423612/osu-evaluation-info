@@ -92,9 +92,10 @@ export default function RmpGridInspector({
     >
       <SheetContent
         side="right"
-        className="gap-0 overflow-y-auto sm:w-[34rem] sm:max-w-[85vw]"
+        className="rr-block gap-0 overflow-y-auto wrap-anywhere sm:w-[36rem] sm:max-w-[90vw]"
+        data-telemetry-private
       >
-        <SheetHeader className="border-b border-border pr-12">
+        <SheetHeader className="border-b border-[#d6cae7] bg-[#eee8f5] pr-12">
           <SheetTitle>
             {row.token || t("Empty label", "空标签")}{" "}
             <span className="ml-1 text-sm font-normal text-muted-foreground">
@@ -105,7 +106,7 @@ export default function RmpGridInspector({
             {row.name} · {row.department} · #{row.professorId}
           </SheetDescription>
         </SheetHeader>
-        <div className="grid gap-5 p-4 text-control sm:p-5">
+        <div className="grid min-w-0 gap-5 p-4 text-control sm:p-5 [&_h3]:text-card-title [&_h3]:text-[#513e79] [&_input]:border-[#9481a4] [&_label]:grid [&_label]:gap-1.5 [&_label]:text-control [&_label]:font-medium [&_textarea]:border-[#9481a4] [&_textarea]:font-normal">
           {issue && (
             <section
               className="rounded-md border border-destructive/40 bg-destructive/5 p-3"
@@ -172,7 +173,7 @@ export default function RmpGridInspector({
                 <h4 className="text-control font-medium">
                   {t("Candidate courses", "候选课程")} · {row.candidates.length}
                 </h4>
-                <ul className="mt-1 divide-y divide-border rounded-md border border-border px-2">
+                <ul className="mt-1 divide-y divide-border border-l-[3px] border-[#7cb7a6] bg-[#edf6f1] px-3">
                   {row.candidates.map((key) => {
                     const course = candidateMetadata?.find(
                       (candidate) => candidate.key === key,
@@ -182,7 +183,8 @@ export default function RmpGridInspector({
                         <div className="flex flex-wrap items-center gap-2">
                           <Button
                             size="xs"
-                            variant="outline"
+                            variant="link"
+                            className="px-0 font-bold text-[#146554] underline"
                             disabled={disabled}
                             aria-label={
                               t("Fill course code", "填入课号") + " " + key
@@ -231,6 +233,10 @@ export default function RmpGridInspector({
             <label>
               {t("Decision reason", "绑定理由")}
               <Textarea
+                placeholder={t(
+                  "Explain the evidence for this decision",
+                  "说明本次核对的依据",
+                )}
                 value={fields.reason}
                 disabled={disabled}
                 maxLength={2000}
@@ -252,6 +258,7 @@ export default function RmpGridInspector({
               <Textarea
                 rows={2}
                 disabled={disabled}
+                placeholder="https://…"
                 value={fields.links}
                 onChange={(e) => edit(row, { links: e.target.value })}
               />
@@ -288,7 +295,7 @@ export default function RmpGridInspector({
               </p>
             )}
             {!!detail?.identityCandidates?.length && (
-              <details className="mt-1 rounded border border-border px-2 py-1">
+              <details className="mt-1 border-l-2 border-[#a08cc3] py-1 pl-2">
                 <summary className="cursor-pointer font-medium">
                   {t("OSU account candidates", "OSU 身份候选")} (
                   {detail.identityCandidates.length})
@@ -344,7 +351,10 @@ export default function RmpGridInspector({
                   </span>
                 </h3>
                 {detail.reviews.map((v) => (
-                  <article className="border-l-2 border-border pl-3" key={v.id}>
+                  <article
+                    className="border-l-2 border-[#d4b151] pl-3"
+                    key={v.id}
+                  >
                     <span className="text-xs text-muted-foreground">
                       {v.course} · {v.date?.slice(0, 10)}
                     </span>

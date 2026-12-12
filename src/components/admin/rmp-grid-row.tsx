@@ -54,12 +54,13 @@ export const RmpGridRow = memo(function RmpGridRow({
   const name = (v: string) => v + " · " + (row.token || "∅") + " · " + row.name;
   const cell = (field: keyof GridFields) =>
     cn(
-      "border-l border-border/70 p-0 align-middle",
+      `border-l border-border/70 p-0 align-middle max-xl:border-0 max-xl:px-1 max-xl:pt-1 ${field === "course" ? "max-xl:col-span-2 max-xl:col-start-1 max-xl:row-start-3" : field === "action" ? "max-xl:col-span-2 max-xl:col-start-3 max-xl:row-start-3" : "max-xl:col-span-full max-xl:row-start-4"}`,
+      !changed.includes(field) && "xl:bg-[#f5f0fa]",
       changed.includes(field) &&
         "bg-amber-100/80 shadow-[inset_2px_0_#aa6406] dark:bg-amber-950",
     );
   const fieldStyle =
-    "block min-h-10 w-full rounded-none border-0 bg-transparent px-2.5 py-1 text-control text-foreground focus:bg-card focus:outline-2 focus:-outline-offset-2 focus:outline-primary disabled:opacity-65";
+    "block min-h-10 w-full rounded-none border-0 border-b border-[#8c79a9] bg-transparent px-2 py-1 text-control text-foreground placeholder:text-[#746685] hover:bg-[#eae2f4] focus:bg-card disabled:border-transparent max-xl:bg-[#f4eef8] focus:outline-2 focus:-outline-offset-2 focus:outline-primary disabled:opacity-65";
   const pasteColumn = (
     e: ClipboardEvent<HTMLInputElement>,
     col: "course" | "reason",
@@ -79,12 +80,12 @@ export const RmpGridRow = memo(function RmpGridRow({
       data-dirty={!!draft || undefined}
       aria-selected={selected}
       className={cn(
-        "group text-control",
+        "group text-control max-xl:grid max-xl:grid-cols-[2rem_minmax(0,1fr)_minmax(0,1fr)_4.25rem] max-xl:items-start max-xl:gap-y-2 max-xl:py-3 max-xl:[&>td]:min-w-0 max-xl:[&>td]:overflow-hidden",
         selected && "bg-accent/45",
         issue && "bg-destructive/5",
       )}
     >
-      <TableCell className="sticky left-0 z-[2] w-10 border-r border-border bg-card p-0 text-center align-middle">
+      <TableCell className="border-border p-0 text-center align-middle max-xl:col-start-1 max-xl:row-start-1 max-xl:pt-0.5 xl:sticky xl:left-0 xl:z-[2] xl:w-10 xl:border-r xl:bg-card">
         <input
           className="size-4 cursor-pointer align-middle accent-primary"
           type="checkbox"
@@ -94,7 +95,7 @@ export const RmpGridRow = memo(function RmpGridRow({
           onChange={() => select(row)}
         />
       </TableCell>
-      <TableCell className="sticky left-10 z-[2] border-r border-border bg-card px-2 py-1.5 align-middle shadow-[1px_0_var(--line)]">
+      <TableCell className="border-border align-middle max-xl:col-start-2 max-xl:row-start-1 max-xl:px-0.5 max-xl:py-0 xl:sticky xl:left-10 xl:z-[2] xl:border-r xl:bg-card xl:px-2 xl:py-1.5 xl:shadow-[1px_0_var(--line)]">
         <button
           type="button"
           onClick={() => inspect(row)}
@@ -108,7 +109,7 @@ export const RmpGridRow = memo(function RmpGridRow({
               aria-label={t("Edited", "已修改")}
             />
           )}
-          <span className="truncate">
+          <span className="text-[#554186] max-xl:wrap-anywhere xl:truncate">
             {row.token || t("(empty)", "（空标签）")}
           </span>
         </button>
@@ -116,25 +117,25 @@ export const RmpGridRow = memo(function RmpGridRow({
           {t("Row", "行")} {index}
         </span>
       </TableCell>
-      <TableCell className="px-2.5 py-1.5 align-middle">
+      <TableCell className="align-middle max-xl:col-start-3 max-xl:row-start-1 max-xl:px-1 max-xl:py-0 xl:px-2.5 xl:py-1.5">
         <button
           type="button"
           onClick={() => inspect(row)}
-          className="block max-w-full truncate text-left font-medium hover:underline"
+          className="block max-w-full text-left font-medium hover:underline max-xl:wrap-anywhere xl:truncate"
         >
           {row.name}
         </button>
         <span
           title={row.department + " · #" + row.professorId}
-          className="block truncate text-xs text-muted-foreground"
+          className="block text-xs text-muted-foreground max-xl:wrap-anywhere xl:truncate"
         >
           {row.department ? row.department + " · " : ""}#{row.professorId}
         </span>
       </TableCell>
-      <TableCell className="px-2.5 py-1 align-middle text-xs font-medium">
+      <TableCell className="align-middle text-xs font-medium max-xl:col-start-1 max-xl:row-start-2 max-xl:px-0.5 max-xl:py-0 xl:px-2.5 xl:py-1">
         {row.campus}
       </TableCell>
-      <TableCell className="px-2 py-1 align-middle">
+      <TableCell className="align-middle max-xl:col-span-2 max-xl:col-start-2 max-xl:row-start-2 max-xl:p-0 xl:px-2 xl:py-1">
         <span
           className={cn(
             "inline-flex max-w-full items-center gap-1.5 rounded px-1.5 py-0.5 text-xs font-medium whitespace-nowrap",
@@ -181,6 +182,12 @@ export const RmpGridRow = memo(function RmpGridRow({
         )}
       </TableCell>
       <TableCell className={cell("course")}>
+        <span
+          aria-hidden
+          className="block pl-1 text-meta text-[#614e85] xl:hidden"
+        >
+          {t("Official course", "官方课号")}
+        </span>
         <input
           aria-label={name(t("Official course", "官方课号"))}
           data-col="course"
@@ -200,6 +207,12 @@ export const RmpGridRow = memo(function RmpGridRow({
         />
       </TableCell>
       <TableCell className={cell("action")}>
+        <span
+          aria-hidden
+          className="block pl-1 text-meta text-[#614e85] xl:hidden"
+        >
+          {t("Decision", "绑定操作")}
+        </span>
         <select
           aria-label={name(t("Decision", "绑定操作"))}
           data-col="action"
@@ -215,6 +228,12 @@ export const RmpGridRow = memo(function RmpGridRow({
         </select>
       </TableCell>
       <TableCell className={cell("reason")}>
+        <span
+          aria-hidden
+          className="block pl-1 text-meta text-[#614e85] xl:hidden"
+        >
+          {t("Reason", "修改理由")}
+        </span>
         <input
           aria-label={name(t("Decision reason", "绑定理由"))}
           data-col="reason"
@@ -227,10 +246,13 @@ export const RmpGridRow = memo(function RmpGridRow({
           onChange={(e) => edit(row, { reason: e.target.value })}
         />
       </TableCell>
-      <TableCell className="border-l border-border/70 px-2 py-1 text-right align-middle tabular-nums">
+      <TableCell className="border-border/70 text-right align-middle tabular-nums max-xl:col-start-4 max-xl:row-start-2 max-xl:p-0 max-xl:text-meta xl:border-l xl:px-2 xl:py-1">
         {row.reviewCount.toLocaleString()}
+        <span className="block text-muted-foreground xl:hidden">
+          {t("Reviews", "评价数")}
+        </span>
       </TableCell>
-      <TableCell className="p-1 text-center align-middle">
+      <TableCell className="text-center align-middle max-xl:col-start-4 max-xl:row-start-1 max-xl:p-0 xl:p-1">
         <Button
           variant="ghost"
           size="icon-sm"

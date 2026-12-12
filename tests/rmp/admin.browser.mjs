@@ -238,24 +238,40 @@ try {
         ),
         locale + "/" + width + " page overflow",
       );
+      const filterTrigger = page.getByRole("button", {
+        name: t("More filters", "更多筛选"),
+        exact: true,
+      });
+      assert.equal(await filterTrigger.getAttribute("aria-expanded"), "false");
+      await filterTrigger.click();
+      const panel = page.locator("#binding-filters");
+      const category = (en, zh) =>
+        panel.getByRole("button", { name: t(en, zh), exact: true }).click();
+      assert.equal(await panel.getByRole("combobox").count(), 1);
       const stateFilter = page.getByLabel(t("State filter", "状态筛选"));
       const reviewFilter = page.getByLabel(
         t("Review decision filter", "核对决定筛选"),
       );
+      await category("Review decision", "核对决定");
       await reviewFilter.selectOption("ai");
       await table.getByText("Lee Vale").waitFor();
       await table.getByText(t("AI published", "AI 已发布")).waitFor();
       assert.equal(await table.getByText("Sam Field").count(), 0);
+      await category("Review decision", "核对决定");
       await reviewFilter.selectOption("all");
+      await category("Status", "状态");
       await stateFilter.selectOption("unresolved");
       await table.getByText("Nia Brook").waitFor();
       assert.equal(await table.getByText("Sam Field").count(), 0);
+      await category("Review decision", "核对决定");
       await reviewFilter.selectOption("reviewed");
       await table
         .getByText(t("No matching records.", "没有匹配记录。"))
         .waitFor();
+      await category("Review decision", "核对决定");
       await reviewFilter.selectOption("unreviewed");
       await table.getByText("Nia Brook").waitFor();
+      await category("Status", "状态");
       await stateFilter.selectOption("ambiguous");
       await table.getByText("Sam Field").waitFor();
       assert.equal(await table.getByText("Nia Brook").count(), 0);
@@ -272,6 +288,7 @@ try {
       await page
         .getByLabel(t("State filter", "状态筛选"))
         .selectOption("ambiguous");
+      await category("Campus", "校区");
       await page.getByLabel(t("Campus filter", "校区筛选")).selectOption("COL");
       if (width === 1440 || width === 390) {
         const source = table.getByRole("columnheader", {
@@ -356,8 +373,10 @@ try {
           },
           { times: 1 },
         );
+        await category("Status", "状态");
         await stateFilter.selectOption("unresolved");
         await started.promise;
+        await category("Status", "状态");
         await stateFilter.selectOption("ambiguous");
         await page.waitForURL(
           (url) =>
@@ -369,6 +388,14 @@ try {
         await finished.promise;
         await table.getByText("Sam Field").waitFor();
       }
+      await filterTrigger.click();
+      assert.equal(await filterTrigger.getAttribute("aria-expanded"), "false");
+      assert(
+        await table.evaluate(
+          (node) => node.getBoundingClientRect().width <= innerWidth,
+        ),
+        "sheet fits without horizontal scrolling",
+      );
       await page.screenshot({
         path: output + "/grid-" + locale + "-" + width + ".png",
       });
@@ -481,12 +508,19 @@ try {
         .getByLabel(t("Official course code", "官方课号"), { exact: true })
         .fill("MATH1131");
       await dialog.getByLabel(/HTTPS/).fill("https://math.osu.edu/courses");
+      await page.screenshot({
+        path: output + "/inspector-" + locale + "-" + width + ".png",
+      });
       await page.keyboard.press("Escape");
       await dialog.waitFor({ state: "hidden" });
       assert.equal(writes.length, 0);
       await page
         .getByRole("button", { name: /^(Save changes|保存修改)/ })
         .click();
+      await dialog.waitFor();
+      await page.screenshot({
+        path: output + "/changes-" + locale + "-" + width + ".png",
+      });
       await dialog
         .getByRole("button", { name: t("Save 1 change", "确认保存 1 行") })
         .click();

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { AdminSearch } from "./admin-tools";
 import { ExternalLink, History } from "@/components/ui/icons";
 
 type Course = { subject: string; number: string; title: string };
@@ -72,15 +72,15 @@ export function RmpConversionLookup({
   }
   return (
     <details
-      className="rounded-md border border-border"
+      className="border-y border-border"
       onToggle={(e) => setOpen(e.currentTarget.open)}
     >
-      <summary className="cursor-pointer px-3 py-2 font-semibold marker:text-muted-foreground">
+      <summary className="cursor-pointer py-3 font-semibold text-[#573e80] marker:text-muted-foreground">
         <History size={15} className="mx-1 inline align-text-bottom" />
         {t("Quarter course lookup", "旧学季课号查询")}
       </summary>
       {open && (
-        <div className="grid gap-3 border-t border-border p-3">
+        <div className="grid gap-3 pb-3">
           <form
             className="flex gap-2"
             onSubmit={(event) => {
@@ -88,21 +88,24 @@ export function RmpConversionLookup({
               search(input);
             }}
           >
-            <Input
-              aria-label={t("Quarter course or subject", "旧课号或学科")}
+            <AdminSearch
+              className="w-full pr-1"
+              locale={zh ? "zh" : "en"}
+              label={t("Quarter course or subject", "旧课号或学科")}
               value={input}
               maxLength={120}
-              onChange={(e) => setInput(e.target.value)}
+              onChange={setInput}
               placeholder="Biology 113"
-            />
-            <Button
-              type="submit"
-              size="sm"
-              variant="outline"
-              disabled={!input.trim()}
             >
-              {t("Look up", "查询")}
-            </Button>
+              <Button
+                type="submit"
+                size="sm"
+                variant="default"
+                disabled={!input.trim()}
+              >
+                {t("Look up", "查询")}
+              </Button>
+            </AdminSearch>
           </form>
           {failed ? (
             <p role="alert">

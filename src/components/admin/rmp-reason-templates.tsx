@@ -39,7 +39,8 @@ export function RmpReasonTemplates({
         <Button
           key={template[0]}
           type="button"
-          variant="outline"
+          variant="link"
+          className="h-auto px-0 py-1 text-meta text-[#5d4688] underline decoration-dotted underline-offset-4"
           size="sm"
           onClick={() => onSelect(template[zh ? 3 : 2])}
         >
