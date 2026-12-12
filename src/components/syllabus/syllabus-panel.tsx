@@ -1,4 +1,5 @@
 "use client";
+import { FeedbackButton } from "@/components/feedback/feedback";
 import { useEffect, useState } from "react";
 import { useSyllabusDocuments } from "@/hooks/use-syllabus-documents";
 import { selectReadableSyllabus } from "@/lib/syllabus/selection";
@@ -134,14 +135,32 @@ export default function SyllabusPanel({
             locale={locale}
           />
           {chosen ? (
-            <SyllabusReader
-              key={chosen.code}
-              entry={chosen}
-              locale={locale}
-              listedSnapshotId={
-                documentState.documents[chosen.code]?.data.snapshotId
-              }
-            />
+            <>
+              <div className="flex justify-end">
+                <FeedbackButton
+                  target={{
+                    kind: "syllabus",
+                    id: chosen.code,
+                    label:
+                      subject +
+                      " " +
+                      catalogNumber +
+                      " · " +
+                      termCode +
+                      " #" +
+                      chosen.classNumber,
+                  }}
+                />
+              </div>
+              <SyllabusReader
+                key={chosen.code}
+                entry={chosen}
+                locale={locale}
+                listedSnapshotId={
+                  documentState.documents[chosen.code]?.data.snapshotId
+                }
+              />
+            </>
           ) : checking ? (
             <p
               className="flex items-center gap-2 p-[20px_0] text-control text-muted-foreground"

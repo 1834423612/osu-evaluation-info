@@ -1,6 +1,7 @@
 import { SSLEProvider } from "@/components/ssle/provider";
 import { SaveCollectionPicker } from "@/components/saved/save-collection-picker";
 import { DraftGuard } from "@/components/forms/draft-guard";
+import { FeedbackWidget } from "@/components/feedback/feedback";
 import { Suspense } from "react";
 import { ProductAnalytics } from "@/components/analytics/product-analytics";
 import { SyncProvider } from "@/components/sync/sync-provider";
@@ -111,6 +112,9 @@ export default function RootLayout({
           <ProductAnalytics />
         </Suspense>
         <SSLEProvider>{children}</SSLEProvider>
+        <Suspense fallback={null}>
+          <FeedbackWidget />
+        </Suspense>
         <UmamiAnalytics
           websiteId={process.env.NEXT_PUBLIC_UMAMI_WEBSITE_ID ?? ""}
           trackerUrl={analyticsAssetUrl(

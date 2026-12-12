@@ -3,6 +3,7 @@ import { AppShell } from "@/components/layout/app-shell";
 
 import { useEffect } from "react";
 import { captureBrowserError } from "@/components/analytics/umami-analytics";
+import { reportFeedbackError } from "@/components/feedback/feedback";
 import { AppHeader } from "@/components/layout/app-header";
 import { AppFooter } from "@/components/layout/app-footer";
 import { PageStatus } from "@/components/ui/page-status";
@@ -21,6 +22,7 @@ export default function ErrorPage({
   const { locale } = usePreferences();
   useEffect(() => {
     captureBrowserError(error, "page_boundary");
+    reportFeedbackError(error);
   }, [error]);
   return (
     <>
