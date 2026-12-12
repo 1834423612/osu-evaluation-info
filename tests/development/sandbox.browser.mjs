@@ -36,7 +36,27 @@ try {
       return route.fulfill({ status: 503, json: { error: "unavailable" } });
     return route.continue();
   });
-  await page.goto(origin + "/rmp/123");
+  // Prime a route handler before the first HMR subscription. After a dev
+  // server restart, a stale chunk list used to trigger a full reload loop.
+  assert.equal(
+    (await page.request.get(origin + "/api/build-info")).status(),
+    200,
+  );
+  const documents = [];
+  const track = (request) => {
+    if (request.isNavigationRequest() && request.frame() === page.mainFrame()) {
+      documents.push(request.url());
+    }
+  };
+  page.on("request", track);
+  await page.goto(origin + "/rmp/123", { waitUntil: "commit" });
+  await page.waitForTimeout(2200);
+  page.off("request", track);
+  assert.equal(
+    documents.length,
+    1,
+    "Unexpected full reloads in the idle dev tab: " + documents.length,
+  );
   await page
     .getByText(/Alex Riverstone/)
     .first()

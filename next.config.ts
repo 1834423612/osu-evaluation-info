@@ -33,6 +33,10 @@ const nextConfig: NextConfig = {
       : []),
     ...Array.from({ length: 64 }, (_, index) => `100.${index + 64}.*.*`),
   ],
+  // Next 16.4 can replay a stale chunk list on every HMR subscription
+  // after a restart, continuously reloading all open tabs (vercel/next.js#100251).
+  // Keep in-process Fast Refresh and the production build cache intact.
+  experimental: { turbopackFileSystemCacheForDev: false },
   devIndicators: false,
   typedRoutes: true,
   serverExternalPackages: ["pg"],
