@@ -583,6 +583,31 @@ try {
       await content.getByText("2027-01-18 — 01-24", { exact: true }).waitFor();
       await page.keyboard.press("ArrowLeft");
       await initialRange.waitFor();
+      await content
+        .getByRole("button", { name: t("Event", "日程"), exact: true })
+        .click();
+      const fresh = page.getByRole("dialog");
+      await fresh.waitFor();
+      assert.equal(
+        await fresh.getByRole("heading", {
+          name: t("New event", "新建日程"),
+          exact: true,
+        }).count(),
+        1,
+        "Creating an event must not imply that an existing event is being changed",
+      );
+      for (const label of [
+        t("Title", "标题"),
+        t("Location or online meeting", "地点或线上会议"),
+        t("Description", "介绍"),
+      ]) {
+        const field = fresh.getByRole("textbox", { name: label, exact: true });
+        assert.equal(await field.inputValue(), "");
+        assert.ok(await field.isEditable(), label);
+        assert.ok((await field.getAttribute("placeholder"))?.trim(), label);
+      }
+      await fresh.getByRole("button", { name: t("Close", "关闭"), exact: true }).click();
+      await fresh.waitFor({ state: "hidden" });
       const dateJump = content.getByRole("button", { name: new RegExp(t("^Jump to date", "^跳转至日期")) });
       await dateJump.click();
       const picker = page.getByRole("dialog", { name: t("Jump to date", "跳转至日期"), exact: true });

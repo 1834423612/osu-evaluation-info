@@ -31,6 +31,9 @@ const shift = (value: string) =>
   new Date(Date.parse(value + "T12:00:00Z") + 86400000)
     .toISOString()
     .slice(0, 10);
+const writingLine =
+  "min-h-11 w-full min-w-0 border-b-2 border-[#837589] bg-[#f2eee9] px-3 py-2 text-control text-foreground placeholder:font-normal enabled:hover:border-foreground focus:border-primary focus-visible:outline-2 focus-visible:outline-primary disabled:border-transparent disabled:bg-transparent disabled:px-0 max-sm:text-body";
+
 export function CalendarEventEditor({
   event,
   locale,
@@ -88,7 +91,7 @@ export function CalendarEventEditor({
   };
   return (
     <form
-      className="grid min-w-0 gap-3 text-meta text-muted-foreground [&_:is(input:not([type=checkbox]),textarea)]:w-full [&_:is(input:not([type=checkbox]),textarea)]:min-w-0 [&_:is(input:not([type=checkbox]),textarea)]:border-b [&_:is(input:not([type=checkbox]),textarea)]:border-foreground/40 [&_:is(input,textarea):enabled:hover]:border-primary [&_:is(input:not([type=checkbox]),textarea)]:bg-transparent [&_:is(input:not([type=checkbox]),textarea)]:py-2 [&_:is(input:not([type=checkbox]),textarea)]:text-foreground [&_:is(input,textarea):focus-visible]:outline-2 [&_:is(input,textarea):focus-visible]:outline-primary [&_label:not(:has([type=checkbox],[role=switch]))]:grid [&_label]:min-w-0 [&_label]:gap-1 [&_label>span]:inline-flex [&_label>span]:items-center [&_label>span]:gap-1.5 [&_textarea]:min-h-16 [&_textarea]:resize-y [&_[data-choice-select]]:border-0 [&_[data-choice-select]]:bg-transparent [&_[data-choice-select]]:px-1 [&_[data-choice-select]]:font-medium"
+      className="grid min-w-0 gap-3 text-meta text-muted-foreground [&_label:not(:has([type=checkbox],[role=switch]))]:grid [&_label]:min-w-0 [&_label]:gap-1 [&_label>span]:inline-flex [&_label>span]:items-center [&_label>span]:gap-1.5 [&_textarea]:min-h-16 [&_textarea]:resize-y [&_[data-choice-select]]:border-0 [&_[data-choice-select]]:bg-transparent [&_[data-choice-select]]:px-1 [&_[data-choice-select]]:font-medium"
       onSubmit={async (e) => {
         e.preventDefault();
         setMessage("");
@@ -136,10 +139,14 @@ export function CalendarEventEditor({
         </p>
       )}
       <label>
-        {t("Title", "标题")}
+        <span>
+          {!readOnly && <Iconify iconify="lucide:pencil" size={14} className="text-primary" />}
+          {t("Title", "标题")}
+        </span>
         <input
           required
-          className="text-section-title font-semibold"
+          className={writingLine + " font-semibold"}
+          placeholder={readOnly ? undefined : t("Give your event a title…", "填写日程标题…")}
           value={draft.title}
           maxLength={500}
           disabled={readOnly}
@@ -245,6 +252,10 @@ export function CalendarEventEditor({
           {t("Location or online meeting", "地点或线上会议")}
         </span>
         <input
+          className={writingLine}
+          placeholder={
+            readOnly ? undefined : t("Room or meeting link…", "教室或会议链接…")
+          }
           value={draft.location}
           maxLength={500}
           disabled={readOnly}
@@ -254,6 +265,10 @@ export function CalendarEventEditor({
       <label>
         {t("Description", "介绍")}
         <textarea
+          className={writingLine}
+          placeholder={
+            readOnly ? undefined : t("Add notes or an agenda…", "添加备注或议程…")
+          }
           value={draft.description}
           maxLength={4000}
           disabled={readOnly}

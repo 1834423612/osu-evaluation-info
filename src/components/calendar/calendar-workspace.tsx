@@ -397,6 +397,8 @@ export function CalendarWorkspace() {
   const [feed, setFeed] = useState(false),
     [feedUrl, setFeedUrl] = useState("");
   const [eventEditor, setEventEditor] = useState<CalendarEvent | null>(null);
+  const existingEvent =
+    eventEditor && selected?.events.some((item) => item.id === eventEditor.id);
   const [eventDirty, setEventDirty] = useState(false);
   const upload = useRef<HTMLInputElement>(null);
   const busy = useRef(false);
@@ -1703,7 +1705,11 @@ export function CalendarWorkspace() {
           onOpenChange={(open) => {
             if (!open) setEventEditor(null);
           }}
-          title={t("Edit event", "编辑日程")}
+          title={
+            existingEvent
+              ? t("Edit event", "编辑日程")
+              : t("New event", "新建日程")
+          }
           description={selected?.title ?? ""}
           closeLabel={t("Close", "关闭")}
           dirty={eventDirty}
@@ -1734,7 +1740,7 @@ export function CalendarWorkspace() {
                 return true;
               }}
               onRemove={
-                selected.events.some((event) => event.id === eventEditor.id)
+                existingEvent
                   ? async () => {
                       if (
                         !save({
