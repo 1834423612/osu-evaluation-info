@@ -7,7 +7,8 @@ import { text, type Locale } from "@/lib/i18n";
 import { resolveChanges, type Picks } from "@/lib/lists/editor";
 import type { ListDetail, ListSummary, MergePreview } from "@/lib/lists/model";
 import { failure, postList } from "./client";
-import { Problem } from "./shared";
+import { Iconify } from "@/components/ui/icons";
+import { Cover, Problem } from "./shared";
 
 function readablePath(row: ListDetail, key: string, locale: Locale) {
   const fields: Record<string, [string, string]> = {
@@ -86,6 +87,10 @@ export function Compare({
     };
   }, [id, sourceId]);
   const choices = preview && resolveChanges(preview.changes, picks);
+  const pending =
+    preview?.changes.filter(
+      (change) => change.conflict && !Object.hasOwn(picks, change.key),
+    ).length ?? 0;
   async function apply() {
     if (!preview || !choices || busy) return;
     setBusy(true);
@@ -112,8 +117,13 @@ export function Compare({
         if (!value && !busy) close();
       }}
       wide
+      className="rounded-xl bg-[#fffdf8] sm:max-w-[896px] [&_h2+p]:line-clamp-2"
       title={t("Review changes", "比较改动")}
-      description={source.title + " → " + row.title}
+      description={
+        t("Choose which changes to keep in “", "为《") +
+        row.title +
+        t("”.", "》选择要保留的改动。")
+      }
       closeLabel={t("Close", "关闭")}
       dirty={Object.keys(picks).length > 0}
       detectFormChanges={false}
@@ -131,7 +141,31 @@ export function Compare({
               )}
             </StateNotice>
           )}
-          <div className="space-y-4">
+          <div className="relative mb-5 grid grid-cols-2 items-start gap-10 border-b-2 border-[#342a39] pb-5">
+            <div className="absolute top-2 left-1/2 -translate-x-1/2 text-[#675570]">
+              <Iconify iconify="lucide:git-compare-arrows" />
+            </div>
+            {[row, source].map((list, i) => (
+              <div
+                key={list.id}
+                className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:gap-3"
+              >
+                <Cover value={list.cover} size={44} />
+                <div className="min-w-0 text-control">
+                  <span className="flex flex-wrap items-baseline gap-x-2 text-meta text-muted-foreground">
+                    {i ? t("Incoming", "待引入") : t("Current", "当前课单")}{" "}
+                    <b className="tabular-nums">
+                      v{i ? preview.sourceVersion : preview.version}
+                    </b>
+                  </span>
+                  <p className="line-clamp-2 font-semibold wrap-anywhere">
+                    {list.title}
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="space-y-5">
             {preview.changes.map((change) => {
               const chosen = Object.hasOwn(picks, change.key)
                 ? picks[change.key]
@@ -141,11 +175,27 @@ export function Compare({
               const label = readablePath(row, change.key, locale);
               return (
                 <div key={change.key}>
-                  <h3 className="mb-1 text-control font-semibold wrap-anywhere">
+                  <h3 className="mb-2 flex flex-wrap items-center justify-between gap-2 text-control font-semibold wrap-anywhere">
                     {label}
                     {change.conflict && (
-                      <span className="ml-2 text-primary">
-                        {t("Conflict", "冲突")}
+                      <span
+                        className={
+                          chosen
+                            ? "inline-flex items-center gap-1.5 text-meta text-[#136546]"
+                            : "inline-flex items-center gap-1.5 text-meta text-[#914c12]"
+                        }
+                      >
+                        <Iconify
+                          iconify={
+                            chosen
+                              ? "lucide:circle-check"
+                              : "lucide:triangle-alert"
+                          }
+                          size={16}
+                        />
+                        {chosen
+                          ? t("Resolved", "已选择")
+                          : t("Conflict", "冲突")}
                       </span>
                     )}
                   </h3>
@@ -157,16 +207,23 @@ export function Compare({
                       if (value === "ours" || value === "theirs")
                         setPicks({ ...picks, [change.key]: value });
                     }}
-                    className="gap-2 sm:grid-cols-2"
+                    className="gap-px overflow-hidden rounded-sm border border-[#dcd5d0] bg-[#dcd5d0] sm:grid-cols-2"
                   >
                     {(["ours", "theirs"] as const).map((key) => (
                       <label
                         key={key}
-                        className="flex min-w-0 cursor-pointer items-start gap-2 rounded-lg border border-border p-3 text-control hover:bg-muted has-[[data-state=checked]]:border-primary has-[[data-state=checked]]:bg-accent"
+                        className={
+                          key === "ours"
+                            ? "flex min-w-0 cursor-pointer items-start gap-3 bg-white p-3 text-control hover:bg-[#f3f1fa] has-[[data-state=checked]]:bg-[#edeafa] has-[[data-state=checked]]:text-[#39276e]"
+                            : "flex min-w-0 cursor-pointer items-start gap-3 bg-white p-3 text-control hover:bg-[#eaf6ee] has-[[data-state=checked]]:bg-[#def3e8] has-[[data-state=checked]]:text-[#154832]"
+                        }
                       >
-                        <RadioGroupItem value={key} className="mt-1" />
+                        <RadioGroupItem
+                          value={key}
+                          className="mt-1 border-current text-inherit shadow-none [&_[data-slot=radio-group-indicator]>span]:bg-current"
+                        />
                         <span className="grid min-w-0 gap-1">
-                          <span className="text-meta text-muted-foreground">
+                          <span className="text-meta font-semibold">
                             {key === "ours"
                               ? t("Keep current", "保留当前") +
                                 " · v" +
@@ -175,7 +232,7 @@ export function Compare({
                                 " · v" +
                                 preview.sourceVersion}
                           </span>
-                          <span className="max-h-40 overflow-y-auto wrap-anywhere whitespace-pre-wrap">
+                          <span className="max-h-44 overflow-y-auto leading-relaxed wrap-anywhere whitespace-pre-wrap">
                             {change[key] || "—"}
                           </span>
                         </span>
@@ -190,19 +247,27 @@ export function Compare({
       )}
       {error && <Problem code={error} locale={locale} />}
       {preview && (
-        <div className="sticky bottom-0 mt-4 flex flex-wrap items-center justify-end gap-2 border-t border-border bg-card py-2">
-          {!choices && (
-            <span
-              role="status"
-              className="mr-auto text-meta text-muted-foreground"
-            >
-              {t("Choose a version for each conflict.", "请逐项解决冲突。")}
-            </span>
-          )}
+        <div className="sticky bottom-0 mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-[#dcd5d0] bg-[#fffdf8] py-3">
+          <span
+            role="status"
+            className="inline-flex items-center gap-2 text-meta font-medium tabular-nums"
+          >
+            <Iconify
+              iconify={
+                pending ? "lucide:triangle-alert" : "lucide:check-circle2"
+              }
+              className={pending ? "text-[#914c12]" : "text-[#136546]"}
+              size={16}
+            />
+            {pending
+              ? t(`${pending} unresolved`, `还有 ${pending} 处冲突`)
+              : t("Ready to merge", "可合并")}
+          </span>
           <Button
             disabled={!choices || busy || error === "conflict"}
             onClick={() => void apply()}
           >
+            <Iconify iconify="lucide:git-branch" />
             {t("Merge changes", "合并改动")}
           </Button>
         </div>

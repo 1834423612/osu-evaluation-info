@@ -10,7 +10,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Iconify } from "@/components/ui/icons";
 import { PageHeader, SectionHeading } from "@/components/ui/page-header";
-import { WorkspacePanel, StateNotice } from "@/components/ui/workspace-panel";
+import { StateNotice } from "@/components/ui/workspace-panel";
 import { WorkspaceDialog } from "@/components/ui/workspace-dialog";
 import { text, type Locale } from "@/lib/i18n";
 import { itemLink } from "@/lib/lists/editor";
@@ -23,6 +23,7 @@ import type {
 import { notify } from "@/lib/notify";
 import { sharingDate } from "@/lib/saved/share-links";
 import { postList, failure, useListRead } from "./client";
+import { RecordDisc } from "./record";
 import { Compare } from "./compare";
 import { ListEditor } from "./editor";
 import {
@@ -55,10 +56,20 @@ function ShareList({
         if (!next) close();
       }}
       title={t("Share list", "分享课单")}
-      description={row.title}
+      description={audience(row, locale)}
+      className="rounded-xl [&_p]:line-clamp-2"
       closeLabel={t("Close", "关闭")}
       detectFormChanges={false}
     >
+      <div className="mb-5 flex min-w-0 items-center gap-4 border-b border-dashed border-[#cac1bb] pb-5">
+        <Cover value={row.cover} size={80} />
+        <div className="min-w-0 space-y-2">
+          <h3 className="text-section-title font-semibold wrap-anywhere">
+            {row.title}
+          </h3>
+          <ListByline row={row} locale={locale} />
+        </div>
+      </div>
       <ShareLinkField
         ref={field}
         label={t("List link", "课单链接")}
@@ -66,6 +77,7 @@ function ShareList({
       />
       <div className="mt-3 flex flex-wrap gap-2">
         <Button onClick={() => void copyShareField(field.current, locale)}>
+          <Iconify iconify="lucide:copy" />
           {t("Copy link", "复制链接")}
         </Button>
         {typeof navigator.share === "function" && (
@@ -80,6 +92,7 @@ function ShareList({
               }
             }}
           >
+            <Iconify iconify="lucide:share2" />
             {t("Share via…", "系统分享")}
           </Button>
         )}
@@ -108,23 +121,45 @@ function Item({
   };
   const t = (en: string, zh: string) => text(locale, en, zh);
   return (
-    <li className="grid min-w-0 grid-cols-[1.5rem_minmax(0,1fr)_auto] items-start gap-2 py-3 sm:grid-cols-[2rem_8rem_minmax(0,1fr)_auto_auto] sm:items-center">
-      <span className="pt-0.5 text-meta text-muted-foreground tabular-nums">
+    <li className="group/track relative grid min-w-0 grid-cols-[1.25rem_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-0.5 py-3 sm:grid-cols-[2rem_minmax(0,1fr)_auto_auto] sm:gap-x-4">
+      <span className="self-start pt-1 text-meta font-medium text-[#787079] tabular-nums sm:self-center sm:pt-0">
         {String(index + 1).padStart(2, "0")}
       </span>
-      <strong className="min-w-0 text-control wrap-anywhere">{code}</strong>
-      <div className="col-start-2 row-start-2 min-w-0 text-control wrap-anywhere sm:col-auto sm:row-auto">
-        <span>{item.title}</span>
-        <div className="mt-0.5 text-meta text-muted-foreground">
+      <div className="col-start-2 row-span-2 row-start-1 min-w-0 wrap-anywhere sm:row-span-1">
+        <div className="flex flex-col gap-x-3 sm:flex-row sm:flex-wrap sm:items-baseline">
+          <strong className="text-card-title font-semibold tracking-tight">
+            {code}
+          </strong>
+          <span className="text-control">{item.title}</span>
+        </div>
+        <div className="mt-1 text-meta text-[#655d66] tabular-nums">
           {itemContext(item, locale)}
         </div>
       </div>
-      <span className="col-start-3 row-start-1 inline-flex items-center justify-end gap-1 text-control font-medium tabular-nums sm:col-auto sm:row-auto">
+      <span className="col-start-3 row-start-1 inline-flex items-center justify-end gap-1 text-meta font-semibold tabular-nums">
         {item.score && (
           <>
-            <Iconify iconify="lucide:star" className="text-primary" size={15} />
+            <span className="hidden gap-0.5 sm:flex" aria-hidden>
+              {[1, 2, 3, 4, 5].map((n) => (
+                <Iconify
+                  key={n}
+                  iconify="lucide:star"
+                  className={
+                    n <= item.score!
+                      ? "text-[#ac670d] [&_path]:fill-[#eda12b]"
+                      : "text-[#948c80]"
+                  }
+                  size={15}
+                />
+              ))}
+            </span>
+            <Iconify
+              iconify="lucide:star"
+              className="text-[#ac670d] sm:hidden [&_path]:fill-[#eda12b]"
+              size={15}
+            />
             <span className="sr-only">{t("Creator rating", "作者评分")}</span>
-            {item.score}/5
+            <span className="sm:sr-only">{item.score}/5</span>
           </>
         )}
       </span>
@@ -133,26 +168,40 @@ function Item({
         variant="ghost"
         aria-expanded={open}
         aria-controls={"details-" + item.id}
-        className="col-start-3 row-start-2 sm:col-auto sm:row-auto"
+        className="col-start-3 row-start-2 h-10 justify-end gap-1 rounded-full text-[#5f5661] group-hover/track:text-primary after:absolute after:inset-x-0 after:top-0 after:bottom-0 aria-expanded:text-primary aria-expanded:after:hidden max-sm:pr-0 sm:col-start-4 sm:row-start-1"
         onClick={() => setOpen(!open)}
       >
         {open ? t("Less", "收起") : t("Details", "详情")}
-        <Iconify iconify={open ? "lucide:chevron-up" : "lucide:chevron-down"} />
+        <Iconify
+          iconify="lucide:chevron-down"
+          className={
+            open
+              ? "rotate-180 motion-safe:transition-transform"
+              : "motion-safe:transition-transform"
+          }
+        />
       </Button>
       <div
         id={"details-" + item.id}
         hidden={!open}
-        className="col-span-full min-w-0 rounded-lg bg-muted p-3 sm:col-start-2 sm:col-end-[-1]"
+        className="col-span-full min-w-0 pb-1 sm:col-start-2 sm:col-end-[-1]"
       >
         {open && (
           <>
             {item.note && (
-              <p className="mb-2 text-control wrap-anywhere whitespace-pre-wrap">
-                {item.note}
-              </p>
+              <div className="mt-3 flex items-start gap-3 border-y border-dashed border-[#d8c6a2] bg-[#fff6df] px-3 py-3 text-[#593f1c]">
+                <Iconify
+                  iconify="lucide:pencil"
+                  size={16}
+                  className="mt-0.5 shrink-0"
+                />
+                <p className="max-w-[70ch] text-control leading-relaxed wrap-anywhere whitespace-pre-wrap">
+                  {item.note}
+                </p>
+              </div>
             )}
-            <div className="flex flex-wrap items-center gap-2">
-              <Button asChild variant="outline" size="sm">
+            <div className="mt-1 flex flex-wrap items-center justify-between gap-x-4">
+              <Button asChild variant="link" size="sm" className="px-0!">
                 <Link href={itemLink(item)} prefetch={false}>
                   {item.classNumber
                     ? t("View section", "查看班次")
@@ -160,8 +209,8 @@ function Item({
                   <Iconify iconify="lucide:arrow-up-right" />
                 </Link>
               </Button>
+              {row.visibility === "public" && <Community target={target} />}
             </div>
-            {row.visibility === "public" && <Community target={target} />}
           </>
         )}
       </div>
@@ -285,17 +334,36 @@ export function ListView({
     );
   if (!row)
     return (
-      <>
-        <PageHeader title={t("Course list", "课单")} />
-        <Button variant="link" asChild>
-          <Link href="/lists">{t("All lists", "全部课单")}</Link>
-        </Button>
+      <div className="mx-auto max-w-[1056px] py-6">
+        <PageHeader
+          title={t("Course list", "课单")}
+          actions={
+            <Button variant="link" asChild>
+              <Link href="/lists">
+                <Iconify iconify="lucide:arrow-left" />
+                {t("All lists", "全部课单")}
+              </Link>
+            </Button>
+          }
+        />
         {readError ? (
           <Problem code={readError} locale={locale} retry={refresh} />
         ) : (
-          <StateNotice>{t("Loading list…", "正在读取课单…")}</StateNotice>
+          <div
+            role="status"
+            className="flex items-center gap-6 motion-safe:animate-pulse"
+          >
+            <span className="sr-only">
+              {t("Loading list…", "正在读取课单…")}
+            </span>
+            <div className="aspect-square w-1/4 bg-[#eae5df]" />
+            <div className="grid flex-1 gap-4">
+              <div className="h-8 w-4/5 bg-[#eae5df]" />
+              <div className="h-4 w-1/2 bg-[#eae5df]" />
+            </div>
+          </div>
         )}
-      </>
+      </div>
     );
   const target = { kind: "list" as const, id: row.id, label: row.title };
   const { version } = row;
@@ -303,253 +371,321 @@ export function ListView({
   const proposals = new Set(row.proposals.map((p) => p.id));
   return (
     <>
-      <Button variant="link" asChild className="mb-2 px-0">
-        <Link href="/lists">
-          <Iconify iconify="lucide:arrow-left" />
-          {t("All lists", "全部课单")}
-        </Link>
-      </Button>
-      <div className="mb-6 grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3 sm:gap-5">
-        <div className="max-sm:[&>*]:size-20!">
-          <Cover value={row.cover} size={116} />
-        </div>
-        <div className="min-w-0">
-          <PageHeader
-            title={<span className="wrap-anywhere">{row.title}</span>}
-            description={audience(row, locale)}
-            className="mb-2 wrap-anywhere sm:mb-2"
-          />
-          <div className="mb-3 flex flex-wrap gap-3">
-            <ListByline row={row} locale={locale} />
-            <span className="text-meta text-muted-foreground">
-              v{row.version} · {sharingDate(row.updatedAt, locale)}
-            </span>
+      <div
+        className="group/disc relative isolate -mx-4 mb-7 overflow-hidden bg-[#282233] px-4 pb-6 text-[#fff8ec] sm:-mx-6 sm:px-8 sm:pb-8 lg:px-12 xl:-mx-8 2xl:-mx-10"
+        style={{
+          backgroundColor:
+            row.cover.kind === "icon"
+              ? `color-mix(in srgb, ${row.cover.background} 24%, #201b2b)`
+              : undefined,
+        }}
+      >
+        <div className="mx-auto max-w-[1056px]">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 py-2 sm:mb-5 sm:py-3">
+            <Button variant="link" asChild className="px-0! text-[#ffebcc]">
+              <Link href="/lists">
+                <Iconify iconify="lucide:arrow-left" />
+                {t("All lists", "全部课单")}
+              </Link>
+            </Button>
+            <div className="flex items-center gap-3 text-meta text-[#f0e5e4] tabular-nums [&_button]:rounded-full [&_button]:text-inherit [&_button]:hover:bg-white/15 max-sm:[&_button]:size-10">
+              <span className="max-sm:hidden">
+                v{row.version} · {sharingDate(row.updatedAt, locale)}
+              </span>
+              {visible && <FeedbackButton target={target} compact />}
+            </div>
           </div>
-        </div>
-        <div className="col-span-full min-w-0">
-          {row.content.description && (
-            <RichText value={row.content.description} />
-          )}
-          <div className="mt-2 flex flex-wrap gap-2">
-            {row.owned ? (
-              <Button
-                disabled={busy}
-                onClick={() => {
-                  setEditing(row);
-                  window.scrollTo(0, 0);
-                }}
+          <div className="grid grid-cols-[28%_minmax(0,1fr)] items-center gap-x-6 gap-y-4 sm:grid-cols-[minmax(148px,21%)_minmax(0,1fr)] sm:gap-x-[8%]">
+            <div className="relative isolate sm:row-span-2">
+              <div
+                aria-hidden
+                className="absolute top-[3%] left-[30%] -z-10 aspect-square w-[94%] drop-shadow-md"
               >
-                <Iconify iconify="lucide:pencil" />
-                {t("Edit list", "编辑课单")}
-              </Button>
-            ) : verified ? (
-              <Button
-                variant={row.following ? "outline" : "default"}
-                aria-pressed={row.following}
-                disabled={busy}
-                onClick={() =>
-                  void act({ action: "follow", id, follow: !row.following })
-                }
-              >
-                <Iconify
-                  iconify={row.following ? "lucide:check" : "lucide:bookmark"}
-                />
-                {row.following
-                  ? t("Saved", "已收藏")
-                  : t("Save & follow", "收藏并跟随")}
-              </Button>
-            ) : (
-              <Button asChild>
-                <Link href="/account">
-                  {t("Sign in to save", "登录后收藏")}
-                </Link>
-              </Button>
-            )}
-            {verified && (visible || row.archived) && (
-              <Button
-                variant="outline"
-                disabled={busy}
-                onClick={() => void act({ action: "fork", id, version })}
-              >
-                <Iconify iconify="lucide:git-branch" />
-                {t("Make private copy", "创建私有副本")}
-              </Button>
-            )}
-            {visible && (
-              <>
-                <Button variant="outline" onClick={() => setShare(true)}>
-                  <Iconify iconify="lucide:share2" />
-                  {t("Share", "分享")}
+                <RecordDisc />
+              </div>
+              <Cover value={row.cover} size={240} fluid />
+            </div>
+            <div className="min-w-0 pl-2 sm:self-end sm:pl-0">
+              <PageHeader
+                title={<span className="wrap-anywhere">{row.title}</span>}
+                className="mb-2 sm:mb-3 [&_h1]:text-[1.45rem] [&_h1]:leading-[1.18] [&_h1]:font-bold [&_h1]:text-inherit sm:[&_h1]:text-[2rem] lg:[&_h1]:text-[2.5rem] [&>div]:max-w-full"
+              />
+              <p className="mb-2 text-meta wrap-anywhere text-[#f1e3d7] sm:text-control">
+                {audience(row, locale)}
+              </p>
+              <div className="hidden sm:block">
+                <ListByline row={row} locale={locale} />
+              </div>
+            </div>
+            <div className="col-span-full space-y-1 sm:hidden">
+              <ListByline row={row} locale={locale} />
+              <p className="text-meta text-[#f0e5e4] tabular-nums">
+                v{row.version} · {sharingDate(row.updatedAt, locale)}
+              </p>
+            </div>
+            <div className="col-span-full flex min-w-0 flex-wrap items-center gap-2 sm:col-start-2 sm:col-end-3 sm:gap-3 sm:self-start [&_[data-variant=default]]:bg-[#ffe9c9] [&_[data-variant=default]]:text-[#282131] [&_[data-variant=default]]:hover:bg-white [&_[data-variant=ghost]]:text-white [&_[data-variant=ghost]]:hover:bg-white/15 [&_[data-variant=outline]]:border-white/40 [&_[data-variant=outline]]:bg-transparent [&_[data-variant=outline]]:text-inherit [&_[data-variant=outline]]:hover:bg-white/10 [&_a]:rounded-full [&_button]:rounded-full">
+              {row.owned ? (
+                <Button
+                  disabled={busy}
+                  onClick={() => {
+                    setEditing(row);
+                    window.scrollTo(0, 0);
+                  }}
+                >
+                  <Iconify iconify="lucide:pencil" />
+                  {t("Edit list", "编辑课单")}
                 </Button>
-                <FeedbackButton target={target} compact />
-              </>
-            )}
+              ) : verified ? (
+                <Button
+                  variant={row.following ? "outline" : "default"}
+                  aria-pressed={row.following}
+                  disabled={busy}
+                  onClick={() =>
+                    void act({ action: "follow", id, follow: !row.following })
+                  }
+                >
+                  <Iconify
+                    iconify={row.following ? "lucide:check" : "lucide:bookmark"}
+                  />
+                  {row.following
+                    ? t("Saved", "已收藏")
+                    : t("Save & follow", "收藏并跟随")}
+                </Button>
+              ) : (
+                <Button asChild>
+                  <Link href="/account">
+                    {t("Sign in to save", "登录后收藏")}
+                  </Link>
+                </Button>
+              )}
+              {verified && (visible || row.archived) && (
+                <Button
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => void act({ action: "fork", id, version })}
+                >
+                  <Iconify iconify="lucide:git-branch" />
+                  {t("Make private copy", "创建私有副本")}
+                </Button>
+              )}
+              {visible && (
+                <>
+                  <Button variant="outline" onClick={() => setShare(true)}>
+                    <Iconify iconify="lucide:share2" />
+                    {t("Share", "分享")}
+                  </Button>
+                </>
+              )}
+            </div>
           </div>
         </div>
       </div>
-      {row.archived && (
-        <StateNotice>
-          {t(
-            "The creator removed this list. Your saved version is read-only.",
-            "创建人已删除课单。你收藏的版本仅供查看。",
-          )}
-        </StateNotice>
-      )}
-      {(error || readError) && (
-        <Problem
-          locale={locale}
-          code={error || readError!}
-          retry={() => {
-            setError("");
-            refresh();
-          }}
-        />
-      )}
-      {row.parent && (
-        <WorkspacePanel className="flex flex-wrap items-center justify-between gap-3">
-          <div className="min-w-0 text-control wrap-anywhere">
-            {t("Based on ", "原课单 ")}
-            <Link
-              className="font-semibold text-primary hover:underline"
-              href={listHref(row.parent.id)}
-            >
-              {row.parent.title}
-            </Link>
-            {row.hasUpdates && (
-              <div className="mt-1 text-meta text-muted-foreground">
-                {t("New version available", "原课单有更新")} · v
-                {row.parent.version}
+      <div className="mx-auto max-w-[1056px] max-sm:pr-4">
+        {row.archived && (
+          <StateNotice>
+            {t(
+              "The creator removed this list. Your saved version is read-only.",
+              "创建人已删除课单。你收藏的版本仅供查看。",
+            )}
+          </StateNotice>
+        )}
+        {(error || readError) && (
+          <Problem
+            locale={locale}
+            code={error || readError!}
+            retry={() => {
+              setError("");
+              refresh();
+            }}
+          />
+        )}
+        <div className="grid min-w-0 gap-x-10 gap-y-6 lg:grid-cols-[minmax(0,1fr)_minmax(246px,27%)]">
+          <div className="contents lg:col-start-2 lg:row-start-1 lg:block">
+            {row.content.description && (
+              <div className="min-w-0">
+                <h2 className="mb-2 flex items-center gap-2 text-card-title font-semibold">
+                  <Iconify
+                    iconify="lucide:align-left"
+                    className="text-primary"
+                    size={18}
+                  />
+                  {t("About this list", "课单简介")}
+                </h2>
+                <RichText value={row.content.description} />
               </div>
             )}
-          </div>
-          {row.owned && (
-            <div className="flex flex-wrap items-center gap-2">
-              {row.hasUpdates && (
-                <Button
-                  size="sm"
-                  disabled={busy}
-                  onClick={() => setCompare(row.parent!)}
-                >
-                  {t("Review updates", "查看更新")}
-                </Button>
-              )}
-              {visible ? (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={busy}
-                  onClick={() =>
-                    void act({
-                      action: row.proposed ? "withdraw" : "propose",
-                      id,
-                      version,
-                    })
-                  }
-                >
-                  {row.proposed
-                    ? t("Withdraw proposal", "撤回提议")
-                    : t("Propose changes", "提交改进")}
-                </Button>
-              ) : (
-                <span className="text-meta text-muted-foreground">
-                  {t(
-                    "Publish your copy to propose changes.",
-                    "公开副本后可向原作者提交改进。",
+            {row.parent && (
+              <section className="flex min-w-0 flex-wrap items-center justify-between gap-3 border-y border-dashed border-[#d7cabc] py-4 lg:mt-5">
+                <h2 className="flex w-full items-center gap-2 text-card-title font-semibold">
+                  <Iconify
+                    iconify="lucide:git-branch"
+                    size={17}
+                    className="text-primary"
+                  />
+                  {t("Source and updates", "来源与更新")}
+                </h2>
+                <div className="min-w-0 text-control wrap-anywhere">
+                  {t("Based on ", "原课单 ")}
+                  <Link
+                    className="font-semibold text-primary hover:underline"
+                    href={listHref(row.parent.id)}
+                  >
+                    {row.parent.title}
+                  </Link>
+                  {row.hasUpdates && (
+                    <div className="mt-1 text-meta text-muted-foreground">
+                      {t("New version available", "原课单有更新")} · v
+                      {row.parent.version}
+                    </div>
                   )}
-                </span>
-              )}
-            </div>
-          )}
-        </WorkspacePanel>
-      )}
-      {row.content.groups.map((group) => (
-        <WorkspacePanel key={group.id}>
-          <SectionHeading
-            actions={
-              <span className="text-meta font-normal text-muted-foreground tabular-nums">
-                {group.items.length}
-              </span>
-            }
-          >
-            <span className="wrap-anywhere">{group.title}</span>
-          </SectionHeading>
-          <ol className="divide-y divide-border border-t border-border">
-            {group.items.map((item, index) => (
-              <Item
-                key={item.id}
-                item={item}
-                row={row}
-                index={index}
-                locale={locale}
-              />
-            ))}
-          </ol>
-          {!group.items.length && (
-            <p className="mt-3 text-control text-muted-foreground">
-              {t("No courses yet.", "暂无课程。")}
-            </p>
-          )}
-        </WorkspacePanel>
-      ))}
-      {!row.content.groups.length && (
-        <StateNotice>{t("No groups yet.", "暂无分区。")}</StateNotice>
-      )}
-      {visible && (
-        <WorkspacePanel>
-          <SectionHeading>{t("Discussion", "课单讨论")}</SectionHeading>
-          <Community target={target} />
-        </WorkspacePanel>
-      )}
-      {!!row.children.length && (
-        <WorkspacePanel>
-          <SectionHeading>
-            {t("Public versions", "公开的衍生课单")}
-          </SectionHeading>
-          <ul className="divide-y divide-border">
-            {row.children.map((child) => (
-              <li
-                key={child.id}
-                className="flex flex-wrap items-center gap-2 py-2"
-              >
-                <ListLink row={child} locale={locale} compact />
-                {visible && row.owned && proposals.has(child.id) && (
-                  <div className="flex flex-wrap gap-2">
-                    <Button
-                      size="sm"
-                      disabled={busy}
-                      onClick={() => setCompare(child)}
-                    >
-                      {t("Review proposal", "查看提议")}
-                    </Button>
-                    <Button
-                      size="sm"
-                      disabled={busy}
-                      variant="outline"
-                      onClick={() =>
-                        void act({ action: "decline", id, sourceId: child.id })
-                      }
-                    >
-                      {t("Decline", "拒绝")}
-                    </Button>
+                </div>
+                {row.owned && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    {row.hasUpdates && (
+                      <Button
+                        size="sm"
+                        disabled={busy}
+                        onClick={() => setCompare(row.parent!)}
+                      >
+                        {t("Review updates", "查看更新")}
+                      </Button>
+                    )}
+                    {visible ? (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={busy}
+                        onClick={() =>
+                          void act({
+                            action: row.proposed ? "withdraw" : "propose",
+                            id,
+                            version,
+                          })
+                        }
+                      >
+                        {row.proposed
+                          ? t("Withdraw proposal", "撤回提议")
+                          : t("Propose changes", "提交改进")}
+                      </Button>
+                    ) : (
+                      <span className="text-meta text-muted-foreground">
+                        {t(
+                          "Publish your copy to propose changes.",
+                          "公开副本后可向原作者提交改进。",
+                        )}
+                      </span>
+                    )}
                   </div>
                 )}
-              </li>
+              </section>
+            )}
+            {visible && (
+              <section className="order-last min-w-0 lg:mt-5">
+                <h2 className="mb-2 flex items-center gap-2 text-card-title font-semibold">
+                  <Iconify
+                    iconify="lucide:message-circle"
+                    size={17}
+                    className="text-primary"
+                  />
+                  {t("Discussion", "课单讨论")}
+                </h2>
+                <Community target={target} />
+              </section>
+            )}
+          </div>
+          <div className="min-w-0 space-y-9 lg:col-start-1 lg:row-start-1">
+            {row.content.groups.map((group, groupIndex) => (
+              <section key={group.id}>
+                <div className="flex items-baseline gap-3 border-b-2 border-[#352b39] pb-3">
+                  <span className="text-meta font-bold text-primary tabular-nums">
+                    {String(groupIndex + 1).padStart(2, "0")}
+                  </span>
+                  <h2 className="min-w-0 flex-1 text-section-title font-semibold wrap-anywhere">
+                    {group.title}
+                  </h2>
+                  <span className="shrink-0 text-meta text-[#665f65] tabular-nums">
+                    {group.items.length}{" "}
+                    {t(group.items.length === 1 ? "item" : "items", "项")}
+                  </span>
+                </div>
+                <ol className="divide-y divide-[#ddd7d0]">
+                  {group.items.map((item, index) => (
+                    <Item
+                      key={item.id}
+                      item={item}
+                      row={row}
+                      index={index}
+                      locale={locale}
+                    />
+                  ))}
+                </ol>
+                {!group.items.length && (
+                  <p className="mt-3 text-control text-muted-foreground">
+                    {t("No courses yet.", "暂无课程。")}
+                  </p>
+                )}
+              </section>
             ))}
-          </ul>
-        </WorkspacePanel>
-      )}
-      {row.owned && (
-        <Button
-          size="sm"
-          variant="ghost"
-          className="text-destructive"
-          disabled={busy}
-          onClick={() => void act({ action: "delete", id, version })}
-        >
-          <Iconify iconify="lucide:trash2" />
-          {t("Delete list", "删除课单")}
-        </Button>
-      )}
+            {!row.content.groups.length && (
+              <StateNotice>{t("No groups yet.", "暂无分区。")}</StateNotice>
+            )}
+          </div>
+        </div>
+        {!!row.children.length && (
+          <section className="mt-8 border-t border-[#d7cabc] pt-5">
+            <SectionHeading>
+              {t("Public versions", "公开的衍生课单")}
+            </SectionHeading>
+            <ul className="divide-y divide-border">
+              {row.children.map((child) => (
+                <li
+                  key={child.id}
+                  className="flex flex-wrap items-center gap-2 py-2"
+                >
+                  <ListLink row={child} locale={locale} compact />
+                  {visible && row.owned && proposals.has(child.id) && (
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        size="sm"
+                        disabled={busy}
+                        onClick={() => setCompare(child)}
+                      >
+                        {t("Review proposal", "查看提议")}
+                      </Button>
+                      <Button
+                        size="sm"
+                        disabled={busy}
+                        variant="outline"
+                        onClick={() =>
+                          void act({
+                            action: "decline",
+                            id,
+                            sourceId: child.id,
+                          })
+                        }
+                      >
+                        {t("Decline", "拒绝")}
+                      </Button>
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        {row.owned && (
+          <Button
+            size="sm"
+            variant="ghost"
+            className="mt-8 text-destructive"
+            disabled={busy}
+            onClick={() => void act({ action: "delete", id, version })}
+          >
+            <Iconify iconify="lucide:trash2" />
+            {t("Delete list", "删除课单")}
+          </Button>
+        )}
+      </div>
       {share && visible && (
         <ShareList row={row} locale={locale} close={() => setShare(false)} />
       )}

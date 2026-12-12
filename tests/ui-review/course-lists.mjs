@@ -82,6 +82,8 @@ try {
   for (const [locale, width] of [
     ["en", 1280],
     ["zh", 390],
+    ["en", 320],
+    ["zh", 768],
   ]) {
     const context = await browser.newContext({
       viewport: { width, height: 850 },
@@ -178,6 +180,20 @@ try {
     await page.goto(origin + "/lists");
     await page.getByText("Original list", { exact: true }).first().waitFor();
     await checkLayout();
+    if (width < 640) {
+      const launcher = page.locator("[data-feedback-launcher]");
+      await launcher.waitFor();
+      const bounds = await launcher.boundingBox();
+      assert.ok(bounds.x >= width - 33 && bounds.height >= 44);
+    }
+    const listLink = page.locator('main a[href="/lists/' + sourceId + '"]');
+    await button(t("List view", "列表视图")).click();
+    await button(t("Cover view", "封面视图")).waitFor();
+    assert.ok(await listLink.isVisible());
+    await checkLayout();
+    await button(t("Cover view", "封面视图")).click();
+    await button(t("List view", "列表视图")).waitFor();
+    assert.ok(await listLink.isVisible());
     await button(t("New list", "新建课单")).click();
     await page
       .getByLabel(t("List title", "课单标题"), { exact: true })
@@ -232,7 +248,9 @@ try {
     const apply = button(t("Merge changes", "合并改动"));
     await apply.waitFor();
     assert.equal(await apply.isDisabled(), true);
+    await page.getByText(t("1 unresolved", "还有 1 处冲突")).waitFor();
     await page.getByText("Updated upstream", { exact: true }).click();
+    await page.getByText(t("Ready to merge", "可合并")).waitFor();
     await checkLayout();
     await apply.click();
     await page.getByRole("dialog").waitFor({ state: "hidden" });
@@ -249,6 +267,14 @@ try {
       page.evaluate(() => window.dispatchEvent(new Event("focus")));
     publicList = true;
     await focus();
+    await button(t("Share", "分享")).click();
+    const share = page.getByRole("dialog");
+    await share.getByText(content.title, { exact: true }).waitFor();
+    await checkLayout();
+    await share
+      .getByRole("button", { name: t("Close", "关闭"), exact: true })
+      .click();
+    await share.waitFor({ state: "hidden" });
     const follow = page.waitForResponse(
       (response) =>
         response.url().endsWith("/api/lists") &&

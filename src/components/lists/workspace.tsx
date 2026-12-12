@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { AppHeader } from "@/components/layout/app-header";
 import { AppFooter } from "@/components/layout/app-footer";
 import { AppShell } from "@/components/layout/app-shell";
-import { EmptyResult } from "@/components/brand/empty-result";
+import { LibraryPrint } from "./record";
 import { PageHeader } from "@/components/ui/page-header";
 import { Button } from "@/components/ui/button";
 import { Iconify } from "@/components/ui/icons";
@@ -31,6 +31,7 @@ function Library({
 }) {
   const t = (en: string, zh: string) => text(locale, en, zh);
   const router = useRouter();
+  const [gallery, setGallery] = useState(true);
   const [scope, setScope] = useState("public");
   const [query, setQuery] = useState("");
   const [keyword, setKeyword] = useState("");
@@ -49,146 +50,281 @@ function Library({
   );
   if (create && !verified)
     return (
-      <>
-        <PageHeader title={t("New list", "新建课单")} />
-        <Problem code="unauthorized" locale={locale} />
-        <Button variant="link" onClick={() => router.replace("/lists")}>
-          {t("All lists", "全部课单")}
-        </Button>
-      </>
+      <div className="group/disc mx-auto grid min-h-[50vh] max-w-4xl items-center gap-8 py-10 sm:grid-cols-2">
+        <div className="relative h-48 overflow-hidden bg-[#282233] sm:h-80 [&>div]:right-[6%] [&>div]:w-[88%]">
+          <LibraryPrint />
+        </div>
+        <div>
+          <PageHeader
+            title={t("New list", "新建课单")}
+            description={t(
+              "Sign in with a verified account to pick courses and save your first draft.",
+              "登录已验证的账号，即可选择课程并保存第一份草稿。",
+            )}
+          />
+          <div className="flex flex-wrap gap-2">
+            <Button onClick={() => router.push("/account")}>
+              <Iconify iconify="lucide:user-round" />
+              {t("My account", "我的账号")}
+            </Button>
+            <Button variant="link" onClick={() => router.replace("/lists")}>
+              {t("All lists", "全部课单")}
+            </Button>
+          </div>
+        </div>
+      </div>
     );
   if (create && verified)
     return (
-      <ListEditor
-        locale={locale}
-        cancel={() => router.replace("/lists")}
-        saved={(id) => router.replace(listHref(id))}
-      />
+      <div className="mx-auto max-w-[1168px]">
+        <ListEditor
+          locale={locale}
+          cancel={() => router.replace("/lists")}
+          saved={(id) => router.replace(listHref(id))}
+        />
+      </div>
     );
   return (
     <>
-      <PageHeader
-        title={t("Course lists", "推荐课单")}
-        actions={
-          <Button onClick={() => router.push("/lists?create=1")}>
-            <Iconify iconify="lucide:plus" />
-            {t("New list", "新建课单")}
-          </Button>
-        }
-      />
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <ToggleGroup
-          type="single"
-          layout="categories"
-          value={scope}
-          aria-label={t("Browse lists", "浏览课单")}
-          onValueChange={(next) => {
-            if (next) {
-              setScope(next);
-              setOffset(0);
-              if (create) router.replace("/lists");
-            }
-          }}
-        >
-          <ToggleGroupItem value="public">
-            {t("Discover", "发现")}
-          </ToggleGroupItem>
-          <ToggleGroupItem value="mine">
-            {t("My lists", "我创建的")}
-          </ToggleGroupItem>
-          <ToggleGroupItem value="following">
-            {t("Saved", "已收藏")}
-          </ToggleGroupItem>
-        </ToggleGroup>
-        <form
-          className="flex min-w-0 flex-1 basis-72 items-center gap-2 sm:max-w-md"
-          onSubmit={(event) => {
-            event.preventDefault();
-            setKeyword(query.trim());
-            setOffset(0);
-          }}
-        >
-          <SearchField
-            value={query}
-            onValueChange={(value) => {
-              setQuery(value);
-              if (!value) {
-                setKeyword("");
+      <div className="group/disc relative isolate -mx-4 overflow-hidden bg-[#282233] text-[#fffbef] sm:-mx-6 xl:-mx-8 2xl:-mx-10">
+        <div className="mx-auto max-w-[1264px] px-4 sm:px-8 lg:px-12">
+          <div className="relative flex min-h-44 flex-col justify-center py-6 sm:min-h-60 sm:py-9">
+            <div className="absolute -inset-x-4 inset-y-0 overflow-hidden sm:-inset-x-8 lg:-inset-x-12">
+              <svg
+                viewBox="0 0 590 240"
+                className="absolute -right-4 bottom-0 h-full text-[#665977] opacity-50 max-sm:hidden"
+                aria-hidden
+              >
+                {Array.from({ length: 17 }, (_, i) => (
+                  <ellipse
+                    key={i}
+                    cx="321"
+                    cy="223"
+                    rx={210 + i * 11}
+                    ry={120 + i * 9}
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth=".75"
+                    transform="rotate(-28 321 223)"
+                  />
+                ))}
+              </svg>
+              <LibraryPrint />
+            </div>
+            <PageHeader
+              title={t("Course lists", "推荐课单")}
+              className="relative mb-2 max-w-[60%] sm:mb-3 sm:max-w-[53%] [&_h1]:text-[1.875rem] [&_h1]:leading-[1.12] [&_h1]:font-bold [&_h1]:text-inherit sm:[&_h1]:text-[2.75rem]"
+            />
+            <p className="relative mb-4 max-w-[55%] text-control text-balance text-[#e7deed] sm:mb-6 sm:max-w-[50%] sm:text-body">
+              {t(
+                "Explore other students’ picks or curate your own.",
+                "看看同学们怎么选，也分享你的选课心得。",
+              )}
+            </p>
+            <Button
+              className="relative h-11 w-fit rounded-full bg-[#ffe9c9] px-5 font-semibold text-[#292131] hover:bg-white motion-safe:active:scale-[.96] max-sm:h-10 max-sm:px-4"
+              onClick={() => router.push("/lists?create=1")}
+            >
+              <Iconify iconify="lucide:plus" strokeWidth={2.4} />
+              {t("New list", "新建课单")}
+            </Button>
+          </div>
+        </div>
+      </div>
+      <div className="mx-auto max-w-[1168px] pt-4 sm:pt-6">
+        <div className="mb-6 flex flex-wrap items-center gap-x-3 gap-y-3 border-b border-[#d7d1ca] md:flex-nowrap">
+          <ToggleGroup
+            type="single"
+            spacing={2}
+            value={scope}
+            className="max-md:order-last max-md:w-full max-md:justify-between md:gap-6"
+            aria-label={t("Browse lists", "浏览课单")}
+            onValueChange={(next) => {
+              if (next) {
+                setScope(next);
                 setOffset(0);
               }
             }}
-            appearance="field"
-            maxLength={120}
-            aria-label={t("Search lists", "搜索课单")}
-            placeholder={t(
-              "Title, major, term or creator",
-              "标题、专业、学期或作者",
-            )}
-          />
-          <Button type="submit" variant="outline">
-            <Iconify iconify="lucide:search" />
-            {t("Search", "搜索")}
-          </Button>
-        </form>
-      </div>
-      {needsAccount ? (
-        <Problem locale={locale} code="unauthorized" />
-      ) : error ? (
-        <Problem code={error} locale={locale} retry={refresh} />
-      ) : !data ? (
-        <StateNotice>{t("Loading lists…", "正在读取课单…")}</StateNotice>
-      ) : data.lists.length ? (
-        <ul className="grid min-w-0 gap-x-5 gap-y-2 md:grid-cols-2 xl:grid-cols-3">
-          {data.lists.map((row) => (
-            <li key={row.id} className="min-w-0 border-b border-border py-2">
-              <ListLink row={row} locale={locale} />
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <EmptyResult layout="stack">
-          <div className="text-control">
-            {keyword
-              ? t(
-                  "No matches. Try a different search.",
-                  "没有匹配项，请更换搜索词。",
-                )
-              : scope === "following"
-                ? t(
-                    "Save a public list to follow its updates.",
-                    "收藏公开课单后，就能在这里跟随更新。",
-                  )
-                : scope === "mine"
-                  ? t(
-                      "Create a list from your saved courses.",
-                      "从收藏的课程创建第一份课单。",
-                    )
-                  : t(
-                      "No public lists yet. Start one from your saved courses.",
-                      "还没有公开课单。可以从收藏的课程创建课单。",
-                    )}
-          </div>
-        </EmptyResult>
-      )}
-      {(offset > 0 || data?.more) && (
-        <div className="mt-5 flex items-center justify-center gap-3">
-          <Button
-            variant="outline"
-            disabled={!offset}
-            onClick={() => setOffset(offset - 24)}
           >
-            {t("Previous", "上一页")}
-          </Button>
-          <span className="text-control tabular-nums">{offset / 24 + 1}</span>
-          <Button
-            variant="outline"
-            disabled={!data?.more}
-            onClick={() => setOffset(offset + 24)}
+            {[
+              ["public", t("Discover", "发现")],
+              ["mine", t("My lists", "我创建的")],
+              ["following", t("Saved", "已收藏")],
+            ].map(([value, label]) => (
+              <ToggleGroupItem
+                key={value}
+                value={value}
+                className="min-h-12 rounded-none border-b-[3px] border-transparent px-1.5 text-control text-[#635e65] hover:bg-transparent hover:text-primary data-[state=on]:border-primary data-[state=on]:bg-transparent data-[state=on]:font-semibold data-[state=on]:text-primary max-sm:min-h-11 sm:text-body"
+              >
+                {label}
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
+          <form
+            className="ml-auto flex min-w-0 flex-1 items-center rounded-full bg-[#ece9e6] pl-4 focus-within:ring-2 focus-within:ring-primary md:mb-2 md:max-w-sm"
+            onSubmit={(event) => {
+              event.preventDefault();
+              setKeyword(query.trim());
+              setOffset(0);
+            }}
           >
-            {t("Next", "下一页")}
+            <SearchField
+              className="min-w-0 flex-1 bg-transparent text-control outline-none! placeholder:text-[#665f67]"
+              value={query}
+              onValueChange={(value) => {
+                setQuery(value);
+                if (!value) {
+                  setKeyword("");
+                  setOffset(0);
+                }
+              }}
+              maxLength={120}
+              aria-label={t("Search lists", "搜索课单")}
+              placeholder={t("Search lists", "标题、专业、学期或作者")}
+            />
+            <Button
+              type="submit"
+              size="icon"
+              variant="ghost"
+              className="rounded-full"
+              aria-label={t("Search", "搜索")}
+            >
+              <Iconify iconify="lucide:search" className="size-[19px]" />
+            </Button>
+          </form>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="rounded-full md:mb-2"
+            aria-label={
+              gallery ? t("List view", "列表视图") : t("Cover view", "封面视图")
+            }
+            title={
+              gallery ? t("List view", "列表视图") : t("Cover view", "封面视图")
+            }
+            onClick={() => setGallery(!gallery)}
+          >
+            <Iconify
+              iconify={gallery ? "lucide:list" : "lucide:layout-grid"}
+              className="size-5"
+            />
           </Button>
         </div>
-      )}
+        {needsAccount ? (
+          <Problem locale={locale} code="unauthorized" />
+        ) : error ? (
+          <Problem code={error} locale={locale} retry={refresh} />
+        ) : !data ? (
+          <div
+            role="status"
+            className="grid grid-cols-2 gap-5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5"
+          >
+            <span className="sr-only">
+              {t("Loading lists…", "正在读取课单…")}
+            </span>
+            {[0, 1, 2, 3, 4].map((i) => (
+              <div
+                key={i}
+                className="aspect-square bg-[#eae5df] motion-safe:animate-pulse"
+              />
+            ))}
+          </div>
+        ) : data.lists.length ? (
+          <ul
+            className={
+              gallery
+                ? "grid grid-cols-2 gap-x-5 gap-y-9 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 lg:gap-x-7"
+                : "divide-y divide-[#e1dcd6]"
+            }
+          >
+            {data.lists.map((row) => (
+              <li key={row.id} className={gallery ? "min-w-0" : "min-w-0 py-1"}>
+                <ListLink row={row} locale={locale} gallery={gallery} />
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <div
+            className="mx-auto flex max-w-lg flex-col items-center gap-2 py-12 text-center"
+            role="status"
+          >
+            <Iconify
+              iconify={
+                keyword
+                  ? "lucide:search-x"
+                  : scope === "following"
+                    ? "lucide:bookmark"
+                    : "lucide:library-big"
+              }
+              className="mb-2 size-10 text-primary"
+            />
+            <h2 className="text-section-title font-semibold">
+              {keyword
+                ? t("No matches", "没有匹配的课单")
+                : scope === "following"
+                  ? t("No saved lists yet", "还没有收藏课单")
+                  : scope === "mine"
+                    ? t("Create your first list", "创建你的第一份课单")
+                    : t("No public lists yet", "暂时还没有公开课单")}
+            </h2>
+            <p className="text-control text-muted-foreground">
+              {keyword
+                ? t(
+                    "Try another course list title or major.",
+                    "试试其他课单标题或专业。",
+                  )
+                : scope === "following"
+                  ? t(
+                      "Save a public list to follow its updates.",
+                      "收藏公开课单后，就能在这里跟随更新。",
+                    )
+                  : t(
+                      "Pick courses from your favorites and add a note for each.",
+                      "从收藏中选几门课，写下每门课的建议。",
+                    )}
+            </p>
+            <Button
+              variant="link"
+              onClick={() => {
+                if (keyword) {
+                  setQuery("");
+                  setKeyword("");
+                  setOffset(0);
+                } else if (scope === "following") {
+                  setScope("public");
+                  setOffset(0);
+                } else router.push("/lists?create=1");
+              }}
+            >
+              {keyword
+                ? t("Clear search", "清空搜索")
+                : scope === "following"
+                  ? t("Browse public lists", "浏览公开课单")
+                  : t("Start a list", "开始创作")}
+              <Iconify iconify="lucide:arrow-right" />
+            </Button>
+          </div>
+        )}
+        {(offset > 0 || data?.more) && (
+          <div className="mt-5 flex items-center justify-center gap-3">
+            <Button
+              variant="outline"
+              disabled={!offset}
+              onClick={() => setOffset(offset - 24)}
+            >
+              {t("Previous", "上一页")}
+            </Button>
+            <span className="text-control tabular-nums">{offset / 24 + 1}</span>
+            <Button
+              variant="outline"
+              disabled={!data?.more}
+              onClick={() => setOffset(offset + 24)}
+            >
+              {t("Next", "下一页")}
+            </Button>
+          </div>
+        )}
+      </div>
     </>
   );
 }
@@ -224,8 +360,7 @@ export function ListsWorkspace({
     <>
       <AppHeader active="lists" />
       <AppShell
-        width={id || create ? "form" : "workspace"}
-        className="rr-block"
+        className="rr-block max-w-none bg-[#fffdf8] pt-0 sm:pt-0"
         data-telemetry-private
       >
         {isPending ? (
