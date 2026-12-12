@@ -1,0 +1,202 @@
+import assert from "node:assert/strict";
+import { isolate, date } from "./fixtures.mjs";
+import { localOrigin } from "./routes.mjs";
+import { mutationSchema } from "../../src/lib/community/model.ts";
+
+const origin = localOrigin(process.argv[2]);
+const { chromium } = await import(
+  process.env.PLAYWRIGHT_MODULE || "playwright"
+);
+const browser = await chromium.launch({
+  executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE,
+});
+const id = "244a730a-a155-4cc9-a0b6-28a090678dbc";
+const zero = { up: 0, down: 0, mine: 0 };
+try {
+  for (const [locale, width] of [
+    ["zh", 390],
+    ["en", 1280],
+  ]) {
+    const zh = locale === "zh";
+    const context = await browser.newContext({
+      viewport: { width, height: 820 },
+      isMobile: zh,
+      hasTouch: zh,
+      reducedMotion: "reduce",
+      serviceWorkers: "block",
+    });
+    await isolate(context, origin, "admin-users", locale, new Set());
+    const writes = [],
+      errors = [];
+    let votes = { ...zero },
+      hidden = false,
+      access = "guest";
+    const unsafe = "<b>Raw text</b>";
+    const item = {
+      id,
+      body: unsafe,
+      tag: "note",
+      mine: false,
+      votes: zero,
+      createdAt: date,
+    };
+    const items = [item];
+    await context.route("**/api/community*", async (route) => {
+      const request = route.request();
+      if (request.method() === "GET")
+        return route.fulfill({
+          json: { access, votes, total: items.length, items, next: null },
+        });
+      const input = mutationSchema.parse(request.postDataJSON());
+      writes.push(input);
+      if (input.action === "vote") {
+        votes = {
+          up: Number(input.value === 1),
+          down: Number(input.value === -1),
+          mine: input.value,
+        };
+        return route.fulfill({ json: { votes } });
+      }
+      if (input.action === "comment")
+        items.unshift({
+          ...item,
+          id: "344a730a-a155-4cc9-a0b6-28a090678dbc",
+          body: input.body,
+          tag: input.tag,
+          mine: true,
+        });
+      return route.fulfill({ json: { ok: true } });
+    });
+    await context.route("**/api/admin/community*", async (route) => {
+      const request = route.request();
+      if (request.method() === "POST") {
+        const input = request.postDataJSON();
+        writes.push(input);
+        hidden = input.hidden;
+        return route.fulfill({ json: { ok: true } });
+      }
+      return route.fulfill({
+        json: {
+          items: [
+            {
+              ...item,
+              target: { kind: "course", id: "CSE:2221:COL" },
+              hidden,
+              accountId: "test-moderation-author",
+              reason: hidden ? "Community report" : null,
+            },
+          ],
+          next: null,
+        },
+      });
+    });
+    const page = await context.newPage();
+    page.setDefaultTimeout(12000);
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.goto(origin + "/rmp/123", {
+      waitUntil: "domcontentloaded",
+      timeout: 60000,
+    });
+    const strip = page.locator('[data-community="rmp-review"]').first();
+    await strip.scrollIntoViewIfNeeded();
+    const official = strip.getByRole("group", {
+      name: zh
+        ? "RMP 原站反馈（只读）"
+        : "Feedback recorded on RMP (read only)",
+    });
+    assert.equal(await official.getByRole("img").count(), 2);
+    assert.equal(await official.locator("button,a,input").count(), 0);
+    const original = await official.innerText();
+    const up = strip.getByRole("button", { name: zh ? /^点赞/ : /^Upvote/ });
+    await up.click();
+    await strip
+      .getByRole("button", { name: zh ? /取消点赞/ : /Undo upvote/ })
+      .waitFor();
+    await strip
+      .getByRole("button", { name: zh ? /^点踩/ : /^Downvote/ })
+      .click();
+    await strip
+      .getByRole("button", { name: zh ? /取消点踩/ : /Undo downvote/ })
+      .click();
+    await up.waitFor();
+    assert.deepEqual(
+      writes.map((input) => input.value),
+      [1, -1, 0],
+    );
+    assert.equal(new Set(writes.map((input) => input.device)).size, 1);
+    assert.equal(await official.innerText(), original);
+    const launch = strip.getByRole("button", {
+      name: zh ? /站内讨论/ : /Community discussion/,
+    });
+    await launch.click();
+    const dialog = page.getByRole("dialog").last();
+    await dialog.getByRole("link", { name: zh ? "登录" : "Sign in" }).waitFor();
+    assert.equal(await dialog.locator("textarea").count(), 0);
+    assert.equal(await dialog.getByText(unsafe, { exact: true }).count(), 1);
+    assert.equal(await dialog.locator("b").count(), 0);
+    await dialog
+      .getByRole("button", { name: zh ? "关闭" : "Close", exact: true })
+      .click();
+    access = "publish";
+    await launch.click();
+    await dialog
+      .getByText(zh ? "避雷" : "Heads-up", { exact: true })
+      .first()
+      .click();
+    const input = dialog.locator("textarea");
+    await input.fill("Labs every week");
+    page.once("dialog", (alert) => alert.dismiss());
+    await page.keyboard.press("Escape");
+    assert.equal(await input.inputValue(), "Labs every week");
+    await dialog
+      .getByRole("button", { name: zh ? "发布评论" : "Post comment" })
+      .click();
+    await dialog.getByText("Labs every week", { exact: true }).waitFor();
+    assert.equal(writes.at(-1).tag, "caution");
+    assert.equal(await input.inputValue(), "");
+    assert.ok(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
+    await dialog
+      .getByRole("button", { name: zh ? "举报评价" : "Report comment" })
+      .last()
+      .click();
+    await page
+      .getByRole("dialog", { name: zh ? "网站反馈" : "Site feedback" })
+      .locator("textarea")
+      .first()
+      .waitFor();
+    await page.goto(origin + "/admin/community?id=" + id, {
+      waitUntil: "domcontentloaded",
+      timeout: 60000,
+    });
+    await page.getByText(/test-moderation-author/).waitFor();
+    await page
+      .getByRole("button", { name: zh ? "隐藏" : "Hide", exact: true })
+      .click();
+    await dialog.locator("textarea").fill("Community report");
+    await dialog
+      .getByRole("button", { name: zh ? "隐藏" : "Hide", exact: true })
+      .click();
+    await page
+      .getByRole("button", { name: zh ? "恢复显示" : "Restore", exact: true })
+      .waitFor();
+    assert.deepEqual(writes.at(-1), {
+      id,
+      hidden: true,
+      reason: "Community report",
+    });
+    assert.ok(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
+    assert.deepEqual(errors, []);
+    await context.close();
+    console.log(locale, width, "community passed");
+  }
+} finally {
+  await browser.close();
+}
