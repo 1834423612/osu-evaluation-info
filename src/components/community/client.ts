@@ -45,11 +45,18 @@ export async function readDiscussion(
     }),
   );
 }
-export async function changeDiscussion(input: Mutation) {
+export async function changeDiscussion(
+  input: Mutation,
+  ownerId: string | null,
+) {
+  if (input.action !== "vote" && !ownerId) throw Error("account_changed");
   return result<{ votes?: Votes }>(
     await fetch("/api/community", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        ...(ownerId ? { "X-Waho-Account": ownerId } : {}),
+      },
       body: JSON.stringify(input),
       signal: AbortSignal.timeout(15000),
     }),
@@ -80,6 +87,12 @@ export function communityError(locale: Locale, error: string) {
         locale,
         "Use plain text without HTML or control characters.",
         "请输入纯文本，请勿使用 HTML 或控制字符。",
+      );
+    case "account_changed":
+      return text(
+        locale,
+        "The signed-in account changed. Reopen this discussion before posting.",
+        "登录账号已变更，请重新打开讨论后再发布。",
       );
     case "unauthorized":
     case "institution_required":

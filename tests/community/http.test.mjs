@@ -114,12 +114,33 @@ test("community HTTP authorization, no-store privacy, input bounds and private-l
     emailVerified: true,
   };
   globalThis.communityTestSession = { user };
-  assert.equal((await POST(req(note))).status, 403);
+  const owner = { "X-Waho-Account": user.id };
+  assert.equal((await POST(req(note, owner))).status, 403);
   user.email = "private.1@osu.edu";
-  assert.equal((await POST(req(note))).status, 201);
+  // A stale tab must not attribute a draft to the next signed-in account.
+  assert.equal((await POST(req(note))).status, 401);
+  globalThis.communityTestSession = {
+    user: { ...user, id: "another-verified-user" },
+  };
+  const changed = await POST(req(note, owner));
+  assert.equal(changed.status, 401);
+  assert.deepEqual(await changed.json(), { error: "account_changed" });
+  assert.equal((await (await read()).json()).total, 0);
+  globalThis.communityTestSession = { user };
+  assert.equal((await POST(req(note, owner))).status, 201);
   const mine = await (await read()).json();
   assert.equal(mine.items[0].mine, true);
   assert.equal(mine.access, "publish");
+  const removal = { action: "remove", target, commentId: mine.items[0].id };
+  assert.equal(
+    (await POST(req(removal, { "X-Waho-Account": "different-account" })))
+      .status,
+    401,
+  );
+  assert.doesNotMatch(
+    JSON.stringify(mine),
+    /private-user-id|private.1@osu.edu/,
+  );
   globalThis.communityTestSession = null;
   const response = await read();
   assert.equal(response.headers.get("cache-control"), "no-store");

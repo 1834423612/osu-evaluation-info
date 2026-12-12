@@ -10,6 +10,7 @@ import { Textarea } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { FeedbackButton } from "@/components/feedback/feedback";
 import { text } from "@/lib/i18n";
+import { authClient } from "@/lib/auth/client";
 import { browserUuid } from "@/lib/uuid";
 import {
   commentLimit,
@@ -34,15 +35,30 @@ type Props = {
   compact?: boolean;
 };
 export function Community(props: Props) {
+  const { data: session, refetch } = authClient.useSession();
+  const ownerId = session?.user.emailVerified ? session.user.id : null;
+  // Remount on account changes so editor text, nonce, ownership flags and
+  // in-flight replies cannot transfer to another account on the same device.
   return (
     <DiscussionPanel
-      key={props.target.kind + ":" + props.target.id}
+      key={JSON.stringify([ownerId, props.target.kind, props.target.id])}
+      ownerId={ownerId}
+      refreshSession={refetch}
       {...props}
     />
   );
 }
 
-function DiscussionPanel({ target, official, compact }: Props) {
+function DiscussionPanel({
+  target,
+  official,
+  compact,
+  ownerId,
+  refreshSession,
+}: Props & {
+  ownerId: string | null;
+  refreshSession: () => unknown;
+}) {
   const { locale } = usePreferences();
   const t = (en: string, zh: string) => text(locale, en, zh);
   const { kind, id, label } = target;
@@ -124,6 +140,22 @@ function DiscussionPanel({ target, official, compact }: Props) {
     };
   }, [preview, load]);
 
+  useEffect(() => {
+    // Only the open editor checks for cross-tab session changes on resume.
+    if (!open) return;
+    const refresh = () => {
+      if (!document.hidden) void refreshSession();
+    };
+    window.addEventListener("focus", refresh);
+    window.addEventListener("pageshow", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      window.removeEventListener("focus", refresh);
+      window.removeEventListener("pageshow", refresh);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [open, refreshSession]);
+
   const resetDraft = () => {
     setBody("");
     setTag("note");
@@ -134,7 +166,7 @@ function DiscussionPanel({ target, official, compact }: Props) {
     setSaving(true);
     setError("");
     try {
-      const { votes } = await changeDiscussion(input);
+      const { votes } = await changeDiscussion(input, ownerId);
       if (input.action === "vote" && votes) {
         setData(
           (current) =>
@@ -153,6 +185,14 @@ function DiscussionPanel({ target, official, compact }: Props) {
         await load(true);
       }
     } catch (err) {
+      if (
+        err instanceof Error &&
+        (err.message === "account_changed" || err.message === "unauthorized")
+      ) {
+        resetDraft();
+        setData(null);
+        void refreshSession();
+      }
       setError(err instanceof Error ? err.message : "unavailable");
     } finally {
       setSaving(false);
@@ -264,7 +304,7 @@ function DiscussionPanel({ target, official, compact }: Props) {
         )}
         {data?.access && (
           <>
-            {data.access === "publish" ? (
+            {data.access === "publish" && ownerId ? (
               <form
                 className="mt-4 grid gap-2.5"
                 onSubmit={(event) => {

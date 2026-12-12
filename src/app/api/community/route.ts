@@ -99,6 +99,14 @@ export async function POST(request: Request) {
     const accountId = session?.user.emailVerified ? session.user.id : null;
     if (input.action !== "vote" && !accountId)
       throw new UserDataError("unauthorized", 401);
+    // A tab can hold an unsent draft across a cookie/session change. The
+    // header is a precondition only. Attribution always comes from the session.
+    const expected = request.headers.get("X-Waho-Account");
+    if (
+      (input.action !== "vote" || expected !== null) &&
+      accountId !== expected
+    )
+      throw new UserDataError("account_changed", 401);
     return withPublicTarget(input.target, accountId, async (query, client) => {
       const actor = voterFor(
         request.headers,

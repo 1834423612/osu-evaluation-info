@@ -26,6 +26,7 @@ try {
       serviceWorkers: "block",
     });
     await isolate(context, origin, "admin-users", locale, new Set());
+    const postingAccounts = [];
     const writes = [],
       errors = [];
     let votes = { ...zero },
@@ -49,6 +50,8 @@ try {
         });
       const input = mutationSchema.parse(request.postDataJSON());
       writes.push(input);
+      if (input.action === "comment")
+        postingAccounts.push(request.headers()["x-waho-account"]);
       if (input.action === "vote") {
         votes = {
           up: Number(input.value === 1),
@@ -153,6 +156,7 @@ try {
       .click();
     await dialog.getByText("Labs every week", { exact: true }).waitFor();
     assert.equal(writes.at(-1).tag, "caution");
+    assert.deepEqual(postingAccounts, ["review-user"]);
     assert.equal(await input.inputValue(), "");
     assert.ok(
       await page.evaluate(
@@ -168,6 +172,38 @@ try {
       .locator("textarea")
       .first()
       .waitFor();
+    await page
+      .getByRole("dialog", { name: zh ? "网站反馈" : "Site feedback" })
+      .getByRole("button", { name: zh ? "关闭" : "Close", exact: true })
+      .click();
+    await input.fill("Previous account draft");
+    await page.route("**/api/auth/get-session*", (route) =>
+      route.fulfill({
+        json: {
+          user: {
+            id: "other-account",
+            name: "Second",
+            email: "other@example.test",
+            emailVerified: true,
+            createdAt: date,
+            updatedAt: date,
+          },
+          session: {
+            id: "other-session",
+            userId: "other-account",
+            createdAt: date,
+            updatedAt: date,
+            expiresAt: "2030-01-01T00:00:00Z",
+          },
+        },
+      }),
+    );
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await dialog.waitFor({ state: "hidden" });
+    await launch.click();
+    assert.equal(await input.inputValue(), "");
+    assert.deepEqual(postingAccounts, ["review-user"]);
+    await page.unroute("**/api/auth/get-session*");
     await page.goto(origin + "/admin/community?id=" + id, {
       waitUntil: "domcontentloaded",
       timeout: 60000,
