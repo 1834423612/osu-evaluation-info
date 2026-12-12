@@ -9,7 +9,7 @@ export function WorkspacePanel({
   return (
     <section
       className={cn(
-        "mb-4 min-w-0 rounded-lg border border-border bg-card p-4 sm:p-5 [&>h2]:mb-3 [&>h2]:flex [&>h2]:items-center [&>h2]:gap-2",
+        "mb-6 min-w-0 border-t border-border py-4 sm:py-5 [&>h2]:mb-3 [&>h2]:flex [&>h2]:items-center [&>h2]:gap-2",
         className,
       )}
       {...props}
@@ -37,8 +37,8 @@ export function StateNotice({
     <p
       role={tone === "error" ? "alert" : "status"}
       className={cn(
-        "my-2 rounded-md border border-border bg-card px-3 py-2 text-control wrap-anywhere",
-        tone === "error" && "border-destructive/30 text-destructive",
+        "my-2 border-l-[3px] border-[#b39260] bg-[#f7f1e6] px-3 py-2.5 text-control leading-relaxed wrap-anywhere",
+        tone === "error" && "border-destructive bg-accent text-destructive",
         className,
       )}
       {...props}

@@ -2,12 +2,13 @@ import type { ComponentProps } from "react";
 import { cn } from "@/lib/utils";
 
 const fieldSurface =
-  "w-full min-w-0 rounded-lg border border-input bg-card text-control text-foreground focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2 disabled:opacity-60";
-const fieldSize =
-  "min-h-10.5 px-3 py-[9px] max-sm:min-h-9 max-sm:px-2.5 max-sm:py-1.5";
+  "w-full min-w-0 rounded-md border border-[#b6aca5] bg-white text-control text-foreground transition-[border-color,box-shadow] placeholder:text-[#766c72] hover:border-[#786774] focus:border-primary focus-visible:outline-2 focus-visible:outline-ring/35 focus-visible:outline-offset-1 disabled:cursor-not-allowed disabled:bg-muted disabled:opacity-60 aria-invalid:border-destructive read-only:bg-muted read-only:text-muted-foreground max-sm:text-body";
+const fieldSize = "min-h-11 px-3 py-2 max-sm:px-2.5";
 
 export function Input({ className, ...props }: ComponentProps<"input">) {
-  return <input {...props} className={cn(fieldSurface, fieldSize, className)} />;
+  return (
+    <input {...props} className={cn(fieldSurface, fieldSize, className)} />
+  );
 }
 
 export function Textarea({ className, ...props }: ComponentProps<"textarea">) {

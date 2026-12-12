@@ -31,7 +31,7 @@ function SelectTrigger({
       data-slot="select-trigger"
       data-size={size}
       className={cn(
-        "inline-flex w-fit max-w-full min-w-0 flex-none items-center justify-start gap-2 rounded-md border border-input bg-card px-3 py-2 max-sm:gap-1 max-sm:text-[0.8125rem] max-sm:px-1.5 max-sm:py-1 text-control whitespace-nowrap transition-[color,box-shadow] disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 data-[placeholder]:text-muted-foreground data-[size=default]:min-h-10 max-sm:data-[size=default]:min-h-9 data-[size=sm]:min-h-9 *:data-[slot=select-value]:min-w-0 *:data-[slot=select-value]:truncate dark:bg-input/30 dark:hover:bg-input/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-'])]:text-muted-foreground",
+        "inline-flex w-fit max-w-full min-w-0 flex-none items-center justify-start gap-2 rounded-md border border-[#bcb1aa] bg-white px-3 py-2 text-control whitespace-nowrap transition-[color,box-shadow] disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 data-[placeholder]:text-muted-foreground data-[size=default]:min-h-10 data-[size=sm]:min-h-9 *:data-[slot=select-value]:min-w-0 *:data-[slot=select-value]:truncate max-sm:gap-1 max-sm:px-2 max-sm:py-1 max-sm:data-[size=default]:min-h-9 dark:bg-input/30 dark:hover:bg-input/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-'])]:text-muted-foreground",
         className,
       )}
       {...props}
@@ -102,7 +102,9 @@ function SelectItem({
   className,
   children,
   ...props
-}: React.ComponentProps<typeof SelectPrimitive.Item> & { leadingIcon?: React.ReactNode }) {
+}: React.ComponentProps<typeof SelectPrimitive.Item> & {
+  leadingIcon?: React.ReactNode;
+}) {
   return (
     <SelectPrimitive.Item
       data-slot="select-item"
@@ -122,11 +124,13 @@ function SelectItem({
       </span>
       <SelectPrimitive.ItemText className="min-w-0 truncate">
         {leadingIcon ? (
-          <span className="inline-flex max-w-full min-w-0 items-center gap-1.5 align-middle">
+          <span className="inline-flex min-w-0 items-center gap-1.5 align-middle">
             {leadingIcon}
             <span className="min-w-0 truncate">{children}</span>
           </span>
-        ) : children}
+        ) : (
+          children
+        )}
       </SelectPrimitive.ItemText>
     </SelectPrimitive.Item>
   );
