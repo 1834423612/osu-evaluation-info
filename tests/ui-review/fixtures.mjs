@@ -168,6 +168,9 @@ const routes = {
     fetchedAt: date,
   },
   "/api/catalog": catalog,
+  // The dev sandbox serves initial listings and facets from the local search index.
+  "/api/catalog/search": { ...catalog, sourceMode: "index" },
+  "/api/ssle/roster": [],
   "/api/catalog/facets": { filters: facets },
   "/api/catalog/course": { course, sourceMode: "official", fetchedAt: date },
   "/api/catalog/sections": {
