@@ -1,4 +1,6 @@
 "use client";
+import { PageHeader } from "@/components/ui/page-header";
+import { PlannerArtwork, TermRibbon } from "./planner-paper";
 import { PlanningShell } from "./planning-surface";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { Iconify } from "@/components/ui/icons";
@@ -96,67 +98,78 @@ export function SharedPlan({ id }: { id: string }) {
       <PlanningShell
         id="main-content"
         tabIndex={-1}
-        className={
-          "m-auto max-w-360 p-[32px_clamp(16px,_4vw,_48px)_64px] text-foreground" +
-          " rr-block"
-        }
+        className="rr-block max-w-360 text-foreground"
         data-telemetry-private
       >
-        <header className="flex flex-wrap items-start justify-between gap-5 pb-6 [&_h1]:m-[8px_0_12px] [&_h1]:text-page-title [&_h1]:tracking-[-0.025em] [&_p]:m-0 [&_p]:max-w-[65ch] [&_p]:text-control [&_p]:leading-[1.6] [&_p]:text-muted-foreground">
-          <div>
-            <a href="/planning">{t("Semester planner", "学期规划")}</a>
-            <h1>
+        <a
+          className="mb-3 inline-flex min-h-9 items-center gap-1 text-control font-medium text-primary hover:underline"
+          href="/planning"
+        >
+          <Iconify iconify="lucide:arrow-left" size={16} />
+          {t("Semester planner", "学期规划")}
+        </a>
+        <PageHeader
+          title={
+            <span className="flex min-w-0 items-center gap-3 wrap-anywhere">
+              <PlannerArtwork />
               {snapshot?.title ?? t("Shared semester plan", "分享的学期规划")}
-            </h1>
-            <p>
-              {snapshot
-                ? countLabel(
-                    locale,
-                    snapshot.semesters.length,
-                    "semester",
-                    "semesters",
-                    "个学期",
-                  ) +
-                  " · " +
-                  countLabel(
-                    locale,
-                    snapshot.semesters.reduce(
-                      (n, s) => n + s.courses.length,
-                      0,
-                    ),
-                    "course",
-                    "courses",
-                    "门课程",
-                  ) +
-                  " · " +
-                  sharingDate(expiry, locale)
-                : null}
-            </p>
-          </div>
-          {snapshot && account && session?.user.id === account ? (
-            <div className="flex flex-wrap items-center gap-2">
-              {copied ? (
-                <Button asChild size="sm" variant="outline">
-                  <a href={"/planning?plan=" + copied}>
-                    {t("Open my plan", "打开我的方案")}
-                    <Iconify iconify="lucide:arrow-right" size={14} aria-hidden="true" />
-                  </a>
-                </Button>
-              ) : (
-                <Button disabled={busy} onClick={() => void copy()}>
-                  <Iconify iconify="lucide:copy" size={15} />
-                  {busy
-                    ? t("Saving…", "正在转存…")
-                    : t("Save to my account", "一键转存至我的账号")}
-                </Button>
-              )}
-            </div>
-          ) : null}
-        </header>
+            </span>
+          }
+          description={
+            snapshot
+              ? countLabel(
+                  locale,
+                  snapshot.semesters.length,
+                  "semester",
+                  "semesters",
+                  "个学期",
+                ) +
+                " · " +
+                countLabel(
+                  locale,
+                  snapshot.semesters.reduce((n, s) => n + s.courses.length, 0),
+                  "course",
+                  "courses",
+                  "门课程",
+                ) +
+                " · " +
+                sharingDate(expiry, locale)
+              : null
+          }
+          actions={
+            snapshot && account && session?.user.id === account ? (
+              <div className="flex flex-wrap items-center gap-2">
+                {copied ? (
+                  <Button asChild size="sm" variant="outline">
+                    <a href={"/planning?plan=" + copied}>
+                      {t("Open my plan", "打开我的方案")}
+                      <Iconify
+                        iconify="lucide:arrow-right"
+                        size={14}
+                        aria-hidden="true"
+                      />
+                    </a>
+                  </Button>
+                ) : (
+                  <Button disabled={busy} onClick={() => void copy()}>
+                    <Iconify iconify="lucide:copy" size={15} />
+                    {busy
+                      ? t("Saving…", "正在转存…")
+                      : t("Save to my account", "一键转存至我的账号")}
+                  </Button>
+                )}
+              </div>
+            ) : null
+          }
+        />
         {snapshot && !isPending && !session?.user && (
           <aside className="mb-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg border border-primary/20 bg-accent/50 px-4 py-3">
             <p className="flex items-center gap-2 text-control font-semibold">
-              <Iconify iconify="lucide:bookmark" size={16} className="shrink-0 text-primary" />
+              <Iconify
+                iconify="lucide:bookmark"
+                size={16}
+                className="shrink-0 text-primary"
+              />
               {t("Save a copy of this plan", "将这个规划保存到我的账号")}
             </p>
             <Button asChild size="sm">
@@ -202,25 +215,32 @@ export function SharedPlan({ id }: { id: string }) {
                 ).length;
               return (
                 <section
-                  className="overflow-hidden rounded-[12px] bg-card [border:1px_solid_var(--line)] [&_>_header]:grid [&_>_header]:gap-2 [&_>_header]:p-4.5 [&_>_header]:[background:var(--subtle-surface)] [&_h2]:m-0 [&_h2]:text-section-title [&_header_p]:m-0 [&_header_p]:text-meta [&_header_p]:text-muted-foreground"
+                  className="min-w-0 overflow-hidden rounded-xl border border-border bg-card wrap-anywhere"
                   key={semester.term}
                 >
-                  <header>
-                    <h2>{semesterLabel(semester.term, locale)}</h2>
-                    <p>
-                      <CampusLabel value={semester.campus} locale={locale} /> ·{" "}
-                      {countLabel(
-                        locale,
-                        semester.courses.length,
-                        "course",
-                        "courses",
-                        "门课程",
-                      )}{" "}
-                      · {countLabel(locale, known, "credit", "credits", "学分")}
-                      {unknown
-                        ? " + " + unknown + " " + t("unconfirmed", "门待确认")
-                        : ""}
-                    </p>
+                  <header className="flex items-start gap-3 border-b border-border bg-muted/50 px-4 pb-3">
+                    <TermRibbon term={semester.term} />
+                    <div className="min-w-0">
+                      <h2 className="mb-1 pt-2 text-section-title font-semibold">
+                        {semesterLabel(semester.term, locale)}
+                      </h2>
+                      <p className="text-meta text-muted-foreground">
+                        <CampusLabel value={semester.campus} locale={locale} />{" "}
+                        ·{" "}
+                        {countLabel(
+                          locale,
+                          semester.courses.length,
+                          "course",
+                          "courses",
+                          "门课程",
+                        )}{" "}
+                        ·{" "}
+                        {countLabel(locale, known, "credit", "credits", "学分")}
+                        {unknown
+                          ? " + " + unknown + " " + t("unconfirmed", "门待确认")
+                          : ""}
+                      </p>
+                    </div>
                   </header>
                   <ul className="m-0 p-0 [list-style:none] [&_li]:grid [&_li]:gap-[7px] [&_li]:p-[16px_18px] [&_li_+_li]:[border-top:1px_solid_var(--line)] [&_p]:m-0 [&_p]:text-control [&_p]:leading-[1.5] [&_small]:text-meta [&_small]:text-muted-foreground">
                     {semester.courses.map((course, index) => (
@@ -252,7 +272,7 @@ export function SharedPlan({ id }: { id: string }) {
                     {semester.placeholders?.map((slot, index) => (
                       <li key={"slot-" + index}>
                         <div className="flex justify-between gap-3 text-control">
-                          <strong>{slot.title}</strong>
+                          <strong className="min-w-0">{slot.title}</strong>
                           <small>{t("Elective slot", "待定课程")}</small>
                         </div>
                         <small>
@@ -265,7 +285,7 @@ export function SharedPlan({ id }: { id: string }) {
                   </ul>
                   {!semester.courses.length &&
                   !semester.placeholders?.length ? (
-                    <p className="grid gap-4.5 p-5 max-[600px]:p-4 [&_:where(input,_button,_a):focus-visible]:[outline:2px_solid_var(--primary)] [&_:where(input,_button,_a):focus-visible]:outline-offset-[3px] [&_:where(input:not([type='checkbox']),_select)]:min-h-10 [&_:where(input:not([type='checkbox']),_select)]:w-full [&_:where(input:not([type='checkbox']),_select)]:min-w-0 [&_:where(input:not([type='checkbox']),_select)]:rounded-[8px] [&_:where(input:not([type='checkbox']),_select)]:bg-card [&_:where(input:not([type='checkbox']),_select)]:p-[10px_12px] [&_:where(input:not([type='checkbox']),_select)]:text-foreground [&_:where(input:not([type='checkbox']),_select)]:[border:1px_solid_var(--line)] [&_label]:grid [&_label]:gap-[7px] [&_label]:text-control [&_p]:m-0 [&_p]:text-control [&_p]:leading-[1.6] [&_p]:text-muted-foreground">
+                    <p className="p-4 text-control text-muted-foreground">
                       {t("No courses planned yet", "尚未安排课程")}
                     </p>
                   ) : null}

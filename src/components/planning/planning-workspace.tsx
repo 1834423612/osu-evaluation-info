@@ -1,4 +1,5 @@
 "use client";
+import { PlannerArtwork } from "./planner-paper";
 import {
   PlanningDialog,
   PlanningSurface,
@@ -293,14 +294,20 @@ function PlanningWorkspaceBody({
     requirementId?: string,
   ) {
     const signal = assignmentSignal();
-    const campus = requirementId ? assignmentCampus(plan, code, progressTarget) : undefined;
+    const campus = requirementId
+      ? assignmentCampus(plan, code, progressTarget)
+      : undefined;
     try {
       const credits = campus
-        ? await fixedCatalogCredits(catalog.reader, {
-            ...code,
-            campus,
-            term: catalog.term,
-          }, signal)
+        ? await fixedCatalogCredits(
+            catalog.reader,
+            {
+              ...code,
+              campus,
+              term: catalog.term,
+            },
+            signal,
+          )
         : null;
       if (signal.aborted) return;
       update((current) =>
@@ -354,7 +361,13 @@ function PlanningWorkspaceBody({
           className="max-w-[1600px]"
         >
           <PageHeader
-            title={t("Semester planning", "学期规划")}
+            className="mb-2 gap-x-2 gap-y-1 sm:mb-3 max-sm:[&>div:first-child]:contents sm:[&>div:first-child]:flex sm:[&>div:first-child]:max-w-full sm:[&>div:first-child]:flex-wrap sm:[&>div:first-child]:items-center sm:[&>div:first-child]:gap-x-5 max-sm:[&>div>p]:order-3 max-sm:[&>div>p]:basis-full sm:[&>div>p]:mt-0"
+            title={
+              <span className="flex items-center gap-2 sm:gap-3 max-[350px]:[&>svg]:hidden">
+                <PlannerArtwork />
+                {t("Semester planning", "学期规划")}
+              </span>
+            }
             description={
               <span className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 text-meta text-muted-foreground [&_>span]:inline-flex [&_>span]:items-center [&_>span]:gap-1">
                 <FeatureSyncStatus feature="planning" locale={locale} />
@@ -371,9 +384,19 @@ function PlanningWorkspaceBody({
             actions={
               <DropdownMenu.Root>
                 <DropdownMenu.Trigger asChild>
-                  <Button variant="outline">
+                  <Button
+                    variant="ghost"
+                    className="max-sm:gap-1 max-sm:has-[>svg]:px-1"
+                    title={t("Backup and import", "备份与导入")}
+                    aria-label={t("Backup and import", "备份与导入")}
+                  >
                     <Iconify iconify="lucide:folder-input" size={16} />
-                    {t("Backup and import", "备份与导入")}
+                    <span className="max-[510px]:hidden">
+                      {t("Backup and import", "备份与导入")}
+                    </span>
+                    <span className="max-[410px]:hidden min-[511px]:hidden">
+                      {t("Backup", "备份与导入")}
+                    </span>
                     <Iconify iconify="lucide:chevron-down" size={14} />
                   </Button>
                 </DropdownMenu.Trigger>
@@ -505,7 +528,7 @@ function PlanningWorkspaceBody({
             </p>
           )}
           <nav
-            className="mb-6 flex [border-bottom:1px_solid_var(--line)] [&_>_div]:flex [&_>_div]:gap-2 [&_>_div]:overflow-x-auto max-[700px]:[&_>_div]:grid max-[700px]:[&_>_div]:w-full max-[700px]:[&_>_div]:grid-cols-[repeat(4,_minmax(0,_1fr))] max-[700px]:[&_>_div]:gap-0 max-[700px]:[&_>_div]:overflow-visible [&_button]:rounded-[5px_5px_0_0] [&_button]:[border-width:0_0_2px] [&_button]:p-[12px_16px] [&_button]:whitespace-nowrap [&_button]:text-muted-foreground [&_button]:[border-bottom:2px_solid_transparent] max-[700px]:[&_button]:min-h-10 max-[700px]:[&_button]:min-w-0 max-[700px]:[&_button]:p-[8px_3px] max-[700px]:[&_button]:text-meta max-[700px]:[&_button]:whitespace-normal max-[700px]:[&_button_svg]:hidden [&_button[aria-current]]:[border-bottom-color:var(--primary)] [&_button[aria-current]]:font-semibold [&_button[aria-current]]:text-primary [&_button[aria-current]]:[background:color-mix(in_srgb,_var(--primary)_5%,_transparent)]"
+            className="mb-3 flex border-b border-border sm:mb-4 [&>div]:flex [&>div]:w-full [&>div]:gap-1 max-[700px]:[&>div]:grid max-[700px]:[&>div]:grid-cols-[1fr_1fr_1.25fr_1.16fr] max-[700px]:[&>div]:gap-0"
             aria-label={t("Planning views", "规划视图")}
           >
             <div>
@@ -538,8 +561,10 @@ function PlanningWorkspaceBody({
                 ] as const
               ).map((item) => (
                 <Button
-                  variant="outline"
+                  variant="ghost"
+                  className="h-auto min-h-11 min-w-0 rounded-none border-b-2 border-transparent text-muted-foreground aria-[current=page]:border-primary aria-[current=page]:font-semibold aria-[current=page]:text-primary max-[700px]:gap-0 max-[700px]:text-meta max-[700px]:leading-tight max-[700px]:whitespace-normal max-[700px]:has-[>svg]:px-0.5 max-[700px]:[&_svg]:hidden"
                   key={item.id}
+                  disabled={!ready}
                   data-analytics-action="planning_view"
                   data-analytics-label={item.id}
                   aria-current={tab === item.id ? "page" : undefined}
@@ -553,13 +578,13 @@ function PlanningWorkspaceBody({
           </nav>
           {!!rows.length && tab === "board" && (
             <details
-              className="mb-3 rounded-lg border border-border bg-card px-3 py-1"
+              className="mb-3 border-b border-border pb-2"
               aria-label={t("Plan overview", "规划概览")}
             >
-              <summary className="group grid min-h-11 cursor-pointer list-none grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 py-2 text-control font-semibold sm:grid-cols-[auto_auto_minmax(0,1fr)_auto]">
+              <summary className="group flex min-h-10 cursor-pointer list-none flex-wrap items-center gap-x-2 gap-y-1 rounded-md px-1 text-control font-semibold hover:bg-muted sm:gap-x-3 [&::-webkit-details-marker]:hidden">
                 <span
                   aria-hidden="true"
-                  className="d-radial-progress row-span-2 text-primary sm:row-span-1"
+                  className="d-radial-progress text-primary ring-2 ring-border/50 ring-inset"
                   style={
                     {
                       "--d-value": Math.round(
@@ -572,14 +597,43 @@ function PlanningWorkspaceBody({
                 >
                   <BookOpen size={14} />
                 </span>
-                <span className="whitespace-nowrap">{t("Plan overview", "规划概览")}</span>
-                <span className="col-start-2 row-start-2 text-meta font-normal text-muted-foreground sm:col-start-3 sm:row-start-1 sm:justify-self-end">
+                <span className="whitespace-nowrap">
+                  {t("Plan overview", "规划概览")}
+                </span>
+                <span className="text-meta font-normal text-muted-foreground tabular-nums">
                   {t(
                     `${counts.completed} of ${rows.length} ${rows.length === 1 ? "course" : "courses"} completed`,
                     `${counts.completed}/${rows.length} 门课程已完成`,
                   )}
                 </span>
-                <Iconify iconify="lucide:chevron-down" size={16} className="col-start-3 row-span-2 row-start-1 group-open:rotate-180 sm:col-start-4 sm:row-span-1" />
+                <span
+                  aria-hidden="true"
+                  className="mx-3 hidden h-1.5 flex-1 overflow-hidden rounded-full bg-border/60 sm:flex"
+                >
+                  <span
+                    className="bg-[#267063]"
+                    style={{
+                      width: `${(counts.completed * 100) / rows.length}%`,
+                    }}
+                  />
+                  <span
+                    className="bg-[#d38a30]"
+                    style={{
+                      width: `${(counts["in-progress"] * 100) / rows.length}%`,
+                    }}
+                  />
+                  <span
+                    className="bg-[#7767a7]"
+                    style={{
+                      width: `${(counts.planned * 100) / rows.length}%`,
+                    }}
+                  />
+                </span>
+                <Iconify
+                  iconify="lucide:chevron-down"
+                  size={16}
+                  className="ms-auto shrink-0 group-open:rotate-180 motion-safe:transition-transform"
+                />
               </summary>
               <div className="my-4 grid gap-[9px]">
                 {Array.from(
@@ -614,7 +668,10 @@ function PlanningWorkspaceBody({
                       <span>
                         <strong>{p.title ?? p.code}</strong>
                         {p.appliedVersion && (
-                          <small>Applied Version {p.appliedVersion}</small>
+                          <small>
+                            {t("Applied version", "适用版本")}{" "}
+                            {p.appliedVersion}
+                          </small>
                         )}
                       </span>
                       {p.declaration === "undeclared" && (
@@ -664,7 +721,7 @@ function PlanningWorkspaceBody({
                   </ChoiceSelect>
                 )}
               </div>
-              <div className="flex h-1.5 overflow-hidden rounded-[9px] bg-border [&_[data-status='completed']]:[background:#269b78] [&_[data-status='in-progress']]:[background:#e47928] [&_[data-status='planned']]:[background:#4285c5]">
+              <div className="flex h-1.5 overflow-hidden rounded-full bg-border/60 sm:hidden [&_[data-status=completed]]:bg-[#267063] [&_[data-status=in-progress]]:bg-[#d38a30] [&_[data-status=planned]]:bg-[#7767a7]">
                 {(
                   ["completed", "in-progress", "planned", "unknown"] as const
                 ).map((status) => (
@@ -677,7 +734,7 @@ function PlanningWorkspaceBody({
                   />
                 ))}
               </div>
-              <div className="filter-match-count mt-2.5 flex flex-wrap gap-5 text-meta text-muted-foreground [&_[data-status='completed']_i]:[background:#269b78] [&_[data-status='in-progress']_i]:[background:#e47928] [&_[data-status='planned']_i]:[background:#4285c5] [&_i]:h-1.5 [&_i]:w-1.5 [&_i]:rounded-full [&_span]:flex [&_span]:items-center [&_span]:gap-[5px]">
+              <div className="filter-match-count mt-2.5 flex flex-wrap gap-5 text-meta text-muted-foreground [&_[data-status='completed']_i]:[background:#267063] [&_[data-status='in-progress']_i]:[background:#d38a30] [&_[data-status='planned']_i]:[background:#7767a7] [&_i]:h-1.5 [&_i]:w-1.5 [&_i]:rounded-full [&_span]:flex [&_span]:items-center [&_span]:gap-[5px]">
                 {(
                   [
                     ["completed", "Completed", "已完成"],
@@ -785,7 +842,7 @@ function PlanningWorkspaceBody({
                 </div>
               </div>
               <CloudBackup account={account} locale={locale} />
-              <div className="m-[20px_0] grid gap-2 [&_article]:flex [&_article]:items-center [&_article]:gap-3 [&_article]:p-3 [&_article]:[border-bottom:1px_solid_var(--line)] [&_article_>_svg]:[color:#269b78] [&_article_div]:min-w-0 [&_article_div]:[flex:1] [&_span]:text-meta [&_span]:text-muted-foreground [&_strong]:block [&_strong]:text-control">
+              <div className="m-[20px_0] grid gap-2 [&_article]:flex [&_article]:items-center [&_article]:gap-3 [&_article]:p-3 [&_article]:[border-bottom:1px_solid_var(--line)] [&_article_>_svg]:[color:#267063] [&_article_div]:min-w-0 [&_article_div]:[flex:1] [&_span]:text-meta [&_span]:text-muted-foreground [&_strong]:block [&_strong]:text-control">
                 {plan.documents.map((document, i) => (
                   <article key={document.id}>
                     <Iconify iconify="lucide:check" size={18} />

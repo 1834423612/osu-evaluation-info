@@ -957,6 +957,31 @@ try {
     await page.screenshot({
       path: resolve(out, `sticky-${width}-${locale}.png`),
     });
+    const yearButton = page.getByRole("button", { name: "2026 – 2027", exact: true });
+    await yearButton.click();
+    assert.equal(await spring.isVisible(), false);
+    await page.getByRole("combobox", { name: t("Jump to semester", "跳转至学期") }).click();
+    await page.getByRole("option", { name: t("Spring 2027", "2027 春季"), exact: true }).click();
+    await spring.waitFor();
+    assert.equal(await yearButton.getAttribute("aria-expanded"), "true");
+    const filter = page.getByLabel(t("Filter planned courses", "筛选已规划课程"), { exact: true });
+    await filter.fill("math1151");
+    await spring.getByRole("button", { name: "MATH 1151", exact: true }).waitFor();
+    assert.equal(await spring.getByRole("button", { name: "CSE 2221", exact: true }).count(), 0);
+    await page.getByRole("button", { name: t("Clear filter", "清除筛选"), exact: true }).click();
+    await spring.getByRole("button", { name: "CSE 2221", exact: true }).waitFor();
+    if (width === 1440) {
+      const autumn = page.getByRole("region", { name: "Autumn 2026", exact: true });
+      await spring.evaluate((element) => element.scrollIntoView({ block: "start" }));
+      const grip = await spring.getByRole("button", { name: "Drag MATH 1151" }).boundingBox();
+      const target = await autumn.boundingBox();
+      await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(target.x + target.width / 2, target.y + 90, { steps: 24 });
+      assert.equal(await autumn.getAttribute("data-drop-target"), "true");
+      await page.mouse.up();
+      await autumn.getByRole("button", { name: "MATH 1151", exact: true }).waitFor();
+    }
     assert.deepEqual(errors, []);
     await context.close();
     console.log(

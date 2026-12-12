@@ -1,4 +1,5 @@
 "use client";
+import { TermRibbon } from "./planner-paper";
 import { CampusLabel } from "@/components/ui/campus-label";
 import { SearchField } from "@/components/ui/search-field";
 import { ChoiceSelect } from "@/components/ui/choice-select";
@@ -182,7 +183,7 @@ export function SampleGallery({
                   .map((semester) => (
                     <section
                       key={semester.label}
-                      className="overflow-hidden rounded-[7px] bg-card [border:1px_solid_var(--line)]"
+                      className="overflow-hidden border-y border-border bg-card"
                     >
                       <header className="flex items-center justify-between gap-2 p-[11px_14px] [background:var(--subtle-surface)] [border-bottom:1px_solid_var(--line)]">
                         <h4 className="m-0 text-card-title">
@@ -281,17 +282,18 @@ export function SampleGallery({
               {t("No matching examples.", "没有符合条件的示例。")}
             </p>
           )}
-          <div className="grid grid-cols-[repeat(3,_minmax(0,_1fr))] gap-3 max-[1000px]:grid-cols-[repeat(2,_minmax(0,_1fr))] max-[600px]:grid-cols-[1fr] min-[1500px]:grid-cols-[repeat(4,_minmax(0,_1fr))]">
+          <div className="grid grid-cols-1 gap-x-8 sm:grid-cols-2 xl:grid-cols-3">
             {visible.map((sample) => (
               <button
                 key={sample.id}
-                className="ui-components-planning-sample-gallery-sample flex min-h-8 min-w-0 cursor-pointer flex-col items-start justify-center gap-[5px] rounded-[8px] border border-border bg-card p-[15px_16px_12px] text-left text-foreground transition-colors [border:1px_solid_var(--line)] hover:bg-[var(--subtle-surface)] hover:[box-shadow:0_3px_12px_#00000008] hover:[background:color-mix(in_srgb,_var(--primary)_3%,_var(--surface))] disabled:cursor-default disabled:opacity-55"
+                className="ui-components-planning-sample-gallery-sample relative flex min-w-0 cursor-pointer flex-col items-start gap-1.5 border-t border-border px-1 py-4 text-left hover:border-primary/50 hover:bg-muted/40"
                 onClick={() => setSelectedId(sample.id)}
               >
-                <span className="course-credits preview-summary-label helper-text text-meta text-muted-foreground">
+                <span className="absolute top-0 right-4"><TermRibbon term={sample.semesters[0]?.label ?? ""}/></span>
+                <span className="course-credits preview-summary-label helper-text pe-10 text-meta text-muted-foreground">
                   {sample.college}
                 </span>
-                <h3 className="m-[2px_0] text-card-title leading-[1.4] font-semibold">
+                <h3 className="m-[2px_0] pe-8 text-card-title leading-[1.4] font-semibold wrap-anywhere">
                   {sample.program}
                 </h3>
                 {sample.specialization && (

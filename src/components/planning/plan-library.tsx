@@ -70,6 +70,7 @@ export function PlanLibrary({
           <label className="grid min-w-[min(260px,_100%)] gap-1.5 text-meta max-[600px]:w-full">
             <strong>{t("Workspace", "规划工作区")}</strong>
             <ChoiceSelect
+              className="border-0 bg-transparent px-1 font-semibold text-primary hover:bg-muted"
               value={active ?? "personal"}
               disabled={disabled}
               onValueChange={(value) =>
@@ -100,7 +101,7 @@ export function PlanLibrary({
           </p>
           <div className="flex flex-wrap items-center gap-2">
             <Button
-              variant="outline"
+              variant="ghost"
               aria-label={t("New independent plan", "新建独立方案")}
               disabled={disabled || (workspace.scenarios?.length ?? 0) >= 20}
               onClick={() => {
@@ -118,7 +119,7 @@ export function PlanLibrary({
               <>
                 <Button
                   variant="ghost"
-                  size="icon-sm"
+                  size="sm"
                   disabled={disabled}
                   aria-label={t("Rename plan", "重命名方案")}
                   onClick={() => {
@@ -128,6 +129,7 @@ export function PlanLibrary({
                   }}
                 >
                   <Iconify iconify="lucide:pencil" size={15} />
+                  {t("Rename", "重命名")}
                 </Button>
                 <Button
                   variant="ghost"
@@ -149,7 +151,7 @@ export function PlanLibrary({
           <DropdownMenu.Root modal>
             <DropdownMenu.Trigger asChild>
               <button
-                className="inline-flex min-h-8 w-fit min-w-0 shrink cursor-pointer items-center gap-[5px] rounded-[6px] bg-card p-[5px_6px] text-meta text-foreground [border:0] [&_>_span]:min-w-0 [&_>_span]:overflow-hidden [&_>_span]:text-left [&_>_span]:text-ellipsis [&_>_span]:whitespace-nowrap [&_>_svg]:shrink-0"
+                className="inline-flex min-h-8 w-fit min-w-0 shrink cursor-pointer items-center gap-[5px] bg-transparent p-[5px_6px] text-meta text-foreground [border:0] [&_>_span]:min-w-0 [&_>_span]:overflow-hidden [&_>_span]:text-left [&_>_span]:text-ellipsis [&_>_span]:whitespace-nowrap [&_>_svg]:shrink-0"
                 disabled={disabled}
                 aria-label={t("Choose planning workspace", "选择规划工作区")}
               >
@@ -230,8 +232,25 @@ export function PlanLibrary({
               </PlanningSurface>
             </DropdownMenu.Portal>
           </DropdownMenu.Root>
+          {current && (
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              className="shrink-0 text-primary"
+              disabled={disabled}
+              aria-label={t("Rename plan", "重命名方案")}
+              title={t("Rename plan", "重命名方案")}
+              onClick={() => {
+                setName(current.title);
+                setError("");
+                setMode("rename");
+              }}
+            >
+              <Iconify iconify="lucide:pencil" size={14} />
+            </Button>
+          )}
           <button
-            className="inline-flex min-h-8 w-7.5 shrink-0 cursor-pointer items-center justify-center gap-[5px] rounded-[6px] bg-card p-[5px_6px] text-meta text-foreground text-primary [border:0] [&_>_svg]:shrink-0"
+            className="inline-flex min-h-8 w-7.5 shrink-0 cursor-pointer items-center justify-center gap-[5px] bg-transparent p-[5px_6px] text-meta text-foreground text-primary [border:0] [&_>_svg]:shrink-0"
             disabled={disabled || (workspace.scenarios?.length ?? 0) >= 20}
             aria-label={t("New independent plan", "新建独立方案")}
             onClick={() => {

@@ -217,14 +217,14 @@ export function ProgramTree({program, view}: {program: ProgramView; view: Explor
     search("");
     pickFilter(filter === state ? (view.remainingOnly ? "unfinished" : "all") : state);
   }})}<div className="grid min-w-0">
-    <div className="flex min-w-0 flex-wrap items-center gap-2 border-b border-border bg-muted/30 px-3 py-3 @min-[540px]:px-5">
-      <label htmlFor={searchId} className="flex min-h-11 min-w-0 flex-[1_1_9rem] items-center gap-2 rounded-md border border-input bg-card px-3 text-muted-foreground focus-within:border-ring">
+    <div className="flex min-w-0 flex-wrap items-center gap-2 border-b border-border px-3 py-1.5 @min-[540px]:px-5">
+      <label htmlFor={searchId} className="flex min-h-11 min-w-0 flex-[1_1_9rem] items-center gap-2 border-b border-border text-muted-foreground focus-within:border-ring">
         <Glyph name="search" size={16}/>
         <input id={searchId} aria-label={t("Find a requirement or course", "查找要求或课程")} placeholder={t("Course or requirement", "课号或要求名称")}
           type="search" value={query} onChange={event => search(event.target.value)}
           className="min-h-11 w-full min-w-0 border-0 bg-transparent p-0 text-control text-foreground"/>
       </label>
-      <ChoiceSelect aria-label={selectLabel} value={filter} onValueChange={pickFilter} className="min-h-11 max-w-full text-control">
+      <ChoiceSelect aria-label={selectLabel} value={filter} onValueChange={pickFilter} className="min-h-11 max-w-full border-0 bg-transparent px-1 text-control hover:bg-muted">
         <option value="all">{t("All statuses", "全部状态")}</option>
         <option value="unfinished">{t("Hide completed", "隐藏已完成")}</option>
         {(Object.keys(stateText) as Status[]).map(state =>

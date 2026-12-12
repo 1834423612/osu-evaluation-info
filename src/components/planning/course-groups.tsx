@@ -30,10 +30,10 @@ export function PendingRequirements({ plan, locale, choose }: Props) {
   if (!pending.length) return null;
   return (
     <details
-      className="group/pending min-w-0 rounded-lg border border-border bg-card"
+      className="group/pending min-w-0 border-y border-[#ead9ab] bg-[#fff5d9]/75"
       data-analytics-area="planning_pending"
     >
-      <summary className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg px-3 py-1 text-control font-medium hover:bg-muted focus-visible:-outline-offset-2 sm:min-h-9 [&::-webkit-details-marker]:hidden">
+      <summary className="flex min-h-11 cursor-pointer items-center gap-2 px-3 py-1 text-control font-medium hover:bg-[#ffefbf] focus-visible:-outline-offset-2 sm:min-h-9 [&::-webkit-details-marker]:hidden">
         <Iconify
           iconify="lucide:layers"
           size={16}

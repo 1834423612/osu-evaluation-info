@@ -1,4 +1,5 @@
 "use client";
+import { Switch } from "@/components/ui/switch";
 import { CampusSelect } from "@/components/ui/campus-select";
 import { cn } from "@/lib/utils";
 import { ChoiceSelect } from "@/components/ui/choice-select";
@@ -436,14 +437,8 @@ export function NextTerm({
           size={30}
         />
       </div>
-      <div
-        className={cn(
-          "ui-components-planning-next-term-controls mt-2 grid grid-cols-[repeat(4,_minmax(0,_1fr))] gap-4.5 rounded-[16px] bg-card p-6 [border:1px_solid_var(--line)] max-[1000px]:grid-cols-[repeat(2,_minmax(0,_1fr))] max-[600px]:grid-cols-[minmax(0,_1fr)] max-[600px]:p-4.5",
-          compact &&
-            "grid-cols-[repeat(2,_minmax(0,_1fr))] gap-3 rounded-[8px] p-3",
-        )}
-      >
-        <label className="grid min-w-0 gap-2 text-meta text-muted-foreground">
+      <div className="ui-components-planning-next-term-controls min-w-0 border-b border-border py-2 [&_[data-choice-select]]:cursor-pointer [&_[data-choice-select]]:border-0 [&_[data-choice-select]]:bg-transparent [&_[data-choice-select]]:px-1 [&_[data-choice-select]]:text-meta [&_[data-choice-select]]:font-semibold [&_[data-choice-select]]:text-primary [&_[data-choice-select]:hover]:bg-muted">
+        <label className="flex min-h-10 min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 text-meta text-muted-foreground">
           {t("Planning program", "规划专业")}
           <ChoiceSelect
             value={program?.id ?? "manual"}
@@ -490,20 +485,15 @@ export function NextTerm({
             </button>
           </p>
         )}
-      <div
-        className={cn(
-          "ui-components-planning-next-term-controls mt-2 grid grid-cols-[repeat(4,_minmax(0,_1fr))] gap-4.5 rounded-[16px] bg-card p-6 [border:1px_solid_var(--line)] max-[1000px]:grid-cols-[repeat(2,_minmax(0,_1fr))] max-[600px]:grid-cols-[minmax(0,_1fr)] max-[600px]:p-4.5",
-          compact &&
-            "grid-cols-[repeat(2,_minmax(0,_1fr))] gap-3 rounded-[8px] p-3",
-        )}
-      >
-        <label className="grid min-w-0 gap-2 text-meta text-muted-foreground">
+      <div className="ui-components-planning-next-term-controls min-w-0 border-b border-border py-2 [&_[data-choice-select]]:cursor-pointer [&_[data-choice-select]]:border-0 [&_[data-choice-select]]:bg-transparent [&_[data-choice-select]]:px-1 [&_[data-choice-select]]:text-meta [&_[data-choice-select]]:font-semibold [&_[data-choice-select]]:text-primary [&_[data-choice-select]:hover]:bg-muted">
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-1 text-meta text-muted-foreground">
           {t("Preferred subjects", "偏好科目")}
-          <span className="flex flex-wrap gap-[5px]">
+          <span className="order-last flex w-full flex-wrap gap-1 empty:hidden">
             {preferredSubjects.map((subject) => (
               <button
-                className="inline-flex min-h-8 cursor-pointer items-center justify-center gap-[5px] rounded-[6px] border border-border bg-transparent p-[4px_7px] text-meta text-foreground transition-colors [background:var(--subtle-surface)] hover:bg-[var(--subtle-surface)] disabled:cursor-default disabled:opacity-55"
+                className="inline-flex min-h-8 cursor-pointer items-center justify-center gap-1 border-b border-foreground/30 px-1 text-meta font-semibold text-foreground hover:bg-muted hover:text-primary"
                 type="button"
+                aria-label={t("Remove subject ", "移除偏好科目 ") + subject}
                 key={subject}
                 onClick={() =>
                   setPreferredSubjects(
@@ -537,17 +527,14 @@ export function NextTerm({
                 </option>
               ))}
           </ChoiceSelect>
-        </label>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={ratingPriority}
-          onClick={() => setRatingPriority(!ratingPriority)}
-          className="inline-flex min-h-8 cursor-pointer items-center justify-center gap-1.5 rounded-[6px] border border-border bg-transparent px-[9px] py-1.5 text-foreground transition-colors hover:bg-[var(--subtle-surface)] disabled:cursor-default disabled:opacity-55"
-        >
-          {ratingPriority ? "✓" : "+"}{" "}
+        </div>
+        <label className="flex min-h-10 cursor-pointer items-center justify-between gap-3 text-meta font-medium">
           {t("Prioritize highly rated courses", "优先推荐高评分课程")}
-        </button>
+          <Switch
+            checked={ratingPriority}
+            onCheckedChange={setRatingPriority}
+          />
+        </label>
       </div>
       {!result?.candidates.length && !!rawResult?.candidates.length && (
         <p role="status">
@@ -564,146 +551,164 @@ export function NextTerm({
       )}
       <section className="m-[12px_0_18px]">
         <button
-          className="flex min-h-8 w-full cursor-pointer items-center justify-between gap-1.5 rounded-[8px] border border-border bg-card p-[10px_12px] text-meta text-foreground transition-colors [border:1px_solid_var(--line)] [list-style:none] after:[content:'+'] hover:bg-[var(--subtle-surface)] disabled:cursor-default disabled:opacity-55 after:[&[aria-expanded=true]]:[content:'−']"
+          className="flex min-h-11 w-full cursor-pointer items-center gap-2 text-left text-meta font-semibold text-primary hover:bg-muted"
           type="button"
           aria-expanded={preferencesOpen}
           onClick={() => setPreferencesOpen(!preferencesOpen)}
         >
+          <Iconify iconify="lucide:pencil" size={14} />
           {t("Semester, workload and ratings", "调整学期、负担与评分")}
+          <Iconify
+            iconify="lucide:chevron-down"
+            size={14}
+            className={cn("ml-auto", preferencesOpen && "rotate-180")}
+          />
         </button>
         {preferencesOpen && (
           <>
-            <div
-              className={cn(
-                "ui-components-planning-next-term-controls mt-2 grid grid-cols-[repeat(4,_minmax(0,_1fr))] gap-4.5 rounded-[16px] bg-card p-6 [border:1px_solid_var(--line)] max-[1000px]:grid-cols-[repeat(2,_minmax(0,_1fr))] max-[600px]:grid-cols-[minmax(0,_1fr)] max-[600px]:p-4.5",
-                compact &&
-                  "grid-cols-[repeat(2,_minmax(0,_1fr))] gap-3 rounded-[8px] p-3",
-              )}
-            >
-              <label className="grid min-w-0 gap-2 text-meta text-muted-foreground">
-                {t("Current semester", "当前学期")}
-                <input
-                  className="w-full min-w-0 rounded-[6px] bg-card p-[7px_9px] text-meta text-foreground [border:1px_solid_var(--line)]"
-                  value={currentTerm}
-                  onChange={(e) => setCurrentTerm(e.target.value)}
-                  placeholder="Autumn2026"
-                />
-              </label>
-              <label className="grid min-w-0 gap-2 text-meta text-muted-foreground">
-                {t("Target semester", "目标学期")}
-                <input
-                  className="w-full min-w-0 rounded-[6px] bg-card p-[7px_9px] text-meta text-foreground [border:1px_solid_var(--line)]"
-                  value={targetTerm}
-                  onChange={(e) => setTargetTerm(e.target.value)}
-                  placeholder="Spring2027"
-                />
-              </label>
-              <label className="grid min-w-0 gap-2 text-meta text-muted-foreground">
-                {t("Credit ceiling", "学分上限")}
-                <input
-                  className="w-full min-w-0 rounded-[6px] bg-card p-[7px_9px] text-meta text-foreground [border:1px_solid_var(--line)]"
-                  type="number"
-                  min="1"
-                  max="30"
-                  value={maxCredits}
-                  onChange={(e) => setMaxCredits(Number(e.target.value))}
-                />
-              </label>
-              <label className="grid min-w-0 gap-2 text-meta text-muted-foreground">
-                {t("Official sample (optional)", "官方样表（可选）")}
-                <ChoiceSelect
-                  value={sampleId}
-                  onValueChange={(value) => setSampleId(value)}
-                >
-                  <option value="">
-                    {t("No example selected", "未选择样表")}
-                  </option>
-                  {samples.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.label ?? s.program}
+            <div className="ui-components-planning-next-term-controls min-w-0 border-b border-border py-2 [&_[data-choice-select]]:cursor-pointer [&_[data-choice-select]]:border-0 [&_[data-choice-select]]:bg-transparent [&_[data-choice-select]]:px-1 [&_[data-choice-select]]:text-meta [&_[data-choice-select]]:font-semibold [&_[data-choice-select]]:text-primary [&_[data-choice-select]:hover]:bg-muted">
+              <fieldset className="min-w-0 pb-4">
+                <legend className="text-control font-semibold">
+                  {t("Semesters and credits", "学期与学分")}
+                </legend>
+                <label className="flex min-h-10 min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 text-meta text-muted-foreground">
+                  {t("Current semester", "当前学期")}
+                  <input
+                    className="w-28 min-w-0 border-b border-foreground/40 bg-transparent px-1 py-2 text-right text-meta font-semibold text-foreground tabular-nums hover:border-primary focus-visible:outline-2 focus-visible:outline-primary"
+                    value={currentTerm}
+                    onChange={(e) => setCurrentTerm(e.target.value)}
+                    placeholder="Autumn2026"
+                  />
+                </label>
+                <label className="flex min-h-10 min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 text-meta text-muted-foreground">
+                  {t("Target semester", "目标学期")}
+                  <input
+                    className="w-28 min-w-0 border-b border-foreground/40 bg-transparent px-1 py-2 text-right text-meta font-semibold text-foreground tabular-nums hover:border-primary focus-visible:outline-2 focus-visible:outline-primary"
+                    value={targetTerm}
+                    onChange={(e) => setTargetTerm(e.target.value)}
+                    placeholder="Spring2027"
+                  />
+                </label>
+                <label className="flex min-h-10 min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 text-meta text-muted-foreground">
+                  {t("Credit ceiling", "学分上限")}
+                  <input
+                    className="w-16 min-w-0 border-b border-foreground/40 bg-transparent px-1 py-2 text-right text-meta font-semibold text-foreground tabular-nums hover:border-primary focus-visible:outline-2 focus-visible:outline-primary"
+                    type="number"
+                    min="1"
+                    max="30"
+                    value={maxCredits}
+                    onChange={(e) => setMaxCredits(Number(e.target.value))}
+                  />
+                </label>
+              </fieldset>
+              <fieldset className="min-w-0 border-t border-border pt-2 pb-4">
+                <legend className="pr-2 text-control font-semibold">
+                  {t("Sample plan", "参考方案")}
+                </legend>
+                <label className="flex min-h-10 min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 text-meta text-muted-foreground">
+                  {t("Official sample (optional)", "官方样表（可选）")}
+                  <ChoiceSelect
+                    value={sampleId}
+                    onValueChange={(value) => setSampleId(value)}
+                  >
+                    <option value="">
+                      {t("No example selected", "未选择样表")}
                     </option>
-                  ))}
-                </ChoiceSelect>
-              </label>
-              <label className="grid min-w-0 gap-2 text-meta text-muted-foreground">
-                {t("Sample year", "样表年级")}
-                <ChoiceSelect
-                  value={sampleYear}
-                  onValueChange={(value) => setSampleYear(Number(value))}
-                >
-                  {[1, 2, 3, 4].map((n) => (
-                    <option key={n} value={n}>
-                      {n}
-                    </option>
-                  ))}
-                </ChoiceSelect>
-              </label>
-              <label className="grid min-w-0 gap-2 text-meta text-muted-foreground">
-                {t("Limit these prefixes", "限制这些课程前缀")}
-                <span className="flex flex-wrap gap-[5px]">
-                  {prefixes
-                    .split(" ")
-                    .filter(Boolean)
-                    .map((prefix) => (
-                      <button
-                        className="inline-flex min-h-8 cursor-pointer items-center justify-center gap-[5px] rounded-[6px] border border-border bg-transparent p-[4px_7px] text-meta text-foreground transition-colors [background:var(--subtle-surface)] hover:bg-[var(--subtle-surface)] disabled:cursor-default disabled:opacity-55"
-                        key={prefix}
-                        type="button"
-                        onClick={() =>
-                          setPrefixes(
-                            prefixes
-                              .split(" ")
-                              .filter((p) => p !== prefix)
-                              .join(" "),
-                          )
-                        }
-                      >
-                        {prefix}
-                        <Iconify iconify="lucide:x" size={12} />
-                      </button>
-                    ))}
-                </span>
-                <ChoiceSelect
-                  aria-label={t("Add subject prefix", "添加科目前缀")}
-                  value=""
-                  onValueChange={(v) => {
-                    if (v)
-                      setPrefixes(
-                        [
-                          ...new Set([
-                            ...prefixes.split(" ").filter(Boolean),
-                            v,
-                          ]),
-                        ].join(" "),
-                      );
-                  }}
-                >
-                  <option value="">
-                    {t("Choose a subject…", "选择科目…")}
-                  </option>
-                  {subjects
-                    .filter((s) => !prefixes.split(" ").includes(s.code))
-                    .map((s) => (
-                      <option key={s.code} value={s.code}>
-                        {s.code} · {s.title}
+                    {samples.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.label ?? s.program}
                       </option>
                     ))}
-                </ChoiceSelect>
-              </label>
-              <label className="grid min-w-0 gap-2 text-meta text-muted-foreground">
-                {t(
-                  "Maximum courses with those prefixes",
-                  "这些前缀的课程数量上限",
-                )}
-                <input
-                  className="w-full min-w-0 rounded-[6px] bg-card p-[7px_9px] text-meta text-foreground [border:1px_solid_var(--line)]"
-                  type="number"
-                  min="0"
-                  max="8"
-                  value={maxQuantitative}
-                  onChange={(e) => setMaxQuantitative(Number(e.target.value))}
-                />
-              </label>
+                  </ChoiceSelect>
+                </label>
+                <label className="flex min-h-10 min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 text-meta text-muted-foreground">
+                  {t("Sample year", "样表年级")}
+                  <ChoiceSelect
+                    value={sampleYear}
+                    onValueChange={(value) => setSampleYear(Number(value))}
+                  >
+                    {[1, 2, 3, 4].map((n) => (
+                      <option key={n} value={n}>
+                        {n}
+                      </option>
+                    ))}
+                  </ChoiceSelect>
+                </label>
+              </fieldset>
+              <fieldset className="min-w-0 border-t border-border py-2">
+                <legend className="pr-2 text-control font-semibold">
+                  {t("Workload by subject", "按科目限制负担")}
+                </legend>
+                <div className="flex min-w-0 flex-wrap items-center justify-between gap-1 text-meta text-muted-foreground">
+                  {t("Limit these prefixes", "限制这些课程前缀")}
+                  <span className="order-last flex w-full flex-wrap gap-1 empty:hidden">
+                    {prefixes
+                      .split(" ")
+                      .filter(Boolean)
+                      .map((prefix) => (
+                        <button
+                          className="inline-flex min-h-8 cursor-pointer items-center justify-center gap-1 border-b border-foreground/30 px-1 text-meta font-semibold text-foreground hover:bg-muted hover:text-primary"
+                          key={prefix}
+                          aria-label={
+                            t("Remove prefix ", "移除科目前缀 ") + prefix
+                          }
+                          type="button"
+                          onClick={() =>
+                            setPrefixes(
+                              prefixes
+                                .split(" ")
+                                .filter((p) => p !== prefix)
+                                .join(" "),
+                            )
+                          }
+                        >
+                          {prefix}
+                          <Iconify iconify="lucide:x" size={12} />
+                        </button>
+                      ))}
+                  </span>
+                  <ChoiceSelect
+                    aria-label={t("Add subject prefix", "添加科目前缀")}
+                    value=""
+                    onValueChange={(v) => {
+                      if (v)
+                        setPrefixes(
+                          [
+                            ...new Set([
+                              ...prefixes.split(" ").filter(Boolean),
+                              v,
+                            ]),
+                          ].join(" "),
+                        );
+                    }}
+                  >
+                    <option value="">
+                      {t("Choose a subject…", "选择科目…")}
+                    </option>
+                    {subjects
+                      .filter((s) => !prefixes.split(" ").includes(s.code))
+                      .map((s) => (
+                        <option key={s.code} value={s.code}>
+                          {s.code} · {s.title}
+                        </option>
+                      ))}
+                  </ChoiceSelect>
+                </div>
+                <label className="flex min-h-10 min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 text-meta text-muted-foreground">
+                  {t(
+                    "Maximum courses with those prefixes",
+                    "这些前缀的课程数量上限",
+                  )}
+                  <input
+                    className="w-16 min-w-0 border-b border-foreground/40 bg-transparent px-1 py-2 text-right text-meta font-semibold text-foreground tabular-nums hover:border-primary focus-visible:outline-2 focus-visible:outline-primary"
+                    type="number"
+                    min="0"
+                    max="8"
+                    value={maxQuantitative}
+                    onChange={(e) => setMaxQuantitative(Number(e.target.value))}
+                  />
+                </label>
+              </fieldset>
             </div>
             <div
               className={cn(
@@ -722,7 +727,7 @@ export function NextTerm({
                 compact && "gap-2.5",
               )}
             >
-              <label className="grid min-w-0 gap-2 text-meta text-muted-foreground">
+              <label className="flex min-h-10 min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 text-meta text-muted-foreground">
                 {t("Evaluation campus", "评价校区")}
                 <CampusSelect
                   locale={locale}
@@ -765,12 +770,7 @@ export function NextTerm({
         </p>
       ) : (
         <>
-          <div
-            className={cn(
-              "ui-components-planning-next-term-bundle mb-6 flex items-center justify-between gap-6 rounded-[16px] bg-accent p-6 [border:1px_solid_var(--accent-border)] max-[600px]:flex-col max-[600px]:items-stretch max-[600px]:p-5",
-              compact && "flex-col items-stretch gap-3 rounded-[8px] p-4",
-            )}
-          >
+          <div className="ui-components-planning-next-term-bundle mb-3 grid gap-3 border-y border-[#e5ca88] bg-[#fff7e1] p-4">
             <div>
               <h3 className="m-[0_0_8px] text-card-title">
                 {t("Draft combination", "候选组合")}
@@ -812,19 +812,11 @@ export function NextTerm({
               {t("Add combination to board", "将组合加入看板")}
             </button>
           </div>
-          <div
-            className={cn(
-              "ui-components-planning-next-term-cards grid grid-cols-[repeat(3,_minmax(0,_1fr))] gap-4.5 max-[1000px]:grid-cols-[repeat(2,_minmax(0,_1fr))] max-[600px]:grid-cols-[minmax(0,_1fr)]",
-              compact && "grid-cols-[minmax(0,_1fr)] gap-2.5",
-            )}
-          >
+          <div className="ui-components-planning-next-term-cards min-w-0 divide-y divide-border">
             {result.candidates.slice(0, visibleCount).map((c) => (
               <article
                 key={c.key}
-                className={cn(
-                  "ui-components-planning-next-term-card flex min-w-0 flex-col gap-3 rounded-[14px] bg-card p-5.5 [border:1px_solid_var(--line)]",
-                  compact && "gap-2 rounded-[8px] p-3",
-                )}
+                className="ui-components-planning-next-term-card flex min-w-0 flex-col gap-2 py-4"
               >
                 <div className="flex justify-between gap-3">
                   <h3 className="m-0 text-card-title tracking-[-0.02em]">

@@ -346,7 +346,7 @@ export function PlanningExchange({
         data-telemetry-private
       >
         <Button
-          variant={contextTerm ? "ghost" : "outline"}
+          variant="ghost"
           disabled={disabled || !favoritesReady}
           aria-label={
             t("Import favorites", "从收藏导入") +
@@ -362,7 +362,7 @@ export function PlanningExchange({
           </span>
         </Button>
         <Button
-          variant={contextTerm ? "ghost" : "outline"}
+          variant="ghost"
           disabled={
             disabled ||
             !favoritesReady ||
@@ -382,7 +382,7 @@ export function PlanningExchange({
           </span>
         </Button>
         <Button
-          variant={contextTerm ? "ghost" : "outline"}
+          variant={contextTerm ? "ghost" : "secondary"}
           disabled={disabled}
           aria-label={
             t("Share semester plan", "分享学期规划") +
@@ -406,7 +406,7 @@ export function PlanningExchange({
           <DropdownMenu.Root modal>
             <DropdownMenu.Trigger asChild>
               <button
-                className="inline-flex min-h-8 cursor-pointer items-center gap-[5px] rounded-[6px] bg-card p-[5px_6px] text-meta text-foreground [border:0] [&_>_svg]:shrink-0"
+                className="inline-flex min-h-8 cursor-pointer items-center gap-[5px] bg-transparent p-[5px_6px] text-meta text-foreground [border:0] [&_>_svg]:shrink-0"
                 disabled={disabled}
                 aria-label={t("Planning tools", "规划工具")}
               >
@@ -499,7 +499,7 @@ export function PlanningExchange({
         }
       >
         <div
-          className="grid gap-4.5 p-5 max-[600px]:p-4 [&_:where(input,_button,_a):focus-visible]:[outline:2px_solid_var(--primary)] [&_:where(input,_button,_a):focus-visible]:outline-offset-[3px] [&_:where(input:not([type='checkbox']),_select)]:min-h-10 [&_:where(input:not([type='checkbox']),_select)]:w-full [&_:where(input:not([type='checkbox']),_select)]:min-w-0 [&_:where(input:not([type='checkbox']),_select)]:rounded-[8px] [&_:where(input:not([type='checkbox']),_select)]:bg-card [&_:where(input:not([type='checkbox']),_select)]:p-[10px_12px] [&_:where(input:not([type='checkbox']),_select)]:text-foreground [&_:where(input:not([type='checkbox']),_select)]:[border:1px_solid_var(--line)] [&_label]:text-control [&_p]:m-0 [&_p]:text-control [&_p]:leading-[1.6] [&_p]:text-muted-foreground [&>label]:grid [&>label]:gap-[7px]"
+          className="grid gap-4.5 p-5 max-[600px]:p-4 [&_:where(input,_button,_a):focus-visible]:[outline:2px_solid_var(--primary)] [&_:where(input,_button,_a):focus-visible]:outline-offset-[3px] [&_:where(input:not([type='checkbox']),_select)]:min-h-10 [&_:where(input:not([type='checkbox']),_select)]:w-full [&_:where(input:not([type='checkbox']),_select)]:min-w-0 [&_input:not([type=checkbox])]:border-b [&_input:not([type=checkbox])]:border-border [&_input:not([type=checkbox])]:py-2 [&_input:not([type=checkbox])]:text-foreground [&_[data-choice-select]]:border-0 [&_[data-choice-select]]:bg-transparent [&_[data-choice-select]]:px-1 [&_label]:text-control [&_p]:m-0 [&_p]:text-control [&_p]:leading-[1.6] [&_p]:text-muted-foreground [&>label]:grid [&>label]:gap-[7px]"
           data-telemetry-private
         >
           {contextTerm ? (
@@ -668,7 +668,8 @@ export function PlanningExchange({
             </>
           ) : mode === "share" ? (
             <>
-              <p>
+              <p className="flex gap-2 rounded-lg bg-[#fff2ce] p-3 text-foreground!">
+                <Iconify iconify="lucide:shield-check" size={18} className="mt-0.5 shrink-0"/>
                 {t(
                   "This snapshot contains the selected semesters, campuses and courses. Anyone with its complete link can open it until it expires or you revoke it.",
                   "快照包含所选学期、校区与课程。任何持有完整链接的人，都可在到期或撤销前查看。",
@@ -684,17 +685,18 @@ export function PlanningExchange({
               </label>
               {!contextTerm ? (
                 <div className="flex flex-wrap items-center gap-2">
-                  <Button variant="ghost" onClick={() => setShareTerms(terms)}>
+                  <span aria-live="polite" className="me-auto text-meta text-muted-foreground tabular-nums">{selectedTerms.length} / {terms.length} {t("selected", "已选")}</span>
+                  <Button variant="ghost" size="sm" onClick={() => setShareTerms(terms)}>
                     {t("All semesters", "全部学期")}
                   </Button>
-                  <Button variant="ghost" onClick={() => setShareTerms([])}>
+                  <Button variant="ghost" size="sm" onClick={() => setShareTerms([])}>
                     {t("Clear selection", "取消全选")}
                   </Button>
                 </div>
               ) : null}
               <ul className="m-0 max-h-[min(340px,_40dvh)] overflow-y-auto rounded-[10px] p-0 [border:1px_solid_var(--line)] [list-style:none] [&_input]:mt-[3px] [&_input]:[accent-color:var(--primary)] [&_label]:flex [&_label]:cursor-pointer [&_label]:items-start [&_label]:gap-2.5 [&_label]:p-3 [&_li_+_li]:[border-top:1px_solid_var(--line)] [&_small]:text-meta [&_small]:text-muted-foreground [&_span]:grid [&_span]:min-w-0 [&_span]:gap-1 [&_span]:wrap-anywhere">
                 {(contextTerm ? [contextTerm] : terms).map((s) => (
-                  <li key={s}>
+                  <li key={s} className="has-checked:bg-[#edf7f2]">
                     <label>
                       <input
                         type="checkbox"

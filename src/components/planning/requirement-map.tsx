@@ -91,18 +91,18 @@ export function RequirementMap({
   function renderHeader(controls?: StatusControls) {
     const statusFilter = controls?.filter;
     return <>
-      <header className="grid gap-3 border-b border-border bg-[color-mix(in_srgb,var(--positive)_5%,var(--surface))] p-4 @min-[640px]:p-5">
+      <header className="grid gap-3 border-b border-border bg-[#edf4ee] p-3 @min-[640px]:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="inline-flex items-center gap-2 text-meta font-medium text-muted-foreground"><Glyph name="book-open" size={17}/>{t("Degree requirements", "学业要求")}</span>
-          <div role="group" aria-label={t("Audit source", "审核来源")} className="flex flex-wrap gap-1 rounded-lg border border-border bg-card p-1">
+          <div role="group" aria-label={t("Audit source", "审核来源")} className="flex flex-wrap items-center gap-1">
             {modes.map(m => <button key={m} type="button" aria-pressed={m===mode} onClick={()=>changeMode(m)}
-              className="min-h-9 rounded-md px-3 text-meta text-muted-foreground hover:bg-muted aria-pressed:bg-foreground aria-pressed:font-semibold aria-pressed:text-background">
+              className="min-h-9 border-b-2 border-transparent px-2 text-meta text-muted-foreground hover:bg-card/50 aria-pressed:border-foreground aria-pressed:font-semibold aria-pressed:text-foreground">
               {modeText[m][zh ? 1 : 0]}
             </button>)}
           </div>
         </div>
         {program && <div className="min-w-0">
-          <h2 className="m-0 text-section-title font-semibold tracking-tight wrap-anywhere">{program.title.split(" - ")[0] || program.title}</h2>
+          <h2 className="m-0 text-card-title font-semibold tracking-tight wrap-anywhere @min-[640px]:text-section-title">{program.title.split(" - ")[0] || program.title}</h2>
           <p className="mt-1 mb-0 text-meta text-muted-foreground wrap-anywhere">
             {[program.title.split(" - ").slice(1).join(" · "), ...program.metadata].filter(Boolean).join("　·　")}
           </p>
@@ -136,7 +136,7 @@ export function RequirementMap({
   return (
     <section data-analytics-area="planning_requirements" data-compact={compact}
       data-telemetry-private="" aria-label={t("Degree requirements", "学业要求")}
-      className="@container min-w-0 overflow-hidden rounded-xl border border-border bg-card text-foreground">
+      className="@container min-w-0 overflow-hidden border-y border-border bg-card text-foreground data-[compact=true]:border-none">
       {program && report ? <ProgramTree key={program.id} program={program} view={{
         locale, compact, remainingOnly, targetLabel, addCourse, inspectCourse, onReview, renderHeader,
         renderChoices: rule => onChooseRequirement ? (

@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { Iconify } from "@/components/ui/icons";
 import type { Plan } from "@/lib/planning/model";
 import {
@@ -55,10 +56,13 @@ export function ImportGuide({
           "规划其他专业或未来课程时，再补充一份 Planned 报告。",
         )}
       </p>
-      <div className="m-[20px_0] grid grid-cols-[repeat(3,_minmax(0,_1fr))] items-start gap-4 max-[700px]:grid-cols-[1fr] [&_article]:flex [&_article]:min-w-0 [&_article]:flex-col [&_article]:gap-3 [&_article]:rounded-[10px] [&_article]:bg-card [&_article]:p-4.5 [&_article]:[border:1px_solid_var(--line)] [&_article_>_button]:self-start [&_article_>_button]:[border-color:color-mix(in_srgb,_var(--primary)_25%,_var(--line))] [&_article_>_button]:text-primary [&_article_>_button]:[background:color-mix(in_srgb,_var(--primary)_6%,_var(--surface))] [&_article_>_p]:m-0 [&_article_>_p]:min-h-11 max-[700px]:[&_article_>_p]:min-h-0 [&_details_p]:m-[10px_0_0] [&_details_p]:text-meta [&_details[open]_summary::after]:[content:'−'] [&_header]:flex [&_header]:items-center [&_header]:gap-2 [&_header]:text-control [&_header_svg]:text-primary [&_summary]:flex [&_summary]:cursor-pointer [&_summary]:items-center [&_summary]:gap-[7px] [&_summary]:rounded-[7px] [&_summary]:p-[8px_9px] [&_summary]:text-meta [&_summary]:text-muted-foreground [&_summary]:[background:var(--subtle-surface)] [&_summary]:[border:1px_solid_var(--line)] [&_summary]:[list-style:none] [&_summary::-webkit-details-marker]:hidden [&_summary::after]:ml-auto [&_summary::after]:text-body [&_summary::after]:text-primary [&_summary::after]:[content:'+']">
+      <div className="my-4 divide-y divide-border border-y border-border">
         {reports.map((item) => (
-          <article key={item.id}>
-            <header>
+          <article
+            key={item.id}
+            className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2 py-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)_auto]"
+          >
+            <header className="flex min-w-0 items-center gap-2 text-control [&>svg]:shrink-0 [&>svg]:text-primary">
               {coverage[item.id] ? (
                 <Iconify iconify="lucide:check" size={18} />
               ) : (
@@ -66,9 +70,14 @@ export function ImportGuide({
               )}
               <strong>{item.title}</strong>
             </header>
-            <p>{item.detail}</p>
-            <details>
-              <summary>
+            <p className="col-span-2 my-0! sm:col-span-1">{item.detail}</p>
+            <details className="group col-span-full sm:col-span-2 sm:col-start-2 [&_p]:max-w-[70ch] [&_p]:text-meta">
+              <summary className="flex min-h-9 cursor-pointer list-none items-center gap-2 text-meta font-medium text-primary hover:underline [&::-webkit-details-marker]:hidden">
+                <Iconify
+                  iconify="lucide:chevron-right"
+                  size={16}
+                  className="shrink-0 group-open:rotate-90"
+                />
                 {t("Download & print settings", "下载位置与打印设置")}
               </summary>
               <p>
@@ -91,11 +100,17 @@ export function ImportGuide({
                 </p>
               )}
             </details>
-            <button onClick={() => choose(item.id)}>
+            <Button
+              className="col-start-2 row-start-1 sm:col-start-3"
+              variant={coverage[item.id] ? "outline" : "secondary"}
+              size="sm"
+              onClick={() => choose(item.id)}
+            >
+              <Iconify iconify="lucide:file-up" size={15} />
               {coverage[item.id]
                 ? t("Update report", "更新报告")
                 : t("Choose PDF", "选择 PDF")}
-            </button>
+            </Button>
           </article>
         ))}
       </div>
