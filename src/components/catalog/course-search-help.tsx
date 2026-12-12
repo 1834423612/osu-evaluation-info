@@ -1,5 +1,11 @@
 "use client";
-import { useId, useRef, useState, type ReactNode } from "react";
+import {
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { Iconify } from "@/components/ui/icons";
 import { text, type Locale } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
@@ -22,16 +28,21 @@ const fields = [
 ] as const;
 
 function AdvancedFields({
+  field,
+  onChoose,
   locale,
   parsed,
   scope,
   onSearch,
 }: {
+  field: CourseQueryField;
+  onChoose: (field: CourseQueryField) => void;
   locale: Locale;
   parsed?: CourseQuery;
   scope: string;
   onSearch?: (query: string) => void;
 }) {
+  const [, en, zh, example] = fields.find(([name]) => name === field)!;
   const [error, setError] = useState("");
   const [draft, setDraft] = useState(() =>
     Object.fromEntries(
@@ -71,7 +82,7 @@ function AdvancedFields({
   }
   return (
     <form
-      className="grid gap-3 rounded-xl border border-border bg-[#fffdf8] p-3 sm:p-4"
+      className="grid min-w-0 items-start gap-3 border-y border-border bg-[#fffdf8] px-3 py-2 @min-[40rem]/query:grid-cols-[minmax(12rem,0.38fr)_minmax(0,1fr)] @min-[40rem]/query:gap-5 @min-[40rem]/query:px-4"
       onSubmit={(event) => {
         event.preventDefault();
         if (!parsed) return;
@@ -89,56 +100,91 @@ function AdvancedFields({
         }
       }}
     >
-      <div className="grid min-w-0 grid-cols-2 gap-x-3 gap-y-2.5 @min-[50rem]/query:grid-cols-[1.3fr_1.3fr_1.3fr_1fr_1fr]">
-        {fields.map(([field, en, zh, example]) => (
-          <CourseFieldCombobox
-            key={field}
-            locale={locale}
-            field={field}
-            label={text(locale, en, zh)}
-            placeholder={example}
-            value={draft[field]}
-            onChange={(value) =>
-              setDraft((previous) => ({ ...previous, [field]: value }))
-            }
-            scope={suggestionScope(field)}
-          />
+      <div
+        className="flex min-w-0 flex-wrap gap-x-3 @min-[40rem]/query:grid @min-[40rem]/query:gap-0 @min-[40rem]/query:border-r @min-[40rem]/query:border-border @min-[40rem]/query:pr-4"
+        role="group"
+        aria-label={text(locale, "Choose a field to edit", "选择要编辑的字段")}
+      >
+        {fields.map(([name, english, chinese]) => (
+          <button
+            key={name}
+            type="button"
+            data-search-field-choice={name}
+            onClick={() => onChoose(name)}
+            aria-pressed={field === name}
+            className="flex min-h-9 min-w-0 items-center gap-1.5 border-b-2 border-transparent text-left text-meta text-muted-foreground hover:text-primary focus-visible:outline-2 focus-visible:outline-ring aria-pressed:border-primary aria-pressed:font-bold aria-pressed:text-primary @min-[40rem]/query:border-b @min-[40rem]/query:border-border/70 @min-[40rem]/query:last:border-0"
+          >
+            <span className="shrink-0">{text(locale, english, chinese)}</span>
+            {draft[name].trim() && (
+              <>
+                <Iconify
+                  iconify="lucide:check"
+                  size={14}
+                  className="shrink-0 text-[#16715c]"
+                />
+                <span className="sr-only truncate font-normal @min-[40rem]/query:not-sr-only @min-[40rem]/query:truncate">
+                  {draft[name]}
+                </span>
+              </>
+            )}
+            {field === name && (
+              <Iconify
+                iconify="lucide:chevron-right"
+                size={15}
+                className="ml-auto hidden shrink-0 @min-[40rem]/query:block"
+              />
+            )}
+          </button>
         ))}
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-        <p className="min-w-0 text-meta text-muted-foreground">
-          {text(
-            locale,
-            "All fields must match. Prerequisites match the published catalog text.",
-            "各字段须同时匹配。先修课程按目录中的要求文字匹配。",
-          )}
-        </p>
-        <div className="ml-auto flex flex-wrap items-center gap-2">
-          {parsed?.filters.length ? (
-            <Button
-              variant="ghost"
-              size="sm"
-              type="button"
-              onClick={() => onSearch?.(parsed.text)}
-            >
-              {text(locale, "Clear field filters", "清除字段筛选")}
-            </Button>
-          ) : null}
-          <Button type="submit" size="sm" disabled={!parsed || !onSearch}>
-            {text(locale, "Apply filters", "应用筛选")}
-          </Button>
-        </div>
-      </div>
-      {!parsed || error ? (
-        <p role="alert" className="text-control text-destructive">
-          {error ||
-            text(
+      <div className="grid min-w-0 gap-3 @min-[40rem]/query:py-2">
+        <CourseFieldCombobox
+          key={field}
+          locale={locale}
+          field={field}
+          label={text(locale, en, zh)}
+          placeholder={example}
+          value={draft[field]}
+          onChange={(value) =>
+            setDraft((previous) => ({ ...previous, [field]: value }))
+          }
+          scope={suggestionScope(field)}
+        />
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+          <p className="min-w-0 text-meta text-muted-foreground">
+            {text(
               locale,
-              "Fix the search syntax in the search box before editing filters.",
-              "请先在搜索框中修正字段语法，再编辑筛选。",
+              "All fields must match. Prerequisites match the published catalog text.",
+              "各字段须同时匹配。先修课程按目录中的要求文字匹配。",
             )}
-        </p>
-      ) : null}
+          </p>
+          <div className="ml-auto flex flex-wrap items-center gap-2">
+            {parsed?.filters.length ? (
+              <Button
+                variant="ghost"
+                size="sm"
+                type="button"
+                onClick={() => onSearch?.(parsed.text)}
+              >
+                {text(locale, "Clear field filters", "清除字段筛选")}
+              </Button>
+            ) : null}
+            <Button type="submit" size="sm" disabled={!parsed || !onSearch}>
+              {text(locale, "Apply filters", "应用筛选")}
+            </Button>
+          </div>
+        </div>
+        {!parsed || error ? (
+          <p role="alert" className="text-control text-destructive">
+            {error ||
+              text(
+                locale,
+                "Fix the search syntax in the search box before editing filters.",
+                "请先在搜索框中修正字段语法，再编辑筛选。",
+              )}
+          </p>
+        ) : null}
+      </div>
     </form>
   );
 }
@@ -161,9 +207,23 @@ export function CourseSearchHelp({
   const [open, setOpen] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
   const opener = useRef<HTMLButtonElement | null>(null);
+  const [field, setField] = useState<CourseQueryField>("instructor");
+  function chooseField(name: CourseQueryField) {
+    setField(name);
+    setOpen(true);
+    requestAnimationFrame(() => {
+      const input = panel.current?.querySelector<HTMLInputElement>("input");
+      input?.focus();
+      input?.select();
+    });
+  }
+  useLayoutEffect(() => {
+    if (open || !opener.current) return;
+    opener.current.focus();
+    opener.current = null;
+  }, [open]);
   function closeFields() {
     setOpen(false);
-    (opener.current ?? trigger.current)?.focus();
   }
   let parsed: CourseQuery | undefined;
   try {
@@ -182,16 +242,20 @@ export function CourseSearchHelp({
     >
       <div className="flex min-w-0 flex-wrap items-center gap-2.5">
         {children}
+      </div>
+      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5">
         <Button
           type="button"
-          variant="outline"
+          variant="ghost"
           ref={trigger}
+          aria-label={text(locale, "Advanced search", "高级搜索")}
           aria-expanded={open}
           aria-controls={panelId}
-          className="min-h-10 gap-1.5 border-[#d7ccbb] bg-[#fffdf8] aria-expanded:border-primary/50 aria-expanded:bg-accent"
+          className="h-auto min-h-9 gap-1.5 px-0 text-meta font-semibold hover:bg-transparent hover:text-primary has-[>svg]:px-0 aria-expanded:text-primary max-sm:px-0"
           onClick={(event) => {
             opener.current = event.currentTarget;
-            setOpen(!open);
+            if (open) closeFields();
+            else chooseField(field);
           }}
         >
           <Iconify
@@ -199,47 +263,52 @@ export function CourseSearchHelp({
             size={16}
             className="@max-[21rem]/query:hidden"
           />
-          {text(locale, "Advanced search", "高级搜索")}
+          <span className="hidden @min-[28rem]/query:inline">
+            {text(locale, "Advanced search", "高级搜索")}
+          </span>
+          <span className="@min-[28rem]/query:hidden" aria-hidden="true">
+            {text(locale, "Advanced", "高级")}
+          </span>
           <Iconify
             iconify="lucide:chevron-down"
             size={14}
             className={open ? "rotate-180" : ""}
           />
         </Button>
-      </div>
-      <div
-        role="group"
-        aria-label={text(locale, "Common search fields", "常用搜索字段")}
-        className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-0.5 text-meta"
-      >
-        <span className="mr-1 inline-flex items-center gap-1.5 text-muted-foreground max-[375px]:sr-only">
-          <Iconify iconify="lucide:corner-down-right" size={14} className="hidden sm:block" />
-          {text(locale, "Search by", "按字段搜索")}
-        </span>
-        {(["instructor", "title", "prereq"] as const).map((field) => {
-          const [, en, zh] = fields.find(([name]) => name === field)!;
-          return (
-            <Button
-              key={field}
-              type="button"
-              variant="link"
-              size="sm"
-              aria-controls={panelId}
-              className="h-auto min-h-8 rounded-md px-2 text-meta font-semibold text-primary hover:bg-[#ffedbd] hover:no-underline"
-              onClick={(event) => {
-                opener.current = event.currentTarget;
-                setOpen(true);
-                requestAnimationFrame(() =>
-                  panel.current
-                    ?.querySelector<HTMLInputElement>(`input[name="${field}"]`)
-                    ?.focus(),
-                );
-              }}
-            >
-              {text(locale, en, zh)}
-            </Button>
-          );
-        })}
+        <div
+          role="group"
+          hidden={open}
+          aria-label={text(locale, "Common search fields", "常用搜索字段")}
+          className="hidden:hidden flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-meta @min-[26rem]/query:gap-x-3"
+        >
+          <span className="hidden items-center gap-1.5 text-muted-foreground @min-[34rem]/query:inline-flex">
+            <Iconify
+              iconify="lucide:corner-down-right"
+              size={14}
+              className="hidden sm:block"
+            />
+            {text(locale, "Search by", "按字段搜索")}
+          </span>
+          {(["instructor", "title", "prereq"] as const).map((field) => {
+            const [, en, zh] = fields.find(([name]) => name === field)!;
+            return (
+              <Button
+                key={field}
+                type="button"
+                variant="link"
+                size="sm"
+                aria-controls={panelId}
+                className="h-auto min-h-8 px-0 text-meta font-medium text-primary max-sm:px-0"
+                onClick={(event) => {
+                  opener.current = event.currentTarget;
+                  chooseField(field);
+                }}
+              >
+                {text(locale, en, zh)}
+              </Button>
+            );
+          })}
+        </div>
       </div>
       <div
         id={panelId}
@@ -253,6 +322,8 @@ export function CourseSearchHelp({
         }}
       >
         <AdvancedFields
+          field={field}
+          onChoose={chooseField}
           key={JSON.stringify(parsed?.filters)}
           locale={locale}
           scope={scope}

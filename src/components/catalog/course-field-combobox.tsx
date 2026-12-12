@@ -81,8 +81,8 @@ export function CourseFieldCombobox({
     dismiss();
   }
   return (
-    <div className="relative grid min-w-0 gap-1 first:col-span-2 @min-[50rem]/query:first:col-span-1">
-      <label htmlFor={id} className="text-meta font-semibold text-foreground">
+    <div className="relative grid min-w-0 gap-1.5">
+      <label htmlFor={id} className="text-control font-semibold text-foreground">
         {label}
       </label>
       <SearchField
@@ -135,7 +135,7 @@ export function CourseFieldCombobox({
           role="listbox"
           id={listId}
           aria-label={label}
-          className="absolute inset-x-0 top-full z-30 mt-1 max-h-56 overflow-y-auto overscroll-contain rounded-md border border-border bg-popover p-1 text-control text-popover-foreground shadow-md"
+          className="grid max-h-40 min-w-0 divide-y divide-border overflow-y-auto overscroll-contain border-b border-border text-control"
         >
           {options.map((option, index) => (
             <li
@@ -144,7 +144,7 @@ export function CourseFieldCombobox({
               id={listId + "-" + index}
               aria-selected={active === index}
               ref={active === index ? optionRef : undefined}
-              className="flex min-h-10 cursor-pointer items-center rounded-sm px-2 py-1.5 break-words hover:bg-accent aria-selected:bg-accent"
+              className="flex min-h-10 cursor-pointer items-center px-2 py-1.5 wrap-anywhere hover:bg-accent aria-selected:bg-accent aria-selected:font-semibold"
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => choose(option)}
             >

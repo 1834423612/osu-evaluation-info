@@ -247,14 +247,18 @@ try {
       }),
     });
     await controls.waitFor();
-    assert.equal(await controls.getByRole("combobox").count(), 5);
-    for (const input of await controls.getByRole("combobox").all()) {
-      assert(
-        await input.evaluate(
-          (node) => parseFloat(getComputedStyle(node).borderTopWidth) >= 1,
-        ),
-      );
-    }
+    const inputFor = async (field) => {
+      await controls.locator(`button[data-search-field-choice="${field}"]`).press("Enter");
+      const input = controls.locator(`input[name="${field}"]`);
+      await input.waitFor();
+      await page.waitForFunction((el) => el === document.activeElement, await input.elementHandle());
+      assert.equal(await controls.getByRole("combobox").count(), 1);
+      assert.equal(await controls.locator(`button[data-search-field-choice="${field}"]`).getAttribute("aria-pressed"), "true");
+      assert(await input.evaluate((el) => parseFloat(getComputedStyle(el).borderTopWidth) >= 1));
+      return input;
+    };
+    assert.equal(await controls.locator("button[data-search-field-choice]").count(), 5);
+    await page.waitForFunction((el) => el === document.activeElement, await controls.getByRole("combobox").elementHandle());
     const after = await primary.boundingBox();
     assert(
       Math.abs(before.width - after.width) <= 1 &&
@@ -288,7 +292,7 @@ try {
           },
         });
       });
-      const input = controls.locator('input[name="title"]');
+      const input = await inputFor("title");
       await input.fill("refresh");
       await controls.getByRole("option", { name: "Removed" }).waitFor();
       await input.press("Escape");
@@ -314,7 +318,7 @@ try {
       ["subject", "comp sci", "CSE"],
       ["number", "2212", "2221"],
     ]) {
-      const input = controls.locator('input[name="' + field + '"]');
+      const input = await inputFor(field);
       await input.fill(needle);
       const option = controls.getByRole("option").first();
       await option.waitFor({ timeout: 5000 });
@@ -339,6 +343,7 @@ try {
       assert.equal(await input.getAttribute("aria-expanded"), "false");
       assert.equal(await trigger.getAttribute("aria-expanded"), "true");
     }
+    assert.equal(await (await inputFor("instructor")).inputValue(), "Jane Smith");
     await builder
       .getByRole("button", {
         name: zh ? "应用筛选" : "Apply filters",

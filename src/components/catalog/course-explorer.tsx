@@ -31,7 +31,7 @@ import {
 } from "@/lib/i18n";
 import { RecentSearches } from "@/components/history/recent-searches";
 import { lastSearchHref, recordSearchHistory } from "@/lib/history/store";
-import { SSLEDirectoryLink } from "@/components/ssle/presentation";
+import Link from "next/link";
 import { SSLEDirectoryProvider } from "@/components/ssle/provider";
 import { usePreferences } from "@/hooks/use-preferences";
 import { AppHeader } from "@/components/layout/app-header";
@@ -501,7 +501,7 @@ export function CourseExplorer() {
     <Button
       type="button"
       ref={filterTriggerRef}
-      className="mobile-filter-trigger min-h-10 max-[360px]:[&_svg]:hidden aria-expanded:border-primary/50 aria-expanded:bg-accent"
+      className="mobile-filter-trigger min-h-10 border-0 bg-transparent text-foreground shadow-none hover:bg-muted aria-expanded:bg-accent aria-expanded:text-primary max-[360px]:[&_svg]:hidden"
       variant="outline"
       size="sm"
       {...(!filterSheet && {
@@ -558,18 +558,17 @@ export function CourseExplorer() {
       <SharedCourseFallback courses={courses} />
       <AppShell className="saved-shell explorer-shell pt-0 sm:pt-0">
         <PageHeader
-          className="relative isolate mb-3 gap-y-3 pt-4 text-[#fffdf8] before:absolute before:inset-x-0 before:top-0 before:-bottom-9 before:-z-10 before:bg-[#30263d] before:shadow-[0_0_0_100vmax_#30263d] before:[clip-path:inset(0_-100vmax)] sm:mb-3 sm:pt-5 lg:pt-6 [&_h1]:font-bold [&_h1]:text-balance [&_h1]:text-[#fffdf8] max-sm:[&_h1]:pr-24 [&_a]:min-h-10 [&_a]:border-white/20 [&_a]:bg-white/10 [&_a]:text-[#fffdf8] [&_a:hover]:bg-white/20 max-[360px]:[&_a>svg]:hidden max-[360px]:[&_a]:px-2"
+          className="relative isolate mb-3 gap-y-3 pt-4 text-[#fffdf8] before:absolute before:inset-x-0 before:top-0 before:-bottom-9 before:-z-10 before:bg-[#30263d] before:shadow-[0_0_0_100vmax_#30263d] before:[clip-path:inset(0_-100vmax)] sm:mb-3 sm:pt-5 lg:pt-6 [&_h1]:font-bold [&_h1]:text-balance [&_h1]:text-[#fffdf8] max-sm:[&_h1]:pr-24 max-sm:[&>div:last-child]:w-full"
           title={
             <span className="lg:relative">
               {text(locale, "Search courses and instructors", "搜索课程与教师")}
-              <span className="sm:max-lg:hidden">
+              <span className={locale === "zh" ? "sm:max-lg:hidden" : "sm:max-[1150px]:hidden"}>
                 <CatalogIllustration />
               </span>
             </span>
           }
           actions={
             <>
-              <SSLEDirectoryLink locale={locale} />
               <div className="term-control flex min-w-0 flex-col gap-1.5 [&_[data-slot=select-trigger]]:min-h-10 [&_label]:text-control [&_label]:font-medium [&_label]:text-muted-foreground">
                 <label className="sr-only" htmlFor="term-select">
                   {text(locale, "Academic term", "开课学期")}
@@ -580,7 +579,7 @@ export function CourseExplorer() {
                 >
                   <SelectTrigger
                     id="term-select"
-                    className="term-select min-h-10 border-[#d7ccbb] bg-[#fffdf8] px-3 text-control font-semibold text-foreground max-[360px]:px-1.5"
+                    className="term-select min-h-10 border-0 bg-transparent px-0 font-semibold text-[#fffdf8] shadow-none hover:underline hover:underline-offset-4 max-sm:px-0 [&_svg]:text-[#ffd68e]!"
                   >
                     <SelectValue
                       placeholder={text(
@@ -602,6 +601,29 @@ export function CourseExplorer() {
                   </SelectContent>
                 </Select>
               </div>
+              <div className="catalog-campus-context flex min-w-0 items-center gap-2 before:h-4 before:w-px before:shrink-0 before:bg-white/25">
+                <label className="sr-only" htmlFor="search-campus">
+                  {text(locale, "Search campus", "查询校区")}
+                </label>
+                <CampusSelect
+                  id="search-campus"
+                  locale={locale}
+                  className="min-h-10 border-0 bg-transparent px-0 font-semibold text-[#fffdf8] shadow-none hover:underline hover:underline-offset-4 max-sm:px-0 [&_svg]:text-[#a5e3d2]!"
+                  includeAll
+                  lowercase
+                  value={selectedCampus}
+                  onValueChange={(value) => updateParam("campus", value)}
+                />
+              </div>
+              <Link
+                href="/ssle"
+                aria-label={text(locale, "SSLE dates & classes", "SSLE 日程与班次")}
+                className="ml-auto inline-flex min-h-10 items-center gap-1.5 text-meta text-[#ffe4b1] hover:underline sm:ml-3"
+              >
+                <span className="hidden md:inline">{text(locale, "SSLE dates & classes", "SSLE 日程与班次")}</span>
+                <span className="md:hidden">SSLE</span>
+                <Iconify iconify="lucide:arrow-up-right" size={14} />
+              </Link>
             </>
           }
         />
@@ -612,21 +634,7 @@ export function CourseExplorer() {
           query={draft.value}
           onChange={(value) => setDraft({ source: catalogQuery, value })}
           onSearch={chooseSearch}
-        >
-          <div className="catalog-campus-context min-w-0">
-            <label className="sr-only" htmlFor="search-campus">
-              {text(locale, "Search campus", "查询校区")}
-            </label>
-            <CampusSelect
-              id="search-campus"
-              locale={locale}
-              includeAll
-              lowercase
-              value={selectedCampus}
-              onValueChange={(value) => updateParam("campus", value)}
-            />
-          </div>
-        </CourseSearchBox>
+        />
         <RecentSearches
           locale={locale}
           onRestore={(href) => {
@@ -768,7 +776,7 @@ export function CourseExplorer() {
                 >
                   <SelectTrigger
                     id="sort-select"
-                    className="sort-select min-h-8.5 max-w-47.5 rounded-[6px] border-border bg-white p-[0_10px] text-meta text-foreground [border:1px_solid_var(--line)]"
+                    className="sort-select min-h-9 max-w-47.5 border-0 bg-transparent px-1.5 text-meta text-foreground shadow-none hover:underline hover:underline-offset-4"
                   >
                     <SelectValue />
                   </SelectTrigger>
