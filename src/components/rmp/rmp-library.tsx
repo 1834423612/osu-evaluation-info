@@ -115,68 +115,64 @@ export function RmpLibrary({
       <AppShell className="saved-shell explorer-shell">
         <div className="relative isolate overflow-hidden rounded-xl bg-[#114b49] p-4 text-[#fff7e1] sm:px-6 sm:py-5 lg:px-8 lg:py-6">
           <FacultyArtwork />
-          <PageHeader
-            className="relative mb-4 max-w-[69%] sm:mb-4 [&_h1]:text-[#fff7e1] [&_p]:text-[#d2f2e9]"
-            title={text(locale, "RMP faculty library", "RMP 教师库")}
-            description={text(
-              locale,
-              "Read reviews by course.",
-              "按课程查看学生评价。",
-            )}
-          />
           <FilterBar
             ref={form}
             role="search"
             aria-label={text(locale, "RMP faculty library", "RMP 教师库")}
-            className="relative min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-none border-0 bg-transparent p-0 text-foreground sm:max-w-[66%] sm:gap-2 sm:p-0 lg:max-w-[min(65%,47rem)] lg:grid-cols-[minmax(0,1fr)_auto_auto]"
+            className="relative block min-w-0 rounded-none border-0 bg-transparent p-0 sm:max-w-[66%] sm:p-0 lg:max-w-[min(65%,47rem)]"
             key={`${query}:${campus}:${identity}:${offset}`}
             onSubmit={(event) => {
               event.preventDefault();
               search(identity);
             }}
           >
-            <label className="relative max-lg:col-span-full">
-              <span className="sr-only">
-                {text(
-                  locale,
-                  "Name, department or RMP course code",
-                  "姓名、院系或 RMP 课程代码",
-                )}
-              </span>
-              <Iconify
-                iconify="lucide:search"
-                size={18}
-                className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground"
-              />
-              <SearchField
-                name="q"
-                defaultValue={query}
-                maxLength={100}
-                className="h-11 pl-10! focus-visible:outline-offset-2 focus-visible:outline-[#ffcf73]"
-                placeholder={text(
-                  locale,
-                  "Name, dept. or course",
-                  "姓名、院系或课程代码",
-                )}
-              />
-            </label>
-            <label>
-              <span className="sr-only">{text(locale, "Campus", "校区")}</span>
-              <CampusSelect
-                locale={locale}
-                includeAll
-                name="campus"
-                defaultValue={campus}
-                aria-label={text(locale, "Campus", "校区")}
-                className="h-11! w-full justify-between focus-visible:outline-[#ffcf73]"
-              />
-            </label>
-            <Button
-              type="submit"
-              className="h-11 bg-[#ffda91] px-5 text-[#322339] hover:bg-[#ffebbc] focus-visible:outline-white max-sm:h-11 max-sm:px-5"
-            >
-              {text(locale, "Search", "搜索")}
-            </Button>
+            <PageHeader
+              className="mb-2 max-w-[70%] justify-start gap-x-3 gap-y-0 sm:mb-4 sm:max-w-none [&_h1]:text-[#fff7e1]"
+              title={text(locale, "RMP faculty library", "RMP 教师库")}
+              actions={
+                <CampusSelect
+                  locale={locale}
+                  includeAll
+                  valueClassName="overflow-visible!"
+                  name="campus"
+                  defaultValue={campus}
+                  aria-label={text(locale, "Campus", "校区")}
+                  className="gap-1.5 rounded-full border-0 bg-transparent px-2 text-[#dcf4e9] hover:bg-white/10 focus-visible:outline-[#ffcf73] max-sm:-ml-1.5 [&_svg]:text-[#dcf4e9]!"
+                />
+              }
+            />
+            <div className="flex min-w-0 items-center rounded-full bg-card p-1 pl-4 text-foreground focus-within:ring-2 focus-within:ring-[#ffcf73] focus-within:ring-offset-2 focus-within:ring-offset-[#114b49]">
+              <label className="min-w-0 flex-1">
+                <span className="sr-only">
+                  {text(
+                    locale,
+                    "Name, department or RMP course code",
+                    "姓名、院系或 RMP 课程代码",
+                  )}
+                </span>
+                <SearchField
+                  name="q"
+                  defaultValue={query}
+                  maxLength={100}
+                  className="border-0! bg-transparent! px-0! pr-2! outline-none! focus-visible:shadow-none!"
+                  placeholder={text(
+                    locale,
+                    "Name, dept. or course",
+                    "姓名、院系或课程代码",
+                  )}
+                />
+              </label>
+              <Button
+                type="submit"
+                title={text(locale, "Search", "搜索")}
+                className="h-10 rounded-full bg-[#ffda91] text-[#322339] hover:bg-[#ffc76c] focus-visible:outline-[#322339] max-sm:size-10 max-sm:p-0 sm:has-[>svg]:px-5"
+              >
+                <Iconify iconify="lucide:search" size={18} />
+                <span className="max-sm:sr-only">
+                  {text(locale, "Search", "搜索")}
+                </span>
+              </Button>
+            </div>
           </FilterBar>
         </div>
         <div className="mt-3 mb-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-border pb-2 sm:mt-4 sm:mb-3 md:pb-0">
@@ -220,6 +216,7 @@ export function RmpLibrary({
             </span>
             <ToggleGroup
               type="single"
+              spacing={1}
               value={view}
               onValueChange={(value) => {
                 if (value === "grid" || value === "list") saveView(value);
@@ -314,7 +311,7 @@ export function RmpLibrary({
           className={
             view === "list"
               ? "@container/roster grid min-w-0 grid-cols-1"
-              : "grid grid-cols-[repeat(auto-fill,minmax(min(100%,21rem),1fr))] gap-4"
+              : "grid grid-cols-[repeat(auto-fill,minmax(min(100%,21rem),1fr))] gap-x-6"
           }
           data-rmp-library-view={view}
           data-view={view}
@@ -339,7 +336,7 @@ export function RmpLibrary({
                 "group/profile relative grid min-w-0 items-center gap-x-4 gap-y-3 py-4",
                 view === "list"
                   ? "grid-cols-[minmax(0,1fr)_auto] border-b border-border px-1 hover:bg-[#e7f5ed]/60 @min-[660px]/roster:px-3 @min-[660px]/roster:@max-[960px]/roster:grid-cols-2 @min-[960px]/roster:grid-cols-[minmax(0,1fr)_minmax(19rem,35%)_7.5rem_8rem]"
-                  : "grid-cols-[minmax(0,1fr)_auto] content-between rounded-lg border border-border bg-card px-3 hover:border-[#668f85] sm:px-4",
+                  : "grid-cols-[minmax(0,1fr)_auto] content-between border-b border-border px-1 hover:bg-[#e7f5ed]/60 sm:px-2",
               )}
               key={profile.id}
               data-rmp-profile={profile.id}
@@ -392,7 +389,7 @@ export function RmpLibrary({
                 </span>
                 <span className="wrap-anywhere">RMP #{profile.id}</span>
               </div>
-              <div className="relative z-[1] flex items-center gap-1 justify-self-end">
+              <div className="relative z-[1] flex items-center gap-1 justify-self-end [&>button:last-child]:border-0 [&>button:last-child]:bg-transparent [&>button:last-child]:hover:bg-accent">
                 <CompareButton
                   profile={profile}
                   comparison={comparison}
