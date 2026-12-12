@@ -324,7 +324,11 @@ export function DebugTools() {
         { key: "pauseRmp", label: "Rate My Professors" },
         {
           key: "pauseEvaluations",
-          label: text(locale, "Course evaluations", "课程历史评价"),
+          label: text(
+            locale,
+            "Course evaluations & SSLE",
+            "课程历史评价与 SSLE",
+          ),
         },
         {
           key: "pausePeople",

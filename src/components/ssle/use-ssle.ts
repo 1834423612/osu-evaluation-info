@@ -1,4 +1,5 @@
 "use client";
+import { debugResponse } from "@/lib/debug/services";
 import { useCallback, useEffect, useState } from "react";
 
 type Read<T> = { url: string; data?: T; error?: boolean };
@@ -8,7 +9,14 @@ function read(url: string) {
   for (const [key, item] of cache) if (item.expires <= time) cache.delete(key);
   const existing = cache.get(url);
   if (existing) return existing.request;
-  const request = fetch(url, { signal: AbortSignal.timeout(15000) })
+  // Both public reads feed the evaluation banner. The SSLE-only academic
+  // calendar has its own key; planning calendars never use this hook.
+  const request = debugResponse(
+    "evaluations",
+    "ssle:" + url,
+    () => fetch(url, { signal: AbortSignal.timeout(15000) }),
+    () => (url.includes("/calendar/") ? { days: [] } : []),
+  )
     .then(async (response) => {
       if (!response.ok) throw Error("SSLE source unavailable");
       const data = await response.json();

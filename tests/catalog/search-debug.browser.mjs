@@ -158,6 +158,12 @@ try {
     }[url.pathname];
     if (resource)
       return route.fulfill({ json: officialEndpointPlan(resource) });
+    if (
+      url.pathname === "/api/calendar/academic" &&
+      url.searchParams.get("scope") === "ssle"
+    )
+      return route.fulfill({ json: { days: [] } });
+    if (url.pathname === "/api/ssle/roster") return route.fulfill({ json: [] });
     if (url.pathname === "/api/evaluations")
       return route.fulfill({ json: { summaries: {} } });
     if (url.pathname === "/api/rmp/summaries") {
@@ -289,7 +295,7 @@ try {
     "班次座位",
     "翻译与模型下载",
     "Rate My Professors",
-    "课程历史评价",
+    "课程历史评价与 SSLE",
     "教师检索与头像",
   ])
     await page.getByLabel(label, { exact: true }).check();
