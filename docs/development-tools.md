@@ -20,7 +20,7 @@ Run the commands from the checkout in the environment where its dependencies wer
 
 Use `pnpm dev --no-tailscale` or `pnpm dev -- --no-tailscale` to skip discovery and automatic forwarding. The regular LAN listener remains enabled unless you pass `-H 127.0.0.1`. Existing Serve settings are left alone. Read-only preview from a LAN or tailnet address needs the default network launch.
 
-The development server disables Turbopack's persistent filesystem cache so a tab can reconnect after a restart without repeated reloads. The isolated sample database allows more frequent session reads at `/api/auth/get-session` during multi-tab checks. Login and email verification keep their existing limits.
+The development server disables Turbopack's persistent filesystem cache so a tab can reconnect after a restart without repeated reloads. The isolated sample database allows more frequent session reads at `/api/auth/get-session` during multi-tab checks. Login and email verification keep their existing limits. If rapid account changes reach the sign-in limit, DEV shows when you can retry. Switching resumes automatically when that time arrives. You can open the read-only preview while waiting.
 
 For each new domain, add a seed module under `scripts/dev-db` and register its routes and minimum row counts in `scenarios.mjs`. Exercise distinguishable data, empty states, ownership and permission differences. See [testing](testing.md) for the required checks. Keep all seeds independent of production exports, credentials and personal information.
 
