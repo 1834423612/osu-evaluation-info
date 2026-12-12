@@ -395,7 +395,15 @@ export function CourseCard({
                 />
               </div>
             </div>
-            {notice?.visible && !!notice.openSections && <p className="col-span-full mb-1 text-meta text-muted-foreground">{notice.openSections} / {notice.totalSections} {text(locale,"sections open","个班次开放")}</p>}
+            {notice?.visible && !!notice.openSections && (
+              <p className="col-span-full mb-1 text-meta text-muted-foreground">
+                {text(locale, "SSLE survey open", "SSLE 问卷开放")} ·{" "}
+                <span className="inline-block tabular-nums">
+                  {notice.openSections} / {notice.totalSections}{" "}
+                  {text(locale, notice.totalSections === 1 ? "section" : "sections", "个班次")}
+                </span>
+              </p>
+            )}
             <h2 className="mt-1 mb-1 text-left text-course-title font-bold text-foreground @min-[54rem]/course:col-start-2 @min-[54rem]/course:row-start-1 @min-[54rem]/course:my-0">
               <button
                 className="flex w-full flex-wrap items-baseline gap-x-2 gap-y-0.5 rounded-sm text-left wrap-anywhere [font:inherit] focus-visible:outline-2 focus-visible:outline-ring"

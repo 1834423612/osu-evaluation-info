@@ -111,8 +111,8 @@ export function SSLECourseNoticeStrip({
   const detail =
     notice.phase === "open" || notice.phase === "closing"
       ? en
-        ? `${notice.openSections} / ${notice.totalSections} sections open · closes ${formatSurveyMoment(notice.target, en)}`
-        : `${notice.openSections} / ${notice.totalSections} 个班次开放 · ${formatSurveyMoment(notice.target, en)} 截止`
+        ? `Survey open for ${notice.openSections} / ${notice.totalSections} ${notice.totalSections === 1 ? "section" : "sections"} · closes ${formatSurveyMoment(notice.target, en)}`
+        : `${notice.openSections} / ${notice.totalSections} 个班次问卷开放 · ${formatSurveyMoment(notice.target, en)} 截止`
       : notice.phase === "updated"
         ? en
           ? `Updated ${formatSurveyDate(newYorkDate(new Date(notice.updatedAt!)))}`
@@ -127,7 +127,7 @@ export function SSLECourseNoticeStrip({
       )}
     >
       <div className="min-w-0 flex-auto">
-        <span className="mr-2 font-semibold">{notice.compactLabel}</span>
+        <span className="mr-1 font-semibold">{notice.compactLabel}</span>{" "}
         <span>{detail}</span>
       </div>
       {notice.action === "survey" && (

@@ -115,6 +115,22 @@ try {
       await page.goto(origin + "/");
       await page.locator(".course-card[data-ssle-open]").first().waitFor();
       const card = page.locator(".course-card[data-ssle-open]").first();
+      // Two roster entries describe one participating section. Seats are unrelated.
+      const surveyCount = /1\s*\/\s*3/;
+      const surveyLabel = locale === "zh" ? /问卷/ : /survey/i;
+      const status = card
+        .locator(".course-content p")
+        .filter({ hasText: surveyCount });
+      assert.equal(
+        await status.count(),
+        1,
+        "one of three sections has an active survey",
+      );
+      assert.match(
+        await status.innerText(),
+        surveyLabel,
+        "the section count must identify surveys independently of the corner ribbon",
+      );
       assert(
         await card.evaluate((el) => {
           const corner = el
@@ -184,6 +200,11 @@ try {
       const notice = dialog.locator("[data-ssle-course-notice]");
       await notice.waitFor();
       assert.match(await notice.innerText(), /EST/);
+      const surveyDetail = notice
+        .locator("span")
+        .filter({ hasText: surveyCount });
+      assert.equal(await surveyDetail.count(), 1);
+      assert.match(await surveyDetail.innerText(), surveyLabel);
       assert.equal(
         await notice.getByRole("link").first().getAttribute("href"),
         "https://my-osu.bluera.com/",
