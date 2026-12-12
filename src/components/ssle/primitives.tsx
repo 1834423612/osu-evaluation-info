@@ -70,7 +70,7 @@ export function SSLESelect({
       <select
         {...props}
         className={cn(
-          "h-8 max-w-full min-w-0 appearance-none rounded-md border border-border bg-card py-1 pr-8 pl-2.5 text-control text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring pointer-coarse:min-h-11 pointer-coarse:text-base",
+          "min-h-10 max-w-full min-w-0 cursor-pointer appearance-none rounded-none border-0 border-b border-muted-foreground/60 bg-transparent py-1 pr-7 pl-1 text-control font-semibold text-foreground hover:border-primary hover:bg-card focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring pointer-coarse:min-h-11 pointer-coarse:text-base",
           props.disabled && "opacity-50",
         )}
       >

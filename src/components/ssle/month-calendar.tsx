@@ -53,6 +53,22 @@ export function SSLECalendar({
       ? selectedDate
       : localSelected;
   const detailsId = React.useId();
+  const keyboardHint = React.useId();
+  const dateGrid = React.useRef<HTMLDivElement>(null);
+  const focusOnMove = React.useRef(false);
+  const entryDate = selected.startsWith(month)
+    ? selected
+    : today.startsWith(month)
+      ? today
+      : `${month}-01`;
+
+  React.useLayoutEffect(() => {
+    if (!focusOnMove.current) return;
+    focusOnMove.current = false;
+    dateGrid.current
+      ?.querySelector<HTMLButtonElement>('[tabindex="0"]')
+      ?.focus();
+  }, [entryDate]);
   const [year, monthNumber] = month.split("-").map(Number);
   const offset =
     (new Date(Date.UTC(year, monthNumber - 1, 1)).getUTCDay() + 6) % 7;
@@ -73,11 +89,45 @@ export function SSLECalendar({
     onMonthChange?.(next);
   }
   function shiftMonth(delta: number) {
-    moveMonth(
-      new Date(Date.UTC(year, monthNumber - 1 + delta, 1))
-        .toISOString()
-        .slice(0, 7),
+    const nextMonth = monthNumber - 1 + delta;
+    const day = Math.min(
+      Number(entryDate.slice(-2)),
+      new Date(Date.UTC(year, nextMonth + 1, 0)).getUTCDate(),
     );
+    const date = new Date(Date.UTC(year, nextMonth, day))
+      .toISOString()
+      .slice(0, 10);
+    chooseDate(date);
+    moveMonth(date.slice(0, 7));
+  }
+  function navigateDate(event: React.KeyboardEvent, day: number) {
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.key === "PageUp" || event.key === "PageDown") {
+      event.preventDefault();
+      focusOnMove.current = true;
+      shiftMonth(event.key === "PageUp" ? -1 : 1);
+      return;
+    }
+    const weekday = (day + offset - 1) % 7;
+    const delta: Record<string, number> = {
+      ArrowLeft: -1,
+      ArrowRight: 1,
+      ArrowUp: -7,
+      ArrowDown: 7,
+      Home: -weekday,
+      End: 6 - weekday,
+    };
+    if (!(event.key in delta)) return;
+    event.preventDefault();
+    if (!delta[event.key]) return;
+    const next = new Date(
+      Date.UTC(year, monthNumber - 1, day + delta[event.key]),
+    )
+      .toISOString()
+      .slice(0, 10);
+    focusOnMove.current = true;
+    chooseDate(next);
+    if (!next.startsWith(month)) moveMonth(next.slice(0, 7));
   }
   function chooseWindow(id: string) {
     const window = windows.find((item) => item.id === id);
@@ -94,11 +144,14 @@ export function SSLECalendar({
       aria-label={
         en ? `${cycle.termLabel} SSLE calendar` : `${cycle.termLabel} SSLE 月历`
       }
-      className="min-w-0 border-y border-border bg-card py-4"
+      className="min-w-0 border-t border-border py-2"
     >
       <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <div className="flex flex-wrap items-center gap-2">
-          <h3 className="text-card-title">
+          <h3
+            aria-live="polite"
+            className="text-card-title font-semibold tabular-nums"
+          >
             {year}
             {en ? " / " : "年 "}
             {monthNumber}
@@ -113,7 +166,7 @@ export function SSLECalendar({
                 aria-label={en ? "Survey session" : "月历中的 SSLE 开放时段"}
                 value={chosenWindow?.id ?? ""}
                 onChange={(event) => chooseWindow(event.target.value)}
-                className="min-h-8 max-w-full rounded-md border border-border bg-card px-2 text-meta text-foreground pointer-coarse:min-h-11"
+                className="min-h-10 max-w-full cursor-pointer border-b border-muted-foreground/60 bg-transparent px-1 text-control font-semibold text-primary pointer-coarse:min-h-11"
               >
                 {windows.map((window) => (
                   <option key={window.id} value={window.id}>
@@ -190,9 +243,16 @@ export function SSLECalendar({
           </div>
         ))}
       </div>
+      <span id={keyboardHint} className="sr-only">
+        {en
+          ? "Arrow keys move by day or week. Page Up and Page Down change month."
+          : "方向键按天或周切换，Page Up 和 Page Down 切换月份。"}
+      </span>
       <div
+        ref={dateGrid}
         className="grid grid-cols-7"
         role="group"
+        aria-describedby={keyboardHint}
         aria-label={
           en
             ? `Dates for ${year}/${monthNumber}`
@@ -222,12 +282,14 @@ export function SSLECalendar({
               type="button"
               key={date}
               aria-label={`${calendarDate(date, true, en)}${date === today ? (en ? ", today" : "，今天") : ""}${inWindow ? (en ? ", survey window" : "，SSLE 填答时段") : ""}${dayEvents.map((event) => `，${event.label}${event.time ? ` ${event.time} ${event.zone || "ET"}` : ""}`).join("")}`}
+              tabIndex={date === entryDate ? 0 : -1}
+              onKeyDown={(event) => navigateDate(event, day)}
               aria-current={date === today ? "date" : undefined}
               aria-pressed={dateSelected}
               aria-describedby={dateSelected ? detailsId : undefined}
               onClick={() => chooseDate(date)}
               className={cn(
-                "relative flex min-h-[58px] min-w-0 flex-col items-center gap-1 border-b border-border/60 px-0.5 py-1.5 text-control tabular-nums transition-colors hover:bg-muted sm:min-h-[68px] sm:px-1 sm:py-2",
+                "relative flex min-h-[58px] min-w-0 flex-col items-center gap-1 border-b border-border/60 px-0.5 py-1.5 text-control tabular-nums transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-ring sm:min-h-[68px] sm:px-1 sm:py-2",
                 inWindow && "bg-success-soft hover:bg-success-soft",
                 dateSelected && "z-[1] ring-2 ring-primary ring-inset",
               )}
@@ -248,7 +310,7 @@ export function SSLECalendar({
                       <span
                         key={kind}
                         className={cn(
-                          "inline-flex max-w-full items-center justify-center rounded-sm px-1 text-meta leading-[18px] font-medium",
+                          "inline-flex max-w-full items-center justify-center px-1 text-meta leading-[18px] font-medium max-sm:px-0.5 max-sm:text-[11px] max-sm:wrap-anywhere",
                           kind === "opens" &&
                             "bg-[light-dark(#d5f2e7,#21483b)] text-[light-dark(#08654d,#b9eed5)]",
                           kind === "closes" &&

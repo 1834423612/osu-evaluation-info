@@ -57,6 +57,7 @@ function DirectoryPage({
       termControl={
         state.terms.length > 0 && (
           <ChoiceSelect
+            className="min-h-10 rounded-none border-0 border-b border-muted-foreground/60 bg-transparent px-1 font-semibold"
             aria-label={locale === "zh" ? "调查学期" : "Survey term"}
             value={state.term}
             onValueChange={onTerm}

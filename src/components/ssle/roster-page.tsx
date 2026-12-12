@@ -23,6 +23,36 @@ import { calendarSession, calendarPrimary } from "./schedule-events";
 import { SSLEMilestones } from "./milestones";
 import { SSLECalendar } from "./month-calendar";
 
+function SurveySketch() {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 100 68"
+      className="h-11 w-auto shrink-0 sm:h-14"
+      fill="none"
+      stroke="#332938"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path fill="#f9c250" d="M18 15 54 7l10 47-37 8z" />
+      <g transform="rotate(8 50 35)">
+        <rect x="30" y="8" width="43" height="53" rx="2" fill="#fffdf6" />
+        <rect x="41" y="4" width="20" height="8" rx="2" fill="#f18681" />
+        <path d="M38 20h26M49 30h16m-16 9h16m-16 9h8" />
+        <path
+          d="m37 29 2 2 4-5m-6 12 2 2 4-5m-6 12 2 2 4-5"
+          stroke="#17735c"
+          strokeWidth="2.3"
+        />
+      </g>
+      <path d="m57 58 3-10 23-27 7 6-23 27z" fill="#83cbbc" />
+      <path d="m57 58 3-10 7 6z" fill="#fffdf6" />
+      <path d="m81 24 7 6m-3-13 4-5M10 28l5 2m-1-10 3 4" />
+    </svg>
+  );
+}
+
 export type SSLEListQuery = {
   search: string;
   campus: string;
@@ -106,6 +136,8 @@ export function SSLEPage({
     ...initialQuery,
   });
   const [showCalendar, setShowCalendar] = React.useState(false);
+  const [showFilters, setShowFilters] = React.useState(false);
+  const filterId = React.useId();
   const [chosenId, chooseId] = React.useState("");
   const activeWindow = calendarPrimary(
     lifecycle.cycle,
@@ -221,24 +253,28 @@ export function SSLEPage({
   );
   const countAvailable =
     effectiveStatus !== "loading" && effectiveStatus !== "error";
-  const hasFilter =
-    query.search || query.campus !== "all" || query.status !== "all";
+  const filterCount =
+    Number(query.campus !== "all") + Number(query.status !== "all");
+  const hasFilter = query.search || filterCount > 0;
   return (
     <main
       id="main-content"
       tabIndex={-1}
       data-ssle-workspace
-      className="mx-auto w-full max-w-[1320px] px-3 py-5 sm:px-6 sm:py-6"
+      className="mx-auto w-full max-w-[1320px] px-4 py-5 sm:px-6 sm:py-6"
     >
       <PageHeader
         className="mb-3 sm:mb-4"
         title={
-          <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1">
-            SSLE
-            <span className="text-control font-normal tracking-normal text-muted-foreground">
-              {en
-                ? "Survey of Student Learning Experience"
-                : "学生学习体验调查"}
+          <span className="flex items-center gap-2">
+            <SurveySketch />
+            <span>
+              SSLE
+              <span className="block text-control font-normal tracking-normal text-muted-foreground">
+                {en
+                  ? "Survey of Student Learning Experience"
+                  : "学生学习体验调查"}
+              </span>
             </span>
           </span>
         }
@@ -249,7 +285,7 @@ export function SSLEPage({
                 {lifecycle.cycle.termLabel}
               </span>
             )}
-            <SSLEAction asChild variant="outline">
+            <SSLEAction asChild className="min-h-10">
               <a
                 href={SSLE_OFFICIAL_ENTRY}
                 target="_blank"
@@ -264,9 +300,9 @@ export function SSLEPage({
       />
       <section
         aria-label={en ? "SSLE schedule" : "SSLE 评价日程"}
-        className="mb-4 rounded-xl border border-border bg-card p-3 sm:p-4"
+        className="mb-5 min-w-0 border-y border-border py-3 sm:py-4"
       >
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
           <h2 className="m-0 flex flex-wrap items-center gap-x-2 text-card-title font-semibold">
             <Iconify
               icon="lucide:calendar-days"
@@ -285,6 +321,7 @@ export function SSLEPage({
             {onExportCalendar && (
               <SSLEAction
                 variant="ghost"
+                title={en ? "Download .ics file" : "下载 .ics 日历文件"}
                 onClick={onExportCalendar}
                 disabled={lifecycle.calendarFreshness !== "current"}
                 className="text-muted-foreground"
@@ -358,12 +395,9 @@ export function SSLEPage({
           </div>
         )}
       </section>
-      <section
-        aria-labelledby="ssle-roster-heading"
-        className="rounded-xl border border-border bg-card p-2 sm:p-4"
-      >
-        <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+      <section aria-labelledby="ssle-roster-heading" className="min-w-0">
+        <div className="mb-2 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 sm:flex sm:flex-wrap sm:justify-between">
+          <div className="contents sm:flex sm:flex-wrap sm:items-baseline sm:gap-x-3 sm:gap-y-1">
             <h2
               id="ssle-roster-heading"
               className="m-0 text-card-title font-semibold"
@@ -372,7 +406,7 @@ export function SSLEPage({
             </h2>
             <p
               aria-live="polite"
-              className="m-0 text-meta text-muted-foreground"
+              className="col-span-full row-start-2 m-0 text-meta text-muted-foreground"
             >
               {countAvailable ? (
                 <>
@@ -396,6 +430,7 @@ export function SSLEPage({
             </p>
           </div>
           <SSLESelect
+            className="col-start-2 row-start-1"
             label={en ? "Roster order" : "名单排序"}
             value={query.sort}
             onChange={(e) =>
@@ -406,8 +441,8 @@ export function SSLEPage({
             <option value="deadline">{en ? "Deadline" : "按截止日期"}</option>
           </SSLESelect>
         </div>
-        <div className="mb-2 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
-          <div className="relative col-span-2 min-w-0 sm:max-w-[340px] sm:flex-[1_1_240px]">
+        <div className="mb-3 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+          <div className="relative min-w-0 flex-1 sm:max-w-[34rem]">
             <Iconify
               icon="lucide:search"
               size={16}
@@ -417,50 +452,77 @@ export function SSLEPage({
               aria-label={en ? "Search participating classes" : "搜索参与名单"}
               value={query.search}
               onChange={(e) => changeQuery({ search: e.target.value })}
-              placeholder={
-                en ? "Course, class or instructor" : "课程、班次或教师"
-              }
-              className="h-8 pl-8 text-control max-sm:pl-8 pointer-coarse:min-h-11 pointer-coarse:text-base"
+              placeholder={en ? "Course, class, prof." : "课程、班次或教师"}
+              className="min-h-11 border-muted-foreground/60 bg-card pl-9 text-control placeholder:text-control max-sm:pl-8 pointer-coarse:text-base"
             />
           </div>
-          <SSLESelect
-            label={en ? "Filter campus" : "筛选校区"}
-            className="[&>select]:w-full sm:[&>select]:w-auto"
-            value={query.campus}
-            onChange={(e) => changeQuery({ campus: e.target.value })}
+          <SSLEAction
+            variant="ghost"
+            aria-expanded={showFilters}
+            aria-controls={filterId}
+            className="min-h-11 gap-1 px-1 text-primary"
+            onClick={() => setShowFilters(!showFilters)}
           >
-            <option value="all">{en ? "All campuses" : "全部校区"}</option>
-            {campusOptions.map((campus) => (
-              <option key={campus.code} value={campus.code}>
-                {campus.label}
-              </option>
-            ))}
-          </SSLESelect>
-          <SSLESelect
-            label={en ? "Filter SSLE status" : "筛选 SSLE 状态"}
-            className="[&>select]:w-full sm:[&>select]:w-auto"
-            value={query.status}
-            onChange={(e) =>
-              changeQuery({ status: e.target.value as SSLEListQuery["status"] })
-            }
+            <Iconify icon="lucide:sliders-horizontal" size={16} />
+            {en ? "Filters" : "筛选"}
+            {filterCount ? ` (${filterCount})` : null}
+            <Iconify
+              icon={showFilters ? "lucide:chevron-up" : "lucide:chevron-down"}
+              size={14}
+            />
+          </SSLEAction>
+          <div
+            id={filterId}
+            hidden={!showFilters}
+            className="hidden:hidden order-last grid w-full max-w-[34rem] basis-full gap-y-1 py-1"
           >
-            <option value="all">{en ? "All statuses" : "全部状态"}</option>
-            <option value="open">{en ? "Open" : "开放中"}</option>
-            <option value="upcoming">{en ? "Upcoming" : "即将开放"}</option>
-            <option value="updated">
-              {en ? "Ratings updated" : "评价已更新"}
-            </option>
-            <option value="closed">
-              {en ? "Ended / awaiting reports" : "已结束 / 待发布"}
-            </option>
-          </SSLESelect>
+            <div className="flex flex-wrap items-center justify-between gap-x-2 text-control text-muted-foreground">
+              <span>{en ? "Campus" : "校区"}</span>
+              <SSLESelect
+                label={en ? "Filter campus" : "筛选校区"}
+                className="[&>select]:w-full sm:[&>select]:w-auto"
+                value={query.campus}
+                onChange={(e) => changeQuery({ campus: e.target.value })}
+              >
+                <option value="all">{en ? "All campuses" : "全部校区"}</option>
+                {campusOptions.map((campus) => (
+                  <option key={campus.code} value={campus.code}>
+                    {campus.label}
+                  </option>
+                ))}
+              </SSLESelect>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-x-2 text-control text-muted-foreground">
+              <span>{en ? "Survey status" : "问卷状态"}</span>
+              <SSLESelect
+                label={en ? "Filter SSLE status" : "筛选 SSLE 状态"}
+                className="[&>select]:w-full sm:[&>select]:w-auto"
+                value={query.status}
+                onChange={(e) =>
+                  changeQuery({
+                    status: e.target.value as SSLEListQuery["status"],
+                  })
+                }
+              >
+                <option value="all">{en ? "All statuses" : "全部状态"}</option>
+                <option value="open">{en ? "Open" : "开放中"}</option>
+                <option value="upcoming">{en ? "Upcoming" : "即将开放"}</option>
+                <option value="updated">
+                  {en ? "Ratings updated" : "评价已更新"}
+                </option>
+                <option value="closed">
+                  {en ? "Ended / awaiting reports" : "已结束 / 待发布"}
+                </option>
+              </SSLESelect>
+            </div>
+          </div>
           {hasFilter && (
             <SSLEAction
               variant="ghost"
               onClick={() =>
                 changeQuery({ search: "", campus: "all", status: "all" })
               }
-              className="justify-self-start px-2 text-muted-foreground"
+              className="px-1 text-muted-foreground underline underline-offset-4 max-sm:order-last max-sm:basis-full max-sm:justify-start"
             >
               {en ? "Clear filters" : "清除筛选"}
             </SSLEAction>

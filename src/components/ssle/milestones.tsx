@@ -37,7 +37,7 @@ export function SSLEMilestones({
       }
       className="min-w-0"
     >
-      <ol className="grid grid-cols-3 divide-x divide-border rounded-lg border border-border bg-muted/35 py-2">
+      <ol className="grid grid-cols-3 py-1">
         {stages.map((kind) => {
           const event = events.find((item) => item.kind === kind);
           const eventToday = event?.date === today;
@@ -54,11 +54,12 @@ export function SSLEMilestones({
                 : en
                   ? "Official reports"
                   : "官方报告";
+          const passed = event && event.date < today;
           const content = (
             <>
               <span
                 className={cn(
-                  "mb-1 inline-flex items-center gap-1.5 text-meta",
+                  "relative z-1 mb-1.5 inline-flex flex-wrap items-center gap-x-1.5 gap-y-1 pr-1 text-meta font-semibold max-[460px]:gap-x-1",
                   kind === "opens"
                     ? "text-success"
                     : kind === "closes"
@@ -66,14 +67,32 @@ export function SSLEMilestones({
                       : "text-[light-dark(#315b9d,#b2cafa)]",
                 )}
               >
-                <Iconify
-                  icon={calendarEventIcon(kind)}
-                  size={14}
-                  className="shrink-0"
-                />
-                {label}
+                <span
+                  className={cn(
+                    "grid size-6 shrink-0 place-items-center rounded-full border border-current bg-background max-[360px]:size-5",
+                    passed && "bg-muted",
+                  )}
+                >
+                  <Iconify icon={calendarEventIcon(kind)} size={14} />
+                </span>
+                <span className="bg-background pr-1">
+                  {en ? (
+                    <>
+                      <span className="hidden min-[461px]:inline">{label}</span>
+                      <span className="min-[461px]:hidden">
+                        {kind === "opens"
+                          ? "Opens"
+                          : kind === "closes"
+                            ? "Closes"
+                            : "Reports"}
+                      </span>
+                    </>
+                  ) : (
+                    label
+                  )}
+                </span>
               </span>
-              <span className="flex flex-wrap items-baseline gap-x-1.5 text-[1.125rem] leading-7 font-semibold tracking-tight tabular-nums sm:text-[1.375rem]">
+              <span className="flex flex-wrap items-baseline gap-x-1.5 text-[1.25rem] leading-7 font-semibold tracking-tight tabular-nums sm:ml-[30px] sm:text-[1.5rem]">
                 {event
                   ? calendarShortDate(event.date)
                   : en
@@ -85,7 +104,7 @@ export function SSLEMilestones({
                   </span>
                 )}
               </span>
-              <span className="mt-0.5 text-meta leading-5 text-muted-foreground">
+              <span className="mt-0.5 pr-1 text-meta leading-5 text-muted-foreground sm:ml-[30px]">
                 {event?.time
                   ? `${event.time} ${event.zone || "ET"}`
                   : event
@@ -97,7 +116,10 @@ export function SSLEMilestones({
             </>
           );
           return (
-            <li key={kind} className="min-w-0 px-1.5 sm:px-3">
+            <li
+              key={kind}
+              className="relative min-w-0 before:absolute before:top-3 before:right-0 before:left-3 before:border-t before:border-dashed before:border-muted-foreground/50 last:before:hidden"
+            >
               {event && onSelectDate ? (
                 <button
                   type="button"
@@ -109,8 +131,9 @@ export function SSLEMilestones({
                   aria-pressed={selected}
                   onClick={() => onSelectDate(event.date)}
                   className={cn(
-                    "flex min-h-[72px] w-full flex-col items-start rounded-md text-left hover:bg-muted/60",
-                    selected && "bg-muted/60",
+                    "flex min-h-[72px] w-full flex-col items-start text-left hover:text-primary focus-visible:outline-2 focus-visible:outline-ring",
+                    selected &&
+                      "text-primary underline decoration-2 underline-offset-4",
                   )}
                 >
                   {content}

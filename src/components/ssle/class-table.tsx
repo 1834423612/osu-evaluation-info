@@ -67,7 +67,7 @@ export const SSLECourseTable = React.memo(function SSLECourseTable({
     [rows, lifecycle, now, dataStatus],
   );
   return (
-    <div className="overflow-hidden rounded-lg border border-border bg-card">
+    <div className="overflow-hidden border-y border-border">
       <table className="w-full table-fixed border-collapse text-left text-control max-lg:block">
         <caption className="sr-only">
           {en
@@ -82,7 +82,7 @@ export const SSLECourseTable = React.memo(function SSLECourseTable({
           <col className="w-[12%]" />
           <col className="w-14" />
         </colgroup>
-        <thead className="bg-muted/70 text-meta font-medium text-muted-foreground max-lg:hidden">
+        <thead className="bg-[#2d2639] text-meta font-medium text-[#fffaf2] max-lg:hidden">
           <tr>
             <th scope="col" className="px-3 py-2 font-medium">
               {en ? "Course" : "课程"}
@@ -164,16 +164,17 @@ export const SSLECourseTable = React.memo(function SSLECourseTable({
                     data-ssle-row
                     onClick={() => setExpanded(shown ? null : row.id)}
                     className={cn(
-                      "group relative cursor-pointer align-middle transition-colors focus-within:bg-muted/60 hover:bg-accent/50 max-lg:grid max-lg:grid-cols-[minmax(0,1fr)_auto_28px] max-lg:items-center max-lg:gap-x-2 max-lg:px-3 max-lg:py-1",
-                      shown && "bg-accent/40",
+                      "group relative cursor-pointer align-middle transition-colors focus-within:bg-card hover:bg-card max-lg:grid max-lg:grid-cols-[minmax(0,1fr)_auto_36px] max-lg:items-center max-lg:gap-x-1 max-lg:px-1 max-lg:py-2.5",
+                      shown &&
+                        "bg-[#fff1ca] focus-within:bg-[#fff1ca] hover:bg-[#fff1ca] dark:bg-[#39303c] dark:focus-within:bg-[#39303c] dark:hover:bg-[#39303c]",
                     )}
                   >
                     <th
                       scope="row"
-                      className="min-w-0 px-3 py-1 leading-tight font-normal max-lg:col-start-1 max-lg:row-start-1 max-lg:p-0"
+                      className="min-w-0 px-3 py-2.5 leading-snug font-normal max-lg:col-start-1 max-lg:row-start-1 max-lg:p-0"
                     >
-                      <span className="flex min-w-0 items-baseline gap-2">
-                        <span className="shrink-0 font-semibold text-foreground">
+                      <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+                        <span className="min-w-0 font-mono font-bold wrap-anywhere text-primary">
                           {course.subject} {course.catalogNumber}
                         </span>
                         <span className="truncate text-meta text-muted-foreground">
@@ -181,7 +182,7 @@ export const SSLECourseTable = React.memo(function SSLECourseTable({
                         </span>
                       </span>
                       <span
-                        className="block truncate text-meta text-muted-foreground"
+                        className="block truncate text-control font-medium text-foreground"
                         data-tooltip={course.title}
                       >
                         {course.catalogMatched === false
@@ -257,7 +258,7 @@ export const SSLECourseTable = React.memo(function SSLECourseTable({
                     </td>
                     <td className="py-1 pr-2 max-lg:col-start-3 max-lg:row-start-1 max-lg:p-0">
                       <SSLEIconButton
-                        className="size-7 pointer-coarse:size-7"
+                        className="size-9 pointer-coarse:size-9"
                         label={
                           en
                             ? `${shown ? "Collapse" : "Expand"} ${course.subject} ${course.catalogNumber} class ${section.classNumber}`
@@ -280,14 +281,11 @@ export const SSLECourseTable = React.memo(function SSLECourseTable({
                     </td>
                   </tr>
                   {shown && (
-                    <tr className="bg-muted/35 max-lg:block">
-                      <td
-                        colSpan={6}
-                        className="px-2 py-2 max-lg:block sm:px-3"
-                      >
+                    <tr className="bg-card max-lg:block">
+                      <td colSpan={6} className="py-1 max-lg:block">
                         <div
                           id={detailId}
-                          className="grid gap-x-5 gap-y-2 rounded-lg border border-l-2 border-border border-l-primary bg-card p-3 text-meta sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]"
+                          className="grid min-w-0 gap-x-5 gap-y-2 border-l-[3px] border-primary p-3 text-meta sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]"
                         >
                           <div className="min-w-0">
                             <p className="m-0 text-control font-semibold">
