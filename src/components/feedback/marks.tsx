@@ -106,7 +106,7 @@ export function ElementPicker({
       >
         <div
           ref={label}
-          className="absolute w-max max-w-[calc(100vw-12px)] truncate bg-[#0f2953] px-2 py-1 text-meta whitespace-nowrap text-[#85fff4] tabular-nums"
+          className="absolute w-max max-w-[calc(100vw-12px)] truncate rounded-sm bg-[#0f2953] px-2 py-1 text-meta font-medium whitespace-nowrap text-[#85fff4] tabular-nums"
         />
         {[
           "-left-1 -top-1",
@@ -123,13 +123,13 @@ export function ElementPicker({
       <div
         role="status"
         className={
-          "pointer-events-auto fixed left-1/2 z-[9701] flex w-max max-w-[calc(100vw-1rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-2 rounded-md border-l-4 border-[#45eee0] bg-[#10274d] p-2 text-control text-white shadow-popover " +
+          "pointer-events-auto fixed left-1/2 z-[9701] flex w-max max-w-[calc(100vw-1rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-1 rounded-xl bg-[#10274d] p-1.5 text-control text-white shadow-popover sm:gap-2 sm:p-2 " +
           (top
             ? "top-[calc(8px+env(safe-area-inset-top))]"
             : "bottom-[calc(12px+env(safe-area-inset-bottom))] sm:bottom-[calc(72px+env(safe-area-inset-bottom))]")
         }
       >
-        <span className="flex items-center gap-2 px-2">
+        <span className="flex items-center gap-2 border-r border-white/20 px-2 text-control font-medium sm:pr-4">
           <SquareDashed className="shrink-0 text-[#69f4e4]" size={18} />
           <span className="sm:hidden">
             {zh ? "点选元素" : "Tap an element"}
@@ -141,10 +141,10 @@ export function ElementPicker({
         <Button
           size="sm"
           variant="ghost"
-          className="hover:bg-white/10 hover:text-white"
+          className="rounded-lg hover:bg-white/10 hover:text-white focus-visible:outline-cyan-200 max-sm:size-11"
           onClick={() => setTop(!top)}
         >
-          <ArrowUp className={top ? "rotate-180" : undefined} />
+          <ArrowUp className={top ? "size-[18px] rotate-180" : "size-[18px]"} />
           <span className="max-sm:sr-only">
             {top
               ? zh
@@ -157,7 +157,7 @@ export function ElementPicker({
         </Button>
         <Button
           size="sm"
-          className="bg-[#295483] hover:bg-[#3d6693]"
+          className="rounded-lg bg-[#295483] hover:bg-[#3d6693] focus-visible:outline-cyan-200 max-sm:min-h-11 max-sm:min-w-14"
           onClick={() => onSelect(null)}
         >
           <X className="max-sm:hidden" />
@@ -183,7 +183,7 @@ export function MarkPreview({
       <svg
         aria-hidden="true"
         viewBox={"0 0 " + width + " " + height}
-        className="h-24 w-[35%] shrink-0 border border-blue-200 bg-[#e5efff] p-1"
+        className="h-24 w-[38%] max-w-44 shrink-0 rounded-md border border-blue-200 bg-[#edf4ff] p-1.5"
       >
         <rect
           width={width}
@@ -213,8 +213,8 @@ export function MarkPreview({
           vectorEffect="non-scaling-stroke"
         />
       </svg>
-      <figcaption className="grid min-w-0 gap-1 text-meta text-muted-foreground">
-        <strong className="flex flex-wrap items-center gap-1 wrap-anywhere text-foreground">
+      <figcaption className="grid min-w-0 gap-1 text-meta text-slate-600 tabular-nums">
+        <strong className="flex flex-wrap items-center gap-1.5 text-control font-semibold wrap-anywhere text-[#10274d]">
           <span className="inline-grid size-5 place-items-center rounded-[50%_50%_50%_10%] bg-[#1460d2] text-white">
             {index + 1}
           </span>
@@ -224,7 +224,7 @@ export function MarkPreview({
         <span>
           {width} × {height}
         </span>
-        <span>
+        <span className="wrap-anywhere">
           {zh ? "滚动位置" : "Scroll"} {mark.scroll.join(", ")}
         </span>
       </figcaption>

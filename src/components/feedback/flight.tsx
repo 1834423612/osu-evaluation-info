@@ -1,6 +1,5 @@
 import { useId } from "react";
 
-// One folded wing is also used as the delivery mark in the receipt.
 export function FeedbackFlight({ className }: { className: string }) {
   const id = useId();
   return (

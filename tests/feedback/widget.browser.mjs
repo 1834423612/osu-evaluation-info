@@ -69,6 +69,20 @@ try {
     await page.locator("[data-feedback-editor]").waitFor();
     const topics = page.locator("[data-feedback-editor]").getByRole("radio");
     assert.equal(await topics.count(), 5);
+    const labels = await topics.evaluateAll((choices) =>
+      choices.map(
+        (choice) =>
+          [...choice.querySelectorAll("span")].find(
+            (span) => span.textContent && span.offsetHeight,
+          )?.offsetHeight,
+      ),
+    );
+    assert.ok(labels.every(Boolean), "Every topic has a visible label");
+    assert.equal(
+      new Set(labels).size,
+      1,
+      "Topic labels use the same number of lines",
+    );
     await topics.first().click();
     assert.equal(await topics.first().getAttribute("aria-checked"), "true");
     await page
@@ -250,6 +264,12 @@ try {
       name: zh ? "反馈详情" : "Report details",
     });
     await detail.waitFor();
+    const statusButtons = detail.locator("button[aria-pressed]");
+    assert.equal(await statusButtons.count(), 3);
+    const topOffsets = await statusButtons.evaluateAll((buttons) =>
+      buttons.map((button) => button.offsetTop),
+    );
+    assert.equal(new Set(topOffsets).size, 1, "Status actions fit one row");
     assert.equal(await app.locator("[data-feedback-launcher]").count(), 0);
     assert.ok(
       await app.evaluate(

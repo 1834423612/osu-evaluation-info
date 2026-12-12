@@ -6,11 +6,10 @@ import { AppHeader } from "@/components/layout/app-header";
 import { AppFooter } from "@/components/layout/app-footer";
 import { PageHeader } from "@/components/ui/page-header";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { feedbackDialogStyle, TopicIcon } from "./topics";
+import { FeedbackDialog, TopicIcon } from "./topics";
 import { FeedbackFlight } from "./flight";
 import { Button } from "@/components/ui/button";
 import { StateNotice } from "@/components/ui/workspace-panel";
-import { WorkspaceDialog } from "@/components/ui/workspace-dialog";
 import {
   ChevronRight,
   MapPin,
@@ -136,13 +135,13 @@ function ReportView({
               · {report.route}
             </p>
           </div>
-          <p className="text-body whitespace-pre-wrap text-[#172b4b]">
+          <p className="max-w-[72ch] text-body whitespace-pre-wrap text-[#172b4b]">
             {report.message}
           </p>
           {target && (
             <div className="grid gap-1 border-l-[3px] border-[#1396a3] bg-[#ebf8fa] p-3 text-[#164856]">
-              <strong>{target.label}</strong>
-              <span>
+              <strong className="font-semibold">{target.label}</strong>
+              <span className="text-meta text-[#376071]">
                 {target.kind} · {target.id}
               </span>
               {target.kind === "comment" &&
@@ -170,15 +169,15 @@ function ReportView({
           {report.annotations.map((mark, i) => (
             <article
               key={i}
-              className="grid min-w-0 gap-2 border-t border-border pt-3"
+              className="grid min-w-0 gap-2 border-t border-border pt-4"
             >
               <MarkPreview mark={mark} index={i} />
               <p className="whitespace-pre-wrap">{mark.detail}</p>
               <details>
-                <summary className="cursor-pointer text-meta font-medium text-[#1065ad]">
+                <summary className="w-fit cursor-pointer text-control font-medium text-[#095a9e] underline-offset-4 hover:underline max-sm:py-2">
                   {zh ? "还原布局快照" : "Inspect layout snapshot"}
                 </summary>
-                <div className="mt-2 [&_figcaption]:mt-2 [&_figure]:block [&_figure>svg]:h-auto [&_figure>svg]:max-h-[65dvh] [&_figure>svg]:w-full">
+                <div className="mt-2 [&_figcaption]:mt-2 [&_figure]:block [&_figure>svg]:h-auto [&_figure>svg]:max-h-[65dvh] [&_figure>svg]:w-full [&_figure>svg]:max-w-none">
                   <MarkPreview mark={mark} index={i} />
                 </div>
                 <code className="text-meta">
@@ -207,13 +206,17 @@ function ReportView({
               </pre>
             </details>
           )}
-          <div className="flex flex-wrap items-center gap-2 border-t border-dashed border-slate-300 pt-4">
+          <div
+            role="group"
+            aria-label={zh ? "处理状态" : "Report status"}
+            className="flex flex-wrap items-center gap-1 border-t border-dashed border-slate-300 pt-4 sm:gap-2"
+          >
             {statuses.map((status) => (
               <Button
                 key={status}
                 size="sm"
                 variant="ghost"
-                className="rounded-md text-[#435874] hover:bg-[#e7f2ff] hover:text-[#0c4daa] disabled:opacity-100 aria-pressed:bg-[#164fb7] aria-pressed:text-white"
+                className="rounded-lg text-[#435874] hover:bg-[#e7f2ff] hover:text-[#0c4daa] disabled:opacity-100 aria-pressed:bg-[#164fb7] aria-pressed:text-white max-sm:min-h-10 max-sm:has-[>svg]:px-2 max-[365px]:[&>svg]:hidden"
                 aria-pressed={detail.status === status}
                 disabled={busy || status === detail.status}
                 onClick={() => void change(status)}
@@ -231,10 +234,10 @@ function ReportView({
     return (
       <section
         aria-label={zh ? "反馈详情" : "Report details"}
-        className="min-w-0 p-6"
+        className="min-w-0 px-6 py-4"
       >
-        <header className="mb-4 flex items-center justify-between gap-2 border-b border-slate-200 pb-3 text-meta text-slate-500">
-          <span className="wrap-anywhere">
+        <header className="mb-4 flex items-center justify-between gap-2 border-b border-slate-200 pb-3 text-meta text-slate-600">
+          <span className="wrap-anywhere tabular-nums">
             {zh ? "编号" : "Reference"} · {id}
           </span>
           <Button
@@ -253,7 +256,7 @@ function ReportView({
       </section>
     );
   return (
-    <WorkspaceDialog
+    <FeedbackDialog
       open
       onOpenChange={(open) => {
         if (!open && !busy) onClose();
@@ -263,10 +266,9 @@ function ReportView({
       closeLabel={zh ? "关闭" : "Close"}
       guard={false}
       detectFormChanges={false}
-      className={feedbackDialogStyle}
     >
       {content}
-    </WorkspaceDialog>
+    </FeedbackDialog>
   );
 }
 function watchDesktop(change: () => void) {
@@ -339,7 +341,7 @@ function Inbox() {
             <RadioGroupItem
               value={status}
               key={status}
-              className="inline-flex aspect-auto h-auto min-h-12 w-auto items-center justify-center gap-1.5 rounded-none border-0 border-b-[3px] border-b-transparent px-2 pt-0.5 text-meta text-[#c3d4f1] shadow-none hover:bg-white/10 focus-visible:ring-blue-200 focus-visible:ring-inset data-[state=checked]:border-b-[#52e6dd] data-[state=checked]:bg-white/10 data-[state=checked]:font-semibold data-[state=checked]:text-white sm:gap-2 sm:px-5 sm:text-control"
+              className="inline-flex aspect-auto h-auto min-h-12 w-auto items-center justify-center gap-1.5 rounded-none border-0 border-b-[3px] border-b-transparent px-2 pt-0.5 text-meta text-[#c3d4f1] shadow-none hover:bg-white/10 focus-visible:ring-blue-200 focus-visible:ring-inset data-[state=checked]:border-b-[#52e6dd] data-[state=checked]:bg-white/10 data-[state=checked]:font-semibold data-[state=checked]:text-white max-sm:flex-auto max-sm:px-1.5 sm:gap-2 sm:px-5 sm:text-control"
             >
               {status !== "all" && (
                 <span className="hidden sm:block">
@@ -358,7 +360,7 @@ function Inbox() {
           type="button"
           variant="ghost"
           aria-label={zh ? "刷新" : "Refresh"}
-          className="h-auto min-h-11 rounded-none px-3 text-white hover:bg-white/10 hover:text-cyan-200"
+          className="h-auto min-h-11 min-w-11 rounded-none px-3 text-white hover:bg-white/10 hover:text-cyan-200"
           onClick={() => refresh()}
         >
           <RefreshCw
@@ -393,7 +395,10 @@ function Inbox() {
         </div>
       ) : (
         <div className="grid min-w-0 lg:min-h-[480px] lg:grid-cols-[minmax(340px,37%)_minmax(0,1fr)]">
-          <div className="min-w-0 lg:max-h-[calc(100dvh-16rem)] lg:min-h-[480px] lg:overflow-y-auto lg:border-r lg:border-slate-200">
+          <div
+            key={open}
+            className="min-w-0 lg:max-h-[calc(100dvh-16rem)] lg:min-h-[480px] lg:overflow-y-auto lg:border-r lg:border-slate-200"
+          >
             {page.items.map((item) => (
               <button
                 key={item.id}
@@ -406,11 +411,13 @@ function Inbox() {
                   <TopicIcon topic={item.category} size={18} />
                 </span>
                 <span className="grid min-w-0 gap-1.5">
-                  <span className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-                    <strong>{categoryLabel(item.category, zh)}</strong>
+                  <span className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
+                    <strong className="font-semibold">
+                      {categoryLabel(item.category, zh)}
+                    </strong>
                     <time
                       dateTime={item.created_at}
-                      className="text-meta text-slate-500 tabular-nums"
+                      className="text-meta text-slate-600 tabular-nums"
                     >
                       {new Date(item.created_at).toLocaleString(
                         zh ? "zh-CN" : "en-US",
@@ -479,7 +486,6 @@ function Inbox() {
           {open ? (
             <div className="min-w-0 lg:max-h-[calc(100dvh-16rem)] lg:min-h-[480px] lg:overflow-y-auto">
               <ReportView
-                key={open}
                 id={open}
                 desktop={desktop}
                 onClose={() => setOpen("")}
@@ -512,10 +518,10 @@ export function FeedbackInbox() {
         data-telemetry-private
       >
         <PageHeader
-          className="max-sm:px-2"
+          className="max-sm:gap-y-1 max-sm:px-2"
           title={
-            <span className="inline-flex items-center gap-3">
-              <Mail className="text-[#145cca]" size={27} />
+            <span className="flex items-center gap-2.5">
+              <Mail className="text-[#145cca] max-sm:size-6" size={26} />
               {zh ? "反馈收件箱" : "Feedback inbox"}
             </span>
           }

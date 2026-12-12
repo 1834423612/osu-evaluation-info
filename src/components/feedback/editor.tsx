@@ -7,7 +7,7 @@ import {
   type FormEvent,
 } from "react";
 import { Button } from "@/components/ui/button";
-import { feedbackDialogStyle, TopicPicker } from "./topics";
+import { FeedbackDialog, TopicPicker } from "./topics";
 import { Input, Textarea } from "@/components/ui/input";
 import {
   CheckCircle2,
@@ -20,7 +20,6 @@ import {
   Trash2,
 } from "@/components/ui/icons";
 import { StateNotice } from "@/components/ui/workspace-panel";
-import { WorkspaceDialog } from "@/components/ui/workspace-dialog";
 import { DialogContentLayer } from "@/components/ui/dialog-layer";
 import { useDraftGuard } from "@/components/forms/draft-guard";
 import { usePreferences } from "@/hooks/use-preferences";
@@ -201,7 +200,7 @@ export function FeedbackEditor({
   }[category];
   const form = receipt ? (
     <div
-      className="flex min-h-56 flex-col items-center justify-center gap-4 px-3 py-7 text-center text-control text-[#11294d]"
+      className={`flex ${inline ? "min-h-72 md:min-h-[32rem]" : "min-h-56"} flex-col items-center justify-center gap-4 px-3 py-7 text-center text-control text-[#11294d]`}
       role="status"
       data-feedback-receipt
     >
@@ -227,7 +226,10 @@ export function FeedbackEditor({
       data-telemetry-private
       className="rr-block min-w-0 text-control text-[#10274b]"
     >
-      <fieldset className="grid min-w-0 gap-4 sm:gap-5" disabled={busy}>
+      <fieldset
+        className={`grid min-w-0 ${inline ? "gap-4 sm:gap-5" : "gap-3 sm:gap-4"}`}
+        disabled={busy}
+      >
         {target && (
           <div className="flex min-w-0 items-start gap-2 border-l-[3px] border-[#11b4c1] bg-[#edf9fa] px-3 py-2 text-[#124757]">
             <MapPin className="mt-0.5 shrink-0" size={16} />
@@ -235,13 +237,13 @@ export function FeedbackEditor({
           </div>
         )}
         {inline && (
-          <h2 className="text-section-title font-semibold">
+          <h2 className="-mb-1 text-section-title font-semibold sm:flex sm:min-h-9 sm:items-center">
             {zh ? "反馈类型" : "Choose a topic"}
           </h2>
         )}
         <TopicPicker value={category} onChange={setCategory} />
         <div className="min-w-0">
-          <label className="grid min-w-0 gap-2.5">
+          <label className="grid min-w-0 gap-2">
             <span className="text-card-title font-semibold">{question}</span>
             <Textarea
               value={message}
@@ -250,14 +252,14 @@ export function FeedbackEditor({
               maxLength={6000}
               required
               placeholder={placeholder}
-              className="resize-y rounded-none border-x-0 border-t-0 border-b border-slate-300 bg-[#f7faff] bg-[repeating-linear-gradient(transparent,transparent_27px,#dae5f5_27px,#dae5f5_28px)] bg-local px-3 py-0 leading-7! text-[#162b4f] placeholder:text-[#687994] focus-visible:outline-blue-500 max-sm:py-0"
+              className="resize-y rounded-none border-x-0 border-t-0 border-b border-slate-300 bg-[#f7faff] bg-[repeating-linear-gradient(transparent,transparent_27px,#dae5f5_27px,#dae5f5_28px)] bg-local px-3 py-0 leading-7! text-[#162b4f] placeholder:text-[#546a87] focus-visible:outline-blue-500 max-sm:py-0"
             />
           </label>
-          <div className="mt-2 flex min-w-0 items-start justify-between gap-3 text-meta text-slate-500">
+          <div className="mt-2 flex min-w-0 items-start justify-between gap-3 text-meta text-slate-600">
             <span>
               {zh
                 ? "请勿填写密码、学号等私人信息。"
-                : "Leave out passwords and student IDs."}
+                : "Omit passwords and student IDs."}
             </span>
             <span aria-hidden="true" className="shrink-0 tabular-nums">
               {message.length} / 6000
@@ -274,7 +276,7 @@ export function FeedbackEditor({
               type="button"
               size="icon-sm"
               variant="ghost"
-              className="text-slate-500 hover:text-destructive"
+              className="text-slate-500 hover:text-destructive max-sm:size-10"
               aria-label={(zh ? "移除标注 " : "Remove annotation ") + (i + 1)}
               onClick={() => setMarks(marks.filter((_, n) => n !== i))}
             >
@@ -306,19 +308,19 @@ export function FeedbackEditor({
           </div>
         ))}
         {!inline && (
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <div className="flex min-w-0 items-center gap-3">
             <Button
               variant="ghost"
               size="sm"
               type="button"
-              className="rounded-md bg-[#e4f8f9] text-[#00666f] hover:bg-[#c7f2f5] hover:text-[#01515b]"
+              className="rounded-lg bg-[#e4f8f9] text-[#00666f] hover:bg-[#c7f2f5] hover:text-[#01515b] max-sm:min-h-10"
               disabled={marks.length >= maxAnnotations}
               onClick={() => setMode("pick")}
             >
               <SquareDashed />
               {zh ? "标注元素" : "Mark an element"}
             </Button>
-            <span className="text-meta text-slate-600">
+            <span className="min-w-0 text-meta text-pretty text-slate-600">
               {zh ? "仅记录布局，最多 12 处" : "Layout only, up to 12 marks"}
             </span>
           </div>
@@ -340,7 +342,7 @@ export function FeedbackEditor({
               placeholder={
                 zh ? "邮箱或其他联系方式" : "Email or another way to reach you"
               }
-              className="rounded-none border-0 bg-transparent px-0 text-[#142e56] placeholder:text-slate-500 focus-visible:outline-none max-sm:px-0"
+              className="rounded-none border-0 bg-transparent px-0 text-[#142e56] placeholder:text-slate-600 focus-visible:outline-blue-500 max-sm:px-0"
               onChange={(e) => setContact(e.target.value)}
             />
           </span>
@@ -355,7 +357,7 @@ export function FeedbackEditor({
                   setDiagnostics(feedbackDiagnostics());
                 setAttach(e.target.checked);
               }}
-              className="mt-0.5 size-4 shrink-0 accent-[#125bcf]"
+              className="mt-0.5 size-[18px] shrink-0 accent-[#125bcf]"
             />
             <span>
               {zh
@@ -363,14 +365,14 @@ export function FeedbackEditor({
                 : "Attach browser details and recent logs"}
             </span>
           </label>
-          <span className="pl-6 text-meta text-pretty text-[#53647c]">
+          <span className="pl-[26px] text-meta text-pretty text-[#53647c]">
             {zh
               ? "勾选后才会附加环境信息、可用 IP、最近 10 分钟的警告与错误和可用的 Umami 标识。"
               : "Only if selected, include your environment, available IP and Umami IDs, and the last 10 minutes of warnings and errors."}
           </span>
           {diagnostics && (
             <details className="min-w-0 text-meta">
-              <summary className="cursor-pointer pl-6 font-medium text-[#1659be]">
+              <summary className="cursor-pointer pl-[26px] font-medium text-[#1659be]">
                 {zh ? "预览客户端数据" : "Preview client data"} (
                 {diagnostics.logs.length})
               </summary>
@@ -381,9 +383,9 @@ export function FeedbackEditor({
           )}
         </div>
         {error && <StateNotice tone="error">{error}</StateNotice>}
-        <div className="flex flex-wrap items-center justify-end gap-x-2 gap-y-3 border-t border-dashed border-slate-300 pt-4 max-sm:pb-4">
+        <div className="flex flex-wrap items-center justify-end gap-2 border-t border-dashed border-slate-300 pt-3 sm:pt-4">
           <span
-            className={`mr-auto flex items-center gap-1.5 text-meta text-[#506581] ${inline ? "min-w-24 flex-1" : "max-sm:w-full"}`}
+            className={`mr-auto flex items-center gap-1.5 text-meta text-pretty text-[#506581] ${inline ? "min-w-24 flex-1" : "max-sm:w-full"}`}
           >
             <LockKeyhole className="shrink-0 text-[#136ba1]" size={15} />
             {zh ? "仅管理员可见，保留 30 天" : "Admins only · Kept for 30 days"}
@@ -392,7 +394,7 @@ export function FeedbackEditor({
             <Button
               type="button"
               variant="ghost"
-              className="hover:bg-slate-100 hover:text-slate-900"
+              className="rounded-lg text-slate-600 hover:bg-slate-100 hover:text-slate-900 max-sm:min-h-10"
               onClick={() => setMode("minimized")}
             >
               <Minus />
@@ -401,7 +403,7 @@ export function FeedbackEditor({
           )}
           <Button
             type="submit"
-            className="group rounded-md bg-[#1157d5] shadow-[0_2px_0_#093b96] transition-[background-color,transform] hover:bg-[#1049b5] active:scale-[.96] disabled:bg-[#30599c] disabled:opacity-90 motion-reduce:transition-none"
+            className="group rounded-lg bg-[#1157d5] shadow-[0_2px_5px_rgb(9_59_150/0.16)] transition-[background-color,transform] hover:bg-[#1049b5] active:scale-[.96] disabled:bg-[#30599c] disabled:opacity-90 disabled:shadow-none has-[>svg]:px-4 motion-reduce:transition-none max-sm:min-h-10 max-sm:has-[>svg]:px-3"
             disabled={
               busy || !message.trim() || marks.some((m) => !m.detail.trim())
             }
@@ -422,7 +424,7 @@ export function FeedbackEditor({
   if (inline) return form;
   return (
     <DialogContentLayer.Provider value={8506}>
-      <WorkspaceDialog
+      <FeedbackDialog
         title={zh ? "网站反馈" : "Site feedback"}
         description={
           zh
@@ -436,10 +438,9 @@ export function FeedbackEditor({
         }}
         guard={false}
         detectFormChanges={false}
-        className={feedbackDialogStyle}
       >
         {form}
-      </WorkspaceDialog>
+      </FeedbackDialog>
     </DialogContentLayer.Provider>
   );
 }
