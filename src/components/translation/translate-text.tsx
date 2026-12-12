@@ -708,7 +708,7 @@ export function TranslateText({
         </span>
       ) : null}
       <span
-        className={`relative max-w-full min-w-0 flex-wrap items-center align-middle ${preview ? "w-fit" : ""} ${compact ? "mt-0 inline-flex w-auto gap-0" : "mt-1 flex gap-1"}`}
+        className={`group/translation-tools relative max-w-full min-w-0 flex-wrap items-center align-middle ${preview ? "w-fit" : ""} ${compact ? "mt-0 inline-flex w-auto gap-0" : "mt-1 flex gap-1"}`}
         onClick={(event) => event.stopPropagation()}
       >
         <button
@@ -1028,6 +1028,15 @@ export function TranslateText({
           >
             {model === "auto" ? labels.unavailable : labels.selectedUnavailable}
           </span>
+        ) : null}
+        {locale === "zh" && !compact ? (
+          // Reserve space only on the guided toolbar. Long labels can wrap
+          // without the hint covering the next line or the course ratings.
+          <span
+            aria-hidden="true"
+            data-translation-guide-space
+            className="ml-1 hidden h-7 w-37 max-w-full shrink-0 group-has-[[data-translation-guide-target]]/translation-tools:block [@media_(pointer:_coarse)]:h-11"
+          />
         ) : null}
       </span>
     </Container>

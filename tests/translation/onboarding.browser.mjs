@@ -65,6 +65,7 @@ async function setup({
   touch = false,
   reduced = false,
   loading = false,
+  offscreen = false,
 } = {}) {
   const context = await browser.newContext({
     viewport: { width, height },
@@ -83,6 +84,15 @@ async function setup({
   );
   const page = await context.newPage();
   activePage = page;
+  if (offscreen) {
+    await page.addInitScript(() => {
+      document.addEventListener("DOMContentLoaded", () => {
+        const style = document.createElement("style");
+        style.textContent = "main { padding-block-start: 110vh !important; }";
+        document.head.append(style);
+      });
+    });
+  }
   page.setDefaultTimeout(12000);
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
@@ -101,7 +111,10 @@ async function setup({
           expiresAt: null,
         },
       });
-    if (url.pathname === "/api/catalog") {
+    if (
+      url.pathname === "/api/catalog" ||
+      url.pathname === "/api/catalog/search"
+    ) {
       if (loading) await new Promise((resolve) => setTimeout(resolve, 900));
       return route.fulfill({ json: catalog });
     }
@@ -136,7 +149,7 @@ async function setup({
   await page.goto(process.env.GUIDE_TEST_BASE_URL ?? "http://localhost:3000", {
     waitUntil: loading ? "domcontentloaded" : "networkidle",
   });
-  if (!loading) {
+  if (!loading && !offscreen) {
     await page.locator("[data-translation-action]").first().waitFor();
     await page
       .locator("[data-translation-action]")
@@ -200,7 +213,77 @@ async function openSettings(page) {
   await page.locator("[data-translation-settings-guide]").waitFor();
 }
 
+async function inlineTip(page) {
+  const placement = await page.evaluate(() => {
+    const target = document.querySelector("[data-translation-guide-target]");
+    const tools = target?.parentElement;
+    const content = target?.closest("[data-translation-content]");
+    const tip = document.querySelector(
+      '[data-translation-guide] [role="region"]',
+    );
+    if (!tip || !content || !tools) return null;
+    const box = tip.getBoundingClientRect();
+    const row = tools.getBoundingClientRect();
+    const parent = content.getBoundingClientRect();
+    const overlaps = [...tools.querySelectorAll("button")].some((el) => {
+      const r = el.getBoundingClientRect();
+      return (
+        r.left < box.right - 1 &&
+        r.right > box.left + 1 &&
+        r.top < box.bottom - 1 &&
+        r.bottom > box.top + 1
+      );
+    });
+    return {
+      inRow:
+        box.top >= row.top - 1 &&
+        box.bottom <= row.bottom + 1 &&
+        box.left >= parent.left - 1 &&
+        box.right <= parent.right + 1,
+      overlaps,
+      hit: [...tip.querySelectorAll("button")].every((button) => {
+        const r = button.getBoundingClientRect();
+        return button.contains(
+          document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2),
+        );
+      }),
+    };
+  });
+  assert.deepEqual(placement, { inRow: true, overlaps: false, hit: true });
+}
+
 try {
+  {
+    const { page, context, requests } = await setup({
+      width: 320,
+      height: 680,
+      touch: true,
+      offscreen: true,
+    });
+    const first = page.locator("[data-translation-action]").first();
+    await first.waitFor();
+    assert.ok((await first.boundingBox()).y > 680);
+    await page.waitForTimeout(820);
+    assert.equal(
+      await page.locator("[data-translation-guide]").count(),
+      0,
+      "new readers should not see a return prompt for an action they have never seen",
+    );
+    await page
+      .locator("[data-translation-action]")
+      .first()
+      .evaluate((el) =>
+        el.scrollIntoView({ block: "center", behavior: "instant" }),
+      );
+    await page.getByRole("heading", { name: "试试一键翻译" }).waitFor();
+    await page.waitForTimeout(400);
+    await inlineTip(page);
+    await page.getByRole("button", { name: "跳过翻译引导" }).tap();
+    assert.equal(requests.length, 0);
+    assert.equal(await storage(page), "done");
+    await context.close();
+    console.log("PASS offscreen first visit and 320px inline translation tip");
+  }
   for (const mobile of [false, true]) {
     const { context, page, requests, errors } = await setup({
       loading: true,
@@ -219,6 +302,7 @@ try {
     });
     await page.getByRole("heading", { name: "试试一键翻译" }).waitFor();
     await page.waitForTimeout(350);
+    await inlineTip(page);
     await page.evaluate(async () => {
       const card = document.querySelector(
         '[data-translation-guide] [role="region"]',
@@ -415,7 +499,9 @@ try {
       exact: true,
     });
     const target = page.locator("[data-translation-action]").first();
-    await target.evaluate((button) => button.scrollIntoView({ block: "center", behavior: "instant" }));
+    await target.evaluate((button) =>
+      button.scrollIntoView({ block: "center", behavior: "instant" }),
+    );
     await translate.click();
     await page
       .getByText("所选模型暂不可用，可切换为“自动”。")
@@ -423,7 +509,9 @@ try {
       .waitFor();
     assert.equal(await storage(page), null);
     succeed();
-    await target.evaluate((button) => button.scrollIntoView({ block: "center", behavior: "instant" }));
+    await target.evaluate((button) =>
+      button.scrollIntoView({ block: "center", behavior: "instant" }),
+    );
     await translate.click();
     await page.getByRole("heading", { name: "按你的习惯阅读" }).waitFor();
     await bounds(page);

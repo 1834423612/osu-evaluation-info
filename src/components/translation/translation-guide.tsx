@@ -6,7 +6,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import type { CSSProperties, MouseEvent } from "react";
+import type { MouseEvent } from "react";
 import { createPortal } from "react-dom";
 import { DropdownMenu } from "radix-ui";
 import {
@@ -35,8 +35,7 @@ type Placement = {
   cardWidth: number;
   cardLeft: number;
   cardTop: number;
-  arrow: number;
-  side: "top" | "bottom";
+  inline: boolean;
   detached: boolean;
   contentId: string;
 };
@@ -188,15 +187,16 @@ export function TranslationGuide({ locale }: { locale: Locale }) {
           ? preferred
           : null) ??
         buttons.find(visible) ??
-        buttons[0] ??
-        (hasShownRef.current && preferred && !preferred.isConnected
-          ? preferred
-          : null);
-      if (!target) {
+        buttons[0];
+      // The return action is meaningful only after this reader has seen
+      // the actual button. A different page or dialog starts a new anchor.
+      if (
+        !target ||
+        (step === "translate" && preferred !== target && !visible(target))
+      ) {
         clearHighlight();
-        // Already translated content is no longer an eligible first step.
-        if (preferred?.isConnected && !preferred.matches(selector))
-          setPlacement(null);
+        preferred = null;
+        setPlacement(null);
         return;
       }
       preferred = target;
@@ -231,20 +231,12 @@ export function TranslationGuide({ locale }: { locale: Locale }) {
         viewportTop + (viewport?.height ?? window.innerHeight),
         bounds?.bottom ?? Infinity,
       );
-      const cardWidth = Math.min(288, right - left - 24);
-      const cardHeight = cardRef.current?.offsetHeight ?? 132;
-      const below = rect.bottom + 12 + cardHeight <= bottom - 12;
-      const above = rect.top - cardHeight - 12 >= top + 12;
       const menuOpen = Boolean(
         document.querySelector(
           '[data-translation-popover][role="menu"][data-state="open"]',
         ),
       );
-      const detached =
-        !target.isConnected ||
-        !visible(target) ||
-        (!below && !above) ||
-        menuOpen;
+      const detached = !target.isConnected || !visible(target) || menuOpen;
       if (detached) clearHighlight();
       else if (highlighted !== target) {
         clearHighlight();
@@ -256,15 +248,40 @@ export function TranslationGuide({ locale }: { locale: Locale }) {
         );
         target.setAttribute("data-translation-guide-target", "");
       }
-      const cardLeft = detached
-        ? right - cardWidth - 12
-        : Math.max(left + 12, Math.min(rect.left - 8, right - cardWidth - 12));
-      const side = below ? "bottom" : "top";
-      const cardTop = detached
-        ? Math.max(top + 12, bottom - cardHeight - 12)
-        : below
-          ? rect.bottom + 12
-          : rect.top - cardHeight - 12;
+      // The region stays mounted in this focus scope throughout scroll and
+      // translation requests. Its visible position follows an in-flow slot.
+      const slot = !detached
+        ? target.parentElement
+            ?.querySelector<HTMLElement>("[data-translation-guide-space]")
+            ?.getBoundingClientRect()
+        : undefined;
+      const inset = 8;
+      const cardHeight = cardRef.current?.offsetHeight ?? 44;
+      const inline =
+        !!slot &&
+        slot.width >= 136 &&
+        slot.top >= top &&
+        slot.bottom <= bottom &&
+        slot.left >= left &&
+        slot.right <= right;
+      const cardWidth = inline
+        ? slot.width
+        : Math.min(168, right - left - 2 * inset);
+      const cardLeft = inline
+        ? slot.left
+        : detached
+          ? left + (right - left - cardWidth) / 2
+          : Math.max(
+              left + inset,
+              Math.min(rect.left, right - cardWidth - inset),
+            );
+      const cardTop = inline
+        ? slot.top
+        : detached
+          ? Math.max(top + inset, bottom - cardHeight - 16)
+          : rect.bottom + cardHeight + 2 * inset <= bottom
+            ? rect.bottom + inset
+            : Math.max(top + inset, rect.top - cardHeight - inset);
       const origin =
         layerRef.current?.parentElement === container
           ? layerRef.current.getBoundingClientRect()
@@ -285,11 +302,7 @@ export function TranslationGuide({ locale }: { locale: Locale }) {
         cardWidth,
         cardLeft: cardLeft - origin.left,
         cardTop: cardTop - origin.top,
-        arrow: Math.max(
-          22,
-          Math.min(rect.left + rect.width / 2 - cardLeft, cardWidth - 22),
-        ),
-        side,
+        inline,
       };
       hasShownRef.current = true;
       setPlacement((previous) =>
@@ -457,90 +470,60 @@ export function TranslationGuide({ locale }: { locale: Locale }) {
       />
       <div
         ref={cardRef}
-        className="pointer-events-auto absolute w-[min(288px,_calc(100vw_-_24px))] max-w-[calc(100%_-_24px)] [animation:ui-components-translation-translation-guide-card-in_280ms_cubic-bezier(0.22,_1,_0.36,_1)_both] rounded-lg bg-[#fffdf8] text-foreground [box-shadow:0_10px_36px_rgb(49_19_29_/_12%),_0_2px_7px_rgb(49_19_29_/_4%)] [border-top:3px_solid_var(--primary)] [border:1px_solid_var(--line)] [transition:left_320ms_cubic-bezier(0.22,_1,_0.36,_1),_top_320ms_cubic-bezier(0.22,_1,_0.36,_1)] group-data-scrolling/translation-guide:transition-none [&::before]:absolute [&::before]:left-[var(--guide-arrow)] [&::before]:h-[9px] [&::before]:w-[9px] [&::before]:bg-card [&::before]:[content:''] [&::before]:[border:solid_var(--accent-border)] [&[data-detached]::before]:hidden [&[data-side='bottom']::before]:top-[-5px] [&[data-side='bottom']::before]:[transform:translateX(-50%)_rotate(45deg)] [&[data-side='bottom']::before]:[border-width:1px_0_0_1px] [&[data-side='top']::before]:bottom-[-5px] [&[data-side='top']::before]:[transform:translateX(-50%)_rotate(45deg)] [&[data-side='top']::before]:[border-width:0_1px_1px_0] [@media_(prefers-reduced-motion:_reduce)]:[animation:none] [@media_(prefers-reduced-motion:_reduce)]:[transition:none]"
-        data-side={placement.side}
-        data-detached={placement.detached ? "" : undefined}
-        style={
-          {
-            left: placement.cardLeft,
-            top: placement.cardTop,
-            width: placement.cardWidth,
-            "--guide-arrow": `${placement.arrow}px`,
-          } as CSSProperties
-        }
         role="region"
         aria-labelledby={titleId}
         lang="zh-CN"
+        data-inline={placement.inline || undefined}
+        className="pointer-events-auto absolute flex h-7 items-center rounded-md border border-[#e4c889] bg-[#fff0cb] text-[#673e08] shadow-sm data-[inline]:shadow-none motion-safe:[animation:ui-components-translation-translation-guide-content-in_180ms_ease_both] [@media_(pointer:_coarse)]:h-11"
+        style={{
+          left: placement.cardLeft,
+          top: placement.cardTop,
+          width: placement.cardWidth,
+        }}
       >
-        <div
-          key={guide.step}
-          className="[animation:ui-components-translation-translation-guide-content-in_220ms_ease_both] p-[7px_12px_8px] [@media_(prefers-reduced-motion:_reduce)]:[animation:none] [@media_(prefers-reduced-motion:_reduce)]:[transition:none]"
+        <h2 id={titleId} className="sr-only" aria-live="polite">
+          {title}
+        </h2>
+        <p className="sr-only" id={descriptionId}>
+          {description}
+        </p>
+        <button
+          type="button"
+          className="inline-flex h-full min-w-0 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-l-[5px] text-meta font-semibold whitespace-nowrap hover:bg-[#ffe3a0] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-wait"
+          disabled={busy}
+          title={description}
+          aria-describedby={descriptionId}
+          onPointerDown={() => {
+            pointerIntentRef.current = placement;
+          }}
+          onClick={activateTarget}
         >
-          <div className="flex min-h-5.5 items-center gap-2">
-            {first ? (
-              <Languages size={17} aria-hidden className="text-primary" />
-            ) : (
-              <Check size={17} aria-hidden className="text-success" />
-            )}
-            <h2
-              id={titleId}
-              className="text-card-title leading-tight font-semibold"
-              aria-live="polite"
-            >
-              {title}
-            </h2>
-            <span
-              className="ml-auto text-meta text-secondary-foreground tabular-nums"
-              aria-label={`第 ${first ? 1 : 2} 步，共 2 步`}
-            >
-              {first ? "01" : "02"}
-              <span className="text-muted-foreground"> / 02</span>
-            </span>
-            <button
-              type="button"
-              className="m-[-4px_-6px_-4px_0] inline-flex h-6.5 w-6.5 cursor-pointer items-center justify-center rounded-[6px] bg-transparent text-muted-foreground [border:0] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[3px] [&:hover]:bg-secondary [&:hover]:text-foreground [@media_(pointer:_coarse)]:-mt-1.5 [@media_(pointer:_coarse)]:-mb-1.5 [@media_(pointer:_coarse)]:h-9 [@media_(pointer:_coarse)]:w-9"
-              aria-label="跳过翻译引导"
-              onClick={dismissGuide}
-            >
-              <X size={14} />
-            </button>
-          </div>
-          <div aria-live="polite" aria-atomic="true">
-            <p
-              className="mt-1 text-meta leading-[1.5] text-pretty text-muted-foreground"
-              id={descriptionId}
-            >
-              {description}
-            </p>
-          </div>
-          <div className="mt-1.5 flex items-center justify-end gap-2">
-            <button
-              type="button"
-              className="filter-match-count min-h-7.5 cursor-pointer rounded-[7px] bg-transparent p-[5px_7px] text-meta text-muted-foreground [border:0] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[3px] [&:hover]:bg-secondary [@media_(pointer:_coarse)]:min-h-10"
-              onClick={dismissGuide}
-            >
-              跳过
-            </button>
-            <button
-              type="button"
-              className="ui-components-translation-translation-guide-primary inline-flex min-h-10 cursor-pointer items-center justify-center gap-1.5 rounded-[7px] border border-primary bg-primary px-2.5 py-[5px] text-control leading-[1.5] font-medium text-primary-foreground transition-[background-color,transform] duration-[160ms] ease-in-out [&:active]:[transform:translateY(1px)] [&:disabled]:[cursor:wait] [&:disabled]:opacity-[0.65] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[3px] [&:hover]:bg-accent-foreground [@media_(prefers-reduced-motion:_reduce)]:[transition:none]"
-              disabled={busy}
-              onPointerDown={() => {
-                pointerIntentRef.current = placement;
-              }}
-              onClick={activateTarget}
-            >
-              {busy
-                ? "等待译文…"
-                : placement.detached
-                  ? "回到按钮"
-                  : first
-                    ? "试试翻译"
-                    : "打开设置"}
-              <ArrowRight size={13} aria-hidden="true" />
-            </button>
-          </div>
-        </div>
+          {placement.detached && <Languages size={15} aria-hidden />}
+          <span
+            className="text-xs font-medium text-[#815626] tabular-nums"
+            aria-hidden
+          >
+            {first ? "1" : "2"}/2
+          </span>
+          {busy
+            ? "等待译文…"
+            : placement.detached
+              ? "回到按钮"
+              : first
+                ? "试试翻译"
+                : "打开设置"}
+          {!busy && !placement.detached && <ArrowRight size={13} aria-hidden />}
+        </button>
+        <span aria-hidden className="h-3.5 w-px bg-[#d6af63]" />
+        <button
+          type="button"
+          className="inline-flex h-full w-8 shrink-0 cursor-pointer items-center justify-center rounded-r-[5px] hover:bg-[#ffe3a0] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [@media_(pointer:_coarse)]:w-11"
+          aria-label="跳过翻译引导"
+          title="跳过翻译引导"
+          onClick={dismissGuide}
+        >
+          <X size={15} aria-hidden />
+        </button>
       </div>
     </div>,
     placement.container,
