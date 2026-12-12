@@ -1,3 +1,4 @@
+import { useId, useState } from "react";
 import { InstructorAvatar } from "@/components/people/instructor-avatar";
 import { Iconify } from "@/components/ui/icons";
 import { sectionSeatSummary, type SeatTone } from "@/lib/catalog/summary";
@@ -14,14 +15,127 @@ const labels: Record<SeatTone, [string, string]> = {
   unknown: ["unknown", "未知"],
 };
 
-function SeatMark({ tone, title }: { tone: SeatTone; title?: string }) {
+function SeatMark({ tone }: { tone: SeatTone }) {
   return (
     <span
-      data-seat-tone={tone}
-      title={title}
+      data-tone={tone}
       aria-hidden="true"
-      className="block size-3 flex-none rounded-[2px] border border-black/10 data-[seat-tone=available]:bg-emerald-600 data-[seat-tone=closed]:bg-rose-400 data-[seat-tone=full]:bg-rose-600 data-[seat-tone=low]:bg-amber-400 data-[seat-tone=open]:bg-emerald-300 data-[seat-tone=unknown]:bg-[repeating-linear-gradient(135deg,#f3f3f5_0_2px,#bfc0c7_2px_3px)] data-[seat-tone=waitlist]:bg-amber-600"
+      className="block size-[18px] flex-none rounded-[3px] border border-black/15 data-[tone=available]:bg-emerald-600 data-[tone=closed]:bg-rose-400 data-[tone=full]:bg-rose-600 data-[tone=low]:bg-amber-400 data-[tone=open]:bg-emerald-300 data-[tone=unknown]:bg-[repeating-linear-gradient(135deg,#f3f3f5_0_2px,#bfc0c7_2px_3px)] data-[tone=waitlist]:bg-amber-600"
     />
+  );
+}
+
+type SeatCell = {
+  id: string;
+  classNumber: string;
+  title: string;
+  tone: SeatTone;
+};
+
+function SeatDistribution({
+  sections,
+  locale,
+  onOpen,
+}: {
+  sections: SeatCell[];
+  locale: Locale;
+  onOpen: (classNumber?: string) => void;
+}) {
+  const help = useId();
+  const [cursor, setCursor] = useState("");
+  const [hover, setHover] = useState("");
+  const focused =
+    sections.find((section) => section.id === cursor) ?? sections[0];
+  const preview = sections.find((section) => section.id === hover) ?? focused;
+  return (
+    <div className="grid min-w-0 gap-1">
+      <span id={help} className="sr-only">
+        {text(
+          locale,
+          "Move with arrow keys. Press Enter to open the selected section.",
+          "方向键切换班次，回车查看所选班次。",
+        )}
+      </span>
+      <div
+        role="toolbar"
+        aria-label={text(locale, "Section seat availability", "各班次余位")}
+        aria-describedby={help}
+        data-seat-distribution
+        data-dense={sections.length > 30}
+        className="-ml-0.5 flex max-h-36 min-w-0 flex-wrap overflow-y-auto"
+        onPointerLeave={() => setHover("")}
+        onKeyDown={(event) => {
+          const { key } = event;
+          if (
+            ![
+              "ArrowLeft",
+              "ArrowRight",
+              "ArrowUp",
+              "ArrowDown",
+              "Home",
+              "End",
+              "PageUp",
+              "PageDown",
+            ].includes(key)
+          )
+            return;
+          const cells = Array.from(
+            event.currentTarget.querySelectorAll("button"),
+          );
+          const index = cells.indexOf(event.target as HTMLButtonElement);
+          if (index < 0) return;
+          event.preventDefault();
+          const secondRow = cells.findIndex(
+            (cell) => cell.offsetTop > cells[0].offsetTop,
+          );
+          const columns = secondRow > 0 ? secondRow : cells.length;
+          const row = Math.floor(index / columns) * columns;
+          const column = index % columns;
+          const last = cells.length - 1;
+          const targets: Record<string, number> = {
+            Home: event.ctrlKey ? 0 : row,
+            End: event.ctrlKey ? last : Math.min(row + columns - 1, last),
+            PageUp: column,
+            PageDown: column + Math.floor((last - column) / columns) * columns,
+            ArrowUp: index - columns,
+            ArrowDown: index + columns,
+            ArrowLeft: index - 1,
+            ArrowRight: index + 1,
+          };
+          cells[targets[key]]?.focus();
+        }}
+      >
+        {sections.map(({ id, classNumber, title, tone }) => (
+          <span
+            key={id}
+            data-seat-tone={tone}
+            className="block size-6 shrink-0"
+          >
+            <button
+              type="button"
+              aria-label={title}
+              aria-haspopup="dialog"
+              tabIndex={focused.id === id ? 0 : -1}
+              className="grid size-full place-items-center rounded-md hover:bg-foreground/10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+              onPointerEnter={() => setHover(id)}
+              onFocus={() => {
+                setCursor(id);
+                setHover("");
+              }}
+              onClick={() => onOpen(classNumber)}
+            >
+              <SeatMark tone={tone} />
+            </button>
+          </span>
+        ))}
+      </div>
+      <span
+        className="text-meta font-medium wrap-anywhere text-foreground tabular-nums"
+        aria-hidden="true"
+      >
+        {preview.title}
+      </span>
+    </div>
   );
 }
 
@@ -36,7 +150,7 @@ export function SectionOverview({
   locale: Locale;
   paused: boolean;
   snapshotAt?: string | null;
-  onOpen: () => void;
+  onOpen: (classNumber?: string) => void;
 }) {
   const people = new Map<string, CatalogInstructor>();
   for (const section of course.sections) {
@@ -63,8 +177,9 @@ export function SectionOverview({
           );
     return {
       id: section.id,
+      classNumber: section.classNumber,
       tone,
-      title: `${section.section || section.classNumber || section.id} · ${label}${amount}`,
+      title: `${section.component} ${section.section || section.id}${section.classNumber ? ` #${section.classNumber}` : ""} · ${label}${amount}`,
     };
   });
   const failed = course.sections.some(
@@ -85,8 +200,8 @@ export function SectionOverview({
   const lang = locale === "zh" ? "zh-CN" : "en-US";
   const count = sections.length;
   return (
-    <div className="course-preview grid min-w-0 content-start gap-3">
-      <div className="preview-instructor-group flex min-w-0 items-center gap-x-2 gap-y-1">
+    <div className="course-preview grid min-w-0 content-start gap-2">
+      <div className="preview-instructor-group flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-dashed border-border pb-2">
         {!!visible.length && (
           <span
             role="img"
@@ -103,31 +218,40 @@ export function SectionOverview({
                 <InstructorAvatar
                   name={person.name}
                   email={person.email}
-                  size={30}
+                  size={34}
                 />
               </span>
             ))}
             {people.size > visible.length && (
-              <span className="preview-more inline-flex h-[34px] min-w-[34px] items-center justify-center rounded-full border-2 border-card bg-secondary px-1.5 text-meta font-semibold tabular-nums">
+              <span className="preview-more inline-flex h-[38px] min-w-[38px] items-center justify-center rounded-full border-2 border-card bg-secondary px-1.5 text-meta font-semibold tabular-nums">
                 +{people.size - visible.length}
               </span>
             )}
           </span>
         )}
-        <span className="text-control font-semibold">
-          {people.size
-            ? text(
-                locale,
-                `${people.size} ${people.size === 1 ? "instructor" : "instructors"}`,
-                `${people.size} 位教师`,
-              )
-            : text(locale, "Instructors not listed", "教师尚未公布")}
-        </span>
+        <div className="min-w-0 flex-1 basis-24">
+          <span className="text-control font-semibold">
+            {people.size
+              ? text(
+                  locale,
+                  `${people.size} ${people.size === 1 ? "instructor" : "instructors"}`,
+                  `${people.size} 位教师`,
+                )
+              : text(locale, "Instructors not listed", "教师尚未公布")}
+          </span>
+          {visible.length > 0 && (
+            <p className="text-meta wrap-anywhere text-muted-foreground">
+              {visible
+                .map((person) => person.name)
+                .join(locale === "zh" ? "、" : ", ")}
+            </p>
+          )}
+        </div>
       </div>
       <button
         type="button"
         aria-haspopup="dialog"
-        onClick={onOpen}
+        onClick={() => onOpen()}
         className="preview-availability group grid w-full min-w-0 gap-2 rounded-md text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
       >
         <span className="flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1">
@@ -145,41 +269,37 @@ export function SectionOverview({
             <Iconify iconify="lucide:arrow-up-right" size={13} />
           </span>
         </span>
-        {count > 0 && (
-          <>
-            <span
-              data-seat-distribution
-              data-dense={count > 30}
-              className="flex min-w-0 flex-wrap gap-[3px] data-[dense=true]:gap-0.5 data-[dense=true]:[&>span]:size-2.5"
-            >
-              {sections.map(({ id, tone, title }) => (
-                <SeatMark key={id} tone={tone} title={title} />
-              ))}
-            </span>
-            <span className="flex min-w-0 flex-wrap gap-x-3 gap-y-1 text-meta text-muted-foreground">
-              {(Object.keys(labels) as SeatTone[])
-                .filter((tone) => totals.has(tone))
-                .map((tone) => (
-                  <span key={tone} className="inline-flex items-center gap-1">
-                    <span className="inline-flex w-2.5 shrink-0 [&>span]:size-2.5">
-                      <SeatMark tone={tone} />
-                    </span>
-                    {locale === "zh"
-                      ? `${text(locale, ...labels[tone])} ${totals.get(tone)}`
-                      : `${totals.get(tone)} ${text(locale, ...labels[tone])}`}
-                  </span>
-                ))}
-            </span>
-          </>
-        )}
       </button>
+      {count > 0 && (
+        <>
+          <SeatDistribution
+            sections={sections}
+            locale={locale}
+            onOpen={onOpen}
+          />
+          <span className="flex min-w-0 flex-wrap gap-x-3 gap-y-1 text-meta text-muted-foreground">
+            {(Object.keys(labels) as SeatTone[])
+              .filter((tone) => totals.has(tone))
+              .map((tone) => (
+                <span key={tone} className="inline-flex items-center gap-1">
+                  <span className="inline-flex w-2.5 shrink-0 [&>span]:size-2.5">
+                    <SeatMark tone={tone} />
+                  </span>
+                  {locale === "zh"
+                    ? `${text(locale, ...labels[tone])} ${totals.get(tone)}`
+                    : `${totals.get(tone)} ${text(locale, ...labels[tone])}`}
+                </span>
+              ))}
+          </span>
+        </>
+      )}
       {(course.sectionsPartial ||
         stamp ||
         checking ||
         failed ||
         paused ||
         updated) && (
-        <p className="-mt-1 text-meta text-muted-foreground">
+        <p className="text-meta text-muted-foreground">
           {[
             course.sectionsPartial
               ? text(locale, "Partial section list", "部分班次")

@@ -181,15 +181,15 @@ export default function SectionsPanel({
     : savedFocusFound
       ? text(
           locale,
-          `Saved class ${focusClassNumber} highlighted.`,
-          `已定位并标亮收藏的班次 ${focusClassNumber}。`,
+          `Class ${focusClassNumber} highlighted.`,
+          `已定位并标亮班次 ${focusClassNumber}。`,
         )
       : course.sectionsPartial
         ? ""
         : text(
             locale,
-            `Saved class ${focusClassNumber} is not in the current course listing.`,
-            `当前课程列表中未找到收藏的班次 ${focusClassNumber}。`,
+            `Class ${focusClassNumber} is not in the current course listing.`,
+            `当前课程列表中未找到班次 ${focusClassNumber}。`,
           );
   useEffect(() => {
     if (!focusClassNumber) return;

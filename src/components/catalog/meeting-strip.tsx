@@ -40,7 +40,7 @@ export function WeekdayStrip({
         text(locale, "Days not posted", "上课日未公布")
       }
       className={cn(
-        "week-strip inline-grid max-w-full shrink-0 grid-cols-7 overflow-hidden rounded-sm border border-border bg-muted align-middle text-[0.75rem] leading-none text-muted-foreground",
+        "week-strip inline-grid max-w-full shrink-0 grid-cols-7 overflow-hidden rounded-sm border border-[#d9d1c5] bg-[#fffdf8] align-middle text-[0.75rem] leading-none text-muted-foreground",
         locale === "zh" ? "w-29" : "w-47",
         className,
       )}
@@ -50,7 +50,7 @@ export function WeekdayStrip({
           key={label}
           aria-hidden="true"
           data-active={days.includes(day)}
-          className="day inline-flex min-h-[1.125rem] min-w-0 items-center justify-center border-border font-normal not-first:border-l data-[active=true]:bg-foreground data-[active=true]:font-semibold data-[active=true]:text-white forced-colors:data-[active=true]:underline"
+          className="day inline-flex min-h-5 min-w-0 items-center justify-center border-[#d9d1c5] font-normal whitespace-nowrap not-first:border-l data-[active=true]:bg-[#413454] data-[active=true]:font-semibold data-[active=true]:text-white forced-colors:data-[active=true]:underline"
         >
           {label}
         </span>

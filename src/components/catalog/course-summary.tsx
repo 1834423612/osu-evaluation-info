@@ -24,20 +24,20 @@ export function CourseSummary({
   meetings: ReactNode;
 }) {
   return (
-    <div className="course-main min-w-0">
-      <div className="min-w-0 px-4 py-3 @min-[640px]/course:px-6 @min-[640px]/course:py-4">
+    <div className="course-main min-w-0 rounded-[inherit]">
+      <div className="min-w-0 px-4 pt-3 pb-2 @min-[640px]/course:px-5 @min-[640px]/course:pt-3">
         {identity}
       </div>
-      <div className="mx-4 grid min-w-0 gap-y-3 border-t border-border py-3 @min-[640px]/course:mx-6 @min-[640px]/course:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] @min-[640px]/course:gap-x-6 @min-[640px]/course:py-4">
+      <div className="mx-4 grid min-w-0 gap-y-3 border-t border-dashed border-border py-3 @min-[640px]/course:mx-5 @min-[640px]/course:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] @min-[640px]/course:gap-x-5">
         <div className="course-feedback grid min-w-0 content-start gap-2">
           {official}
           {feedback}
         </div>
-        <div className="min-w-0 border-t border-border pt-3 @min-[640px]/course:border-t-0 @min-[640px]/course:border-l @min-[640px]/course:pt-0 @min-[640px]/course:pl-6">
+        <div className="min-w-0 border-t border-dashed border-border pt-3 @min-[640px]/course:border-t-0 @min-[640px]/course:border-l @min-[640px]/course:pt-0 @min-[640px]/course:pl-5">
           {overview}
         </div>
       </div>
-      <div className="min-w-0 rounded-b-[inherit] border-t border-border bg-muted/35 px-4 py-3 @min-[640px]/course:px-6">
+      <div className="min-w-0 rounded-b-[inherit] border-t border-[#e6decf] bg-[#faf7f0] px-4 py-2.5 @min-[640px]/course:px-5">
         {meetings}
       </div>
     </div>
@@ -246,9 +246,10 @@ export function MeetingPreview({
   return (
     <section className="preview-schedule grid min-w-0 gap-2">
       <div className="flex flex-wrap items-center justify-between gap-x-3">
-        <h3 className="inline-flex items-center gap-2 text-control font-semibold">
+        <h3 className="inline-flex items-center gap-2 text-control font-bold">
           <Iconify
             iconify="lucide:calendar-days"
+            className="text-primary"
             size={16}
             aria-hidden="true"
           />

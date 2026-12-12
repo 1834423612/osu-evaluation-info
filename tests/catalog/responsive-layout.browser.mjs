@@ -484,6 +484,20 @@ try {
         "each loaded section occupies one square",
       );
       if (width === 390 || width === 1440) {
+        const firstSeat = cells.first().getByRole("button");
+        const nextSeat = cells.nth(1).getByRole("button");
+        await firstSeat.focus();
+        await page.keyboard.press("ArrowRight");
+        assert(await nextSeat.evaluate((el) => el === document.activeElement));
+        assert.equal(await nextSeat.getAttribute("tabindex"), "0");
+        await page.keyboard.press("Home");
+        assert(await firstSeat.evaluate((el) => el === document.activeElement));
+        await page.keyboard.press("Enter");
+        const number = course.sections[0].classNumber;
+        await page.locator(`[data-class-number="${number}"][data-focused="true"]`).waitFor();
+        assert.equal(new URL(page.url()).searchParams.get("focusSection"), number);
+        await page.goBack();
+        await page.getByRole("dialog").waitFor({ state: "hidden" });
         await card.locator(".preview-availability").click();
         await page
           .getByRole("tab", {

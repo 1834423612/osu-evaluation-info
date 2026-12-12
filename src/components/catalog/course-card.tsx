@@ -195,6 +195,7 @@ export function CourseCard({
     next: "sections" | "ratings" | "syllabus",
     keepOpen = false,
     source?: "official" | "rmp",
+    selectedClass?: string,
   ) {
     if (!tab && document.activeElement instanceof HTMLElement)
       detailOpener.current = document.activeElement;
@@ -217,6 +218,8 @@ export function CourseCard({
     if (needsHistoryEntry) params.delete("ratingInstructor");
     params.set("course", course.id);
     params.set("detailTab", nextTab);
+    if (selectedClass && /^[A-Za-z0-9_-]{1,24}$/.test(selectedClass))
+      params.set("focusSection", selectedClass);
     if (nextTab !== "ratings") params.delete("ratingSource");
     else if (source) params.set("ratingSource", source);
     if (needsHistoryEntry) updateDetailLocation(params);
@@ -327,7 +330,7 @@ export function CourseCard({
       data-ssle-open={(notice?.phase==="open" || notice?.phase==="closing") || undefined}
       data-ssle-corner={corner || undefined}
       data-ssle-report={flag || undefined}
-      className="course-card relative data-[ssle-corner]:[&_[data-search-match]]:pr-24 data-[ssle-report]:[&_[data-search-match]]:pt-5 group/course @container/course min-w-0 cursor-pointer rounded-lg border border-border bg-card transition-colors hover:border-primary/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      className="course-card relative data-[ssle-corner]:[&_[data-search-match]]:pr-24 data-[ssle-report]:[&_[data-search-match]]:pt-5 group/course @container/course min-w-0 cursor-pointer rounded-xl border border-[#d9d1c5] bg-card shadow-[0_2px_0_#ede6d9] transition-colors hover:border-[#aa9180] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       data-analytics-label="course_card"
       data-analytics-value={`${course.subject} ${course.catalogNumber}`}
       tabIndex={0}
@@ -369,19 +372,19 @@ export function CourseCard({
       ) : null}
       <CourseSummary
         identity={
-          <div className={cn("course-content min-w-0", corner && "pr-[76px]")}>
-            <div className={cn("course-eyeline flex min-w-0 items-start justify-between gap-x-2", flag && "pt-1.5")}>
-              <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 pt-1">
-                <span className="course-code text-control font-bold tracking-normal whitespace-nowrap text-primary">
+          <div className={cn("course-content min-w-0 @min-[54rem]/course:grid @min-[54rem]/course:grid-cols-[auto_minmax(0,1fr)_auto] @min-[54rem]/course:items-center @min-[54rem]/course:gap-x-3", corner && "pr-[76px]")}>
+            <div className={cn("course-eyeline flex min-w-0 flex-wrap items-start justify-between gap-x-2 @min-[54rem]/course:contents", flag && "pt-1.5")}>
+              <div className="flex min-w-min flex-1 flex-wrap items-center gap-x-2 gap-y-1 pt-0.5 @min-[54rem]/course:py-0">
+                <span className="course-code inline-flex max-w-full items-center gap-1.5 rounded-l-sm bg-primary py-1 pr-4 pl-2 text-control font-bold tracking-normal whitespace-nowrap text-primary-foreground [clip-path:polygon(0_0,100%_0,calc(100%-7px)_50%,100%_100%,0_100%)] before:size-1 before:rounded-full before:bg-[#ffe8bc]">
                   {course.subject} {course.catalogNumber}
                 </span>
                 {current.term && (
-                  <span className="border-l border-border pl-2 text-meta font-medium text-muted-foreground">
+                  <span className="text-meta font-medium text-muted-foreground">
                     {localizedTerm(current.term, locale)}
                   </span>
                 )}
               </div>
-              <div className="flex shrink-0 items-center gap-1">
+              <div className="flex shrink-0 items-center gap-1 @min-[54rem]/course:col-start-3 @min-[54rem]/course:row-start-1">
                 <PageShare locale={locale} course={current} compact />
                 <CourseSaveButton
                   course={current}
@@ -392,8 +395,8 @@ export function CourseCard({
                 />
               </div>
             </div>
-            {notice?.visible && !!notice.openSections && <p className="mb-1 text-meta text-muted-foreground">{notice.openSections} / {notice.totalSections} {text(locale,"sections open","个班次开放")}</p>}
-            <h2 className="mt-0 mb-1 text-left text-course-title font-semibold text-foreground">
+            {notice?.visible && !!notice.openSections && <p className="col-span-full mb-1 text-meta text-muted-foreground">{notice.openSections} / {notice.totalSections} {text(locale,"sections open","个班次开放")}</p>}
+            <h2 className="mt-1 mb-1 text-left text-course-title font-bold text-foreground @min-[54rem]/course:col-start-2 @min-[54rem]/course:row-start-1 @min-[54rem]/course:my-0">
               <button
                 className="flex w-full flex-wrap items-baseline gap-x-2 gap-y-0.5 rounded-sm text-left wrap-anywhere [font:inherit] focus-visible:outline-2 focus-visible:outline-ring"
                 data-analytics-action="course_open"
@@ -419,10 +422,10 @@ export function CourseCard({
             <TranslateText
               text={current.description}
               locale={locale}
-              className="course-description mt-0 mb-2 text-control leading-snug text-muted-foreground"
+              className="course-description col-span-full mt-1 mb-1 max-w-[85ch] text-control leading-relaxed text-muted-foreground"
               preview
             />
-            <div className="course-meta flex flex-wrap items-center gap-x-3 gap-y-1 text-meta text-muted-foreground">
+            <div className="course-meta col-span-full flex flex-wrap items-center gap-x-3 gap-y-1 text-meta text-muted-foreground">
               <CourseIdentityFacts
                 course={current}
                 locale={locale}
@@ -443,7 +446,7 @@ export function CourseCard({
               />
               {course.attributes.slice(0, 1).map((attribute) => (
                 <Badge
-                  className="max-w-full whitespace-normal"
+                  className="max-w-full rounded-sm bg-[#fff1cd] text-[#6e4a17] whitespace-normal"
                   variant="secondary"
                   key={attribute}
                 >
@@ -453,7 +456,7 @@ export function CourseCard({
               <Button
                 variant="ghost"
                 size="xs"
-                className="min-h-8 px-1 text-meta"
+                className="min-h-8 gap-1.5 px-1 text-meta font-semibold text-primary"
                 onClick={() => openTab("syllabus", true)}
                 aria-haspopup="dialog"
                 aria-controls={tab ? detailId : undefined}
@@ -466,7 +469,7 @@ export function CourseCard({
                 {text(locale, "Syllabus", "教学大纲")}
               </Button>
             </div>
-            <div className="mt-2.5 [&:empty]:hidden">
+            <div className="col-span-full mt-2 [&:empty]:hidden">
               <CourseFees course={current} locale={locale} compact />
             </div>
           </div>
@@ -474,7 +477,7 @@ export function CourseCard({
         official={
           <button
             type="button"
-            className="rating-trigger group grid w-full min-w-0 gap-1 rounded-lg bg-muted px-3 py-2 text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+            className="rating-trigger group grid w-full min-w-0 gap-1 rounded-r-md border-l-[3px] border-[#35867d] bg-[#eef8f4] px-3 py-2 text-left text-[#175851] transition-colors hover:bg-[#dff2eb] @min-[62rem]/course:grid-cols-[auto_minmax(0,1fr)] @min-[62rem]/course:items-center @min-[62rem]/course:gap-x-3 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
             onClick={() => openTab("ratings", true, "official")}
             aria-haspopup="dialog"
             aria-controls={tab ? detailId : undefined}
@@ -497,7 +500,7 @@ export function CourseCard({
                 iconify="lucide:chevron-right"
                 size={14}
                 aria-hidden="true"
-                className="rating-detail-link ml-auto text-primary"
+                className="rating-detail-link ml-auto text-[#236c60]"
               />
             </span>
             <RatingSummary summary={current.evaluation} locale={locale} />
@@ -520,7 +523,7 @@ export function CourseCard({
                 ? detailSource.snapshotAt
                 : current.archive?.snapshotAt
             }
-            onOpen={() => openTab("sections", true)}
+            onOpen={(classNumber) => openTab("sections", true, undefined, classNumber)}
           />
         }
         meetings={<MeetingPreview course={current} locale={locale} />}
