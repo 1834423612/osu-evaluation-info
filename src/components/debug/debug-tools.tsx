@@ -328,6 +328,12 @@ export function DebugTools() {
     { key: "layout", en: "Outline layout boundaries", zh: "显示布局边界" },
     { key: "offline", en: "Simulate failed requests", zh: "模拟请求失败" },
   ];
+  if (isDevSandbox() && !state.flags.factory)
+    switches.splice(2, 0, {
+      key: "sampleHistory",
+      en: "Sample history · resets on reload",
+      zh: "最近记录样例 · 刷新重置",
+    });
   const serviceGroups: {
     title: string;
     note: string;

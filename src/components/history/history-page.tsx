@@ -24,6 +24,7 @@ import { usePreferences } from "@/hooks/use-preferences";
 import { text } from "@/lib/i18n";
 import {
   readHistory,
+  usingSampleHistory,
   subscribeHistory,
   historyEnabled,
   setHistoryEnabled,
@@ -41,6 +42,11 @@ function subscribeLayout(change: () => void) {
 export function HistoryPage() {
   const { locale } = usePreferences(),
     entries = useSyncExternalStore(subscribeHistory, readHistory, () => empty);
+  const samples = useSyncExternalStore(
+    subscribeHistory,
+    usingSampleHistory,
+    () => false,
+  );
   const enabled = useSyncExternalStore(
     subscribeHistory,
     historyEnabled,
@@ -176,7 +182,17 @@ export function HistoryPage() {
         <div className="grid min-w-0 items-start gap-3 border-t border-border pt-3 min-[920px]:grid-cols-[clamp(13rem,19vw,17rem)_minmax(0,1fr)] min-[920px]:gap-7">
           <aside className="min-w-0 min-[920px]:sticky min-[920px]:top-36 min-[920px]:border-r min-[920px]:border-border min-[920px]:pr-4">
             <p className="mb-1 text-meta text-muted-foreground">
-              {text(locale, "On this device · 90 days", "保存在此设备 · 90 天")}
+              {samples
+                ? text(
+                    locale,
+                    "Sample activity · resets on reload",
+                    "样例记录 · 刷新重置",
+                  )
+                : text(
+                    locale,
+                    "On this device · 90 days",
+                    "保存在此设备 · 90 天",
+                  )}
             </p>
             <ToggleGroup
               type="single"

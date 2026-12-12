@@ -341,11 +341,14 @@ export const debugTools = {
         /* The pre-send hook remains an additional guard. */
       }
     }
-    update({ flags: { ...state.flags, [key]: value } });
+    const flags = { ...state.flags, [key]: value };
+    if (flags.factory) flags.sampleHistory = false;
+    update({ flags });
     persist();
     if (
       [
         "factory",
+        "sampleHistory",
         "replayTranslation",
         "replayLanguage",
         "skipAnalytics",

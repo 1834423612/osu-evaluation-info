@@ -18,6 +18,35 @@ const item = {
   href: "/?q=MATH+1151&term=1268",
   at: new Date(now).toISOString(),
 };
+test("sample activity has replayable searches and courses, an isolated recording preference and a fresh reset", async () => {
+  const { createSampleHistory } =
+    await import("../../src/lib/development/history.ts");
+  const { HISTORY_KEY, HISTORY_ENABLED_KEY } =
+    await import("../../src/lib/history/model.ts");
+  const demo = createSampleHistory(now);
+  const entries = parseHistory(demo.getItem(HISTORY_KEY), now);
+  assert.ok(entries.length >= 6);
+  assert.ok(new Set(entries.map((entry) => entry.at.slice(0, 10))).size >= 3);
+  assert.ok(
+    entries.some(
+      (entry) => entry.kind === "search" && entry.href.includes("subject="),
+    ),
+  );
+  const courses = entries.filter(({ kind }) => kind === "course");
+  assert.ok(courses.length >= 3);
+  assert.ok(courses.some(({ href }) => href.includes("campus=mns")));
+  for (const entry of entries) {
+    assert.equal(historyHref(entry.href), entry.href);
+    assert.equal(historyReplayHref(entry).includes("filters=1"), true);
+  }
+  demo.setItem(HISTORY_ENABLED_KEY, "false");
+  demo.removeItem(HISTORY_KEY);
+  assert.equal(demo.getItem(HISTORY_KEY), null);
+  const fresh = createSampleHistory(now);
+  assert.notEqual(fresh.getItem(HISTORY_ENABLED_KEY), "false");
+  assert.deepEqual(parseHistory(fresh.getItem(HISTORY_KEY), now), entries);
+});
+
 test("history removes credentials, fragments, foreign origins and unsupported routes", () => {
   assert.equal(historyHref("https://evil.example/?q=math"), null);
   assert.equal(historyHref("/account?token=secret"), null);

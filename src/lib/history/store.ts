@@ -1,6 +1,11 @@
 "use client";
 import { browserUuid } from "../uuid";
-import { browserStorage } from "../preferences/browser-storage";
+import {
+  browserStorage,
+  initializeBrowserStorage,
+} from "../preferences/browser-storage";
+import { createSampleHistory } from "../development/history";
+import { isDevSandbox } from "../development/sandbox";
 import { debugFlag } from "../debug/flags";
 import { withSavedMutation } from "../saved/mutations";
 import {
@@ -14,6 +19,24 @@ import {
   type HistoryEntry,
 } from "./model";
 const empty: HistoryEntry[] = [];
+// Choose one destination per page. A pending mutation cannot cross over to
+// persistent storage when the tester turns the sample off and reloads.
+let sample: ReturnType<typeof createSampleHistory> | null | undefined;
+export function usingSampleHistory() {
+  if (process.env.NODE_ENV !== "development" || typeof window === "undefined")
+    return false;
+  if (sample === undefined) {
+    initializeBrowserStorage();
+    sample =
+      isDevSandbox() && debugFlag("sampleHistory") && !debugFlag("factory")
+        ? createSampleHistory()
+        : null;
+  }
+  return sample !== null;
+}
+function historyStorage(kind: "local" | "session" = "local") {
+  return usingSampleHistory() && sample ? sample : browserStorage(kind);
+}
 let raw: string | null | undefined,
   cache = empty;
 export function subscribeHistory(fn: () => void) {
@@ -26,7 +49,7 @@ export function subscribeHistory(fn: () => void) {
 }
 export function readHistory() {
   try {
-    const value = browserStorage().getItem(HISTORY_KEY);
+    const value = historyStorage().getItem(HISTORY_KEY);
     if (value !== raw) {
       raw = value;
       cache = parseHistory(value);
@@ -38,14 +61,14 @@ export function readHistory() {
 }
 export function historyEnabled() {
   try {
-    return browserStorage().getItem(HISTORY_ENABLED_KEY) !== "false";
+    return historyStorage().getItem(HISTORY_ENABLED_KEY) !== "false";
   } catch {
     return false;
   }
 }
 function writeHistory(items: HistoryEntry[]) {
   try {
-    browserStorage().setItem(HISTORY_KEY, JSON.stringify(items));
+    historyStorage().setItem(HISTORY_KEY, JSON.stringify(items));
     window.dispatchEvent(new Event(HISTORY_EVENT));
     return true;
   } catch {
@@ -63,7 +86,7 @@ export async function editHistory(
 }
 export function setHistoryEnabled(enabled: boolean) {
   try {
-    browserStorage().setItem(HISTORY_ENABLED_KEY, String(enabled));
+    historyStorage().setItem(HISTORY_ENABLED_KEY, String(enabled));
     if (!enabled) rememberSearchId(null);
     window.dispatchEvent(new Event(HISTORY_EVENT));
   } catch {}
@@ -81,7 +104,7 @@ const LAST_SEARCH_KEY = "course-atlas:last-search-id:v1";
 
 function rememberSearchId(id: string | null) {
   try {
-    const session = browserStorage("session");
+    const session = historyStorage("session");
     if (id) session.setItem(LAST_SEARCH_KEY, id);
     else session.removeItem(LAST_SEARCH_KEY);
   } catch {
@@ -92,7 +115,7 @@ function rememberSearchId(id: string | null) {
 export function lastSearchHref() {
   try {
     if (!historyEnabled() || debugFlag("skipAnalytics")) return null;
-    const id = browserStorage("session").getItem(LAST_SEARCH_KEY);
+    const id = historyStorage("session").getItem(LAST_SEARCH_KEY);
     const item =
       id &&
       readHistory().find((entry) => entry.id === id && entry.kind === "search");

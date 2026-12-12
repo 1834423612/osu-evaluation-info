@@ -2,6 +2,7 @@ import { LOGO_TAP_GAP_MS, LOGO_TAP_DURATION_MS } from "./logo-clicks.ts";
 
 export type DebugFlags = {
   factory: boolean;
+  sampleHistory: boolean;
   bypassCache: boolean;
   replayTranslation: boolean;
   replayLanguage: boolean;
@@ -24,6 +25,7 @@ export type DebugFlags = {
 };
 export const DEFAULT_DEBUG_FLAGS: DebugFlags = {
   factory: false,
+  sampleHistory: false,
   bypassCache: false,
   replayTranslation: false,
   replayLanguage: false,

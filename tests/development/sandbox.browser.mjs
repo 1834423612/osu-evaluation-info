@@ -156,6 +156,48 @@ try {
     .getByText(/^(开发数据库|Development database)$/)
     .first()
     .waitFor();
+  await page.goto(origin + "/?q=Drawing&term=1272&campus=col");
+  await page.waitForFunction(() =>
+    sessionStorage.getItem("course-atlas:last-search-id:v1"),
+  );
+  await page.goto(origin + "/history");
+  const localHistory = () =>
+    page.evaluate(() => [
+      localStorage.getItem("course-atlas:history:v1"),
+      localStorage.getItem("course-atlas:history-enabled:v1"),
+      sessionStorage.getItem("course-atlas:last-search-id:v1"),
+    ]);
+  const initial = await localHistory();
+  assert.match(initial[0], /Drawing/i);
+  const demoHistory = controls.getByLabel(/Sample history|最近记录样例/);
+  if (!(await demoHistory.isVisible())) await toggle.click();
+  await demoHistory.check();
+  await page
+    .getByText(/Sample activity · resets on reload|样例记录 · 刷新重置/)
+    .first()
+    .waitFor();
+  await demoHistory.focus();
+  await page.keyboard.press("Escape");
+  await demoHistory.waitFor({ state: "hidden" });
+  await page
+    .locator("main")
+    .getByText(/CSE 2221 · Software I/)
+    .first()
+    .waitFor();
+  await page.getByRole("button", { name: /^(History on|记录已开启)$/ }).click();
+  await page
+    .getByRole("button", { name: /^(History off|记录已关闭)$/ })
+    .waitFor();
+  assert.deepEqual(await localHistory(), initial);
+  if (!(await demoHistory.isVisible())) await toggle.click();
+  await demoHistory.uncheck();
+  await page
+    .getByText(/On this device · 90 days|保存在此设备 · 90 天/)
+    .first()
+    .waitFor();
+  assert.deepEqual(await localHistory(), initial);
+  await demoHistory.focus();
+  await page.keyboard.press("Escape");
   await page.goto(origin + "/lists?create=1");
   const action = (name, scope = page) =>
     scope.getByRole("button", { name }).first();
