@@ -145,7 +145,7 @@ function DetailWorkspaceView({
       id={detailId}
       ref={scrollPanelRef}
       data-scroll-panel
-      className="course-details min-h-0 min-w-0 flex-1 touch-pan-y overflow-y-auto pb-[max(16px,env(safe-area-inset-bottom))]"
+      className="course-details min-h-0 min-w-0 flex-1 touch-pan-y scroll-pt-14 overflow-y-auto pb-[max(16px,env(safe-area-inset-bottom))]"
     >
       <Tabs
         value={tab}

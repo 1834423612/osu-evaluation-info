@@ -203,7 +203,8 @@ export default function SectionsPanel({
       behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
         ? "auto"
         : "smooth",
-      block: "center",
+      // Expanded rows can exceed the drawer height. Keep the disclosure in view.
+      block: "start",
     });
     target
       .querySelector<HTMLButtonElement>("button")

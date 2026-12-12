@@ -437,6 +437,29 @@ try {
         assert.equal(await days.last().getAttribute("aria-pressed"), "true");
       }
       measurements.push({ width, locale, ...geometry, filters: filterLayout });
+      if (width < 640) {
+        // A long expanded row can be taller than the sheet. Keep its focused
+        // disclosure visible below the sticky tabs when opened from a seat.
+        await page.setViewportSize({ width, height: width === 320 ? 690 : 844 });
+        await page.goto(origin);
+        const seat = page.locator("[data-seat-distribution] button").first();
+        await seat.press("Enter");
+        const focused = section.locator("button[aria-expanded=true]:focus");
+        await focused.waitFor();
+        await page.evaluate(() => document.fonts.ready);
+        const visible = await focused.evaluate((button) => {
+          const box = button.getBoundingClientRect();
+          const hit = document.elementFromPoint(
+            box.left + box.width / 2,
+            box.top + box.height / 2,
+          );
+          return button.contains(hit);
+        });
+        assert(
+          visible,
+          `focused section heading is covered at ${width}px (${locale})`,
+        );
+      }
       await context.close();
     }
   }
