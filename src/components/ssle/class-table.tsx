@@ -192,16 +192,20 @@ export const SSLECourseTable = React.memo(function SSLECourseTable({
                           : course.title}
                       </span>
                     </th>
-                    <td className="min-w-0 px-2 py-1 text-meta max-lg:col-span-3 max-lg:col-start-1 max-lg:row-start-2 max-lg:mt-0.5 max-lg:p-0">
+                    <td className="min-w-0 px-2 py-1 text-meta max-lg:col-span-3 max-lg:col-start-1 max-lg:row-start-2 max-lg:mt-0.5 max-lg:flex max-lg:flex-wrap max-lg:items-baseline max-lg:gap-x-2 max-lg:p-0">
                       <span className="font-medium tabular-nums">
                         #{section.classNumber}
                       </span>
-                      <span className="ml-2 text-muted-foreground lg:ml-0 lg:block">
+                      <span className="text-muted-foreground lg:block">
                         {section.component} {section.section}
                       </span>
-                      <span className="ml-2 text-muted-foreground lg:hidden">
-                        {names[0]}
-                        {names.length > 1 ? ` +${names.length - 1}` : ""} ·{" "}
+                      {names[0] && (
+                        <span className="min-w-0 wrap-anywhere text-muted-foreground lg:hidden">
+                          {names[0]}
+                          {names.length > 1 ? ` +${names.length - 1}` : ""}
+                        </span>
+                      )}
+                      <span className="whitespace-nowrap text-muted-foreground tabular-nums lg:hidden">
                         {section.window
                           ? en
                             ? `Closes ${formatSurveyDate(section.window.closes.date)}`

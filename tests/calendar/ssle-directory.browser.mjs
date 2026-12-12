@@ -84,6 +84,40 @@ try {
       ),
       "overflow at " + width,
     );
+    if (width < 1024) {
+      const splitDeadlines = await workspace
+        .locator("[data-ssle-row] td:first-of-type")
+        .evaluateAll((cells) => {
+          const split = [];
+          for (const cell of cells) {
+            const walker = document.createTreeWalker(
+              cell,
+              NodeFilter.SHOW_TEXT,
+            );
+            for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+              const match = /\d{1,2}\/\d{1,2}\s*截止/.exec(node.textContent);
+              if (!match) continue;
+              const range = document.createRange();
+              range.setStart(node, match.index);
+              range.setEnd(node, match.index + match[0].length);
+              if (
+                new Set(
+                  [...range.getClientRects()].map((rect) =>
+                    Math.round(rect.top),
+                  ),
+                ).size > 1
+              )
+                split.push(match[0]);
+            }
+          }
+          return split;
+        });
+      assert.deepEqual(
+        splitDeadlines,
+        [],
+        "the closing date and label stay together at " + width,
+      );
+    }
     await page.screenshot({ path: join(output, "roster-" + width + ".png") });
   }
   await page.emulateMedia({ colorScheme: "dark" });
