@@ -1,7 +1,8 @@
 import { Button } from "@/components/ui/button";
-import { ThumbsDown, ThumbsUp } from "@/components/ui/icons";
+import { ArrowUp, ThumbsDown, ThumbsUp } from "@/components/ui/icons";
 import { text, type Locale } from "@/lib/i18n";
 import type { Votes } from "@/lib/community/model";
+import { cn } from "@/lib/utils";
 
 export type OfficialVotes = { up: number | null; down: number | null };
 const choices = [
@@ -32,6 +33,7 @@ export function VoteControls({
       {official && (
         <div
           role="group"
+          data-source="rmp"
           aria-label={t(
             "Feedback recorded on RMP (read only)",
             "RMP 原站反馈（只读）",
@@ -39,7 +41,7 @@ export function VoteControls({
           title={t("RMP counts · Read only", "RMP 原站数量 · 仅展示")}
           className="flex min-h-8 items-center gap-2.5 pr-1 text-meta text-muted-foreground tabular-nums"
         >
-          <span>{t("RMP", "RMP 原站")}</span>
+          <span className="font-semibold">{t("RMP", "RMP 原站")}</span>
           {choices.map(({ field, Icon }) => (
             <span
               key={field}
@@ -62,23 +64,23 @@ export function VoteControls({
       <div
         role="group"
         aria-label={t("Community votes on ", "本站投票 · ") + label}
-        className="inline-flex min-h-9 items-center gap-0.5 text-meta text-muted-foreground tabular-nums"
+        className="inline-flex max-w-full flex-wrap items-center text-meta tabular-nums"
       >
         {!comment && (
-          <span className="mr-1 font-medium text-foreground">
+          <span className="mr-1 border-b-2 border-[#edaa27] font-semibold text-[#3b352c]">
             {t("WahO!", "本站")}
           </span>
         )}
-        {choices.map(({ value, field, Icon }) => {
+        {choices.map(({ value, field }) => {
           const selected = votes?.mine === value;
-          const action =
-            field === "up"
-              ? selected
-                ? t("Undo upvote", "取消点赞")
-                : t("Upvote", "点赞")
-              : selected
-                ? t("Undo downvote", "取消点踩")
-                : t("Downvote", "点踩");
+          const up = field === "up";
+          const action = up
+            ? selected
+              ? t("Undo upvote", "取消点赞")
+              : t("Upvote", "点赞")
+            : selected
+              ? t("Undo downvote", "取消点踩")
+              : t("Downvote", "点踩");
           const count = votes?.[field] ?? "—";
           return (
             <Button
@@ -86,14 +88,29 @@ export function VoteControls({
               variant="ghost"
               size="sm"
               key={field}
-              className="gap-1 tabular-nums has-[>svg]:px-2 aria-pressed:bg-accent aria-pressed:text-primary"
+              className={cn(
+                "group/vote gap-1 rounded-sm text-meta font-semibold tabular-nums transition-colors has-[>svg]:px-2 motion-reduce:transition-none",
+                comment ? "h-8" : "h-9",
+                up
+                  ? "text-[#13675c] hover:bg-[#deeee7] hover:text-[#075c51] aria-pressed:bg-[#096557] aria-pressed:text-white"
+                  : "text-[#96374d] hover:bg-[#fce6e8] hover:text-[#8e2140] aria-pressed:bg-[#a4284a] aria-pressed:text-white",
+              )}
               disabled={busy || !votes}
               onClick={() => submit(selected ? 0 : value)}
               aria-label={action + " · " + count}
               aria-pressed={selected}
               title={action}
             >
-              <Icon size={16} />
+              <ArrowUp
+                aria-hidden
+                className={cn(
+                  "size-4 motion-safe:transition-transform motion-safe:duration-150",
+                  up
+                    ? "motion-safe:group-hover/vote:-translate-y-0.5"
+                    : "rotate-180 motion-safe:group-hover/vote:translate-y-0.5",
+                )}
+                strokeWidth={selected ? 3 : 2.1}
+              />
               {count}
             </Button>
           );

@@ -78,6 +78,30 @@ try {
         hidden = input.hidden;
         return route.fulfill({ json: { ok: true } });
       }
+      const query = new URL(request.url()).searchParams;
+      const second = {
+        ...item,
+        id: "8f54f101-3295-4360-8d7d-65e488c92879",
+        tag: "caution",
+        target: { kind: "section", id: "1272:41123" },
+        accountId: "test-second-account",
+        hidden: false,
+        reason: null,
+        body: "Check the exam schedule.",
+      };
+      if (query.get("cursor") === "page-two")
+        return route.fulfill({
+          json: {
+            items: [
+              {
+                ...second,
+                accountId: "third-person",
+                target: { kind: "course", id: "MATH:1151:COL" },
+              },
+            ],
+            next: null,
+          },
+        });
       return route.fulfill({
         json: {
           items: [
@@ -88,8 +112,9 @@ try {
               accountId: "test-moderation-author",
               reason: hidden ? "Community report" : null,
             },
+            ...(query.has("id") ? [] : [second]),
           ],
-          next: null,
+          next: query.has("id") ? null : "page-two",
         },
       });
     });
@@ -229,6 +254,23 @@ try {
         () => document.documentElement.scrollWidth <= innerWidth,
       ),
     );
+    // Open a second row on a keyboard, then check bidirectional pagination.
+    await page
+      .getByRole("button", { name: zh ? "最新" : "Latest", exact: true })
+      .click();
+    const secondRow = page.getByRole("button", { name: /1272:41123/ });
+    await secondRow.press("Enter");
+    await page.getByText("test-second-account", { exact: true }).waitFor();
+    if (zh) assert.equal(await secondRow.getAttribute("aria-expanded"), "true");
+    else assert.equal(await secondRow.getAttribute("aria-current"), "true");
+    await page
+      .getByRole("button", { name: zh ? "更早的评论" : "Older comments" })
+      .click();
+    await page.getByText("third-person", { exact: true }).waitFor();
+    await page
+      .getByRole("button", { name: zh ? "较新评论" : "Newer", exact: true })
+      .click();
+    await secondRow.waitFor();
     assert.deepEqual(errors, []);
     await context.close();
     console.log(locale, width, "community passed");
