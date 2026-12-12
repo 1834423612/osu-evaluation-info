@@ -4,7 +4,6 @@ import { useSyncExternalStore } from "react";
 import Link from "next/link";
 import type { Route } from "next";
 import { Iconify } from "@/components/ui/icons";
-import { Button } from "@/components/ui/button";
 import { historyReplayHref, type HistoryEntry } from "@/lib/history/model";
 import { historyDescription } from "@/lib/history/presentation";
 import { readHistory, subscribeHistory } from "@/lib/history/store";
@@ -28,18 +27,17 @@ export function RecentSearches({
   if (!searches.length) return null;
   const label = text(locale, "Recent searches", "最近搜索");
   return (
-    <section className="mt-3 min-w-0" aria-label={label} data-telemetry-private>
-      <div className="mb-1 flex items-center justify-between gap-2 text-meta text-muted-foreground">
-        <h2 className="flex items-center gap-1.5 text-control font-medium">
-          <Iconify iconify="lucide:history" size={14} />
-          {label}
-        </h2>
-        <Button asChild variant="ghost" size="xs">
-          <Link href="/history">{text(locale, "All history", "全部记录")}</Link>
-        </Button>
-      </div>
+    <section
+      className="mt-1 grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-1 text-meta text-muted-foreground sm:gap-2"
+      aria-label={label}
+      data-telemetry-private
+    >
+      <h2 className="flex min-h-9 items-center gap-1.5 font-medium">
+        <Iconify iconify="lucide:history" size={15} />
+        <span className="max-sm:sr-only">{label}</span>
+      </h2>
       <HistoryScroll label={label}>
-        <ul className="flex w-max min-w-full items-center gap-2 p-0.5">
+        <ul className="flex w-max items-center divide-x divide-border">
           {searches.map((item) => {
             const href = historyReplayHref(item);
             const { title, context, details } = historyDescription(
@@ -48,40 +46,39 @@ export function RecentSearches({
             );
             return (
               <li key={item.id}>
-                <Button
-                  asChild
-                  variant="outline"
-                  size="sm"
-                  className="h-auto items-start py-1.5"
+                <Link
+                  className="group inline-flex min-h-9 items-center gap-2 px-2 whitespace-nowrap hover:text-primary focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary sm:px-3"
+                  href={href as Route}
+                  prefetch={false}
+                  scroll={false}
+                  onNavigate={(event) => {
+                    event.preventDefault();
+                    onRestore(href);
+                  }}
                 >
-                  <Link
-                    href={href as Route}
-                    prefetch={false}
-                    scroll={false}
-                    onNavigate={(event) => {
-                      event.preventDefault();
-                      onRestore(href);
-                    }}
-                  >
-                    <span className="grid gap-0.5 text-left">
-                      <strong className="text-control font-medium">
-                        {title}
-                      </strong>
-                      <small className="text-meta font-normal text-muted-foreground">
-                        {context && (
-                          <TermCampusContext value={context} locale={locale} />
-                        )}
-                        {context && details ? " · " : ""}
-                        {details}
-                      </small>
-                    </span>
-                  </Link>
-                </Button>
+                  <strong className="font-medium text-foreground group-hover:text-primary group-hover:underline group-focus-visible:text-primary">
+                    {title}
+                  </strong>
+                  <small className="text-meta font-normal text-muted-foreground">
+                    {context && (
+                      <TermCampusContext value={context} locale={locale} />
+                    )}
+                    {context && details ? " · " : ""}
+                    {details}
+                  </small>
+                </Link>
               </li>
             );
           })}
         </ul>
       </HistoryScroll>
+      <Link
+        href="/history"
+        className="inline-flex min-h-9 items-center gap-1 px-1 font-medium text-primary hover:underline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
+      >
+        {text(locale, "All history", "全部记录")}
+        <Iconify iconify="lucide:arrow-right" size={14} />
+      </Link>
     </section>
   );
 }

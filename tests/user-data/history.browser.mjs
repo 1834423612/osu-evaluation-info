@@ -141,6 +141,27 @@ try {
         node.scrollLeft = 0;
       });
     }
+    const search = p.getByRole("searchbox", {
+      name: t("Search your history", "搜索历史记录"),
+    });
+    await rows.first().getByRole("checkbox").check();
+    await p
+      .getByRole("button", { name: t("Delete selected", "删除所选") })
+      .waitFor();
+    await search.fill("1151");
+    assert.equal(await rows.count(), 1);
+    assert.equal(
+      await p
+        .getByRole("button", { name: t("Delete selected", "删除所选") })
+        .count(),
+      0,
+      "search clears a selection that is no longer visible",
+    );
+    await search.fill("nothing-matches-this");
+    await p
+      .getByRole("button", { name: t("Clear search", "清空搜索") })
+      .click();
+    await rows.nth(1).waitFor();
     const exported = p.waitForEvent("download");
     await p
       .getByRole("button", {

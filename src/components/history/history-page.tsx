@@ -1,5 +1,6 @@
 "use client";
 import { TermCampusContext } from "@/components/ui/campus-label";
+import { LibraryArt } from "@/components/saved/library-art";
 import { HistoryScroll } from "./history-scroll";
 import { historyDescription } from "@/lib/history/presentation";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -68,7 +69,11 @@ export function HistoryPage() {
     groups.set(day, [...(groups.get(day) ?? []), item]);
   }
   async function removeSelected() {
-    const ids = new Set(selected);
+    const ids = new Set(
+      visible
+        .filter((entry) => selected.has(entry.id))
+        .map((entry) => entry.id),
+    );
     if (
       await editHistory((current) =>
         current.filter((item) => !ids.has(item.id)),
@@ -105,16 +110,17 @@ export function HistoryPage() {
       <AppHeader />
       <AppShell className="saved-shell explorer-shell" data-telemetry-private>
         <PageHeader
-          title={text(locale, "Recent activity", "最近记录")}
-          description={text(
-            locale,
-            "On this device · 90 days",
-            "保存在此设备 · 90 天",
-          )}
+          title={
+            <span className="flex items-center gap-3">
+              <LibraryArt history />
+              {text(locale, "Recent activity", "最近记录")}
+            </span>
+          }
+          className="mb-3 sm:mb-4"
           actions={
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-1 max-sm:[&>button]:px-1 max-sm:[&>button]:text-meta">
               <Button
-                variant="outline"
+                variant="ghost"
                 disabled={!entries.length}
                 onClick={exportHistory}
               >
@@ -122,10 +128,19 @@ export function HistoryPage() {
                 {text(locale, "Export history", "导出记录")}
               </Button>
               <Button
-                variant="outline"
+                variant="ghost"
+                className="text-muted-foreground aria-pressed:text-[#236554]"
                 aria-pressed={enabled}
                 onClick={() => setHistoryEnabled(!enabled)}
               >
+                <span
+                  aria-hidden="true"
+                  className={
+                    enabled
+                      ? "size-2 rounded-full bg-[#337969]"
+                      : "size-2 rounded-full bg-muted-foreground"
+                  }
+                />
                 {text(
                   locale,
                   enabled ? "History on" : "History off",
@@ -133,7 +148,7 @@ export function HistoryPage() {
                 )}
               </Button>
               <Button
-                variant="outline"
+                variant="ghost"
                 disabled={!entries.length}
                 onClick={() => {
                   setNotice("");
@@ -147,64 +162,82 @@ export function HistoryPage() {
           }
         />
         {notice ? <StateNotice>{notice}</StateNotice> : null}
-        <div className="mt-4 min-w-0 space-y-3">
-          <ToggleGroup
-            type="single"
-            value={kind}
-            size="sm"
-            layout="categories"
-            aria-label={text(locale, "Activity type", "记录类型")}
-            onValueChange={(next) => {
-              if (next === "all" || next === "course" || next === "search") {
-                setKind(next);
-                setSelected(new Set());
-              }
-            }}
-          >
-            {(["all", "search", "course"] as const).map((value) => (
-              <ToggleGroupItem
-                key={value}
-                value={value}
-                className="justify-start"
-              >
-                {value === "search" ? (
-                  <Iconify iconify="lucide:search" size={16} />
-                ) : value === "course" ? (
-                  <Iconify iconify="lucide:book-open" size={16} />
-                ) : (
-                  <Iconify iconify="lucide:clock3" size={16} />
-                )}
-                <span className="flex-1 text-left">
-                  {text(
-                    locale,
-                    value === "all"
-                      ? "All activity"
-                      : value === "search"
-                        ? "Searches"
-                        : "Viewed courses",
-                    value === "all"
-                      ? "全部记录"
-                      : value === "search"
-                        ? "搜索记录"
-                        : "浏览课程",
+        <div className="grid min-w-0 items-start gap-3 border-t border-border pt-3 min-[920px]:grid-cols-[clamp(13rem,19vw,17rem)_minmax(0,1fr)] min-[920px]:gap-7">
+          <aside className="min-w-0 min-[920px]:sticky min-[920px]:top-36 min-[920px]:border-r min-[920px]:border-border min-[920px]:pr-4">
+            <p className="mb-1 text-meta text-muted-foreground">
+              {text(locale, "On this device · 90 days", "保存在此设备 · 90 天")}
+            </p>
+            <ToggleGroup
+              type="single"
+              value={kind}
+              size="sm"
+              spacing={1}
+              className="w-full min-w-0 [scrollbar-width:thin] flex-nowrap overflow-x-auto py-1 min-[920px]:flex-col"
+              aria-label={text(locale, "Activity type", "记录类型")}
+              onValueChange={(next) => {
+                if (next === "all" || next === "course" || next === "search") {
+                  setKind(next);
+                  setSelected(new Set());
+                }
+              }}
+            >
+              {(["all", "search", "course"] as const).map((value) => (
+                <ToggleGroupItem
+                  key={value}
+                  value={value}
+                  className="shrink-0 justify-start rounded-none border-b-2 border-transparent px-2 text-meta data-[state=on]:border-primary data-[state=on]:bg-[#f9e9de] data-[state=on]:font-semibold data-[state=on]:text-primary min-[920px]:w-full min-[920px]:border-b-0 min-[920px]:border-l-2 max-sm:[&_svg]:hidden"
+                >
+                  {value === "search" ? (
+                    <Iconify iconify="lucide:search" size={16} />
+                  ) : value === "course" ? (
+                    <Iconify iconify="lucide:book-open" size={16} />
+                  ) : (
+                    <Iconify iconify="lucide:clock3" size={16} />
                   )}
-                </span>
-                <small className="text-meta tabular-nums">
-                  {
-                    entries.filter((x) => value === "all" || x.kind === value)
-                      .length
-                  }
-                </small>
-              </ToggleGroupItem>
-            ))}
-          </ToggleGroup>
+                  <span className="flex-1 text-left">
+                    {text(
+                      locale,
+                      value === "all"
+                        ? "All activity"
+                        : value === "search"
+                          ? "Searches"
+                          : "Viewed courses",
+                      value === "all"
+                        ? "全部记录"
+                        : value === "search"
+                          ? "搜索记录"
+                          : "浏览课程",
+                    )}
+                  </span>
+                  <small className="text-meta tabular-nums">
+                    {
+                      entries.filter((x) => value === "all" || x.kind === value)
+                        .length
+                    }
+                  </small>
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
+            {!enabled && (
+              <p className="mt-2 text-meta leading-relaxed text-muted-foreground">
+                {text(
+                  locale,
+                  "Recording paused. Earlier activity stays on this device.",
+                  "已暂停记录。先前的记录仍保存在此设备上。",
+                )}
+              </p>
+            )}
+          </aside>
           <section className="min-w-0">
-            <label className="flex max-w-2xl items-center gap-2 rounded-lg border border-input bg-card px-3 text-muted-foreground focus-within:ring-2 focus-within:ring-ring [&_input]:min-h-9 [&_input]:w-full [&_input]:min-w-0 [&_input]:border-0 [&_input]:bg-transparent [&_input]:text-control [&_input]:text-foreground [&_input]:outline-0">
+            <label className="flex min-h-11 max-w-2xl items-center gap-2 border-b border-foreground/40 text-muted-foreground focus-within:border-primary [&_input]:min-h-9 [&_input]:w-full [&_input]:min-w-0 [&_input]:border-0 [&_input]:bg-transparent [&_input]:text-control [&_input]:text-foreground [&_input]:outline-0">
               <Iconify iconify="lucide:search" size={17} />
               <SearchField
                 type="search"
                 value={query}
-                onChange={(e) => setQuery(e.target.value)}
+                onChange={(e) => {
+                  setQuery(e.target.value);
+                  setSelected(new Set());
+                }}
                 placeholder={text(
                   locale,
                   "Search your history",
@@ -230,23 +263,29 @@ export function HistoryPage() {
                   }
                 />
                 {selected.size ? (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => void removeSelected()}
-                  >
-                    <Iconify iconify="lucide:trash2" size={13} />
-                    {text(locale, "Delete selected", "删除所选")}
-                  </Button>
+                  <div className="flex flex-wrap items-center gap-1">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setSelected(new Set())}
+                    >
+                      {text(locale, "Cancel", "取消")}
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => void removeSelected()}
+                    >
+                      <Iconify iconify="lucide:trash2" size={13} />
+                      {text(locale, "Delete selected", "删除所选")}
+                    </Button>
+                  </div>
                 ) : null}
               </div>
             ) : null}
             {[...groups].map(([day, items]) => (
-              <section
-                key={day}
-                className="mb-3 overflow-hidden rounded-lg border border-border bg-card"
-              >
-                <h2 className="flex items-baseline gap-2 border-b border-border px-3 py-2 text-control font-semibold">
+              <section key={day} className="mb-4 min-w-0 overflow-hidden">
+                <h2 className="flex items-baseline gap-2 border-b border-border bg-[#f2eade] px-3 py-2 text-control font-semibold">
                   {day}
                   <span className="text-meta font-normal text-muted-foreground">
                     {items.length}
@@ -267,7 +306,7 @@ export function HistoryPage() {
                         <li
                           key={item.id}
                           data-selected={selected.has(item.id)}
-                          className="col-span-full grid grid-cols-subgrid items-center bg-card text-control focus-within:bg-muted hover:bg-muted data-[selected=true]:bg-accent"
+                          className="col-span-full grid min-h-13 grid-cols-subgrid items-center border-b border-border bg-card text-control focus-within:bg-muted hover:bg-muted data-[selected=true]:bg-accent"
                         >
                           <div className="sticky left-0 z-10 flex h-full items-center gap-2 bg-inherit px-2 sm:gap-3 sm:px-3">
                             <input
@@ -309,9 +348,13 @@ export function HistoryPage() {
                                     : "lucide:book-open"
                                 }
                                 size={14}
-                                className="shrink-0 text-muted-foreground"
+                                className={
+                                  item.kind === "search"
+                                    ? "shrink-0 text-[#96621c]"
+                                    : "shrink-0 text-[#257069]"
+                                }
                               />
-                              <strong className="font-medium">{title}</strong>
+                              <strong className="font-semibold">{title}</strong>
                             </span>
                             <small className="text-meta text-muted-foreground">
                               {context && (
@@ -347,6 +390,12 @@ export function HistoryPage() {
                                       "记录更新失败。",
                                     ),
                                   );
+                                else
+                                  setSelected((old) => {
+                                    const next = new Set(old);
+                                    next.delete(item.id);
+                                    return next;
+                                  });
                               }}
                             >
                               <Iconify iconify="lucide:trash2" size={14} />
@@ -361,11 +410,32 @@ export function HistoryPage() {
             ))}
             {!visible.length ? (
               <EmptyResult layout="stack">
-                <Iconify iconify="lucide:clock3" size={20} />
-                {text(
-                  locale,
-                  query ? "No matching activity" : "No recent activity",
-                  query ? "没有匹配的记录" : "暂无历史记录",
+                <Iconify
+                  iconify={query ? "lucide:search" : "lucide:clock3"}
+                  size={20}
+                />
+                <strong>
+                  {text(
+                    locale,
+                    query ? "No matching activity" : "No recent activity",
+                    query ? "没有匹配的记录" : "暂无历史记录",
+                  )}
+                </strong>
+                {query ? (
+                  <Button
+                    variant="ghost"
+                    className="text-primary"
+                    onClick={() => setQuery("")}
+                  >
+                    {text(locale, "Clear search", "清空搜索")}
+                  </Button>
+                ) : (
+                  <Button variant="ghost" className="text-primary" asChild>
+                    <Link href="/">
+                      {text(locale, "Explore courses", "探索课程")}
+                      <Iconify iconify="lucide:arrow-right" size={15} />
+                    </Link>
+                  </Button>
                 )}
               </EmptyResult>
             ) : null}
@@ -385,8 +455,11 @@ export function HistoryPage() {
           <div className="mt-3.5 flex flex-wrap items-center gap-2">
             <Button
               onClick={async () => {
-                if (await editHistory(() => [])) setClearOpen(false);
-                else
+                if (await editHistory(() => [])) {
+                  setClearOpen(false);
+                  setSelected(new Set());
+                  setQuery("");
+                } else
                   setNotice(
                     text(
                       locale,
@@ -398,7 +471,7 @@ export function HistoryPage() {
             >
               {text(locale, "Clear history", "清空记录")}
             </Button>
-            <Button variant="outline" onClick={() => setClearOpen(false)}>
+            <Button variant="ghost" onClick={() => setClearOpen(false)}>
               {text(locale, "Cancel", "取消")}
             </Button>
           </div>
