@@ -1,0 +1,106 @@
+import assert from "node:assert/strict";
+import { localOrigin } from "../ui-review/routes.mjs";
+const { chromium } = await import(
+  process.env.PLAYWRIGHT_MODULE || "playwright"
+);
+const origin = localOrigin(process.argv[2] ?? "http://127.0.0.1:3000");
+const browser = await chromium.launch({
+  executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE,
+});
+try {
+  const page = await browser.newPage({ viewport: { width: 390, height: 845 } });
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  // Exercise the real local services. Replace only the remote side of the switch.
+  await page.route("**/*", (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin === origin) return route.continue();
+    if (url.hostname !== "127.0.0.1") return route.abort();
+    if (
+      url.pathname.startsWith("/api/") &&
+      ![
+        "/api/debug/source",
+        "/api/auth/get-session",
+        "/api/debug/session",
+        "/api/account/access",
+      ].includes(url.pathname)
+    )
+      return route.fulfill({ status: 503, json: { error: "unavailable" } });
+    return route.continue();
+  });
+  await page.goto(origin + "/rmp/123");
+  await page
+    .getByText(/Alex Riverstone/)
+    .first()
+    .waitFor();
+  const controls = page.locator("[data-debug-tools]");
+  const toggle = controls.locator("button").first();
+  const sample = controls.getByRole("button", { name: /Alex/ });
+  if (!(await sample.isVisible())) await toggle.click();
+  const result = page.waitForResponse(
+    (r) => r.url() === origin + "/api/debug/sandbox",
+  );
+  await sample.click();
+  assert.equal((await result).status(), 200);
+  await page.waitForEvent("domcontentloaded");
+  const get = async (path) => {
+    const r = await page.request.get(origin + "/api/" + path);
+    assert.equal(r.status(), 200, path);
+    return r.json();
+  };
+  const user = (await get("auth/get-session")).user;
+  assert.equal(user.name, "Alex");
+  assert.match(user.id, /^dev-alex-[a-f0-9]{12}$/);
+  assert.ok(
+    (await get("catalog/search?q=MATH%201151&term=1268&campus=col")).courses
+      .length,
+  );
+  assert.ok(
+    (
+      await get(
+        "catalog/course?mode=snapshot&subject=MATH&catalog=1151&term=1268&campus=col",
+      )
+    ).course,
+  );
+  assert.ok((await get("syllabus?resource=document&code=example123")).data);
+  assert.ok(
+    (await get("evaluations?subject=MATH&catalog=1151&campus=COL")).metrics,
+  );
+  assert.ok((await get("rmp/professors/123")).reviews.length > 1);
+  assert.ok((await get("planning/backup")).plan);
+  assert.ok((await get("calendar/links")).links.length >= 2);
+  assert.ok((await get("admin/users")).total >= 4);
+  assert.ok((await get("popular")).items.length);
+  const publicLists = await get("lists");
+  assert.ok(publicLists.more && publicLists.lists.length > 1);
+  const guide = await get("lists?id=12345678-1234-4234-8234-123456789abc");
+  assert.ok(guide.content.groups.length >= 2);
+  assert.ok(
+    (await get("lists?scope=mine")).lists.some(
+      (list) => list.visibility === "private",
+    ),
+  );
+  assert.ok((await get("lists?scope=following")).lists.length > 1);
+  const thread = await get("community?kind=rmp-review&id=12301&details=1");
+  assert.equal(thread.access, "publish");
+  assert.ok(thread.items.length > 1);
+  assert.ok((await get("admin/feedback")).items.length >= 6);
+  assert.ok((await get("admin/community")).items.length > 1);
+  const live = controls.getByRole("button", { name: /View live|看线上/ });
+  await toggle.waitFor();
+  if (!(await live.isVisible())) await toggle.click();
+  await live.click();
+  await page.waitForURL((url) => url.origin !== origin);
+  const back = controls.getByRole("button", { name: /Back to local|返回本地/ });
+  await toggle.waitFor();
+  if (!(await back.isVisible())) await toggle.click();
+  await back.click();
+  await page.waitForURL(origin + "/rmp/123");
+  assert.equal((await get("auth/get-session")).user.id, user.id);
+  assert.deepEqual(errors, []);
+  console.log(
+    "Local fixtures, real sign-in and read-only preview round trip passed",
+  );
+} finally {
+  await browser.close();
+}

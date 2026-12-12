@@ -15,7 +15,7 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-On a new installation, create `.env.local` from `.env.example` and set `DATABASE_URL` for your imported `osu_eval` database before starting.
+The development launcher starts an isolated PostgreSQL 18 database with sample accounts and courses. Open **DEV · Local** to sign in or compare public production data. See [development tools](docs/development-tools.md) for reset and seed instructions. Reserve the database settings in `.env.local` for independent import tools and production builds.
 
 Open http://localhost:3000. Keep database credentials outside version control. Live official course search still works without the database, with explicit unavailable ratings and official search limits.
 

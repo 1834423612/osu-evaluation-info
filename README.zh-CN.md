@@ -8,7 +8,7 @@
 
 ## 启动与检查
 
-需要 Node.js 24+。历史评价与完整目录需要 PostgreSQL。复制 `.env.example` 为 `.env.local` 并配置自己的 `DATABASE_URL`，凭据不得提交。
+需要 Node.js 24+。开发启动器自动准备独立的 PostgreSQL 18 测试库和示例账号、课程。打开 **DEV · 本地** 可登录测试账号或对照线上公开数据。重置与种子说明见[开发工具](docs/zh-CN/development-tools.md)。独立导入工具和正式构建才需要另外配置数据库，凭据不得提交。
 
 ```sh
 pnpm install --frozen-lockfile

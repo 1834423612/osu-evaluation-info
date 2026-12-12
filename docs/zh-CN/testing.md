@@ -34,6 +34,15 @@ node tests/ui-review/course-lists.mjs http://127.0.0.1:3218
 
 存储测试交错插入多个学期和失败的发布，迁移中从另一连接核对全部逻辑行和采集时间，验证写入锁互斥，并在隔离后将已归档的递补版本恢复到热表。
 
+## 本地测试库覆盖
+
+- `tests/development/database.test.mjs` 检查启动器隔离远程连接配置。
+- `tests/development/preview.test.mjs` 检查公开接口白名单与凭据隔离。
+- `tests/development/scenarios.test.mjs` 要求每个 API 路由都登记测试场景。
+- `tests/development/catalog-seed.test.mjs` 在 PGlite 中验证搜索、余位、历史转换和大纲。
+
+执行 `node --test tests/development/*.test.mjs`。数据库保护、公开预览、场景清单和目录种子测试检查连接隔离、匿名路由、API 覆盖、搜索、快照、余位、大纲和历史课号，使用本地样例、注入的请求处理器与内存 PostgreSQL。执行 `pnpm dev:db` 可在真实本地 PostgreSQL 中初始化并检查行数。启动 `pnpm dev` 后，按下文配置 Playwright，执行 `node tests/development/sandbox.browser.mjs http://127.0.0.1:3000`。该流程创建本地测试会话，检查有数据库支持的接口和预览切换，浏览器隔离外部请求，无需生产数据库。
+
 ## 默认检查
 
 `tests/catalog/coverage.integration.test.mjs` 在内存 PGlite 中执行目录迁移和真实 SQL，检查运行与学期的索引条件、热数据与归档班次计数、旧记录的空分类、原只读角色权限，以及发布触发器，覆盖异常发布拦截、正常变化与新学期、隔离备份、归档不可变性和变更历史过滤。仅使用合成数据和本地临时文件，不连接外部服务或生产数据库。运行 `node --test tests/catalog/coverage.integration.test.mjs`。

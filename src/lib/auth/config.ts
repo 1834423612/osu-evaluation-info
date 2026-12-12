@@ -4,7 +4,11 @@ export function authBaseURL(env: NodeJS.ProcessEnv = process.env) {
   const raw =
     env.NODE_ENV === "production"
       ? env.AUTH_BASE_URL || env.SITE_URL
-      : env.AUTH_DEV_BASE_URL || "http://localhost:3000";
+      : env.NODE_ENV === "development" &&
+          env.NEXT_PUBLIC_WAHO_SANDBOX === "1" &&
+          env.PORT
+        ? "http://localhost:" + env.PORT
+        : env.AUTH_DEV_BASE_URL || "http://localhost:3000";
   if (!raw) return null;
   try {
     const u = new URL(raw);

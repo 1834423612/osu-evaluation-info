@@ -3,6 +3,8 @@ import { createRequire } from "node:module";
 import { networkInterfaces, release } from "node:os";
 import { stripVTControlCharacters } from "node:util";
 import { randomBytes } from "node:crypto";
+import { startSandbox } from "./dev-db/start.mjs";
+import { createPreview } from "./dev-db/preview.mjs";
 
 const require = createRequire(import.meta.url);
 const isWsl = /microsoft/i.test(release());
@@ -125,6 +127,13 @@ if (!tailscale) {
   );
 }
 
+const sandbox = await startSandbox();
+const preview = await createPreview();
+let cleanup;
+function shutdown() {
+  preview.close();
+  return (cleanup ??= sandbox.stop());
+}
 const next = spawn(
   process.execPath,
   [
@@ -139,7 +148,8 @@ const next = spawn(
   {
     stdio: ["inherit", "pipe", "inherit"],
     env: {
-      ...process.env,
+      ...sandbox.env,
+      NEXT_PUBLIC_WAHO_PREVIEW_PORT: String(preview.port),
       DEV_TAILSCALE_IP: tailscale?.ip ?? "",
       RMP_DEV_INGRESS_SECRET: randomBytes(32).toString("hex"),
     },
@@ -156,6 +166,7 @@ next.stdout.on("data", (chunk) => {
   const match = output.match(/Local:\s+(https?:\/\/\S+)/);
   if (match) {
     shared = true;
+    preview.attach(Number(new URL(match[1]).port));
     share(match[1]);
   }
 });
@@ -168,10 +179,12 @@ for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
   });
 }
 next.on("error", (error) => {
+  void shutdown();
   console.error(`[dev] ${error.message}`);
   process.exitCode = 1;
 });
 next.on("exit", (code, signal) => {
+  void shutdown();
   removeForward();
   process.exitCode = code ?? (signal === "SIGINT" ? 130 : 1);
 });
