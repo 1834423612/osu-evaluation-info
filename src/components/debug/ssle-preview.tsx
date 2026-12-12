@@ -27,10 +27,10 @@ export function SSLEPreviewSection() {
   return (
     <details
       data-ssle-preview
-      className="rounded-lg border border-border bg-muted/40 px-3 py-2"
+      className="group border-y border-border py-1.5"
       onToggle={(event) => setOpen(event.currentTarget.open)}
     >
-      <summary className="cursor-pointer font-semibold text-foreground">
+      <summary className="min-h-11 cursor-pointer py-2.5 text-control font-semibold text-foreground marker:text-muted-foreground">
         {locale === "en" ? "SSLE preview" : "SSLE 状态预览"}
         {preview && " · " + newYorkDate(new Date(preview.stamp))}
       </summary>
@@ -116,11 +116,11 @@ function PreviewFields({ onTerm }: { onTerm: (term: string) => void }) {
       value.preset === preview?.preset && value.stamp === preview?.stamp,
   );
   return (
-    <div className="mt-2 grid gap-2 text-meta text-foreground">
-      <label className="grid gap-1">
+    <div className="mt-2 mb-3 grid min-w-0 gap-3 text-control text-foreground">
+      <label className="grid min-w-0 gap-1.5">
         {en ? "Survey term" : "调查学期"}
         <select
-          className="h-8 rounded-md border border-border bg-background px-2"
+          className="h-11 max-w-full min-w-0 cursor-pointer rounded-md border border-input bg-white px-2 text-base focus-visible:outline-2 focus-visible:outline-primary sm:text-control"
           value={term}
           onChange={(e) => onTerm(e.target.value)}
         >
@@ -131,10 +131,10 @@ function PreviewFields({ onTerm }: { onTerm: (term: string) => void }) {
           ))}
         </select>
       </label>
-      <label className="grid gap-1">
+      <label className="grid min-w-0 gap-1.5">
         {en ? "Preview phase" : "预览阶段"}
         <select
-          className="h-9 max-w-full rounded-md border border-border bg-background px-2"
+          className="h-11 max-w-full min-w-0 cursor-pointer rounded-md border border-input bg-white px-2 text-base focus-visible:outline-2 focus-visible:outline-primary sm:text-control"
           value={index < 0 ? (preview ? "date" : "live") : String(index)}
           onChange={(event) =>
             setPreview(presets[Number(event.target.value)]?.value ?? null)
@@ -151,7 +151,7 @@ function PreviewFields({ onTerm }: { onTerm: (term: string) => void }) {
           ))}
         </select>
       </label>
-      <label className="grid gap-1">
+      <label className="grid min-w-0 gap-1.5">
         {en ? "Date (noon Eastern)" : "自选日期（美东中午）"}
         <Input
           type="date"

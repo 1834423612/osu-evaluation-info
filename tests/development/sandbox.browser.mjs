@@ -65,6 +65,19 @@ try {
   const toggle = controls.locator("button").first();
   const sample = controls.getByRole("button", { name: /Alex/ });
   if (!(await sample.isVisible())) await toggle.click();
+  await sample.waitFor();
+  await sample.focus();
+  await page.keyboard.press("Escape");
+  await page
+    .locator('[data-debug-tools] button[aria-expanded="false"]')
+    .first()
+    .waitFor();
+  assert.equal(
+    await toggle.evaluate((node) => document.activeElement === node),
+    true,
+    "the collapsed tool returns focus to the navigation",
+  );
+  await toggle.click();
   const result = page.waitForResponse(
     (r) => r.url() === origin + "/api/debug/sandbox",
   );
@@ -189,6 +202,17 @@ try {
           (await (await fetch("/api/auth/get-session")).json()).user.name,
       );
     assert.equal(await session(), "Jordan");
+    await panel.tap();
+    await tools.getByRole("button", { name: /Jordan/ }).waitFor();
+    await tools
+      .locator('button[aria-current="true"]')
+      .filter({ hasText: "Jordan" })
+      .waitFor();
+    assert.equal(
+      await tools.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+      true,
+      "the sample picker fits the phone",
+    );
     await tap(/View live|看线上/);
     await phone.waitForURL(
       (url) => url.hostname === name && url.port !== remote.port,

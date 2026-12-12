@@ -46,7 +46,19 @@ export function DebugTools() {
   const [key, setKey] = useState("");
   const [error, setError] = useState("");
   const [portalTarget, setPortalTarget] = useState<Element | null>(null);
-  const [sheetTop, setSheetTop] = useState<number | null>(null);
+  const [dock, setDock] = useState<{ top: number; side: "left" | "right" }>({
+    top: 180,
+    side: "right",
+  });
+  const launchRef = useRef<HTMLButtonElement>(null);
+  const collapse = () => {
+    if (debugTools.getSnapshot().expanded) debugTools.toggle();
+    requestAnimationFrame(() =>
+      (launchRef.current ?? toolsRef.current?.querySelector("button"))?.focus({
+        preventScroll: true,
+      }),
+    );
+  };
   const toolsRef = useRef<HTMLElement | null>(null);
   const { savedSyllabi } = useSavedSyllabi();
   const [checkingSyllabi, setCheckingSyllabi] = useState(false);
@@ -97,33 +109,73 @@ export function DebugTools() {
       if (node.matches(":popover-open")) node.hidePopover();
     };
   }, [state.visible, state.expanded, portalTarget]);
+  // A dialog can cover both the site navigation and the usual bottom
+  // corner. Keep the compact trigger away from its headings and actions.
   useEffect(() => {
-    const target = portalTarget;
+    const host = portalTarget;
+    if (!host || host === document.body || state.expanded || !state.visible)
+      return;
+    let frame = 0;
     const place = () => {
-      const rect = target?.matches('[role="dialog"]')
-        ? target.getBoundingClientRect()
-        : null;
-      setSheetTop(
-        rect && rect.width > innerWidth - 160
-          ? rect.top >= 44
-            ? rect.top
-            : 0
-          : null,
+      frame = 0;
+      const rect = host.getBoundingClientRect();
+      const offsets = [0.46, 0.33, 0.6, 0.22, 0.72, 0.84];
+      const candidates = (["right", "left"] as const).flatMap((side) =>
+        offsets.map((fraction) => ({
+          side,
+          top: Math.round(
+            Math.max(4, Math.min(innerHeight - 48, innerHeight * fraction)),
+          ),
+        })),
+      );
+      const before =
+        rect.top >= 56
+          ? { side: "right" as const, top: Math.round(rect.top - 52) }
+          : null;
+      const free = candidates.find(({ side, top }) => {
+        const x = side === "right" ? innerWidth - 18 : 18;
+        return [4, 22, 40].every((dy) =>
+          document
+            .elementsFromPoint(x, top + dy)
+            .every(
+              (node) =>
+                !host.contains(node) ||
+                toolsRef.current?.contains(node) ||
+                !node.closest(
+                  "button, a, input, select, textarea, summary, label, [tabindex='0'], [contenteditable=true], [role=alert], [role=status]",
+                ),
+            ),
+        );
+      });
+      const position = before ?? free ?? candidates[0];
+      setDock((value) =>
+        value.top === position.top && value.side === position.side
+          ? value
+          : position,
       );
     };
-    place();
-    const observer = new ResizeObserver(place);
-    if (target) observer.observe(target);
-    target?.addEventListener("animationend", place);
-    target?.addEventListener("transitionend", place);
-    window.addEventListener("resize", place);
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(place);
+    };
+    schedule();
+    const observer = new ResizeObserver(schedule);
+    observer.observe(host);
+    const contents = new MutationObserver(schedule);
+    contents.observe(host, { childList: true, subtree: true });
+    host.addEventListener("scroll", schedule, true);
+    host.addEventListener("animationend", schedule);
+    host.addEventListener("transitionend", schedule);
+    window.addEventListener("resize", schedule);
     return () => {
       observer.disconnect();
-      target?.removeEventListener("animationend", place);
-      target?.removeEventListener("transitionend", place);
-      window.removeEventListener("resize", place);
+      contents.disconnect();
+      cancelAnimationFrame(frame);
+      host.removeEventListener("scroll", schedule, true);
+      host.removeEventListener("animationend", schedule);
+      host.removeEventListener("transitionend", schedule);
+      window.removeEventListener("resize", schedule);
     };
-  }, [portalTarget]);
+  }, [portalTarget, state.expanded, state.visible]);
   useEffect(() => {
     debugTools.initialize();
     const gesture = createLogoClickController({
@@ -327,7 +379,8 @@ export function DebugTools() {
       localDevHost(location.hostname, process.env.NEXT_PUBLIC_WAHO_DEV_NAMES));
   // In ordinary development the toolbar belongs to the navigation. Inside a
   // dialog or fullscreen element the portal must remain in its focus scope.
-  const inHeader = sandbox && state.visible && portalTarget.tagName === "BODY";
+  const inHeader = sandbox && portalTarget === document.body;
+  const docked = portalTarget !== document.body && !state.expanded;
   const label = preview
     ? text(locale, "LIVE · Read only", "线上 · 只读")
     : text(locale, "DEV · Local", "DEV · 本地");
@@ -340,17 +393,21 @@ export function DebugTools() {
         >
           <button
             type="button"
+            ref={launchRef}
             title={label}
-            aria-label={preview ? label : "DEV"}
+            aria-label={preview || state.expanded ? label : "DEV"}
             aria-expanded={state.expanded}
             onClick={() => {
-              debugTools.toggle();
-              if (!state.expanded)
-                requestAnimationFrame(() =>
-                  toolsRef.current
-                    ?.querySelector("button")
-                    ?.focus({ preventScroll: true }),
-                );
+              if (state.expanded) {
+                collapse();
+                return;
+              }
+              debugTools.open();
+              requestAnimationFrame(() =>
+                toolsRef.current
+                  ?.querySelector("button")
+                  ?.focus({ preventScroll: true }),
+              );
             }}
             className={`group inline-flex h-11 min-w-11 items-center justify-center gap-1 text-meta font-bold tracking-wide ${preview ? "text-[#ffbb99]" : "text-[#a5e6cd]"}`}
           >
@@ -372,69 +429,96 @@ export function DebugTools() {
               ref={toolsRef}
               popover="manual"
               style={
-                sheetTop === null || state.expanded
-                  ? undefined
-                  : sheetTop === 0
-                    ? { bottom: "48dvh", right: 0 }
-                    : { bottom: `calc(100dvh - ${sheetTop}px + 6px)` }
+                docked
+                  ? {
+                      top: dock.top,
+                      bottom: "auto",
+                      right: dock.side === "right" ? 0 : "auto",
+                      left: dock.side === "left" ? 0 : "auto",
+                    }
+                  : undefined
               }
-              className="pointer-events-auto fixed top-auto right-[max(12px,_env(safe-area-inset-right,_0px))] bottom-[calc(env(safe-area-inset-bottom,_0px)_+_16px)] left-auto z-[150] m-0 flex max-w-[calc(100vw_-_24px)] flex-col-reverse items-end overflow-visible bg-transparent p-0 text-foreground [border:0] [&_[data-choice-select]:focus-visible]:[outline:2px_solid_var(--ring)] [&_[data-choice-select]:focus-visible]:outline-offset-[2px] [&_button:focus-visible]:[outline:2px_solid_var(--ring)] [&_button:focus-visible]:outline-offset-[2px] [&_input:focus-visible]:[outline:2px_solid_var(--ring)] [&_input:focus-visible]:outline-offset-[2px] max-md:[body:has(main_:is(input,textarea):focus)_&:not([data-expanded])]:invisible"
+              className="pointer-events-auto fixed top-auto right-[max(12px,env(safe-area-inset-right))] bottom-[calc(env(safe-area-inset-bottom)_+_12px)] left-auto z-[150] m-0 max-w-[calc(100vw_-_24px)] overflow-visible border-0 bg-transparent p-0 text-foreground [&_:is(button,input,select,summary,[data-choice-select]):focus-visible]:outline-2 [&_:is(button,input,select,summary,[data-choice-select]):focus-visible]:outline-offset-1 [&_:is(button,input,select,summary,[data-choice-select]):focus-visible]:outline-ring max-md:[body:has(main_:is(input,textarea):focus)_&:not([data-expanded])]:invisible"
               data-debug-tools
               data-expanded={state.expanded || undefined}
               aria-label={text(locale, "Developer tools", "调试工具")}
+              onKeyDown={(event) => {
+                if (
+                  event.key === "Escape" &&
+                  state.expanded &&
+                  !event.defaultPrevented
+                ) {
+                  event.stopPropagation();
+                  event.preventDefault();
+                  collapse();
+                }
+              }}
             >
               <div
-                data-docked={sheetTop === 0 && !state.expanded}
-                className="flex w-[fit-content] overflow-hidden rounded-[8px] bg-card [box-shadow:0_3px_12px_rgb(25_18_29_/_8%)] [border:1px_solid_var(--line)] data-[docked=true]:rounded-r-none [&_>_button]:inline-flex [&_>_button]:min-h-8 [&_>_button]:cursor-pointer [&_>_button]:items-center [&_>_button]:justify-center [&_>_button]:gap-[5px] [&_>_button]:p-[5px_8px] [&_>_button]:text-meta [&_>_button]:text-muted-foreground [&_>_button:hover]:bg-accent [&_>_button:hover]:text-primary data-[docked=true]:[&>button:first-child]:w-8 data-[docked=true]:[&>button:first-child]:gap-0 data-[docked=true]:[&>button:last-child]:hidden"
+                className={`flex min-w-0 items-center bg-[#2d273b] text-white shadow-lg ${state.expanded ? "rounded-t-xl p-1" : docked ? (dock.side === "right" ? "rounded-l-lg" : "rounded-r-lg") : "rounded-lg"}`}
               >
                 <button
                   type="button"
-                  onClick={() => debugTools.toggle()}
+                  className={`inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-md text-meta font-bold hover:bg-white/10 focus-visible:outline-[#ffe5ad]! ${docked ? "w-9" : "px-2.5"} ${preview ? "text-[#ffcf95]" : "text-[#a6ebd2]"}`}
+                  onClick={
+                    state.expanded ? collapse : () => debugTools.toggle()
+                  }
                   aria-expanded={state.expanded}
+                  aria-label={preview ? label : "DEV"}
+                  title={
+                    state.expanded
+                      ? text(locale, "Collapse tools", "收起调试工具")
+                      : label
+                  }
                 >
-                  <Iconify iconify="lucide:wrench" size={15} />
-                  <span
-                    className={
-                      sheetTop === 0 && !state.expanded ? "sr-only" : undefined
-                    }
-                  >
-                    {preview
-                      ? text(locale, "LIVE · Read only", "线上 · 只读")
-                      : sandbox
-                        ? text(locale, "DEV · Local", "DEV · 本地")
-                        : "DEV"}
-                  </span>
+                  <Iconify iconify="lucide:wrench" size={16} />
+                  {!docked && (preview ? "LIVE" : "DEV")}
                 </button>
-                <button
-                  type="button"
-                  onClick={() => debugTools.hide()}
-                  aria-label={text(
-                    locale,
-                    "Hide developer tools",
-                    "隐藏调试工具",
-                  )}
-                >
-                  <Iconify iconify="lucide:x" size={13} />
-                </button>
-              </div>
-              {state.expanded ? (
-                <section className="mb-1.5 max-h-[min(74dvh,_720px,_calc(100dvh_-_150px))] w-[min(380px,_calc(100vw_-_24px))] overflow-y-auto [overscroll-behavior:contain] rounded-[12px] bg-card p-3.5 [box-shadow:0_12px_36px_rgb(25_18_29_/_14%)] [border:1px_solid_var(--line)] [&_>_header]:mb-3 [&_>_header]:flex [&_>_header]:items-center [&_>_header]:gap-[7px] [&_>_header]:text-meta [&_>_header_>_small]:ml-auto [&_>_header_>_small]:text-meta [&_>_header_>_small]:text-muted-foreground [&_details]:mt-3 [&_details]:text-meta [&_details]:text-muted-foreground [&_form]:grid [&_form]:gap-2 [&_form_>_button]:min-h-8.5 [&_form_>_button]:rounded-[6px] [&_form_>_button]:bg-primary [&_form_>_button]:text-meta [&_form_>_button]:text-white [&_form_>_label]:grid [&_form_>_label]:gap-1.5 [&_form_>_label]:text-meta [&_input[type='password']]:min-h-9 [&_input[type='password']]:w-full [&_input[type='password']]:rounded-[6px] [&_input[type='password']]:p-[6px_9px] [&_input[type='password']]:[border:1px_solid_var(--line)] [&_p]:m-[10px_0] [&_p]:text-meta [&_p]:leading-[1.7] [&_p]:text-muted-foreground [&_summary]:cursor-pointer">
-                  <header>
-                    <Iconify iconify="lucide:bug" size={15} />
-                    <strong>
+                {state.expanded && (
+                  <>
+                    <strong className="mr-auto min-w-0 border-l border-white/25 pl-2 text-control font-medium text-white">
                       {text(locale, "Developer tools", "开发与维护")}
                     </strong>
-                    <small>
-                      {state.authorized
-                        ? text(locale, "Unlocked", "已解锁")
-                        : text(locale, "Locked", "待解锁")}
-                    </small>
-                  </header>
-                  <BuildStamp locale={locale} />
+                    <span className="mx-1 flex items-center gap-1 text-meta text-[#dcd5e8]">
+                      <Iconify
+                        iconify={
+                          state.authorized ? "lucide:lock-open" : "lucide:lock"
+                        }
+                        size={14}
+                      />
+                      <span className="max-[380px]:sr-only">
+                        {state.authorized
+                          ? text(locale, "Unlocked", "已解锁")
+                          : text(locale, "Locked", "待解锁")}
+                      </span>
+                    </span>
+                  </>
+                )}
+                {!docked && (
+                  <button
+                    type="button"
+                    className="inline-flex size-11 shrink-0 items-center justify-center rounded-md text-white hover:bg-white/15 focus-visible:outline-[#ffe5ad]!"
+                    onClick={sandbox ? collapse : () => debugTools.hide()}
+                    aria-label={
+                      sandbox
+                        ? text(locale, "Close developer tools", "收起调试工具")
+                        : text(locale, "Hide developer tools", "隐藏调试工具")
+                    }
+                  >
+                    <Iconify iconify="lucide:x" size={18} />
+                  </button>
+                )}
+              </div>
+              {state.expanded ? (
+                <section className="max-h-[min(73dvh,700px,calc(100dvh_-_112px))] w-[min(392px,calc(100vw_-_24px))] overflow-y-auto overscroll-contain rounded-b-xl border-x border-b border-border bg-card px-3 pt-3 pb-4 shadow-[0_12px_40px_rgb(25_18_29_/_20%)] sm:px-4 [&_details]:mt-3 [&_details]:text-meta [&_details]:text-muted-foreground [&_form]:grid [&_form]:gap-2 [&_form>button]:min-h-11 [&_form>button]:rounded-md [&_form>button]:bg-primary [&_form>button]:text-control [&_form>button]:text-white [&_form>label]:grid [&_form>label]:gap-1.5 [&_form>label]:text-control [&_form>label]:font-medium [&_input[type=password]]:min-h-11 [&_input[type=password]]:w-full [&_input[type=password]]:rounded-md [&_input[type=password]]:border [&_input[type=password]]:border-input [&_input[type=password]]:bg-white [&_input[type=password]]:px-3 [&_p]:my-2 [&_p]:text-meta [&_p]:leading-relaxed [&_p]:text-muted-foreground [&_summary]:cursor-pointer">
                   {sandbox && <DataSource locale={locale} preview={preview} />}
+                  <div className="mt-2">
+                    <BuildStamp locale={locale} />
+                  </div>
                   <SSLEPreviewSection />
                   {!state.authorized ? (
                     <form
+                      className="mt-4"
                       onSubmit={async (event) => {
                         event.preventDefault();
                         const supplied = key;
@@ -491,11 +575,11 @@ export function DebugTools() {
                           "测试状态单独保存，真实收藏不会被删除。",
                         )}
                       </p>
-                      <fieldset className="m-[16px_0_0] min-w-0 rounded-[8px] p-[8px_10px] [background:var(--subtle-surface)] [border:1px_solid_var(--line)] [&_>_legend]:p-[0_5px] [&_>_legend]:text-meta [&_>_legend]:font-bold [&_>_p]:m-[5px_0_8px]">
+                      <fieldset className="mt-4 min-w-0 border-0 p-0 [&>legend]:mb-1.5 [&>legend]:text-control [&>legend]:font-semibold [&>p]:my-1.5">
                         <legend>
                           {text(locale, "General & interface", "通用与界面")}
                         </legend>
-                        <div className="grid gap-[3px] p-[7px_0] [border-block:1px_solid_var(--line)] [&_>_label]:flex [&_>_label]:min-h-8 [&_>_label]:cursor-pointer [&_>_label]:items-center [&_>_label]:justify-between [&_>_label]:gap-3 [&_>_label]:text-meta [&_input]:h-[15px] [&_input]:w-[15px] [&_input]:[accent-color:var(--primary)]">
+                        <div className="grid divide-y divide-border/70 border-y border-border [&_input]:size-4 [&_input]:shrink-0 [&_input]:accent-primary [&>label]:flex [&>label]:min-h-11 [&>label]:cursor-pointer [&>label]:items-center [&>label]:justify-between [&>label]:gap-3 [&>label]:py-1 [&>label]:text-control [&>label:hover]:bg-accent/60">
                           {switches.map((item) => (
                             <label key={item.key}>
                               <span>{zh ? item.zh : item.en}</span>
@@ -513,7 +597,7 @@ export function DebugTools() {
                           ))}
                         </div>
                       </fieldset>
-                      <fieldset className="m-[16px_0_0] min-w-0 rounded-[8px] p-[8px_10px] [background:var(--subtle-surface)] [border:1px_solid_var(--line)] [&_>_legend]:p-[0_5px] [&_>_legend]:text-meta [&_>_legend]:font-bold [&_>_p]:m-[5px_0_8px]">
+                      <fieldset className="mt-4 min-w-0 border-0 p-0 [&>legend]:mb-1.5 [&>legend]:text-control [&>legend]:font-semibold [&>p]:my-1.5">
                         <legend>
                           {text(
                             locale,
@@ -521,7 +605,7 @@ export function DebugTools() {
                             "统计与诊断",
                           )}
                         </legend>
-                        <div className="m-[10px_0] flex flex-wrap gap-1.5 [&_>_button]:inline-flex [&_>_button]:min-h-7.5 [&_>_button]:cursor-pointer [&_>_button]:items-center [&_>_button]:gap-[5px] [&_>_button]:rounded-[6px] [&_>_button]:p-[5px_7px] [&_>_button]:text-meta [&_>_button]:[border:1px_solid_var(--line)] [&_>_button:disabled]:cursor-default [&_>_button:disabled]:opacity-[0.5] [&_>_button:hover]:bg-accent">
+                        <div className="my-2 flex flex-wrap gap-2 [&>button]:inline-flex [&>button]:min-h-10 [&>button]:cursor-pointer [&>button]:items-center [&>button]:gap-1.5 [&>button]:rounded-md [&>button]:border [&>button]:border-border [&>button]:bg-white [&>button]:px-2.5 [&>button]:py-1.5 [&>button]:text-meta [&>button:disabled]:cursor-default [&>button:disabled]:opacity-50 [&>button:hover]:bg-accent">
                           <button
                             type="button"
                             onClick={() => {
@@ -542,7 +626,7 @@ export function DebugTools() {
                           </button>
                         </div>
                       </fieldset>
-                      <fieldset className="m-[16px_0_0] min-w-0 rounded-[8px] p-[8px_10px] [background:var(--subtle-surface)] [border:1px_solid_var(--line)] [&_>_legend]:p-[0_5px] [&_>_legend]:text-meta [&_>_legend]:font-bold [&_>_p]:m-[5px_0_8px]">
+                      <fieldset className="mt-4 min-w-0 border-0 p-0 [&>legend]:mb-1.5 [&>legend]:text-control [&>legend]:font-semibold [&>p]:my-1.5">
                         <legend>
                           {text(
                             locale,
@@ -557,7 +641,7 @@ export function DebugTools() {
                             `${savedSyllabi.length} 份收藏 · ${savedSyllabi.filter(syllabusHasUpdate).length} 份未读更新`,
                           )}
                         </p>
-                        <div className="m-[10px_0] flex flex-wrap gap-1.5 [&_>_button]:inline-flex [&_>_button]:min-h-7.5 [&_>_button]:cursor-pointer [&_>_button]:items-center [&_>_button]:gap-[5px] [&_>_button]:rounded-[6px] [&_>_button]:p-[5px_7px] [&_>_button]:text-meta [&_>_button]:[border:1px_solid_var(--line)] [&_>_button:disabled]:cursor-default [&_>_button:disabled]:opacity-[0.5] [&_>_button:hover]:bg-accent">
+                        <div className="my-2 flex flex-wrap gap-2 [&>button]:inline-flex [&>button]:min-h-10 [&>button]:cursor-pointer [&>button]:items-center [&>button]:gap-1.5 [&>button]:rounded-md [&>button]:border [&>button]:border-border [&>button]:bg-white [&>button]:px-2.5 [&>button]:py-1.5 [&>button]:text-meta [&>button:disabled]:cursor-default [&>button:disabled]:opacity-50 [&>button:hover]:bg-accent">
                           <button
                             type="button"
                             disabled={checkingSyllabi}
@@ -642,12 +726,12 @@ export function DebugTools() {
                       </fieldset>
                       {serviceGroups.map((group) => (
                         <fieldset
-                          className="m-[16px_0_0] min-w-0 rounded-[8px] p-[8px_10px] [background:var(--subtle-surface)] [border:1px_solid_var(--line)] [&_>_legend]:p-[0_5px] [&_>_legend]:text-meta [&_>_legend]:font-bold [&_>_p]:m-[5px_0_8px]"
+                          className="mt-4 min-w-0 border-0 p-0 [&>legend]:mb-1.5 [&>legend]:text-control [&>legend]:font-semibold [&>p]:my-1.5"
                           key={group.title}
                         >
                           <legend>{group.title}</legend>
                           <p>{group.note}</p>
-                          <div className="grid gap-[3px] p-[7px_0] [border-block:1px_solid_var(--line)] [&_>_label]:flex [&_>_label]:min-h-8 [&_>_label]:cursor-pointer [&_>_label]:items-center [&_>_label]:justify-between [&_>_label]:gap-3 [&_>_label]:text-meta [&_input]:h-[15px] [&_input]:w-[15px] [&_input]:[accent-color:var(--primary)]">
+                          <div className="grid divide-y divide-border/70 border-y border-border [&_input]:size-4 [&_input]:shrink-0 [&_input]:accent-primary [&>label]:flex [&>label]:min-h-11 [&>label]:cursor-pointer [&>label]:items-center [&>label]:justify-between [&>label]:gap-3 [&>label]:py-1 [&>label]:text-control [&>label:hover]:bg-accent/60">
                             {group.items.map((item) => (
                               <label key={item.key}>
                                 <span>{item.label}</span>
@@ -666,7 +750,7 @@ export function DebugTools() {
                           </div>
                         </fieldset>
                       ))}
-                      <fieldset className="m-[16px_0_0] min-w-0 rounded-[8px] p-[8px_10px] [background:var(--subtle-surface)] [border:1px_solid_var(--line)] [&_>_legend]:p-[0_5px] [&_>_legend]:text-meta [&_>_legend]:font-bold [&_>_p]:m-[5px_0_8px]">
+                      <fieldset className="mt-4 min-w-0 border-0 p-0 [&>legend]:mb-1.5 [&>legend]:text-control [&>legend]:font-semibold [&>p]:my-1.5">
                         <legend>
                           {text(locale, "Website updates", "网站更新测试")}
                         </legend>
@@ -677,7 +761,7 @@ export function DebugTools() {
                             "预览常驻提示，不修改真实版本。提示中的刷新按钮仍会重载页面。",
                           )}
                         </p>
-                        <div className="m-[10px_0] flex flex-wrap gap-1.5 [&_>_button]:inline-flex [&_>_button]:min-h-7.5 [&_>_button]:cursor-pointer [&_>_button]:items-center [&_>_button]:gap-[5px] [&_>_button]:rounded-[6px] [&_>_button]:p-[5px_7px] [&_>_button]:text-meta [&_>_button]:[border:1px_solid_var(--line)] [&_>_button:disabled]:cursor-default [&_>_button:disabled]:opacity-[0.5] [&_>_button:hover]:bg-accent">
+                        <div className="my-2 flex flex-wrap gap-2 [&>button]:inline-flex [&>button]:min-h-10 [&>button]:cursor-pointer [&>button]:items-center [&>button]:gap-1.5 [&>button]:rounded-md [&>button]:border [&>button]:border-border [&>button]:bg-white [&>button]:px-2.5 [&>button]:py-1.5 [&>button]:text-meta [&>button:disabled]:cursor-default [&>button:disabled]:opacity-50 [&>button:hover]:bg-accent">
                           <button
                             type="button"
                             onClick={() => updateNoticeStore.preview()}
@@ -732,7 +816,7 @@ export function DebugTools() {
                           </button>
                         </div>
                       </fieldset>
-                      <fieldset className="m-[16px_0_0] min-w-0 rounded-[8px] p-[8px_10px] [background:var(--subtle-surface)] [border:1px_solid_var(--line)] [&_>_legend]:p-[0_5px] [&_>_legend]:text-meta [&_>_legend]:font-bold [&_>_p]:m-[5px_0_8px]">
+                      <fieldset className="mt-4 min-w-0 border-0 p-0 [&>legend]:mb-1.5 [&>legend]:text-control [&>legend]:font-semibold [&>p]:my-1.5">
                         <legend>
                           {text(locale, "Storage & diagnostics", "存储与诊断")}
                         </legend>
@@ -749,7 +833,7 @@ export function DebugTools() {
                             <option value={2000}>2000 ms</option>
                           </ChoiceSelect>
                         </label>
-                        <div className="m-[10px_0] flex flex-wrap gap-1.5 [&_>_button]:inline-flex [&_>_button]:min-h-7.5 [&_>_button]:cursor-pointer [&_>_button]:items-center [&_>_button]:gap-[5px] [&_>_button]:rounded-[6px] [&_>_button]:p-[5px_7px] [&_>_button]:text-meta [&_>_button]:[border:1px_solid_var(--line)] [&_>_button:disabled]:cursor-default [&_>_button:disabled]:opacity-[0.5] [&_>_button:hover]:bg-accent">
+                        <div className="my-2 flex flex-wrap gap-2 [&>button]:inline-flex [&>button]:min-h-10 [&>button]:cursor-pointer [&>button]:items-center [&>button]:gap-1.5 [&>button]:rounded-md [&>button]:border [&>button]:border-border [&>button]:bg-white [&>button]:px-2.5 [&>button]:py-1.5 [&>button]:text-meta [&>button:disabled]:cursor-default [&>button:disabled]:opacity-50 [&>button:hover]:bg-accent">
                           <button
                             onClick={() => {
                               clearDebugResponses();
