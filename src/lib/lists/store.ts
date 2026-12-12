@@ -49,6 +49,7 @@ function summary(r: View, user: string | null): ListSummary {
     term,
     career,
     session,
+    tags: r.metadata.tags,
     cover,
     author: r.author,
     version: r.version,
@@ -82,7 +83,7 @@ export async function browseLists(
   const result = await db.query<View>(
     `${select()} WHERE ${filter} AND ($2='' OR
  strpos(lower(concat_ws(' ',s.metadata->>'title',s.metadata->>'major',s.metadata->>'career',
- s.metadata->>'year',s.metadata->>'term',s.metadata->>'session',l.author)),lower($2))>0)
+ s.metadata->>'year',s.metadata->>'term',s.metadata->>'session',s.metadata->>'tags',l.author)),lower($2))>0)
  ORDER BY l.updated_at DESC,l.id LIMIT 25 OFFSET $3`,
     [user, q, offset],
   );

@@ -19,6 +19,7 @@ function readablePath(row: ListDetail, key: string, locale: Locale) {
     year: ["Year", "年级"],
     term: ["Semester", "学期"],
     session: ["Session", "学期时段"],
+    tags: ["Topics", "主题标签"],
     cover: ["Cover", "封面"],
     groups: ["Group", "分区"],
     items: ["Item", "条目"],

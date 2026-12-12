@@ -43,6 +43,33 @@ const content = {
   },
   groups: [{ id: randomUUID(), title: "Core", items: [item] }],
 };
+test("list topics are optional for old snapshots, normalized, bounded and merged explicitly", () => {
+  assert.ok(listContentSchema.safeParse(content).success);
+  const tagged = { ...content, tags: ["  GE  ", "项目课"] };
+  assert.deepEqual(listContentSchema.parse(tagged).tags, ["GE", "项目课"]);
+  for (const tags of [
+    [""],
+    ["x".repeat(25)],
+    ["a", "Ａ"],
+    ["tag", "Tag"],
+    ["two\nlines"],
+    Array.from({ length: 9 }, (_, i) => String(i)),
+  ])
+    assert.equal(
+      listContentSchema.safeParse({ ...content, tags }).success,
+      false,
+    );
+  const other = { ...content, tags: ["labs"] };
+  assert.ok(
+    mergeContent(content, tagged, other).changes.some(
+      (row) => row.key === "tags" && row.conflict,
+    ),
+  );
+  assert.deepEqual(
+    mergeContent(content, tagged, other, { tags: "theirs" }).content.tags,
+    other.tags,
+  );
+});
 test("validate cover protocols, author privacy, unique references and score bounds", () => {
   assert.deepEqual(listContentSchema.parse(content), content);
   for (const url of [
@@ -125,10 +152,16 @@ test("real migration, private forks, stale reviews, follow/withdraw and shared d
     carol = "account-secret-C";
   const { id } = await doAs(alice, {
     action: "create",
-    content,
+    content: { ...content, tags: ["Project studio"] },
     visibility: "public",
     author: "A",
   });
+  const tagged = await browseLists(db, null, {
+    scope: "public",
+    q: "project studio",
+    offset: 0,
+  });
+  assert.deepEqual(tagged.lists[0].tags, ["Project studio"]);
   const visible = (kind, id) => canReadCommunityTarget({ kind, id }, null, db);
   assert.equal(await visible("list", id), true);
   assert.equal(await visible("list-item", id + ":" + item.id), true);
@@ -153,7 +186,10 @@ test("real migration, private forks, stale reviews, follow/withdraw and shared d
     ),
     /blocked/,
   );
-  assert.deepEqual((await get(null, id)).content, content);
+  assert.deepEqual((await get(null, id)).content, {
+    ...content,
+    tags: ["Project studio"],
+  });
   assert.equal(JSON.stringify(await get(null, id)).includes(alice), false);
   await doAs(carol, { action: "follow", id, follow: true });
   await doAs(carol, { action: "follow", id, follow: true });

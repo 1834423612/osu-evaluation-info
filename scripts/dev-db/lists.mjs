@@ -75,6 +75,16 @@ async function library(db) {
       major,
       description,
       groups,
+      tags:
+        icon === "book-open"
+          ? ["新生指南", "理科基础", "实验课"]
+          : icon === "palette"
+            ? ["工作室", "作品集"]
+            : icon === "terminal"
+              ? ["编程", "项目实践"]
+              : icon === "leaf"
+                ? ["户外", "实验课"]
+                : undefined,
       cover: { kind: "icon", icon: "lucide:" + icon, background, color },
       term: "Autumn 2026",
       career: "本科",
@@ -652,6 +662,10 @@ export async function seed(db) {
   await db.query("BEGIN");
   try {
     await populate(db);
+    const topics = await db.query(
+      `SELECT count(*)::int AS n FROM ${table("list_snapshot")} WHERE jsonb_array_length(metadata->'tags')>0`,
+    );
+    if (topics.rows[0].n < 3) throw Error("Missing list topic fixtures");
     await db.query("COMMIT");
   } catch (error) {
     await db.query("ROLLBACK");

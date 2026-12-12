@@ -135,6 +135,14 @@ export function mergeContent(
     "session",
   ] as const)
     content[name] = choose(name, base[name], ours[name], theirs[name]);
+  const tags = choose(
+    "tags",
+    base.tags ?? [],
+    ours.tags ?? [],
+    theirs.tags ?? [],
+  );
+  if (tags.length) content.tags = tags;
+  else delete content.tags;
   content.cover = choose("cover", base.cover, ours.cover, theirs.cover);
   content.groups = sequence(
     "groups",

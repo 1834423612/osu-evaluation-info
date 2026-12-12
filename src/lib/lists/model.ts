@@ -69,6 +69,19 @@ export const listContentSchema = z
     year: audience,
     term: audience,
     session: audience,
+    tags: z
+      .array(
+        field(24)
+          .min(1)
+          .refine((value) => !/[\r\n\t]/.test(value)),
+      )
+      .max(8)
+      .refine(
+        (tags) =>
+          new Set(tags.map((tag) => tag.normalize("NFKC").toLowerCase()))
+            .size === tags.length,
+      )
+      .optional(),
     cover,
     groups: z.array(group).max(30),
   })
