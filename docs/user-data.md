@@ -2,6 +2,24 @@
 
 English · [简体中文](zh-CN/user-data.md)
 
+## Course lists and discussions
+
+Open **Saved → Course lists** or **Create course list** on the saved page. Use catalog search or import course and section references from local favorites. Only the selected references are included. Each list has up to 30 groups and 300 entries, with optional notes, one-to-five scores, major, career, year, semester and session. The editor supports emphasis, bold and lists in the introduction. HTML remains text. Use a local Iconify icon or an HTTPS image. Readers’ browsers fetch remote covers directly without the page referrer.
+
+A verified account can save a list or create a private copy. Publishing, proposing changes and commenting require verified school email. Lists use a byline you choose. Comments omit author identity even if your account profile is public. Use **Discuss** in a course, an expanded section, a teacher or review, or a public list and its entries. Read-only RMP counts stay separate from local votes. Click the same vote to clear it. Guests use a signed browser credential and a local random identifier. Independent quotas consider account, device, target and network context. Sharing an IP address does not assign students the same vote.
+
+Saving follows a live reference. Visible detail pages recheck every 10 seconds and galleries every 30 seconds, plus on focus and local tab changes. An unchanged authorized view receives HTTP 304. A private copy is hidden from the original author. Public copies appear alongside the source. Proposals require a separate action. Each merge compares stable IDs against the common snapshot, offers field choices, locks both lists and rejects changed versions. Editing a proposed copy withdraws its proposal. Returning to private ends access for existing followers. Deleting leaves an archive for existing followers. Independent copies keep their own content.
+
+The version model draws on [Spotify playlist snapshots](https://developer.spotify.com/business/documentation/web-api/concepts/playlists), [GitHub fork synchronization](https://docs.github.com/en/pull-requests/how-tos/work-with-forks/syncing-a-fork) and [Git objects](https://git-scm.com/book/en/v2/Git-Internals-Git-Objects). Following stores one relation. Forking points to the same immutable snapshot. An edit stores an ordered manifest and references SHA-256 keyed course facts and annotations independently. This avoids copying all notes when only one score changes. Storage still grows with distinct manifests, entries and retained history.
+
+## Feedback and operations
+
+Open **Guides → Send feedback**, the floating button or a correction or report action. Select up to 12 elements and describe each one. The administrator sees reconstructed geometry and annotations, without raw HTML, live scripts or input values. An error prompt allows local review. Sending diagnostics requires an explicit selection. The report may include trusted ingress IP, browser context, available Umami IDs and up to 96 redacted warnings or errors from the past ten minutes. The request limit is 1 MiB. Leave contact information only if you want a reply. Administrators use `/admin/feedback` and `/admin/community`. Hiding a reported comment is a separate moderation action.
+
+Use PostgreSQL 15 or later. Back up before applying changes. After account setup, preview `pnpm user-data:migrate` and use `pnpm user-data:migrate --apply` for the intended development database. The migrations `20261211_lists.sql`, `20261211_community.sql` and `20261211_feedback.sql` use `osu_identity`, `osu_community` and `osu_diagnostics` respectively, with the usual development suffix. The backup includes these domains. Configure the existing account secret and trusted ingress settings. Do not enable public writes before reviewing moderation access and the notice for your deployment.
+
+Preview `pnpm user-data:maintain` before adding `--apply`. Feedback expires after 30 days. Guest votes expire after 90 inactive days. Removed comments expire after 30 days with their moderation history. Other moderation records expire after 180 days. List revisions expire after 30 days. Maintenance retains every referenced snapshot and blob, including merge bases. Run maintenance periodically to reclaim unreferenced data. See [testing](testing.md#discussions-feedback-and-course-lists).
+
 Favorites work locally without an account. The saved page manages courses, sections, instructors and syllabi together, supports selected JSON export/import, and keeps existing items when importing. Removing selected items offers Undo. Imports exceeding a collection limit fail without truncating the collection. Limits are 100 courses and 200 items in each other category.
 
 ## Collections and private backups
