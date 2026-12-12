@@ -11,6 +11,7 @@ export function CourseFieldCombobox({
   field,
   label,
   placeholder,
+  descriptionId,
   value,
   onChange,
   scope,
@@ -19,6 +20,7 @@ export function CourseFieldCombobox({
   field: CourseQueryField;
   label: string;
   placeholder: string;
+  descriptionId: string;
   value: string;
   onChange: (value: string) => void;
   scope: string | null;
@@ -82,13 +84,17 @@ export function CourseFieldCombobox({
   }
   return (
     <div className="relative grid min-w-0 gap-1.5">
-      <label htmlFor={id} className="text-control font-semibold text-foreground">
+      <label
+        htmlFor={id}
+        className="text-control font-semibold text-foreground"
+      >
         {label}
       </label>
       <SearchField
         id={id}
         role="combobox"
         aria-autocomplete="list"
+        aria-describedby={descriptionId}
         aria-expanded={open}
         aria-controls={open ? listId : undefined}
         aria-activedescendant={activeOption ? listId + "-" + active : undefined}
@@ -98,7 +104,7 @@ export function CourseFieldCombobox({
         value={value}
         maxLength={160}
         placeholder={placeholder}
-        className="min-h-10 rounded-md border-muted-foreground/45 px-2.5 py-1.5 font-normal placeholder:text-muted-foreground"
+        className="font-normal"
         onFocus={() => setEditing(true)}
         onBlur={dismiss}
         onValueChange={(next) => {
@@ -144,7 +150,7 @@ export function CourseFieldCombobox({
               id={listId + "-" + index}
               aria-selected={active === index}
               ref={active === index ? optionRef : undefined}
-              className="flex min-h-10 cursor-pointer items-center px-2 py-1.5 wrap-anywhere hover:bg-accent aria-selected:bg-accent aria-selected:font-semibold"
+              className="flex min-h-10 cursor-pointer items-center px-2 py-1.5 wrap-anywhere hover:bg-accent aria-selected:bg-accent aria-selected:font-semibold max-sm:min-h-11"
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => choose(option)}
             >
@@ -154,14 +160,29 @@ export function CourseFieldCombobox({
         </ul>
       )}
       {url && result?.url === url && (
-        <span className="sr-only" role="status">
+        <span
+          className={
+            options.length ? "sr-only" : "text-meta text-muted-foreground"
+          }
+          role="status"
+        >
           {result.unavailable
-            ? text(locale, "Suggestions unavailable", "联想暂不可用")
-            : text(
+            ? text(
                 locale,
-                options.length + " suggestions",
-                options.length + " 个候选项",
-              )}
+                "Suggestions are unavailable. You can still apply the filter.",
+                "联想暂不可用，仍可直接应用筛选。",
+              )
+            : !options.length
+              ? text(
+                  locale,
+                  "No suggestions. You can still apply the filter.",
+                  "没有匹配的候选项，仍可直接应用筛选。",
+                )
+              : text(
+                  locale,
+                  options.length + " suggestions",
+                  options.length + " 个候选项",
+                )}
         </span>
       )}
     </div>

@@ -20,11 +20,46 @@ import {
 } from "@/lib/catalog/course-query";
 
 const fields = [
-  ["prereq", "Prerequisite", "先修课程", "MATH 1151"],
-  ["instructor", "Instructor", "教师姓名", "Ja* Sm*"],
-  ["title", "Course title", "课程标题", "Software"],
-  ["subject", "Subject", "科目代码", "CSE"],
-  ["number", "Course number", "课程号", "2221"],
+  [
+    "prereq",
+    "Prerequisite",
+    "先修课程",
+    "MATH 1151",
+    "Find courses that mention this in their catalog prerequisite text.",
+    "查找课程目录中将这门课列入先修要求的课程。",
+  ],
+  [
+    "instructor",
+    "Instructor",
+    "教师姓名",
+    "Alex Riverstone",
+    "Enter part of a name or use * for missing letters, as in Al* Ri*.",
+    "可输入部分姓名，也可用 * 代替不确定的字母，如 Al* Ri*。",
+  ],
+  [
+    "title",
+    "Course title",
+    "课程标题",
+    "Software Components",
+    "Enter one or more words from the title in any order.",
+    "输入英文标题中的一个或多个关键词，顺序不限。",
+  ],
+  [
+    "subject",
+    "Subject",
+    "科目代码",
+    "CSE",
+    "Use a subject code or name, such as CSE or Computer Science.",
+    "输入科目代码或英文名称，如 CSE 或 Computer Science。",
+  ],
+  [
+    "number",
+    "Course number",
+    "课程号",
+    "2221",
+    "Use the full course number, including any decimal or letter suffix.",
+    "输入完整课程号，保留小数部分和字母后缀。",
+  ],
 ] as const;
 
 function AdvancedFields({
@@ -42,7 +77,10 @@ function AdvancedFields({
   scope: string;
   onSearch?: (query: string) => void;
 }) {
-  const [, en, zh, example] = fields.find(([name]) => name === field)!;
+  const [, en, zh, example, hintEn, hintZh] = fields.find(
+    ([name]) => name === field,
+  )!;
+  const hintId = useId();
   const [error, setError] = useState("");
   const [draft, setDraft] = useState(() =>
     Object.fromEntries(
@@ -112,7 +150,7 @@ function AdvancedFields({
             data-search-field-choice={name}
             onClick={() => onChoose(name)}
             aria-pressed={field === name}
-            className="flex min-h-9 min-w-0 items-center gap-1.5 border-b-2 border-transparent text-left text-meta text-muted-foreground hover:text-primary focus-visible:outline-2 focus-visible:outline-ring aria-pressed:border-primary aria-pressed:font-bold aria-pressed:text-primary @min-[40rem]/query:border-b @min-[40rem]/query:border-border/70 @min-[40rem]/query:last:border-0"
+            className="flex min-h-9 min-w-0 items-center gap-1.5 border-b-2 border-transparent text-left text-meta text-muted-foreground hover:text-primary focus-visible:outline-2 focus-visible:outline-ring aria-pressed:border-primary aria-pressed:font-bold aria-pressed:text-primary max-sm:min-h-11 @min-[40rem]/query:border-b @min-[40rem]/query:border-border/70 @min-[40rem]/query:last:border-0"
           >
             <span className="shrink-0">{text(locale, english, chinese)}</span>
             {draft[name].trim() && (
@@ -143,7 +181,8 @@ function AdvancedFields({
           locale={locale}
           field={field}
           label={text(locale, en, zh)}
-          placeholder={example}
+          placeholder={text(locale, `e.g. ${example}`, `如 ${example}`)}
+          descriptionId={hintId}
           value={draft[field]}
           onChange={(value) =>
             setDraft((previous) => ({ ...previous, [field]: value }))
@@ -151,18 +190,20 @@ function AdvancedFields({
           scope={suggestionScope(field)}
         />
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-          <p className="min-w-0 text-meta text-muted-foreground">
-            {text(
-              locale,
-              "All fields must match. Prerequisites match the published catalog text.",
-              "各字段须同时匹配。先修课程按目录中的要求文字匹配。",
-            )}
+          <p
+            id={hintId}
+            className="min-w-0 text-meta text-pretty text-muted-foreground"
+          >
+            {text(locale, hintEn, hintZh)}
+            {Object.values(draft).filter((value) => value.trim()).length > 1 &&
+              text(locale, " All fields must match.", "多个字段须同时匹配。")}
           </p>
           {/* Keep the inline suggestions from collapsing between pointer down and click. */}
           <div
             className="ml-auto flex flex-wrap items-center gap-2"
             onMouseDown={(event) => {
-              if ((event.target as Element).closest("button")) event.preventDefault();
+              if ((event.target as Element).closest("button"))
+                event.preventDefault();
             }}
           >
             {parsed?.filters.length ? (

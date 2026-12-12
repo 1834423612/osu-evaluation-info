@@ -345,6 +345,23 @@ try {
       await input.fill("");
       await page.unroute(url);
     }
+    if (width === 390) {
+      const unavailable =
+        /\/api\/catalog\/search\/suggestions\?.*prefix=timeout-test(?:&|$)/;
+      await page.route(unavailable, (route) =>
+        route.fulfill({ status: 503, json: { error: "offline" } }),
+      );
+      const input = await inputFor("title");
+      await input.fill("timeout-test");
+      await controls
+        .getByRole("status")
+        .filter({ hasText: zh ? /仍可直接应用筛选/ : /still apply/i })
+        .waitFor({ timeout: 4000 });
+      assert.equal(await input.inputValue(), "timeout-test");
+      assert.equal(await input.getAttribute("aria-expanded"), "false");
+      await input.fill("");
+      await page.unroute(unavailable);
+    }
     for (const [field, needle, value] of [
       ["prereq", "math 115", "MATH 1151.01"],
       ["instructor", "Ja* Sm*", "Jane Smith"],
@@ -354,6 +371,34 @@ try {
     ]) {
       const input = await inputFor(field);
       await input.fill(needle);
+      const help = await input.evaluate(
+        (el) =>
+          document.getElementById(el.getAttribute("aria-describedby"))
+            ?.innerText,
+      );
+      const hints = {
+        prereq: zh ? /先修要求/ : /prerequisite text/i,
+        instructor: /Al\* Ri\*/,
+        title: zh ? /标题中的/ : /words from the title/i,
+        subject: zh ? /科目代码或英文名称/ : /subject code or name/i,
+        number: zh ? /完整课程号/ : /full course number/i,
+      };
+      assert.match(
+        help || "",
+        hints[field],
+        "explain the active field for keyboard and screen reader users",
+      );
+      assert.equal(
+        await input.evaluate(
+          (el) =>
+            document
+              .getElementById(el.getAttribute("aria-describedby"))
+              .getBoundingClientRect().height > 0,
+        ),
+        true,
+      );
+      if (field !== "prereq") assert.doesNotMatch(help, /先修|prerequisite/i);
+
       const option = controls.getByRole("option").first();
       await option.waitFor({ timeout: 5000 });
       if (field === "instructor") {
