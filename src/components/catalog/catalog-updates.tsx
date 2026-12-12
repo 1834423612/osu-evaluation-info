@@ -2,7 +2,6 @@
 import { CampusSelect } from "@/components/ui/campus-select";
 import { CampusLabel } from "@/components/ui/campus-label";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { FilterBar } from "@/components/ui/workspace-panel";
 import { PageHeader } from "@/components/ui/page-header";
 import { AppShell } from "@/components/layout/app-shell";
 
@@ -16,11 +15,7 @@ import { AppFooter } from "@/components/layout/app-footer";
 import { ChoiceSelect } from "@/components/ui/choice-select";
 import { EmptyResult } from "@/components/brand/empty-result";
 import { usePreferences } from "@/hooks/use-preferences";
-import {
-  text,
-  localizedTerm,
-  type Locale,
-} from "@/lib/i18n";
+import { text, localizedTerm, localizedCampus, type Locale } from "@/lib/i18n";
 import {
   CHANGE_KINDS,
   type ChangesResponse,
@@ -63,32 +58,54 @@ function credits(value: (string | null)[] | null) {
       : value[0]
     : "—";
 }
-function ChangeCard({ item, locale }: { item: CatalogChange; locale: Locale }) {
+const changeIcons = {
+  added: "lucide:plus",
+  restored: "lucide:rotate-ccw",
+  changed: "lucide:pencil",
+  removed: "lucide:minus",
+} as const;
+const changeColors = {
+  added: "text-[#126451] dark:text-[#99dbc9]",
+  restored: "text-[#385c91] dark:text-[#a4caff]",
+  changed: "text-[#825913] dark:text-[#f6cb84]",
+  removed: "text-muted-foreground",
+} as const;
+
+function ChangeRow({ item, locale }: { item: CatalogChange; locale: Locale }) {
   const courseId = `${item.term}-${item.subject}-${item.catalog}-${item.campus}`;
   return (
     <article
-      className="relative min-w-0 rounded-[10px] bg-card p-[16px_18px] [border:1px_solid_var(--line)] max-[480px]:p-3.5 [&_h2]:m-[10px_0] [&_h2]:text-section-title [&_h2]:leading-[1.5] [&_h2]:wrap-anywhere [&_h2]:text-foreground"
+      className="relative min-w-0 border-b border-border py-4 pl-10 last:border-b-0 @min-[58rem]/updates:pl-12"
       data-course-update={item.kind}
       data-update-id={item.id}
     >
-      <div className="filter-match-count flex flex-wrap items-center gap-2 text-meta text-muted-foreground">
-        <span className="text-meta font-bold text-foreground">
+      <div
+        className={`absolute top-4 left-0 grid size-8 place-items-center rounded-full border border-border bg-card ${changeColors[item.kind]}`}
+      >
+        <Iconify
+          iconify={changeIcons[item.kind]}
+          size={16}
+          aria-hidden="true"
+        />
+      </div>
+      <div className="flex min-h-8 flex-wrap items-center gap-x-3 gap-y-1 text-meta text-muted-foreground">
+        <span className="font-mono text-control font-semibold text-foreground">
           {item.subject} {item.catalog}
         </span>
         <CampusLabel value={item.campus} locale={locale} />
-        {item.offering !== "1" ? (
+        {item.offering !== "1" && (
           <span>
             {text(locale, "Offering", "开课编号")} {item.offering}
           </span>
-        ) : null}
+        )}
         <span
-          className="inline-flex rounded-[5px] p-[3px_7px] text-meta [color:#386a5d] [background:#eef6f2] [&[data-kind='changed']]:[color:#8b6217] [&[data-kind='changed']]:[background:#fbf4df] [&[data-kind='removed']]:[color:#6d6269] [&[data-kind='removed']]:[background:#f1edef] [&[data-kind='restored']]:[color:#476d95] [&[data-kind='restored']]:[background:#eef3fa]"
+          className={`font-semibold ${changeColors[item.kind]}`}
           data-kind={item.kind}
         >
           {text(locale, labels[item.kind][0], labels[item.kind][1])}
         </span>
       </div>
-      <h2>
+      <h2 className="my-1.5 text-body leading-snug font-semibold wrap-anywhere text-foreground @min-[58rem]/updates:text-section-title">
         {item.title || text(locale, "Title not provided", "未提供课程名称")}
       </h2>
       <div className="course-credits preview-summary-label helper-text flex flex-wrap items-center gap-[9px_20px] text-meta text-muted-foreground [&_b]:ml-[5px] [&_b]:font-semibold [&_b]:text-secondary-foreground [&_time]:inline-flex [&_time]:items-center [&_time]:gap-[5px]">
@@ -104,17 +121,17 @@ function ChangeCard({ item, locale }: { item: CatalogChange; locale: Locale }) {
         </time>
       </div>
       {item.kind === "changed" ? (
-        <div className="mt-3 flex flex-wrap gap-[5px] [&_span]:rounded-[4px] [&_span]:p-[3px_6px] [&_span]:text-meta [&_span]:text-muted-foreground [&_span]:[border:1px_solid_var(--line)]">
-          {item.fields.map((f) => (
-            <span key={f}>{fields[f] ? text(locale, ...fields[f]) : f}</span>
-          ))}
+        <div className="mt-1 text-meta leading-6 text-muted-foreground">
+          {item.fields
+            .map((f) => (fields[f] ? text(locale, ...fields[f]) : f))
+            .join(" · ")}
         </div>
       ) : null}
       {(item.fields.includes("title") &&
         item.beforeTitle &&
         item.beforeTitle !== item.title) ||
       item.fields.includes("credits") ? (
-        <details className="course-credits preview-summary-label helper-text mt-3 text-meta leading-[1.6] text-muted-foreground [&_p]:m-[6px_0] [&_p]:wrap-anywhere [&_summary]:cursor-pointer">
+        <details className="course-credits preview-summary-label helper-text mt-1 text-meta leading-[1.6] text-muted-foreground [&_p]:m-[6px_0] [&_p]:wrap-anywhere [&_summary]:w-fit [&_summary]:cursor-pointer [&_summary]:py-2 [&_summary]:font-semibold [&_summary]:text-foreground">
           <summary>{text(locale, "Previous values", "修改前")}</summary>
           {item.fields.includes("title") ? (
             <p>
@@ -131,7 +148,7 @@ function ChangeCard({ item, locale }: { item: CatalogChange; locale: Locale }) {
       ) : null}
       {item.current ? (
         <Link
-          className="mt-3 inline-flex min-h-6 items-center gap-1 text-meta text-accent-foreground"
+          className="inline-flex min-h-10 items-center gap-1 text-control font-semibold text-primary hover:underline"
           href={{
             pathname: "/",
             query: {
@@ -159,6 +176,132 @@ function ChangeCard({ item, locale }: { item: CatalogChange; locale: Locale }) {
         </span>
       )}
     </article>
+  );
+}
+const selectStyle =
+  "min-h-11 rounded-none border-0 bg-transparent px-1 font-semibold text-foreground hover:bg-card data-[state=open]:text-primary";
+const settingStyle =
+  "flex min-w-0 flex-wrap items-center justify-between gap-x-3 text-control text-muted-foreground";
+
+function UpdateSearch({
+  query,
+  data,
+  locale,
+}: {
+  query: string;
+  data: ChangesResponse | null;
+  locale: Locale;
+}) {
+  const router = useRouter();
+  const params = new URLSearchParams(query);
+  const [term, setTerm] = useState(params.get("term"));
+  const [campus, setCampus] = useState(params.get("campus") || "ALL");
+  const [days, setDays] = useState(params.get("days") || "30");
+  const termCode = term ?? data?.term;
+  const termName = data?.terms.find((value) => value.code === termCode)?.label;
+
+  return (
+    <form
+      className="min-w-0"
+      onSubmit={(event) => {
+        event.preventDefault();
+        const next = new URLSearchParams();
+        for (const [name, value] of new FormData(event.currentTarget))
+          if (typeof value === "string" && value) next.set(name, value);
+        router.push(`/updates?${next}`);
+      }}
+    >
+      <div className="flex min-h-12 items-center gap-2 rounded-lg border border-muted-foreground/60 bg-card p-1 pl-3 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15">
+        <Iconify
+          iconify="lucide:search"
+          size={18}
+          aria-hidden="true"
+          className="shrink-0 text-muted-foreground"
+        />
+        <SearchField
+          name="q"
+          className="min-h-10 min-w-0 flex-1 bg-transparent text-base outline-none"
+          aria-label={text(locale, "Course", "课程")}
+          defaultValue={params.get("q") || ""}
+          maxLength={80}
+          placeholder={text(locale, "Code or title", "课程代码或标题")}
+        />
+        <input type="hidden" name="kind" value={params.get("kind") || "all"} />
+        <button
+          className="min-h-10 rounded-md bg-primary px-4 text-control font-semibold text-primary-foreground hover:bg-primary/90"
+          type="submit"
+        >
+          {text(locale, "Apply", "筛选")}
+        </button>
+      </div>
+      <details className="group/range mt-1" data-update-range>
+        <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-meta leading-5 hover:text-primary [&::-webkit-details-marker]:hidden">
+          <Iconify
+            iconify="lucide:sliders-horizontal"
+            size={15}
+            aria-hidden="true"
+            className="shrink-0 text-primary"
+          />
+          <span className="min-w-0 flex-1">
+            {termName ? localizedTerm(termName, locale) : termCode || "…"}
+            {" · "}
+            {localizedCampus(campus, locale)}
+            {" · "}
+            {text(locale, `Last ${days} days`, `最近 ${days} 天`)}
+          </span>
+          <Iconify
+            iconify="lucide:chevron-down"
+            size={16}
+            aria-hidden="true"
+            className="shrink-0 group-open/range:rotate-180"
+          />
+        </summary>
+        <div className="mb-3 divide-y divide-border border-y border-border">
+          <label className={settingStyle}>
+            {text(locale, "Term", "学期")}
+            <ChoiceSelect
+              className={selectStyle}
+              name="term"
+              value={termCode ?? ""}
+              disabled={!data}
+              onValueChange={setTerm}
+            >
+              {data?.terms.map((t) => (
+                <option key={t.code} value={t.code}>
+                  {localizedTerm(t.label, locale)}
+                </option>
+              ))}
+            </ChoiceSelect>
+          </label>
+          <label className={settingStyle}>
+            {text(locale, "Campus", "校区")}
+            <CampusSelect
+              className={selectStyle}
+              locale={locale}
+              includeAll
+              name="campus"
+              value={campus}
+              onValueChange={setCampus}
+            />
+          </label>
+          <label className={settingStyle}>
+            {text(locale, "Period", "范围")}
+            <ChoiceSelect
+              className={selectStyle}
+              name="days"
+              value={days}
+              onValueChange={setDays}
+            >
+              {[7, 30, 90].map((d) => (
+                <option key={d} value={d}>
+                  {text(locale, `Last ${d} days`, `最近 ${d} 天`)}
+                </option>
+              ))}
+            </ChoiceSelect>
+          </label>
+        </div>
+      </details>
+    </form>
   );
 }
 export function CatalogUpdates({ query }: { query: string }) {
@@ -201,8 +344,7 @@ export function CatalogUpdates({ query }: { query: string }) {
     next.set(name, value);
     router.push(`/updates?${next}`);
   }
-  const days = params.get("days") || "30",
-    kind = params.get("kind") || "all";
+  const kind = params.get("kind") || "all";
   return (
     <>
       <AppHeader active="updates" />
@@ -226,230 +368,185 @@ export function CatalogUpdates({ query }: { query: string }) {
             </a>
           }
         />
-        <FilterBar
-          className="grid-cols-2 @min-[820px]/updates:grid-cols-[auto_auto_auto_minmax(10rem,22rem)_auto] @min-[820px]/updates:justify-start"
-          key={query}
-          onSubmit={(event) => {
-            event.preventDefault();
-            const next = new URLSearchParams();
-            for (const [k, v] of new FormData(event.currentTarget))
-              if (typeof v === "string" && v) next.set(k, v);
-            router.push(`/updates?${next}`);
-          }}
-        >
-          <label>
-            {text(locale, "Term", "学期")}
-            <ChoiceSelect
-              name="term"
-              defaultValue={params.get("term") ?? data?.term}
-              disabled={!data}
+        <div className="grid min-w-0 items-start gap-x-12 gap-y-3 @min-[58rem]/updates:grid-cols-[minmax(18rem,22rem)_minmax(0,1fr)]">
+          <div className="min-w-0 @min-[58rem]/updates:sticky @min-[58rem]/updates:top-32">
+            <UpdateSearch
+              key={query}
+              query={query}
+              data={data}
+              locale={locale}
+            />
+            <ToggleGroup
+              type="single"
+              spacing={1}
+              value={kind === "all" ? "" : kind}
+              onValueChange={(next) => change("kind", next || "all")}
+              aria-label={text(locale, "Change type", "变更类型")}
+              className="my-1 grid w-full grid-cols-2 gap-x-3 gap-y-0 rounded-none border-y border-border @min-[35rem]/updates:grid-cols-4 @min-[58rem]/updates:grid-cols-1"
             >
-              {data?.terms.map((t) => (
-                <option key={t.code} value={t.code}>
-                  {localizedTerm(t.label, locale)}
-                </option>
+              {CHANGE_KINDS.map((k) => (
+                <ToggleGroupItem
+                  key={k}
+                  value={k}
+                  data-kind={k}
+                  className="min-h-11 justify-between gap-1 rounded-none border-l-2 border-transparent px-1.5 text-left text-meta hover:bg-card data-[state=on]:border-primary data-[state=on]:bg-card data-[state=on]:font-semibold data-[state=on]:text-primary max-sm:min-h-11 @min-[58rem]/updates:px-3 @min-[58rem]/updates:text-control"
+                >
+                  <span>{text(locale, labels[k][0], labels[k][1])}</span>
+                  <strong className="text-control font-semibold tabular-nums">
+                    {data?.counts[k] ?? "—"}
+                  </strong>
+                </ToggleGroupItem>
               ))}
-            </ChoiceSelect>
-          </label>
-          <label>
-            {text(locale, "Campus", "校区")}
-            <CampusSelect
-              locale={locale} includeAll
-              name="campus"
-              defaultValue={params.get("campus") || "ALL"}
-            />
-          </label>
-          <label>
-            {text(locale, "Period", "范围")}
-            <ChoiceSelect name="days" defaultValue={days}>
-              {[7, 30, 90].map((d) => (
-                <option key={d} value={d}>
-                  {text(locale, `Last ${d} days`, `最近 ${d} 天`)}
-                </option>
-              ))}
-            </ChoiceSelect>
-          </label>
-          <label className="max-[760px]:col-[auto]">
-            {text(locale, "Course", "课程")}
-            <SearchField
-              name="q"
-              defaultValue={params.get("q") || ""}
-              maxLength={80}
-              placeholder={text(locale, "Code or title", "课程代码或标题")}
-            />
-          </label>
-          <input type="hidden" name="kind" value={kind} />
-          <button
-            className="min-h-9 self-end rounded-[6px] bg-primary p-[7px_16px] text-meta font-semibold text-white max-[760px]:col-[1_/_-1]"
-            type="submit"
-          >
-            {text(locale, "Apply", "筛选")}
-          </button>
-        </FilterBar>
-        <ToggleGroup
-          type="single"
-          spacing={2}
-          variant="outline"
-          value={kind === "all" ? "" : kind}
-          onValueChange={(next) => change("kind", next || "all")}
-          aria-label={text(locale, "Change type", "变更类型")}
-          layout="categories"
-          className="my-3"
-        >
-          {CHANGE_KINDS.map((k) => (
-            <ToggleGroupItem
-              key={k}
-              value={k}
-              data-kind={k}
-              className="justify-between"
-            >
-              <span>{text(locale, labels[k][0], labels[k][1])}</span>
-              <strong className="text-meta font-medium tabular-nums">
-                {data?.counts[k] ?? "—"}
-              </strong>
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
-        <div className="filter-match-count flex flex-wrap items-center justify-between gap-4 text-meta text-muted-foreground max-[480px]:items-start [&_button]:flex [&_button]:min-h-7.5 [&_button]:items-center [&_button]:gap-[5px] [&_button]:text-meta [&_button]:[color:#386a5d]">
-          <span>
-            {text(
-              locale,
-              "Detected by complete syncs · browser timezone",
-              "完整同步检测 · 浏览器时区",
-            )}
-          </span>
-          {kind !== "all" ? (
-            <button onClick={() => change("kind", "all")}>
-              {text(locale, "All changes", "全部变化")}
-            </button>
-          ) : null}
-          <button onClick={() => setAttempt((n) => n + 1)} disabled={loading}>
-            <Iconify iconify="lucide:refresh-cw" size={13} />
-            {text(locale, "Reload", "刷新")}
-          </button>
-        </div>
-        <details className="course-credits preview-summary-label helper-text m-[6px_0_20px] text-meta leading-[1.65] text-muted-foreground [&_p]:m-[8px_0] [&_p]:max-w-185 [&_summary]:w-[fit-content] [&_summary]:cursor-pointer">
-          <summary>{text(locale, "About these records", "记录口径")}</summary>
-          <p>
-            {text(
-              locale,
-              "New means added to this term and campus since the previous complete check; it does not establish when OSU first created the course. Times are our detection times. A term’s first snapshot establishes a baseline.",
-              "新增指上次完整检查后出现在该学期、该校区的开课记录，不代表学校首次设立该课。时间为本站检测时间；每个学期首次同步只建立基线。",
-            )}
-          </p>
-          <p>
-            {text(
-              locale,
-              "Live seats are separate. Official proposals and approvals are in the registrar archive linked above.",
-              "实时空位单独查询；正式提案与审批记录请查看上方官方档案。",
-            )}
-          </p>
-          {data?.baselineSince ? (
-            <p>
-              {text(locale, "Records since", "开始记录于")}{" "}
-              {timestamp(data.baselineSince, locale)}
-            </p>
-          ) : null}
-        </details>
-        {data?.archived ? (
-          <p className="rounded-[7px] p-[10px_13px] text-meta [color:#7c5712] [background:#fff9eb] [border:1px_solid_#e7d4a5]">
-            {text(
-              locale,
-              "OSU no longer lists this term; retained history is shown.",
-              "官方已不再列出此学期，当前展示留存记录。",
-            )}
-          </p>
-        ) : null}
-        {data?.pendingBatches ? (
-          <p className="rounded-[7px] p-[10px_13px] text-meta [color:#7c5712] [background:#fff9eb] [border:1px_solid_#e7d4a5]">
-            {text(
-              locale,
-              "Some historical comparisons are still being indexed.",
-              "部分历史变化记录正在整理中。",
-            )}
-          </p>
-        ) : null}
-        {loading ? (
-          <p
-            className="grid [justify-items:center] gap-2 p-[40px_12px] text-control text-muted-foreground [&_a]:text-accent-foreground [&_a]:underline"
-            role="status"
-          >
-            <Iconify
-              iconify="lucide:loader-circle"
-              className="[animation:spin_1s_linear_infinite] [@media_(prefers-reduced-motion:_reduce)]:[animation:none]!"
-              size={18}
-            />
-            {text(locale, "Loading updates…", "正在读取更新…")}
-          </p>
-        ) : error ? (
-          <div
-            className="grid [justify-items:center] gap-2 p-[40px_12px] text-control text-muted-foreground [&_a]:text-accent-foreground [&_a]:underline"
-            role="alert"
-          >
-            <p>
-              {text(
-                locale,
-                "Course updates are unavailable. Try again.",
-                "课程更新暂不可用，请重试。",
-              )}
-            </p>
-            <Link href="/updates">
-              {text(locale, "Reset filters", "重置筛选")}
-            </Link>
-          </div>
-        ) : data && !data.items.length ? (
-          <EmptyResult layout="stack">
-            {data.pendingBatches && !data.comparisonSince
-              ? text(
+            </ToggleGroup>
+            <div className="filter-match-count flex flex-wrap items-center justify-between gap-4 text-meta text-muted-foreground max-[480px]:items-start [&_button]:flex [&_button]:min-h-7.5 [&_button]:items-center [&_button]:gap-[5px] [&_button]:text-meta [&_button]:[color:#386a5d]">
+              <span>
+                {text(
                   locale,
-                  "Change history is being indexed.",
-                  "正在整理变化记录。",
-                )
-              : !data.comparisonSince
-                ? text(
-                    locale,
-                    "Baseline recorded; waiting for the next complete check.",
-                    "已建立基线，等待下一次完整同步。",
-                  )
-                : text(
-                    locale,
-                    "No changes match these filters.",
-                    "所选范围内暂无匹配变化。",
-                  )}
-          </EmptyResult>
-        ) : (
-          <div className="grid grid-cols-[repeat(2,_minmax(0,_1fr))] gap-3 max-[760px]:grid-cols-[1fr]">
-            {data?.items.map((item) => (
-              <ChangeCard key={item.id} item={item} locale={locale} />
-            ))}
+                  "Detected by complete syncs · browser timezone",
+                  "完整同步检测 · 浏览器时区",
+                )}
+              </span>
+              {kind !== "all" ? (
+                <button onClick={() => change("kind", "all")}>
+                  {text(locale, "All changes", "全部变化")}
+                </button>
+              ) : null}
+              <button
+                onClick={() => setAttempt((n) => n + 1)}
+                disabled={loading}
+              >
+                <Iconify iconify="lucide:refresh-cw" size={13} />
+                {text(locale, "Reload", "刷新")}
+              </button>
+            </div>
+            <details className="course-credits preview-summary-label helper-text mt-1 text-meta leading-[1.65] text-muted-foreground [&_p]:m-[8px_0] [&_p]:max-w-185 [&_summary]:w-[fit-content] [&_summary]:cursor-pointer">
+              <summary className="py-2">
+                {text(locale, "About these records", "记录口径")}
+              </summary>
+              <p>
+                {text(
+                  locale,
+                  "New means added to this term and campus since the previous complete check; it does not establish when OSU first created the course. Times are our detection times. A term’s first snapshot establishes a baseline.",
+                  "新增指上次完整检查后出现在该学期、该校区的开课记录，不代表学校首次设立该课。时间为本站检测时间；每个学期首次同步只建立基线。",
+                )}
+              </p>
+              <p>
+                {text(
+                  locale,
+                  "Live seats are separate. Official proposals and approvals are in the registrar archive linked above.",
+                  "实时空位单独查询；正式提案与审批记录请查看上方官方档案。",
+                )}
+              </p>
+              {data?.baselineSince ? (
+                <p>
+                  {text(locale, "Records since", "开始记录于")}{" "}
+                  {timestamp(data.baselineSince, locale)}
+                </p>
+              ) : null}
+            </details>
           </div>
-        )}
-        {data ? (
-          <footer className="mt-6 flex items-center justify-between gap-4 text-meta text-accent-foreground [&_a]:rounded-[6px] [&_a]:bg-card [&_a]:p-[7px_10px] [&_a]:[border:1px_solid_var(--line)]">
-            {params.has("cursor") ? (
-              <Link
-                href={`/updates?${new URLSearchParams([...params].filter(([k]) => k !== "cursor"))}`}
-              >
-                {text(locale, "Back to latest", "返回最新")}
-              </Link>
-            ) : (
-              <span />
-            )}
-            {data.nextCursor ? (
-              <Link
-                href={`/updates?${new URLSearchParams({ ...Object.fromEntries(params), cursor: data.nextCursor })}`}
-              >
-                {text(locale, "Earlier updates", "较早更新")} →
-              </Link>
+          <div className="min-w-0" aria-busy={loading}>
+            {data?.archived ? (
+              <p className="rounded-[7px] p-[10px_13px] text-meta [color:#7c5712] [background:#fff9eb] [border:1px_solid_#e7d4a5]">
+                {text(
+                  locale,
+                  "OSU no longer lists this term; retained history is shown.",
+                  "官方已不再列出此学期，当前展示留存记录。",
+                )}
+              </p>
             ) : null}
-          </footer>
-        ) : null}
-        {data?.latestCheck ? (
-          <p className="course-credits preview-summary-label helper-text mt-5 text-meta text-muted-foreground">
-            {text(locale, "Last compared", "最近核对")}{" "}
-            {timestamp(data.latestCheck, locale)}
-          </p>
-        ) : null}
+            {data?.pendingBatches ? (
+              <p className="rounded-[7px] p-[10px_13px] text-meta [color:#7c5712] [background:#fff9eb] [border:1px_solid_#e7d4a5]">
+                {text(
+                  locale,
+                  "Some historical comparisons are still being indexed.",
+                  "部分历史变化记录正在整理中。",
+                )}
+              </p>
+            ) : null}
+            {loading ? (
+              <p
+                className="grid [justify-items:center] gap-2 p-[40px_12px] text-control text-muted-foreground [&_a]:text-accent-foreground [&_a]:underline"
+                role="status"
+              >
+                <Iconify
+                  iconify="lucide:loader-circle"
+                  className="[animation:spin_1s_linear_infinite] [@media_(prefers-reduced-motion:_reduce)]:[animation:none]!"
+                  size={18}
+                />
+                {text(locale, "Loading updates…", "正在读取更新…")}
+              </p>
+            ) : error ? (
+              <div
+                className="grid [justify-items:center] gap-2 p-[40px_12px] text-control text-muted-foreground [&_a]:text-accent-foreground [&_a]:underline"
+                role="alert"
+              >
+                <p>
+                  {text(
+                    locale,
+                    "Course updates are unavailable. Try again.",
+                    "课程更新暂不可用，请重试。",
+                  )}
+                </p>
+                <Link href="/updates">
+                  {text(locale, "Reset filters", "重置筛选")}
+                </Link>
+              </div>
+            ) : data && !data.items.length ? (
+              <EmptyResult layout="stack">
+                {data.pendingBatches && !data.comparisonSince
+                  ? text(
+                      locale,
+                      "Change history is being indexed.",
+                      "正在整理变化记录。",
+                    )
+                  : !data.comparisonSince
+                    ? text(
+                        locale,
+                        "Baseline recorded; waiting for the next complete check.",
+                        "已建立基线，等待下一次完整同步。",
+                      )
+                    : text(
+                        locale,
+                        "No changes match these filters.",
+                        "所选范围内暂无匹配变化。",
+                      )}
+              </EmptyResult>
+            ) : (
+              <div className="relative border-t-2 border-foreground before:absolute before:inset-y-4 before:left-4 before:w-px before:bg-border">
+                {data?.items.map((item) => (
+                  <ChangeRow key={item.id} item={item} locale={locale} />
+                ))}
+              </div>
+            )}
+            {data ? (
+              <footer className="mt-6 flex items-center justify-between gap-4 text-meta text-accent-foreground [&_a]:rounded-[6px] [&_a]:bg-card [&_a]:p-[7px_10px] [&_a]:[border:1px_solid_var(--line)]">
+                {params.has("cursor") ? (
+                  <Link
+                    href={`/updates?${new URLSearchParams([...params].filter(([k]) => k !== "cursor"))}`}
+                  >
+                    {text(locale, "Back to latest", "返回最新")}
+                  </Link>
+                ) : (
+                  <span />
+                )}
+                {data.nextCursor ? (
+                  <Link
+                    href={`/updates?${new URLSearchParams({ ...Object.fromEntries(params), cursor: data.nextCursor })}`}
+                  >
+                    {text(locale, "Earlier updates", "较早更新")} →
+                  </Link>
+                ) : null}
+              </footer>
+            ) : null}
+            {data?.latestCheck ? (
+              <p className="course-credits preview-summary-label helper-text mt-5 text-meta text-muted-foreground">
+                {text(locale, "Last compared", "最近核对")}{" "}
+                {timestamp(data.latestCheck, locale)}
+              </p>
+            ) : null}
+          </div>
+        </div>
       </AppShell>
       <AppFooter />
     </>

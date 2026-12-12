@@ -209,6 +209,10 @@ try {
       await page.waitForURL((u) => u.searchParams.get("kind") === "changed");
       await page.locator('[data-course-update="changed"]').waitFor();
       assert.equal(await page.locator("[data-course-update]").count(), 1);
+      const scope = page.locator("[data-update-range] summary");
+      await scope.focus();
+      await page.keyboard.press("Enter");
+      assert.equal(await page.locator("[data-update-range]").evaluate((el) => el.open), true);
       await page
         .getByRole("combobox", {
           name: locale === "zh" ? "校区" : "Campus",
