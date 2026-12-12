@@ -26,6 +26,8 @@ const cases = [
   ["retry", 1440, "zh"],
 ];
 const noticeCases = [
+  ["footer", 320, "en"],
+  ["footer", 320, "zh"],
   ...cases.slice(0, 3),
   ["menu", 390, "en", "Guides and data", "/reference"],
   ["menu", 1440, "en", "Saved and sharing", "/saved"],
@@ -136,6 +138,27 @@ try {
         await page.waitForURL((u) => u.pathname === destination);
         await page.locator("main").waitFor();
         result.checks.push("menu reaches expected local page");
+      } else if (kind === "footer") {
+        const link = page.locator(".site-footer a[href='/methodology']");
+        await link.evaluate((el) => {
+          window.scrollBy(0, el.getBoundingClientRect().top - innerHeight + 58);
+        });
+        await page.waitForTimeout(250);
+        const hit = () =>
+          link.evaluate((el) => {
+            const { x, y, width, height } = el.getBoundingClientRect();
+            return el.contains(
+              document.elementFromPoint(x + width / 2, y + height / 2),
+            );
+          });
+        assert(await hit(), "Language notification covers a footer link");
+        await link.focus();
+        assert(await hit(), "Focused footer link must remain visible");
+        await link.click({ timeout: 1500 });
+        await page.waitForURL((url) => url.pathname === "/methodology");
+        result.checks.push(
+          "Footer links stay operable below the language notification",
+        );
       } else if (kind === "notice") {
         const header = page.locator("header").first();
         const headerBox = await header.boundingBox(),
