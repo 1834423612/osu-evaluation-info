@@ -57,7 +57,7 @@ export function CodeEntry({
           }
         }}
       >
-        <div className="relative [&_input]:cursor-text [&_input+div]:gap-2.5 [&_input+div>span]:rounded-none [&_input+div>span]:border-0 [&_input+div>span]:border-b-2 [&_input+div>span]:border-[#a698a9] [&_input+div>span]:bg-transparent [&_input+div>span]:text-page-title [&_input+div>span]:shadow-none [&_input+div>span:nth-child(3)]:mr-1 [&_input+div>span:nth-child(4)]:ml-1 [&_input:focus+div>span]:border-primary [&_input:focus+div>span[data-active=true]]:bg-accent">
+        <div className="relative [&_input]:cursor-text [&_input+div]:gap-2.5 [&_input+div>span]:rounded-none [&_input+div>span]:border-0 [&_input+div>span]:border-b-2 [&_input+div>span]:border-[#867788] [&_input+div>span]:bg-transparent [&_input+div>span]:text-page-title [&_input+div>span]:shadow-none [&_input+div>span:nth-child(3)]:mr-1 [&_input+div>span:nth-child(4)]:ml-1 [&_input:focus+div>span[data-active=true]]:border-primary [&_input:focus+div>span[data-active=true]]:bg-accent [&_input:focus+div>span[data-selected=true]]:bg-[#ffe5e9]">
           <OtpInput
             value={code}
             onChange={onCode}

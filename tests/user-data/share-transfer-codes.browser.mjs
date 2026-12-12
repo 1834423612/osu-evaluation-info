@@ -114,6 +114,42 @@ try {
       });
       assert.equal(await input.inputValue(), "012345");
       assert(await submit.isEnabled());
+      const slots = input.locator("+ div > span");
+      await input.press("End");
+      await input.press("ArrowLeft");
+      await input.press("ArrowLeft");
+      assert.equal(await input.evaluate((el) => el.selectionStart), 4);
+      assert.equal(
+        await slots.nth(4).getAttribute("data-active"),
+        "true",
+        "Arrow navigation follows the text caret",
+      );
+      await input.press("Shift+ArrowLeft");
+      assert.equal(await slots.nth(3).getAttribute("data-active"), "true");
+      await input.press("3");
+      assert.equal(await input.inputValue(), "012345");
+      const third = await slots.nth(2).boundingBox();
+      if (width < 600)
+        await page.touchscreen.tap(
+          third.x + third.width / 2,
+          third.y + third.height / 2,
+        );
+      else
+        await page.mouse.click(
+          third.x + third.width / 2,
+          third.y + third.height / 2,
+        );
+      assert.deepEqual(
+        await input.evaluate((el) => [el.selectionStart, el.selectionEnd]),
+        [2, 3],
+      );
+      await input.press("8");
+      assert.equal(await input.inputValue(), "018345");
+      await input.fill("012345");
+      assert.equal(
+        await input.evaluate((el) => document.activeElement === el),
+        true,
+      );
       await capture("code");
       if (transfer) await submit.click();
       else await input.press("Enter");
