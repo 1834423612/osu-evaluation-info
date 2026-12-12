@@ -1,6 +1,12 @@
 "use client";
 import { ChoiceSelect } from "@/components/ui/choice-select";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { createPortal } from "react-dom";
 import { useSavedSyllabi } from "@/hooks/use-saved-syllabi";
 import { checkSavedSyllabi } from "@/lib/syllabus/update-check";
@@ -46,20 +52,48 @@ export function DebugTools() {
   const [key, setKey] = useState("");
   const [error, setError] = useState("");
   const [portalTarget, setPortalTarget] = useState<Element | null>(null);
-  const [dock, setDock] = useState<{ top: number; side: "left" | "right" }>({
+  const [dock, setDock] = useState<{
+    top: number;
+    side: "left" | "right";
+    height?: number;
+  }>({
     top: 180,
     side: "right",
   });
   const launchRef = useRef<HTMLButtonElement>(null);
-  const collapse = () => {
+  const toolsRef = useRef<HTMLElement | null>(null);
+  const collapse = useCallback(() => {
     if (debugTools.getSnapshot().expanded) debugTools.toggle();
     requestAnimationFrame(() =>
       (launchRef.current ?? toolsRef.current?.querySelector("button"))?.focus({
         preventScroll: true,
       }),
     );
-  };
-  const toolsRef = useRef<HTMLElement | null>(null);
+  }, []);
+  useEffect(() => {
+    if (!state.expanded) return;
+    // A dialog listens for Escape at document capture. Resolve the innermost
+    // toolbar first, while leaving a nested menu or choice popup in control.
+    function onEscape(event: KeyboardEvent) {
+      const target = event.target;
+      if (
+        event.key !== "Escape" ||
+        event.defaultPrevented ||
+        event.isComposing ||
+        !(target instanceof Element) ||
+        !toolsRef.current?.contains(target) ||
+        target.closest(
+          '[role="menu"],[role="listbox"],[data-radix-popper-content-wrapper],[role="combobox"][aria-expanded="true"]',
+        )
+      )
+        return;
+      event.preventDefault();
+      event.stopPropagation();
+      collapse();
+    }
+    window.addEventListener("keydown", onEscape, true);
+    return () => window.removeEventListener("keydown", onEscape, true);
+  }, [state.expanded, collapse]);
   const { savedSyllabi } = useSavedSyllabi();
   const [checkingSyllabi, setCheckingSyllabi] = useState(false);
   const zh = locale === "zh";
@@ -129,8 +163,12 @@ export function DebugTools() {
         })),
       );
       const before =
-        rect.top >= 56
-          ? { side: "right" as const, top: Math.round(rect.top - 52) }
+        rect.top >= 36
+          ? {
+              side: "right" as const,
+              top: Math.max(0, Math.floor(rect.top - 52)),
+              height: Math.min(44, Math.floor(rect.top)),
+            }
           : null;
       const free = candidates.find(({ side, top }) => {
         const x = side === "right" ? innerWidth - 18 : 18;
@@ -142,14 +180,16 @@ export function DebugTools() {
                 !host.contains(node) ||
                 toolsRef.current?.contains(node) ||
                 !node.closest(
-                  "button, a, input, select, textarea, summary, label, [tabindex='0'], [contenteditable=true], [role=alert], [role=status]",
+                  "header, h1, h2, h3, p, [role=heading], button, a, input, select, textarea, summary, label, [tabindex='0'], [contenteditable=true], [role=alert], [role=status]",
                 ),
             ),
         );
       });
-      const position = before ?? free ?? candidates[0];
+      const position = before ?? { ...(free ?? candidates[0]), height: 44 };
       setDock((value) =>
-        value.top === position.top && value.side === position.side
+        value.top === position.top &&
+        value.side === position.side &&
+        value.height === position.height
           ? value
           : position,
       );
@@ -446,17 +486,6 @@ export function DebugTools() {
               data-debug-tools
               data-expanded={state.expanded || undefined}
               aria-label={text(locale, "Developer tools", "调试工具")}
-              onKeyDown={(event) => {
-                if (
-                  event.key === "Escape" &&
-                  state.expanded &&
-                  !event.defaultPrevented
-                ) {
-                  event.stopPropagation();
-                  event.preventDefault();
-                  collapse();
-                }
-              }}
             >
               <div
                 className={`flex min-w-0 items-center bg-[#2d273b] text-white shadow-lg ${state.expanded ? "rounded-t-xl p-1" : docked ? (dock.side === "right" ? "rounded-l-lg" : "rounded-r-lg") : "rounded-lg"}`}
@@ -464,6 +493,7 @@ export function DebugTools() {
                 <button
                   type="button"
                   className={`inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-md text-meta font-bold hover:bg-white/10 focus-visible:outline-[#ffe5ad]! ${docked ? "w-9" : "px-2.5"} ${preview ? "text-[#ffcf95]" : "text-[#a6ebd2]"}`}
+                  style={docked ? { height: dock.height } : undefined}
                   onClick={
                     state.expanded ? collapse : () => debugTools.toggle()
                   }
