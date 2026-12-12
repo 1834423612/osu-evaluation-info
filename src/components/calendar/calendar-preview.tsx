@@ -69,11 +69,11 @@ export function CalendarPreview({
   const days = locale === "zh" ? "一二三四五六日" : "MTWTFSS";
   return (
     <span
-      className="ui-components-calendar-calendar-mini grid h-17 w-full grid-cols-7 grid-rows-[auto_1fr] overflow-hidden rounded border border-border bg-muted/50 text-center text-meta leading-4 text-muted-foreground"
+      className="ui-components-calendar-calendar-mini grid h-17 w-full max-[800px]:h-12 grid-cols-7 grid-rows-[auto_1fr] overflow-hidden rounded border border-border bg-card text-center text-meta leading-4 text-muted-foreground"
       aria-hidden="true"
     >
       {Array.from(days, (day, i) => (
-        <span key={i} className="border-b border-border">
+        <span key={i} className="border-b border-border bg-muted/50">
           {day}
         </span>
       ))}

@@ -583,6 +583,15 @@ try {
       await content.getByText("2027-01-18 — 01-24", { exact: true }).waitFor();
       await page.keyboard.press("ArrowLeft");
       await initialRange.waitFor();
+      const dateJump = content.getByRole("button", { name: new RegExp(t("^Jump to date", "^跳转至日期")) });
+      await dateJump.click();
+      const picker = page.getByRole("dialog", { name: t("Jump to date", "跳转至日期"), exact: true });
+      await picker.getByRole("button", { name: "2027-01-27", exact: true }).click();
+      await content.getByText("2027-01-25 — 01-31", { exact: true }).waitFor();
+      await dateJump.click();
+      await picker.getByRole("button", { name: "2027-01-12", exact: true }).click();
+      await initialRange.waitFor();
+      await dateJump.locator(":scope:focus").waitFor();
       assert.equal(
         await sidebar.locator("[aria-pressed]").count(),
         24,

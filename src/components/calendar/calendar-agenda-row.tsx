@@ -23,11 +23,11 @@ export function CalendarAgendaRow({
       data-agenda-row
       data-category={event.category}
       style={{ "--event-color": color } as CSSProperties}
-      className="grid w-full min-w-0 grid-cols-[minmax(0,1fr)] items-baseline gap-x-4 gap-y-0.5 rounded-md border border-s-4 border-border border-s-[var(--event-color,var(--primary))] bg-card px-2.5 py-2 text-start whitespace-normal focus-visible:outline-2 focus-visible:outline-primary md:grid-cols-[minmax(0,1fr)_minmax(0,35%)] md:p-3"
+      className="grid w-full min-w-0 grid-cols-[minmax(0,1fr)] items-baseline gap-x-4 gap-y-0.5 bg-card px-2.5 py-3 enabled:hover:bg-muted/50 text-start whitespace-normal focus-visible:outline-2 focus-visible:outline-primary md:grid-cols-[minmax(0,1fr)_minmax(0,35%)] md:p-3"
       onClick={onEvent && ((click) => onEvent(event, click.currentTarget))}
     >
       <span className="min-w-0 wrap-anywhere">
-        <strong className="block text-control">{event.title}</strong>
+        <strong className="block text-control before:me-2 before:inline-block before:size-2.5 before:rounded-full before:bg-[var(--event-color,var(--primary))]">{event.title}</strong>
         {event.officialScope && (
           <span className="mt-0.5 block text-meta whitespace-pre-line text-muted-foreground">
             {event.officialScope}

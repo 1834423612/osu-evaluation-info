@@ -52,7 +52,7 @@ export function ReminderSettings({
           {value.map((minutes, index) => (
             <div className="flex items-center gap-2" key={index}>
               <ChoiceSelect
-                className="h-8.5 min-w-0 cursor-pointer rounded-[8px] border border-border bg-card p-[7px] text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-[0.55]"
+                className="h-8.5 min-w-0 cursor-pointer border-0 bg-transparent p-2 text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-[0.55]"
                 aria-label={t(
                   `Reminder ${index + 1}`,
                   `第 ${index + 1} 次提醒`,
@@ -79,7 +79,7 @@ export function ReminderSettings({
                   ))}
               </ChoiceSelect>
               <button
-                className="size-8.5 shrink-0 cursor-pointer rounded-[8px] border border-border bg-card p-[7px] text-meta text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-[0.55]"
+                className="size-8.5 shrink-0 cursor-pointer rounded-full bg-transparent p-2 text-meta text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-[0.55]"
                 type="button"
                 aria-label={t(
                   `Remove reminder ${index + 1}`,
@@ -93,7 +93,7 @@ export function ReminderSettings({
           ))}
           <button
             type="button"
-            className="inline-flex w-[fit-content] cursor-pointer items-center gap-1.5 rounded-[8px] bg-card p-[8px_11px] text-meta text-foreground [border:1px_solid_var(--line)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-[0.55]"
+            className="inline-flex w-[fit-content] cursor-pointer items-center gap-1.5 py-2 text-meta font-medium text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-[0.55]"
             disabled={value.length >= 5}
             onClick={() =>
               onChange([

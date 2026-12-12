@@ -88,7 +88,7 @@ export function CalendarEventEditor({
   };
   return (
     <form
-      className="grid min-w-0 gap-3.5 text-meta max-[420px]:gap-3 [&_:is(input,_textarea)]:box-border [&_:is(input,_textarea)]:w-full [&_:is(input,_textarea)]:min-w-0 [&_:is(input,_textarea)]:rounded-[8px] [&_:is(input,_textarea)]:bg-card [&_:is(input,_textarea)]:p-[9px_11px] [&_:is(input,_textarea)]:text-foreground [&_:is(input,_textarea)]:[border:1px_solid_var(--line)] [&_:is(input,_textarea):focus-visible]:[outline:2px_solid_color-mix(in_srgb,_var(--primary)_65%,_transparent)] [&_:is(input,_textarea):focus-visible]:outline-offset-[2px] [&_label]:grid [&_label]:min-w-0 [&_label]:gap-1.5 [&_label_>_span]:inline-flex [&_label_>_span]:items-center [&_label_>_span]:gap-[5px] [&_textarea]:min-h-21 [&_textarea]:[resize:vertical]"
+      className="grid min-w-0 gap-3 text-meta text-muted-foreground [&_:is(input:not([type=checkbox]),textarea)]:w-full [&_:is(input:not([type=checkbox]),textarea)]:min-w-0 [&_:is(input:not([type=checkbox]),textarea)]:border-b [&_:is(input:not([type=checkbox]),textarea)]:border-foreground/40 [&_:is(input,textarea):enabled:hover]:border-primary [&_:is(input:not([type=checkbox]),textarea)]:bg-transparent [&_:is(input:not([type=checkbox]),textarea)]:py-2 [&_:is(input:not([type=checkbox]),textarea)]:text-foreground [&_:is(input,textarea):focus-visible]:outline-2 [&_:is(input,textarea):focus-visible]:outline-primary [&_label:not(:has([type=checkbox],[role=switch]))]:grid [&_label]:min-w-0 [&_label]:gap-1 [&_label>span]:inline-flex [&_label>span]:items-center [&_label>span]:gap-1.5 [&_textarea]:min-h-16 [&_textarea]:resize-y [&_[data-choice-select]]:border-0 [&_[data-choice-select]]:bg-transparent [&_[data-choice-select]]:px-1 [&_[data-choice-select]]:font-medium"
       onSubmit={async (e) => {
         e.preventDefault();
         setMessage("");
@@ -139,13 +139,14 @@ export function CalendarEventEditor({
         {t("Title", "标题")}
         <input
           required
+          className="text-section-title font-semibold"
           value={draft.title}
           maxLength={500}
           disabled={readOnly}
           onChange={(e) => update({ title: e.target.value })}
         />
       </label>
-      <div className="grid grid-cols-[repeat(2,_minmax(0,_1fr))] gap-3 max-[420px]:gap-2">
+      <div className="grid grid-cols-2 gap-2 border-b border-border pb-2">
         <label>
           {t("Start date", "开始日期")}
           <DateField
@@ -174,7 +175,7 @@ export function CalendarEventEditor({
           />
         </label>
       </div>
-      <label className="inline-flex min-h-11 w-fit cursor-pointer items-center gap-3 text-control">
+      <label className="inline-flex min-h-9 w-fit cursor-pointer items-center gap-3 text-control text-foreground">
         <Switch
           checked={draft.allDay}
           disabled={readOnly}
@@ -189,7 +190,7 @@ export function CalendarEventEditor({
           {t("The end date is not included.", "全天日程不包含结束日期当天。")}
         </p>
       ) : (
-        <div className="grid grid-cols-[repeat(2,_minmax(0,_1fr))] gap-3 max-[420px]:gap-2">
+        <div className="grid grid-cols-2 gap-2 border-b border-border pb-2">
           {(["from", "to"] as const).map((field) => (
             <label key={field}>
               <span>

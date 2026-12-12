@@ -1,4 +1,6 @@
 "use client";
+import { CalendarArtwork } from "./calendar-artwork";
+import { DateField } from "./date-field";
 import { countLabel } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { EventDetails, type CalendarEventPreview } from "./event-details";
@@ -92,17 +94,27 @@ export function CalendarWorkspace() {
   const [academicUpdated, setAcademicUpdated] = useState<string | null>(null);
   const [academicRetry, setAcademicRetry] = useState(0);
   const presentation =
-    plan.schedule.officialCalendarPresentation ?? DEFAULT_OFFICIAL_CALENDAR_PRESENTATION;
+    plan.schedule.officialCalendarPresentation ??
+    DEFAULT_OFFICIAL_CALENDAR_PRESENTATION;
   const privateCalendars = useMemo(
     () => plan.schedule.calendars ?? [],
     [plan.schedule.calendars],
   );
   const calendars = useMemo(
-    () => [...privateCalendars, ...officialCalendars(academic, locale, presentation)],
+    () => [
+      ...privateCalendars,
+      ...officialCalendars(academic, locale, presentation),
+    ],
     [privateCalendars, academic, locale, presentation],
   );
   const sourceEvents = useMemo(
-    () => new Map(calendars.map((calendar) => [calendar.id, combinedEvents(calendars, calendar)])),
+    () =>
+      new Map(
+        calendars.map((calendar) => [
+          calendar.id,
+          combinedEvents(calendars, calendar),
+        ]),
+      ),
     [calendars],
   );
   const selectionKey =
@@ -132,6 +144,20 @@ export function CalendarWorkspace() {
   );
   const selected = calendars.find((c) => c.id === selectedId) ?? calendars[0];
   const simulationSelected = selected?.kind === "simulation";
+  const sources = useRef<HTMLElement>(null);
+  // Account sync can prepend private calendars. Keep the current source in
+  // view without scrolling the page or stealing focus from the timetable.
+  useEffect(() => {
+    const rail = sources.current;
+    const active = rail?.querySelector<HTMLElement>('[data-active="true"]');
+    if (!rail || !active) return;
+    const parent = rail.getBoundingClientRect();
+    const card = active.getBoundingClientRect();
+    if (card.left < parent.left || card.right > parent.right)
+      rail.scrollLeft += card.left - parent.left - 2;
+    if (card.top < parent.top || card.bottom > parent.bottom)
+      rail.scrollTop += card.top - parent.top - 2;
+  }, [selected?.id, calendars.length]);
   const showOfficialControls = !simulationSelected || selected.includeAcademic;
   const simulationCalendars = useMemo(
     () => privateCalendars.filter((calendar) => calendar.kind === "simulation"),
@@ -657,9 +683,12 @@ export function CalendarWorkspace() {
             selected.title,
             [
               ...events,
-              ...academicForCalendar(selected, events, academic, presentation).filter(
-                (event) => !events.some((item) => item.id === event.id),
-              ),
+              ...academicForCalendar(
+                selected,
+                events,
+                academic,
+                presentation,
+              ).filter((event) => !events.some((item) => item.id === event.id)),
             ].map((event) => ({
               ...event,
               reminders: event.reminders ?? selected.reminders,
@@ -690,11 +719,13 @@ export function CalendarWorkspace() {
         data-simulation={simulationSelected || undefined}
       >
         <PageHeader
-          className={cn(
-            "ui-components-calendar-calendar-top",
-            simulationSelected && "mb-3",
-          )}
-          title={t("My calendars", "我的日程")}
+          className="ui-components-calendar-calendar-top mb-3 gap-x-2 gap-y-2 max-[800px]:gap-y-1 sm:mb-3"
+          title={
+            <span className="flex items-center gap-2 sm:gap-3">
+              <CalendarArtwork />
+              {t("My calendars", "我的日程")}
+            </span>
+          }
           description={
             !simulationSelected &&
             t(
@@ -703,15 +734,10 @@ export function CalendarWorkspace() {
             )
           }
           actions={
-            <div className="ui-components-calendar-calendar-actions flex flex-wrap gap-2">
+            <div className="ui-components-calendar-calendar-actions flex flex-wrap items-center gap-1 max-[360px]:gap-0 sm:gap-2 max-[800px]:[&_button]:has-[>svg]:px-2 max-[360px]:[&_button]:has-[>svg]:px-1.5">
               <FeatureSyncStatus feature="calendars" locale={locale} />
               <Button
-                className={cn(
-                  "inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-[8px] border border-border bg-card px-3 py-2 text-meta text-inherit no-underline hover:border-[color-mix(in_srgb,var(--primary)_35%,var(--line))] hover:bg-[var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-primary",
-                  simulationSelected &&
-                    "max-[800px]:px-2 max-[800px]:py-1.5 max-[800px]:text-meta",
-                )}
-                variant="outline"
+                variant="default"
                 onClick={() => setCreating(true)}
                 disabled={!ready}
               >
@@ -719,44 +745,32 @@ export function CalendarWorkspace() {
                 {t("New calendar", "新建日历")}
               </Button>
               <Button
-                className={cn(
-                  "inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-[8px] border border-border bg-card px-3 py-2 text-meta text-inherit no-underline hover:border-[color-mix(in_srgb,var(--primary)_35%,var(--line))] hover:bg-[var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-primary",
-                  simulationSelected &&
-                    "max-[800px]:px-2 max-[800px]:py-1.5 max-[800px]:text-meta",
-                )}
-                variant="outline"
+                variant="ghost"
+                title={t("Import ICS", "导入 ICS")}
                 onClick={() => upload.current?.click()}
               >
                 <Iconify iconify="lucide:upload" size={15} />
-                {t("Import ICS", "导入 ICS")}
+                <span className="max-[800px]:sr-only">
+                  {t("Import ICS", "导入 ICS")}
+                </span>
               </Button>
               <Button
-                className={cn(
-                  "inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-[8px] border border-border bg-card px-3 py-2 text-meta text-inherit no-underline hover:border-[color-mix(in_srgb,var(--primary)_35%,var(--line))] hover:bg-[var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-primary",
-                  simulationSelected &&
-                    "max-[800px]:px-2 max-[800px]:py-1.5 max-[800px]:text-meta",
-                )}
-                variant="outline"
+                variant="ghost"
                 title={t("Subscribe", "订阅日历")}
                 onClick={() => setFeed(true)}
               >
                 <Iconify iconify="lucide:link2" size={15} />
-                <span className="max-[360px]:sr-only">
+                <span className="max-[800px]:sr-only">
                   {t("Subscribe", "订阅日历")}
                 </span>
               </Button>
               <Button
-                className={cn(
-                  "inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-[8px] border border-border bg-card px-3 py-2 text-meta text-inherit no-underline hover:border-[color-mix(in_srgb,var(--primary)_35%,var(--line))] hover:bg-[var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-primary",
-                  simulationSelected &&
-                    "max-[800px]:px-2 max-[800px]:py-1.5 max-[800px]:text-meta",
-                )}
-                variant="outline"
+                variant="ghost"
                 title={t("Combine", "组合日历")}
                 onClick={() => create("combined")}
               >
                 <Iconify iconify="lucide:layers" size={15} />
-                <span className="max-[360px]:sr-only">
+                <span className="max-[800px]:sr-only">
                   {t("Combine", "组合日历")}
                 </span>
               </Button>
@@ -764,7 +778,7 @@ export function CalendarWorkspace() {
           }
         />
         {ready && showOfficialControls && (
-          <div className="mb-3 rounded-xl border border-border bg-card px-4 py-3">
+          <div className="mb-3 border-y border-border py-1">
             <OfficialCalendarSettings
               locale={locale}
               presentation={presentation}
@@ -842,15 +856,16 @@ export function CalendarWorkspace() {
         )}
         <div
           className={cn(
-            "ui-components-calendar-calendar-layout grid h-[clamp(440px,_calc(100dvh_-_368px),_1000px)] min-h-0 grid-cols-[clamp(216px,21%,272px)_minmax(0,_1fr)] items-stretch gap-4 max-[800px]:h-auto max-[800px]:grid-cols-[minmax(0,_1fr)] max-[800px]:gap-3",
+            "ui-components-calendar-calendar-layout grid h-[clamp(440px,calc(100dvh-312px),1000px)] min-h-0 grid-cols-[clamp(216px,21%,272px)_minmax(0,_1fr)] items-stretch gap-4 max-[800px]:h-auto max-[800px]:grid-cols-[minmax(0,_1fr)] max-[800px]:gap-3",
             simulationSelected &&
               (showOfficialControls
-                ? "h-[clamp(440px,_calc(100dvh_-_268px),_1000px)]"
-                : "h-[clamp(440px,_calc(100dvh_-_180px),_1000px)]"),
+                ? "h-[clamp(440px,calc(100dvh-276px),1000px)]"
+                : "h-[clamp(440px,calc(100dvh-212px),1000px)]"),
           )}
         >
           <aside
-            className="grid min-h-0 [scrollbar-width:thin] [scrollbar-color:var(--line)_transparent] auto-rows-[196px] pointer-fine:auto-rows-[184px] gap-2 overflow-y-auto [overscroll-behavior:contain] p-0.5 content-[start] max-[800px]:static max-[800px]:flex max-[800px]:items-stretch max-[800px]:overflow-x-auto max-[800px]:overflow-y-hidden max-[800px]:pb-[5px]"
+            ref={sources}
+            className="grid min-h-0 [scrollbar-width:thin] [scrollbar-color:var(--line)_transparent] auto-rows-[196px] gap-1 overflow-y-auto [overscroll-behavior:contain] p-0.5 content-[start] max-[800px]:static max-[800px]:flex max-[800px]:items-stretch max-[800px]:overflow-x-auto max-[800px]:overflow-y-hidden max-[800px]:pb-[5px] pointer-fine:auto-rows-[184px]"
             aria-label={t("Calendars", "日历清单")}
           >
             {calendars.map((c) => {
@@ -868,7 +883,7 @@ export function CalendarWorkspace() {
               return (
                 <div
                   key={c.id}
-                  className="ui-components-calendar-calendar-calendar group/calendar-card relative grid h-[196px] pointer-fine:h-[184px] w-full min-w-0 shrink-0 grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)_auto] rounded-lg border border-border bg-card text-left has-[:focus-visible]:border-primary data-[active=true]:border-[var(--calendar-color,var(--primary))] data-[active=true]:bg-[color-mix(in_srgb,var(--calendar-color,var(--primary))_4%,var(--surface))] data-[color=amber]:[--calendar-color:#b0883a] data-[color=blue]:[--calendar-color:#4784bb] data-[color=mint]:[--calendar-color:#398675] data-[color=rose]:[--calendar-color:#bd5777] data-[color=violet]:[--calendar-color:#8b69b0] data-[official=true]:[--calendar-color:#398675] max-[800px]:flex-[0_0_min(210px,78%)]"
+                  className="ui-components-calendar-calendar-calendar group/calendar-card relative grid h-[196px] w-full min-w-0 shrink-0 grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)_auto] border-y border-border bg-transparent text-left has-[:focus-visible]:border-primary data-[active=true]:border-foreground data-[active=true]:bg-[#282233] data-[active=true]:text-[#fffdf8] data-[color=amber]:[--calendar-color:#b0883a] data-[color=blue]:[--calendar-color:#4784bb] data-[color=mint]:[--calendar-color:#398675] data-[color=rose]:[--calendar-color:#bd5777] data-[color=violet]:[--calendar-color:#8b69b0] data-[official=true]:[--calendar-color:#398675] max-[800px]:h-[126px]! max-[800px]:flex-[0_0_min(288px,86%)] pointer-fine:h-[184px]"
                   data-calendar-id={c.id}
                   data-active={c.id === selected?.id}
                   data-color={c.color}
@@ -878,7 +893,7 @@ export function CalendarWorkspace() {
                     variant="outline"
                     type="button"
                     size="sm"
-                    className="ui-components-calendar-calendar-calendarSelect grid h-full w-full min-w-0 cursor-pointer grid-cols-[minmax(0,1fr)] content-between items-center justify-stretch gap-1.5 rounded-[inherit] border-0 bg-transparent p-2.5 text-left whitespace-normal hover:bg-muted/60 focus-visible:-outline-offset-2"
+                    className="ui-components-calendar-calendar-calendarSelect grid h-full w-full min-w-0 cursor-pointer grid-cols-[minmax(0,1fr)] content-between items-center justify-stretch gap-1.5 rounded-[inherit] border-0 bg-transparent p-2.5 text-left whitespace-normal text-inherit hover:bg-foreground/5 focus-visible:-outline-offset-2 aria-pressed:hover:bg-white/5 aria-pressed:focus-visible:outline-[#ffcf72] max-[800px]:grid-cols-[minmax(0,1fr)_34%] max-[800px]:content-center max-[800px]:gap-x-2 max-[800px]:gap-y-1 max-[800px]:p-2 max-[800px]:[&_.ui-components-calendar-calendar-mini]:col-start-2 max-[800px]:[&_.ui-components-calendar-calendar-mini]:row-span-2 max-[800px]:[&_.ui-components-calendar-calendar-mini]:row-start-1"
                     aria-pressed={c.id === selected?.id}
                     onClick={() => {
                       selectCalendar(c.id);
@@ -908,20 +923,29 @@ export function CalendarWorkspace() {
                     }}
                   >
                     <strong className="m-0 flex min-w-0 items-center gap-1.5 text-control leading-[1.3]">
-                      <Icon
-                        className={cn(
-                          "shrink-0 text-[var(--calendar-color)]",
-                          official && "text-[#398675]",
-                        )}
-                        size={14}
-                        aria-hidden="true"
-                      />
-                      <span className="line-clamp-2 min-w-0 overflow-hidden leading-[1.3]">
+                      {c.id === selected?.id ? (
+                        <Iconify
+                          iconify="lucide:circle-check"
+                          size={16}
+                          className="shrink-0 text-[#ffcf72]"
+                          aria-hidden="true"
+                        />
+                      ) : (
+                        <Icon
+                          className={cn(
+                            "shrink-0 text-[var(--calendar-color)]",
+                            official && "text-[#398675]",
+                          )}
+                          size={14}
+                          aria-hidden="true"
+                        />
+                      )}
+                      <span className="line-clamp-2 min-w-0 overflow-hidden leading-[1.3] wrap-anywhere">
                         {c.title}
                       </span>
                       {sharedIds.has(c.id) && (
                         <span
-                          className="ui-components-calendar-calendar-sharedMark inline-flex [flex:0_0_auto] items-center text-primary"
+                          className="ui-components-calendar-calendar-sharedMark inline-flex [flex:0_0_auto] items-center text-primary group-data-[active=true]/calendar-card:text-[#ffcf72]"
                           role="img"
                           aria-label={t("Shared calendar", "已分享日历")}
                         >
@@ -938,10 +962,12 @@ export function CalendarWorkspace() {
                       locale={locale}
                       academic={c.includeAcademic ? academicOverlay : undefined}
                       weekStart={
-                        c.id === selected.id && view === "week" ? weekStart : undefined
+                        c.id === selected.id && view === "week"
+                          ? weekStart
+                          : undefined
                       }
                     />
-                    <small className="min-w-0 text-meta leading-snug text-muted-foreground">
+                    <small className="min-w-0 text-meta leading-snug text-muted-foreground group-data-[active=true]/calendar-card:text-[#e8e2ee] max-[800px]:col-start-1 max-[800px]:row-start-2">
                       {countLabel(
                         locale,
                         items.length,
@@ -951,7 +977,7 @@ export function CalendarWorkspace() {
                       )}{" "}
                       ·{" "}
                       {official ? (
-                        <span className="inline-flex items-center gap-1 rounded-[5px] p-[3px_6px] text-meta [color:#398675] [background:color-mix(in_srgb,_#398675_7%,_var(--surface))]">
+                        <span className="inline-flex items-center gap-1 rounded-[5px] bg-[#dcf2e8] p-[3px_6px] text-meta text-[#265c51]">
                           {t("Official", "官方")}
                         </span>
                       ) : (
@@ -967,7 +993,7 @@ export function CalendarWorkspace() {
                   </Button>
                   {!official && (
                     <div
-                      className="ui-components-calendar-calendar-cardActions flex items-center justify-end gap-0.5 border-t border-border/70 px-1.5 pointer-fine:gap-1"
+                      className="ui-components-calendar-calendar-cardActions flex items-center justify-end gap-0.5 px-1.5 pointer-fine:gap-1 group-data-[active=true]/calendar-card:[&>button]:text-[#fffdf8] group-data-[active=true]/calendar-card:[&>button:focus-visible]:outline-[#ffcf72] group-data-[active=true]/calendar-card:[&>button:hover]:bg-white/15"
                       role="group"
                       aria-label={t("Calendar actions", "日历操作")}
                     >
@@ -1024,7 +1050,7 @@ export function CalendarWorkspace() {
           </aside>
           <section
             ref={contentRef}
-            className="ui-components-calendar-calendar-content min-h-0 min-w-0 [scrollbar-width:thin] [scrollbar-color:var(--line)_transparent] [scrollbar-gutter:stable] overflow-auto [overscroll-behavior:contain] rounded-xl border border-border bg-card p-4 max-[800px]:max-h-[max(440px,_calc(100dvh_-_180px))] max-[800px]:p-3 max-[600px]:max-h-none max-[600px]:overflow-visible max-[600px]:rounded-none max-[600px]:border-0 max-[600px]:bg-transparent max-[600px]:p-0 max-[600px]:[scrollbar-gutter:auto] max-[800px]:data-[simulation=true]:h-[max(520px,_calc(100dvh_-_310px))] max-[800px]:data-[simulation=true]:max-h-none max-[600px]:data-[simulation=true]:h-auto [&[data-simulation='true']]:flex [&[data-simulation='true']]:flex-col [&[data-simulation='true']]:overflow-hidden data-[simulation=true]:p-3 max-[600px]:data-[simulation=true]:p-0"
+            className="ui-components-calendar-calendar-content min-h-0 min-w-0 [scrollbar-width:thin] [scrollbar-color:var(--line)_transparent] [scrollbar-gutter:stable] overflow-auto [overscroll-behavior:contain] border-s border-border bg-card p-4 data-[simulation=true]:p-3 max-[800px]:max-h-[max(440px,_calc(100dvh_-_180px))] max-[800px]:p-3 max-[800px]:data-[simulation=true]:h-[max(520px,_calc(100dvh_-_310px))] max-[800px]:data-[simulation=true]:max-h-none max-[600px]:max-h-none max-[600px]:[scrollbar-gutter:auto] max-[600px]:overflow-visible max-[600px]:rounded-none max-[600px]:border-0 max-[600px]:bg-transparent max-[600px]:p-0 max-[600px]:data-[simulation=true]:h-auto max-[600px]:data-[simulation=true]:p-0 [&[data-simulation='true']]:flex [&[data-simulation='true']]:flex-col [&[data-simulation='true']]:overflow-hidden"
             data-simulation={
               (simulationSelected && view === "week") || undefined
             }
@@ -1040,16 +1066,16 @@ export function CalendarWorkspace() {
               <>
                 <div
                   className={cn(
-                    "ui-components-calendar-calendar-toolbar mb-3 flex flex-wrap items-center justify-between gap-2.5 border-b border-border pb-3",
+                    "ui-components-calendar-calendar-toolbar mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-border pb-2",
                     simulationSelected && view === "week" && "mb-2 shrink-0",
                   )}
                 >
-                  <div>
-                    <h2 className="m-0 flex items-center gap-[7px] text-section-title">
+                  <div className="min-w-0 flex-1 basis-48 wrap-anywhere">
+                    <h2 className="m-0 flex items-center gap-2 text-section-title font-semibold tracking-tight">
                       {selected.title}
                       {sharedIds.has(selected.id) && (
                         <span
-                          className="ui-components-calendar-calendar-sharedMark inline-flex [flex:0_0_auto] items-center text-primary"
+                          className="ui-components-calendar-calendar-sharedMark inline-flex [flex:0_0_auto] items-center text-primary group-data-[active=true]/calendar-card:text-[#ffcf72]"
                           role="img"
                           aria-label={t("Shared calendar", "已分享日历")}
                         >
@@ -1063,7 +1089,7 @@ export function CalendarWorkspace() {
                     </h2>
                     <p
                       className={cn(
-                        "my-1.5 text-meta text-muted-foreground",
+                        "mt-1 text-meta text-muted-foreground empty:hidden",
                         simulationSelected &&
                           view === "week" &&
                           "max-h-8 overflow-auto",
@@ -1072,55 +1098,40 @@ export function CalendarWorkspace() {
                       {selected.description}
                     </p>
                   </div>
-                  <div className="ui-components-calendar-calendar-actions flex flex-wrap gap-2 max-[800px]:[&_button]:min-w-10">
+                  <div className="ui-components-calendar-calendar-actions flex flex-wrap gap-1 max-[360px]:gap-0 max-[800px]:[&_button]:min-w-10 max-[800px]:[&_button]:has-[>svg]:px-2 max-[360px]:[&_button]:has-[>svg]:px-1.5">
                     <Button
-                        className={cn(
-                          "inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-[8px] border border-border bg-card px-3 py-2 text-meta text-inherit no-underline hover:border-[color-mix(in_srgb,var(--primary)_35%,var(--line))] hover:bg-[var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-primary",
-                          simulationSelected &&
-                            view === "week" &&
-                            "px-2 py-1.5 text-meta",
-                        )}
-                        variant="outline"
-                        aria-label={t("Share & subscribe", "分享与订阅")}
-                        onClick={() =>
-                          setShareTarget({ id: selected.id, account })
-                        }
-                      >
-                        <Iconify iconify="lucide:share2" size={14} />
-                        <span className="max-[360px]:hidden">
-                          {t("Share & subscribe", "分享与订阅")}
-                        </span>
-                        <span className="hidden max-[360px]:inline">
-                          {t("Share", "分享")}
-                        </span>
+                      size="sm"
+                      variant="ghost"
+                      aria-label={t("Share & subscribe", "分享与订阅")}
+                      onClick={() =>
+                        setShareTarget({ id: selected.id, account })
+                      }
+                    >
+                      <Iconify iconify="lucide:share2" size={14} />
+                      <span className="max-[360px]:hidden">
+                        {t("Share & subscribe", "分享与订阅")}
+                      </span>
+                      <span className="hidden max-[360px]:inline">
+                        {t("Share", "分享")}
+                      </span>
                     </Button>
                     {!officialSelected && (
                       <Button
-                        className={cn(
-                          "inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-[8px] border border-border bg-card px-3 py-2 text-meta text-inherit no-underline hover:border-[color-mix(in_srgb,var(--primary)_35%,var(--line))] hover:bg-[var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-primary",
-                          simulationSelected &&
-                            view === "week" &&
-                            "px-2 py-1.5 text-meta",
-                        )}
-                        variant="outline"
+                        size="sm"
+                        variant="ghost"
+                        title={t("Edit", "编辑")}
                         onClick={() => {
                           openCalendar(selected, true);
                         }}
                       >
                         <Iconify iconify="lucide:pencil" size={13} />
-                        <span className="max-[800px]:sr-only">
-                          {t("Edit", "编辑")}
-                        </span>
+                        {t("Edit", "编辑")}
                       </Button>
                     )}
                     <Button
-                      className={cn(
-                        "inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-[8px] border border-border bg-card px-3 py-2 text-meta text-inherit no-underline hover:border-[color-mix(in_srgb,var(--primary)_35%,var(--line))] hover:bg-[var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-primary",
-                        simulationSelected &&
-                          view === "week" &&
-                          "px-2 py-1.5 text-meta",
-                      )}
-                      variant="outline"
+                      size="sm"
+                      variant="ghost"
+                      title={t("Export", "导出")}
                       onClick={download}
                     >
                       <Iconify iconify="lucide:download" size={13} />
@@ -1130,13 +1141,8 @@ export function CalendarWorkspace() {
                     </Button>
                     {selected.feedUrl && (
                       <Button
-                        className={cn(
-                          "inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-[8px] border border-border bg-card px-3 py-2 text-meta text-inherit no-underline hover:border-[color-mix(in_srgb,var(--primary)_35%,var(--line))] hover:bg-[var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-primary",
-                          simulationSelected &&
-                            view === "week" &&
-                            "px-2 py-1.5 text-meta",
-                        )}
-                        variant="outline"
+                        size="sm"
+                        variant="ghost"
                         onClick={() => void remote(selected.feedUrl!, selected)}
                       >
                         <Iconify iconify="lucide:refresh-cw" size={13} />
@@ -1145,13 +1151,8 @@ export function CalendarWorkspace() {
                     )}
                     {!officialSelected && (
                       <Button
-                        className={cn(
-                          "inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-[8px] border border-border bg-card px-3 py-2 text-meta text-inherit no-underline hover:border-[color-mix(in_srgb,var(--primary)_35%,var(--line))] hover:bg-[var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-primary",
-                          simulationSelected &&
-                            view === "week" &&
-                            "px-2 py-1.5 text-meta",
-                        )}
-                        variant="outline"
+                        size="sm"
+                        variant="default"
                         disabled={selected.kind === "feed"}
                         onClick={() => {
                           setEventDirty(false);
@@ -1190,15 +1191,17 @@ export function CalendarWorkspace() {
                 )}
                 <div
                   className={cn(
-                    "ui-components-calendar-calendar-toolbar mb-4.5 flex flex-wrap items-center justify-between gap-2.5",
+                    "ui-components-calendar-calendar-toolbar mb-2 flex flex-wrap items-center justify-between gap-2",
                     simulationSelected &&
                       "ui-components-calendar-calendar-comparisonToolbar",
+                    simulationSelected && view === "week" && "mb-2 shrink-0",
                     simulationSelected &&
                       view === "week" &&
-                      "mb-2 shrink-0 max-[800px]:grid max-[800px]:grid-cols-[minmax(0,_1fr)_auto] max-[800px]:gap-2",
+                      simulationCalendars.length > 1 &&
+                      "max-[800px]:grid max-[800px]:grid-cols-[minmax(0,_1fr)_auto] max-[800px]:gap-2",
                   )}
                 >
-                  {simulationSelected && (
+                  {simulationSelected && simulationCalendars.length > 1 && (
                     <nav
                       className="ui-components-calendar-calendar-groupNavigation inline-flex items-center gap-1 max-[800px]:col-[1] max-[800px]:row-[1]"
                       aria-label={t("Saved timetable groups", "已保存课表组")}
@@ -1249,19 +1252,14 @@ export function CalendarWorkspace() {
                   )}
                   <div
                     className={cn(
-                      "ui-components-calendar-calendar-actions flex flex-wrap items-center gap-2",
+                      "ui-components-calendar-calendar-actions flex min-w-0 flex-wrap items-center gap-1 [&>button]:has-[>svg]:px-2 max-sm:[&>button]:px-1 max-sm:[&>button]:has-[>svg]:px-1",
                       simulationSelected &&
-                        "max-[800px]:col-span-full max-[800px]:row-[2] max-[800px]:flex-nowrap max-[800px]:gap-1.5",
+                        "max-[800px]:col-span-full max-[800px]:row-[2] max-[800px]:gap-1",
                     )}
                   >
                     <Button
-                      className={cn(
-                        "inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-[8px] border border-border bg-card px-3 py-2 text-meta text-inherit no-underline hover:border-[color-mix(in_srgb,var(--primary)_35%,var(--line))] hover:bg-[var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-primary",
-                        simulationSelected &&
-                          view === "week" &&
-                          "px-2 py-1.5 text-meta",
-                      )}
-                      variant="outline"
+                      size="sm"
+                      variant="ghost"
                       aria-label={
                         officialSelected && view !== "week"
                           ? t("Previous month", "上个月")
@@ -1272,12 +1270,7 @@ export function CalendarWorkspace() {
                       <Iconify iconify="lucide:chevron-left" size={14} />
                     </Button>
                     <Button
-                      className={cn(
-                        "inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-[8px] border border-border bg-card px-3 py-2 text-meta text-inherit no-underline hover:border-[color-mix(in_srgb,var(--primary)_35%,var(--line))] hover:bg-[var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-primary",
-                        simulationSelected &&
-                          view === "week" &&
-                          "px-2 py-1.5 text-meta",
-                      )}
+                      size="sm"
                       variant="outline"
                       onClick={() =>
                         setWeek(
@@ -1290,13 +1283,8 @@ export function CalendarWorkspace() {
                       {t("Today", "今天")}
                     </Button>
                     <Button
-                      className={cn(
-                        "inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-[8px] border border-border bg-card px-3 py-2 text-meta text-inherit no-underline hover:border-[color-mix(in_srgb,var(--primary)_35%,var(--line))] hover:bg-[var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-primary",
-                        simulationSelected &&
-                          view === "week" &&
-                          "px-2 py-1.5 text-meta",
-                      )}
-                      variant="outline"
+                      size="sm"
+                      variant="ghost"
                       aria-label={
                         officialSelected && view !== "week"
                           ? t("Next month", "下个月")
@@ -1306,21 +1294,31 @@ export function CalendarWorkspace() {
                     >
                       <Iconify iconify="lucide:chevron-right" size={14} />
                     </Button>
-                    <span className="text-meta whitespace-nowrap tabular-nums text-muted-foreground">
-                      {officialSelected && view !== "week"
-                        ? new Intl.DateTimeFormat(
-                            locale === "zh" ? "zh-CN" : "en-US",
-                            { year: "numeric", month: "long", timeZone: "UTC" },
-                          ).format(new Date(week + "T12:00:00Z"))
-                        : `${weekStart} — ${dates[6].slice(5)}`}
-                    </span>
+                    <DateField
+                      locale={locale}
+                      value={week}
+                      label={t("Jump to date", "跳转至日期")}
+                      onChange={(date) =>
+                        setWeek(officialSelected ? date : monday(date))
+                      }
+                      rangeLabel={
+                        officialSelected && view !== "week"
+                          ? new Intl.DateTimeFormat(
+                              locale === "zh" ? "zh-CN" : "en-US",
+                              {
+                                year: "numeric",
+                                month: "long",
+                                timeZone: "UTC",
+                              },
+                            ).format(new Date(week + "T12:00:00Z"))
+                          : `${weekStart} — ${dates[6].slice(5)}`
+                      }
+                    />
                   </div>
                   <ChoiceSelect
                     className={cn(
-                      "ui-components-calendar-calendar-viewSelect inline-flex w-fit flex-none cursor-pointer items-center justify-center gap-1.5 rounded-[8px] border border-border bg-card px-3 py-2 text-meta text-inherit no-underline hover:border-[color-mix(in_srgb,var(--primary)_35%,var(--line))] hover:bg-[var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-primary",
-                      simulationSelected &&
-                        view === "week" &&
-                        "px-2 py-1.5",
+                      "ui-components-calendar-calendar-viewSelect inline-flex w-fit flex-none cursor-pointer items-center justify-center gap-1.5 border-0 bg-transparent px-2 py-2 text-control font-semibold text-primary hover:bg-muted",
+                      simulationSelected && view === "week" && "px-2 py-1.5",
                       simulationSelected &&
                         "max-[800px]:col-[2] max-[800px]:row-[1]",
                     )}
@@ -1353,7 +1351,7 @@ export function CalendarWorkspace() {
                     timeBounds={comparisonBounds}
                   />
                 ) : (
-                  <div className="grid gap-[5px]">
+                  <div className="grid divide-y divide-border">
                     {!visible.length ? (
                       <p className="p-[50px_20px] text-center text-control text-muted-foreground">
                         {t(
@@ -1387,7 +1385,7 @@ export function CalendarWorkspace() {
           </section>
         </div>
         {showOfficialControls && (
-          <div className="mt-3 flex flex-wrap items-center gap-2 rounded-[10px] bg-card p-[12px_14px] text-meta [border:1px_solid_var(--line)]">
+          <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border py-3 text-meta">
             <ShieldCheck className="shrink-0 text-[#398675]" size={15} />
             <span>
               {t("Official calendar", "官方校历")} · OSU University Registrar
@@ -1431,9 +1429,9 @@ export function CalendarWorkspace() {
           guard={false}
           detectFormChanges={false}
         >
-          <div className="grid gap-2.5">
+          <div className="grid">
             <Button
-              className="flex h-auto cursor-pointer items-center justify-start gap-3.5 rounded-[12px] border border-border bg-card p-[17px] text-left whitespace-normal text-foreground hover:border-[color-mix(in_srgb,var(--primary)_45%,var(--line))] hover:bg-[color-mix(in_srgb,var(--primary)_3%,var(--surface))] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              className="flex h-auto cursor-pointer items-center justify-start gap-3.5 rounded-none border-0 border-b border-border bg-transparent px-1 py-3 text-left whitespace-normal text-foreground hover:border-[color-mix(in_srgb,var(--primary)_45%,var(--line))] hover:bg-[color-mix(in_srgb,var(--primary)_3%,var(--surface))] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
               variant="outline"
               onClick={() => create()}
             >
@@ -1456,7 +1454,7 @@ export function CalendarWorkspace() {
               />
             </Button>
             <Button
-              className="flex h-auto cursor-pointer items-center justify-start gap-3.5 rounded-[12px] border border-border bg-card p-[17px] text-left whitespace-normal text-foreground hover:border-[color-mix(in_srgb,var(--primary)_45%,var(--line))] hover:bg-[color-mix(in_srgb,var(--primary)_3%,var(--surface))] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              className="flex h-auto cursor-pointer items-center justify-start gap-3.5 rounded-none border-0 border-b border-border bg-transparent px-1 py-3 text-left whitespace-normal text-foreground hover:border-[color-mix(in_srgb,var(--primary)_45%,var(--line))] hover:bg-[color-mix(in_srgb,var(--primary)_3%,var(--surface))] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
               variant="outline"
               onClick={() => {
                 setCreating(false);
@@ -1486,7 +1484,7 @@ export function CalendarWorkspace() {
               />
             </Button>
             <Button
-              className="flex h-auto cursor-pointer items-center justify-start gap-3.5 rounded-[12px] border border-border bg-card p-[17px] text-left whitespace-normal text-foreground hover:border-[color-mix(in_srgb,var(--primary)_45%,var(--line))] hover:bg-[color-mix(in_srgb,var(--primary)_3%,var(--surface))] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              className="flex h-auto cursor-pointer items-center justify-start gap-3.5 rounded-none border-0 border-b border-border bg-transparent px-1 py-3 text-left whitespace-normal text-foreground hover:border-[color-mix(in_srgb,var(--primary)_45%,var(--line))] hover:bg-[color-mix(in_srgb,var(--primary)_3%,var(--surface))] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
               variant="outline"
               onClick={() => create("combined")}
             >
@@ -1579,7 +1577,7 @@ export function CalendarWorkspace() {
           </div>
         </WorkspaceDialog>
         <WorkspaceDialog
-          className="max-[600px]:[&_h2]:text-card-title max-[600px]:[&>div:last-child]:px-3 max-[600px]:[&>div:last-child]:pt-3 max-[600px]:[&>div:nth-last-child(2)>p]:text-meta max-[600px]:[&>div:nth-last-child(2)]:pb-2"
+          className="max-[600px]:[&_h2]:text-card-title max-[600px]:[&>div:last-child]:px-3 max-[600px]:[&>div:last-child]:pt-3 max-[600px]:[&>div:nth-last-child(2)]:pb-2 max-[600px]:[&>div:nth-last-child(2)>p]:text-meta"
           open={!!editor}
           onOpenChange={(open) => {
             if (!open) setEditor(null);

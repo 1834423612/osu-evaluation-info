@@ -272,14 +272,19 @@ export function CalendarShare({
                 <Iconify iconify="lucide:calendar-days" size={16} />
                 <h3>{t("Calendars", "分享哪些日历")}</h3>
                 <small>
-                  {ids.length} {t("selected", "个已选")}
+                  {ids.length} / {Math.min(30, calendars.length)} {t("selected", "个已选")}
                 </small>
               </div>
-              <div className="grid grid-cols-[repeat(2,_minmax(0,_1fr))] gap-2 max-[600px]:grid-cols-[minmax(0,_1fr)]">
+              {ids.length > 30 && (
+                <p role="alert" className="text-meta text-destructive">
+                  {t("You can share up to 30 calendars at once.", "每次最多分享 30 个日历。")}
+                </p>
+              )}
+              <div className="grid max-h-[min(40dvh,20rem)] grid-cols-1 divide-y divide-border overflow-y-auto overscroll-contain p-1 [scrollbar-width:thin]">
                 {calendars.map((c) => (
                   <button
                     key={c.id}
-                    className="group/calendar-share-option flex min-w-0 cursor-pointer items-center gap-[9px] rounded-[10px] bg-card p-3 text-left text-foreground [border:1px_solid_var(--line)] [&_>_span:last-child]:min-w-0 [&_small]:mt-1 [&_small]:block [&_small]:text-meta [&_small]:text-muted-foreground [&_strong]:block [&_strong]:text-meta [&_strong]:font-semibold [&_strong]:wrap-anywhere [&[aria-checked='true']]:[border-color:#76aaa1] [&[aria-checked='true']]:[background:color-mix(in_srgb,_#347c75_5%,_var(--surface))]"
+                    className="group/calendar-share-option flex min-h-12 min-w-0 cursor-pointer items-center gap-3 bg-card px-2 py-1 text-left text-foreground [&_span:last-child]:flex [&_span:last-child]:flex-1 [&_span:last-child]:flex-wrap [&_span:last-child]:items-baseline [&_span:last-child]:justify-between [&_span:last-child]:gap-x-2 [&_>_span:last-child]:min-w-0 [&_small]:mt-1 [&_small]:block [&_small]:text-meta [&_small]:text-muted-foreground [&_strong]:block [&_strong]:text-control [&_strong]:font-semibold [&_strong]:wrap-anywhere aria-checked:bg-[#edf7f2] hover:bg-muted"
                     role="checkbox"
                     aria-checked={ids.includes(c.id)}
                     onClick={() => {
@@ -352,14 +357,15 @@ export function CalendarShare({
                   </button>
                 ))}
               </div>
-              <p className="filter-match-count m-0 text-meta leading-[1.7] text-muted-foreground">
+              <p className="filter-match-count m-0 flex items-center gap-2 text-meta text-muted-foreground">
+                <Iconify iconify="lucide:shield-check" size={16} className="shrink-0 text-[#28675e]"/>
                 {t(
                   "Private subscription addresses are excluded.",
                   "私密订阅来源地址不会出现在分享内容中。",
                 )}
               </p>
             </section>
-            <div className="grid grid-cols-[minmax(0,_1fr)_minmax(0,_1fr)] gap-3 max-[600px]:grid-cols-[minmax(0,_1fr)] [&_input]:w-full [&_input]:min-w-0 [&_input]:[flex:1] [&_input]:rounded-[8px] [&_input]:bg-card [&_input]:p-[10px_11px] [&_input]:text-meta [&_input]:text-foreground [&_input]:[border:1px_solid_var(--line)] [&_label]:grid [&_label]:min-w-0 [&_label]:gap-[7px] [&_label]:text-meta [&_label]:text-muted-foreground">
+            <div className="grid grid-cols-[minmax(0,_1fr)_minmax(0,_1fr)] gap-3 max-[600px]:grid-cols-[minmax(0,_1fr)] [&_input]:w-full [&_input]:min-w-0 [&_input]:[flex:1] [&_input]:border-b [&_input]:border-border [&_input]:bg-transparent [&_input]:py-2 [&_input]:text-control [&_input]:text-foreground [&_[data-choice-select]]:border-0 [&_[data-choice-select]]:bg-transparent [&_label]:grid [&_label]:min-w-0 [&_label]:gap-[7px] [&_label]:text-meta [&_label]:text-muted-foreground">
               <label>
                 {t("Public nickname (optional)", "公开昵称（可选）")}
                 <input
@@ -458,7 +464,8 @@ export function CalendarShare({
               <small>{links.length}</small>
             </div>
             {loading ? (
-              <p className="filter-match-count m-0 text-meta leading-[1.7] text-muted-foreground">
+              <p className="filter-match-count m-0 flex items-center gap-2 text-meta text-muted-foreground">
+                <Iconify iconify="lucide:shield-check" size={16} className="shrink-0 text-[#28675e]"/>
                 {t("Loading…", "正在加载…")}
               </p>
             ) : failed ? (
@@ -474,7 +481,8 @@ export function CalendarShare({
                 {t("Could not load · Retry", "加载失败 · 重试")}
               </Button>
             ) : !links.length ? (
-              <p className="filter-match-count m-0 text-meta leading-[1.7] text-muted-foreground">
+              <p className="filter-match-count m-0 flex items-center gap-2 text-meta text-muted-foreground">
+                <Iconify iconify="lucide:shield-check" size={16} className="shrink-0 text-[#28675e]"/>
                 {t("No calendar links yet.", "还没有日历分享链接。")}
               </p>
             ) : (

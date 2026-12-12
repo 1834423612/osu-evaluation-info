@@ -31,8 +31,8 @@ export function CalendarMonth({
     timeZone: "UTC",
   });
   return (
-    <div className="min-w-0 overflow-clip rounded-[12px] border border-border">
-      <div className="grid grid-cols-7 border-b border-border bg-muted/50 text-center text-meta text-muted-foreground">
+    <div className="min-w-0 overflow-clip border-y border-border bg-card">
+      <div className="grid grid-cols-7 border-b border-border bg-[#f5efe3] text-center text-meta text-foreground">
         {days.slice(0, 7).map((day) => (
           <strong key={day} className="py-2">
             {weekday.format(new Date(day + "T12:00:00Z"))}
@@ -86,7 +86,7 @@ export function CalendarMonth({
                     aria-pressed={selected === day}
                     aria-current={day === today ? "date" : undefined}
                     data-outside={!day.startsWith(month) || undefined}
-                    className="group grid min-h-10 min-w-0 place-items-center rounded text-meta tabular-nums focus-visible:z-10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary data-[outside]:text-muted-foreground min-[601px]:place-items-start min-[601px]:p-1"
+                    className="group grid min-h-10 min-w-0 place-items-center hover:bg-foreground/5 aria-pressed:bg-accent/60 rounded text-meta tabular-nums focus-visible:z-10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary data-[outside]:text-muted-foreground min-[601px]:place-items-start min-[601px]:p-1"
                     onClick={() => setSelected(selected === day ? null : day)}
                   >
                     <span className="grid size-7 place-items-center rounded-full group-aria-pressed:ring-2 group-aria-pressed:ring-primary group-aria-[current=date]:bg-primary group-aria-[current=date]:font-semibold group-aria-[current=date]:text-primary-foreground">

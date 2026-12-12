@@ -60,7 +60,7 @@ export function EventDetails({
       </Popover.Anchor>
       <Popover.Portal>
         <Popover.Content
-          className="rr-block z-[220] max-h-[min(_600px,_calc(100dvh_-_40px),_var(--radix-popover-content-available-height)_)] w-[min(430px,_calc(100vw_-_24px))] overflow-auto rounded-[16px] bg-card p-5 text-foreground [box-shadow:0_14px_50px_#16243d26] [border:1px_solid_var(--line)] max-[600px]:max-h-[min(380px,_calc(100dvh_-_32px))] max-[600px]:w-[min(300px,_calc(100vw_-_24px))] max-[600px]:rounded-[12px] max-[600px]:p-2.5 [&_h2]:m-[0_0_20px] [&_h2]:text-section-title [&_h2]:leading-[1.4] [&_h2]:font-semibold [&_h2]:tracking-[-0.02em] [&_h2]:wrap-anywhere max-[600px]:[&_h2]:mb-1.5 max-[600px]:[&_h2]:text-control max-[600px]:[&_h2]:leading-[1.4] [&_header]:mb-3 [&_header]:flex [&_header]:items-center [&_header]:justify-between [&_header]:gap-2.5 max-[600px]:[&_header]:mb-1 [&_header_>_div]:flex [&_header_>_div]:gap-1 max-[600px]:[&_header_button]:size-8"
+          className="rr-block z-[220] max-h-[min(_600px,_calc(100dvh_-_40px),_var(--radix-popover-content-available-height)_)] w-[min(430px,_calc(100vw_-_24px))] overflow-auto rounded-[16px] bg-card p-5 text-foreground [box-shadow:0_14px_50px_#16243d26] [border:1px_solid_var(--line)] max-[600px]:max-h-[min(380px,_calc(100dvh_-_32px))] max-[600px]:w-[min(300px,_calc(100vw_-_24px))] max-[600px]:rounded-[12px] max-[600px]:p-2.5 [&_h2]:m-[0_0_20px] [&_h2]:text-section-title [&_h2]:leading-[1.4] [&_h2]:font-semibold [&_h2]:tracking-[-0.02em] [&_h2]:wrap-anywhere max-[600px]:[&_h2]:mb-1.5 max-[600px]:[&_h2]:text-control max-[600px]:[&_h2]:leading-[1.4] [&_header]:mb-3 [&_header]:flex [&_header]:items-center [&_header]:justify-between [&_header]:gap-2.5 max-[600px]:[&_header]:mb-1 [&_header_>_div]:flex [&_header_>_div]:gap-1 max-[600px]:[&_header_button]:h-8"
           data-telemetry-private
           onOpenAutoFocus={(opening) => {
             opening.preventDefault();
@@ -99,7 +99,8 @@ export function EventDetails({
                     !event.id.startsWith("official-") && (
                       <Button
                         variant="ghost"
-                        size="icon-sm"
+                        size="sm"
+                        className="text-primary"
                         aria-label={zh ? "编辑日程" : "Edit event"}
                         onClick={() => {
                           openingEditor.current = true;
@@ -108,6 +109,7 @@ export function EventDetails({
                         }}
                       >
                         <Iconify iconify="lucide:pencil" size={15} />
+                        {zh ? "编辑" : "Edit"}
                       </Button>
                     )}
                   <Popover.Close asChild>

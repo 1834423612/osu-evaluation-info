@@ -10,12 +10,14 @@ export function DateField({
   label,
   locale,
   disabled = false,
+  rangeLabel,
 }: {
   value: string;
   onChange: (value: string) => void;
   label: string;
   locale: Locale;
   disabled?: boolean;
+  rangeLabel?: string;
 }) {
   const [open, setOpen] = useState(false),
     [month, setMonth] = useState(value.slice(0, 7));
@@ -48,18 +50,23 @@ export function DateField({
         <button
           type="button"
           disabled={disabled}
-          className="ui-components-calendar-calendar-forms-dateTrigger inline-flex min-h-10 w-full cursor-pointer items-center justify-start gap-1.5 rounded-[8px] border border-border bg-card px-[11px] py-2 text-control text-foreground tabular-nums focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-55"
-          aria-label={label}
+          className={
+            rangeLabel
+              ? "inline-flex min-h-9 min-w-0 cursor-pointer items-center gap-1 rounded-md px-1 text-meta font-semibold whitespace-nowrap tabular-nums hover:bg-muted hover:text-primary focus-visible:outline-2 focus-visible:outline-primary"
+              : "ui-components-calendar-calendar-forms-dateTrigger inline-flex min-h-10 w-full cursor-pointer items-center justify-start gap-1.5 rounded-sm px-1 py-2 text-control font-medium text-foreground tabular-nums hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-55"
+          }
+          aria-label={rangeLabel ? `${label} · ${rangeLabel}` : label}
         >
-          <Iconify iconify="lucide:calendar-days" size={14} />
-          {value}
+          {!rangeLabel && <Iconify iconify="lucide:calendar-days" size={14} />}
+          {rangeLabel ?? value}
+          {rangeLabel && <Iconify iconify="lucide:chevron-down" size={14} />}
         </button>
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Content
           sideOffset={6}
           collisionPadding={8}
-          className="rr-block z-[8505] w-[min(300px,_calc(100vw_-_24px))] rounded-[12px] bg-card p-2.5 text-foreground [box-shadow:0_12px_30px_#0002] [border:1px_solid_var(--line)]"
+          className="rr-block z-[8505] max-h-[var(--radix-popover-content-available-height)] w-[min(300px,_calc(100vw_-_24px))] overflow-y-auto rounded-[12px] bg-card p-2.5 text-foreground [box-shadow:0_12px_30px_#0002] [border:1px_solid_var(--line)]"
           data-telemetry-private
           aria-label={label}
         >

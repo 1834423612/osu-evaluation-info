@@ -1,7 +1,12 @@
 "use client";
 import { useActionNotice } from "@/hooks/use-action-notice";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
+import { PageHeader } from "@/components/ui/page-header";
+import { Button } from "@/components/ui/button";
+import { Iconify } from "@/components/ui/icons";
+import { CalendarArtwork } from "./calendar-artwork";
+import { DateField } from "./date-field";
 import { AppShell } from "@/components/layout/app-shell";
 import { AppHeader } from "@/components/layout/app-header";
 import { AppFooter } from "@/components/layout/app-footer";
@@ -32,9 +37,8 @@ const monday = (value: string) => {
 export function SharedCalendar() {
   const { locale } = usePreferences(),
     t = (en: string, zh: string) => (locale === "zh" ? zh : en);
-  const [week, setWeek] = useState(() =>
-    monday(new Date().toISOString().slice(0, 10)),
-  );
+  const [week, setWeek] = useState(() => monday(newYorkDate()));
+  const subscription = useRef<HTMLElement>(null);
   const [preview, setPreview] = useState<CalendarEventPreview | null>(null);
   const account = useSyncExternalStore(
       subscribePlanningScope,
@@ -69,12 +73,13 @@ export function SharedCalendar() {
       .then((r) => (r.ok ? r.json() : Promise.reject()))
       .then((body) => {
         if (c.signal.aborted) return;
-        const calendars: UserCalendar[] = body.calendars.map((calendar: unknown) =>
-          calendarSchema.parse({
-            ...(calendar as object),
-            kind: "personal",
-            updatedAt: new Date().toISOString(),
-          }),
+        const calendars: UserCalendar[] = body.calendars.map(
+          (calendar: unknown) =>
+            calendarSchema.parse({
+              ...(calendar as object),
+              kind: "personal",
+              updatedAt: new Date().toISOString(),
+            }),
         );
         setData({ ...body, calendars, subscription: { id, token } });
         const events = calendars
@@ -83,8 +88,16 @@ export function SharedCalendar() {
         const today = newYorkDate();
         if (calendars.some((calendar) => isOfficialCalendar(calendar.id))) {
           const next = events.find((event) => event.start >= today);
-          const active = events.some((event) => eventInDateRange(event, today, today));
-          setWeek(monday(active ? today : (next ?? events.at(-1))?.start.slice(0, 10) ?? today));
+          const active = events.some((event) =>
+            eventInDateRange(event, today, today),
+          );
+          setWeek(
+            monday(
+              active
+                ? today
+                : ((next ?? events.at(-1))?.start.slice(0, 10) ?? today),
+            ),
+          );
         } else if (events.length) {
           setWeek(monday(events[0].start.slice(0, 10)));
         }
@@ -102,69 +115,85 @@ export function SharedCalendar() {
       <AppShell
         id="main-content"
         tabIndex={-1}
-        className="ui-components-calendar-calendar-root rr-block m-auto w-full max-w-370 p-[30px_24px_60px] text-foreground max-[800px]:p-[22px_12px] [&[data-simulation='true']]:pt-5 [&[data-simulation='true']]:pb-5 max-[800px]:[&[data-simulation='true']]:pt-4"
+        className="ui-components-calendar-calendar-root rr-block text-foreground"
         data-telemetry-private
         data-analytics-area="calendar_shared"
       >
-        <header className="ui-components-calendar-calendar-top mb-6 flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <h1 className="mt-0 mb-2 flex items-center gap-2.5 text-page-title tracking-[-0.025em]">
+        <PageHeader
+          className="ui-components-calendar-calendar-top mb-3 sm:mb-4"
+          title={
+            <span className="flex items-center gap-3">
+              <CalendarArtwork />
               {t("Shared calendars", "分享的日历")}
-            </h1>
-            {data?.author.nickname && (
-              <p className="m-0 text-control text-muted-foreground">
+            </span>
+          }
+          description={
+            data?.author.nickname ? (
+              <span className="wrap-anywhere">
                 {t("Shared by", "分享者")} {data.author.nickname}
-              </p>
-            )}
-          </div>
-          {!!data?.calendars.length && (
-            <button
-              className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-[8px] border border-border bg-card px-3 py-2 text-meta text-inherit no-underline hover:border-[color-mix(in_srgb,var(--primary)_35%,var(--line))] hover:bg-[var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-primary"
-              disabled={!ready || !selected.length || !data}
-              onClick={async () => {
-                if (!data) return;
-                if (
-                  (plan.schedule.calendars?.length ?? 0) + selected.length >
-                  40
-                ) {
-                  setMessage(
-                    t(
-                      "The calendar limit is 40. Remove an unused calendar before copying.",
-                      "最多保存 40 个日历，请先移除不用的日历。",
-                    ),
-                  );
-                  return;
-                }
-                const copies = data.calendars
-                  .filter((calendar) => selected.includes(calendar.id))
-                  .map((calendar) => ({
-                    ...calendar,
-                    id: browserUuid(),
-                    updatedAt: new Date().toISOString(),
-                  }));
-                setPlan((plan) => ({
-                  ...plan,
-                  schedule: {
-                    ...plan.schedule,
-                    calendars: [...(plan.schedule.calendars ?? []), ...copies],
-                  },
-                }));
-                if (await persist())
-                  setMessage(t("Calendars copied", "已复制日历"));
-                else setMessage(t("Storage unavailable", "存储暂不可用"));
-              }}
-            >
-              {t("Copy selected calendars", "复制选中的日历")}
-            </button>
-          )}
-        </header>
-        {data && (
-          <section className="mb-4 rounded-xl border border-border bg-card p-4">
-            <CalendarSubscription {...data.subscription} locale={locale} />
-          </section>
-        )}
+              </span>
+            ) : undefined
+          }
+          actions={
+            !!data?.calendars.length && (
+              <>
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    subscription.current?.focus({ preventScroll: true });
+                    subscription.current?.scrollIntoView({ block: "center" });
+                  }}
+                >
+                  <Iconify iconify="lucide:link2" size={15} />
+                  {t("Subscribe", "订阅日历")}
+                </Button>
+                <Button
+                  disabled={!ready || !selected.length || !data}
+                  onClick={async () => {
+                    if (!data) return;
+                    if (
+                      (plan.schedule.calendars?.length ?? 0) + selected.length >
+                      40
+                    ) {
+                      setMessage(
+                        t(
+                          "The calendar limit is 40. Remove an unused calendar before copying.",
+                          "最多保存 40 个日历，请先移除不用的日历。",
+                        ),
+                      );
+                      return;
+                    }
+                    const copies = data.calendars
+                      .filter((calendar) => selected.includes(calendar.id))
+                      .map((calendar) => ({
+                        ...calendar,
+                        id: browserUuid(),
+                        updatedAt: new Date().toISOString(),
+                      }));
+                    setPlan((plan) => ({
+                      ...plan,
+                      schedule: {
+                        ...plan.schedule,
+                        calendars: [
+                          ...(plan.schedule.calendars ?? []),
+                          ...copies,
+                        ],
+                      },
+                    }));
+                    if (await persist())
+                      setMessage(t("Calendars copied", "已复制日历"));
+                    else setMessage(t("Storage unavailable", "存储暂不可用"));
+                  }}
+                >
+                  <Iconify iconify="lucide:copy" size={15} />
+                  {t("Copy selected calendars", "复制选中的日历")}
+                </Button>
+              </>
+            )
+          }
+        />
         {data && !account && (
-          <p>
+          <p className="mb-4 text-meta text-muted-foreground [&_a]:font-medium [&_a]:text-primary [&_a]:hover:underline">
             {t(
               "Sign in to sync your calendars across devices.",
               "登录后可在不同设备间同步日历。",
@@ -173,7 +202,7 @@ export function SharedCalendar() {
           </p>
         )}
         {!data ? (
-          <section className="max-w-xl rounded-xl border border-border bg-card p-6">
+          <section className="max-w-xl border-y border-border py-6">
             <p role="status">
               {loadError === "missing"
                 ? t(
@@ -197,7 +226,7 @@ export function SharedCalendar() {
             )}
           </section>
         ) : !data.calendars.length ? (
-          <section className="max-w-xl rounded-xl border border-border bg-card p-6">
+          <section className="max-w-xl border-y border-border py-6">
             <p>{t("No calendars in this share.", "此分享中没有日历。")}</p>
             <Link
               className="mt-3 inline-flex min-h-11 items-center text-primary underline"
@@ -208,18 +237,41 @@ export function SharedCalendar() {
           </section>
         ) : (
           <>
-            <p role="status">{message}</p>
+            <p
+              role="status"
+              className="mb-2 text-control font-medium empty:hidden"
+            >
+              {message}
+            </p>
+            <div className="mb-2 flex flex-wrap items-center gap-x-3 border-t border-border pt-2 text-meta text-muted-foreground">
+              <span className="me-auto tabular-nums" aria-live="polite">
+                {selected.length} / {data.calendars.length}{" "}
+                {t("selected", "个已选")}
+              </span>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() =>
+                  setSelected(data.calendars.map((item) => item.id))
+                }
+              >
+                {t("Select all", "全选")}
+              </Button>
+              <Button variant="ghost" size="sm" onClick={() => setSelected([])}>
+                {t("Clear selection", "清除选择")}
+              </Button>
+            </div>
             <div className="ui-components-calendar-calendar-layout grid h-[clamp(440px,_calc(100dvh_-_280px),_1000px)] min-h-0 grid-cols-[250px_minmax(0,_1fr)] items-stretch gap-6 max-[800px]:h-auto max-[800px]:grid-cols-[minmax(0,_1fr)] max-[800px]:gap-3.5">
               <aside className="grid min-h-0 [scrollbar-width:thin] [scrollbar-color:var(--line)_transparent] [grid-auto-rows:max-content] gap-2.5 overflow-y-auto [overscroll-behavior:contain] p-[2px_5px_2px_2px] content-[start] max-[800px]:static max-[800px]:flex max-[800px]:items-start max-[800px]:overflow-x-auto max-[800px]:overflow-y-hidden max-[800px]:pb-[5px]">
                 {data?.calendars.map((calendar) => (
                   <section
-                    className="ui-components-calendar-calendar-calendar relative w-full min-w-0 shrink-0 overflow-hidden rounded-[12px] bg-card text-left [border:1px_solid_var(--line)] max-[800px]:flex-[0_0_min(210px,78%)]"
+                    className="ui-components-calendar-calendar-calendar relative w-full min-w-0 shrink-0 overflow-hidden border-y border-border text-left has-checked:border-[#28675e] has-checked:bg-[#eff7f2] max-[800px]:flex-[0_0_min(210px,78%)]"
                     key={calendar.id}
                   >
                     <label className="grid min-h-11 cursor-pointer grid-cols-[auto_minmax(0,1fr)] items-start gap-x-2 gap-y-1.5 p-2.5 text-control">
                       <input
                         type="checkbox"
-                        className="mt-0.5 size-5 shrink-0 accent-primary"
+                        className="mt-0.5 size-5 shrink-0 accent-[#28675e]"
                         checked={selected.includes(calendar.id)}
                         onChange={(event) =>
                           setSelected((current) =>
@@ -237,30 +289,54 @@ export function SharedCalendar() {
                           </small>
                         )}
                       </span>
-                      <span className="col-span-full"><CalendarPreview events={calendar.events} locale={locale} /></span>
+                      <span className="col-span-full">
+                        <CalendarPreview
+                          events={calendar.events}
+                          locale={locale}
+                        />
+                      </span>
                     </label>
                   </section>
                 ))}
               </aside>
-              <section className="ui-components-calendar-calendar-content min-h-0 min-w-0 [scrollbar-width:thin] [scrollbar-color:var(--line)_transparent] [scrollbar-gutter:stable] overflow-auto [overscroll-behavior:contain] rounded-[14px] bg-card p-5 [border:1px_solid_var(--line)] max-[800px]:max-h-[max(440px,_calc(100dvh_-_180px))] max-[800px]:p-3">
+              <section className="ui-components-calendar-calendar-content min-h-0 min-w-0 [scrollbar-width:thin] [scrollbar-color:var(--line)_transparent] [scrollbar-gutter:stable] overflow-auto [overscroll-behavior:contain] border-s border-border bg-card px-4 max-[800px]:max-h-[max(440px,_calc(100dvh_-_180px))] max-[800px]:border-0 max-[800px]:px-0">
                 <div className="ui-components-calendar-calendar-toolbar mb-4.5 flex flex-wrap items-center justify-between gap-2.5">
-                  <div className="ui-components-calendar-calendar-actions flex flex-wrap items-center gap-2">
-                    <button
-                      className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-[8px] border border-border bg-card px-3 py-2 text-meta text-inherit no-underline hover:border-[color-mix(in_srgb,var(--primary)_35%,var(--line))] hover:bg-[var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-primary"
+                  <div className="ui-components-calendar-calendar-actions flex flex-wrap items-center gap-1">
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label={t("Previous week", "上一周")}
                       onClick={() => setWeek(shift(week, -7))}
                     >
-                      {t("Previous week", "上一周")}
-                    </button>
-                    <span className="text-meta tabular-nums text-muted-foreground">{week}</span>
-                    <button
-                      className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-[8px] border border-border bg-card px-3 py-2 text-meta text-inherit no-underline hover:border-[color-mix(in_srgb,var(--primary)_35%,var(--line))] hover:bg-[var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-primary"
+                      <Iconify iconify="lucide:chevron-left" size={15} />
+                    </Button>
+                    <DateField
+                      locale={locale}
+                      label={t("Jump to date", "跳转至日期")}
+                      value={week}
+                      rangeLabel={`${week} — ${shift(week, 6).slice(5)}`}
+                      onChange={(date) => setWeek(monday(date))}
+                    />
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label={t("Next week", "下一周")}
                       onClick={() => setWeek(shift(week, 7))}
                     >
-                      {t("Next week", "下一周")}
-                    </button>
+                      <Iconify iconify="lucide:chevron-right" size={15} />
+                    </Button>
                   </div>
                 </div>
-                {data.calendars.every((calendar) => !calendar.events.length) ? (
+                {!selected.length ? (
+                  <p className="py-8 text-center text-control text-muted-foreground">
+                    {t(
+                      "Select a calendar to preview its events.",
+                      "请选择日历预览日程。",
+                    )}
+                  </p>
+                ) : data.calendars.every(
+                    (calendar) => !calendar.events.length,
+                  ) ? (
                   <p className="py-8 text-center text-muted-foreground">
                     {t(
                       "These calendars have no events.",
@@ -273,7 +349,13 @@ export function SharedCalendar() {
                     dates={Array.from({ length: 7 }, (_, i) => shift(week, i))}
                     onEvent={(event, opener) => {
                       const rect = opener.getBoundingClientRect();
-                      setPreview({ event, opener, readOnly: true, left: rect.left, top: rect.bottom });
+                      setPreview({
+                        event,
+                        opener,
+                        readOnly: true,
+                        left: rect.left,
+                        top: rect.bottom,
+                      });
                     }}
                     events={
                       data?.calendars
@@ -291,7 +373,21 @@ export function SharedCalendar() {
             </div>
           </>
         )}
-        <EventDetails preview={preview} locale={locale} onClose={() => setPreview(null)} />
+        {data && (
+          <section
+            ref={subscription}
+            tabIndex={-1}
+            aria-label={t("Subscribe", "订阅日历")}
+            className="mt-5 scroll-mt-32 border-t border-border py-4 focus-visible:outline-2 focus-visible:outline-primary"
+          >
+            <CalendarSubscription {...data.subscription} locale={locale} />
+          </section>
+        )}
+        <EventDetails
+          preview={preview}
+          locale={locale}
+          onClose={() => setPreview(null)}
+        />
       </AppShell>
       <AppFooter />
     </>

@@ -112,7 +112,7 @@ export function CalendarWeek({
     >
       <div
         className={cn(
-          "ui-components-calendar-calendar-week-head grid grid-cols-[43px_repeat(7,_minmax(0,_1fr))] rounded-[10px_10px_0_0] [background:var(--subtle-surface)] [border:1px_solid_var(--line)] max-[600px]:grid-cols-[39px_repeat(7,_minmax(0,_1fr))]",
+          "ui-components-calendar-calendar-week-head grid grid-cols-[43px_repeat(7,_minmax(0,_1fr))] border-y border-border bg-[#f5efe3] max-[600px]:grid-cols-[39px_repeat(7,_minmax(0,_1fr))]",
           fit && "shrink-0",
         )}
       >
@@ -126,11 +126,11 @@ export function CalendarWeek({
             aria-label={date}
             aria-current={date === today ? "date" : undefined}
             aria-pressed={selected === date}
-            className="group flex min-h-11 min-w-0 flex-col items-center justify-center gap-0.5 rounded py-1 text-meta font-semibold focus-visible:z-10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
+            className="group flex min-h-11 min-w-0 flex-col items-center justify-center gap-0.5 rounded-lg py-1 text-meta font-semibold hover:bg-foreground/5 aria-pressed:bg-card focus-visible:z-10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
             onClick={() => setSelected(selected === date ? null : date)}
           >
             {weekday.format(new Date(date + "T12:00:00Z"))}
-            <span className="grid size-6 place-items-center rounded-full font-normal text-muted-foreground tabular-nums group-aria-pressed:ring-2 group-aria-pressed:ring-primary group-aria-[current=date]:bg-primary group-aria-[current=date]:font-semibold group-aria-[current=date]:text-primary-foreground">
+            <span className="grid size-6 place-items-center rounded-full font-normal text-muted-foreground tabular-nums group-hover:bg-card group-aria-pressed:ring-2 group-aria-pressed:ring-primary group-aria-[current=date]:bg-primary group-aria-[current=date]:font-semibold group-aria-[current=date]:text-primary-foreground">
               {Number(date.slice(-2))}
             </span>
           </button>
@@ -168,7 +168,7 @@ export function CalendarWeek({
       )}
       <div
         className={cn(
-          "ui-components-calendar-calendar-week-grid relative grid grid-cols-[43px_repeat(7,_minmax(0,_1fr))] rounded-[0_0_10px_10px] border border-t-0 border-border max-[600px]:grid-cols-[39px_repeat(7,_minmax(0,_1fr))]",
+          "ui-components-calendar-calendar-week-grid relative grid grid-cols-[43px_repeat(7,_minmax(0,_1fr))] border-b border-border max-[600px]:grid-cols-[39px_repeat(7,_minmax(0,_1fr))]",
           fit
             ? "mt-[5px] min-h-45 flex-1"
             : "mt-2 max-[600px]:min-h-[calc(var(--hour-count)*72px)]",
@@ -205,9 +205,10 @@ export function CalendarWeek({
             <div
               key={date}
               className={cn(
-                "ui-components-calendar-calendar-week-column relative [border-left:1px_solid_var(--line)] [&[data-no-classes='true']::before]:pointer-events-none [&[data-no-classes='true']::before]:absolute [&[data-no-classes='true']::before]:[inset:0] [&[data-no-classes='true']::before]:[content:''] [&[data-no-classes='true']::before]:[background:repeating-linear-gradient(_135deg,_color-mix(in_srgb,_var(--no-class-color)_11%,_transparent)_0,_color-mix(in_srgb,_var(--no-class-color)_11%,_transparent)_7px,_color-mix(in_srgb,_var(--no-class-color)_3%,_transparent)_7px,_color-mix(in_srgb,_var(--no-class-color)_3%,_transparent)_14px_)]",
+                "ui-components-calendar-calendar-week-column relative data-current:bg-[#fff3dc]/55 [border-left:1px_solid_var(--line)] [&[data-no-classes='true']::before]:pointer-events-none [&[data-no-classes='true']::before]:absolute [&[data-no-classes='true']::before]:[inset:0] [&[data-no-classes='true']::before]:[content:''] [&[data-no-classes='true']::before]:[background:repeating-linear-gradient(_135deg,_color-mix(in_srgb,_var(--no-class-color)_11%,_transparent)_0,_color-mix(in_srgb,_var(--no-class-color)_11%,_transparent)_7px,_color-mix(in_srgb,_var(--no-class-color)_3%,_transparent)_7px,_color-mix(in_srgb,_var(--no-class-color)_3%,_transparent)_14px_)]",
                 "bg-[repeating-linear-gradient(to_bottom,transparent_0,transparent_calc(100%_/_var(--hour-count)_-_1px),color-mix(in_srgb,var(--line)_65%,transparent)_calc(100%_/_var(--hour-count)_-_1px),color-mix(in_srgb,var(--line)_65%,transparent)_calc(100%_/_var(--hour-count)))]",
               )}
+              data-current={date === today || undefined}
               data-calendar-date={date}
               data-no-classes={noClasses.length > 0 || undefined}
               style={
@@ -222,7 +223,7 @@ export function CalendarWeek({
                 <span
                   aria-hidden="true"
                   data-all-day-date={date}
-                  className="pointer-events-none absolute inset-0 flex opacity-20"
+                  className="pointer-events-none absolute inset-0 flex opacity-15"
                 >
                   {[...dayColors].map((color) => (
                     <i

@@ -60,7 +60,7 @@ export function CalendarSettings({
         className="ui-components-calendar-calendar-settings-fields m-0 grid min-w-0 gap-4.5 max-sm:gap-2.5 border-0 p-0"
       >
         <div
-          className="ui-components-calendar-calendar-settings-preview flex items-center gap-[13px] rounded-[12px] p-4 max-sm:gap-2 max-sm:p-2.5 [background:color-mix(in_srgb,_var(--calendar-tone)_5%,_var(--surface))] [border:1px_solid_var(--line)] data-[color=amber]:[--calendar-tone:#b0883a] data-[color=blue]:[--calendar-tone:#4784bb] data-[color=mint]:[--calendar-tone:#398675] data-[color=rose]:[--calendar-tone:#bd5777] data-[color=violet]:[--calendar-tone:#8b69b0]"
+          className="ui-components-calendar-calendar-settings-preview flex items-center gap-[13px] border-b border-border pb-3 max-sm:gap-2 data-[color=amber]:[--calendar-tone:#b0883a] data-[color=blue]:[--calendar-tone:#4784bb] data-[color=mint]:[--calendar-tone:#398675] data-[color=rose]:[--calendar-tone:#bd5777] data-[color=violet]:[--calendar-tone:#8b69b0]"
           data-color={value.color}
         >
           <span className="grid size-11.5 shrink-0 max-sm:size-8 max-sm:[&_svg]:size-4 place-items-center rounded-[12px] bg-[color-mix(in_srgb,var(--calendar-tone)_13%,var(--surface))] text-[var(--calendar-tone)]">
@@ -82,7 +82,7 @@ export function CalendarSettings({
         <label className="grid min-w-0 gap-[7px] max-sm:gap-1 text-meta font-medium">
           {t("Calendar name", "日历名称")}
           <input
-            className="box-border w-full min-w-0 rounded-[9px] border border-border bg-card p-[10px_12px] max-sm:px-2 max-sm:py-1.5 text-meta font-normal text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            className="box-border w-full min-w-0 border-b border-foreground/40 bg-transparent py-2 max-sm:py-1.5 text-control font-normal text-foreground hover:border-primary focus:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
             name="calendar-title"
             required
             autoComplete="off"
@@ -97,7 +97,7 @@ export function CalendarSettings({
         <label className="grid min-w-0 gap-[7px] max-sm:gap-1 text-meta font-medium">
           {t("Description (optional)", "介绍（选填）")}
           <textarea
-            className="box-border min-h-18 max-sm:min-h-12 w-full min-w-0 resize-y rounded-[9px] border border-border bg-card p-[10px_12px] max-sm:px-2 max-sm:py-1.5 text-meta font-normal text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            className="box-border min-h-18 max-sm:min-h-12 w-full min-w-0 resize-y border-b border-foreground/40 bg-transparent py-2 max-sm:py-1.5 text-control font-normal text-foreground hover:border-primary focus:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
             name="calendar-description"
             maxLength={1000}
             placeholder={t(
@@ -125,7 +125,7 @@ export function CalendarSettings({
             >
               {Object.entries(icons).map(([key, Item], index) => (
                 <RadioGroupItem
-                  className="grid size-10 place-items-center rounded-md border-border text-foreground data-[state=checked]:border-primary data-[state=checked]:bg-accent max-sm:size-8"
+                  className="grid size-10 place-items-center rounded-full border-transparent text-foreground hover:bg-muted data-[state=checked]:border-primary data-[state=checked]:bg-accent max-sm:size-8"
                   key={key}
 
                   value={key}
@@ -180,7 +180,7 @@ export function CalendarSettings({
           value={value.reminders ?? []}
           onChange={(reminders) => onChange({ ...value, reminders })}
         />
-        <label className="ui-components-calendar-calendar-settings-option flex min-w-0 cursor-pointer items-start gap-2.5 rounded-[9px] border border-border p-3 max-sm:p-2 text-meta font-normal [label+&]:mt-1.5">
+        <label className="ui-components-calendar-calendar-settings-option flex min-w-0 cursor-pointer items-start gap-2.5 border-b border-border py-2.5 text-control font-normal has-checked:bg-[#edf7f2]/70 [&>span]:min-w-0 [&>span]:wrap-anywhere">
           <input
             className="mt-px size-[17px] shrink-0 accent-[var(--primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
             type="checkbox"
@@ -210,7 +210,7 @@ export function CalendarSettings({
               .map((calendar) => (
                 <label
                   key={calendar.id}
-                  className="ui-components-calendar-calendar-settings-option flex min-w-0 cursor-pointer items-start gap-2.5 rounded-[9px] border border-border p-3 max-sm:p-2 text-meta font-normal [label+&]:mt-1.5"
+                  className="ui-components-calendar-calendar-settings-option flex min-w-0 cursor-pointer items-start gap-2.5 border-b border-border py-2.5 text-control font-normal has-checked:bg-[#edf7f2]/70 [&>span]:min-w-0 [&>span]:wrap-anywhere"
                 >
                   <input
                     className="mt-px size-[17px] shrink-0 accent-[var(--primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
