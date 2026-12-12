@@ -684,6 +684,12 @@ try {
         filterBounds.scrollWidth <= filterBounds.clientWidth + 1,
         `${locale}/${width}: filter content overflows`,
       );
+      if (width < 768) {
+        const subject = panel.locator('[data-filter-category="subject"]');
+        if (touch) await subject.tap();
+        else await subject.click();
+        await panel.locator('[data-filter-facet="subject"]').waitFor();
+      }
       const facet = panel.locator('[data-filter-facet="subject"]');
       const option = facet.locator(".filter-chip-list button").first();
       await option.scrollIntoViewIfNeeded();
