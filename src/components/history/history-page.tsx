@@ -32,6 +32,12 @@ import {
 import { historyReplayHref, type HistoryEntry } from "@/lib/history/model";
 import { SelectionCheckbox } from "@/components/saved/selection-checkbox";
 const empty: HistoryEntry[] = [];
+const sidebar = "(min-width: 920px)";
+function subscribeLayout(change: () => void) {
+  const query = window.matchMedia(sidebar);
+  query.addEventListener("change", change);
+  return () => query.removeEventListener("change", change);
+}
 export function HistoryPage() {
   const { locale } = usePreferences(),
     entries = useSyncExternalStore(subscribeHistory, readHistory, () => empty);
@@ -39,6 +45,11 @@ export function HistoryPage() {
     subscribeHistory,
     historyEnabled,
     () => true,
+  );
+  const stacked = useSyncExternalStore(
+    subscribeLayout,
+    () => window.matchMedia(sidebar).matches,
+    () => false,
   );
   const [selected, setSelected] = useState(new Set<string>());
   const [kind, setKind] = useState<"all" | "search" | "course">("all"),
@@ -169,6 +180,7 @@ export function HistoryPage() {
             </p>
             <ToggleGroup
               type="single"
+              orientation={stacked ? "vertical" : "horizontal"}
               value={kind}
               size="sm"
               spacing={1}

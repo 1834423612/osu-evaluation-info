@@ -16,7 +16,7 @@ const browser = await chromium.launch({
   executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE,
 });
 try {
-  for (const width of [320, 390, 1440]) {
+  for (const width of [320, 390, 919, 920, 1440]) {
     for (const locale of ["en", "zh"]) {
       const context = await browser.newContext({
         viewport: { width, height: 900 },
@@ -82,7 +82,9 @@ try {
       );
       // A phone can scroll the strip; each choice must fit when brought into view.
       const choices = kinds.getByRole("radio");
+      const stacked = width >= 920;
       const positions = [];
+      const boxes = [];
       for (const choice of await choices.all()) {
         await choice.scrollIntoViewIfNeeded();
         const box = await choice.boundingBox();
@@ -99,9 +101,28 @@ try {
           metrics.contentWidth <= metrics.width + 1,
           JSON.stringify(metrics),
         );
-        positions.push(box.y);
+        positions.push(stacked ? box.x : box.y);
+        boxes.push(box);
       }
       assert(Math.max(...positions) - Math.min(...positions) < 2);
+      if (stacked) {
+        for (let i = 1; i < boxes.length; i++) {
+          assert(boxes[i].y >= boxes[i - 1].y + boxes[i - 1].height);
+          assert(Math.abs(boxes[i].width - boxes[0].width) < 2);
+        }
+      }
+      const prior = choices.nth(1);
+      await viewed.focus();
+      await page.keyboard.press(stacked ? "ArrowUp" : "ArrowLeft");
+      await prior.locator(":scope:focus").waitFor();
+      await page.keyboard.press("Space");
+      assert.equal(await prior.getAttribute("aria-checked"), "true");
+      await page.keyboard.press(stacked ? "ArrowDown" : "ArrowRight");
+      await viewed.locator(":scope:focus").waitFor();
+      await page.keyboard.press("Space");
+      assert.equal(await viewed.getAttribute("aria-checked"), "true");
+      const active = await viewed.boundingBox();
+      assert(active && active.x >= 0 && active.x + active.width <= width + 1);
       await page.screenshot({
         path: join(output, `history-${locale}-${width}.png`),
       });
@@ -109,7 +130,7 @@ try {
     }
   }
   console.log(
-    "6 bilingual account and history layouts passed keyboard, selection, flow and bounds checks",
+    "10 bilingual account and history layouts passed keyboard, selection, flow and bounds checks",
   );
 } finally {
   await browser.close();
