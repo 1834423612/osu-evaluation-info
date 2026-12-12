@@ -88,6 +88,17 @@ try {
     await preview.click();
     const editor = page.locator("[data-feedback-editor]");
     await editor.waitFor();
+    const attach = editor.locator("input[type=checkbox]");
+    assert.equal(await attach.isChecked(), false);
+    await editor.locator("details summary").click();
+    assert.match(
+      await editor.locator("details pre").textContent(),
+      /Page broke/,
+    );
+    assert.equal(sent.length, 0);
+    await editor.locator("details summary").click();
+    await attach.check();
+    if (width === 320) await attach.uncheck();
     await editor.locator("textarea").first().fill("The page stopped");
     for (const [i, locator] of [
       page.locator("main h1").first(),
@@ -128,10 +139,13 @@ try {
       JSON.stringify(sent),
       /private-key|top-secret|innerHTML|Browser diagnostics|浏览器诊断/,
     );
-    assert.ok(
-      sent[0].diagnostics.logs.some((row) => row.text.includes("Page broke")),
-    );
-    assert.ok(!sent[0].diagnostics.umami);
+    if (width === 320) assert.ok(!sent[0].diagnostics);
+    else {
+      assert.ok(
+        sent[0].diagnostics.logs.some((row) => row.text.includes("Page broke")),
+      );
+      assert.ok(!sent[0].diagnostics.umami);
+    }
     await page.goto(new URL("/feedback", base).href);
     await editor.waitFor();
     await editor.locator("textarea").first().fill("New feature");

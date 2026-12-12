@@ -185,3 +185,12 @@ export type Feedback = z.infer<typeof feedbackSchema>;
 export type FeedbackTarget = z.infer<typeof target>;
 export type Annotation = z.infer<typeof annotation>;
 export type Diagnostics = z.infer<typeof diagnostic>;
+export type DiagnosticPreview = Omit<Diagnostics, "consent">;
+export function approvedDiagnostics(
+  preview: DiagnosticPreview | undefined,
+  approved: boolean,
+): Diagnostics | undefined {
+  return approved && preview
+    ? { ...preview, consent: "feedback-v1" }
+    : undefined;
+}

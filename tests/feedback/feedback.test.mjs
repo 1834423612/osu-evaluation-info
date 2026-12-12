@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import {
   feedbackSchema,
+  approvedDiagnostics,
   redactLog,
   safeRoute,
   errorText,
@@ -35,6 +36,28 @@ const report = {
   annotations: [mark],
   target: { kind: "section", id: "SP27:CSE:1234", label: "CSE 1234" },
 };
+test("a local error preview requires a separate decision before it can be attached", () => {
+  const preview = {
+    at: new Date().toISOString(),
+    userAgent: "fixture",
+    languages: ["en-US"],
+    timeZone: "UTC",
+    logs: [],
+  };
+  assert.equal(approvedDiagnostics(preview, false), undefined);
+  assert.equal(approvedDiagnostics(undefined, true), undefined);
+  assert.equal(
+    feedbackSchema.safeParse({ ...report, diagnostics: preview }).success,
+    false,
+  );
+  const attached = approvedDiagnostics(preview, true);
+  assert.equal(
+    feedbackSchema.safeParse({ ...report, diagnostics: attached }).success,
+    true,
+  );
+  assert.equal(attached.consent, "feedback-v1");
+  assert.equal("consent" in preview, false);
+});
 test("shape limits, explicit diagnostics consent, safe route and bounded inert snapshots", () => {
   assert.ok(feedbackSchema.safeParse(report).success);
   for (const variant of [

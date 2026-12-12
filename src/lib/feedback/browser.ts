@@ -8,6 +8,7 @@ import {
   errorText,
   redactLog,
   type Diagnostics,
+  type DiagnosticPreview,
   safeRoute,
 } from "./protocol.ts";
 
@@ -150,9 +151,8 @@ function umamiIds(): Diagnostics["umami"] {
     return;
   }
 }
-export function feedbackDiagnostics(): Diagnostics {
-  const result: Diagnostics = {
-    consent: "feedback-v1",
+export function feedbackDiagnostics(): DiagnosticPreview {
+  const result: DiagnosticPreview = {
     at: now(),
     userAgent: navigator.userAgent.slice(0, 2048) || "unknown",
     languages: [...navigator.languages]

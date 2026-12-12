@@ -24,11 +24,12 @@ import { usePreferences } from "@/hooks/use-preferences";
 import { browserUuid } from "@/lib/uuid";
 import {
   categories,
+  approvedDiagnostics,
   feedbackSchema,
   maxAnnotations,
   safeRoute,
   type Annotation,
-  type Diagnostics,
+  type DiagnosticPreview,
   type Feedback,
   type FeedbackTarget,
 } from "@/lib/feedback/protocol";
@@ -65,8 +66,9 @@ export function FeedbackEditor({
     [contact, setContact] = useState("");
   const [marks, setMarks] = useState<Annotation[]>([]),
     [mode, setMode] = useState<"edit" | "pick" | "minimized">("edit");
-  const [diagnostics, setDiagnostics] = useState<Diagnostics | undefined>(() =>
-    initial.issue ? feedbackDiagnostics() : undefined,
+  const [attach, setAttach] = useState(false);
+  const [diagnostics, setDiagnostics] = useState<DiagnosticPreview | undefined>(
+    () => (initial.issue ? feedbackDiagnostics() : undefined),
   );
   const [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
@@ -117,7 +119,7 @@ export function FeedbackEditor({
         contact: contact.trim() || undefined,
         annotations: marks,
         route: initial.route || safeRoute(location.pathname),
-        diagnostics,
+        diagnostics: approvedDiagnostics(diagnostics, attach),
       };
       const key = JSON.stringify(data);
       if (previous.current?.key !== key)
@@ -326,12 +328,12 @@ export function FeedbackEditor({
           <label className="flex cursor-pointer items-start gap-2">
             <input
               type="checkbox"
-              checked={Boolean(diagnostics)}
-              onChange={(e) =>
-                setDiagnostics(
-                  e.target.checked ? feedbackDiagnostics() : undefined,
-                )
-              }
+              checked={attach}
+              onChange={(e) => {
+                if (e.target.checked && !diagnostics)
+                  setDiagnostics(feedbackDiagnostics());
+                setAttach(e.target.checked);
+              }}
               className="mt-0.5 size-4 shrink-0 accent-primary"
             />
             <span>
@@ -342,8 +344,8 @@ export function FeedbackEditor({
           </label>
           <span className="text-meta text-muted-foreground">
             {zh
-              ? "包含环境信息、可用 IP、最近 10 分钟的警告与错误，以及可用的 Umami 标识。反馈仅供管理员查看，保留 30 天。"
-              : "Includes environment, available IP, warnings and errors from the last 10 minutes, and available Umami IDs. Reports are visible to admins for 30 days."}
+              ? "勾选后才会附加环境信息、可用 IP、最近 10 分钟的警告与错误和可用的 Umami 标识。反馈仅供管理员查看，保留 30 天。"
+              : "Check to include environment, available IP, recent warnings and errors (10 minutes), and available Umami IDs. Reports are visible to admins for 30 days."}
           </span>
           {diagnostics && (
             <details className="min-w-0 text-meta">
