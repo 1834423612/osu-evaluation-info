@@ -89,13 +89,13 @@ export function SyncPanel({
   }
   const initialized = state?.initialized;
   return (
-    <section className="mb-4 w-full min-w-0 rounded-[18px] bg-card p-6 [border:1px_solid_var(--line)] max-[600px]:p-3.5 [&_h2]:m-[0_0_12px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-section-title [&_h2]:font-semibold">
+    <section className="mb-7 w-full min-w-0 border-t-2 border-[#493949] pt-5 [&_h2]:mb-3 [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-section-title">
       <div className="mb-3 flex items-center justify-between gap-3 [&_h2]:m-0">
         <h2>
           <Cloud size={18} />
           {text(locale, "Cloud sync", "云端同步")}
         </h2>
-        <span className="ui-components-ui-workspace-badge course-credits preview-summary-label helper-text inline-flex items-center gap-[5px] rounded-[20px] p-[4px_9px] text-meta text-muted-foreground [border:1px_solid_var(--line)]">
+        <span className="inline-flex min-h-7 shrink-0 items-center gap-1.5 self-center text-meta font-medium text-[#36645b]">
           {state?.enabled
             ? text(locale, "On", "已开启")
             : text(locale, "Off", "已关闭")}
@@ -115,7 +115,7 @@ export function SyncPanel({
             )}
       </p>
       {state?.lastSyncAt ? (
-        <small>
+        <small className="mt-1 block text-meta text-muted-foreground">
           {text(locale, "Last synced · ", "上次同步 · ") +
             new Date(state.lastSyncAt).toLocaleString(
               locale === "zh" ? "zh-CN" : "en-US",
@@ -188,7 +188,7 @@ export function SyncPanel({
           </Button>
         ) : null}
         {state?.outbox.length ? (
-          <span className="ui-components-ui-workspace-badge course-credits preview-summary-label helper-text inline-flex items-center gap-[5px] rounded-[20px] p-[4px_9px] text-meta text-muted-foreground [border:1px_solid_var(--line)]">
+          <span className="inline-flex min-h-7 shrink-0 items-center gap-1.5 self-center text-meta font-medium text-[#36645b]">
             {state.outbox.length + text(locale, " pending", " 项待同步")}
           </span>
         ) : null}
@@ -196,7 +196,7 @@ export function SyncPanel({
       {state?.problem && !notice ? (
         <p
           role="status"
-          className="rounded-[8px] p-[12px_14px] text-control wrap-anywhere [background:var(--subtle-surface)] [border:1px_solid_var(--line)]"
+          className="border-l-[3px] border-[#c09354] bg-[#f7f1e6] px-3 py-2 text-control wrap-anywhere"
         >
           {text(
             locale,
@@ -220,18 +220,31 @@ export function SyncPanel({
       {notice ? (
         <p
           role="status"
-          className="rounded-[8px] p-[12px_14px] text-control wrap-anywhere [background:var(--subtle-surface)] [border:1px_solid_var(--line)]"
+          className="border-l-[3px] border-[#c09354] bg-[#f7f1e6] px-3 py-2 text-control wrap-anywhere"
         >
           {notice}
         </p>
       ) : null}
       {state?.needsReview ? (
-        <p className="rounded-[8px] p-[12px_14px] text-control wrap-anywhere [background:var(--subtle-surface)] [border:1px_solid_var(--line)]">
+        <p className="border-l-[3px] border-[#c09354] bg-[#f7f1e6] px-3 py-2 text-control wrap-anywhere">
           <AlertCircle size={14} />
           {text(
             locale,
             "This device’s sync history expired. Review its items before merging again.",
             "此设备的同步历史已过期，请检查后重新合并。",
+          )}
+        </p>
+      ) : null}
+      {state?.conflicts.length &&
+      (!state.enabled || state.features?.favorites === false) ? (
+        <p
+          role="status"
+          className="mt-4 border-l-[3px] border-[#c09354] bg-[#f7f1e6] px-3 py-2 text-control"
+        >
+          {text(
+            locale,
+            "To choose a version, turn on Favorites & folders above.",
+            "开启上方的“收藏与分类”同步后，即可选择要保留的版本。",
           )}
         </p>
       ) : null}

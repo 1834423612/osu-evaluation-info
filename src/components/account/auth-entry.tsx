@@ -23,6 +23,7 @@ import { authErrorMessage } from "@/lib/auth/errors";
 import { authClient } from "@/lib/auth/client";
 import { Button } from "@/components/ui/button";
 import { text, type Locale } from "@/lib/i18n";
+import { LibraryKey } from "./library-key";
 import { OtpInput } from "./otp-input";
 type Mode = "password" | "passkey" | "register" | "email" | "reset";
 export function AuthEntry({
@@ -224,29 +225,60 @@ export function AuthEntry({
   }
   return (
     <div
-      className="surface-panel mx-auto max-w-lg rounded-lg border border-border bg-card"
+      className="mx-auto grid max-w-md items-start gap-8 py-1 md:max-w-none md:grid-cols-[minmax(0,1fr)_minmax(22rem,27rem)] md:gap-10 md:py-5 lg:gap-16"
       data-telemetry-private
     >
-      <section className="p-4 sm:p-6">
-        <ToggleGroup
-          type="single"
-          value={mode === "register" ? "register" : "password"}
-          onValueChange={(next) => {
-            if (next === "register" || next === "password") change(next);
-          }}
-          aria-label={text(locale, "Account access", "账号入口")}
-          className="mb-4 w-full"
-          disabled={busy}
-        >
-          <ToggleGroupItem value="password">
-            {text(locale, "Sign in", "登录")}
-          </ToggleGroupItem>
-          <ToggleGroupItem value="register">
-            {text(locale, "Create account", "注册")}
-          </ToggleGroupItem>
-        </ToggleGroup>
-        <div className="mb-6.5 [&_h2]:m-[0_0_9px] [&_h2]:text-section-title [&_h2]:font-bold [&_h2]:tracking-[-0.025em] [&_p]:m-0 [&_p]:text-control [&_p]:leading-[1.7] [&_p]:text-muted-foreground">
-          <h1 className="mb-2 text-page-title">
+      <aside className="relative isolate hidden min-h-[28rem] flex-col justify-center overflow-hidden bg-[#2c2538] text-[#fff6e5] md:flex md:self-stretch">
+        <div
+          aria-hidden
+          className="absolute inset-y-0 left-3 w-1 border-x border-white/20"
+        />
+        <span
+          aria-hidden
+          className="absolute top-0 right-8 h-16 w-7 bg-[#e14050] [clip-path:polygon(0_0,100%_0,100%_100%,50%_78%,0_100%)]"
+        />
+        <LibraryKey className="mx-auto w-full max-w-[24rem]" />
+        <div className="px-8 pb-8 lg:px-12">
+          <h2 className="text-[1.625rem] leading-tight font-bold tracking-tight">
+            {text(
+              locale,
+              "Your courses, on every device",
+              "选课进度，随身带走",
+            )}
+          </h2>
+          <p className="mt-3 max-w-[32ch] text-body leading-relaxed text-[#e4dcd5]">
+            {text(
+              locale,
+              "Sync saved courses, your plan and calendars. Choose what stays on this device.",
+              "同步收藏、学期规划和日程。哪些内容只留在这台设备，由你决定。",
+            )}
+          </p>
+        </div>
+      </aside>
+      <section className="min-w-0 md:py-4">
+        <div className="mb-5 flex items-center justify-between">
+          <LibraryKey className="mr-3 w-[5.25rem] shrink-0 md:hidden" />
+          <ToggleGroup
+            type="single"
+            value={mode === "register" ? "register" : "password"}
+            onValueChange={(next) => {
+              if (next === "register" || next === "password") change(next);
+            }}
+            aria-label={text(locale, "Account access", "账号入口")}
+            spacing={4}
+            className="flex-1 justify-end gap-x-4 rounded-none md:justify-start [&_button]:min-h-11 [&_button]:rounded-none [&_button]:border-b-2 [&_button]:border-transparent [&_button]:bg-transparent! [&_button]:px-0! [&_button]:text-control [&_button]:font-medium [&_button]:text-muted-foreground [&_button:hover]:text-primary [&_button[data-state=on]]:border-primary [&_button[data-state=on]]:text-primary"
+            disabled={busy}
+          >
+            <ToggleGroupItem value="password">
+              {text(locale, "Sign in", "登录")}
+            </ToggleGroupItem>
+            <ToggleGroupItem value="register">
+              {text(locale, "Create account", "注册")}
+            </ToggleGroupItem>
+          </ToggleGroup>
+        </div>
+        <div className="mb-4 [&_h2]:m-[0_0_9px] [&_h2]:text-section-title [&_h2]:font-bold [&_h2]:tracking-[-0.025em] [&_p]:m-0 [&_p]:text-control [&_p]:leading-[1.7] [&_p]:text-muted-foreground">
+          <h1 className="mb-1 text-page-title font-semibold">
             {text(
               locale,
               mode === "register"
@@ -261,7 +293,7 @@ export function AuthEntry({
                   : "登录账号",
             )}
           </h1>
-          <p>
+          <p className={!sent && mode === "password" ? "sr-only" : ""}>
             {text(
               locale,
               sent
@@ -269,22 +301,22 @@ export function AuthEntry({
                 : mode === "register"
                   ? "Register with your email address."
                   : mode === "passkey"
-                    ? "Email + device passkey. No password."
+                    ? "Enter your email, then use a passkey on your device."
                     : mode === "reset"
                       ? "Verify your email to set a new password."
                       : mode === "email"
-                        ? "Email + verification code."
+                        ? "We’ll send a sign-in code to your email."
                         : "Email + account password.",
               sent
                 ? "输入邮件中的验证码。"
                 : mode === "register"
                   ? "使用邮箱注册账号。"
                   : mode === "passkey"
-                    ? "邮箱 + 设备通行密钥，无需密码。"
+                    ? "输入邮箱后，使用设备上的通行密钥登录。"
                     : mode === "reset"
                       ? "通过邮件验证码，为账号设置新密码。"
                       : mode === "email"
-                        ? "邮箱 + 邮件验证码。"
+                        ? "我们会向你的邮箱发送登录验证码。"
                         : "邮箱 + 账号密码。",
             )}
           </p>
@@ -298,7 +330,8 @@ export function AuthEntry({
                 change(next);
             }}
             aria-label={text(locale, "Sign-in method", "登录方式")}
-            className="mb-4 w-full"
+            spacing={1}
+            className="mb-5 grid w-full grid-cols-3 gap-0 rounded-none border-b border-border [&_button]:min-h-11 [&_button]:rounded-none [&_button]:px-1! [&_button]:text-control [&_button]:font-medium [&_button]:hover:bg-secondary [&_button_svg]:shrink-0 max-[360px]:[&_button_svg]:hidden [&_button[data-state=on]]:bg-[#e9e4d9] [&_button[data-state=on]]:text-[#35283d] [&_button[data-state=on]]:shadow-[inset_0_-2px_#35283d]"
             disabled={busy}
             size="sm"
           >
@@ -338,7 +371,7 @@ export function AuthEntry({
             e.preventDefault();
             void run(submit);
           }}
-          className="grid gap-4.5 [&_label:not([data-consent])]:grid [&_label:not([data-consent])]:gap-2 [&_label:not([data-consent])]:text-meta [&_label:not([data-consent])]:font-medium [&_label:not([data-consent])]:text-secondary-foreground"
+          className="grid gap-4 [&_label:not([data-consent])]:grid [&_label:not([data-consent])]:gap-1.5 [&_label:not([data-consent])]:text-control [&_label:not([data-consent])]:font-medium [&_label:not([data-consent])]:text-secondary-foreground"
           aria-busy={busy}
         >
           {mode === "register" ? (
@@ -400,14 +433,14 @@ export function AuthEntry({
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder={
                     mode === "password"
-                      ? undefined
+                      ? text(locale, "Your password", "请输入密码")
                       : text(locale, "At least 8 characters", "至少 8 个字符")
                   }
                 />
                 <Button
                   variant="ghost"
                   size="icon-sm"
-                  className="absolute end-0.5 top-1/2 -translate-y-1/2 text-muted-foreground"
+                  className="absolute end-0 top-1/2 size-11 -translate-y-1/2 text-muted-foreground"
                   type="button"
                   aria-label={text(
                     locale,
@@ -422,7 +455,7 @@ export function AuthEntry({
             </div>
           ) : null}
           {mode === "passkey" ? (
-            <div className="flex items-center gap-3 rounded-[12px] p-[15px] text-primary [background:var(--subtle-surface)] [border:1px_solid_var(--line)] [&_small]:mt-[5px] [&_small]:block [&_small]:text-meta [&_small]:leading-[1.6] [&_small]:font-normal [&_small]:text-muted-foreground [&_span]:text-control [&_span]:font-medium [&_span]:text-foreground">
+            <div className="flex items-center gap-3 border-l-2 border-[#846440] bg-[#f4ebd9] p-3 text-[#665128] [&_small]:mt-[5px] [&_small]:block [&_small]:text-meta [&_small]:leading-[1.6] [&_small]:font-normal [&_small]:text-muted-foreground [&_span]:text-control [&_span]:font-medium [&_span]:text-foreground">
               <Fingerprint size={22} aria-hidden="true" />
               <span>
                 {text(
@@ -479,14 +512,14 @@ export function AuthEntry({
           {notice ? (
             <p
               role="status"
-              className="m-0 rounded-[10px] bg-accent p-[12px_14px] text-meta leading-[1.7] text-accent-foreground"
+              className="m-0 border-l-[3px] border-primary bg-accent px-3 py-2 text-control leading-normal text-accent-foreground"
             >
               {notice}
             </p>
           ) : null}
           <Button
             type="submit"
-            className="min-h-11.5 w-full rounded-[11px] text-control"
+            className="min-h-12 w-full rounded-md text-body font-semibold"
             disabled={
               busy ||
               !accepted ||
@@ -541,7 +574,7 @@ export function AuthEntry({
             )}
             {!busy ? <ArrowRight size={16} /> : null}
           </Button>
-          <div className="flex justify-between gap-3 [&_button]:min-h-7.5 [&_button]:cursor-pointer [&_button]:bg-transparent [&_button]:p-[3px_0] [&_button]:text-meta [&_button]:text-muted-foreground [&_button]:[border:0] [&_button:disabled]:cursor-default [&_button:disabled]:opacity-[0.55] [&_button:hover]:text-primary">
+          <div className="flex justify-between gap-3 [&_button]:min-h-9 [&_button]:cursor-pointer [&_button]:bg-transparent [&_button]:p-[3px_0] [&_button]:text-meta [&_button]:text-muted-foreground [&_button]:[border:0] [&_button:disabled]:cursor-default [&_button:disabled]:opacity-[0.55] [&_button:hover]:text-primary">
             {sent ? (
               <>
                 <button
@@ -589,7 +622,7 @@ export function AuthEntry({
           </div>
         </DraftForm>
         {!emailEnabled ? (
-          <p className="m-0 rounded-[10px] bg-accent p-[12px_14px] text-meta leading-[1.7] text-accent-foreground">
+          <p className="m-0 border-l-[3px] border-[#b4833e] bg-[#f7eedc] px-3 py-2 text-meta leading-relaxed text-[#6f4d1a]">
             {text(
               locale,
               "Email is unavailable. Existing passwords and passkeys still work.",
@@ -597,7 +630,7 @@ export function AuthEntry({
             )}
           </p>
         ) : null}
-        <details className="filter-match-count mt-[25px] pt-4.5 text-meta text-muted-foreground [border-top:1px_solid_var(--line)] [&_form]:mt-3.5 [&_form]:grid [&_form]:gap-3 sm:[&_input]:min-h-11.5 [&_input]:w-full [&_input]:rounded-[10px] [&_input]:bg-card sm:[&_input]:p-[11px_13px] [&_input]:text-control [&_input]:text-foreground [&_input]:[border:1px_solid_var(--line)] [&_input]:[transition:border-color_150ms,_box-shadow_150ms] [&_input:focus-visible]:[outline:2px_solid_var(--ring)] [&_input:focus-visible]:outline-offset-[3px] [&_label]:grid [&_label]:gap-2 [&_label]:text-meta [&_label]:font-medium [&_label]:text-secondary-foreground [&_summary]:cursor-pointer">
+        <details className="filter-match-count mt-4 border-t border-border text-control text-muted-foreground [&_form]:mt-2 [&_form]:grid [&_form]:gap-3 [&_label]:grid [&_label]:gap-2 [&_label]:font-medium [&_label]:text-secondary-foreground [&_summary]:min-h-11 [&_summary]:cursor-pointer [&_summary]:py-3 [&_summary]:hover:text-primary">
           <summary>{text(locale, "Use a recovery code", "使用恢复码")}</summary>
           <DraftForm
             onSubmit={(e) => {

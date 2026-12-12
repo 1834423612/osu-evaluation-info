@@ -5,7 +5,9 @@ import { AppShell } from "@/components/layout/app-shell";
 
 import { useActionNotice } from "@/hooks/use-action-notice";
 import { confirmDiscard, DraftForm } from "@/components/forms/draft-guard";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { LibraryKey } from "./library-key";
+import { PageHeader } from "@/components/ui/page-header";
 import { z } from "zod";
 import {
   Fingerprint,
@@ -75,6 +77,80 @@ function deviceName(agent: string, model?: string) {
               ? "Linux"
               : "";
   return [model || os, browser].filter(Boolean).join(" · ");
+}
+function AccountIndex({
+  label,
+  children,
+}: {
+  label: string;
+  children: ReactNode;
+}) {
+  const menu = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const list = menu.current;
+    if (!list) return;
+    const entries = Array.from(
+      list.querySelectorAll<HTMLAnchorElement>('a[href^="#"]'),
+    ).map((link) => ({
+      link,
+      section: document.getElementById(link.hash.slice(1)),
+    }));
+    let frame = 0;
+    function readPosition() {
+      frame = 0;
+      if (!list) return;
+      const small = getComputedStyle(list).display === "flex";
+      const menuBox = list.getBoundingClientRect();
+      const atEnd =
+        window.scrollY > 0 &&
+        window.scrollY + window.innerHeight >=
+          document.documentElement.scrollHeight - 2;
+      const threshold = small ? menuBox.bottom + 30 : menuBox.top + 24;
+      const current =
+        entries.findLast(
+          ({ section }) =>
+            section &&
+            (atEnd || section.getBoundingClientRect().top <= threshold),
+        ) ?? entries[0];
+      if (!current || current.link.hasAttribute("aria-current")) return;
+      entries.forEach(({ link }) => link.removeAttribute("aria-current"));
+      current.link.setAttribute("aria-current", "location");
+      if (small && !list.contains(document.activeElement)) {
+        const box = current.link.getBoundingClientRect(),
+          container = list.getBoundingClientRect();
+        if (box.left < container.left || box.right > container.right)
+          list.scrollLeft += box.left - container.left - 12;
+      }
+    }
+    function schedule() {
+      if (!frame) frame = requestAnimationFrame(readPosition);
+    }
+    // The signed-in sections may mount after the browser tried the deep link.
+    const initial = entries.find(({ link }) => link.hash === location.hash);
+    if (initial && !window.scrollY) initial.section?.scrollIntoView();
+    readPosition();
+    const observer = new ResizeObserver(schedule);
+    entries.forEach(({ section }) => {
+      if (section) observer.observe(section);
+    });
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("scroll", schedule);
+      window.removeEventListener("resize", schedule);
+      cancelAnimationFrame(frame);
+    };
+  }, []);
+  return (
+    <nav
+      ref={menu}
+      aria-label={label}
+      className="sticky top-[var(--app-header-height)] z-10 flex min-w-0 [scrollbar-width:thin] gap-4 overflow-x-auto overscroll-x-contain border-b border-border bg-background md:top-24 md:grid md:gap-0 md:overflow-visible md:border-b-0 [&_a]:flex [&_a]:min-h-12 [&_a]:items-center [&_a]:gap-2 [&_a]:border-b-2 [&_a]:border-transparent [&_a]:text-control [&_a]:font-medium [&_a]:whitespace-nowrap [&_a]:text-muted-foreground md:[&_a]:border-b-0 md:[&_a]:border-l-[3px] md:[&_a]:pl-3 [&_a:hover]:text-primary [&_a:nth-child(5)]:ml-2 md:[&_a:nth-child(5)]:mt-5 md:[&_a:nth-child(5)]:ml-0 [&_a[aria-current]]:border-primary [&_a[aria-current]]:font-semibold [&_a[aria-current]]:text-primary md:[&_a[aria-current]]:bg-[#f6eae4]"
+    >
+      {children}
+    </nav>
+  );
 }
 export function AccountPage() {
   const { data: session } = authClient.useSession();
@@ -283,21 +359,24 @@ function AccountWorkspace() {
                 </Button>
               </WorkspacePanel>
             ) : null}
-            <div className="mb-5 flex items-center gap-4.5 rounded-[20px] bg-card p-[18px_20px] [border:1px_solid_var(--line)] max-[640px]:flex-wrap max-[640px]:gap-[13px] max-[640px]:p-5">
-              <div
-                className="grid h-11 w-11 shrink-0 [place-items:center] rounded-[18px] bg-accent text-section-title font-bold text-primary max-[640px]:h-12 max-[640px]:w-12 max-[640px]:rounded-[14px] max-[640px]:text-section-title"
-                aria-hidden="true"
+            <div className="relative isolate -mx-4 flex min-w-0 items-center gap-3 overflow-hidden bg-[#2d273b] px-4 py-5 text-[#fffaf1] sm:mx-0 sm:gap-5 sm:px-7 sm:py-7">
+              <span
+                className="grid size-12 shrink-0 place-items-center rounded-full border-2 border-[#fff1cf] bg-[#9adbc7] text-section-title font-bold text-[#243137] ring-1 ring-[#9adbc7] sm:size-16 sm:text-page-title"
+                aria-hidden
               >
-                {(session.user.name || "W").slice(0, 1).toUpperCase()}
-              </div>
-              <div className="min-w-0 [flex:1] [&_h1]:m-[0_0_8px] [&_h1]:text-page-title [&_h1]:tracking-[-0.025em] [&_h1]:wrap-anywhere max-[640px]:[&_h1]:text-page-title [&_p]:m-0 [&_p]:overflow-hidden [&_p]:text-meta [&_p]:text-ellipsis [&_p]:whitespace-nowrap [&_p]:text-muted-foreground [&_p:focus]:wrap-anywhere [&_p:focus]:whitespace-normal">
-                <h1>{session.user.name}</h1>
-                <p title={session.user.email} tabIndex={0}>
-                  {session.user.email}
-                </p>
-              </div>
+                {Array.from(session.user.name || "W")[0].toUpperCase()}
+              </span>
+              <PageHeader
+                className="mb-0! min-w-0 flex-1 [&_h1]:wrap-anywhere [&_p]:break-all [&_p]:text-[#e7dfde] max-sm:[&_p]:text-meta"
+                title={session.user.name}
+                description={session.user.email}
+              />
+              <LibraryKey className="pointer-events-none -my-14 hidden w-52 shrink-0 lg:block" />
               <Button
                 variant="ghost"
+                title={text(locale, "Sign out", "退出登录")}
+                aria-label={text(locale, "Sign out", "退出登录")}
+                className="min-h-11 text-[#ffebce] hover:bg-white/10 hover:text-white focus-visible:outline-[#ffdf9b] max-sm:size-11 max-sm:px-0!"
                 disabled={busy}
                 onClick={() =>
                   void run(async () => {
@@ -308,14 +387,15 @@ function AccountWorkspace() {
                   })
                 }
               >
-                <LogOut size={15} />
-                {text(locale, "Sign out", "退出登录")}
+                <LogOut size={17} />
+                <span className="max-sm:sr-only">
+                  {text(locale, "Sign out", "退出登录")}
+                </span>
               </Button>
             </div>
-            <div className="grid grid-cols-[minmax(160px,18%)_minmax(0,_1fr)] items-start gap-4 max-[850px]:grid-cols-[160px_minmax(0,_1fr)] max-[850px]:gap-4.5 max-[640px]:block">
-              <nav
-                className="sticky top-24 grid gap-[5px] max-[640px]:static max-[640px]:m-[0_0_24px] max-[640px]:flex max-[640px]:overflow-x-auto max-[640px]:pb-2 max-[640px]:[border-bottom:1px_solid_var(--line)] [&_a]:flex [&_a]:items-center [&_a]:gap-2.5 [&_a]:rounded-[10px] [&_a]:p-[12px_14px] [&_a]:text-control [&_a]:text-muted-foreground max-[640px]:[&_a]:p-2.5 max-[640px]:[&_a]:whitespace-nowrap [&_a:hover]:bg-accent [&_a:hover]:text-primary"
-                aria-label={text(locale, "Account sections", "账号设置")}
+            <div className="items-start md:mt-7 md:grid md:grid-cols-[11.5rem_minmax(0,1fr)] md:gap-8 lg:gap-12">
+              <AccountIndex
+                label={text(locale, "Account sections", "账号设置")}
               >
                 <a href="#profile">
                   <UserRound size={16} />
@@ -347,14 +427,10 @@ function AccountWorkspace() {
                     {text(locale, "Administration", "管理后台")}
                   </Link>
                 ) : null}
-              </nav>
-              <div>
+              </AccountIndex>
+              <div className="min-w-0 max-md:pt-5">
                 <section
-                  className={
-                    "mb-4 w-full min-w-0 rounded-[18px] bg-card p-6 [border:1px_solid_var(--line)] max-[600px]:p-3.5 [&_h2]:m-[0_0_12px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-section-title [&_h2]:font-semibold" +
-                    " " +
-                    "[scroll-margin-top:100px] [&_h2]:m-[4px_0_18px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-[9px] [&_h2]:text-section-title"
-                  }
+                  className="mb-7 scroll-mt-16 md:scroll-mt-0 [&_h2]:mb-4 [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2"
                   id="profile"
                 >
                   <h2>
@@ -362,6 +438,7 @@ function AccountWorkspace() {
                     {text(locale, "Profile", "个人资料")}
                   </h2>
                   <DraftForm
+                    className="flex flex-wrap items-end gap-3"
                     onSubmit={(e) => {
                       e.preventDefault();
                       void run(
@@ -379,7 +456,7 @@ function AccountWorkspace() {
                       );
                     }}
                   >
-                    <div className="m-[14px_0] grid gap-3 [&_label]:grid [&_label]:gap-1.5 [&_label]:text-control">
+                    <div className="min-w-0 flex-1 basis-40 [&_label]:grid [&_label]:gap-2 [&_label]:font-medium">
                       <label>
                         {text(locale, "Display name", "昵称")}
                         <Input
@@ -393,8 +470,12 @@ function AccountWorkspace() {
                       </label>
                     </div>
                     <Button
-                      variant="outline"
-                      disabled={busy || !profileName.trim()}
+                      className="min-h-11"
+                      disabled={
+                        busy ||
+                        !profileName.trim() ||
+                        profileName.trim() === session.user.name
+                      }
                     >
                       {text(locale, "Save changes", "保存更改")}
                     </Button>
@@ -422,7 +503,7 @@ function AccountWorkspace() {
                 )}
                 <div
                   id="sync"
-                  className="[scroll-margin-top:100px] [&_h2]:m-[4px_0_18px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-[9px] [&_h2]:text-section-title"
+                  className="scroll-mt-16 md:scroll-mt-0 [&_h2]:mb-4 [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2"
                 >
                   {session.user.emailVerified ? (
                     <SyncPanel
@@ -446,14 +527,14 @@ function AccountWorkspace() {
                 </div>
                 <section
                   id="security"
-                  className="[scroll-margin-top:100px] [&_h2]:m-[4px_0_18px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-[9px] [&_h2]:text-section-title"
+                  className="scroll-mt-16 border-t-2 border-[#493949] pt-5 md:scroll-mt-0 [&_h2]:mb-4 [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2"
                 >
                   <h2>
                     <ShieldCheck size={18} />
                     {text(locale, "Sign-in & security", "登录与安全")}
                   </h2>
-                  <div className="grid gap-4">
-                    <WorkspacePanel>
+                  <div className="grid min-w-0">
+                    <WorkspacePanel className="border-0 pt-0!">
                       <h3 className="mb-2 flex items-center gap-2 text-card-title">
                         <Fingerprint size={18} />
                         {text(locale, "Passkeys", "通行密钥")}
@@ -468,7 +549,7 @@ function AccountWorkspace() {
                       <ul className="m-[14px_0] grid gap-2 p-0 [list-style:none]">
                         {keys.map((key) => (
                           <li
-                            className="flex min-w-0 items-center gap-3 rounded-[9px] bg-card p-[12px_14px] [border:1px_solid_var(--line)] max-[600px]:gap-[9px] max-[600px]:p-3 [&_a]:min-w-0 [&_a]:[flex:1] [&_a]:[color:inherit] [&_a]:no-underline [&_button]:shrink-0 [&_small]:mt-[5px] [&_small]:block [&_small]:text-meta [&_small]:text-muted-foreground [&_strong]:block [&_strong]:text-control [&_strong]:wrap-anywhere"
+                            className="flex min-w-0 items-center gap-3 border-t border-border py-3 first:border-t-0 [&>svg]:shrink-0 [&>svg]:text-muted-foreground"
                             key={key.id}
                           >
                             <Fingerprint size={19} />
@@ -644,7 +725,7 @@ function AccountWorkspace() {
                           {text(locale, "Update password", "更新密码")}
                         </Button>
                       </DraftForm>
-                      <details className="filter-match-count mt-[25px] pt-4.5 text-meta text-muted-foreground [border-top:1px_solid_var(--line)] [&_form]:mt-3.5 [&_form]:grid [&_form]:gap-3 [&_input]:min-h-11.5 [&_input]:w-full [&_input]:rounded-[10px] [&_input]:bg-card [&_input]:p-[11px_13px] [&_input]:text-control [&_input]:text-foreground [&_input]:[border:1px_solid_var(--line)] [&_input]:[transition:border-color_150ms,_box-shadow_150ms] [&_input:focus-visible]:[outline:2px_solid_var(--ring)] [&_input:focus-visible]:outline-offset-[3px] [&_label]:grid [&_label]:gap-2 [&_label]:text-meta [&_label]:font-medium [&_label]:text-secondary-foreground [&_summary]:cursor-pointer">
+                      <details className="filter-match-count mt-5 border-t border-border pt-2 text-control text-muted-foreground [&_summary]:min-h-11 [&_summary]:cursor-pointer [&_summary]:py-3 [&_summary]:font-medium [&_summary]:text-foreground">
                         <summary>
                           {text(locale, "Recovery codes", "恢复码")}
                         </summary>
@@ -724,11 +805,7 @@ function AccountWorkspace() {
                   </div>
                 </section>
                 <section
-                  className={
-                    "mb-4 w-full min-w-0 rounded-[18px] bg-card p-6 [border:1px_solid_var(--line)] max-[600px]:p-3.5 [&_h2]:m-[0_0_12px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-section-title [&_h2]:font-semibold" +
-                    " " +
-                    "[scroll-margin-top:100px] [&_h2]:m-[4px_0_18px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-[9px] [&_h2]:text-section-title"
-                  }
+                  className="scroll-mt-16 border-t-2 border-[#493949] pt-5 md:scroll-mt-0 [&_h2]:mb-3 [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2"
                   id="devices"
                 >
                   <h2>
@@ -739,7 +816,7 @@ function AccountWorkspace() {
                     {text(
                       locale,
                       "Review where you are signed in. Location is estimated from the network address.",
-                      "查看登录设备；归属地根据网络地址估算。",
+                      "登录设备的位置根据网络地址估算。",
                     )}
                   </p>
                   {deviceError ? (
@@ -782,7 +859,7 @@ function AccountWorkspace() {
                       return (
                         <li
                           key={device.id}
-                          className="flex min-w-0 items-center gap-3 rounded-[9px] bg-card p-[12px_14px] [border:1px_solid_var(--line)] max-[600px]:gap-[9px] max-[600px]:p-3 [&_a]:min-w-0 [&_a]:[flex:1] [&_a]:[color:inherit] [&_a]:no-underline [&_button]:shrink-0 [&_small]:mt-[5px] [&_small]:block [&_small]:text-meta [&_small]:text-muted-foreground [&_strong]:block [&_strong]:text-control [&_strong]:wrap-anywhere"
+                          className="flex min-w-0 items-center gap-3 border-t border-border py-3 first:border-t-0 [&>svg]:shrink-0 [&>svg]:text-muted-foreground"
                         >
                           <Mobile size={20} />
                           <div className="min-w-0 [flex:1] [&_small]:mt-1 [&_small]:block [&_small]:text-meta [&_small]:leading-[1.8] [&_small]:wrap-anywhere [&_small]:text-muted-foreground [&_strong]:flex [&_strong]:flex-wrap [&_strong]:items-center [&_strong]:gap-2 [&_strong]:text-control">

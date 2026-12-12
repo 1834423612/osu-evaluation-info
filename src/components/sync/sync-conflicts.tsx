@@ -1,6 +1,11 @@
 "use client";
 import { useState } from "react";
-import { AlertCircle, ChevronDown } from "@/components/ui/icons";
+import {
+  Cloud,
+  Monitor,
+  ChevronDown,
+  GitCompareArrows,
+} from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
 import { text, type Locale } from "@/lib/i18n";
 import { syncItemTitle, syncItemContext } from "@/lib/sync/items";
@@ -180,7 +185,7 @@ export function Difference({
   }
   return (
     <div
-      className="min-w-0 space-y-1 border-t border-border py-2"
+      className="min-w-0 space-y-1 py-2"
       data-sync-field={difference.path.join(".")}
     >
       <p
@@ -189,10 +194,10 @@ export function Difference({
       >
         {label}
       </p>
-      <dl className="grid min-w-0 grid-cols-2 divide-x divide-border rounded-md bg-muted/60">
+      <dl className="grid min-w-0 grid-cols-2 divide-x divide-background border-y border-border bg-[#eef2fb] [&>div:first-child]:bg-[#e7f3ed]">
         {(["local", "cloud"] as const).map((side) => (
-          <div key={side} className="min-w-0 px-2 py-1.5">
-            <dt className="mb-1 text-meta font-medium text-muted-foreground">
+          <div key={side} className="min-w-0 px-2 py-2 sm:px-3">
+            <dt className="mb-1 text-meta font-semibold text-[#3e4557]">
               {sideLabels?.[side] ??
                 (side === "local"
                   ? text(locale, "This device", "本机")
@@ -201,7 +206,7 @@ export function Difference({
                 ? text(locale, " · only in this version", " · 此版本独有")
                 : ""}
             </dt>
-            <dd className="max-h-40 overflow-auto text-meta [overflow-wrap:anywhere] break-words whitespace-pre-wrap text-foreground">
+            <dd className="max-h-40 overflow-auto text-control [overflow-wrap:anywhere] break-words whitespace-pre-wrap text-foreground tabular-nums">
               {display(difference[side])}
             </dd>
           </div>
@@ -233,15 +238,15 @@ function Conflict({
   const visible = expanded ? changes : changes.slice(0, 2);
   const timeOnly = !changes.length && timestamps.length > 0;
   return (
-    <article className="min-w-0 space-y-2 border-t border-border py-3">
+    <article className="min-w-0 space-y-2 border-t border-border py-5">
       <div className="flex items-start gap-2">
-        <AlertCircle
-          className="mt-0.5 shrink-0 text-destructive"
+        <GitCompareArrows
+          className="mt-0.5 shrink-0 text-[#865415]"
           size={18}
-          aria-hidden="true"
+          aria-hidden
         />
         <div className="min-w-0">
-          <h4 className="text-card-title [overflow-wrap:anywhere] break-words text-foreground">
+          <h4 className="text-card-title font-semibold [overflow-wrap:anywhere] break-words text-foreground">
             {item
               ? syncItemTitle(item)
               : text(locale, "Saved item", "收藏项目")}
@@ -335,6 +340,7 @@ function Conflict({
             disabled={disabled}
             onClick={() => onChoose(conflict, "local")}
           >
+            <Monitor size={15} />
             {text(locale, "Keep device", "保留本机")}
           </Button>
           <Button
@@ -343,6 +349,7 @@ function Conflict({
             disabled={disabled}
             onClick={() => onChoose(conflict, "cloud")}
           >
+            <Cloud size={15} />
             {text(locale, "Use cloud", "使用云端")}
           </Button>
           {conflict.local?.kind === "collection" &&
@@ -377,11 +384,11 @@ export function SyncConflicts({
   const [limit, setLimit] = useState(3);
   return (
     <section
-      className="mt-3 min-w-0 rounded-lg border border-destructive/35 bg-destructive/5 p-3 sm:p-4"
+      className="mt-5 min-w-0 border-t-2 border-[#b7782a] pt-4"
       data-telemetry-private
       aria-label={text(locale, "Sync conflicts", "同步冲突")}
     >
-      <h3 className="mb-1 text-card-title font-semibold text-destructive">
+      <h3 className="mb-1 text-card-title font-semibold text-[#865415]">
         {onChoose
           ? text(locale, "Choose a version", "选择保留的版本")
           : text(locale, "Conflicting changes", "冲突改动")}

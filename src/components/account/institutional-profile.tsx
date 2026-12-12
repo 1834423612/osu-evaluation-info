@@ -122,12 +122,12 @@ export function InstitutionalProfile({ locale }: { locale: Locale }) {
     }
   }
   return (
-    <section className="mb-4 w-full min-w-0 rounded-[18px] bg-card p-6 [border:1px_solid_var(--line)] max-[600px]:p-3.5 [&_h2]:m-[0_0_12px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-section-title [&_h2]:font-semibold">
+    <section className="mb-7 w-full min-w-0 border-t border-border pt-5 [&_h2]:mb-3 [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-section-title">
       <h2>
         <Mail size={18} />
         {text(locale, "School email & public identity", "学校邮箱与公开身份")}
       </h2>
-      <p className="m-[-6px_0_20px] text-control leading-[1.7] text-muted-foreground">
+      <p className="mb-3 text-control leading-[1.7] text-muted-foreground">
         {text(
           locale,
           "School-email verification is required for on-site contributions. It does not connect a university account.",
@@ -135,7 +135,7 @@ export function InstitutionalProfile({ locale }: { locale: Locale }) {
         )}
       </p>
       {data?.institution.verified ? (
-        <div className="flex items-center gap-2.5 rounded-[10px] p-3 text-primary [border:1px_solid_var(--line)] [&_small]:mt-[5px] [&_small]:block [&_small]:text-meta [&_small]:wrap-anywhere [&_small]:text-muted-foreground [&_span]:min-w-0 [&_strong]:block [&_strong]:text-meta">
+        <div className="flex items-center gap-3 border-l-[3px] border-[#489680] bg-[#e6f2e9] px-3 py-3 text-[#236050] [&_small]:mt-0.5 [&_small]:block [&_small]:text-meta [&_small]:wrap-anywhere [&_small]:text-[#405a53] [&_span]:min-w-0 [&_strong]:block [&_strong]:text-control [&_svg]:shrink-0">
           <ShieldCheck size={17} />
           <span>
             <strong>{text(locale, "Email verified", "邮箱已验证")}</strong>
@@ -221,7 +221,7 @@ export function InstitutionalProfile({ locale }: { locale: Locale }) {
       {data ? (
         <DraftForm
           key={"profile" + revision}
-          className="mt-5 grid gap-3 pt-4.5 [border-top:1px_solid_var(--line)] [&_>_label]:grid [&_>_label]:gap-[7px] [&_>_label]:text-meta [&_h3]:m-0 [&_h3]:text-card-title [&_p]:m-0 [&_p]:text-meta [&_p]:leading-[1.7] [&_p]:text-muted-foreground"
+          className="mt-6 grid gap-x-4 gap-y-3 [&_p]:-mt-2 [&_p]:text-control [&_p]:leading-relaxed [&_p]:text-muted-foreground [&>label]:grid [&>label]:gap-1.5 [&>label]:font-medium"
           onSubmit={(e) => {
             e.preventDefault();
             void submit({ action: "profile", ...profile });
@@ -231,13 +231,18 @@ export function InstitutionalProfile({ locale }: { locale: Locale }) {
           <p>
             {text(
               locale,
-              "Anonymous by default. This does not remove private security records.",
-              "默认匿名；公开范围不影响必要的后台安全记录。",
+              "Anonymous by default. Changing what others can see does not remove private security records.",
+              "默认匿名。修改公开范围不会删除后台安全记录。",
             )}
           </p>
           <label>
             {text(locale, "Optional public name", "可选公开姓名")}
             <Input
+              placeholder={text(
+                locale,
+                "Name to display when shared",
+                "填写希望公开的姓名",
+              )}
               value={profile.display_name}
               maxLength={60}
               onChange={(e) =>
@@ -245,7 +250,7 @@ export function InstitutionalProfile({ locale }: { locale: Locale }) {
               }
             />
           </label>
-          <div className="flex flex-wrap gap-3.5 [&_input]:h-4 [&_input]:w-4 [&_input]:[accent-color:var(--primary)] [&_label]:flex [&_label]:items-center [&_label]:gap-[7px] [&_label]:text-meta">
+          <div className="flex flex-wrap gap-x-5 [&_input]:size-4 [&_input]:accent-primary [&_label]:flex [&_label]:min-h-11 [&_label]:cursor-pointer [&_label]:items-center [&_label]:gap-2 [&_label]:text-control">
             {(
               [
                 ["show_name", "Name", "姓名"],
@@ -265,14 +270,14 @@ export function InstitutionalProfile({ locale }: { locale: Locale }) {
               </label>
             ))}
           </div>
-          <Button size="sm" variant="outline" disabled={busy}>
+          <Button className="min-h-11 justify-self-start" disabled={busy}>
             {text(locale, "Save visibility", "保存公开范围")}
           </Button>
         </DraftForm>
       ) : null}
       {notice ? (
         <p
-          className="rounded-[8px] p-[12px_14px] text-control wrap-anywhere [background:var(--subtle-surface)] [border:1px_solid_var(--line)]"
+          className="border-l-[3px] border-[#a78041] bg-warning-soft px-3 py-2 text-control wrap-anywhere"
           role="status"
         >
           {notice}

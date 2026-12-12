@@ -1,14 +1,8 @@
 "use client";
 import { FeatureSyncStatus } from "./feature-sync-status";
 import { useState } from "react";
-import {
-  Bookmark,
-  CalendarDays,
-  Route,
-  Check,
-  Pause,
-} from "@/components/ui/icons";
-import { Button } from "@/components/ui/button";
+import { Bookmark, CalendarDays, Route } from "@/components/ui/icons";
+import { Switch } from "@/components/ui/switch";
 import { syncFeatures, type SyncFeature } from "@/lib/sync/features";
 import { setFeatureSync } from "@/lib/sync/client";
 import type { SyncState } from "@/lib/sync/model";
@@ -59,7 +53,7 @@ export function SyncFeatureSettings({
       </p>
       {features.map(({ key, en, zh, Icon }) => (
         <div
-          className="flex min-w-0 items-center gap-3 border-t border-border py-3"
+          className="flex min-w-0 items-center gap-3 border-t border-border py-1.5"
           key={key}
         >
           <Icon
@@ -73,45 +67,40 @@ export function SyncFeatureSettings({
           {key !== "favorites" && (
             <FeatureSyncStatus feature={key} locale={locale} conflictsOnly />
           )}
-          <Button
-            role="switch"
-            aria-checked={!!state?.enabled && settings[key]}
-            aria-label={text(locale, en, zh)}
-            variant="outline"
-            size="sm"
-            className="min-w-24 shrink-0"
-            disabled={!state?.initialized || busy}
-            onClick={async () => {
-              setBusy(true);
-              try {
-                await setFeatureSync(
-                  account,
-                  key,
-                  !(state?.enabled && settings[key]),
-                );
-              } catch {
-                notify(
-                  text(
-                    locale,
-                    "Could not save sync settings.",
-                    "未能保存同步设置。",
-                  ),
-                  "error",
-                );
-              } finally {
-                setBusy(false);
-              }
-            }}
-          >
-            {state?.enabled && settings[key] ? (
-              <Check size={13} />
-            ) : (
-              <Pause size={13} />
-            )}{" "}
-            {state?.enabled && settings[key]
-              ? text(locale, "On", "已开启")
-              : text(locale, "Paused", "已暂停")}
-          </Button>
+          <label className="inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2 text-control text-muted-foreground">
+            <span className="max-[399px]:sr-only">
+              {state?.enabled && settings[key]
+                ? text(locale, "On", "已开启")
+                : text(locale, "Paused", "已暂停")}
+            </span>
+            <Switch
+              checked={!!state?.enabled && settings[key]}
+              aria-label={text(locale, en, zh)}
+              className="data-[state=checked]:bg-[#26725b]"
+              disabled={!state?.initialized || busy}
+              onCheckedChange={async () => {
+                setBusy(true);
+                try {
+                  await setFeatureSync(
+                    account,
+                    key,
+                    !(state?.enabled && settings[key]),
+                  );
+                } catch {
+                  notify(
+                    text(
+                      locale,
+                      "Could not save sync settings.",
+                      "未能保存同步设置。",
+                    ),
+                    "error",
+                  );
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            />
+          </label>
         </div>
       ))}
     </fieldset>

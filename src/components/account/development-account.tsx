@@ -141,7 +141,7 @@ export function DevelopmentAccount({
   return (
     <section
       id="development-account"
-      className="rr-block mb-4 grid w-full min-w-0 gap-4 rounded-[18px] bg-card p-6 [border:1px_solid_var(--line)] max-[600px]:gap-3.5 max-[600px]:p-3.5 max-[600px]:p-4.5 [&_:is(input,_button)]:min-w-0 [&_>_div]:min-w-0 [&_>_span]:[justify-self:start] [&_[role='status']:empty]:hidden [&_form]:grid [&_form]:gap-3 [&_h2]:m-0 [&_h2]:m-[0_0_12px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-section-title [&_h2]:font-semibold [&_label]:grid [&_label]:gap-2 [&_label]:text-meta [&_p]:m-0"
+      className="rr-block mb-7 grid w-full min-w-0 gap-3 border-t border-border pt-5 [&_[role=status]:empty]:hidden [&_form]:grid [&_form]:gap-3 [&_h2]:mb-3 [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-section-title [&_label]:grid [&_label]:gap-2 [&>div]:min-w-0 [&>span]:justify-self-start"
       data-telemetry-private
       data-analytics-area="development_account"
     >
@@ -151,7 +151,7 @@ export function DevelopmentAccount({
       </h2>
       {status.development ? (
         <>
-          <span className="ui-components-ui-workspace-badge course-credits preview-summary-label helper-text inline-flex items-center gap-[5px] rounded-[20px] p-[4px_9px] text-meta text-muted-foreground [border:1px_solid_var(--line)]">
+          <span className="inline-flex min-h-7 shrink-0 items-center gap-1.5 self-center text-meta font-medium text-[#36645b]">
             {t("Development account", "开发账号")}
           </span>
           <p className="text-control leading-[1.65] text-muted-foreground">
@@ -228,7 +228,7 @@ export function DevelopmentAccount({
             </>
           )}
           {preview && (
-            <div className="grid gap-3 rounded-[12px] p-4 text-meta leading-[1.7] [background:color-mix(in_srgb,_#b98c43_5%,_var(--surface))] [border:1px_solid_color-mix(in_srgb,_#b98c43_35%,_var(--line))] max-[600px]:p-3 [&_>_strong]:flex [&_>_strong]:items-center [&_>_strong]:gap-[7px] [&_>_strong]:text-control [&_details]:text-meta [&_details]:text-muted-foreground [&_details_li]:wrap-anywhere [&_li]:rounded-[4px] [&_li]:bg-card [&_li]:p-[7px_10px] [&_li]:[border-left:3px_solid_#bd8a37] [&_ul]:m-0 [&_ul]:grid [&_ul]:gap-1.5 [&_ul]:p-0 [&_ul]:[list-style:none]">
+            <div className="grid gap-3 border-l-[3px] border-[#cf9c4a] bg-[#fcf2dd] p-4 text-control leading-relaxed [&_>_strong]:flex [&_>_strong]:items-center [&_>_strong]:gap-[7px] [&_>_strong]:text-control [&_details]:text-meta [&_details]:text-muted-foreground [&_details_li]:wrap-anywhere [&_li]:rounded-[4px] [&_li]:bg-card [&_li]:p-[7px_10px] [&_li]:[border-left:3px_solid_#bd8a37] [&_ul]:m-0 [&_ul]:grid [&_ul]:gap-1.5 [&_ul]:p-0 [&_ul]:[list-style:none]">
               <strong>{t("Merge preview", "合并预览")}</strong>
               <p>
                 {preview.favorites} {t("saved records", "个收藏及分组")} ·{" "}
@@ -341,7 +341,7 @@ export function DevelopmentAccount({
           )}
           {status.grants?.map((grant) => (
             <div
-              className="flex min-w-0 items-center gap-3 rounded-[9px] bg-card p-[12px_14px] [border:1px_solid_var(--line)] max-[600px]:gap-[9px] max-[600px]:p-3 [&_a]:min-w-0 [&_a]:[flex:1] [&_a]:[color:inherit] [&_a]:no-underline [&_button]:shrink-0 [&_small]:mt-[5px] [&_small]:block [&_small]:text-meta [&_small]:text-muted-foreground [&_strong]:block [&_strong]:text-control [&_strong]:wrap-anywhere"
+              className="flex min-w-0 items-center gap-3 border-b border-border py-3 [&_small]:block [&_small]:text-meta [&_small]:text-muted-foreground [&_strong]:block [&_strong]:text-control [&_strong]:wrap-anywhere"
               key={grant.id}
             >
               <span>

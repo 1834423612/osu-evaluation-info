@@ -223,6 +223,20 @@ try {
       .getByRole("link", { name: "Administration", exact: true })
       .waitFor();
 
+    for (const anchor of ["sync", "security", "devices", "profile"]) {
+      const target = nav.locator(`a[href="#${anchor}"]`);
+      await target.click();
+      await nav
+        .locator(`a[href="#${anchor}"][aria-current=location]`)
+        .waitFor();
+      assert.equal(await nav.locator("[aria-current]").count(), 1);
+      assert.ok(
+        await page
+          .locator("#" + anchor)
+          .evaluate((el) => el.getBoundingClientRect().top >= 60),
+        "section heading below the header",
+      );
+    }
     const state = newSyncState(user.id);
     state.initialized = true;
     state.conflicts = Array.from({ length: 6 }, (_, index) => {
@@ -265,10 +279,12 @@ try {
           transaction.onerror = () => reject(transaction.error);
         });
         db.close();
-        window.dispatchEvent(new Event("course-atlas:sync-change"));
       },
       { state, collection },
     );
+    // Boot the provider from the prepared workspace, so identity and storage
+    // scopes agree before the test resumes favorites via the normal switch.
+    await page.reload();
     const conflicts = page.getByRole("region", {
       name: "Sync conflicts",
       exact: true,
@@ -289,7 +305,9 @@ try {
     await conflicts
       .locator("article")
       .first()
-      .getByText("Sections · 1 · Meetings · 1 · Start time", { exact: true })
+      .getByText("Sections · #12345 (s1) · Meetings · 1 · Start time", {
+        exact: true,
+      })
       .waitFor();
     assert.equal(
       await conflicts
@@ -319,11 +337,19 @@ try {
       .getByRole("button", { name: "Show more (3 remaining)", exact: true })
       .click();
     assert.equal(await conflicts.locator("article").count(), 6);
-    await conflicts
+    const useCloud = conflicts
       .locator("article")
       .first()
-      .getByRole("button", { name: "Use cloud", exact: true })
+      .getByRole("button", { name: "Use cloud", exact: true });
+    assert.equal(
+      await useCloud.isDisabled(),
+      true,
+      "paused favorites cannot be overwritten",
+    );
+    await page
+      .getByRole("switch", { name: "Favorites & folders", exact: true })
       .click();
+    await useCloud.click();
     await page.waitForFunction(async (accountId) => {
       const request = indexedDB.open("waho-user-data", 2);
       const db = await new Promise((resolve) => {
