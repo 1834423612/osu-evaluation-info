@@ -11,6 +11,8 @@ import { FeedbackDialog, TopicPicker } from "./topics";
 import { Input, Textarea } from "@/components/ui/input";
 import {
   CheckCircle2,
+  Copy,
+  Pencil,
   Mail,
   LockKeyhole,
   SquareDashed,
@@ -43,6 +45,48 @@ export type InitialReport = {
   issue?: boolean;
   route: string;
 };
+function Reference({ id, zh }: { id: string; zh: boolean }) {
+  const [copy, setCopy] = useState<"ready" | "copied" | "manual">("ready");
+  async function copyReference() {
+    try {
+      await navigator.clipboard.writeText(id);
+      setCopy("copied");
+    } catch {
+      setCopy("manual");
+    }
+  }
+  return (
+    <div className="max-w-full min-w-0 text-[#506581]" data-telemetry-private>
+      {zh ? "反馈编号" : "Reference"}
+      <code className="mt-1 block border-y border-dashed border-blue-200 py-3 font-medium wrap-anywhere text-[#174c9e] select-all">
+        {id}
+      </code>
+      <Button
+        type="button"
+        variant="ghost"
+        className="mt-1 min-h-11 text-[#174c9e] hover:bg-blue-50 hover:text-[#11396f]"
+        onClick={copyReference}
+      >
+        {copy === "copied" ? <CheckCircle2 /> : <Copy />}
+        {copy === "copied"
+          ? zh
+            ? "编号已复制"
+            : "Reference copied"
+          : zh
+            ? "复制反馈编号"
+            : "Copy reference"}
+      </Button>
+      {copy === "manual" && (
+        <p className="text-meta text-pretty">
+          {zh
+            ? "请选中上方编号，手动复制。"
+            : "Select the reference above to copy it manually."}
+        </p>
+      )}
+    </div>
+  );
+}
+
 export function FeedbackEditor({
   initial,
   close,
@@ -208,13 +252,11 @@ export function FeedbackEditor({
       <strong className="text-section-title">
         {zh ? "反馈已收到" : "Feedback received"}
       </strong>
-      <p className="text-muted-foreground">
-        {zh ? "反馈编号" : "Reference"}{" "}
-        <span className="mt-1 block border-y border-dashed border-blue-200 py-3 font-medium wrap-anywhere text-[#174c9e]">
-          {receipt}
-        </span>
-      </p>
-      <Button className="bg-[#1959ca] hover:bg-[#1144a1]" onClick={close}>
+      <Reference id={receipt} zh={zh} />
+      <Button
+        className="min-h-11 bg-[#1959ca] hover:bg-[#1144a1]"
+        onClick={close}
+      >
         {inline ? (zh ? "再写一条" : "Send another") : zh ? "完成" : "Done"}
       </Button>
     </div>
@@ -244,7 +286,10 @@ export function FeedbackEditor({
         <TopicPicker value={category} onChange={setCategory} />
         <div className="min-w-0">
           <label className="grid min-w-0 gap-2">
-            <span className="text-card-title font-semibold">{question}</span>
+            <span className="flex items-center gap-2 text-card-title font-semibold">
+              <Pencil size={16} className="shrink-0 text-[#1959ca]" />
+              {question}
+            </span>
             <Textarea
               value={message}
               onChange={(e) => setMessage(e.target.value)}
@@ -252,7 +297,7 @@ export function FeedbackEditor({
               maxLength={6000}
               required
               placeholder={placeholder}
-              className="resize-y rounded-none border-x-0 border-t-0 border-b border-slate-300 bg-[#f7faff] bg-[repeating-linear-gradient(transparent,transparent_27px,#dae5f5_27px,#dae5f5_28px)] bg-local px-3 py-0 leading-7! text-[#162b4f] placeholder:text-[#546a87] focus-visible:outline-blue-500 max-sm:py-0"
+              className="resize-y rounded-none border-x-0 border-t-0 border-b border-[#627faa] bg-[#f4f8ff] bg-[repeating-linear-gradient(transparent,transparent_27px,#dae5f5_27px,#dae5f5_28px)] bg-local px-3 py-0 leading-7! text-[#162b4f] placeholder:text-[#546a87] focus:border-blue-700 focus-visible:outline-blue-600/55 max-sm:py-0"
             />
           </label>
           <div className="mt-2 flex min-w-0 items-start justify-between gap-3 text-meta text-slate-600">
@@ -276,14 +321,14 @@ export function FeedbackEditor({
               type="button"
               size="icon-sm"
               variant="ghost"
-              className="text-slate-500 hover:text-destructive max-sm:size-10"
+              className="text-slate-500 hover:text-destructive max-sm:size-11"
               aria-label={(zh ? "移除标注 " : "Remove annotation ") + (i + 1)}
               onClick={() => setMarks(marks.filter((_, n) => n !== i))}
             >
               <Trash2 />
             </Button>
             <label className="col-span-full grid min-w-0 gap-1.5">
-              <span className="sr-only">
+              <span className="text-meta font-medium text-[#165861]">
                 {zh ? "标注说明" : "Annotation"} {i + 1}
               </span>
               <Textarea
@@ -295,7 +340,7 @@ export function FeedbackEditor({
                 placeholder={
                   zh ? "补充这里的具体问题…" : "Describe this part of the page…"
                 }
-                className="rounded-none border-0 border-l-[3px] border-cyan-500 bg-cyan-50/60 focus-visible:outline-blue-500"
+                className="rounded-none border-0 border-l-[3px] border-[#167c84] bg-cyan-50/60 focus-visible:outline-blue-500"
                 onChange={(e) =>
                   setMarks(
                     marks.map((v, n) =>
@@ -313,7 +358,7 @@ export function FeedbackEditor({
               variant="ghost"
               size="sm"
               type="button"
-              className="rounded-lg bg-[#e4f8f9] text-[#00666f] hover:bg-[#c7f2f5] hover:text-[#01515b] max-sm:min-h-10"
+              className="rounded-lg bg-[#e4f8f9] text-[#00666f] hover:bg-[#c7f2f5] hover:text-[#01515b] max-sm:min-h-11"
               disabled={marks.length >= maxAnnotations}
               onClick={() => setMode("pick")}
             >
@@ -332,7 +377,7 @@ export function FeedbackEditor({
               {zh ? "（选填）" : "(optional)"}
             </span>
           </span>
-          <span className="flex min-w-0 items-center gap-2 border-b border-slate-300 text-slate-500 focus-within:border-blue-600 focus-within:text-blue-600">
+          <span className="flex min-h-11 min-w-0 cursor-text items-center gap-2 border-b border-[#627faa] bg-[#f4f8ff] px-3 text-[#486691] focus-within:border-blue-700 focus-within:text-blue-700 focus-within:ring-2 focus-within:ring-blue-600/40">
             <Mail size={18} className="shrink-0" />
             <Input
               type="text"
@@ -342,7 +387,7 @@ export function FeedbackEditor({
               placeholder={
                 zh ? "邮箱或其他联系方式" : "Email or another way to reach you"
               }
-              className="rounded-none border-0 bg-transparent px-0 text-[#142e56] placeholder:text-slate-600 focus-visible:outline-blue-500 max-sm:px-0"
+              className="rounded-none border-0 bg-transparent px-0 text-[#142e56] placeholder:text-slate-600 focus-visible:outline-none max-sm:px-0"
               onChange={(e) => setContact(e.target.value)}
             />
           </span>
@@ -370,17 +415,57 @@ export function FeedbackEditor({
               ? "勾选后才会附加环境信息、可用 IP、最近 10 分钟的警告与错误和可用的 Umami 标识。"
               : "Only if selected, include your environment, available IP and Umami IDs, and the last 10 minutes of warnings and errors."}
           </span>
-          {diagnostics && (
-            <details className="min-w-0 text-meta">
-              <summary className="cursor-pointer pl-[26px] font-medium text-[#1659be]">
-                {zh ? "预览客户端数据" : "Preview client data"} (
-                {diagnostics.logs.length})
-              </summary>
-              <pre className="mt-2 max-h-48 overflow-auto border-l-4 border-teal-400 bg-[#10274d] p-3 wrap-anywhere whitespace-pre-wrap text-[#d6f2fa]">
-                {JSON.stringify(diagnostics, null, 2)}
-              </pre>
-            </details>
-          )}
+          <details
+            data-feedback-attachment
+            data-attached={attach ? "true" : "false"}
+            className="min-w-0 bg-[#f4f8ff] text-meta"
+            onToggle={(e) => {
+              if (e.currentTarget.open && !diagnostics)
+                setDiagnostics(feedbackDiagnostics());
+            }}
+          >
+            <summary className="cursor-pointer px-3 py-3 font-medium text-[#1659be] hover:bg-blue-100/60">
+              {zh ? "预览客户端数据" : "Preview client data"}{" "}
+              <span
+                className={
+                  attach
+                    ? "inline-flex gap-1 align-middle text-[#00675e]"
+                    : "inline-block text-[#53647c]"
+                }
+              >
+                {attach && <CheckCircle2 size={15} />}
+                {attach
+                  ? zh
+                    ? "将随反馈发送"
+                    : "Will be sent"
+                  : zh
+                    ? "未附加"
+                    : "Not attached"}
+              </span>
+            </summary>
+            {diagnostics && (
+              <>
+                <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-3 pb-2 text-[#3a5478]">
+                  <span className="font-medium">
+                    {zh
+                      ? `${diagnostics.logs.length} 条日志`
+                      : `${diagnostics.logs.length} log ${diagnostics.logs.length === 1 ? "entry" : "entries"}`}
+                  </span>
+                  <span className="wrap-anywhere">
+                    {diagnostics.languages[0]} · {diagnostics.timeZone}
+                  </span>
+                  {diagnostics.umami && <span>Umami</span>}
+                </p>
+                <pre
+                  tabIndex={0}
+                  aria-label={zh ? "诊断预览" : "Diagnostic preview"}
+                  className="max-h-48 overflow-auto border-l-4 border-teal-400 bg-[#10274d] p-3 wrap-anywhere whitespace-pre-wrap text-[#d6f2fa]"
+                >
+                  {JSON.stringify(diagnostics, null, 2)}
+                </pre>
+              </>
+            )}
+          </details>
         </div>
         {error && <StateNotice tone="error">{error}</StateNotice>}
         <div className="flex flex-wrap items-center justify-end gap-2 border-t border-dashed border-slate-300 pt-3 sm:pt-4">
@@ -394,7 +479,7 @@ export function FeedbackEditor({
             <Button
               type="button"
               variant="ghost"
-              className="rounded-lg text-slate-600 hover:bg-slate-100 hover:text-slate-900 max-sm:min-h-10"
+              className="rounded-lg text-slate-600 hover:bg-slate-100 hover:text-slate-900 max-sm:min-h-11"
               onClick={() => setMode("minimized")}
             >
               <Minus />
@@ -403,7 +488,7 @@ export function FeedbackEditor({
           )}
           <Button
             type="submit"
-            className="group rounded-lg bg-[#1157d5] shadow-[0_2px_5px_rgb(9_59_150/0.16)] transition-[background-color,transform] hover:bg-[#1049b5] active:scale-[.96] disabled:bg-[#30599c] disabled:opacity-90 disabled:shadow-none has-[>svg]:px-4 motion-reduce:transition-none max-sm:min-h-10 max-sm:has-[>svg]:px-3"
+            className="group rounded-lg bg-[#1157d5] shadow-[0_2px_5px_rgb(9_59_150/0.16)] transition-[background-color,transform] hover:bg-[#1049b5] active:scale-[.96] disabled:bg-[#30599c] disabled:opacity-90 disabled:shadow-none has-[>svg]:px-4 motion-reduce:transition-none max-sm:min-h-11 max-sm:has-[>svg]:px-3"
             disabled={
               busy || !message.trim() || marks.some((m) => !m.detail.trim())
             }

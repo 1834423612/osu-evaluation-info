@@ -102,12 +102,25 @@ export function Launcher({
         return;
       const rect = el.getBoundingClientRect();
       const top = rect.top + lift.current;
+      let fallback: number | undefined;
       const clear = (shift: number) => {
+        let coversText = false;
         if (top - shift < 120 || top - shift + rect.height > innerHeight - 4)
           return false;
         for (const x of [rect.left + 3, rect.left + rect.width / 2]) {
           for (const dy of [4, rect.height / 2, rect.height - 4]) {
             const stack = document.elementsFromPoint(x, top - shift + dy);
+            if (
+              !coversText &&
+              stack.some(
+                (node) =>
+                  !el.contains(node) &&
+                  node.closest(
+                    'h1,h2,h3,p,label,[role="status"],[role="alert"]',
+                  ),
+              )
+            )
+              coversText = true;
             if (
               stack.some(
                 (node) =>
@@ -120,9 +133,10 @@ export function Launcher({
               return false;
           }
         }
-        return true;
+        fallback ??= shift;
+        return !coversText;
       };
-      lift.current = [0, 52, -52, 104, 156].find(clear) ?? 0;
+      lift.current = [0, 52, -52, 104, 156].find(clear) ?? fallback ?? 0;
       el.style.translate = `0 ${-lift.current}px`;
     }
     function schedule() {
@@ -157,7 +171,7 @@ export function Launcher({
       data-vaul-no-drag
       size="icon"
       variant="default"
-      className="pointer-events-auto fixed right-3 bottom-[calc(84px+env(safe-area-inset-bottom))] z-[8010] cursor-grab touch-none rounded-[50%_50%_50%_14%] border-2 border-white bg-[#144ec0] text-white shadow-[0_3px_14px_rgb(7_39_102/0.24)] transition-[background-color,box-shadow] select-none hover:bg-[#133e91] hover:shadow-[0_4px_20px_rgb(7_39_102/0.32)] active:cursor-grabbing motion-reduce:transition-none max-xl:data-dock:right-0 max-xl:data-dock:w-8 max-xl:data-dock:rounded-l-xl max-xl:data-dock:rounded-r-none max-xl:data-dock:border-r-0 max-sm:data-edge:right-0 max-sm:data-edge:w-8 max-sm:data-edge:rounded-l-xl max-sm:data-edge:rounded-r-none max-sm:data-edge:border-r-0 sm:right-5 sm:bottom-16 print:hidden max-md:[body:has(main_:is(input,textarea):focus)_&]:invisible"
+      className="pointer-events-auto fixed right-3 bottom-[calc(84px+env(safe-area-inset-bottom))] z-[8010] cursor-grab touch-none rounded-[50%_50%_50%_14%] border-2 border-white bg-[#144ec0] text-white shadow-[0_3px_14px_rgb(7_39_102/0.24)] transition-[background-color,box-shadow] select-none hover:bg-[#133e91] hover:shadow-[0_4px_20px_rgb(7_39_102/0.32)] active:cursor-grabbing motion-reduce:transition-none max-xl:data-dock:right-0 max-xl:data-dock:w-8 max-xl:data-dock:rounded-l-xl max-xl:data-dock:rounded-r-none max-xl:data-dock:border-r-0 max-sm:data-edge:right-0 max-sm:data-edge:w-8 max-sm:data-edge:rounded-l-xl max-sm:data-edge:rounded-r-none max-sm:data-edge:border-r-0 sm:right-5 sm:bottom-16 print:hidden [body:has([data-debug-tools][data-expanded])_&]:invisible max-md:[body:has(main_:is(input,textarea):focus)_&]:invisible"
       style={
         point
           ? {

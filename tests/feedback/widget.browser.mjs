@@ -106,6 +106,11 @@ try {
     const editor = page.locator("[data-feedback-editor]");
     await editor.waitFor();
     const attach = editor.locator("input[type=checkbox]");
+    const attachmentState = editor.locator("[data-feedback-attachment]");
+    assert.equal(
+      await attachmentState.getAttribute("data-attached", { timeout: 3500 }),
+      "false",
+    );
     assert.equal(await attach.isChecked(), false);
     await editor.locator("details summary").click();
     assert.match(
@@ -115,7 +120,14 @@ try {
     assert.equal(sent.length, 0);
     await editor.locator("details summary").click();
     await attach.check();
-    if (width === 320) await attach.uncheck();
+    assert.equal(await attachmentState.getAttribute("data-attached"), "true");
+    if (width === 320) {
+      await attach.uncheck();
+      assert.equal(
+        await attachmentState.getAttribute("data-attached"),
+        "false",
+      );
+    }
     await editor.locator("textarea").first().fill("The page stopped");
     for (const [i, locator] of [
       page.locator("main h1").first(),
@@ -177,12 +189,47 @@ try {
       .click();
     await editor.locator("textarea").first().fill("New feature");
     await editor.locator("input[type=checkbox]").waitFor();
+    await editor.locator("details summary").click();
+    await editor.locator("details pre").waitFor();
+    assert.equal(await attachmentState.getAttribute("data-attached"), "false");
+    await editor.locator("details summary").click();
     assert.equal(
       await editor.locator("input[type=checkbox]").isChecked(),
       false,
     );
     await send.click();
     await page.locator("[data-feedback-receipt]").waitFor();
+    await page.evaluate((blocked) => {
+      Object.defineProperty(navigator, "clipboard", {
+        configurable: true,
+        value: blocked
+          ? undefined
+          : {
+              writeText: async (text) => {
+                window.__feedbackId = text;
+              },
+            },
+      });
+    }, width === 320);
+    await button(zh ? "复制反馈编号" : "Copy reference").click();
+    if (width === 320) {
+      await page
+        .getByText("Select the reference above to copy it manually.", {
+          exact: true,
+        })
+        .waitFor();
+    } else {
+      await page
+        .getByText(zh ? "编号已复制" : "Reference copied", { exact: true })
+        .waitFor();
+      assert.equal(await page.evaluate(() => window.__feedbackId), sent[2].id);
+    }
+    assert.equal(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+      true,
+    );
     assert.equal(sent.length, 3);
     assert.ok(!sent[2].diagnostics);
     assert.equal(sent[2].category, "feature");
