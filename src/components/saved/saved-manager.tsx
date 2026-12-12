@@ -536,7 +536,7 @@ function SavedManagerBody({
           selected={selected}
         />
       </aside>
-      <div className="min-w-0">
+      <div className={selecting ? "min-w-0 [@media(min-height:32rem)]:[&_:is(button,a,input,[tabindex])]:scroll-mt-28" : "min-w-0"}>
         <div className="mb-1 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
           <h2 className="mr-auto flex min-w-0 items-baseline gap-2 text-section-title font-semibold">
             <span className="min-w-0 truncate" title={collection?.name}>
@@ -672,7 +672,7 @@ function SavedManagerBody({
           </div>
         ) : null}
         {selecting ? (
-          <div className="sticky top-[var(--app-header-height)] z-20 mt-2 flex flex-wrap items-center gap-x-2 gap-y-0.5 border-y border-[#e4c16f] bg-[#fff6dc] px-2 py-2 text-meta [&_>_label]:[flex:0_0_auto] [&_>_label]:whitespace-nowrap [&_>_span]:mr-auto [&_>_span]:font-semibold [&_>_span]:text-primary max-sm:[&>button]:px-1 max-sm:[&>button]:text-meta">
+          <div className="[@media(min-height:32rem)]:sticky top-[var(--app-header-height)] z-20 mt-2 flex flex-wrap items-center gap-x-2 gap-y-0.5 border-y border-[#e4c16f] bg-[#fff6dc] px-2 py-2 text-meta [&_>_label]:[flex:0_0_auto] [&_>_label]:whitespace-nowrap [&_>_span]:mr-auto [&_>_span]:font-semibold [&_>_span]:text-primary max-sm:[&>button]:px-1 max-sm:[&>button]:text-meta">
             <span>
               {selected.size} {text(locale, "selected", "项已选")}
             </span>

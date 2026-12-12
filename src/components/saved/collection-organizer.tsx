@@ -457,7 +457,7 @@ export function CollectionOrganizer({
                 {notice}
               </p>
             ) : null}
-            <div className="sticky bottom-0 mt-3.5 flex flex-wrap items-center gap-2 border-t border-border bg-card py-2">
+            <div className="[@media(min-height:32rem)]:sticky bottom-0 mt-3.5 flex flex-wrap items-center gap-2 border-t border-border bg-card py-2">
               <Button type="submit" disabled={busy || !draft.name.trim()}>
                 {text(locale, "Save collection", "保存分组")}
               </Button>
