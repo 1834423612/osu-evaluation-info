@@ -195,7 +195,7 @@ export function SaveCollectionPicker() {
       </Popover.Anchor>
       <Popover.Portal container={container ?? undefined}>
         <Popover.Content
-          className="rr-block pointer-events-auto z-[9200] flex max-h-[min(72dvh,var(--radix-popover-content-available-height))] w-[min(340px,_calc(100vw_-_24px))] flex-col overflow-y-auto overscroll-contain rounded-[14px] bg-card p-4 text-foreground [box-shadow:0_12px_48px_#24152224] [border:1px_solid_var(--line)] max-sm:max-h-[min(56dvh,var(--radix-popover-content-available-height))] max-sm:w-[min(268px,calc(100vw-16px))] max-sm:p-2.5 [&_>_button]:w-full [&_>_p]:m-[7px_0_13px] [&_>_p]:text-meta [&_>_p]:leading-[1.6] [&_>_p]:wrap-anywhere [&_>_p]:text-muted-foreground [&_>_small]:mt-2 [&_>_small]:block [&_>_small]:text-meta [&_>_small]:leading-[1.6] [&_>_strong]:flex [&_>_strong]:items-center [&_>_strong]:gap-[7px] [&_>_strong]:text-control [&_>_strong]:text-primary max-sm:[&>p]:my-1 max-sm:[&>p]:truncate max-sm:[&>p]:text-[11px] max-sm:[&>strong]:text-[13px]"
+          className="rr-block pointer-events-auto z-[9200] flex max-h-[min(72dvh,var(--radix-popover-content-available-height))] w-[min(340px,_calc(100vw_-_24px))] flex-col overflow-y-auto overscroll-contain rounded-[14px] bg-card p-4 text-foreground [box-shadow:0_12px_48px_#24152224] [border:1px_solid_var(--line)] max-sm:max-h-[min(56dvh,var(--radix-popover-content-available-height))] max-sm:w-[min(268px,calc(100vw-16px))] max-sm:p-2.5 [&_>_button]:w-full [&_>_p]:m-[7px_0_13px] [&_>_p]:text-meta [&_>_p]:leading-[1.6] [&_>_p]:wrap-anywhere [&_>_p]:text-muted-foreground [&_>_small]:mt-2 [&_>_small]:block [&_>_small]:text-meta [&_>_small]:leading-[1.6] [&_>_strong]:flex [&_>_strong]:items-center [&_>_strong]:gap-[7px] [&_>_strong]:text-control [&_>_strong]:text-primary max-sm:[&>p]:my-1 max-sm:[&>p]:truncate max-sm:[&>p]:text-meta max-sm:[&>strong]:text-meta"
           data-save-collection-picker
           data-telemetry-private
           align="end"
@@ -223,7 +223,7 @@ export function SaveCollectionPicker() {
           <div className="grid max-h-[min(32dvh,_250px)] min-h-[min(42px,12dvh)] shrink gap-1.5 overflow-y-auto overscroll-contain p-[1px_4px_1px_1px] max-sm:max-h-[min(21dvh,146px)] max-sm:gap-0.5">
             {groups.map((group) => (
               <label
-                className="flex min-w-0 cursor-pointer items-center gap-[9px] rounded-[9px] p-2.5 text-meta [border:1px_solid_var(--line)] [transition:background_160ms,_border-color_160ms] max-sm:min-h-8 max-sm:gap-1.5 max-sm:rounded max-sm:px-1.5 max-sm:py-1 max-sm:text-xs [&_b]:font-medium [&_em]:mt-[3px] [&_em]:block [&_em]:text-meta [&_em]:text-muted-foreground [&_em]:[font-style:normal] max-sm:[&_em]:hidden [&_input]:h-4 [&_input]:w-4 [&_input]:shrink-0 [&_input]:[accent-color:var(--primary)] [&_small]:ml-auto [&_small]:shrink-0 [&_small]:text-meta [&_small]:text-muted-foreground max-sm:[&_small]:text-[11px] [&_span]:min-w-0 [&_span]:overflow-hidden [&_span]:text-ellipsis [&_span]:whitespace-nowrap [&:hover]:[border-color:color-mix(in_srgb,_var(--primary)_40%,_var(--line))] [&:hover]:[background:color-mix(in_srgb,_var(--primary)_5%,_var(--surface))] [&[data-selected]]:[border-color:color-mix(in_srgb,_var(--primary)_40%,_var(--line))] [&[data-selected]]:[background:color-mix(in_srgb,_var(--primary)_5%,_var(--surface))] [@media_(prefers-reduced-motion:_reduce)]:[transition:none]"
+                className="flex min-h-10 min-w-0 cursor-pointer items-center gap-2 border-b border-border px-1 py-2 text-meta hover:bg-muted data-selected:bg-accent [&_b]:font-medium [&_em]:block [&_em]:text-meta [&_em]:text-muted-foreground [&_em]:not-italic [&_input]:size-4 [&_input]:shrink-0 [&_input]:accent-primary [&_small]:ml-auto [&_small]:shrink-0 [&_small]:text-meta [&_small]:text-muted-foreground [&_span]:min-w-0 [&_span]:overflow-hidden [&_span]:text-ellipsis [&_span]:whitespace-nowrap"
                 key={group.id}
                 data-selected={chosen.has(group.id) || undefined}
               >
@@ -260,7 +260,7 @@ export function SaveCollectionPicker() {
               </small>
             ) : null}
           </div>
-          <label className="flex shrink-0 items-center gap-2 p-[12px_0] text-muted-foreground max-sm:py-1.5 [&_input]:min-w-0 [&_input]:[flex:1] [&_input]:rounded-[7px] [&_input]:bg-card [&_input]:p-2 [&_input]:text-meta [&_input]:text-foreground [&_input]:[border:1px_solid_var(--line)] max-sm:[&_input]:py-1 max-sm:[&_input]:text-base">
+          <label className="flex shrink-0 items-center gap-2 p-[12px_0] text-muted-foreground max-sm:py-1.5 [&_input]:min-w-0 [&_input]:[flex:1] [&_input]:border-b [&_input]:border-foreground/40 [&_input]:bg-transparent [&_input]:py-2 [&_input]:text-control [&_input]:text-foreground max-sm:[&_input]:py-1 max-sm:[&_input]:text-base [&_input:focus-visible]:border-primary">
             <Iconify iconify="lucide:folder-plus" size={15} />
             <input
               value={name}
@@ -276,7 +276,7 @@ export function SaveCollectionPicker() {
             />
           </label>
           {notice ? <small role="status">{notice}</small> : null}
-          <div className="grid shrink-0 gap-1 max-sm:grid-cols-2 max-sm:[&>button]:h-8 max-sm:[&>button]:px-1 max-sm:[&>button]:text-[11px]">
+          <div className="grid shrink-0 gap-1 max-sm:[&>button]:min-h-9 max-sm:[&>button]:px-1 max-sm:[&>button]:text-meta">
             <Button size="sm" disabled={busy} onClick={() => void save()}>
               {chosen.size || name.trim()
                 ? text(locale, "Save folders", "保存分类")

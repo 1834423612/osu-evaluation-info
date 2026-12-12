@@ -74,6 +74,16 @@ try {
       await dialog.waitFor({ state: "hidden" });
     };
     await p.locator(".course-card").nth(1).waitFor();
+    const search = manager.getByRole("searchbox", {
+      name: t("Find saved items or tags", "查找收藏或标签"),
+    });
+    await search.fill("1152");
+    await p.locator(".course-card").nth(1).waitFor({ state: "hidden" });
+    assert.equal(await p.locator(".course-card").count(), 1);
+    assert.ok((await p.locator(".course-card").innerText()).includes("1152"));
+    await search.fill("no-folder-with-this-name");
+    await button(t("Clear search", "清空搜索")).click();
+    await p.locator(".course-card").nth(1).waitFor();
     await button(t("Manage", "管理")).click();
     await p.getByRole("checkbox", { name: /MATH 1152/ }).check();
     await button(t("Organize selection", "整理选择")).click();
@@ -81,6 +91,11 @@ try {
       has: p.getByRole("heading", {
         name: new RegExp(t("Organize selection", "整理选择")),
       }),
+    });
+    await manage.waitFor();
+    await p.screenshot({
+      animations: "disabled",
+      path: resolve(out, `organize-${width}-${locale}.png`),
     });
     await manage
       .getByRole("button", {
@@ -99,6 +114,10 @@ try {
       await tags.fill(tag);
       await tags.press("Enter");
     }
+    await p.screenshot({
+      animations: "disabled",
+      path: resolve(out, `editor-${width}-${locale}.png`),
+    });
     await dialog
       .getByRole("button", {
         name: t("Save collection", "保存分组"),
@@ -108,6 +127,23 @@ try {
     await dialog.waitFor({ state: "hidden" });
     await manage.waitFor({ state: "hidden" });
     assert.equal(await p.locator(".course-card").count(), 1);
+    await manager
+      .getByRole("radio", { name: new RegExp(t("All favorites", "全部收藏")) })
+      .click();
+    await p.locator(".course-card").nth(1).waitFor();
+    await search.fill("Major");
+    await p.locator(".course-card").nth(1).waitFor({ state: "hidden" });
+    assert.equal(
+      await p.locator(".course-card").count(),
+      1,
+      "collection tags filter card view",
+    );
+    await manager.getByRole("radio", { name: /Autumn/ }).click();
+    assert.equal(
+      await search.inputValue(),
+      "",
+      "new folder clears the previous filter",
+    );
     await button(t("Export", "导出")).click();
     dialog = p.getByRole("dialog");
     const fileDownload = async (name) => {
@@ -133,6 +169,10 @@ try {
     await dialog
       .getByLabel(t("Name", "名称"), { exact: true })
       .fill("Updated term");
+    await p.screenshot({
+      animations: "disabled",
+      path: resolve(out, `rename-${width}-${locale}.png`),
+    });
     await dialog
       .getByRole("button", {
         name: t("Save collection", "保存分组"),
@@ -201,6 +241,48 @@ try {
     await manager.screenshot({
       path: out + "/collections-" + width + "-" + locale + ".png",
     });
+    const all = manager.getByRole("radio", {
+      name: new RegExp(t("All favorites", "全部收藏")),
+    });
+    const folder = manager.getByRole("radio", { name: /Updated term/ });
+    await all.click();
+    await p.locator(".course-card").nth(1).waitFor();
+    const organizeFirst = async () => {
+      await button(t("Manage", "管理")).click();
+      await p.getByRole("checkbox", { name: /MATH 1151/ }).check();
+      await button(t("Organize selection", "整理选择")).click();
+      await manage.waitFor();
+    };
+    await organizeFirst();
+    await manage
+      .getByRole("combobox", { name: t("Destination collection", "目标分组") })
+      .click();
+    await p.getByRole("option", { name: /Updated term/ }).click();
+    await manage
+      .getByRole("button", {
+        name: new RegExp(t("Add to collection", "加入分组")),
+      })
+      .click();
+    await manage.waitFor({ state: "hidden" });
+    await folder.click();
+    await p.locator(".course-card").nth(1).waitFor();
+    await organizeFirst();
+    await manage
+      .getByRole("button", {
+        name: t("Remove from collection", "移出分组"),
+        exact: true,
+      })
+      .click();
+    await manage.waitFor({ state: "hidden" });
+    await p.locator(".course-card").nth(1).waitFor({ state: "hidden" });
+    assert.equal(await p.locator(".course-card").count(), 1);
+    await all.click();
+    await p.locator(".course-card").nth(1).waitFor();
+    assert.equal(
+      await p.locator(".course-card").count(),
+      2,
+      "Removing a folder membership keeps the saved item",
+    );
     assert.deepEqual(errors, []);
     await context.close();
     console.log("Collections passed " + width + " " + locale);

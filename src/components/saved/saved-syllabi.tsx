@@ -60,7 +60,7 @@ function RelatedLinks({
 }
 export function SavedSyllabi({ locale }: { locale: Locale }) {
   const { savedSyllabi, toggle } = useSavedSyllabi();
-  const { collections, active } = useSavedWorkspace();
+  const { collections, active, matches } = useSavedWorkspace();
   const collection = collections.find((x) => x.id === active);
   const scrollRef = useSyllabusScroll();
   const [selected, setSelected] = useState<string | null>(null);
@@ -68,14 +68,16 @@ export function SavedSyllabi({ locale }: { locale: Locale }) {
   const [status, setStatus] = useState("");
   const opener = useRef<HTMLButtonElement | null>(null);
   const chosen = savedSyllabi.find((item) => item.id === selected);
-  const unread = savedSyllabi.filter(syllabusHasUpdate).length;
   const items = savedSyllabi
     .filter(
-      (x) => !collection || collection.members.includes("syllabus:" + x.id),
+      (x) =>
+        (!collection || collection.members.includes("syllabus:" + x.id)) &&
+        (!matches || matches.has("syllabus:" + x.id)),
     )
     .sort(
       (a, b) => Number(syllabusHasUpdate(b)) - Number(syllabusHasUpdate(a)),
     );
+  const unread = items.filter(syllabusHasUpdate).length;
   return (
     <>
       <div className="filter-match-count mb-3 flex flex-wrap items-center justify-between gap-2 text-meta leading-[1.7] text-muted-foreground [&_button]:inline-flex [&_button]:min-h-8 [&_button]:cursor-pointer [&_button]:items-center [&_button]:gap-[5px] [&_button]:rounded-[6px] [&_button]:p-[4px_9px] [&_button]:text-foreground [&_button]:[border:1px_solid_var(--line)] [&_button:disabled]:cursor-default [&_button:disabled]:opacity-[0.5] [&_button:focus-visible]:[outline:2px_solid_var(--ring)] [&_button:focus-visible]:outline-offset-[2px]">
@@ -150,7 +152,7 @@ export function SavedSyllabi({ locale }: { locale: Locale }) {
           )}
         </p>
       ) : null}
-      <div className="grid grid-cols-[repeat(2,_minmax(0,_1fr))] gap-2.5 max-[700px]:grid-cols-[minmax(0,_1fr)]">
+      <div className="grid min-w-0">
         {items.map((item) => (
           <SavedCardFrame
             key={item.id}
@@ -158,14 +160,11 @@ export function SavedSyllabi({ locale }: { locale: Locale }) {
             title={item.entry.subject + " " + item.entry.catalogNumber}
             locale={locale}
           >
-            <article
-              className="min-w-0 rounded-[8px] bg-card p-[12px_14px] [border:1px_solid_var(--line)]"
-              data-saved-syllabus={item.id}
-            >
+            <article className="min-w-0 py-2" data-saved-syllabus={item.id}>
               <div className="flex items-start gap-2">
                 <button
                   type="button"
-                  className="grid grid-cols-[auto_minmax(0,1fr)] min-w-0 [flex:1] cursor-pointer items-center gap-2 text-left [&_>_span]:grid [&_>_span]:min-w-0 [&_>_span]:gap-[3px] [&_>_span]:text-meta [&_>_span]:leading-[1.6] [&_>_span]:wrap-anywhere [&_>_span]:text-secondary-foreground [&_>_svg]:shrink-0 [&_>_svg]:text-muted-foreground [&_strong]:text-control [&_strong]:text-foreground [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px] [&:hover_strong]:text-primary"
+                  className="grid min-w-0 [flex:1] cursor-pointer grid-cols-[auto_minmax(0,1fr)] items-center gap-2 text-left [&_>_span]:grid [&_>_span]:min-w-0 [&_>_span]:gap-[3px] [&_>_span]:text-meta [&_>_span]:leading-[1.6] [&_>_span]:wrap-anywhere [&_>_span]:text-secondary-foreground [&_>_svg]:shrink-0 [&_>_svg]:text-muted-foreground [&_strong]:text-control [&_strong]:text-foreground [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px] [&:hover_strong]:text-primary"
                   data-open-syllabus={item.id}
                   onClick={(event) => {
                     opener.current = event.currentTarget;

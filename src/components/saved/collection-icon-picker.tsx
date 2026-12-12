@@ -30,8 +30,8 @@ export function CollectionIconPicker({
   return (
     <section className="min-w-0 [&_>_input]:w-full [&_>_input]:min-w-0 [&_h3]:m-[14px_0_8px] [&_h3]:text-card-title [&_h3]:font-semibold">
       <h3>{text(locale, "Collection icon", "分组图标")}</h3>
-      <div className="mb-3 flex items-center gap-3 rounded-[12px] p-3 text-foreground [background:var(--subtle-surface)] [border:1px_solid_var(--line)] [&_small]:mt-[3px] [&_small]:block [&_small]:text-meta [&_small]:text-muted-foreground [&_strong]:block [&_strong]:text-control">
-        <span className="grid h-11 w-11 shrink-0 [place-items:center] rounded-[10px] bg-accent text-accent-foreground">
+      <div className="my-2 flex items-center gap-3 text-control [&_small]:ml-2 [&_small]:text-meta [&_small]:text-muted-foreground">
+        <span className="grid size-10 shrink-0 place-items-center text-primary">
           <CollectionIcon icon={selected.id} size={24} />
         </span>
         <span>
@@ -40,7 +40,7 @@ export function CollectionIconPicker({
         </span>
       </div>
       <SearchField
-        appearance="field"
+        className="mb-2 min-h-10 border-b border-foreground/40 text-control focus-visible:border-primary"
         type="search"
         value={query}
         onChange={(event) => setQuery(event.target.value)}
@@ -92,7 +92,7 @@ export function CollectionIconPicker({
         }}
         aria-label={text(locale, "Choose icon", "选择图标")}
         spacing={1}
-        variant="outline"
+        variant="default"
         disabled={disabled}
         className="grid max-h-48 w-full grid-cols-[repeat(auto-fill,minmax(44px,1fr))] overflow-y-auto p-1"
       >
@@ -100,7 +100,7 @@ export function CollectionIconPicker({
           <ToggleGroupItem
             value={icon.id}
             key={icon.id}
-            className="relative min-h-11 px-0"
+            className="relative min-h-11 rounded-sm px-0 data-[state=on]:bg-accent data-[state=on]:text-primary"
             title={text(locale, icon.label, icon.zh)}
             aria-label={text(locale, icon.label, icon.zh)}
           >

@@ -5,7 +5,7 @@ import { CollectionIcon } from "./collection-icon";
 import { CollectionIconPicker } from "./collection-icon-picker";
 import { collectionTagGroups } from "@/lib/saved/tag-presets";
 import { browserUuid } from "@/lib/uuid";
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Iconify } from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
 import { WorkspaceDialog } from "@/components/ui/workspace-dialog";
@@ -34,6 +34,17 @@ export function CollectionOrganizer({
   selected?: Set<string>;
   creationOnly?: boolean;
 }) {
+  const strip = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const track = strip.current;
+    const item = track?.querySelector<HTMLElement>('[data-state="on"]');
+    if (!track || !item || track.scrollWidth <= track.clientWidth) return;
+    const bounds = track.getBoundingClientRect();
+    const selected = item.getBoundingClientRect();
+    if (selected.left < bounds.left || selected.right > bounds.right) {
+      track.scrollLeft += selected.left - bounds.left;
+    }
+  }, [active]);
   const tagInputId = useId();
   const tagHelpId = tagInputId + "-help";
   const [draft, setDraft] = useState<SavedCollection | null>(null),
@@ -99,21 +110,26 @@ export function CollectionOrganizer({
   }
   return (
     <div
-      className="mt-4.5 flex flex-wrap items-center gap-2.5 py-4 border-t border-border max-[600px]:p-[11px] [&[data-creation]]:mt-0 [&[data-creation]]:p-[0_0_4px] [&[data-creation]]:[border:0]"
+      className="min-w-0 max-[959px]:flex max-[959px]:flex-col max-[959px]:border-b max-[959px]:border-border max-[959px]:pb-2 [&[data-creation]]:border-0"
       data-creation={creationOnly || undefined}
     >
       {!creationOnly ? (
+        <h2 className="mb-2 hidden text-meta font-semibold text-muted-foreground min-[960px]:block">
+          {text(locale, "Folders", "收藏夹")}
+        </h2>
+      ) : null}
+      {!creationOnly ? (
         <ToggleGroup
+          ref={strip}
+          className="w-full min-w-0 [scrollbar-width:thin] flex-nowrap overflow-x-auto overscroll-x-contain py-1 min-[960px]:flex-col min-[960px]:overflow-x-hidden [&>button]:min-h-10 [&>button]:max-w-full [&>button]:shrink-0 [&>button]:justify-start [&>button]:gap-2 [&>button]:rounded-none [&>button]:border-l-2 [&>button]:border-transparent [&>button]:px-2 [&>button]:text-meta [&>button]:shadow-none [&>button]:data-[state=on]:border-primary [&>button]:data-[state=on]:bg-[#f9e9de] [&>button]:data-[state=on]:font-semibold [&>button]:data-[state=on]:text-primary min-[960px]:[&>button]:w-full [&>button>span:last-child]:ml-auto [&>button>span:last-child]:pl-1 [&>button>span:last-child]:tabular-nums"
           type="single"
           value={active}
           onValueChange={(next) => {
             if (next) onActive(next);
           }}
           aria-label={text(locale, "Collection", "收藏分组")}
-          layout="categories"
           size="sm"
           spacing={1}
-          variant="outline"
         >
           <ToggleGroupItem value="all">
             <Iconify iconify="lucide:folder" size={13} />
@@ -134,22 +150,44 @@ export function CollectionOrganizer({
           ))}
         </ToggleGroup>
       ) : null}
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <Button variant="outline" onClick={() => begin()}>
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-1 max-[959px]:order-first min-[960px]:mt-3">
+        {!creationOnly && (
+          <strong className="text-meta text-muted-foreground min-[960px]:hidden">
+            {text(locale, "Folders", "收藏夹")}
+          </strong>
+        )}
+        <div className="flex flex-wrap items-center gap-1 min-[960px]:flex-col min-[960px]:items-start max-sm:[&>button]:px-1.5 max-sm:[&>button]:text-meta">
+          <Button
+            size="sm"
+            variant="ghost"
+            className="text-primary"
+            onClick={() => begin()}
+          >
             <Iconify iconify="lucide:folder-plus" size={15} />
-            {text(locale, "New collection", "新建分组")}
+            <span className={creationOnly ? "" : "max-[420px]:sr-only"}>
+              {text(locale, "New collection", "新建分组")}
+            </span>
+            {!creationOnly && (
+              <span aria-hidden="true" className="hidden max-[420px]:inline">
+                {text(locale, "New", "新建")}
+              </span>
+            )}
           </Button>
           {current && !creationOnly ? (
-            <Button variant="ghost" onClick={() => begin(current)}>
+            <Button size="sm" variant="ghost" onClick={() => begin(current)}>
               <Iconify iconify="lucide:pencil" size={14} />
-              {text(locale, "Edit collection", "编辑分组")}
+              <span className="max-[420px]:sr-only">
+                {text(locale, "Edit collection", "编辑分组")}
+              </span>
+              <span aria-hidden="true" className="hidden max-[420px]:inline">
+                {text(locale, "Edit", "编辑")}
+              </span>
             </Button>
           ) : null}
         </div>
       </div>
       {!creationOnly && current?.tags.length ? (
-        <div className="mt-2.5 flex flex-wrap gap-1.5 [&_span]:rounded-[6px] [&_span]:p-[3px_7px] [&_span]:text-meta [&_span]:wrap-anywhere [&_span]:text-muted-foreground [&_span]:[border:1px_solid_var(--line)]">
+        <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-meta wrap-anywhere text-muted-foreground">
           {current.tags.map((tag) => (
             <span key={tag}>#{tag}</span>
           ))}
@@ -258,6 +296,12 @@ export function CollectionOrganizer({
               <label>
                 {text(locale, "Name", "名称")}
                 <Input
+                  className="rounded-none border-0 border-b border-foreground/40 bg-transparent px-0 text-section-title font-semibold shadow-none"
+                  placeholder={text(
+                    locale,
+                    "Give the folder a name",
+                    "为收藏夹命名",
+                  )}
                   autoFocus
                   required
                   maxLength={60}
@@ -271,6 +315,7 @@ export function CollectionOrganizer({
                 </label>
                 <div className="flex items-center gap-2 [&_input]:min-w-0 [&_input]:[flex:1]">
                   <Input
+                    className="rounded-none border-0 border-b border-foreground/40 bg-transparent px-0 shadow-none"
                     id={tagInputId}
                     aria-describedby={tagHelpId}
                     maxLength={24}
@@ -322,7 +367,10 @@ export function CollectionOrganizer({
                     </button>
                   ))}
                 </div>
-                <small id={tagHelpId} className="text-meta text-muted-foreground">
+                <small
+                  id={tagHelpId}
+                  className="text-meta text-muted-foreground"
+                >
                   {text(
                     locale,
                     "Up to 12 tags, 24 characters each.",
@@ -331,7 +379,10 @@ export function CollectionOrganizer({
                 </small>
               </div>
             </div>
-            <div className="my-4.5 [&_a]:text-meta [&_a]:leading-[1.7] [&_a]:text-muted-foreground [&_button]:cursor-pointer [&_button]:rounded-[6px] [&_button]:bg-card [&_button]:p-[4px_7px] [&_button]:text-meta [&_button]:leading-[1.5] [&_button]:text-muted-foreground [&_button]:[border:1px_solid_var(--line)] [&_button:disabled]:opacity-[0.45] [&_button[aria-pressed='true']]:[border-color:var(--accent-border)] [&_button[aria-pressed='true']]:bg-accent [&_button[aria-pressed='true']]:text-accent-foreground [&_h3]:m-[14px_0_8px] [&_h3]:text-card-title [&_h3]:font-semibold [&_p]:text-meta [&_p]:leading-[1.7] [&_p]:text-muted-foreground [&_section_>_div]:flex [&_section_>_div]:flex-wrap [&_section_>_div]:gap-[5px]">
+            <details className="my-3 border-y border-border py-2 [&_a]:text-meta [&_a]:text-primary [&_button]:min-h-9 [&_button]:cursor-pointer [&_button]:px-1.5 [&_button]:text-meta [&_button]:text-muted-foreground [&_button:hover]:bg-muted [&_button[aria-pressed=true]]:bg-accent [&_button[aria-pressed=true]]:font-semibold [&_button[aria-pressed=true]]:text-primary [&_h3]:mt-3 [&_h3]:text-meta [&_h3]:font-semibold [&_p]:text-meta [&_p]:text-muted-foreground">
+              <summary className="cursor-pointer py-1.5 text-control font-medium">
+                {text(locale, "Browse suggested tags", "浏览推荐标签")}
+              </summary>
               <p>
                 {text(
                   locale,
@@ -382,7 +433,7 @@ export function CollectionOrganizer({
                   "学期名称参考 · Registrar",
                 )}
               </a>
-            </div>
+            </details>
             <CollectionIconPicker
               locale={locale}
               value={draft.icon}
@@ -397,7 +448,7 @@ export function CollectionOrganizer({
                 {notice}
               </p>
             ) : null}
-            <div className="mt-3.5 flex flex-wrap items-center gap-2">
+            <div className="sticky bottom-0 mt-3.5 flex flex-wrap items-center gap-2 border-t border-border bg-card py-2">
               <Button type="submit" disabled={busy || !draft.name.trim()}>
                 {text(locale, "Save collection", "保存分组")}
               </Button>

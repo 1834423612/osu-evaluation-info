@@ -3,6 +3,7 @@ import {
   createContext,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
@@ -10,6 +11,7 @@ import {
   type SetStateAction,
 } from "react";
 import { Iconify } from "@/components/ui/icons";
+import { createSavedSearchIndex } from "@/lib/saved/search";
 import { readCollections } from "@/lib/saved/collections";
 import { readLocalItems } from "@/lib/saved/local";
 import { itemKey, type ExchangeItem } from "@/lib/saved/exchange";
@@ -35,6 +37,10 @@ type State = {
   setCompact: Dispatch<SetStateAction<boolean>>;
   selecting: boolean;
   setSelecting: Dispatch<SetStateAction<boolean>>;
+  index: ReturnType<typeof createSavedSearchIndex>;
+  query: string;
+  setQuery: Dispatch<SetStateAction<string>>;
+  matches: ReadonlySet<string> | null;
   kind: string;
   setKind: Dispatch<SetStateAction<string>>;
   sync: SyncState | null;
@@ -49,8 +55,17 @@ export function SavedWorkspace({ children }: { children: ReactNode }) {
     [selecting, setSelecting] = useState(false),
     [compact, setCompact] = useState(false),
     [kind, setKind] = useState("all"),
+    [query, setQuery] = useState(""),
     [sync, setSync] = useState<SyncState | null>(null),
     [scope, setScope] = useState<string | null>(null);
+  const index = useMemo(
+    () => createSavedSearchIndex(items, collections),
+    [items, collections],
+  );
+  const matches = useMemo(
+    () => (query.trim() ? new Set(index.search(query).map(itemKey)) : null),
+    [index, query],
+  );
   const currentScope = useRef<string | null>(null);
   useEffect(() => {
     let live = true,
@@ -64,6 +79,7 @@ export function SavedWorkspace({ children }: { children: ReactNode }) {
         setActive("all");
         setSelecting(false);
         setSync(null);
+        setQuery("");
       }
       setScope(nextScope);
       try {
@@ -125,6 +141,10 @@ export function SavedWorkspace({ children }: { children: ReactNode }) {
         setSelecting,
         compact,
         setCompact,
+        index,
+        query,
+        setQuery,
+        matches,
         kind,
         setKind,
         sync,
@@ -207,11 +227,11 @@ export function SavedCardFrame({
   const groups = collections.filter((x) => x.members.includes(id));
   return (
     <div
-      className="relative min-w-0 rounded-[16px] [&[data-selected='true']]:[outline:2px_solid_var(--primary)] [&[data-selected='true']]:outline-offset-[3px]"
+      className="relative min-w-0 border-b border-border py-3 data-[selected=true]:border-l-[3px] data-[selected=true]:border-l-primary data-[selected=true]:bg-accent data-[selected=true]:pl-3 [&_.course-card]:rounded-none [&_.course-card]:border-0 [&_.course-card]:bg-transparent [&_.course-card]:shadow-none"
       data-selected={selecting && selected.has(id)}
     >
       {selecting ? (
-        <label className="filter-match-count flex cursor-pointer items-center gap-[9px] rounded-[12px_12px_0_0] p-[10px_13px] text-meta text-muted-foreground [background:var(--subtle-surface)] [border-bottom:0] [border:1px_solid_var(--line)] [&_input]:h-[17px] [&_input]:w-[17px] [&_input]:[accent-color:var(--primary)]">
+        <label className="filter-match-count flex min-h-10 cursor-pointer items-center gap-2 border-b border-dashed border-border text-meta font-medium text-foreground hover:text-primary [&_input]:size-4 [&_input]:accent-primary">
           <input
             type="checkbox"
             checked={selected.has(id)}
@@ -229,7 +249,7 @@ export function SavedCardFrame({
         </label>
       ) : null}
       {children}
-      <div className="course-credits preview-summary-label helper-text flex flex-wrap gap-[8px_15px] p-[10px_13px_4px] text-meta text-muted-foreground [&_>_span]:inline-flex [&_>_span]:items-center [&_>_span]:gap-1 [&_>_span]:leading-[1.5] [&_>_span[data-cloud='true']]:[color:#386a5d]">
+      <div className="course-credits preview-summary-label helper-text flex flex-wrap gap-[8px_15px] pt-2 text-meta text-muted-foreground [&_>_span]:inline-flex [&_>_span]:items-center [&_>_span]:gap-1 [&_>_span]:leading-[1.5] [&_>_span[data-cloud='true']]:[color:#386a5d]">
         <span>
           <Iconify iconify="lucide:hard-drive" size={12} />
           {text(locale, "Local", "本地保存")}
