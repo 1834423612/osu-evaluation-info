@@ -88,8 +88,9 @@ export function RmpCoursePreview({
           className="inline-flex items-center gap-1 rounded-sm text-control font-semibold hover:text-primary focus-visible:outline-2 focus-visible:outline-ring"
         >
           <Iconify
-            iconify="lucide:message-circle"
-            size={15}
+            iconify="lucide:message-square-text"
+            className="text-[#68489a]"
+            size={16}
             aria-hidden="true"
           />
           {text(locale, "RMP student reviews", "RMP 学生评价")}
@@ -126,7 +127,7 @@ export function RmpCoursePreview({
             </p>
           ) : null}
           {insight.identityBasis === "verified" && (
-            <div className="grid min-w-0 grid-cols-2 gap-x-3 gap-y-0.5 empty:hidden [&>div:only-child]:col-span-full">
+            <div className="grid min-w-0 grid-cols-[repeat(2,minmax(0,max-content))] items-start justify-start gap-x-4 gap-y-0.5 empty:hidden [&>div:only-child]:col-span-full">
               {typeof insight.quality === "number" &&
                 insight.qualityCount > 0 && (
                   <RmpMetric
@@ -227,10 +228,10 @@ function RmpMetric({
       ? text(locale, "all-time · May be outdated", "历史 · 可能过时")
       : text(locale, "2 years", "近两年");
   return (
-    <div data-period={period} className="grid gap-0.5">
+    <div data-period={period} className="grid min-w-0 gap-0.5">
       <p className="flex flex-wrap items-baseline gap-1 text-meta">
         <span className="font-medium">{label}</span>
-        <strong className="text-card-title tabular-nums">
+        <strong className="text-card-title text-[#543681] tabular-nums">
           {value.toFixed(1)}
         </strong>
         <span className="text-muted-foreground">/ 5</span>
