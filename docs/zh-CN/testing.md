@@ -40,6 +40,7 @@ node tests/layout/component-contracts.browser.mjs
 node tests/user-data/landscape-focus.browser.mjs
 node tests/user-data/share-transfer-codes.browser.mjs
 node tests/translation/onboarding.browser.mjs
+node tests/catalog/experience.browser.mjs
 node tests/diagnostics/diagnostics.browser.mjs
 BASE_URL=$origin node tests/catalog/evaluation-tabs.browser.mjs
 BASE_URL=$origin node tests/catalog/section-details-layout.browser.mjs
@@ -50,6 +51,7 @@ REVIEW_STRICT=1 node tests/ui-review/catalog-recovery.mjs "$origin" "$(mktemp -d
 - 启动器测试创建临时 PostgreSQL 18 实例，确认重复启动不影响现有数据，随后关闭并移除临时实例。还会校验进程和端口，以及 `--no-tailscale` 的两种传参方式。图标测试在本地比对源码与已打包的 Lucide 图标。
 - 条款测试在 320、768 和 1440 像素下核对语言和章节锚点。悬浮操作测试实际点击收藏和反馈，并检查目录同步状态和统计排行中的一位数搜索次数未被遮挡。触屏用例在屏幕边角放置教师姓名和课程评分，核对返回按钮没有挡字且可回到页首。发现好课列表在四种宽度下检查反馈入口旁的整行点击区域。SSLE 名单实测还会检查手机上日期与截止说明保持在同一行。课单用例检查标签按钮的无障碍名称和导入后标签计数的可见性。课程抽屉检查问卷截止日期、时间与时区同一行显示。最近记录只在有隐藏内容的一侧显示阴影。把 `NAV_TEST_BASE_URL` 指向开发服务，还会检查弹窗中的 DEV 面板和 Escape 关闭顺序。组件检查包含找不到页面时的反馈入口。
 - 横屏焦点测试检查收藏夹与学期规划的键盘操作。分享和转存测试点击、替换和粘贴验证码。翻译引导检查首次可见时机、行内位置、滚动、重试和设置。诊断检查逐项同意、部分勾选和失败重试，报告提交被拦截。
+- 课程交互测试在本机运行生产构建，拦截接口请求，检查课程信息、缩放与返回、更新通知和 DEV 操作。重放翻译引导时，验证手机面板挡住翻译按钮期间不显示提示，关闭面板后引导出现，跳过后原偏好不变。
 - 评价页签区分问卷开放和选课余位，同一班次多位教师只计一次。班次详情检查键盘焦点位于固定页签下方。日历检查新增和编辑事件的字段。首次语言提示测试检查导航和页脚的实际点击位置，每次使用新的输出目录。
 - 课单检查还涵盖编辑提示、专业别名、候选项、自定义标签、长收藏夹名、跨分组选择与合并选项。反馈检查涵盖可选的日志预览、单独同意附上日志及提交回执。
 

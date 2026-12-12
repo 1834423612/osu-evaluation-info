@@ -40,6 +40,7 @@ node tests/layout/component-contracts.browser.mjs
 node tests/user-data/landscape-focus.browser.mjs
 node tests/user-data/share-transfer-codes.browser.mjs
 node tests/translation/onboarding.browser.mjs
+node tests/catalog/experience.browser.mjs
 node tests/diagnostics/diagnostics.browser.mjs
 BASE_URL=$origin node tests/catalog/evaluation-tabs.browser.mjs
 BASE_URL=$origin node tests/catalog/section-details-layout.browser.mjs
@@ -50,6 +51,7 @@ REVIEW_STRICT=1 node tests/ui-review/catalog-recovery.mjs "$origin" "$(mktemp -d
 - The launcher check starts a temporary PostgreSQL 18 cluster, confirms a second start leaves its data intact, then stops and removes the cluster. It checks process and port validation and both forms of `--no-tailscale`. The icon test scans source and bundled Lucide glyphs locally.
 - Legal notices check language and section links at 320, 768 and 1440 pixels. Floating actions tap actual bookmarks and feedback controls and check that both the catalog sync status and single-digit search counts remain readable. Touch tests place instructor names and a nested score near the corner and check that the return button leaves them visible and reaches the top. Discovery rows are tested beside the feedback dock at four widths. The live SSLE roster test checks that a closing date stays on one line with its label. Course list tests cover the topic action’s accessible name and the visibility of its count after import. Course tabs keep the survey deadline, time and zone together. History entries show overflow only on the obscured side. Use the development server with `NAV_TEST_BASE_URL` to include the nested DEV panel and Escape order. Component contracts include the missing-page feedback action.
 - Landscape focus checks keyboard targets on saved folders and planning screens. Share and transfer tests tap, replace and paste code digits. Translation onboarding checks the first visible action, inline placement, scrolling, retries and settings. Diagnostics checks consent, partial selection and retry with intercepted reports.
+- Run the catalog experience script against a local production build. It exercises course facts, zoom and return navigation, update notices and DEV with intercepted API calls. The replay check confirms that the phone panel obscures the translation action, that the tip waits until the panel closes and that dismissing it leaves the original preference intact.
 - Evaluation tabs separate survey availability from enrollment and count a co-taught class once. Section details keep keyboard focus below sticky tabs. Calendar checks include new and existing event fields. The notice test exercises footer and navigation targets with the initial language suggestion visible. Use a new output directory each run.
 - Course lists also check visible edit cues, alias matching, suggestions, custom tags, long folder names, selection across overlapping folders and visible merge choices. Feedback checks include the optional log preview, separate permission to attach it and the submission receipt.
 
