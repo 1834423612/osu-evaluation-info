@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { AppHeader } from "@/components/layout/app-header";
 import { AppFooter } from "@/components/layout/app-footer";
 import { AppShell } from "@/components/layout/app-shell";
-import { LibraryPrint } from "./record";
+import { LibraryPrint } from "./notebooks";
 import { PageHeader } from "@/components/ui/page-header";
 import { Button } from "@/components/ui/button";
 import { Iconify } from "@/components/ui/icons";
@@ -50,7 +50,7 @@ function Library({
   );
   if (create && !verified)
     return (
-      <div className="group/disc mx-auto grid min-h-[50vh] max-w-4xl items-center gap-8 py-10 sm:grid-cols-2">
+      <div className="mx-auto grid min-h-[50vh] max-w-4xl items-center gap-8 py-10 sm:grid-cols-2">
         <div className="relative h-48 overflow-hidden bg-[#282233] sm:h-80 [&>div]:right-[6%] [&>div]:w-[88%]">
           <LibraryPrint />
         </div>
@@ -86,43 +86,50 @@ function Library({
     );
   return (
     <>
-      <div className="group/disc relative isolate -mx-4 overflow-hidden bg-[#282233] text-[#fffbef] sm:-mx-6 xl:-mx-8 2xl:-mx-10">
-        <div className="mx-auto max-w-[1264px] px-4 sm:px-8 lg:px-12">
-          <div className="relative flex min-h-44 flex-col justify-center py-6 sm:min-h-60 sm:py-9">
-            <div className="absolute -inset-x-4 inset-y-0 overflow-hidden sm:-inset-x-8 lg:-inset-x-12">
+      <div className="relative isolate -mx-4 overflow-hidden bg-[#282233] px-4 text-[#fffbef] sm:-mx-6 sm:px-6 xl:-mx-8 xl:px-8 2xl:-mx-10 2xl:px-10">
+        <div className="mx-auto max-w-[1168px]">
+          <div className="relative flex min-h-44 flex-col justify-center py-6 sm:min-h-56 sm:py-9 lg:min-h-60">
+            <div className="absolute inset-0">
               <svg
-                viewBox="0 0 590 240"
-                className="absolute -right-4 bottom-0 h-full text-[#665977] opacity-50 max-sm:hidden"
+                viewBox="0 0 620 240"
+                fill="none"
                 aria-hidden
+                className="absolute right-0 bottom-0 h-full max-w-[56%] text-[#746886] max-sm:hidden"
               >
-                {Array.from({ length: 17 }, (_, i) => (
-                  <ellipse
-                    key={i}
-                    cx="321"
-                    cy="223"
-                    rx={210 + i * 11}
-                    ry={120 + i * 9}
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth=".75"
-                    transform="rotate(-28 321 223)"
+                <g stroke="currentColor" strokeWidth="1" opacity=".58">
+                  <path d="M12 185Q121 198 172 103T348 140T598 59M45 208Q202 172 263 72T583 197" />
+                  <path
+                    strokeDasharray="3 6"
+                    d="M29 208 186 53l316 143 85-156M102 35l66 164 326-110 94 90"
                   />
-                ))}
+                  <path d="M82 127h18m-9-9v18m441-19h14m-7-7v14" />
+                </g>
+                <g fill="#cfbfd6" opacity=".7">
+                  <circle cx="91" cy="127" r="3" />
+                  <circle cx="539" cy="117" r="3" />
+                  <circle cx="102" cy="35" r="2" />
+                  <circle cx="587" cy="40" r="3" />
+                </g>
               </svg>
               <LibraryPrint />
             </div>
             <PageHeader
               title={t("Course lists", "推荐课单")}
-              className="relative mb-2 max-w-[60%] sm:mb-3 sm:max-w-[53%] [&_h1]:text-[1.875rem] [&_h1]:leading-[1.12] [&_h1]:font-bold [&_h1]:text-inherit sm:[&_h1]:text-[2.75rem]"
+              className="relative mb-2 max-w-[62%] sm:mb-3 sm:max-w-[52%] [&_h1]:text-[1.875rem] [&_h1]:leading-[1.12] [&_h1]:font-bold [&_h1]:text-inherit sm:[&_h1]:text-[2.25rem] lg:[&_h1]:text-[2.75rem]"
             />
-            <p className="relative mb-4 max-w-[55%] text-control text-balance text-[#e7deed] sm:mb-6 sm:max-w-[50%] sm:text-body">
-              {t(
-                "Explore other students’ picks or curate your own.",
-                "看看同学们怎么选，也分享你的选课心得。",
+            <p className="relative mb-4 max-w-[50%] text-control text-balance text-[#e7deed] sm:mb-6 sm:max-w-[50%] sm:text-body">
+              {locale === "zh" ? (
+                <>
+                  看看同学怎么选课，
+                  <wbr />
+                  分享你的选课心得。
+                </>
+              ) : (
+                "Explore student picks or share your own."
               )}
             </p>
             <Button
-              className="relative h-11 w-fit rounded-full bg-[#ffe9c9] px-5 font-semibold text-[#292131] hover:bg-white motion-safe:active:scale-[.96] max-sm:h-10 max-sm:px-4"
+              className="relative min-h-11 w-fit rounded-full bg-[#ffe9c9] px-5! font-semibold text-[#292131] hover:bg-white focus-visible:outline-[#ffdda8] motion-safe:active:scale-[.96] max-sm:px-4!"
               onClick={() => router.push("/lists?create=1")}
             >
               <Iconify iconify="lucide:plus" strokeWidth={2.4} />
@@ -132,12 +139,12 @@ function Library({
         </div>
       </div>
       <div className="mx-auto max-w-[1168px] pt-4 sm:pt-6">
-        <div className="mb-6 flex flex-wrap items-center gap-x-3 gap-y-3 border-b border-[#d7d1ca] md:flex-nowrap">
+        <div className="mb-6 flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-[#d7d1ca] md:flex-nowrap lg:gap-x-4">
           <ToggleGroup
             type="single"
             spacing={2}
             value={scope}
-            className="max-md:order-last max-md:w-full max-md:justify-between md:gap-6"
+            className="-mb-px self-end max-md:order-last max-md:grid max-md:w-full max-md:grid-cols-3 md:gap-5"
             aria-label={t("Browse lists", "浏览课单")}
             onValueChange={(next) => {
               if (next) {
@@ -154,14 +161,14 @@ function Library({
               <ToggleGroupItem
                 key={value}
                 value={value}
-                className="min-h-12 rounded-none border-b-[3px] border-transparent px-1.5 text-control text-[#635e65] hover:bg-transparent hover:text-primary data-[state=on]:border-primary data-[state=on]:bg-transparent data-[state=on]:font-semibold data-[state=on]:text-primary max-sm:min-h-11 sm:text-body"
+                className="min-h-12 rounded-none border-b-[3px] border-transparent px-1.5 text-control whitespace-nowrap text-[#635e65] hover:bg-transparent hover:text-primary data-[state=on]:border-primary data-[state=on]:bg-transparent data-[state=on]:font-semibold data-[state=on]:text-primary max-sm:min-h-11 sm:text-body md:min-h-[53px] md:pb-1"
               >
                 {label}
               </ToggleGroupItem>
             ))}
           </ToggleGroup>
           <form
-            className="ml-auto flex min-w-0 flex-1 items-center rounded-full bg-[#ece9e6] pl-4 focus-within:ring-2 focus-within:ring-primary md:mb-2 md:max-w-sm"
+            className="ml-auto flex min-w-0 flex-1 items-center rounded-full bg-[#ece9e6] pl-4 focus-within:ring-2 focus-within:ring-primary md:mb-2 md:max-w-[22rem]"
             onSubmit={(event) => {
               event.preventDefault();
               setKeyword(query.trim());
@@ -195,7 +202,7 @@ function Library({
           <Button
             variant="ghost"
             size="icon"
-            className="rounded-full md:mb-2"
+            className="rounded-full text-[#504953] hover:bg-[#ece9e6] md:mb-2"
             aria-label={
               gallery ? t("List view", "列表视图") : t("Cover view", "封面视图")
             }
@@ -217,7 +224,7 @@ function Library({
         ) : !data ? (
           <div
             role="status"
-            className="grid grid-cols-2 gap-5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5"
+            className="grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 sm:gap-x-6 md:grid-cols-4 lg:grid-cols-5 lg:gap-x-7"
           >
             <span className="sr-only">
               {t("Loading lists…", "正在读取课单…")}
@@ -233,7 +240,7 @@ function Library({
           <ul
             className={
               gallery
-                ? "grid grid-cols-2 gap-x-5 gap-y-9 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 lg:gap-x-7"
+                ? "grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 sm:gap-x-6 sm:gap-y-9 md:grid-cols-4 lg:grid-cols-5 lg:gap-x-7"
                 : "divide-y divide-[#e1dcd6]"
             }
           >
@@ -306,7 +313,7 @@ function Library({
           </div>
         )}
         {(offset > 0 || data?.more) && (
-          <div className="mt-5 flex items-center justify-center gap-3">
+          <div className="mt-7 flex items-center justify-center gap-3 border-t border-[#ded7ce] pt-5">
             <Button
               variant="outline"
               disabled={!offset}

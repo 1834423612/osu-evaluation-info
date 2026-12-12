@@ -194,7 +194,22 @@ try {
     await button(t("Cover view", "封面视图")).click();
     await button(t("List view", "列表视图")).waitFor();
     assert.ok(await listLink.isVisible());
-    await button(t("New list", "新建课单")).click();
+    const create = button(t("New list", "新建课单"));
+    const [heading, action, cover] = await Promise.all([
+      page.locator("main h1").boundingBox(),
+      create.boundingBox(),
+      listLink.boundingBox(),
+    ]);
+    assert.ok(heading && action && cover);
+    assert.ok(
+      heading.x >= 16 && Math.abs(heading.x - cover.x) <= 1,
+      "Align the list heading with the gallery gutter",
+    );
+    assert.ok(
+      action.height >= 44 && Math.abs(action.x - heading.x) <= 1,
+      "Keep the creation target aligned and touch-sized",
+    );
+    await create.click();
     await page
       .getByLabel(t("List title", "课单标题"), { exact: true })
       .fill("Notes");

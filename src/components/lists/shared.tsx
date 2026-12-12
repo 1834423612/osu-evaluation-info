@@ -12,7 +12,7 @@ import {
 } from "@/lib/i18n";
 import { inlineMarks, safeImage, type Candidate } from "@/lib/lists/editor";
 import type { ListSummary } from "@/lib/lists/model";
-import { SleevePrint } from "./record";
+import { NotebookPrint } from "./notebooks";
 import { explain } from "./client";
 
 export function listHref(id: string) {
@@ -92,7 +92,7 @@ export function Cover({
         />
       ) : (
         <>
-          <SleevePrint icon={symbol} />
+          <NotebookPrint icon={symbol} />
           <CollectionIcon
             icon={symbol}
             className="relative left-[2%] size-[43%]"
@@ -107,7 +107,7 @@ export function Cover({
 export function RichText({ value }: { value: string }) {
   const rows = value.split(/\r?\n/);
   return (
-    <div className="max-w-[76ch] text-control leading-relaxed wrap-anywhere whitespace-pre-wrap">
+    <div className="max-w-[68ch] space-y-1 text-control leading-relaxed wrap-anywhere whitespace-pre-wrap text-[#453d43]">
       {rows.map((row, i) => {
         const bullet = row.startsWith("- ");
         return (
@@ -150,12 +150,16 @@ export function itemContext(row: Candidate, locale: Locale) {
 export function ListByline({
   row,
   locale,
+  columns = false,
 }: {
   row: ListSummary;
   locale: Locale;
+  columns?: boolean;
 }) {
   return (
-    <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-meta wrap-anywhere tabular-nums">
+    <span
+      className={`flex flex-wrap items-center gap-x-3 gap-y-1.5 text-meta wrap-anywhere tabular-nums ${columns ? "lg:grid lg:w-[21rem] lg:grid-cols-[minmax(0,1fr)_5rem_6rem]" : ""}`}
+    >
       <span className="inline-flex min-w-0 items-center gap-1.5 font-semibold">
         <Iconify iconify="lucide:user-round" className="shrink-0" size={15} />
         {row.author || text(locale, "Anonymous", "匿名")}
@@ -167,7 +171,7 @@ export function ListByline({
       <span className="inline-flex items-center gap-1">
         <Iconify
           iconify="lucide:bookmark"
-          className={row.following ? "fill-current" : undefined}
+          className={row.following ? "[&_path]:fill-current" : undefined}
           size={14}
         />
         {countLabel(locale, row.followers, "save", "saves", "人收藏")}
@@ -223,18 +227,18 @@ export function ListLink({
       >
         <span className="relative block motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-out motion-safe:group-hover:-translate-y-1">
           <Cover value={row.cover} size={240} fluid />
-          <span className="absolute top-2 right-2 flex items-center gap-1 rounded-sm bg-[#19141b]/85 px-2 py-1 text-meta font-medium text-white tabular-nums">
+          <span className="absolute right-2 bottom-3 flex items-center gap-1 rounded-sm bg-[#19141b]/85 px-1.5 py-0.5 text-meta font-medium text-white tabular-nums sm:right-3 sm:bottom-4 sm:px-2 sm:py-1">
             <Iconify iconify="lucide:list" size={14} />
             {countLabel(locale, row.itemCount, "item", "items", "项")}
           </span>
         </span>
-        <span className="mt-3 line-clamp-2 text-card-title font-semibold wrap-anywhere group-hover:text-primary">
+        <span className="mt-3 line-clamp-2 text-card-title font-bold text-balance wrap-anywhere group-hover:text-primary">
           {row.title}
         </span>
-        <span className="mt-0.5 line-clamp-2 text-meta wrap-anywhere text-muted-foreground">
+        <span className="mt-1 line-clamp-2 text-meta wrap-anywhere text-muted-foreground">
           {audience(row, locale)}
         </span>
-        <span className="mt-auto flex items-center gap-1 pt-2 text-meta text-muted-foreground">
+        <span className="flex items-center gap-1 pt-1.5 text-meta text-[#5d5660]">
           {row.archived ? (
             <span>{text(locale, "Archived", "已归档")}</span>
           ) : (
@@ -247,7 +251,7 @@ export function ListLink({
               />
             )
           )}
-          <span className="truncate">
+          <span className="truncate font-medium">
             {row.author || text(locale, "Anonymous", "匿名")}
           </span>
           <span className="ml-auto inline-flex shrink-0 items-center gap-1 tabular-nums">
@@ -268,20 +272,32 @@ export function ListLink({
     <Link
       href={listHref(row.id)}
       prefetch={false}
-      className="group flex min-w-0 flex-1 items-center gap-3 py-2 hover:bg-white/60 focus-visible:outline-2 focus-visible:outline-ring sm:gap-4"
+      className="group flex min-w-0 flex-1 basis-60 items-center gap-3 py-2 hover:bg-[#f7f2e9] focus-visible:outline-2 focus-visible:outline-ring sm:gap-4"
     >
       <Cover value={row.cover} size={compact ? 52 : 82} />
-      <span className="grid min-w-0 flex-1 gap-1 wrap-anywhere">
-        <span className="line-clamp-2 text-card-title font-semibold group-hover:text-primary">
+      <span
+        className={
+          compact
+            ? "grid min-w-0 flex-1 gap-1 wrap-anywhere"
+            : "grid min-w-0 flex-1 gap-1.5 wrap-anywhere md:grid-cols-[minmax(0,1fr)_auto] md:items-center md:gap-x-6"
+        }
+      >
+        <span className="line-clamp-2 text-card-title font-bold text-pretty group-hover:text-primary">
           {row.title}
         </span>
         {!compact && (
-          <span className="line-clamp-2 text-control text-muted-foreground">
+          <span className="line-clamp-2 text-meta text-muted-foreground md:col-start-1">
             {audience(row, locale)}
           </span>
         )}
-        <span className="text-muted-foreground">
-          <ListByline row={row} locale={locale} />
+        <span
+          className={
+            compact
+              ? "text-muted-foreground"
+              : "text-muted-foreground md:col-start-2 md:row-span-2 md:row-start-1 md:max-w-sm md:[&>span]:justify-end"
+          }
+        >
+          <ListByline row={row} locale={locale} columns={!compact} />
         </span>
       </span>
     </Link>

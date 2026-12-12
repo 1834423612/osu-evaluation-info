@@ -119,11 +119,10 @@ export function Compare({
       wide
       className="rounded-xl bg-[#fffdf8] sm:max-w-[896px] [&_h2+p]:line-clamp-2"
       title={t("Review changes", "比较改动")}
-      description={
-        t("Choose which changes to keep in “", "为《") +
-        row.title +
-        t("”.", "》选择要保留的改动。")
-      }
+      description={t(
+        "Compare the two versions and choose which changes to keep.",
+        "逐项比较两个版本，选择要保留的内容。",
+      )}
       closeLabel={t("Close", "关闭")}
       dirty={Object.keys(picks).length > 0}
       detectFormChanges={false}
@@ -142,23 +141,23 @@ export function Compare({
             </StateNotice>
           )}
           <div className="relative mb-5 grid grid-cols-2 items-start gap-10 border-b-2 border-[#342a39] pb-5">
-            <div className="absolute top-2 left-1/2 -translate-x-1/2 text-[#675570]">
+            <div className="absolute top-[22px] left-1/2 -translate-x-1/2 -translate-y-1/2 text-[#675570]">
               <Iconify iconify="lucide:git-compare-arrows" />
             </div>
             {[row, source].map((list, i) => (
               <div
                 key={list.id}
-                className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:gap-3"
+                className="flex min-w-0 flex-col gap-2 max-sm:items-center max-sm:text-center sm:flex-row sm:items-center sm:gap-3"
               >
                 <Cover value={list.cover} size={44} />
                 <div className="min-w-0 text-control">
-                  <span className="flex flex-wrap items-baseline gap-x-2 text-meta text-muted-foreground">
+                  <span className="flex flex-wrap items-baseline gap-x-2 text-meta text-muted-foreground max-sm:justify-center">
                     {i ? t("Incoming", "待引入") : t("Current", "当前课单")}{" "}
                     <b className="tabular-nums">
                       v{i ? preview.sourceVersion : preview.version}
                     </b>
                   </span>
-                  <p className="line-clamp-2 font-semibold wrap-anywhere">
+                  <p className="mt-0.5 line-clamp-2 font-semibold wrap-anywhere break-keep">
                     {list.title}
                   </p>
                 </div>
@@ -220,7 +219,7 @@ export function Compare({
                       >
                         <RadioGroupItem
                           value={key}
-                          className="mt-1 border-current text-inherit shadow-none [&_[data-slot=radio-group-indicator]>span]:bg-current"
+                          className="mt-0.5 border-current text-inherit shadow-none [&_[data-slot=radio-group-indicator]>span]:bg-current"
                         />
                         <span className="grid min-w-0 gap-1">
                           <span className="text-meta font-semibold">
@@ -250,7 +249,7 @@ export function Compare({
         <div className="sticky bottom-0 mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-[#dcd5d0] bg-[#fffdf8] py-3">
           <span
             role="status"
-            className="inline-flex items-center gap-2 text-meta font-medium tabular-nums"
+            className="inline-flex items-center gap-2 text-meta font-medium tabular-nums max-[360px]:mx-auto"
           >
             <Iconify
               iconify={
@@ -264,6 +263,7 @@ export function Compare({
               : t("Ready to merge", "可合并")}
           </span>
           <Button
+            className="min-h-11 max-[360px]:w-full"
             disabled={!choices || busy || error === "conflict"}
             onClick={() => void apply()}
           >
