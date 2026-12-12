@@ -223,7 +223,7 @@ node tests/planning/workspaces.browser.mjs
 
 | Script                                                                        | Type    | Purpose                                                                |
 | ----------------------------------------------------------------------------- | ------- | ---------------------------------------------------------------------- |
-| [tests/layout/navigation.browser.mjs](../tests/layout/navigation.browser.mjs) | Browser | Route selection, nested menus, mobile bounds, keyboard and form values. The personal menu has no empty update badge. |
+| [tests/layout/navigation.browser.mjs](../tests/layout/navigation.browser.mjs) | Browser | Checks active routes including course lists and feedback, unique menu destinations, mobile bounds, keyboard and form values. The personal menu has no empty update badge. |
 
 ### people
 

@@ -148,7 +148,7 @@ pnpm user-data:migrate --apply
 
 政策正文分别保存在 `src/content/legal/en/`、`src/content/legal/zh/`，固定地址为 `/legal/terms`、`/legal/privacy`、`/legal/security`。每份文件可单独切换语言，不修改全站偏好。注册默认不勾选同意，登录默认勾选；认证接口要求确认当前政策版本，并记录成功账号的确认。生产环境发布对应代码前，初始化应包含 `20261115_identity_preferences.sql`。
 
-主邮箱为已验证 `osu.edu`／`osumc.edu` 的账号已满足邮箱要求；其他已验证账号可通过五分钟有效、三次尝试、一次使用的验证码绑定学校邮箱。发送共用全站、地址、来源邮件配额及重发冷却。`requireInstitutionalIdentity` 为本站投稿接口提供服务端守卫；`publicAuthor` 仅返回明确启用的姓名、昵称、邮箱，默认不返回任何字段。现有 RMP 评价属于第三方来源记录，本仓库当前没有本站评论提交接口；新增发布代码必须调用上述守卫，并将私人账号与安全记录排除在公开响应之外。
+主邮箱为已验证 `osu.edu`／`osumc.edu` 的账号已满足邮箱要求。其他已验证账号可通过五分钟有效、三次尝试、一次使用的验证码绑定学校邮箱。发送共用全站、地址、来源邮件配额及重发冷却。服务端通过 `requireInstitutionalIdentity` 校验投稿资格。支持个人资料的功能通过 `publicAuthor` 仅返回明确启用的字段，默认不返回任何字段。无论个人资料是否公开，`/api/community` 的公开讨论响应都不包含评论作者身份。对 RMP 评价发表的站内评论与第三方记录分开存储。
 
 安全说明区分密码哈希、通行密钥公钥存储与账号逐字段加密：普通账号和收藏元数据可由服务端及授权数据库管理员读取，不宣称端到端加密或完全免责。文案按实际实现与 [FTC 隐私／安全指引](https://www.ftc.gov/business-guidance/privacy-security) 核对；[美国法典第 47 编第 230 条](https://uscode.house.gov/us/usc/t47/s230/) 不免除知识产权义务。这些说明不构成法律意见或合规认证。
 

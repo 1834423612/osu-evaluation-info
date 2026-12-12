@@ -221,7 +221,7 @@ node tests/planning/workspaces.browser.mjs
 
 | 脚本                                                                             | 类型   | 用途                    |
 | -------------------------------------------------------------------------------- | ------ | ----------------------- |
-| [tests/layout/navigation.browser.mjs](../../tests/layout/navigation.browser.mjs) | 浏览器 | 导航选中状态、嵌套菜单、手机宽度及键盘操作，同时检查个人菜单没有空标记 |
+| [tests/layout/navigation.browser.mjs](../../tests/layout/navigation.browser.mjs) | 浏览器 | 检查含课单和反馈在内的导航选中状态、菜单入口唯一性、手机宽度、键盘和表单值，同时检查个人菜单没有空标记 |
 
 ### people
 
