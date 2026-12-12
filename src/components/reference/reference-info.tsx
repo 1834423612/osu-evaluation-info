@@ -29,7 +29,7 @@ export function ReferenceInfo({
       <SheetTrigger asChild>
         <button
           type="button"
-          className="ml-[3px] inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-transparent [vertical-align:middle] [color:#667d76] [&:hover]:[color:#285b50] [&:hover]:[background:#eaf3ef]"
+          className="ml-1 inline-flex size-6 shrink-0 items-center justify-center rounded-full align-middle text-muted-foreground hover:bg-muted hover:text-primary"
           data-reference-info={id}
           aria-label={text(
             locale,
@@ -38,7 +38,7 @@ export function ReferenceInfo({
           )}
           title={topic.summary}
         >
-          <Iconify iconify="lucide:info" size={13} />
+          <Iconify iconify="lucide:info" size={15} />
         </button>
       </SheetTrigger>
       <SheetContent
@@ -49,28 +49,28 @@ export function ReferenceInfo({
         className="min-h-0 w-[min(30rem,92vw)] max-w-none gap-0 overflow-clip outline-none"
         onClick={(event) => event.stopPropagation()}
       >
-        <header className="relative shrink-0 border-b border-border px-4 py-3 pr-12 sm:px-5 sm:pr-12">
-          <span className="text-[11px] font-medium text-muted-foreground">
+        <header className="relative shrink-0 bg-[#302839] bg-[radial-gradient(#ffffff14_1px,transparent_1px)] bg-size-[12px_12px] px-4 py-4 pr-14 text-[#faf8f3] sm:pl-5">
+          <span className="text-meta font-medium text-[#f8d47c]">
             {topic.category}
           </span>
-          <SheetTitle className="mt-0.5 text-base leading-snug">
+          <SheetTitle className="mt-1 text-card-title leading-snug text-[#faf8f3]">
             {topic.title}
           </SheetTitle>
           <SheetClose
             aria-label={copy.close}
-            className="absolute top-2 right-2 inline-grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-muted"
+            className="absolute top-2 right-2 inline-grid size-10 place-items-center rounded-md text-[#faf8f3] hover:bg-white/15"
           >
             <Iconify iconify="lucide:x" size={16} />
           </SheetClose>
         </header>
         <div className="min-h-0 flex-auto overflow-y-auto overscroll-contain px-4 py-3 wrap-anywhere sm:px-5">
-          <SheetDescription className="text-[13px] leading-relaxed text-secondary-foreground">
+          <SheetDescription className="border-b border-border pb-4 text-control leading-relaxed text-muted-foreground">
             {topic.summary}
           </SheetDescription>
           <ReferenceContent topic={topic} locale={locale} compact />
         </div>
         <a
-          className="flex shrink-0 items-center justify-between gap-2 border-t border-border px-4 pt-2.5 pb-[max(.625rem,env(safe-area-inset-bottom))] text-xs font-medium text-primary hover:underline sm:px-5"
+          className="flex min-h-11 shrink-0 items-center justify-between gap-2 border-t border-border px-4 pt-2.5 pb-[max(.625rem,env(safe-area-inset-bottom))] text-control font-medium text-primary hover:underline sm:px-5"
           href={`/reference#${id}`}
           target="_blank"
           rel="noopener noreferrer"

@@ -15,32 +15,48 @@ export function ReferenceContent({
   const copy = locale === "zh" ? zh : en;
   return (
     <div
-      className="data-[compact]:[&_h3]:text-sm data-[compact]:[&_section]:py-3 data-[compact]:[&_li]:py-1.5 data-[compact]:[&_li>div>div]:text-[13px] data-[compact]:[&_p]:text-[13px] data-[compact]:[&_p]:leading-relaxed text-secondary-foreground [&_h3]:mt-0 [&_h3]:mb-3 [&_h3]:text-card-title [&_h3]:text-foreground [&_p]:my-2 [&_p]:text-body [&_p]:leading-[1.8] [&_section]:py-6 [&_section+section]:border-t [&_section+section]:border-border"
+      className="@container/guide text-secondary-foreground [&_h3]:mb-3 [&_h3]:text-card-title [&_h3]:font-semibold [&_h3]:text-foreground data-[compact]:[&_li]:py-2 [&_p]:my-2 [&_p]:text-body [&_p]:leading-[1.8] data-[compact]:[&_p]:text-control data-[compact]:[&_p]:leading-relaxed [&_section]:py-6 data-[compact]:[&_section]:py-4 [&_section+section]:border-t [&_section+section]:border-border"
       data-compact={compact || undefined}
       data-reference-content={topic.id}
     >
-      {topic.sections.map((section) => (
-        <section key={section.title}>
+      {topic.sections.map((section, sectionIndex) => (
+        <section
+          key={section.title}
+          id={compact ? undefined : `${topic.id}--${sectionIndex + 1}`}
+          className="scroll-mt-[calc(var(--app-header-height)+1rem)] outline-none target:[&_h3]:text-primary"
+          tabIndex={compact ? undefined : -1}
+        >
           <h3>{section.title}</h3>
           {section.body?.map((paragraph) => (
             <p key={paragraph}>{paragraph}</p>
           ))}
           {section.entries ? (
             <ol
-              className="m-0 grid gap-0 p-0 [list-style:none] [&_code]:min-w-7.5 [&_code]:shrink-0 [&_code]:rounded-[5px] [&_code]:p-[3px_5px] [&_code]:text-center [&_code]:text-meta [&_code]:[color:#3e685e] [&_code]:tabular-nums [&_code]:[background:#eff6f3] [&_code]:[border:1px_solid_#cdddd6] [&_li]:flex [&_li]:items-start [&_li]:gap-2.5 [&_li]:p-[10px_0] [&_li_+_li]:[border-top:1px_dashed_#e1e7e4] [&_li_>_div]:min-w-0 [&_li_>_div]:[flex:1] [&_p]:m-[3px_0_0]"
+              className="divide-y divide-dashed divide-border"
               data-numbered={section.ordered || undefined}
             >
               {section.entries.map((entry, index) => (
-                <li key={entry.title}>
+                <li
+                  key={entry.title}
+                  id={
+                    !compact && entry.code
+                      ? `${topic.id}--${sectionIndex + 1}--${entry.code}`
+                      : undefined
+                  }
+                  tabIndex={!compact && entry.code ? -1 : undefined}
+                  className="flex scroll-mt-[calc(var(--app-header-height)+1rem)] items-start gap-3 py-3 outline-none target:bg-[#faedbe] [&_p]:mt-1 [&_p]:mb-0"
+                >
                   {entry.code ? (
-                    <code>{entry.code}</code>
+                    <code className="min-w-10 shrink-0 pt-0.5 font-mono text-control font-bold text-primary">
+                      {entry.code}
+                    </code>
                   ) : section.ordered ? (
-                    <span className="min-w-7.5 shrink-0 rounded-[5px] p-[3px_5px] text-center text-meta [color:#3e685e] tabular-nums [background:#eff6f3] [border:1px_solid_#cdddd6]">
+                    <span className="min-w-6 shrink-0 pt-0.5 text-right font-mono text-control font-semibold text-primary tabular-nums">
                       {index + 1}
                     </span>
                   ) : null}
                   <div>
-                    <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-card-title font-semibold text-foreground [&_>span]:rounded-sm [&_>span]:bg-muted [&_>span]:px-2 [&_>span]:py-0.5 [&_>span]:text-meta [&_>span]:font-normal">
+                    <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-body font-medium text-foreground [&_>span]:text-control [&_>span]:font-normal [&_>span]:text-muted-foreground">
                       {entry.title}
                       {entry.badge ? <span>{entry.badge}</span> : null}
                     </div>
@@ -51,9 +67,13 @@ export function ReferenceContent({
             </ol>
           ) : null}
           {section.scale ? (
-            <ol className="m-[12px_0_0] grid grid-cols-[repeat(5,_minmax(0,_1fr))] gap-[5px] p-0 [list-style:none] [&_b]:text-body [&_b]:font-semibold [&_li]:grid [&_li]:gap-1 [&_li]:rounded-[6px] [&_li]:p-[8px_3px] [&_li]:text-center [&_li]:[color:#935440] [&_li]:content-[start] [&_li]:[background:#fdf6f3] [&_li]:[border:1px_solid_#e0d8d3] [&_li[data-value='3']]:[color:#826629] [&_li[data-value='3']]:[background:#faf8ee] [&_li[data-value='4']]:[border-color:#d0e1d7] [&_li[data-value='4']]:[color:#356b50] [&_li[data-value='4']]:[background:#eff7f2] [&_li[data-value='5']]:[border-color:#d0e1d7] [&_li[data-value='5']]:[color:#356b50] [&_li[data-value='5']]:[background:#eff7f2] [&_span]:text-meta [&_span]:leading-[1.5] [&_span]:wrap-anywhere max-[650px]:[&_span]:text-meta">
+            <ol className="mt-4 grid @min-[31rem]/guide:grid-cols-5">
               {section.scale.map((item) => (
-                <li key={item.value} data-value={item.value}>
+                <li
+                  key={item.value}
+                  data-value={item.value}
+                  className="flex items-baseline gap-3 border-l-[5px] border-[#ab483e] px-3 py-1.5 text-control data-[value=2]:border-[#d88964] data-[value=3]:border-[#c2a243] data-[value=4]:border-[#7eae8a] data-[value=5]:border-[#35735e] @min-[31rem]/guide:flex-col @min-[31rem]/guide:items-center @min-[31rem]/guide:gap-1 @min-[31rem]/guide:border-t-[5px] @min-[31rem]/guide:border-l-0 @min-[31rem]/guide:px-1 @min-[31rem]/guide:text-center [&_b]:text-card-title [&_b]:font-semibold [&_b]:tabular-nums"
+                >
                   <b>{item.value}</b>
                   <span>{item.label}</span>
                 </li>
@@ -61,10 +81,23 @@ export function ReferenceContent({
             </ol>
           ) : null}
           {section.formula ? (
-            <details className="mt-3.5 rounded-[7px] p-[10px_12px] [background:#f7faf8] [border:1px_solid_#d7dedc] [&_summary]:cursor-pointer [&_summary]:text-meta [&_summary]:[color:#386a5d]">
-              <summary>{copy.formula}</summary>
+            <details className="group/math mt-4 border-y border-border open:pb-2">
+              <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-control font-semibold text-primary hover:underline [&::-webkit-details-marker]:hidden">
+                <Iconify
+                  iconify="lucide:calculator"
+                  size={16}
+                  aria-hidden="true"
+                />
+                {copy.formula}
+                <Iconify
+                  iconify="lucide:chevron-down"
+                  size={16}
+                  className="ml-auto group-open/math:rotate-180"
+                  aria-hidden="true"
+                />
+              </summary>
               <div
-                className="flex items-center justify-center gap-3 p-[20px_0_12px] [font:21px_Georgia,_serif] [&_sub]:text-meta [&_sup]:text-meta"
+                className="flex items-center justify-center gap-2 bg-[#fcf1d6] py-5 font-serif text-[clamp(1rem,6cqi,1.5rem)] text-foreground [&_sub]:text-meta [&_sup]:text-meta"
                 role="math"
                 aria-label={copy.equation}
               >
@@ -90,7 +123,7 @@ export function ReferenceContent({
           ) : null}
         </section>
       ))}
-      <footer className="grid gap-[9px] pt-5 [border-top:1px_solid_#dce5e1] [&_a]:inline-flex [&_a]:items-center [&_a]:gap-[5px] [&_a]:text-meta [&_a]:leading-[1.7] [&_a]:[color:#386a5d] [&_a]:underline [&_a]:[text-underline-offset:3px] [&_h3]:m-0 [&_h3]:text-card-title [&_h3]:text-muted-foreground [&_small]:mt-1 [&_small]:text-meta [&_small]:text-muted-foreground">
+      <footer className="grid gap-2 border-t border-border pt-5 [&_a]:inline-flex [&_a]:min-h-8 [&_a]:items-center [&_a]:gap-1.5 [&_a]:text-control [&_a]:leading-relaxed [&_a]:text-primary [&_a]:underline [&_a]:underline-offset-4 [&_a_svg]:shrink-0 [&_small]:text-meta [&_small]:text-muted-foreground">
         <h3>{copy.sources}</h3>
         {topic.sources.map((source) => (
           <a

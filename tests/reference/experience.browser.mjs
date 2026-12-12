@@ -9,7 +9,7 @@ const browser = await chromium.launch({
   args: ["--no-sandbox"],
 });
 const base = process.env.GUIDE_TEST_BASE_URL ?? "http://localhost:3000";
-const output = "/tmp/osu-reference-qa";
+const output = process.env.REFERENCE_QA_DIR ?? "/tmp/osu-reference-qa";
 await mkdir(output, { recursive: true });
 let active;
 try {
@@ -54,13 +54,42 @@ try {
         ),
         `${locale} ${width}: no horizontal overflow`,
       );
+      const search = page.getByRole("searchbox", {
+        name: locale === "zh" ? "搜索课程说明" : "Search the guide",
+      });
+      await search.fill("nonexistent-nonsense");
+      await page
+        .getByRole("status")
+        .filter({ hasText: /No matches|暂无匹配/ })
+        .waitFor();
+      await search.press("Escape");
+      assert.equal(await search.inputValue(), "");
+      await search.fill("lec");
+      await search.press("Enter");
+      await page.waitForURL((url) => url.hash === "#components--1--LEC");
+      await page.waitForFunction(
+        () => document.activeElement?.id === "components--1--LEC",
+      );
+      assert.equal(
+        await page.locator("#components--1--LEC code").textContent(),
+        "LEC",
+      );
+      await search.fill(locale === "zh" ? "distance learning" : "混合");
+      await page.locator('a[href="#instruction-modes--1"]').click();
+      await page
+        .locator('[data-reference-content="instruction-modes"]')
+        .waitFor();
+      assert.equal(await search.inputValue(), "");
       const navigationLabel =
         locale === "zh" ? "浏览说明" : "Explore the guide";
       const selectTopic = async (id) => {
         if (width < 768) {
           const select = page.getByRole("combobox", { name: navigationLabel });
           await select.click();
-          await page.getByRole("option").and(page.locator(`[data-choice-value="${id}"]`)).click();
+          await page
+            .getByRole("option")
+            .and(page.locator(`[data-choice-value="${id}"]`))
+            .click();
         } else {
           await page
             .getByRole("navigation", { name: navigationLabel })
@@ -93,7 +122,14 @@ try {
           exact: true,
         })
         .click();
-      assert.equal(await page.getByRole("menuitem").count(), 3);
+      assert.equal(await page.getByRole("menuitem").count(), 4);
+      assert(
+        await page
+          .getByRole("menuitem", {
+            name: locale === "zh" ? /浏览器诊断/ : /Browser diagnostics/,
+          })
+          .isVisible(),
+      );
       await page.screenshot({
         path: `${output}/resources-${locale}-${width}.png`,
       });
@@ -107,7 +143,7 @@ try {
       await context.close();
     }
   console.log(
-    "Reference: bilingual questionnaires and scales, deep links, back navigation, collapsible formula, menu and 320/390/768/1440px layouts passed",
+    "Reference: bilingual code and keyword search, questionnaires and scales, deep links, back navigation, collapsible formula, menu and 320/390/768/1440px layouts passed",
   );
 } catch (error) {
   await active
