@@ -93,6 +93,37 @@ test("development bypass requires a signed socket proof; Host and forwarded head
     null,
   );
 });
+test("the sample database checks the current account role even on a signed loopback or Tailscale connection", () => {
+  const env = {
+    NODE_ENV: "development",
+    NEXT_PUBLIC_WAHO_SANDBOX: "1",
+    RMP_DEV_INGRESS_SECRET: secret,
+  };
+  const account = {
+    user: { id: "alex", email: "alex@example.invalid", emailVerified: true },
+    session: {
+      createdAt: new Date(now - 5000),
+      expiresAt: new Date(now + 60000),
+    },
+  };
+  for (const ip of ["127.0.0.1", "::1", "100.64.1.25"]) {
+    const req = request("localhost:3000", {
+      "x-rmp-ingress": signIngressProof(
+        ip,
+        "GET",
+        "/api/admin/rmp",
+        secret,
+        now,
+      ),
+    });
+    assert.equal(rmpAdminAccess(req, null, env, now), null);
+    assert.equal(rmpAdminAccess(req, account, env, now, false), null);
+    assert.deepEqual(rmpAdminAccess(req, account, env, now, true), {
+      actor: "account:alex",
+      development: false,
+    });
+  }
+});
 test("a verified database administrator keeps access for the full unexpired account session without a debug key", () => {
   const env = { NODE_ENV: "production" };
   const account = {

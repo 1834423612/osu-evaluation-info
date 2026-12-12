@@ -17,6 +17,8 @@ export function rmpAdminAccess(
   const target = new URL(request.url);
   if (
     env.NODE_ENV === "development" &&
+    // In the sample database, the active account determines the role on every device.
+    env.NEXT_PUBLIC_WAHO_SANDBOX !== "1" &&
     validIngressProof(
       request.headers.get("x-rmp-ingress"),
       request.method,

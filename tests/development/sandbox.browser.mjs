@@ -42,6 +42,13 @@ try {
     (await page.request.get(origin + "/api/build-info")).status(),
     200,
   );
+  for (const route of ["community", "feedback", "users"]) {
+    assert.equal(
+      (await page.request.get(origin + "/api/admin/" + route)).status(),
+      403,
+      "a guest must not inherit the local administrator role for " + route,
+    );
+  }
   const documents = [];
   const track = (request) => {
     if (request.isNavigationRequest() && request.frame() === page.mainFrame()) {
@@ -202,6 +209,13 @@ try {
           (await (await fetch("/api/auth/get-session")).json()).user.name,
       );
     assert.equal(await session(), "Jordan");
+    assert.equal(
+      await phone.evaluate(
+        async () => (await fetch("/api/admin/feedback")).status,
+      ),
+      403,
+      "Jordan does not have the administrator role on " + name,
+    );
     await panel.tap();
     await tools.getByRole("button", { name: /Jordan/ }).waitFor();
     await tools
@@ -213,11 +227,27 @@ try {
       true,
       "the sample picker fits the phone",
     );
+    const previewResponse = phone.waitForResponse((response) => {
+      const url = new URL(response.url());
+      return (
+        response.request().isNavigationRequest() &&
+        url.hostname === name &&
+        url.port !== remote.port
+      );
+    });
     await tap(/View live|看线上/);
     await phone.waitForURL(
       (url) => url.hostname === name && url.port !== remote.port,
     );
-    await tap(/Back to local|返回本地/);
+    if (process.env.DEV_TEST_LOOPBACK_ONLY === "1") {
+      const response = await previewResponse;
+      assert.equal(response.status(), 403);
+      assert.deepEqual(await response.json(), { error: "preview_read_only" });
+      await phone.goBack();
+    } else {
+      assert.equal((await previewResponse).status(), 200);
+      await tap(/Back to local|返回本地/);
+    }
     await phone.waitForURL(remote.origin + "/popular");
     assert.equal(await session(), "Jordan");
     await phone.close();
