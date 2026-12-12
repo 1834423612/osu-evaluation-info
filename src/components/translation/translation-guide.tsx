@@ -232,7 +232,7 @@ export function TranslationGuide({ locale }: { locale: Locale }) {
         bounds?.bottom ?? Infinity,
       );
       const cardWidth = Math.min(288, right - left - 24);
-      const cardHeight = cardRef.current?.offsetHeight ?? 164;
+      const cardHeight = cardRef.current?.offsetHeight ?? 132;
       const below = rect.bottom + 12 + cardHeight <= bottom - 12;
       const above = rect.top - cardHeight - 12 >= top + 12;
       const menuOpen = Boolean(
@@ -391,7 +391,7 @@ export function TranslationGuide({ locale }: { locale: Locale }) {
   const title = first ? "试试一键翻译" : "按你的习惯阅读";
   const description = first
     ? "点击「翻译」，查看这段内容的译文。"
-    : "点击右侧设置，可开启自动翻译、选择原处替换或并列显示，以及切换模型。";
+    : "在设置中开启自动翻译、切换模型，或选择原文与译文并排显示。";
   function activateTarget(event: MouseEvent<HTMLButtonElement>) {
     if (event.detail > 1) return;
     const intent = event.detail > 0 ? pointerIntentRef.current : placement;
@@ -457,7 +457,7 @@ export function TranslationGuide({ locale }: { locale: Locale }) {
       />
       <div
         ref={cardRef}
-        className="pointer-events-auto absolute w-[min(288px,_calc(100vw_-_24px))] max-w-[calc(100%_-_24px)] [animation:ui-components-translation-translation-guide-card-in_280ms_cubic-bezier(0.22,_1,_0.36,_1)_both] rounded-[14px] bg-card text-foreground [box-shadow:0_10px_36px_rgb(49_19_29_/_12%),_0_2px_7px_rgb(49_19_29_/_4%)] [border:1px_solid_var(--accent-border)] [transition:left_320ms_cubic-bezier(0.22,_1,_0.36,_1),_top_320ms_cubic-bezier(0.22,_1,_0.36,_1)] group-data-scrolling/translation-guide:transition-none [&::before]:absolute [&::before]:left-[var(--guide-arrow)] [&::before]:h-[9px] [&::before]:w-[9px] [&::before]:bg-card [&::before]:[content:''] [&::before]:[border:solid_var(--accent-border)] [&[data-detached]::before]:hidden [&[data-side='bottom']::before]:top-[-5px] [&[data-side='bottom']::before]:[transform:translateX(-50%)_rotate(45deg)] [&[data-side='bottom']::before]:[border-width:1px_0_0_1px] [&[data-side='top']::before]:bottom-[-5px] [&[data-side='top']::before]:[transform:translateX(-50%)_rotate(45deg)] [&[data-side='top']::before]:[border-width:0_1px_1px_0] [@media_(prefers-reduced-motion:_reduce)]:[animation:none] [@media_(prefers-reduced-motion:_reduce)]:[transition:none]"
+        className="pointer-events-auto absolute w-[min(288px,_calc(100vw_-_24px))] max-w-[calc(100%_-_24px)] [animation:ui-components-translation-translation-guide-card-in_280ms_cubic-bezier(0.22,_1,_0.36,_1)_both] rounded-lg bg-[#fffdf8] text-foreground [box-shadow:0_10px_36px_rgb(49_19_29_/_12%),_0_2px_7px_rgb(49_19_29_/_4%)] [border-top:3px_solid_var(--primary)] [border:1px_solid_var(--line)] [transition:left_320ms_cubic-bezier(0.22,_1,_0.36,_1),_top_320ms_cubic-bezier(0.22,_1,_0.36,_1)] group-data-scrolling/translation-guide:transition-none [&::before]:absolute [&::before]:left-[var(--guide-arrow)] [&::before]:h-[9px] [&::before]:w-[9px] [&::before]:bg-card [&::before]:[content:''] [&::before]:[border:solid_var(--accent-border)] [&[data-detached]::before]:hidden [&[data-side='bottom']::before]:top-[-5px] [&[data-side='bottom']::before]:[transform:translateX(-50%)_rotate(45deg)] [&[data-side='bottom']::before]:[border-width:1px_0_0_1px] [&[data-side='top']::before]:bottom-[-5px] [&[data-side='top']::before]:[transform:translateX(-50%)_rotate(45deg)] [&[data-side='top']::before]:[border-width:0_1px_1px_0] [@media_(prefers-reduced-motion:_reduce)]:[animation:none] [@media_(prefers-reduced-motion:_reduce)]:[transition:none]"
         data-side={placement.side}
         data-detached={placement.detached ? "" : undefined}
         style={
@@ -474,13 +474,21 @@ export function TranslationGuide({ locale }: { locale: Locale }) {
       >
         <div
           key={guide.step}
-          className="[animation:ui-components-translation-translation-guide-content-in_220ms_ease_both] p-[12px_14px] [@media_(prefers-reduced-motion:_reduce)]:[animation:none] [@media_(prefers-reduced-motion:_reduce)]:[transition:none]"
+          className="[animation:ui-components-translation-translation-guide-content-in_220ms_ease_both] p-[7px_12px_8px] [@media_(prefers-reduced-motion:_reduce)]:[animation:none] [@media_(prefers-reduced-motion:_reduce)]:[transition:none]"
         >
           <div className="flex min-h-5.5 items-center gap-2">
-            <span className="inline-flex items-center gap-[5px] text-meta font-semibold text-primary">
-              {first ? <Languages size={13} /> : <Check size={13} />}{" "}
-              {first ? "阅读小提示" : "翻译成功"}
-            </span>
+            {first ? (
+              <Languages size={17} aria-hidden className="text-primary" />
+            ) : (
+              <Check size={17} aria-hidden className="text-success" />
+            )}
+            <h2
+              id={titleId}
+              className="text-card-title leading-tight font-semibold"
+              aria-live="polite"
+            >
+              {title}
+            </h2>
             <span
               className="ml-auto text-meta text-secondary-foreground tabular-nums"
               aria-label={`第 ${first ? 1 : 2} 步，共 2 步`}
@@ -498,30 +506,14 @@ export function TranslationGuide({ locale }: { locale: Locale }) {
             </button>
           </div>
           <div aria-live="polite" aria-atomic="true">
-            <h2
-              className="mt-1.75 mb-1.25 text-section-title leading-[1.5] font-semibold tracking-[-0.2px] text-foreground"
-              id={titleId}
-            >
-              {title}
-            </h2>
             <p
-              className="m-0 text-meta leading-[1.7] text-pretty text-muted-foreground"
+              className="mt-1 text-meta leading-[1.5] text-pretty text-muted-foreground"
               id={descriptionId}
             >
               {description}
             </p>
           </div>
-          <div className="mt-3 flex items-center gap-2">
-            <span className="inline-flex flex-1 gap-1" aria-hidden="true">
-              <i
-                className="size-1.25 rounded-full bg-border transition-[width,background] duration-220 ease-[ease] data-[active=true]:w-3.5 data-[active=true]:bg-primary motion-reduce:transition-none"
-                data-active={first}
-              />
-              <i
-                className="size-1.25 rounded-full bg-border transition-[width,background] duration-220 ease-[ease] data-[active=true]:w-3.5 data-[active=true]:bg-primary motion-reduce:transition-none"
-                data-active={!first}
-              />
-            </span>
+          <div className="mt-1.5 flex items-center justify-end gap-2">
             <button
               type="button"
               className="filter-match-count min-h-7.5 cursor-pointer rounded-[7px] bg-transparent p-[5px_7px] text-meta text-muted-foreground [border:0] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[3px] [&:hover]:bg-secondary [@media_(pointer:_coarse)]:min-h-10"

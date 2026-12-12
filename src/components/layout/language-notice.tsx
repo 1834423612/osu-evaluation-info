@@ -38,7 +38,7 @@ export function LanguageNotice() {
   }
   return createPortal(
     <div
-      className="pointer-events-auto fixed top-[calc(env(safe-area-inset-top,_0px)_+_var(--app-header-height)_+_0.5rem)] left-[50%] z-40 flex w-[max-content] max-w-[min(440px,_calc(100vw_-_24px))] [transform:translateX(-50%)] items-center gap-2 rounded-[10px] bg-card p-[6px_8px_6px_12px] text-foreground [box-shadow:0_6px_24px_rgb(0_0_0_/_10%)] [border:1px_solid_var(--line)] [&[data-kind='changed']]:[border-color:var(--positive-border)] [&[data-kind='changed']]:[background:var(--positive-soft)]"
+      className="pointer-events-auto fixed bottom-[calc(env(safe-area-inset-bottom,_0px)_+_0.875rem)] left-[50%] z-40 flex w-[max-content] max-w-[min(440px,_calc(100vw_-_24px))] [transform:translateX(-50%)] items-center gap-2 rounded-lg bg-card p-[4px_6px_4px_12px] text-foreground [box-shadow:0_6px_24px_rgb(0_0_0_/_10%)] [border:1px_solid_var(--line)] [&[data-kind='changed']]:[border-color:var(--positive-border)] [&[data-kind='changed']]:[background:var(--positive-soft)]"
       data-language-notice=""
       data-kind={notice.kind}
       role="status"
@@ -69,7 +69,7 @@ export function LanguageNotice() {
       </p>
       <button
         type="button"
-        className="inline-flex min-h-8 min-w-8 [flex:0_0_auto] cursor-pointer items-center justify-center gap-[5px] rounded-[6px] bg-card p-[5px_7px] text-meta leading-[1.4] font-semibold whitespace-nowrap text-accent-foreground [border:1px_solid_var(--accent-border)] [&_>_svg]:pointer-events-none [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px] [&:hover]:bg-accent [@media_(pointer:_coarse)]:min-h-10"
+        className="inline-flex min-h-9 min-w-9 [flex:0_0_auto] cursor-pointer items-center justify-center gap-[5px] rounded-[6px] bg-card p-[5px_7px] text-meta leading-[1.4] font-semibold whitespace-nowrap text-accent-foreground [border:1px_solid_var(--accent-border)] [&_>_svg]:pointer-events-none [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px] [&:hover]:bg-accent [@media_(pointer:_coarse)]:min-h-10"
         onClick={() => switchTo(target)}
         aria-label={actionLabel}
         title={actionLabel}
@@ -87,7 +87,7 @@ export function LanguageNotice() {
       </button>
       <button
         type="button"
-        className="inline-flex min-h-8 w-7 [flex:0_0_auto] cursor-pointer items-center justify-center rounded-[6px] bg-transparent p-0 text-muted-foreground [border:0] [&_>_svg]:pointer-events-none [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px] [&:hover]:bg-secondary [&:hover]:text-foreground [@media_(pointer:_coarse)]:min-h-10"
+        className="inline-flex min-h-9 w-9 [flex:0_0_auto] cursor-pointer items-center justify-center rounded-[6px] bg-transparent p-0 text-muted-foreground [border:0] [&_>_svg]:pointer-events-none [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px] [&:hover]:bg-secondary [&:hover]:text-foreground [@media_(pointer:_coarse)]:min-h-10"
         onClick={dismissNotice}
         aria-label={english ? "Dismiss language notification" : "关闭语言提示"}
       >

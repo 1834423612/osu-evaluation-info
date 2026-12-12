@@ -83,22 +83,90 @@ export function Launcher({
     }
   }
   const point = dialog ? dialogPosition : position;
+  const launcher = useRef<HTMLButtonElement>(null);
+  const lift = useRef(0);
+  useEffect(() => {
+    if (point || dialog) return;
+    const el = launcher.current;
+    if (!el) return;
+    // Respect an explicit drag. For the default dock, choose a free spot on
+    // the same edge after scrolling settles, without shifting under the pointer.
+    let pending = 0;
+    function measure() {
+      if (
+        !el ||
+        start.current ||
+        document.activeElement === el ||
+        el.matches(":hover")
+      )
+        return;
+      const rect = el.getBoundingClientRect();
+      const top = rect.top + lift.current;
+      const clear = (shift: number) => {
+        if (top - shift < 120 || top - shift + rect.height > innerHeight - 4)
+          return false;
+        for (const x of [rect.left + 3, rect.left + rect.width / 2]) {
+          for (const dy of [4, rect.height / 2, rect.height - 4]) {
+            const stack = document.elementsFromPoint(x, top - shift + dy);
+            if (
+              stack.some(
+                (node) =>
+                  !el.contains(node) &&
+                  node.closest(
+                    'button,a,input,textarea,summary,select,[role="tab"],[role="option"],[role="button"],[data-translation-guide],[data-language-notice]',
+                  ),
+              )
+            )
+              return false;
+          }
+        }
+        return true;
+      };
+      lift.current = [0, 52, -52, 104, 156].find(clear) ?? 0;
+      el.style.translate = `0 ${-lift.current}px`;
+    }
+    function schedule() {
+      clearTimeout(pending);
+      pending = window.setTimeout(measure, 140);
+    }
+    schedule();
+    const observer = new ResizeObserver(schedule);
+    observer.observe(document.body);
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule);
+    return () => {
+      observer.disconnect();
+      lift.current = 0;
+      el.style.translate = "";
+      clearTimeout(pending);
+      window.removeEventListener("scroll", schedule);
+      window.removeEventListener("resize", schedule);
+    };
+  }, [point, dialog]);
   const button = (
     <Button
       type="button"
       aria-label={label}
       title={label}
+      ref={launcher}
       data-feedback-launcher
       data-dock={dock && !point ? "" : undefined}
+      data-edge={!point && !draft ? "" : undefined}
       data-floating-obstacle
       data-feedback-ui
       data-vaul-no-drag
       size="icon"
       variant="default"
-      className="pointer-events-auto fixed right-3 bottom-[calc(84px+env(safe-area-inset-bottom))] z-[8010] cursor-grab touch-none rounded-[50%_50%_50%_14%] border-2 border-white bg-[#144ec0] text-white shadow-[0_3px_14px_rgb(7_39_102/0.24)] transition-[background-color,box-shadow] select-none hover:bg-[#133e91] hover:shadow-[0_4px_20px_rgb(7_39_102/0.32)] active:cursor-grabbing motion-reduce:transition-none max-xl:data-dock:right-0 max-xl:data-dock:w-8 max-xl:data-dock:rounded-l-xl max-xl:data-dock:rounded-r-none max-xl:data-dock:border-r-0 sm:right-5 sm:bottom-16 print:hidden"
+      className="pointer-events-auto fixed right-3 bottom-[calc(84px+env(safe-area-inset-bottom))] z-[8010] cursor-grab touch-none rounded-[50%_50%_50%_14%] border-2 border-white bg-[#144ec0] text-white shadow-[0_3px_14px_rgb(7_39_102/0.24)] transition-[background-color,box-shadow] select-none hover:bg-[#133e91] hover:shadow-[0_4px_20px_rgb(7_39_102/0.32)] active:cursor-grabbing motion-reduce:transition-none max-xl:data-dock:right-0 max-xl:data-dock:w-8 max-xl:data-dock:rounded-l-xl max-xl:data-dock:rounded-r-none max-xl:data-dock:border-r-0 max-sm:data-edge:right-0 max-sm:data-edge:w-8 max-sm:data-edge:rounded-l-xl max-sm:data-edge:rounded-r-none max-sm:data-edge:border-r-0 sm:right-5 sm:bottom-16 print:hidden max-md:[body:has(main_:is(input,textarea):focus)_&]:invisible"
       style={
         point
-          ? { top: point.y, left: point.x, right: "auto", bottom: "auto" }
+          ? {
+              top: point.y,
+              left: point.x,
+              right: "auto",
+              bottom: "auto",
+              translate: "none",
+            }
           : undefined
       }
       onPointerDown={down}

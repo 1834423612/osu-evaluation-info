@@ -303,7 +303,7 @@ function NavigationMenu({
   return (
     <DropdownMenu.Root>
       <DropdownMenu.Trigger
-        className={`group inline-flex min-h-11 items-center gap-1.5 rounded-md px-2 text-control font-medium whitespace-nowrap text-muted-foreground transition-colors hover:bg-muted hover:text-foreground data-[active=true]:text-primary data-[state=open]:bg-accent max-md:gap-1 max-md:px-1 ${primary ? "h-11 min-w-0 border-0 data-[active=true]:bg-accent data-[active=true]:text-primary max-md:flex-auto max-md:justify-center" : "max-xl:size-11 max-xl:justify-center max-xl:p-0"}`}
+        className={`group relative inline-flex h-full min-h-11 items-center gap-1.5 px-2 text-control font-medium whitespace-nowrap text-muted-foreground transition-colors after:absolute after:inset-x-2 after:bottom-0 after:h-[3px] after:origin-center after:scale-x-0 after:bg-[#ffcf83] after:transition-transform hover:text-foreground hover:after:scale-x-50 data-[active=true]:text-[#ffe0ad] data-[active=true]:after:scale-x-100 data-[state=open]:text-white motion-reduce:after:transition-none max-md:gap-1 max-md:px-1 ${primary ? "min-w-0 max-md:flex-auto max-md:justify-center" : "max-xl:size-11 max-xl:justify-center max-xl:p-0"}`}
         data-active={selected}
         data-nav-group={group}
         aria-current={selected ? "true" : undefined}
@@ -361,11 +361,6 @@ function NavigationMenu({
                   )
                 : text(locale, "Guides & data", "课程说明与数据")}
         </span>
-        {personal && development.development && (
-          <span className="rounded-[4px] p-[1px_4px] text-meta font-bold [color:#715392] [background:#f1eaf8] [border:1px_solid_#bdb0d8] max-md:max-w-24 max-md:min-w-0 max-md:truncate">
-            {text(locale, "DEV", "开发")}
-          </span>
-        )}
         {status}
         <Iconify
           className={`size-3.5 shrink-0 transition-transform group-data-[state=open]:rotate-180 motion-reduce:transition-none ${primary ? "" : "max-xl:hidden"}`}
@@ -378,7 +373,7 @@ function NavigationMenu({
       <DropdownMenu.Portal>
         <DropdownMenu.Content
           onCloseAutoFocus={restoreMenuTriggerFocus}
-          className="surface-panel z-[120] max-h-[var(--radix-dropdown-menu-content-available-height)] w-72 max-w-[calc(100vw-24px)] overflow-y-auto rounded-xl border border-border bg-card p-1.5 shadow-popover"
+          className="surface-panel z-[120] max-h-[var(--radix-dropdown-menu-content-available-height)] w-80 max-w-[calc(100vw-24px)] overflow-y-auto rounded-lg border border-border bg-[#fffdf8] py-1.5 shadow-popover"
           align={primary ? "start" : "end"}
           sideOffset={8}
           collisionPadding={10}
@@ -389,7 +384,7 @@ function NavigationMenu({
                 href="/account"
                 aria-current={page === "account" ? "page" : undefined}
                 data-nav-page="account"
-                className="mb-1.25 flex min-h-12 items-center gap-3 rounded-lg border border-border bg-[var(--subtle-surface)] px-3 py-2.5 text-foreground outline-none hover:border-[color-mix(in_srgb,var(--primary)_35%,var(--line))] hover:bg-[color-mix(in_srgb,var(--primary)_5%,var(--surface))] focus-visible:border-[color-mix(in_srgb,var(--primary)_35%,var(--line))] focus-visible:bg-[color-mix(in_srgb,var(--primary)_5%,var(--surface))] aria-[current=page]:bg-accent aria-[current=page]:text-primary data-highlighted:bg-muted"
+                className="mb-1.25 flex min-h-14 items-center gap-3 border-b border-border bg-[var(--subtle-surface)] px-4 py-3 text-foreground outline-none hover:border-[color-mix(in_srgb,var(--primary)_35%,var(--line))] hover:bg-[color-mix(in_srgb,var(--primary)_5%,var(--surface))] focus-visible:border-[color-mix(in_srgb,var(--primary)_35%,var(--line))] focus-visible:bg-[color-mix(in_srgb,var(--primary)_5%,var(--surface))] aria-[current=page]:bg-accent aria-[current=page]:text-primary data-highlighted:bg-muted"
                 data-telemetry-private
               >
                 <UserRound className="text-primary" size={19} />
@@ -397,6 +392,11 @@ function NavigationMenu({
                   <b className="block text-control font-medium">
                     {session?.user.name ??
                       text(locale, "Your space", "我的空间")}
+                    {development.development && (
+                      <span className="ml-2 text-meta text-[#246453]">
+                        {text(locale, "Developer", "开发账号")}
+                      </span>
+                    )}
                   </b>
                   <small className="mt-0.5 block max-w-47.5 overflow-hidden text-meta text-ellipsis whitespace-nowrap text-muted-foreground">
                     {session
@@ -418,7 +418,7 @@ function NavigationMenu({
           {menuItems.map((item) => (
             <DropdownMenu.Item asChild key={item.page}>
               <Link
-                className={`flex min-h-12 items-center gap-3 rounded-lg px-3 py-2.5 text-foreground outline-none aria-[current=page]:bg-accent aria-[current=page]:text-primary data-highlighted:bg-muted ${item.page === "planning" ? "lg:hidden" : item.page === "calendar" ? "xl:hidden" : ""}`}
+                className={`flex min-h-12 items-center gap-3 border-l-[3px] border-transparent px-4 py-2.5 text-foreground outline-none aria-[current=page]:border-primary aria-[current=page]:bg-accent aria-[current=page]:text-primary data-highlighted:bg-muted ${item.page === "planning" ? "lg:hidden" : item.page === "calendar" ? "xl:hidden" : ""}`}
                 href={item.href}
                 onClick={
                   item.page === "planning"
@@ -433,9 +433,11 @@ function NavigationMenu({
                 aria-current={item.page === page ? "page" : undefined}
                 data-nav-page={item.page}
               >
-                <item.Icon size={17} aria-hidden="true" />
+                <item.Icon size={19} className="shrink-0" aria-hidden="true" />
                 <span className="min-w-0">
-                  <b className="block text-control font-medium">{item.title}</b>
+                  <b className="block text-control font-semibold">
+                    {item.title}
+                  </b>
                   <small className="mt-0.5 block text-meta text-muted-foreground">
                     {item.detail}
                   </small>
@@ -474,7 +476,7 @@ export function SavedMenu({
       page={page}
       group="saved"
       status={
-        <span className="nav-count rounded-[4px] bg-secondary p-[2px_5px] text-meta text-muted-foreground">
+        <span className="nav-count text-meta font-semibold text-[#d7cbd7] tabular-nums group-data-[active=true]:text-[#ffcf84]">
           {count}
         </span>
       }

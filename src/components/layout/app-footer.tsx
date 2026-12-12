@@ -13,7 +13,7 @@ import { BuildStamp } from "./build-stamp";
 export function AppFooter() {
   const { locale } = usePreferences();
   return (
-    <footer className="site-footer mx-auto mt-auto grid w-full max-w-[1480px] grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 gap-y-4 border-t border-border px-8 py-8 text-meta text-muted-foreground max-[350px]:grid-cols-1 max-sm:gap-x-2.5 max-sm:px-4">
+    <footer className="site-footer mx-auto mt-auto grid w-full max-w-[1480px] grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 gap-y-3 border-t border-[#d5cac2] bg-[#f4f0e8] px-8 py-7 text-meta text-muted-foreground shadow-[0_0_0_100vmax_#f4f0e8] [clip-path:inset(0_-100vmax)] max-[350px]:grid-cols-1 max-sm:gap-x-2.5 max-sm:px-4">
       <div className="footer-identity col-start-1 row-start-1 min-w-0">
         <Link
           href="/"
@@ -29,10 +29,17 @@ export function AppFooter() {
           <BrandWordmark locale={locale} />
         </Link>
       </div>
-      <div className="col-start-2 row-start-1 min-w-0 max-w-full justify-self-end max-[350px]:col-start-1 max-[350px]:row-start-2 max-[350px]:justify-self-start">
+      <div className="col-start-2 row-start-1 max-w-full min-w-0 justify-self-end max-[350px]:col-start-1 max-[350px]:row-start-2 max-[350px]:justify-self-start">
         <OpenSourceNotice locale={locale} compact />
       </div>
-      <div className="footer-links col-span-full flex flex-wrap items-center gap-x-5 gap-y-2">
+      <div className="footer-links col-span-full flex flex-wrap items-center gap-x-5 gap-y-2 text-control font-medium text-foreground">
+        <Link
+          href="/feedback"
+          className="inline-flex min-h-9 items-center gap-1.5 hover:text-primary"
+        >
+          <Iconify iconify="lucide:message-square-text" size={16} />
+          {text(locale, "Send feedback", "意见反馈")}
+        </Link>
         <Link
           href="/methodology"
           className="underline decoration-border underline-offset-4 transition-colors hover:text-primary hover:decoration-current"
@@ -53,7 +60,7 @@ export function AppFooter() {
           <Iconify iconify="lucide:arrow-up-right" size={12} />
         </a>
       </div>
-      <div className="footer-disclaimer col-span-full w-full min-w-0">
+      <div className="footer-disclaimer col-span-full w-full min-w-0 border-b border-border pb-4">
         <p className="m-0 w-full text-meta leading-[1.8]">
           {text(
             locale,
@@ -63,7 +70,7 @@ export function AppFooter() {
         </p>
       </div>
       <nav
-        className="col-span-full flex flex-wrap items-center justify-center gap-x-4 gap-y-2"
+        className="col-span-full flex flex-wrap items-center gap-x-4 gap-y-2 sm:col-span-1"
         aria-label={text(locale, "Legal notices", "条款说明")}
       >
         <Link
@@ -85,7 +92,7 @@ export function AppFooter() {
           {text(locale, "Account security", "账号数据与安全")}
         </Link>
       </nav>
-      <div className="col-span-full flex flex-wrap items-center justify-center gap-x-3 gap-y-2">
+      <div className="col-span-full flex flex-wrap items-center gap-x-3 gap-y-2 sm:col-span-1 sm:justify-end">
         <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
           Made with{" "}
           <Iconify
@@ -115,7 +122,7 @@ export function AppFooter() {
           {text(locale, "Personal site", "个人网站")}
         </a>
       </div>
-      <div className="col-span-full mx-auto max-w-full">
+      <div className="col-span-full max-w-full justify-self-start">
         <BuildStamp locale={locale} />
       </div>
     </footer>

@@ -187,14 +187,14 @@ export function SSLEGlobalBanner({
   const updating = notice.phase === "updated";
   const style =
     notice.phase === "closing"
-      ? "bg-[light-dark(#ffdc65,#f4c852)] text-[#382b10]"
+      ? "bg-[#ffe5ad] text-[#482d17]"
       : updating
-        ? "bg-[light-dark(#bcf18e,#a5db7b)] text-[#233c19]"
+        ? "bg-[#d9eed7] text-[#204937]"
         : opening
-          ? "bg-[light-dark(#087b68,#146d5e)] text-[#ffffff]"
+          ? "bg-[#196354] text-white"
           : notice.phase === "before-open"
-            ? "bg-[light-dark(#2b5bdf,#315bc7)] text-[#ffffff]"
-            : "bg-[light-dark(#155b91,#174e7a)] text-[#ffffff]";
+            ? "bg-[#424c81] text-white"
+            : "bg-[#275368] text-white";
   const actionText =
     notice.action === "survey"
       ? en
@@ -267,13 +267,13 @@ export function SSLEGlobalBanner({
       ? `Updated ${formatSurveyDate(newYorkDate(new Date(notice.updatedAt!)))} · ${notice.updatedCourseCount ?? 0} courses`
       : `${formatSurveyDate(newYorkDate(new Date(notice.updatedAt!)))} 更新 · ${notice.updatedCourseCount ?? 0} 门课程`
     : notice.target
-      ? `${notice.phase === "before-open" ? (en ? "Opens" : "开放") : ["open", "closing"].includes(notice.phase) ? (en ? "Closes" : "截止") : en ? "Official reports" : "官方报告"} ${formatSurveyMoment(notice.target, en)}`
+      ? `${notice.phase === "before-open" ? (en ? "Opens" : "开放") : separateDeadlines ? (en ? "First deadline" : "最早截止") : ["open", "closing"].includes(notice.phase) ? (en ? "Closes" : "截止") : en ? "Official reports" : "官方报告"} ${formatSurveyMoment(notice.target, en)}`
       : notice.description;
   const action = (
     <SSLEAction
       asChild
       variant="ghost"
-      className="h-8 shrink-0 border border-current/25 px-3 text-inherit hover:bg-current/10 hover:text-inherit max-sm:h-7 max-sm:min-h-7 max-sm:gap-1 max-sm:rounded-md max-sm:bg-current/10 max-sm:px-2 max-sm:text-[0.75rem] max-sm:pointer-coarse:min-h-8 max-sm:[&_svg]:size-3"
+      className="h-auto min-h-9 shrink-0 gap-1 rounded-none px-1 text-control font-semibold text-inherit underline decoration-current/40 underline-offset-4 hover:bg-transparent hover:text-inherit hover:decoration-current max-sm:min-h-8 max-sm:text-meta max-sm:[&_svg]:size-3.5"
     >
       <a
         href={target}
@@ -305,24 +305,20 @@ export function SSLEGlobalBanner({
       data-ssle-global-banner
       data-phase={notice.phase}
       aria-label={en ? "SSLE announcement" : "SSLE 重要日程"}
-      className={cn(
-        "relative border-b border-current/15 px-3 py-1.5 sm:border-0 sm:px-6 sm:py-2",
-        style,
-      )}
+      className={cn("relative px-4 py-1 sm:px-6", style)}
     >
-      <div className="mx-auto grid max-w-[1320px] grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 sm:flex sm:gap-4">
-        <div className="col-start-1 row-start-1 flex min-w-0 items-center gap-2 sm:flex-1 sm:gap-4">
+      <div className="mx-auto grid max-w-[1416px] grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 sm:flex sm:gap-4">
+        <div className="col-start-1 row-start-1 flex min-w-0 items-center gap-2 sm:flex-1 sm:gap-3">
           <Iconify
             icon={surveyPhaseIcon(notice.phase)}
             size={22}
-            className="size-6 shrink-0 rounded-md bg-current/10 p-1 sm:size-[22px] sm:bg-transparent sm:p-0"
+            className="size-5 shrink-0 sm:size-[22px]"
           />
-          <div className="min-w-0">
+          <div className="min-w-0 py-0.5 lg:flex lg:flex-wrap lg:items-baseline lg:gap-x-3">
             <p className="m-0 text-meta leading-tight font-semibold sm:text-control">
               {title}
             </p>
-            <p className="m-0 mt-0.5 text-[0.6875rem] leading-tight sm:text-meta">
-              {separateDeadlines && (en ? "First deadline · " : "最早截止 · ")}
+            <p className="m-0 mt-0.5 text-[0.75rem] leading-tight sm:text-meta lg:mt-0 lg:border-l lg:border-current/30 lg:pl-3">
               {subline}
             </p>
           </div>
@@ -332,7 +328,7 @@ export function SSLEGlobalBanner({
           <SSLEIconButton
             label={en ? "Dismiss this SSLE notice" : "关闭本次 SSLE 提醒"}
             onClick={() => onDismiss(notice.dismissKey)}
-            className="col-start-2 row-start-1 size-7 justify-self-end bg-transparent text-inherit hover:bg-current/10 sm:order-last pointer-coarse:size-8 sm:pointer-coarse:size-8"
+            className="col-start-2 row-start-1 -mr-1 size-9! justify-self-end bg-transparent text-inherit hover:bg-current/10 sm:order-last"
           >
             <Iconify icon="lucide:x" size={16} />
           </SSLEIconButton>
@@ -341,8 +337,8 @@ export function SSLEGlobalBanner({
           className={cn(
             "col-span-2 row-start-2 flex min-w-0 items-center justify-between gap-2",
             nextOpening
-              ? "rounded-md bg-card px-2.5 py-1.5 text-foreground sm:ml-auto sm:px-3"
-              : "border-t border-current/20 pt-1 sm:contents",
+              ? "border-t border-current/20 py-1 sm:ml-auto sm:border-t-0 sm:border-l sm:pl-3"
+              : "pl-7 sm:contents",
           )}
         >
           <div

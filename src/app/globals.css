@@ -61,11 +61,12 @@
   --text-metric--line-height: 1.2;
   --text-metric--font-weight: 650;
   --radius-sm: 0.375rem;
-  --radius-md: 0.5rem;
-  --radius-lg: 0.75rem;
+  --radius-md: 0.4375rem;
+  --radius-lg: 0.625rem;
   --radius-xl: 1rem;
-  --shadow-panel: 0 8px 28px -12px rgb(15 23 42 / 0.18);
-  --shadow-popover: 0 12px 36px -12px rgb(15 23 42 / 0.22);
+  --shadow-panel: 0 6px 18px -12px rgb(55 35 47 / 0.18);
+  --shadow-popover:
+    0 12px 32px -12px rgb(46 30 47 / 0.22), 0 2px 6px rgb(55 35 47 / 0.05);
 }
 
 :root {
@@ -74,11 +75,11 @@
   --type-interface: 0.875rem;
   --type-interface-leading: 1.375rem;
   --app-header-height: 4rem;
-  --nav-surface: #232326;
-  --nav-ink: #fafafa;
-  --nav-muted: #dedee2;
-  --nav-selected: #424247;
-  --nav-focus: #ff8095;
+  --nav-surface: #241f2e;
+  --nav-ink: #fffaf1;
+  --nav-muted: #e1dce1;
+  --nav-selected: #403748;
+  --nav-focus: #ffb19f;
   --color-base-100: var(--surface);
   --color-base-200: var(--subtle-surface);
   --color-base-300: var(--line);
@@ -87,25 +88,25 @@
   --radius-box: var(--radius-lg);
   --border: 1px;
   --primary: #ba0c2f;
-  --ink: #202024;
-  --muted: #53535c;
-  --placeholder: #66666e;
-  --line: #d9d9df;
-  --canvas: #f6f6f7;
-  --surface: #fff;
-  --secondary: #efeff1;
-  --secondary-foreground: #414147;
-  --muted-surface: #f1f1f3;
-  --subtle-surface: #fafafa;
+  --ink: #282331;
+  --muted: #615a64;
+  --placeholder: #746b75;
+  --line: #ded8d1;
+  --canvas: #faf8f3;
+  --surface: #fffdf9;
+  --secondary: #eee9e2;
+  --secondary-foreground: #4b414e;
+  --muted-surface: #f3efe9;
+  --subtle-surface: #fbf8f2;
   --accent: #ba0c2f;
   --accent-foreground: #a20b2a;
-  --accent-soft: #fff1f3;
-  --accent-border: #e8bac4;
-  --accent-selection: #f5d8df;
+  --accent-soft: #fbece7;
+  --accent-border: #eac3be;
+  --accent-selection: #f3d8d4;
   --ring: #ba0c2f;
-  --scroll-thumb: #b6c0cc;
-  --positive: #286347;
-  --positive-soft: #edf7f1;
+  --scroll-thumb: #bdb4af;
+  --positive: #1c674d;
+  --positive-soft: #e8f5eb;
   --positive-border: #bcdcc9;
   --motion-fast: 120ms;
   --motion-ui: 180ms;
@@ -145,7 +146,8 @@
   }
   input::placeholder,
   textarea::placeholder {
-    @apply text-muted-foreground opacity-100;
+    color: var(--placeholder);
+    opacity: 1;
   }
   :where(button, a, input, select, textarea, summary):focus-visible {
     @apply outline-2 outline-offset-3 outline-ring;
@@ -199,7 +201,15 @@
     --type-interface: 0.9375rem;
     --type-interface-leading: 1.5rem;
   }
-  :where(button, [role="button"], [role="combobox"], [role="menuitem"], [role="option"], [data-slot="button"], select) {
+  :where(
+    button,
+    [role="button"],
+    [role="combobox"],
+    [role="menuitem"],
+    [role="option"],
+    [data-slot="button"],
+    select
+  ) {
     --type-interface: 0.8125rem;
     --type-interface-leading: 1.125rem;
   }
