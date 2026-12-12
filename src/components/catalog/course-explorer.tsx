@@ -838,7 +838,7 @@ export function CourseExplorer() {
               </section>
             )}
             <EnrollmentWatchControl
-              className={enrollmentWatch ? "border-b-0" : "w-fit basis-auto! border-y-0 py-0.5"}
+              className={enrollmentWatch ? "border-y-0 py-0.5" : "w-fit basis-auto! border-y-0 py-0.5"}
               compact
               enabled={enrollmentWatch}
               intervalSeconds={enrollmentWatchInterval}

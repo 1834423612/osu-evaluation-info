@@ -219,7 +219,7 @@ export default function SectionsPanel({
           <Button
             type="button"
             variant="ghost"
-            className="dw-text-button pl-0! text-control! text-primary!"
+            className="dw-text-button max-w-full pl-0! text-left text-control! leading-snug! whitespace-normal text-primary!"
             aria-expanded={filtersOpen}
             aria-controls={id}
             onClick={() => setFiltersOpen(!filtersOpen)}

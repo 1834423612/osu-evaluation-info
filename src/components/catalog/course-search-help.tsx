@@ -208,20 +208,26 @@ export function CourseSearchHelp({
   const panel = useRef<HTMLDivElement>(null);
   const opener = useRef<HTMLButtonElement | null>(null);
   const [field, setField] = useState<CourseQueryField>("instructor");
+  function focusField() {
+    const input = panel.current?.querySelector<HTMLInputElement>("input");
+    input?.focus();
+    input?.select();
+  }
   function chooseField(name: CourseQueryField) {
+    if (open && field === name) {
+      focusField();
+      return;
+    }
     setField(name);
     setOpen(true);
-    requestAnimationFrame(() => {
-      const input = panel.current?.querySelector<HTMLInputElement>("input");
-      input?.focus();
-      input?.select();
-    });
   }
   useLayoutEffect(() => {
-    if (open || !opener.current) return;
-    opener.current.focus();
-    opener.current = null;
-  }, [open]);
+    if (open) focusField();
+    else if (opener.current) {
+      opener.current.focus();
+      opener.current = null;
+    }
+  }, [open, field]);
   function closeFields() {
     setOpen(false);
   }
