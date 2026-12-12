@@ -375,7 +375,7 @@ export function CourseCard({
           <div className={cn("course-content min-w-0 @min-[54rem]/course:grid @min-[54rem]/course:grid-cols-[auto_minmax(0,1fr)_auto] @min-[54rem]/course:items-center @min-[54rem]/course:gap-x-3", corner && "pr-[76px]")}>
             <div className={cn("course-eyeline flex min-w-0 flex-wrap items-start justify-between gap-x-2 @min-[54rem]/course:contents", flag && "pt-1.5")}>
               <div className="flex min-w-min flex-1 flex-wrap items-center gap-x-2 gap-y-1 pt-0.5 @min-[54rem]/course:py-0">
-                <span className="course-code inline-flex max-w-full items-center gap-1.5 rounded-l-sm bg-primary py-1 pr-4 pl-2 text-control font-bold tracking-normal whitespace-nowrap text-primary-foreground [clip-path:polygon(0_0,100%_0,calc(100%-7px)_50%,100%_100%,0_100%)] before:size-1 before:rounded-full before:bg-[#ffe8bc]">
+                <span className="course-code inline-flex max-w-full items-center gap-1.5 rounded-l-sm bg-primary py-0.5 pr-4 pl-2 text-control leading-5 font-bold tracking-normal whitespace-nowrap text-primary-foreground [clip-path:polygon(0_0,100%_0,calc(100%-7px)_50%,100%_100%,0_100%)] before:size-1 before:rounded-full before:bg-[#ffe8bc]">
                   {course.subject} {course.catalogNumber}
                 </span>
                 {current.term && (
