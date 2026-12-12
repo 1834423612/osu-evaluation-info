@@ -145,6 +145,13 @@ try {
         .fill("Annotation " + i);
     }
     assert.equal(await editor.locator("textarea").count(), 3);
+    const kinds = await editor.locator("figcaption strong").allTextContents();
+    assert.match(kinds[0], zh ? /页面标题/ : /Page title/);
+    assert.match(kinds[1], zh ? /按钮/ : /Button/);
+    assert.doesNotMatch(
+      (await editor.locator("figcaption").allInnerTexts()).join(" "),
+      /滚动位置|Scroll |\bh1\b/,
+    );
     assert.equal(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,
@@ -164,6 +171,8 @@ try {
     await page.locator("[data-feedback-receipt]").waitFor();
     assert.deepEqual(sent[0], sent[1]);
     assert.equal(sent[0].annotations.length, 2);
+    assert.match(sent[0].annotations[0].trail, /h1:\d+/);
+    assert.match(sent[0].annotations[1].trail, /button:\d+/);
     assert.doesNotMatch(
       JSON.stringify(sent),
       /private-key|top-secret|innerHTML|Browser diagnostics|浏览器诊断/,
@@ -327,6 +336,10 @@ try {
       .getByText(zh ? "还原布局快照" : "Inspect layout snapshot")
       .click();
     await app.locator("details[open] figure > svg").waitFor();
+    assert.match(
+      await app.locator("details[open] figure figcaption").innerText(),
+      zh ? /滚动位置/ : /Scroll /,
+    );
     await app
       .getByRole("button", { name: zh ? "已解决" : "Resolved", exact: true })
       .click();

@@ -203,7 +203,7 @@ function ReportView({
                   {zh ? "还原布局快照" : "Inspect layout snapshot"}
                 </summary>
                 <div className="mt-2 [&_figcaption]:mt-2 [&_figure]:block [&_figure>svg]:h-auto [&_figure>svg]:max-h-[65dvh] [&_figure>svg]:w-full [&_figure>svg]:max-w-none">
-                  <MarkPreview mark={mark} index={i} />
+                  <MarkPreview mark={mark} index={i} technical />
                 </div>
                 <code className="text-meta">
                   {mark.trail} · {mark.box.join(", ")}

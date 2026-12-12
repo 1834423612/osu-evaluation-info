@@ -7,6 +7,37 @@ import { usePreferences } from "@/hooks/use-preferences";
 import { snapshot } from "@/lib/feedback/snapshot";
 import type { Annotation } from "@/lib/feedback/protocol";
 
+// Resolve only tag names. Page copy, form values and accessible names may
+// contain personal information and never belong in a feedback snapshot.
+const elementKinds = new Map<string, [string, string]>([
+  ["h1", ["Page title", "页面标题"]],
+  ...["h2", "h3", "h4", "h5", "h6"].map((tag): [string, [string, string]] => [
+    tag,
+    ["Heading", "小标题"],
+  ]),
+  ["a", ["Link", "链接"]],
+  ["button", ["Button", "按钮"]],
+  ["input", ["Form control", "表单控件"]],
+  ["textarea", ["Text area", "文本框"]],
+  ["select", ["Selection", "选择栏"]],
+  ["label", ["Field label", "字段名称"]],
+  ["img", ["Image", "图片"]],
+  ["summary", ["Disclosure", "展开按钮"]],
+  ["p", ["Paragraph", "段落"]],
+  ["li", ["List item", "列表项"]],
+  ["td", ["Table cell", "表格内容"]],
+  ["th", ["Table header", "表头"]],
+  ["nav", ["Navigation", "导航"]],
+  ["footer", ["Footer", "页脚"]],
+]);
+const kindSelector = [...elementKinds.keys()].join(",");
+function kindName(tag: string | undefined, zh: boolean) {
+  return (
+    (tag && elementKinds.get(tag)?.[zh ? 1 : 0]) ||
+    (zh ? "页面区域" : "Page area")
+  );
+}
+
 export function ElementPicker({
   onSelect,
 }: {
@@ -32,7 +63,7 @@ export function ElementPicker({
       const { left, top, width, height } = node.getBoundingClientRect();
       if (label.current) {
         label.current.textContent =
-          node.localName +
+          kindName(node.closest(kindSelector)?.localName, zh) +
           "  ·  " +
           Math.round(width) +
           " × " +
@@ -96,7 +127,7 @@ export function ElementPicker({
       for (const kind of blocked)
         window.removeEventListener(kind, shield, true);
     };
-  }, [onSelect]);
+  }, [onSelect, zh]);
   return createPortal(
     <div data-feedback-ui data-feedback-picker className="rr-block">
       <div
@@ -172,11 +203,22 @@ export function ElementPicker({
 export function MarkPreview({
   mark,
   index,
+  technical = false,
 }: {
   mark: Annotation;
   index: number;
+  technical?: boolean;
 }) {
   const [width, height] = mark.viewport;
+  // Inline spans and icon paths inherit the nearest known element type.
+  const kind =
+    mark.trail
+      .split("/")
+      .reverse()
+      .map((part) => part.split(":")[0])
+      .find((tag) => elementKinds.has(tag)) ?? mark.tag;
+  const [x, y, w, h] = mark.box;
+  const region = Math.floor(((y + h / 2) * 3) / height);
   const zh = usePreferences().locale === "zh";
   return (
     <figure className="m-0 flex min-w-0 items-center gap-3">
@@ -212,20 +254,40 @@ export function MarkPreview({
           strokeWidth={2}
           vectorEffect="non-scaling-stroke"
         />
+        {!technical && (
+          <circle
+            cx={x + w / 2}
+            cy={y + h / 2}
+            r={Math.max(width, height) / 30}
+            className="fill-[#1460d2] stroke-white"
+            strokeWidth={1}
+            vectorEffect="non-scaling-stroke"
+          />
+        )}
       </svg>
       <figcaption className="grid min-w-0 gap-1 text-meta text-slate-600 tabular-nums">
         <strong className="flex flex-wrap items-center gap-1.5 text-control font-semibold wrap-anywhere text-[#10274d]">
           <span className="inline-grid size-5 place-items-center rounded-[50%_50%_50%_10%] bg-[#1460d2] text-white">
             {index + 1}
           </span>
-          {mark.tag}
+          {kindName(kind, zh)}
         </strong>
         <span className="wrap-anywhere">{mark.route}</span>
         <span>
           {width} × {height}
         </span>
         <span className="wrap-anywhere">
-          {zh ? "滚动位置" : "Scroll"} {mark.scroll.join(", ")}
+          {technical ? (
+            <>
+              {zh ? "滚动位置" : "Scroll"} {mark.scroll.join(", ")}
+            </>
+          ) : (
+            (zh
+              ? ["画面上部", "画面中部", "画面下部"]
+              : ["Top of screen", "Middle of screen", "Bottom of screen"])[
+              region
+            ]
+          )}
         </span>
       </figcaption>
     </figure>
