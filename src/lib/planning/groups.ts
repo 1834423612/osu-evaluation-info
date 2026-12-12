@@ -3,7 +3,7 @@ import { planningPrograms, requirementCodes } from "./programs.ts";
 import { requirementSearch } from "./requirement-search.ts";
 import { placeCourse } from "./schedule.ts";
 import { requirementProgress } from "./snapshots.ts";
-import { addPlanningCourse, boardCourses, semesterCampus, plannedPlacement } from "./workspace.ts";
+import { addPlanningCourse, semesterCampus, plannedPlacement } from "./workspace.ts";
 export type CourseGroup = NonNullable<Plan["schedule"]["groups"]>[number];
 export function actionableRequirements(plan: Plan) {
   const selected = new Map<string, string>();
