@@ -62,7 +62,9 @@ try {
         return route.fulfill({ json: officialEndpointPlan("catalog") });
       if (url.pathname === "/api/catalog/search") {
         const q = url.searchParams.get("q");
-        requests.push(Object.fromEntries(url.searchParams));
+        // The local sandbox uses the search endpoint for facet-only requests too.
+        if (url.searchParams.get("limit") !== "1")
+          requests.push(Object.fromEntries(url.searchParams));
         return route.fulfill({
           json: {
             ...fixtureResponse(new URL("/api/catalog", origin), "home").json,
@@ -79,7 +81,9 @@ try {
             terms:
               q === "missing terms"
                 ? undefined
-                : [{ code: "1268", label: "Autumn 2026" }],
+                : !q && url.searchParams.get("component") === "lab"
+                  ? [{ code: "1272", label: "Spring 2027" }]
+                  : [{ code: "1268", label: "Autumn 2026" }],
             sourceMode: "index",
             filters: facets,
             searchInfo: {
@@ -126,7 +130,7 @@ try {
         filters: "1",
       });
       const primary = page.getByRole("searchbox", {
-        name: t("Search courses", "搜索课程"),
+        name: t("Search courses and instructors", "搜索课程与教师"),
         exact: true,
       });
       const recent = page
