@@ -1484,19 +1484,18 @@ const appearance = `
 }
 
 .waho-eval {
-  color-scheme: light dark;
-  --we-bg: light-dark(#ffffff, #191d22);
-  --we-soft: light-dark(#f5f7f8, #20262d);
-  --we-text: light-dark(#202c37, #e8edf3);
-  --we-muted: light-dark(#64717e, #a7b3c0);
-  --we-border: light-dark(#e0e6eb, #35404c);
+  --we-bg: var(--dw-bg, light-dark(#fffdf8, #211e28));
+  --we-soft: var(--dw-surface, light-dark(#f6f1e7, #2c2734));
+  --we-text: var(--dw-text, light-dark(#282233, #faf6f1));
+  --we-muted: var(--dw-muted, light-dark(#615a68, #c9c1cf));
+  --we-border: var(--dw-line, light-dark(#ddd4c7, #514958));
   --we-blue: light-dark(#315e8c, #98bde2);
   --we-blue-soft: light-dark(#edf3f9, #253746);
-  --we-green: light-dark(#297460, #80c9ae);
+  --we-green: var(--dw-green, light-dark(#196856, #91d7bd));
   --we-green-soft: light-dark(#eef7f3, #203b32);
   --we-amber: light-dark(#8b642a, #e7bb75);
   --we-amber-soft: light-dark(#fcf5e8, #3c3224);
-  --we-brand: light-dark(#a43e50, #e7a0ae);
+  --we-brand: var(--dw-brand, light-dark(#ba0c2f, #ff9eae));
   --we-shadow: light-dark(#1427370d, #00000038);
   --we-surface-hover: light-dark(#f0f3f6, #29323c);
   font-family:
@@ -1722,73 +1721,6 @@ const appearance = `
   border-radius: 0 0 12px 12px;
   min-width: 0;
 }
-.waho-eval .we-source-list {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-  max-width: 540px;
-  margin-bottom: 18px;
-}
-.waho-eval .we-source {
-  --source: var(--we-blue);
-  --source-soft: var(--we-blue-soft);
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  border: 1px solid var(--we-border);
-  background: var(--we-bg);
-  padding: 9px 12px;
-  min-height: 56px;
-  border-radius: 7px;
-  text-align: left;
-  color: var(--we-muted);
-  min-width: 0;
-  transition:
-    background 0.12s,
-    border-color 0.12s;
-}
-.waho-eval .we-source-official {
-  --source: var(--we-green);
-  --source-soft: var(--we-green-soft);
-}
-.waho-eval .we-source[data-state="active"] {
-  background: var(--source-soft);
-  border-color: color-mix(in srgb, var(--source) 40%, var(--we-border));
-  color: var(--we-text);
-}
-.waho-eval .we-source:hover {
-  background: var(--source-soft);
-}
-.waho-eval .we-source-icon {
-  display: flex;
-  align-items: center;
-  color: var(--source);
-}
-.waho-eval .we-source > span:nth-child(2) {
-  min-width: 0;
-}
-.waho-eval .we-source strong {
-  font-size: 0.8125rem;
-  display: block;
-  line-height: 1.45;
-}
-.waho-eval .we-source small {
-  display: block;
-  font-size: 0.6875rem;
-  line-height: 1.5;
-  color: var(--we-muted);
-}
-.waho-eval .we-source-indicator {
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  margin-left: auto;
-  background: transparent;
-  flex-shrink: 0;
-}
-.waho-eval .we-source[data-state="active"] .we-source-indicator {
-  background: var(--source);
-}
 .waho-eval .we-context-line {
   display: flex;
   align-items: baseline;
@@ -1838,21 +1770,26 @@ const appearance = `
 }
 .waho-eval .we-select {
   height: auto;
-  min-height: 32px;
+  min-height: 38px;
   min-width: 0;
   max-width: 100%;
   width: auto;
-  gap: 8px;
-  padding: 5px 9px;
-  border-radius: 6px;
-  border: 1px solid var(--we-border);
-  background: var(--we-bg);
+  gap: 6px;
+  padding: 5px 6px;
+  border-radius: 0;
+  border: 0;
+  border-bottom: 1px solid var(--we-muted);
+  background: transparent;
   color: var(--we-text);
   font-size: 0.8125rem;
   box-shadow: none;
   justify-content: space-between;
   flex-shrink: 1;
   white-space: normal;
+}
+.waho-eval .we-select:is(:hover, [data-state="open"]) {
+  border-color: var(--we-brand);
+  background: var(--we-soft);
 }
 .waho-eval .we-field-professor .we-select {
   flex: 1;
@@ -2461,22 +2398,6 @@ const appearance = `
     padding: 16px;
     border-radius: 0;
   }
-  .waho-eval .we-source-list {
-    gap: 7px;
-    margin-bottom: 15px;
-  }
-  .waho-eval .we-source {
-    gap: 7px;
-    padding: 8px 9px;
-    min-height: 56px;
-  }
-  .waho-eval .we-source small {
-    font-size: 0.6875rem;
-    line-height: 1.5;
-  }
-  .waho-eval .we-source-indicator {
-    display: none;
-  }
   .waho-eval .we-toolbar {
     gap: 9px 12px;
     align-items: flex-start;
@@ -2492,7 +2413,7 @@ const appearance = `
   }
   .waho-eval .we-select {
     font-size: 0.8125rem;
-    min-height: 34px;
+    min-height: 44px;
   }
   .waho-eval .we-professor-summary,
   .waho-eval .we-official-summary {
@@ -2914,8 +2835,7 @@ const appearance = `
   font-weight: 600;
 }
 .waho-eval .we-teacher-matrix {
-  border: 1px solid var(--we-border);
-  border-radius: 7px;
+  border-block: 1px solid var(--we-border);
   overflow: hidden;
   min-width: 0;
 }

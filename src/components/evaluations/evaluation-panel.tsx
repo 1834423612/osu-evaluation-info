@@ -425,8 +425,8 @@ function TrendChart({
       >
         {labels.chartHint}
       </p>
-      <Collapsible className="mt-3 rounded-lg border border-border bg-card">
-        <CollapsibleTrigger className="group/evaluation-disclosure flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2.5 text-left text-control font-semibold text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
+      <Collapsible className="mt-2 border-y border-[var(--we-border)]">
+        <CollapsibleTrigger className="group/evaluation-disclosure flex min-h-11 w-full cursor-pointer items-center gap-2 px-1 py-2.5 text-left text-control font-semibold text-[var(--we-blue)] hover:bg-[var(--we-soft)] focus-visible:outline-2 focus-visible:outline-ring">
           <Iconify
             iconify="lucide:table-2"
             size={16}
@@ -523,6 +523,9 @@ function OfficialMiniScore({
     last === first ? 52 : 6 + ((sortKey - first) / (last - first)) * 92;
   const y = (score: number) =>
     29 - ((Math.max(1, Math.min(5, score)) - 1) / 4) * 24;
+  const coordinates = points
+    .map((point) => `${x(point.sortKey)},${y(point.score)}`)
+    .join(" ");
   const description = points
     .map((point) => `${point.term}: ${point.score.toFixed(2)}`)
     .join("; ");
@@ -551,12 +554,14 @@ function OfficialMiniScore({
             className="we-mini-chart-baseline"
           />
           {points.length > 1 && (
-            <polyline
-              points={points
-                .map((point) => `${x(point.sortKey)},${y(point.score)}`)
-                .join(" ")}
-              fill="none"
-            />
+            <>
+              <polygon
+                points={`6,29 ${coordinates} 98,29`}
+                fill="currentColor"
+                opacity=".1"
+              />
+              <polyline points={coordinates} fill="none" />
+            </>
           )}
           {points.map((point) => (
             <circle
@@ -776,6 +781,7 @@ export function EvaluationPanel({
   const selectInstructor = onInstructorChange ?? setLocalInstructor;
   const rowPrefix = useId();
   const breadcrumb = useRef<HTMLButtonElement>(null);
+  const comparison = useRef<HTMLDivElement>(null);
   const previousSelection = useRef(selectedKey);
   useEffect(() => {
     const previous = previousSelection.current;
@@ -896,6 +902,19 @@ export function EvaluationPanel({
           )}
         </span>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          {!selectedKey && instructors.length > 0 && (
+            <button
+              type="button"
+              className="inline-flex min-h-9 items-center gap-1 text-[var(--we-blue)] underline underline-offset-4"
+              onClick={() => {
+                comparison.current?.focus({ preventScroll: true });
+                comparison.current?.scrollIntoView({ block: "center" });
+              }}
+            >
+              {text(locale, "Compare instructors", "对比教师")}
+              <Iconify iconify="lucide:arrow-down" size={14} aria-hidden="true" />
+            </button>
+          )}
           {(["sei", "ssle", "scoring"] as const).map((topic) => (
             <span
               key={topic}
@@ -910,7 +929,7 @@ export function EvaluationPanel({
         </div>
       </div>
       <section
-        className="rounded-lg border border-border bg-card p-3 data-[score-tone=high]:border-[color-mix(in_srgb,var(--we-green)_32%,var(--we-border))] data-[score-tone=high]:bg-[var(--we-green-soft)] data-[score-tone=low]:border-[color-mix(in_srgb,var(--we-brand)_32%,var(--we-border))] data-[score-tone=low]:bg-[color-mix(in_srgb,var(--we-brand)_8%,var(--we-bg))] data-[score-tone=middle]:border-[color-mix(in_srgb,var(--we-amber)_32%,var(--we-border))] data-[score-tone=middle]:bg-[var(--we-amber-soft)] sm:p-4"
+        className="border-t-2 border-[var(--we-border)] pt-3 data-[score-tone=high]:border-[var(--we-green)] data-[score-tone=low]:border-[var(--we-brand)] data-[score-tone=middle]:border-[var(--we-amber)]"
         data-score-tone={tone}
         data-official-course-summary={selectedKey ? undefined : true}
         data-official-instructor={selectedKey ?? undefined}
@@ -998,6 +1017,7 @@ export function EvaluationPanel({
             role="region"
             aria-label={labels.instructors}
             tabIndex={0}
+            ref={comparison}
             data-evaluation-instructors
           >
             {instructors.map(({ instructor, key }) => {

@@ -7,6 +7,9 @@ import { text, type Locale } from "@/lib/i18n";
 import type { RmpInsight } from "@/lib/rmp/insights";
 import { rmpPreviews } from "@/lib/rmp/preview-client";
 import { Tabs } from "radix-ui";
+const sourceStyle =
+  "we-source flex min-h-14 min-w-0 items-center gap-1.5 border-b-[3px] border-transparent px-1 py-2 text-left text-[var(--we-muted)] hover:bg-[var(--we-soft)] data-[state=active]:border-[var(--source)] data-[state=active]:text-[var(--we-text)] @min-[26rem]/details:gap-3 @min-[26rem]/details:px-3 [&_strong]:block [&_strong]:text-[13px] [&_small]:block [&_small]:text-[11px] [&_small]:text-[var(--we-muted)]";
+
 /** Both sources stay visible, with their own sample units and identity context. */
 export function EvaluationSourcePicker({
   course,
@@ -73,11 +76,14 @@ export function EvaluationSourcePicker({
         : t("Review count unavailable", "评论数量暂不可用");
   return (
     <Tabs.List
-      className="we-source-list"
+      className="we-source-list mb-3 grid grid-cols-2 border-b border-[var(--we-border)]"
       aria-label={t("Evaluation source", "评价来源")}
     >
-      <Tabs.Trigger value="official" className="we-source we-source-official">
-        <span className="we-source-icon">
+      <Tabs.Trigger
+        value="official"
+        className={`${sourceStyle} we-source-official [--source:var(--we-green)]`}
+      >
+        <span className="shrink-0 text-[var(--source)]">
           <Iconify iconify="lucide:shield-check" size={19} aria-hidden="true" />
         </span>
         <span>
@@ -88,14 +94,13 @@ export function EvaluationSourcePicker({
               : t("University surveys", "学校问卷")}
           </small>
         </span>
-        <span className="we-source-indicator" aria-hidden="true" />
       </Tabs.Trigger>
       <Tabs.Trigger
         value="rmp"
-        className="we-source we-source-rmp"
+        className={`${sourceStyle} we-source-rmp [--source:var(--we-blue)]`}
         aria-label={t("RMP student reviews", "RMP 学生评论")}
       >
-        <span className="we-source-icon">
+        <span className="shrink-0 text-[var(--source)]">
           <Iconify
             iconify="lucide:message-square-text"
             size={19}
@@ -106,7 +111,6 @@ export function EvaluationSourcePicker({
           <strong>{t("RMP reviews", "RMP 学生评论")}</strong>
           <small>{rmpCount}</small>
         </span>
-        <span className="we-source-indicator" aria-hidden="true" />
       </Tabs.Trigger>
     </Tabs.List>
   );
