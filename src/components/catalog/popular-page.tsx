@@ -206,7 +206,8 @@ export function PopularPage() {
               )}
             </EmptyResult>
           ) : (
-            <ul className="grid min-w-0 list-none divide-y divide-border p-0">
+            // Full rows are tappable. Keep their right edge clear of the feedback dock.
+            <ul className="mr-5 grid min-w-0 list-none divide-y divide-border p-0 sm:mr-3 xl:mr-9 2xl:mr-0">
               {data.items.map((item) => {
                 const body = (
                   <>

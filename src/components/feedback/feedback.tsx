@@ -110,7 +110,11 @@ export function FeedbackWidget() {
         path !== "/admin/feedback" &&
         path !== "/admin/community" && (
           <Launcher
-            dock={path === "/lists" || path.startsWith("/lists/")}
+            dock={
+              path === "/popular" ||
+              path === "/lists" ||
+              path.startsWith("/lists/")
+            }
             draft={false}
             onOpen={() => setInitial({ route: safeRoute(location.pathname) })}
           />

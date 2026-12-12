@@ -128,6 +128,15 @@ export function Launcher({
       // Search just outside the actual obstacles. A fixed grid of offsets
       // misses narrow gaps, particularly between consecutive editor rows.
       const candidates = new Set([Math.round(top)]);
+      // Include the interior gutters: a one-digit count may fit entirely
+      // between the edge and the center of a 32px dock.
+      const columns = [
+        Math.max(1, rect.left - 3),
+        rect.left + rect.width / 4,
+        rect.left + rect.width / 2,
+        rect.left + (3 * rect.width) / 4,
+        Math.min(innerWidth - 1, rect.right + 3),
+      ];
       const skirt = (box: DOMRect) => {
         candidates.add(Math.floor(box.top - rect.height - 3));
         candidates.add(Math.ceil(box.bottom + 3));
@@ -141,11 +150,7 @@ export function Launcher({
           return false;
         }
         let label: DOMRect | undefined;
-        for (const x of [
-          Math.max(1, rect.left - 3),
-          rect.left + rect.width / 2,
-          Math.min(innerWidth - 1, rect.right + 3),
-        ]) {
+        for (const x of columns) {
           for (const dy of [
             -2,
             rect.height / 4,

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { profile } from "../ui-review/catalog-fixtures.mjs";
-import { isolate } from "../ui-review/fixtures.mjs";
+import { isolate, fixtureResponse } from "../ui-review/fixtures.mjs";
 import { localOrigin } from "../ui-review/routes.mjs";
 
 const { chromium } = await import(
@@ -136,6 +136,34 @@ try {
           false,
           "the return-to-top button covers instructor names",
         );
+        // A tiny nested score at the right end of the line can fall
+        // between the corner probes, even with the rest of the row in view.
+        await page.evaluate(() => {
+          const row = document.querySelector("#long-instructor-test p");
+          row.style.cssText =
+            "position:absolute;bottom:16px;right:16px;width:80px;height:42px;" +
+            "display:flex;align-items:center;justify-content:flex-end;padding-right:5px;font-size:14px;line-height:18px;margin:0";
+          const score = document.createElement("span");
+          score.textContent = "4";
+          row.replaceChildren(score);
+        });
+        await page.waitForTimeout(450);
+        assert.equal(
+          await top.evaluate((button) => {
+            const a = button.getBoundingClientRect();
+            const b = document
+              .querySelector("#long-instructor-test p span")
+              .getBoundingClientRect();
+            return (
+              b.right > a.left &&
+              b.left < a.right &&
+              b.bottom > a.top &&
+              b.top < a.bottom
+            );
+          }),
+          false,
+          "the return-to-top button covers a nested course score",
+        );
         await top.tap();
         await page.waitForFunction(() => window.scrollY < 2);
         await page.evaluate(() =>
@@ -233,6 +261,103 @@ try {
     console.log(width, locale, "floating controls and bookmarks passed");
     await context.close();
   }
+  // A one-digit total can sit between the launcher's edge and center.
+  // Use a real ranking row and place it at the default phone dock height.
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    reducedMotion: "reduce",
+  });
+  await isolate(context, origin, "admin-statistics", "zh", new Set());
+  await context.route("**/api/admin/analytics?*", (route) => {
+    const response = fixtureResponse(
+      new URL(route.request().url()),
+      "admin-statistics",
+    );
+    return route.fulfill({
+      json: {
+        ...response.json,
+        searches: ["CSE 2221", "MATH 1151", "PSYCH 9999"].map((query) => ({
+          query,
+          submissions: "1",
+        })),
+      },
+    });
+  });
+  const page = await context.newPage();
+  await page.goto(origin + "/admin/statistics", { waitUntil: "networkidle" });
+  const count = page
+    .locator("li")
+    .filter({ hasText: "PSYCH 9999" })
+    .locator("strong");
+  await count.waitFor({ timeout: 6000 });
+  const height = await count.evaluate((el) =>
+    Math.round(
+      el.getBoundingClientRect().top +
+        el.getBoundingClientRect().height / 2 +
+        106,
+    ),
+  );
+  await page.setViewportSize({ width: 390, height });
+  await page.waitForTimeout(450);
+  assert.equal(
+    await count.evaluate((el) => {
+      const number = el.getBoundingClientRect();
+      const dock = document
+        .querySelector("[data-feedback-launcher]")
+        .getBoundingClientRect();
+      return (
+        number.right > dock.left &&
+        number.left < dock.right &&
+        number.bottom > dock.top &&
+        number.top < dock.bottom
+      );
+    }),
+    false,
+    "the feedback launcher covers a single-digit search count",
+  );
+  console.log("Phone leaderboard counts remain visible");
+  // A continuous stack of full-width clickable results leaves no safe gap
+  // between rows. Their scores and disclosure icons must stay in reach.
+  await context.route("**/api/popular?*", (route) => {
+    const response = fixtureResponse(new URL(route.request().url()), "popular");
+    return route.fulfill({
+      json: {
+        ...response.json,
+        items: Array.from({ length: 20 }, (_, index) => ({
+          ...response.json.items[0],
+          key: String(index),
+        })),
+      },
+    });
+  });
+  await page.setViewportSize({ width: 768, height: 940 });
+  await page.goto(origin + "/popular", { waitUntil: "networkidle" });
+  await page.locator("main li button").nth(9).waitFor({ timeout: 6000 });
+  for (const width of [768, 390, 1280, 1536]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.evaluate(() =>
+      window.scrollTo({ top: 530, behavior: "instant" }),
+    );
+    await page.waitForTimeout(440);
+    assert.equal(
+      await page.locator("[data-feedback-launcher]").evaluate((button) => {
+        const dock = button.getBoundingClientRect();
+        return [...document.querySelectorAll("main li button")].some((row) => {
+          const rect = row.getBoundingClientRect();
+          return (
+            rect.right > dock.left &&
+            rect.bottom > dock.top &&
+            rect.top < dock.bottom
+          );
+        });
+      }),
+      false,
+      width + "px: the feedback launcher covers a discovery row",
+    );
+  }
+  console.log("Course discovery rows clear the dock");
+  await context.close();
 } finally {
   await browser.close();
 }
