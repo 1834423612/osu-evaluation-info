@@ -4,6 +4,9 @@ import { hostname, networkInterfaces, release } from "node:os";
 import { stripVTControlCharacters } from "node:util";
 import { randomBytes } from "node:crypto";
 import { startSandbox } from "./dev-db/start.mjs";
+import { join } from "node:path";
+import { storage } from "./dev-db/cluster.mjs";
+import { activeDev, activePostgres } from "./dev-session.mjs";
 import { createPreview } from "./dev-db/preview.mjs";
 
 const require = createRequire(import.meta.url);
@@ -106,6 +109,13 @@ function share(localUrl, label = "Tailscale") {
         run(tailscale.command, ["serve", "status", "--json"]),
       );
       const configs = [config, ...Object.values(config.Foreground ?? {})];
+      if (configs.some((entry) => entry.TCP?.[port]?.TCPForward === target)) {
+        url.hostname = tailscale.ip;
+        console.log(
+          `  - ${label}:     ${url.origin} (existing WSL forwarding)`,
+        );
+        return;
+      }
       if (configs.some((entry) => entry.TCP?.[port])) {
         console.warn(
           `[dev] Tailscale Serve port ${port} is already configured; leaving it unchanged.`,
@@ -139,72 +149,92 @@ if (!tailscale) {
   );
 }
 
-const sandbox = await startSandbox();
-const preview = await createPreview(fetch, {
-  privateNetwork:
-    !customHostname ||
-    args.includes("0.0.0.0") ||
-    args.includes("--hostname=0.0.0.0"),
-  names: devNames,
-});
-let cleanup;
-function shutdown() {
-  preview.close();
-  return (cleanup ??= sandbox.stop());
-}
-const next = spawn(
-  process.execPath,
-  [
-    "--import",
-    new URL("./rmp/dev-ingress.mjs", import.meta.url).href,
-    require.resolve("next/dist/bin/next"),
-    "dev",
-    "--hostname",
-    "0.0.0.0",
-    ...args,
-  ],
-  {
-    stdio: ["inherit", "pipe", "inherit"],
-    env: {
-      ...sandbox.env,
-      NEXT_PUBLIC_WAHO_DEV_NAMES: devNames,
-      NEXT_PUBLIC_WAHO_PREVIEW_PORT: String(preview.port),
-      DEV_TAILSCALE_IP: tailscale?.ip ?? "",
-      RMP_DEV_INGRESS_SECRET: randomBytes(32).toString("hex"),
-    },
-  },
-);
-
-// Read Next's actual URL, including automatic port fallback and HTTPS mode.
-let output = "";
-let shared = false;
-next.stdout.on("data", (chunk) => {
-  process.stdout.write(chunk);
-  if (shared) return;
-  output += stripVTControlCharacters(chunk.toString());
-  const match = output.match(/Local:\s+(https?:\/\/\S+)/);
-  if (match) {
-    shared = true;
-    preview.attach(Number(new URL(match[1]).port));
-    share(match[1]);
-    share(preview.origin, "Tailscale (read-only preview)");
+async function start() {
+  const running = activeDev();
+  if (running && activePostgres(join(storage, "data"))) {
+    console.log(
+      `[dev] This checkout is already running at ${running.url} (PID ${running.pid}). Open it now, or stop the first pnpm dev with Ctrl+C to restart.`,
+    );
+    return;
   }
-});
+  const sandbox = await startSandbox();
+  const preview = await createPreview(fetch, {
+    privateNetwork:
+      !customHostname ||
+      args.includes("0.0.0.0") ||
+      args.includes("--hostname=0.0.0.0"),
+    names: devNames,
+  });
+  let cleanup;
+  function shutdown() {
+    preview.close();
+    return (cleanup ??= sandbox.stop());
+  }
+  const next = spawn(
+    process.execPath,
+    [
+      "--import",
+      new URL("./rmp/dev-ingress.mjs", import.meta.url).href,
+      require.resolve("next/dist/bin/next"),
+      "dev",
+      "--hostname",
+      "0.0.0.0",
+      ...args,
+    ],
+    {
+      stdio: ["inherit", "pipe", "inherit"],
+      env: {
+        ...sandbox.env,
+        NEXT_PUBLIC_WAHO_DEV_NAMES: devNames,
+        NEXT_PUBLIC_WAHO_PREVIEW_PORT: String(preview.port),
+        DEV_TAILSCALE_IP: tailscale?.ip ?? "",
+        RMP_DEV_INGRESS_SECRET: randomBytes(32).toString("hex"),
+      },
+    },
+  );
 
-for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
-  process.on(signal, () => {
-    stopping = true;
+  // Read Next's actual URL, including automatic port fallback and HTTPS mode.
+  let output = "";
+  let shared = false;
+  next.stdout.on("data", (chunk) => {
+    process.stdout.write(chunk);
+    if (shared) return;
+    output += stripVTControlCharacters(chunk.toString());
+    const match = output.match(/Local:\s+(https?:\/\/\S+)/);
+    if (match) {
+      shared = true;
+      preview.attach(Number(new URL(match[1]).port));
+      share(match[1]);
+      share(preview.origin, "Tailscale (read-only preview)");
+    }
+  });
+
+  for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
+    process.on(signal, () => {
+      stopping = true;
+      removeForward();
+      next.kill(signal);
+    });
+  }
+  next.on("error", (error) => {
+    void shutdown();
+    console.error(`[dev] ${error.message}`);
+    process.exitCode = 1;
+  });
+  next.on("exit", (code, signal) => {
+    void shutdown();
     removeForward();
-    next.kill(signal);
+    process.exitCode = stopping ? 0 : (code ?? (signal === "SIGINT" ? 130 : 1));
   });
 }
-next.on("error", (error) => {
-  void shutdown();
-  console.error(`[dev] ${error.message}`);
+try {
+  await start();
+} catch (error) {
+  console.error(
+    "[dev]",
+    error instanceof Error
+      ? error.message
+      : "Development server failed to start.",
+  );
   process.exitCode = 1;
-});
-next.on("exit", (code, signal) => {
-  void shutdown();
-  removeForward();
-  process.exitCode = code ?? (signal === "SIGINT" ? 130 : 1);
-});
+}

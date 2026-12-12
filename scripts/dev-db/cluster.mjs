@@ -10,6 +10,7 @@ import { createServer } from "node:net";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { once } from "node:events";
+import { activePostgres } from "../dev-session.mjs";
 import EmbeddedPostgres from "embedded-postgres";
 import { sandboxEnvironment } from "./environment.mjs";
 
@@ -51,6 +52,7 @@ export async function cluster(root = storage) {
   const { password, secret } = JSON.parse(readFileSync(credentials, "utf8"));
   const port = await freePort();
   const databaseDir = join(root, "data");
+  let locked = false;
   const server = new EmbeddedPostgres({
     databaseDir,
     user: "waho_local",
@@ -68,7 +70,13 @@ export async function cluster(root = storage) {
       "-c",
       "timezone=America/New_York",
     ],
-    onLog: () => {},
+    onLog: (message) => {
+      if (
+        message.includes("postmaster.pid") &&
+        message.includes("already exists")
+      )
+        locked = true;
+    },
     onError: () => {},
   });
   if (!existsSync(join(databaseDir, "PG_VERSION"))) {
@@ -79,7 +87,24 @@ export async function cluster(root = storage) {
       process.umask(mask);
     }
   }
-  await server.start();
+  try {
+    await server.start();
+  } catch (error) {
+    // The embedded driver rejects with undefined on a PostgreSQL startup exit.
+    // Let PostgreSQL arbitrate stale locks and handle concurrent first starts.
+    const pid = activePostgres(databaseDir);
+    if (locked || pid) {
+      throw Error(
+        `Local PostgreSQL is already running${pid ? " (PID " + pid + ")" : ""}. Stop the other pnpm dev or dev:db process in this checkout before retrying. No data was changed.`,
+      );
+    }
+    throw (
+      error ??
+      Error(
+        "Local PostgreSQL exited before becoming ready. Check disk space and permissions for the local dev data directory.",
+      )
+    );
+  }
   const stop = async () => {
     if (server.process?.exitCode === null && !server.process.signalCode)
       await server.stop();
