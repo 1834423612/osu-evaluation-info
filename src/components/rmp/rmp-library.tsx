@@ -98,6 +98,13 @@ export function RmpLibrary({
   }
 
   const form = useRef<HTMLFormElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  function clearSearch() {
+    if (input.current) {
+      input.current.value = "";
+      input.current.focus();
+    }
+  }
   const filtered = Boolean(query) || campus !== "ALL" || identity !== "all";
   function search(nextIdentity: string) {
     if (!form.current) return;
@@ -133,16 +140,15 @@ export function RmpLibrary({
                 <CampusSelect
                   locale={locale}
                   includeAll
-                  valueClassName="overflow-visible!"
                   name="campus"
                   defaultValue={campus}
                   aria-label={text(locale, "Campus", "校区")}
-                  className="gap-1.5 rounded-full border-0 bg-transparent px-2 text-[#dcf4e9] hover:bg-white/10 focus-visible:outline-[#ffcf73] max-sm:-ml-1.5 [&_svg]:text-[#dcf4e9]!"
+                  className="gap-1.5 rounded-full border-0 bg-transparent px-2 text-[#dcf4e9] hover:bg-white/10 focus-visible:outline-[#ffcf73] max-sm:-ml-1.5 [&_span]:min-w-max! [&_svg]:text-[#dcf4e9]!"
                 />
               }
             />
             <div className="flex min-w-0 items-center rounded-full bg-card p-1 pl-4 text-foreground focus-within:ring-2 focus-within:ring-[#ffcf73] focus-within:ring-offset-2 focus-within:ring-offset-[#114b49]">
-              <label className="min-w-0 flex-1">
+              <label className="peer min-w-0 flex-1">
                 <span className="sr-only">
                   {text(
                     locale,
@@ -151,10 +157,21 @@ export function RmpLibrary({
                   )}
                 </span>
                 <SearchField
+                  ref={input}
+                  onKeyDown={(event) => {
+                    if (
+                      event.key === "Escape" &&
+                      !event.nativeEvent.isComposing &&
+                      event.currentTarget.value
+                    ) {
+                      event.preventDefault();
+                      clearSearch();
+                    }
+                  }}
                   name="q"
                   defaultValue={query}
                   maxLength={100}
-                  className="border-0! bg-transparent! px-0! pr-2! outline-none! focus-visible:shadow-none!"
+                  className="cursor-text border-0! bg-transparent! px-0! pr-2! caret-[#114b49] outline-none! focus-visible:shadow-none! [&::-webkit-search-cancel-button]:hidden"
                   placeholder={text(
                     locale,
                     "Name, dept. or course",
@@ -162,6 +179,17 @@ export function RmpLibrary({
                   )}
                 />
               </label>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                aria-label={text(locale, "Clear search", "清除搜索内容")}
+                title={text(locale, "Clear search", "清除搜索内容")}
+                onClick={clearSearch}
+                className="mr-1 rounded-full text-muted-foreground peer-has-[:placeholder-shown]:hidden"
+              >
+                <Iconify iconify="lucide:x" />
+              </Button>
               <Button
                 type="submit"
                 title={text(locale, "Search", "搜索")}

@@ -55,6 +55,20 @@ try {
           () => document.documentElement.scrollWidth <= innerWidth + 1,
         ),
       );
+      const query = page.getByRole("search").locator('input[name="q"]');
+      const clearSearch = page.getByRole("button", {
+        name: locale === "zh" ? "清除搜索内容" : "Clear search",
+        exact: true,
+      });
+      assert(await clearSearch.isHidden());
+      await query.fill("test");
+      await clearSearch.click();
+      assert.equal(await query.inputValue(), "");
+      assert(await query.evaluate((node) => document.activeElement === node));
+      await query.fill("test");
+      await query.press("Escape");
+      assert.equal(await query.inputValue(), "");
+      assert(await clearSearch.isHidden());
       const views = page.locator("[data-rmp-library-view]");
       assert.equal(await views.getAttribute("data-rmp-library-view"), "list");
       const grid = page.getByRole("radio", {
@@ -67,7 +81,11 @@ try {
       assert.equal(await views.getAttribute("data-rmp-library-view"), "grid");
       await grid.focus();
       await page.keyboard.press("ArrowRight");
-      assert(await list.evaluate((node) => node === document.activeElement));
+      // Radix schedules roving focus after the key event.
+      await page.waitForFunction(
+        (node) => node === document.activeElement,
+        await list.elementHandle(),
+      );
       await page.keyboard.press("Space");
       assert.equal(await list.getAttribute("aria-checked"), "true");
       assert.equal(await views.getAttribute("data-rmp-library-view"), "list");
