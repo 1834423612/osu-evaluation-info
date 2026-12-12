@@ -176,12 +176,21 @@ export function CompareTray({
         detectFormChanges={false}
         description={text(
           locale,
-          "Ratings cover all courses on each RMP profile. Open a name to read reviews in a new tab.",
-          "评分涵盖该 RMP 档案下的所有课程。点击姓名，在新标签页阅读评价。",
+          "Ratings cover all courses. Open a name to read reviews in a new tab.",
+          "评分涵盖档案下所有课程。点击姓名，在新标签页阅读评价。",
         )}
         className="w-[min(56rem,calc(100vw-2rem))]"
         closeLabel={text(locale, "Close", "关闭")}
       >
+        {selected.length === 3 && (
+          <p className="mb-2 hidden text-meta text-muted-foreground max-[465px]:block">
+            {text(
+              locale,
+              "Swipe across to see all three profiles.",
+              "左右滑动可查看三位教师。",
+            )}
+          </p>
+        )}
         <ComparisonTable profiles={selected} locale={locale} />
       </WorkspaceDialog>
     </>
