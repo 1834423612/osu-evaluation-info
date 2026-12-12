@@ -119,6 +119,13 @@ try {
       });
     });
     await page.goto(`${base}/?term=1272`, { waitUntil: "networkidle" });
+    const field = page.locator('input[name="q"]');
+    await page.keyboard.press("Control+k");
+    assert(await field.evaluate((el) => document.activeElement === el));
+    await field.fill("MATH");
+    await page.keyboard.press("Meta+k");
+    assert.equal(await field.evaluate((el) => el.selectionEnd - el.selectionStart), 4);
+    await field.fill("");
     const campus = page.locator("#search-campus");
     await campus.click();
     const choices = page.getByRole("option");
@@ -227,6 +234,11 @@ try {
       return [surface.y, surface.height, action.y];
     }
     const starting = await positions();
+    await footer.locator("[data-result-preview]").waitFor();
+    if (width < 768) {
+      await page.keyboard.press("Control+k");
+      assert(await frame.evaluate((el) => el.contains(document.activeElement)));
+    }
     async function openCategory(slug, name) {
       if (width >= 768) {
         await panel.getByRole("tab", { name: new RegExp(name) }).click();

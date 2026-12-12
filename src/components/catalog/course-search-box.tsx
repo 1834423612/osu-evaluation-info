@@ -1,5 +1,5 @@
 "use client";
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { text, type Locale } from "@/lib/i18n";
 import { Iconify } from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
@@ -13,6 +13,7 @@ export function CourseSearchBox({
   onChange,
   onSearch,
   label,
+  shortcut = false,
   children,
 }: {
   locale: Locale;
@@ -20,9 +21,32 @@ export function CourseSearchBox({
   scope: string;
   onChange: (query: string) => void;
   onSearch: (query: string) => void;
+  shortcut?: boolean;
   label?: string;
   children?: ReactNode;
 }) {
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (!shortcut) return;
+    function focusSearch(event: KeyboardEvent) {
+      if (
+        event.defaultPrevented ||
+        event.isComposing ||
+        event.altKey ||
+        event.shiftKey ||
+        !(event.ctrlKey || event.metaKey) ||
+        event.key.toLowerCase() !== "k" ||
+        document.querySelector('[aria-modal="true"], [role="dialog"], [role="menu"], [role="listbox"], dialog[open]') ||
+        input.current?.closest('[inert], [aria-hidden="true"]')
+      ) return;
+      event.preventDefault();
+      input.current?.scrollIntoView({ block: "center" });
+      input.current?.focus({ preventScroll: true });
+      input.current?.select();
+    }
+    document.addEventListener("keydown", focusSearch);
+    return () => document.removeEventListener("keydown", focusSearch);
+  }, [shortcut]);
   return (
     <CourseSearchHelp
       locale={locale}
@@ -31,7 +55,7 @@ export function CourseSearchBox({
       onSearch={onSearch}
     >
       <form
-        className="search-bar flex w-full min-w-0 flex-1 basis-full items-center gap-2 rounded-lg border border-border bg-card p-1.5 transition-colors focus-within:border-primary max-sm:gap-2 sm:basis-48 [&_>svg]:ml-2 [&_>svg]:shrink-0 [&_>svg]:text-muted-foreground [&_button]:h-11 [&_button]:px-6 max-sm:[&_button]:h-9 max-sm:[&_button]:px-3 [&_input]:min-h-11 [&_input]:min-w-0 [&_input]:flex-1 [&_input]:border-0 [&_input]:bg-transparent [&_input]:px-1 [&_input]:text-control [&_input]:outline-none max-sm:[&_input]:min-h-9 sm:[&_input]:text-body"
+        className="search-bar flex w-full min-w-0 flex-1 basis-full items-center gap-2 rounded-xl border-[1.5px] border-[#55465a] bg-card p-1 shadow-[0_3px_0_#e3c990] transition-colors focus-within:border-primary focus-within:ring-3 focus-within:ring-primary/15 max-sm:gap-2 sm:basis-48 [&_>svg]:ml-2 [&_>svg]:shrink-0 [&_>svg]:text-foreground [&_button]:h-11 [&_button]:px-6 max-sm:[&_button]:h-9 max-sm:[&_button]:px-3 [&_input]:min-h-11 [&_input]:min-w-0 [&_input]:flex-1 [&_input]:border-0 [&_input]:bg-transparent [&_input]:px-1 [&_input]:text-control [&_input]:outline-none max-sm:[&_input]:min-h-9 sm:[&_input]:text-body"
         onSubmit={(event) => {
           event.preventDefault();
           onSearch(
@@ -41,13 +65,20 @@ export function CourseSearchBox({
       >
         <Iconify iconify="lucide:search" size={20} />
         <SearchField
+          ref={input}
+          aria-keyshortcuts={shortcut ? "Control+K Meta+K" : undefined}
           name="q"
           aria-label={label ?? text(locale, "Search courses and instructors", "搜索课程与教师")}
           placeholder={text(locale, "Course, topic or instructor…", "课程、关键词或教师姓名…")}
           value={query}
           onValueChange={onChange}
         />
-        <Button type="submit">{text(locale, "Search", "搜索")}</Button>
+        {shortcut && (
+          <kbd aria-hidden="true" className="hidden rounded border border-border bg-muted px-1.5 py-0.5 font-sans text-meta text-muted-foreground @min-[46rem]/query:inline-block">
+            Ctrl / ⌘ K
+          </kbd>
+        )}
+        <Button className="rounded-lg font-semibold" type="submit">{text(locale, "Search", "搜索")}</Button>
       </form>
       {children}
     </CourseSearchHelp>

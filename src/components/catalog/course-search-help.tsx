@@ -71,7 +71,7 @@ function AdvancedFields({
   }
   return (
     <form
-      className="grid gap-3 rounded-lg border border-border bg-card p-3 sm:p-4"
+      className="grid gap-3 rounded-xl border border-border bg-[#fffdf8] p-3 sm:p-4"
       onSubmit={(event) => {
         event.preventDefault();
         if (!parsed) return;
@@ -177,10 +177,10 @@ export function CourseSearchHelp({
   }
   return (
     <div
-      className="@container/query grid min-w-0 gap-2"
+      className="@container/query relative grid min-w-0 gap-1.5"
       data-course-search-help
     >
-      <div className="flex min-w-0 flex-wrap items-center gap-2">
+      <div className="flex min-w-0 flex-wrap items-center gap-2.5">
         {children}
         <Button
           type="button"
@@ -188,7 +188,7 @@ export function CourseSearchHelp({
           ref={trigger}
           aria-expanded={open}
           aria-controls={panelId}
-          className="min-h-10 gap-1.5 aria-expanded:border-primary/50 aria-expanded:bg-accent"
+          className="min-h-10 gap-1.5 border-[#d7ccbb] bg-[#fffdf8] aria-expanded:border-primary/50 aria-expanded:bg-accent"
           onClick={(event) => {
             opener.current = event.currentTarget;
             setOpen(!open);
@@ -212,7 +212,8 @@ export function CourseSearchHelp({
         aria-label={text(locale, "Common search fields", "常用搜索字段")}
         className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-0.5 text-meta"
       >
-        <span className="mr-1 text-muted-foreground">
+        <span className="mr-1 inline-flex items-center gap-1.5 text-muted-foreground max-[375px]:sr-only">
+          <Iconify iconify="lucide:corner-down-right" size={14} className="hidden sm:block" />
           {text(locale, "Search by", "按字段搜索")}
         </span>
         {(["instructor", "title", "prereq"] as const).map((field) => {
@@ -224,7 +225,7 @@ export function CourseSearchHelp({
               variant="link"
               size="sm"
               aria-controls={panelId}
-              className="h-auto min-h-8 px-2 text-meta"
+              className="h-auto min-h-8 rounded-md px-2 text-meta font-semibold text-primary hover:bg-[#ffedbd] hover:no-underline"
               onClick={(event) => {
                 opener.current = event.currentTarget;
                 setOpen(true);

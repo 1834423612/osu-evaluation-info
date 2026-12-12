@@ -255,7 +255,7 @@ function FilterOption({
       data-analytics-value={value}
       onClick={onClick}
       className={cn(
-        "filter-chip h-auto min-h-10 w-full min-w-0 justify-between gap-2 rounded-none border-0 border-b border-border/70 bg-transparent px-3 py-2 text-left text-control font-normal whitespace-normal text-foreground hover:bg-muted focus-visible:-outline-offset-2 aria-pressed:bg-accent aria-pressed:font-semibold aria-pressed:text-accent-foreground md:border-r [@media_(pointer:_coarse)]:min-h-11",
+        "filter-chip h-auto min-h-10 w-full min-w-0 justify-between gap-2 rounded-none border-0 border-b border-border/70 bg-transparent px-3 py-2 text-left text-control font-normal whitespace-normal text-foreground hover:bg-muted focus-visible:-outline-offset-2 aria-pressed:bg-[#ffefc6] aria-pressed:font-semibold aria-pressed:text-foreground md:border-r [@media_(pointer:_coarse)]:min-h-11",
         all && "border-0 font-semibold",
       )}
     >
@@ -449,7 +449,7 @@ export function FilterPanel({
                   <h4 className="mb-1 text-meta font-semibold text-muted-foreground">
                     {group[locale]}
                   </h4>
-                  <div className="grid gap-1">
+                  <div className="grid gap-0">
                     {members.map((facet) => {
                       const value =
                         params.get(facet.slug) ??
@@ -474,7 +474,7 @@ export function FilterPanel({
                           size="sm"
                           variant="ghost"
                           data-filter-category={facet.slug}
-                          className="flex h-auto min-h-10 w-full justify-start gap-2 rounded-md border border-border bg-card px-3 py-1.5 text-left text-control"
+                          className="flex h-auto min-h-11 w-full justify-start gap-2 rounded-none border-b border-border bg-card px-2 py-2 text-left text-control"
                           onClick={() => openCategory(facet.slug)}
                         >
                           <FacetHeading facet={facet} locale={locale} />
@@ -507,7 +507,7 @@ export function FilterPanel({
           onValueChange={setCategory}
           className="grid h-[min(28rem,62dvh)] min-w-0 grid-cols-[minmax(10rem,14rem)_minmax(0,1fr)] gap-0"
         >
-          <div className="grid min-h-0 min-w-0 grid-rows-[auto_minmax(0,1fr)] rounded-tl-lg border-r border-border bg-muted/50 p-3">
+          <div className="grid min-h-0 min-w-0 grid-rows-[auto_minmax(0,1fr)] rounded-tl-xl border-r border-border bg-[#f9f5eb] p-3">
             <div className="mb-1 flex items-center justify-between gap-1">
               <span className="px-2 text-meta font-semibold text-muted-foreground">
                 {text(locale, "Filter by", "筛选类别")}
@@ -517,13 +517,13 @@ export function FilterPanel({
             <div className="relative min-h-0">
               <TabsList
                 aria-label={text(locale, "Filter category", "筛选类别")}
-                className="absolute inset-0 w-full flex-nowrap justify-start gap-1 overflow-y-auto overscroll-contain rounded-none bg-transparent p-0.5 group-data-[orientation=vertical]/tabs:h-full"
+                className="absolute inset-0 w-full flex-nowrap justify-start gap-0 overflow-y-auto overscroll-contain rounded-none bg-transparent p-0.5 group-data-[orientation=vertical]/tabs:h-full"
               >
                 {ordered.map((facet) => (
                   <TabsTrigger
                     key={facet.slug}
                     value={facet.slug}
-                    className="h-auto min-h-9 flex-none justify-between rounded-md border border-border bg-card px-2 py-1.5 text-left text-control hover:border-muted-foreground/60 data-[state=active]:border-primary/50 data-[state=active]:bg-accent data-[state=active]:text-accent-foreground data-[state=active]:shadow-none"
+                    className="h-auto min-h-10 flex-none justify-between rounded-none border-0 border-b border-border bg-transparent px-2 py-2 text-left text-control hover:bg-card data-[state=active]:border-primary/50 data-[state=active]:bg-[#ffe7a8] data-[state=active]:text-foreground data-[state=active]:shadow-none"
                   >
                     <span className="min-w-0 flex-1 wrap-anywhere">
                       <FacetHeading facet={facet} locale={locale} />

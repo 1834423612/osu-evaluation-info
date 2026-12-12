@@ -1,6 +1,7 @@
 "use client";
 import { CampusSelect } from "@/components/ui/campus-select";
 import { FacultySearchResults } from "./faculty-search-results";
+import { CatalogIllustration } from "./catalog-illustration";
 import { CourseSearchBox } from "./course-search-box";
 import { CampusIcon, CampusLabel } from "@/components/ui/campus-label";
 import { AppShell } from "@/components/layout/app-shell";
@@ -500,7 +501,7 @@ export function CourseExplorer() {
     <Button
       type="button"
       ref={filterTriggerRef}
-      className="mobile-filter-trigger min-h-10 aria-expanded:border-primary/50 aria-expanded:bg-accent"
+      className="mobile-filter-trigger min-h-10 max-[360px]:[&_svg]:hidden aria-expanded:border-primary/50 aria-expanded:bg-accent"
       variant="outline"
       size="sm"
       {...(!filterSheet && {
@@ -516,6 +517,17 @@ export function CourseExplorer() {
   );
   const count = result?.matchedSections ?? result?.totalItems;
   const courseCount = result?.totalCourses ?? courses.length;
+  const resultPreview = (
+    <span data-result-preview aria-live="polite" className="text-meta font-medium tabular-nums">
+      {loading
+        ? "…"
+        : error || !result
+          ? null
+          : result.totalCourses == null
+            ? text(locale, `${courseCount} on this page`, `本页 ${courseCount} 门`)
+            : text(locale, `${courseCount} ${courseCount === 1 ? "course" : "courses"}`, `${courseCount} 门课程`)}
+    </span>
+  );
   const singleCourse = courses.length === 1 ? courses[0] : null;
   const codeSearch = result?.searchInfo?.kind === "course";
   const requestedCode = parseExactCourseQuery(
@@ -544,9 +556,17 @@ export function CourseExplorer() {
     <SSLEDirectoryProvider term={selectedTerm} catalog={courses}>
       <AppHeader />
       <SharedCourseFallback courses={courses} />
-      <AppShell className="saved-shell explorer-shell">
+      <AppShell className="saved-shell explorer-shell pt-0 sm:pt-0">
         <PageHeader
-          title={text(locale, "Search courses and instructors", "搜索课程与教师")}
+          className="relative isolate mb-3 gap-y-3 pt-4 text-[#fffdf8] before:absolute before:inset-x-0 before:top-0 before:-bottom-9 before:-z-10 before:bg-[#30263d] before:shadow-[0_0_0_100vmax_#30263d] before:[clip-path:inset(0_-100vmax)] sm:mb-3 sm:pt-5 lg:pt-6 [&_h1]:font-bold [&_h1]:text-balance [&_h1]:text-[#fffdf8] max-sm:[&_h1]:pr-24 [&_a]:min-h-10 [&_a]:border-white/20 [&_a]:bg-white/10 [&_a]:text-[#fffdf8] [&_a:hover]:bg-white/20 max-[360px]:[&_a>svg]:hidden max-[360px]:[&_a]:px-2"
+          title={
+            <span className="lg:relative">
+              {text(locale, "Search courses and instructors", "搜索课程与教师")}
+              <span className="sm:max-lg:hidden">
+                <CatalogIllustration />
+              </span>
+            </span>
+          }
           actions={
             <>
               <SSLEDirectoryLink locale={locale} />
@@ -560,7 +580,7 @@ export function CourseExplorer() {
                 >
                   <SelectTrigger
                     id="term-select"
-                    className="term-select min-h-9.5 rounded-[6px] border-border bg-white p-[0_10px] text-meta text-foreground [border:1px_solid_var(--line)]"
+                    className="term-select min-h-10 border-[#d7ccbb] bg-[#fffdf8] px-3 text-control font-semibold text-foreground max-[360px]:px-1.5"
                   >
                     <SelectValue
                       placeholder={text(
@@ -586,6 +606,7 @@ export function CourseExplorer() {
           }
         />
         <CourseSearchBox
+          shortcut
           locale={locale}
           scope={catalogQuery}
           query={draft.value}
@@ -616,13 +637,13 @@ export function CourseExplorer() {
         {preferencesReady && keyword && (
           <FacultySearchResults locale={locale} query={keyword} campus={selectedCampus} />
         )}
-        <div className="workspace-layout mt-5 min-w-0">
+        <div className="workspace-layout mt-1 min-w-0 sm:mt-2">
           <section
-            className="results-area @container/results min-w-0"
+            className="results-area @container/results flex min-w-0 flex-wrap items-start gap-x-3 gap-y-1.5 [&>*]:basis-full"
             aria-label={text(locale, "Course results", "课程结果")}
           >
-            <div className="results-toolbar mb-3 flex flex-wrap items-center justify-between gap-3">
-              <div className="result-summary flex flex-wrap items-center gap-[7px] gap-y-[5px] text-control text-muted-foreground max-[600px]:[flex:1_1_100%] max-[600px]:gap-[6px_12px] max-[540px]:gap-[6px_12px] [&_strong]:text-section-title [&_strong]:font-semibold [&_strong]:tracking-[0] [&_strong]:text-foreground">
+            <div className="results-toolbar flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 border-t border-border pt-2">
+              <div className="result-summary flex flex-wrap items-center gap-x-2 gap-y-1 text-control text-muted-foreground max-[540px]:grid max-[540px]:gap-0 max-[540px]:text-meta max-[540px]:[&_strong]:text-control [&_strong]:text-section-title [&_strong]:font-semibold [&_strong]:tracking-[0] [&_strong]:text-foreground">
                 <span className="result-count inline-flex items-baseline gap-[5px] whitespace-nowrap">
                   <strong>
                     {loading ? "…" : courseCount.toLocaleString()}
@@ -672,7 +693,7 @@ export function CourseExplorer() {
                   <CampusLabel value={selectedCampus} locale={locale} />
                 </span>
               </div>
-              <div className="result-controls flex min-w-0 flex-wrap items-center gap-2.5 max-[540px]:gap-2 max-[640px]:[&_button]:min-h-9.5 max-[640px]:[&_button]:text-meta max-[540px]:[&_button]:p-[0_9px] max-[540px]:[&_button]:text-meta">
+              <div className="result-controls flex min-w-0 flex-wrap items-center gap-2.5 max-[540px]:gap-2 max-[640px]:[&_button]:min-h-9.5 max-[640px]:[&_button]:text-meta max-[540px]:[&_button]:p-[0_9px] max-[360px]:[&_button]:gap-1 max-[360px]:[&_button]:px-1.5 max-[540px]:[&_button]:text-meta">
                 <ToggleGroup
                   type="single"
                   value={view}
@@ -719,10 +740,11 @@ export function CourseExplorer() {
                       <div className="mobile-filter-panel min-h-0 flex-1 overflow-y-auto overscroll-contain p-4">
                         {filters}
                       </div>
-                      <div className="shrink-0 border-t border-border p-4">
+                      <div className="shrink-0 border-t border-border bg-[#fffdf8] p-3">
                         <SheetClose asChild>
                           <Button className="min-h-11 w-full">
                             {text(locale, "Show results", "查看结果")}
+                            {resultPreview}
                           </Button>
                         </SheetClose>
                       </div>
@@ -784,7 +806,7 @@ export function CourseExplorer() {
                     closeFilters();
                   }
                 }}
-                className="desktop-filters mb-3 min-w-0 rounded-lg border border-border bg-card focus:outline-none"
+                className="desktop-filters my-2 min-w-0 rounded-xl border border-border bg-card focus:outline-none"
               >
                 {filters}
                 <div className="flex items-center justify-between gap-3 border-t border-border px-4 py-2.5">
@@ -802,12 +824,13 @@ export function CourseExplorer() {
                     onClick={closeFilters}
                   >
                     {text(locale, "Show results", "查看结果")}
+                    {resultPreview}
                   </Button>
                 </div>
               </section>
             )}
             <EnrollmentWatchControl
-              className="mb-3"
+              className={enrollmentWatch ? "border-b-0" : "w-fit basis-auto! border-y-0 py-0.5"}
               compact
               enabled={enrollmentWatch}
               intervalSeconds={enrollmentWatchInterval}
@@ -816,10 +839,10 @@ export function CourseExplorer() {
               onIntervalChange={setEnrollmentWatchInterval}
             />
             {activeFilters.length ? (
-              <div className="active-filters mb-2 flex min-w-0 flex-wrap gap-2">
+              <div className="active-filters flex min-w-0 flex-1 basis-0! flex-wrap gap-1 max-[360px]:basis-full!">
                 {activeFilters.map(([key, value]) => (
                   <button
-                    className="inline-flex min-h-9 max-w-full items-center gap-2 rounded-md border border-[var(--accent-border)] bg-accent px-2.5 py-1.5 text-left text-meta wrap-anywhere text-accent-foreground hover:border-primary focus-visible:outline-ring"
+                    className="inline-flex min-h-9 max-w-full items-center gap-1.5 rounded-md bg-[#e2f3ed] px-2 py-1.5 text-left text-meta font-medium wrap-anywhere text-[#185b52] hover:bg-[#c8e9dc] focus-visible:outline-ring"
                     key={key}
                     onClick={() =>
                       updateParam(key, key === "campus" ? "all" : "")
@@ -842,9 +865,11 @@ export function CourseExplorer() {
                 ))}
                 <button
                   onClick={() => resetFilters("all")}
-                  className="inline-flex min-h-9 items-center rounded-md px-2.5 py-1.5 text-meta text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                  aria-label={text(locale, "Clear filters", "清除筛选")}
+                  className="inline-flex min-h-9 items-center rounded-md px-1.5 py-1.5 text-meta text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
                 >
-                  {text(locale, "Clear filters", "清除筛选")}
+                  <span className="hidden sm:inline">{text(locale, "Clear filters", "清除筛选")}</span>
+                  <span className="sm:hidden">{text(locale, "Clear", "清除")}</span>
                 </button>
               </div>
             ) : null}
@@ -860,7 +885,7 @@ export function CourseExplorer() {
                 liveMode={searchParams.get("searchMode") === "live"}
               />
             ) : null}
-            <div className="results-context course-credits preview-summary-label helper-text mb-3 flex items-center justify-between gap-3 text-meta text-muted-foreground">
+            <div className="results-context course-credits preview-summary-label helper-text mb-1 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-meta @min-[52rem]/results:ml-auto @min-[52rem]/results:min-h-9 @min-[52rem]/results:basis-auto! text-muted-foreground">
               <span className="offerings-label flex flex-wrap items-baseline gap-[3px] [&_>_small]:text-meta [&_>_small]:font-normal">
                 {!loading && result?.fetchedAt ? (
                   <small>
@@ -881,14 +906,14 @@ export function CourseExplorer() {
                   </small>
                 ) : null}
               </span>
-              <span className="source-status course-credits preview-summary-label helper-text flex items-center gap-1.5 text-meta tracking-[0] text-muted-foreground max-[540px]:text-meta">
-                <span className="[display:inline-block] h-[7px] w-[7px] shrink-0 rounded-full [background:var(--accent)]" />
+              {!loading && result && <span className="source-status course-credits preview-summary-label helper-text flex items-center gap-1.5 text-meta tracking-[0] text-muted-foreground max-[540px]:text-meta">
+                <Iconify iconify="lucide:database" size={13} />
                 {result?.sourceMode === "index"
                   ? text(locale, "Synced catalog index", "已同步课程目录索引")
                   : result?.sourceMode === "mirror"
                     ? `${text(locale, "OSU snapshot", "OSU 快照")} · ${new Date(result.snapshotAt ?? result.fetchedAt).toLocaleDateString(locale === "zh" ? "zh-CN" : "en-US", { month: "short", day: "numeric" })}`
                     : text(locale, "Official OSU data", "OSU 官方数据")}
-              </span>
+              </span>}
             </div>
             {!loading && result?.capped ? (
               <p className="query-limit-note m-[0_0_15px] flex items-start gap-2 rounded-[7px] border-border p-[12px_15px] text-meta leading-[1.7] text-secondary-foreground [background:var(--subtle-surface)] [border:1px_solid_var(--line)]">
