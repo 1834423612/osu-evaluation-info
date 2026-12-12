@@ -382,6 +382,45 @@ try {
         })
         .click();
       await panel.waitFor();
+      const pending = panel.getByRole("button", {
+        name: zh ? "待核对" : "Pending review",
+        exact: true,
+      });
+      await pending.click();
+      const taskInput = panel.getByRole("searchbox", {
+        name: zh ? "任务 ID" : "Task ID",
+        exact: true,
+      });
+      await taskInput.fill(jobId);
+      await taskInput.press("Enter");
+      await panel
+        .getByRole("button", {
+          name: zh ? "核对建议" : "Review proposal",
+          exact: true,
+        })
+        .waitFor();
+      assert(
+        reads.some((read) => read.status === "pending" && read.job === jobId),
+      );
+      await panel
+        .getByRole("button", {
+          name: zh ? "清除搜索内容" : "Clear search",
+          exact: true,
+        })
+        .click();
+      assert.equal(await taskInput.inputValue(), "");
+      await panel
+        .getByRole("button", {
+          name: zh ? "全部任务" : "All tasks",
+          exact: true,
+        })
+        .click();
+      await panel
+        .getByRole("button", {
+          name: zh ? "AI 访问凭证" : "AI credentials",
+          exact: true,
+        })
+        .click();
       const access = panel.getByRole("region", {
         name: zh ? "AI 访问凭证" : "AI credentials",
       });
@@ -489,29 +528,25 @@ try {
         0,
       );
       await access
-        .getByRole("combobox", {
-          name: zh ? "记录范围" : "Record scope",
-          exact: true,
-        })
-        .click();
-      await page
-        .getByRole("option", {
+        .getByRole("radio", {
           name: zh ? "已选记录（2）" : "Selected records (2)",
           exact: true,
         })
-        .click();
+        .check();
       await access
-        .getByRole("combobox", {
-          name: zh ? "凭证权限" : "Credential permission",
-          exact: true,
-        })
-        .click();
-      await page
-        .getByRole("option", {
+        .getByRole("radio", {
           name: zh ? "读取并发布绑定" : "Read and publish bindings",
           exact: true,
         })
-        .click();
+        .check();
+      await access
+        .getByText(
+          zh
+            ? "持此凭证可在授权范围内直接发布绑定。"
+            : "This credential can publish bindings immediately within its scope.",
+          { exact: true },
+        )
+        .waitFor();
       await access
         .getByRole("button", { name: zh ? "签发凭证" : "Issue credential" })
         .click();
@@ -534,6 +569,18 @@ try {
           exact: true,
         })
         .click();
+      await page.screenshot({
+        path: output + "/access-" + locale + "-" + width + ".png",
+      });
+      await panel
+        .getByRole("button", {
+          name: zh ? "返回待核对建议" : "Back to proposals",
+          exact: true,
+        })
+        .click();
+      await page.screenshot({
+        path: output + "/queue-" + locale + "-" + width + ".png",
+      });
       await page.evaluate(() => {
         window.testCopies = [];
       });
@@ -684,8 +731,11 @@ try {
           exact: true,
         })
         .fill("Human checked the correct public sources");
+      await page.screenshot({
+        path: output + "/review-" + locale + "-" + width + ".png",
+      });
       const approve = dialog.getByRole("button", {
-        name: zh ? "确认 1 项经核对的修改" : "Confirm 1 reviewed changes",
+        name: zh ? "确认 1 项经核对的修改" : "Confirm 1 reviewed change",
         exact: true,
       });
       assert.equal(await approve.isDisabled(), true);
