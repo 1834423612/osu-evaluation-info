@@ -4,18 +4,18 @@ import {
   ShareLinkField,
   copyShareField,
 } from "@/components/sharing/share-link-field";
-import { WorkspacePanel } from "@/components/ui/workspace-panel";
+import { CodeEntry } from "./code-entry";
+import { ExchangeArt } from "./exchange-art";
+import Link from "next/link";
 import { PageHeader } from "@/components/ui/page-header";
 import { StateNotice } from "@/components/ui/workspace-panel";
 import { AppShell } from "@/components/layout/app-shell";
 
 import { useActionNotice } from "@/hooks/use-action-notice";
-import { DraftForm } from "@/components/forms/draft-guard";
 import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { Route } from "next";
-import { OtpInput } from "@/components/account/otp-input";
 import { Iconify } from "@/components/ui/icons";
 import { AppHeader } from "@/components/layout/app-header";
 import { AppFooter } from "@/components/layout/app-footer";
@@ -136,18 +136,27 @@ export function SharedPage({ id }: { id?: string }) {
   return (
     <>
       <AppHeader active="saved" />
-      <AppShell width="form" data-telemetry-private>
+      <AppShell width={snapshot ? "workspace" : "form"} data-telemetry-private>
         <nav
-          className="course-credits preview-summary-label helper-text mb-[23px] flex items-center gap-2 text-meta text-muted-foreground [&_a]:[color:inherit] [&_a]:no-underline"
+          className="mb-4 flex items-center gap-2 text-meta text-muted-foreground [&_a:hover]:underline"
           aria-label={text(locale, "Breadcrumb", "当前位置")}
         >
-          <a href="/saved">{text(locale, "Saved items", "我的收藏")}</a>
+          <Link href="/saved">{text(locale, "Saved items", "我的收藏")}</Link>
           <Iconify iconify="lucide:chevron-right" size={12} />
           <span>{text(locale, "Shared collection", "分享清单")}</span>
         </nav>
         <PageHeader
+          className="border-b border-border pb-5 [&_h1]:wrap-anywhere"
           title={
-            snapshot?.title ?? text(locale, "Shared collection", "分享的收藏")
+            <span className="flex min-w-0 items-center gap-3">
+              {id && <ExchangeArt className="w-20 shrink-0 sm:w-28" />}
+              <span className="min-w-0 wrap-anywhere">
+                {snapshot?.title ??
+                  (id
+                    ? text(locale, "Shared collection", "分享的收藏")
+                    : text(locale, "Open a shared collection", "打开分享收藏"))}
+              </span>
+            </span>
           }
           description={
             snapshot ? (
@@ -183,12 +192,16 @@ export function SharedPage({ id }: { id?: string }) {
                 </span>
               </span>
             ) : id ? undefined : (
-              text(locale, "Open a public share code", "打开公开分享码")
+              text(
+                locale,
+                "Preview the courses, then choose what to save.",
+                "预览课程后，可自行选择要转存的内容。",
+              )
             )
           }
           actions={
             id && snapshot && (capability || isPublic) ? (
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex max-w-full min-w-0 items-center gap-2">
                 {revealed === id && (
                   <ShareLinkField
                     ref={field}
@@ -212,36 +225,16 @@ export function SharedPage({ id }: { id?: string }) {
         />
         {notice ? <StateNotice>{notice}</StateNotice> : null}
         {!id ? (
-          <WorkspacePanel className="max-w-lg">
-            <h2 className="text-section-title font-semibold">
-              {text(locale, "Open a shared collection", "打开分享收藏")}
-            </h2>
-            <p className="text-control text-muted-foreground">
-              {text(
-                locale,
-                "Enter the six-digit code to preview this collection.",
-                "输入六位分享码，预览收藏清单。",
-              )}
-            </p>
-            <DraftForm
-              className="m-[14px_0] grid gap-3 [&_label]:grid [&_label]:gap-1.5 [&_label]:text-control"
-              onSubmit={(e) => {
-                e.preventDefault();
-                void resolve();
-              }}
-            >
-              <OtpInput
-                value={code}
-                onChange={setCode}
-                label={text(locale, "Share code", "分享码")}
-                disabled={busy}
-              />
-              <Button disabled={busy || code.length !== 6}>
-                <Iconify iconify="lucide:share2" size={14} />
-                {text(locale, "Open collection", "打开清单")}
-              </Button>
-            </DraftForm>
-          </WorkspacePanel>
+          <div className="grid items-center gap-5 py-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] sm:gap-10 sm:py-6">
+            <ExchangeArt className="w-36 justify-self-center sm:w-full sm:max-w-[350px]" />
+            <CodeEntry
+              locale={locale}
+              code={code}
+              busy={busy}
+              onCode={setCode}
+              onSubmit={() => void resolve()}
+            />
+          </div>
         ) : loading ? (
           <p>{text(locale, "Loading shared items…", "正在读取分享…")}</p>
         ) : error ? (
@@ -251,6 +244,15 @@ export function SharedPage({ id }: { id?: string }) {
               "This share expired, was revoked, or needs its original link.",
               "分享已过期、已撤销，或需要使用原始完整链接。",
             )}
+            <Button variant="link" asChild>
+              <Link href="/share">
+                {text(
+                  locale,
+                  "Enter a different share code",
+                  "输入另一组分享码",
+                )}
+              </Link>
+            </Button>
           </EmptyResult>
         ) : snapshot ? (
           <>

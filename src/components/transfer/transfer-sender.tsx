@@ -1,7 +1,11 @@
 "use client";
-import { Input } from "@/components/ui/input";
+import {
+  ShareLinkField,
+  copyShareField,
+} from "@/components/sharing/share-link-field";
+import { ExchangeArt } from "@/components/sharing/exchange-art";
 import { SavedItemPicker } from "@/components/saved/saved-item-picker";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Iconify } from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
 import { WorkspaceDialog } from "@/components/ui/workspace-dialog";
@@ -14,11 +18,7 @@ import {
 } from "@/components/ui/select";
 import { createLocalSnapshot } from "@/lib/saved/local";
 import { itemKey, type SavedSnapshot } from "@/lib/saved/exchange";
-import {
-  copyLink,
-  browserRequestId,
-  sharingDate,
-} from "@/lib/saved/share-links";
+import { browserRequestId, sharingDate } from "@/lib/saved/share-links";
 import {
   transferRequest,
   transferLink,
@@ -43,6 +43,7 @@ export function TransferSender({
   scopeKeys?: Set<string>;
   title?: string;
 }) {
+  const field = useRef<HTMLInputElement>(null);
   const [picked, setPicked] = useState(new Set<string>());
   const [initialKeys, setInitialKeys] = useState<Set<string>>(new Set());
   const [open, setOpen] = useState(false),
@@ -168,7 +169,7 @@ export function TransferSender({
         description={text(
           locale,
           "No account needed. The transfer closes after the receiver saves it.",
-          "无需账号，接收方保存后即关闭。 ",
+          "无需账号，接收方保存后即关闭。",
         )}
         closeLabel={text(locale, "Close", "关闭")}
       >
@@ -181,14 +182,20 @@ export function TransferSender({
               locale={locale}
               disabled={attempted}
             />
-            <label className="m-[14px_0] grid gap-3 [&_label]:grid [&_label]:gap-1.5 [&_label]:text-control">
-              {text(locale, "Expires after", "有效期")}
+            <div className="my-2 flex items-center justify-between gap-2 border-t border-border py-2 text-control">
+              <span className="inline-flex items-center gap-1.5">
+                <Iconify iconify="lucide:clock3" size={15} />
+                {text(locale, "Expires after", "有效期")}
+              </span>
               <Select
                 value={expiry}
                 onValueChange={setExpiry}
                 disabled={attempted}
               >
-                <SelectTrigger>
+                <SelectTrigger
+                  className="rounded-none border-0 bg-transparent px-1 text-primary hover:underline"
+                  aria-label={text(locale, "Expires after", "有效期")}
+                >
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -204,7 +211,7 @@ export function TransferSender({
                   ))}
                 </SelectContent>
               </Select>
-            </label>
+            </div>
             <Button
               disabled={busy || !picked.size}
               onClick={() => void create()}
@@ -218,51 +225,36 @@ export function TransferSender({
           </>
         ) : (
           <>
-            <label className="m-[14px_0] grid gap-3 [&_label]:grid [&_label]:gap-1.5 [&_label]:text-control">
+            <div className="mb-4 flex items-center gap-3">
+              <ExchangeArt transfer className="w-24 shrink-0" />
+              <strong className="text-card-title wrap-anywhere">
+                {snapshot?.title}
+              </strong>
+            </div>
+            <p className="mb-2 text-control font-medium">
               {text(locale, "Private link", "私密链接")}
-              <Input
-                readOnly
+            </p>
+            <div className="mb-3 flex min-w-0 items-center gap-2">
+              <ShareLinkField
+                ref={field}
+                label={text(locale, "Private link", "私密链接")}
                 value={transferLink(
                   location.origin,
                   created.id,
                   created.capability,
                 )}
               />
-            </label>
-            <Button
-              variant="outline"
-              onClick={() =>
-                void copyLink(
-                  transferLink(location.origin, created.id, created.capability),
-                )
-                  .then((ok) =>
-                    setNotice(
-                      ok
-                        ? text(locale, "Link copied", "链接已复制")
-                        : text(
-                            locale,
-                            "Select the link and copy it.",
-                            "请选择链接后复制。",
-                          ),
-                    ),
-                  )
-                  .catch(() =>
-                    setNotice(
-                      text(
-                        locale,
-                        "Select the link and copy it.",
-                        "请选择链接后复制。",
-                      ),
-                    ),
-                  )
-              }
-            >
-              <Iconify iconify="lucide:copy" size={14} />
-              {text(locale, "Copy link", "复制链接")}
-            </Button>
+              <Button
+                size="sm"
+                onClick={() => void copyShareField(field.current, locale)}
+              >
+                <Iconify iconify="lucide:copy" size={14} />
+                {text(locale, "Copy link", "复制链接")}
+              </Button>
+            </div>
             {created.code ? (
-              <p>
-                <strong className="my-2 block text-section-title tracking-[0.15em] tabular-nums">
+              <p className="mt-5 border-t border-border pt-3 text-control [&_small]:text-meta">
+                <strong className="my-1 block font-mono text-section-title font-semibold tracking-[0.15em] text-primary tabular-nums">
                   {created.code}
                 </strong>
                 <small>
@@ -274,16 +266,16 @@ export function TransferSender({
                 </small>
               </p>
             ) : null}
-            <small className="text-control leading-[1.65] text-muted-foreground">
+            <small className="mt-2 block text-meta text-muted-foreground">
               {text(locale, "Transfer expires · ", "转存有效期至 · ") +
                 sharingDate(created.expiresAt, locale)}
             </small>
             {pairs.map((pair) => (
               <div
-                className="mb-4 w-full min-w-0 rounded-[18px] bg-card p-6 [border:1px_solid_var(--line)] max-[600px]:p-3.5 [&_h2]:m-[0_0_12px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-section-title [&_h2]:font-semibold"
+                className="mt-4 min-w-0 border-l-2 border-primary pl-3 text-control [&_button]:mt-2"
                 key={pair.id}
               >
-                <strong className="my-2 block text-section-title tracking-[0.15em] tabular-nums">
+                <strong className="my-1 block font-mono text-section-title font-semibold tracking-[0.15em] text-primary tabular-nums">
                   {pair.challenge}
                 </strong>
                 <p>
@@ -332,7 +324,7 @@ export function TransferSender({
         )}
         {notice ? (
           <p
-            className="rounded-[8px] p-[12px_14px] text-control wrap-anywhere [background:var(--subtle-surface)] [border:1px_solid_var(--line)]"
+            className="mt-4 border-l-2 border-primary pl-3 text-control wrap-anywhere"
             role="status"
           >
             {notice}

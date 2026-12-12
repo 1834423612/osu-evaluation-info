@@ -223,7 +223,29 @@ try {
   await page.goto(new URL("/saved", base).href, { waitUntil: "networkidle" });
   await page.getByRole("button", { name: "Choose sharing contents" }).click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByRole("checkbox", { name: /^Share all of/ }).check();
+  const shareTitle = dialog.getByRole("textbox", {
+    name: "Share title",
+    exact: true,
+  });
+  await shareTitle.fill("Collection fixture");
+  const search = dialog.getByRole("searchbox", {
+    name: "Search sharing contents",
+  });
+  await search.fill("Calculus");
+  await dialog.getByRole("button", { name: "Select matches" }).click();
+  await dialog.getByRole("button", { name: "Clear search" }).click();
+  const wholeFolder = dialog.getByRole("checkbox", { name: /^Share all of/ });
+  assert(
+    await wholeFolder.evaluate((el) => el.indeterminate),
+    "a matching subset keeps unrelated records private",
+  );
+  await dialog.getByRole("radio", { name: "Link + code", exact: true }).click();
+  await page.screenshot({
+    animations: "disabled",
+    path: output + "/share-settings.png",
+  });
+  await dialog.getByRole("radio", { name: "Link", exact: true }).click();
+  await wholeFolder.check();
   await dialog.getByRole("button", { name: /^Create share/ }).click();
   const created = dialog.getByRole("textbox", {
     name: "Share link",

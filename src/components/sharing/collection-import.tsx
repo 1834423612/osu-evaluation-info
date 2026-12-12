@@ -6,7 +6,7 @@ import { useDraftGuard } from "@/components/forms/draft-guard";
 import { authClient } from "@/lib/auth/client";
 import { savedScope } from "@/lib/saved/scope";
 import { SelectionCheckbox } from "@/components/saved/selection-checkbox";
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { editCollections } from "@/lib/saved/collections";
 import { CollectionIcon } from "@/components/saved/collection-icon";
 import { browserUuid } from "@/lib/uuid";
@@ -51,6 +51,7 @@ export function CollectionImport({
   mode?: "copy" | "sync";
   renderItem?: (item: SavedSnapshot["items"][number]) => ReactNode;
 }) {
+  const field = useRef<HTMLInputElement>(null);
   const { data: session } = authClient.useSession();
   const accountReady = !!session?.user && !!savedScope();
   const [kind, setKind] = useState("all"),
@@ -133,17 +134,27 @@ export function CollectionImport({
       setBusy(false);
     }
   }
-  const filtered = snapshot.items.filter(
+  const folderKeys =
+    folder === "all"
+      ? null
+      : new Set(
+          snapshot.collections?.find((collection) => collection.id === folder)
+            ?.members,
+        );
+  const needle = query.trim().toLocaleLowerCase();
+  const scoped = snapshot.items.filter(
     (item) =>
-      (kind === "all" || item.kind === kind) &&
-      (folder === "all" ||
-        snapshot.collections
-          ?.find((collection) => collection.id === folder)
-          ?.members.includes(itemKey(item))) &&
-      `${itemTitle(item)} ${itemContext(item)}`
-        .toLocaleLowerCase()
-        .includes(query.trim().toLocaleLowerCase()),
+      (!folderKeys || folderKeys.has(itemKey(item))) &&
+      (!needle ||
+        `${itemTitle(item)} ${itemContext(item)} ${itemKindName(item.kind, locale)}`
+          .toLocaleLowerCase()
+          .includes(needle)),
   );
+  const filtered =
+    kind === "all" ? scoped : scoped.filter((item) => item.kind === kind);
+  const outsideView =
+    selected.size -
+    filtered.filter((item) => selected.has(itemKey(item))).length;
   const changeSelection = (next: Set<string>) => {
     setSelected(next);
     setImported(false);
@@ -151,72 +162,77 @@ export function CollectionImport({
   const groups = groupSharedItems(filtered.slice(0, limit), snapshot.items);
   return (
     <section
-      className="grid grid-cols-[215px_minmax(0,_1fr)] items-start gap-7 max-[800px]:grid-cols-[minmax(0,_1fr)] max-[800px]:gap-4.5 [&[data-compact]]:grid-cols-[minmax(0,_1fr)] [&[data-compact]]:gap-3.5"
+      className="grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(195px,22%)_minmax(0,1fr)] lg:gap-9"
       data-compact={!renderItem || undefined}
       data-telemetry-private
     >
       {!renderItem ? (
-        <h2 className="m-0 text-card-title">{snapshot.title}</h2>
+        <h2 className="text-card-title font-semibold wrap-anywhere lg:col-span-2">
+          {snapshot.title}
+        </h2>
       ) : null}
       <aside
-        className="sticky top-25 min-w-0 rounded-[12px] bg-card p-[15px_12px] [border:1px_solid_var(--line)] max-[800px]:static max-[800px]:p-3"
+        className="min-w-0 border-b border-border pb-3 lg:sticky lg:top-[calc(var(--app-header-height)+1rem)] lg:max-h-[calc(100dvh-var(--app-header-height)-2rem)] lg:overflow-y-auto lg:border-r lg:border-b-0 lg:pr-5"
         aria-label={text(locale, "Shared folders", "分享的分类")}
       >
-        <h2 className="mx-2 mt-0 mb-3.5 flex items-center gap-1.75 text-section-title font-medium text-muted-foreground max-[800px]:mb-2.25">
-          <FolderOpen size={15} />
-          {text(locale, "Folders", "分类目录")}
-        </h2>
-        <button
-          className="mb-1 flex w-full cursor-pointer items-center gap-[9px] rounded-[8px] bg-transparent p-[11px_9px] text-left text-meta text-foreground [border:1px_solid_transparent] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary max-[800px]:mr-0 max-[800px]:flex max-[800px]:w-full max-[800px]:max-w-full max-[800px]:border-border max-[800px]:p-[11px] max-[800px]:[vertical-align:top] max-[800px]:[background:var(--subtle-surface)] [&:hover]:[background:var(--subtle-surface)] [&[aria-pressed='true']]:[border-color:color-mix(in_srgb,_var(--primary)_20%,_var(--line))] [&[aria-pressed='true']]:text-primary [&[aria-pressed='true']]:[background:color-mix(in_srgb,_var(--primary)_5%,_var(--surface))]"
-          aria-pressed={folder === "all"}
-          onClick={() => {
-            setFolder("all");
-            setLimit(40);
-          }}
-        >
-          <FolderOpen
-            className="shrink-0 text-muted-foreground max-[800px]:size-4.75 max-[800px]:text-[#a17e3b]"
-            size={17}
-          />
-          <span className="min-w-0 flex-1 wrap-anywhere">
-            {text(locale, "All contents", "全部内容")}
-          </span>
-          <small className="ml-auto text-meta text-muted-foreground tabular-nums max-[800px]:rounded-[5px] max-[800px]:border max-[800px]:border-border max-[800px]:bg-card max-[800px]:px-1.75 max-[800px]:py-0.75">
-            {snapshot.items.length}
-          </small>
-        </button>
-        {(snapshot.collections ?? []).map((collection) => (
-          <button
-            key={collection.id}
-            className="mb-1 flex w-full cursor-pointer items-center gap-[9px] rounded-[8px] bg-transparent p-[11px_9px] text-left text-meta text-foreground [border:1px_solid_transparent] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary max-[800px]:mr-0 max-[800px]:flex max-[800px]:w-full max-[800px]:max-w-full max-[800px]:border-border max-[800px]:p-[11px] max-[800px]:[vertical-align:top] max-[800px]:[background:var(--subtle-surface)] [&:hover]:[background:var(--subtle-surface)] [&[aria-pressed='true']]:[border-color:color-mix(in_srgb,_var(--primary)_20%,_var(--line))] [&[aria-pressed='true']]:text-primary [&[aria-pressed='true']]:[background:color-mix(in_srgb,_var(--primary)_5%,_var(--surface))]"
-            aria-pressed={folder === collection.id}
-            onClick={() => {
-              setFolder(collection.id);
-              setLimit(40);
-            }}
-          >
-            <CollectionIcon
-              className="shrink-0 text-muted-foreground max-[800px]:size-4.75 max-[800px]:text-[#a17e3b]"
-              icon={collection.icon}
-              size={17}
-            />
-            <span className="min-w-0 flex-1 wrap-anywhere">
-              <strong className="block text-meta font-medium">
-                {collection.name}
-              </strong>
-              {collection.tags.length ? (
-                <em className="mt-0.75 block text-meta text-muted-foreground not-italic">
-                  {collection.tags.join(" · ")}
-                </em>
-              ) : null}
-            </span>
-            <small className="ml-auto text-meta text-muted-foreground tabular-nums max-[800px]:rounded-[5px] max-[800px]:border max-[800px]:border-border max-[800px]:bg-card max-[800px]:px-1.75 max-[800px]:py-0.75">
-              {collection.members.length}
-            </small>
-          </button>
-        ))}
+        {!!snapshot.collections?.length && (
+          <>
+            <h2 className="mb-2 flex items-center gap-2 text-control font-semibold">
+              <FolderOpen size={15} />
+              {text(locale, "Folders", "分类目录")}
+            </h2>
+            <div className="flex max-w-full gap-2 overflow-x-auto py-1 lg:grid lg:gap-0 lg:overflow-visible">
+              <button
+                className="flex min-h-11 max-w-full shrink-0 cursor-pointer items-center gap-2.5 border-b-2 border-transparent px-2 py-2 text-left text-control hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary aria-pressed:border-primary aria-pressed:bg-accent/50 aria-pressed:font-medium aria-pressed:text-primary max-lg:max-w-64 lg:w-full lg:border-b-0 lg:border-l-2"
+                aria-pressed={folder === "all"}
+                onClick={() => {
+                  setFolder("all");
+                  setLimit(40);
+                }}
+              >
+                <FolderOpen className="shrink-0" size={17} />
+                <span className="min-w-0 flex-1 wrap-anywhere">
+                  {text(locale, "All contents", "全部内容")}
+                </span>
+                <small className="ml-auto text-meta text-muted-foreground tabular-nums">
+                  {snapshot.items.length}
+                </small>
+              </button>
+              {(snapshot.collections ?? []).map((collection) => (
+                <button
+                  key={collection.id}
+                  className="flex min-h-11 max-w-full shrink-0 cursor-pointer items-center gap-2.5 border-b-2 border-transparent px-2 py-2 text-left text-control hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary aria-pressed:border-primary aria-pressed:bg-accent/50 aria-pressed:font-medium aria-pressed:text-primary max-lg:max-w-64 lg:w-full lg:border-b-0 lg:border-l-2"
+                  aria-pressed={folder === collection.id}
+                  onClick={() => {
+                    setFolder(collection.id);
+                    setLimit(40);
+                  }}
+                >
+                  <CollectionIcon
+                    className="shrink-0"
+                    icon={collection.icon}
+                    size={17}
+                  />
+                  <span className="min-w-0 flex-1 wrap-anywhere">
+                    <strong className="block text-meta font-medium">
+                      {collection.name}
+                    </strong>
+                    {collection.tags.length ? (
+                      <em className="mt-0.75 block text-meta text-muted-foreground not-italic">
+                        {collection.tags.join(" · ")}
+                      </em>
+                    ) : null}
+                  </span>
+                  <small className="ml-auto text-meta text-muted-foreground tabular-nums">
+                    {collection.members.length}
+                  </small>
+                </button>
+              ))}
+            </div>
+          </>
+        )}
         {!!snapshot.collections?.length ? (
-          <label className="mt-3 flex cursor-pointer gap-2 p-[16px_8px_0] text-meta leading-[1.7] [border-top:1px_solid_var(--line)] max-[800px]:mt-2 max-[800px]:p-[12px_0_0]">
+          <label className="mt-2 flex cursor-pointer gap-2 text-meta leading-relaxed lg:mt-3 lg:border-t lg:border-border lg:pt-4">
             <input
               className="mt-px size-4 shrink-0 accent-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
               type="checkbox"
@@ -239,7 +255,7 @@ export function CollectionImport({
             </span>
           </label>
         ) : null}
-        <div className="flex items-start gap-2 p-[18px_8px_3px] text-meta leading-[1.7] text-muted-foreground max-[800px]:p-[10px_0_0]">
+        <div className="flex items-start gap-2 text-meta font-medium not-first:mt-3 [&_small]:font-normal [&_small]:text-muted-foreground">
           {accountReady ? (
             <Iconify
               className="mt-0.5 shrink-0"
@@ -274,7 +290,7 @@ export function CollectionImport({
         </div>
       </aside>
       <div className="min-w-0">
-        <div className="m-[0_0_16px] flex flex-wrap items-center justify-between gap-4 max-[800px]:gap-3">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="mt-0 mb-1.25 text-section-title font-semibold wrap-anywhere">
               {folder === "all"
@@ -288,10 +304,11 @@ export function CollectionImport({
               {text(locale, "Preview before copying", "可先预览，再转存")}
             </p>
           </div>
-          <label className="flex max-w-70 min-w-47.5 items-center gap-2 rounded-[8px] bg-card p-[9px_11px] text-muted-foreground [border:1px_solid_var(--line)] max-[800px]:w-full max-[800px]:max-w-none [&:focus-within]:[outline:2px_solid_color-mix(in_srgb,_var(--primary)_50%,_transparent)] [&:focus-within]:outline-offset-[2px]">
+          <div className="flex min-h-10 w-full items-center gap-2 border-b border-[#a698a9] px-1 text-muted-foreground focus-within:border-primary focus-within:outline-2 focus-within:outline-ring/40 sm:max-w-72">
             <Iconify iconify="lucide:search" size={15} />
             <SearchField
-              className="w-full min-w-0 border-0 bg-transparent text-meta text-foreground outline-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              ref={field}
+              className="min-w-0 flex-1 bg-transparent text-control text-foreground outline-none max-sm:text-body [&::-webkit-search-cancel-button]:hidden"
               name="shared-search"
               type="search"
               value={query}
@@ -299,18 +316,28 @@ export function CollectionImport({
                 setQuery(event.target.value);
                 setLimit(40);
               }}
-              placeholder={text(
-                locale,
-                "Find an item…",
-                "查找分享项…",
-              )}
+              placeholder={text(locale, "Find an item…", "查找分享项…")}
               aria-label={text(
                 locale,
                 "Search shared contents",
                 "搜索分享内容",
               )}
             />
-          </label>
+            {query && (
+              <Button
+                size="icon-sm"
+                variant="ghost"
+                onClick={() => {
+                  setQuery("");
+                  setLimit(40);
+                  field.current?.focus();
+                }}
+                aria-label={text(locale, "Clear search", "清空搜索")}
+              >
+                <Iconify iconify="lucide:x" size={14} />
+              </Button>
+            )}
+          </div>
         </div>
         <ToggleGroup
           type="single"
@@ -341,7 +368,11 @@ export function CollectionImport({
                         ? FileText
                         : FolderOpen;
               return (
-                <ToggleGroupItem value={value} key={value}>
+                <ToggleGroupItem
+                  className="rounded-none border-0 border-b-2 border-transparent shadow-none data-[state=on]:border-primary data-[state=on]:bg-transparent data-[state=on]:font-semibold data-[state=on]:text-primary"
+                  value={value}
+                  key={value}
+                >
                   <Icon size={14} />
                   {value === "all"
                     ? text(locale, "All", "全部")
@@ -349,9 +380,9 @@ export function CollectionImport({
                         value as SavedSnapshot["items"][number]["kind"],
                         locale,
                       )}
-                  <small className="rounded bg-[var(--subtle-surface)] px-1.25 py-0.25 text-meta text-muted-foreground">
+                  <small className="text-meta tabular-nums">
                     {
-                      snapshot.items.filter(
+                      scoped.filter(
                         (item) => value === "all" || item.kind === value,
                       ).length
                     }
@@ -361,9 +392,9 @@ export function CollectionImport({
             },
           )}
         </ToggleGroup>
-        <div className="flex min-w-0 items-center gap-3 p-[12px_0] max-[800px]:flex-wrap max-[800px]:gap-2">
+        <div className="sticky top-[var(--app-header-height)] z-10 mb-5 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 border-y border-border bg-background py-2">
           <SelectionCheckbox
-            className="m-0 gap-1.75 text-meta"
+            className="m-0 min-w-fit gap-1.75 text-meta whitespace-nowrap"
             inputClassName="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
             keys={filtered.map(itemKey)}
             selected={selected}
@@ -371,11 +402,20 @@ export function CollectionImport({
             label={text(locale, "Select this view", "全选当前列表")}
             disabled={disabled || busy}
           />
-          <span className="text-meta text-muted-foreground" aria-live="polite">
+          <span
+            className="text-meta text-muted-foreground max-sm:order-last max-sm:basis-full"
+            aria-live="polite"
+          >
             {selected.size} {text(locale, "selected", "项已选")}
+            {outsideView > 0 &&
+              text(
+                locale,
+                ` · ${outsideView} outside this view`,
+                ` · 其中 ${outsideView} 项在当前列表外`,
+              )}
           </span>
           <Button
-            className="ml-auto text-meta focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary max-[800px]:px-2.5"
+            className="ml-auto text-meta focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary max-[800px]:px-2 max-[370px]:[&_svg]:hidden"
             disabled={disabled || !selected.size || busy}
             onClick={() => void save()}
           >
@@ -388,7 +428,7 @@ export function CollectionImport({
         </div>
         {result ? (
           <p
-            className="m-[0_0_14px] rounded-[9px] p-[12px_14px] text-meta text-foreground [background:color-mix(in_srgb,_#398675_5%,_var(--surface))] [border:1px_solid_color-mix(in_srgb,_#398675_30%,_var(--line))]"
+            className="mb-3 border-l-2 border-primary pl-3 text-control"
             role="status"
           >
             {result}
@@ -442,7 +482,7 @@ export function CollectionImport({
                   </div>
                 ) : null}
               </header>
-              <ul className="m-0 overflow-clip rounded-[12px] bg-card p-0 [border:1px_solid_var(--line)] [list-style:none]">
+              <ul className="border-y border-border">
                 {group.items.map((item) => {
                   const key = itemKey(item),
                     href = itemHref(item);
@@ -513,7 +553,7 @@ export function CollectionImport({
                   return (
                     <li
                       key={key}
-                      className="min-w-0 not-first:border-t not-first:border-border [&[data-selected]]:[background:color-mix(in_srgb,_var(--primary)_2%,_var(--surface))]"
+                      className="min-w-0 border-l-2 border-transparent not-first:border-t not-first:border-t-border data-selected:border-l-primary/70 data-selected:bg-accent/20"
                       data-kind={item.kind}
                       data-selected={selected.has(key) || undefined}
                     >
@@ -552,7 +592,7 @@ export function CollectionImport({
                           </span>
                         </label>
                         <span
-                          className="inline-flex items-center gap-[5px] rounded-[5px] p-[5px_8px] text-meta whitespace-nowrap text-foreground [background:color-mix(in_srgb,_var(--primary)_6%,_var(--surface))] max-[800px]:p-[4px_6px] max-[800px]:text-meta [&[data-kind='instructor']]:[background:color-mix(in_srgb,_#9678bd_12%,_var(--surface))] [&[data-kind='section']]:[background:color-mix(in_srgb,_#4285b4_12%,_var(--surface))] [&[data-kind='syllabus']]:[background:color-mix(in_srgb,_#c29a48_13%,_var(--surface))]"
+                          className="inline-flex items-center gap-1 text-meta whitespace-nowrap text-muted-foreground"
                           data-kind={item.kind}
                         >
                           {item.kind === "course" ? (
@@ -607,7 +647,7 @@ export function CollectionImport({
                         </div>
                       ) : null}
                       {existing.has(key) ? (
-                        <span className="inline-flex items-center gap-1 p-[8px_16px] text-meta [color:#398675]">
+                        <span className="inline-flex items-center gap-1 p-[8px_16px] text-meta text-[#286347]">
                           <Iconify iconify="lucide:check" size={11} />
                           {text(
                             locale,
@@ -638,7 +678,7 @@ export function CollectionImport({
         ) : null}
         {limit < filtered.length ? (
           <Button
-            className="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            className="mt-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
             variant="outline"
             onClick={() => setLimit((value) => value + 40)}
           >

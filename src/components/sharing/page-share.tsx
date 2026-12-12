@@ -143,23 +143,32 @@ export function PageShare({
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Content
-          className="pointer-events-auto z-[9100] w-[min(330px,_calc(100vw_-_24px))] [animation:ui-components-sharing-page-share-share-enter_160ms_ease-out] rounded-[14px] bg-card p-4 max-sm:w-[min(270px,calc(100vw-16px))] max-sm:p-2.5 max-h-[var(--radix-popover-content-available-height)] overflow-y-auto text-foreground [box-shadow:0_12px_45px_#21121d1c] [border:1px_solid_var(--line)] [&_p]:m-[6px_0_12px] [&_p]:text-meta [&_p]:leading-[1.7] [&_p]:wrap-anywhere [&_p]:text-muted-foreground [&_small]:mt-[9px] [&_small]:block [&_small]:text-meta [&_small]:text-muted-foreground [&_strong]:text-control [&_strong]:font-semibold [@media_(prefers-reduced-motion:_reduce)]:[animation:none]"
+          className="pointer-events-auto z-[9100] max-h-[var(--radix-popover-content-available-height)] w-[min(340px,calc(100vw-24px))] overflow-y-auto rounded-lg border border-border bg-card p-4 text-foreground shadow-lg max-sm:p-3 [&_small]:mt-2 [&_small]:block [&_small]:text-meta [&_small]:text-muted-foreground"
           data-page-share
           sideOffset={8}
           collisionPadding={12}
           onClick={(e) => e.stopPropagation()}
         >
-          <strong>{text(locale, "Share link", "分享链接")}</strong>
-          <p>{title ?? text(locale, "Current page", "当前页面")}</p>
-          <div className="flex items-center gap-[7px] [&_input]:h-8.5 [&_input]:min-w-0 [&_input]:[flex:1] [&_input]:rounded-[7px] [&_input]:p-[6px_9px] [&_input]:text-meta [&_input]:text-muted-foreground [&_input]:[background:var(--subtle-surface)] [&_input]:[border:1px_solid_var(--line)]">
+          <strong className="flex items-center gap-2 text-control">
+            <Iconify
+              iconify="lucide:link2"
+              className="text-primary"
+              size={16}
+            />
+            {text(locale, "Share link", "分享链接")}
+          </strong>
+          <p className="my-2 text-meta wrap-anywhere text-muted-foreground">
+            {title ?? text(locale, "Current page", "当前页面")}
+          </p>
+          <div className="flex items-center gap-2">
             <ShareLinkField
               ref={field}
               value={url}
               label={text(locale, "Share link", "分享链接")}
             />
             <Button
-              size="icon-sm"
-              variant="outline"
+              size="icon"
+              variant="default"
               disabled={!url || busy}
               aria-label={text(locale, "Copy link", "复制链接")}
               onClick={async () => {
@@ -183,7 +192,8 @@ export function PageShare({
             typeof navigator.share === "function" &&
             window.matchMedia("(pointer: coarse)").matches && (
               <Button
-                variant="outline"
+                variant="ghost"
+                className="mt-2 w-full"
                 size="sm"
                 disabled={busy || !url}
                 onClick={() => void shareOnDevice(url, generation.current)}

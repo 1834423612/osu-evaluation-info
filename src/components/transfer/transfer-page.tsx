@@ -3,23 +3,27 @@ import { PageHeader } from "@/components/ui/page-header";
 import { WorkspacePanel, StateNotice } from "@/components/ui/workspace-panel";
 import { AppShell } from "@/components/layout/app-shell";
 
-import { DraftForm } from "@/components/forms/draft-guard";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { CodeEntry } from "@/components/sharing/code-entry";
+import { ExchangeArt } from "@/components/sharing/exchange-art";
+import {
+  ShareLinkField,
+  copyShareField,
+} from "@/components/sharing/share-link-field";
+import { flushSync } from "react-dom";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { Route } from "next";
-import { OtpInput } from "@/components/account/otp-input";
 import { Iconify } from "@/components/ui/icons";
 import { AppHeader } from "@/components/layout/app-header";
 import { AppFooter } from "@/components/layout/app-footer";
 import { Button } from "@/components/ui/button";
-import { EmptyResult } from "@/components/brand/empty-result";
 import { TransferSender } from "./transfer-sender";
 import { CollectionImport } from "@/components/sharing/collection-import";
 import { usePreferences } from "@/hooks/use-preferences";
 import { snapshotSchema, type SavedSnapshot } from "@/lib/saved/exchange";
 import { text } from "@/lib/i18n";
-import { copyLink, sharingDate, linkCapability } from "@/lib/saved/share-links";
+import { sharingDate, linkCapability } from "@/lib/saved/share-links";
 import {
   transferRequest,
   TransferRequestError,
@@ -59,6 +63,8 @@ type Claim = {
 export function TransferPage({ id }: { id?: string }) {
   const { locale } = usePreferences(),
     router = useRouter();
+  const [revealed, setRevealed] = useState<string>();
+  const field = useRef<HTMLInputElement>(null);
   const [code, setCode] = useState(""),
     [notice, setNotice] = useState(""),
     [busy, setBusy] = useState(false),
@@ -70,7 +76,7 @@ export function TransferPage({ id }: { id?: string }) {
     [ackOverride, setPendingAck] = useState<string | null>(null),
     [completed, setCompleted] = useState(false),
     [linkUnavailable, setLinkUnavailable] = useState(false),
-    [available, setAvailable] = useState(true);
+    [available, setAvailable] = useState<boolean | null>(null);
   const pairRaw = useSyncExternalStore(
     subscribeSession,
     () => sessionValue("course-atlas:transfer-pair:" + id),
@@ -153,7 +159,9 @@ export function TransferPage({ id }: { id?: string }) {
           return;
         }
         if (active && !id) setLoadError(true);
-        if (active && id)
+        if (active && id) {
+          // Allow a manual retry after a transient first status failure.
+          setAvailable((current) => current ?? true);
           setNotice(
             text(
               locale,
@@ -161,6 +169,7 @@ export function TransferPage({ id }: { id?: string }) {
               "暂时无法查询转存状态，请重试。",
             ),
           );
+        }
       }
     };
     void load();
@@ -210,71 +219,59 @@ export function TransferPage({ id }: { id?: string }) {
     <>
       <AppHeader />
       <AppShell
-        width="form"
-        className="saved-shell explorer-shell @container/receiver"
+        width={claim ? "workspace" : "form"}
+        data-telemetry-private
+        className="@container/receiver"
       >
         <PageHeader
-          title={text(locale, "Temporary transfer", "临时转存")}
+          className="border-b border-border pb-5"
+          title={
+            <span className="flex items-center gap-2">
+              <Iconify
+                iconify="lucide:arrow-right-left"
+                size={22}
+                className="shrink-0 text-primary"
+              />
+              {text(locale, "Device transfers", "设备间转存")}
+            </span>
+          }
           description={text(
             locale,
-            "Send selected favorites between devices",
-            "在设备间转存所选收藏",
+            "Send a temporary copy of selected favorites",
+            "临时发送所选收藏的副本",
           )}
-          actions={<> {!id ? <TransferSender locale={locale} /> : null} </>}
+          actions={!id ? <TransferSender locale={locale} /> : undefined}
         />
         {notice && !linkUnavailable ? (
           <StateNotice>{notice}</StateNotice>
         ) : null}
         {!id ? (
-          <div className="grid grid-cols-1 items-start gap-3 @min-[680px]/receiver:grid-cols-2">
-            <section className="min-w-0 rounded-lg border border-border bg-card p-4 sm:p-5">
-              <h2 className="mb-2.5 text-section-title font-semibold tracking-[-0.025em]">
-                {text(locale, "Receive a transfer", "接收转存")}
-              </h2>
-              <p className="mb-4 text-control text-muted-foreground">
-                {text(
-                  locale,
-                  "Enter the code shown on the sending device. No file or account needed.",
-                  "输入发送设备上的配对码，无需文件或账号。",
-                )}
-              </p>
-              <DraftForm
-                className="my-3.5 grid gap-5"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  void run(async () => {
-                    const result = await transferRequest<
-                      Pair & {
-                        id: string;
-                      }
-                    >("/request", { code });
-                    sessionStorage.setItem(
-                      "course-atlas:transfer-pair:" + result.id,
-                      JSON.stringify({
-                        pairId: result.pairId,
-                        challenge: result.challenge,
-                      }),
-                    );
-                    router.push(("/transfer/" + result.id) as Route);
-                  });
-                }}
-              >
-                <OtpInput
-                  labelClassName="grid gap-1.5 text-control"
-                  value={code}
-                  onChange={setCode}
-                  label={text(locale, "Pairing code", "配对码")}
-                  disabled={busy}
-                />
-                <Button
-                  className="min-h-11 w-full rounded-[10px]"
-                  disabled={busy || code.length !== 6}
-                >
-                  {text(locale, "Request transfer", "请求接收")}
-                </Button>
-              </DraftForm>
-            </section>
-            <WorkspacePanel>
+          <div className="grid grid-cols-1 items-start gap-6 @min-[680px]/receiver:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] @min-[680px]/receiver:gap-10">
+            <CodeEntry
+              transfer
+              locale={locale}
+              code={code}
+              busy={busy}
+              onCode={setCode}
+              onSubmit={() =>
+                void run(async () => {
+                  const result = await transferRequest<
+                    Pair & {
+                      id: string;
+                    }
+                  >("/request", { code });
+                  sessionStorage.setItem(
+                    "course-atlas:transfer-pair:" + result.id,
+                    JSON.stringify({
+                      pairId: result.pairId,
+                      challenge: result.challenge,
+                    }),
+                  );
+                  router.push(("/transfer/" + result.id) as Route);
+                })
+              }
+            />
+            <WorkspacePanel className="@min-[680px]/receiver:border-t-0 @min-[680px]/receiver:border-l @min-[680px]/receiver:py-0 @min-[680px]/receiver:pl-9">
               <h2 className="mb-3 flex items-center gap-2 text-section-title font-semibold">
                 {text(
                   locale,
@@ -292,45 +289,51 @@ export function TransferPage({ id }: { id?: string }) {
                 </StateNotice>
               ) : null}
               {!rows.length && !loadError ? (
-                <EmptyResult layout="stack" size={56}>
+                <div className="grid justify-items-center gap-3 py-4 text-control text-muted-foreground">
+                  <ExchangeArt transfer className="w-48 sm:w-60" />
                   {text(locale, "No active transfers", "暂无有效转存")}
-                </EmptyResult>
+                </div>
               ) : (
                 rows.map((row) => (
                   <div
                     key={row.id}
-                    className="p-[18px_0] [border-bottom:1px_solid_var(--line)] [&:last-child]:[border:0]"
+                    className="border-b border-border py-5 last:border-0 first-of-type:pt-1"
                   >
-                    <div className="mb-3 flex items-center justify-between gap-3">
+                    <div className="mb-1 flex items-baseline justify-between gap-3 [&_small]:shrink-0 [&_strong]:wrap-anywhere">
                       <strong className="text-control">{row.title}</strong>
                       <small>{row.items + text(locale, " items", " 项")}</small>
                     </div>
-                    <small className="text-control leading-[1.65] text-muted-foreground">
+                    <small className="text-meta text-muted-foreground">
+                      {text(locale, "Expires ", "到期 ")}
                       {sharingDate(row.expiresAt, locale)}
                     </small>
-                    <div className="mt-3.5 flex flex-wrap items-center gap-2">
+                    <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                      {revealed === row.id && (
+                        <ShareLinkField
+                          ref={field}
+                          value={transferLink(
+                            location.origin,
+                            row.id,
+                            row.capability,
+                          )}
+                          label={text(locale, "Private link", "私密链接")}
+                        />
+                      )}
                       <Button
-                        variant="outline"
-                        onClick={() =>
-                          void run(async () => {
-                            await copyLink(
-                              transferLink(
-                                location.origin,
-                                row.id,
-                                row.capability,
-                              ),
-                            );
-                            setNotice(
-                              text(locale, "Link copied", "链接已复制"),
-                            );
-                          })
-                        }
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => {
+                          flushSync(() => setRevealed(row.id));
+                          void copyShareField(field.current, locale);
+                        }}
                       >
                         <Iconify iconify="lucide:copy" size={14} />
                         {text(locale, "Copy link", "复制链接")}
                       </Button>
                       <Button
                         variant="ghost"
+                        size="sm"
+                        className="text-destructive"
                         onClick={() => setConfirm(row.id)}
                       >
                         <Iconify iconify="lucide:trash2" size={14} />
@@ -338,7 +341,7 @@ export function TransferPage({ id }: { id?: string }) {
                       </Button>
                     </div>
                     {confirm === row.id ? (
-                      <div className="rounded-[8px] p-[12px_14px] text-control wrap-anywhere [background:var(--subtle-surface)] [border:1px_solid_var(--line)]">
+                      <div className="my-3 border-l-2 border-primary py-1 pl-3 text-control wrap-anywhere [&_button]:mt-2">
                         <p>
                           {text(
                             locale,
@@ -390,7 +393,7 @@ export function TransferPage({ id }: { id?: string }) {
                     {row.pairs.map((p) => (
                       <div
                         key={p.id}
-                        className="rounded-[8px] p-[12px_14px] text-control wrap-anywhere [background:var(--subtle-surface)] [border:1px_solid_var(--line)]"
+                        className="my-3 border-l-2 border-primary py-1 pl-3 text-control wrap-anywhere [&_button]:mt-2"
                       >
                         <b className="my-2 block text-section-title tracking-[0.15em] tabular-nums">
                           {p.challenge}
@@ -445,7 +448,8 @@ export function TransferPage({ id }: { id?: string }) {
             </WorkspacePanel>
           </div>
         ) : linkUnavailable ? (
-          <WorkspacePanel>
+          <WorkspacePanel className="border-0 py-1">
+            <ExchangeArt transfer className="mb-5 w-44" />
             <p role="status" className="mb-3 text-control">
               {text(
                 locale,
@@ -460,10 +464,13 @@ export function TransferPage({ id }: { id?: string }) {
             </Button>
           </WorkspacePanel>
         ) : completed ? (
-          <WorkspacePanel>
-            <a href="/saved">
-              {text(locale, "Open saved favorites", "查看收藏")}
-            </a>
+          <WorkspacePanel className="border-0 py-1">
+            <Button asChild>
+              <Link href="/saved">
+                <Iconify iconify="lucide:check" size={16} />
+                {text(locale, "Open saved favorites", "查看收藏")}
+              </Link>
+            </Button>
           </WorkspacePanel>
         ) : pendingAck ? (
           <Button
@@ -482,13 +489,14 @@ export function TransferPage({ id }: { id?: string }) {
             onImported={() => void acknowledge(claim.claim)}
           />
         ) : (
-          <WorkspacePanel>
+          <WorkspacePanel className="grid justify-items-center gap-4 border-0 py-2 text-center">
+            <ExchangeArt transfer className="w-52" />
             {pair ? (
               <>
-                <strong className="my-2 block text-section-title tracking-[0.15em] tabular-nums">
+                <strong className="block text-page-title font-semibold tracking-[0.15em] text-primary tabular-nums">
                   {pair.challenge}
                 </strong>
-                <p>
+                <p role="status">
                   {approved
                     ? text(
                         locale,
@@ -502,7 +510,15 @@ export function TransferPage({ id }: { id?: string }) {
                       )}
                 </p>
               </>
-            ) : null}
+            ) : (
+              <p className="text-control text-muted-foreground">
+                {text(
+                  locale,
+                  "Review the items before saving them to this device.",
+                  "先核对内容，再保存至本机。",
+                )}
+              </p>
+            )}
             <Button
               disabled={busy || !available || (!!pair && !approved)}
               onClick={() =>

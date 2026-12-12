@@ -1,7 +1,7 @@
 "use client";
 import { SavedItemContext } from "@/components/saved/saved-item-context";
 import { SearchField } from "@/components/ui/search-field";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { Iconify } from "@/components/ui/icons";
 import { CollectionIcon } from "@/components/saved/collection-icon";
 import { SelectionCheckbox } from "@/components/saved/selection-checkbox";
@@ -30,6 +30,7 @@ export function ShareFolderPicker({
   disabled: boolean;
 }) {
   const prefix = useId();
+  const field = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
   const [expanded, setExpanded] = useState(new Set(activeId ? [activeId] : []));
   const needle = query.trim().toLocaleLowerCase();
@@ -44,6 +45,14 @@ export function ShareFolderPicker({
           .includes(needle),
     );
   const visible = groups.filter((group) => matches(group).length);
+  function selectVisible() {
+    const next = { ...selection };
+    for (const group of visible)
+      next[group.id] = [
+        ...new Set([...(next[group.id] ?? []), ...matches(group).map(itemKey)]),
+      ];
+    onChange(next);
+  }
   return (
     <section
       className="min-w-0"
@@ -58,16 +67,12 @@ export function ShareFolderPicker({
           <Button
             variant="ghost"
             size="sm"
-            disabled={disabled}
-            onClick={() =>
-              onChange(
-                Object.fromEntries(
-                  groups.map((group) => [group.id, group.items.map(itemKey)]),
-                ),
-              )
-            }
+            disabled={disabled || !visible.length}
+            onClick={selectVisible}
           >
-            {text(locale, "All folders", "全部选择")}
+            {needle
+              ? text(locale, "Select matches", "选择匹配项")
+              : text(locale, "All folders", "全部选择")}
           </Button>
           <Button
             variant="ghost"
@@ -81,9 +86,11 @@ export function ShareFolderPicker({
           </Button>
         </div>
       </div>
-      <label className="flex items-center gap-[9px] rounded-[10px] bg-card p-[10px_12px] text-muted-foreground [border:1px_solid_var(--line)] [&_button]:grid [&_button]:[place-items:center] [&_button]:bg-transparent [&_button]:p-1 [&_button]:[color:inherit] [&_button]:[border:0] [&_input]:w-full [&_input]:min-w-0 [&_input]:bg-transparent [&_input]:text-meta [&_input]:text-foreground [&_input]:[outline:0] [&_input]:[border:0] [&:focus-within]:border-primary">
+      <div className="flex min-h-11 items-center gap-2 border-b border-[#a698a9] px-1 text-muted-foreground focus-within:border-primary focus-within:outline-2 focus-within:outline-ring/40">
         <Iconify iconify="lucide:search" size={16} />
         <SearchField
+          ref={field}
+          className="min-w-0 flex-1 bg-transparent text-control text-foreground outline-none max-sm:text-body [&::-webkit-search-cancel-button]:hidden"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           placeholder={text(
@@ -94,16 +101,21 @@ export function ShareFolderPicker({
           aria-label={text(locale, "Search sharing contents", "搜索分享内容")}
         />
         {query ? (
-          <button
+          <Button
+            variant="ghost"
+            size="icon-sm"
             type="button"
-            onClick={() => setQuery("")}
+            onClick={() => {
+              setQuery("");
+              field.current?.focus();
+            }}
             aria-label={text(locale, "Clear search", "清除搜索")}
           >
             <Iconify iconify="lucide:x" size={14} />
-          </button>
+          </Button>
         ) : null}
-      </label>
-      <div className="mt-3 grid max-h-[min(55dvh,_620px)] gap-2.5 overflow-y-auto [overscroll-behavior:contain] p-[1px_5px_3px_1px] max-[760px]:max-h-[42dvh]">
+      </div>
+      <div className="mt-2 grid max-h-[min(55dvh,620px)] divide-y divide-border overflow-y-auto overscroll-contain py-1 pr-1 max-[760px]:max-h-[40dvh]">
         {visible.map((group) => {
           const picked = new Set(selection[group.id] ?? []),
             keys = group.items.map(itemKey);
@@ -112,32 +124,41 @@ export function ShareFolderPicker({
           const id = `${prefix}-${group.id}`;
           return (
             <section
-              className="min-w-0 rounded-[12px] bg-card [border:1px_solid_var(--line)] [transition:border-color_160ms,_background_160ms] [&[data-selected]]:[border-color:color-mix(in_srgb,_var(--primary)_42%,_var(--line))] [&[data-selected]]:[background:color-mix(in_srgb,_var(--primary)_3%,_var(--surface))] [@media_(prefers-reduced-motion:_reduce)]:[transition:none]"
+              className="min-w-0 border-l-2 border-transparent data-selected:border-l-primary data-selected:bg-accent/25"
               key={group.id}
               data-selected={count > 0 || undefined}
             >
-              <div className="flex items-center gap-2.5 p-[13px] [&_>_label]:m-0 [&_>_label]:w-4.5 [&_>_label]:[flex:0_0_18px] [&_>_label]:gap-0 [&_>_label]:[font-size:0]">
+              <div className="flex items-center gap-2.5 px-2 py-3 [&_>_label]:m-0 [&_>_label]:w-4.5 [&_>_label]:[flex:0_0_18px] [&_>_label]:gap-0 [&_>_label]:[font-size:0]">
                 <SelectionCheckbox
-                  keys={keys}
+                  keys={needle ? matches(group).map(itemKey) : keys}
                   selected={picked}
                   onChange={(next) =>
                     onChange({ ...selection, [group.id]: [...next] })
                   }
-                  label={text(
-                    locale,
-                    `Share all of ${name(group)}`,
-                    `分享整个${name(group)}`,
-                  )}
+                  label={
+                    needle
+                      ? text(
+                          locale,
+                          `Share matches from ${name(group)}`,
+                          `分享${name(group)}的匹配项`,
+                        )
+                      : text(
+                          locale,
+                          `Share all of ${name(group)}`,
+                          `分享整个${name(group)}`,
+                        )
+                  }
                   disabled={disabled}
                 />
-                <span className="grid h-[35px] w-[35px] shrink-0 [place-items:center] rounded-[9px] text-primary [background:color-mix(in_srgb,_var(--primary)_7%,_var(--surface))]">
+                <span className="shrink-0 text-primary">
                   <CollectionIcon icon={group.collection?.icon} size={20} />
                 </span>
                 <button
                   className="flex min-w-0 [flex:1] cursor-pointer items-center justify-between gap-2.5 bg-transparent p-0 text-left text-foreground [border:0] [&_>_span]:min-w-0 [&_em]:text-primary [&_em]:[font-style:normal] [&_small]:mt-[3px] [&_small]:flex [&_small]:flex-wrap [&_small]:items-center [&_small]:gap-1.5 [&_small]:text-meta [&_small]:leading-[1.5] [&_small]:text-muted-foreground [&_strong]:block [&_strong]:text-control [&_strong]:wrap-anywhere [&_svg]:shrink-0 [&_svg]:[transition:transform_180ms] [&_svg[data-open='true']]:[transform:rotate(180deg)] [@media_(prefers-reduced-motion:_reduce)]:[&_svg]:[transition:none]"
                   type="button"
                   aria-expanded={opened}
-                  aria-controls={id}
+                  aria-controls={opened ? id : undefined}
+                  disabled={!!needle}
                   onClick={() =>
                     setExpanded((current) => {
                       const next = new Set(current);
@@ -174,7 +195,7 @@ export function ShareFolderPicker({
                 </button>
               </div>
               {group.collection?.tags.length ? (
-                <div className="flex flex-wrap gap-[5px] p-[0_13px_10px_76px] [&_span]:rounded-[5px] [&_span]:p-[2px_7px] [&_span]:text-meta [&_span]:wrap-anywhere [&_span]:text-muted-foreground [&_span]:[background:color-mix(in_srgb,_var(--ink)_5%,_var(--surface))]">
+                <div className="flex flex-wrap gap-x-2 pb-2 pl-16 text-meta wrap-anywhere text-muted-foreground">
                   {group.collection.tags.map((tag) => (
                     <span key={tag}>{tag}</span>
                   ))}
@@ -182,14 +203,14 @@ export function ShareFolderPicker({
               ) : null}
               {opened ? (
                 <ul
-                  className="m-0 p-[3px_13px_7px] [border-top:1px_solid_var(--line)] [list-style:none] [&_li_+_li]:[border-top:1px_solid_color-mix(in_srgb,_var(--line)_60%,_transparent)]"
+                  className="ml-5 divide-y divide-border border-t border-border px-2"
                   id={id}
                 >
                   {matches(group).map((item) => {
                     const key = itemKey(item);
                     return (
                       <li key={key}>
-                        <label className="flex min-w-0 cursor-pointer items-center gap-2.5 p-[11px_0] [&_>_span]:min-w-0 [&_>_span]:[flex:1] [&_em]:shrink-0 [&_em]:rounded-[5px] [&_em]:p-[3px_6px] [&_em]:text-meta [&_em]:text-muted-foreground [&_em]:[font-style:normal] [&_em]:[background:color-mix(in_srgb,_var(--ink)_5%,_var(--surface))] [&_small]:mt-0.5 [&_small]:block [&_small]:text-meta [&_small]:leading-[1.5] [&_small]:wrap-anywhere [&_small]:text-muted-foreground [&_strong]:block [&_strong]:text-meta [&_strong]:leading-[1.5] [&_strong]:font-medium [&_strong]:wrap-anywhere">
+                        <label className="flex min-w-0 cursor-pointer items-center gap-2.5 py-2.5 text-meta wrap-anywhere [&_em]:shrink-0 [&_em]:text-muted-foreground [&_em]:not-italic [&_label]:min-w-0 [&_small]:mt-0.5 [&_small]:block [&_small]:text-meta [&_small]:text-muted-foreground [&_span]:min-w-0 [&_strong]:font-medium [&>span]:flex-1">
                           <input
                             type="checkbox"
                             className="h-4.5 w-4.5 shrink-0 [accent-color:var(--primary,_#ba0c2f)]"
@@ -204,7 +225,9 @@ export function ShareFolderPicker({
                           />
                           <span>
                             <strong>{itemTitle(item)}</strong>
-                            <small><SavedItemContext item={item} locale={locale} /></small>
+                            <small>
+                              <SavedItemContext item={item} locale={locale} />
+                            </small>
                           </span>
                           <em>{itemKindName(item.kind, locale)}</em>
                         </label>

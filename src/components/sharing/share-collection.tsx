@@ -3,9 +3,10 @@ import { flushSync } from "react-dom";
 import { authenticatedAccount } from "@/lib/saved/scope";
 import {
   ShareLinkField,
+  ShareNameField,
   copyShareField,
 } from "@/components/sharing/share-link-field";
-import { Input } from "@/components/ui/input";
+import { ExchangeArt } from "./exchange-art";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { ShareFolderPicker } from "./share-folder-picker";
 import { useRef, useState } from "react";
@@ -235,23 +236,31 @@ export function ShareCollection({
           }
         }}
         title={text(locale, "Share your collections", "分享收藏分类")}
-        description={text(
-          locale,
-          "Select whole folders or expand them to choose individual items.",
-          "整组选中分类，也可展开后只分享其中部分内容。",
-        )}
+        description={
+          created
+            ? text(
+                locale,
+                "Send the link to the people you want to share with.",
+                "将链接发送给需要查看的人。",
+              )
+            : text(
+                locale,
+                "Select whole folders or expand them to choose individual items.",
+                "整组选中分类，也可展开后只分享其中部分内容。",
+              )
+        }
         closeLabel={text(locale, "Close", "关闭")}
       >
         {notice ? (
           <p
             role="status"
-            className="rounded-[8px] p-[12px_14px] text-control wrap-anywhere [background:var(--subtle-surface)] [border:1px_solid_var(--line)]"
+            className="mb-3 border-l-2 border-primary py-1 pl-3 text-control wrap-anywhere"
           >
             {notice}
           </p>
         ) : null}
         {!created ? (
-          <div className="grid grid-cols-[minmax(0,_1.55fr)_minmax(260px,_1fr)] items-start gap-6 max-[760px]:grid-cols-[minmax(0,_1fr)] max-[760px]:gap-4.5">
+          <div className="grid min-w-0 grid-cols-1 items-start gap-6 min-[810px]:grid-cols-[minmax(0,1.25fr)_minmax(288px,1fr)]">
             <ShareFolderPicker
               groups={groups}
               selection={selection}
@@ -261,7 +270,7 @@ export function ShareCollection({
               disabled={attempted}
             />
             <aside
-              className="grid min-w-0 gap-4 rounded-[14px] p-4.5 [background:color-mix(in_srgb,_var(--ink)_2%,_var(--surface))] [border:1px_solid_var(--line)] max-[760px]:gap-[13px] max-[760px]:p-3.5 [&_>_div]:gap-[7px] [&_>_label]:gap-[7px] [&_[data-slot='select-trigger']]:min-h-9 [&_[data-slot='select-trigger']]:w-full [&_h3]:m-0 [&_h3]:flex [&_h3]:items-center [&_h3]:gap-2 [&_h3]:text-card-title [&_h3]:font-semibold [&_input:not([type='checkbox'])]:p-[9px_11px] [&_input:not([type='checkbox'])]:text-meta [&_label]:m-0 [&_small]:text-meta [&_small]:leading-[1.65] [&_small]:text-muted-foreground"
+              className="grid min-w-0 gap-3 border-t border-border pt-4 min-[810px]:border-t-0 min-[810px]:border-l min-[810px]:pt-0 min-[810px]:pl-6 [&_h3]:flex [&_h3]:items-center [&_h3]:gap-2 [&_h3]:text-card-title [&_h3]:font-semibold [&_small]:text-meta [&_small]:leading-relaxed [&_small]:text-muted-foreground"
               aria-label={text(
                 locale,
                 "Sharing settings and preview",
@@ -272,21 +281,22 @@ export function ShareCollection({
                 <Iconify iconify="lucide:settings2" size={16} />
                 {text(locale, "Link settings", "链接设置")}
               </h3>
-              <label className="m-[14px_0] grid gap-3 [&_label]:grid [&_label]:gap-1.5 [&_label]:text-control">
-                {text(locale, "Share title", "分享标题")}
-                <Input
-                  disabled={attempted}
-                  maxLength={80}
-                  value={snapshot?.title ?? ""}
-                  onChange={(event) =>
-                    setSnapshot((current) =>
-                      current
-                        ? { ...current, title: event.target.value }
-                        : current,
-                    )
-                  }
-                />
-              </label>
+              <ShareNameField
+                label={text(locale, "Share title", "分享标题")}
+                placeholder={text(
+                  locale,
+                  "Name this collection",
+                  "填写分享标题",
+                )}
+                maxLength={80}
+                value={snapshot?.title ?? ""}
+                disabled={attempted}
+                onChange={(title) =>
+                  setSnapshot((current) =>
+                    current ? { ...current, title } : current,
+                  )
+                }
+              />
               <ToggleGroup
                 type="single"
                 value={visibility}
@@ -295,7 +305,8 @@ export function ShareCollection({
                 }}
                 aria-label={text(locale, "Sharing method", "分享方式")}
                 disabled={attempted}
-                className="w-full"
+                spacing={1}
+                className="w-full flex-nowrap rounded-none border-b border-border [&_button]:min-h-10 [&_button]:flex-1 [&_button]:rounded-none [&_button]:border-b-2 [&_button]:border-transparent [&_button]:px-1 [&_button]:text-meta [&_button[data-state=on]]:border-primary [&_button[data-state=on]]:bg-transparent [&_button[data-state=on]]:text-primary"
               >
                 <ToggleGroupItem value="link">
                   <Iconify iconify="lucide:link2" size={14} />
@@ -310,19 +321,26 @@ export function ShareCollection({
                 <small>
                   {text(
                     locale,
-                    "Anyone can look up the code for 24 hours. The link uses the expiry below.",
-                    "公开码可被任何人查询，24 小时后失效；链接按下方有效期保留。",
+                    "Anyone can look up this code for up to 24 hours. The link follows the expiry below.",
+                    "任何人均可查询公开码，最长有效 24 小时。链接按下方有效期保留。",
                   )}
                 </small>
               ) : null}
-              <div className="m-[14px_0] grid gap-3 [&_label]:grid [&_label]:gap-1.5 [&_label]:text-control">
+              <div className="flex flex-wrap items-center justify-between gap-x-2 text-control">
                 <span>{text(locale, "Link expires after", "链接有效期")}</span>
                 <Select
                   value={expiry}
                   onValueChange={setExpiry}
                   disabled={attempted}
                 >
-                  <SelectTrigger>
+                  <SelectTrigger
+                    aria-label={text(
+                      locale,
+                      "Link expires after",
+                      "链接有效期",
+                    )}
+                    className="rounded-none border-0 bg-transparent px-1 text-primary hover:underline"
+                  >
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent className="z-[8502]">
@@ -376,7 +394,7 @@ export function ShareCollection({
                 </span>
               </label>
               <section
-                className="pt-3.5 [border-top:1px_solid_var(--line)] [&_li]:max-w-full [&_li]:rounded-[6px] [&_li]:p-[3px_7px] [&_li]:text-meta [&_li]:wrap-anywhere [&_li]:[border:1px_solid_var(--line)] [&_p]:m-[5px_0_0] [&_p]:text-meta [&_p]:leading-[1.65] [&_p]:text-muted-foreground [&_strong]:block [&_strong]:text-control [&_ul]:m-[9px_0_0] [&_ul]:flex [&_ul]:flex-wrap [&_ul]:gap-[5px] [&_ul]:p-0 [&_ul]:[list-style:none]"
+                className="border-t border-border pt-3 text-meta leading-relaxed text-muted-foreground [&_li]:wrap-anywhere [&_p]:mt-1 [&_strong]:text-control [&_strong]:text-foreground [&_ul]:mt-1 [&_ul]:flex [&_ul]:flex-wrap [&_ul]:gap-x-3"
                 aria-live="polite"
               >
                 <strong>
@@ -423,7 +441,12 @@ export function ShareCollection({
                 {(includeFolders && projected.collections.length > 0) ||
                 showAuthor ||
                 expiry === "0" ? (
-                  <p>
+                  <p className="flex items-start gap-1.5 text-foreground">
+                    <Iconify
+                      className="mt-0.5 shrink-0"
+                      iconify="lucide:lock"
+                      size={14}
+                    />
                     {text(
                       locale,
                       "Requires a verified school email.",
@@ -433,7 +456,7 @@ export function ShareCollection({
                 ) : null}
               </section>
               <Button
-                className="min-h-10 w-full"
+                className="min-h-11 w-full"
                 disabled={busy || !snapshot?.title.trim() || !picked.size}
                 onClick={() => void create()}
               >
@@ -474,7 +497,13 @@ export function ShareCollection({
           </div>
         ) : (
           <>
-            <label className="m-[14px_0] grid gap-3 [&_label]:grid [&_label]:gap-1.5 [&_label]:text-control">
+            <div className="mb-4 flex min-w-0 items-center gap-3">
+              <ExchangeArt className="w-24 shrink-0" />
+              <strong className="min-w-0 text-card-title wrap-anywhere">
+                {snapshot?.title}
+              </strong>
+            </div>
+            <label className="mb-4 grid gap-2 text-control font-medium">
               {text(locale, "Share link", "分享链接")}
               <ShareLinkField
                 ref={field}
@@ -483,7 +512,7 @@ export function ShareCollection({
               />
             </label>
             {created.code ? (
-              <div className="rounded-[8px] p-[12px_14px] text-control wrap-anywhere [background:var(--subtle-surface)] [border:1px_solid_var(--line)]">
+              <div className="mb-3 border-l-2 border-primary py-1 pl-3 text-control wrap-anywhere">
                 <strong className="mb-2 block text-page-title tracking-[0.18em] tabular-nums">
                   {created.code}
                 </strong>
@@ -496,7 +525,7 @@ export function ShareCollection({
                 </small>
               </div>
             ) : null}
-            <p className="text-control leading-[1.65] text-muted-foreground">
+            <p className="mb-3 text-meta text-muted-foreground">
               {text(locale, "Expires", "到期")} ·{" "}
               {sharingDate(created.expiresAt, locale)}
             </p>

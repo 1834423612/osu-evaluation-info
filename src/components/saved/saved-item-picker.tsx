@@ -22,8 +22,8 @@ export function SavedItemPicker({
   disabled?: boolean;
 }) {
   return (
-    <div className="m-[18px_0] overflow-hidden rounded-[12px] [border:1px_solid_var(--line)]">
-      <div className="flex items-center justify-between gap-3 p-[13px_15px] text-meta [background:var(--subtle-surface)] [border-bottom:1px_solid_var(--line)] [&_>_span]:whitespace-nowrap [&_>_span]:text-muted-foreground [&_>_span]:tabular-nums">
+    <div className="mb-2 min-w-0">
+      <div className="flex items-center justify-between gap-3 border-b border-border pb-3 text-control font-medium [&>span]:text-meta [&>span]:whitespace-nowrap [&>span]:text-muted-foreground [&>span]:tabular-nums">
         <SelectionCheckbox
           keys={items.map(itemKey)}
           selected={picked}
@@ -35,7 +35,7 @@ export function SavedItemPicker({
           {picked.size} / {items.length} {text(locale, "selected", "项已选")}
         </span>
       </div>
-      <ul className="m-0 max-h-60 overflow-y-auto [overscroll-behavior:contain] p-0 [list-style:none] [&_li]:p-[12px_15px] [&_li]:[border-bottom:1px_solid_var(--line)] [&_li:last-child]:[border-bottom:0] [&_small]:block [&_small]:text-meta [&_small]:leading-[1.7] [&_small]:text-muted-foreground [&_strong]:block [&_strong]:text-meta [&_strong]:leading-[1.6] [&_strong]:font-semibold [&_strong]:wrap-anywhere">
+      <ul className="max-h-[min(42dvh,22rem)] divide-y divide-border overflow-y-auto overscroll-contain pr-2 text-control [&_li]:py-3 [&_small]:mt-1 [&_small]:block [&_small]:text-meta [&_small]:leading-relaxed [&_small]:text-muted-foreground [&_strong]:block [&_strong]:font-semibold [&_strong]:wrap-anywhere">
         {items.map((item) => {
           const key = itemKey(item);
           return (
@@ -53,10 +53,11 @@ export function SavedItemPicker({
                     onChange(next);
                   }}
                 />
-                <span>
+                <span className="min-w-0 wrap-anywhere">
                   <strong>{itemTitle(item)}</strong>
                   <small>
-                    {itemKindName(item.kind, locale)} · <SavedItemContext item={item} locale={locale} />
+                    {itemKindName(item.kind, locale)} ·{" "}
+                    <SavedItemContext item={item} locale={locale} />
                   </small>
                 </span>
               </label>

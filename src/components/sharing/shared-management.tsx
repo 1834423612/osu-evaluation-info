@@ -229,9 +229,9 @@ function SharedManagementBody({ locale }: { locale: Locale }) {
         }
         closeLabel={text(locale, "Close", "关闭")}
       >
-        <div className="grid gap-4.5 text-foreground [&_>_p]:m-0 [&_>_p]:text-meta [&_>_p]:leading-[1.7] [&_>_ul]:m-0 [&_>_ul]:grid [&_>_ul]:gap-3 [&_>_ul]:p-0 [&_>_ul]:[list-style:none] [&_>_ul_>_li]:grid [&_>_ul_>_li]:items-start [&_>_ul_>_li]:gap-3 [&_>_ul_>_li]:rounded-[12px] [&_>_ul_>_li]:bg-card [&_>_ul_>_li]:p-4 [&_>_ul_>_li]:[border:1px_solid_var(--line)] max-[600px]:[&_>_ul_>_li]:p-3.5 [&_input]:min-w-0 [&_li_>_div:first-child]:grid [&_li_>_div:first-child]:grid-cols-[minmax(0,_1fr)_auto] [&_li_>_div:first-child]:items-start [&_li_>_div:first-child]:gap-[6px_12px] [&_li_>_div:last-child]:flex [&_li_>_div:last-child]:flex-wrap [&_li_>_div:last-child]:gap-[7px] max-[600px]:[&_li_>_div:last-child_button]:text-meta [&_li_>_div:nth-child(2)]:pb-3 [&_li_>_div:nth-child(2)]:text-meta [&_li_>_div:nth-child(2)]:[border-bottom:1px_solid_var(--line)] [&_li_small]:col-[1/-1] [&_li_small]:mt-0 [&_li_small]:text-meta [&_li_small]:text-muted-foreground [&_li_strong]:text-control [&_li_strong]:leading-[1.5] [&_li_strong]:wrap-anywhere">
+        <div className="grid min-w-0 gap-4 text-control text-foreground [&_li_small]:text-meta [&_li_small]:text-muted-foreground [&_li_strong]:leading-normal [&_li_strong]:wrap-anywhere">
           {!pending && rows && (
-            <div className="grid grid-cols-[repeat(3,_minmax(0,_1fr))] rounded-[12px] p-[15px_0] [background:var(--subtle-surface)] [border:1px_solid_var(--line)] [&_span]:grid [&_span]:[justify-items:center] [&_span]:gap-[5px] [&_span]:text-meta [&_span]:text-muted-foreground [&_span_+_span]:[border-left:1px_solid_var(--line)] [&_strong]:text-section-title [&_strong]:font-semibold [&_strong]:text-foreground [&_strong]:tabular-nums max-[600px]:[&_strong]:text-section-title">
+            <div className="grid grid-cols-3 items-start divide-x divide-border border-b border-border pb-4 text-center text-meta text-muted-foreground [&_span]:grid [&_span]:gap-1 [&_span]:px-1 [&_strong]:text-section-title [&_strong]:font-semibold [&_strong]:text-foreground [&_strong]:tabular-nums">
               <span>
                 <strong>
                   {
@@ -259,14 +259,16 @@ function SharedManagementBody({ locale }: { locale: Locale }) {
           {notice ? (
             <p
               role="status"
-              className="rounded-[8px] p-[12px_14px] text-control wrap-anywhere [background:var(--subtle-surface)] [border:1px_solid_var(--line)]"
+              className="border-l-2 border-primary py-1 pl-3 text-control wrap-anywhere"
             >
               {notice}
             </p>
           ) : null}
           {pending ? (
             <>
-              <p>{pending.row.title}</p>
+              <p className="border-l-2 border-destructive py-1 pl-3 font-semibold wrap-anywhere">
+                {pending.row.title}
+              </p>
               <div className="flex flex-wrap items-center gap-2">
                 <Button
                   variant="outline"
@@ -275,7 +277,13 @@ function SharedManagementBody({ locale }: { locale: Locale }) {
                 >
                   {text(locale, "Cancel", "取消")}
                 </Button>
-                <Button disabled={busy} onClick={() => void change()}>
+                <Button
+                  disabled={busy}
+                  variant={
+                    pending.action === "revoke" ? "destructive" : "default"
+                  }
+                  onClick={() => void change()}
+                >
                   {text(locale, "Confirm", "确认")}
                 </Button>
               </div>
@@ -285,7 +293,7 @@ function SharedManagementBody({ locale }: { locale: Locale }) {
               {loadFailed && (
                 <p
                   role="alert"
-                  className="rounded-lg border bg-muted p-3 text-control"
+                  className="border-l-2 border-destructive py-1 pl-3 text-control"
                 >
                   {rows
                     ? text(
@@ -320,7 +328,7 @@ function SharedManagementBody({ locale }: { locale: Locale }) {
                   </Button>
                 </div>
               ) : null}
-              <div className="flex flex-wrap items-center justify-between gap-2 [&_>_button:first-child]:[order:1] [&_>_button:first-child]:ml-auto">
+              <div className="flex flex-wrap items-center justify-between gap-1">
                 <Button
                   variant="ghost"
                   size="sm"
@@ -363,30 +371,30 @@ function SharedManagementBody({ locale }: { locale: Locale }) {
                 )}
               </div>
               {loading && !rows ? (
-                <p className="text-control leading-[1.65] text-muted-foreground">
+                <p className="text-meta leading-relaxed text-muted-foreground">
                   {text(locale, "Loading…", "正在读取…")}
                 </p>
               ) : !visibleRows ? null : !visibleRows.length ? (
-                <p className="text-control leading-[1.65] text-muted-foreground">
+                <p className="text-meta leading-relaxed text-muted-foreground">
                   {rows?.length
                     ? text(locale, "No active links.", "没有有效的分享链接。")
                     : text(locale, "No shared links yet.", "还没有分享链接。")}
                 </p>
               ) : (
-                <ul className="m-[14px_0] grid gap-2 p-0 [list-style:none]">
+                <ul className="grid divide-y divide-border">
                   {visibleRows.map((row) => {
                     const active =
                       !row.revoked_at &&
                       (!row.expires_at || Date.parse(row.expires_at) > now);
                     return (
                       <li
-                        className="grid gap-2.5 rounded-[9px] p-3.5 [border:1px_solid_var(--line)] [transition:border-color_160ms,_background_160ms] [&_small]:mt-2 [&_small]:block [&_small]:text-meta [&_small]:text-muted-foreground [&_strong]:mr-2.5 [&_strong]:inline [&_strong]:text-control [&_strong]:wrap-anywhere"
+                        className="grid min-w-0 gap-2 py-4 first:pt-0 last:pb-0"
                         data-active={active}
                         key={row.id}
                       >
-                        <div>
+                        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1 [&_small]:col-span-2">
                           <strong>{row.title}</strong>
-                          <span className="ui-components-ui-workspace-badge course-credits preview-summary-label helper-text inline-flex items-center gap-[5px] rounded-[20px] p-[4px_9px] text-meta text-muted-foreground [border:1px_solid_var(--line)]">
+                          <span className="text-meta font-semibold text-muted-foreground tabular-nums">
                             {row.revoked_at
                               ? text(locale, "Revoked", "已撤销")
                               : !active
@@ -407,7 +415,7 @@ function SharedManagementBody({ locale }: { locale: Locale }) {
                           </small>
                         </div>
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-control leading-[1.65] text-muted-foreground">
+                          <span className="text-meta leading-relaxed text-muted-foreground">
                             {row.previews} {text(locale, "previews", "预览")} ·{" "}
                             {row.opens} {text(locale, "opens", "打开")} ·{" "}
                             {row.imports} {text(locale, "imports", "转存")}
@@ -415,14 +423,15 @@ function SharedManagementBody({ locale }: { locale: Locale }) {
                           {row.code &&
                           row.code_expires_at &&
                           Date.parse(row.code_expires_at) > now ? (
-                            <span className="ui-components-ui-workspace-badge course-credits preview-summary-label helper-text inline-flex items-center gap-[5px] rounded-[20px] p-[4px_9px] text-meta text-muted-foreground [border:1px_solid_var(--line)]">
+                            <span className="text-meta font-semibold text-muted-foreground tabular-nums">
                               {row.code}
                             </span>
                           ) : null}
                         </div>
                         <div className="flex flex-wrap items-center gap-2">
                           <Button
-                            variant="outline"
+                            variant="ghost"
+                            className="text-primary"
                             size="sm"
                             disabled={!active}
                             onClick={() => void copy(row)}
@@ -432,7 +441,8 @@ function SharedManagementBody({ locale }: { locale: Locale }) {
                           </Button>
                           {row.visibility === "link" ? (
                             <Button
-                              variant="outline"
+                              variant="ghost"
+                              className="text-primary"
                               size="sm"
                               disabled={!active}
                               onClick={() =>
@@ -497,6 +507,7 @@ function SharedManagementBody({ locale }: { locale: Locale }) {
                             )}
                           <Button
                             variant="ghost"
+                            className="text-destructive"
                             size="sm"
                             disabled={!active}
                             onClick={() =>
