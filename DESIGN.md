@@ -114,6 +114,14 @@ Use the shared 6/8/12/16 px radius scale. Controls normally use 8 px corners, pa
 - Conflict review shows changed fields, side-by-side values and explicit choices. Long comparisons stay within bounded scrolling regions.
 - A public destination appears once among visible header links and expanded menus. Complementary breakpoints move planning and calendar between direct links and their menu. Course filters open from the results toolbar at every size; detail panels retain a viewport-bounded reading width.
 
+### Lists, discussions and feedback
+
+Keep shared navigation, system fonts, keyboard controls and focus rings. These three workspaces use their own palettes and layouts. Keep the artwork outside the reading order. Use motion only for a change of state and honor reduced motion.
+
+- Course lists use a warm paper surface (`#fffdf8`) and a plum masthead (`#282233`). The display heading uses 30px on phones and 44px on larger screens. Cover art leads the gallery. Switch to compact rows for comparison. In details, tint the masthead with the chosen cover color, keep the order and section number visible, and reveal notes in place. The editor pairs a cover and audience column with inline titles, notes and ratings. Compare versions side by side or stacked on phones, with an explicit choice for each conflict.
+- Discussions use lined paper and three intent marks. The marks describe a comment and never identify a person. Use teal and berry for opposing votes, with arrows and an explicit selected state. Keep the read-only RMP totals and the interactive local controls distinctly labelled.
+- Feedback uses navy (`#10274d`), blue actions and cyan selection marks. Provide a separate label and icon for each topic. Keep the draggable launcher clear of the review inboxes. On narrow list pages it docks on the right until moved. Review queues pair a compact index with a reading pane and expose the selected report or comment on phones.
+
 ## Do's and Don'ts
 
 - Put Tailwind utility classes directly in each rendered element's `className`. Compose conditional utilities there. Shared component variants may remain inside their own component implementation.

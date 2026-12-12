@@ -18,7 +18,7 @@ USER_DATA_TEST_BASE_URL=http://127.0.0.1:3218 node tests/feedback/widget.browser
 node tests/ui-review/course-lists.mjs http://127.0.0.1:3218
 ```
 
-The community flow covers voting, anonymous comments, account switching, reports and moderator controls. The feedback flow covers runtime prompts, multiple marks, optional diagnostics, course dialogs and administrator review on desktop and phone. Course lists cover creation, importing courses, rich text, links, conflict decisions, privacy changes and draft isolation.
+The community flow covers voting, anonymous comments, account switching, reports and moderator controls. The feedback flow covers topic selection, runtime prompts, multiple marks, optional diagnostics, course dialogs and administrator review on desktop and phone. Course list checks at 320, 390, 768 and 1280 pixels cover the docked launcher on phones, gallery and compact views, creation, course import, rich text, links, conflict choices, share preview, privacy changes and draft isolation.
 
 `tests/test_quarter_semester.py` checks the Registrar guide parser with offline examples for historical years, combined courses, explicit decimal ranges and degree-audit exceptions. Run `python3 -m unittest tests.test_quarter_semester`. To rebuild and verify all 405 source pages, install `PyMuPDF==1.26.7` and set `CONVERSION_GUIDE_TEST_PDF` to the local official PDF path. The test uses a temporary output directory and requires no network or database.
 
