@@ -113,6 +113,30 @@ export function Launcher({
         );
       const top =
         innerHeight - parseFloat(getComputedStyle(el).bottom) - rect.height;
+      // Inline labels such as a source timestamp may occupy just the last
+      // few pixels of a row. Check the text runs, not the full-width wrapper.
+      const runs = new Map<Element, DOMRect[]>();
+      const range = document.createRange();
+      const coversLabel = (node: Element, y: number) => {
+        if (el.contains(node)) return false;
+        let boxes = runs.get(node);
+        if (!boxes) {
+          boxes = [];
+          for (const child of node.childNodes) {
+            if (child.nodeType !== Node.TEXT_NODE || !child.textContent?.trim())
+              continue;
+            range.selectNodeContents(child);
+            for (const run of range.getClientRects()) {
+              if (run.right > rect.left - 3 && run.left < rect.right + 3)
+                boxes.push(run);
+            }
+          }
+          runs.set(node, boxes);
+        }
+        return boxes.some(
+          (run) => run.top < y + rect.height + 3 && run.bottom > y - 3,
+        );
+      };
       let fallback: number | undefined;
       const clear = (shift: number) => {
         if (avoidFocus(top - shift)) return false;
@@ -129,13 +153,7 @@ export function Launcher({
             const stack = document.elementsFromPoint(x, y);
             if (
               !coversText &&
-              stack.some(
-                (node) =>
-                  !el.contains(node) &&
-                  node.closest(
-                    'h1,h2,h3,p,label,[role="status"],[role="alert"]',
-                  ),
-              )
+              stack.some((node) => coversLabel(node, top - shift))
             )
               coversText = true;
             if (
@@ -164,7 +182,9 @@ export function Launcher({
         return !coversText;
       };
       const lift =
-        [0, 52, -52, 26, -26, 78, 104, 130, 156, 208].find(clear) ??
+        [
+          0, 52, -52, 26, -26, 78, 104, 130, 156, 182, 208, 234, 260, 286, 312,
+        ].find(clear) ??
         fallback ??
         0;
       el.style.translate = `0 ${-lift}px`;

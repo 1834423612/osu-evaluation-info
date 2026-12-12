@@ -18,6 +18,7 @@ try {
     [1440, 940, "en"],
     [390, 844, "zh"],
     [320, 690, "en"],
+    [320, 844, "zh"],
   ]) {
     const context = await browser.newContext({
       viewport: { width, height },
@@ -99,7 +100,38 @@ try {
     await page.keyboard.press("Escape");
     await page.locator("[data-feedback-editor]").waitFor({ state: "hidden" });
     if (width < 640) {
-      await page.goto(origin);
+      await page.goto(origin, { waitUntil: "networkidle" });
+      const status = page.locator(".source-status").first();
+      await status.waitFor();
+      if (width === 320 && locale === "zh") {
+        // Pin the line to the launcher's resting height, even when the
+        // fixture has fewer banners than a populated local catalog.
+        const heightWithStatus = await status.evaluate((node) =>
+          Math.round(node.getBoundingClientRect().top + 108),
+        );
+        await page.setViewportSize({ width, height: heightWithStatus });
+        await page.waitForTimeout(420);
+        const textCovered = await status.evaluate((node) => {
+          const edge = document
+            .querySelector("[data-feedback-launcher]")
+            .getBoundingClientRect();
+          const range = new Range();
+          range.selectNodeContents(node);
+          return Array.from(range.getClientRects()).some(
+            (r) =>
+              r.left < edge.right &&
+              r.right > edge.left &&
+              r.top < edge.bottom &&
+              r.bottom > edge.top,
+          );
+        });
+        assert.equal(
+          textCovered,
+          false,
+          "the feedback launcher covers the catalog sync status",
+        );
+        await page.setViewportSize({ width, height });
+      }
       await page.locator(".course-card h2 button").first().click();
       const drawer = page.locator('[role="dialog"][data-state="open"]').last();
       await drawer.getByText("Calculus I", { exact: true }).first().waitFor();
