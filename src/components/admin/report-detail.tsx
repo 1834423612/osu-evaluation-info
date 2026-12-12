@@ -1,5 +1,5 @@
 "use client";
-import { SearchField } from "@/components/ui/search-field";
+import { AdminSearch } from "./admin-tools";
 import { useState } from "react";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { registry } from "@/lib/diagnostics/protocol";
@@ -33,18 +33,18 @@ export function ReportDetail({
   return (
     <Tabs defaultValue="visual">
       <TabsList aria-label={text(locale, "Report view", "报告视图")}>
-        <TabsTrigger value="visual">
+        <TabsTrigger value="visual" className="min-w-17 whitespace-nowrap">
           {text(locale, "Overview", "可视化")}
         </TabsTrigger>
         <TabsTrigger value="json">JSON</TabsTrigger>
       </TabsList>
       <TabsContent value="json">
-        <pre className="max-h-[55dvh] overflow-auto rounded-[8px] p-3 wrap-anywhere whitespace-pre-wrap [background:var(--subtle-surface)] [border:1px_solid_var(--line)] [font:11px/1.6_monospace]">
+        <pre className="mb-4 max-h-[55dvh] overflow-auto bg-[#282331] p-3 font-mono text-meta text-[#f8f4e5]">
           {JSON.stringify(detail, null, 2)}
         </pre>
       </TabsContent>
       <TabsContent value="visual">
-        <div className="mb-4 grid grid-cols-[repeat(3,_minmax(0,_1fr))] gap-2 [&_span]:grid [&_span]:gap-[5px] [&_span]:rounded-[9px] [&_span]:p-3 [&_span]:text-meta [&_span]:text-muted-foreground [&_span]:[background:var(--subtle-surface)] [&_span]:[border:1px_solid_var(--line)] [&_strong]:text-section-title [&_strong]:text-foreground">
+        <div className="my-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-meta text-muted-foreground [&_strong]:mr-1.5 [&_strong]:text-control [&_strong]:text-foreground [&_strong]:tabular-nums">
           <span>
             <strong>{readings.length}</strong>
             {text(locale, "Readings", "检查项")}
@@ -58,14 +58,12 @@ export function ReportDetail({
             {text(locale, "Other states", "其他状态")}
           </span>
         </div>
-        <label className="course-credits preview-summary-label helper-text grid gap-1.5 text-meta text-muted-foreground [&_input]:rounded-[8px] [&_input]:bg-card [&_input]:p-[9px] [&_input]:text-control [&_input]:text-foreground [&_input]:[border:1px_solid_var(--line)]">
-          {text(locale, "Find a field", "查找字段")}
-          <SearchField
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-        </label>
+        <AdminSearch
+          locale={locale}
+          value={query}
+          onChange={setQuery}
+          label={text(locale, "Find a field", "查找字段")}
+        />
         {[
           {
             title: text(locale, "Browser report", "浏览器上报"),
@@ -75,48 +73,67 @@ export function ReportDetail({
             title: text(locale, "Server observations", "服务器观察值"),
             rows: report.observed_context ?? [],
           },
-        ].map((section) => (
-          <section key={section.title}>
-            <h3 className="m-[22px_0_12px] text-control">{section.title}</h3>
-            <div className="grid grid-cols-[repeat(2,_minmax(0,_1fr))] gap-[9px] max-[600px]:grid-cols-[1fr] [&_article]:min-w-0 [&_article]:rounded-[10px] [&_article]:p-3 [&_article]:[border:1px_solid_var(--line)] [&_header]:flex [&_header]:flex-wrap [&_header]:items-center [&_header]:justify-between [&_header]:gap-1.5 [&_header_span]:text-meta [&_header_span]:text-muted-foreground [&_header_span[data-available='true']]:[color:#386a5d] [&_p]:m-[9px_0] [&_p]:max-h-40 [&_p]:overflow-auto [&_p]:wrap-anywhere [&_p]:whitespace-pre-wrap [&_p]:[font:11px/1.7_monospace] [&_small]:block [&_small]:text-meta [&_small]:leading-[1.5] [&_small]:wrap-anywhere [&_small]:text-muted-foreground [&_strong]:text-meta">
-              {section.rows
-                .filter((row) =>
-                  [
-                    row.id,
-                    registry.find((x) => x.id === row.id)?.label[locale],
-                    row.source,
-                  ]
-                    .join(" ")
-                    .toLowerCase()
-                    .includes(query.toLowerCase()),
-                )
-                .map((row) => (
-                  <article key={row.id}>
-                    <header>
+        ].map((section) => {
+          const filtered = section.rows.filter((row) =>
+            [
+              row.id,
+              registry.find((x) => x.id === row.id)?.label[locale],
+              row.source,
+            ]
+              .join(" ")
+              .toLowerCase()
+              .includes(query.trim().toLowerCase()),
+          );
+          return (
+            <section key={section.title} className="my-4">
+              <h3 className="mb-2 flex items-center gap-2 text-control font-semibold">
+                {section.title}
+                <span className="text-meta font-normal text-muted-foreground">
+                  {filtered.length}
+                </span>
+              </h3>
+              {filtered.length === 0 && (
+                <p className="text-meta text-muted-foreground">
+                  {query.trim()
+                    ? text(locale, "No matching fields", "无匹配字段")
+                    : text(locale, "No readings", "暂无数据")}
+                </p>
+              )}
+              <div className="divide-y divide-border border-t border-border">
+                {filtered.map((row) => (
+                  <article
+                    key={row.id}
+                    className="grid gap-x-3 gap-y-1 py-3 text-meta wrap-anywhere sm:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)]"
+                  >
+                    <header className="flex flex-wrap items-start gap-x-2">
                       <strong>
                         {registry.find((x) => x.id === row.id)?.label[locale] ??
                           row.id}
                       </strong>
-                      <span data-available={row.status === "available"}>
+                      <span
+                        className="text-muted-foreground data-[available=true]:text-[#116350]"
+                        data-available={row.status === "available"}
+                      >
                         {row.status}
                       </span>
                     </header>
-                    <p>
+                    <p className="max-h-40 overflow-auto font-mono whitespace-pre-wrap">
                       {row.value === undefined
                         ? "—"
                         : typeof row.value === "object"
                           ? JSON.stringify(row.value, null, 2)
                           : String(row.value)}
                     </p>
-                    <small>
+                    <small className="text-meta text-muted-foreground sm:col-span-full">
                       {row.source}
                       {row.detail ? " · " + row.detail : ""}
                     </small>
                   </article>
                 ))}
-            </div>
-          </section>
-        ))}
+              </div>
+            </section>
+          );
+        })}
       </TabsContent>
     </Tabs>
   );

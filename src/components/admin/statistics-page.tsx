@@ -1,13 +1,18 @@
 "use client";
-import { Stat } from "@/components/ui/workspace-panel";
-import { PageHeader } from "@/components/ui/page-header";
+
+import { AdminHeading } from "./admin-tools";
 import { WorkspacePanel, StateNotice } from "@/components/ui/workspace-panel";
 import { AppShell } from "@/components/layout/app-shell";
 
 import { ReportDetail } from "./report-detail";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { RefreshCw, Download, LockKeyhole } from "@/components/ui/icons";
+import {
+  RefreshCw,
+  Download,
+  LockKeyhole,
+  Iconify,
+} from "@/components/ui/icons";
 import { AppHeader } from "@/components/layout/app-header";
 import { AppFooter } from "@/components/layout/app-footer";
 import { Button } from "@/components/ui/button";
@@ -87,6 +92,40 @@ const metrics: Record<string, [string, string]> = {
   favorite_add: ["Saved", "收藏添加"],
   favorite_remove: ["Removed", "收藏移除"],
 };
+function Ranking({
+  rows,
+  locale,
+}: {
+  rows: { name: string; count: string }[];
+  locale: "zh" | "en";
+}) {
+  const max = rows.reduce(
+    (peak, item) => Math.max(peak, Number(item.count)),
+    1,
+  );
+  return (
+    <ol className="max-h-72 [scrollbar-width:thin] divide-y divide-border overflow-y-auto overscroll-contain">
+      {rows.map(({ name, count }) => (
+        <li
+          key={name}
+          className="relative flex min-h-10 items-center justify-between gap-3 px-1.5 py-2 text-control wrap-anywhere"
+        >
+          <span
+            aria-hidden
+            className="absolute inset-y-1 left-0 bg-[#e6dff1]"
+            style={{ width: (100 * Number(count)) / max + "%" }}
+          />
+          <span className="relative">{name}</span>
+          <strong className="relative shrink-0 font-semibold tabular-nums">
+            {Number(count).toLocaleString(locale)}
+          </strong>
+        </li>
+      ))}
+    </ol>
+  );
+}
+const dataRows =
+  "divide-y divide-border text-control tabular-nums [&>div]:flex [&>div]:items-center [&>div]:justify-between [&>div]:gap-x-2 [&>div]:py-2 [&_dt]:text-muted-foreground [&_dd]:font-semibold";
 function download(data: unknown) {
   const url = URL.createObjectURL(
       new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }),
@@ -210,11 +249,23 @@ export function StatisticsPage() {
       {label}
     </EmptyResult>
   );
+  const outcomeTotal =
+    data?.outcomes.reduce((sum, item) => sum + Number(item.count), 0) ?? 0;
+  const outcomeStyles: Record<string, string> = {
+    matches: "bg-[#197569]",
+    no_matches: "bg-[#dd9a24]",
+    error: "bg-[#b52942]",
+    cancelled: "bg-[#75638b]",
+  };
   return (
     <>
       <AppHeader active="diagnostics" />
-      <AppShell className="saved-shell explorer-shell @container/analytics">
-        <PageHeader
+      <AppShell
+        className="saved-shell explorer-shell rr-block @container/analytics"
+        data-telemetry-private
+      >
+        <AdminHeading
+          section="analytics"
           title={text(locale, "Site statistics", "网站统计")}
           description={text(
             locale,
@@ -227,12 +278,13 @@ export function StatisticsPage() {
               href="/diagnostics"
             >
               {text(locale, "Browser diagnostics", "浏览器诊断")}
+              <Iconify iconify="lucide:arrow-up-right" size={15} />
             </a>
           }
         />
         {!access.admin ? (
           <WorkspacePanel>
-            <h2>
+            <h2 className="flex items-center gap-2 text-section-title font-semibold">
               <LockKeyhole size={18} />
               {text(locale, "Administrator access", "管理端访问")}
             </h2>
@@ -258,61 +310,68 @@ export function StatisticsPage() {
           </WorkspacePanel>
         ) : (
           <>
-            <WorkspacePanel>
-              <div className="flex flex-wrap items-center gap-2">
-                <label className="grid min-w-27.5 gap-[5px] text-meta">
-                  {text(locale, "Period", "时间范围")}
-                  <ChoiceSelect
-                    value={days}
-                    onValueChange={(value) => {
-                      setDays(value);
-                      setLoading(true);
-                      setError("");
-                      setData(null);
-                    }}
-                  >
-                    {[1, 7, 30, 90].map((n) => (
-                      <option key={n} value={n}>
-                        {text(
-                          locale,
-                          `${n} ${n === 1 ? "day" : "days"}`,
-                          `${n} 天`,
-                        )}
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+              <div className="flex max-w-full flex-wrap items-center gap-x-4 gap-y-1">
+                <div
+                  role="group"
+                  aria-label={text(locale, "Period", "时间范围")}
+                  className="flex min-w-0 gap-2 text-control text-muted-foreground sm:gap-4"
+                >
+                  {[1, 7, 30, 90].map((n) => (
+                    <button
+                      type="button"
+                      key={n}
+                      aria-pressed={days === String(n)}
+                      className="min-h-10 border-b-[3px] border-transparent px-1 hover:text-foreground aria-pressed:border-[#63448d] aria-pressed:font-semibold aria-pressed:text-[#5b4183]"
+                      onClick={() => {
+                        if (days === String(n)) return;
+                        setDays(String(n));
+                        setLoading(true);
+                        setError("");
+                        setData(null);
+                      }}
+                    >
+                      {text(
+                        locale,
+                        `${n} ${n === 1 ? "day" : "days"}`,
+                        `${n} 天`,
+                      )}
+                    </button>
+                  ))}
+                </div>
+                <ChoiceSelect
+                  aria-label={text(locale, "Environment", "环境")}
+                  className="-ml-1.5 border-0 bg-transparent text-control font-semibold text-[#513c7e]"
+                  value={environment}
+                  onValueChange={(value) => {
+                    setEnvironment(value);
+                    setLoading(true);
+                    setError("");
+                    setData(null);
+                  }}
+                >
+                  {["production", "staging", "development", "all"].map(
+                    (value) => (
+                      <option key={value} value={value}>
+                        {zh
+                          ? (
+                              {
+                                production: "生产",
+                                staging: "预发布",
+                                development: "开发",
+                                all: "全部",
+                              } as Record<string, string>
+                            )[value]
+                          : value}
                       </option>
-                    ))}
-                  </ChoiceSelect>
-                </label>
-                <label className="grid min-w-27.5 gap-[5px] text-meta">
-                  {text(locale, "Environment", "环境")}
-                  <ChoiceSelect
-                    value={environment}
-                    onValueChange={(value) => {
-                      setEnvironment(value);
-                      setLoading(true);
-                      setError("");
-                      setData(null);
-                    }}
-                  >
-                    {["production", "staging", "development", "all"].map(
-                      (value) => (
-                        <option key={value} value={value}>
-                          {zh
-                            ? (
-                                {
-                                  production: "生产",
-                                  staging: "预发布",
-                                  development: "开发",
-                                  all: "全部",
-                                } as Record<string, string>
-                              )[value]
-                            : value}
-                        </option>
-                      ),
-                    )}
-                  </ChoiceSelect>
-                </label>
+                    ),
+                  )}
+                </ChoiceSelect>
+              </div>
+              <div className="flex items-center gap-1 text-control">
                 <Button
-                  variant="outline"
+                  variant="ghost"
+                  size="sm"
                   disabled={loading}
                   onClick={() => {
                     setLoading(true);
@@ -321,10 +380,13 @@ export function StatisticsPage() {
                   }}
                 >
                   <RefreshCw size={14} />
-                  {text(locale, "Refresh", "刷新")}
+                  <span className="max-sm:sr-only">
+                    {text(locale, "Refresh", "刷新")}
+                  </span>
                 </Button>
                 <Button
                   variant="ghost"
+                  size="sm"
                   disabled={!data || loading}
                   onClick={() => download({ overview: data, reports })}
                 >
@@ -332,13 +394,13 @@ export function StatisticsPage() {
                   {text(locale, "Export view", "导出当前结果")}
                 </Button>
               </div>
-              {data ? (
-                <p className="text-control leading-[1.65] text-muted-foreground">
-                  {sharingDate(data.asOf, locale)} ·{" "}
-                  {text(locale, "Daily totals use UTC.", "按 UTC 日期汇总。")}
-                </p>
-              ) : null}
-            </WorkspacePanel>
+            </div>
+            {data ? (
+              <p className="mt-2 mb-3 text-meta text-muted-foreground">
+                {sharingDate(data.asOf, locale)} ·{" "}
+                {text(locale, "Daily totals use UTC.", "按 UTC 日期汇总。")}
+              </p>
+            ) : null}
             {error ? (
               <StateNotice>
                 {text(
@@ -356,137 +418,213 @@ export function StatisticsPage() {
             ) : null}
             {data ? (
               <>
-                <dl className="d-stats mb-4 grid grid-flow-row grid-cols-2 overflow-visible rounded-lg border border-border bg-card @min-[440px]/analytics:grid-cols-3 @min-[840px]/analytics:grid-cols-6">
-                  {Object.entries(metrics).map(([type, label]) => (
-                    <Stat
-                      key={type}
-                      label={label[zh ? 1 : 0]}
-                      value={Number(
-                        data.totals.find((r) => r.type === type)?.count ?? 0,
-                      ).toLocaleString(locale)}
-                    />
+                <dl className="mb-6 grid grid-cols-3 gap-y-3 border-y border-[#cbbfda] bg-[#f0eaf5] py-4 sm:py-5 @min-[800px]/analytics:grid-cols-6">
+                  {Object.entries(metrics).map(([key, label]) => (
+                    <div
+                      key={key}
+                      className="flex flex-col-reverse items-start justify-end gap-y-1 px-2 sm:px-5"
+                    >
+                      <dt className="text-meta text-[#5c5366]">
+                        {label[zh ? 1 : 0]}
+                      </dt>
+                      <dd className="text-section-title font-semibold wrap-anywhere text-[#442d68] tabular-nums sm:text-page-title">
+                        {Number(
+                          data.totals.find((r) => r.type === key)?.count ?? 0,
+                        ).toLocaleString(locale)}
+                      </dd>
+                    </div>
                   ))}
                 </dl>
-                <div className="grid grid-cols-1 items-start gap-0 @min-[720px]/analytics:grid-cols-2 @min-[720px]/analytics:gap-4 [&_>_section]:min-w-0">
-                  <WorkspacePanel>
-                    <h2>{text(locale, "Search terms", "搜索词")}</h2>
+                <div className="grid items-start gap-x-7 gap-y-5 sm:grid-cols-2 xl:grid-cols-3 [&_h2]:mb-2 [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-card-title [&_h2]:font-semibold">
+                  <section className="min-w-0">
+                    <h2>
+                      <Iconify
+                        iconify="lucide:search"
+                        size={16}
+                        className="text-[#5d4387]"
+                      />
+                      {text(locale, "Search terms", "搜索词")}
+                    </h2>
                     {!data.searches.length ? (
                       empty(text(locale, "No searches", "暂无搜索"))
                     ) : (
-                      <ol className="m-0 max-h-80 overflow-auto [overscroll-behavior:contain] p-0 [list-style:none] [&_code]:[word-break:break-all] [&_li]:flex [&_li]:items-start [&_li]:justify-between [&_li]:gap-3 [&_li]:p-[9px_0] [&_li]:text-meta [&_li]:wrap-anywhere [&_li]:[border-top:1px_solid_var(--line)] [&_strong]:[flex:none] [&_strong]:tabular-nums">
-                        {data.searches.map((row) => (
-                          <li key={row.query}>
-                            <span>{row.query}</span>
-                            <strong>
-                              {Number(row.submissions).toLocaleString(locale)}
-                            </strong>
-                          </li>
-                        ))}
-                      </ol>
+                      <Ranking
+                        locale={locale}
+                        rows={data.searches.map(({ query, submissions }) => ({
+                          name: query,
+                          count: submissions,
+                        }))}
+                      />
                     )}
-                  </WorkspacePanel>
-                  <WorkspacePanel>
-                    <h2>{text(locale, "Search results", "搜索结果")}</h2>
-                    {!data.outcomes.length ? (
-                      empty(text(locale, "No results logged", "暂无结果统计"))
-                    ) : (
-                      <dl className="grid gap-0 text-meta [&_>_div]:grid [&_>_div]:grid-cols-[minmax(100px,_1fr)_minmax(0,_2fr)] [&_>_div]:gap-3 [&_>_div]:p-[9px_0] [&_>_div]:wrap-anywhere [&_>_div]:[border-top:1px_solid_var(--line)] max-[720px]:[&_>_div]:grid-cols-[1fr] max-[720px]:[&_>_div]:gap-[5px] [&_dd]:m-0 [&_dt]:text-muted-foreground">
-                        {data.outcomes.map((row) => (
-                          <div key={row.status}>
-                            <dt>
-                              {zh
-                                ? ((
-                                    {
-                                      matches: "有结果",
-                                      no_matches: "无匹配",
-                                      error: "请求错误",
-                                      cancelled: "已取消",
-                                    } as Record<string, string>
-                                  )[row.status] ?? row.status)
-                                : row.status}
-                            </dt>
-                            <dd>{Number(row.count).toLocaleString(locale)}</dd>
-                          </div>
-                        ))}
-                      </dl>
-                    )}
-                    <details className="mt-4 text-meta [&_summary]:cursor-pointer [&_summary]:text-muted-foreground">
-                      <summary>
-                        {text(locale, "Search latency", "搜索耗时")}
-                      </summary>
-                      <dl className="grid gap-0 text-meta [&_>_div]:grid [&_>_div]:grid-cols-[minmax(100px,_1fr)_minmax(0,_2fr)] [&_>_div]:gap-3 [&_>_div]:p-[9px_0] [&_>_div]:wrap-anywhere [&_>_div]:[border-top:1px_solid_var(--line)] max-[720px]:[&_>_div]:grid-cols-[1fr] max-[720px]:[&_>_div]:gap-[5px] [&_dd]:m-0 [&_dt]:text-muted-foreground">
-                        {(data.latency ?? []).map((row) => (
-                          <div key={row.bucket}>
-                            <dt>
-                              {(
-                                {
-                                  under250: "< 250 ms",
-                                  under1000: "250–999 ms",
-                                  under3000: "1–3 s",
-                                  under10000: "3–10 s",
-                                  over10000: "≥ 10 s",
-                                } as Record<string, string>
-                              )[row.bucket] ?? row.bucket}
-                            </dt>
-                            <dd>{Number(row.count).toLocaleString(locale)}</dd>
-                          </div>
-                        ))}
-                      </dl>
-                    </details>
-                    <h2 className="mt-6!">
-                      {text(
-                        locale,
-                        "Attributed links · all time",
-                        "分享链接 · 累计",
-                      )}
+                  </section>
+                  <section className="min-w-0">
+                    <h2>
+                      <Iconify
+                        iconify="lucide:files"
+                        size={16}
+                        className="text-[#5d4387]"
+                      />
+                      {text(locale, "Pages", "页面")}
                     </h2>
-                    <dl className="grid gap-0 text-meta [&_>_div]:grid [&_>_div]:grid-cols-[minmax(100px,_1fr)_minmax(0,_2fr)] [&_>_div]:gap-3 [&_>_div]:p-[9px_0] [&_>_div]:wrap-anywhere [&_>_div]:[border-top:1px_solid_var(--line)] max-[720px]:[&_>_div]:grid-cols-[1fr] max-[720px]:[&_>_div]:gap-[5px] [&_dd]:m-0 [&_dt]:text-muted-foreground">
-                      {["links", "previews", "opens"].map((key) => (
-                        <div key={key}>
-                          <dt>
-                            {text(
-                              locale,
-                              key,
-                              (
-                                {
-                                  links: "链接",
-                                  previews: "预览",
-                                  opens: "打开",
-                                } as Record<string, string>
-                              )[key],
-                            )}
-                          </dt>
-                          <dd>
-                            {Number(
-                              data.pageLinks[
-                                key as keyof Overview["pageLinks"]
-                              ],
-                            ).toLocaleString(locale)}
-                          </dd>
-                        </div>
-                      ))}
-                    </dl>
-                  </WorkspacePanel>
+                    {!data.paths.length ? (
+                      empty(text(locale, "No page views", "暂无访问"))
+                    ) : (
+                      <Ranking
+                        locale={locale}
+                        rows={data.paths.map(({ path, views }) => ({
+                          name: path,
+                          count: views,
+                        }))}
+                      />
+                    )}
+                  </section>
+                  <section className="min-w-0 sm:max-xl:col-span-2 sm:max-xl:grid sm:max-xl:grid-cols-2 sm:max-xl:gap-x-7">
+                    <div>
+                      <h2>
+                        <Iconify
+                          iconify="lucide:chart-no-axes-combined"
+                          size={16}
+                          className="text-[#5d4387]"
+                        />
+                        {text(locale, "Search results", "搜索结果")}
+                      </h2>
+                      {!data.outcomes.length ? (
+                        empty(text(locale, "No results logged", "暂无结果统计"))
+                      ) : (
+                        <>
+                          {outcomeTotal > 0 && (
+                            <div
+                              className="mb-1 flex h-2 overflow-hidden rounded-sm"
+                              aria-hidden
+                            >
+                              {data.outcomes.map(({ count, status }) => (
+                                <span
+                                  key={status}
+                                  className={
+                                    outcomeStyles[status] ??
+                                    "bg-muted-foreground"
+                                  }
+                                  style={{
+                                    width:
+                                      (100 * Number(count)) / outcomeTotal +
+                                      "%",
+                                  }}
+                                />
+                              ))}
+                            </div>
+                          )}
+                          <dl className={dataRows}>
+                            {data.outcomes.map((row) => (
+                              <div key={row.status}>
+                                <dt className="flex items-center gap-2">
+                                  <span
+                                    className={
+                                      "size-2 rounded-full " +
+                                      (outcomeStyles[row.status] ??
+                                        "bg-muted-foreground")
+                                    }
+                                    aria-hidden
+                                  />
+                                  {zh
+                                    ? ((
+                                        {
+                                          matches: "有结果",
+                                          no_matches: "无匹配",
+                                          error: "请求错误",
+                                          cancelled: "已取消",
+                                        } as Record<string, string>
+                                      )[row.status] ?? row.status)
+                                    : ((
+                                        {
+                                          matches: "Matches",
+                                          no_matches: "No matches",
+                                          error: "Error",
+                                          cancelled: "Cancelled",
+                                        } as Record<string, string>
+                                      )[row.status] ?? row.status)}
+                                </dt>
+                                <dd>
+                                  {Number(row.count).toLocaleString(locale)}
+                                </dd>
+                              </div>
+                            ))}
+                          </dl>
+                        </>
+                      )}
+                      <details className="my-2 text-meta text-muted-foreground [&_summary]:cursor-pointer">
+                        <summary>
+                          {text(locale, "Search latency", "搜索耗时")}
+                        </summary>
+                        <dl className={dataRows}>
+                          {(data.latency ?? []).map((row) => (
+                            <div key={row.bucket}>
+                              <dt>
+                                {(
+                                  {
+                                    under250: "< 250 ms",
+                                    under1000: "250–999 ms",
+                                    under3000: "1–3 s",
+                                    under10000: "3–10 s",
+                                    over10000: "≥ 10 s",
+                                  } as Record<string, string>
+                                )[row.bucket] ?? row.bucket}
+                              </dt>
+                              <dd>
+                                {Number(row.count).toLocaleString(locale)}
+                              </dd>
+                            </div>
+                          ))}
+                        </dl>
+                      </details>
+                    </div>
+                    <div>
+                      <h2 className="mt-5 sm:max-xl:mt-0">
+                        <Iconify
+                          iconify="lucide:share-2"
+                          size={16}
+                          className="text-[#5d4387]"
+                        />
+                        {text(
+                          locale,
+                          "Attributed links · all time",
+                          "分享链接 · 累计",
+                        )}
+                      </h2>
+                      <dl className={dataRows}>
+                        {["links", "previews", "opens"].map((key) => (
+                          <div key={key}>
+                            <dt>
+                              {text(
+                                locale,
+                                key,
+                                (
+                                  {
+                                    links: "链接",
+                                    previews: "预览",
+                                    opens: "打开",
+                                  } as Record<string, string>
+                                )[key],
+                              )}
+                            </dt>
+                            <dd>
+                              {Number(
+                                data.pageLinks[
+                                  key as keyof Overview["pageLinks"]
+                                ],
+                              ).toLocaleString(locale)}
+                            </dd>
+                          </div>
+                        ))}
+                      </dl>
+                    </div>
+                  </section>
                 </div>
-                <WorkspacePanel>
-                  <h2>{text(locale, "Pages", "页面")}</h2>
-                  {!data.paths.length ? (
-                    empty(text(locale, "No page views", "暂无访问"))
-                  ) : (
-                    <ol className="m-0 max-h-80 overflow-auto [overscroll-behavior:contain] p-0 [list-style:none] [&_code]:[word-break:break-all] [&_li]:flex [&_li]:items-start [&_li]:justify-between [&_li]:gap-3 [&_li]:p-[9px_0] [&_li]:text-meta [&_li]:wrap-anywhere [&_li]:[border-top:1px_solid_var(--line)] [&_strong]:[flex:none] [&_strong]:tabular-nums">
-                      {data.paths.map((row) => (
-                        <li key={row.path}>
-                          <code>{row.path}</code>
-                          <strong>
-                            {Number(row.views).toLocaleString(locale)}
-                          </strong>
-                        </li>
-                      ))}
-                    </ol>
-                  )}
-                </WorkspacePanel>
-                <WorkspacePanel>
-                  <div className="mb-3 flex items-center justify-between gap-3 [&_h2]:m-0">
+              </>
+            ) : null}
+            <div className="mt-7 grid min-w-0 items-start gap-x-7 gap-y-5 border-t border-border pt-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] [&_h2]:text-card-title [&_h2]:font-semibold">
+              {data && (
+                <section className="min-w-0">
+                  <div className="mb-2 flex flex-wrap items-center justify-between gap-1">
                     <h2>{text(locale, "Request context", "请求信息")}</h2>
                     <div className="flex flex-wrap items-center gap-2">
                       <Button
@@ -510,7 +648,7 @@ export function StatisticsPage() {
                       </span>
                       <Button
                         size="sm"
-                        variant="outline"
+                        variant="ghost"
                         disabled={contextLoading || !data.contextsNext}
                         onClick={() => void moreContexts()}
                       >
@@ -518,7 +656,7 @@ export function StatisticsPage() {
                       </Button>
                     </div>
                   </div>
-                  <p className="text-control leading-[1.65] text-muted-foreground">
+                  <p className="mb-3 text-meta leading-relaxed text-muted-foreground">
                     {text(
                       locale,
                       "100 sessions per page, within 7 days. Network sources distinguish trusted ingress and browser-reported public IP.",
@@ -528,10 +666,15 @@ export function StatisticsPage() {
                   {!data.contexts.length ? (
                     empty(text(locale, "No request context", "暂无请求信息"))
                   ) : (
-                    <div className="max-h-110 overflow-auto [overscroll-behavior:contain] rounded-[10px] p-[0_13px] [border:1px_solid_var(--line)] [&_>_details]:p-[11px_0] [&_>_details]:[border-top:1px_solid_var(--line)] [&_summary]:flex [&_summary]:cursor-pointer [&_summary]:flex-wrap [&_summary]:justify-between [&_summary]:gap-3 [&_summary]:text-meta [&_summary_>_span:last-child]:text-muted-foreground">
+                    <div className="max-h-110 [scrollbar-width:thin] divide-y divide-border overflow-y-auto overscroll-contain border-y border-border">
                       {data.contexts.map((row) => (
-                        <details key={row.id}>
-                          <summary>
+                        <details key={row.id} className="group">
+                          <summary className="grid cursor-pointer grid-cols-[1rem_minmax(0,1fr)] items-center gap-x-2 gap-y-0.5 py-3 text-meta wrap-anywhere hover:bg-muted sm:grid-cols-[1rem_auto_minmax(0,1fr)] [&>span:last-child]:text-muted-foreground max-sm:[&>span:last-child]:col-start-2">
+                            <Iconify
+                              iconify="lucide:chevron-right"
+                              size={14}
+                              className="group-open:rotate-90"
+                            />
                             <span>{sharingDate(row.created_at, locale)}</span>
                             <span>
                               {row.ip ?? row.language} ·{" "}
@@ -542,7 +685,7 @@ export function StatisticsPage() {
                               )}
                             </span>
                           </summary>
-                          <dl className="grid gap-0 text-meta [&_>_div]:grid [&_>_div]:grid-cols-[minmax(100px,_1fr)_minmax(0,_2fr)] [&_>_div]:gap-3 [&_>_div]:p-[9px_0] [&_>_div]:wrap-anywhere [&_>_div]:[border-top:1px_solid_var(--line)] max-[720px]:[&_>_div]:grid-cols-[1fr] max-[720px]:[&_>_div]:gap-[5px] [&_dd]:m-0 [&_dt]:text-muted-foreground">
+                          <dl className="divide-y divide-border bg-card px-3 text-meta [&_dt]:text-muted-foreground [&>div]:grid [&>div]:min-w-0 [&>div]:gap-x-3 [&>div]:py-2 [&>div]:wrap-anywhere sm:[&>div]:grid-cols-[9rem_minmax(0,1fr)]">
                             {[
                               [
                                 "IP",
@@ -595,86 +738,90 @@ export function StatisticsPage() {
                       ))}
                     </div>
                   )}
-                </WorkspacePanel>
-              </>
-            ) : null}
-            <WorkspacePanel>
-              <div className="mb-3 flex items-center justify-between gap-3 [&_h2]:m-0">
-                <h2>{text(locale, "Diagnostic reports", "诊断报告")}</h2>
-                <small className="text-control leading-[1.65] text-muted-foreground">
-                  {text(locale, "7-day retention", "保留 7 天")}
-                </small>
-              </div>
-              <p className="text-control leading-[1.65] text-muted-foreground">
-                {text(
-                  locale,
-                  "Client values are unverified. Server-observed fields appear separately in each report.",
-                  "客户端数据未经验证；每份报告单独列出服务器观察值。",
-                )}
-              </p>
-              {!reports?.items.length ? (
-                empty(text(locale, "No submitted reports", "暂无提交报告"))
-              ) : (
-                <ul className="m-0 max-h-110 overflow-auto [overscroll-behavior:contain] rounded-[10px] p-0 [border:1px_solid_var(--line)] [list-style:none] [&_button]:flex [&_button]:w-full [&_button]:cursor-pointer [&_button]:justify-between [&_button]:gap-3 [&_button]:p-[13px] [&_button]:text-left [&_button]:text-meta [&_button]:[border-top:1px_solid_var(--line)] [&_button_>_span]:min-w-0 [&_button_>_span_>_small]:[display:inline-block] [&_button_>_span_>_small]:text-meta [&_button_>_span_>_strong]:mr-2 [&_button_>_span_>_strong]:[display:inline-block] [&_button_>_span_>_strong]:[font-family:monospace] [&_button_>_span_>_strong]:text-primary [&_small]:text-muted-foreground">
-                  {reports.items.map((row) => (
-                    <li key={row.id}>
-                      <button
-                        disabled={reportLoading}
-                        onClick={() => void openReport(row.id)}
-                      >
-                        <span>
-                          <strong>{row.id.slice(0, 8)}</strong>
-                          <small>{sharingDate(row.created_at, locale)}</small>
-                          <span className="mt-[7px] flex flex-wrap gap-[5px] [&_>_span]:max-w-57.5 [&_>_span]:overflow-hidden [&_>_span]:rounded-[5px] [&_>_span]:p-[2px_5px] [&_>_span]:text-meta [&_>_span]:text-ellipsis [&_>_span]:whitespace-nowrap [&_>_span]:text-muted-foreground [&_>_span]:[border:1px_solid_var(--line)]">
-                            {Object.entries(row.summary ?? {})
-                              .filter(([key]) =>
-                                ["os", "browser", "ip", "tz"].includes(key),
-                              )
-                              .map(([key, value]) => (
-                                <span key={key}>
-                                  {typeof value === "string"
-                                    ? value
-                                    : JSON.stringify(value).slice(0, 90)}
-                                </span>
-                              ))}
-                          </span>
-                        </span>
-                        <small>
-                          {row.readings} {text(locale, "readings", "项数据")}
-                        </small>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
+                </section>
               )}
-              <div className="mt-3.5 flex flex-wrap items-center gap-2">
-                <Button
-                  variant="ghost"
-                  disabled={!reportPages.length || reportLoading}
-                  onClick={() => {
-                    const previous = reportPages.at(-1);
-                    if (previous) {
-                      setReports(previous);
-                      setReportPages((old) => old.slice(0, -1));
-                    }
-                  }}
-                >
-                  {text(locale, "Previous", "上一页")}
-                </Button>
-                <span className="text-control leading-[1.65] text-muted-foreground">
-                  {reportPages.length + 1}
-                </span>
-                {reports?.next ? (
+              <section className="min-w-0">
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                  <h2>{text(locale, "Diagnostic reports", "诊断报告")}</h2>
+                  <small className="text-control leading-[1.65] text-muted-foreground">
+                    {text(locale, "7-day retention", "保留 7 天")}
+                  </small>
+                </div>
+                <p className="mb-3 text-meta leading-relaxed text-muted-foreground">
+                  {text(
+                    locale,
+                    "Client values are unverified. Server-observed fields appear separately in each report.",
+                    "客户端数据未经验证。每份报告单独列出服务器观察值。",
+                  )}
+                </p>
+                {!reports?.items.length ? (
+                  empty(text(locale, "No submitted reports", "暂无提交报告"))
+                ) : (
+                  <ul className="max-h-110 [scrollbar-width:thin] divide-y divide-border overflow-y-auto overscroll-contain border-y border-border">
+                    {reports.items.map((row) => (
+                      <li key={row.id}>
+                        <button
+                          className="flex w-full items-center justify-between gap-2 py-3 text-left text-meta wrap-anywhere hover:bg-muted [&_small]:text-meta [&_small]:text-muted-foreground"
+                          disabled={reportLoading}
+                          onClick={() => void openReport(row.id)}
+                        >
+                          <span className="min-w-0">
+                            <strong className="mr-2 font-mono text-[#5a4184]">
+                              {row.id.slice(0, 8)}
+                            </strong>
+                            <small>{sharingDate(row.created_at, locale)}</small>
+                            <span className="flex flex-wrap gap-x-2 text-muted-foreground [&>span]:min-w-0">
+                              {Object.entries(row.summary ?? {})
+                                .filter(([key]) =>
+                                  ["os", "browser", "ip", "tz"].includes(key),
+                                )
+                                .map(([key, value]) => (
+                                  <span key={key}>
+                                    {typeof value === "string"
+                                      ? value
+                                      : JSON.stringify(value).slice(0, 90)}
+                                  </span>
+                                ))}
+                            </span>
+                          </span>
+                          <small className="flex shrink-0 items-center gap-1">
+                            {row.readings} {text(locale, "readings", "项数据")}
+                            <Iconify iconify="lucide:chevron-right" size={14} />
+                          </small>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <div className="mt-3.5 flex flex-wrap items-center gap-2">
                   <Button
-                    disabled={reportLoading}
-                    variant="outline"
-                    onClick={() => void moreReports()}
+                    variant="ghost"
+                    disabled={!reportPages.length || reportLoading}
+                    onClick={() => {
+                      const previous = reportPages.at(-1);
+                      if (previous) {
+                        setReports(previous);
+                        setReportPages((old) => old.slice(0, -1));
+                      }
+                    }}
                   >
-                    {text(locale, "Older reports", "更早报告")}
+                    {text(locale, "Previous", "上一页")}
                   </Button>
-                ) : null}
-              </div>
-            </WorkspacePanel>
+                  <span className="text-control leading-[1.65] text-muted-foreground">
+                    {reportPages.length + 1}
+                  </span>
+                  {reports?.next ? (
+                    <Button
+                      disabled={reportLoading}
+                      variant="outline"
+                      onClick={() => void moreReports()}
+                    >
+                      {text(locale, "Older reports", "更早报告")}
+                    </Button>
+                  ) : null}
+                </div>
+              </section>
+            </div>
           </>
         )}
         <WorkspaceDialog

@@ -161,6 +161,22 @@ try {
       continue;
     }
     await p.getByText("calclus 1151", { exact: true }).waitFor();
+    await p
+      .getByRole("button", {
+        name: locale === "zh" ? "30 天" : "30 days",
+        exact: true,
+      })
+      .click();
+    await p.getByText("calclus 1151", { exact: true }).waitFor();
+    assert.equal(
+      await p
+        .getByRole("button", {
+          name: locale === "zh" ? "30 天" : "30 days",
+          exact: true,
+        })
+        .getAttribute("aria-pressed"),
+      "true",
+    );
     await p.locator("summary").filter({ hasText: "America/New_York" }).click();
     await p.getByText("192.0.2.10", { exact: true }).waitFor();
     assert.equal(
@@ -174,6 +190,19 @@ try {
     await p.getByRole("button", { name: /12 (readings|项数据)/ }).click();
     await p.getByRole("dialog").waitFor();
     await p.getByRole("dialog").getByText("UTC", { exact: true }).waitFor();
+    const query = p.getByRole("dialog").getByRole("searchbox");
+    await query.fill("unknown-field");
+    assert(await p.getByText("UTC", { exact: true }).isHidden());
+    await query.fill("tz");
+    await p.getByText("UTC", { exact: true }).waitFor();
+    await p
+      .getByRole("dialog")
+      .evaluate((node) =>
+        Promise.all(
+          node.getAnimations().map((animation) => animation.finished),
+        ),
+      );
+    await p.screenshot({ path: out + "/inspect-" + width + ".png" });
     await p
       .getByRole("dialog")
       .getByRole("tab", { name: "JSON", exact: true })
