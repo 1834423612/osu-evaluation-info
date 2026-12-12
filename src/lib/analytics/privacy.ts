@@ -1,9 +1,18 @@
 export const ANALYTICS_KEY = "course-atlas:analytics:v1";
+export function analyticsUrl(value: string) {
+  if (value.startsWith("/")) return analyticsPath(value);
+  try {
+    const url = new URL(value);
+    return url.origin + analyticsPath(url.pathname);
+  } catch {
+    return "/";
+  }
+}
 export function analyticsPath(path: string) {
   return path
     .split(/[?#]/)[0]
     .replace(/^\/planning\/share\/[^/]+/, "/planning/share/[id]")
-    .replace(/^\/(share|transfer)\/[^/]+/, "/$1/[id]");
+    .replace(/^\/(share|transfer|lists)\/[^/]+/, "/$1/[id]");
 }
 /** Runs before collectors; capability fragments never become replay navigation URLs. */
 export function captureLinkCapability() {
@@ -80,7 +89,9 @@ export function analyticsBeforeSend(
   type: string,
   payload: Record<string, unknown>,
 ) {
-  const planning = /^\/(?:planning|calendar)(?:\/|$)/.test(location.pathname);
+  const planning = /^\/(?:planning|calendar|lists|feedback)(?:\/|$)/.test(
+    location.pathname,
+  );
   if (planning && type === "error") return false;
   const w = window as Window & {
     __COURSE_ATLAS_DEBUG__?: { skipAnalytics?: boolean };
@@ -146,7 +157,7 @@ export function analyticsBeforeSend(
           const u = new URL(v, location.origin);
           u.pathname = u.pathname
             .replace(/^\/planning\/share\/[^/]+/, "/planning/share/[id]")
-            .replace(/^\/(share|transfer)\/[^/]+/, "/$1/[id]");
+            .replace(/^\/(share|transfer|lists)\/[^/]+/, "/$1/[id]");
           const params = new URLSearchParams();
           for (const [k, x] of u.searchParams)
             if (/^utm_(source|medium|campaign|term|content)$/i.test(k))
@@ -162,7 +173,7 @@ export function analyticsBeforeSend(
         return v
           .split(/[?#]/)[0]
           .replace(/^\/planning\/share\/[^/]+/, "/planning/share/[id]")
-          .replace(/^\/(share|transfer)\/[^/]+/, "/$1/[id]");
+          .replace(/^\/(share|transfer|lists)\/[^/]+/, "/$1/[id]");
       return v
         .replace(/[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}/g, "[email]")
         .replace(
