@@ -1,15 +1,32 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { AppShell } from "@/components/layout/app-shell";
 import { AppHeader } from "@/components/layout/app-header";
 import { AppFooter } from "@/components/layout/app-footer";
 import { PageHeader } from "@/components/ui/page-header";
-import { ChoiceSelect } from "@/components/ui/choice-select";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { feedbackDialogStyle, TopicIcon } from "./topics";
+import { FeedbackFlight } from "./flight";
 import { Button } from "@/components/ui/button";
-import { WorkspacePanel, StateNotice } from "@/components/ui/workspace-panel";
+import { StateNotice } from "@/components/ui/workspace-panel";
 import { WorkspaceDialog } from "@/components/ui/workspace-dialog";
-import { ChevronRight, MapPin, RefreshCw } from "@/components/ui/icons";
+import {
+  ChevronRight,
+  MapPin,
+  RefreshCw,
+  Clock3,
+  Mail,
+  CheckCircle2,
+  Circle,
+  ArrowLeft,
+  ArrowRight,
+  Monitor,
+  Activity,
+  X,
+  LoaderCircle,
+  ShieldCheck,
+} from "@/components/ui/icons";
 import { useAdminAccess } from "@/hooks/use-admin-access";
 import { usePreferences } from "@/hooks/use-preferences";
 import {
@@ -48,7 +65,9 @@ function ReportView({
   id,
   onClose,
   onUpdated,
+  desktop,
 }: {
+  desktop: boolean;
   id: string;
   onClose: () => void;
   onUpdated: () => void;
@@ -88,18 +107,9 @@ function ReportView({
   }
   const report = detail?.payload;
   const target = report?.target;
-  return (
-    <WorkspaceDialog
-      open
-      onOpenChange={(open) => {
-        if (!open && !busy) onClose();
-      }}
-      title={zh ? "反馈详情" : "Report details"}
-      description={id}
-      closeLabel={zh ? "关闭" : "Close"}
-      guard={false}
-      detectFormChanges={false}
-    >
+
+  const content = (
+    <>
       {failed ? (
         <StateNotice tone="error">
           {zh
@@ -110,16 +120,27 @@ function ReportView({
         <StateNotice>{zh ? "加载中…" : "Loading…"}</StateNotice>
       ) : (
         <div
-          className="rr-block grid min-w-0 gap-3 text-control wrap-anywhere"
+          className="rr-block grid min-w-0 gap-4 text-control wrap-anywhere"
           data-telemetry-private
         >
-          <p className="text-meta text-muted-foreground">
-            {categoryLabel(report.category, zh)} ·{" "}
-            {new Date(detail.created_at).toLocaleString()} · {report.route}
+          <div className="grid gap-1">
+            <div className="flex items-center gap-2 text-section-title font-semibold">
+              <TopicIcon topic={report.category} />
+              {categoryLabel(report.category, zh)}
+            </div>
+            <p className="flex flex-wrap items-center gap-1.5 text-meta text-slate-500">
+              <Clock3 size={14} />
+              {new Date(detail.created_at).toLocaleString(
+                zh ? "zh-CN" : "en-US",
+              )}{" "}
+              · {report.route}
+            </p>
+          </div>
+          <p className="text-body whitespace-pre-wrap text-[#172b4b]">
+            {report.message}
           </p>
-          <p className="whitespace-pre-wrap">{report.message}</p>
           {target && (
-            <div className="grid gap-1 rounded-md bg-muted p-3">
+            <div className="grid gap-1 border-l-[3px] border-[#1396a3] bg-[#ebf8fa] p-3 text-[#164856]">
               <strong>{target.label}</strong>
               <span>
                 {target.kind} · {target.id}
@@ -129,7 +150,7 @@ function ReportView({
                   target.id,
                 ) && (
                   <Link
-                    className="text-primary underline"
+                    className="font-medium text-blue-700 underline"
                     href={{
                       pathname: "/admin/community",
                       query: { id: target.id },
@@ -141,7 +162,8 @@ function ReportView({
             </div>
           )}
           {report.contact && (
-            <p>
+            <p className="flex flex-wrap items-center gap-1.5 text-slate-700">
+              <Mail size={17} />
               <strong>{zh ? "联系方式" : "Contact"}</strong> {report.contact}
             </p>
           )}
@@ -153,7 +175,7 @@ function ReportView({
               <MarkPreview mark={mark} index={i} />
               <p className="whitespace-pre-wrap">{mark.detail}</p>
               <details>
-                <summary className="cursor-pointer text-meta text-primary">
+                <summary className="cursor-pointer text-meta font-medium text-[#1065ad]">
                   {zh ? "还原布局快照" : "Inspect layout snapshot"}
                 </summary>
                 <div className="mt-2 [&_figcaption]:mt-2 [&_figure]:block [&_figure>svg]:h-auto [&_figure>svg]:max-h-[65dvh] [&_figure>svg]:w-full">
@@ -167,45 +189,107 @@ function ReportView({
           ))}
           {report.diagnostics && (
             <details className="min-w-0">
-              <summary className="cursor-pointer text-primary">
+              <summary className="cursor-pointer border-y border-slate-200 py-3 font-medium text-[#1065ad]">
+                <Activity className="mr-2 inline" size={16} />
                 {zh ? "浏览器与错误日志" : "Browser and error logs"}
               </summary>
               <p className="mt-2 text-meta">
                 {zh ? "服务端观察值" : "Server observations"}
               </p>
-              <pre className="max-h-40 overflow-auto bg-muted p-2 text-meta wrap-anywhere whitespace-pre-wrap">
+              <pre className="max-h-40 overflow-auto bg-[#12294c] p-3 text-meta wrap-anywhere whitespace-pre-wrap text-[#c4f0fb]">
                 {JSON.stringify(detail.observed_context, null, 2)}
               </pre>
               <p className="mt-2 text-meta">
                 {zh ? "客户端上报值（未验证）" : "Client report (unverified)"}
               </p>
-              <pre className="max-h-80 overflow-auto bg-muted p-2 text-meta wrap-anywhere whitespace-pre-wrap">
+              <pre className="max-h-80 overflow-auto bg-[#12294c] p-3 text-meta wrap-anywhere whitespace-pre-wrap text-[#c4f0fb]">
                 {JSON.stringify(report.diagnostics, null, 2)}
               </pre>
             </details>
           )}
-          <div className="flex flex-wrap gap-2 border-t border-border pt-3">
+          <div className="flex flex-wrap items-center gap-2 border-t border-dashed border-slate-300 pt-4">
             {statuses.map((status) => (
               <Button
                 key={status}
                 size="sm"
-                variant={detail.status === status ? "default" : "outline"}
+                variant="ghost"
+                className="rounded-md text-[#435874] hover:bg-[#e7f2ff] hover:text-[#0c4daa] disabled:opacity-100 aria-pressed:bg-[#164fb7] aria-pressed:text-white"
                 aria-pressed={detail.status === status}
                 disabled={busy || status === detail.status}
                 onClick={() => void change(status)}
               >
+                <StatusIcon status={status} />
                 {statusLabel(status, zh)}
               </Button>
             ))}
           </div>
         </div>
       )}
+    </>
+  );
+  if (desktop)
+    return (
+      <section
+        aria-label={zh ? "反馈详情" : "Report details"}
+        className="min-w-0 p-6"
+      >
+        <header className="mb-4 flex items-center justify-between gap-2 border-b border-slate-200 pb-3 text-meta text-slate-500">
+          <span className="wrap-anywhere">
+            {zh ? "编号" : "Reference"} · {id}
+          </span>
+          <Button
+            type="button"
+            size="icon-sm"
+            variant="ghost"
+            disabled={busy}
+            aria-label={zh ? "关闭" : "Close"}
+            className="hover:bg-blue-50 hover:text-blue-700"
+            onClick={onClose}
+          >
+            <X />
+          </Button>
+        </header>
+        {content}
+      </section>
+    );
+  return (
+    <WorkspaceDialog
+      open
+      onOpenChange={(open) => {
+        if (!open && !busy) onClose();
+      }}
+      title={zh ? "反馈详情" : "Report details"}
+      description={id}
+      closeLabel={zh ? "关闭" : "Close"}
+      guard={false}
+      detectFormChanges={false}
+      className={feedbackDialogStyle}
+    >
+      {content}
     </WorkspaceDialog>
   );
 }
-
+function watchDesktop(change: () => void) {
+  const mq = matchMedia("(min-width: 1024px)");
+  mq.addEventListener("change", change);
+  return () => mq.removeEventListener("change", change);
+}
+function StatusIcon({ status }: { status: FeedbackStatus }) {
+  return status === "new" ? (
+    <Circle size={14} className="fill-current" />
+  ) : status === "reviewing" ? (
+    <Clock3 size={15} />
+  ) : (
+    <CheckCircle2 size={15} />
+  );
+}
 function Inbox() {
   const zh = usePreferences().locale === "zh";
+  const desktop = useSyncExternalStore(
+    watchDesktop,
+    () => matchMedia("(min-width: 1024px)").matches,
+    () => false,
+  );
   const [filter, setFilter] = useState(""),
     [reload, setReload] = useState(0),
     [open, setOpen] = useState("");
@@ -214,6 +298,7 @@ function Inbox() {
     [loading, setLoading] = useState(true);
   const [cursor, setCursor] = useState<string | null>(null);
   const refresh = (before: string | null = null) => {
+    setOpen("");
     setCursor(before);
     setPage(null);
     setError(false);
@@ -237,27 +322,49 @@ function Inbox() {
       });
     return () => controller.abort();
   }, [filter, reload, cursor]);
+
   return (
-    <>
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <ChoiceSelect
-          value={filter}
+    <div className="min-w-0 border-y border-[#d4e0ef] bg-white">
+      <div className="flex flex-wrap items-stretch justify-between border-b border-[#d4e0ef] bg-[#10274d] text-white">
+        <RadioGroup
+          value={filter || "all"}
           onValueChange={(value) => {
-            setFilter(value);
+            setFilter(value === "all" ? "" : value);
             refresh();
           }}
           aria-label={zh ? "筛选状态" : "Filter by status"}
+          className="flex min-w-0 flex-1 flex-wrap gap-0"
         >
-          <option value="">{zh ? "所有状态" : "All statuses"}</option>
-          {statuses.map((status) => (
-            <option key={status} value={status}>
-              {statusLabel(status, zh)}
-            </option>
+          {(["all", ...statuses] as const).map((status) => (
+            <RadioGroupItem
+              value={status}
+              key={status}
+              className="inline-flex aspect-auto h-auto min-h-12 w-auto items-center justify-center gap-1.5 rounded-none border-0 border-b-[3px] border-b-transparent px-2 pt-0.5 text-meta text-[#c3d4f1] shadow-none hover:bg-white/10 focus-visible:ring-blue-200 focus-visible:ring-inset data-[state=checked]:border-b-[#52e6dd] data-[state=checked]:bg-white/10 data-[state=checked]:font-semibold data-[state=checked]:text-white sm:gap-2 sm:px-5 sm:text-control"
+            >
+              {status !== "all" && (
+                <span className="hidden sm:block">
+                  <StatusIcon status={status} />
+                </span>
+              )}
+              {status === "all"
+                ? zh
+                  ? "全部"
+                  : "All"
+                : statusLabel(status, zh)}
+            </RadioGroupItem>
           ))}
-        </ChoiceSelect>
-        <Button variant="outline" onClick={() => refresh()} size="sm">
-          <RefreshCw />
-          {zh ? "刷新" : "Refresh"}
+        </RadioGroup>
+        <Button
+          type="button"
+          variant="ghost"
+          aria-label={zh ? "刷新" : "Refresh"}
+          className="h-auto min-h-11 rounded-none px-3 text-white hover:bg-white/10 hover:text-cyan-200"
+          onClick={() => refresh()}
+        >
+          <RefreshCw
+            className={loading ? "motion-safe:animate-spin" : undefined}
+          />
+          <span className="hidden sm:inline">{zh ? "刷新" : "Refresh"}</span>
         </Button>
       </div>
       {error ? (
@@ -266,69 +373,133 @@ function Inbox() {
             ? "无法加载反馈，请刷新重试。"
             : "Reports unavailable. Refresh to retry."}
         </StateNotice>
-      ) : loading ? (
-        <StateNotice>{zh ? "加载中…" : "Loading…"}</StateNotice>
-      ) : !page?.items.length ? (
-        <StateNotice>{zh ? "暂无相关反馈" : "No matching reports"}</StateNotice>
+      ) : loading || !page?.items.length ? (
+        <div
+          role="status"
+          className="grid min-h-64 place-content-center justify-items-center gap-3 text-slate-500"
+        >
+          {loading ? (
+            <LoaderCircle className="motion-safe:animate-spin" />
+          ) : (
+            <CheckCircle2 className="text-teal-600" size={36} />
+          )}
+          {loading
+            ? zh
+              ? "加载中…"
+              : "Loading…"
+            : zh
+              ? "暂无相关反馈"
+              : "No matching reports"}
+        </div>
       ) : (
-        <WorkspacePanel className="divide-y divide-border p-0 sm:p-0">
-          {page.items.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setOpen(item.id)}
-              className="flex w-full min-w-0 items-center gap-3 p-4 text-left text-control hover:bg-muted"
-            >
-              <span className="grid min-w-0 flex-1 gap-1">
-                <span className="flex flex-wrap items-center gap-2 text-meta text-muted-foreground">
-                  <strong className="text-primary">
-                    {categoryLabel(item.category, zh)}
-                  </strong>
-                  <span>{statusLabel(item.status, zh)}</span>
-                  <span>{new Date(item.created_at).toLocaleString()}</span>
-                  <span>{item.route}</span>
-                  {item.marks > 0 && (
-                    <span className="inline-flex items-center gap-1">
-                      <MapPin size={14} />
-                      {item.marks}
+        <div className="grid min-w-0 lg:min-h-[480px] lg:grid-cols-[minmax(340px,37%)_minmax(0,1fr)]">
+          <div className="min-w-0 lg:max-h-[calc(100dvh-16rem)] lg:min-h-[480px] lg:overflow-y-auto lg:border-r lg:border-slate-200">
+            {page.items.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setOpen(item.id)}
+                aria-pressed={open === item.id}
+                className="group grid w-full min-w-0 grid-cols-[auto_minmax(0,1fr)] items-start gap-3 border-b border-l-[3px] border-b-slate-200 border-l-transparent p-4 text-left text-control hover:bg-slate-50 focus-visible:-outline-offset-2 aria-pressed:border-l-[#145cd5] aria-pressed:bg-[#edf5ff]"
+              >
+                <span className="pt-0.5">
+                  <TopicIcon topic={item.category} size={18} />
+                </span>
+                <span className="grid min-w-0 gap-1.5">
+                  <span className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                    <strong>{categoryLabel(item.category, zh)}</strong>
+                    <time
+                      dateTime={item.created_at}
+                      className="text-meta text-slate-500 tabular-nums"
+                    >
+                      {new Date(item.created_at).toLocaleString(
+                        zh ? "zh-CN" : "en-US",
+                        {
+                          month: "short",
+                          day: "numeric",
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        },
+                      )}
+                    </time>
+                  </span>
+                  <span className="line-clamp-2 wrap-anywhere text-slate-700">
+                    {item.summary}
+                  </span>
+                  <span className="flex flex-wrap items-center gap-2 text-meta text-slate-500">
+                    <span
+                      className={
+                        item.status === "new"
+                          ? "inline-flex items-center gap-1 text-[#1056c8]"
+                          : item.status === "reviewing"
+                            ? "inline-flex items-center gap-1 text-[#92500f]"
+                            : "inline-flex items-center gap-1 text-teal-700"
+                      }
+                    >
+                      <StatusIcon status={item.status} />
+                      {statusLabel(item.status, zh)}
                     </span>
-                  )}
+                    <span className="max-w-32 truncate">{item.route}</span>
+                    {item.marks > 0 && (
+                      <span className="inline-flex items-center gap-1 text-[#046c82]">
+                        <MapPin size={13} />
+                        {item.marks}
+                      </span>
+                    )}
+                    <ChevronRight
+                      className="ml-auto text-slate-400 group-hover:text-blue-600"
+                      size={16}
+                    />
+                  </span>
                 </span>
-                <span className="line-clamp-2 wrap-anywhere">
-                  {item.summary}
-                </span>
-              </span>
-              <ChevronRight className="shrink-0" />
-            </button>
-          ))}
-        </WorkspacePanel>
+              </button>
+            ))}
+            {(cursor || page.next) && (
+              <div className="flex flex-wrap justify-between gap-1 p-2">
+                {cursor && (
+                  <Button variant="ghost" size="sm" onClick={() => refresh()}>
+                    <ArrowLeft />
+                    {zh ? "回到最新" : "Back to latest"}
+                  </Button>
+                )}
+                {page.next && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="ml-auto"
+                    onClick={() => refresh(page.next)}
+                  >
+                    {zh ? "下一页" : "Next page"}
+                    <ArrowRight />
+                  </Button>
+                )}
+              </div>
+            )}
+          </div>
+          {open ? (
+            <div className="min-w-0 lg:max-h-[calc(100dvh-16rem)] lg:min-h-[480px] lg:overflow-y-auto">
+              <ReportView
+                key={open}
+                id={open}
+                desktop={desktop}
+                onClose={() => setOpen("")}
+                onUpdated={() => refresh()}
+              />
+            </div>
+          ) : (
+            <div className="hidden min-w-0 place-content-center justify-items-center bg-[#f7faff] p-5 lg:grid">
+              <FeedbackFlight className="w-56 max-w-full" />
+              <p className="flex items-center gap-2 text-control text-slate-600">
+                <Monitor size={17} />
+                {zh ? "选择一条反馈查看详情" : "Select a report to review"}
+              </p>
+            </div>
+          )}
+        </div>
       )}
-      <div className="flex justify-between gap-2">
-        {cursor && (
-          <Button variant="outline" onClick={() => refresh()}>
-            {zh ? "回到最新" : "Back to latest"}
-          </Button>
-        )}
-        {page?.next && (
-          <Button variant="outline" onClick={() => refresh(page.next)}>
-            {zh ? "下一页" : "Next page"}
-          </Button>
-        )}
-      </div>
-      {open && (
-        <ReportView
-          id={open}
-          onClose={() => setOpen("")}
-          onUpdated={() => {
-            setOpen("");
-            refresh();
-          }}
-        />
-      )}
-    </>
+    </div>
   );
 }
-
 export function FeedbackInbox() {
   const { locale } = usePreferences(),
     zh = locale === "zh",
@@ -336,10 +507,24 @@ export function FeedbackInbox() {
   return (
     <>
       <AppHeader />
-      <AppShell width="form" className="rr-block" data-telemetry-private>
+      <AppShell
+        className="rr-block max-w-[1360px] text-[#142d50] max-sm:px-2"
+        data-telemetry-private
+      >
         <PageHeader
-          title={zh ? "反馈收件箱" : "Feedback inbox"}
-          description={zh ? "最近 30 天" : "Last 30 days"}
+          className="max-sm:px-2"
+          title={
+            <span className="inline-flex items-center gap-3">
+              <Mail className="text-[#145cca]" size={27} />
+              {zh ? "反馈收件箱" : "Feedback inbox"}
+            </span>
+          }
+          actions={
+            <span className="flex items-center gap-1.5 text-meta text-slate-500">
+              <ShieldCheck size={17} />
+              {zh ? "仅管理员可见 · 最近 30 天" : "Admins only · Last 30 days"}
+            </span>
+          }
         />
         {access.loading ? (
           <StateNotice>{zh ? "核验权限中…" : "Checking access…"}</StateNotice>

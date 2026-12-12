@@ -41,6 +41,11 @@ export function FeedbackButton({
       type="button"
       size={compact ? "icon-sm" : "sm"}
       variant={compact ? "ghost" : "outline"}
+      className={
+        target?.kind === "comment"
+          ? "text-slate-500 hover:bg-amber-50 hover:text-amber-800"
+          : "text-slate-500 hover:bg-blue-50 hover:text-blue-700"
+      }
       title={label}
       aria-label={label}
       onClick={(e) => {
@@ -48,7 +53,7 @@ export function FeedbackButton({
         window.dispatchEvent(new CustomEvent(trigger, { detail: target }));
       }}
     >
-      <MessageSquareText />
+      {target?.kind === "comment" ? <AlertTriangle /> : <MessageSquareText />}
       {!compact && label}
     </Button>
   );
@@ -101,7 +106,7 @@ export function FeedbackWidget() {
     return <FeedbackEditor initial={initial} close={() => setInitial(null)} />;
   return (
     <>
-      {path !== "/feedback" && (
+      {path !== "/feedback" && path !== "/admin/feedback" && (
         <Launcher
           draft={false}
           onOpen={() => setInitial({ route: safeRoute(location.pathname) })}
@@ -110,12 +115,12 @@ export function FeedbackWidget() {
       {issue && (
         <aside
           role="alert"
-          className="rr-block pointer-events-auto fixed right-3 bottom-[calc(76px+env(safe-area-inset-bottom))] z-[9600] grid w-[min(380px,calc(100vw-24px))] gap-2 rounded-xl border border-border bg-card p-4 text-control shadow-popover"
+          className="rr-block pointer-events-auto fixed right-3 bottom-[calc(76px+env(safe-area-inset-bottom))] z-[9600] grid w-[min(380px,calc(100vw-24px))] gap-3 rounded-md border-t-[3px] border-[#f7bb5c] bg-[#10274d] p-4 text-control text-white shadow-popover [&_button[data-variant=ghost]:hover]:bg-white/10 [&_button[data-variant=ghost]:hover]:text-white"
           data-feedback-ui
           data-telemetry-private
         >
           <div className="flex items-center gap-2">
-            <AlertTriangle className="shrink-0 text-primary" />
+            <AlertTriangle className="shrink-0 text-amber-300" />
             <strong className="flex-1">
               {zh ? "页面遇到错误" : "Something went wrong on this page"}
             </strong>
@@ -128,7 +133,7 @@ export function FeedbackWidget() {
               <X />
             </Button>
           </div>
-          <span>
+          <span className="text-[#d5e8ff]">
             {zh
               ? "可先查看错误日志，再决定是否提交反馈。"
               : "Review the error log before deciding whether to send feedback."}
@@ -139,6 +144,7 @@ export function FeedbackWidget() {
             </Button>
             <Button
               size="sm"
+              className="bg-[#74efea] text-[#04365e] hover:bg-[#adf7f3]"
               onClick={() => {
                 setIssue(false);
                 setInitial({

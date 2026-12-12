@@ -7,10 +7,13 @@ import {
   type FormEvent,
 } from "react";
 import { Button } from "@/components/ui/button";
-import { ChoiceSelect } from "@/components/ui/choice-select";
+import { feedbackDialogStyle, TopicPicker } from "./topics";
 import { Input, Textarea } from "@/components/ui/input";
 import {
   CheckCircle2,
+  Mail,
+  LockKeyhole,
+  SquareDashed,
   MapPin,
   Minus,
   Send,
@@ -23,7 +26,6 @@ import { useDraftGuard } from "@/components/forms/draft-guard";
 import { usePreferences } from "@/hooks/use-preferences";
 import { browserUuid } from "@/lib/uuid";
 import {
-  categories,
   approvedDiagnostics,
   feedbackSchema,
   maxAnnotations,
@@ -36,7 +38,6 @@ import {
 import { feedbackDiagnostics } from "@/lib/feedback/browser";
 import { ElementPicker, MarkPreview } from "./marks";
 import { Launcher } from "./launcher";
-import { categoryLabel } from "./labels";
 
 export type InitialReport = {
   target?: FeedbackTarget;
@@ -175,18 +176,46 @@ export function FeedbackEditor({
   if (mode === "minimized")
     return <Launcher draft onOpen={() => setMode("edit")} />;
   if (mode === "pick" && !inline) return <ElementPicker onSelect={select} />;
+
+  const question = {
+    feature: zh ? "你希望增加什么功能？" : "What would you like to do?",
+    correction: zh ? "哪项数据需要修改？" : "What needs correcting?",
+    report: zh ? "举报原因" : "Reason for reporting",
+    bug: zh ? "发生了什么？" : "What happened?",
+    other: zh ? "想告诉我们什么？" : "What would you like to share?",
+  }[category];
+  const placeholder = {
+    feature: zh
+      ? "描述你想完成的事，或目前操作中不方便的地方。"
+      : "Describe your goal and what gets in the way today.",
+    correction: zh
+      ? "请写明原信息、建议修改和参考来源。"
+      : "Include the original information, your correction and the source.",
+    report: zh
+      ? "说明你认为该内容存在的问题。"
+      : "Explain why you think this content needs review.",
+    bug: zh
+      ? "你做了什么？原本期待看到什么？"
+      : "What were you doing and what did you expect?",
+    other: zh ? "写下你的意见或建议…" : "Write your feedback here…",
+  }[category];
   const form = receipt ? (
     <div
-      className="grid gap-3 text-control"
+      className="flex min-h-56 flex-col items-center justify-center gap-4 px-3 py-7 text-center text-control text-[#11294d]"
       role="status"
       data-feedback-receipt
     >
-      <CheckCircle2 className="text-primary" size={32} />
-      <strong>{zh ? "反馈已收到" : "Feedback received"}</strong>
-      <span className="wrap-anywhere text-muted-foreground">
-        {zh ? "反馈编号" : "Reference"} {receipt}
-      </span>
-      <Button onClick={close}>
+      <CheckCircle2 size={50} className="text-teal-600" />
+      <strong className="text-section-title">
+        {zh ? "反馈已收到" : "Feedback received"}
+      </strong>
+      <p className="text-muted-foreground">
+        {zh ? "反馈编号" : "Reference"}{" "}
+        <span className="mt-1 block border-y border-dashed border-blue-200 py-3 font-medium wrap-anywhere text-[#174c9e]">
+          {receipt}
+        </span>
+      </p>
+      <Button className="bg-[#1959ca] hover:bg-[#1144a1]" onClick={close}>
         {inline ? (zh ? "再写一条" : "Send another") : zh ? "完成" : "Done"}
       </Button>
     </div>
@@ -196,89 +225,75 @@ export function FeedbackEditor({
       data-feedback-ui
       data-feedback-editor
       data-telemetry-private
-      className="rr-block min-w-0 text-control"
+      className="rr-block min-w-0 text-control text-[#10274b]"
     >
-      <fieldset className="grid min-w-0 gap-4" disabled={busy}>
+      <fieldset className="grid min-w-0 gap-4 sm:gap-5" disabled={busy}>
         {target && (
-          <div className="rounded-md bg-muted px-3 py-2 wrap-anywhere">
-            <span className="block text-meta text-muted-foreground">
-              {zh ? "反馈对象" : "About"}
-            </span>
-            {target.label}
+          <div className="flex min-w-0 items-start gap-2 border-l-[3px] border-[#11b4c1] bg-[#edf9fa] px-3 py-2 text-[#124757]">
+            <MapPin className="mt-0.5 shrink-0" size={16} />
+            <span className="wrap-anywhere">{target.label}</span>
           </div>
         )}
-        <div className="grid gap-1.5">
-          <span>{zh ? "反馈类型" : "Category"}</span>
-          <ChoiceSelect
-            aria-label={zh ? "反馈类型" : "Category"}
-            value={category}
-            onValueChange={(value) =>
-              setCategory(value as Feedback["category"])
-            }
-            className="w-full justify-between"
-          >
-            {categories.map((value) => (
-              <option key={value} value={value}>
-                {categoryLabel(value, zh)}
-              </option>
-            ))}
-          </ChoiceSelect>
+        {inline && (
+          <h2 className="text-section-title font-semibold">
+            {zh ? "反馈类型" : "Choose a topic"}
+          </h2>
+        )}
+        <TopicPicker value={category} onChange={setCategory} />
+        <div className="min-w-0">
+          <label className="grid min-w-0 gap-2.5">
+            <span className="text-card-title font-semibold">{question}</span>
+            <Textarea
+              value={message}
+              onChange={(e) => setMessage(e.target.value)}
+              rows={inline ? 5 : 3}
+              maxLength={6000}
+              required
+              placeholder={placeholder}
+              className="resize-y rounded-none border-x-0 border-t-0 border-b border-slate-300 bg-[#f7faff] bg-[repeating-linear-gradient(transparent,transparent_27px,#dae5f5_27px,#dae5f5_28px)] bg-local px-3 py-0 leading-7! text-[#162b4f] placeholder:text-[#687994] focus-visible:outline-blue-500 max-sm:py-0"
+            />
+          </label>
+          <div className="mt-2 flex min-w-0 items-start justify-between gap-3 text-meta text-slate-500">
+            <span>
+              {zh
+                ? "请勿填写密码、学号等私人信息。"
+                : "Leave out passwords and student IDs."}
+            </span>
+            <span aria-hidden="true" className="shrink-0 tabular-nums">
+              {message.length} / 6000
+            </span>
+          </div>
         </div>
-        <label className="grid gap-1.5">
-          {category === "feature"
-            ? zh
-              ? "你希望增加什么功能？"
-              : "What would you like to do?"
-            : category === "correction"
-              ? zh
-                ? "哪项数据需要修改？"
-                : "What needs correcting?"
-              : category === "report"
-                ? zh
-                  ? "举报原因"
-                  : "Reason for reporting"
-                : zh
-                  ? "发生了什么？"
-                  : "What happened?"}
-          <Textarea
-            value={message}
-            onChange={(e) => setMessage(e.target.value)}
-            maxLength={6000}
-            required
-            rows={inline ? 6 : 4}
-            placeholder={
-              category === "correction"
-                ? zh
-                  ? "原信息、建议修改和参考来源"
-                  : "Current information, correction and source"
-                : zh
-                  ? "请勿填写密码、学号等个人信息"
-                  : "Leave out passwords, student IDs and other private details."
-            }
-          />
-        </label>
         {marks.map((mark, i) => (
-          <div key={i} className="grid gap-2 border-t border-border pt-3">
-            <div className="flex justify-between gap-1">
-              <MarkPreview mark={mark} index={i} />
-              <Button
-                type="button"
-                size="icon-sm"
-                variant="ghost"
-                aria-label={(zh ? "移除标注 " : "Remove annotation ") + (i + 1)}
-                onClick={() => setMarks(marks.filter((_, n) => n !== i))}
-              >
-                <Trash2 />
-              </Button>
-            </div>
-            <label className="grid gap-1.5">
-              {zh ? "标注说明" : "Annotation"} {i + 1}
+          <div
+            key={i}
+            className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] gap-2 border-t border-dashed border-blue-200 pt-3"
+          >
+            <MarkPreview mark={mark} index={i} />
+            <Button
+              type="button"
+              size="icon-sm"
+              variant="ghost"
+              className="text-slate-500 hover:text-destructive"
+              aria-label={(zh ? "移除标注 " : "Remove annotation ") + (i + 1)}
+              onClick={() => setMarks(marks.filter((_, n) => n !== i))}
+            >
+              <Trash2 />
+            </Button>
+            <label className="col-span-full grid min-w-0 gap-1.5">
+              <span className="sr-only">
+                {zh ? "标注说明" : "Annotation"} {i + 1}
+              </span>
               <Textarea
                 autoFocus={i === marks.length - 1}
                 rows={2}
                 value={mark.detail}
                 maxLength={1500}
                 required
+                placeholder={
+                  zh ? "补充这里的具体问题…" : "Describe this part of the page…"
+                }
+                className="rounded-none border-0 border-l-[3px] border-cyan-500 bg-cyan-50/60 focus-visible:outline-blue-500"
                 onChange={(e) =>
                   setMarks(
                     marks.map((v, n) =>
@@ -291,41 +306,47 @@ export function FeedbackEditor({
           </div>
         ))}
         {!inline && (
-          <div className="grid gap-1.5">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <Button
-              variant="outline"
-              className="justify-self-start"
+              variant="ghost"
+              size="sm"
               type="button"
+              className="rounded-md bg-[#e4f8f9] text-[#00666f] hover:bg-[#c7f2f5] hover:text-[#01515b]"
               disabled={marks.length >= maxAnnotations}
               onClick={() => setMode("pick")}
             >
-              <MapPin />
+              <SquareDashed />
               {zh ? "标注元素" : "Mark an element"}
             </Button>
-            <span className="text-meta text-muted-foreground">
-              {zh
-                ? "仅记录布局和选中位置，最多 12 处。"
-                : "Save layout and position only, up to 12 marks."}
+            <span className="text-meta text-slate-600">
+              {zh ? "仅记录布局，最多 12 处" : "Layout only, up to 12 marks"}
             </span>
           </div>
         )}
-        <label className="grid gap-1.5">
-          {zh
-            ? "联系方式（选填，方便回复）"
-            : "Contact for follow-up (optional)"}
-          <Input
-            type="text"
-            autoComplete="off"
-            maxLength={240}
-            value={contact}
-            placeholder={
-              zh ? "邮箱或其他联系方式" : "Email or another way to reach you"
-            }
-            onChange={(e) => setContact(e.target.value)}
-          />
+        <label className="grid min-w-0 gap-1">
+          <span className="font-medium">
+            {zh ? "联系方式" : "Contact for follow-up"}{" "}
+            <span className="text-meta font-normal text-slate-500">
+              {zh ? "（选填）" : "(optional)"}
+            </span>
+          </span>
+          <span className="flex min-w-0 items-center gap-2 border-b border-slate-300 text-slate-500 focus-within:border-blue-600 focus-within:text-blue-600">
+            <Mail size={18} className="shrink-0" />
+            <Input
+              type="text"
+              autoComplete="off"
+              maxLength={240}
+              value={contact}
+              placeholder={
+                zh ? "邮箱或其他联系方式" : "Email or another way to reach you"
+              }
+              className="rounded-none border-0 bg-transparent px-0 text-[#142e56] placeholder:text-slate-500 focus-visible:outline-none max-sm:px-0"
+              onChange={(e) => setContact(e.target.value)}
+            />
+          </span>
         </label>
-        <div className="grid gap-1.5">
-          <label className="flex cursor-pointer items-start gap-2">
+        <div className="grid min-w-0 gap-1.5">
+          <label className="flex cursor-pointer items-start gap-2 font-medium">
             <input
               type="checkbox"
               checked={attach}
@@ -334,7 +355,7 @@ export function FeedbackEditor({
                   setDiagnostics(feedbackDiagnostics());
                 setAttach(e.target.checked);
               }}
-              className="mt-0.5 size-4 shrink-0 accent-primary"
+              className="mt-0.5 size-4 shrink-0 accent-[#125bcf]"
             />
             <span>
               {zh
@@ -342,29 +363,36 @@ export function FeedbackEditor({
                 : "Attach browser details and recent logs"}
             </span>
           </label>
-          <span className="text-meta text-muted-foreground">
+          <span className="pl-6 text-meta text-pretty text-[#53647c]">
             {zh
-              ? "勾选后才会附加环境信息、可用 IP、最近 10 分钟的警告与错误和可用的 Umami 标识。反馈仅供管理员查看，保留 30 天。"
-              : "Check to include environment, available IP, recent warnings and errors (10 minutes), and available Umami IDs. Reports are visible to admins for 30 days."}
+              ? "勾选后才会附加环境信息、可用 IP、最近 10 分钟的警告与错误和可用的 Umami 标识。"
+              : "Only if selected, include your environment, available IP and Umami IDs, and the last 10 minutes of warnings and errors."}
           </span>
           {diagnostics && (
             <details className="min-w-0 text-meta">
-              <summary className="cursor-pointer text-primary">
+              <summary className="cursor-pointer pl-6 font-medium text-[#1659be]">
                 {zh ? "预览客户端数据" : "Preview client data"} (
                 {diagnostics.logs.length})
               </summary>
-              <pre className="mt-2 max-h-48 overflow-auto rounded-md bg-muted p-3 wrap-anywhere whitespace-pre-wrap">
+              <pre className="mt-2 max-h-48 overflow-auto border-l-4 border-teal-400 bg-[#10274d] p-3 wrap-anywhere whitespace-pre-wrap text-[#d6f2fa]">
                 {JSON.stringify(diagnostics, null, 2)}
               </pre>
             </details>
           )}
         </div>
         {error && <StateNotice tone="error">{error}</StateNotice>}
-        <div className="flex flex-wrap justify-end gap-2 max-sm:pb-8">
+        <div className="flex flex-wrap items-center justify-end gap-x-2 gap-y-3 border-t border-dashed border-slate-300 pt-4 max-sm:pb-4">
+          <span
+            className={`mr-auto flex items-center gap-1.5 text-meta text-[#506581] ${inline ? "min-w-24 flex-1" : "max-sm:w-full"}`}
+          >
+            <LockKeyhole className="shrink-0 text-[#136ba1]" size={15} />
+            {zh ? "仅管理员可见，保留 30 天" : "Admins only · Kept for 30 days"}
+          </span>
           {!inline && (
             <Button
               type="button"
               variant="ghost"
+              className="hover:bg-slate-100 hover:text-slate-900"
               onClick={() => setMode("minimized")}
             >
               <Minus />
@@ -373,11 +401,11 @@ export function FeedbackEditor({
           )}
           <Button
             type="submit"
+            className="group rounded-md bg-[#1157d5] shadow-[0_2px_0_#093b96] transition-[background-color,transform] hover:bg-[#1049b5] active:scale-[.96] disabled:bg-[#30599c] disabled:opacity-90 motion-reduce:transition-none"
             disabled={
               busy || !message.trim() || marks.some((m) => !m.detail.trim())
             }
           >
-            <Send />
             {busy
               ? zh
                 ? "提交中…"
@@ -385,6 +413,7 @@ export function FeedbackEditor({
               : zh
                 ? "提交反馈"
                 : "Send feedback"}
+            <Send className="transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 motion-reduce:transition-none" />
           </Button>
         </div>
       </fieldset>
@@ -397,8 +426,8 @@ export function FeedbackEditor({
         title={zh ? "网站反馈" : "Site feedback"}
         description={
           zh
-            ? "可提交问题、纠错或功能建议。"
-            : "Report an issue, suggest a correction or request a feature."
+            ? "提交问题、纠错或功能建议。"
+            : "Report an issue, correction or idea."
         }
         closeLabel={zh ? "关闭" : "Close"}
         open
@@ -407,6 +436,7 @@ export function FeedbackEditor({
         }}
         guard={false}
         detectFormChanges={false}
+        className={feedbackDialogStyle}
       >
         {form}
       </WorkspaceDialog>

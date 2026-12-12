@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
-import { MapPin } from "@/components/ui/icons";
+import { ArrowUp, SquareDashed, X } from "@/components/ui/icons";
 import { usePreferences } from "@/hooks/use-preferences";
 import { snapshot } from "@/lib/feedback/snapshot";
 import type { Annotation } from "@/lib/feedback/protocol";
@@ -14,6 +14,7 @@ export function ElementPicker({
 }) {
   const zh = usePreferences().locale === "zh";
   const outline = useRef<HTMLDivElement>(null);
+  const label = useRef<HTMLDivElement>(null);
   const [top, setTop] = useState(false);
   useEffect(() => {
     const candidate = (event: Event) => {
@@ -29,6 +30,20 @@ export function ElementPicker({
       const node = candidate(event);
       if (!node || !outline.current) return;
       const { left, top, width, height } = node.getBoundingClientRect();
+      if (label.current) {
+        label.current.textContent =
+          node.localName +
+          "  ·  " +
+          Math.round(width) +
+          " × " +
+          Math.round(height);
+        label.current.style.top =
+          (top > 34
+            ? -30
+            : Math.max(1, Math.min(innerHeight - top - 32, height + 4))) + "px";
+        label.current.style.left =
+          Math.max(-left + 4, Math.min(0, innerWidth - left - 180)) + "px";
+      }
       Object.assign(outline.current.style, {
         left: left + "px",
         top: top + "px",
@@ -87,24 +102,65 @@ export function ElementPicker({
       <div
         aria-hidden
         ref={outline}
-        className="pointer-events-none fixed z-[9700] hidden rounded-sm bg-primary/10 outline-2 outline-primary"
-      />
+        className="pointer-events-none fixed z-[9700] hidden border-2 border-[#037fa1] bg-cyan-300/15 shadow-[0_0_0_9999px_rgb(6_25_52/0.18)]"
+      >
+        <div
+          ref={label}
+          className="absolute w-max max-w-[calc(100vw-12px)] truncate bg-[#0f2953] px-2 py-1 text-meta whitespace-nowrap text-[#85fff4] tabular-nums"
+        />
+        {[
+          "-left-1 -top-1",
+          "-right-1 -top-1",
+          "-left-1 -bottom-1",
+          "-right-1 -bottom-1",
+        ].map((c) => (
+          <span
+            key={c}
+            className={"absolute size-2 border border-[#037fa1] bg-white " + c}
+          />
+        ))}
+      </div>
       <div
         role="status"
         className={
-          "pointer-events-auto fixed left-1/2 z-[9701] flex w-max max-w-[calc(100vw-1rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-2 rounded-xl bg-foreground p-2 text-control text-background shadow-popover " +
+          "pointer-events-auto fixed left-1/2 z-[9701] flex w-max max-w-[calc(100vw-1rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-2 rounded-md border-l-4 border-[#45eee0] bg-[#10274d] p-2 text-control text-white shadow-popover " +
           (top
             ? "top-[calc(8px+env(safe-area-inset-top))]"
-            : "bottom-[calc(72px+env(safe-area-inset-bottom))]")
+            : "bottom-[calc(12px+env(safe-area-inset-bottom))] sm:bottom-[calc(72px+env(safe-area-inset-bottom))]")
         }
       >
-        <span className="px-2">
-          {zh ? "轻触元素或按 Enter 标注" : "Tap an element or press Enter"}
+        <span className="flex items-center gap-2 px-2">
+          <SquareDashed className="shrink-0 text-[#69f4e4]" size={18} />
+          <span className="sm:hidden">
+            {zh ? "点选元素" : "Tap an element"}
+          </span>
+          <span className="max-sm:hidden">
+            {zh ? "点击元素或按 Enter 标注" : "Click an element or press Enter"}
+          </span>
         </span>
-        <Button size="sm" variant="outline" onClick={() => setTop(!top)}>
-          {top ? (zh ? "移到底部" : "Move down") : zh ? "移到顶部" : "Move up"}
+        <Button
+          size="sm"
+          variant="ghost"
+          className="hover:bg-white/10 hover:text-white"
+          onClick={() => setTop(!top)}
+        >
+          <ArrowUp className={top ? "rotate-180" : undefined} />
+          <span className="max-sm:sr-only">
+            {top
+              ? zh
+                ? "移到底部"
+                : "Move down"
+              : zh
+                ? "移到顶部"
+                : "Move up"}
+          </span>
         </Button>
-        <Button size="sm" variant="outline" onClick={() => onSelect(null)}>
+        <Button
+          size="sm"
+          className="bg-[#295483] hover:bg-[#3d6693]"
+          onClick={() => onSelect(null)}
+        >
+          <X className="max-sm:hidden" />
           {zh ? "取消" : "Cancel"}
         </Button>
       </div>
@@ -127,7 +183,7 @@ export function MarkPreview({
       <svg
         aria-hidden="true"
         viewBox={"0 0 " + width + " " + height}
-        className="h-24 w-28 shrink-0 rounded-md border border-border bg-background p-1"
+        className="h-24 w-[35%] shrink-0 border border-blue-200 bg-[#e5efff] p-1"
       >
         <rect
           width={width}
@@ -142,7 +198,7 @@ export function MarkPreview({
             y={y}
             width={w}
             height={h}
-            className="fill-muted/30 stroke-muted-foreground/50"
+            className="fill-slate-100/30 stroke-slate-400"
             vectorEffect="non-scaling-stroke"
             strokeWidth={0.7}
           />
@@ -152,15 +208,17 @@ export function MarkPreview({
           y={mark.box[1]}
           width={mark.box[2]}
           height={mark.box[3]}
-          className="fill-primary/25 stroke-primary"
+          className="fill-cyan-300/50 stroke-[#067791]"
           strokeWidth={2}
           vectorEffect="non-scaling-stroke"
         />
       </svg>
       <figcaption className="grid min-w-0 gap-1 text-meta text-muted-foreground">
         <strong className="flex flex-wrap items-center gap-1 wrap-anywhere text-foreground">
-          <MapPin size={15} />
-          {index + 1}. {mark.tag}
+          <span className="inline-grid size-5 place-items-center rounded-[50%_50%_50%_10%] bg-[#1460d2] text-white">
+            {index + 1}
+          </span>
+          {mark.tag}
         </strong>
         <span className="wrap-anywhere">{mark.route}</span>
         <span>

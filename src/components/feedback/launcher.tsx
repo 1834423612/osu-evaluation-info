@@ -1,7 +1,7 @@
 "use client";
 import { useState, useRef, useEffect, type PointerEvent } from "react";
 import { Button } from "@/components/ui/button";
-import { MessageSquareText } from "@/components/ui/icons";
+import { MessageSquareText, Pencil } from "@/components/ui/icons";
 import { usePreferences } from "@/hooks/use-preferences";
 import { useActiveDialog } from "@/components/ui/use-active-dialog";
 import { createPortal } from "react-dom";
@@ -91,8 +91,8 @@ export function Launcher({
       data-feedback-ui
       data-vaul-no-drag
       size="icon"
-      variant="outline"
-      className="pointer-events-auto fixed right-3 bottom-[calc(84px+env(safe-area-inset-bottom))] z-[8010] touch-none rounded-full border-primary/30 text-primary shadow-popover select-none hover:bg-accent sm:right-5 sm:bottom-16 print:hidden"
+      variant="default"
+      className="pointer-events-auto fixed right-3 bottom-[calc(84px+env(safe-area-inset-bottom))] z-[8010] cursor-grab touch-none rounded-[50%_50%_50%_14%] border-2 border-white bg-[#144ec0] text-white shadow-[0_3px_14px_rgb(7_39_102/0.24)] transition-[background-color,box-shadow] select-none hover:bg-[#133e91] hover:shadow-[0_4px_20px_rgb(7_39_102/0.32)] active:cursor-grabbing motion-reduce:transition-none sm:right-5 sm:bottom-16 print:hidden"
       style={
         point
           ? { top: point.y, left: point.x, right: "auto", bottom: "auto" }
@@ -112,11 +112,15 @@ export function Launcher({
         dragging.current = false;
       }}
     >
-      <MessageSquareText className="size-5" />
+      {draft ? (
+        <Pencil className="size-5" />
+      ) : (
+        <MessageSquareText className="size-[21px]" />
+      )}
       {draft && (
         <span
           aria-hidden
-          className="absolute top-0 right-0 size-3 rounded-full border-2 border-card bg-primary"
+          className="absolute top-0 right-0 size-3 rounded-full border-2 border-card bg-[#2de5d2]"
         />
       )}
     </Button>

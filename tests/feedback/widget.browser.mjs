@@ -67,9 +67,12 @@ try {
     assert.equal(await page.locator("[data-feedback-editor]").count(), 0);
     await ball.click();
     await page.locator("[data-feedback-editor]").waitFor();
-    await page.locator("[data-feedback-editor] [data-choice-select]").click();
+    const topics = page.locator("[data-feedback-editor]").getByRole("radio");
+    assert.equal(await topics.count(), 5);
+    await topics.first().click();
+    assert.equal(await topics.first().getAttribute("aria-checked"), "true");
     await page
-      .getByRole("option", { name: zh ? "其他反馈" : "Other", exact: true })
+      .getByRole("radio", { name: zh ? "其他反馈" : "Other", exact: true })
       .click();
     await button(zh ? "关闭" : "Close").click();
     await ball.waitFor();
@@ -148,6 +151,16 @@ try {
     }
     await page.goto(new URL("/feedback", base).href);
     await editor.waitFor();
+    assert.equal(await page.locator("main h1").count(), 1);
+    assert.equal(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+      true,
+    );
+    await editor
+      .getByRole("radio", { name: zh ? "功能建议" : "Feature request" })
+      .click();
     await editor.locator("textarea").first().fill("New feature");
     await editor.locator("input[type=checkbox]").waitFor();
     assert.equal(
@@ -158,6 +171,7 @@ try {
     await page.locator("[data-feedback-receipt]").waitFor();
     assert.equal(sent.length, 3);
     assert.ok(!sent[2].diagnostics);
+    assert.equal(sent[2].category, "feature");
     await context.close();
     const nested = await browser.newContext({
       viewport: { width, height: 840 },
@@ -232,6 +246,16 @@ try {
     await app.goto(base.origin + "/admin/feedback");
     await app.getByText("Correction requested", { exact: true }).click();
     await app.getByText("<b>Update this course</b>", { exact: true }).waitFor();
+    const detail = app.getByRole(width >= 1024 ? "region" : "dialog", {
+      name: zh ? "反馈详情" : "Report details",
+    });
+    await detail.waitFor();
+    assert.equal(await app.locator("[data-feedback-launcher]").count(), 0);
+    assert.ok(
+      await app.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
     await app
       .getByText(zh ? "还原布局快照" : "Inspect layout snapshot")
       .click();
