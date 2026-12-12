@@ -15,7 +15,7 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-The development launcher starts an isolated PostgreSQL 18 database with sample accounts and courses. Open **DEV · Local** to sign in or compare public production data. See [development tools](docs/development-tools.md) for reset and seed instructions. Reserve the database settings in `.env.local` for independent import tools and production builds.
+The development launcher starts an isolated PostgreSQL 18 database with sample accounts and courses. Use **DEV** in the navigation to choose a sample account or open the read-only comparison with public production data. See [development tools](docs/development-tools.md) for reset and seed instructions. Reserve the database settings in `.env.local` for independent import tools and production builds.
 
 Open http://localhost:3000. Keep database credentials outside version control. Live official course search still works without the database, with explicit unavailable ratings and official search limits.
 
@@ -23,7 +23,7 @@ Open http://localhost:3000. Keep database credentials outside version control. L
 
 On WSL2 with Tailscale installed on Windows, the launcher uses the Windows Tailscale CLI and creates a TCP Serve forward through Windows localhost to WSL (WSL's default localhost forwarding must be enabled). It removes its own forward when dev exits normally or receives Ctrl+C/SIGTERM, and leaves existing Serve ports unchanged. This uses tailnet-only Serve, not public Funnel. After a forced kill or machine crash, a stale forward may need manual removal with Windows `tailscale.exe serve --tcp 3000 off` (use the port printed at startup). If detection or forwarding fails, local development still starts and prints a diagnostic.
 
-`pnpm dev --port 3000` and `PORT=3000 pnpm dev` are supported; the Tailscale link follows Next.js's actual selected port. An explicit `--hostname`/`-H` overrides the listen address and skips automatic Tailscale sharing. Restart dev after the Tailscale IP changes.
+Use `pnpm dev --port 3000` or `PORT=3000 pnpm dev` to select a port. Anyone who can reach the trusted development network can switch to a sample account, including the administrator. For access from this computer only, use `pnpm dev -H 127.0.0.1` and check existing forwarding rules. The `--no-tailscale` option skips Tailscale discovery and automatic forwarding but keeps the regular listen address. An explicit `--hostname`/`-H` also skips automatic forwarding. Restart dev after a Tailscale IP change. The link follows the actual port chosen by Next.js.
 
 ```sh
 pnpm test

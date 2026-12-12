@@ -8,7 +8,7 @@
 
 ## 启动与检查
 
-需要 Node.js 24+。开发启动器自动准备独立的 PostgreSQL 18 测试库和示例账号、课程。打开 **DEV · 本地** 可登录测试账号或对照线上公开数据。重置与种子说明见[开发工具](docs/zh-CN/development-tools.md)。独立导入工具和正式构建才需要另外配置数据库，凭据不得提交。
+需要 Node.js 24+。开发启动器自动准备独立的 PostgreSQL 18 测试库和示例账号、课程。展开导航中的 **DEV** 可登录测试账号或只读对照线上公开数据。重置与种子说明见[开发工具](docs/zh-CN/development-tools.md)。独立导入工具和正式构建才需要另外配置数据库，凭据不得提交。
 
 ```sh
 pnpm install --frozen-lockfile
@@ -24,7 +24,7 @@ pnpm start
 
 打开 http://localhost:3000。缺少数据库时仍可使用官方实时查询，但历史评价与完整索引不可用。CSS 检查包含在 lint 中；独立规则和逐脚本说明见测试文档。
 
-开发启动器可发现 Tailscale 地址，允许对应开发 origin 并打印访问链接。WSL2 可借助 Windows Tailscale 建立 tailnet-only Serve 转发；正常退出会移除自身转发，强制终止可能需要人工清理。它不是公开 Funnel。`pnpm dev -- --no-tailscale` 禁用此行为；显式 hostname 会覆盖监听地址。
+开发启动器可发现 Tailscale 地址，允许对应开发 origin 并打印访问链接。WSL2 可借助 Windows Tailscale 建立 tailnet-only Serve 转发；正常退出会移除自身转发，强制终止可能需要人工清理。它不是公开 Funnel。使用 `pnpm dev --port 3000` 或 `PORT=3000 pnpm dev` 选择端口。能从受信任的开发网络访问网站的人都可切换到测试账号，包括管理员。仅在本机使用时，运行 `pnpm dev -H 127.0.0.1` 并核对已有转发规则。`--no-tailscale` 跳过 Tailscale 检测与自动转发，保留常规监听地址。显式 `--hostname`/`-H` 也会跳过自动转发。Tailscale IP 变化后请重启开发服务，访问链接使用 Next.js 实际选择的端口。
 
 ## 数据与维护
 

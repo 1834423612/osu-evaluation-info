@@ -4,24 +4,32 @@ English · [简体中文](zh-CN/development-tools.md)
 
 ## Local database and live comparison
 
-On the community branch, open `/lists` for 26 public course lists. With Alex, open **My lists** to compare an edited fork with an updated original, review incoming changes, or open an archived favorite. The public guide at `/lists/12345678-1234-4234-8234-123456789abc` has separate discussions for the list and its courses. Try `/rmp/123` for site votes alongside RMP totals. The local admin pages `/admin/community` and `/admin/feedback` include a hidden comment linked to a report and six feedback submissions with different statuses, diagnostics and element annotations.
+Open `/lists` for 26 public course lists. With Alex, open **My lists** to compare an edited fork with an updated original, review incoming changes, or open an archived favorite. In the course picker, choose **Saved items** to compare a folder containing courses and sections with a folder containing only faculty and syllabi. Try unfiled items and bulk selection across overlapping folders. The public guide at `/lists/12345678-1234-4234-8234-123456789abc` has separate discussions for the list and its courses. Try `/rmp/123` for site votes alongside RMP totals. The local admin pages `/admin/community` and `/admin/feedback` include a hidden comment linked to a report and six feedback submissions with different statuses, diagnostics and element annotations.
 
 Use Node 24 and a non-root account. Run `pnpm install --frozen-lockfile` and `pnpm dev`. The launcher starts a password-protected PostgreSQL 18 instance on loopback, runs the existing migrations and loads synthetic data. It replaces database and service settings in the child process only. A remote `DATABASE_URL` in `.env.local` is never a fallback. Starting `next dev` directly without the isolated configuration is blocked. Deployments still use the ordinary production API and database settings.
 
-- Open **DEV · Local** on localhost, a private LAN address or your Tailscale address. Alex is an administrator, Jordan and Sam are students, and Robin lacks institutional verification. These buttons use real account sessions on the local server. The launcher checks the socket peer, host, port and HTTP origin. Anyone on a trusted network who can reach the dev server can sign in to these synthetic accounts, including the test administrator. Keep dev ports off public networks. Use `pnpm dev -H 127.0.0.1` to bind only to loopback and skip automatic sharing. Check for any pre-existing Tailscale Serve forwards separately. No sample password is sent to the browser. Sample mail, production account pairing, live translation credentials and Umami are disabled.
+- Open **DEV** in the navigation on localhost, a private LAN address or your Tailscale address. Alex is an administrator, Jordan and Sam are students, and Robin lacks institutional verification. These buttons use real account sessions on the local server. The test database checks administrator roles even on loopback and Tailscale connections. Guests and ordinary students cannot read the moderation queues. The launcher checks the socket peer, host, port and HTTP origin. Anyone on a trusted network who can reach the dev server can sign in to these synthetic accounts, including the test administrator. Keep dev ports off public networks. Use `pnpm dev -H 127.0.0.1` to bind only to loopback and skip automatic sharing. Check for any pre-existing Tailscale Serve forwards separately. No sample password is sent to the browser. Sample mail, production account pairing, live translation credentials and Umami are disabled.
 - Try Columbus MATH 1151, class 12345 in Autumn 2026, CSE 2221 or PSYCH 1100 in Columbus and Mansfield. Open `/rmp/123` or syllabus `example123`. Test seat availability, revisions, previous terms, instructor reviews, mapping decisions, conversion history, plans, SSLE, calendars, shared collections, transfers, analytics and diagnostics. Use the account sync controls to preview cloud favorites. Existing fault and empty-state switches remain available.
 - **View live** opens the local UI on a separate port. Phones keep the same private hostname. WSL can forward both ports over Tailscale. Existing Serve listeners are preserved. Only allowlisted public reads reach the production API, including validated course-summary batches. Queries on this screen go to live services. Login, user uploads, private links, administration and writes stay blocked. No browser cookie or bearer token is passed upstream. Unpublished pages have no production equivalent. Use **Back to local** to return to your editable samples.
 - Stop the dev server before running `pnpm dev:db` to prepare the data alone or `pnpm dev:db:reset` to select a fresh generation. Data persists outside the repository in `~/.local/share/osu-eval/<checkout>/pg18`. Reopening the same seed version reuses edits. Changed fixtures or migrations select a separate database after all checks pass. Old generations are retained locally and account sync IDs change on reset. Stop the server before switching branches.
+
+### Starting and restarting
+
+Run the commands from the checkout in the environment where its dependencies were installed. With a WSL checkout, run both install and dev in the same WSL distribution. If another dev process already owns the checkout and its database, the launcher prints its address and process ID. Open that address or stop the original process with Ctrl+C before restarting. Each running checkout needs its own development server and database. Keep PostgreSQL data and lock files intact.
+
+Use `pnpm dev --no-tailscale` or `pnpm dev -- --no-tailscale` to skip discovery and automatic forwarding. The regular LAN listener remains enabled unless you pass `-H 127.0.0.1`. Existing Serve settings are left alone. Read-only preview from a LAN or tailnet address needs the default network launch.
+
+The development server disables Turbopack's persistent filesystem cache so a tab can reconnect after a restart without repeated reloads. The isolated sample database allows more frequent session reads at `/api/auth/get-session` during multi-tab checks. Login and email verification keep their existing limits.
 
 For each new domain, add a seed module under `scripts/dev-db` and register its routes and minimum row counts in `scenarios.mjs`. Exercise distinguishable data, empty states, ownership and permission differences. See [testing](testing.md) for the required checks. Keep all seeds independent of production exports, credentials and personal information.
 
 ## Opening the tools
 
-Development builds show a small **DEV** launcher near the bottom right.
+Development builds put **DEV** in the navigation. In a modal, the launcher moves inside the active focus scope. Escape closes the tools before the underlying dialog and returns focus to the launcher.
 Production builds hide it. Tap the frog logo in the header or footer seven times
 to open it again; `Ctrl+Alt+D` also opens it. Consecutive taps must be no more than
 700 ms apart. A pause resets the count; a toast appears after the third tap.
-The close button hides the tools for the current tab.
+In the local sandbox, closing the panel keeps the launcher available. Outside the sandbox the close button hides it for the current tab.
 
 Production tools require a server-side environment variable:
 
@@ -57,9 +65,7 @@ size and rate-limits attempts per server instance.
 | Restore normal mode             | Disables testing flags and reloads.                                                                                                                                                                           |
 
 Flags are scoped to the browser tab. Some controls reload immediately so existing
-components and caches cannot retain the previous test state. The tools occupy the
-upper left and scroll within their panel; the translation dock remains at the
-lower right. Collapse the panel when interacting with content underneath it.
+components and caches cannot retain the previous test state. The tools scroll within their own panel. The Chinese translation guide waits for a visible translation button and uses space in that toolbar on course descriptions. Close the hint to skip the guide.
 
 Cache bypass applies to application data and HTTP fetches. Browser-managed Chrome
 translation models and static asset caches remain under the browser's control.
