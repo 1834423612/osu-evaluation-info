@@ -8,6 +8,7 @@ import { passkey } from "@better-auth/passkey";
 import { getAuthPool } from "./database.ts";
 import {
   authBaseURL,
+  authEndpointLimits,
   authOrigins,
   authConfigured,
   authTablePrefix,
@@ -52,11 +53,7 @@ export function createAuth(
       modelName: prefix + "rate_limit",
       window: 60,
       max: 120,
-      customRules: {
-        "/sign-in/email": { window: 60, max: 10 },
-        "/sign-in/email-otp": { window: 60, max: 10 },
-        "/email-otp/*": { window: 60, max: 5 },
-      },
+      customRules: authEndpointLimits(),
     },
     advanced: {
       cookiePrefix: "waho",

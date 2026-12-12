@@ -1,6 +1,27 @@
 import { createHmac } from "node:crypto";
 import { localDevHost } from "../development/hosts.ts";
 import { isIP } from "node:net";
+import { validateSandbox } from "../development/validate.ts";
+
+export function authEndpointLimits(env: NodeJS.ProcessEnv = process.env) {
+  const limits: Record<string, { window: number; max: number }> = {
+    "/sign-in/email": { window: 60, max: 10 },
+    "/sign-in/email-otp": { window: 60, max: 10 },
+    "/email-otp/*": { window: 60, max: 5 },
+  };
+  // Multiple browsers and HMR refreshes share one loopback client. The
+  // sample-only exception applies to session reads, never credential checks.
+  if (env.NODE_ENV === "development" && env.NEXT_PUBLIC_WAHO_SANDBOX === "1") {
+    try {
+      validateSandbox(env);
+      limits["/get-session"] = { window: 60, max: 1200 };
+    } catch {
+      // With partial/misconfigured flags keep the standard ceiling.
+    }
+  }
+  return limits;
+}
+
 export function authBaseURL(env: NodeJS.ProcessEnv = process.env) {
   const raw =
     env.NODE_ENV === "production"

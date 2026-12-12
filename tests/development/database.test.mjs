@@ -56,6 +56,25 @@ test("dev overrides every database and secret before Next loads .env.local", () 
   );
 });
 
+test("only a validated local sandbox gets a dedicated read session budget", async () => {
+  const { authEndpointLimits } = await import("../../src/lib/auth/config.ts");
+  const isolated = sandboxEnvironment(credentials);
+  const expected = authEndpointLimits({ NODE_ENV: "production" });
+  assert.equal(expected["/get-session"], undefined);
+  for (const overrides of [
+    { NODE_ENV: "production" },
+    { NEXT_PUBLIC_WAHO_SANDBOX: "0" },
+    { DATABASE_URL: "postgres://example.invalid/live" },
+    { AUTH_SCHEMA: "osu_identity" },
+  ])
+    assert.deepEqual(
+      authEndpointLimits({ ...isolated, ...overrides }),
+      expected,
+    );
+  const { ["/get-session"]: reads, ...others } = authEndpointLimits(isolated);
+  assert.deepEqual(reads, { window: 60, max: 1200 });
+  assert.deepEqual(others, expected);
+});
 import { sampleLogin } from "../../scripts/dev-db/login.mjs";
 import { authOrigins } from "../../src/lib/auth/config.ts";
 test("sample sessions work over private direct and WSL-forwarded connections, only for the actual origin", async (t) => {
