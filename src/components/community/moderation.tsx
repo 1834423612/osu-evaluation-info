@@ -5,8 +5,8 @@ import { AppShell } from "@/components/layout/app-shell";
 import { AppHeader } from "@/components/layout/app-header";
 import { AppFooter } from "@/components/layout/app-footer";
 import { Button } from "@/components/ui/button";
-import { Input, Textarea } from "@/components/ui/input";
-import { PageHeader } from "@/components/ui/page-header";
+import { Textarea } from "@/components/ui/input";
+import { AdminHeading, AdminSearch } from "@/components/admin/admin-tools";
 import { StateNotice } from "@/components/ui/workspace-panel";
 import { IntentMark, intentLabel } from "./intent-mark";
 import { cn } from "@/lib/utils";
@@ -41,11 +41,12 @@ export function ModerationPanel({ initial }: { initial: string }) {
   return (
     <>
       <AppHeader active="rmp" />
-      <AppShell className="rr-block max-w-6xl" data-telemetry-private>
-        <PageHeader
+      <AppShell className="rr-block max-w-[1360px]" data-telemetry-private>
+        <AdminHeading
+          section="moderation"
           title={t("Comment moderation", "评论管理")}
-          actions={
-            <span className="inline-flex items-start gap-2 text-meta text-pretty text-[#655e52] [&>svg]:mt-0.5 [&>svg]:shrink-0">
+          description={
+            <span className="inline-flex items-center gap-1.5 text-meta text-muted-foreground">
               <LockKeyhole size={15} />
               {t(
                 "Only admins can see account IDs.",
@@ -168,23 +169,23 @@ function QueueView({ initial }: { initial: string }) {
   const review = current && (
     <article
       aria-label={t("Review comment", "审核评论")}
-      className="min-w-0 bg-[#fffefa] p-4 text-control wrap-anywhere md:sticky md:top-22 md:p-6 lg:p-8"
+      className="min-w-0 bg-card p-4 text-control wrap-anywhere md:sticky md:top-22 md:min-h-[23rem] md:p-6 lg:p-8"
     >
-      <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-[#ded9cf] pb-3">
+      <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-border pb-3">
         <span className="inline-flex items-center gap-2 font-semibold text-[#433e35]">
           {!expanded && <IntentMark tag={current.tag} small />}
           {intentLabel(current.tag, locale)}
         </span>
         <time
           dateTime={current.createdAt}
-          className="text-meta text-[#6a645b] tabular-nums"
+          className="text-meta text-muted-foreground tabular-nums"
         >
           {date(current.createdAt)}
         </time>
       </header>
       {!expanded && (
-        <h2 className="mt-5 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-section-title font-semibold tracking-tight text-[#2c2b28]">
-          <span className="text-control font-medium tracking-normal text-[#6c6458]">
+        <h2 className="mt-5 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-section-title font-semibold tracking-tight text-foreground">
+          <span className="text-control font-medium tracking-normal text-muted-foreground">
             {topic[current.target.kind]}
           </span>
           <span className="min-w-0">{current.target.id}</span>
@@ -236,33 +237,61 @@ function QueueView({ initial }: { initial: string }) {
         </div>
       )}
       <dl className="mt-4 grid gap-x-4 gap-y-1 text-meta lg:grid-cols-[max-content_minmax(0,1fr)] lg:gap-y-2 max-lg:[&>dt:not(:first-child)]:mt-2">
-        <dt className="text-[#6c6458]">{t("Account ID", "账号 ID")}</dt>
+        <dt className="text-muted-foreground">{t("Account ID", "账号 ID")}</dt>
         <dd className="m-0 tabular-nums select-all">{current.accountId}</dd>
-        <dt className="text-[#6c6458]">{t("Comment ID", "评论 ID")}</dt>
+        <dt className="text-muted-foreground">{t("Comment ID", "评论 ID")}</dt>
         <dd className="m-0 tabular-nums select-all">{current.id}</dd>
       </dl>
     </article>
   );
   return (
     <>
-      <div className="border-b border-[#ddd9cf] bg-card">
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 bg-[#2c2b28] px-4 py-3 text-white sm:px-5 [&_button:focus-visible]:outline-[#ffcf74]">
-          <div className="flex items-center gap-3">
+      <div className="border-b border-border">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+          <form
+            role="search"
+            className="w-full max-w-xl min-w-0 sm:flex-1"
+            onSubmit={(event) => {
+              event.preventDefault();
+              updateSearch(search.trim());
+            }}
+          >
+            <AdminSearch
+              locale={locale}
+              label={t("Comment ID", "评论 ID")}
+              placeholder={t("Enter a comment ID", "输入评论 ID")}
+              value={search}
+              maxLength={36}
+              className="pr-1"
+              onChange={setSearch}
+              onClear={() => {
+                if (filter.id) updateSearch("");
+              }}
+            >
+              <Button
+                type="submit"
+                size="sm"
+                className="bg-[#513c7e] hover:bg-[#402c67]"
+              >
+                <span className="max-sm:sr-only">{t("Search", "查询")}</span>
+                <ArrowRight />
+              </Button>
+            </AdminSearch>
+          </form>
+          <div className="flex max-w-full flex-wrap items-center gap-2 text-meta">
             <Button
               type="button"
               variant="ghost"
               size="sm"
-              className={cn(
-                "rounded-none border-b-2 px-1 text-white hover:bg-white/10 hover:text-white has-[>svg]:px-1",
-                filter.id ? "border-transparent" : "border-[#f9bf4e]",
-              )}
+              className="text-[#5c427c]"
+              aria-pressed={!filter.id}
               onClick={() => updateSearch("")}
             >
-              <ListChecks className="text-[#ffcf74]" />
+              <ListChecks />
               {t("Latest", "最新")}
             </Button>
             {filter.id && (
-              <span className="text-meta text-[#ffe1a5]">
+              <span className="text-muted-foreground">
                 {t("Filtered by ID", "已按 ID 筛选")}
               </span>
             )}
@@ -272,39 +301,11 @@ function QueueView({ initial }: { initial: string }) {
               size="icon-sm"
               title={t("Refresh", "刷新")}
               aria-label={t("Refresh", "刷新")}
-              className="size-9 text-white/80 hover:bg-white/10 hover:text-white"
               onClick={() => reload()}
             >
               <RefreshCw />
             </Button>
           </div>
-          <form
-            onSubmit={(event) => {
-              event.preventDefault();
-              updateSearch(search.trim());
-            }}
-            className="flex w-full min-w-0 items-center gap-2 border-b border-white/50 focus-within:border-[#ffcf74] sm:w-95"
-          >
-            <Search className="shrink-0 text-white/70" size={16} />
-            <Input
-              type="search"
-              aria-label={t("Comment ID", "评论 ID")}
-              className="min-h-9 rounded-none border-none bg-transparent px-0 py-1 text-white placeholder:text-[#d1cec7] focus-visible:outline-none max-sm:px-0"
-              placeholder={t("Comment ID", "输入评论 ID")}
-              value={search}
-              maxLength={36}
-              onChange={(event) => setSearch(event.target.value)}
-            />
-            <Button
-              type="submit"
-              size="sm"
-              variant="ghost"
-              className="text-[#ffcf74] hover:bg-white/10 hover:text-white has-[>svg]:px-1"
-            >
-              {t("Search", "查询")}
-              <ArrowRight />
-            </Button>
-          </form>
         </div>
         {error || !queue || !rows.length ? (
           <div
@@ -328,9 +329,9 @@ function QueueView({ initial }: { initial: string }) {
                 : t("Loading comments…", "正在读取评论…")}
           </div>
         ) : (
-          <div className="grid items-start md:grid-cols-[minmax(300px,36%)_minmax(0,1fr)] md:bg-[#fffefa]">
-            <div className="min-w-0 self-stretch bg-card md:max-h-[max(480px,calc(100dvh_-_18rem))] md:overflow-y-auto md:overscroll-contain md:border-r md:border-[#ddd9cf]">
-              <ol className="m-0 list-none divide-y divide-[#ece8df] p-0">
+          <div className="grid items-start border-t border-border md:grid-cols-[minmax(300px,36%)_minmax(0,1fr)]">
+            <div className="min-w-0 self-stretch md:max-h-[max(480px,calc(100dvh_-_18rem))] md:[scrollbar-width:thin] md:overflow-y-auto md:overscroll-contain md:border-r md:border-border">
+              <ol className="m-0 list-none divide-y divide-border p-0">
                 {rows.map((item) => {
                   const active = current?.id === item.id;
                   const open = active && expanded;
@@ -342,10 +343,10 @@ function QueueView({ initial }: { initial: string }) {
                         aria-current={!narrow && active ? "true" : undefined}
                         className={cn(
                           narrow && rows.length === 1 ? "hidden" : "grid",
-                          "w-full min-w-0 cursor-pointer grid-cols-[auto_minmax(0,1fr)] items-start gap-3 border-l-[3px] px-4 py-4 text-left transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+                          "w-full min-w-0 cursor-pointer grid-cols-[auto_minmax(0,1fr)] items-start gap-3 border-l-[3px] px-2 py-3.5 text-left transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring sm:px-4",
                           active
-                            ? "border-[#e8a131] bg-[#fff2d5]"
-                            : "border-transparent hover:bg-[#fbf8f2]",
+                            ? "border-[#694a93] bg-[#f0ebf5]"
+                            : "border-transparent hover:bg-muted",
                         )}
                         onClick={() =>
                           setActiveId(
@@ -390,7 +391,7 @@ function QueueView({ initial }: { initial: string }) {
                           </span>
                           <span
                             className={cn(
-                              "text-control wrap-anywhere text-[#665e53]",
+                              "text-control wrap-anywhere text-muted-foreground",
                               open ? "hidden" : "line-clamp-2",
                             )}
                             dir="auto"
@@ -453,7 +454,7 @@ function QueueView({ initial }: { initial: string }) {
               : t("Hide this comment?", "隐藏这条评论？")
           }
           description={selected.target.id}
-          className="rounded-lg bg-[#fffefa] [&>div:has(>h2)]:border-[#ded9cf] [&>div:has(>h2)>p]:mt-1 [&>div:has(>h2)>p]:max-h-[15dvh] [&>div:has(>h2)>p]:overflow-y-auto"
+          className="rounded-lg bg-card [&>div:has(>h2)]:border-border [&>div:has(>h2)>p]:mt-1 [&>div:has(>h2)>p]:max-h-[15dvh] [&>div:has(>h2)>p]:overflow-y-auto"
           closeLabel={t("Close", "关闭")}
           dirty={!!reason.trim()}
           detectFormChanges={false}
@@ -473,7 +474,11 @@ function QueueView({ initial }: { initial: string }) {
           <label className="grid gap-2 text-control font-semibold">
             {t("Reason for this decision", "操作原因")}
             <Textarea
-              className="rounded-sm border-[#ded6c4] bg-[#fff9ec] font-normal"
+              className="rounded-sm border-[#9c8aad] bg-[#fff9ec] font-normal"
+              placeholder={t(
+                "Explain the decision for other administrators",
+                "说明操作原因，供其他管理员复核",
+              )}
               rows={3}
               maxLength={500}
               value={reason}

@@ -12,7 +12,7 @@ export function AdminHeading({
   description,
   actions,
 }: {
-  section: "users" | "analytics" | "bindings";
+  section: "users" | "analytics" | "bindings" | "feedback" | "moderation";
   title: ReactNode;
   description?: ReactNode;
   actions?: ReactNode;
@@ -69,6 +69,23 @@ export function AdminHeading({
                     stroke="#76669d"
                     strokeWidth="2"
                   />
+                </g>
+              ) : section === "feedback" ? (
+                <g stroke="#74609d" strokeWidth="2.4">
+                  <rect
+                    x="35"
+                    y="29"
+                    width="34"
+                    height="21"
+                    rx="2"
+                    fill="#ffe9a9"
+                  />
+                  <path d="m36 31 16 11 16-11" />
+                </g>
+              ) : section === "moderation" ? (
+                <g stroke="#74609d" strokeWidth="2.3" strokeLinejoin="round">
+                  <path d="M35 29h34v16H50l-8 5v-5h-7z" />
+                  <path d="M42 35h20M42 40h12" />
                 </g>
               ) : section === "analytics" ? (
                 <g stroke="#74609d" strokeWidth="6">
