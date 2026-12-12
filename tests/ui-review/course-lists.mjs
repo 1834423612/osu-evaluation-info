@@ -91,6 +91,35 @@ try {
       reducedMotion: "reduce",
     });
     await isolate(context, origin, "account", locale, new Set());
+    const folderName =
+      locale === "zh"
+        ? "统计与编程入门 · 大一秋季学期专业核心课程与实验课备选清单 · 周五"
+        : "Data science · Spring 2027 elective requirements · Friday";
+    await context.addInitScript(
+      ({ course, folderName, id }) => {
+        localStorage.setItem(
+          "course-atlas:saved-workspace:v1",
+          JSON.stringify({
+            version: 2,
+            records: {
+              "course-atlas:saved:v1": JSON.stringify([course]),
+              "course-atlas:saved-sections:v1": null,
+              "course-atlas:saved-instructors:v1": null,
+              "course-atlas:saved-syllabi:v1": null,
+            },
+            collections: [
+              {
+                id,
+                name: folderName,
+                tags: [],
+                members: ["course:" + course.id],
+              },
+            ],
+          }),
+        );
+      },
+      { course, folderName, id },
+    );
     const writes = [];
     const accounts = [];
     let access = true,
@@ -289,6 +318,51 @@ try {
     await checkLayout();
     await button(t("Use cover", "使用封面")).click();
     await button(t("Add courses", "添加课程")).first().click();
+    const picker = page.getByRole("dialog");
+    await picker
+      .getByText(t("Saved items", "我的收藏"), { exact: true })
+      .click();
+    const folder = picker.getByRole("combobox", {
+      name: t("Saved folder", "收藏夹"),
+    });
+    await folder.click();
+    const savedOption = page.getByRole("option", { name: folderName });
+    await savedOption.waitFor();
+    const fits = async (locator) => {
+      const widthFits = await locator.evaluate((element) => {
+        const bounds = element.getBoundingClientRect();
+        const walk = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+        while (walk.nextNode()) {
+          const range = document.createRange();
+          range.selectNodeContents(walk.currentNode);
+          for (const box of range.getClientRects()) {
+            if (
+              box.left < bounds.left - 1 ||
+              box.right > bounds.right + 1 ||
+              box.top < bounds.top - 1 ||
+              box.bottom > bounds.bottom + 1
+            )
+              return false;
+          }
+        }
+        return true;
+      });
+      assert.ok(
+        widthFits,
+        "The saved folder name and count stay legible at " + width + "px",
+      );
+      assert((await locator.innerText()).includes(folderName));
+      assert((await locator.innerText()).includes("· 1"));
+    };
+    await fits(savedOption);
+    await savedOption.click();
+    await fits(folder);
+    await picker
+      .getByRole("button", { name: /MATH 1151/ })
+      .first()
+      .waitFor();
+    await checkLayout();
+    await picker.getByText(t("Catalog", "课程目录"), { exact: true }).click();
     await page.getByRole("dialog").getByRole("searchbox").fill("Calculus");
     await page
       .getByRole("dialog")

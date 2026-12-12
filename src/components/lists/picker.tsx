@@ -260,6 +260,12 @@ export function CoursePicker({
   };
   const t = (en: string, zh: string) => text(locale, en, zh);
   const sources = favoriteSources(saved, savedSections, folders ?? []);
+  const folderLabel = (id: string, name: string) =>
+    id === "all"
+      ? t("All saved items", "全部收藏")
+      : id === "unfiled"
+        ? t("Unfiled", "未归类")
+        : name;
   const selected = sources.find((option) => option.id === folder);
   const local = (selected?.rows ?? []).filter(
     (row) =>
@@ -325,24 +331,33 @@ export function CoursePicker({
             </span>
             <ChoiceSelect
               aria-label={t("Saved folder", "收藏夹")}
-              className="h-11 w-full min-w-0 border-[#bdb4a9] bg-white text-control"
+              className="min-h-11! w-full min-w-0 justify-between border-[#bdb4a9] bg-white text-control"
               value={selected ? folder : ""}
               onValueChange={setFolder}
-              optionIcon={(id) =>
-                id === "all" || id === "unfiled" ? (
-                  <Iconify
-                    iconify={
-                      id === "all" ? "lucide:book-marked" : "lucide:inbox"
-                    }
-                    size={16}
-                  />
-                ) : (
-                  <CollectionIcon
-                    icon={sources.find((s) => s.id === id)?.icon}
-                    size={16}
-                  />
-                )
-              }
+              renderOption={(id) => {
+                const source = sources.find((entry) => entry.id === id);
+                if (!source) return t("Choose a folder", "重新选择收藏夹");
+                return (
+                  <span className="flex min-w-0 items-center gap-2 whitespace-normal">
+                    {id === "all" || id === "unfiled" ? (
+                      <Iconify
+                        iconify={
+                          id === "all" ? "lucide:book-marked" : "lucide:inbox"
+                        }
+                        size={16}
+                      />
+                    ) : (
+                      <CollectionIcon icon={source.icon} size={16} />
+                    )}
+                    <span className="min-w-0 wrap-anywhere">
+                      {folderLabel(id, source.name)}
+                    </span>
+                    <span className="shrink-0 whitespace-nowrap tabular-nums">
+                      · {source.rows.length}
+                    </span>
+                  </span>
+                );
+              }}
             >
               {!selected && (
                 <option disabled value="">
@@ -351,13 +366,7 @@ export function CoursePicker({
               )}
               {sources.map(({ id, name, rows }) => (
                 <option key={id} value={id}>
-                  {(id === "all"
-                    ? t("All saved items", "全部收藏")
-                    : id === "unfiled"
-                      ? t("Unfiled", "未归类")
-                      : name) +
-                    " · " +
-                    rows.length}
+                  {folderLabel(id, name) + " · " + rows.length}
                 </option>
               ))}
             </ChoiceSelect>
