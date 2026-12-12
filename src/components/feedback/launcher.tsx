@@ -84,7 +84,6 @@ export function Launcher({
   }
   const point = dialog ? dialogPosition : position;
   const launcher = useRef<HTMLButtonElement>(null);
-  const lift = useRef(0);
   useEffect(() => {
     if (point || dialog) return;
     const el = launcher.current;
@@ -101,15 +100,33 @@ export function Launcher({
       )
         return;
       const rect = el.getBoundingClientRect();
-      const top = rect.top + lift.current;
+      const focus = document.activeElement?.matches(":focus-visible")
+        ? document.activeElement.getBoundingClientRect()
+        : null;
+      const avoidFocus = (y: number) =>
+        Boolean(
+          focus &&
+          focus.left < rect.right &&
+          focus.right > rect.left &&
+          focus.bottom > y &&
+          focus.top < y + rect.height,
+        );
+      const top =
+        innerHeight - parseFloat(getComputedStyle(el).bottom) - rect.height;
       let fallback: number | undefined;
       const clear = (shift: number) => {
+        if (avoidFocus(top - shift)) return false;
         let coversText = false;
         if (top - shift < 120 || top - shift + rect.height > innerHeight - 4)
           return false;
-        for (const x of [rect.left + 3, rect.left + rect.width / 2]) {
-          for (const dy of [4, rect.height / 2, rect.height - 4]) {
-            const stack = document.elementsFromPoint(x, top - shift + dy);
+        for (const x of [
+          Math.max(1, rect.left - 4),
+          rect.left + rect.width / 2,
+          Math.min(innerWidth - 1, rect.right + 4),
+        ]) {
+          for (const dy of [-4, rect.height / 2, rect.height + 3]) {
+            const y = top - shift + dy;
+            const stack = document.elementsFromPoint(x, y);
             if (
               !coversText &&
               stack.some(
@@ -122,13 +139,23 @@ export function Launcher({
             )
               coversText = true;
             if (
-              stack.some(
-                (node) =>
-                  !el.contains(node) &&
-                  node.closest(
-                    'button,a,input,textarea,summary,select,[role="tab"],[role="option"],[role="button"],[data-translation-guide],[data-language-notice]',
-                  ),
-              )
+              stack.some((node) => {
+                if (el.contains(node)) return false;
+                const control = node.closest(
+                  'button,a,input,textarea,summary,select,[contenteditable=true],[role="tab"],[role="option"],[role="button"],[data-translation-guide],[data-language-notice]',
+                );
+                if (!control) return false;
+                // A stretched link's ::after can cover the entire result row.
+                // Give the actual bookmark, text and compare controls priority.
+                if (control.tagName !== "A") return true;
+                const box = control.getBoundingClientRect();
+                return (
+                  x >= box.left &&
+                  x <= box.right &&
+                  y >= box.top &&
+                  y <= box.bottom
+                );
+              })
             )
               return false;
           }
@@ -136,8 +163,12 @@ export function Launcher({
         fallback ??= shift;
         return !coversText;
       };
-      lift.current = [0, 52, -52, 104, 156].find(clear) ?? fallback ?? 0;
-      el.style.translate = `0 ${-lift.current}px`;
+      const lift =
+        [0, 52, -52, 26, -26, 78, 104, 130, 156, 208].find(clear) ??
+        fallback ??
+        0;
+      el.style.translate = `0 ${-lift}px`;
+      el.style.visibility = avoidFocus(top - lift) ? "hidden" : "";
     }
     function schedule() {
       clearTimeout(pending);
@@ -147,13 +178,17 @@ export function Launcher({
     const observer = new ResizeObserver(schedule);
     observer.observe(document.body);
     window.addEventListener("scroll", schedule, { passive: true });
+    document.addEventListener("focusin", measure);
+    document.addEventListener("focusout", schedule);
     window.addEventListener("resize", schedule);
     return () => {
       observer.disconnect();
-      lift.current = 0;
       el.style.translate = "";
+      el.style.visibility = "";
       clearTimeout(pending);
       window.removeEventListener("scroll", schedule);
+      document.removeEventListener("focusin", measure);
+      document.removeEventListener("focusout", schedule);
       window.removeEventListener("resize", schedule);
     };
   }, [point, dialog]);
