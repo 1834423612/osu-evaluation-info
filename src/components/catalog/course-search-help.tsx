@@ -158,7 +158,13 @@ function AdvancedFields({
               "各字段须同时匹配。先修课程按目录中的要求文字匹配。",
             )}
           </p>
-          <div className="ml-auto flex flex-wrap items-center gap-2">
+          {/* Keep the inline suggestions from collapsing between pointer down and click. */}
+          <div
+            className="ml-auto flex flex-wrap items-center gap-2"
+            onMouseDown={(event) => {
+              if ((event.target as Element).closest("button")) event.preventDefault();
+            }}
+          >
             {parsed?.filters.length ? (
               <Button
                 variant="ghost"
