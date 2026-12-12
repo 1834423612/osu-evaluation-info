@@ -79,6 +79,21 @@ try {
   assert.ok((await get("calendar/links")).links.length >= 2);
   assert.ok((await get("admin/users")).total >= 4);
   assert.ok((await get("popular")).items.length);
+  const publicLists = await get("lists");
+  assert.ok(publicLists.more && publicLists.lists.length > 1);
+  const guide = await get("lists?id=12345678-1234-4234-8234-123456789abc");
+  assert.ok(guide.content.groups.length >= 2);
+  assert.ok(
+    (await get("lists?scope=mine")).lists.some(
+      (list) => list.visibility === "private",
+    ),
+  );
+  assert.ok((await get("lists?scope=following")).lists.length > 1);
+  const thread = await get("community?kind=rmp-review&id=12301&details=1");
+  assert.equal(thread.access, "publish");
+  assert.ok(thread.items.length > 1);
+  assert.ok((await get("admin/feedback")).items.length >= 6);
+  assert.ok((await get("admin/community")).items.length > 1);
   const live = controls.getByRole("button", { name: /View live|看线上/ });
   await toggle.waitFor();
   if (!(await live.isVisible())) await toggle.click();

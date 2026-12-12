@@ -120,7 +120,9 @@ function SavedCourseFacts({
   const metadata = relatedCourse(snapshot);
   const { course, source, error } = useCourseDetails(
     metadata,
-    visible && (!metadata.courseId || snapshot.creditsMin === undefined) ? "preview" : "idle",
+    visible && (!metadata.courseId || snapshot.creditsMin === undefined)
+      ? "preview"
+      : "idle",
   );
   const resolved = source && course ? course : null;
   return (
@@ -198,7 +200,17 @@ function SavedCoursesBody() {
             `${savedCount} saved ${savedCount === 1 ? "item" : "items"}`,
             `${savedCount} 个收藏`,
           )}
-          actions={<FeatureSyncStatus feature="favorites" locale={locale} />}
+          actions={
+            <div className="flex flex-wrap items-center gap-2">
+              <FeatureSyncStatus feature="favorites" locale={locale} />
+              <Button asChild size="sm" variant="outline">
+                <Link href="/lists?create=1">
+                  <Iconify iconify="lucide:list-plus" size={16} />
+                  {text(locale, "Create course list", "新建课单")}
+                </Link>
+              </Button>
+            </div>
+          }
         />
         <Tabs
           value={

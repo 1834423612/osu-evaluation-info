@@ -1,6 +1,8 @@
 "use client";
 
 import { useId, useState } from "react";
+import { Community } from "@/components/community/community";
+import { nameDotNumberFromEmail } from "@/lib/evaluations/scoring";
 import { InstructorDirectoryIdentity } from "@/components/people/people-directory-lookup";
 import { ReferenceInfo } from "@/components/reference/reference-info";
 import { TeacherMiniScores } from "@/components/syllabus/syllabus-teachers";
@@ -23,6 +25,7 @@ import { SectionMeetings } from "./section-meetings";
 
 export function SectionRow({
   section,
+  termCode,
   locale,
   subject,
   matches,
@@ -39,6 +42,7 @@ export function SectionRow({
   commonFees,
 }: {
   section: CatalogSection;
+  termCode: string;
   locale: Locale;
   subject: string;
   matches: boolean;
@@ -267,6 +271,32 @@ export function SectionRow({
                 </div>
               ))}
             </dl>
+            <div className="mt-2 grid gap-1">
+              <Community
+                compact
+                target={{
+                  kind: "section",
+                  id: termCode + ":" + section.classNumber,
+                  label:
+                    subject + " · " + termCode + " #" + section.classNumber,
+                }}
+              />
+              {section.instructors.map((person) => {
+                const id = nameDotNumberFromEmail(person.email);
+                return id ? (
+                  <div
+                    key={id}
+                    className="flex flex-wrap items-center gap-x-3 text-meta"
+                  >
+                    <span>{person.name}</span>
+                    <Community
+                      compact
+                      target={{ kind: "instructor", id, label: person.name }}
+                    />
+                  </div>
+                ) : null;
+              })}
+            </div>
           </>
         )}
       </div>

@@ -10,6 +10,11 @@ test("independent production domains never inherit course search paths", () => {
     ["transfer_pair", "osu_identity"],
     ["visitor_context", "osu_analytics"],
     ["diagnostic_report", "osu_diagnostics"],
+    ["diagnostic_feedback", "osu_diagnostics"],
+    ["community_vote", "osu_community"],
+    ["community_comment", "osu_community"],
+    ["course_list", "osu_identity"],
+    ["list_snapshot", "osu_identity"],
   ]) {
     assert.equal(domainSchema(table, { NODE_ENV: "production" }), schema);
     assert.equal(

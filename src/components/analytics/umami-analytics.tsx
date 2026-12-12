@@ -7,6 +7,7 @@ import {
   ANALYTICS_EVENT,
   ANALYTICS_KEY,
   analyticsPath,
+  analyticsUrl,
   parseAnalyticsPreference,
   safeSearchTerm,
 } from "@/lib/analytics/privacy";
@@ -354,9 +355,7 @@ export function UmamiAnalytics({
     <>
       <Analytics
         beforeSend={(event) =>
-          analyticsEnabled()
-            ? { ...event, url: event.url.split(/[?#]/)[0] }
-            : null
+          analyticsEnabled() ? { ...event, url: analyticsUrl(event.url) } : null
         }
       />
       <Script

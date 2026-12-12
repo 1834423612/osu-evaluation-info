@@ -35,6 +35,8 @@ export function AppHeader({
     | "calendar"
     | "explore"
     | "saved"
+    | "lists"
+    | "feedback"
     | "methodology"
     | "reference"
     | "rmp"
@@ -63,36 +65,40 @@ export function AppHeader({
   const pathname = usePathname();
   const current = pathname.startsWith("/admin/")
     ? undefined
-    : pathname === "/planning"
-      ? "planning"
-      : pathname === "/calendar"
-        ? "calendar"
-        : pathname === "/diagnostics"
-          ? "diagnostics"
-          : pathname === "/popular"
-            ? "popular"
-            : pathname === "/"
-              ? "explore"
-              : pathname === "/history"
-                ? "history"
-                : pathname === "/saved"
-                  ? "saved"
-                  : pathname.startsWith("/share")
-                    ? "share"
-                    : pathname.startsWith("/transfer")
-                      ? "transfer"
-                      : pathname === "/account"
-                        ? "account"
-                        : pathname === "/reference"
-                          ? "reference"
-                          : pathname === "/methodology"
-                            ? "methodology"
-                            : pathname === "/rmp" ||
-                                pathname.startsWith("/rmp/")
-                              ? "rmp"
-                              : pathname === "/updates"
-                                ? "updates"
-                                : active;
+    : pathname === "/lists" || pathname.startsWith("/lists/")
+      ? "lists"
+      : pathname === "/feedback"
+        ? "feedback"
+        : pathname === "/planning"
+          ? "planning"
+          : pathname === "/calendar"
+            ? "calendar"
+            : pathname === "/diagnostics"
+              ? "diagnostics"
+              : pathname === "/popular"
+                ? "popular"
+                : pathname === "/"
+                  ? "explore"
+                  : pathname === "/history"
+                    ? "history"
+                    : pathname === "/saved"
+                      ? "saved"
+                      : pathname.startsWith("/share")
+                        ? "share"
+                        : pathname.startsWith("/transfer")
+                          ? "transfer"
+                          : pathname === "/account"
+                            ? "account"
+                            : pathname === "/reference"
+                              ? "reference"
+                              : pathname === "/methodology"
+                                ? "methodology"
+                                : pathname === "/rmp" ||
+                                    pathname.startsWith("/rmp/")
+                                  ? "rmp"
+                                  : pathname === "/updates"
+                                    ? "updates"
+                                    : active;
   useEffect(() => {
     document.documentElement.lang = locale === "zh" ? "zh-CN" : "en";
     const title = localizedDocumentTitle(locale, pathname);
@@ -128,7 +134,7 @@ export function AppHeader({
       <header className="app-header sticky top-0 z-50 h-[var(--app-header-height)] shrink-0 border-b border-white/10 bg-[var(--nav-surface)] text-foreground [--accent-foreground:var(--nav-ink)] [--accent-soft:var(--nav-selected)] [--ink:var(--nav-ink)] [--line:#53535a] [--muted-surface:var(--nav-selected)] [--muted:var(--nav-muted)] [--primary:var(--nav-focus)] [--ring:var(--nav-focus)] [--secondary:var(--nav-selected)] [--surface:var(--nav-surface)]">
         <div
           className={
-            "header-inner mx-auto flex h-full w-full max-w-[1480px] items-center gap-4 px-2 min-[22.5rem]:px-4 md:px-6 max-md:grid max-md:grid-cols-[minmax(0,1fr)_auto] max-md:grid-rows-[52px_44px] max-md:gap-x-2 max-md:gap-y-0 xl:gap-6 xl:px-8"
+            "header-inner mx-auto flex h-full w-full max-w-[1480px] items-center gap-4 px-2 max-md:grid max-md:grid-cols-[minmax(0,1fr)_auto] max-md:grid-rows-[52px_44px] max-md:gap-x-2 max-md:gap-y-0 min-[22.5rem]:px-4 md:px-6 xl:gap-6 xl:px-8"
           }
         >
           <Link
@@ -164,7 +170,11 @@ export function AppHeader({
               className="nav-item hidden min-h-11 items-center justify-center gap-2 rounded-md px-2 text-control font-medium whitespace-nowrap text-muted-foreground transition-colors hover:bg-muted hover:text-foreground aria-[current=page]:text-primary lg:inline-flex"
               aria-current={current === "planning" ? "page" : undefined}
             >
-              <Iconify iconify="lucide:book-open" size={15} aria-hidden="true" />
+              <Iconify
+                iconify="lucide:book-open"
+                size={15}
+                aria-hidden="true"
+              />
               {text(locale, "Planning", "学期规划")}
             </Link>
             <Link
@@ -172,7 +182,11 @@ export function AppHeader({
               className="nav-item hidden min-h-11 items-center justify-center gap-2 rounded-md px-2 text-control font-medium whitespace-nowrap text-muted-foreground transition-colors hover:bg-muted hover:text-foreground aria-[current=page]:text-primary xl:inline-flex"
               aria-current={current === "calendar" ? "page" : undefined}
             >
-              <Iconify iconify="lucide:calendar-days" size={15} aria-hidden="true" />
+              <Iconify
+                iconify="lucide:calendar-days"
+                size={15}
+                aria-hidden="true"
+              />
               {text(locale, "Calendar", "日程")}
             </Link>
             <SavedMenu locale={locale} page={current} count={savedCount} />
@@ -193,7 +207,9 @@ export function AppHeader({
           </nav>
           <div className="header-actions ml-auto flex items-center gap-2 max-md:col-start-2 max-md:row-start-1 max-md:gap-0.5">
             <AdminMenu locale={locale} />
-            <PageShare locale={locale} compact />
+            {current !== "lists" && current !== "feedback" && (
+              <PageShare locale={locale} compact />
+            )}
             <ResourcesMenu locale={locale} page={current} />
             <Button
               variant="outline"

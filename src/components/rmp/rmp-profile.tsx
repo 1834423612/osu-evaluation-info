@@ -1,4 +1,5 @@
 "use client";
+import { Community } from "@/components/community/community";
 import { CampusLabel } from "@/components/ui/campus-label";
 import { Button } from "@/components/ui/button";
 import { Stat } from "@/components/ui/workspace-panel";
@@ -103,8 +104,15 @@ export function RmpProfilePage({
                       )}
                   </div>
                   <RmpProfileSource profile={profile} locale={locale} />
-                  <div className="mt-3">
+                  <div className="mt-3 flex flex-wrap items-center gap-2">
                     <RmpSaveButton profile={profile} />
+                    <Community
+                      target={{
+                        kind: "rmp-profile",
+                        id: profile.id,
+                        label: profile.name,
+                      }}
+                    />
                   </div>
                 </div>
               </div>

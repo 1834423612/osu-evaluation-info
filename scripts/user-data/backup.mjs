@@ -59,7 +59,19 @@ try {
   if (!/^[_a-z][_a-z0-9]*$/.test(authSchema))
     throw Error("Unexpected authentication schema");
   // Include identity routines and role triggers even when AUTH_SCHEMA is overridden.
+  // A pre-migration backup must work before the first community namespace exists.
   const schemas = [...new Set([...domainSchemas(), authSchema])];
+  const community =
+    process.env.NODE_ENV === "production"
+      ? "osu_community"
+      : "osu_community_dev";
+  if (
+    schemas.includes(community) &&
+    community !== authSchema &&
+    !(await client.query("SELECT to_regnamespace($1) AS present", [community]))
+      .rows[0].present
+  )
+    schemas.splice(schemas.indexOf(community), 1);
   const tables = (
     await client.query(
       "SELECT tablename FROM pg_tables WHERE schemaname=$1 AND tablename=ANY($2::text[]) ORDER BY tablename",

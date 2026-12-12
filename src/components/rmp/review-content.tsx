@@ -1,4 +1,5 @@
 "use client";
+import { Community } from "@/components/community/community";
 import { cn } from "@/lib/utils";
 import { Iconify } from "@/components/ui/icons";
 import { TranslateText } from "@/components/translation/translate-text";
@@ -6,7 +7,6 @@ import { text, type Locale } from "@/lib/i18n";
 import type { RmpReview } from "@/lib/rmp/types";
 import { rmpReviewFact, rmpTextbookFact } from "@/lib/rmp/review-facts";
 import { RmpFeedbackTag } from "./feedback-tag";
-/** Source-only feedback: these are counts, never vote controls. */
 export function RmpReviewContent({
   review,
   locale,
@@ -150,49 +150,15 @@ export function RmpReviewContent({
             </dl>
           </details>
         ) : null}
-        <div
-          className="filter-match-count ml-auto flex min-h-8 [flex:0_0_auto] items-center gap-3 text-meta text-muted-foreground tabular-nums"
-          role="group"
-          aria-label={text(
-            locale,
-            "Feedback recorded on RMP (read only)",
-            "RMP 原站反馈（只读）",
-          )}
-          title={text(
-            locale,
-            "RMP counts · Read only",
-            "RMP 原站数量 · 仅展示",
-          )}
-        >
-          <span
-            className="inline-flex items-center gap-1 leading-[1.7]"
-            role="img"
-            aria-label={text(
-              locale,
-              `Thumbs up: ${review.thumbsUp ?? "unknown"}`,
-              `赞同：${review.thumbsUp ?? "未知"}`,
-            )}
-          >
-            <Iconify iconify="lucide:thumbs-up" size={13} aria-hidden="true" />
-            {review.thumbsUp ?? "—"}
-          </span>
-          <span
-            className="inline-flex items-center gap-1 leading-[1.7]"
-            role="img"
-            aria-label={text(
-              locale,
-              `Thumbs down: ${review.thumbsDown ?? "unknown"}`,
-              `不赞同：${review.thumbsDown ?? "未知"}`,
-            )}
-          >
-            <Iconify
-              iconify="lucide:thumbs-down"
-              size={13}
-              aria-hidden="true"
-            />
-            {review.thumbsDown ?? "—"}
-          </span>
-        </div>
+        <Community
+          compact
+          target={{
+            kind: "rmp-review",
+            id: review.id,
+            label: "RMP #" + review.id,
+          }}
+          official={{ up: review.thumbsUp, down: review.thumbsDown }}
+        />
       </div>
     </div>
   );

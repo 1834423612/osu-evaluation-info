@@ -20,11 +20,13 @@ const destinations = [
   "/planning",
   "/calendar",
   "/saved",
+  "/lists",
   "/share",
   "/transfer",
   "/account",
   "/history",
   "/reference",
+  "/feedback",
   "/diagnostics",
   "/methodology",
 ];
@@ -212,6 +214,7 @@ try {
         ["/popular", "explore", "popular"],
         ["/rmp/1117448", "explore", "rmp"],
         ["/saved", "saved", "saved"],
+        ["/lists", "saved", "lists"],
         ["/planning", "personal", "planning"],
         ["/calendar", "personal", "calendar"],
         ["/account", "personal", "account"],
@@ -220,6 +223,7 @@ try {
         ["/transfer", "saved", "transfer"],
         ["/methodology", "guides", "methodology"],
         ["/reference", "guides", "reference"],
+        ["/feedback", "guides", "feedback"],
         ["/diagnostics", "guides", "diagnostics"],
       ]) {
         console.log(`Checking navigation ${locale}/${width}${path}`);
@@ -365,7 +369,7 @@ try {
       await context.close();
     }
   console.log(
-    "Navigation: 15 routes, bilingual 320/360/390/768/1440px and 639/640/1023/1024/1279/1280 boundaries, unique primary/menu destinations, responsive current routes, keyboard menus, focus restoration, bounded popovers and custom-select form submission passed",
+    "Navigation: 17 routes, bilingual 320/360/390/768/1440px and 639/640/1023/1024/1279/1280 boundaries, unique primary/menu destinations, responsive current routes, keyboard menus, focus restoration, bounded popovers and custom-select form submission passed",
   );
 } catch (error) {
   await active?.screenshot({ path: `${output}/failure.png` }).catch(() => {});

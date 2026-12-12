@@ -2,6 +2,24 @@
 
 English · [简体中文](zh-CN/testing.md)
 
+## Discussions, feedback and course lists
+
+Run `node --test tests/community/*.test.mjs tests/feedback/*.test.mjs tests/lists/*.test.mjs` with Node 24 and installed dependencies. These tests also run under `pnpm test`. They write only to disposable in-memory PostgreSQL instances and make no external requests.
+
+- `tests/community/community.test.mjs` checks guest credential expiry, multiple voters behind a campus address, changes of vote, budgets, response fields and moderation. `tests/community/http.test.mjs` exercises route permissions, account changes, input limits and revoked visibility.
+- `tests/feedback/feedback.test.mjs` checks consent, log redaction, annotation bounds, retry identity, report pagination, status conflicts and expiry.
+- `tests/lists/editor.test.mjs` checks saved course and section conversion, safe formatting, ordering and conflict choices. `tests/lists/storage.test.mjs` checks immutable storage, shared snapshots, forks, private visibility and merge decisions. `tests/lists/http.test.mjs` runs the routes, including school verification and conditional reads, source lookups and maintenance after deletion.
+
+Start a local build on port 3218 with `pnpm build` and `pnpm start -H 127.0.0.1 -p 3218`. Keep the Git revision fixed during the build. Install Playwright and Chromium separately or set `PLAYWRIGHT_MODULE` to its ESM entry and `PLAYWRIGHT_CHROMIUM_EXECUTABLE` to an installed browser. The following scripts use isolated browser contexts and simulated APIs. They exercise UI writes without modifying an application database or contacting school services.
+
+```sh
+node tests/ui-review/community.mjs http://127.0.0.1:3218
+USER_DATA_TEST_BASE_URL=http://127.0.0.1:3218 node tests/feedback/widget.browser.mjs
+node tests/ui-review/course-lists.mjs http://127.0.0.1:3218
+```
+
+The community flow covers voting, anonymous comments, account switching, reports and moderator controls. It checks alignment between the discussion title and editor and keeps all three intent choices on one row, including at 320px. The feedback flow covers topic selection, runtime prompts, multiple marks, optional diagnostics, course dialogs and administrator review on desktop and phone. Topic labels must have matching heights and the three review actions must stay on one row. Course list checks at 320, 390, 768 and 1280 pixels verify that the heading, creation button and first cover share a left edge and that the button is at least 44px tall. They also cover the docked launcher on phones, gallery and compact views, creation, course import, rich text, links, conflict choices, share preview, privacy changes and draft isolation.
+
 `tests/test_quarter_semester.py` checks the Registrar guide parser with offline examples for historical years, combined courses, explicit decimal ranges and degree-audit exceptions. Run `python3 -m unittest tests.test_quarter_semester`. To rebuild and verify all 405 source pages, install `PyMuPDF==1.26.7` and set `CONVERSION_GUIDE_TEST_PDF` to the local official PDF path. The test uses a temporary output directory and requires no network or database.
 
 A unit test exercises one rule with controlled inputs and checks its output, usually without a browser or external service. Here that includes course-code parsing, score weighting, identity evidence and scroll ownership. These checks catch regressions when implementation changes; passing them does not prove that a remote source, database or layout works.
@@ -17,6 +35,8 @@ Prepared-search regressions cover pinned cursors on the pre-sharing schema, in-p
 The storage test interleaves several terms and failed publications, checks all logical rows and timestamps from another connection during a move, verifies writer exclusion, and promotes a previously packed fallback after quarantine.
 
 ## Local database coverage
+
+On the community branch, `tests/development/sandbox.browser.mjs` also checks public, personal and followed lists, the RMP review thread and both moderation inboxes against the newly seeded data. Use an unedited generation for this test.
 
 - `tests/development/database.test.mjs` verifies database isolation, same-origin sample login and rejection of non-private connections.
 - `tests/development/preview.test.mjs` checks the public endpoint allowlist and credential isolation.
@@ -214,7 +234,7 @@ node tests/planning/workspaces.browser.mjs
 
 | Script                                                                        | Type    | Purpose                                                                |
 | ----------------------------------------------------------------------------- | ------- | ---------------------------------------------------------------------- |
-| [tests/layout/navigation.browser.mjs](../tests/layout/navigation.browser.mjs) | Browser | Route selection, nested menus, mobile bounds, keyboard and form values. The personal menu has no empty update badge. |
+| [tests/layout/navigation.browser.mjs](../tests/layout/navigation.browser.mjs) | Browser | Checks active routes including course lists and feedback, unique menu destinations, mobile bounds, keyboard and form values. The personal menu has no empty update badge. |
 
 ### people
 

@@ -23,6 +23,9 @@ const files = [
   "20261117_development_links.sql",
   "20261117_calendar_refresh.sql",
   "20261123_planning_shares.sql",
+  "20261211_lists.sql",
+  "20261211_community.sql",
+  "20261211_feedback.sql",
 ];
 const db = getDatabasePool(),
   schema = userDataSchema(),

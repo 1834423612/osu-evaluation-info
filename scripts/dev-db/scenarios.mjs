@@ -56,6 +56,26 @@ export const scenarios = [
       "osu_diagnostics_dev.diagnostic_report": 3,
     },
   },
+  {
+    seed: "lists",
+    routes: "lists",
+    minimum: {
+      "osu_identity_dev.course_list": 29,
+      "osu_identity_dev.list_revision": 35,
+      "osu_identity_dev.list_entry": 90,
+      "osu_identity_dev.list_follow": 24,
+    },
+  },
+  {
+    seed: "discussions",
+    routes: "community admin/community feedback admin/feedback",
+    minimum: {
+      "osu_community_dev.community_comment": 36,
+      "osu_community_dev.community_vote": 280,
+      "osu_community_dev.community_moderation": 1,
+      "osu_diagnostics_dev.diagnostic_feedback": 6,
+    },
+  },
 ];
 export const statelessRoutes = ["build-info", "debug/session"];
 export async function verifyScenario(db, minimum) {

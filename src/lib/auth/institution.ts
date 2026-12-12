@@ -4,15 +4,19 @@ import { userDataTable as table } from "../user-data/namespace.ts";
 import { checkBudget, reserveCooldown } from "../user-data/rate-limit.ts";
 import { UserDataError } from "../user-data/http.ts";
 import { sendSignInCode } from "./mail.ts";
+import type { PoolClient } from "pg";
 import { isInstitutionalEmail } from "./institutional-policy.ts";
-export async function institutionalStatus(user: {
-  id: string;
-  email: string;
-  emailVerified: boolean;
-}) {
+export async function institutionalStatus(
+  user: {
+    id: string;
+    email: string;
+    emailVerified: boolean;
+  },
+  db?: Pick<PoolClient, "query">,
+) {
   if (user.emailVerified && isInstitutionalEmail(user.email))
     return { verified: true, email: user.email, primary: true };
-  const r = await getDatabasePool().query(
+  const r = await (db ?? getDatabasePool()).query(
     "SELECT email,verified_at FROM " +
       table("institutional_email") +
       " WHERE user_id=$1",
@@ -25,12 +29,15 @@ export async function institutionalStatus(user: {
     primary: false,
   };
 }
-export async function requireInstitutionalIdentity(user: {
-  id: string;
-  email: string;
-  emailVerified: boolean;
-}) {
-  if (!user.emailVerified || !(await institutionalStatus(user)).verified)
+export async function requireInstitutionalIdentity(
+  user: {
+    id: string;
+    email: string;
+    emailVerified: boolean;
+  },
+  db?: Pick<PoolClient, "query">,
+) {
+  if (!user.emailVerified || !(await institutionalStatus(user, db)).verified)
     throw new UserDataError("institution_required", 403);
 }
 const digest = (id: string, email: string, code: string) =>

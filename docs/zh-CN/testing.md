@@ -2,6 +2,24 @@
 
 [English](../testing.md) · 简体中文
 
+## 站内讨论、网站反馈与课单
+
+使用 Node 24 并安装项目依赖，运行 `node --test tests/community/*.test.mjs tests/feedback/*.test.mjs tests/lists/*.test.mjs`。这些用例也包含在 `pnpm test` 中，仅写入临时内存 PostgreSQL，不请求外部服务。
+
+- `tests/community/community.test.mjs` 检查访客凭证过期、校园网共享地址下的不同访客、改票、限流、响应字段和审核。`tests/community/http.test.mjs` 检查接口权限、切换账号、输入上限和撤销公开。
+- `tests/feedback/feedback.test.mjs` 检查提交同意、日志脱敏、标注边界、重试去重、报告分页、状态冲突和过期。
+- `tests/lists/editor.test.mjs` 检查收藏课程和班次转换、安全格式、排序与冲突选择。`tests/lists/storage.test.mjs` 检查不可变存储、共享快照、副本、私有权限与合并。`tests/lists/http.test.mjs` 执行接口、学校邮箱验证、条件读取、来源核验与删除后维护。
+
+在同一 Git 版本下执行 `pnpm build` 和 `pnpm start -H 127.0.0.1 -p 3218`。另行安装 Playwright 和 Chromium，或用 `PLAYWRIGHT_MODULE` 指定 ESM 入口、`PLAYWRIGHT_CHROMIUM_EXECUTABLE` 指定浏览器。以下脚本使用隔离浏览器和模拟接口，验证界面写入，不修改应用数据库或调用学校服务。
+
+```sh
+node tests/ui-review/community.mjs http://127.0.0.1:3218
+USER_DATA_TEST_BASE_URL=http://127.0.0.1:3218 node tests/feedback/widget.browser.mjs
+node tests/ui-review/course-lists.mjs http://127.0.0.1:3218
+```
+
+社区流程涵盖投票、匿名评论、切换账号、举报和审核。在 320 像素等宽度下，讨论标题与编辑区须左对齐，三种评论意向须保持在同一行。反馈流程在电脑和手机上检查主题选择、运行时提示、多项标注、诊断选择、课程弹窗和后台查看，并验证各主题标签高度一致，三个审核操作保持在同一行。课单流程在 320、390、768 和 1280 像素下验证页头标题、新建按钮和首张封面左对齐，以及新建按钮高度至少为 44 像素。还检查手机贴边入口、封面与列表视图、创建、导入课程、富文本、链接、冲突决策、分享预览、可见范围变化和草稿隔离。
+
 `tests/test_quarter_semester.py` 以离线样本检查注册处课号转换指南的解析，包括历史年份、组合课程、小数课号范围和学分审核例外。运行 `python3 -m unittest tests.test_quarter_semester`。如需重建并核对全部 405 页，安装 `PyMuPDF==1.26.7`，将 `CONVERSION_GUIDE_TEST_PDF` 设为官方 PDF 的本地路径。测试把输出写入临时目录，无需联网或连接数据库。
 
 单元测试把一条规则放在可控输入下执行，并核对输出，通常不需要浏览器或外部服务。例如课程代码解析、评分权重、身份判定和滚动手势归属。它能防止改代码时破坏既有行为，但通过单元测试不能证明官方接口、真实数据库和页面布局都正常。
@@ -17,6 +35,8 @@
 存储测试交错插入多个学期和失败的发布，迁移中从另一连接核对全部逻辑行和采集时间，验证写入锁互斥，并在隔离后将已归档的递补版本恢复到热表。
 
 ## 本地测试库覆盖
+
+社区分支的 `tests/development/sandbox.browser.mjs` 还会从新库读取公开、个人和已收藏课单、RMP 评价下的讨论及两个审核收件箱。请使用尚未修改过的样例数据运行该测试。
 
 - `tests/development/database.test.mjs` 检查开发库隔离、同源模拟登录和拒绝非私网连接。
 - `tests/development/preview.test.mjs` 检查公开接口白名单与凭据隔离。
@@ -212,7 +232,7 @@ node tests/planning/workspaces.browser.mjs
 
 | 脚本                                                                             | 类型   | 用途                    |
 | -------------------------------------------------------------------------------- | ------ | ----------------------- |
-| [tests/layout/navigation.browser.mjs](../../tests/layout/navigation.browser.mjs) | 浏览器 | 导航选中状态、嵌套菜单、手机宽度及键盘操作，同时检查个人菜单没有空标记 |
+| [tests/layout/navigation.browser.mjs](../../tests/layout/navigation.browser.mjs) | 浏览器 | 检查含课单和反馈在内的导航选中状态、菜单入口唯一性、手机宽度、键盘和表单值，同时检查个人菜单没有空标记 |
 
 ### people
 

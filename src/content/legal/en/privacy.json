@@ -1,7 +1,22 @@
 {
   "title": "Privacy notice",
-  "intro": "Collection, purposes, access and choices. Effective November 17, 2026.",
+  "intro": "Collection, purposes, access and choices. Updated December 11, 2026.",
   "sections": [
+    {
+      "title": "Community discussions and course lists",
+      "paragraphs": [
+        "Comments appear without your account identity. Authorized moderators can see the account linked to a comment. Avoid including personal details in your text. Votes use a signed browser cookie and a locally generated device identifier for up to 90 days, plus your account if signed in. We store keyed digests per discussion and limit activity using several signals including available network address, browser and language.",
+        "Lists and copies start private. Publishing shares the courses, notes, cover and any byline you enter. External cover hosts receive the reader’s network request when an image loads. Making a list private ends follow access. Deleting a public list leaves an uncredited archive for existing followers until the last one leaves. Independent copies persist. Only public copies and proposals are visible to the original author.",
+        "Maintenance clears guest votes after 90 days of inactivity, deleted comments after 30 days and their moderation history with them. Other moderation entries expire after 180 days. List history is eligible for removal after 30 days. Shared data stays while a list, merge base or retained revision uses it."
+      ]
+    },
+    {
+      "title": "Feedback you choose to send",
+      "paragraphs": [
+        "Feedback includes your message, optional contact, selected subject and any layout annotations. An error prompt does not submit a report. If you opt in, the report can include redacted recent browser errors and warnings, browser and device information, a network address from trusted ingress and available Umami identifiers. Review the report before sending. Redaction may miss sensitive text.",
+        "Authorized administrators can review and manage reports. Reports, including contact details and attachments, are scheduled for removal after 30 days. This is separate from the seven-day browser diagnostics tool."
+      ]
+    },
     {
       "title": "Accounts and public identity",
       "paragraphs": [

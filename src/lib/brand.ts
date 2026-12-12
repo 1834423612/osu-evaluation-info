@@ -52,6 +52,15 @@ export function localizedDocumentTitle(locale: "en" | "zh", pathname: string) {
     const home = locale === "zh" ? "蛙O！ | OSU 课程信息汇总" : brand.title;
     return `${locale === "zh" ? "学期规划" : "Schedule planning"} · ${home}`;
   }
+  const communityPages: Record<string, [string, string]> = {
+    "/lists": ["Course lists", "推荐课单"],
+    "/feedback": ["Send feedback", "网站反馈"],
+    "/admin/feedback": ["Feedback inbox", "反馈收件箱"],
+    "/admin/community": ["Review comments", "评论管理"],
+  };
+  const page =
+    communityPages[pathname.startsWith("/lists/") ? "/lists" : pathname];
+  if (page) return page[locale === "zh" ? 1 : 0] + " · " + brand.names[locale];
   const section =
     pathname === "/diagnostics"
       ? locale === "en"

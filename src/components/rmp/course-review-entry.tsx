@@ -1,4 +1,5 @@
 "use client";
+import { Community } from "@/components/community/community";
 import { useId, useState } from "react";
 import { Iconify } from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
@@ -178,36 +179,15 @@ export function CourseReviewEntry({
             ))}
           </dl>
         </details>
-        <div
-          className="we-review-feedback"
-          role="group"
-          aria-label={t(
-            "RMP 原站反馈（只读）",
-            "Feedback recorded on RMP (read only)",
-          )}
-        >
-          <span className="we-review-feedback-label">{t("原站", "RMP")}</span>
-          {(
-            [
-              [review.thumbsUp, "lucide:thumbs-up", t("赞同", "Thumbs up")],
-              [
-                review.thumbsDown,
-                "lucide:thumbs-down",
-                t("不赞同", "Thumbs down"),
-              ],
-            ] as const
-          ).map(([value, icon, label]) => (
-            <span
-              role="img"
-              key={icon}
-              aria-label={`${label}：${value ?? missing}`}
-              title={`${label}：${value ?? missing}`}
-            >
-              <Iconify iconify={icon} size={13} aria-hidden="true" />
-              {value ?? "—"}
-            </span>
-          ))}
-        </div>
+        <Community
+          compact
+          target={{
+            kind: "rmp-review",
+            id: review.id,
+            label: "RMP #" + review.id,
+          }}
+          official={{ up: review.thumbsUp, down: review.thumbsDown }}
+        />
       </div>
       {review.teacherReply?.comment?.trim() && (
         <details className="we-review-reply">

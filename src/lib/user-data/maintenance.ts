@@ -32,6 +32,32 @@ const rules = [
   ["security_event", "created_at<now()-interval '7 days'"],
   ["visitor_context", "created_at<now()-interval '7 days'"],
   ["diagnostic_report", "created_at<now()-interval '7 days'"],
+  ["diagnostic_feedback", "created_at<now()-interval '30 days'"],
+  ["community_moderation", "created_at<now()-interval '180 days'"],
+  ["community_vote", "guest AND updated_at<now()-interval '90 days'"],
+  [
+    "community_comment",
+    `removed_at<now()-interval '30 days' OR account_id NOT IN (SELECT id FROM "${authSchema()}"."${authTablePrefix()}user")`,
+  ],
+  [
+    "list_follow",
+    `account_id NOT IN (SELECT id FROM "${authSchema()}"."${authTablePrefix()}user")`,
+  ],
+  [
+    "course_list",
+    `(owner_id IS NULL OR owner_id NOT IN (SELECT id FROM "${authSchema()}"."${authTablePrefix()}user"))
+      AND NOT EXISTS(SELECT FROM ${table("list_follow")} WHERE list_id=${table("course_list")}.id)`,
+  ],
+  ["list_revision", "created_at<now()-interval '30 days'"],
+  [
+    "list_snapshot",
+    `NOT EXISTS(SELECT FROM ${table("course_list")} WHERE head=digest OR base=digest)
+      AND NOT EXISTS(SELECT FROM ${table("list_revision")} WHERE snapshot=digest)`,
+  ],
+  [
+    "list_blob",
+    `NOT EXISTS(SELECT FROM ${table("list_entry")} WHERE course=digest OR annotation=digest)`,
+  ],
   ["product_event", "received_at<now()-interval '30 days'"],
   [
     "product_day",
@@ -89,6 +115,32 @@ export async function maintainUserData(apply = false) {
     }
     for (const [name, predicate] of rules) {
       if (!(await exists(name))) continue;
+      if (name === "course_list") {
+        // Account deletion has the same semantics as explicit list removal.
+        // Do not cascade into other people's libraries.
+        const orphaned = `owner_id NOT IN (SELECT id FROM "${authSchema()}"."${authTablePrefix()}user")
+          AND EXISTS(SELECT FROM ${table("list_follow")} WHERE list_id=${table(name)}.id)`;
+        const pending = Number(
+          (
+            await db.query(
+              `SELECT count(*) AS n FROM ${table(name)} WHERE ${orphaned}`,
+            )
+          ).rows[0].n,
+        );
+        const detached =
+          apply && pending
+            ? ((
+                await db.query(
+                  `UPDATE ${table(name)} SET owner_id=NULL,author=NULL,visibility='private',proposed=false,parent_id=NULL,base=NULL WHERE ${orphaned}`,
+                )
+              ).rowCount ?? 0)
+            : 0;
+        report.list_attribution = {
+          eligible: pending,
+          removed: detached,
+          remaining: Math.max(0, pending - detached),
+        };
+      }
       const count = async () =>
         Number(
           (
