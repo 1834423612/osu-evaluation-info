@@ -33,6 +33,7 @@ const nextConfig: NextConfig = {
       : []),
     ...Array.from({ length: 64 }, (_, index) => `100.${index + 64}.*.*`),
   ],
+  devIndicators: false,
   typedRoutes: true,
   serverExternalPackages: ["pg"],
   outputFileTracingIncludes: {

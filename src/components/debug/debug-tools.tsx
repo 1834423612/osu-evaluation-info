@@ -104,17 +104,23 @@ export function DebugTools() {
         ? target.getBoundingClientRect()
         : null;
       setSheetTop(
-        rect && rect.top > 80 && rect.width > innerWidth - 160
-          ? rect.top
+        rect && rect.width > innerWidth - 160
+          ? rect.top >= 44
+            ? rect.top
+            : 0
           : null,
       );
     };
     place();
     const observer = new ResizeObserver(place);
     if (target) observer.observe(target);
+    target?.addEventListener("animationend", place);
+    target?.addEventListener("transitionend", place);
     window.addEventListener("resize", place);
     return () => {
       observer.disconnect();
+      target?.removeEventListener("animationend", place);
+      target?.removeEventListener("transitionend", place);
       window.removeEventListener("resize", place);
     };
   }, [portalTarget]);
@@ -328,24 +334,35 @@ export function DebugTools() {
           style={
             sheetTop === null || state.expanded
               ? undefined
-              : { bottom: `calc(100dvh - ${sheetTop}px + 6px)` }
+              : sheetTop === 0
+                ? { bottom: "48dvh", right: 0 }
+                : { bottom: `calc(100dvh - ${sheetTop}px + 6px)` }
           }
           className="pointer-events-auto fixed top-auto right-[max(12px,_env(safe-area-inset-right,_0px))] bottom-[calc(env(safe-area-inset-bottom,_0px)_+_16px)] left-auto z-[150] m-0 flex max-w-[calc(100vw_-_24px)] flex-col-reverse items-end overflow-visible bg-transparent p-0 text-foreground [border:0] [&_[data-choice-select]:focus-visible]:[outline:2px_solid_var(--ring)] [&_[data-choice-select]:focus-visible]:outline-offset-[2px] [&_button:focus-visible]:[outline:2px_solid_var(--ring)] [&_button:focus-visible]:outline-offset-[2px] [&_input:focus-visible]:[outline:2px_solid_var(--ring)] [&_input:focus-visible]:outline-offset-[2px]"
           data-debug-tools
           aria-label={text(locale, "Developer tools", "调试工具")}
         >
-          <div className="flex w-[fit-content] overflow-hidden rounded-[8px] bg-card [box-shadow:0_3px_12px_rgb(25_18_29_/_8%)] [border:1px_solid_var(--line)] [&_>_button]:inline-flex [&_>_button]:min-h-8 [&_>_button]:cursor-pointer [&_>_button]:items-center [&_>_button]:justify-center [&_>_button]:gap-[5px] [&_>_button]:p-[5px_8px] [&_>_button]:text-meta [&_>_button]:text-muted-foreground [&_>_button:hover]:bg-accent [&_>_button:hover]:text-primary">
+          <div
+            data-docked={sheetTop === 0 && !state.expanded}
+            className="flex w-[fit-content] overflow-hidden rounded-[8px] bg-card [box-shadow:0_3px_12px_rgb(25_18_29_/_8%)] [border:1px_solid_var(--line)] data-[docked=true]:rounded-r-none [&_>_button]:inline-flex [&_>_button]:min-h-8 [&_>_button]:cursor-pointer [&_>_button]:items-center [&_>_button]:justify-center [&_>_button]:gap-[5px] [&_>_button]:p-[5px_8px] [&_>_button]:text-meta [&_>_button]:text-muted-foreground [&_>_button:hover]:bg-accent [&_>_button:hover]:text-primary data-[docked=true]:[&>button:first-child]:w-8 data-[docked=true]:[&>button:first-child]:gap-0 data-[docked=true]:[&>button:last-child]:hidden"
+          >
             <button
               type="button"
               onClick={() => debugTools.toggle()}
               aria-expanded={state.expanded}
             >
               <Iconify iconify="lucide:wrench" size={15} />
-              {preview
-                ? text(locale, "LIVE · Read only", "线上 · 只读")
-                : sandbox
-                  ? text(locale, "DEV · Local", "DEV · 本地")
-                  : "DEV"}
+              <span
+                className={
+                  sheetTop === 0 && !state.expanded ? "sr-only" : undefined
+                }
+              >
+                {preview
+                  ? text(locale, "LIVE · Read only", "线上 · 只读")
+                  : sandbox
+                    ? text(locale, "DEV · Local", "DEV · 本地")
+                    : "DEV"}
+              </span>
             </button>
             <button
               type="button"

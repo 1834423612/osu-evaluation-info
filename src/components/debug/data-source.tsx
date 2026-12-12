@@ -1,4 +1,5 @@
 "use client";
+import { debugTools } from "@/lib/debug/client";
 import { loopbackHost } from "@/lib/development/hosts";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -70,6 +71,7 @@ export function DataSource({
       }
       url.port = process.env.NEXT_PUBLIC_WAHO_PREVIEW_PORT!;
     }
+    if (debugTools.getSnapshot().expanded) debugTools.toggle();
     location.assign(url.href);
     setBusy(false);
   }
@@ -80,6 +82,7 @@ export function DataSource({
       body: "{}",
     });
     if (!res.ok) throw Error();
+    if (debugTools.getSnapshot().expanded) debugTools.toggle();
     location.reload();
   }
   return (
