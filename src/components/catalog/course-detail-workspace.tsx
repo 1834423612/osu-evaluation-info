@@ -129,7 +129,7 @@ function DetailWorkspaceView({
     },
     {
       key: "ratings",
-      icon: "lucide:bar-chart-3",
+      icon: "lucide:chart-column",
       labels: text(locale, "Evaluations & trends", "教学评价与趋势"),
       short: text(locale, "Evaluations", "教学评价"),
     },
@@ -161,9 +161,9 @@ function DetailWorkspaceView({
           })
         }
       >
-        <div className="dw-nav-shell detail-tabs-row sticky top-0 z-10">
+        <div className="dw-nav-shell detail-tabs-row sticky top-0 z-10 flex min-h-12 items-center justify-center bg-[#2e263b] px-2">
           <RadixTabs.List
-            className="dw-main-tabs detail-tabs"
+            className="dw-main-tabs detail-tabs flex w-full min-w-0 items-center justify-center gap-0.5 @min-[31rem]/details:w-auto @min-[31rem]/details:gap-4"
             aria-label={text(locale, "Course details", "课程详情")}
           >
             {navigation.map(({ key, icon, labels, short }) => (
@@ -173,7 +173,7 @@ function DetailWorkspaceView({
                 aria-label={labels}
                 data-slot="tabs-trigger"
                 data-tab-value={key}
-                className="dw-main-tab"
+                className="dw-main-tab relative inline-flex min-h-11 min-w-0 flex-1 items-center justify-center gap-1 px-1 text-[13px]! font-medium! whitespace-nowrap text-white/80 transition-colors after:absolute after:inset-x-1 after:bottom-0 after:h-0.5 hover:text-white focus-visible:outline-offset-[-2px]! focus-visible:outline-amber-200! data-[state=active]:font-bold! data-[state=active]:text-[#ffe098] data-[state=active]:after:bg-[#ffd575] @min-[31rem]/details:flex-none @min-[31rem]/details:gap-2 @min-[31rem]/details:px-4 @min-[31rem]/details:text-control! @max-[22rem]/details:[&_svg]:hidden"
               >
                 <Iconify iconify={icon} size={16} aria-hidden="true" />
                 <span>{short}</span>
@@ -187,7 +187,8 @@ function DetailWorkspaceView({
             aria-label={text(locale, "Course detail", "课程详情")}
           >
             {detailSource?.mode === "mirror" ? (
-              <p className="detail-note filter-match-count snapshot-note m-[11px_0] rounded-[7px] bg-accent p-[11px_13px] text-meta leading-[1.6] text-accent-foreground text-muted-foreground [border:1px_solid_var(--accent-border)]">
+              <p className="detail-note filter-match-count snapshot-note mb-2! flex items-center gap-1.5 text-meta font-medium text-[var(--dw-amber)]">
+                <Iconify iconify="lucide:history" size={15} />
                 {text(
                   locale,
                   `Saved snapshot · ${new Date(detailSource.snapshotAt ?? "").toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })}`,
@@ -195,7 +196,7 @@ function DetailWorkspaceView({
                 )}
               </p>
             ) : null}
-            <div className="dw-course-description">{description}</div>
+            <div className="dw-course-description mb-1">{description}</div>
             <Community
               target={{
                 kind: "course",
@@ -205,7 +206,7 @@ function DetailWorkspaceView({
                 label: code + " · " + current.campusCode,
               }}
             />
-            <div className="dw-course-context attribute-list empty:hidden">
+            <div className="dw-course-context attribute-list empty:hidden!">
               <CourseFees course={current} locale={locale} compact />
               {current.attributes.length > 0 && (
                 <ul
@@ -218,7 +219,7 @@ function DetailWorkspaceView({
                 </ul>
               )}
             </div>
-            <div className="dw-watch">
+            <div className="dw-watch border-y border-border py-2">
               <div className="dw-watch-top">
                 <EnrollmentWatchControl
                   className="dw-native-watch"
@@ -345,7 +346,7 @@ function DetailWorkspaceView({
             <Tabs
               value={ratingSource}
               onValueChange={setRatingSource}
-              className="waho-eval we-panel rating-source-tabs min-w-0 px-0!"
+              className="waho-eval we-panel rating-source-tabs min-w-0 px-0! pt-0!"
             >
               <EvaluationSourcePicker course={current} locale={locale} />
               <TabsContent className="min-w-0" value="official">
@@ -391,21 +392,24 @@ function DetailWorkspaceView({
   return (
     <article
       aria-label={text(locale, `${code} course details`, `${code} 课程详情`)}
-      className="waho-detail dw-workspace flex min-h-0 min-w-0 flex-1 flex-col"
+      className="waho-detail dw-workspace @container/details flex min-h-0 min-w-0 flex-1 flex-col overflow-clip bg-[var(--dw-bg)]"
     >
       <WorkspaceAppearance />
-      <header className="dw-header course-detail-header max-h-[36dvh] shrink-0 overflow-y-auto">
-        <div className="dw-eyebrow">
-          <strong>{code}</strong>
+      <header
+        data-slot={mobile ? "drawer-header" : "sheet-header"}
+        className="dw-header course-detail-header relative max-h-[36dvh] shrink-0 overflow-y-auto bg-[linear-gradient(105deg,var(--dw-bg)_35%,transparent),radial-gradient(var(--dw-line)_0.8px,transparent_0.8px)] [background-size:100%_100%,12px_12px] px-3 py-3 text-left @min-[24rem]/details:px-4 @min-[40rem]/details:px-5"
+      >
+        <div className="dw-eyebrow flex flex-wrap items-center gap-x-2 gap-y-1 pr-10 text-meta text-muted-foreground">
+          <strong className="inline-flex items-center gap-1.5 rounded-l-sm bg-[#ba0c2f] py-1 pr-4 pl-2 text-white [clip-path:polygon(0_0,100%_0,calc(100%-7px)_50%,100%_100%,0_100%)] before:size-1 before:rounded-full before:bg-[#ffe8bc]">{code}</strong>
           <span>
             {localizedCampus(current.campusCode, locale) || current.campus}
           </span>
           {courseAcademicCareerLabel(current, locale) && (
-            <span>{courseAcademicCareerLabel(current, locale)}</span>
+            <span className="border-l border-border pl-2">{courseAcademicCareerLabel(current, locale)}</span>
           )}
           <span>{localizedTerm(current.term, locale)}</span>
         </div>
-        <Title className="dw-title">{current.title || code}</Title>
+        <Title className="dw-title mt-1.5! mr-7! mb-1! text-course-title font-bold tracking-tight wrap-anywhere @min-[25rem]/details:text-section-title">{current.title || code}</Title>
         <Description
           className="sr-only"
           id={mobile ? undefined : `${detailId}-description`}
@@ -416,13 +420,13 @@ function DetailWorkspaceView({
             "查看班次时间、教师、选课人数与历史评价。",
           )}
         </Description>
-        <div className="dw-header-meta course-facts-share">
+        <div className="dw-header-meta course-facts-share flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
           <CourseIdentityFacts
             course={current}
             locale={locale}
             className="dw-identity-facts"
           />
-          <div className="dw-header-actions max-sm:[&_button]:size-8! max-sm:[&_button]:min-h-8! max-sm:[&_button]:min-w-8! max-sm:[&_button]:p-0! max-sm:[&_svg]:size-3.5!">
+          <div className="dw-header-actions flex items-center gap-1 max-sm:[&_button]:size-8! max-sm:[&_button]:min-h-8! max-sm:[&_button]:min-w-8! max-sm:[&_button]:p-0! max-sm:[&_svg]:size-3.5!">
             {headerActions}
           </div>
         </div>
@@ -430,7 +434,7 @@ function DetailWorkspaceView({
           <Button
             type="button"
             variant="ghost"
-            className="dw-icon-button dw-close"
+            className="dw-icon-button dw-close absolute top-2 right-2 rounded-full bg-card!"
             onClick={onClose}
             aria-label={text(locale, "Close course details", "关闭课程详情")}
           >

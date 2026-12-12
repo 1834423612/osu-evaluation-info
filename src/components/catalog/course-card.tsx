@@ -305,7 +305,7 @@ export function CourseCard({
           className={cn(
             "full-description max-w-[75ch] text-foreground",
             isMobile
-              ? "text-[length:var(--dw-course-tag-size)] leading-[1.6] [&_[data-translation-provider]]:[font-size:inherit]"
+              ? "text-control leading-[1.6] [&_[data-translation-provider]]:[font-size:inherit]"
               : "text-body leading-relaxed [&_[data-translation-action]>span]:text-meta",
           )}
         />

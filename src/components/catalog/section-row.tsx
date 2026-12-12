@@ -87,13 +87,13 @@ export function SectionRow({
   ] as const;
   return (
     <li
-      className="dw-section"
+      className="dw-section min-w-0 border-t border-border data-[focused=true]:bg-[var(--dw-amber-soft)]"
       data-class-number={section.classNumber}
       data-matches={matches}
       data-focused={savedFocus}
       data-saved-focus={savedFocus || undefined}
     >
-      <div className="dw-section-grid">
+      <div className="dw-section-grid px-1! @min-[40rem]/details:px-2!">
         <div className="dw-section-left">
           <div className="dw-section-identity">
             {watch && (
@@ -112,7 +112,7 @@ export function SectionRow({
             )}
             <button
               type="button"
-              className="dw-section-expand"
+              className="dw-section-expand rounded-sm hover:text-primary! [&_strong]:text-control!"
               aria-expanded={expanded}
               aria-controls={detailId}
               aria-label={text(
@@ -219,7 +219,7 @@ export function SectionRow({
             />
           </div>
         </div>
-        <div className="dw-section-seats">
+        <div className="dw-section-seats @max-[25rem]/details:grid-cols-1!">
           <SectionAvailabilityView
             locale={locale}
             section={section}

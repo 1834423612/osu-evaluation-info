@@ -126,7 +126,7 @@ export default function SectionsPanel({
     (s) => s.availabilityState === "ready",
   ).length;
   const [filters, setFilters] = useState<SectionFilterState>(emptyFilters);
-  const [filtersOpen, setFiltersOpen] = useState(true);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const listRef = useRef<HTMLUListElement>(null);
   const id = useId();
   const { savedSections, savedInstructors, toggleSection, toggleInstructor } =
@@ -214,12 +214,12 @@ export default function SectionsPanel({
       className="dw-sections"
       aria-label={text(locale, "Course sections", "开课班次")}
     >
-      <div className="dw-filter-box" data-section-filter-disclosure>
-        <div className="dw-filter-heading">
+      <div className="dw-filter-box mb-3 border-b border-border" data-section-filter-disclosure>
+        <div className="dw-filter-heading px-0!">
           <Button
             type="button"
             variant="ghost"
-            className="dw-text-button"
+            className="dw-text-button pl-0! text-control! text-primary!"
             aria-expanded={filtersOpen}
             aria-controls={id}
             onClick={() => setFiltersOpen(!filtersOpen)}
@@ -234,7 +234,7 @@ export default function SectionsPanel({
               size={14}
             />
           </Button>
-          <span className="dw-filter-note">
+          <span className="dw-filter-note text-meta!">
             {text(
               locale,
               "Matches first; other sections remain",
@@ -314,8 +314,8 @@ export default function SectionsPanel({
                     value={String(value)}
                     className={
                       group.key === "days"
-                        ? "dw-choice dw-day-choice"
-                        : "dw-choice"
+                        ? "dw-choice dw-day-choice rounded-sm! border-transparent! bg-secondary! aria-pressed:bg-foreground! aria-pressed:text-background!"
+                        : "dw-choice rounded-none! border-0! border-b! border-dashed! bg-transparent! px-1! aria-pressed:border-primary! aria-pressed:font-bold!"
                     }
                     data-analytics-action="section_filter"
                     data-analytics-label={
@@ -396,7 +396,7 @@ export default function SectionsPanel({
       <div className="dw-list-heading">
         <span role="status">
           <strong>{matchCount}</strong>
-          {text(locale, " match", " 个符合")}
+          {text(locale, matchCount === 1 ? " match" : " matches", " 个符合")}
           {matchCount !== rankedSections.length && (
             <span className="dw-muted">
               {" "}
