@@ -1,30 +1,26 @@
 "use client";
-import { Community } from "@/components/community/community";
-import { CampusLabel } from "@/components/ui/campus-label";
-import { Button } from "@/components/ui/button";
-import { Stat } from "@/components/ui/workspace-panel";
-import { AppShell } from "@/components/layout/app-shell";
 
-import { RmpSaveButton } from "./rmp-save-button";
-import { ChoiceSelect } from "@/components/ui/choice-select";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Iconify } from "@/components/ui/icons";
+import { useEffect, useId, useRef, useState } from "react";
 import { AppHeader } from "@/components/layout/app-header";
 import { AppFooter } from "@/components/layout/app-footer";
+import { AppShell } from "@/components/layout/app-shell";
 import { EmptyResult } from "@/components/brand/empty-result";
+import { Button } from "@/components/ui/button";
+import { ChoiceSelect } from "@/components/ui/choice-select";
+import { Iconify } from "@/components/ui/icons";
+import { Skeleton } from "@/components/ui/skeleton";
 import { usePreferences } from "@/hooks/use-preferences";
 import { useRmpResource } from "@/hooks/use-rmp-resource";
 import { text } from "@/lib/i18n";
 import type { RmpProfileDetail } from "@/lib/rmp/library-types";
-import {
-  RmpIdentityBadge,
-  profileInitials,
-  RmpProfileSource,
-  RmpLibraryReviewCard,
-  rating,
-  percentage,
-} from "./library-shared";
+import { profileTags } from "./faculty-feedback";
+import { FacultyHeading } from "./faculty-heading";
+import { RmpLibraryReviewCard, rating } from "./library-shared";
+import { RmpWordCloud } from "./rmp-word-cloud";
+
+const pageSize = 12;
 export function RmpProfilePage({
   id,
   course = null,
@@ -47,6 +43,26 @@ export function RmpProfilePage({
     if (code !== null) p.set("course", code);
     return `/rmp/${id}?${p}` as const;
   }
+
+  const [tagsVisible, setTagsVisible] = useState(false);
+  const tagId = useId();
+  const reviews = useRef<HTMLElement>(null);
+  const userNavigation = useRef(false);
+  const tags = profileTags(profile?.tags);
+  const selected = data?.courses.find((item) => item.code === course);
+  const unnamed = text(locale, "Course unspecified", "未注明课程");
+  const allCourses = text(locale, "All courses", "全部课程");
+  function showReviews() {
+    setTagsVisible(false);
+    userNavigation.current = true;
+  }
+  useEffect(() => {
+    if (!data || !userNavigation.current || !reviews.current) return;
+    userNavigation.current = false;
+    reviews.current.focus({ preventScroll: true });
+    reviews.current.scrollIntoView({ block: "start" });
+  }, [data]);
+
   return (
     <>
       <AppHeader active="rmp" />
@@ -59,9 +75,14 @@ export function RmpProfilePage({
           {text(locale, "RMP faculty library", "RMP 教师库")}
         </Link>
         {loading ? (
-          <p role="status">
-            {text(locale, "Loading reviews…", "正在读取评价…")}
-          </p>
+          <div role="status" className="grid gap-4">
+            <span className="sr-only">
+              {text(locale, "Loading reviews…", "正在读取评价…")}
+            </span>
+            <Skeleton className="h-44 rounded-xl bg-[#d8e8e2]" />
+            <Skeleton className="mt-6 h-5 w-1/3" />
+            <Skeleton className="h-4 w-3/4" />
+          </div>
         ) : error ? (
           <p role="alert">
             {text(locale, "Profile unavailable.", "档案暂不可用。")}{" "}
@@ -70,176 +91,164 @@ export function RmpProfilePage({
             </Button>
           </p>
         ) : null}
-        {data && profile ? (
+        {data && profile && (
           <>
-            <header className="grid min-w-0 gap-4 rounded-lg border border-border bg-card p-4 sm:p-5 xl:grid-cols-[minmax(0,1fr)_minmax(20rem,0.8fr)] xl:items-center">
-              <div className="flex min-w-0 items-start gap-3.5 max-[650px]:gap-2.5">
-                <span
-                  className="mt-1 grid h-13.5 w-13.5 [flex:0_0_auto] [place-items:center] rounded-full bg-accent text-card-title font-semibold text-accent-foreground [border:1px_solid_var(--accent-border)] max-[650px]:h-10 max-[650px]:w-10 max-[650px]:text-control"
-                  aria-hidden="true"
-                >
-                  {profileInitials(profile.name)}
-                </span>
-                <div className="min-w-0">
-                  <span className="flex flex-wrap items-center gap-[7px] text-meta font-semibold tracking-[0.04em] text-accent-foreground">
-                    <CampusLabel value={profile.campuses} locale={locale} /> ·{" "}
-                    {profile.department}
-                  </span>
-                  <h1 className="my-1 text-page-title font-semibold wrap-anywhere">
-                    {profile.name}
-                    {profile.username && (
-                      <span className="ml-1.5 text-meta font-normal text-muted-foreground">
-                        ({profile.username})
-                      </span>
-                    )}
-                  </h1>
-                  <div className="course-credits preview-summary-label helper-text flex flex-wrap items-center gap-2 text-meta text-muted-foreground">
-                    <RmpIdentityBadge profile={profile} locale={locale} />
-                    {profile.username &&
-                      profile.officialName &&
-                      profile.officialName !== profile.name && (
-                        <span className="wrap-anywhere">
-                          {profile.officialName}
-                        </span>
-                      )}
-                  </div>
-                  <RmpProfileSource profile={profile} locale={locale} />
-                  <div className="mt-3 flex flex-wrap items-center gap-2">
-                    <RmpSaveButton profile={profile} />
-                    <Community
-                      target={{
-                        kind: "rmp-profile",
-                        id: profile.id,
-                        label: profile.name,
-                      }}
-                    />
-                  </div>
-                </div>
-              </div>
-              <dl className="d-stats grid w-full grid-flow-row grid-cols-3 divide-x divide-border overflow-visible border-t border-border pt-3 xl:border-t-0 xl:pt-0">
-                <Stat
-                  label={text(locale, "RMP overall", "RMP 原站均分")}
-                  value={rating(profile.quality)}
-                  unit={profile.quality !== null ? "/5" : undefined}
-                />
-                <Stat
-                  label={text(locale, "Difficulty", "难度")}
-                  value={rating(profile.difficulty)}
-                  unit={profile.difficulty !== null ? "/5" : undefined}
-                />
-                <Stat
-                  label={text(locale, "Would take again", "愿意再选")}
-                  value={percentage(profile.wouldTakeAgain)}
-                />
-              </dl>
-            </header>
-            <p
-              className="m-[14px_0_18px] block rounded-[7px] p-[10px_13px] text-meta leading-[1.7] [color:#7b6131] [background:#fffaf0] [border:1px_solid_#e8d8af] max-[650px]:text-meta [&[data-tone='neutral']]:border-border [&[data-tone='neutral']]:text-muted-foreground [&[data-tone='neutral']]:[background:var(--subtle-surface)]"
-              data-tone={profile.username ? "neutral" : "warning"}
-            >
-              {profile.username
-                ? text(
-                    locale,
-                    "RMP student reviews · Course labels are not official teaching records.",
-                    "RMP 学生评价 · 课程代码不代表官方任课证明。",
-                  )
-                : text(
-                    locale,
-                    "Identity unconfirmed · Profile and course labels come from RMP.",
-                    "身份待确认 · 档案及课程标注来自 RMP。",
-                  )}
-            </p>
-            <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(11rem,13rem)_minmax(0,1fr)]">
-              <aside className="sticky top-22 max-h-[calc(100dvh_-_112px)] [scrollbar-width:thin] self-start overflow-y-auto rounded-[10px] bg-card p-[15px] [border:1px_solid_var(--line)] max-[650px]:static max-[650px]:flex max-[650px]:max-h-[none] max-[650px]:flex-wrap max-[650px]:gap-[5px] max-[650px]:overflow-visible max-[650px]:p-3">
-                <h2 className="m-[0_0_15px] flex items-center gap-[7px] text-section-title font-semibold max-[650px]:m-[0_0_6px] max-[650px]:[flex-basis:100%]">
+            <FacultyHeading profile={profile} locale={locale} />
+            <div className="mt-2 grid min-w-0 items-start gap-x-6 gap-y-1 min-[650px]:mt-5 min-[650px]:grid-cols-[minmax(10rem,22%)_minmax(0,1fr)] min-[650px]:gap-y-4 lg:gap-x-8 xl:grid-cols-[14rem_minmax(0,1fr)_18rem]">
+              <aside className="min-w-0 max-[649px]:flex max-[649px]:items-center max-[649px]:justify-between min-[650px]:sticky min-[650px]:top-[calc(var(--app-header-height)+1rem)] min-[650px]:row-span-2 min-[650px]:max-h-[calc(100dvh-var(--app-header-height)-2rem)] min-[650px]:[scrollbar-width:thin] min-[650px]:overflow-y-auto">
+                <h2 className="mb-3 flex flex-wrap items-center gap-1.5 text-card-title font-semibold max-[649px]:sr-only">
                   <Iconify
                     iconify="lucide:book-open"
-                    size={14}
-                    aria-hidden="true"
+                    size={16}
+                    className="text-[#145e55]"
                   />
-                  {text(locale, "Courses reviewed", "有评价的课程")}{" "}
+                  {text(locale, "Courses reviewed", "有评价的课程")}
                   <small className="text-meta font-normal text-muted-foreground">
                     {data.courses.length}
                   </small>
                 </h2>
                 <ChoiceSelect
-                  className="hidden max-[650px]:flex"
+                  className="-ml-1.5 max-w-[60%] shrink border-0 bg-transparent text-card-title font-semibold text-[#145e55] min-[650px]:hidden"
                   aria-label={text(locale, "Courses reviewed", "有评价的课程")}
                   value={course === null ? "all" : `course:${course}`}
-                  onValueChange={(value) =>
+                  onValueChange={(value) => {
+                    showReviews();
                     router.push(
                       link(
                         value === "all" ? null : value.slice("course:".length),
                       ),
-                    )
-                  }
+                    );
+                  }}
                 >
                   <option value="all">
-                    {text(locale, "All courses", "全部课程")} ·{" "}
-                    {profile.storedReviewCount}
+                    {allCourses} · {profile.storedReviewCount}
                   </option>
                   {data.courses.map((item) => (
                     <option key={item.code} value={`course:${item.code}`}>
-                      {item.code ||
-                        text(locale, "Course unspecified", "未注明课程")}{" "}
-                      · {item.count}
+                      {item.code || unnamed} · {item.count}
                     </option>
                   ))}
                 </ChoiceSelect>
-                <Link
-                  className="flex items-center justify-between gap-2 rounded-[5px] p-[9px_10px] text-meta wrap-anywhere max-[650px]:hidden [&[aria-current='page']]:font-semibold [&[aria-current='page']]:[color:#315f4c] [&[aria-current='page']]:[background:#edf5ef] max-[650px]:[&[aria-current='page']]:[border-color:#bfd5c7]"
-                  href={link(null)}
-                  aria-current={course === null ? "page" : undefined}
-                >
-                  {text(locale, "All courses", "全部课程")}
-                  <span className="last:shrink-0 last:text-meta last:text-muted-foreground">
-                    {profile.storedReviewCount}
-                  </span>
-                </Link>
-                {data.courses.map((item) => (
-                  <Link
-                    className="flex items-center justify-between gap-2 rounded-[5px] p-[9px_10px] text-meta wrap-anywhere max-[650px]:hidden [&[aria-current='page']]:font-semibold [&[aria-current='page']]:[color:#315f4c] [&[aria-current='page']]:[background:#edf5ef] max-[650px]:[&[aria-current='page']]:[border-color:#bfd5c7]"
-                    key={item.code}
-                    href={link(item.code)}
-                    aria-current={course === item.code ? "page" : undefined}
+                {tags.length > 0 && (
+                  <button
+                    type="button"
+                    aria-controls={tagId}
+                    aria-expanded={tagsVisible}
+                    className="inline-flex min-h-9 items-center gap-1 text-meta font-medium text-[#15564f] min-[650px]:hidden"
+                    onClick={() => setTagsVisible(!tagsVisible)}
                   >
-                    <span className="last:shrink-0 last:text-meta last:text-muted-foreground">
-                      {item.code ||
-                        text(locale, "Course unspecified", "未注明课程")}
-                    </span>
-                    <span className="last:shrink-0 last:text-meta last:text-muted-foreground">
-                      {item.count}
-                    </span>
-                  </Link>
-                ))}
+                    {text(locale, "RMP tags", "评价标签")}{" "}
+                    <span className="tabular-nums">{tags.length}</span>
+                    <Iconify
+                      iconify={
+                        tagsVisible
+                          ? "lucide:chevron-up"
+                          : "lucide:chevron-down"
+                      }
+                      size={15}
+                    />
+                  </button>
+                )}
+                <nav
+                  className="grid min-w-0 gap-0.5 max-[649px]:hidden"
+                  aria-label={text(
+                    locale,
+                    "Filter reviews by course",
+                    "按课程筛选评价",
+                  )}
+                >
+                  {[
+                    { code: null, count: profile.storedReviewCount },
+                    ...data.courses,
+                  ].map((item) => (
+                    <Link
+                      className="flex min-h-10 items-center justify-between gap-2 border-l-[3px] border-transparent px-2.5 py-1.5 text-control wrap-anywhere text-muted-foreground hover:bg-[#e6f4ec] hover:text-[#114b49] focus-visible:-outline-offset-2 aria-[current=page]:border-[#18766d] aria-[current=page]:bg-[#e1f2eb] aria-[current=page]:font-semibold aria-[current=page]:text-[#114b49]"
+                      key={item.code === null ? "all" : `course:${item.code}`}
+                      href={link(item.code)}
+                      prefetch={false}
+                      onNavigate={() => {
+                        if (course !== item.code || offset > 0) showReviews();
+                      }}
+                      aria-current={course === item.code ? "page" : undefined}
+                    >
+                      <span>
+                        {item.code === null ? allCourses : item.code || unnamed}
+                      </span>
+                      <span className="shrink-0 text-meta tabular-nums">
+                        {item.count}
+                      </span>
+                    </Link>
+                  ))}
+                </nav>
               </aside>
+              {tags.length > 0 && (
+                <section
+                  id={tagId}
+                  data-collapsed={!tagsVisible}
+                  className="min-w-0 max-[649px]:data-[collapsed=true]:hidden xl:sticky xl:top-[calc(var(--app-header-height)+1rem)] xl:col-start-3 xl:row-start-1 xl:max-h-[calc(100dvh-var(--app-header-height)-2rem)] xl:[scrollbar-width:thin] xl:overflow-y-auto"
+                  aria-label={text(
+                    locale,
+                    "RMP profile feedback",
+                    "RMP 档案反馈",
+                  )}
+                >
+                  <RmpWordCloud
+                    tags={tags}
+                    locale={locale}
+                    seed={profile.id}
+                    profile
+                  />
+                </section>
+              )}
               <section
-                className="min-w-0 rounded-lg border border-border bg-card p-4 sm:p-5"
+                ref={reviews}
+                tabIndex={-1}
+                className="min-w-0 scroll-mt-4 focus:outline-none max-[649px]:scroll-mt-14 min-[650px]:col-start-2 xl:row-start-1"
                 aria-label={text(locale, "Student reviews", "学生评价")}
               >
-                <div className="ui-components-rmp-library-toolbar mt-0 mb-5 flex flex-wrap items-center justify-between gap-3 text-control text-muted-foreground">
-                  <h2 className="m-0 flex items-center gap-2 text-section-title text-foreground">
-                    <Iconify
-                      iconify="lucide:message-square"
-                      size={15}
-                      aria-hidden="true"
-                    />
+                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                  <h2 className="m-0 flex flex-wrap items-baseline gap-x-2 text-section-title font-semibold wrap-anywhere">
                     {course === null
                       ? text(locale, "All reviews", "全部评价")
-                      : course ||
-                        text(locale, "Course unspecified", "未注明课程")}{" "}
-                    <small>{data.total}</small>
+                      : course || unnamed}
+                    <span className="text-control font-normal text-muted-foreground tabular-nums">
+                      {data.total.toLocaleString()}
+                    </span>
                   </h2>
-                  <Button variant="outline" onClick={retry}>
-                    <Iconify iconify="lucide:refresh-cw" size={13} />
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={retry}
+                    className="text-meta text-muted-foreground"
+                  >
+                    <Iconify iconify="lucide:refresh-cw" size={14} />
                     {text(locale, "Reload", "重新读取")}
                   </Button>
                 </div>
-                <p className="course-credits preview-summary-label helper-text text-meta leading-[1.7] text-muted-foreground">
+                {selected && (
+                  <p className="my-2 flex flex-wrap gap-x-4 gap-y-1 text-control tabular-nums">
+                    <span>
+                      {text(locale, "Quality", "综合")}{" "}
+                      <b>{rating(selected.quality)}</b>
+                    </span>
+                    <span>
+                      {text(locale, "Difficulty", "难度")}{" "}
+                      <b>{rating(selected.difficulty)}</b>
+                    </span>
+                    <span className="text-muted-foreground">
+                      {text(
+                        locale,
+                        `${selected.activeCount} active ${selected.activeCount === 1 ? "review" : "reviews"}`,
+                        `${selected.activeCount} 条未归档评价`,
+                      )}
+                    </span>
+                  </p>
+                )}
+                <p className="mt-1 mb-3 text-meta text-muted-foreground">
                   {text(
                     locale,
-                    `${profile.sourceReviewCount} reported by RMP · ${profile.storedReviewCount} saved · ${profile.archivedReviewCount} archived`,
-                    `原站 ${profile.sourceReviewCount} 条 · 已保存 ${profile.storedReviewCount} 条 · 其中归档 ${profile.archivedReviewCount} 条`,
+                    `Profile total · ${profile.storedReviewCount} saved · ${profile.archivedReviewCount} archived`,
+                    `档案共保存 ${profile.storedReviewCount} 条评价，其中 ${profile.archivedReviewCount} 条已归档`,
                   )}
                 </p>
                 {data.reviews.length ? (
@@ -261,37 +270,43 @@ export function RmpProfilePage({
                 )}
                 {(offset > 0 || data.nextOffset !== null) && (
                   <nav
-                    className="course-credits preview-summary-label helper-text m-[24px_0_0] flex items-center justify-between gap-3 text-meta text-muted-foreground"
+                    className="flex items-center justify-between gap-3 border-t border-border py-4 text-meta text-muted-foreground tabular-nums"
                     aria-label={text(locale, "Review pages", "评价分页")}
                   >
                     {offset > 0 ? (
-                      <Link
-                        className="rounded-[6px] bg-card p-[8px_14px] text-foreground [border:1px_solid_var(--line)]"
-                        href={link(course, Math.max(0, offset - 12))}
-                      >
-                        {text(locale, "Previous", "上一页")}
-                      </Link>
+                      <Button variant="ghost" asChild>
+                        <Link
+                          href={link(course, Math.max(0, offset - pageSize))}
+                          onNavigate={showReviews}
+                        >
+                          <Iconify iconify="lucide:chevron-left" />
+                          {text(locale, "Previous", "上一页")}
+                        </Link>
+                      </Button>
                     ) : (
                       <span />
                     )}
                     <span>
-                      {Math.floor(offset / 12) + 1} /{" "}
-                      {Math.max(1, Math.ceil(data.total / 12))}
+                      {Math.floor(offset / pageSize) + 1} /{" "}
+                      {Math.max(1, Math.ceil(data.total / pageSize))}
                     </span>
                     {data.nextOffset !== null ? (
-                      <Link
-                        className="rounded-[6px] bg-card p-[8px_14px] text-foreground [border:1px_solid_var(--line)]"
-                        href={link(course, data.nextOffset)}
-                      >
-                        {text(locale, "Next", "下一页")}
-                      </Link>
+                      <Button variant="ghost" asChild>
+                        <Link
+                          href={link(course, data.nextOffset)}
+                          onNavigate={showReviews}
+                        >
+                          {text(locale, "Next", "下一页")}
+                          <Iconify iconify="lucide:chevron-right" />
+                        </Link>
+                      </Button>
                     ) : (
                       <span />
                     )}
                   </nav>
                 )}
                 {data.supplements?.length ? (
-                  <details className="mt-6 rounded-[8px] p-3.5 text-meta leading-[1.7] [border:1px_solid_var(--line)]">
+                  <details className="mt-4 border-t border-border py-4 text-control">
                     <summary className="cursor-pointer [color:#875c23]">
                       {text(
                         locale,
@@ -310,7 +325,7 @@ export function RmpProfilePage({
                     {data.supplements.map((item) => (
                       <article
                         key={item.key}
-                        className="mt-3 rounded-[10px] bg-card p-4 [border:1px_solid_var(--line)]"
+                        className="mt-3 border-l-2 border-[#e3be65] pl-3"
                       >
                         <div className="course-credits preview-summary-label helper-text flex flex-wrap items-center gap-[7px_12px] text-meta text-muted-foreground">
                           <strong className="text-meta text-foreground">
@@ -339,7 +354,7 @@ export function RmpProfilePage({
               </section>
             </div>
           </>
-        ) : null}
+        )}
       </AppShell>
       <AppFooter />
     </>

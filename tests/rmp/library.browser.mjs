@@ -162,7 +162,15 @@ try {
           .click();
         assert.equal(await tray.count(), 0);
         await page.goBack();
-        await choose("128").waitFor();
+        await page.waitForURL(
+          (url) => url.searchParams.get("identity") === "unverified",
+        );
+        await page.waitForFunction(
+          () =>
+            document
+              .querySelector("[data-rmp-profile]")
+              ?.getAttribute("data-rmp-profile") === "128",
+        );
       }
       await cards.first().getByRole("link").first().click();
       await page.waitForURL("**/rmp/*", { waitUntil: "domcontentloaded" });
@@ -170,6 +178,57 @@ try {
       await reviews.first().waitFor();
       const heading = await page.locator("h1").innerText();
       assert(heading.length > 0);
+      if (seeded) {
+        const ratingChart = page.locator("[data-rmp-distribution]");
+        if (width < 640) {
+          assert(await ratingChart.isHidden());
+          await page
+            .getByRole("button", {
+              name: locale === "zh" ? "评分分布" : "Rating distribution",
+              exact: true,
+            })
+            .click();
+        }
+        await ratingChart.waitFor();
+        const counts = await ratingChart
+          .locator("li")
+          .evaluateAll((nodes) =>
+            nodes.map((row) => Number(row.lastElementChild.textContent)),
+          );
+        assert.equal(counts.length, 5);
+        assert.equal(
+          counts.reduce((a, b) => a + b, 0),
+          8,
+        );
+        if (width < 650) {
+          await page
+            .getByRole("button", {
+              name: locale === "zh" ? /评价标签/ : /RMP tags/,
+            })
+            .click();
+        }
+        await page
+          .getByRole("button", {
+            name: locale === "zh" ? "完整词云" : "Full word cloud",
+            exact: true,
+          })
+          .click();
+        const words = page.locator("[data-rmp-cloud] [data-cloud-word]");
+        await words.first().waitFor();
+        assert.equal(await words.count(), 8);
+        await page
+          .getByRole("button", {
+            name: locale === "zh" ? "收起词云" : "Collapse word cloud",
+            exact: true,
+          })
+          .click();
+        await reviews
+          .first()
+          .locator("[data-rmp-review-details]")
+          .press("Enter");
+        assert(await reviews.first().locator("details[open] dl").isVisible());
+        assert(await reviews.nth(1).locator("blockquote").isVisible());
+      }
       if (width < 650) {
         const select = page.locator("main aside [data-choice-select]");
         await select.click();
@@ -247,6 +306,29 @@ try {
   await extra.goto(base + (seeded ? "/rmp/123" : "/rmp/582282"), {
     waitUntil: "domcontentloaded",
   });
+  if (seeded) {
+    const extraReviews = extra.locator("[data-library-review]");
+    await extraReviews.first().waitFor();
+    assert.equal(await extraReviews.count(), 12);
+    const firstReview = await extraReviews
+      .first()
+      .getAttribute("data-library-review");
+    await extra.getByRole("link", { name: "下一页", exact: true }).click();
+    await extra.waitForURL((url) => url.searchParams.get("offset") === "12");
+    await extraReviews.first().waitFor();
+    assert.equal(await extraReviews.count(), 4);
+    assert.notEqual(
+      await extraReviews.first().getAttribute("data-library-review"),
+      firstReview,
+    );
+    await extra.getByRole("link", { name: "上一页", exact: true }).click();
+    await extra.waitForURL((url) => url.searchParams.get("offset") === "0");
+    await extraReviews.first().waitFor();
+    assert.equal(
+      await extraReviews.first().getAttribute("data-library-review"),
+      firstReview,
+    );
+  }
   const supplements = extra
     .locator("details")
     .filter({ has: extra.locator("summary", { hasText: "未核验的历史补充" }) });
@@ -256,7 +338,9 @@ try {
   await extra.screenshot({ path: output + "/historical-supplements-390.png" });
   await extraContext.close();
   console.log(
-    "RMP library: real unconfirmed profiles, original course filters, review pagination, browser back and bilingual 320/390/768/1440px layouts passed",
+    seeded
+      ? "RMP library seeded checks passed for comparison, profile charts, original course filters, review details, pagination, browser back and bilingual 320/390/768/1440px layouts"
+      : "RMP library checks passed for unconfirmed profiles, original course filters, browser back and bilingual 320/390/768/1440px layouts",
   );
 } catch (error) {
   await active

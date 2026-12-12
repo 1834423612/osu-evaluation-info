@@ -43,7 +43,7 @@ export function RmpProfileSource({
   locale: Locale;
 }) {
   return (
-    <div className="course-credits preview-summary-label helper-text mt-3.5 flex flex-wrap items-center gap-[8px_14px] text-meta text-muted-foreground [&_a]:flex [&_a]:items-center [&_a]:gap-1 [&_a]:[color:#446e60]">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-meta text-muted-foreground [&_a]:inline-flex [&_a]:min-h-8 [&_a]:items-center [&_a]:gap-1 [&_a]:font-medium [&_a]:text-[#195e53] [&_a]:hover:underline">
       <a
         href={`https://www.ratemyprofessors.com/professor/${profile.id}`}
         target="_blank"
@@ -81,22 +81,34 @@ export function RmpLibraryReviewCard({
       className={
         compact
           ? "mt-3 border-t border-border pt-3"
-          : "mt-3 rounded-[10px] bg-card p-4 [border:1px_solid_var(--line)]"
+          : "border-t border-border py-5"
       }
       data-library-review={review.id}
     >
-      <div className="course-credits preview-summary-label helper-text flex flex-wrap items-center gap-[7px_12px] text-meta text-muted-foreground [&_strong]:text-meta [&_strong]:text-foreground">
-        <strong>
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-meta wrap-anywhere text-muted-foreground">
+        <strong
+          className={
+            compact
+              ? "text-meta text-foreground"
+              : "text-card-title font-semibold text-[#15564f]"
+          }
+        >
           {review.course || text(locale, "Course unspecified", "未注明课程")}
         </strong>
-        <time>{review.date ?? text(locale, "Date unknown", "日期未知")}</time>
+        <time dateTime={review.date ?? undefined}>
+          {review.date ?? text(locale, "Date unknown", "日期未知")}
+        </time>
         {!review.active ? (
           <span className="inline-flex items-center gap-1 rounded-[4px] p-[3px_6px] text-meta leading-[1.4] font-medium [color:#8a5b20] [background:#fff2d8]">
             {text(locale, "Archived source review", "原站已移除 · 留存")}
           </span>
         ) : null}
       </div>
-      <RmpReviewContent review={review} locale={locale} />
+      <RmpReviewContent
+        review={review}
+        locale={locale}
+        commentClassName={compact ? undefined : "text-body text-foreground"}
+      />
     </article>
   );
 }

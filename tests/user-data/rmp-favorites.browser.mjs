@@ -83,6 +83,11 @@ try {
         exact: true,
       })
       .waitFor();
+    await p.locator("[data-save-collection-picker]").waitFor();
+    await p.keyboard.press("Escape");
+    await p
+      .locator("[data-save-collection-picker]")
+      .waitFor({ state: "hidden" });
     assert.equal(new URL(p.url()).pathname, "/rmp");
     await p
       .locator('[data-rmp-profile="98765"]')
@@ -98,6 +103,11 @@ try {
         exact: true,
       })
       .waitFor();
+    await p.locator("[data-save-collection-picker]").waitFor();
+    await p.keyboard.press("Escape");
+    await p
+      .locator("[data-save-collection-picker]")
+      .waitFor({ state: "hidden" });
     const ids = await p.evaluate(() =>
       JSON.parse(
         JSON.parse(localStorage.getItem("course-atlas:saved-workspace:v1"))

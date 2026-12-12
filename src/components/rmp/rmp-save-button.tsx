@@ -9,7 +9,7 @@ export function RmpSaveButton({
   compact = false,
 }: {
   profile: RmpBookmarkInput;
-  compact?: boolean;
+  compact?: boolean | "mobile";
 }) {
   const { locale, savedInstructors, toggleRmpProfile } = usePreferences(),
     saved = savedInstructors.some(
@@ -18,7 +18,10 @@ export function RmpSaveButton({
   return (
     <Button
       variant="outline"
-      size={compact ? "icon-sm" : "sm"}
+      size={compact === true ? "icon-sm" : "sm"}
+      className={
+        compact === "mobile" ? "max-sm:size-8 max-sm:px-0!" : undefined
+      }
       aria-pressed={saved}
       aria-label={text(
         locale,
@@ -32,11 +35,13 @@ export function RmpSaveButton({
         size={14}
         fill={saved ? "currentColor" : "none"}
       />
-      {compact
-        ? null
-        : saved
-          ? text(locale, "Saved", "已收藏")
-          : text(locale, "Save", "收藏")}
+      {compact !== true && (
+        <span className={compact === "mobile" ? "max-sm:sr-only" : undefined}>
+          {saved
+            ? text(locale, "Saved", "已收藏")
+            : text(locale, "Save", "收藏")}
+        </span>
+      )}
     </Button>
   );
 }

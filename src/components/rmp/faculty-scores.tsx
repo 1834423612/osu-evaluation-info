@@ -46,6 +46,8 @@ export function FacultyScores({
     <dl
       className={cn(
         "d-stats grid min-w-0 grid-flow-row grid-cols-3 items-start gap-x-2 overflow-visible tabular-nums [&_dd]:order-first [&_dt]:flex [&_dt]:flex-col [&_dt]:gap-1 [&>.d-stat]:flex [&>.d-stat]:flex-col [&>.d-stat]:items-start [&>.d-stat]:gap-0.5 [&>.d-stat]:border-0 [&>.d-stat]:p-0",
+        heading &&
+          "bg-transparent text-[#fff7e1] [&_dd]:text-page-title [&_dt]:text-[#d0ece2] [&_small]:text-[#d0ece2]",
         !heading && "@min-[960px]/roster:[&_dt>span:first-child]:sr-only",
       )}
     >
@@ -54,9 +56,11 @@ export function FacultyScores({
           text(
             locale,
             heading ? "RMP overall" : "RMP quality",
-            heading ? "RMP 原站均分" : "RMP 评分",
+            heading ? "RMP 均分" : "RMP 评分",
           ),
-          quality !== "—" && <QualityStars value={profile.quality!} />,
+          !heading && quality !== "—" && (
+            <QualityStars value={profile.quality!} />
+          ),
         )}
         value={quality}
         unit={quality === "—" ? undefined : "/5"}
@@ -64,7 +68,7 @@ export function FacultyScores({
       <Stat
         label={label(
           text(locale, "Difficulty", "难度"),
-          difficulty !== "—" && (
+          !heading && difficulty !== "—" && (
             <span
               aria-hidden="true"
               className="flex h-3.5 w-18 items-center gap-0.5"
@@ -101,7 +105,7 @@ export function FacultyScores({
               <span className="sr-only">Would </span>Take again
             </>
           ),
-          again !== "—" && (
+          !heading && again !== "—" && (
             <span aria-hidden="true" className="flex h-3.5 w-18 items-center">
               <span className="h-1.5 w-full overflow-hidden rounded-full bg-[#e9e2d7]">
                 <span

@@ -33,6 +33,7 @@ export function RmpWordCloud({
   tags,
   locale,
   seed,
+  profile = false,
 }: {
   tags: {
     tag: string;
@@ -40,6 +41,7 @@ export function RmpWordCloud({
   }[];
   locale: Locale;
   seed: string;
+  profile?: boolean;
 }) {
   const tagsId = useId();
   const [expanded, setExpanded] = useState(false);
@@ -259,10 +261,16 @@ export function RmpWordCloud({
       data-translated={translated ? "true" : undefined}
     >
       <div className="filter-match-count flex items-center justify-between gap-2 text-meta text-muted-foreground [&_button]:inline-flex [&_button]:min-h-7.5 [&_button]:cursor-pointer [&_button]:items-center [&_button]:justify-center [&_button]:gap-1 [&_button]:rounded-[5px] [&_button]:p-[3px_5px] [&_button]:text-meta [&_button]:text-secondary-foreground [&_button]:[border:1px_solid_transparent] [&_button:disabled]:[cursor:progress] [&_button:disabled]:opacity-[0.65] [&_button:focus-visible]:[outline:2px_solid_var(--ring)] [&_button:focus-visible]:outline-offset-[2px] [&_button:hover]:bg-accent [&_button:hover]:text-primary">
-        <span>
+        <span
+          className={
+            profile ? "text-control font-semibold text-[#145e55]" : undefined
+          }
+        >
           {expanded
             ? text(locale, "Bigger words · more mentions", "词越大，提及越多")
-            : text(locale, "Common feedback", "常见反馈")}
+            : profile
+              ? text(locale, "RMP tags", "原站标签")
+              : text(locale, "Common feedback", "常见反馈")}
         </span>
         <button
           type="button"
@@ -357,7 +365,11 @@ export function RmpWordCloud({
                     tag={item.tag}
                     count={item.count}
                     showCount={false}
-                    className="block text-center text-[length:inherit] leading-[1.14] font-semibold whitespace-normal"
+                    className={
+                      profile
+                        ? "block border-transparent bg-transparent text-center text-[length:inherit] leading-[1.14] font-semibold whitespace-normal"
+                        : "block text-center text-[length:inherit] leading-[1.14] font-semibold whitespace-normal"
+                    }
                     data-cloud-word
                     data-original={item.tag}
                     lang={
@@ -367,6 +379,13 @@ export function RmpWordCloud({
                     }
                   >
                     {labels[index]}
+                    {profile && (
+                      <span className="sr-only">
+                        {" "}
+                        · {text(locale, ...toneLabels[tones[index]])} ·{" "}
+                        {item.count} {text(locale, "mentions", "次提及")}
+                      </span>
+                    )}
                   </RmpFeedbackTag>
                 </li>
               );
@@ -377,7 +396,11 @@ export function RmpWordCloud({
         <ul
           id={tagsId}
           aria-busy={!!active?.busy}
-          className="flex flex-wrap gap-1"
+          className={
+            profile
+              ? "flex min-w-0 flex-wrap gap-x-3 gap-y-1 py-1 xl:grid"
+              : "flex flex-wrap gap-1"
+          }
           aria-label={text(locale, "Common student feedback", "学生常见反馈")}
         >
           {tags
@@ -390,7 +413,11 @@ export function RmpWordCloud({
                   tag={item.tag}
                   count={item.count}
                   showCount={false}
-                  className="after:font-semibold after:tabular-nums after:content-[attr(data-count)]"
+                  className={
+                    profile
+                      ? "border-0 bg-transparent px-0 after:ml-1 after:font-semibold after:tabular-nums after:content-[attr(data-count)] xl:flex xl:justify-between xl:rounded-none xl:border-b xl:border-border xl:py-1.5"
+                      : "after:font-semibold after:tabular-nums after:content-[attr(data-count)]"
+                  }
                   aria-label={`${labels[index]} · ${text(locale, ...toneLabels[tones[index]])} · ${item.count} ${text(locale, "mentions", "次提及")}`}
                   data-cloud-word
                   data-original={item.tag}
@@ -407,7 +434,7 @@ export function RmpWordCloud({
             ))}
         </ul>
       )}
-      {!expanded && (
+      {(!expanded || profile) && (
         <p
           className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-meta text-muted-foreground"
           data-feedback-mentions

@@ -39,7 +39,7 @@ export function RmpReviewContent({
   );
   return (
     <div className="min-w-0 wrap-anywhere" data-rmp-review={review.id}>
-      <div className="m-[8px_0_10px] flex flex-wrap items-center gap-[5px_7px] text-meta">
+      <div className="my-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-meta">
         {(
           [
             [text(locale, "Quality", "综合"), review.quality, false],
@@ -50,7 +50,7 @@ export function RmpReviewContent({
         ).map(([label, value, inverse]) =>
           typeof value === "number" ? (
             <span
-              className="rounded-[4px] p-[3px_6px] leading-[1.5] text-secondary-foreground [border:1px_solid_var(--line)] [&[data-tone='caution']]:[border-color:var(--accent-border)] [&[data-tone='caution']]:text-accent-foreground [&[data-tone='caution']]:[background:var(--accent-selection)] [&[data-tone='positive']]:[border-color:color-mix(in_srgb,_#418b67_22%,_var(--line))] [&[data-tone='positive']]:[color:#327454] [&[data-tone='positive']]:[background:color-mix(in_srgb,_#418b67_7%,_var(--surface))]"
+              className="inline-flex items-baseline gap-1 text-muted-foreground data-[tone=caution]:[&_b]:text-accent-foreground data-[tone=positive]:[&_b]:text-[#156051]"
               key={label}
               data-tone={
                 inverse
@@ -66,15 +66,22 @@ export function RmpReviewContent({
                       : "mixed"
               }
             >
-              {label} <b className="tabular-nums">{value.toFixed(1)}</b>
-              <small className="ml-[1px] text-muted-foreground">/5</small>
+              {label}{" "}
+              <b className="font-semibold text-foreground tabular-nums">
+                {value.toFixed(1)}
+              </b>
+              <small className="-ml-1 text-meta text-muted-foreground">
+                /5
+              </small>
             </span>
           ) : null,
         )}
         {typeof review.wouldTakeAgain === "boolean" ? (
-          <span className="rounded-[4px] p-[3px_6px] leading-[1.5] text-secondary-foreground [border:1px_solid_var(--line)]">
+          <span className="inline-flex items-baseline gap-1 text-muted-foreground">
             {text(locale, "Would take again", "愿意再选")}{" "}
-            <b className="tabular-nums">{yesNo(review.wouldTakeAgain)}</b>
+            <b className="font-semibold text-foreground tabular-nums">
+              {yesNo(review.wouldTakeAgain)}
+            </b>
           </span>
         ) : null}
       </div>
@@ -110,7 +117,7 @@ export function RmpReviewContent({
         </ul>
       ) : null}
       {review.teacherReply?.comment ? (
-        <blockquote className="filter-match-count m-[10px_0_0] p-[8px_10px] text-meta leading-[1.6] text-muted-foreground [background:var(--subtle-surface)] [border-left:2px_solid_var(--line)]">
+        <blockquote className="mt-4 border-l-2 border-[#69ac98] bg-[#e6f4ec]/65 px-4 py-3 text-meta text-[#195851]">
           <header className="mb-1 flex flex-wrap gap-[4px_10px]">
             <strong>{text(locale, "Teacher response", "教师回复")}</strong>
             {review.teacherReply.date ? (
@@ -128,7 +135,7 @@ export function RmpReviewContent({
         {facts.length ? (
           <details className="group/rmp-review-details course-credits preview-summary-label helper-text min-w-0 [flex:1_1_140px] text-meta text-muted-foreground">
             <summary
-              className="flex min-h-8 w-[fit-content] max-w-full cursor-pointer items-center gap-[7px] rounded-[5px] p-[5px_9px] text-meta leading-[1.6] font-semibold text-secondary-foreground [background:var(--subtle-surface)] [border:1px_solid_var(--line)] [list-style:none] hover:[border-color:var(--ring)] hover:text-primary focus-visible:[outline:2px_solid_var(--ring)] focus-visible:outline-offset-[3px] [&::-webkit-details-marker]:hidden"
+              className="flex min-h-9 w-fit max-w-full cursor-pointer list-none items-center gap-1.5 text-meta font-medium text-muted-foreground hover:text-primary focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden"
               data-rmp-review-details
             >
               <Iconify iconify="lucide:list" size={13} aria-hidden="true" />
@@ -140,7 +147,7 @@ export function RmpReviewContent({
                 aria-hidden="true"
               />
             </summary>
-            <dl className="m-[9px_0_0] grid grid-cols-[repeat(auto-fit,_minmax(110px,_1fr))] gap-[7px_12px] rounded-[5px] p-2.5 [background:var(--subtle-surface)] [border:1px_solid_var(--line)]">
+            <dl className="mt-1 grid grid-cols-[repeat(auto-fit,minmax(min(100%,7rem),1fr))] gap-x-3 gap-y-2 border-l-2 border-border py-1 pl-3">
               {facts.map(([label, value]) => (
                 <div key={label}>
                   <dt className="mb-0.5">{label}</dt>
