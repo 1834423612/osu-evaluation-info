@@ -13,6 +13,10 @@ let timer: ReturnType<typeof setTimeout> | undefined,
   running = false,
   retries = 0;
 let identifiedVisitor: string | null = null;
+/** A feedback preview may reuse an existing binding, never start tracking. */
+export function currentUmamiVisitor() {
+  return telemetryAllowed() && window.umami ? identifiedVisitor : null;
+}
 let pendingVisitor: string | null = null;
 export function bindUmamiVisitor(value?: string) {
   if (value && /^[a-f0-9]{64}$/.test(value)) pendingVisitor = value;
