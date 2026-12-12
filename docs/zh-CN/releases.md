@@ -60,6 +60,15 @@ GitHub Release 名称与标签完全相同，例如 `v1.7.1`。数字部分不�
 | [v1.18.1](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.18.1) | 2026-12-08 | `v1.18.1` | 采集器逐项全量刷新 |
 | [v1.19.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.19.0) | 2026-12-08 | `v1.19.0` | SSLE 日程与班次归档 |
 | [v1.20.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.20.0) | 2026-12-10 | `v1.20.0` | SSLE 日程与参与班次 |
+| [v1.21.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.21.0) | 2026-12-12 | `v1.21.0` | 独立开发数据库与手机测试 |
+
+## v1.21.0 — 独立开发数据库与手机测试
+
+运行 `pnpm dev` 即可创建独立的 PostgreSQL 18 测试库，内含课程、大纲、评价、规划、日历和账号样例。电脑或手机可通过受信任的局域网或 Tailscale 访问，在 **DEV · 本地** 中选择测试账号。
+
+**看线上** 使用另一个端口对照允许读取的公开数据，账号 Cookie 和写操作留在本地。停止服务后执行 `pnpm dev:db:reset` 可使用全新数据。开发模式不再回退到线上数据库。生产环境无需数据库迁移。
+
+[v1.20.0 → v1.21.0](https://github.com/1834423612/osu-evaluation-info/compare/v1.20.0...v1.21.0)
 
 ## v1.20.0 — SSLE 日程与参与班次
 

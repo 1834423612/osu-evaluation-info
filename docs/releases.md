@@ -60,6 +60,15 @@ Eight subsequent Release records were reconstructed on November 26, 2026. Code d
 | [v1.18.1](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.18.1) | 2026-12-08 | `v1.18.1` | Full source refreshes and per-item timeouts |
 | [v1.19.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.19.0) | 2026-12-08 | `v1.19.0` | SSLE dates and class roster archive |
 | [v1.20.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.20.0) | 2026-12-10 | `v1.20.0` | SSLE schedule and participating classes |
+| [v1.21.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.21.0) | 2026-12-12 | `v1.21.0` | Isolated development database and mobile testing |
+
+## v1.21.0 — Isolated development database and mobile testing
+
+Run `pnpm dev` to create an isolated PostgreSQL 18 database with sample courses, syllabi, ratings, student plans, calendars and accounts. Select a sample user in **DEV · Local** on your computer or phone over a trusted LAN or Tailscale connection.
+
+**View live** compares allowlisted public data on a separate port. Account cookies and writes stay local. Use `pnpm dev:db:reset` after stopping the server to start fresh. Development no longer falls back to a deployed database. No production migration is required.
+
+[v1.20.0 → v1.21.0](https://github.com/1834423612/osu-evaluation-info/compare/v1.20.0...v1.21.0)
 
 ## v1.20.0 — SSLE schedule and participating classes
 
