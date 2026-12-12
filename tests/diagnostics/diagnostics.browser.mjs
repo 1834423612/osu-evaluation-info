@@ -123,6 +123,43 @@ try {
     );
     assert.equal(await p.evaluate(() => window.__qaLocationCalls), 0);
     assert.equal(reports.length, 0);
+    assert.equal(
+      await p
+        .locator('[data-probe="geoloc"] input[type="checkbox"]')
+        .isDisabled(),
+      true,
+      "skipped items cannot go into the report",
+    );
+    const findProbe = p.getByRole("searchbox", {
+      name: locale === "zh" ? "查找检测项" : "Find a probe",
+    });
+    await findProbe.fill(locale === "zh" ? "语言与地区" : "Locale");
+    await p.locator('[data-probe="tz"]').waitFor();
+    assert.equal(await p.locator('[data-probe="geoloc"]').count(), 0);
+    await findProbe.fill("tz");
+    await p
+      .getByRole("button", {
+        name: locale === "zh" ? "选择检测结果" : "Select results",
+        exact: true,
+      })
+      .click();
+    await p
+      .getByRole("button", {
+        name: locale === "zh" ? "预览（1）" : "Review (1)",
+        exact: true,
+      })
+      .waitFor();
+    await findProbe.fill("");
+    assert.equal(
+      await p.locator('[data-probe="tz"] input[type="checkbox"]').isChecked(),
+      true,
+    );
+    await p
+      .getByRole("button", {
+        name: locale === "zh" ? "取消选择" : "Clear selection",
+        exact: true,
+      })
+      .click();
     await p.locator('[data-probe="tz"] input[type="checkbox"]').check();
     await p
       .getByRole("button", {

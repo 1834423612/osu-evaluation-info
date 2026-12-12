@@ -6,6 +6,8 @@ import {
   boundedValue,
   diagnosticReportSchema,
   probeCategory,
+  batchProbe,
+  allowBulkSelection,
 } from "../../src/lib/diagnostics/protocol.ts";
 import { diagnosticContext } from "../../src/lib/diagnostics/server-context.ts";
 import { readJpegExif } from "../../src/lib/diagnostics/exif.ts";
@@ -25,6 +27,39 @@ test("all 133 registry IDs are unique and have localized metadata and a consent 
   assert.equal(probeCategory("canvas"), "advanced");
   assert.equal(probeCategory("lan"), "network");
   assert.equal(probeCategory("exif"), "file");
+});
+test("diagnostic opt-in counts agree with execution and sensitive rows require manual selection", () => {
+  const all = { advanced: true, network: true };
+  const defaults = { advanced: false, network: false };
+  assert.equal(batchProbe("tz", defaults), true);
+  assert.equal(batchProbe("ip", defaults), false);
+  assert.equal(batchProbe("canvas", defaults), false);
+  assert.equal(batchProbe("ip", all), true);
+  assert.equal(batchProbe("canvas", all), true);
+  for (const id of ["kbd", "exif", "geoloc", "sensors", "agent"])
+    assert.equal(batchProbe(id, all), false);
+  assert.equal(allowBulkSelection("tz"), true);
+  for (const id of [
+    "ip",
+    "lan",
+    "geo",
+    "coords",
+    "webrtc",
+    "v6mac",
+    "h_ref",
+    "h_ua",
+    "geoloc",
+    "sensors",
+    "canvas",
+    "etag",
+    "agent",
+    "exif",
+    "unknown",
+  ])
+    assert.equal(allowBulkSelection(id), false, id);
+  for (const row of registry)
+    if (allowBulkSelection(row.id))
+      assert.equal(batchProbe(row.id, defaults), true, row.id);
 });
 test("reports reject unknown, repeated, unbounded and credential-bearing values", () => {
   const report = {

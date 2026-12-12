@@ -1,7 +1,7 @@
 import { lookupPublicNetwork } from "../telemetry/network.ts";
 import {
   registry,
-  probeCategory,
+  batchProbe,
   boundedValue,
   ProbeUnavailable,
   type DiagnosticResult,
@@ -162,13 +162,8 @@ export async function runDiagnostics(
   }
   for (const row of registry) {
     signal.throwIfAborted();
-    const category = probeCategory(row.id),
-      enabled =
-        category === "basic" ||
-        (category === "advanced" && options.advanced) ||
-        (category === "network" && options.network);
     let result: DiagnosticResult;
-    if (!enabled || row.id === "agent")
+    if (!batchProbe(row.id, options))
       result = {
         id: row.id,
         status: "not_run",

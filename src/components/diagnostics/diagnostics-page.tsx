@@ -1,8 +1,10 @@
 "use client";
 import { PageHeader } from "@/components/ui/page-header";
-import { WorkspacePanel, StateNotice } from "@/components/ui/workspace-panel";
+import { StateNotice } from "@/components/ui/workspace-panel";
 import { AppShell } from "@/components/layout/app-shell";
 
+import { useAdminAccess } from "@/hooks/use-admin-access";
+import { ProbeMonitor } from "./probe-monitor";
 import { SearchField } from "@/components/ui/search-field";
 import { browserUuid } from "@/lib/uuid";
 import { useEffect, useRef, useState } from "react";
@@ -18,6 +20,8 @@ import {
   registry,
   boundedValue,
   probeCategory,
+  batchProbe,
+  allowBulkSelection,
   type DiagnosticResult,
   type DiagnosticReport,
   type DiagnosticStatus,
@@ -32,6 +36,15 @@ const groups: Record<string, string> = {
   Device: "设备",
   Browser: "浏览器",
   Fingerprints: "指纹",
+};
+const groupIcons: Record<string, string> = {
+  Network: "lucide:globe",
+  "Network exits": "lucide:arrow-right-left",
+  "Request headers": "lucide:code",
+  Locale: "lucide:languages",
+  Device: "lucide:monitor",
+  Browser: "lucide:laptop",
+  Fingerprints: "lucide:fingerprint",
 };
 const statuses: Record<DiagnosticStatus, [string, string]> = {
   available: ["Read", "已读取"],
@@ -64,9 +77,15 @@ function download(report: DiagnosticReport) {
 export function DiagnosticsPage() {
   const { locale } = usePreferences(),
     zh = locale === "zh";
+  const t = (en: string, cn: string) => text(locale, en, cn);
+  const { admin } = useAdminAccess();
+  const [expanded, setExpanded] = useState(() => new Set(["Locale"]));
+  const [lastBatch, setLastBatch] = useState<{
+    advanced: boolean;
+    network: boolean;
+  } | null>(null);
   const [results, setResults] = useState<Record<string, DiagnosticResult>>({}),
     [advanced, setAdvanced] = useState(false),
-    [expandAll, setExpandAll] = useState(false),
     [network, setNetwork] = useState(false),
     [running, setRunning] = useState(false),
     [query, setQuery] = useState(""),
@@ -78,8 +97,16 @@ export function DiagnosticsPage() {
   const [controller, setController] = useState<AbortController | null>(null),
     file = useRef<HTMLInputElement>(null);
   useEffect(() => () => controller?.abort(), [controller]);
-  const update = (r: DiagnosticResult) =>
+  const update = (r: DiagnosticResult) => {
     setResults((old) => ({ ...old, [r.id]: r }));
+    // A second probe can return a different value. Review it before sharing.
+    setSelected((old) => {
+      if (!old.has(r.id)) return old;
+      const next = new Set(old);
+      next.delete(r.id);
+      return next;
+    });
+  };
   async function run(id?: string) {
     controller?.abort();
     const c = new AbortController();
@@ -89,6 +116,7 @@ export function DiagnosticsPage() {
     setReport(null);
     setSent(false);
     if (!id) {
+      setLastBatch({ advanced, network });
       setResults({});
       setSelected(new Set());
     }
@@ -113,7 +141,12 @@ export function DiagnosticsPage() {
       capturedAt: new Date().toISOString(),
       consent: "selected-report-v1",
       results: registry
-        .filter((r) => selected.has(r.id) && results[r.id])
+        .filter(
+          (r) =>
+            selected.has(r.id) &&
+            results[r.id] &&
+            results[r.id].status !== "not_run",
+        )
         .map((r) => results[r.id]),
     });
   }
@@ -147,180 +180,326 @@ export function DiagnosticsPage() {
       setSending(false);
     }
   }
-  const visible = registry.filter((r) =>
-      (r.id + " " + r.label.en + " " + r.label.zh + " " + r.group)
-        .toLowerCase()
-        .includes(query.toLowerCase()),
-    ),
-    available = Object.values(results).filter(
-      (r) => r.status === "available",
-    ).length;
+  const needle = query.trim().toLowerCase();
+  const visible = registry.filter((row) =>
+    [
+      row.id,
+      row.label.zh,
+      row.label.en,
+      row.group,
+      groups[row.group],
+      row.method,
+    ].some((value) => value?.toLowerCase().includes(needle)),
+  );
+  const eligible = visible.filter(
+    (row) =>
+      results[row.id]?.status === "available" && allowBulkSelection(row.id),
+  );
+  const read = Object.values(results).filter(
+    (row) => row.status === "available",
+  ).length;
+  const done = Object.values(results).filter(
+    (row) => row.status !== "not_run",
+  ).length;
+  const checks = registry.filter(({ id }) =>
+    batchProbe(id, { advanced, network }),
+  ).length;
+  const total = registry.filter(
+    ({ id }) =>
+      batchProbe(id, lastBatch ?? { advanced, network }) ||
+      (results[id] && results[id].status !== "not_run"),
+  ).length;
+  const canInclude = eligible.some((row) => !selected.has(row.id));
+  const groupNames = Object.keys(groups).filter((group) =>
+    visible.some((row) => row.group === group),
+  );
+  const allOpen = groupNames.every((group) => expanded.has(group));
+  const choices = [
+    {
+      id: "advanced",
+      checked: advanced,
+      change: setAdvanced,
+      title: t("Device & fingerprint probes", "设备与指纹检测"),
+      note: t(
+        "Estimates hardware and graphics capabilities.",
+        "读取图形与硬件特征，结果为估算值。",
+      ),
+    },
+    {
+      id: "network",
+      checked: network,
+      change: setNetwork,
+      title: t("Network probes", "网络检测"),
+      note: t(
+        "May contact external IP lookup services.",
+        "可能访问第三方 IP 查询服务。",
+      ),
+    },
+  ];
   return (
     <>
       <AppHeader active="diagnostics" />
-      <AppShell className="saved-shell explorer-shell @container/diagnostics">
+      <AppShell
+        className="saved-shell explorer-shell max-w-[1296px]"
+        data-telemetry-private
+      >
         <PageHeader
-          title={text(locale, "Browser diagnostics", "浏览器诊断")}
-          description={text(
-            locale,
-            "Read locally. Review selected results before sending.",
-            "本机检测，选好项目后预览并提交。",
+          className="max-sm:relative max-sm:[&_h1]:pr-11"
+          title={t("Browser diagnostics", "浏览器诊断")}
+          description={t(
+            "Check this browser and its requests, then choose what to send.",
+            "检测浏览器与请求信息，自选要提交的结果。",
           )}
           actions={
-            <a
-              href="/admin/statistics"
-              className="text-control leading-[1.65] text-muted-foreground"
-            >
-              {text(locale, "Admin statistics", "管理统计")}
-            </a>
+            admin ? (
+              <a
+                href="/admin/statistics"
+                title={t("Admin statistics", "管理统计")}
+                className="flex min-h-11 items-center gap-1.5 text-control font-medium text-muted-foreground underline-offset-4 hover:text-primary hover:underline max-sm:absolute max-sm:-top-1 max-sm:right-0 max-sm:min-w-11 max-sm:justify-center"
+              >
+                <Iconify iconify="lucide:chart-column" size={16} />
+                <span className="max-sm:sr-only">
+                  {t("Admin statistics", "管理统计")}
+                </span>
+              </a>
+            ) : null
           }
         />
-        <div className="grid items-start gap-3 @min-[840px]/diagnostics:grid-cols-[minmax(210px,23%)_minmax(0,1fr)]">
-          <WorkspacePanel className="mb-0 @min-[840px]/diagnostics:sticky @min-[840px]/diagnostics:top-20">
-            <h2 className="text-section-title font-semibold">
-              {text(locale, "Probe settings", "检测设置")}
-            </h2>
-            <div className="mt-3.5 flex flex-wrap items-center gap-2">
-              <label className="flex items-center gap-[0.55rem] text-control [&_input]:h-4 [&_input]:w-4 [&_input]:[flex:none] [&_input]:[accent-color:var(--primary)]">
-                <input
-                  type="checkbox"
-                  checked={advanced}
-                  disabled={running}
-                  onChange={(e) => setAdvanced(e.target.checked)}
+        <div className="grid items-start gap-7 lg:grid-cols-[18rem_minmax(0,1fr)] xl:gap-12">
+          <aside className="min-w-0 gap-5 max-lg:grid sm:max-lg:grid-cols-[minmax(12rem,2fr)_minmax(0,3fr)] lg:sticky lg:top-[calc(var(--app-header-height)_+_20px)] [@media(max-height:690px)]:static!">
+            <div className="space-y-3">
+              <ProbeMonitor
+                locale={locale}
+                running={running}
+                completed={done}
+                total={total}
+                read={read}
+                attempted={!!lastBatch || done > 0}
+              />
+              <p className="flex gap-2 text-meta leading-5 text-muted-foreground">
+                <Iconify
+                  iconify="lucide:shield-check"
+                  className="mt-0.5 shrink-0 text-[#2e6d59]"
+                  size={16}
                 />
-                {text(locale, "Device & fingerprint probes", "设备与指纹检测")}
-              </label>
-              <label className="flex items-center gap-[0.55rem] text-control [&_input]:h-4 [&_input]:w-4 [&_input]:[flex:none] [&_input]:[accent-color:var(--primary)]">
-                <input
-                  type="checkbox"
-                  checked={network}
-                  disabled={running}
-                  onChange={(e) => setNetwork(e.target.checked)}
-                />
-                {text(locale, "Network probes", "网络检测")}
-              </label>
-              <Button disabled={running} onClick={() => void run()}>
-                <Iconify iconify="lucide:play" size={14} />
-                {text(locale, "Run diagnostics", "开始检测")}
-              </Button>
-              {running ? (
+                {t(
+                  "Location, sensors and files require separate actions. No automatic report.",
+                  "定位、传感器和文件需单独检测。报告不会自动提交。",
+                )}
+              </p>
+            </div>
+            <section aria-labelledby="diagnostics-settings" className="lg:mt-6">
+              <h2
+                id="diagnostics-settings"
+                className="mb-2 flex items-center justify-between gap-2 text-card-title font-semibold"
+              >
+                {t("Probe settings", "检测设置")}{" "}
+                <span className="text-meta font-normal text-muted-foreground tabular-nums">
+                  {t(`${checks} checks`, `本次 ${checks} 项`)}
+                </span>
+              </h2>
+              <div className="divide-y divide-border border-y border-border">
+                {choices.map(({ id, title, note, checked, change }) => (
+                  <label
+                    key={id}
+                    className="flex min-h-11 cursor-pointer items-start gap-3 py-3 text-control hover:text-primary"
+                  >
+                    <input
+                      type="checkbox"
+                      aria-label={title}
+                      aria-describedby={"diag-" + id}
+                      className="mt-0.5 size-4 shrink-0 accent-primary"
+                      checked={checked}
+                      disabled={running}
+                      onChange={(e) => change(e.target.checked)}
+                    />
+                    <span className="grid min-w-0 gap-1">
+                      <strong className="font-medium">{title}</strong>
+                      <span
+                        id={"diag-" + id}
+                        className="text-meta leading-5 text-muted-foreground"
+                      >
+                        {note}
+                      </span>
+                    </span>
+                  </label>
+                ))}
+              </div>
+              <div className="mt-4 flex flex-wrap items-center gap-2">
                 <Button
-                  variant="outline"
-                  onClick={() => {
-                    controller?.abort();
-                    setRunning(false);
-                  }}
+                  className="min-h-11 flex-1"
+                  disabled={running}
+                  onClick={() => void run()}
                 >
-                  <Iconify iconify="lucide:square" size={14} />
-                  {text(locale, "Stop", "停止")}
+                  <Iconify
+                    iconify={done ? "lucide:refresh-cw" : "lucide:play"}
+                    size={16}
+                  />
+                  {t("Run diagnostics", "开始检测")}
                 </Button>
-              ) : null}
-            </div>
-            <p className="text-control leading-[1.65] text-muted-foreground">
-              {text(
-                locale,
-                "Location, sensors and files run separately. Fingerprints are estimates, not account identifiers.",
-                "定位、传感器和文件需单独运行；指纹结果仅用于诊断。",
+                {running && (
+                  <Button
+                    className="min-h-11"
+                    variant="outline"
+                    onClick={() => {
+                      controller?.abort();
+                      setRunning(false);
+                    }}
+                  >
+                    <Iconify iconify="lucide:square" size={14} />
+                    {t("Stop", "停止")}
+                  </Button>
+                )}
+              </div>
+              {!!selected.size && (
+                <p className="mt-2 text-meta text-muted-foreground">
+                  {t(
+                    "Running again clears your selection.",
+                    "重新检测将清空当前选择。",
+                  )}
+                </p>
               )}
-            </p>
-            <div
-              role="status"
-              className="course-credits preview-summary-label helper-text mt-[0.6rem] text-meta text-muted-foreground tabular-nums"
-            >
-              {Object.keys(results).length} / {registry.length} · {available}{" "}
-              {text(locale, "read", "项已读取")}
-            </div>
-          </WorkspacePanel>
-          <WorkspacePanel>
-            <div className="mb-[0.55rem] flex flex-wrap items-center gap-[0.5rem] max-[640px]:[&_>_*]:max-w-full">
-              <label className="flex max-w-100 [flex:1_1_180px] items-center gap-[0.4rem] max-[640px]:max-w-none">
-                <Iconify iconify="lucide:search" size={15} />
+              {message && !report ? <StateNotice>{message}</StateNotice> : null}
+            </section>
+          </aside>
+          <section className="min-w-0" aria-labelledby="diagnostics-results">
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+              <h2
+                id="diagnostics-results"
+                className="text-section-title font-semibold"
+              >
+                {t("Results", "检测结果")}{" "}
+                <span className="ml-1 text-control font-normal text-muted-foreground tabular-nums">
+                  {visible.length}
+                </span>
+              </h2>
+              <label className="flex min-h-11 min-w-0 cursor-text items-center gap-2 rounded-md border border-[#968b86] bg-white px-3 text-muted-foreground transition-colors focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20 max-sm:w-full sm:w-72">
+                <Iconify iconify="lucide:search" size={18} />
                 <SearchField
-                  appearance="field"
+                  className="min-h-10 min-w-0 flex-1 bg-transparent text-base text-foreground outline-none! sm:text-control"
                   value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder={text(locale, "Find a probe", "查找检测项")}
-                  aria-label={text(locale, "Find a probe", "查找检测项")}
+                  onValueChange={setQuery}
+                  placeholder={t("Find a probe", "查找检测项")}
+                  aria-label={t("Find a probe", "查找检测项")}
                 />
               </label>
+            </div>
+            <div className="sticky top-[var(--app-header-height)] z-10 -mx-1 mt-2 flex flex-wrap items-center gap-x-2 border-b-2 border-[#514354] bg-background px-1 py-1">
               <Button
-                variant="outline"
-                disabled={running || !available}
+                variant="ghost"
+                className="-ml-2 min-h-11 gap-1.5 px-2! font-semibold"
+                disabled={running || !canInclude}
                 onClick={() =>
                   setSelected(
-                    new Set(
-                      Object.values(results)
-                        .filter(
-                          (r) =>
-                            r.status === "available" &&
-                            ![
-                              "geoloc",
-                              "sensors",
-                              "exif",
-                              "ip",
-                              "lan",
-                            ].includes(r.id),
-                        )
-                        .map((r) => r.id),
-                    ),
+                    (old) =>
+                      new Set([...old, ...eligible.map((row) => row.id)]),
                   )
                 }
               >
-                {text(locale, "Select results", "选择检测结果")}
+                <Iconify iconify="lucide:check" size={16} />
+                {t("Select results", "选择检测结果")}
               </Button>
+              {!!selected.size && (
+                <Button
+                  title={t("Clear selection", "取消选择")}
+                  className="min-h-11 px-2! text-muted-foreground max-sm:min-w-11"
+                  variant="ghost"
+                  onClick={() => setSelected(new Set())}
+                >
+                  <Iconify className="sm:hidden" iconify="lucide:x" size={17} />
+                  <span className="max-sm:sr-only">
+                    {t("Clear selection", "取消选择")}
+                  </span>
+                </Button>
+              )}
               <Button
-                variant="ghost"
-                disabled={!selected.size}
-                onClick={() => setSelected(new Set())}
-              >
-                {text(locale, "Clear selection", "取消选择")}
-              </Button>
-              <Button variant="ghost" onClick={() => setExpandAll((v) => !v)}>
-                {text(
-                  locale,
-                  expandAll ? "Collapse groups" : "Expand groups",
-                  expandAll ? "收起分组" : "展开分组",
-                )}
-              </Button>
-              <Button
-                variant="outline"
+                className="ml-auto min-h-11 gap-1.5 px-3!"
+                variant={selected.size ? "default" : "outline"}
                 disabled={!selected.size || running}
                 onClick={preview}
               >
-                <Iconify iconify="lucide:send" size={14} />
-                {text(
-                  locale,
-                  `Review (${selected.size})`,
-                  `预览（${selected.size}）`,
-                )}
+                <Iconify iconify="lucide:eye" size={16} />
+                {t(`Review (${selected.size})`, `预览（${selected.size}）`)}
               </Button>
             </div>
-            <small className="text-control leading-[1.65] text-muted-foreground">
-              {text(
-                locale,
-                "Bulk selection excludes IP, local addresses, location, sensors and photo metadata.",
-                "批量选择不含 IP、局域网地址、定位、传感器和照片信息。",
+            <div className="flex flex-wrap items-center justify-between gap-x-4 border-b border-border py-2 text-meta leading-5 text-muted-foreground">
+              <p className="min-w-0 flex-1 basis-60">
+                {t(
+                  "Bulk selection adds matching basic results. Pick headers, network data, fingerprints and permission-based checks individually.",
+                  "批量选择只添加当前筛选出的基础结果。请求头、网络、指纹和授权项需逐项选择。",
+                )}
+              </p>
+              {!needle && (
+                <button
+                  type="button"
+                  className="inline-flex min-h-11 items-center gap-1 font-medium text-foreground hover:text-primary"
+                  onClick={() =>
+                    setExpanded(new Set(allOpen ? [] : groupNames))
+                  }
+                >
+                  <Iconify
+                    iconify="lucide:chevron-down"
+                    className={allOpen ? "rotate-180" : ""}
+                    size={15}
+                  />
+                  {t(
+                    allOpen ? "Collapse groups" : "Expand groups",
+                    allOpen ? "收起分组" : "展开分组",
+                  )}
+                </button>
               )}
-            </small>
+            </div>
             {!visible.length ? (
               <EmptyResult layout="stack" size={56}>
-                {text(locale, "No matching probes", "没有匹配的检测项")}
+                {t("No matching probes", "没有匹配的检测项")}
               </EmptyResult>
             ) : (
-              Object.keys(groups).map((group) => {
-                const rows = visible.filter((r) => r.group === group);
-                if (!rows.length) return null;
+              groupNames.map((group) => {
+                const rows = visible.filter((row) => row.group === group);
+                const count = rows.filter(
+                  (row) => results[row.id]?.status === "available",
+                ).length;
                 return (
                   <details
-                    className="mt-[1rem] overflow-clip rounded-[10px] [border:1px_solid_var(--line)] [&_>_summary]:flex [&_>_summary]:cursor-pointer [&_>_summary]:items-center [&_>_summary]:justify-between [&_>_summary]:p-[0.7rem_0.85rem] [&_>_summary]:text-control [&_>_summary]:[background:var(--subtle-surface)] [&_>_summary_span]:text-meta [&_>_summary_span]:text-muted-foreground"
                     key={group}
-                    open={expandAll || !!query || group === "Locale"}
+                    className="group/diag border-b border-border"
+                    open={!!needle || expanded.has(group)}
+                    onToggle={(e) => {
+                      if (needle) return;
+                      const open = e.currentTarget.open;
+                      setExpanded((old) => {
+                        if (old.has(group) === open) return old;
+                        const next = new Set(old);
+                        if (open) next.add(group);
+                        else next.delete(group);
+                        return next;
+                      });
+                    }}
                   >
-                    <summary>
-                      <strong>{zh ? groups[group] : group}</strong>
-                      <span>{rows.length}</span>
+                    <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 py-2 group-open/diag:text-[#92314a] hover:text-primary [&::-webkit-details-marker]:hidden">
+                      <Iconify
+                        iconify={groupIcons[group]}
+                        size={18}
+                        className="shrink-0"
+                      />
+                      <strong className="text-body font-semibold">
+                        {zh ? groups[group] : group}
+                      </strong>
+                      <span className="ml-auto inline-flex items-center gap-2 text-meta text-muted-foreground tabular-nums">
+                        {!!count && (
+                          <span className="text-[#25654d]">
+                            {count} {t("read", "项已读取")} /
+                          </span>
+                        )}
+                        {rows.length}
+                      </span>
+                      <Iconify
+                        iconify="lucide:chevron-down"
+                        size={16}
+                        className="group-open/diag:rotate-180"
+                      />
                     </summary>
-                    <div>
+                    <div className="divide-y divide-border border-t border-border">
                       {rows.map((row) => {
                         const result = results[row.id],
                           status = result?.status ?? "not_run",
@@ -328,77 +507,92 @@ export function DiagnosticsPage() {
                         return (
                           <article
                             key={row.id}
-                            className="grid grid-cols-[minmax(160px,_1fr)_minmax(0,_2fr)_auto] items-start gap-[1rem] p-[0.8rem] [border-top:1px_solid_var(--line)] max-[640px]:gap-[0.6rem] @max-[640px]/diagnostics:grid-cols-[minmax(0,_1fr)_auto]"
                             data-probe={row.id}
+                            className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1 px-2 py-3 has-checked:bg-[#e4f3ed] sm:grid-cols-[minmax(9rem,2fr)_minmax(0,3fr)_auto] sm:px-3"
                           >
-                            <label className="flex items-center gap-[0.55rem] text-control [&_code]:text-meta [&_code]:text-muted-foreground [&_input]:h-4 [&_input]:w-4 [&_input]:[flex:none] [&_input]:[accent-color:var(--primary)] [&_span]:flex [&_span]:min-w-0 [&_span]:flex-col [&_span]:gap-[0.2rem]">
+                            <label className="flex min-h-11 min-w-0 cursor-pointer items-start gap-3 text-control has-disabled:cursor-default">
                               <input
                                 type="checkbox"
-                                disabled={!result || running}
+                                className="mt-1 size-4 shrink-0 accent-primary"
+                                disabled={running || status === "not_run"}
                                 checked={selected.has(row.id)}
-                                onChange={(e) =>
+                                onChange={(event) => {
+                                  const checked = event.currentTarget.checked;
                                   setSelected((old) => {
                                     const next = new Set(old);
-                                    if (e.target.checked) next.add(row.id);
+                                    if (checked) next.add(row.id);
                                     else next.delete(row.id);
                                     return next;
-                                  })
-                                }
-                                aria-label={text(
-                                  locale,
+                                  });
+                                }}
+                                aria-label={t(
                                   `Include ${row.label.en}`,
                                   `选择${row.label.zh}`,
                                 )}
                               />
-                              <span>
-                                <strong>
+                              <span className="grid min-w-0 gap-0.5 wrap-anywhere">
+                                <strong className="font-medium">
                                   {zh ? row.label.zh : row.label.en}
                                 </strong>
-                                <code>{row.id}</code>
+                                <code className="text-meta text-muted-foreground">
+                                  {row.id}
+                                </code>
                               </span>
                             </label>
-                            <div className="grid min-w-0 gap-[0.35rem] max-[640px]:col-[1/-1] max-[640px]:row-[2] [&_details]:min-w-0 [&_details]:text-meta [&_pre]:m-[0.4rem_0_0] [&_pre]:rounded-[8px] [&_pre]:p-[0.7rem] [&_pre]:wrap-anywhere [&_pre]:whitespace-pre-wrap [&_pre]:[background:var(--subtle-surface)] [&_pre]:[border:1px_solid_var(--line)] [&_pre]:[font:0.72rem/1.6_var(--font-mono,_monospace)] [&_small]:text-meta [&_small]:wrap-anywhere [&_small]:text-muted-foreground [&_summary]:cursor-pointer [&_summary]:text-foreground">
+                            <div className="grid min-w-0 gap-1 wrap-anywhere max-sm:col-span-2 max-sm:row-start-2 max-sm:pl-7 [&_small]:text-meta [&_small]:text-muted-foreground">
                               <span
-                                className="w-[fit-content] rounded-[5px] p-[0.15rem_0.4rem] text-meta text-muted-foreground [border:1px_solid_var(--line)] [&[data-status='available']]:text-foreground [&[data-status='available']]:[background:var(--subtle-surface)]"
                                 data-status={status}
+                                className="flex items-center gap-1.5 text-meta font-medium text-muted-foreground data-[status=available]:text-[#256650] data-[status=blocked]:text-[#855516] data-[status=denied]:text-[#855516] data-[status=failed]:text-primary"
                               >
+                                <Iconify
+                                  iconify={
+                                    status === "available"
+                                      ? "lucide:check"
+                                      : status === "not_run"
+                                        ? "lucide:minus"
+                                        : "lucide:alert-circle"
+                                  }
+                                  size={14}
+                                />
                                 {statuses[status][zh ? 1 : 0]}
                               </span>
-                              {result?.status === "available" ? (
-                                <details>
-                                  <summary>
-                                    {text(locale, "View value", "查看数据")} ·{" "}
+                              {status === "available" && result && (
+                                <details className="min-w-0 text-meta">
+                                  <summary className="cursor-pointer py-1 font-medium underline-offset-4 hover:underline">
+                                    {t("View value", "查看数据")} ·{" "}
                                     {sources[result.source][zh ? 1 : 0]}
                                   </summary>
-                                  <pre>
+                                  <pre className="my-1 max-h-40 overflow-y-auto bg-[#eee9e4] px-3 py-2 font-mono text-meta wrap-anywhere whitespace-pre-wrap">
                                     {JSON.stringify(result.value, null, 2)}
                                   </pre>
                                 </details>
-                              ) : null}
+                              )}
                               <small>{row.method}</small>
-                              {row.note.en !== "—" ? (
+                              {row.note.en !== "—" && (
                                 <small>{zh ? row.note.zh : row.note.en}</small>
-                              ) : null}
+                              )}
                             </div>
-                            <div className="[justify-self:end] max-[640px]:col-[2] max-[640px]:row-[1]">
+                            <div className="justify-self-end max-sm:col-start-2 max-sm:row-start-1">
                               {category === "permission" ||
                               row.id === "agent" ? (
                                 <Button
+                                  className="min-h-11"
                                   size="sm"
                                   variant="outline"
                                   disabled={running}
                                   onClick={() => void run(row.id)}
                                 >
-                                  {text(locale, "Run separately", "单独检测")}
+                                  {t("Run separately", "单独检测")}
                                 </Button>
                               ) : category === "file" ? (
                                 <Button
+                                  className="min-h-11"
                                   size="sm"
                                   variant="outline"
                                   disabled={running}
                                   onClick={() => file.current?.click()}
                                 >
-                                  {text(locale, "Choose JPEG", "选择 JPEG")}
+                                  {t("Choose JPEG", "选择 JPEG")}
                                 </Button>
                               ) : null}
                             </div>
@@ -410,7 +604,7 @@ export function DiagnosticsPage() {
                 );
               })
             )}
-          </WorkspacePanel>
+          </section>
         </div>
         <input
           ref={file}
@@ -446,8 +640,7 @@ export function DiagnosticsPage() {
             }
           }}
         />
-        {message && !report ? <StateNotice>{message}</StateNotice> : null}
-        <small className="text-control leading-[1.65] text-muted-foreground">
+        <small className="mt-6 block text-meta leading-5 text-muted-foreground [&_a]:underline [&_a]:underline-offset-4">
           {text(locale, "Probe inventory adapted from", "检测清单参考")}{" "}
           <a
             href="https://github.com/yt1988/who-are-you"
@@ -471,10 +664,47 @@ export function DiagnosticsPage() {
           )}
           closeLabel={text(locale, "Close", "关闭")}
         >
-          <pre className="m-[0.4rem_0_0] max-h-[48dvh] overflow-auto rounded-[8px] p-[0.7rem] wrap-anywhere whitespace-pre-wrap [background:var(--subtle-surface)] [border:1px_solid_var(--line)] [font:0.72rem/1.6_var(--font-mono,_monospace)]">
-            {report ? JSON.stringify(report, null, 2) : ""}
-          </pre>
-          <div className="mt-3.5 flex flex-wrap items-center gap-2">
+          {report && (
+            <div className="mt-4 min-w-0">
+              <h3 className="mb-1 text-control font-semibold">
+                {t(
+                  `${report.results.length} selected`,
+                  `已选 ${report.results.length} 项`,
+                )}
+              </h3>
+              <dl className="max-h-[36dvh] divide-y divide-border overflow-y-auto overscroll-contain border-y border-border">
+                {report.results.map((item) => {
+                  const label = registry.find(
+                    (row) => row.id === item.id,
+                  )?.label;
+                  return (
+                    <div
+                      key={item.id}
+                      className="grid min-w-0 gap-1 py-3 text-control wrap-anywhere sm:grid-cols-[minmax(7rem,1fr)_minmax(0,2fr)] sm:gap-3"
+                    >
+                      <dt className="font-medium">
+                        {label?.[locale] ?? item.id}
+                      </dt>
+                      <dd className="min-w-0 font-mono text-meta whitespace-pre-wrap">
+                        {item.status === "available"
+                          ? JSON.stringify(item.value, null, 2)
+                          : statuses[item.status][zh ? 1 : 0]}
+                      </dd>
+                    </div>
+                  );
+                })}
+              </dl>
+              <details className="text-control">
+                <summary className="min-h-11 cursor-pointer py-3 font-medium text-muted-foreground">
+                  {t("Full report (JSON)", "完整报告（JSON）")}
+                </summary>
+                <pre className="max-h-[28dvh] overflow-auto bg-[#2d273b] p-3 font-mono text-meta wrap-anywhere whitespace-pre-wrap text-white">
+                  {JSON.stringify(report, null, 2)}
+                </pre>
+              </details>
+            </div>
+          )}
+          <div className="mt-3.5 flex flex-wrap items-center justify-end gap-2 [&_button]:min-h-11">
             <Button
               variant="outline"
               onClick={() => report && download(report)}
@@ -490,7 +720,17 @@ export function DiagnosticsPage() {
               )}
             </Button>
           </div>
-          {message ? <StateNotice>{message}</StateNotice> : null}
+          {message ? (
+            <StateNotice
+              className={
+                sent
+                  ? "border-[#26725b] bg-[#e3f3ec] text-[#1a503f]"
+                  : undefined
+              }
+            >
+              {message}
+            </StateNotice>
+          ) : null}
         </WorkspaceDialog>
       </AppShell>
       <AppFooter />

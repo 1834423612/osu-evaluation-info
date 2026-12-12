@@ -127,6 +127,23 @@ export function probeCategory(id: string) {
     return id === "clock" ? "basic" : "network";
   return basic.has(id) ? "basic" : "advanced";
 }
+/** The counter and the runner must describe the same opt-in scope. */
+export function batchProbe(
+  id: string,
+  options: { advanced: boolean; network: boolean },
+) {
+  if (id === "agent") return false;
+  const category = probeCategory(id);
+  return (
+    category === "basic" ||
+    (category === "advanced" && options.advanced) ||
+    (category === "network" && options.network)
+  );
+}
+/** Basic device results only. Request headers and every optional probe require an explicit choice. */
+export function allowBulkSelection(id: string) {
+  return basic.has(id);
+}
 export class ProbeUnavailable extends Error {
   status: DiagnosticStatus;
   constructor(status: DiagnosticStatus, detail?: string) {
