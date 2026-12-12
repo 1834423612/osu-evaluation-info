@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import { createTextRunReader } from "@/lib/layout/visible-text";
 import { Iconify } from "@/components/ui/icons";
 import { type Locale, text } from "@/lib/i18n";
 import {
@@ -62,6 +63,8 @@ export function ScrollToTop({ locale }: { locale: Locale }) {
         const obstacles: FloatingRect[] = [...elements].map((element) =>
           element.getBoundingClientRect(),
         );
+        const textRuns = createTextRunReader();
+        const measured = new Set<DOMRect>();
         // Probe the prospective button and its alternatives to discover third-party fixed widgets.
         for (let pass = 0; pass < 8; pass++) {
           next = placeCornerControl(
@@ -96,6 +99,21 @@ export function ScrollToTop({ locale }: { locale: Locale }) {
                 elements.add(interactive);
                 obstacles.push(interactive.getBoundingClientRect());
                 discovered = true;
+              }
+              if (!interactive && !elements.has(hit)) {
+                for (const line of textRuns(hit)) {
+                  if (
+                    measured.has(line) ||
+                    line.left >= next.x + metrics.size ||
+                    line.right <= next.x ||
+                    line.top >= next.y + metrics.size ||
+                    line.bottom <= next.y
+                  )
+                    continue;
+                  measured.add(line);
+                  obstacles.push(line);
+                  discovered = true;
+                }
               }
               let element: Element | null = hit;
               while (

@@ -101,6 +101,47 @@ try {
     await page.locator("[data-feedback-editor]").waitFor({ state: "hidden" });
     if (width < 640) {
       await page.goto(origin, { waitUntil: "networkidle" });
+      if (width === 390) {
+        // Place two instructor names at the usual return-to-top position.
+        // This is ordinary text, with no button role or explicit obstacle flag.
+        await page.evaluate(() => {
+          const space = document.createElement("div");
+          space.id = "long-instructor-test";
+          space.style.cssText = "height:1700px;flex:none;position:relative";
+          const names = document.createElement("p");
+          names.textContent = "Alex Riverstone、Taylor Stonebranch";
+          names.style.cssText =
+            "position:absolute;right:22px;bottom:28px;font-size:14px;line-height:18px;margin:0";
+          space.append(names);
+          document.body.append(space);
+          space.scrollIntoView({ block: "end", behavior: "instant" });
+        });
+        const top = page.locator("[data-scroll-top]");
+        await top.waitFor();
+        await page.waitForTimeout(450);
+        const coversNames = await top.evaluate((el) => {
+          const rect = el.getBoundingClientRect();
+          const names = document
+            .querySelector("#long-instructor-test p")
+            .getBoundingClientRect();
+          return (
+            names.right > rect.left &&
+            names.left < rect.right &&
+            names.top < rect.bottom &&
+            names.bottom > rect.top
+          );
+        });
+        assert.equal(
+          coversNames,
+          false,
+          "the return-to-top button covers instructor names",
+        );
+        await top.tap();
+        await page.waitForFunction(() => window.scrollY < 2);
+        await page.evaluate(() =>
+          document.querySelector("#long-instructor-test").remove(),
+        );
+      }
       const status = page.locator(".source-status").first();
       await status.waitFor();
       if (width === 320 && locale === "zh") {

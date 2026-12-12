@@ -1,5 +1,6 @@
 "use client";
 import { useState, useRef, useEffect, type PointerEvent } from "react";
+import { createTextRunReader } from "@/lib/layout/visible-text";
 import { Button } from "@/components/ui/button";
 import { MessageSquareText, Pencil } from "@/components/ui/icons";
 import { usePreferences } from "@/hooks/use-preferences";
@@ -115,27 +116,15 @@ export function Launcher({
         innerHeight - parseFloat(getComputedStyle(el).bottom) - rect.height;
       // Inline labels such as a source timestamp may occupy just the last
       // few pixels of a row. Check the text runs, not the full-width wrapper.
-      const runs = new Map<Element, DOMRect[]>();
-      const range = document.createRange();
-      const overlappingText = (node: Element, y: number) => {
-        let boxes = runs.get(node);
-        if (!boxes) {
-          boxes = [];
-          for (const child of node.childNodes) {
-            if (child.nodeType !== Node.TEXT_NODE || !child.textContent?.trim())
-              continue;
-            range.selectNodeContents(child);
-            for (const run of range.getClientRects()) {
-              if (run.right > rect.left - 3 && run.left < rect.right + 3)
-                boxes.push(run);
-            }
-          }
-          runs.set(node, boxes);
-        }
-        return boxes.find(
-          (run) => run.top < y + rect.height + 3 && run.bottom > y - 3,
+      const textRuns = createTextRunReader();
+      const overlappingText = (node: Element, y: number) =>
+        textRuns(node).find(
+          (run) =>
+            run.right > rect.left - 3 &&
+            run.left < rect.right + 3 &&
+            run.top < y + rect.height + 3 &&
+            run.bottom > y - 3,
         );
-      };
       // Search just outside the actual obstacles. A fixed grid of offsets
       // misses narrow gaps, particularly between consecutive editor rows.
       const candidates = new Set([Math.round(top)]);
