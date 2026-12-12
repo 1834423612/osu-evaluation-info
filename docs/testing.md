@@ -26,6 +26,42 @@ A unit test exercises one rule with controlled inputs and checks its output, usu
 
 Integration tests check components together, including SQL, transactions and recovery. Browser scripts check rendering, keyboard/touch input, navigation and API-to-UI behavior. They complement unit tests rather than replacing them.
 
+## Interface and development regressions
+
+The [interaction guide](design/interaction-patterns.md) links each workflow to its design references. Start the loopback build described above for the browser checks. They use simulated data, browser storage and local evidence files. They do not publish content or call school services. The Node tests need the project dependencies and a non-root account. They require no running site or external database.
+
+```sh
+node --test tests/development/dev-session.test.mjs tests/layout/core-icons.test.mjs
+origin=http://127.0.0.1:3218
+export GUIDE_TEST_BASE_URL=$origin NAV_TEST_BASE_URL=$origin USER_DATA_TEST_BASE_URL=$origin
+node tests/reference/legal.browser.mjs
+node tests/layout/floating-actions.browser.mjs
+node tests/layout/component-contracts.browser.mjs
+node tests/user-data/landscape-focus.browser.mjs
+node tests/user-data/share-transfer-codes.browser.mjs
+node tests/translation/onboarding.browser.mjs
+node tests/diagnostics/diagnostics.browser.mjs
+BASE_URL=$origin node tests/catalog/evaluation-tabs.browser.mjs
+BASE_URL=$origin node tests/catalog/section-details-layout.browser.mjs
+CALENDAR_TEST_BASE_URL=$origin node tests/calendar/workspace.browser.mjs
+REVIEW_STRICT=1 node tests/ui-review/catalog-recovery.mjs "$origin" "$(mktemp -d)/notices" notice
+```
+
+- The launcher check starts a temporary PostgreSQL 18 cluster, confirms a second start leaves its data intact, then stops and removes the cluster. It checks process and port validation and both forms of `--no-tailscale`. The icon test scans source and bundled Lucide glyphs locally.
+- Legal notices check language and section links at 320, 768 and 1440 pixels. Floating actions tap actual bookmarks and feedback controls. Use the development server with `NAV_TEST_BASE_URL` to include the nested DEV panel and Escape order. Component contracts include the missing-page feedback action.
+- Landscape focus checks keyboard targets on saved folders and planning screens. Share and transfer tests tap, replace and paste code digits. Translation onboarding checks the first visible action, inline placement, scrolling, retries and settings. Diagnostics checks consent, partial selection and retry with intercepted reports.
+- Evaluation tabs separate survey availability from enrollment and count a co-taught class once. Section details keep keyboard focus below sticky tabs. Calendar checks include new and existing event fields. The notice test exercises footer and navigation targets with the initial language suggestion visible. Use a new output directory each run.
+- Course lists also check visible edit cues, alias matching, suggestions, custom tags, long folder names, selection across overlapping folders and visible merge choices. Feedback checks include the optional log preview, separate permission to attach it and the submission receipt.
+
+For a local database run, start `pnpm dev -H 127.0.0.1` in another terminal. Use an unedited sample generation. These commands read the seeded database, create local sessions and can write local telemetry or preferences. They do not require a production database.
+
+```sh
+DEV_TEST_LOOPBACK_ONLY=1 node tests/development/sandbox.browser.mjs http://127.0.0.1:3000
+RMP_TEST_SEED=1 RMP_TEST_BASE_URL=http://127.0.0.1:3000 RMP_TEST_OUTPUT=.cache/rmp-seed node tests/rmp/library.browser.mjs
+```
+
+The first test confirms that guest and student sessions cannot read administrator reports. Alex can open both the local account and RMP workspaces. Chromium maps LAN and Tailscale aliases to loopback. With the loopback flag, the test expects the separate preview port to reject these aliases. It still exercises the full switch on the local origin. For a default network launch on a trusted network, omit the flag to exercise the phone preview round trip as well. The faculty check uses the Columbus fixtures and intercepts historical supplements. Without `RMP_TEST_SEED=1`, the script expects the full faculty dataset.
+
 ## Catalog storage and historical search
 
 Run `CATALOG_DATABASE_TEST=1 node --test tests/catalog/compact-storage.integration.test.mjs tests/catalog/changes.integration.test.mjs tests/search/shared-archives.integration.test.mjs` with `DATABASE_URL` pointing to disposable PostgreSQL. The tests create and drop uniquely named schemas, replay migration and interrupted change processing, compare all logical values and restore historical prepared searches after repeated identical publications. They make no upstream requests.
@@ -36,7 +72,7 @@ The storage test interleaves several terms and failed publications, checks all l
 
 ## Local database coverage
 
-On the community branch, `tests/development/sandbox.browser.mjs` also checks public, personal and followed lists, the RMP review thread and both moderation inboxes against the newly seeded data. Use an unedited generation for this test.
+`tests/development/sandbox.browser.mjs` also checks public, personal and followed lists, the RMP review thread and both moderation inboxes against the newly seeded data. Use an unedited generation for this test.
 
 - `tests/development/database.test.mjs` verifies database isolation, same-origin sample login and rejection of non-private connections.
 - `tests/development/preview.test.mjs` checks the public endpoint allowlist and credential isolation.
@@ -667,7 +703,7 @@ The default JavaScript suite includes these additional rules and real SQL checks
 | `tests/auth/admin-roles-postgres.integration.test.mjs` | Opt-in real PostgreSQL locks, concurrent final-admin revocation and actor-role recheck while waiting. Set `ADMIN_ROLES_DATABASE_TEST=1`; it creates and removes an isolated temporary schema, without granting roles in application namespaces. |
 | `tests/calendar/no-class-days.test.mjs` | Official no-class metadata, calendar validation and exclusive date-only holiday boundaries. |
 | `tests/gestures/tab-swipe.test.mjs` | Registered visible tab order, gesture direction and non-swipe targets. |
-| `tests/rmp/admin-auth.test.mjs` | Valid site session, verified account, current role and machine-token rejection; development ingress remains isolated. |
+| `tests/rmp/admin-auth.test.mjs` | Valid sessions, verified accounts, current roles, denied machine tokens and role enforcement in the sample database. |
 | `tests/rmp/dev-ingress.test.mjs` | Real HTTP socket proof, header replacement, HMAC expiry and private-network ranges. |
 | `tests/rmp/admin-decisions.test.mjs` | Manual overlays, rejection of stale writes, audit retention, transaction rollback and schema rebuild persistence in PGlite. |
 | `tests/rmp/admin-list.test.mjs` | Effective binding, decision origin and campus filters, including counts and pagination. |

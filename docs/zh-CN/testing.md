@@ -26,6 +26,42 @@ node tests/ui-review/course-lists.mjs http://127.0.0.1:3218
 
 集成测试核对多个模块协作，包括 SQL、事务和恢复；浏览器脚本核对实际渲染、键盘／触摸、导航和接口到页面的链路。三者互补，不能相互代替。
 
+## 界面与开发环境回归
+
+[界面参考](design/interaction-patterns.md)按功能列出设计依据。浏览器检查使用上文的回环地址构建、模拟数据、浏览器存储和本地检查文件，不发布内容或调用学校服务。Node 测试需安装项目依赖并使用非 root 账号，无需预先启动网站或外部数据库。
+
+```sh
+node --test tests/development/dev-session.test.mjs tests/layout/core-icons.test.mjs
+origin=http://127.0.0.1:3218
+export GUIDE_TEST_BASE_URL=$origin NAV_TEST_BASE_URL=$origin USER_DATA_TEST_BASE_URL=$origin
+node tests/reference/legal.browser.mjs
+node tests/layout/floating-actions.browser.mjs
+node tests/layout/component-contracts.browser.mjs
+node tests/user-data/landscape-focus.browser.mjs
+node tests/user-data/share-transfer-codes.browser.mjs
+node tests/translation/onboarding.browser.mjs
+node tests/diagnostics/diagnostics.browser.mjs
+BASE_URL=$origin node tests/catalog/evaluation-tabs.browser.mjs
+BASE_URL=$origin node tests/catalog/section-details-layout.browser.mjs
+CALENDAR_TEST_BASE_URL=$origin node tests/calendar/workspace.browser.mjs
+REVIEW_STRICT=1 node tests/ui-review/catalog-recovery.mjs "$origin" "$(mktemp -d)/notices" notice
+```
+
+- 启动器测试创建临时 PostgreSQL 18 实例，确认重复启动不影响现有数据，随后关闭并移除临时实例。还会校验进程和端口，以及 `--no-tailscale` 的两种传参方式。图标测试在本地比对源码与已打包的 Lucide 图标。
+- 条款测试在 320、768 和 1440 像素下核对语言和章节锚点。悬浮操作测试实际点击收藏和反馈。把 `NAV_TEST_BASE_URL` 指向开发服务，还会检查弹窗中的 DEV 面板和 Escape 关闭顺序。组件检查包含找不到页面时的反馈入口。
+- 横屏焦点测试检查收藏夹与学期规划的键盘操作。分享和转存测试点击、替换和粘贴验证码。翻译引导检查首次可见时机、行内位置、滚动、重试和设置。诊断检查逐项同意、部分勾选和失败重试，报告提交被拦截。
+- 评价页签区分问卷开放和选课余位，同一班次多位教师只计一次。班次详情检查键盘焦点位于固定页签下方。日历检查新增和编辑事件的字段。首次语言提示测试检查导航和页脚的实际点击位置，每次使用新的输出目录。
+- 课单检查还涵盖编辑提示、专业别名、候选项、自定义标签、长收藏夹名、跨分组选择与合并选项。反馈检查涵盖可选的日志预览、单独同意附上日志及提交回执。
+
+验证本地数据库时，在另一终端启动 `pnpm dev -H 127.0.0.1`。使用未修改的样例数据。下列命令读取本地测试库，建立本地会话，可能写入本地统计或偏好，无需生产库。
+
+```sh
+DEV_TEST_LOOPBACK_ONLY=1 node tests/development/sandbox.browser.mjs http://127.0.0.1:3000
+RMP_TEST_SEED=1 RMP_TEST_BASE_URL=http://127.0.0.1:3000 RMP_TEST_OUTPUT=.cache/rmp-seed node tests/rmp/library.browser.mjs
+```
+
+第一项验证访客和学生不能读取后台报告，Alex 可以进入开发库的账号与 RMP 工作台。Chromium 把局域网和 Tailscale 测试地址映射至回环地址。启用回环测试标志时，独立预览端口应拒绝这两个地址，回环来源仍完整验证来回切换。在受信任的网络使用默认启动方式时，去掉该标志以验证手机预览往返。教师库测试使用哥伦布样例并拦截历史补充数据。省略 `RMP_TEST_SEED=1` 时要求具备完整教师数据集。
+
 ## 课程存储与历史搜索
 
 将 `DATABASE_URL` 指向一次性 PostgreSQL，执行 `CATALOG_DATABASE_TEST=1 node --test tests/catalog/compact-storage.integration.test.mjs tests/catalog/changes.integration.test.mjs tests/search/shared-archives.integration.test.mjs`。测试创建并移除唯一命名的 schema，重放迁移及中断的变化整理，核对全部逻辑字段，并在多次相同发布后恢复固定历史搜索。全程无需访问上游。
@@ -36,7 +72,7 @@ node tests/ui-review/course-lists.mjs http://127.0.0.1:3218
 
 ## 本地测试库覆盖
 
-社区分支的 `tests/development/sandbox.browser.mjs` 还会从新库读取公开、个人和已收藏课单、RMP 评价下的讨论及两个审核收件箱。请使用尚未修改过的样例数据运行该测试。
+`tests/development/sandbox.browser.mjs` 还会从新库读取公开、个人和已收藏课单、RMP 评价下的讨论及两个审核收件箱。请使用尚未修改过的样例数据运行该测试。
 
 - `tests/development/database.test.mjs` 检查开发库隔离、同源模拟登录和拒绝非私网连接。
 - `tests/development/preview.test.mjs` 检查公开接口白名单与凭据隔离。
@@ -660,7 +696,7 @@ PGLITE_MODULE=/absolute/path/to/pglite/dist/index.js node --test tests/search/pr
 | `tests/auth/admin-roles-postgres.integration.test.mjs` | 可选的真实 PostgreSQL 锁、并发撤销最后管理员、等待锁期间撤销操作人权限。设置 `ADMIN_ROLES_DATABASE_TEST=1`；只创建并清理隔离临时 schema，不在应用命名空间给真实用户授权。 |
 | `tests/calendar/no-class-days.test.mjs` | 官方停课标记、日历校验、日期型节假日结束边界。 |
 | `tests/gestures/tab-swipe.test.mjs` | 已注册可见标签的顺序、滑动方向和不应触发滑动的目标。 |
-| `tests/rmp/admin-auth.test.mjs` | 有效站点会话、已验证账号、当前角色和机器令牌拒绝；开发入口保持隔离。 |
+| `tests/rmp/admin-auth.test.mjs` | 有效会话、已验证账号、当前角色、拒绝机器令牌与测试库角色校验。 |
 | `tests/rmp/dev-ingress.test.mjs` | 真实 HTTP socket 签名、替换伪造请求头、签名过期和可信内网范围。 |
 | `tests/rmp/admin-decisions.test.mjs` | 人工覆盖、过期写入冲突、审计保留、事务回滚、重建后人工决定仍有效；使用 PGlite。 |
 | `tests/rmp/admin-list.test.mjs` | 验证绑定状态、决定来源和校区的组合筛选，以及总数和分页。 |
