@@ -9,6 +9,7 @@
 | 页面与功能 | 查证来源 | 本站交互 |
 | --- | --- | --- |
 | 导航栏 | [Carbon UI shell](https://www.carbondesignsystem.com/building-blocks/core/components/ui-shell-header/specifications) · [Atlassian Navigation](https://atlassian.design/components/navigation-system/layout/usage) | 课程、收藏和个人工具始终可达。规划和日历根据宽度在直达链接与菜单间切换，同一入口只出现一次。 |
+| 返回顶部 | [NN/g Back to Top](https://www.nngroup.com/articles/back-to-top/) · [Ant Design FloatButton](https://ant.design/components/float-button/) | 长页面保留一个带名称的返回入口，避让教师姓名、操作按钮、其他悬浮工具和页脚。触屏返回时保留缩放倍率和按钮在屏幕上的大小。 |
 | 页脚 | [USWDS Footer](https://designsystem.digital.gov/components/footers/) · [W3C Focus Not Obscured](https://www.w3.org/WAI/WCAG22/Understanding/focus-not-obscured-minimum) | 按项目、数据、条款和版本组织链接。浮层避开短链接和键盘焦点。 |
 | 搜索与筛选 | [Linear Search](https://linear.app/docs/search) · [Carbon Search](https://carbondesignsystem.com/components/search/usage/) · [Apple Text Fields](https://developer.apple.com/design/human-interface-guidelines/text-fields) | 输入面、放大镜和具体提示共同标识可搜索区域。搜索范围与查询相邻，结果附近展示生效条件和清除操作。 |
 | 编辑和只读值 | [Atlassian Inline Edit](https://atlassian.design/components/inline-edit/inline-editable-textfield/usage) · [Carbon Read-only](https://www.carbondesignsystem.com/building-blocks/core/patterns/read-only-states) · [W3C Non-text Contrast](https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast) | 字段用常驻标签或编辑图标配合可见边界。填入后仍能辨认编辑入口，可选中的只读链接另设复制操作。 |
