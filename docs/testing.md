@@ -36,6 +36,8 @@ The storage test interleaves several terms and failed publications, checks all l
 
 ## Local database coverage
 
+On the community branch, `tests/development/sandbox.browser.mjs` also checks public, personal and followed lists, the RMP review thread and both moderation inboxes against the newly seeded data. Use an unedited generation for this test.
+
 - `tests/development/database.test.mjs` verifies that remote connection settings cannot leak into the launcher.
 - `tests/development/preview.test.mjs` checks the public endpoint allowlist and credential isolation.
 - `tests/development/scenarios.test.mjs` requires a fixture assignment for every API route.

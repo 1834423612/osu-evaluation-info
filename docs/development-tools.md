@@ -4,6 +4,8 @@ English · [简体中文](zh-CN/development-tools.md)
 
 ## Local database and live comparison
 
+On the community branch, open `/lists` for 26 public course lists. With Alex, open **My lists** to compare an edited fork with an updated original, review incoming changes, or open an archived favorite. The public guide at `/lists/12345678-1234-4234-8234-123456789abc` has separate discussions for the list and its courses. Try `/rmp/123` for site votes alongside RMP totals. The local admin pages `/admin/community` and `/admin/feedback` include a hidden comment linked to a report and six feedback submissions with different statuses, diagnostics and element annotations.
+
 Use Node 24 and a non-root account. Run `pnpm install --frozen-lockfile` and `pnpm dev`. The launcher starts a password-protected PostgreSQL 18 instance on loopback, runs the existing migrations and loads synthetic data. It replaces database and service settings in the child process only. A remote `DATABASE_URL` in `.env.local` is never a fallback. Starting `next dev` directly without the isolated configuration is blocked. Deployments still use the ordinary production API and database settings.
 
 - Open **DEV · Local** on localhost. Alex is an administrator, Jordan and Sam are students, and Robin lacks institutional verification. These buttons use real account sessions on the local server. They are available over local HTTP only. No sample password is sent to the browser. Sample mail, production account pairing, live translation credentials and Umami are disabled.

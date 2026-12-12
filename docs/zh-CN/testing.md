@@ -36,6 +36,8 @@ node tests/ui-review/course-lists.mjs http://127.0.0.1:3218
 
 ## 本地测试库覆盖
 
+社区分支的 `tests/development/sandbox.browser.mjs` 还会从新库读取公开、个人和已收藏课单、RMP 评价下的讨论及两个审核收件箱。请使用尚未修改过的样例数据运行该测试。
+
 - `tests/development/database.test.mjs` 检查启动器隔离远程连接配置。
 - `tests/development/preview.test.mjs` 检查公开接口白名单与凭据隔离。
 - `tests/development/scenarios.test.mjs` 要求每个 API 路由都登记测试场景。
