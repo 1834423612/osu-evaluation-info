@@ -1,6 +1,44 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createPreview } from "../../scripts/dev-db/preview.mjs";
+
+test("closing the preview tab cancels the pending upstream read and leaves the server usable", async () => {
+  const started = Promise.withResolvers(),
+    stopped = Promise.withResolvers();
+  const preview = await createPreview(async (url, { signal }) => {
+    if (!url.endsWith("/api/popular")) return Response.json({ ok: true });
+    started.resolve();
+    return new Promise((resolve, reject) =>
+      signal.addEventListener(
+        "abort",
+        () => {
+          stopped.resolve(true);
+          reject(signal.reason);
+        },
+        { once: true },
+      ),
+    );
+  });
+  try {
+    const controller = new AbortController();
+    const read = fetch(preview.origin + "/api/popular", {
+      signal: controller.signal,
+    }).catch(() => null);
+    await started.promise;
+    controller.abort();
+    await read;
+    assert.equal(
+      await Promise.race([
+        stopped.promise,
+        new Promise((r) => setTimeout(() => r(false), 800)),
+      ]),
+      true,
+    );
+    assert.equal((await fetch(preview.origin + "/api/catalog")).status, 200);
+  } finally {
+    preview.close();
+  }
+});
 test("production preview sends only public reads and drops cookies, auth and redirect targets", async () => {
   const captured = [];
   const preview = await createPreview(async (url, options) => {

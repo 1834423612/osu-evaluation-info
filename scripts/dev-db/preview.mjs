@@ -1,8 +1,6 @@
 import { createServer, request as httpRequest } from "node:http";
 import { connect } from "node:net";
 import { once } from "node:events";
-import { Readable } from "node:stream";
-import { pipeline } from "node:stream/promises";
 import { parseEvaluationBatch } from "../../src/lib/evaluations/batch-input.ts";
 import { parseRmpPreviewBatch } from "../../src/lib/rmp/insights.ts";
 
@@ -15,6 +13,7 @@ const batches = new Map([
   ["/api/rmp/summaries", parseRmpPreviewBatch],
 ]);
 function fail(res, code = 403) {
+  if (res.destroyed || res.writableEnded) return;
   if (res.headersSent) {
     res.destroy();
     return;
@@ -59,7 +58,6 @@ async function forward(req, res, origin, localPort, read) {
     const options = {
       method: req.method,
       redirect: "error",
-      signal: AbortSignal.timeout(20000),
       headers: { accept: "application/json" },
     };
     if (
@@ -92,28 +90,50 @@ async function forward(req, res, origin, localPort, read) {
         ))
     )
       return fail(res);
-    const response = await read(
-      "https://osu-course.kjch.net" + path + url.search,
-      options,
-    );
-    const type = response.headers.get("content-type") ?? "";
-    if (
-      !/^(application\/(json|pdf|octet-stream|gzip|x-ndjson)|image\/(jpeg|png|webp))\b/i.test(
-        type,
-      )
-    ) {
-      await response.body?.cancel();
-      return fail(res, 502);
+    if (res.destroyed) return;
+    const controller = new AbortController();
+    const abort = () => controller.abort();
+    res.once("close", abort);
+    const timeout = setTimeout(abort, 20000);
+    try {
+      const response = await read(
+        "https://osu-course.kjch.net" + path + url.search,
+        { ...options, signal: controller.signal },
+      );
+      if (res.destroyed) {
+        await response.body?.cancel();
+        return;
+      }
+      const type = response.headers.get("content-type") ?? "";
+      if (
+        !/^(application\/(json|pdf|octet-stream|gzip|x-ndjson)|image\/(jpeg|png|webp))\b/i.test(
+          type,
+        )
+      ) {
+        await response.body?.cancel();
+        return fail(res, 502);
+      }
+      const disposition = response.headers.get("content-disposition");
+      res.writeHead(response.status, {
+        "content-type": type,
+        "x-content-type-options": "nosniff",
+        "cache-control": "no-store",
+        ...(disposition ? { "content-disposition": disposition } : {}),
+      });
+      // Keep body errors inside this request, even if the tab closes between
+      // receiving the headers and the first byte of a slow response.
+      if (response.body) {
+        for await (const chunk of response.body) {
+          if (res.destroyed) return;
+          if (!res.write(chunk))
+            await once(res, "drain", { signal: controller.signal });
+        }
+      }
+      res.end();
+    } finally {
+      clearTimeout(timeout);
+      res.off("close", abort);
     }
-    const disposition = response.headers.get("content-disposition");
-    res.writeHead(response.status, {
-      "content-type": type,
-      "x-content-type-options": "nosniff",
-      "cache-control": "no-store",
-      ...(disposition ? { "content-disposition": disposition } : {}),
-    });
-    if (response.body) await pipeline(Readable.fromWeb(response.body), res);
-    else res.end();
     return;
   }
   // Serve exactly the local Next UI, with no access to its session.
@@ -152,6 +172,7 @@ async function forward(req, res, origin, localPort, read) {
     (reply) => {
       const headers = { ...reply.headers };
       delete headers["set-cookie"];
+      reply.on("error", () => fail(res, 502));
       res.writeHead(reply.statusCode, headers);
       reply.pipe(res);
     },
@@ -162,12 +183,10 @@ async function forward(req, res, origin, localPort, read) {
 }
 export async function createPreview(read = fetch) {
   let localPort;
-  const server = createServer(
-    (req, res) =>
-      void forward(req, res, origin, localPort, read).catch(() =>
-        fail(res, 502),
-      ),
-  );
+  const server = createServer((req, res) => {
+    res.on("error", () => res.destroy());
+    void forward(req, res, origin, localPort, read).catch(() => fail(res, 502));
+  });
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
   const port = server.address().port;
