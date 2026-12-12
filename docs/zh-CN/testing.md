@@ -18,7 +18,7 @@ USER_DATA_TEST_BASE_URL=http://127.0.0.1:3218 node tests/feedback/widget.browser
 node tests/ui-review/course-lists.mjs http://127.0.0.1:3218
 ```
 
-社区流程涵盖投票、匿名评论、切换账号、举报和审核。在 320 像素等宽度下，讨论标题与编辑区须左对齐，三种评论意向须保持在同一行。反馈流程在电脑和手机上检查主题选择、运行时提示、多项标注、诊断选择、课程弹窗和后台查看，并验证各主题标签高度一致，三个审核操作保持在同一行。课单流程在 320、390、768 和 1280 像素下验证页头标题、新建按钮和首张封面左对齐，以及新建按钮高度至少为 44 像素。还检查手机贴边入口、封面与列表视图、创建、导入课程、富文本、链接、冲突决策、分享预览、可见范围变化和草稿隔离。
+社区流程涵盖投票、匿名评论、切换账号、举报和审核。在 320 像素等宽度下，讨论标题与编辑区须左对齐，三种评论意向须保持在同一行。反馈流程在电脑和手机上检查主题选择、运行时提示、多项标注、元素类型本地化、诊断选择、课程弹窗和后台查看，并验证各主题标签高度一致，三个审核操作保持在同一行。后台展开布局快照后才显示滚动坐标。课单流程在 320、390、768 和 1280 像素下验证页头标题、新建按钮和首张封面左对齐，以及新建按钮高度至少为 44 像素。还检查手机贴边入口、封面与列表视图、创建、导入课程、富文本、链接、冲突决策、分享预览、可见范围变化和草稿隔离。
 
 `tests/test_quarter_semester.py` 以离线样本检查注册处课号转换指南的解析，包括历史年份、组合课程、小数课号范围和学分审核例外。运行 `python3 -m unittest tests.test_quarter_semester`。如需重建并核对全部 405 页，安装 `PyMuPDF==1.26.7`，将 `CONVERSION_GUIDE_TEST_PDF` 设为官方 PDF 的本地路径。测试把输出写入临时目录，无需联网或连接数据库。
 
@@ -740,7 +740,7 @@ PGLITE_MODULE=/absolute/path/to/pglite/dist/index.js node --test tests/search/pr
 | `tests/rmp/assistance-sources.test.mjs` | 任务组来源范围、严格公开字段白名单、完整评论／课程介绍分页、过期来源与隐私边界。 |
 | `tests/search/local-text.test.mjs` | 一次规范化、重音、词序变化、紧凑课程代码与每快照一次字段提取。 |
 | `tests/search/query-builder.test.mjs` | 可视字段编辑和移除标签保留关键词、精确条件与查询上限。 |
-| `tests/search/query-builder.browser.mjs` | 受控 API 下检查双语主搜索框按姓名找教师、按校区展示档案、字段编辑、验证、条件标签及桌面／手机溢出。 |
+| `tests/search/query-builder.browser.mjs` | 受控 API 下检查双语主搜索框按姓名找教师、按校区展示档案、各字段输入提示、联想不可用、字段编辑、验证、条件标签及桌面／手机溢出。 |
 | `tests/translation/academic-glossary.test.mjs` | 学术术语辨义、双向匹配、有界验证、提示词数据边界和按版本失效的网关缓存。 |
 | `tests/translation/bilibili.test.mjs` | 模拟传输检查固定官方地址／模型、优先模型回退、输出验证和冷却／限流。 |
 | `tests/translation/bilibili-api.integration.test.mjs` | 设置 BILIBILI_TRANSLATION_TEST=1 后，向两个 Bilibili 模型发送合成大学文本的真实调用。 |
