@@ -732,12 +732,17 @@ export function ListEditor({
           group={active}
           remaining={300 - total}
           locale={locale}
-          add={(candidate) =>
+          add={(candidates) =>
             changeGroup({
               ...active,
               items: [
                 ...active.items,
-                { ...candidate, id: browserUuid(), note: "", score: null },
+                ...candidates.map((candidate) => ({
+                  ...candidate,
+                  id: browserUuid(),
+                  note: "",
+                  score: null,
+                })),
               ],
             })
           }

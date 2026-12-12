@@ -1,4 +1,9 @@
 import { useEffect, useRef, useState } from "react";
+import { CollectionIcon } from "@/components/saved/collection-icon";
+import { readCollections } from "@/lib/saved/collections";
+import { PREFERENCES_EVENT } from "@/lib/preferences/locale";
+import { SYNC_EVENT } from "@/lib/sync/client";
+import type { SavedCollection } from "@/lib/saved/collection-schema";
 import { WorkspaceDialog } from "@/components/ui/workspace-dialog";
 import { Button } from "@/components/ui/button";
 import { ChoiceSelect } from "@/components/ui/choice-select";
@@ -15,7 +20,7 @@ import { localizedTerm, text, type Locale } from "@/lib/i18n";
 import {
   candidateKey,
   courseCandidate,
-  savedCandidates,
+  favoriteSources,
   type Candidate,
 } from "@/lib/lists/editor";
 import type { ListGroup } from "@/lib/lists/model";
@@ -158,17 +163,34 @@ export function CoursePicker({
   group,
   remaining,
   locale,
-  add,
+  add: append,
   close,
 }: {
   group: ListGroup;
   remaining: number;
   locale: Locale;
-  add: (row: Candidate) => void;
+  add: (rows: Candidate[]) => void;
   close: () => void;
 }) {
   const { saved, savedSections } = usePreferences();
   const [source, setSource] = useState("search");
+  const [folder, setFolder] = useState("all");
+  const [kind, setKind] = useState("all");
+  const [folders, setFolders] = useState<SavedCollection[] | null>([]);
+  useEffect(() => {
+    if (source !== "saved") return;
+    function refresh() {
+      try {
+        setFolders(readCollections());
+      } catch {
+        setFolders(null);
+      }
+    }
+    refresh();
+    const events = [PREFERENCES_EVENT, SYNC_EVENT, "storage"];
+    events.forEach((e) => window.addEventListener(e, refresh));
+    return () => events.forEach((e) => window.removeEventListener(e, refresh));
+  }, [source]);
   const [query, setQuery] = useState("");
   const [term, setTerm] = useState("");
   const [campus, setCampus] = useState("col");
@@ -232,15 +254,27 @@ export function CoursePicker({
   }
   const selection = {
     locale,
-    add,
+    add: (row: Candidate) => append([row]),
     full: remaining <= 0,
     existing: new Set(group.items.map(candidateKey)),
   };
-  const local = savedCandidates(saved, savedSections).filter((row) =>
-    [row.subject + " " + row.catalogNumber, row.title, itemContext(row, locale)]
-      .join(" ")
-      .toLowerCase()
-      .includes(query.trim().toLowerCase()),
+  const t = (en: string, zh: string) => text(locale, en, zh);
+  const sources = favoriteSources(saved, savedSections, folders ?? []);
+  const selected = sources.find((option) => option.id === folder);
+  const local = (selected?.rows ?? []).filter(
+    (row) =>
+      (kind === "all" || (row.classNumber ? "section" : "course") === kind) &&
+      [
+        row.subject + " " + row.catalogNumber,
+        row.title,
+        itemContext(row, locale),
+      ]
+        .join(" ")
+        .toLowerCase()
+        .includes(query.trim().toLowerCase()),
+  );
+  const addable = local.filter(
+    (row) => !selection.existing.has(candidateKey(row)),
   );
   return (
     <WorkspaceDialog
@@ -280,8 +314,75 @@ export function CoursePicker({
           {text(locale, "Saved items", "我的收藏")}
         </ToggleGroupItem>
       </ToggleGroup>
+      {source === "saved" && (
+        <div
+          data-telemetry-private
+          className="mt-3 grid min-w-0 items-end gap-2 sm:grid-cols-[minmax(0,1fr)_auto]"
+        >
+          <div className="grid min-w-0 gap-1">
+            <span className="text-meta font-semibold text-[#5e5564]">
+              {t("Saved folder", "收藏夹")}
+            </span>
+            <ChoiceSelect
+              aria-label={t("Saved folder", "收藏夹")}
+              className="h-11 w-full min-w-0 border-[#bdb4a9] bg-white text-control"
+              value={selected ? folder : ""}
+              onValueChange={setFolder}
+              optionIcon={(id) =>
+                id === "all" || id === "unfiled" ? (
+                  <Iconify
+                    iconify={
+                      id === "all" ? "lucide:book-marked" : "lucide:inbox"
+                    }
+                    size={16}
+                  />
+                ) : (
+                  <CollectionIcon
+                    icon={sources.find((s) => s.id === id)?.icon}
+                    size={16}
+                  />
+                )
+              }
+            >
+              {!selected && (
+                <option disabled value="">
+                  {t("Choose a folder", "重新选择收藏夹")}
+                </option>
+              )}
+              {sources.map(({ id, name, rows }) => (
+                <option key={id} value={id}>
+                  {(id === "all"
+                    ? t("All saved items", "全部收藏")
+                    : id === "unfiled"
+                      ? t("Unfiled", "未归类")
+                      : name) +
+                    " · " +
+                    rows.length}
+                </option>
+              ))}
+            </ChoiceSelect>
+          </div>
+          <ToggleGroup
+            type="single"
+            className="grid w-full grid-cols-3 gap-1 rounded-lg bg-[#eeeae3] p-1 sm:w-auto [&>button]:min-h-9 [&>button]:rounded-md [&>button]:px-3 [&>button[data-state=on]]:bg-white [&>button[data-state=on]]:text-[#302637] [&>button[data-state=on]]:shadow-xs"
+            value={kind}
+            aria-label={t("Item type", "收藏类型")}
+            onValueChange={(v) => {
+              if (v) setKind(v);
+            }}
+          >
+            <ToggleGroupItem value="all">{t("All", "全部")}</ToggleGroupItem>
+            <ToggleGroupItem value="course">
+              {t("Courses", "课程")}
+            </ToggleGroupItem>
+            <ToggleGroupItem value="section">
+              {t("Sections", "班次")}
+            </ToggleGroupItem>
+          </ToggleGroup>
+        </div>
+      )}
       <form
-        className="mt-2 flex items-center gap-2 border-b-2 border-[#22212a] py-2 focus-within:border-primary"
+        className="mt-3 flex items-center gap-2 rounded-lg border border-[#bcb3a7] bg-white py-1 pr-1 pl-3 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15"
         data-draft-ignore
         onSubmit={(e) => {
           e.preventDefault();
@@ -348,6 +449,30 @@ export function CoursePicker({
           )}
         </div>
       )}
+      {source === "saved" && !!folders && !!selected && local.length > 0 && (
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 text-meta text-muted-foreground">
+          <span role="status">
+            {local.length} {t("matching items", "项匹配")} ·{" "}
+            {local.length - addable.length} {t("added", "项已添加")}
+          </span>
+          {addable.length > 1 &&
+            (addable.length <= remaining ? (
+              <Button
+                variant="link"
+                className="min-h-10 px-0"
+                type="button"
+                onClick={() => append(addable)}
+              >
+                <Iconify iconify="lucide:list-plus" />
+                {t("Add remaining", "添加剩余") + " (" + addable.length + ")"}
+              </Button>
+            ) : (
+              <span>
+                {t("Room for ", "还可添加 ") + remaining + t(" items", " 项")}
+              </span>
+            ))}
+        </div>
+      )}
       <div className="mt-1 max-h-[38dvh] overflow-y-auto overscroll-contain">
         {source === "search" ? (
           <>
@@ -412,6 +537,20 @@ export function CoursePicker({
               )
             )}
           </>
+        ) : !folders ? (
+          <StateNotice tone="error">
+            {t(
+              "Can’t read saved folders on this device.",
+              "无法读取此设备上的收藏夹。",
+            )}
+          </StateNotice>
+        ) : !selected ? (
+          <StateNotice>
+            {t(
+              "That folder was removed. Pick another.",
+              "收藏夹已删除，请重新选择。",
+            )}
+          </StateNotice>
         ) : local.length ? (
           <ul className="divide-y divide-[#dedbd5]">
             {local.map((row) => (
@@ -434,11 +573,32 @@ export function CoursePicker({
           </ul>
         ) : (
           <StateNotice>
-            {text(
-              locale,
-              "No matching saved courses or sections.",
-              "没有符合条件的收藏课程或班次。",
-            )}
+            {!selected.rows.length
+              ? t(
+                  "No saved courses or sections here.",
+                  "这里没有已收藏的课程或班次。",
+                )
+              : t("Nothing matches these filters.", "没有符合筛选条件的收藏。")}
+            {query || kind !== "all" ? (
+              <Button
+                variant="link"
+                type="button"
+                onClick={() => {
+                  setQuery("");
+                  setKind("all");
+                }}
+              >
+                {t("Clear filters", "清除筛选")}
+              </Button>
+            ) : folder !== "all" ? (
+              <Button
+                type="button"
+                variant="link"
+                onClick={() => setFolder("all")}
+              >
+                {t("Show all saved items", "查看全部收藏")}
+              </Button>
+            ) : null}
           </StateNotice>
         )}
       </div>

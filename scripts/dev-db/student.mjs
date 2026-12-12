@@ -148,7 +148,14 @@ async function favorites(db, courses, account) {
       name: "Semester shortlist",
       icon: "lucide:book-open",
       tags: [...new Set(courses.map((c) => c.term))],
-      members: courseItems.map(itemKey),
+      members: courseItems.slice(0, -2).map(itemKey),
+    },
+    {
+      id: randomUUID(),
+      name: "先修与实验 · 备选",
+      icon: "lucide:book-open",
+      tags: ["Labs"],
+      members: courseItems.slice(-4, -1).map(itemKey),
     },
     {
       id: randomUUID(),

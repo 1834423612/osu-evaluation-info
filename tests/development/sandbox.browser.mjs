@@ -105,6 +105,29 @@ try {
   await back.click();
   await page.waitForURL(origin + "/rmp/123");
   assert.equal((await get("auth/get-session")).user.id, user.id);
+  await page.goto(origin + "/lists?create=1");
+  const action = (name, scope = page) =>
+    scope.getByRole("button", { name }).first();
+  await action(/Add courses|添加课程/).click();
+  const picker = page.getByRole("dialog").first();
+  await picker.getByText(/^(Saved items|我的收藏)$/).click();
+  const folder = picker.getByLabel(/^(Saved folder|收藏夹)$/);
+  await folder.click();
+  await page.getByRole("option", { name: /先修与实验/ }).click();
+  await picker.locator("li").nth(2).waitFor();
+  assert.equal(await picker.locator("li").count(), 3);
+  await action(/Add remaining|添加剩余/, picker).click();
+  await folder.click();
+  await page.getByRole("option", { name: /教师与大纲/ }).click();
+  await picker
+    .getByText(/No saved courses or sections here|这里没有已收藏的课程或班次/)
+    .waitFor();
+  await folder.click();
+  await page.getByRole("option", { name: /Unfiled|未归类/ }).click();
+  await picker.locator("li").first().waitFor();
+  assert.equal(await picker.locator("li").count(), 1);
+  await action(/^(Done|完成)$/, picker).click();
+  assert.equal(await page.locator("textarea[maxlength='1000']").count(), 3);
   for (const name of aliases) {
     const remote = new URL(origin);
     remote.hostname = name;

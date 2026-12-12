@@ -1,3 +1,4 @@
+import type { SavedCollection } from "../saved/collection-schema";
 import type { SavedSection } from "@/hooks/use-preferences";
 import type { CatalogCourse } from "@/lib/catalog/types";
 import type { ListItem, MergePreview } from "./model";
@@ -41,6 +42,36 @@ export function savedCandidates(
         classNumber: row.section.classNumber,
       };
     }),
+  ];
+}
+
+/** Include a favorite in every folder it belongs to. Folder metadata stays on this device. */
+export function favoriteSources(
+  courses: CatalogCourse[],
+  sections: SavedSection[],
+  folders: SavedCollection[],
+) {
+  const candidates = savedCandidates(courses, sections);
+  const keys = [
+    ...courses.map((c) => "course:" + c.id),
+    ...sections.map((s) => "section:" + s.id),
+  ];
+  const keyed = new Map(keys.map((key, i) => [key, candidates[i]]));
+  const filed = new Set(folders.flatMap((folder) => folder.members));
+  return [
+    { id: "all", name: "", icon: "lucide:book-marked", rows: candidates },
+    ...folders.map(({ id, name, icon, members }) => ({
+      id,
+      name,
+      icon,
+      rows: members.flatMap((key) => keyed.get(key) ?? []),
+    })),
+    {
+      id: "unfiled",
+      name: "",
+      icon: "lucide:inbox",
+      rows: candidates.filter((_, i) => !filed.has(keys[i])),
+    },
   ];
 }
 
