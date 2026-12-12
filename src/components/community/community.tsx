@@ -380,8 +380,13 @@ function DiscussionPanel({
                     </ToggleGroupItem>
                   ))}
                 </ToggleGroup>
-                <label className="relative block pt-2 before:absolute before:inset-y-0 before:left-6 before:w-px before:bg-[#eeb1a5] focus-within:before:w-0.5 focus-within:before:bg-[#b42743]">
-                  <span className="sr-only">
+                <label className="relative block cursor-text pt-2 before:absolute before:inset-y-0 before:left-6 before:w-px before:bg-[#d58d7d] focus-within:bg-[#fffbee] focus-within:ring-2 focus-within:ring-[#b42743]/50 focus-within:ring-inset focus-within:before:w-0.5 focus-within:before:bg-[#b42743]">
+                  <Pencil
+                    aria-hidden
+                    size={14}
+                    className="absolute top-2.5 left-[5px] text-[#9b3651]"
+                  />
+                  <span className="mb-1 block pl-9 text-meta font-semibold text-[#7b3546]">
                     {t("Your comment", "你的评论")}
                   </span>
                   <Textarea
@@ -390,7 +395,7 @@ function DiscussionPanel({
                     rows={3}
                     value={body}
                     disabled={saving}
-                    className="block min-h-21 resize-y rounded-none border-0 bg-transparent [background-image:repeating-linear-gradient(transparent_0,transparent_calc(1.75rem_-_1px),#e0dac7_calc(1.75rem_-_1px),#e0dac7_1.75rem)] bg-local py-0 pr-4 pl-9 text-body leading-7 text-[#302d28] caret-[#a12746] placeholder:text-[#716652] focus-visible:outline-none max-sm:min-h-21 max-sm:py-0 max-sm:pr-3 max-sm:pl-9"
+                    className="block min-h-21 resize-y rounded-none border-0 bg-transparent [background-image:repeating-linear-gradient(transparent_0,transparent_calc(1.75rem_-_1px),#e0dac7_calc(1.75rem_-_1px),#e0dac7_1.75rem)] bg-local py-0 pr-4 pl-9 text-body leading-7! text-[#302d28] caret-[#a12746] placeholder:text-[#716652] focus-visible:outline-none max-sm:min-h-21 max-sm:py-0 max-sm:pr-3 max-sm:pl-9"
                     placeholder={
                       tag === "caution"
                         ? t(
@@ -420,7 +425,7 @@ function DiscussionPanel({
                   <Button
                     type="submit"
                     size="sm"
-                    className="rounded-md bg-[#302e29] text-[#fffefa] hover:bg-[#514839] disabled:opacity-65 has-[>svg]:px-3"
+                    className="rounded-md bg-[#302e29] text-[#fffefa] hover:bg-[#514839] disabled:opacity-65 has-[>svg]:px-3 max-sm:min-h-11"
                     disabled={!body.trim() || busy}
                   >
                     <Send size={15} className="text-[#ffd16d]" />

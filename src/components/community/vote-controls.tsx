@@ -89,7 +89,7 @@ export function VoteControls({
               size="sm"
               key={field}
               className={cn(
-                "group/vote min-w-10 gap-1 rounded-sm text-meta font-semibold tabular-nums transition-colors has-[>svg]:px-2 motion-reduce:transition-none",
+                "group/vote min-w-10 gap-1 rounded-sm text-meta font-semibold tabular-nums transition-colors has-[>svg]:px-2 motion-reduce:transition-none max-sm:min-h-11 max-sm:min-w-11",
                 up
                   ? "text-[#13675c] hover:bg-[#deeee7] hover:text-[#075c51] aria-pressed:bg-[#096557] aria-pressed:text-white"
                   : "text-[#96374d] hover:bg-[#fce6e8] hover:text-[#8e2140] aria-pressed:bg-[#a4284a] aria-pressed:text-white",
