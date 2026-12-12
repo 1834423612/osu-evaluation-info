@@ -210,9 +210,58 @@ try {
       "Keep the creation target aligned and touch-sized",
     );
     await create.click();
+    const titleInput = page.getByLabel(t("List title", "课单标题"), {
+      exact: true,
+    });
+    await titleInput.fill("Notes");
+    const byline = page.getByLabel(t("Display name", "署名"), { exact: true });
+    await byline.fill("Library owl");
+    const privacy = page.getByRole("combobox", {
+      name: t("Visibility", "可见范围"),
+      exact: true,
+    });
+    await privacy.click();
+    await page.getByRole("option", { name: t("Everyone", "所有人") }).click();
+    await button(t("Publish list", "发布课单")).waitFor();
+    await privacy.click();
+    await page.getByRole("option", { name: t("Only me", "仅自己") }).click();
+    const audience = page.getByRole("button", {
+      name: /Audience & term|适用人群与学期/,
+    });
+    if (await audience.isVisible()) await audience.click();
+    const major = page.getByRole("combobox", {
+      name: t("Major", "专业"),
+      exact: true,
+    });
+    await major.fill("CSE");
+    await major.press("ArrowDown");
+    await major.press("Enter");
+    const majorName = t("Computer Science and Engineering", "计算机科学与工程");
+    assert.equal(await major.inputValue(), majorName);
+    const year = page.getByRole("combobox", {
+      name: t("Year", "年级"),
+      exact: true,
+    });
+    await year.click();
+    await checkLayout();
     await page
-      .getByLabel(t("List title", "课单标题"), { exact: true })
-      .fill("Notes");
+      .getByRole("option", { name: t("Year 2", "大二"), exact: true })
+      .click();
+    if (await audience.isVisible()) await audience.click();
+    const label = t("First year", "新生指南");
+    await button(label).click();
+    await button(t("Edit topics", "选择标签")).click();
+    const tags = page.getByRole("combobox", {
+      name: t("Topic", "主题标签"),
+      exact: true,
+    });
+    await tags.fill("AI Lab");
+    await tags.dispatchEvent("keydown", { key: "Enter", isComposing: true });
+    assert.equal(await tags.inputValue(), "AI Lab");
+    await tags.press("Enter");
+    await button(t("Remove AI Lab", "移除AI Lab")).waitFor();
+    await checkLayout();
+    await button(t("Done with topics", "选好了")).click();
     await button(t("Change cover", "更换封面")).click();
     await page.getByRole("dialog").first().waitFor();
     await checkLayout();
@@ -239,6 +288,10 @@ try {
     await page.waitForURL(origin + "/lists/" + id);
     assert.equal(writes[0].action, "create");
     assert.equal(writes[0].visibility, "private");
+    assert.equal(writes[0].author, "Library owl");
+    assert.equal(writes[0].content.major, majorName);
+    assert.equal(writes[0].content.year, t("Year 2", "大二"));
+    assert.deepEqual(writes[0].content.tags, [label, "AI Lab"]);
     assert.equal(writes[0].content.groups[0].items[0].subject, "MATH");
     await page
       .locator("main strong")

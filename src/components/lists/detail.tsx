@@ -428,6 +428,15 @@ export function ListView({
               <p className="text-meta wrap-anywhere text-[#f1e3d7] sm:mb-3 sm:text-control">
                 {audience(row, locale)}
               </p>
+              {!!row.tags?.length && (
+                <ul className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-meta font-medium text-[#ffdfa2] sm:mb-3">
+                  {row.tags.map((tag) => (
+                    <li key={tag} className="min-w-0 wrap-anywhere">
+                      #{tag}
+                    </li>
+                  ))}
+                </ul>
+              )}
               <div className="hidden sm:block">
                 <ListByline row={row} locale={locale} />
               </div>

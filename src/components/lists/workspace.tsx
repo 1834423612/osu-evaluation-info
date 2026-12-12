@@ -187,7 +187,10 @@ function Library({
               }}
               maxLength={120}
               aria-label={t("Search lists", "搜索课单")}
-              placeholder={t("Search lists", "标题、专业、学期或作者")}
+              placeholder={t(
+                "Title, topic, major or author",
+                "标题、标签、专业、学期或作者",
+              )}
             />
             <Button
               type="submit"
@@ -217,6 +220,60 @@ function Library({
             />
           </Button>
         </div>
+        {scope === "public" &&
+          data &&
+          (keyword || data.lists.some((row) => row.tags?.length)) && (
+            <div
+              className="-mt-3 mb-5 flex min-w-0 [scrollbar-width:thin] items-center gap-2 overflow-x-auto overscroll-x-contain py-0.5 text-meta"
+              role="group"
+              aria-label={t("Topics", "主题标签")}
+            >
+              {keyword ? (
+                <>
+                  <span className="shrink-0 text-muted-foreground">
+                    {t("Showing", "正在查找")}
+                  </span>
+                  <button
+                    type="button"
+                    className="inline-flex min-h-9 max-w-full min-w-0 cursor-pointer items-center gap-2 rounded-md bg-[#3a2d44] px-3 text-white"
+                    onClick={() => {
+                      setKeyword("");
+                      setQuery("");
+                      setOffset(0);
+                    }}
+                    aria-label={t("Clear search", "清空搜索")}
+                  >
+                    <span className="truncate">{keyword}</span>
+                    <Iconify
+                      iconify="lucide:x"
+                      size={14}
+                      className="shrink-0"
+                    />
+                  </button>
+                </>
+              ) : (
+                Array.from(new Set(data.lists.flatMap((row) => row.tags ?? [])))
+                  .slice(0, 9)
+                  .map((tag) => (
+                    <button
+                      key={tag}
+                      type="button"
+                      className="flex min-h-9 shrink-0 cursor-pointer items-center gap-1 rounded-md bg-[#f1eae2] px-3 font-medium text-[#574050] hover:bg-[#eadfd4] hover:text-primary"
+                      onClick={() => {
+                        setKeyword(tag);
+                        setQuery(tag);
+                        setOffset(0);
+                      }}
+                    >
+                      <span className="font-bold text-[#a33e54]" aria-hidden>
+                        #
+                      </span>
+                      {tag}
+                    </button>
+                  ))
+              )}
+            </div>
+          )}
         {needsAccount ? (
           <Problem locale={locale} code="unauthorized" />
         ) : error ? (

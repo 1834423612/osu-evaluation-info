@@ -11,6 +11,8 @@ import { reorder } from "@/lib/lists/editor";
 import type { ListDetail, ListGroup, ListItem } from "@/lib/lists/model";
 import { browserUuid } from "@/lib/uuid";
 import { CoverPicker, DescriptionField, initialCover } from "./appearance";
+import { SuggestionField, TopicField } from "./suggestions";
+import { normalized } from "@/lib/lists/suggestions";
 import { CoursePicker } from "./picker";
 import { failure, postList, type ListFields } from "./client";
 import { Cover, Problem, itemContext } from "./shared";
@@ -202,9 +204,9 @@ function GroupEditor({
       className="mt-5 scroll-mt-44"
       aria-label={group.title || t("Untitled group", "未命名分区")}
     >
-      <div className="flex min-w-0 items-center gap-2 border-b-2 border-[#28232b] pb-1 focus-within:border-primary">
+      <div className="flex min-w-0 items-center gap-2">
         <span
-          className="text-card-title font-bold tracking-wide text-primary tabular-nums"
+          className="grid h-11 w-9 shrink-0 place-content-center rounded-t-sm bg-[#483753] pb-1 text-card-title font-bold tracking-wide text-[#fff0cd] tabular-nums [clip-path:polygon(0_0,100%_0,100%_100%,50%_87%,0_100%)]"
           aria-hidden
         >
           {String(index + 1).padStart(2, "0")}
@@ -212,9 +214,13 @@ function GroupEditor({
         <textarea
           rows={1}
           id={"list-group-" + group.id}
+          onFocus={(e) => {
+            if (group.title === t("Courses", "课程") && !group.items.length)
+              e.currentTarget.select();
+          }}
           aria-label={t("Group ", "分区 ") + (index + 1)}
           placeholder={t("Group name", "分区名称")}
-          className="[field-sizing:content] max-h-44 min-h-11 min-w-0 flex-1 resize-none scroll-mt-44 bg-transparent px-1 py-2 text-course-title font-semibold focus-visible:outline-none"
+          className="[field-sizing:content] max-h-44 min-h-11 min-w-0 flex-1 resize-none scroll-mt-44 border-b border-transparent bg-transparent px-1 py-2 text-card-title font-semibold placeholder:font-normal hover:border-[#c7bdb2] focus:border-primary focus:outline-none sm:text-course-title"
           required
           maxLength={100}
           value={group.title}
@@ -222,6 +228,13 @@ function GroupEditor({
             change({ ...group, title: e.target.value.replace(/[\r\n]+/g, " ") })
           }
         />
+        <label
+          htmlFor={"list-group-" + group.id}
+          className="grid size-11 shrink-0 cursor-pointer place-content-center text-muted-foreground hover:text-primary"
+        >
+          <span className="sr-only">{t("Rename group", "修改分区名称")}</span>
+          <Iconify iconify="lucide:pencil" size={15} />
+        </label>
         <Order
           locale={locale}
           index={index}
@@ -294,7 +307,7 @@ function GroupEditor({
                   />
                 </div>
                 <div className="mt-1.5 flex flex-wrap items-start gap-x-4 gap-y-1">
-                  <label className="flex min-w-0 flex-1 basis-52 items-start gap-2 border-b border-dashed border-zinc-300 focus-within:border-primary hover:border-primary">
+                  <label className="flex min-w-0 flex-1 basis-52 items-start gap-2 border-l-2 border-[#dcb77a] bg-[#fbf4e7] px-3 focus-within:border-primary focus-within:bg-[#fff0e3] hover:border-[#ad733d]">
                     <Iconify
                       className="mt-3 shrink-0 text-muted-foreground"
                       iconify="lucide:pencil"
@@ -365,7 +378,11 @@ export function ListEditor({
   const t = (en: string, zh: string) => text(locale, en, zh);
   const [baseline] = useState(() => initial(row, locale));
   const [form, setForm] = useState(baseline);
+  const [draft, setDraft] = useState("");
   const [showAudience, setShowAudience] = useState(false);
+  const [naming, setNaming] = useState(false);
+  const [signing, setSigning] = useState(false);
+  const byline = useRef<HTMLInputElement>(null);
   const [cover, setCover] = useState(false);
   const [picker, setPicker] = useState("");
   const [error, setError] = useState("");
@@ -375,10 +392,16 @@ export function ListEditor({
     requestAnimationFrame(() => errorNotice.current?.focus());
   }
   const [busy, setBusy] = useState(false);
-  const dirty = JSON.stringify(form) !== JSON.stringify(baseline);
+  const dirty =
+    !!draft.trim() || JSON.stringify(form) !== JSON.stringify(baseline);
   useDraftGuard(dirty);
   const { author, visibility, content } = form;
   const { groups } = content;
+  const focus =
+    content.major.trim() || content.tags?.[0] || content.year.trim();
+  const titleHint = focus
+    ? t("e.g. " + focus + " essentials", "例：" + focus + "选课指南")
+    : t("e.g. My first fall", "例：大一秋季选课");
   const active = groups.find((g) => g.id === picker);
   const total = groups.reduce((n, g) => n + g.items.length, 0);
   const update = (partial: Partial<typeof content>) =>
@@ -407,11 +430,19 @@ export function ListEditor({
     setBusy(true);
     setError("");
     try {
+      const tags = content.tags ?? [];
+      const extra = draft.trim();
+      const submission =
+        extra &&
+        tags.length < 8 &&
+        !tags.some((tag) => normalized(tag) === normalized(extra))
+          ? { ...form, content: { ...content, tags: [...tags, extra] } }
+          : form;
       const result = await postList(
         row && !asCopy
-          ? { ...form, action: "edit", id: row.id, version: row.version }
+          ? { ...submission, action: "edit", id: row.id, version: row.version }
           : {
-              ...form,
+              ...submission,
               action: "create",
               visibility: asCopy ? "private" : visibility,
             },
@@ -509,15 +540,15 @@ export function ListEditor({
               )}
             </div>
           )}
-          <div className="grid grid-cols-[6rem_minmax(0,1fr)] items-start gap-x-4 border-b border-[#d8d3cb] bg-[#fffdf8] py-5 sm:gap-x-6 sm:px-6 sm:py-6 md:grid-cols-[13rem_minmax(0,1fr)] md:grid-rows-[auto_1fr] lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-x-10 lg:px-9 lg:py-7">
-            <div className="max-md:contents md:col-start-1 md:row-span-2 md:border-r md:border-[#dedbd5] md:pr-6 lg:pr-8 md:[@media(min-height:730px)]:sticky md:[@media(min-height:730px)]:top-[calc(var(--app-header-height)+6rem)]">
+          <div className="grid grid-cols-[6rem_minmax(0,1fr)] items-start gap-x-4 border-b border-[#d8d3cb] bg-[#fffdf8] py-5 max-[359px]:grid-cols-[5rem_minmax(0,1fr)] max-[359px]:gap-x-3 sm:gap-x-6 sm:px-6 sm:py-6 md:grid-cols-[13rem_minmax(0,1fr)] md:grid-rows-[auto_1fr] lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-x-10 lg:px-9 lg:py-7">
+            <div className="max-md:contents md:col-start-1 md:row-span-2 md:border-r md:border-[#dedbd5] md:pr-6 lg:pr-8 md:[@media(min-height:960px)]:sticky md:[@media(min-height:960px)]:top-[calc(var(--app-header-height)+6rem)]">
               <button
                 type="button"
-                className="group relative col-start-1 row-start-1 block w-full min-w-0 cursor-pointer text-left"
+                className="group relative col-start-1 row-start-1 block w-full min-w-0 cursor-pointer text-left max-md:self-center"
                 onClick={() => setCover(true)}
               >
                 <Cover value={content.cover} size={208} fluid />
-                <span className="mt-1 flex min-h-9 items-center justify-center gap-1.5 text-control font-medium group-hover:text-primary max-md:text-[0.875rem]">
+                <span className="mt-1 flex min-h-11 items-center justify-center gap-1.5 text-control font-medium text-muted-foreground group-hover:text-primary max-md:text-[0.875rem]">
                   <Iconify
                     iconify="lucide:pencil"
                     size={15}
@@ -549,43 +580,36 @@ export function ListEditor({
                     }
                   />
                 </Button>
-                <h2 className="hidden text-card-title font-semibold md:block">
+                <h2 className="hidden border-t border-[#d8d3cb] pt-4 text-card-title font-semibold md:block">
                   {t("Audience & term", "适用人群与学期")}
                 </h2>
                 <div
                   id="audience-fields"
-                  className={showAudience ? "grid" : "hidden md:grid"}
+                  className={
+                    (showAudience ? "grid" : "hidden md:grid") +
+                    " min-w-0 pb-2 md:pt-2"
+                  }
                 >
                   {audienceFields.map(([key, label, hint, icon]) => (
-                    <label
+                    <SuggestionField
                       key={key}
-                      className="flex min-w-0 items-center gap-2 border-b border-[#dedbd5] py-1 focus-within:border-primary hover:border-[#76716c] max-md:last:border-b-0"
-                    >
-                      <Iconify
-                        iconify={icon}
-                        size={15}
-                        className="shrink-0 text-muted-foreground"
-                      />
-                      <span className="text-control whitespace-nowrap">
-                        {label}
-                      </span>
-                      <input
-                        className="h-9 min-w-0 flex-1 bg-transparent text-right text-control font-medium placeholder:font-normal focus-visible:outline-none max-sm:text-body"
-                        value={content[key]}
-                        maxLength={80}
-                        placeholder={hint}
-                        onChange={(e) => update({ [key]: e.target.value })}
-                      />
-                    </label>
+                      field={key}
+                      label={label}
+                      hint={hint}
+                      icon={icon}
+                      locale={locale}
+                      value={content[key]}
+                      change={(value) => update({ [key]: value })}
+                    />
                   ))}
                 </div>
               </div>
             </div>
-            <div className="col-start-2 row-start-1 min-w-0">
-              <label className="flex items-center gap-2 border-b border-[#d8d3cb] pb-1 focus-within:border-primary">
+            <div className="col-start-2 row-start-1 min-w-0 max-md:self-center">
+              <label className="group/title flex min-h-12 cursor-text items-center gap-2 border-b border-[#c7bdb2] transition-colors focus-within:border-primary hover:border-[#74636a] sm:gap-4">
                 <textarea
                   rows={1}
-                  className="[field-sizing:content] max-h-44 min-w-0 flex-1 resize-none scroll-mt-44 bg-transparent py-1 text-course-title font-semibold tracking-tight placeholder:font-medium focus-visible:outline-none sm:text-page-title"
+                  className="block [field-sizing:content] max-h-44 min-h-11 min-w-0 flex-1 resize-none bg-transparent py-2 text-[1.28rem] leading-[1.25] font-bold tracking-tight break-words text-[#26202c] placeholder:font-semibold placeholder:text-[#796e71] focus-visible:outline-none max-[359px]:text-course-title sm:text-[1.875rem] lg:text-[2.125rem]"
                   aria-label={t("List title", "课单标题")}
                   required
                   maxLength={100}
@@ -593,36 +617,74 @@ export function ListEditor({
                   onChange={(e) =>
                     update({ title: e.target.value.replace(/[\r\n]+/g, " ") })
                   }
-                  placeholder={t("List title", "输入课单标题")}
+                  onFocus={() => setNaming(true)}
+                  onBlur={() => setNaming(false)}
+                  onKeyDown={(e) => {
+                    if (
+                      e.key === "Enter" &&
+                      !e.nativeEvent.isComposing &&
+                      e.keyCode !== 229
+                    ) {
+                      e.preventDefault();
+                      byline.current?.focus();
+                    }
+                  }}
+                  placeholder={
+                    naming ? titleHint : t("Name your list", "给课单起个名字")
+                  }
                 />
-                <Iconify
-                  iconify="lucide:pencil"
-                  size={16}
-                  className="shrink-0 text-muted-foreground"
-                />
+                {naming && content.title.length >= 75 ? (
+                  <span className="shrink-0 text-meta text-primary tabular-nums">
+                    {content.title.length}/100
+                  </span>
+                ) : (
+                  <Iconify
+                    iconify="lucide:pencil"
+                    size={17}
+                    className="shrink-0 text-[#78686e] group-focus-within/title:text-primary group-hover/title:text-primary"
+                  />
+                )}
               </label>
-              <div className="mt-1 flex flex-wrap items-center gap-x-6 sm:mt-2">
-                <label className="flex min-w-0 flex-1 basis-40 items-center gap-2 text-muted-foreground">
+              <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-3 sm:gap-x-5">
+                <label className="group/byline flex h-11 max-w-full min-w-0 cursor-text items-center gap-2 border-b border-transparent text-muted-foreground transition-colors focus-within:border-primary focus-within:text-primary hover:border-[#c7bdb2]">
                   <Iconify
                     iconify="lucide:user-round"
                     size={16}
                     className="shrink-0"
                   />
-                  <span className="text-control whitespace-nowrap max-[420px]:sr-only">
-                    {t("Display name", "署名")}
-                  </span>
                   <input
-                    className="h-10 min-w-0 flex-1 border-b border-transparent bg-transparent text-body text-foreground hover:border-[#dedbd5] focus-visible:border-primary focus-visible:outline-none"
+                    ref={byline}
+                    aria-label={t("Display name", "署名")}
+                    className="[field-sizing:content] h-full w-auto max-w-full min-w-0 bg-transparent text-body text-foreground outline-none! placeholder:text-[#675c64] sm:text-control"
+                    size={Math.max(10, Math.min(author.length + 1, 24))}
                     value={author}
                     maxLength={60}
-                    placeholder={t("Anonymous", "匿名")}
+                    placeholder={
+                      signing
+                        ? t("Blank for anonymous", "留空即匿名")
+                        : t("Add a byline", "添加署名")
+                    }
+                    onFocus={() => setSigning(true)}
+                    onBlur={() => setSigning(false)}
+                    onKeyDown={(e) => {
+                      if (
+                        e.key === "Enter" &&
+                        !e.nativeEvent.isComposing &&
+                        e.keyCode !== 229
+                      ) {
+                        e.preventDefault();
+                        document
+                          .getElementById("course-list-introduction")
+                          ?.focus();
+                      }
+                    }}
                     onChange={(e) =>
                       setForm({ ...form, author: e.target.value })
                     }
                   />
                 </label>
                 <ChoiceSelect
-                  className="h-11 border-0 bg-transparent px-0 shadow-none max-sm:text-[0.9375rem]"
+                  className="h-11! gap-1.5 rounded-none border-0 bg-transparent px-0 text-control font-medium text-[#584d57] shadow-none hover:text-primary focus-visible:ring-0 focus-visible:outline-2 data-[state=open]:text-primary max-sm:text-[0.9375rem]"
                   value={visibility}
                   aria-label={t("Visibility", "可见范围")}
                   optionIcon={(option) => (
@@ -647,7 +709,7 @@ export function ListEditor({
                 </ChoiceSelect>
               </div>
             </div>
-            <div className="col-span-full row-start-3 mt-3 min-w-0 md:col-start-2 md:row-start-2">
+            <div className="col-span-full row-start-3 mt-2 min-w-0 md:col-start-2 md:row-start-2">
               {publishing && (
                 <StateNotice>
                   {t(
@@ -669,6 +731,17 @@ export function ListEditor({
                 locale={locale}
                 change={(description) => update({ description })}
               />
+              <TopicField
+                locale={locale}
+                tags={content.tags ?? []}
+                change={(tags) => {
+                  update({ tags });
+                  setDraft("");
+                }}
+                draft={draft}
+                setDraft={setDraft}
+              />
+              <h2 className="sr-only">{t("Course groups", "课程分区")}</h2>
               {groups.map((group, index) => (
                 <GroupEditor
                   key={group.id}

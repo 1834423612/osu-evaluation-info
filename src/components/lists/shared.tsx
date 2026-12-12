@@ -238,7 +238,7 @@ export function ListLink({
         <span className="mt-1 line-clamp-2 text-meta wrap-anywhere text-muted-foreground">
           {audience(row, locale)}
         </span>
-        <span className="flex items-center gap-1 pt-1.5 text-meta text-[#5d5660]">
+        <span className="mt-auto flex items-center gap-1 pt-2 text-meta text-[#5d5660]">
           {row.archived ? (
             <span>{text(locale, "Archived", "已归档")}</span>
           ) : (
@@ -288,6 +288,11 @@ export function ListLink({
         {!compact && (
           <span className="line-clamp-2 text-meta text-muted-foreground md:col-start-1">
             {audience(row, locale)}
+            {!!row.tags?.length && (
+              <span className="ml-2 font-medium text-[#7a3643]">
+                {row.tags.map((tag) => "#" + tag).join("  ")}
+              </span>
+            )}
           </span>
         )}
         <span

@@ -48,6 +48,69 @@ test("import maps only catalog fields from favorites and links to the exact sect
   });
   assert.equal(itemLink(rows[0]).query.focusSection, undefined);
 });
+test("saved picker uses real folder membership, independent sections and unfiled items without leaking private organization", async () => {
+  const { favoriteSources } = await import("../../src/lib/lists/editor.ts");
+  assert.equal(typeof favoriteSources, "function");
+  const courses = ["a", "b"].map((id, i) => ({
+    id,
+    subject: "CSE",
+    catalogNumber: "222" + i,
+    title: "Private choices",
+    termCode: "1268",
+    campusCode: "COL",
+  }));
+  const section = {
+    id: "a:123",
+    courseId: "1268-CSE-2220-COL",
+    courseTitle: "Section",
+    courseLabel: "CSE 2220",
+    section: { classNumber: "123" },
+  };
+  const folders = [
+    {
+      id: "one",
+      name: "Hidden",
+      members: ["course:a", "section:a:123", "instructor:5", "course:missing"],
+    },
+    { id: "two", name: "Other", members: ["section:a:123"] },
+    { id: "three", name: "Empty", members: ["syllabus:1"] },
+  ];
+  const result = favoriteSources(courses, [section], folders);
+  assert.deepEqual(
+    result.map((x) => [x.id, x.rows.length]),
+    [
+      ["all", 3],
+      ["one", 2],
+      ["two", 1],
+      ["three", 0],
+      ["unfiled", 1],
+    ],
+  );
+  assert.equal(result[2].rows[0].classNumber, "123");
+  assert.equal(result.at(-1).rows[0].catalogNumber, "2221");
+  assert.equal(JSON.stringify(result[1].rows).includes("Hidden"), false);
+});
+test("audience and topic suggestions match both languages, abbreviations and deliberate custom choices", async () => {
+  const { suggestions } = await import("../../src/lib/lists/suggestions.ts");
+  assert.ok(
+    suggestions("major", "cse", "zh").some((option) =>
+      option.value.includes("计算机科学"),
+    ),
+  );
+  assert.ok(
+    suggestions("major", "统计", "en").some(
+      (option) => option.value === "Statistics",
+    ),
+  );
+  assert.ok(suggestions("term", "2027", "zh", 2026).length >= 3);
+  assert.ok(suggestions("session", "7", "zh").length >= 2);
+  assert.ok(
+    suggestions("tags", "lab", "zh").some(
+      (option) => option.value === "实验课",
+    ),
+  );
+  assert.deepEqual(suggestions("tags", "Project studio 88", "en"), []);
+});
 test("rich list descriptions parse only text formatting and keep markup as text", () => {
   assert.deepEqual(inlineMarks("Study **pairs** and *labs*"), [
     { kind: "text", value: "Study " },
