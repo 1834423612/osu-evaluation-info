@@ -17,9 +17,11 @@ function clamp({ x, y }: Point, maxX: number, maxY: number) {
 export function Launcher({
   onOpen,
   draft,
+  dock = false,
 }: {
   onOpen: () => void;
   draft: boolean;
+  dock?: boolean;
 }) {
   const zh = usePreferences().locale === "zh",
     dialog = useActiveDialog(true);
@@ -87,12 +89,13 @@ export function Launcher({
       aria-label={label}
       title={label}
       data-feedback-launcher
+      data-dock={dock && !point ? "" : undefined}
       data-floating-obstacle
       data-feedback-ui
       data-vaul-no-drag
       size="icon"
       variant="default"
-      className="pointer-events-auto fixed right-3 bottom-[calc(84px+env(safe-area-inset-bottom))] z-[8010] cursor-grab touch-none rounded-[50%_50%_50%_14%] border-2 border-white bg-[#144ec0] text-white shadow-[0_3px_14px_rgb(7_39_102/0.24)] transition-[background-color,box-shadow] select-none hover:bg-[#133e91] hover:shadow-[0_4px_20px_rgb(7_39_102/0.32)] active:cursor-grabbing motion-reduce:transition-none sm:right-5 sm:bottom-16 print:hidden"
+      className="pointer-events-auto fixed right-3 bottom-[calc(84px+env(safe-area-inset-bottom))] z-[8010] cursor-grab touch-none rounded-[50%_50%_50%_14%] border-2 border-white bg-[#144ec0] text-white shadow-[0_3px_14px_rgb(7_39_102/0.24)] transition-[background-color,box-shadow] select-none hover:bg-[#133e91] hover:shadow-[0_4px_20px_rgb(7_39_102/0.32)] active:cursor-grabbing motion-reduce:transition-none max-xl:data-dock:right-0 max-xl:data-dock:w-8 max-xl:data-dock:rounded-l-xl max-xl:data-dock:rounded-r-none max-xl:data-dock:border-r-0 sm:right-5 sm:bottom-16 print:hidden"
       style={
         point
           ? { top: point.y, left: point.x, right: "auto", bottom: "auto" }

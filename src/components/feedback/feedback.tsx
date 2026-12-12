@@ -106,12 +106,15 @@ export function FeedbackWidget() {
     return <FeedbackEditor initial={initial} close={() => setInitial(null)} />;
   return (
     <>
-      {path !== "/feedback" && path !== "/admin/feedback" && (
-        <Launcher
-          draft={false}
-          onOpen={() => setInitial({ route: safeRoute(location.pathname) })}
-        />
-      )}
+      {path !== "/feedback" &&
+        path !== "/admin/feedback" &&
+        path !== "/admin/community" && (
+          <Launcher
+            dock={path === "/lists" || path.startsWith("/lists/")}
+            draft={false}
+            onOpen={() => setInitial({ route: safeRoute(location.pathname) })}
+          />
+        )}
       {issue && (
         <aside
           role="alert"
