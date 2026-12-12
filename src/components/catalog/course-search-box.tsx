@@ -70,6 +70,7 @@ export function CourseSearchBox({
           <Iconify iconify="lucide:search" size={20} className="shrink-0" />
           <SearchField
             ref={input}
+            className="text-ellipsis"
             aria-keyshortcuts={shortcut ? "Control+K Meta+K" : undefined}
             name="q"
             aria-label={
@@ -78,8 +79,8 @@ export function CourseSearchBox({
             }
             placeholder={text(
               locale,
-              "Course, topic or instructor…",
-              "课程、关键词或教师姓名…",
+              "Course or instructor",
+              "课程、关键词或教师",
             )}
             value={query}
             onValueChange={onChange}
