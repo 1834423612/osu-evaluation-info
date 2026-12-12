@@ -8,6 +8,7 @@ import {
 } from "../../src/lib/planning/model.ts";
 import { addPlanningCourse } from "../../src/lib/planning/workspace.ts";
 import { easternMinutes } from "../../src/lib/calendar/week.ts";
+import { normalizeSectionAvailability } from "../../src/lib/catalog/section-availability.ts";
 import { officialEndpointPlan } from "../../src/lib/catalog/official-endpoints.ts";
 import { course, section } from "../user-data/fixtures.mjs";
 
@@ -151,7 +152,14 @@ try {
     );
     await context.route("**/*", async (route) => {
       const url = new URL(route.request().url());
+      // The local sandbox serves normalized availability directly. The browser
+      // transport discovers the official endpoint using the same path without a query.
+      const sandboxRead =
+        url.origin === base.origin &&
+        url.pathname === "/api/catalog/availability" &&
+        url.searchParams.has("classSection");
       if (
+        sandboxRead ||
         url.href.startsWith("https://content.osu.edu/v2/classes/availability?")
       ) {
         await new Promise((resolve) => setTimeout(resolve, 90));
@@ -164,25 +172,28 @@ try {
           });
         const full = availabilityRound === 1 && selected === "FIXED";
         const waitlist = availabilityRound === 1 && selected === "online";
-        return route.fulfill({
-          json: {
-            status: "success",
-            data: {
-              availability: {
-                isOpen: !full && !waitlist,
-                enrollmentStatus: waitlist
-                  ? "Wait List"
-                  : full
-                    ? "Closed"
-                    : "Open",
-                enrollmentCapacity: 30,
-                enrollmentTotal: full || waitlist ? 30 : 22,
-                availableSeats: full || waitlist ? 0 : 8,
-                waitlistCapacity: 10,
-                waitlistTotal: waitlist ? 3 : 0,
-              },
+        const payload = {
+          status: "success",
+          data: {
+            availability: {
+              isOpen: !full && !waitlist,
+              enrollmentStatus: waitlist
+                ? "Wait List"
+                : full
+                  ? "Closed"
+                  : "Open",
+              enrollmentCapacity: 30,
+              enrollmentTotal: full || waitlist ? 30 : 22,
+              availableSeats: full || waitlist ? 0 : 8,
+              waitlistCapacity: 10,
+              waitlistTotal: waitlist ? 3 : 0,
             },
           },
+        };
+        return route.fulfill({
+          json: sandboxRead
+            ? { availability: normalizeSectionAvailability(payload) }
+            : payload,
         });
       }
       if (url.origin !== base.origin || url.pathname.startsWith("/_vercel"))
@@ -349,6 +360,29 @@ try {
         true,
         "main simulation initially focuses its Close button",
       );
+    const weekday = settings.getByRole("radiogroup", {
+      name: t("Day to avoid", "避开星期"),
+    });
+    const monday = weekday.getByRole("radio", { name: t("Mon", "周一") });
+    // Roving focus moves on the next task. Keep the navigation key held
+    // until Radix transfers focus and selects the next day.
+    await monday.focus();
+    for (const [key, name] of [
+      ["ArrowRight", t("Tue", "周二")],
+      ["ArrowLeft", t("Mon", "周一")],
+    ]) {
+      await page.keyboard.down(key);
+      try {
+        await weekday
+          .getByRole("radio", { name, checked: true })
+          .waitFor({ timeout: 3000 });
+      } finally {
+        await page.keyboard.up(key);
+      }
+    }
+    await page.screenshot({
+      path: resolve(out, `preferences-${width}-${locale}.png`),
+    });
     const runBackground = await run.evaluate(
       (element) => getComputedStyle(element).backgroundColor,
     );
@@ -527,8 +561,12 @@ try {
       name: t("Teaching week details", "教学周与时间详情"),
       exact: true,
     });
-    assert.ok(await weekDetails.evaluate((node) => node.matches(".rr-block[data-telemetry-private]")),
-      "portaled teaching week details retain replay and analytics privacy markers");
+    assert.ok(
+      await weekDetails.evaluate((node) =>
+        node.matches(".rr-block[data-telemetry-private]"),
+      ),
+      "portaled teaching week details retain replay and analytics privacy markers",
+    );
     await weekDetails
       .getByRole("radio", {
         name: t("Choose a week", "查看某一周"),
@@ -558,7 +596,8 @@ try {
     const dismissClass = classDetails.getByRole("button", {
       name: t("Close class details", "关闭课程详情"),
     });
-    const activate = (trigger) => width <= 600 ? trigger.tap() : trigger.click();
+    const activate = (trigger) =>
+      width <= 600 ? trigger.tap() : trigger.click();
     await activate(lateClass);
     await classDetails.getByText(/CSE 4444/).waitFor();
     await activate(lateClass);
@@ -708,12 +747,19 @@ try {
       const details = page.getByRole("dialog", {
         name: t("Selected class details", "所选课程详情"),
       });
-      assert.ok(await details.evaluate((node) => node.matches(".rr-block[data-telemetry-private]")),
-        "portaled class details retain replay and analytics privacy markers");
-      await page.waitForFunction((node) => {
-        const box = node.getBoundingClientRect();
-        return box.height > 0 && box.top >= 0 && box.bottom <= innerHeight;
-      }, await details.elementHandle());
+      assert.ok(
+        await details.evaluate((node) =>
+          node.matches(".rr-block[data-telemetry-private]"),
+        ),
+        "portaled class details retain replay and analytics privacy markers",
+      );
+      await page.waitForFunction(
+        (node) => {
+          const box = node.getBoundingClientRect();
+          return box.height > 0 && box.top >= 0 && box.bottom <= innerHeight;
+        },
+        await details.elementHandle(),
+      );
       await details
         .getByRole("button", { name: t("Close class details", "关闭课程详情") })
         .click();

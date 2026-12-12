@@ -1,4 +1,5 @@
 "use client";
+import { RadioGroup } from "radix-ui";
 import { CampusLabel } from "@/components/ui/campus-label";
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -72,7 +73,7 @@ function navigationStep(event: NavigationEvent) {
   const target = event.target instanceof Element ? event.target : null;
   if (
     target?.closest(
-      'input, textarea, select, [role="combobox"], [role="textbox"], [role="spinbutton"], [role="listbox"], [role="option"], [contenteditable]:not([contenteditable="false"])',
+      'input, textarea, select, [role="combobox"], [role="radiogroup"], [role="textbox"], [role="spinbutton"], [role="listbox"], [role="option"], [contenteditable]:not([contenteditable="false"])',
     )
   )
     return 0;
@@ -485,7 +486,7 @@ export function SemesterSimulation({
       {!output && (
         <section
           aria-label={t("Weekly timetable", "每周时间表")}
-          className="flex min-w-0 items-start gap-3 rounded-lg bg-muted/50 p-3 sm:p-4"
+          className="flex min-w-0 items-start gap-3 border-l-2 border-[#b48a36] bg-[#fff7e1] p-3 sm:p-4"
         >
           <Iconify
             iconify="lucide:calendar-days"
@@ -512,7 +513,7 @@ export function SemesterSimulation({
                 {codes.map((code) => (
                   <li
                     key={code}
-                    className="rounded border border-border bg-card px-1.5 py-0.5 text-meta"
+                    className="text-meta font-medium after:ms-1.5 after:text-muted-foreground after:content-['·'] last:after:content-none"
                   >
                     {code}
                   </li>
@@ -552,7 +553,7 @@ export function SemesterSimulation({
       >
         <section
           className={cn(
-            "grid min-h-0 min-w-0 content-start items-start gap-3 max-[850px]:[&[data-mobile-hidden='true']]:hidden",
+            "grid min-h-0 min-w-0 content-start items-start gap-3 [&_[data-choice-select]]:cursor-pointer [&_[data-choice-select]]:border-0 [&_[data-choice-select]]:bg-transparent [&_[data-choice-select]]:px-1 [&_[data-choice-select]]:text-meta [&_[data-choice-select]]:font-semibold [&_[data-choice-select]]:text-primary [&_[data-choice-select]:hover]:bg-muted max-[850px]:[&[data-mobile-hidden='true']]:hidden",
             output
               ? "[scrollbar-width:thin] [scrollbar-color:var(--line)_transparent] overflow-y-auto overscroll-contain pr-2 max-[600px]:overflow-visible max-[600px]:pr-0 min-[521px]:max-[850px]:grid-cols-2"
               : "min-[600px]:grid-cols-2",
@@ -560,7 +561,11 @@ export function SemesterSimulation({
           data-mobile-hidden={Boolean(output) && view !== "settings"}
           aria-label={t("Simulation settings", "模拟排课设置")}
         >
-          <div className="grid content-start gap-3 rounded-lg border border-border bg-card p-3">
+          <div className="grid min-w-0 content-start gap-2 border-b border-border pb-3">
+            <h3 className="flex items-center gap-1.5 text-card-title font-semibold">
+              <Iconify iconify="lucide:clock3" size={15} />
+              {t("Between classes", "课间安排")}
+            </h3>
             <label className="flex min-h-11 w-full items-center justify-between gap-3 text-control">
               {t("Keep classes close together", "尽量连排，减少空档")}
               <Switch
@@ -587,29 +592,32 @@ export function SemesterSimulation({
               </ChoiceSelect>
             </label>
           </div>
-          <section className="rounded-lg border border-border bg-card p-3">
-            <h3 className="m-0 flex items-center gap-1.5 text-card-title">
+          <section className="min-w-0 border-b border-border pb-3">
+            <h3 className="m-0 flex items-center gap-1.5 text-card-title font-semibold">
               <Iconify iconify="lucide:sliders-horizontal" size={14} />
               {t("Avoid days or times", "避开指定日期与时段")} ·{" "}
               {preferences.blocked.length}
             </h3>
             <div className="mt-3 grid grid-cols-[repeat(2,_minmax(0,_1fr))] items-center gap-1.5">
-              <label className="col-span-full grid min-w-0 gap-1 text-meta text-muted-foreground">
-                {t("Day", "星期")}
-                <ChoiceSelect
-                  className="text-meta"
-                  aria-label={t("Day to avoid", "避开星期")}
-                  value={day}
-                  onValueChange={setDay}
-                >
-                  {days.map((label, i) => (
-                    <option key={i} value={i}>
-                      {label}
-                    </option>
-                  ))}
-                </ChoiceSelect>
-              </label>
-              <label className="grid min-w-0 gap-1 text-meta text-muted-foreground">
+              <RadioGroup.Root
+                value={day}
+                onValueChange={setDay}
+                orientation="horizontal"
+                className="col-span-full grid grid-cols-7 border-b border-border"
+                aria-label={t("Day to avoid", "避开星期")}
+              >
+                {days.map((label, i) => (
+                  <RadioGroup.Item
+                    type="button"
+                    key={label}
+                    value={String(i)}
+                    className="min-h-10 min-w-0 cursor-pointer border-b-2 border-transparent text-meta text-muted-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary data-[state=checked]:border-primary data-[state=checked]:bg-accent data-[state=checked]:font-semibold data-[state=checked]:text-primary"
+                  >
+                    {label}
+                  </RadioGroup.Item>
+                ))}
+              </RadioGroup.Root>
+              <label className="flex min-w-0 flex-wrap items-center gap-1 text-meta text-muted-foreground">
                 {t("From", "从")}
                 <ChoiceSelect
                   className="text-meta"
@@ -624,7 +632,7 @@ export function SemesterSimulation({
                   ))}
                 </ChoiceSelect>
               </label>
-              <label className="grid min-w-0 gap-1 text-meta text-muted-foreground">
+              <label className="flex min-w-0 flex-wrap items-center gap-1 text-meta text-muted-foreground">
                 {t("To", "至")}
                 <ChoiceSelect
                   className="text-meta"
@@ -640,7 +648,7 @@ export function SemesterSimulation({
                 </ChoiceSelect>
               </label>
               <button
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-[7px] border border-border bg-card px-2.5 py-[7px] text-control text-foreground hover:bg-[var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-default disabled:opacity-50"
+                className="inline-flex min-h-9 cursor-pointer items-center justify-center gap-1 text-meta font-semibold text-primary hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-default disabled:opacity-50"
                 disabled={
                   Number(end) <= Number(start) ||
                   preferences.blocked.length >= 30
@@ -663,7 +671,7 @@ export function SemesterSimulation({
                 {t("Block time", "避开时段")}
               </button>
               <button
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-[7px] border border-border bg-card px-2.5 py-[7px] text-control text-foreground hover:bg-[var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-default disabled:opacity-50"
+                className="inline-flex min-h-9 cursor-pointer items-center justify-center gap-1 border-l border-border text-meta font-semibold text-primary hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-default disabled:opacity-50"
                 disabled={preferences.blocked.length >= 30}
                 onClick={() =>
                   preference({
@@ -675,6 +683,7 @@ export function SemesterSimulation({
                   })
                 }
               >
+                <Iconify iconify="lucide:plus" size={14} />
                 {t("Block day", "避开全天")}
               </button>
             </div>
@@ -783,7 +792,7 @@ export function SemesterSimulation({
               return (
                 <article
                   key={key}
-                  className="m-[10px_0] rounded-[8px] bg-card p-2.5 [border:1px_solid_var(--line)] data-[conflict=true]:border-[#e9b3ac] data-[conflict=true]:bg-[#fff0ee] data-[conflict=true]:text-[#a4352a] max-[850px]:m-0 [&[data-uncertain='true']]:[background:color-mix(in_srgb,_#e9b949_7%,_var(--surface))] [&[data-uncertain='true']]:[border:1px_dashed_#bd8a28]"
+                  className="min-w-0 border-b border-border py-3 data-[conflict=true]:border-[#e9b3ac] data-[conflict=true]:bg-[#fff0ee] data-[conflict=true]:text-[#a4352a] max-[850px]:m-0 [&[data-uncertain='true']]:border-dashed [&[data-uncertain='true']]:border-[#bd8a28] [&[data-uncertain='true']]:[background:color-mix(in_srgb,_#e9b949_7%,_var(--surface))]"
                   style={{ "--course-color": colors[key] } as CSSProperties}
                   data-conflict={conflicted.has(key)}
                   data-uncertain={
@@ -826,7 +835,7 @@ export function SemesterSimulation({
                     >
                       {group.component}
                       <ChoiceSelect
-                        className="inline-flex min-w-0 cursor-pointer items-center gap-1.5 rounded-[7px] border border-border bg-card px-2.5 py-[7px] text-meta text-foreground hover:bg-[var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-default disabled:opacity-50"
+                        className="min-w-0 focus-visible:outline-2 focus-visible:outline-primary"
                         aria-label={`${key} ${group.component}`}
                         value={
                           (fixed[key] ?? []).find((id) =>
@@ -921,7 +930,7 @@ export function SemesterSimulation({
         </section>
         {output && (
           <section
-            className="flex min-h-0 min-w-0 flex-col overflow-hidden max-[600px]:overflow-visible border-l border-border pl-5 max-[850px]:border-0 max-[850px]:p-0 max-[850px]:[&[data-mobile-hidden='true']]:hidden"
+            className="flex min-h-0 min-w-0 flex-col overflow-hidden border-l border-border pl-5 max-[850px]:border-0 max-[850px]:p-0 max-[600px]:overflow-visible max-[850px]:[&[data-mobile-hidden='true']]:hidden"
             data-mobile-hidden={view !== "result"}
             aria-label={t("Weekly timetable", "每周时间表")}
           >
