@@ -332,11 +332,7 @@ export function TopicField({
           className="flex min-h-11 shrink-0 items-center gap-2 text-control font-semibold text-[#4d404c] transition-colors hover:text-primary aria-expanded:text-primary"
           aria-expanded={more}
           aria-controls={inputId}
-          aria-label={
-            more
-              ? t("Done with topics", "选好了")
-              : t("Edit topics", "选择标签")
-          }
+          aria-label={more ? t("Done with topics", "选好了") : undefined}
           onClick={() => {
             if (more && draft.trim()) {
               add(draft.trim());

@@ -320,6 +320,12 @@ try {
       .getByRole("option", { name: t("Year 2", "大二"), exact: true })
       .click();
     if (await audience.isVisible()) await audience.click();
+    const addTopics = button(t("Add topics", "添加标签"));
+    assert.equal(
+      await addTopics.count(),
+      1,
+      "use the visible label for voice input before the first tag",
+    );
     const label = t("First year", "新生指南");
     await button(label).click();
     await button(t("Edit topics", "选择标签")).click();
