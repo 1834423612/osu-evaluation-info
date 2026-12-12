@@ -2,9 +2,20 @@
 
 English · [简体中文](zh-CN/development-tools.md)
 
+## Local database and live comparison
+
+Use Node 24 and a non-root account. Run `pnpm install --frozen-lockfile` and `pnpm dev`. The launcher starts a password-protected PostgreSQL 18 instance on loopback, runs the existing migrations and loads synthetic data. It replaces database and service settings in the child process only. A remote `DATABASE_URL` in `.env.local` is never a fallback. Starting `next dev` directly without the isolated configuration is blocked. Deployments still use the ordinary production API and database settings.
+
+- Open **DEV · Local** on localhost. Alex is an administrator, Jordan and Sam are students, and Robin lacks institutional verification. These buttons use real account sessions on the local server. They are available over local HTTP only. No sample password is sent to the browser. Sample mail, production account pairing, live translation credentials and Umami are disabled.
+- Try Columbus MATH 1151, class 12345 in Autumn 2026, CSE 2221 or PSYCH 1100 in Columbus and Mansfield. Open `/rmp/123` or syllabus `example123`. Test seat availability, revisions, previous terms, instructor reviews, mapping decisions, conversion history, plans, SSLE, calendars, shared collections, transfers, analytics and diagnostics. Use the account sync controls to preview cloud favorites. Existing fault and empty-state switches remain available.
+- **View live** opens the local UI on another loopback origin. Only allowlisted public reads reach the production API, including validated course-summary batches. Queries on this screen go to live services. Login, user uploads, private links, administration and writes stay blocked. No browser cookie or bearer token is passed upstream. Unpublished pages have no production equivalent. Use **Back to local** to return to your editable samples.
+- Stop the dev server before running `pnpm dev:db` to prepare the data alone or `pnpm dev:db:reset` to select a fresh generation. Data persists outside the repository in `~/.local/share/osu-eval/<checkout>/pg18`. Reopening the same seed version reuses edits. Changed fixtures or migrations select a separate database after all checks pass. Old generations are retained locally and account sync IDs change on reset. Stop the server before switching branches.
+
+For each new domain, add a seed module under `scripts/dev-db` and register its routes and minimum row counts in `scenarios.mjs`. Exercise distinguishable data, empty states, ownership and permission differences. See [testing](testing.md) for the required checks. Keep all seeds independent of production exports, credentials and personal information.
+
 ## Opening the tools
 
-Development builds show a small **DEV** launcher below the header on the left.
+Development builds show a small **DEV** launcher near the bottom right.
 Production builds hide it. Tap the frog logo in the header or footer seven times
 to open it again; `Ctrl+Alt+D` also opens it. Consecutive taps must be no more than
 700 ms apart. A pause resets the count; a toast appears after the third tap.

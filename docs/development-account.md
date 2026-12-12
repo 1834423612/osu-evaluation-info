@@ -2,6 +2,8 @@
 
 English · [简体中文](zh-CN/development-account.md)
 
+The isolated `pnpm dev` sample environment disables cross-environment pairing. These instructions apply to a separately configured pairing environment. Use [read-only comparison](development-tools.md) to inspect public data during normal development.
+
 Pairing connects two verified accounts for testing private favorites, folders, planning reports and calendars across isolated databases. It does not copy passwords, sessions, email verification, public shares or analytics. Development and production retain separate identities and schemas.
 
 1. Apply `pnpm user-data:migrate --apply` in each environment. Production uses its database configuration and `--production`.

@@ -53,6 +53,11 @@ Store review reports, screenshots and one-off inspection output outside the chec
 - Document each test script's purpose, how to run it, required services or flags, and whether it can write data or call external services. Update `docs/testing.md` and its Chinese counterpart when tests change.
 - Run `pnpm lint:docs` after documentation edits. Keep documentation changes separate from implementation commits.
 
+## Development data
+
+- Add representative local PostgreSQL fixtures with each new feature. Include linked records, multiple states and permission boundaries, and keep empty and error states testable.
+- Register new API routes in `scripts/dev-db/scenarios.mjs`, extend seed assertions and run `pnpm dev:db` and the relevant browser checks. Keep fixtures synthetic and isolated from deployed databases, mail and analytics.
+
 ## Saved-data writes
 
 - Route browser favorite mutations through `withSavedMutation` in `src/lib/saved/mutations.ts`. Sync-state edit callbacks already hold the same IndexedDB transaction.

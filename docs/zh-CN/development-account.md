@@ -2,6 +2,8 @@
 
 [English](../development-account.md) · 简体中文
 
+`pnpm dev` 的隔离样例环境禁用跨环境账号关联。下文仅适用于另行配置的账号关联环境。日常开发查看公开数据请使用[只读对照](development-tools.md)。
+
 关联功能连接两个已验证账号，用于在隔离数据库之间测试私密收藏、文件夹、规划报告和日历。不复制密码、会话、邮箱验证、公开分享或统计数据。开发和生产保留独立身份与 schema。
 
 1. 两个环境应用 `pnpm user-data:migrate --apply`，生产使用其数据库配置并加 `--production`。

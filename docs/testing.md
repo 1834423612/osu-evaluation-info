@@ -16,6 +16,15 @@ Prepared-search regressions cover pinned cursors on the pre-sharing schema, in-p
 
 The storage test interleaves several terms and failed publications, checks all logical rows and timestamps from another connection during a move, verifies writer exclusion, and promotes a previously packed fallback after quarantine.
 
+## Local database coverage
+
+- `tests/development/database.test.mjs` verifies that remote connection settings cannot leak into the launcher.
+- `tests/development/preview.test.mjs` checks the public endpoint allowlist and credential isolation.
+- `tests/development/scenarios.test.mjs` requires a fixture assignment for every API route.
+- `tests/development/catalog-seed.test.mjs` exercises search, seats, historical conversions and syllabi in PGlite.
+
+Run `node --test tests/development/*.test.mjs`. The database guard, public preview, scenario inventory and catalog seed tests validate connection isolation, anonymous routing, API coverage, search, snapshots, seats, syllabi and historical conversions. These use local fixtures, an injected transport and in-memory PostgreSQL. Run `pnpm dev:db` for an actual local PostgreSQL initialization and row checks. With `pnpm dev` running, `node tests/development/sandbox.browser.mjs http://127.0.0.1:3000` uses the Playwright configuration below, creates a local test session and exercises database-backed endpoints and the preview switch. The browser isolates external traffic. No production database is needed.
+
 ## Run the default checks
 
 `tests/catalog/coverage.integration.test.mjs` runs the catalog migrations and checks run/term index conditions, hot and packed section counts, legacy empty classification values, existing snapshot reader permissions, and the publication trigger using real SQL in an in-memory PGlite database. It checks coverage rejection, ordinary/new-term publication, quarantine backups, immutable archives and accepted change-history filtering. It uses synthetic data, temporary local files and no external service or production database. Run `node --test tests/catalog/coverage.integration.test.mjs`.
