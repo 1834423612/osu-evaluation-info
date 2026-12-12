@@ -42,8 +42,8 @@ function AddItem({
       variant="ghost"
       className={
         selected
-          ? "min-h-11 gap-2 rounded-none text-[#1c5f48] disabled:opacity-100"
-          : "min-h-11 gap-2 rounded-none text-primary"
+          ? "min-h-11 gap-2 rounded-none text-[#1c5f48] disabled:opacity-100 max-sm:text-[0.9375rem]"
+          : "min-h-11 gap-2 rounded-none text-primary max-sm:text-[0.9375rem]"
       }
       size="sm"
       disabled={selected || full}
@@ -94,7 +94,7 @@ function Result({
             {course.subject} {course.catalogNumber}
           </strong>
           <div className="my-0.5 text-control">{course.title}</div>
-          <div className="text-meta text-muted-foreground">
+          <div className="text-control text-muted-foreground">
             {itemContext(row, locale)}
           </div>
         </div>
@@ -105,7 +105,7 @@ function Result({
           type="button"
           size="sm"
           variant="link"
-          className="mt-1 px-0! text-muted-foreground"
+          className="mt-1 min-h-10 px-0! text-muted-foreground max-sm:text-[0.9375rem]"
           aria-expanded={open}
           onClick={() => setOpen(!open)}
         >
@@ -138,7 +138,7 @@ function Result({
             >
               <span className="min-w-0 wrap-anywhere">
                 #{section.classNumber} · {section.section} {section.component}
-                <span className="block text-meta text-muted-foreground">
+                <span className="block text-control text-muted-foreground">
                   {section.instructors.map((item) => item.name).join(", ")}
                 </span>
               </span>
@@ -249,7 +249,10 @@ export function CoursePicker({
         if (!open) close();
       }}
       title={text(locale, "Add courses", "添加课程")}
-      description={group.title || text(locale, "Untitled group", "未命名分区")}
+      description={
+        text(locale, "Group · ", "分区 · ") +
+        (group.title || text(locale, "Untitled", "未命名"))
+      }
       className="w-[min(680px,calc(100vw-32px))] rounded-lg bg-[#fffdf8] [&>div.relative]:flex [&>div.relative]:flex-wrap [&>div.relative]:items-center [&>div.relative]:gap-x-2 [&>div.relative]:py-4 [&>div.relative>h2]:mr-2 [&>div.relative>p]:mt-0 [&>div.relative>p]:mr-10 [&>div.relative>p]:line-clamp-1"
       closeLabel={text(locale, "Close", "关闭")}
       detectFormChanges={false}
@@ -257,7 +260,7 @@ export function CoursePicker({
       <ToggleGroup
         type="single"
         spacing={1}
-        className="flex w-full gap-4 rounded-none border-b border-[#d8d3cb] [&>button]:rounded-none [&>button]:border-b-2 [&>button]:border-transparent [&>button]:px-0 [&>button[data-state=on]]:border-primary [&>button[data-state=on]]:bg-transparent"
+        className="flex w-full flex-nowrap gap-4 rounded-none border-b border-[#d8d3cb] [&>button]:min-h-11 [&>button]:rounded-none [&>button]:border-b-2 [&>button]:border-transparent [&>button]:px-0 max-sm:[&>button]:text-[0.9375rem] [&>button[data-state=on]]:border-primary [&>button[data-state=on]]:bg-transparent"
         value={source}
         onValueChange={(next) => {
           if (next) {
@@ -278,7 +281,7 @@ export function CoursePicker({
         </ToggleGroupItem>
       </ToggleGroup>
       <form
-        className="mt-3 flex items-center gap-2 border-b-2 border-[#22212a] py-2 focus-within:border-primary"
+        className="mt-2 flex items-center gap-2 border-b-2 border-[#22212a] py-2 focus-within:border-primary"
         data-draft-ignore
         onSubmit={(e) => {
           e.preventDefault();
@@ -290,7 +293,7 @@ export function CoursePicker({
           className="shrink-0 text-muted-foreground"
         />
         <SearchField
-          className="h-11 min-w-0 flex-1 bg-transparent focus-visible:outline-none sm:text-course-title"
+          className="h-11 min-w-0 flex-1 bg-transparent text-body focus-visible:outline-none sm:text-course-title"
           value={query}
           onValueChange={(value) => {
             clear();
@@ -302,7 +305,7 @@ export function CoursePicker({
         {source === "search" && (
           <Button
             type="submit"
-            className="min-h-10 bg-[#22212a] px-5 text-white hover:bg-primary"
+            className="min-h-11 bg-[#22212a] px-5 text-white hover:bg-primary max-sm:text-[0.9375rem]"
             disabled={busy || !query.trim()}
           >
             {text(locale, "Search", "搜索")}
@@ -310,9 +313,9 @@ export function CoursePicker({
         )}
       </form>
       {source === "search" && (
-        <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1">
+        <div className="mt-1 flex flex-wrap gap-x-5 gap-y-1">
           <CampusSelect
-            className="border-none bg-transparent px-0 text-muted-foreground"
+            className="min-h-11 border-none bg-transparent px-0 text-muted-foreground max-sm:text-[0.9375rem]"
             locale={locale}
             includeAll
             lowercase
@@ -325,7 +328,7 @@ export function CoursePicker({
           />
           {terms.length > 0 && (
             <ChoiceSelect
-              className="border-none bg-transparent px-0 text-muted-foreground"
+              className="min-h-11 border-none bg-transparent px-0 text-muted-foreground max-sm:text-[0.9375rem]"
               aria-label={text(locale, "Term", "学期")}
               value={term}
               onValueChange={(value) => {
@@ -345,11 +348,11 @@ export function CoursePicker({
           )}
         </div>
       )}
-      <div className="mt-2 max-h-[38dvh] min-h-[min(24dvh,172px)] overflow-y-auto overscroll-contain">
+      <div className="mt-1 max-h-[38dvh] overflow-y-auto overscroll-contain">
         {source === "search" ? (
           <>
             {!error && !courses && !busy && (
-              <div className="flex flex-col items-center justify-center gap-3 py-6 text-center text-control text-muted-foreground">
+              <div className="flex flex-col items-center justify-center gap-3 py-5 text-center text-control text-muted-foreground">
                 <svg
                   width="100"
                   height="56"
@@ -421,7 +424,7 @@ export function CoursePicker({
                     {row.subject} {row.catalogNumber}
                   </strong>{" "}
                   {row.title}
-                  <div className="text-meta text-muted-foreground">
+                  <div className="text-control text-muted-foreground">
                     {itemContext(row, locale)}
                   </div>
                 </div>
@@ -453,7 +456,10 @@ export function CoursePicker({
               )
             : text(locale, "300-item limit reached", "已达 300 项上限")}
         </span>
-        <Button className="min-h-11 min-w-24" onClick={close}>
+        <Button
+          className="min-h-11 min-w-24 max-sm:text-[0.9375rem]"
+          onClick={close}
+        >
           {text(locale, "Done", "完成")}
         </Button>
       </div>

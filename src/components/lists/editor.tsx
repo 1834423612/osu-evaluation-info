@@ -61,7 +61,7 @@ function Order({
   remove: () => void;
 }) {
   return (
-    <span className="flex shrink-0 items-center text-muted-foreground">
+    <span className="-mr-2 flex shrink-0 items-center text-muted-foreground [&_button]:size-10 max-sm:[&_button]:size-11 [&_svg]:size-[18px]!">
       {count > 1 &&
         ([-1, 1] as const).map((direction) => {
           const label =
@@ -115,7 +115,7 @@ function Rating({
 }) {
   const [over, setOver] = useState(0);
   return (
-    <div className="flex items-center gap-1">
+    <div className="flex min-w-0 items-center gap-2 max-sm:w-full">
       <ToggleGroup
         type="single"
         aria-label={name + " " + text(locale, "Your rating", "你的评分")}
@@ -126,7 +126,7 @@ function Rating({
         }}
         spacing={1}
         onPointerLeave={() => setOver(0)}
-        className="gap-0"
+        className="min-w-0 flex-nowrap gap-0"
       >
         {[1, 2, 3, 4, 5].map((score) => {
           const fill = score <= (over || value || 0);
@@ -144,14 +144,14 @@ function Rating({
               onPointerEnter={(event) => {
                 if (event.pointerType === "mouse") setOver(score);
               }}
-              className="min-h-10 w-10 min-w-0 px-0 hover:bg-transparent data-[state=on]:bg-transparent sm:w-8"
+              className="min-h-10 w-10 min-w-0 px-0 hover:bg-transparent data-[state=on]:bg-transparent max-[360px]:w-9 max-sm:min-h-11"
             >
               <Iconify
                 iconify="lucide:star"
                 className={
                   fill
-                    ? "size-5 text-[#9c5b06] [&_path]:fill-[#f5bb4c]"
-                    : "size-5 text-zinc-500"
+                    ? "size-[21px] text-[#9c5b06] [&_path]:fill-[#f5bb4c]"
+                    : "size-[21px] text-zinc-500"
                 }
               />
             </ToggleGroupItem>
@@ -159,7 +159,7 @@ function Rating({
         })}
       </ToggleGroup>
       <span
-        className="text-meta text-muted-foreground tabular-nums"
+        className="min-w-[4rem] text-right text-control whitespace-nowrap text-muted-foreground tabular-nums"
         aria-live="polite"
       >
         {value ? value + " / 5" : text(locale, "Unrated", "未评分")}
@@ -199,25 +199,28 @@ function GroupEditor({
     });
   return (
     <section
-      className="mt-8 scroll-mt-44"
+      className="mt-5 scroll-mt-44"
       aria-label={group.title || t("Untitled group", "未命名分区")}
     >
       <div className="flex min-w-0 items-center gap-2 border-b-2 border-[#28232b] pb-1 focus-within:border-primary">
         <span
-          className="text-meta font-bold tracking-wide text-primary tabular-nums"
+          className="text-card-title font-bold tracking-wide text-primary tabular-nums"
           aria-hidden
         >
           {String(index + 1).padStart(2, "0")}
         </span>
-        <input
+        <textarea
+          rows={1}
           id={"list-group-" + group.id}
           aria-label={t("Group ", "分区 ") + (index + 1)}
           placeholder={t("Group name", "分区名称")}
-          className="h-11 min-w-0 flex-1 scroll-mt-44 bg-transparent px-1 text-course-title font-semibold focus-visible:outline-none"
+          className="[field-sizing:content] max-h-44 min-h-11 min-w-0 flex-1 resize-none scroll-mt-44 bg-transparent px-1 py-2 text-course-title font-semibold focus-visible:outline-none"
           required
           maxLength={100}
           value={group.title}
-          onChange={(e) => change({ ...group, title: e.target.value })}
+          onChange={(e) =>
+            change({ ...group, title: e.target.value.replace(/[\r\n]+/g, " ") })
+          }
         />
         <Order
           locale={locale}
@@ -246,7 +249,7 @@ function GroupEditor({
             <li key={item.id} className="py-4 sm:grid sm:grid-cols-[2rem_1fr]">
               <span
                 aria-hidden
-                className="hidden pt-1 text-meta text-muted-foreground tabular-nums sm:block"
+                className="hidden text-control leading-6 text-muted-foreground tabular-nums sm:block"
               >
                 {String(i + 1).padStart(2, "0")}
               </span>
@@ -256,10 +259,10 @@ function GroupEditor({
                     <strong className="text-card-title font-semibold">
                       {code}
                     </strong>
-                    <span className="block text-control md:ml-3 md:inline">
+                    <span className="block text-control lg:ml-3 lg:inline">
                       {item.title}
                     </span>
-                    <p className="mt-0.5 text-meta text-muted-foreground">
+                    <p className="mt-1 text-control text-muted-foreground">
                       {itemContext(item, locale)}
                     </p>
                   </div>
@@ -290,7 +293,7 @@ function GroupEditor({
                     }}
                   />
                 </div>
-                <div className="mt-2 flex flex-wrap items-start gap-x-6 gap-y-2">
+                <div className="mt-1.5 flex flex-wrap items-start gap-x-4 gap-y-1">
                   <label className="flex min-w-0 flex-1 basis-52 items-start gap-2 border-b border-dashed border-zinc-300 focus-within:border-primary hover:border-primary">
                     <Iconify
                       className="mt-3 shrink-0 text-muted-foreground"
@@ -298,7 +301,7 @@ function GroupEditor({
                       size={15}
                     />
                     <textarea
-                      className="[field-sizing:content] max-h-48 min-h-10 w-full min-w-0 bg-transparent py-2 focus-visible:outline-none"
+                      className="[field-sizing:content] max-h-48 min-h-11 w-full min-w-0 bg-transparent py-2 text-control focus-visible:outline-none max-sm:text-body"
                       rows={1}
                       maxLength={1000}
                       value={item.note}
@@ -328,15 +331,15 @@ function GroupEditor({
           variant="ghost"
           disabled={full}
           onClick={open}
-          className="group/add min-h-11 pl-0! text-primary"
+          className="group/add min-h-11 pl-0! text-primary max-sm:text-[0.9375rem]"
         >
           <span className="grid size-7 place-items-center rounded-full bg-[#fbe2e3] text-primary transition-colors group-hover/add:bg-primary group-hover/add:text-white">
             <Iconify iconify="lucide:plus" strokeWidth={2.25} />
           </span>
           {t("Add courses", "添加课程")}
         </Button>
-        {!group.items.length && (
-          <span className="text-meta text-muted-foreground">
+        {count === 1 && !group.items.length && (
+          <span className="text-control text-muted-foreground">
             {t(
               "Search the catalog or choose from saved items",
               "搜索课程目录，或从收藏中选择",
@@ -449,7 +452,7 @@ export function ListEditor({
   return (
     <>
       <form
-        className="mx-auto max-w-6xl text-[#22212a]"
+        className="mx-auto max-w-6xl text-[#22212a] [&_:is(input,textarea,button)]:scroll-mt-[calc(var(--app-header-height)+5rem)] [&_:is(input,textarea,button)]:scroll-mb-20"
         onSubmit={(e) => {
           e.preventDefault();
           void save();
@@ -457,7 +460,7 @@ export function ListEditor({
       >
         <fieldset className="min-w-0" disabled={busy}>
           <PageHeader
-            className="sticky top-[var(--app-header-height)] z-10 mb-0! gap-x-2 border-b border-[#22212a]/15 bg-[#fffdf8] px-3 py-3 sm:px-6 sm:py-4 lg:px-9 [&_h1]:text-section-title sm:[&_h1]:text-page-title"
+            className="sticky top-[var(--app-header-height)] z-20 mb-0! gap-x-1 border-b border-[#22212a]/15 bg-[#fffdf8] py-2 sm:px-6 sm:py-3 lg:px-9 [&_button]:min-h-11 max-[360px]:[&_button]:px-2! max-sm:[&_button]:text-[0.9375rem] max-[360px]:[&_button_svg]:hidden [&_h1]:text-section-title sm:[&_h1]:text-page-title [@media(max-height:420px)]:static"
             title={row ? t("Edit list", "编辑课单") : t("New list", "新建课单")}
             actions={
               <>
@@ -506,15 +509,15 @@ export function ListEditor({
               )}
             </div>
           )}
-          <div className="grid grid-cols-[6rem_minmax(0,1fr)] items-start gap-x-4 border-b border-[#d8d3cb] bg-[#fffdf8] px-3 py-5 sm:gap-x-6 sm:px-6 sm:py-7 md:grid-cols-[13rem_minmax(0,1fr)] lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-x-10 lg:p-9">
-            <div className="max-md:contents md:col-start-1 md:row-span-3 md:border-r md:border-[#dedbd5] md:pr-6 lg:pr-8">
+          <div className="grid grid-cols-[6rem_minmax(0,1fr)] items-start gap-x-4 border-b border-[#d8d3cb] bg-[#fffdf8] py-5 sm:gap-x-6 sm:px-6 sm:py-6 md:grid-cols-[13rem_minmax(0,1fr)] md:grid-rows-[auto_1fr] lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-x-10 lg:px-9 lg:py-7">
+            <div className="max-md:contents md:col-start-1 md:row-span-2 md:border-r md:border-[#dedbd5] md:pr-6 lg:pr-8 md:[@media(min-height:730px)]:sticky md:[@media(min-height:730px)]:top-[calc(var(--app-header-height)+6rem)]">
               <button
                 type="button"
                 className="group relative col-start-1 row-start-1 block w-full min-w-0 cursor-pointer text-left"
                 onClick={() => setCover(true)}
               >
                 <Cover value={content.cover} size={208} fluid />
-                <span className="mt-2 flex items-center justify-center gap-1.5 text-control font-medium group-hover:text-primary max-md:text-meta">
+                <span className="mt-1 flex min-h-9 items-center justify-center gap-1.5 text-control font-medium group-hover:text-primary max-md:text-[0.875rem]">
                   <Iconify
                     iconify="lucide:pencil"
                     size={15}
@@ -523,18 +526,18 @@ export function ListEditor({
                   {t("Change cover", "更换封面")}
                 </span>
               </button>
-              <div className="col-span-full row-start-2 mt-4 md:mt-7">
+              <div className="col-span-full row-start-2 mt-2 max-md:border-y max-md:border-[#dedbd5] md:mt-5">
                 <Button
                   variant="ghost"
                   type="button"
-                  className="min-h-11 w-full justify-start px-0! md:hidden"
+                  className="min-h-12 w-full justify-start rounded-none px-0! max-sm:text-[0.9375rem] md:hidden"
                   aria-expanded={showAudience}
                   aria-controls="audience-fields"
                   onClick={() => setShowAudience(!showAudience)}
                 >
                   <Iconify iconify="lucide:sliders-horizontal" />
                   {t("Audience & term", "适用人群与学期")}
-                  <span className="ml-auto min-w-0 truncate text-meta text-muted-foreground">
+                  <span className="ml-auto min-w-0 truncate text-control text-muted-foreground max-[360px]:hidden max-sm:text-[0.875rem]">
                     {audienceFields
                       .map(([key]) => content[key])
                       .filter(Boolean)
@@ -556,18 +559,18 @@ export function ListEditor({
                   {audienceFields.map(([key, label, hint, icon]) => (
                     <label
                       key={key}
-                      className="flex min-w-0 items-center gap-2 border-b border-[#dedbd5] py-1.5 focus-within:border-primary"
+                      className="flex min-w-0 items-center gap-2 border-b border-[#dedbd5] py-1 focus-within:border-primary hover:border-[#76716c] max-md:last:border-b-0"
                     >
                       <Iconify
                         iconify={icon}
                         size={15}
                         className="shrink-0 text-muted-foreground"
                       />
-                      <span className="text-meta whitespace-nowrap">
+                      <span className="text-control whitespace-nowrap">
                         {label}
                       </span>
                       <input
-                        className="h-9 min-w-0 flex-1 bg-transparent text-right text-control font-medium placeholder:font-normal focus-visible:outline-none"
+                        className="h-9 min-w-0 flex-1 bg-transparent text-right text-control font-medium placeholder:font-normal focus-visible:outline-none max-sm:text-body"
                         value={content[key]}
                         maxLength={80}
                         placeholder={hint}
@@ -605,11 +608,11 @@ export function ListEditor({
                     size={16}
                     className="shrink-0"
                   />
-                  <span className="text-meta whitespace-nowrap max-[420px]:sr-only">
+                  <span className="text-control whitespace-nowrap max-[420px]:sr-only">
                     {t("Display name", "署名")}
                   </span>
                   <input
-                    className="h-10 min-w-0 flex-1 bg-transparent text-foreground focus-visible:border-b focus-visible:border-primary focus-visible:outline-none"
+                    className="h-10 min-w-0 flex-1 border-b border-transparent bg-transparent text-body text-foreground hover:border-[#dedbd5] focus-visible:border-primary focus-visible:outline-none"
                     value={author}
                     maxLength={60}
                     placeholder={t("Anonymous", "匿名")}
@@ -619,7 +622,7 @@ export function ListEditor({
                   />
                 </label>
                 <ChoiceSelect
-                  className="h-10 border-0 bg-transparent px-0 shadow-none"
+                  className="h-11 border-0 bg-transparent px-0 shadow-none max-sm:text-[0.9375rem]"
                   value={visibility}
                   aria-label={t("Visibility", "可见范围")}
                   optionIcon={(option) => (
@@ -684,12 +687,12 @@ export function ListEditor({
                   open={() => setPicker(group.id)}
                 />
               ))}
-              <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
                 <Button
                   type="button"
                   disabled={groups.length >= 30}
                   variant="ghost"
-                  className="min-h-11 px-0!"
+                  className="min-h-11 px-0! max-sm:text-[0.9375rem] [&_svg]:size-[19px]!"
                   onClick={() => {
                     const id = browserUuid();
                     update({
@@ -703,9 +706,13 @@ export function ListEditor({
                   <Iconify iconify="lucide:folder-plus" />
                   {t("Add group", "新增分区")}
                 </Button>
-                <span className="text-meta text-muted-foreground tabular-nums">
-                  {groups.length} / 30 {t("groups", "分区")} · {total} / 300{" "}
-                  {t("items", "项")}
+                <span className="flex items-center gap-x-3 text-control text-muted-foreground tabular-nums max-sm:text-[0.875rem]">
+                  <span>
+                    {groups.length}/30 {t("groups", "分区")}
+                  </span>
+                  <span className="border-l border-[#cbc5ba] pl-3">
+                    {total}/300 {t("items", "项")}
+                  </span>
                 </span>
               </div>
             </div>

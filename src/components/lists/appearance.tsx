@@ -69,107 +69,105 @@ export function CoverPicker({
         "选择图标或使用 HTTPS 图片。",
       )}
       closeLabel={t("Close", "关闭")}
-      className="w-[min(810px,calc(100vw-32px))] rounded-lg bg-[#fffdf8] [&>div.relative]:py-4 [&>div.relative>p]:sr-only"
+      className="w-[min(692px,calc(100vw-32px))] rounded-lg bg-[#fffdf8] [&>div.relative]:py-4 [&>div.relative>p]:sr-only"
       dirty={JSON.stringify(value) !== JSON.stringify(result)}
       detectFormChanges={false}
     >
-      <div className="grid min-w-0 items-start gap-5 md:grid-cols-[14rem_minmax(0,1fr)] md:gap-7">
-        <div className="grid grid-cols-[6rem_minmax(0,1fr)] gap-4 sm:grid-cols-[9rem_minmax(0,1fr)] md:block">
-          <Cover value={result} size={224} fluid />
-          <div className="flex min-w-0 flex-col justify-center gap-2 md:mt-5">
-            <ToggleGroup
-              aria-label={t("Cover type", "封面类型")}
-              type="single"
-              value={kind}
-              spacing={1}
-              className="w-full gap-2 rounded-none border-b border-[#d8d3cb] [&>button]:flex-auto [&>button]:rounded-none [&>button]:border-b-2 [&>button]:border-transparent [&>button]:px-0 [&>button[data-state=on]]:border-primary [&>button[data-state=on]]:bg-transparent"
-              onValueChange={(next) => {
-                if (next === "url" || next === "icon") setKind(next);
-              }}
-            >
-              <ToggleGroupItem value="icon">
-                <Iconify
-                  iconify="lucide:layout-grid"
-                  className="hidden sm:block"
-                />
-                Iconify
-              </ToggleGroupItem>
-              <ToggleGroupItem value="url">
-                <Iconify iconify="lucide:link" className="hidden sm:block" />
-                {t("Image URL", "图片链接")}
-              </ToggleGroupItem>
-            </ToggleGroup>
-            {kind === "icon" && (
-              <div className="grid grid-cols-6 items-center gap-x-0.5">
-                {palettes.map(([background, color, en, zh]) => {
-                  const selected =
-                    icon.background === background && icon.color === color;
-                  return (
-                    <Button
-                      key={background}
-                      className="group h-10 w-full min-w-0 p-0! hover:bg-transparent"
-                      variant="ghost"
-                      type="button"
-                      title={t(en, zh)}
-                      aria-label={t(en, zh)}
-                      aria-pressed={selected}
-                      onClick={() => setIcon({ ...icon, background, color })}
-                    >
-                      <span
-                        className="relative grid aspect-square w-[80%] max-w-6 place-items-center rounded-full transition-transform group-hover:scale-110 motion-reduce:transition-none"
-                        style={{ backgroundColor: background, color }}
-                      >
-                        {selected ? (
-                          <Iconify iconify="lucide:check" strokeWidth={2.5} />
-                        ) : (
-                          <span
-                            className="absolute right-0 bottom-0 h-2 w-2 rounded-full"
-                            style={{ backgroundColor: color }}
-                          />
-                        )}
-                      </span>
-                    </Button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
+      <div className="grid min-w-0 grid-cols-[6rem_minmax(0,1fr)] items-center gap-x-4 gap-y-2 sm:grid-cols-[10rem_minmax(0,1fr)] sm:gap-x-7 sm:[&>span]:row-span-2">
+        <Cover value={result} size={224} fluid />
+        <div className="flex min-w-0 flex-col justify-center gap-2">
+          <ToggleGroup
+            aria-label={t("Cover type", "封面类型")}
+            type="single"
+            value={kind}
+            spacing={1}
+            className="w-full flex-nowrap gap-2 rounded-none border-b border-[#d8d3cb] [&>button]:min-h-11 [&>button]:flex-auto [&>button]:rounded-none [&>button]:border-b-2 [&>button]:border-transparent [&>button]:px-0 max-sm:[&>button]:text-[0.875rem] [&>button[data-state=on]]:border-primary [&>button[data-state=on]]:bg-transparent"
+            onValueChange={(next) => {
+              if (next === "url" || next === "icon") setKind(next);
+            }}
+          >
+            <ToggleGroupItem value="icon">
+              <Iconify
+                iconify="lucide:layout-grid"
+                className="hidden sm:block"
+              />
+              Iconify
+            </ToggleGroupItem>
+            <ToggleGroupItem value="url">
+              <Iconify iconify="lucide:link" className="hidden sm:block" />
+              {t("Image URL", "图片链接")}
+            </ToggleGroupItem>
+          </ToggleGroup>
           {kind === "icon" && (
-            <div className="col-span-full -mt-2 flex flex-wrap gap-x-5 gap-y-1 md:mt-1 md:grid">
-              {(["background", "color"] as const).map((key) => (
-                <label
-                  key={key}
-                  className="flex min-h-10 cursor-pointer items-center gap-2 border-b border-[#dedbd5] text-control"
-                >
-                  <span
-                    className="relative size-5 border border-black/20 focus-within:outline-2 focus-within:outline-ring"
-                    style={{ backgroundColor: icon[key] }}
+            <div className="grid grid-cols-6 items-center gap-x-0.5">
+              {palettes.map(([background, color, en, zh]) => {
+                const selected =
+                  icon.background === background && icon.color === color;
+                return (
+                  <Button
+                    key={background}
+                    className="group h-11 w-full min-w-0 p-0! hover:bg-transparent"
+                    variant="ghost"
+                    type="button"
+                    title={t(en, zh)}
+                    aria-label={t(en, zh)}
+                    aria-pressed={selected}
+                    onClick={() => setIcon({ ...icon, background, color })}
                   >
-                    <input
-                      type="color"
-                      className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-                      value={icon[key]}
-                      onChange={(event) =>
-                        setIcon({ ...icon, [key]: event.currentTarget.value })
-                      }
-                    />
-                  </span>
-                  {key === "color"
-                    ? t("Icon color", "图标颜色")
-                    : t("Background", "背景颜色")}
-                  <span
-                    className="ml-auto hidden text-meta text-muted-foreground uppercase tabular-nums md:block"
-                    aria-hidden
-                  >
-                    {icon[key]}
-                  </span>
-                </label>
-              ))}
+                    <span
+                      className="relative grid aspect-square w-[80%] max-w-7 place-items-center rounded-full transition-transform group-hover:scale-110 motion-reduce:transition-none"
+                      style={{ backgroundColor: background, color }}
+                    >
+                      {selected ? (
+                        <Iconify iconify="lucide:check" strokeWidth={2.5} />
+                      ) : (
+                        <span
+                          className="absolute right-0 bottom-0 size-2.5 rounded-full border border-black/15"
+                          style={{ backgroundColor: color }}
+                        />
+                      )}
+                    </span>
+                  </Button>
+                );
+              })}
             </div>
           )}
         </div>
+        {kind === "icon" && (
+          <div className="col-span-full grid grid-cols-2 gap-x-4 sm:col-auto sm:gap-x-5">
+            {(["background", "color"] as const).map((key) => (
+              <label
+                key={key}
+                className="flex min-h-11 cursor-pointer items-center gap-2 border-b border-[#dedbd5] text-control focus-within:border-primary hover:border-[#76716c]"
+              >
+                <span
+                  className="relative size-6 shrink-0 border border-black/20 focus-within:outline-2 focus-within:outline-ring"
+                  style={{ backgroundColor: icon[key] }}
+                >
+                  <input
+                    type="color"
+                    className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                    value={icon[key]}
+                    onChange={(event) =>
+                      setIcon({ ...icon, [key]: event.currentTarget.value })
+                    }
+                  />
+                </span>
+                {key === "color"
+                  ? t("Icon color", "图标颜色")
+                  : t("Background", "背景颜色")}
+                <span
+                  className="ml-auto hidden text-meta text-muted-foreground uppercase tabular-nums sm:block"
+                  aria-hidden
+                >
+                  {icon[key]}
+                </span>
+              </label>
+            ))}
+          </div>
+        )}
         {kind === "icon" ? (
-          <div className="min-w-0">
+          <div className="col-span-full min-w-0 sm:mt-2">
             <label className="flex w-full items-center gap-2 border-b border-[#22212a] text-muted-foreground focus-within:border-primary">
               <Iconify iconify="lucide:search" className="shrink-0" size={18} />
               <SearchField
@@ -180,12 +178,12 @@ export function CoverPicker({
                 aria-label={t("Find icon", "查找图标")}
               />
             </label>
-            <div className="my-2 flex flex-wrap items-center justify-between gap-x-2">
+            <div className="mt-1 flex flex-wrap items-center justify-between gap-x-2">
               <ChoiceSelect
                 value={category}
                 onValueChange={setCategory}
                 aria-label={t("Icon category", "图标类别")}
-                className="border-0 bg-transparent px-0 text-primary"
+                className="min-h-11 border-0 bg-transparent px-0 text-primary"
               >
                 <option value="all">{t("All categories", "全部类别")}</option>
                 {collectionIconCategories.map((item) => (
@@ -217,7 +215,7 @@ export function CoverPicker({
               }}
               aria-label={t("Choose icon", "选择图标")}
               spacing={1}
-              className="grid h-[min(32dvh,272px)] w-full grid-cols-[repeat(auto-fill,minmax(44px,1fr))] content-start gap-1 overflow-y-auto overscroll-contain p-1"
+              className="grid max-h-[min(30dvh,15.5rem)] w-full grid-cols-5 content-start gap-1 overflow-y-auto overscroll-contain px-1 py-1 min-[440px]:grid-cols-[repeat(auto-fill,minmax(44px,1fr))] sm:max-h-[min(34dvh,16.5rem)] sm:grid-cols-[repeat(auto-fill,minmax(52px,1fr))]"
             >
               {icons.map((item) => (
                 <ToggleGroupItem
@@ -225,12 +223,16 @@ export function CoverPicker({
                   value={item.id}
                   title={t(item.label, item.zh)}
                   aria-label={t(item.label, item.zh)}
-                  className="relative min-h-11 px-0 hover:bg-[#ece9e1] data-[state=on]:bg-[#22212a] data-[state=on]:text-white max-sm:min-h-11"
+                  className="relative min-h-11 px-0 hover:bg-[#ece9e1] data-[state=on]:bg-[#22212a] data-[state=on]:text-white max-sm:min-h-11 sm:min-h-12"
                 >
-                  <CollectionIcon icon={item.id} size={22} />
+                  <CollectionIcon
+                    className="size-[22px]"
+                    icon={item.id}
+                    size={22}
+                  />
                   {item.id === icon.icon && (
                     <Iconify
-                      className="absolute top-0.5 right-0.5 size-3"
+                      className="absolute top-1 right-1 size-3"
                       iconify="lucide:check"
                     />
                   )}
@@ -239,7 +241,7 @@ export function CoverPicker({
             </ToggleGroup>
           </div>
         ) : (
-          <div className="min-w-0">
+          <div className="col-span-full min-w-0 sm:col-auto">
             <label className="grid gap-2 text-control font-medium">
               {t("Image URL", "图片链接")}
               <Input
@@ -269,9 +271,9 @@ export function CoverPicker({
           </div>
         )}
       </div>
-      <div className="sticky bottom-0 mt-4 flex justify-end border-t border-[#dedbd5] bg-[#fffdf8] pt-4">
+      <div className="sticky bottom-0 mt-3 flex justify-end border-t border-[#dedbd5] bg-[#fffdf8] pt-4">
         <Button
-          className="min-h-11 max-sm:w-full"
+          className="min-h-11 min-w-32 max-sm:w-full max-sm:text-[0.9375rem]"
           disabled={!valid}
           onClick={() => {
             change(result);
@@ -327,10 +329,13 @@ export function DescriptionField({
   }
   return (
     <div className="min-w-0">
-      <div className="flex flex-wrap items-center justify-between gap-1 border-b border-[#dedbd5]">
-        <span className="text-control font-medium">
+      <div className="flex items-center justify-between gap-1 border-b border-[#dedbd5]">
+        <label
+          htmlFor={preview ? undefined : "course-list-introduction"}
+          className="text-control font-semibold text-[#3e3841]"
+        >
           {text(locale, "Description", "简介")}
-        </span>
+        </label>
         <div className="flex items-center gap-0.5 text-muted-foreground">
           {[
             ["**", "lucide:bold", text(locale, "Bold", "粗体")],
@@ -342,6 +347,7 @@ export function DescriptionField({
               type="button"
               variant="ghost"
               size="icon-lg"
+              className="text-body max-sm:size-10 [&_svg]:size-[18px]!"
               disabled={preview || value.length >= 3995}
               title={label}
               aria-label={label}
@@ -360,18 +366,26 @@ export function DescriptionField({
             type="button"
             variant="ghost"
             size="sm"
+            className="min-h-10 text-control max-[380px]:size-10 max-[380px]:px-0! max-sm:text-[0.875rem]"
+            aria-label={
+              preview
+                ? text(locale, "Write", "编辑")
+                : text(locale, "Preview", "预览")
+            }
             aria-pressed={preview}
             onClick={() => setPreview(!preview)}
           >
             <Iconify iconify={preview ? "lucide:pencil" : "lucide:eye"} />
-            {preview
-              ? text(locale, "Write", "编辑")
-              : text(locale, "Preview", "预览")}
+            <span className="max-[380px]:hidden">
+              {preview
+                ? text(locale, "Write", "编辑")
+                : text(locale, "Preview", "预览")}
+            </span>
           </Button>
         </div>
       </div>
       {preview ? (
-        <div className="min-h-24 py-3 text-body">
+        <div id="course-list-introduction" className="min-h-20 py-3 text-body">
           {value ? (
             <RichText value={value} />
           ) : (
@@ -382,10 +396,10 @@ export function DescriptionField({
         </div>
       ) : (
         <textarea
-          aria-label={text(locale, "Description", "简介")}
-          className="[field-sizing:content] max-h-80 min-h-24 w-full bg-transparent py-3 text-body leading-relaxed focus-visible:border-b focus-visible:border-primary focus-visible:outline-none"
+          id="course-list-introduction"
+          className="block [field-sizing:content] max-h-80 min-h-20 w-full resize-y border-b border-transparent bg-transparent py-3 text-body leading-relaxed focus-visible:border-primary focus-visible:outline-none"
           ref={field}
-          rows={3}
+          rows={2}
           maxLength={4000}
           value={value}
           onChange={(e) => change(e.target.value)}
