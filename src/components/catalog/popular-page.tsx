@@ -2,7 +2,7 @@
 import { TermCampusContext } from "@/components/ui/campus-label";
 import { ChoiceSelect } from "@/components/ui/choice-select";
 import { PageHeader } from "@/components/ui/page-header";
-import { WorkspacePanel, StateNotice } from "@/components/ui/workspace-panel";
+import { StateNotice } from "@/components/ui/workspace-panel";
 import { AppShell } from "@/components/layout/app-shell";
 
 import { useEffect, useState } from "react";
@@ -24,6 +24,9 @@ import type {
 } from "@/lib/user-data/statistics";
 import { text } from "@/lib/i18n";
 import { sharingDate } from "@/lib/saved/share-links";
+const resultStyle =
+  "group grid w-full min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1.5 py-4 text-left text-foreground hover:bg-card focus-visible:outline-2 focus-visible:outline-ring @min-[34rem]/ranking:grid-cols-[minmax(0,1fr)_8rem_auto] @min-[50rem]/ranking:grid-cols-[minmax(0,1fr)_14rem_9rem_auto] @min-[50rem]/ranking:gap-x-5 @min-[50rem]/ranking:px-3";
+
 export function PopularPage() {
   const {
       locale,
@@ -110,66 +113,79 @@ export function PopularPage() {
       <AppShell className="saved-shell explorer-shell">
         <PageHeader
           title={text(locale, "Popular courses", "发现好课")}
+          description={
+            data ? (
+              <span aria-live="polite">
+                {text(locale, "Updated", "更新于")}{" "}
+                {sharingDate(data.asOf, locale)}
+              </span>
+            ) : null
+          }
           actions={
             <Button
-              variant="outline"
+              variant="ghost"
+              className="text-primary"
               disabled={loading}
               onClick={() => {
                 setLoading(true);
                 setRetry((x) => x + 1);
               }}
             >
-              <Iconify iconify="lucide:refresh-cw" size={14} />
+              <Iconify
+                iconify="lucide:refresh-cw"
+                size={15}
+                className={loading ? "motion-safe:animate-spin" : undefined}
+              />
               {text(locale, "Refresh", "刷新")}
             </Button>
           }
         />
-        <WorkspacePanel className="@container/ranking">
-          <label className="flex flex-wrap items-center gap-3">
-            <span className="text-control leading-[1.65] text-muted-foreground">
-              {text(locale, "Subject", "学科")}
-            </span>
-            <ChoiceSelect
-              className="w-auto min-w-44"
-              value={subject}
-              onValueChange={(value) => {
-                setSubject(value);
-                setLoading(true);
-              }}
-            >
-              <option value="">
-                {text(locale, "All subjects", "全部学科")}
-              </option>
-              {(data?.subjects ?? []).map((code) => (
-                <option value={code} key={code}>
-                  {code}
-                </option>
-              ))}
-            </ChoiceSelect>
-          </label>
-          <div
-            className={
-              "my-3 flex items-center justify-between gap-3" + " " + "flex-wrap"
-            }
-          >
+        <section className="@container/ranking min-w-0" aria-busy={loading}>
+          <div className="mb-1 flex flex-wrap items-center justify-between gap-x-8 gap-y-1 border-b-2 border-foreground">
             <Tabs value={kind} onValueChange={chooseKind}>
-              <TabsList variant="categories">
-                <TabsTrigger value="course">
-                  {text(locale, "Courses", "课程")}
-                </TabsTrigger>
-                <TabsTrigger value="section">
-                  {text(locale, "Sections", "班次")}
-                </TabsTrigger>
-                <TabsTrigger value="instructor">
-                  {text(locale, "Instructors", "教师")}
-                </TabsTrigger>
+              <TabsList
+                variant="line"
+                className="flex-nowrap gap-2 p-0 pb-1"
+                aria-label={text(locale, "Discover", "推荐类型")}
+              >
+                {(["course", "section", "instructor"] as const).map((value) => (
+                  <TabsTrigger
+                    key={value}
+                    value={value}
+                    className="flex-none px-2 font-semibold after:bg-primary data-[state=active]:text-primary max-sm:min-h-10 max-sm:px-1"
+                  >
+                    {value === "course"
+                      ? text(locale, "Courses", "课程")
+                      : value === "section"
+                        ? text(locale, "Sections", "班次")
+                        : text(locale, "Instructors", "教师")}
+                  </TabsTrigger>
+                ))}
               </TabsList>
             </Tabs>
-            {data ? (
-              <small className="text-control leading-[1.65] text-muted-foreground">
-                {sharingDate(data.asOf, locale)}
-              </small>
-            ) : null}
+            <label className="flex flex-wrap items-center gap-2">
+              <span className="text-control leading-[1.65] text-muted-foreground">
+                {text(locale, "Subject", "学科")}
+              </span>
+              <ChoiceSelect
+                aria-label={text(locale, "Subject", "学科")}
+                className="min-h-11 rounded-none border-0 bg-transparent px-1 font-semibold text-primary hover:bg-card"
+                value={subject}
+                onValueChange={(value) => {
+                  setSubject(value);
+                  setLoading(true);
+                }}
+              >
+                <option value="">
+                  {text(locale, "All subjects", "全部学科")}
+                </option>
+                {(data?.subjects ?? []).map((code) => (
+                  <option value={code} key={code}>
+                    {code}
+                  </option>
+                ))}
+              </ChoiceSelect>
+            </label>
           </div>
           {loading ? (
             <p role="status">{text(locale, "Loading…", "正在读取…")}</p>
@@ -190,61 +206,77 @@ export function PopularPage() {
               )}
             </EmptyResult>
           ) : (
-            <ul className="my-2 grid list-none divide-y divide-border p-0">
+            <ul className="grid min-w-0 list-none divide-y divide-border p-0">
               {data.items.map((item) => {
                 const body = (
                   <>
-                    <div className="flex w-full items-center gap-2.5">
-                      <span className="min-w-0 [flex:1]">
-                        {item.course ? (
-                          <small className="mb-[9px] block text-meta font-semibold tracking-[0.07em] text-primary">
+                    <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 @min-[34rem]/ranking:col-start-1 @min-[34rem]/ranking:row-start-1">
+                      {item.course ? (
+                        <span className="flex w-full flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+                          <span className="font-mono text-control font-semibold text-primary">
                             {item.course.subject} {item.course.catalogNumber}
-                          </small>
-                        ) : null}
-                        <strong
-                          className={
-                            item.course
-                              ? "block text-body leading-[1.6] font-semibold wrap-anywhere"
-                              : undefined
-                          }
-                        >
-                          {item.course?.title ?? item.label}
-                        </strong>
-                      </span>
-                      <Iconify
-                        className={item.course ? undefined : "shrink-0"}
-                        iconify="lucide:arrow-up-right"
-                        size={16}
-                      />
-                    </div>
-                    <div className="filter-match-count flex flex-wrap items-center gap-2.5 text-meta text-muted-foreground">
-                      <span className="min-w-0 flex-1">
-                        {item.kind === "instructor" ? item.context : (
-                          <TermCampusContext value={item.context} locale={locale} />
+                          </span>
+                          {item.focusSection && (
+                            <span className="text-meta text-muted-foreground tabular-nums">
+                              {text(locale, "Class", "班次")} #
+                              {item.focusSection}
+                            </span>
+                          )}
+                        </span>
+                      ) : (
+                        <Iconify
+                          iconify="lucide:graduation-cap"
+                          size={18}
+                          className="text-primary"
+                        />
+                      )}
+                      <strong className="text-body leading-snug font-semibold wrap-anywhere group-hover:underline group-hover:underline-offset-4">
+                        {item.course?.title ?? item.label}
+                      </strong>
+                    </span>
+                    {item.context && (
+                      <span className="col-start-1 row-start-2 min-w-0 text-meta leading-relaxed text-muted-foreground @min-[50rem]/ranking:col-start-2 @min-[50rem]/ranking:row-start-1">
+                        {item.kind === "instructor" ? (
+                          item.context
+                        ) : (
+                          <TermCampusContext
+                            value={item.context}
+                            locale={locale}
+                          />
                         )}
                       </span>
-                      {item.course?.evaluation?.primary ? (
-                        <span className="inline-flex items-center gap-1 rounded-[7px] p-[4px_7px] text-meta tabular-nums [border:1px_solid_var(--line)] first:[flex:1]">
-                          <Iconify iconify="lucide:star" size={12} />
-                          {item.course.evaluation.primary.score.toFixed(1)} / 5
-                          · {item.course.evaluation.primary.instrument}
-                        </span>
-                      ) : null}
-                    </div>
+                    )}
+                    {item.course?.evaluation?.primary ? (
+                      <span className="col-start-1 row-start-3 flex flex-wrap items-baseline gap-x-1 text-meta text-muted-foreground tabular-nums @min-[34rem]/ranking:col-start-2 @min-[34rem]/ranking:row-span-2 @min-[34rem]/ranking:row-start-1 @min-[34rem]/ranking:justify-self-end @min-[50rem]/ranking:col-start-3 @min-[50rem]/ranking:row-span-1">
+                        <strong className="text-body leading-none font-semibold text-foreground @min-[34rem]/ranking:text-xl">
+                          {item.course.evaluation.primary.score.toFixed(1)}
+                        </strong>
+                        / 5 · {item.course.evaluation.primary.instrument}
+                      </span>
+                    ) : null}
+                    <Iconify
+                      className="col-start-2 row-start-1 shrink-0 text-muted-foreground group-hover:text-primary @min-[34rem]/ranking:col-start-3 @min-[50rem]/ranking:col-start-4"
+                      iconify={
+                        item.course
+                          ? "lucide:chevron-right"
+                          : "lucide:arrow-up-right"
+                      }
+                      size={17}
+                    />
                   </>
                 );
                 return (
                   <li key={item.key}>
                     {item.course ? (
                       <button
-                        className="grid w-full min-w-0 gap-2 py-3 text-left hover:bg-muted @min-[560px]/ranking:grid-cols-[minmax(0,1fr)_minmax(12rem,0.5fr)] @min-[560px]/ranking:items-center"
+                        className={resultStyle}
                         onClick={() => open(item)}
                       >
                         {body}
                       </button>
                     ) : (
                       <Link
-                        className="flex w-full min-w-0 items-center gap-3 rounded-[9px] bg-card p-3.5 text-left text-foreground [border:1px_solid_var(--line)] max-[420px]:flex-wrap max-[420px]:gap-2 max-[420px]:p-[12px_10px] [&:hover]:[background:var(--subtle-surface)]"
+                        className={resultStyle}
                         href={(item.href ?? "/rmp") as Route}
                       >
                         {body}
@@ -255,7 +287,7 @@ export function PopularPage() {
               })}
             </ul>
           )}
-        </WorkspacePanel>
+        </section>
         {selected?.course ? (
           <div className="hidden">
             <CourseCard
