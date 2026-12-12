@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
+import { isolate } from "../ui-review/fixtures.mjs";
+import { localOrigin } from "../ui-review/routes.mjs";
 const { chromium } = await import(
   process.env.PLAYWRIGHT_MODULE ?? "playwright"
 );
@@ -8,8 +10,11 @@ const browser = await chromium.launch({
   executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE,
   args: ["--no-sandbox"],
 });
-const base = process.env.GUIDE_TEST_BASE_URL ?? "http://localhost:3000";
-await mkdir("/tmp/osu-reference-qa", { recursive: true });
+const base = localOrigin(
+  process.env.GUIDE_TEST_BASE_URL ?? "http://localhost:3000",
+);
+const output = process.env.REFERENCE_QA_DIR ?? "/tmp/osu-reference-qa";
+await mkdir(output, { recursive: true });
 try {
   for (const locale of ["en", "zh"])
     for (const width of [390, 768, 1440]) {
@@ -17,10 +22,7 @@ try {
         viewport: { width, height: 1000 },
         reducedMotion: "reduce",
       });
-      await context.addInitScript((locale) => {
-        localStorage.setItem("course-atlas:locale:v1", locale);
-        localStorage.setItem("course-atlas:translation-guide:v1", "done");
-      }, locale);
+      await isolate(context, base, "methodology", locale, new Set());
       const page = await context.newPage();
       const errors = [];
       page.on("pageerror", (error) => errors.push(error.message));
@@ -34,7 +36,7 @@ try {
       assert.equal(await page.locator("main article section").count(), 5);
       assert.equal(await page.locator("main > ol > li").count(), 3);
       await page.screenshot({
-        path: `/tmp/osu-reference-qa/methodology-${locale}-${width}.png`,
+        path: `${output}/methodology-${locale}-${width}.png`,
         fullPage: true,
       });
       assert(

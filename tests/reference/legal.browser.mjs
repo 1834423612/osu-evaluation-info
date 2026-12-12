@@ -1,12 +1,16 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { isolate } from "../ui-review/fixtures.mjs";
+import { localOrigin } from "../ui-review/routes.mjs";
 const { chromium } = await import(
   process.env.PLAYWRIGHT_MODULE ?? "playwright"
 );
 const browser = await chromium.launch({
   executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE,
 });
-const origin = process.env.GUIDE_TEST_BASE_URL ?? "http://localhost:3000";
+const origin = localOrigin(
+  process.env.GUIDE_TEST_BASE_URL ?? "http://localhost:3000",
+);
 
 try {
   for (const width of [320, 768, 1440]) {
@@ -14,10 +18,7 @@ try {
       viewport: { width, height: 900 },
       reducedMotion: "reduce",
     });
-    await page.addInitScript(() => {
-      localStorage.setItem("course-atlas:locale:v1", "en");
-      localStorage.setItem("course-atlas:translation-guide:v1", "done");
-    });
+    await isolate(page.context(), origin, "legal", "en", new Set());
     const errors = [];
     page.on("pageerror", (error) => errors.push(error.message));
     for (const name of ["terms", "privacy", "security"]) {

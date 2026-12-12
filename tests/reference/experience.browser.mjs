@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
+import { isolate } from "../ui-review/fixtures.mjs";
+import { localOrigin } from "../ui-review/routes.mjs";
 const { chromium } = await import(
   process.env.PLAYWRIGHT_MODULE ?? "playwright"
 );
@@ -8,7 +10,9 @@ const browser = await chromium.launch({
   executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE,
   args: ["--no-sandbox"],
 });
-const base = process.env.GUIDE_TEST_BASE_URL ?? "http://localhost:3000";
+const base = localOrigin(
+  process.env.GUIDE_TEST_BASE_URL ?? "http://localhost:3000",
+);
 const output = process.env.REFERENCE_QA_DIR ?? "/tmp/osu-reference-qa";
 await mkdir(output, { recursive: true });
 let active;
@@ -21,10 +25,7 @@ try {
         isMobile: width < 700,
         hasTouch: width < 700,
       });
-      await context.addInitScript((locale) => {
-        localStorage.setItem("course-atlas:locale:v1", locale);
-        localStorage.setItem("course-atlas:translation-guide:v1", "done");
-      }, locale);
+      await isolate(context, base, "reference", locale, new Set());
       const page = await context.newPage();
       active = page;
       const errors = [];
