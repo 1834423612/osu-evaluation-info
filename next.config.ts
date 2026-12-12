@@ -19,6 +19,18 @@ const nextConfig: NextConfig = {
   allowedDevOrigins: [
     "127.0.0.1",
     "[::1]",
+    ...(process.env.NODE_ENV === "development" &&
+    process.env.NEXT_PUBLIC_WAHO_SANDBOX === "1"
+      ? [
+          "10.*.*.*",
+          "192.168.*.*",
+          "169.254.*.*",
+          ...Array.from({ length: 16 }, (_, i) => `172.${i + 16}.*.*`),
+          ...(process.env.NEXT_PUBLIC_WAHO_DEV_NAMES ?? "")
+            .split(",")
+            .filter(Boolean),
+        ]
+      : []),
     ...Array.from({ length: 64 }, (_, index) => `100.${index + 64}.*.*`),
   ],
   typedRoutes: true,

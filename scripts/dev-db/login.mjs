@@ -1,3 +1,4 @@
+import { localDevOrigin } from "../../src/lib/development/hosts.ts";
 import { POLICY_VERSION } from "../../src/content/legal/policy.ts";
 import { validateSandbox } from "./environment.mjs";
 
@@ -11,16 +12,16 @@ export async function sampleLogin(req, res) {
   }
   try {
     validateSandbox(process.env);
-    const host = req.headers.host;
-    const peer = req.socket.remoteAddress?.replace(/^::ffff:/, "");
     const port = req.socket.localPort;
+    const incoming = localDevOrigin(
+      req.headers,
+      req.socket,
+      process.env.NEXT_PUBLIC_WAHO_DEV_NAMES,
+    );
     if (
-      !["127.0.0.1", "::1"].includes(peer) ||
+      !incoming ||
       req.method !== "POST" ||
-      !["localhost", "127.0.0.1", "[::1]"].some(
-        (h) => host === h + ":" + port,
-      ) ||
-      req.headers.origin !== "http://" + host ||
+      req.headers.origin !== incoming ||
       req.headers["content-type"] !== "application/json" ||
       !process.env.WAHO_SEED_LOGIN
     )

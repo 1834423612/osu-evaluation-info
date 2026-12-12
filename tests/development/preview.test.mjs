@@ -1,7 +1,40 @@
+import { request } from "node:http";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createPreview } from "../../scripts/dev-db/preview.mjs";
 
+test("remote dev preview keeps a private host and rejects external and mismatched authorities", async () => {
+  const preview = await createPreview(async () => Response.json({ ok: true }), {
+    privateNetwork: true,
+  });
+  preview.attach(3000);
+  const status = (name, origin) =>
+    new Promise((resolve, reject) => {
+      const req = request(
+        preview.origin + "/api/debug/source",
+        {
+          headers: {
+            host: name + ":" + preview.port,
+            ...(origin ? { origin } : {}),
+          },
+        },
+        (res) => {
+          res.resume();
+          resolve(res.statusCode);
+        },
+      );
+      req.on("error", reject);
+      req.end();
+    });
+  try {
+    assert.equal(await status("100.106.78.98"), 200);
+    assert.equal(await status("192.168.1.45"), 200);
+    assert.equal(await status("www.example.org"), 403);
+    assert.equal(await status("100.106.78.98", "https://evil.invalid"), 403);
+  } finally {
+    preview.close();
+  }
+});
 test("closing the preview tab cancels the pending upstream read and leaves the server usable", async () => {
   const started = Promise.withResolvers(),
     stopped = Promise.withResolvers();

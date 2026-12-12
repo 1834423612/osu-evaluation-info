@@ -1,3 +1,4 @@
+import { localDevOrigin } from "../../src/lib/development/hosts.ts";
 import { createServer, request as httpRequest } from "node:http";
 import { connect } from "node:net";
 import { once } from "node:events";
@@ -181,13 +182,24 @@ async function forward(req, res, origin, localPort, read) {
   upstream.on("error", () => fail(res, 502));
   upstream.end();
 }
-export async function createPreview(read = fetch) {
+export async function createPreview(
+  read = fetch,
+  { privateNetwork = false, names = "" } = {},
+) {
+  function requestOrigin(req) {
+    const incoming = localDevOrigin(req.headers, req.socket, names);
+    return privateNetwork || incoming === origin ? incoming : null;
+  }
   let localPort;
   const server = createServer((req, res) => {
     res.on("error", () => res.destroy());
-    void forward(req, res, origin, localPort, read).catch(() => fail(res, 502));
+    const incoming = requestOrigin(req);
+    if (!incoming) return fail(res);
+    void forward(req, res, incoming, localPort, read).catch(() =>
+      fail(res, 502),
+    );
   });
-  server.listen(0, "127.0.0.1");
+  server.listen(0, privateNetwork ? "0.0.0.0" : "127.0.0.1");
   await once(server, "listening");
   const port = server.address().port;
   const origin = "http://127.0.0.1:" + port;
@@ -195,7 +207,8 @@ export async function createPreview(read = fetch) {
   server.on("upgrade", (req, socket, head) => {
     if (
       !localPort ||
-      req.headers.origin !== origin ||
+      !req.headers.origin ||
+      req.headers.origin !== requestOrigin(req) ||
       !/^\/_next\/(?:webpack-)?hmr(?:\?|$)/.test(req.url) ||
       !/^[a-z0-9+/=]{24}$/i.test(req.headers["sec-websocket-key"] ?? "")
     )

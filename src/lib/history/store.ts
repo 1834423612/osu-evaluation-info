@@ -1,4 +1,5 @@
 "use client";
+import { browserUuid } from "../uuid";
 import { browserStorage } from "../preferences/browser-storage";
 import { debugFlag } from "../debug/flags";
 import { withSavedMutation } from "../saved/mutations";
@@ -137,7 +138,7 @@ export function recordSearchHistory(
     const id =
       existing && /^search:[a-f0-9-]{36}$/.test(existing.id)
         ? existing.id
-        : "search:" + crypto.randomUUID();
+        : "search:" + browserUuid();
     const entry = {
       ...snapshot,
       id,

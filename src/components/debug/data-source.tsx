@@ -1,4 +1,5 @@
 "use client";
+import { loopbackHost } from "@/lib/development/hosts";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Iconify } from "@/components/ui/icons";
@@ -36,8 +37,8 @@ export function DataSource({
       const { port } = await result.json();
       if (!Number.isInteger(port) || port < 1 || port > 65535) throw Error();
       const home = sessionStorage.getItem("waho:dev-host");
-      url.hostname =
-        home === "localhost" || home === "[::1]" ? home : "127.0.0.1";
+      if (loopbackHost(location.hostname) && home && loopbackHost(home))
+        url.hostname = home;
       url.port = String(port);
     } else {
       if (!/^\d+$/.test(process.env.NEXT_PUBLIC_WAHO_PREVIEW_PORT ?? ""))
@@ -53,8 +54,20 @@ export function DataSource({
           )
         )
           url.searchParams.delete(key);
-      url.hash = "waho-from-" + location.hostname;
-      url.hostname = "127.0.0.1";
+      url.hash = "";
+      if (loopbackHost(location.hostname)) {
+        url.hash = "waho-from-" + location.hostname;
+        url.hostname = "127.0.0.1";
+      } else {
+        // Don't strand phone users when a firewall blocks the second port.
+        url.port = process.env.NEXT_PUBLIC_WAHO_PREVIEW_PORT!;
+        await fetch(new URL("/api/debug/source", url), {
+          cache: "no-store",
+          credentials: "omit",
+          mode: "no-cors",
+          signal: AbortSignal.timeout(6000),
+        });
+      }
       url.port = process.env.NEXT_PUBLIC_WAHO_PREVIEW_PORT!;
     }
     location.assign(url.href);

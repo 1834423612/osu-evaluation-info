@@ -22,6 +22,7 @@ import { usePreferences } from "@/hooks/use-preferences";
 import { text } from "@/lib/i18n";
 import { SSLEPreviewSection } from "./ssle-preview";
 import { DataSource } from "./data-source";
+import { localDevHost } from "@/lib/development/hosts";
 import { isDevSandbox, isLivePreview } from "@/lib/development/sandbox";
 import { BuildStamp } from "@/components/layout/build-stamp";
 function downloadJSON(name: string, value: unknown) {
@@ -317,7 +318,7 @@ export function DebugTools() {
   const sandbox =
     preview ||
     (isDevSandbox() &&
-      ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname));
+      localDevHost(location.hostname, process.env.NEXT_PUBLIC_WAHO_DEV_NAMES));
   return createPortal(
     <>
       {state.visible ? (

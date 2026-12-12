@@ -4,7 +4,15 @@ const { chromium } = await import(
   process.env.PLAYWRIGHT_MODULE || "playwright"
 );
 const origin = localOrigin(process.argv[2] ?? "http://127.0.0.1:3000");
+// Chromium resolves the private test addresses to this machine. No packets
+// go to any real LAN or tailnet peer and the HTTP origin remains non-secure.
+const aliases = ["100.106.78.98", "192.168.25.11"];
 const browser = await chromium.launch({
+  args: [
+    "--no-proxy-server",
+    "--host-resolver-rules=" +
+      aliases.map((name) => "MAP " + name + " 127.0.0.1").join(","),
+  ],
   executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE,
 });
 try {
@@ -82,6 +90,56 @@ try {
   await back.click();
   await page.waitForURL(origin + "/rmp/123");
   assert.equal((await get("auth/get-session")).user.id, user.id);
+  for (const name of aliases) {
+    const remote = new URL(origin);
+    remote.hostname = name;
+    const phone = await browser.newPage({
+      viewport: { width: 375, height: 810 },
+      isMobile: true,
+      hasTouch: true,
+    });
+    phone.on("pageerror", (e) => errors.push(e.message));
+    await phone.route("**/*", (r) => {
+      const url = new URL(r.request().url());
+      if (url.hostname !== name) return r.abort();
+      if (
+        url.port !== remote.port &&
+        url.pathname.startsWith("/api/") &&
+        url.pathname !== "/api/debug/source"
+      )
+        return r.fulfill({ status: 403, json: {} });
+      return r.continue();
+    });
+    await phone.goto(remote.origin + "/popular");
+    const tools = phone.locator("[data-debug-tools]");
+    const panel = tools.locator("button").first();
+    async function tap(pattern) {
+      const action = tools.getByRole("button", { name: pattern });
+      await panel.waitFor();
+      if (!(await action.isVisible())) await panel.tap();
+      await action.tap({ timeout: 10000 });
+    }
+    const login = phone.waitForResponse(
+      (r) => r.url() === remote.origin + "/api/debug/sandbox",
+    );
+    await tap(/Jordan/);
+    assert.equal((await login).status(), 200);
+    await phone.waitForEvent("domcontentloaded");
+    const session = () =>
+      phone.evaluate(
+        async () =>
+          (await (await fetch("/api/auth/get-session")).json()).user.name,
+      );
+    assert.equal(await session(), "Jordan");
+    await tap(/View live|看线上/);
+    await phone.waitForURL(
+      (url) => url.hostname === name && url.port !== remote.port,
+    );
+    await tap(/Back to local|返回本地/);
+    await phone.waitForURL(remote.origin + "/popular");
+    assert.equal(await session(), "Jordan");
+    await phone.close();
+  }
   assert.deepEqual(errors, []);
   console.log(
     "Local fixtures, real sign-in and read-only preview round trip passed",

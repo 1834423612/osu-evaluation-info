@@ -1,6 +1,6 @@
 import { execFileSync, spawn } from "node:child_process";
 import { createRequire } from "node:module";
-import { networkInterfaces, release } from "node:os";
+import { hostname, networkInterfaces, release } from "node:os";
 import { stripVTControlCharacters } from "node:util";
 import { randomBytes } from "node:crypto";
 import { startSandbox } from "./dev-db/start.mjs";
@@ -53,29 +53,41 @@ for (const command of [
 
 const needsForwarding =
   tailscale && !interfaces.some(({ address }) => address === tailscale.ip);
-let forward;
+const names = new Set([hostname().toLowerCase()]);
+if (tailscale) {
+  try {
+    const self = JSON.parse(run(tailscale.command, ["status", "--json"])).Self;
+    if (self?.DNSName) names.add(self.DNSName.replace(/\.$/, "").toLowerCase());
+    if (self?.HostName) names.add(self.HostName.toLowerCase());
+  } catch {
+    /* A numeric address does not need MagicDNS. */
+  }
+}
+const devNames = [...names]
+  .filter((name) => /^[a-z0-9][-a-z0-9]*(?:\.[-a-z0-9]+)*$/.test(name))
+  .join(",");
+const forwards = [];
 let stopping = false;
 
 function removeForward() {
-  if (!forward) return;
-  const { port, target } = forward;
-  forward = undefined;
-  try {
-    const config = JSON.parse(
-      run(tailscale.command, ["serve", "status", "--json"]),
-    );
-    // Remove only our own listener, and preserve all other Serve settings.
-    if (config.TCP?.[port]?.TCPForward === target) {
-      run(tailscale.command, ["serve", "--tcp", port, "off"]);
+  for (const { port, target } of forwards.splice(0)) {
+    try {
+      const config = JSON.parse(
+        run(tailscale.command, ["serve", "status", "--json"]),
+      );
+      // Remove only our own listener, and preserve all other Serve settings.
+      if (config.TCP?.[port]?.TCPForward === target) {
+        run(tailscale.command, ["serve", "--tcp", port, "off"]);
+      }
+    } catch (error) {
+      console.error(
+        `[dev] Could not remove Tailscale forwarding: ${error.message}`,
+      );
     }
-  } catch (error) {
-    console.error(
-      `[dev] Could not remove Tailscale forwarding: ${error.message}`,
-    );
   }
 }
 
-function share(localUrl) {
+function share(localUrl, label = "Tailscale") {
   if (!tailscale || customHostname || stopping) return;
   const url = new URL(localUrl);
   if (needsForwarding) {
@@ -108,7 +120,7 @@ function share(localUrl) {
         port,
         `tcp://${target}`,
       ]);
-      forward = { port, target };
+      forwards.push({ port, target });
       console.log(`[dev] Tailscale → WSL ${target} (removed on exit)`);
     } catch (error) {
       console.warn(
@@ -118,7 +130,7 @@ function share(localUrl) {
     }
   }
   url.hostname = tailscale.ip;
-  console.log(`  - Tailscale:     ${url.origin}`);
+  console.log(`  - ${label}:     ${url.origin}`);
 }
 
 if (!tailscale) {
@@ -128,7 +140,13 @@ if (!tailscale) {
 }
 
 const sandbox = await startSandbox();
-const preview = await createPreview();
+const preview = await createPreview(fetch, {
+  privateNetwork:
+    !customHostname ||
+    args.includes("0.0.0.0") ||
+    args.includes("--hostname=0.0.0.0"),
+  names: devNames,
+});
 let cleanup;
 function shutdown() {
   preview.close();
@@ -149,6 +167,7 @@ const next = spawn(
     stdio: ["inherit", "pipe", "inherit"],
     env: {
       ...sandbox.env,
+      NEXT_PUBLIC_WAHO_DEV_NAMES: devNames,
       NEXT_PUBLIC_WAHO_PREVIEW_PORT: String(preview.port),
       DEV_TAILSCALE_IP: tailscale?.ip ?? "",
       RMP_DEV_INGRESS_SECRET: randomBytes(32).toString("hex"),
@@ -168,6 +187,7 @@ next.stdout.on("data", (chunk) => {
     shared = true;
     preview.attach(Number(new URL(match[1]).port));
     share(match[1]);
+    share(preview.origin, "Tailscale (read-only preview)");
   }
 });
 

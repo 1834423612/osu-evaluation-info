@@ -1,4 +1,5 @@
 import { createHmac } from "node:crypto";
+import { localDevHost } from "../development/hosts.ts";
 import { isIP } from "node:net";
 export function authBaseURL(env: NodeJS.ProcessEnv = process.env) {
   const raw =
@@ -60,10 +61,14 @@ export function authOrigins(
     const origin = request.headers.get("origin");
     const octets = candidate.hostname.split(".").map(Number);
     if (
-      isIP(candidate.hostname) === 4 &&
-      octets[0] === 100 &&
-      octets[1] >= 64 &&
-      octets[1] <= 127 &&
+      ((isIP(candidate.hostname) === 4 &&
+        octets[0] === 100 &&
+        octets[1] >= 64 &&
+        octets[1] <= 127) ||
+        (env.NODE_ENV === "development" &&
+          env.NEXT_PUBLIC_WAHO_SANDBOX === "1" &&
+          localDevHost(candidate.hostname, env.NEXT_PUBLIC_WAHO_DEV_NAMES))) &&
+      !origins.includes(candidate.origin) &&
       target.protocol === url.protocol &&
       candidate.port === url.port &&
       origin === candidate.origin &&
