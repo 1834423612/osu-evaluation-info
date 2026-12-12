@@ -5,6 +5,7 @@ import {
 } from "@/lib/catalog/official-client";
 import { searchPublishedCatalog } from "@/lib/search/service";
 import { SearchCapacityError } from "@/lib/search/result-cache";
+import { isDevSandbox } from "@/lib/development/sandbox";
 import { UnsupportedSearchFilter } from "@/lib/search/filters";
 
 export const runtime = "nodejs";
@@ -14,7 +15,7 @@ export async function GET(request: Request) {
   try {
     const input = parseCatalogSearch(new URL(request.url).searchParams);
     parseCourseQuery(input.q ?? "");
-    if (!input.q?.trim())
+    if (!input.q?.trim() && !isDevSandbox())
       throw new CatalogInputError("A search query is required.");
     if (
       input.sort &&

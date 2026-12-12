@@ -5,6 +5,7 @@ import {
 } from "../catalog/course-query.ts";
 import { fieldMatchMode, fieldTextScore } from "./field-match.ts";
 import { createHash } from "node:crypto";
+import { isDevSandbox } from "../development/sandbox.ts";
 import { CatalogInputError } from "../catalog/official-client.ts";
 import type { CatalogResponse, CatalogSearch } from "../catalog/types";
 import type { CatalogCorpus } from "./catalog-source";
@@ -146,7 +147,7 @@ export function searchCorpus(
     matchCost,
   } = courseSearchScope(corpus, input, query);
   const found =
-    query.text || !query.filters.length
+    query.text || (!query.filters.length && !isDevSandbox())
       ? corpus.engine.search(query.text, (doc) => allowed(doc.id))
       : {
           kind: "keyword" as const,

@@ -1,4 +1,5 @@
 import { cacheBypassed } from "../debug/flags.ts";
+import { isDevSandbox } from "../development/sandbox.ts";
 import { debugResponse, debugFetch } from "../debug/services.ts";
 import {
   createOfficialCatalogClient,
@@ -174,10 +175,18 @@ export function createCatalogTransport(
 
   const requestLive: typeof fetch = async (input, init = {}) => {
     const local = new URL(String(input), "https://catalog.invalid");
+    // Local generations contain all courses and facets, including live-search
+    // examples. Never discover or probe a third-party endpoint in this mode.
+    const sandbox = isDevSandbox();
+    const facetsOnly = sandbox && local.pathname === PATHS.facets;
+    if (sandbox && (local.pathname === PATHS.catalog || facetsOnly)) {
+      local.pathname = "/api/catalog/search";
+      if (facetsOnly) local.searchParams.set("limit", "1");
+    }
     if (local.pathname === "/api/catalog/search") {
       const response = await fetcher(local.pathname + local.search, {
         ...init,
-        cache: cacheBypassed() ? "no-store" : "default",
+        cache: sandbox || cacheBypassed() ? "no-store" : "default",
         signal: init.signal
           ? AbortSignal.any([init.signal, AbortSignal.timeout(30000)])
           : AbortSignal.timeout(30000),
@@ -186,6 +195,18 @@ export function createCatalogTransport(
       const result = (await response.json()) as CatalogResponse;
       if (!Array.isArray(result.courses) || result.courses.length > 24)
         throw new Error("Invalid indexed search response");
+      if (facetsOnly) {
+        const { filters, terms, source, sourceMode, snapshotAt, fetchedAt } =
+          result;
+        return Response.json({
+          filters,
+          terms,
+          source,
+          sourceMode,
+          snapshotAt,
+          fetchedAt,
+        });
+      }
       await enrich(result.courses, init.signal);
       const available = result.courses.filter(
         (course) =>
@@ -205,6 +226,11 @@ export function createCatalogTransport(
     if (!resource) throw new Error("Unsupported catalog resource");
     const signal = init.signal;
     if (resource === "availability") {
+      if (sandbox)
+        return fetcher(local.pathname + local.search, {
+          ...init,
+          cache: "no-store",
+        });
       const plan = await discover(resource, signal);
       const query = Object.fromEntries(
         [
@@ -241,7 +267,7 @@ export function createCatalogTransport(
       return fetcher(url.pathname + url.search, { ...init, cache: "no-store" });
     };
     let result;
-    if (search.cursor?.startsWith("m:")) {
+    if (sandbox || search.cursor?.startsWith("m:")) {
       const response = await snapshot();
       if (!response.ok) return response;
       result = await response.json();

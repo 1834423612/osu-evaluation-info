@@ -1,6 +1,7 @@
 // Loaded only by scripts/dev.mjs. Sign the actual socket before Next sees any
 // request, and replace all client-supplied versions of our private proof header.
 import { Server } from "node:http";
+import { sampleLogin } from "../dev-db/login.mjs";
 import {
   INGRESS_HEADER,
   signIngressProof,
@@ -11,6 +12,13 @@ if (process.env.RMP_DEV_INGRESS_SECRET?.length >= 64) {
   Server.prototype.emit = function (event, ...args) {
     if (event === "request") {
       const request = args[0];
+      if (
+        process.env.NEXT_PUBLIC_WAHO_SANDBOX === "1" &&
+        request.url === "/api/debug/sandbox"
+      ) {
+        void sampleLogin(request, args[1]);
+        return true;
+      }
       const previous = request.headers[INGRESS_HEADER];
       delete request.headers[INGRESS_HEADER];
       for (let index = request.rawHeaders.length - 2; index >= 0; index -= 2) {

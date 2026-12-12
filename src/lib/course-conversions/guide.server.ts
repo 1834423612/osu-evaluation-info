@@ -10,6 +10,7 @@ import {
 } from "./search.ts";
 
 import { ACTIVE_CONVERSION_EDITION } from "./edition.ts";
+import { isDevSandbox } from "../development/sandbox.ts";
 import type { ConversionManifest } from "./archive.server.ts";
 type GuideSource = ConversionManifest;
 type Archive = { manifest: unknown; data: Buffer };
@@ -64,7 +65,7 @@ export async function queryCourseConversions(
   input: GuideQuery,
   root = process.cwd(),
 ) {
-  if (insufficientGuideQuery(input.q))
+  if (insufficientGuideQuery(input.q) && !isDevSandbox())
     return {
       query: input.q,
       match: "insufficient" as const,

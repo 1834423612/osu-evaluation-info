@@ -1,7 +1,11 @@
+import { validateSandbox } from "./src/lib/development/validate.ts";
 import type { NextConfig } from "next";
 import { buildSnapshot } from "./src/lib/layout/build-info.server.ts";
 
 const build = buildSnapshot(process.env);
+
+// Starting Next directly would otherwise pick up the deployment DSN in .env.local.
+if (process.env.NODE_ENV === "development") validateSandbox(process.env);
 
 const nextConfig: NextConfig = {
   distDir: process.env.NEXT_DIST_DIR || ".next",

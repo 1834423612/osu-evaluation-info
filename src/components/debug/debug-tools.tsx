@@ -21,6 +21,8 @@ import {
 import { usePreferences } from "@/hooks/use-preferences";
 import { text } from "@/lib/i18n";
 import { SSLEPreviewSection } from "./ssle-preview";
+import { DataSource } from "./data-source";
+import { isDevSandbox, isLivePreview } from "@/lib/development/sandbox";
 import { BuildStamp } from "@/components/layout/build-stamp";
 function downloadJSON(name: string, value: unknown) {
   const url = URL.createObjectURL(
@@ -48,6 +50,19 @@ export function DebugTools() {
   const { savedSyllabi } = useSavedSyllabi();
   const [checkingSyllabi, setCheckingSyllabi] = useState(false);
   const zh = locale === "zh";
+  useEffect(() => {
+    if (isLivePreview() && location.hash.startsWith("#waho-from-")) {
+      sessionStorage.setItem(
+        "waho:dev-host",
+        location.hash.slice("#waho-from-".length),
+      );
+      history.replaceState(
+        history.state,
+        "",
+        location.pathname + location.search,
+      );
+    }
+  }, []);
   useEffect(() => {
     // Keep the tools inside the active modal's focus scope and outside page stacking contexts.
     const selectHost = () =>
@@ -298,6 +313,11 @@ export function DebugTools() {
     },
   ];
   if (!portalTarget) return null;
+  const preview = isLivePreview();
+  const sandbox =
+    preview ||
+    (isDevSandbox() &&
+      ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname));
   return createPortal(
     <>
       {state.visible ? (
@@ -320,7 +340,11 @@ export function DebugTools() {
               aria-expanded={state.expanded}
             >
               <Iconify iconify="lucide:wrench" size={15} />
-              DEV
+              {preview
+                ? text(locale, "LIVE · Read only", "线上 · 只读")
+                : sandbox
+                  ? text(locale, "DEV · Local", "DEV · 本地")
+                  : "DEV"}
             </button>
             <button
               type="button"
@@ -342,6 +366,7 @@ export function DebugTools() {
                 </small>
               </header>
               <BuildStamp locale={locale} />
+              {sandbox && <DataSource locale={locale} preview={preview} />}
               <SSLEPreviewSection />
               {!state.authorized ? (
                 <form

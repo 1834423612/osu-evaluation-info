@@ -1,4 +1,5 @@
 import { createRequestPool } from "../catalog/request-pool.ts";
+import { isDevSandbox } from "../development/sandbox.ts";
 import { anonymousSyllabusFetch } from "./anonymous-fetch.ts";
 import { cleanSyllabusHtml } from "./content.ts";
 import { cleanOfficialSyllabusHtml } from "./official-render.ts";
@@ -41,6 +42,11 @@ const official = <T>(data: T): SyllabusResult<T> => ({
 export async function syllabusTerms(
   signal?: AbortSignal,
 ): Promise<SyllabusResult<SyllabusTerm[]>> {
+  if (isDevSandbox()) {
+    const terms = await syllabusBackupTerms();
+    if (!terms) throw new SyllabusError("unavailable");
+    return terms;
+  }
   try {
     return (await pool.read(
       "terms",
@@ -63,6 +69,15 @@ export async function syllabusEntries(
   signal?: AbortSignal,
 ): Promise<SyllabusResult<SyllabusEntry[]>> {
   if (!validQuery(query)) throw new SyllabusError("invalid");
+  if (isDevSandbox()) {
+    return (
+      (await syllabusBackupEntries(query)) ?? {
+        data: [],
+        source: "backup",
+        fetchedAt: new Date().toISOString(),
+      }
+    );
+  }
   try {
     const terms = await syllabusTerms(signal);
     if (terms.source === "backup") throw new SyllabusError("unavailable");
@@ -120,6 +135,11 @@ export async function syllabusDocument(
   signal?: AbortSignal,
 ): Promise<SyllabusResult<SyllabusDocument>> {
   if (!validCode(code)) throw new SyllabusError("invalid");
+  if (isDevSandbox()) {
+    const document = await syllabusBackupDocument(code);
+    if (!document) throw new SyllabusError("missing");
+    return document;
+  }
   try {
     return (await pool.read(
       `document:${code}`,

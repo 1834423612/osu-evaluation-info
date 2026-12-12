@@ -1,5 +1,6 @@
 import { createRequestPool } from "../catalog/request-pool.ts";
 import { cacheBypassed } from "../debug/flags.ts";
+import { isDevSandbox } from "../development/sandbox.ts";
 import {
   entryMatches,
   SyllabusError,
@@ -83,7 +84,7 @@ export function createSyllabusClient(fetcher: typeof fetch = fetch) {
     params: URLSearchParams,
     signal?: AbortSignal,
   ): Promise<SyllabusResult<T>> {
-    if (!directUnavailable)
+    if (!directUnavailable && !isDevSandbox())
       try {
         return official(await direct());
       } catch (error) {

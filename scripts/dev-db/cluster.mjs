@@ -1,0 +1,119 @@
+import { randomBytes, createHash } from "node:crypto";
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  writeFileSync,
+  realpathSync,
+} from "node:fs";
+import { createServer } from "node:net";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import { once } from "node:events";
+import EmbeddedPostgres from "embedded-postgres";
+import { sandboxEnvironment } from "./environment.mjs";
+
+const id = createHash("sha256")
+  .update(realpathSync("."))
+  .digest("hex")
+  .slice(0, 16);
+export const storage = join(
+  homedir(),
+  ".local",
+  "share",
+  "osu-eval",
+  id,
+  "pg18",
+);
+
+async function freePort() {
+  const server = createServer();
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const { port } = server.address();
+  await new Promise((resolve) => server.close(resolve));
+  return port;
+}
+
+export async function cluster(root = storage) {
+  if (process.env.NODE_ENV === "production") throw Error("Local dev only");
+  mkdirSync(root, { recursive: true, mode: 0o700 });
+  const credentials = join(root, "credentials.json");
+  if (!existsSync(credentials))
+    writeFileSync(
+      credentials,
+      JSON.stringify({
+        password: randomBytes(32).toString("hex"),
+        secret: randomBytes(32).toString("hex"),
+      }),
+      { flag: "wx", mode: 0o600 },
+    );
+  const { password, secret } = JSON.parse(readFileSync(credentials, "utf8"));
+  const port = await freePort();
+  const databaseDir = join(root, "data");
+  const server = new EmbeddedPostgres({
+    databaseDir,
+    user: "waho_local",
+    password,
+    port,
+    persistent: true,
+    authMethod: "scram-sha-256",
+    autoRehydrateSymlinks: true,
+    initdbFlags: ["--encoding=UTF8", "--locale=C"],
+    postgresFlags: [
+      "-h",
+      "127.0.0.1",
+      "-c",
+      "unix_socket_directories=",
+      "-c",
+      "timezone=America/New_York",
+    ],
+    onLog: () => {},
+    onError: () => {},
+  });
+  if (!existsSync(join(databaseDir, "PG_VERSION"))) {
+    const mask = process.umask(0o077);
+    try {
+      await server.initialise();
+    } finally {
+      process.umask(mask);
+    }
+  }
+  await server.start();
+  const stop = async () => {
+    if (server.process?.exitCode === null && !server.process.signalCode)
+      await server.stop();
+  };
+  return {
+    stop,
+    root,
+    async database(existing) {
+      const name = existing ?? "waho_" + randomBytes(6).toString("hex");
+      const env = sandboxEnvironment({ port, password, secret, name });
+      if (!existing) {
+        const admin = server.getPgClient("postgres", "127.0.0.1");
+        try {
+          await admin.connect();
+          await admin.query('CREATE DATABASE "' + name + '"');
+        } finally {
+          await admin.end();
+        }
+      }
+      const db = server.getPgClient(name, "127.0.0.1");
+      await db.connect();
+      const info = await db.query(
+        "SELECT current_database() AS db, inet_server_addr()::text AS host,current_user AS role",
+      );
+      if (
+        info.rows[0]?.db !== name ||
+        (info.rows[0].host !== "127.0.0.1/32" &&
+          info.rows[0].host !== "127.0.0.1") ||
+        info.rows[0].role !== "waho_local"
+      ) {
+        await db.end();
+        throw Error("Not the embedded PostgreSQL server");
+      }
+      return { db, env, name };
+    },
+  };
+}
