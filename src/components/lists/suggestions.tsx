@@ -323,7 +323,7 @@ export function TopicField({
   return (
     <section
       aria-label={t("Topics", "主题标签")}
-      className="mt-3 border-y border-[#d8d3cb] py-1.5"
+      className="border-b border-[#c9beb4] py-1.5"
     >
       <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-0.5">
         <button

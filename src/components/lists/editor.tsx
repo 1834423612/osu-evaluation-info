@@ -220,7 +220,7 @@ function GroupEditor({
           }}
           aria-label={t("Group ", "分区 ") + (index + 1)}
           placeholder={t("Group name", "分区名称")}
-          className="[field-sizing:content] max-h-44 min-h-11 min-w-0 flex-1 resize-none scroll-mt-44 border-b border-transparent bg-transparent px-1 py-2 text-card-title font-semibold placeholder:font-normal hover:border-[#c7bdb2] focus:border-primary focus:outline-none sm:text-course-title"
+          className="[field-sizing:content] max-h-44 min-h-11 min-w-0 flex-1 resize-none scroll-mt-44 border-b border-dashed border-[#cdbfb5] bg-transparent px-1 py-2 text-card-title font-semibold placeholder:font-normal hover:border-[#77686e] focus:border-solid focus:border-primary focus:outline-none sm:text-course-title"
           required
           maxLength={100}
           value={group.title}
@@ -399,9 +399,10 @@ export function ListEditor({
   const { groups } = content;
   const focus =
     content.major.trim() || content.tags?.[0] || content.year.trim();
-  const titleHint = focus
-    ? t("e.g. " + focus + " essentials", "例：" + focus + "选课指南")
-    : t("e.g. My first fall", "例：大一秋季选课");
+  const titleHint =
+    focus && focus.length <= 16
+      ? t("e.g. " + focus + " essentials", "例：" + focus + "选课指南")
+      : t("e.g. My first fall", "例：大一秋季选课");
   const active = groups.find((g) => g.id === picker);
   const total = groups.reduce((n, g) => n + g.items.length, 0);
   const update = (partial: Partial<typeof content>) =>
@@ -646,7 +647,7 @@ export function ListEditor({
                 )}
               </label>
               <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-3 sm:gap-x-5">
-                <label className="group/byline flex h-11 max-w-full min-w-0 cursor-text items-center gap-2 border-b border-transparent text-muted-foreground transition-colors focus-within:border-primary focus-within:text-primary hover:border-[#c7bdb2]">
+                <label className="group/byline flex h-11 max-w-full min-w-0 cursor-text items-center gap-2 border-b border-dashed border-[#bfb4ad] text-muted-foreground transition-colors focus-within:border-solid focus-within:border-primary focus-within:text-primary hover:border-[#74636a]">
                   <Iconify
                     iconify="lucide:user-round"
                     size={16}
@@ -760,7 +761,7 @@ export function ListEditor({
                   open={() => setPicker(group.id)}
                 />
               ))}
-              <div className="mt-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 max-sm:pr-5">
                 <Button
                   type="button"
                   disabled={groups.length >= 30}

@@ -332,41 +332,15 @@ export function DescriptionField({
       data-preview={preview || undefined}
       className="group/intro flex min-w-0 flex-col items-stretch"
     >
-      {preview ? (
-        <div id="course-list-introduction" className="min-h-16 py-2 text-body">
-          {value ? (
-            <RichText value={value} />
-          ) : (
-            <span className="text-meta text-muted-foreground">
-              {text(locale, "No description yet", "还没有填写简介")}
-            </span>
-          )}
-        </div>
-      ) : (
-        <textarea
-          id="course-list-introduction"
-          aria-label={text(locale, "Description", "简介")}
-          className="block [field-sizing:content] max-h-80 min-h-16 w-full resize-none border-b border-dashed border-[#d2c7bd] bg-transparent py-1.5 text-body leading-relaxed placeholder:text-[#716469] hover:border-[#827279] focus:min-h-20 focus:border-transparent focus:outline-none sm:py-2"
-          ref={field}
-          rows={2}
-          maxLength={4000}
-          value={value}
-          onChange={(e) => change(e.target.value)}
-          placeholder={text(
-            locale,
-            "Add a description. What makes these courses worth taking?",
-            "添加简介，聊聊为什么推荐这些课…",
-          )}
-        />
-      )}
-      <div className="hidden flex-wrap items-center justify-between gap-1 border-t border-[#c7bdb2] text-muted-foreground group-focus-within/intro:flex group-data-[preview]/intro:flex">
+      <div className="flex min-h-11 items-center justify-between gap-1 text-muted-foreground">
         <label
           htmlFor={preview ? undefined : "course-list-introduction"}
-          className="text-control font-medium text-muted-foreground"
+          className="inline-flex min-h-11 cursor-text items-center gap-1.5 text-control font-medium text-muted-foreground group-focus-within/intro:text-primary"
         >
+          <Iconify iconify="lucide:pencil" size={15} />
           {text(locale, "Description", "简介")}
         </label>
-        <div className="flex items-center gap-0.5 text-muted-foreground">
+        <div className="invisible flex items-center gap-0.5 text-muted-foreground group-focus-within/intro:visible group-hover/intro:visible group-data-[preview]/intro:visible">
           {[
             ["**", "lucide:bold", text(locale, "Bold", "粗体")],
             ["*", "lucide:italic", text(locale, "Italic", "斜体")],
@@ -417,6 +391,33 @@ export function DescriptionField({
           </Button>
         </div>
       </div>
+      {preview ? (
+        <div id="course-list-introduction" className="min-h-16 py-2 text-body">
+          {value ? (
+            <RichText value={value} />
+          ) : (
+            <span className="text-meta text-muted-foreground">
+              {text(locale, "No description yet", "还没有填写简介")}
+            </span>
+          )}
+        </div>
+      ) : (
+        <textarea
+          id="course-list-introduction"
+          aria-label={text(locale, "Description", "简介")}
+          className="block [field-sizing:content] max-h-80 min-h-16 w-full resize-none border-b border-dashed border-[#bfb4ad] bg-transparent pb-2 text-body leading-relaxed placeholder:text-[#716469] hover:border-[#827279] focus:border-solid focus:border-primary focus:outline-none"
+          ref={field}
+          rows={2}
+          maxLength={4000}
+          value={value}
+          onChange={(e) => change(e.target.value)}
+          placeholder={text(
+            locale,
+            "Who would you recommend these courses to?",
+            "写下推荐理由，或提醒大家选课时要注意什么…",
+          )}
+        />
+      )}
     </div>
   );
 }
