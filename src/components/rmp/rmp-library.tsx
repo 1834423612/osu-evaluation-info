@@ -1,35 +1,34 @@
 "use client";
-import { CampusSelect } from "@/components/ui/campus-select";
-import { CampusLabel } from "@/components/ui/campus-label";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { Button } from "@/components/ui/button";
-import { FilterBar } from "@/components/ui/workspace-panel";
-import { AppShell } from "@/components/layout/app-shell";
 
-import { SearchField } from "@/components/ui/search-field";
-import { AdminShortcut } from "@/components/admin/admin-menu";
-import { PageHeader } from "@/components/ui/page-header";
-import { ChoiceSelect } from "@/components/ui/choice-select";
 import Link from "next/link";
-import { RmpSaveButton } from "./rmp-save-button";
-import { useSyncExternalStore } from "react";
-import { browserStorage } from "@/lib/preferences/browser-storage";
 import { useRouter } from "next/navigation";
-import { Iconify } from "@/components/ui/icons";
-import { AppHeader } from "@/components/layout/app-header";
-import { AppFooter } from "@/components/layout/app-footer";
+import { useRef, useSyncExternalStore } from "react";
+import { AdminShortcut } from "@/components/admin/admin-menu";
 import { EmptyResult } from "@/components/brand/empty-result";
+import { AppFooter } from "@/components/layout/app-footer";
+import { AppHeader } from "@/components/layout/app-header";
+import { AppShell } from "@/components/layout/app-shell";
+import { Button } from "@/components/ui/button";
+import { CampusLabel } from "@/components/ui/campus-label";
+import { CampusSelect } from "@/components/ui/campus-select";
+import { Iconify } from "@/components/ui/icons";
+import { PageHeader } from "@/components/ui/page-header";
+import { SearchField } from "@/components/ui/search-field";
+import { Skeleton } from "@/components/ui/skeleton";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { FilterBar } from "@/components/ui/workspace-panel";
 import { usePreferences } from "@/hooks/use-preferences";
 import { useRmpResource } from "@/hooks/use-rmp-resource";
 import { text } from "@/lib/i18n";
+import { browserStorage } from "@/lib/preferences/browser-storage";
+import { RMP_LIBRARY_PAGE_SIZE } from "@/lib/rmp/library-input";
 import type { RmpLibraryResult } from "@/lib/rmp/library-types";
-import {
-  RmpIdentityBadge,
-  rating,
-  percentage,
-  profileInitials,
-  ratingTone,
-} from "./library-shared";
+import { cn } from "@/lib/utils";
+import { FacultyArtwork, FacultyMonogram } from "./faculty-art";
+import { FacultyScores } from "./faculty-scores";
+import { RmpIdentityBadge } from "./library-shared";
+import { RmpSaveButton } from "./rmp-save-button";
+
 const VIEW_KEY = "course-atlas:rmp-view:v1";
 const viewEvent = "course-atlas:rmp-view-change";
 let memoryView: "grid" | "list" | null = null;
@@ -91,94 +90,128 @@ export function RmpLibrary({
     p.set("offset", String(next));
     return `/rmp?${p}` as const;
   }
+
+  const form = useRef<HTMLFormElement>(null);
+  const filtered = Boolean(query) || campus !== "ALL" || identity !== "all";
+  function search(nextIdentity: string) {
+    if (!form.current) return;
+    const values = new FormData(form.current);
+    const next = new URLSearchParams({
+      q: String(values.get("q") ?? "").trim(),
+      campus: String(values.get("campus") ?? campus),
+      identity: nextIdentity,
+    });
+    router.push(`/rmp?${next}`);
+  }
   return (
     <>
       <AppHeader active="rmp" />
       <AppShell className="saved-shell explorer-shell">
-        <PageHeader
-          title={text(locale, "RMP faculty library", "RMP 教师库")}
-          description={text(
-            locale,
-            "Find a teacher and read reviews by course.",
-            "查找教师，按课程查看学生评价。",
-          )}
-          actions={
-            <AdminShortcut
-              locale={locale}
-              href="/admin/rmp"
-              label={text(locale, "Manage bindings", "管理绑定")}
-            />
-          }
-        />
-        <FilterBar
-          className="grid-cols-2 lg:grid-cols-[minmax(14rem,28rem)_auto_auto_auto] lg:justify-start"
-          key={`${query}:${campus}:${identity}`}
-          onSubmit={(event) => {
-            event.preventDefault();
-            const form = new FormData(event.currentTarget);
-            const p = new URLSearchParams();
-            for (const [key, value] of form) p.set(key, String(value));
-            router.push(`/rmp?${p}`);
-          }}
-        >
-          <label className="max-lg:col-span-2 [&_>_div]:flex [&_>_div]:items-center [&_>_div]:gap-2 [&_>_div]:rounded-[6px] [&_>_div]:pl-2.5 [&_>_div]:[border:1px_solid_var(--line)] [&_input]:pl-0 [&_input]:[border:0]">
-            <span>
-              {text(
-                locale,
-                "Name, department or RMP course code",
-                "姓名、院系或 RMP 课程代码",
-              )}
-            </span>
-            <div>
-              <Iconify iconify="lucide:search" size={16} />
+        <div className="relative isolate overflow-hidden rounded-xl bg-[#114b49] p-4 text-[#fff7e1] sm:px-6 sm:py-5 lg:px-8 lg:py-6">
+          <FacultyArtwork />
+          <PageHeader
+            className="relative mb-4 max-w-[69%] sm:mb-4 [&_h1]:text-[#fff7e1] [&_p]:text-[#d2f2e9]"
+            title={text(locale, "RMP faculty library", "RMP 教师库")}
+            description={text(
+              locale,
+              "Read reviews by course.",
+              "按课程查看学生评价。",
+            )}
+          />
+          <FilterBar
+            ref={form}
+            role="search"
+            aria-label={text(locale, "RMP faculty library", "RMP 教师库")}
+            className="relative min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-none border-0 bg-transparent p-0 text-foreground sm:max-w-[66%] sm:gap-2 sm:p-0 lg:max-w-[min(65%,47rem)] lg:grid-cols-[minmax(0,1fr)_auto_auto]"
+            key={`${query}:${campus}:${identity}:${offset}`}
+            onSubmit={(event) => {
+              event.preventDefault();
+              search(identity);
+            }}
+          >
+            <label className="relative max-lg:col-span-full">
+              <span className="sr-only">
+                {text(
+                  locale,
+                  "Name, department or RMP course code",
+                  "姓名、院系或 RMP 课程代码",
+                )}
+              </span>
+              <Iconify
+                iconify="lucide:search"
+                size={18}
+                className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground"
+              />
               <SearchField
                 name="q"
                 defaultValue={query}
                 maxLength={100}
+                className="h-11 pl-10! focus-visible:outline-offset-2 focus-visible:outline-[#ffcf73]"
                 placeholder={text(
                   locale,
-                  "Search teachers or courses",
-                  "搜索教师或课程",
+                  "Name, dept. or course",
+                  "姓名、院系或课程代码",
                 )}
               />
-            </div>
-          </label>
-          <label>
-            <span>{text(locale, "Campus", "校区")}</span>
-            <CampusSelect
-              locale={locale}
-              includeAll
-              name="campus"
-              defaultValue={campus}
-            />
-          </label>
-          <label>
-            <span>{text(locale, "Official identity", "官方身份")}</span>
-            <ChoiceSelect name="identity" defaultValue={identity}>
-              <option value="all">
-                {text(locale, "All profiles", "全部档案")}
-              </option>
-              <option value="verified">
-                {text(locale, "Verified", "已确认")}
-              </option>
-              <option value="unverified">
-                {text(locale, "Unconfirmed", "待确认")}
-              </option>
-            </ChoiceSelect>
-          </label>
-          <Button type="submit">{text(locale, "Search", "搜索")}</Button>
-        </FilterBar>
-        <div className="my-5 flex flex-wrap items-center justify-between gap-3 text-control text-muted-foreground">
-          <span>
-            {data
-              ? text(
-                  locale,
-                  `${data.total.toLocaleString()} ${data.total === 1 ? "profile" : "profiles"}`,
-                  `${data.total.toLocaleString()} 份档案`,
-                )
-              : "RMP"}
-          </span>
-          <div className="flex flex-wrap items-center gap-3">
+            </label>
+            <label>
+              <span className="sr-only">{text(locale, "Campus", "校区")}</span>
+              <CampusSelect
+                locale={locale}
+                includeAll
+                name="campus"
+                defaultValue={campus}
+                aria-label={text(locale, "Campus", "校区")}
+                className="h-11! w-full justify-between focus-visible:outline-[#ffcf73]"
+              />
+            </label>
+            <Button
+              type="submit"
+              className="h-11 bg-[#ffda91] px-5 text-[#322339] hover:bg-[#ffebbc] focus-visible:outline-white max-sm:h-11 max-sm:px-5"
+            >
+              {text(locale, "Search", "搜索")}
+            </Button>
+          </FilterBar>
+        </div>
+        <div className="mt-3 mb-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-border pb-2 sm:mt-4 sm:mb-3 md:pb-0">
+          <ToggleGroup
+            type="single"
+            layout="categories"
+            spacing={1}
+            value={identity}
+            aria-label={text(locale, "Official identity", "官方身份")}
+            onValueChange={(value) => {
+              if (value) search(value);
+            }}
+            className="max-sm:w-full md:pb-0! max-sm:[&>button]:px-1.5"
+          >
+            {[
+              ["all", text(locale, "All profiles", "全部档案")],
+              ["verified", text(locale, "Verified", "已确认")],
+              ["unverified", text(locale, "Unconfirmed", "待确认")],
+            ].map(([value, label]) => (
+              <ToggleGroupItem
+                key={value}
+                value={value}
+                className="rounded-none border-b-[3px] border-transparent bg-transparent font-medium text-muted-foreground hover:bg-transparent hover:text-primary data-[state=on]:border-primary data-[state=on]:bg-transparent data-[state=on]:font-semibold data-[state=on]:text-primary md:min-h-10"
+              >
+                {label}
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
+          <div className="flex max-w-full flex-wrap items-center gap-2 max-[370px]:gap-1 max-sm:w-full">
+            <span
+              role="status"
+              className="mr-auto text-meta text-muted-foreground tabular-nums sm:mr-2"
+            >
+              {data
+                ? text(
+                    locale,
+                    `${data.total.toLocaleString()} ${data.total === 1 ? "profile" : "profiles"}`,
+                    `${data.total.toLocaleString()} 份档案`,
+                  )
+                : null}
+            </span>
             <ToggleGroup
               type="single"
               value={view}
@@ -186,43 +219,80 @@ export function RmpLibrary({
                 if (value === "grid" || value === "list") saveView(value);
               }}
               aria-label={text(locale, "Display", "显示方式")}
+              size="sm"
             >
               <ToggleGroupItem
                 value="grid"
                 aria-label={text(locale, "Grid view", "网格视图")}
+                title={text(locale, "Grid view", "网格视图")}
+                className="px-2"
               >
-                <Iconify iconify="lucide:layout-grid" size={14} />
-                <span>{text(locale, "Grid", "网格")}</span>
+                <Iconify iconify="lucide:layout-grid" size={16} />
+                <span className="max-lg:hidden">
+                  {text(locale, "Grid", "网格")}
+                </span>
               </ToggleGroupItem>
               <ToggleGroupItem
                 value="list"
                 aria-label={text(locale, "List view", "列表视图")}
+                title={text(locale, "List view", "列表视图")}
+                className="px-2"
               >
-                <Iconify iconify="lucide:list" size={14} />
-                <span>{text(locale, "List", "列表")}</span>
+                <Iconify iconify="lucide:list" size={16} />
+                <span className="max-lg:hidden">
+                  {text(locale, "List", "列表")}
+                </span>
               </ToggleGroupItem>
             </ToggleGroup>
             <Button
-              variant="outline"
+              variant="ghost"
+              size="icon-sm"
               type="button"
               onClick={retry}
+              disabled={loading}
+              title={text(locale, "Reload", "重新读取")}
               aria-label={text(
                 locale,
                 "Reload saved data",
                 "重新读取已保存数据",
               )}
             >
-              <Iconify iconify="lucide:refresh-cw" size={13} />
-              {text(locale, "Reload", "重新读取")}
+              <Iconify iconify="lucide:refresh-cw" size={16} />
             </Button>
+            <AdminShortcut
+              locale={locale}
+              href="/admin/rmp"
+              label={text(locale, "Bindings", "管理绑定")}
+            />
           </div>
         </div>
+        {filtered && (
+          <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-meta text-muted-foreground">
+            {query && (
+              <span className="wrap-anywhere">
+                {text(locale, "Search results for", "搜索结果")} “{query}”
+              </span>
+            )}
+            {campus !== "ALL" && <CampusLabel value={campus} locale={locale} />}
+            <Button variant="link" size="sm" className="h-8 px-0" asChild>
+              <Link href="/rmp">
+                <Iconify iconify="lucide:x" size={14} />
+                {text(locale, "Clear filters", "清除筛选")}
+              </Link>
+            </Button>
+          </div>
+        )}
         {loading ? (
-          <p role="status">
-            {text(locale, "Loading profiles…", "正在读取档案…")}
-          </p>
+          <div role="status" className="grid gap-3">
+            <span className="sr-only">
+              {text(locale, "Loading profiles…", "正在读取档案…")}
+            </span>
+            {[1, 2, 3].map((n) => (
+              <Skeleton key={n} className="h-24 rounded-lg" />
+            ))}
+          </div>
         ) : error ? (
-          <p role="alert">
+          <p role="alert" className="py-6 text-center">
             {text(locale, "Could not load RMP data.", "RMP 数据暂不可用。")}{" "}
             <Button variant="link" size="sm" onClick={retry}>
               {text(locale, "Retry", "重试")}
@@ -236,8 +306,8 @@ export function RmpLibrary({
         <div
           className={
             view === "list"
-              ? "@container/roster grid grid-cols-1 overflow-hidden rounded-lg border border-border bg-card"
-              : "grid grid-cols-[repeat(auto-fill,minmax(min(100%,20rem),1fr))] items-start gap-3"
+              ? "@container/roster grid min-w-0 grid-cols-1"
+              : "grid grid-cols-[repeat(auto-fill,minmax(min(100%,21rem),1fr))] gap-4"
           }
           data-rmp-library-view={view}
           data-view={view}
@@ -245,120 +315,67 @@ export function RmpLibrary({
           {view === "list" && Boolean(data?.profiles.length) && (
             <div
               aria-hidden="true"
-              className="hidden grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_7.5rem] gap-3 border-b border-border bg-muted/55 px-4 py-2 text-meta font-medium text-muted-foreground @min-[720px]/roster:grid"
+              className="hidden grid-cols-[minmax(0,1fr)_minmax(19rem,35%)_7.5rem_8rem] gap-4 px-3 py-2 text-meta font-medium text-muted-foreground @min-[960px]/roster:grid"
             >
               <span>{text(locale, "Instructor", "教师")}</span>
-              <span>{text(locale, "RMP ratings", "RMP 评分")}</span>
-              <span>{text(locale, "Reviews", "评价")}</span>
+              <div className="grid grid-cols-3 gap-2">
+                <span>{text(locale, "RMP quality", "RMP 评分")}</span>
+                <span>{text(locale, "Difficulty", "难度")}</span>
+                <span>{text(locale, "Would take again", "愿意再选")}</span>
+              </div>
+              <span>{text(locale, "Saved reviews", "已保存评价")}</span>
             </div>
           )}
           {data?.profiles.map((profile) => (
             <article
-              className={
+              className={cn(
+                "group/profile relative grid min-w-0 items-center gap-x-4 gap-y-3 py-4",
                 view === "list"
-                  ? "relative grid min-w-0 items-center gap-3 border-b border-border px-4 py-3 last:border-b-0 hover:bg-muted/35 @min-[720px]/roster:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_7.5rem]"
-                  : "relative grid min-w-0 gap-3 rounded-lg border border-border bg-card p-4 hover:border-primary/35"
-              }
+                  ? "grid-cols-[minmax(0,1fr)_auto] border-b border-border px-1 hover:bg-[#e7f5ed]/60 @min-[660px]/roster:px-3 @min-[660px]/roster:@max-[960px]/roster:grid-cols-2 @min-[960px]/roster:grid-cols-[minmax(0,1fr)_minmax(19rem,35%)_7.5rem_8rem]"
+                  : "grid-cols-[minmax(0,1fr)_auto] content-between rounded-lg border border-border bg-card px-3 hover:border-[#668f85] sm:px-4",
+              )}
               key={profile.id}
               data-rmp-profile={profile.id}
             >
-              <div className="flex min-w-0 items-start gap-2.5">
-                <span
-                  className="grid h-7.5 w-7.5 [flex:0_0_auto] [place-items:center] rounded-full bg-accent text-meta font-semibold text-accent-foreground [border:1px_solid_var(--accent-border)] [&[data-palette='1']]:[border-color:#cadcd8] [&[data-palette='1']]:[color:#38695a] [&[data-palette='1']]:[background:#eef6f4] [&[data-palette='2']]:[border-color:#d9d8e9] [&[data-palette='2']]:[color:#686081] [&[data-palette='2']]:[background:#f2f1f8]"
-                  data-palette={Number(profile.id) % 3}
-                  aria-hidden="true"
-                >
-                  {profileInitials(profile.name)}
-                </span>
-                <div className="min-w-0 [flex:1] [&_h2]:m-0 [&_h2]:text-card-title [&_h2]:leading-[1.4] [&_h2]:font-semibold [&_h2]:wrap-anywhere [&_h2]:text-foreground">
-                  <h2>
+              <div className="col-span-full flex min-w-0 items-start gap-3 @min-[660px]/roster:col-span-1">
+                <FacultyMonogram id={profile.id} name={profile.name} />
+                <div className="min-w-0 flex-1">
+                  <h2 className="m-0 flex flex-wrap items-baseline gap-x-1.5 text-course-title font-semibold wrap-anywhere">
                     <Link
-                      className="[&::after]:absolute [&::after]:[inset:0] [&::after]:rounded-[11px] [&::after]:[content:''] [&:focus-visible::after]:[outline:2px_solid_var(--ring)] [&:focus-visible::after]:outline-offset-[3px]"
+                      className="group-hover/profile:text-[#105f57] after:absolute after:inset-0 after:rounded-md focus-visible:after:outline-2 focus-visible:after:outline-ring"
                       href={`/rmp/${profile.id}`}
                     >
                       {profile.name}
-                      {profile.username && (
-                        <span className="ml-1 text-meta font-normal text-muted-foreground">
-                          ({profile.username})
-                        </span>
-                      )}
                     </Link>
+                    {profile.username && (
+                      <span className="text-meta font-normal text-muted-foreground">
+                        ({profile.username})
+                      </span>
+                    )}
                   </h2>
-                  <p
-                    className="filter-match-count m-[2px_0_5px] [display:-webkit-box] overflow-hidden text-meta leading-[1.5] wrap-anywhere text-muted-foreground [-webkit-box-orient:vertical] [-webkit-line-clamp:2]"
-                    title={profile.department || undefined}
-                  >
-                    {profile.department ||
-                      text(locale, "Department unspecified", "未注明院系")}
-                  </p>
-                  <div className="flex flex-wrap items-center gap-[5px_7px]">
-                    <RmpIdentityBadge profile={profile} locale={locale} />
-                    <span className="filter-match-count rounded-[4px] p-[3px_5px] text-meta text-muted-foreground [border:1px_solid_var(--line)]">
-                      <CampusLabel value={profile.campuses} locale={locale} />
+                  <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-meta wrap-anywhere text-muted-foreground">
+                    <span>
+                      {profile.department ||
+                        text(locale, "Department unspecified", "未注明院系")}
                     </span>
-                    {!profile.active ? (
-                      <span className="filter-match-count ml-1.5 text-meta text-muted-foreground">
+                    <CampusLabel value={profile.campuses} locale={locale} />
+                  </p>
+                  <div className="mt-1 flex flex-wrap items-center gap-2">
+                    <RmpIdentityBadge profile={profile} locale={locale} />
+                    {!profile.active && (
+                      <span className="text-meta text-warning">
                         {text(locale, "Archived", "已归档")}
                       </span>
-                    ) : null}
+                    )}
                   </div>
                 </div>
-                <span className="relative z-[1] shrink-0">
-                  <RmpSaveButton profile={profile} compact />
-                </span>
               </div>
-              <dl
-                className={
-                  "grid grid-cols-3 gap-2 " +
-                  (view === "list"
-                    ? "m-0 border-0 p-0"
-                    : "mt-3 border-t border-border pt-3") +
-                  " [&_>_div]:flex [&_>_div]:flex-col [&_>_div]:items-start [&_>_div]:gap-[3px_5px] [&_[data-tone='caution']_dd]:text-accent-foreground [&_[data-tone='positive']_dd]:[color:#327454] [&_dd]:m-0 [&_dd]:text-card-title [&_dd]:font-semibold [&_dd]:text-foreground [&_dd]:tabular-nums [&_dt]:text-meta [&_dt]:leading-[1.5] [&_dt]:text-muted-foreground [&_small]:ml-0.5 [&_small]:text-meta [&_small]:font-normal [&_small]:text-muted-foreground"
-                }
-              >
-                <div data-tone={ratingTone(profile.quality)}>
-                  <dt title={text(locale, "RMP quality", "RMP 评分")}>
-                    <span className="">
-                      {text(locale, "RMP quality", "RMP 评分")}
-                    </span>
-                    <span className="hidden">
-                      {text(locale, "Rating", "评分")}
-                    </span>
-                  </dt>
-                  <dd>
-                    {rating(profile.quality)}
-                    <small>/5</small>
-                  </dd>
-                </div>
-                <div data-tone={ratingTone(profile.difficulty, true)}>
-                  <dt title={text(locale, "Difficulty", "难度")}>
-                    <span className="">
-                      {text(locale, "Difficulty", "难度")}
-                    </span>
-                    <span className="hidden">
-                      {text(locale, "Diff.", "难度")}
-                    </span>
-                  </dt>
-                  <dd>
-                    {rating(profile.difficulty)}
-                    <small>/5</small>
-                  </dd>
-                </div>
-                <div>
-                  <dt title={text(locale, "Would take again", "愿意再选")}>
-                    <span className="">
-                      {text(locale, "Would take again", "愿意再选")}
-                    </span>
-                    <span className="hidden">
-                      {text(locale, "Again", "再选")}
-                    </span>
-                  </dt>
-                  <dd>{percentage(profile.wouldTakeAgain)}</dd>
-                </div>
-              </dl>
-              <div className="filter-match-count flex flex-wrap items-center justify-between gap-1.5 text-meta text-muted-foreground [&_>_span:first-child]:inline-flex [&_>_span:first-child]:items-center [&_>_span:first-child]:gap-[5px]">
-                <span>
-                  <Iconify iconify="lucide:message-square" size={12} />
+              <div className="col-span-full min-w-0 @min-[660px]/roster:col-span-1">
+                <FacultyScores locale={locale} profile={profile} />
+              </div>
+              <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-meta text-muted-foreground tabular-nums @min-[960px]/roster:grid">
+                <span className="inline-flex items-center gap-1.5 text-foreground">
+                  <Iconify iconify="lucide:message-square" size={14} />
                   {profile.storedReviewCount.toLocaleString()}{" "}
                   {text(
                     locale,
@@ -366,31 +383,40 @@ export function RmpLibrary({
                     "条评价",
                   )}
                 </span>
-                <span>RMP #{profile.id}</span>
+                <span className="wrap-anywhere">RMP #{profile.id}</span>
+              </div>
+              <div className="relative z-[1] flex items-center gap-1 justify-self-end">
+                <RmpSaveButton profile={profile} compact />
               </div>
             </article>
           ))}
         </div>
         {data && (offset > 0 || data.nextOffset !== null) ? (
           <nav
-            className="course-credits preview-summary-label helper-text m-[24px_0_0] flex items-center justify-between gap-3 text-meta text-muted-foreground [&_a]:rounded-[6px] [&_a]:bg-card [&_a]:p-[8px_14px] [&_a]:text-foreground [&_a]:[border:1px_solid_var(--line)]"
+            className="mt-6 flex items-center justify-between gap-3 text-meta text-muted-foreground tabular-nums"
             aria-label={text(locale, "Profile pages", "档案分页")}
           >
             {offset > 0 ? (
-              <Link href={pageLink(Math.max(0, offset - 24))}>
-                {text(locale, "Previous", "上一页")}
-              </Link>
+              <Button variant="outline" asChild>
+                <Link
+                  href={pageLink(Math.max(0, offset - RMP_LIBRARY_PAGE_SIZE))}
+                >
+                  {text(locale, "Previous", "上一页")}
+                </Link>
+              </Button>
             ) : (
               <span />
             )}
             <span>
-              {Math.floor(offset / 24) + 1} /{" "}
-              {Math.max(1, Math.ceil(data.total / 24))}
+              {Math.floor(offset / RMP_LIBRARY_PAGE_SIZE) + 1} /{" "}
+              {Math.max(1, Math.ceil(data.total / RMP_LIBRARY_PAGE_SIZE))}
             </span>
             {data.nextOffset !== null ? (
-              <Link href={pageLink(data.nextOffset)}>
-                {text(locale, "Next", "下一页")}
-              </Link>
+              <Button variant="outline" asChild>
+                <Link href={pageLink(data.nextOffset)}>
+                  {text(locale, "Next", "下一页")}
+                </Link>
+              </Button>
             ) : (
               <span />
             )}
