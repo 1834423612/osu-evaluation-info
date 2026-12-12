@@ -39,6 +39,7 @@ import {
   X,
 } from "@/components/ui/icons";
 import { useDraftGuard } from "@/components/forms/draft-guard";
+import { isDevSandbox } from "@/lib/development/sandbox";
 import { useAdminAccess } from "@/hooks/use-admin-access";
 import { usePreferences } from "@/hooks/use-preferences";
 
@@ -157,7 +158,7 @@ export function RmpAdminPage({
             key={access.accountId ?? "dev"}
             initial={initialFilters}
             zh={zh}
-            development={access.development}
+            development={access.development || isDevSandbox()}
           />
         )}
       </AppShell>
@@ -249,7 +250,7 @@ function BindingWorkspace({
     return () => ctrl.abort();
   }, [searchKey, requestKey]);
   useEffect(() => {
-    if (!development) return;
+    if (!development || isDevSandbox()) return;
     const ctrl = new AbortController();
     fetch("/api/admin/rmp?access=1", { cache: "no-store", signal: ctrl.signal })
       .then((r) => (r.ok ? r.json() : null))

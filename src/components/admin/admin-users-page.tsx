@@ -20,6 +20,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/input";
 import { WorkspaceDialog } from "@/components/ui/workspace-dialog";
 import { usePreferences } from "@/hooks/use-preferences";
+import { isDevSandbox } from "@/lib/development/sandbox";
 import { useAdminAccess, refreshAdminAccess } from "@/hooks/use-admin-access";
 type User = {
   id: string;
@@ -161,7 +162,7 @@ export function AdminUsersPage() {
             </Link>
           }
         />
-        {data?.development && (
+        {data && (data.development || isDevSandbox()) && (
           <aside
             className="mb-5 flex items-center gap-2.5 border-l-[3px] border-[#d99b35] bg-[#fff0cd] px-3 py-2 text-meta text-[#704611]"
             role="status"

@@ -145,6 +145,17 @@ try {
   await back.click();
   await page.waitForURL(origin + "/rmp/123");
   assert.equal((await get("auth/get-session")).user.id, user.id);
+  await page.goto(origin + "/admin/users");
+  await page
+    .getByText(
+      /修改仅作用于开发账号|changes apply only to development accounts/,
+    )
+    .waitFor();
+  await page.goto(origin + "/admin/rmp");
+  await page
+    .getByText(/^(开发数据库|Development database)$/)
+    .first()
+    .waitFor();
   await page.goto(origin + "/lists?create=1");
   const action = (name, scope = page) =>
     scope.getByRole("button", { name }).first();
