@@ -320,6 +320,7 @@ export function HistoryPage() {
                   </span>
                 </h2>
                 <HistoryScroll
+                  pinned
                   label={
                     text(locale, "Activity details", "记录详情") + " · " + day
                   }
@@ -336,7 +337,7 @@ export function HistoryPage() {
                           data-selected={selected.has(item.id)}
                           className="col-span-full grid min-h-13 grid-cols-subgrid items-center border-b border-border bg-card text-control focus-within:bg-muted hover:bg-muted data-[selected=true]:bg-accent"
                         >
-                          <div className="sticky left-0 z-10 flex h-full items-center gap-2 bg-inherit px-2 sm:gap-3 sm:px-3">
+                          <div className="sticky left-0 z-10 flex h-full items-center gap-2 bg-inherit px-2 group-data-overflow-left/history:shadow-[5px_0_8px_-5px_rgb(40_35_49/0.32)] sm:gap-3 sm:px-3">
                             <input
                               type="checkbox"
                               className="h-4.5 w-4.5 shrink-0 [accent-color:var(--primary,_#ba0c2f)]"
@@ -395,7 +396,7 @@ export function HistoryPage() {
                               {details}
                             </small>
                           </Link>
-                          <div className="sticky right-0 z-10 flex h-full items-center bg-inherit px-1 sm:px-2">
+                          <div className="sticky right-0 z-10 flex h-full items-center bg-inherit px-1 group-data-overflow-right/history:shadow-[-5px_0_8px_-5px_rgb(40_35_49/0.32)] sm:px-2">
                             <Button
                               variant="ghost"
                               size="icon"

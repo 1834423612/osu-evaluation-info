@@ -133,9 +133,40 @@ try {
           ),
         );
       const before = await pinned();
+      const overflowEdges = () =>
+        item.evaluate((row) =>
+          ["time", "button"].map((selector) => {
+            const sticky = row.querySelector(selector).parentElement;
+            return getComputedStyle(sticky).boxShadow !== "none";
+          }),
+        );
+      assert.deepEqual(
+        await overflowEdges(),
+        [false, true],
+        "only the hidden end of a row has an overflow shadow",
+      );
       await scroller.focus();
       await scroller.press("ArrowRight");
       await p.waitForFunction(() => document.activeElement.scrollLeft > 0);
+      assert.deepEqual(await pinned(), before);
+      await scroller.evaluate((node) => {
+        node.scrollLeft = node.scrollWidth;
+      });
+      await p.waitForFunction(() => {
+        const el = document.activeElement;
+        return el.scrollLeft >= el.scrollWidth - el.clientWidth - 1;
+      });
+      await scroller.evaluate(
+        () =>
+          new Promise((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(resolve)),
+          ),
+      );
+      assert.deepEqual(
+        await overflowEdges(),
+        [true, false],
+        "the shadow moves to the hidden start of the row",
+      );
       assert.deepEqual(await pinned(), before);
       await scroller.evaluate((node) => {
         node.scrollLeft = 0;
