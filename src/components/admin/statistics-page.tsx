@@ -311,11 +311,11 @@ export function StatisticsPage() {
         ) : (
           <>
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-              <div className="flex max-w-full flex-wrap items-center gap-x-4 gap-y-1">
+              <div className="contents sm:flex sm:max-w-full sm:flex-wrap sm:items-center sm:gap-x-4 sm:gap-y-1">
                 <div
                   role="group"
                   aria-label={text(locale, "Period", "时间范围")}
-                  className="flex min-w-0 gap-2 text-control text-muted-foreground sm:gap-4"
+                  className="flex min-w-0 gap-2 text-control text-muted-foreground max-sm:w-full sm:gap-4"
                 >
                   {[1, 7, 30, 90].map((n) => (
                     <button
@@ -460,7 +460,7 @@ export function StatisticsPage() {
                   <section className="min-w-0">
                     <h2>
                       <Iconify
-                        iconify="lucide:files"
+                        iconify="lucide:file-text"
                         size={16}
                         className="text-[#5d4387]"
                       />
@@ -482,7 +482,7 @@ export function StatisticsPage() {
                     <div>
                       <h2>
                         <Iconify
-                          iconify="lucide:chart-no-axes-combined"
+                          iconify="lucide:activity"
                           size={16}
                           className="text-[#5d4387]"
                         />
@@ -580,7 +580,7 @@ export function StatisticsPage() {
                     <div>
                       <h2 className="mt-5 sm:max-xl:mt-0">
                         <Iconify
-                          iconify="lucide:share-2"
+                          iconify="lucide:share2"
                           size={16}
                           className="text-[#5d4387]"
                         />
@@ -590,7 +590,7 @@ export function StatisticsPage() {
                           "分享链接 · 累计",
                         )}
                       </h2>
-                      <dl className={dataRows}>
+                      <dl className="grid grid-cols-3 gap-2 text-control [&_dd]:font-semibold [&_dd]:tabular-nums [&_dt]:text-meta [&_dt]:text-muted-foreground [&_dt]:capitalize">
                         {["links", "previews", "opens"].map((key) => (
                           <div key={key}>
                             <dt>
