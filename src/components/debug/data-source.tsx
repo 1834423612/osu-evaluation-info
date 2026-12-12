@@ -2,10 +2,17 @@
 import { authClient } from "@/lib/auth/client";
 import { debugTools } from "@/lib/debug/client";
 import { loopbackHost } from "@/lib/development/hosts";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Iconify } from "@/components/ui/icons";
 import { text, type Locale } from "@/lib/i18n";
+
+function sampleRetryTime(response: Response) {
+  const delay = Number(response.headers.get("retry-after"));
+  const seconds =
+    Number.isInteger(delay) && delay >= 1 && delay <= 60 ? delay : 60;
+  return Date.now() + seconds * 1000;
+}
 
 export function DataSource({
   locale,
@@ -18,6 +25,15 @@ export function DataSource({
   const { data: session } = authClient.useSession();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [retryAt, setRetryAt] = useState<number | null>(null);
+  useEffect(() => {
+    if (retryAt === null) return;
+    const timer = window.setTimeout(
+      () => setRetryAt(null),
+      Math.max(0, retryAt - Date.now()),
+    );
+    return () => window.clearTimeout(timer);
+  }, [retryAt]);
   async function run(action: () => Promise<void>) {
     setBusy(true);
     setMessage("");
@@ -83,6 +99,21 @@ export function DataSource({
       headers: { "content-type": "application/json", "x-waho-sample": id },
       body: "{}",
     });
+    if (res.status === 429) {
+      setRetryAt(sampleRetryTime(res));
+      setBusy(false);
+      return;
+    }
+    if (res.status === 403) {
+      setMessage(
+        t(
+          "Open the DEV address printed by pnpm dev on localhost, your LAN or Tailscale.",
+          "请通过 pnpm dev 输出的本机、局域网或 Tailscale 地址打开测试库。",
+        ),
+      );
+      setBusy(false);
+      return;
+    }
     if (!res.ok) throw Error();
     if (debugTools.getSnapshot().expanded) debugTools.toggle();
     location.reload();
@@ -159,8 +190,8 @@ export function DataSource({
                   type="button"
                   aria-current={current ? "true" : undefined}
                   aria-label={name + " · " + role}
-                  className="group flex min-h-16 min-w-0 cursor-pointer items-center gap-2 py-2 pr-1 text-left hover:bg-[#f3efe9] disabled:cursor-wait disabled:opacity-60 sm:px-2"
-                  disabled={busy}
+                  className="group flex min-h-16 min-w-0 cursor-pointer items-center gap-2 py-2 pr-1 text-left hover:bg-[#f3efe9] disabled:cursor-not-allowed disabled:opacity-60 aria-[current=true]:cursor-default aria-[current=true]:opacity-100 sm:px-2"
+                  disabled={busy || current || retryAt !== null}
                   onClick={() => void run(() => login(id))}
                 >
                   <span
@@ -189,6 +220,27 @@ export function DataSource({
             })}
           </div>
         </fieldset>
+      )}
+      {retryAt !== null && (
+        <p
+          role="status"
+          className="mt-2 border-l-[3px] border-[#b86c24] bg-[#fff0d6] px-3 py-2 text-control text-[#774518]"
+        >
+          {t(
+            "Too many sample sign-ins. Try again at ",
+            "测试账号切换频繁，请在 ",
+          )}
+          <time
+            className="font-semibold whitespace-nowrap tabular-nums"
+            dateTime={new Date(retryAt).toISOString()}
+          >
+            {new Date(retryAt).toLocaleTimeString(
+              locale === "zh" ? "zh-CN" : "en-US",
+              { timeStyle: "medium" },
+            )}
+          </time>
+          {t(".", " 再试。")}
+        </p>
       )}
       {message && (
         <span role="alert" className="text-control text-primary">

@@ -45,8 +45,19 @@ export async function sampleLogin(req, res) {
     });
     const cookies = result.headers.getSetCookie();
     await result.body?.cancel();
-    if (!result.ok || !cookies.length)
-      return finish(result.status === 429 ? 429 : 503);
+    if (result.status === 429) {
+      // Better Auth reports the remaining sign-in window in seconds.
+      // Do not forward the error body, session cookies or arbitrary headers.
+      const seconds = Number(result.headers.get("x-retry-after"));
+      res.setHeader(
+        "retry-after",
+        Number.isInteger(seconds) && seconds >= 1 && seconds <= 60
+          ? String(seconds)
+          : "60",
+      );
+      return finish(429);
+    }
+    if (!result.ok || !cookies.length) return finish(503);
     res.setHeader("set-cookie", cookies);
     finish(200);
   } catch {

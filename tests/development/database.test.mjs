@@ -92,9 +92,15 @@ test("sample sessions work over private direct and WSL-forwarded connections, on
       headers: { "set-cookie": "waho.session=sample; HttpOnly; Path=/" },
     });
   });
+  const outgoing = new Headers();
   async function status(name, peer, headers = {}, method = "POST") {
     const host = name + ":3219";
-    const res = { setHeader() {}, end() {} };
+    const res = {
+      setHeader(key, value) {
+        outgoing.set(key, String(value));
+      },
+      end() {},
+    };
     await sampleLogin(
       {
         method,
@@ -126,6 +132,26 @@ test("sample sessions work over private direct and WSL-forwarded connections, on
       headers: { host: host + ":3219", origin },
     });
     assert.ok(authOrigins(env, request).includes(origin), host);
+  }
+  // Only communicate a bounded cooldown. Never install cookies from a failed sign-in.
+  for (const [delay, expected] of [
+    ["17", "17"],
+    ["bogus", "60"],
+    ["-30", "60"],
+    ["3000", "60"],
+  ]) {
+    outgoing.delete("set-cookie");
+    outgoing.delete("retry-after");
+    signIn.mock.mockImplementationOnce(
+      async () =>
+        new Response(null, {
+          status: 429,
+          headers: { "x-retry-after": delay, "set-cookie": "unexpected=value" },
+        }),
+    );
+    assert.equal(await status("localhost", "127.0.0.1"), 429);
+    assert.equal(outgoing.get("retry-after"), expected);
+    assert.equal(outgoing.has("set-cookie"), false);
   }
   const accepted = signIn.mock.callCount();
   for (const args of [

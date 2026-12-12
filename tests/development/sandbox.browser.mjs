@@ -19,7 +19,7 @@ try {
   const page = await browser.newPage({ viewport: { width: 390, height: 845 } });
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  // Exercise the real local services. Replace only the remote side of the switch.
+  // Exercise local services with a stub for the remote side of the switch.
   await page.route("**/*", (route) => {
     const url = new URL(route.request().url());
     if (url.origin === origin) return route.continue();
@@ -85,6 +85,30 @@ try {
     "the collapsed tool returns focus to the navigation",
   );
   await toggle.click();
+  // Simulate an exhausted test login allowance without spending credentials.
+  await page.route(
+    origin + "/api/debug/sandbox",
+    (route) =>
+      route.fulfill({
+        status: 429,
+        headers: { "retry-after": "2" },
+        json: { ok: false },
+      }),
+    { times: 1 },
+  );
+  await sample.click();
+  const delayed = controls
+    .getByRole("status")
+    .filter({ hasText: /Try again at|再试/ });
+  await delayed.waitFor({ timeout: 3000 });
+  assert(await sample.isDisabled());
+  assert(
+    await controls
+      .getByRole("button", { name: /View live|看线上/ })
+      .isEnabled(),
+  );
+  await delayed.waitFor({ state: "hidden", timeout: 5500 });
+  assert(await sample.isEnabled());
   const result = page.waitForResponse(
     (r) => r.url() === origin + "/api/debug/sandbox",
   );
@@ -275,6 +299,10 @@ try {
       .locator('button[aria-current="true"]')
       .filter({ hasText: "Jordan" })
       .waitFor();
+    assert(
+      await tools.getByRole("button", { name: /Jordan/ }).isDisabled(),
+      "the current user cannot create another session by tapping the same account",
+    );
     assert.equal(
       await tools.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
       true,
