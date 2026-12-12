@@ -13,6 +13,7 @@ import { ReferenceInfo } from "@/components/reference/reference-info";
 import { useEffect, useId, useRef, useState } from "react";
 import { SceneMascot } from "@/components/brand/scene-mascot";
 import { Iconify } from "@/components/ui/icons";
+import { Community } from "@/components/community/community";
 import type {
   CourseEvaluationSummary,
   EvaluationMetric,
@@ -875,6 +876,16 @@ export function EvaluationPanel({
         </nav>
       ) : null}
       <div className="we-context-line">
+        {selected?.nameDotNumber && selected.match === "exact-email" && (
+          <Community
+            compact
+            target={{
+              kind: "instructor",
+              id: selected.nameDotNumber,
+              label: selected.name,
+            }}
+          />
+        )}
         <span>
           <strong>{courseCode}</strong>
           {campus && (

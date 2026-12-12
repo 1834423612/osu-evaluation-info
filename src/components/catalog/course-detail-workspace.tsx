@@ -7,6 +7,7 @@ import { DrawerTitle, DrawerDescription } from "@/components/ui/drawer";
 import { SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { Tabs as RadixTabs } from "radix-ui";
 import { WorkspaceAppearance } from "./workspace-appearance";
+import { Community } from "@/components/community/community";
 import { Button } from "@/components/ui/button";
 import { trackUmamiEvent } from "@/components/analytics/umami-analytics";
 import { EvaluationSourcePicker } from "@/components/evaluations/evaluation-source-picker";
@@ -195,6 +196,15 @@ function DetailWorkspaceView({
               </p>
             ) : null}
             <div className="dw-course-description">{description}</div>
+            <Community
+              target={{
+                kind: "course",
+                id: [current.subject, current.catalogNumber, current.campusCode]
+                  .join(":")
+                  .toUpperCase(),
+                label: code + " · " + current.campusCode,
+              }}
+            />
             <div className="dw-course-context attribute-list empty:hidden">
               <CourseFees course={current} locale={locale} compact />
               {current.attributes.length > 0 && (
@@ -340,7 +350,7 @@ function DetailWorkspaceView({
               <EvaluationSourcePicker course={current} locale={locale} />
               <TabsContent className="min-w-0" value="official">
                 <EvaluationPanel
-                courseId={current.id}
+                  courseId={current.id}
                   key={current.id}
                   selectedInstructor={ratingInstructor}
                   onInstructorChange={setRatingInstructor}

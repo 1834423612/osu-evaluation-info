@@ -126,6 +126,13 @@ const routes = {
   "/api/debug/session": { enabled: false, flags: {} },
   "/api/telemetry": {},
   "/api/diagnostics/context": {},
+  "/api/community": {
+    votes: { up: 0, down: 0, mine: 0 },
+    total: 0,
+    items: [],
+    next: null,
+    access: "guest",
+  },
   "/api/account/status": {
     enabled: true,
     email: true,

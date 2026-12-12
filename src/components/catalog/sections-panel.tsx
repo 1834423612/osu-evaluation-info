@@ -275,7 +275,14 @@ export default function SectionsPanel({
               },
             ] as const
           ).map((group) => (
-            <div key={group.key} className={group.key === "days" ? "dw-filter-line col-span-full" : "dw-filter-line"}>
+            <div
+              key={group.key}
+              className={
+                group.key === "days"
+                  ? "dw-filter-line col-span-full"
+                  : "dw-filter-line"
+              }
+            >
               <div className="dw-filter-label" id={`${id}-${group.key}`}>
                 {group.title}
                 {group.topic && (
@@ -430,6 +437,7 @@ export default function SectionsPanel({
       <ul className="dw-section-list" ref={listRef}>
         {rankedSections.map(({ section, matches }) => (
           <SectionRow
+            termCode={course.termCode}
             key={`${section.id || section.classNumber}:${focusClassNumber === section.classNumber}`}
             section={section}
             locale={locale}
