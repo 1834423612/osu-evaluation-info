@@ -118,7 +118,7 @@ export function Compare({
         if (!value && !busy) close();
       }}
       wide
-      className="rounded-xl bg-[#fffdf8] sm:max-w-[896px] [&_h2+p]:line-clamp-2"
+      className="rounded-xl bg-[#fffdf8] sm:max-w-[896px] [&_h2+p]:line-clamp-2 [&>div:has(>[data-merge-options])]:flex-col [@media(min-height:520px)]:[&>div:has(>[data-merge-options])]:flex"
       title={t("Review changes", "比较改动")}
       description={t(
         "Compare the two versions and choose which changes to keep.",
@@ -132,7 +132,10 @@ export function Compare({
         <StateNotice>{t("Comparing versions…", "正在比较版本…")}</StateNotice>
       )}
       {preview && (
-        <>
+        <div
+          data-merge-options
+          className="min-h-0 scroll-py-16 overscroll-contain pt-1 pb-5 [@media(min-height:520px)]:overflow-y-auto"
+        >
           {!preview.changes.length && (
             <StateNotice>
               {t(
@@ -243,11 +246,11 @@ export function Compare({
               );
             })}
           </div>
-        </>
+        </div>
       )}
       {error && <Problem code={error} locale={locale} />}
       {preview && (
-        <div className="sticky bottom-0 mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-[#dcd5d0] bg-[#fffdf8] py-3">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-[#dcd5d0] bg-[#fffdf8] pt-3">
           <span
             role="status"
             className="inline-flex items-center gap-2 text-meta font-medium tabular-nums max-[360px]:mx-auto"

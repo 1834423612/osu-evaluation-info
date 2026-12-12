@@ -120,6 +120,26 @@ try {
       },
       { course, folderName, id },
     );
+    const shortPhone = width === 320;
+    const incoming = shortPhone
+      ? "Updated upstream with more context for the student who wants to build a new schedule."
+      : "Updated upstream";
+    const extraConflicts = shortPhone
+      ? [
+          {
+            key: "description",
+            conflict: true,
+            ours: "Original course description and tips for the laboratory",
+            theirs: "Updated course description for the new term",
+          },
+          {
+            key: "major",
+            conflict: true,
+            ours: "Biology and life sciences",
+            theirs: "Biology and chemistry",
+          },
+        ]
+      : [];
     const writes = [];
     const accounts = [];
     let access = true,
@@ -184,9 +204,10 @@ try {
               {
                 key: "title",
                 ours: "First year electives",
-                theirs: "Updated upstream",
+                theirs: incoming,
                 conflict: true,
               },
+              ...extraConflicts,
             ],
           },
         });
@@ -408,12 +429,41 @@ try {
           .getAttribute("href")
       ).includes("12345"),
     );
+    if (shortPhone) await page.setViewportSize({ width, height: 660 });
     await button(t("Review updates", "查看更新")).click();
     const apply = button(t("Merge changes", "合并改动"));
     await apply.waitFor();
     assert.equal(await apply.isDisabled(), true);
-    await page.getByText(t("1 unresolved", "还有 1 处冲突")).waitFor();
-    await page.getByText("Updated upstream", { exact: true }).click();
+    const count = 1 + extraConflicts.length;
+    await page
+      .getByText(t(`${count} unresolved`, `还有 ${count} 处冲突`))
+      .waitFor();
+    if (shortPhone) {
+      const groups = page.getByRole("dialog").getByRole("radiogroup");
+      await groups.first().getByRole("radio").first().focus();
+      for (let i = 1; i < count; i++) {
+        await page.keyboard.press("Tab");
+        const radio = groups.nth(i).getByRole("radio").first();
+        assert(
+          await radio.evaluate((element) => {
+            const rect = element.getBoundingClientRect();
+            return (
+              element === document.activeElement &&
+              element.contains(
+                document.elementFromPoint(
+                  rect.x + rect.width / 2,
+                  rect.y + rect.height / 2,
+                ),
+              )
+            );
+          }),
+          "Keyboard focus on merge options must stay clear of the action bar",
+        );
+        await page.keyboard.press("Space");
+      }
+      assert.equal(await apply.isDisabled(), true);
+    }
+    await page.getByText(incoming, { exact: true }).click();
     await page.getByText(t("Ready to merge", "可合并")).waitFor();
     await checkLayout();
     await apply.click();
@@ -424,7 +474,9 @@ try {
       sourceId,
       version: 2,
       sourceVersion: 3,
-      choices: { title: "theirs" },
+      choices: shortPhone
+        ? { title: "theirs", description: "ours", major: "ours" }
+        : { title: "theirs" },
     });
 
     const focus = () =>
