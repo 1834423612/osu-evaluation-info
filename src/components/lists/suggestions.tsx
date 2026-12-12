@@ -144,7 +144,7 @@ export function SuggestionField({
         <input
           ref={input}
           id={id}
-          className="h-11 w-full min-w-0 flex-1 bg-transparent text-control font-medium text-foreground outline-none! placeholder:font-normal placeholder:text-[#796e71] max-sm:text-body"
+          className="h-11 w-full min-w-0 flex-1 truncate bg-transparent text-control font-medium text-foreground outline-none! placeholder:font-normal placeholder:text-[#796e71] focus:text-clip max-sm:text-body"
           role="combobox"
           autoComplete="off"
           aria-autocomplete="list"
@@ -153,6 +153,7 @@ export function SuggestionField({
           aria-activedescendant={
             visible && index >= 0 ? id + "-" + index : undefined
           }
+          title={value || undefined}
           placeholder={hint}
           value={value}
           maxLength={topic ? 24 : 80}
@@ -187,7 +188,7 @@ export function SuggestionField({
           <button
             onMouseDown={(e) => e.preventDefault()}
             type="button"
-            className="grid size-11 shrink-0 cursor-pointer place-items-center text-muted-foreground hover:text-primary"
+            className="grid size-11 shrink-0 cursor-pointer place-items-center text-muted-foreground hover:text-primary md:w-8"
             aria-label={t("Clear ", "清空") + label}
             onClick={() => {
               change("");
@@ -207,10 +208,9 @@ export function SuggestionField({
               ? t("Add topic", "添加标签")
               : t("Show options for ", "选择") + label
           }
-          className={
-            "-mr-1 grid size-11 shrink-0 cursor-pointer place-items-center text-[#4b4052] hover:text-primary disabled:cursor-default disabled:text-[#938c91] " +
-            (value && !topic ? "md:hidden" : "")
-          }
+          className="-mr-1 grid size-11 shrink-0 cursor-pointer place-items-center text-[#4b4052] hover:text-primary disabled:cursor-default disabled:text-[#938c91] md:w-9"
+          aria-expanded={topic ? undefined : visible}
+          aria-controls={visible && !topic ? id + "-list" : undefined}
           disabled={topic && (!custom || duplicate)}
           onClick={() => {
             if (topic) choose(custom);
@@ -308,6 +308,7 @@ export function TopicField({
 }) {
   const t = (en: string, zh: string) => text(locale, en, zh);
   const [more, setMore] = useState(false);
+  const [showAll, setShowAll] = useState(false);
   const choices = suggestions("tags", "", locale).filter(
     (o) => !tags.some((v) => normalized(o.value) === normalized(v)),
   );
@@ -341,6 +342,7 @@ export function TopicField({
               add(draft.trim());
               setDraft("");
             }
+            if (more) setShowAll(false);
             setMore(!more);
           }}
         >
@@ -418,7 +420,7 @@ export function TopicField({
               add={add}
             />
             <div className="mt-1.5 flex flex-wrap gap-x-2">
-              {choices.map(({ value }) => (
+              {(showAll ? choices : choices.slice(0, 12)).map(({ value }) => (
                 <button
                   key={value}
                   type="button"
@@ -431,6 +433,27 @@ export function TopicField({
                   </span>
                 </button>
               ))}
+              {choices.length > 12 && (
+                <button
+                  type="button"
+                  aria-expanded={showAll}
+                  className="inline-flex min-h-11 cursor-pointer items-center gap-1 text-control font-medium text-primary underline-offset-4 hover:underline"
+                  onClick={() => setShowAll(!showAll)}
+                >
+                  {showAll
+                    ? t("Show fewer", "收起更多标签")
+                    : t(
+                        `Show ${choices.length - 12} more`,
+                        `更多标签（${choices.length - 12}）`,
+                      )}
+                  <Iconify
+                    iconify={
+                      showAll ? "lucide:chevron-up" : "lucide:chevron-down"
+                    }
+                    size={15}
+                  />
+                </button>
+              )}
             </div>
           </>
         ) : (

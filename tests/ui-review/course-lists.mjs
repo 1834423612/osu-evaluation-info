@@ -252,6 +252,14 @@ try {
     await major.press("Enter");
     const majorName = t("Computer Science and Engineering", "计算机科学与工程");
     assert.equal(await major.inputValue(), majorName);
+    await button(t("Show options for Major", "选择专业")).click();
+    assert.equal(await major.getAttribute("aria-expanded"), "true");
+    await major.press("Escape");
+    assert.equal(
+      await major.inputValue(),
+      majorName,
+      "returning to the suggestions keeps the selected major",
+    );
     const year = page.getByRole("combobox", {
       name: t("Year", "年级"),
       exact: true,
