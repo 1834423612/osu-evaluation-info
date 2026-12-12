@@ -45,10 +45,10 @@ export function ModerationPanel({ initial }: { initial: string }) {
         <PageHeader
           title={t("Comment moderation", "评论管理")}
           actions={
-            <span className="inline-flex items-center gap-2 text-meta text-[#655e52]">
+            <span className="inline-flex items-start gap-2 text-meta text-pretty text-[#655e52] [&>svg]:mt-0.5 [&>svg]:shrink-0">
               <LockKeyhole size={15} />
               {t(
-                "Account IDs are visible to administrators only.",
+                "Only admins can see account IDs.",
                 "仅管理员可见发布者账号 ID。",
               )}
             </span>
@@ -164,14 +164,15 @@ function QueueView({ initial }: { initial: string }) {
         ? { month: "short", day: "numeric" }
         : { dateStyle: "medium", timeStyle: "short" },
     );
+  const expanded = narrow && rows.length > 1;
   const review = current && (
     <article
       aria-label={t("Review comment", "审核评论")}
-      className="min-w-0 bg-[#fffefa] p-5 text-control wrap-anywhere md:sticky md:top-22 md:p-8 lg:p-10"
+      className="min-w-0 bg-[#fffefa] p-4 text-control wrap-anywhere md:sticky md:top-22 md:p-6 lg:p-8"
     >
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[#ded9cf] pb-4">
+      <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-[#ded9cf] pb-3">
         <span className="inline-flex items-center gap-2 font-semibold text-[#433e35]">
-          <IntentMark tag={current.tag} small />
+          {!expanded && <IntentMark tag={current.tag} small />}
           {intentLabel(current.tag, locale)}
         </span>
         <time
@@ -181,19 +182,21 @@ function QueueView({ initial }: { initial: string }) {
           {date(current.createdAt)}
         </time>
       </header>
-      <p className="mt-6 mb-2 text-meta font-medium text-[#6c6458]">
-        {topic[current.target.kind]}
-      </p>
-      <h2 className="mb-6 text-section-title font-semibold tracking-tight text-[#2c2b28]">
-        {current.target.id}
-      </h2>
+      {!expanded && (
+        <h2 className="mt-5 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-section-title font-semibold tracking-tight text-[#2c2b28]">
+          <span className="text-control font-medium tracking-normal text-[#6c6458]">
+            {topic[current.target.kind]}
+          </span>
+          <span className="min-w-0">{current.target.id}</span>
+        </h2>
+      )}
       <blockquote
-        className="relative m-0 border-l-[3px] border-[#e8a131] pl-4 text-body whitespace-pre-wrap text-[#37332e] sm:pl-5"
+        className="m-0 mt-4 border-l-[3px] border-[#e8a131] pl-3 text-body text-pretty whitespace-pre-wrap text-[#37332e] sm:pl-4"
         dir="auto"
       >
         {current.body}
       </blockquote>
-      <div className="mt-7 flex flex-wrap items-center justify-between gap-2 border-y border-[#e2dcd1] py-3">
+      <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-y border-[#e2dcd1] py-3">
         <span
           className={cn(
             "inline-flex items-center gap-2 font-semibold",
@@ -232,7 +235,7 @@ function QueueView({ initial }: { initial: string }) {
           </p>
         </div>
       )}
-      <dl className="mt-6 grid gap-x-4 gap-y-2 text-meta sm:grid-cols-[max-content_minmax(0,1fr)]">
+      <dl className="mt-4 grid gap-x-4 gap-y-1 text-meta lg:grid-cols-[max-content_minmax(0,1fr)] lg:gap-y-2 max-lg:[&>dt:not(:first-child)]:mt-2">
         <dt className="text-[#6c6458]">{t("Account ID", "账号 ID")}</dt>
         <dd className="m-0 tabular-nums select-all">{current.accountId}</dd>
         <dt className="text-[#6c6458]">{t("Comment ID", "评论 ID")}</dt>
@@ -243,13 +246,16 @@ function QueueView({ initial }: { initial: string }) {
   return (
     <>
       <div className="border-b border-[#ddd9cf] bg-card">
-        <div className="flex flex-wrap items-center justify-between gap-4 bg-[#2c2b28] px-4 py-3 text-white sm:px-5">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 bg-[#2c2b28] px-4 py-3 text-white sm:px-5 [&_button:focus-visible]:outline-[#ffcf74]">
           <div className="flex items-center gap-3">
             <Button
               type="button"
               variant="ghost"
               size="sm"
-              className="rounded-none border-b-2 border-[#f9bf4e] px-1 text-white hover:bg-white/10 hover:text-white has-[>svg]:px-1"
+              className={cn(
+                "rounded-none border-b-2 px-1 text-white hover:bg-white/10 hover:text-white has-[>svg]:px-1",
+                filter.id ? "border-transparent" : "border-[#f9bf4e]",
+              )}
               onClick={() => updateSearch("")}
             >
               <ListChecks className="text-[#ffcf74]" />
@@ -266,7 +272,7 @@ function QueueView({ initial }: { initial: string }) {
               size="icon-sm"
               title={t("Refresh", "刷新")}
               aria-label={t("Refresh", "刷新")}
-              className="text-white/80 hover:bg-white/10 hover:text-white"
+              className="size-9 text-white/80 hover:bg-white/10 hover:text-white"
               onClick={() => reload()}
             >
               <RefreshCw />
@@ -283,8 +289,8 @@ function QueueView({ initial }: { initial: string }) {
             <Input
               type="search"
               aria-label={t("Comment ID", "评论 ID")}
-              className="min-h-9 rounded-none border-none bg-transparent px-0 text-white placeholder:text-[#d1cec7] focus-visible:outline-none max-sm:px-0"
-              placeholder={t("Find by comment ID", "输入评论 ID 定位")}
+              className="min-h-9 rounded-none border-none bg-transparent px-0 py-1 text-white placeholder:text-[#d1cec7] focus-visible:outline-none max-sm:px-0"
+              placeholder={t("Comment ID", "输入评论 ID")}
               value={search}
               maxLength={36}
               onChange={(event) => setSearch(event.target.value)}
@@ -293,7 +299,7 @@ function QueueView({ initial }: { initial: string }) {
               type="submit"
               size="sm"
               variant="ghost"
-              className="px-1 text-[#ffcf74] hover:bg-white/10 hover:text-white"
+              className="text-[#ffcf74] hover:bg-white/10 hover:text-white has-[>svg]:px-1"
             >
               {t("Search", "查询")}
               <ArrowRight />
@@ -323,10 +329,11 @@ function QueueView({ initial }: { initial: string }) {
           </div>
         ) : (
           <div className="grid items-start md:grid-cols-[minmax(300px,36%)_minmax(0,1fr)] md:bg-[#fffefa]">
-            <div className="min-w-0 bg-card md:max-h-[max(480px,calc(100dvh_-_18rem))] md:overflow-y-auto md:overscroll-contain md:border-r md:border-[#ddd9cf]">
+            <div className="min-w-0 self-stretch bg-card md:max-h-[max(480px,calc(100dvh_-_18rem))] md:overflow-y-auto md:overscroll-contain md:border-r md:border-[#ddd9cf]">
               <ol className="m-0 list-none divide-y divide-[#ece8df] p-0">
                 {rows.map((item) => {
                   const active = current?.id === item.id;
+                  const open = active && expanded;
                   return (
                     <li key={item.id}>
                       <button
@@ -361,9 +368,11 @@ function QueueView({ initial }: { initial: string }) {
                                 aria-label={t("Hidden", "已隐藏")}
                               />
                             )}
-                            <time dateTime={item.createdAt}>
-                              {date(item.createdAt, true)}
-                            </time>
+                            {!open && (
+                              <time dateTime={item.createdAt}>
+                                {date(item.createdAt, true)}
+                              </time>
+                            )}
                             {narrow && rows.length > 1 && (
                               <ChevronDown
                                 size={14}
@@ -371,11 +380,19 @@ function QueueView({ initial }: { initial: string }) {
                               />
                             )}
                           </span>
-                          <span className="truncate text-control font-semibold">
+                          <span
+                            className={cn(
+                              "text-control font-semibold",
+                              open ? "wrap-anywhere" : "truncate",
+                            )}
+                          >
                             {item.target.id}
                           </span>
                           <span
-                            className="line-clamp-2 text-control wrap-anywhere text-[#71695d]"
+                            className={cn(
+                              "text-control wrap-anywhere text-[#665e53]",
+                              open ? "hidden" : "line-clamp-2",
+                            )}
                             dir="auto"
                           >
                             {item.body}
@@ -436,7 +453,7 @@ function QueueView({ initial }: { initial: string }) {
               : t("Hide this comment?", "隐藏这条评论？")
           }
           description={selected.target.id}
-          className="rounded-lg bg-[#fffefa] [&>div:has(>h2)]:border-b-2 [&>div:has(>h2)]:border-[#423d35]"
+          className="rounded-lg bg-[#fffefa] [&>div:has(>h2)]:border-[#ded9cf] [&>div:has(>h2)>p]:mt-1 [&>div:has(>h2)>p]:max-h-[15dvh] [&>div:has(>h2)>p]:overflow-y-auto"
           closeLabel={t("Close", "关闭")}
           dirty={!!reason.trim()}
           detectFormChanges={false}
@@ -447,7 +464,7 @@ function QueueView({ initial }: { initial: string }) {
           <div className="flex items-start gap-3">
             <IntentMark tag={selected.tag} />
             <p
-              className="mb-5 min-w-0 text-body wrap-anywhere whitespace-pre-wrap"
+              className="mb-5 min-w-0 text-body text-pretty wrap-anywhere whitespace-pre-wrap text-[#37332e]"
               dir="auto"
             >
               {selected.body}

@@ -39,7 +39,7 @@ export function VoteControls({
             "RMP 原站反馈（只读）",
           )}
           title={t("RMP counts · Read only", "RMP 原站数量 · 仅展示")}
-          className="flex min-h-8 items-center gap-2.5 pr-1 text-meta text-muted-foreground tabular-nums"
+          className="flex min-h-7 max-w-full flex-wrap items-center gap-x-3 gap-y-1 text-meta text-muted-foreground tabular-nums"
         >
           <span className="font-semibold">{t("RMP", "RMP 原站")}</span>
           {choices.map(({ field, Icon }) => (
@@ -67,7 +67,7 @@ export function VoteControls({
         className="inline-flex max-w-full flex-wrap items-center text-meta tabular-nums"
       >
         {!comment && (
-          <span className="mr-1 border-b-2 border-[#edaa27] font-semibold text-[#3b352c]">
+          <span className="mr-2 font-semibold text-[#3b352c] underline decoration-[#d98e14] decoration-2 underline-offset-4">
             {t("WahO!", "本站")}
           </span>
         )}
@@ -89,8 +89,7 @@ export function VoteControls({
               size="sm"
               key={field}
               className={cn(
-                "group/vote gap-1 rounded-sm text-meta font-semibold tabular-nums transition-colors has-[>svg]:px-2 motion-reduce:transition-none",
-                comment ? "h-8" : "h-9",
+                "group/vote min-w-10 gap-1 rounded-sm text-meta font-semibold tabular-nums transition-colors has-[>svg]:px-2 motion-reduce:transition-none",
                 up
                   ? "text-[#13675c] hover:bg-[#deeee7] hover:text-[#075c51] aria-pressed:bg-[#096557] aria-pressed:text-white"
                   : "text-[#96374d] hover:bg-[#fce6e8] hover:text-[#8e2140] aria-pressed:bg-[#a4284a] aria-pressed:text-white",

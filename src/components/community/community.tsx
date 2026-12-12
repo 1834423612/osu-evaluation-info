@@ -244,9 +244,9 @@ function DiscussionPanel({
       className="filter-match-count max-w-full min-w-0 text-control"
       onClick={(event) => event.stopPropagation()}
     >
-      <div className="inline-flex max-w-full flex-wrap items-center gap-x-2 gap-y-0.5 text-muted-foreground max-[520px]:gap-x-1 max-[520px]:[&>[data-source=rmp]]:basis-full">
+      <div className="inline-flex max-w-full flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground max-[520px]:gap-x-1 max-[520px]:[&>[data-source=rmp]]:basis-full">
         {preview && scores}
-        <div className="inline-flex items-center gap-0.5">
+        <div className="inline-flex items-center gap-1 [&>button[data-size=icon-sm]]:size-9">
           <Button
             type="button"
             variant="ghost"
@@ -267,7 +267,7 @@ function DiscussionPanel({
               void load(true);
             }}
             aria-label={title + " · " + label}
-            className="group/discuss gap-1.5 text-meta font-semibold text-[#413d35] tabular-nums hover:bg-[#fff0cb] hover:text-[#644411] has-[>svg]:px-2"
+            className="group/discuss gap-1.5 text-control font-medium text-[#413d35] tabular-nums hover:bg-[#fff0cb] hover:text-[#644411] has-[>svg]:px-2 max-sm:text-meta"
           >
             <MessageCircle
               className="fill-[#ffdb8f] text-[#63451e] group-hover/discuss:fill-[#ffcb58]"
@@ -284,11 +284,11 @@ function DiscussionPanel({
         open={open}
         className={cn(
           "w-[min(656px,calc(100vw_-_32px))] rounded-lg bg-[#fffefa] text-[#2b2925]",
-          "[&>[data-slot=drawer-handle]]:rounded-none! [&>[data-slot=drawer-handle]]:opacity-100! [&>[data-slot=drawer-handle]]:bg-[#2c2b28]! [&_[data-slot=drawer-grip]]:bg-[#bbb7ad]",
-          "[&>div:has(>h2)]:border-none [&>div:has(>h2)]:bg-[#2c2b28] [&>div:has(>h2)]:text-[#fffefa]",
+          "[&_[data-slot=drawer-grip]]:bg-[#bbb7ad] [&>[data-slot=drawer-handle]]:rounded-none! [&>[data-slot=drawer-handle]]:bg-[#2c2b28]! [&>[data-slot=drawer-handle]]:opacity-100!",
+          "[&>div:has(>h2)]:border-none [&>div:has(>h2)]:bg-[#2c2b28] [&>div:has(>h2)]:py-5 [&>div:has(>h2)]:text-[#fffefa] max-[600px]:[&>div:has(>h2)]:pt-0 max-[600px]:[&>div:has(>h2)]:pb-4",
           "[&>div:has(>h2)]:before:absolute [&>div:has(>h2)]:before:inset-y-0 [&>div:has(>h2)]:before:left-0 [&>div:has(>h2)]:before:w-1.5 [&>div:has(>h2)]:before:bg-[#ffbd46]",
-          "[&>div:has(>h2)>button:hover]:bg-white/15 [&>div:has(>h2)>button:hover]:text-white",
-          "[&>div:has(>h2)>h2]:tracking-tight [&>div:has(>h2)>p]:mt-0.5 [&>div:has(>h2)>p]:text-[#ffda8b] [&>div:last-child]:pt-3",
+          "[&>div:has(>h2)>button]:top-1/2 [&>div:has(>h2)>button]:-translate-y-1/2 [&>div:has(>h2)>button]:focus-visible:outline-[#ffd982] max-[600px]:[&>div:has(>h2)>button]:-mt-2 [&>div:has(>h2)>button:hover]:bg-white/15 [&>div:has(>h2)>button:hover]:text-white",
+          "max-[600px]:[&>div:has(>h2)]:px-4 [&>div:has(>h2)+div]:pt-4 max-[600px]:[&>div:has(>h2)+div]:px-4! max-[600px]:[&>div:has(>h2)+div]:pt-3! [&>div:has(>h2)>h2]:tracking-tight [&>div:has(>h2)>p]:mt-1 [&>div:has(>h2)>p]:mr-10 [&>div:has(>h2)>p]:max-h-[15dvh] [&>div:has(>h2)>p]:overflow-y-auto [&>div:has(>h2)>p]:text-[#ffda8b]",
         )}
         title={title}
         description={label}
@@ -304,10 +304,10 @@ function DiscussionPanel({
           }
         }}
       >
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 max-sm:gap-x-3">
           {scores}
           {official && (
-            <span className="text-meta text-[#6c6255]">
+            <span className="text-meta text-[#6c6255] sm:ml-auto">
               {t(
                 "Your vote only changes WahO! counts.",
                 "投票只改变本站票数。",
@@ -353,14 +353,19 @@ function DiscussionPanel({
                       nonce.current = null;
                     }
                   }}
-                  className="w-full items-stretch justify-start gap-x-2 gap-y-1 rounded-none border-b border-[#e5dac6] px-3 pt-2 max-sm:justify-between max-sm:gap-x-1 max-sm:px-1"
+                  className={cn(
+                    "grid w-full grid-cols-3 items-stretch gap-1 rounded-none border-b border-[#e5dac6] px-2 pt-1 sm:flex sm:gap-2 sm:px-4",
+                    locale === "en" && "max-sm:grid-cols-[0.9fr_1.2fr_1fr]",
+                  )}
                 >
                   {tags.map((item) => (
                     <ToggleGroupItem
                       value={item}
                       key={item}
                       className={cn(
-                        "group/intent min-h-10 min-w-0 gap-1.5 rounded-none border-b-[3px] border-transparent px-2 text-meta font-medium text-[#6b6054] hover:bg-[#ffedc3] data-[state=on]:bg-transparent data-[state=on]:font-semibold max-sm:gap-1 max-sm:px-1",
+                        "group/intent min-h-11 min-w-0 gap-1.5 rounded-none border-b-[3px] border-transparent px-2 text-control font-medium text-[#665b4f] hover:bg-[#ffedc3] data-[state=on]:bg-transparent data-[state=on]:font-semibold max-sm:gap-1 max-sm:px-0 max-sm:text-meta",
+                        locale === "en" &&
+                          "max-[400px]:flex-col max-[400px]:gap-0.5 max-[400px]:py-1",
                         item === "note"
                           ? "data-[state=on]:border-[#d78915] data-[state=on]:text-[#69400d]"
                           : item === "recommend"
@@ -368,14 +373,14 @@ function DiscussionPanel({
                             : "data-[state=on]:border-[#bd3251] data-[state=on]:text-[#962440]",
                       )}
                     >
-                      <span className="opacity-65 transition-opacity group-hover/intent:opacity-100 group-data-[state=on]/intent:opacity-100">
+                      <span className="flex opacity-75 group-hover/intent:opacity-100 group-data-[state=on]/intent:opacity-100 motion-safe:transition-opacity">
                         <IntentMark small tag={item} />
                       </span>
                       {intentLabel(item, locale)}
                     </ToggleGroupItem>
                   ))}
                 </ToggleGroup>
-                <label className="relative block [background-position:0_10px] pt-2.5 pr-4 pl-9 [background-image:repeating-linear-gradient(transparent_0,transparent_27px,#e0dac7_27px,#e0dac7_28px)] before:absolute before:inset-y-0 before:left-6 before:w-px before:bg-[#eeb1a5] focus-within:before:w-0.5 focus-within:before:bg-[#b42743]">
+                <label className="relative block pt-2 before:absolute before:inset-y-0 before:left-6 before:w-px before:bg-[#eeb1a5] focus-within:before:w-0.5 focus-within:before:bg-[#b42743]">
                   <span className="sr-only">
                     {t("Your comment", "你的评论")}
                   </span>
@@ -385,7 +390,7 @@ function DiscussionPanel({
                     rows={3}
                     value={body}
                     disabled={saving}
-                    className="block min-h-21 resize-y rounded-none border-0 bg-transparent p-0 text-body leading-7 text-[#302d28] placeholder:text-[#786d59] focus-visible:outline-none max-sm:p-0"
+                    className="block min-h-21 resize-y rounded-none border-0 bg-transparent [background-image:repeating-linear-gradient(transparent_0,transparent_calc(1.75rem_-_1px),#e0dac7_calc(1.75rem_-_1px),#e0dac7_1.75rem)] bg-local py-0 pr-4 pl-9 text-body leading-7 text-[#302d28] caret-[#a12746] placeholder:text-[#716652] focus-visible:outline-none max-sm:min-h-21 max-sm:py-0 max-sm:pr-3 max-sm:pl-9"
                     placeholder={
                       tag === "caution"
                         ? t(
@@ -408,14 +413,14 @@ function DiscussionPanel({
                     }}
                   />
                 </label>
-                <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 sm:pl-9">
-                  <span className="text-meta text-[#786d59] tabular-nums">
+                <div className="flex flex-wrap items-center justify-between gap-2 py-3 pr-4 pl-9 max-sm:pr-3">
+                  <span className="text-meta text-[#716652] tabular-nums">
                     {body.length} / {commentLimit}
                   </span>
                   <Button
                     type="submit"
                     size="sm"
-                    className="rounded-sm bg-[#302e29] text-[#fffefa] hover:bg-[#514839] disabled:opacity-65"
+                    className="rounded-md bg-[#302e29] text-[#fffefa] hover:bg-[#514839] disabled:opacity-65 has-[>svg]:px-3"
                     disabled={!body.trim() || busy}
                   >
                     <Send size={15} className="text-[#ffd16d]" />
@@ -445,7 +450,7 @@ function DiscussionPanel({
               </div>
             )}
             {data.access === "publish" && ownerId && (
-              <p className="mt-2.5 flex items-start gap-2 text-meta text-[#686256]">
+              <p className="mt-2 flex items-start gap-2 text-meta text-pretty text-[#686256]">
                 <LockKeyhole size={14} className="mt-0.5 shrink-0" />
                 {t(
                   "Only moderators can see your account. Omit names and contact details.",
@@ -453,7 +458,7 @@ function DiscussionPanel({
                 )}
               </p>
             )}
-            <div className="mt-6 flex items-baseline gap-2.5 border-b-2 border-[#3c3932] pb-2.5">
+            <div className="mt-6 flex flex-wrap items-baseline gap-2 border-b-2 border-[#3c3932] pb-2">
               <h3 className="text-card-title font-semibold">
                 {t("Comments", "评论")}
               </h3>
@@ -479,7 +484,7 @@ function DiscussionPanel({
               {data.items.map((item) => (
                 <li
                   key={item.id}
-                  className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3 py-5 max-sm:gap-2"
+                  className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3 py-5 max-sm:gap-2 max-sm:py-4"
                 >
                   <IntentMark tag={item.tag} />
                   <div>
@@ -503,7 +508,7 @@ function DiscussionPanel({
                         </span>
                       )}
                       <time
-                        className="ml-auto tabular-nums"
+                        className="ml-auto whitespace-nowrap tabular-nums"
                         dateTime={item.createdAt}
                       >
                         {new Date(item.createdAt).toLocaleDateString(
@@ -513,12 +518,12 @@ function DiscussionPanel({
                       </time>
                     </div>
                     <p
-                      className="mt-1.5 text-body wrap-anywhere whitespace-pre-wrap text-[#34312c]"
+                      className="mt-1 text-body text-pretty wrap-anywhere whitespace-pre-wrap text-[#34312c]"
                       dir="auto"
                     >
                       {item.body}
                     </p>
-                    <div className="mt-2 -ml-2 flex flex-wrap items-center justify-between gap-1.5 text-muted-foreground">
+                    <div className="mt-2 -ml-2 flex flex-wrap items-center justify-between gap-1 text-muted-foreground [&_button[data-size=icon-sm]]:size-9">
                       <VoteControls
                         locale={locale}
                         votes={item.votes}

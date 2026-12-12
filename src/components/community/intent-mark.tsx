@@ -26,7 +26,7 @@ export function IntentMark({
       aria-hidden="true"
       className={cn(
         "relative inline-grid shrink-0 place-items-center align-middle",
-        small ? "size-6" : "size-10",
+        small ? "size-6" : "size-8 sm:size-10",
         good ? "text-white" : caution ? "text-[#861837]" : "text-[#604016]",
       )}
     >
@@ -62,7 +62,7 @@ export function IntentMark({
       </svg>
       <Icon
         className={cn(
-          "relative",
+          small ? "relative size-3.5" : "relative max-sm:size-4",
           caution ? "translate-y-[16%]" : !good ? "-rotate-6" : "",
         )}
         size={small ? 13 : good ? 23 : 19}

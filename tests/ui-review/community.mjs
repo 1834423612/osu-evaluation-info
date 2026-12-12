@@ -15,13 +15,14 @@ const zero = { up: 0, down: 0, mine: 0 };
 try {
   for (const [locale, width] of [
     ["zh", 390],
+    ["en", 320],
     ["en", 1280],
   ]) {
     const zh = locale === "zh";
     const context = await browser.newContext({
       viewport: { width, height: 820 },
-      isMobile: zh,
-      hasTouch: zh,
+      isMobile: width < 640,
+      hasTouch: width < 640,
       reducedMotion: "reduce",
       serviceWorkers: "block",
     });
@@ -172,6 +173,24 @@ try {
       .first()
       .click();
     const input = dialog.locator("textarea");
+    const intentTops = await dialog
+      .locator('[data-slot="toggle-group-item"]')
+      .evaluateAll((items) => items.map((item) => item.offsetTop));
+    assert.equal(intentTops.length, 3);
+    assert.equal(new Set(intentTops).size, 1, "all intents stay on one row");
+    assert.ok(
+      await dialog.evaluate((el) => {
+        const head = el.querySelector("h2");
+        const editor = el.querySelector("form");
+        return (
+          Math.abs(
+            head.getBoundingClientRect().left -
+              editor.getBoundingClientRect().left,
+          ) <= 1
+        );
+      }),
+      "the editor aligns with the discussion title",
+    );
     await input.fill("Labs every week");
     page.once("dialog", (alert) => alert.dismiss());
     await page.keyboard.press("Escape");
@@ -261,7 +280,8 @@ try {
     const secondRow = page.getByRole("button", { name: /1272:41123/ });
     await secondRow.press("Enter");
     await page.getByText("test-second-account", { exact: true }).waitFor();
-    if (zh) assert.equal(await secondRow.getAttribute("aria-expanded"), "true");
+    if (width < 768)
+      assert.equal(await secondRow.getAttribute("aria-expanded"), "true");
     else assert.equal(await secondRow.getAttribute("aria-current"), "true");
     await page
       .getByRole("button", { name: zh ? "更早的评论" : "Older comments" })
