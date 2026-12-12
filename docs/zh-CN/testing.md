@@ -18,12 +18,12 @@
 
 ## 本地测试库覆盖
 
-- `tests/development/database.test.mjs` 检查启动器隔离远程连接配置。
+- `tests/development/database.test.mjs` 检查开发库隔离、同源模拟登录和拒绝非私网连接。
 - `tests/development/preview.test.mjs` 检查公开接口白名单与凭据隔离。
 - `tests/development/scenarios.test.mjs` 要求每个 API 路由都登记测试场景。
 - `tests/development/catalog-seed.test.mjs` 在 PGlite 中验证搜索、余位、历史转换和大纲。
 
-执行 `node --test tests/development/*.test.mjs`。数据库保护、公开预览、场景清单和目录种子测试检查连接隔离、匿名路由、API 覆盖、搜索、快照、余位、大纲和历史课号，使用本地样例、注入的请求处理器与内存 PostgreSQL。执行 `pnpm dev:db` 可在真实本地 PostgreSQL 中初始化并检查行数。启动 `pnpm dev` 后，按下文配置 Playwright，执行 `node tests/development/sandbox.browser.mjs http://127.0.0.1:3000`。该流程创建本地测试会话，检查有数据库支持的接口和预览切换，浏览器隔离外部请求，无需生产数据库。
+浏览器检查还会在 Chromium 内把两个私网地址映射至回环地址。请用默认网络配置运行 `pnpm dev`，以检查手机视图下的模拟登录与预览端口切换。执行 `node --test tests/development/*.test.mjs`。数据库保护、公开预览、场景清单和目录种子测试检查连接隔离、匿名路由、API 覆盖、搜索、快照、余位、大纲和历史课号，使用本地样例、注入的请求处理器与内存 PostgreSQL。执行 `pnpm dev:db` 可在真实本地 PostgreSQL 中初始化并检查行数。启动 `pnpm dev` 后，按下文配置 Playwright，执行 `node tests/development/sandbox.browser.mjs http://127.0.0.1:3000`。该流程创建本地测试会话，检查有数据库支持的接口和预览切换，浏览器隔离外部请求，无需生产数据库。
 
 ## 默认检查
 

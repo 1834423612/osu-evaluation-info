@@ -18,12 +18,12 @@ The storage test interleaves several terms and failed publications, checks all l
 
 ## Local database coverage
 
-- `tests/development/database.test.mjs` verifies that remote connection settings cannot leak into the launcher.
+- `tests/development/database.test.mjs` verifies database isolation, same-origin sample login and rejection of non-private connections.
 - `tests/development/preview.test.mjs` checks the public endpoint allowlist and credential isolation.
 - `tests/development/scenarios.test.mjs` requires a fixture assignment for every API route.
 - `tests/development/catalog-seed.test.mjs` exercises search, seats, historical conversions and syllabi in PGlite.
 
-Run `node --test tests/development/*.test.mjs`. The database guard, public preview, scenario inventory and catalog seed tests validate connection isolation, anonymous routing, API coverage, search, snapshots, seats, syllabi and historical conversions. These use local fixtures, an injected transport and in-memory PostgreSQL. Run `pnpm dev:db` for an actual local PostgreSQL initialization and row checks. With `pnpm dev` running, `node tests/development/sandbox.browser.mjs http://127.0.0.1:3000` uses the Playwright configuration below, creates a local test session and exercises database-backed endpoints and the preview switch. The browser isolates external traffic. No production database is needed.
+The sandbox browser check also maps two private IP addresses to loopback within Chromium. Run the server with the default `pnpm dev` network settings so the phone view can sign in and switch preview ports. Run `node --test tests/development/*.test.mjs`. The database guard, public preview, scenario inventory and catalog seed tests validate connection isolation, anonymous routing, API coverage, search, snapshots, seats, syllabi and historical conversions. These use local fixtures, an injected transport and in-memory PostgreSQL. Run `pnpm dev:db` for an actual local PostgreSQL initialization and row checks. With `pnpm dev` running, `node tests/development/sandbox.browser.mjs http://127.0.0.1:3000` uses the Playwright configuration below, creates a local test session and exercises database-backed endpoints and the preview switch. The browser isolates external traffic. No production database is needed.
 
 ## Run the default checks
 
