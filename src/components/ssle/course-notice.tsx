@@ -108,16 +108,16 @@ export function SSLECourseNoticeStrip({
   const en = React.useContext(SSLEEnglish);
   const notice = getSSLECourseNotice(course, lifecycle, now);
   if (!notice.visible) return null;
-  const detail =
-    notice.phase === "open" || notice.phase === "closing"
+  const active = notice.phase === "open" || notice.phase === "closing";
+  const detail = active
+    ? en
+      ? `Survey open for ${notice.openSections} / ${notice.totalSections} ${notice.totalSections === 1 ? "section" : "sections"}`
+      : `${notice.openSections} / ${notice.totalSections} 个班次问卷开放`
+    : notice.phase === "updated"
       ? en
-        ? `Survey open for ${notice.openSections} / ${notice.totalSections} ${notice.totalSections === 1 ? "section" : "sections"} · closes ${formatSurveyMoment(notice.target, en)}`
-        : `${notice.openSections} / ${notice.totalSections} 个班次问卷开放 · ${formatSurveyMoment(notice.target, en)} 截止`
-      : notice.phase === "updated"
-        ? en
-          ? `Updated ${formatSurveyDate(newYorkDate(new Date(notice.updatedAt!)))}`
-          : `${formatSurveyDate(newYorkDate(new Date(notice.updatedAt!)))} 已更新`
-        : notice.description;
+        ? `Updated ${formatSurveyDate(newYorkDate(new Date(notice.updatedAt!)))}`
+        : `${formatSurveyDate(newYorkDate(new Date(notice.updatedAt!)))} 已更新`
+      : notice.description;
   return (
     <div
       data-ssle-course-notice
@@ -126,34 +126,50 @@ export function SSLECourseNoticeStrip({
         surveyToneClass(notice.phase),
       )}
     >
-      <div className="min-w-0 flex-auto">
-        <span className="mr-1 font-semibold">{notice.compactLabel}</span>{" "}
-        <span>{detail}</span>
+      <div className="flex min-w-0 flex-auto flex-wrap items-baseline gap-x-3 gap-y-0.5">
+        <div className="flex flex-wrap items-baseline gap-x-2">
+          <strong className="font-semibold">
+            {notice.phase === "open" ? "SSLE" : notice.compactLabel}
+          </strong>
+          <span className="tabular-nums">{detail}</span>
+        </div>
+        {active && (
+          <span className="inline-flex items-center gap-1 whitespace-nowrap tabular-nums">
+            <Iconify icon="lucide:clock" size={14} />
+            {en
+              ? `Closes ${formatSurveyMoment(notice.target, en)}`
+              : `${formatSurveyMoment(notice.target, en)} 截止`}
+          </span>
+        )}
       </div>
-      {notice.action === "survey" && (
-        <SSLEAction
-          asChild
-          variant="ghost"
-          className="px-1.5 font-semibold text-inherit underline underline-offset-4"
-        >
-          <a
-            href={SSLE_OFFICIAL_ENTRY}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            {en ? "Take survey" : "前往评价"}
-          </a>
-        </SSLEAction>
-      )}
-      {onSchedule && (
-        <SSLEAction
-          variant="ghost"
-          onClick={onSchedule}
-          className="h-7 bg-transparent px-1.5 text-inherit hover:bg-current/10 hover:text-inherit"
-        >
-          {en ? "Schedule" : "日程"}
-          <Iconify icon="lucide:arrow-right" size={14} />
-        </SSLEAction>
+      {(notice.action === "survey" || onSchedule) && (
+        <div className="-mx-1.5 flex items-center gap-2">
+          {notice.action === "survey" && (
+            <SSLEAction
+              asChild
+              variant="ghost"
+              className="bg-transparent px-1.5 font-semibold text-inherit underline underline-offset-4 hover:bg-current/10 hover:text-inherit"
+            >
+              <a
+                href={SSLE_OFFICIAL_ENTRY}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {en ? "Take survey" : "前往评价"}
+              </a>
+            </SSLEAction>
+          )}
+          {onSchedule && (
+            <SSLEAction
+              variant="ghost"
+              onClick={onSchedule}
+              className="bg-transparent px-1.5 text-inherit hover:bg-current/10 hover:text-inherit"
+            >
+              {en ? "Schedule" : "日程"}
+              <Iconify icon="lucide:arrow-right" size={14} />
+            </SSLEAction>
+          )}
+        </div>
       )}
     </div>
   );

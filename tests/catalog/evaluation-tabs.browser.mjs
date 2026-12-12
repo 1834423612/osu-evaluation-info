@@ -200,6 +200,24 @@ try {
       const notice = dialog.locator("[data-ssle-course-notice]");
       await notice.waitFor();
       assert.match(await notice.innerText(), /EST/);
+      const deadlineLines = await notice.evaluate((root) => {
+        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+        while (walker.nextNode()) {
+          const node = walker.currentNode;
+          const match = node.textContent.match(/12\/10 23:59 EST(?: 截止)?/);
+          if (!match) continue;
+          const range = document.createRange();
+          range.setStart(node, match.index);
+          range.setEnd(node, match.index + match[0].length);
+          return range.getClientRects().length;
+        }
+        return 0;
+      });
+      assert.equal(
+        deadlineLines,
+        1,
+        `${locale} ${width}: keep the survey date, time and zone together`,
+      );
       const surveyDetail = notice
         .locator("span")
         .filter({ hasText: surveyCount });
