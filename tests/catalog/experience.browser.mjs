@@ -1762,16 +1762,43 @@ try {
     await page.getByRole("button", { name: "DEV", exact: true }).click();
     await page.getByLabel("出厂预览 · 临时数据层").uncheck();
     await page.waitForLoadState("networkidle");
-    await page.getByLabel("重复翻译引导").check();
+    const replay = page.getByLabel("重复翻译引导");
+    const dev = page.getByRole("button", { name: "DEV", exact: true });
+    await replay.check();
     await page.waitForLoadState("networkidle");
+    await replay.waitFor();
+    assert(await replay.isChecked());
+    // DEV covers the first translation action on this phone. Do not ask a
+    // new reader to return to an action they have never been able to use.
+    const firstAction = page.locator("[data-translation-action]").first();
+    await firstAction.evaluate((el) =>
+      el.scrollIntoView({ block: "center", behavior: "instant" }),
+    );
+    await page.waitForTimeout(850);
+    assert.equal(
+      await firstAction.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        return !!document
+          .elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
+          ?.closest("[data-debug-tools]");
+      }),
+      true,
+    );
+    assert.equal(await page.locator("[data-translation-guide]").count(), 0);
+    await dev.click();
     await page.getByRole("heading", { name: "试试一键翻译" }).waitFor();
+    // The guide ignores taps carried across its first 350ms.
+    await page.waitForTimeout(450);
+    await page.getByRole("button", { name: "跳过翻译引导" }).tap();
+    await page.locator("[data-translation-guide]").waitFor({ state: "hidden" });
     assert.equal(
       await page.evaluate(() =>
         localStorage.getItem("course-atlas:translation-guide:v1"),
       ),
       "done",
     );
-    await page.getByLabel("重复翻译引导").uncheck();
+    await dev.click();
+    await replay.uncheck();
     await page.waitForLoadState("networkidle");
     assert.equal(await page.locator("[data-translation-guide]").count(), 0);
     await page.getByLabel("绕过应用 / HTTP 缓存").check();
