@@ -39,7 +39,12 @@ function AddItem({
   return (
     <Button
       type="button"
-      variant={selected ? "secondary" : "outline"}
+      variant="ghost"
+      className={
+        selected
+          ? "min-h-11 gap-2 rounded-none text-[#1c5f48] disabled:opacity-100"
+          : "min-h-11 gap-2 rounded-none text-primary"
+      }
       size="sm"
       disabled={selected || full}
       aria-label={[
@@ -52,7 +57,18 @@ function AddItem({
       ].join(" ")}
       onClick={() => add(row)}
     >
-      <Iconify iconify={selected ? "lucide:check" : "lucide:plus"} />
+      <span
+        className={
+          selected
+            ? "grid size-6 place-items-center rounded-full bg-[#d9eee3]"
+            : "grid size-6 place-items-center rounded-full bg-[#fbe2e3]"
+        }
+      >
+        <Iconify
+          iconify={selected ? "lucide:check" : "lucide:plus"}
+          strokeWidth={2.25}
+        />
+      </span>
       {selected ? text(locale, "Added", "已添加") : text(locale, "Add", "添加")}
     </Button>
   );
@@ -71,13 +87,13 @@ function Result({
   const row = courseCandidate(course);
   const sections = (details.course ?? course).sections;
   return (
-    <li className="py-3">
+    <li className="py-4">
       <div className="flex min-w-0 items-center justify-between gap-3">
         <div className="min-w-0 text-control wrap-anywhere">
-          <strong>
+          <strong className="text-card-title font-semibold">
             {course.subject} {course.catalogNumber}
           </strong>
-          <div>{course.title}</div>
+          <div className="my-0.5 text-control">{course.title}</div>
           <div className="text-meta text-muted-foreground">
             {itemContext(row, locale)}
           </div>
@@ -89,7 +105,7 @@ function Result({
           type="button"
           size="sm"
           variant="link"
-          className="px-0"
+          className="mt-1 px-0! text-muted-foreground"
           aria-expanded={open}
           onClick={() => setOpen(!open)}
         >
@@ -100,7 +116,7 @@ function Result({
         </Button>
       )}
       {open && (
-        <div className="space-y-1 border-l-2 border-border pl-3">
+        <div className="divide-y divide-[#d8d3cb] bg-[#f3efe8] px-3">
           {details.loading && (
             <p role="status">
               {text(locale, "Loading sections…", "正在读取班次…")}
@@ -233,12 +249,15 @@ export function CoursePicker({
         if (!open) close();
       }}
       title={text(locale, "Add courses", "添加课程")}
-      description={group.title}
+      description={group.title || text(locale, "Untitled group", "未命名分区")}
+      className="w-[min(680px,calc(100vw-32px))] rounded-lg bg-[#fffdf8] [&>div.relative]:flex [&>div.relative]:flex-wrap [&>div.relative]:items-center [&>div.relative]:gap-x-2 [&>div.relative]:py-4 [&>div.relative>h2]:mr-2 [&>div.relative>p]:mt-0 [&>div.relative>p]:mr-10 [&>div.relative>p]:line-clamp-1"
       closeLabel={text(locale, "Close", "关闭")}
       detectFormChanges={false}
     >
       <ToggleGroup
         type="single"
+        spacing={1}
+        className="flex w-full gap-4 rounded-none border-b border-[#d8d3cb] [&>button]:rounded-none [&>button]:border-b-2 [&>button]:border-transparent [&>button]:px-0 [&>button[data-state=on]]:border-primary [&>button[data-state=on]]:bg-transparent"
         value={source}
         onValueChange={(next) => {
           if (next) {
@@ -250,22 +269,28 @@ export function CoursePicker({
         aria-label={text(locale, "Source", "来源")}
       >
         <ToggleGroupItem value="search">
+          <Iconify iconify="lucide:library-big" />
           {text(locale, "Catalog", "课程目录")}
         </ToggleGroupItem>
         <ToggleGroupItem value="saved">
+          <Iconify iconify="lucide:bookmark" />
           {text(locale, "Saved items", "我的收藏")}
         </ToggleGroupItem>
       </ToggleGroup>
       <form
-        className="mt-3 flex items-center gap-2"
+        className="mt-3 flex items-center gap-2 border-b-2 border-[#22212a] py-2 focus-within:border-primary"
         data-draft-ignore
         onSubmit={(e) => {
           e.preventDefault();
           if (source === "search") void search();
         }}
       >
+        <Iconify
+          iconify="lucide:search"
+          className="shrink-0 text-muted-foreground"
+        />
         <SearchField
-          appearance="field"
+          className="h-11 min-w-0 flex-1 bg-transparent focus-visible:outline-none sm:text-course-title"
           value={query}
           onValueChange={(value) => {
             clear();
@@ -275,14 +300,19 @@ export function CoursePicker({
           aria-label={text(locale, "Course code or topic", "课程代码或主题")}
         />
         {source === "search" && (
-          <Button type="submit" disabled={busy || !query.trim()}>
+          <Button
+            type="submit"
+            className="min-h-10 bg-[#22212a] px-5 text-white hover:bg-primary"
+            disabled={busy || !query.trim()}
+          >
             {text(locale, "Search", "搜索")}
           </Button>
         )}
       </form>
       {source === "search" && (
-        <div className="mt-2 flex flex-wrap gap-2">
+        <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1">
           <CampusSelect
+            className="border-none bg-transparent px-0 text-muted-foreground"
             locale={locale}
             includeAll
             lowercase
@@ -295,6 +325,7 @@ export function CoursePicker({
           />
           {terms.length > 0 && (
             <ChoiceSelect
+              className="border-none bg-transparent px-0 text-muted-foreground"
               aria-label={text(locale, "Term", "学期")}
               value={term}
               onValueChange={(value) => {
@@ -314,9 +345,41 @@ export function CoursePicker({
           )}
         </div>
       )}
-      <div className="mt-2 max-h-[40dvh] overflow-y-auto overscroll-contain">
+      <div className="mt-2 max-h-[38dvh] min-h-[min(24dvh,172px)] overflow-y-auto overscroll-contain">
         {source === "search" ? (
           <>
+            {!error && !courses && !busy && (
+              <div className="flex flex-col items-center justify-center gap-3 py-6 text-center text-control text-muted-foreground">
+                <svg
+                  width="100"
+                  height="56"
+                  viewBox="0 0 100 56"
+                  aria-hidden="true"
+                  fill="none"
+                  stroke="#252231"
+                  strokeWidth="1.5"
+                  strokeLinejoin="round"
+                  strokeLinecap="round"
+                >
+                  <path d="M9 49h82" />
+                  <path fill="#efb94e" d="M18 12h11v37H18z" />
+                  <path d="M18 17h11m-11 25h11m-6-20v10" />
+                  <path fill="#fffcf1" d="M29 6h15v43H29z" />
+                  <path d="M29 11h15m-15 31h15M34 17v12m5-12v8" />
+                  <path fill="#ba0c2f" d="m44 45 9-34 10 3-9 35z" />
+                  <path stroke="#fffdf8" d="m52 18 7 2m-13 20 7 2" />
+                  <circle cx="71" cy="25" r="11" fill="#f9dedc" />
+                  <path d="m79 33 10 11M67 25h8m-4-4v8" strokeWidth="2" />
+                </svg>
+                <p className="text-pretty">
+                  {text(
+                    locale,
+                    "Search for a course, then expand it to choose a section.",
+                    "搜索课程后，展开班次即可单独添加。",
+                  )}
+                </p>
+              </div>
+            )}
             {error && (
               <StateNotice tone="error">
                 {text(
@@ -331,7 +394,7 @@ export function CoursePicker({
                 {text(locale, "No courses match.", "未找到匹配的课程。")}
               </StateNotice>
             )}
-            <ul className="divide-y divide-border">
+            <ul className="divide-y divide-[#dedbd5]">
               {courses?.map((course) => (
                 <Result key={course.id} course={course} {...selection} />
               ))}
@@ -347,7 +410,7 @@ export function CoursePicker({
             )}
           </>
         ) : local.length ? (
-          <ul className="divide-y divide-border">
+          <ul className="divide-y divide-[#dedbd5]">
             {local.map((row) => (
               <li
                 key={candidateKey(row)}
@@ -376,8 +439,12 @@ export function CoursePicker({
           </StateNotice>
         )}
       </div>
-      <div className="mt-3 flex items-center justify-between gap-3 border-t border-border pt-3">
-        <span className="text-control text-muted-foreground" role="status">
+      <div className="sticky bottom-0 mt-3 flex items-center justify-between gap-3 border-t border-[#d8d3cb] bg-[#fffdf8] pt-3">
+        <span
+          className="inline-flex items-center gap-2 text-control text-muted-foreground tabular-nums"
+          role="status"
+        >
+          <Iconify iconify="lucide:list-checks" className="shrink-0" />
           {remaining
             ? text(
                 locale,
@@ -386,7 +453,9 @@ export function CoursePicker({
               )
             : text(locale, "300-item limit reached", "已达 300 项上限")}
         </span>
-        <Button onClick={close}>{text(locale, "Done", "完成")}</Button>
+        <Button className="min-h-11 min-w-24" onClick={close}>
+          {text(locale, "Done", "完成")}
+        </Button>
       </div>
     </WorkspaceDialog>
   );
