@@ -1,0 +1,165 @@
+import assert from "node:assert/strict";
+import { profile } from "../ui-review/catalog-fixtures.mjs";
+import { isolate } from "../ui-review/fixtures.mjs";
+import { localOrigin } from "../ui-review/routes.mjs";
+
+const { chromium } = await import(
+  process.env.PLAYWRIGHT_MODULE ?? "playwright"
+);
+const origin = localOrigin(
+  process.env.NAV_TEST_BASE_URL ?? "http://localhost:3000",
+);
+const browser = await chromium.launch({
+  executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE,
+});
+try {
+  for (const [width, height, locale] of [
+    [1366, 768, "en"],
+    [1440, 940, "en"],
+    [390, 844, "zh"],
+    [320, 690, "en"],
+  ]) {
+    const context = await browser.newContext({
+      viewport: { width, height },
+      hasTouch: width < 600,
+      reducedMotion: "reduce",
+    });
+    await isolate(context, origin, "rmp", locale, new Set());
+    const profiles = Array.from({ length: 14 }, (_, n) => ({
+      ...profile,
+      id: String(701 + n),
+      name: "Morgan Bell " + (n + 1),
+    }));
+    await context.route("**/api/rmp/professors?*", (route) =>
+      route.fulfill({
+        json: { profiles, total: profiles.length, nextOffset: null },
+      }),
+    );
+    const page = await context.newPage();
+    const errors = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.goto(origin + "/rmp", { waitUntil: "networkidle" });
+    const save = page
+      .locator('[data-rmp-profile="707"]')
+      .getByRole("button", { name: /^(Save |收藏 )/ });
+    const bubble = page.locator("[data-feedback-launcher]");
+    await bubble.waitFor();
+    await save.evaluate(
+      (node, y) => {
+        const box = node.getBoundingClientRect();
+        window.scrollBy({
+          top: box.top + box.height / 2 - y,
+          behavior: "instant",
+        });
+      },
+      height - (width < 640 ? 106 : 86),
+    );
+    await page.waitForTimeout(350);
+    const point = await save.evaluate((node) => {
+      const box = node.getBoundingClientRect();
+      const x = box.x + box.width / 2,
+        y = box.y + box.height / 2;
+      return { x, y, hit: node.contains(document.elementFromPoint(x, y)) };
+    });
+    assert(
+      point.hit,
+      width + "px: a floating action covers the faculty bookmark",
+    );
+    const obscured = await bubble.evaluate((launcher) => {
+      const edge = launcher.getBoundingClientRect();
+      return [...document.querySelectorAll("[data-rmp-profile] button")]
+        .filter((button) => {
+          const r = button.getBoundingClientRect();
+          return (
+            r.left < edge.right &&
+            r.right > edge.left &&
+            r.top < edge.bottom &&
+            r.bottom > edge.top
+          );
+        })
+        .map((button) => button.getAttribute("aria-label"));
+    });
+    assert.deepEqual(
+      obscured,
+      [],
+      width + "px: the launcher overlaps the edge of a result action",
+    );
+    if (width < 640) await page.touchscreen.tap(point.x, point.y);
+    else await page.mouse.click(point.x, point.y);
+    await page
+      .locator("[data-save-collection-picker]")
+      .waitFor({ timeout: 5000 });
+    assert.equal(await page.locator("[data-feedback-editor]").count(), 0);
+    await page.keyboard.press("Escape");
+    await page
+      .locator("[data-save-collection-picker]")
+      .waitFor({ state: "hidden" });
+    await bubble.click();
+    await page.locator("[data-feedback-editor]").waitFor({ timeout: 4000 });
+    await page.keyboard.press("Escape");
+    await page.locator("[data-feedback-editor]").waitFor({ state: "hidden" });
+    if (width < 640) {
+      await page.goto(origin);
+      await page.locator(".course-card h2 button").first().click();
+      const drawer = page.locator('[role="dialog"][data-state="open"]').last();
+      await drawer.getByText("Calculus I", { exact: true }).first().waitFor();
+      const tools = drawer.locator("[data-debug-tools] button").first();
+      if (await page.locator("[data-debug-tools]").count()) {
+        await tools.waitFor();
+        await page.waitForTimeout(500);
+        const covered = await drawer.evaluate((host) => {
+          const button = host
+            .querySelector("[data-debug-tools] button")
+            .getBoundingClientRect();
+          const labels = host.querySelectorAll(
+            "h1,h2,h3,button,input,textarea",
+          );
+          return [...labels]
+            .filter((el) => !el.closest("[data-debug-tools]"))
+            .filter((el) => {
+              const r = el.getBoundingClientRect();
+              return (
+                r.width &&
+                r.height &&
+                r.left < button.right &&
+                r.right > button.left &&
+                r.top < button.bottom &&
+                r.bottom > button.top
+              );
+            })
+            .map((el) => el.textContent.slice(0, 45));
+        });
+        assert.deepEqual(
+          covered,
+          [],
+          width + "px: DEV trigger covers title or action",
+        );
+        await tools.click();
+        await drawer.locator("[data-debug-tools][data-expanded]").waitFor();
+        await page.keyboard.press("Escape");
+        await page.waitForTimeout(400);
+        assert.equal(
+          await drawer.isVisible(),
+          true,
+          "Escape in DEV should leave course details open",
+        );
+        assert.equal(
+          await tools.getAttribute("aria-expanded"),
+          "false",
+          "Escape collapses DEV before the current modal",
+        );
+        assert.equal(
+          await tools.evaluate((el) => document.activeElement === el),
+          true,
+        );
+        await page.keyboard.press("Escape");
+        await drawer.waitFor({ state: "hidden", timeout: 3000 });
+      }
+    }
+    assert.deepEqual(errors, []);
+    console.log(width, locale, "floating controls and bookmarks passed");
+    await context.close();
+  }
+} finally {
+  await browser.close();
+}
