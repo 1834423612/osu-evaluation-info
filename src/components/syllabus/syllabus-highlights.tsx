@@ -37,11 +37,11 @@ export function SyllabusHighlights({
   if (!highlights.length) return null;
   return (
     <section
-      className="m-[16px_0] min-w-0 overflow-hidden rounded-[10px] [background:var(--subtle-surface)] [border:1px_solid_var(--line)]"
+      className="my-4 min-w-0 overflow-hidden border-y border-[var(--dw-line)]"
       aria-label={text(locale, "Syllabus quick reference", "大纲速览")}
     >
       <Tabs defaultValue={highlights[0].id} className="gap-0">
-        <div className="flex items-center justify-between gap-2 px-3 pt-2.5">
+        <div className="flex items-center justify-between gap-2 pt-2.5">
           <h3 className="min-w-0 text-control font-semibold text-foreground">
             {text(locale, "Syllabus quick reference", "大纲速览")}
           </h3>
@@ -49,7 +49,7 @@ export function SyllabusHighlights({
         </div>
         <TabsList
           variant="navigation"
-          className="mx-3 my-2 max-w-[calc(100%-1.5rem)] justify-start gap-1 self-start border border-border bg-secondary"
+          className="mx-0 mt-1 w-full justify-start gap-x-2 self-start rounded-none bg-transparent p-0"
           aria-label={text(locale, "Syllabus highlights", "大纲重点")}
         >
           {highlights.map((section) => (
@@ -57,7 +57,7 @@ export function SyllabusHighlights({
               key={section.id}
               value={section.id}
               title={section.title}
-              className="min-h-8 border-border bg-card text-secondary-foreground hover:border-primary/40 hover:text-primary data-[state=active]:border-primary data-[state=active]:bg-primary data-[state=active]:font-semibold data-[state=active]:text-primary-foreground"
+              className="min-h-11 rounded-none border-0 border-b-2 text-secondary-foreground hover:text-primary data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:font-semibold data-[state=active]:text-primary data-[state=active]:shadow-none max-sm:min-h-11"
             >
               {section.category === "schedule" ? (
                 <Iconify iconify="lucide:calendar-days" size={14} />
@@ -78,7 +78,7 @@ export function SyllabusHighlights({
         </TabsList>
         {highlights.map((section) => (
           <TabsContent key={section.id} value={section.id} className="min-w-0">
-            <div className="max-h-48 [scrollbar-width:thin] overflow-y-auto border-t border-border p-3.5 sm:max-h-59 sm:p-4">
+            <div className="max-h-48 [scrollbar-width:thin] overflow-y-auto border-t border-[var(--dw-line)] bg-[var(--dw-surface)] p-3.5 sm:max-h-59 sm:p-4">
               <HighlightTranslation
                 key={document.snapshotId + section.id + model}
                 document={document}
@@ -91,7 +91,7 @@ export function SyllabusHighlights({
             </div>
             {onNavigate ? (
               <button
-                className="flex min-h-8.5 w-full items-center gap-[5px] border-t border-border bg-card p-[8px_16px] text-left text-meta text-primary"
+                className="flex min-h-11 w-full items-center gap-1.5 px-1 text-left text-meta text-primary hover:underline"
                 type="button"
                 onClick={() => onNavigate(section.id)}
               >

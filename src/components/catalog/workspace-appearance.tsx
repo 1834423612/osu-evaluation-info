@@ -854,27 +854,6 @@ const appearance = `
 .dw-empty p {
   font-size: 12px;
 }
-.dw-syllabus-filters {
-  background: var(--dw-surface);
-  padding: 12px;
-  border: 1px solid var(--dw-line);
-  border-radius: 7px;
-  margin: 12px 0;
-}
-.dw-syllabus-filter-fields {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
-}
-.dw-syllabus-filter-fields .dw-select {
-  width: 100%;
-}
-.dw-syllabus-filters > p {
-  font-size: 11px;
-  line-height: 18px;
-  color: var(--dw-muted);
-  margin-top: 9px;
-}
 .dw-syllabus-choices {
   max-height: min(46dvh, 480px);
   overflow-y: auto;
@@ -883,8 +862,8 @@ const appearance = `
   overscroll-behavior-y: auto;
   scrollbar-width: thin;
   display: grid;
-  gap: 9px;
-  margin-bottom: 20px;
+  border-block: 1px solid var(--dw-line);
+  margin-bottom: 16px;
 }
 .dw-many-choices {
   max-height: min(46dvh, 480px);
@@ -893,24 +872,8 @@ const appearance = `
   padding: 3px;
   scrollbar-gutter: stable;
 }
-.dw-syllabus-choice {
-  position:relative;
-  isolation:isolate;
-  padding: 10px 12px;
-  border: 1px solid var(--dw-line);
-  border-radius: 8px;
-  background: var(--dw-bg);
-  min-width: 0;
-}
 .dw-syllabus-radio:has(input:enabled)::after {content:"";position:absolute;inset:0;border-radius:inherit;z-index:1;cursor:pointer}
 .dw-syllabus-choice :is(button,a) {position:relative;z-index:2}
-.dw-syllabus-choice[data-selected="true"] {
-  border-color: color-mix(in srgb, var(--dw-brand) 60%, var(--dw-line));
-  box-shadow: inset 3px 0 0 var(--dw-brand);
-}
-.dw-syllabus-choice[data-matches="false"] {
-  background: var(--dw-surface);
-}
 .dw-syllabus-choice-top {
   display: flex;
   align-items: center;
@@ -1335,9 +1298,6 @@ const appearance = `
   .dw-small-score strong {
     font-size: 13px;
   }
-  .dw-syllabus-filter-fields {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
   .dw-filter-note {
     margin-left: 0;
     font-size: 11px;
@@ -1406,9 +1366,6 @@ const appearance = `
   }
   .dw-identity-facts code {
     font-size: 11px !important;
-  }
-  .dw-syllabus-choice {
-    padding: 9px;
   }
   .dw-syllabus-choice-top {
     align-items: flex-start;

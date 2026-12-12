@@ -21,6 +21,9 @@ import { text, type Locale } from "@/lib/i18n";
 import { SyllabusTeachers } from "./syllabus-teachers";
 import { SectionMeetings } from "@/components/catalog/section-meetings";
 import { ReferenceInfo } from "@/components/reference/reference-info";
+const filterRow = "flex min-w-0 flex-wrap items-center justify-between gap-x-3 text-control text-muted-foreground";
+const filterChoice = "min-h-11 max-w-full gap-2 rounded-none border-0 bg-transparent px-1 font-semibold text-[var(--dw-blue)] hover:bg-[var(--dw-surface)]";
+
 export function SyllabusSectionPicker({
   items,
   value,
@@ -76,12 +79,12 @@ export function SyllabusSectionPicker({
           <strong>
             {text(
               locale,
-              `${readable} available syllabi`,
+              `${readable} available ${readable === 1 ? "syllabus" : "syllabi"}`,
               `${readable} 份可用大纲`,
             )}
           </strong>
           <span className="dw-muted">
-            · {rows.length} {text(locale, "sections", "个班次")}
+            · {rows.length} {text(locale, rows.length === 1 ? "section" : "sections", "个班次")}
             {checking
               ? text(
                   locale,
@@ -94,7 +97,7 @@ export function SyllabusSectionPicker({
         </div>
         <button
           type="button"
-          className="dw-button"
+          className="inline-flex min-h-10 items-center gap-2 font-semibold text-primary hover:underline aria-expanded:underline"
           aria-controls={filtersId}
           aria-expanded={filtersOpen}
           data-active={active}
@@ -102,15 +105,16 @@ export function SyllabusSectionPicker({
         >
           <Iconify iconify="lucide:sliders-horizontal" size={14} />
           {text(locale, "Filter & sort", "筛选与排序")}
+          <Iconify iconify={filtersOpen ? "lucide:chevron-up" : "lucide:chevron-down"} size={14} />
         </button>
       </div>
       {filtersOpen ? (
-        <div id={filtersId} className="dw-syllabus-filters">
-          <div className="dw-syllabus-filter-fields">
-            <label className="dw-field">
+        <div id={filtersId} className="mb-4 grid gap-3 border-t border-[var(--dw-line)] pt-2 @min-[42rem]/details:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] @min-[42rem]/details:gap-8">
+          <div className="divide-y divide-[var(--dw-line)]">
+            <label className={filterRow}>
               {text(locale, "Staff type", "员工类型")}
               <ChoiceSelect
-                className="dw-select"
+                className={filterChoice}
                 aria-label={text(locale, "Filter staff type", "筛选员工类型")}
                 value={filters.role}
                 onValueChange={(value) =>
@@ -132,10 +136,10 @@ export function SyllabusSectionPicker({
                 ))}
               </ChoiceSelect>
             </label>
-            <label className="dw-field">
+            <label className={filterRow}>
               {text(locale, "Score source", "评分来源")}
               <ChoiceSelect
-                className="dw-select"
+                className={filterChoice}
                 aria-label={text(locale, "Rating source", "评分来源")}
                 value={filters.source}
                 onValueChange={(value) =>
@@ -150,10 +154,10 @@ export function SyllabusSectionPicker({
                 ))}
               </ChoiceSelect>
             </label>
-            <label className="dw-field">
+            <label className={filterRow}>
               {text(locale, "Minimum score", "最低评分")}
               <ChoiceSelect
-                className="dw-select"
+                className={filterChoice}
                 aria-label={text(locale, "Minimum score", "最低评分")}
                 value={filters.minimum}
                 onValueChange={(value) =>
@@ -170,10 +174,10 @@ export function SyllabusSectionPicker({
                 ))}
               </ChoiceSelect>
             </label>
-            <label className="dw-field">
+            <label className={filterRow}>
               {text(locale, "Order", "排序")}
               <ChoiceSelect
-                className="dw-select"
+                className={filterChoice}
                 aria-label={text(locale, "Syllabus order", "大纲排序")}
                 value={filters.sort}
                 onValueChange={(value) =>
@@ -197,18 +201,18 @@ export function SyllabusSectionPicker({
             {active ? (
               <button
                 type="button"
-                className="cursor-pointer justify-self-start text-meta text-primary"
+                className="min-h-10 w-full cursor-pointer text-left text-control font-semibold text-primary hover:underline"
                 onClick={() => setFilters(DEFAULT_SYLLABUS_FILTERS)}
               >
                 {text(locale, "Reset", "重置")}
               </button>
             ) : null}
           </div>
-          <p>
+          <p className="text-meta leading-5 text-muted-foreground @min-[42rem]/details:pt-3">
             {text(
               locale,
               "Team-taught sections use the mean of available teacher scores from the selected source. Missing scores stay unknown. Nonmatches stay below.",
-              "合授班次按所选来源的有效教师评分取均值；缺失评分不补零，不符合条件的卡片保留在下方。",
+              "合授班次按所选来源的有效教师评分取均值。缺失评分不补零，不符合条件的班次保留在下方。",
             )}
           </p>
         </div>
@@ -241,7 +245,7 @@ export function SyllabusSectionPicker({
           return (
             <div
               key={key}
-              className="dw-syllabus-choice"
+              className="dw-syllabus-choice relative isolate min-w-0 border-b border-[var(--dw-line)] p-2.5 last:border-b-0 hover:bg-[var(--dw-surface)] data-[selected=true]:bg-[var(--dw-amber-soft)] data-[selected=true]:shadow-[inset_3px_0_0_var(--dw-brand)] @min-[38rem]/details:px-4"
               data-syllabus-card={key}
               data-selected={selected}
               data-matches={matches}
@@ -309,21 +313,23 @@ export function SyllabusSectionPicker({
                   </button>
                 </div>
               </div>
-              <SyllabusTeachers
-                people={section.instructors}
-                course={course}
-                locale={locale}
-                data={teachers}
-              />
-              <div className="mt-2 grid min-w-0 gap-2 border-t border-border pt-2">
-                {section.instructionMode && (
-                  <div className="flex w-fit items-center gap-1 text-meta font-medium text-secondary-foreground">
-                    {section.instructionMode}
-                    <ReferenceInfo topic="instruction-modes" locale={locale} />
+              <div className="grid min-w-0 gap-2 @min-[54rem]/details:grid-cols-[minmax(0,1.85fr)_minmax(0,1fr)] @min-[54rem]/details:gap-6">
+                <SyllabusTeachers
+                  people={section.instructors}
+                  course={course}
+                  locale={locale}
+                  data={teachers}
+                />
+                <div className="grid min-w-0 content-start gap-2 border-t border-[var(--dw-line)] pt-2 @min-[54rem]/details:border-t-0 @min-[54rem]/details:border-l @min-[54rem]/details:pl-5">
+                  {section.instructionMode && (
+                    <div className="flex w-fit items-center gap-1 text-meta font-medium text-secondary-foreground">
+                      {section.instructionMode}
+                      <ReferenceInfo topic="instruction-modes" locale={locale} />
+                    </div>
+                  )}
+                  <div className="dw-section-meetings">
+                    <SectionMeetings section={section} locale={locale} />
                   </div>
-                )}
-                <div className="dw-section-meetings">
-                  <SectionMeetings section={section} locale={locale} />
                 </div>
               </div>
               {result && (
