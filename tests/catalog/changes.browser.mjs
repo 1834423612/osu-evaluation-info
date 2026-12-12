@@ -212,7 +212,10 @@ try {
       const scope = page.locator("[data-update-range] summary");
       await scope.focus();
       await page.keyboard.press("Enter");
-      assert.equal(await page.locator("[data-update-range]").evaluate((el) => el.open), true);
+      assert.equal(
+        await page.locator("[data-update-range]").evaluate((el) => el.open),
+        true,
+      );
       await page
         .getByRole("combobox", {
           name: locale === "zh" ? "校区" : "Campus",
@@ -227,12 +230,23 @@ try {
         })
         .click();
       await page.locator('[role="option"][data-choice-value="7"]').click();
-      await page
-        .getByRole("searchbox", {
-          name: locale === "zh" ? "课程" : "Course",
-          exact: true,
-        })
-        .fill("EMPTY");
+      const search = page.getByRole("searchbox", {
+        name: locale === "zh" ? "课程" : "Course",
+        exact: true,
+      });
+      const searchLine = page.locator("form").filter({ has: search });
+      await searchLine.locator("svg").first().click();
+      assert.ok(
+        await search.evaluate((el) => el === document.activeElement),
+        "the magnifier focuses the update query",
+      );
+      await search.blur();
+      await searchLine.click({ position: { x: 50, y: 3 } });
+      assert.ok(
+        await search.evaluate((el) => el === document.activeElement),
+        "the top edge also focuses the update query",
+      );
+      await search.fill("EMPTY");
       await page
         .getByRole("button", {
           name: locale === "zh" ? "筛选" : "Apply",

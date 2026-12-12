@@ -211,21 +211,23 @@ function UpdateSearch({
         router.push(`/updates?${next}`);
       }}
     >
-      <div className="flex min-h-12 items-center gap-2 rounded-lg border border-muted-foreground/60 bg-card p-1 pl-3 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15">
-        <Iconify
-          iconify="lucide:search"
-          size={18}
-          aria-hidden="true"
-          className="shrink-0 text-muted-foreground"
-        />
-        <SearchField
-          name="q"
-          className="min-h-10 min-w-0 flex-1 bg-transparent text-base outline-none"
-          aria-label={text(locale, "Course", "课程")}
-          defaultValue={params.get("q") || ""}
-          maxLength={80}
-          placeholder={text(locale, "Code or title", "课程代码或标题")}
-        />
+      <div className="flex min-h-12 items-center gap-2 rounded-lg border border-muted-foreground/80 bg-card pr-1 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15">
+        <label className="flex min-h-12 min-w-0 flex-1 cursor-text items-center gap-2 self-stretch pl-3">
+          <Iconify
+            iconify="lucide:search"
+            size={18}
+            aria-hidden="true"
+            className="shrink-0 text-muted-foreground"
+          />
+          <SearchField
+            name="q"
+            className="min-h-10 min-w-0 flex-1 bg-transparent text-base outline-none"
+            aria-label={text(locale, "Course", "课程")}
+            defaultValue={params.get("q") || ""}
+            maxLength={80}
+            placeholder={text(locale, "Code or title", "课程代码或标题")}
+          />
+        </label>
         <input type="hidden" name="kind" value={params.get("kind") || "all"} />
         <button
           className="min-h-10 rounded-md bg-primary px-4 text-control font-semibold text-primary-foreground hover:bg-primary/90"

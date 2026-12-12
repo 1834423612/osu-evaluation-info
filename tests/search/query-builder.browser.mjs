@@ -216,6 +216,20 @@ try {
       .first()
       .waitFor();
     await page.evaluate(() => document.fonts.ready);
+    const searchBar = page.locator("form.search-bar").filter({ has: primary });
+    const searchBounds = await searchBar.boundingBox();
+    for (const position of [
+      { x: 21, y: 23 },
+      { x: 58, y: 3 },
+      { x: 57, y: searchBounds.height - 3 },
+    ]) {
+      await searchBar.click({ position });
+      assert.ok(
+        await primary.evaluate((el) => el === document.activeElement),
+        "magnifier and edges focus primary course search",
+      );
+      await primary.blur();
+    }
     const shortcuts = builder.getByRole("group", {
       name: zh ? "常用搜索字段" : "Common search fields",
     });
@@ -248,17 +262,37 @@ try {
     });
     await controls.waitFor();
     const inputFor = async (field) => {
-      await controls.locator(`button[data-search-field-choice="${field}"]`).press("Enter");
+      await controls
+        .locator(`button[data-search-field-choice="${field}"]`)
+        .press("Enter");
       const input = controls.locator(`input[name="${field}"]`);
       await input.waitFor();
-      await page.waitForFunction((el) => el === document.activeElement, await input.elementHandle());
+      await page.waitForFunction(
+        (el) => el === document.activeElement,
+        await input.elementHandle(),
+      );
       assert.equal(await controls.getByRole("combobox").count(), 1);
-      assert.equal(await controls.locator(`button[data-search-field-choice="${field}"]`).getAttribute("aria-pressed"), "true");
-      assert(await input.evaluate((el) => parseFloat(getComputedStyle(el).borderTopWidth) >= 1));
+      assert.equal(
+        await controls
+          .locator(`button[data-search-field-choice="${field}"]`)
+          .getAttribute("aria-pressed"),
+        "true",
+      );
+      assert(
+        await input.evaluate(
+          (el) => parseFloat(getComputedStyle(el).borderTopWidth) >= 1,
+        ),
+      );
       return input;
     };
-    assert.equal(await controls.locator("button[data-search-field-choice]").count(), 5);
-    await page.waitForFunction((el) => el === document.activeElement, await controls.getByRole("combobox").elementHandle());
+    assert.equal(
+      await controls.locator("button[data-search-field-choice]").count(),
+      5,
+    );
+    await page.waitForFunction(
+      (el) => el === document.activeElement,
+      await controls.getByRole("combobox").elementHandle(),
+    );
     const after = await primary.boundingBox();
     assert(
       Math.abs(before.width - after.width) <= 1 &&
@@ -343,7 +377,10 @@ try {
       assert.equal(await input.getAttribute("aria-expanded"), "false");
       assert.equal(await trigger.getAttribute("aria-expanded"), "true");
     }
-    assert.equal(await (await inputFor("instructor")).inputValue(), "Jane Smith");
+    assert.equal(
+      await (await inputFor("instructor")).inputValue(),
+      "Jane Smith",
+    );
     await builder
       .getByRole("button", {
         name: zh ? "应用筛选" : "Apply filters",

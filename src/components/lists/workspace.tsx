@@ -168,7 +168,7 @@ function Library({
             ))}
           </ToggleGroup>
           <form
-            className="ml-auto flex min-w-0 flex-1 items-center rounded-full bg-[#ece9e6] pl-4 focus-within:ring-2 focus-within:ring-primary md:mb-2 md:max-w-[22rem]"
+            className="ml-auto flex min-w-0 flex-1 items-center rounded-full bg-[#ece9e6] focus-within:ring-2 focus-within:ring-primary md:mb-2 md:max-w-[22rem]"
             onSubmit={(event) => {
               event.preventDefault();
               setKeyword(query.trim());
@@ -176,7 +176,7 @@ function Library({
             }}
           >
             <SearchField
-              className="min-w-0 flex-1 bg-transparent text-control outline-none! placeholder:text-[#665f67]"
+              className="min-h-11 min-w-0 flex-1 self-stretch rounded-l-full bg-transparent pl-4 text-base outline-none! placeholder:text-[#665f67] sm:text-control"
               value={query}
               onValueChange={(value) => {
                 setQuery(value);
@@ -196,7 +196,7 @@ function Library({
               type="submit"
               size="icon"
               variant="ghost"
-              className="rounded-full"
+              className="size-11 rounded-full"
               aria-label={t("Search", "搜索")}
             >
               <Iconify iconify="lucide:search" className="size-[19px]" />

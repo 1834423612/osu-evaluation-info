@@ -36,9 +36,12 @@ export function CourseSearchBox({
         event.shiftKey ||
         !(event.ctrlKey || event.metaKey) ||
         event.key.toLowerCase() !== "k" ||
-        document.querySelector('[aria-modal="true"], [role="dialog"], [role="menu"], [role="listbox"], dialog[open]') ||
+        document.querySelector(
+          '[aria-modal="true"], [role="dialog"], [role="menu"], [role="listbox"], dialog[open]',
+        ) ||
         input.current?.closest('[inert], [aria-hidden="true"]')
-      ) return;
+      )
+        return;
       event.preventDefault();
       input.current?.scrollIntoView({ block: "center" });
       input.current?.focus({ preventScroll: true });
@@ -55,7 +58,7 @@ export function CourseSearchBox({
       onSearch={onSearch}
     >
       <form
-        className="search-bar flex w-full min-w-0 flex-1 basis-full items-center gap-2 rounded-xl border-[1.5px] border-[#55465a] bg-card p-1 shadow-[0_3px_0_#e3c990] transition-colors focus-within:border-primary focus-within:ring-3 focus-within:ring-primary/15 max-sm:gap-2 sm:basis-48 [&_>svg]:ml-2 [&_>svg]:shrink-0 [&_>svg]:text-foreground [&_button]:h-11 [&_button]:px-6 max-sm:[&_button]:h-9 max-sm:[&_button]:px-3 [&_input]:min-h-11 [&_input]:min-w-0 [&_input]:flex-1 [&_input]:border-0 [&_input]:bg-transparent [&_input]:px-1 [&_input]:text-control [&_input]:outline-none max-sm:[&_input]:min-h-9 sm:[&_input]:text-body"
+        className="search-bar flex w-full min-w-0 flex-1 basis-full items-center gap-2 rounded-xl border-[1.5px] border-[#55465a] bg-card pr-1 shadow-[0_3px_0_#e3c990] transition-colors focus-within:border-primary focus-within:ring-3 focus-within:ring-primary/15 max-sm:gap-2 sm:basis-48 [&_button]:h-11 [&_button]:px-6 max-sm:[&_button]:h-9 max-sm:[&_button]:px-3 [&_input]:min-h-11 [&_input]:min-w-0 [&_input]:flex-1 [&_input]:border-0 [&_input]:bg-transparent [&_input]:px-1 [&_input]:text-base [&_input]:outline-none sm:[&_input]:text-body"
         onSubmit={(event) => {
           event.preventDefault();
           onSearch(
@@ -63,22 +66,36 @@ export function CourseSearchBox({
           );
         }}
       >
-        <Iconify iconify="lucide:search" size={20} />
-        <SearchField
-          ref={input}
-          aria-keyshortcuts={shortcut ? "Control+K Meta+K" : undefined}
-          name="q"
-          aria-label={label ?? text(locale, "Search courses and instructors", "搜索课程与教师")}
-          placeholder={text(locale, "Course, topic or instructor…", "课程、关键词或教师姓名…")}
-          value={query}
-          onValueChange={onChange}
-        />
-        {shortcut && (
-          <kbd aria-hidden="true" className="hidden rounded border border-border bg-muted px-1.5 py-0.5 font-sans text-meta text-muted-foreground @min-[46rem]/query:inline-block">
-            Ctrl / ⌘ K
-          </kbd>
-        )}
-        <Button className="rounded-lg font-semibold" type="submit">{text(locale, "Search", "搜索")}</Button>
+        <label className="flex min-h-11 min-w-0 flex-1 cursor-text items-center gap-2 self-stretch pl-3 sm:min-h-[52px]">
+          <Iconify iconify="lucide:search" size={20} className="shrink-0" />
+          <SearchField
+            ref={input}
+            aria-keyshortcuts={shortcut ? "Control+K Meta+K" : undefined}
+            name="q"
+            aria-label={
+              label ??
+              text(locale, "Search courses and instructors", "搜索课程与教师")
+            }
+            placeholder={text(
+              locale,
+              "Course, topic or instructor…",
+              "课程、关键词或教师姓名…",
+            )}
+            value={query}
+            onValueChange={onChange}
+          />
+          {shortcut && (
+            <kbd
+              aria-hidden="true"
+              className="hidden rounded border border-border bg-muted px-1.5 py-0.5 font-sans text-meta text-muted-foreground @min-[46rem]/query:inline-block"
+            >
+              Ctrl / ⌘ K
+            </kbd>
+          )}
+        </label>
+        <Button className="rounded-lg font-semibold" type="submit">
+          {text(locale, "Search", "搜索")}
+        </Button>
       </form>
       {children}
     </CourseSearchHelp>

@@ -31,7 +31,7 @@ function SelectTrigger({
       data-slot="select-trigger"
       data-size={size}
       className={cn(
-        "inline-flex w-fit max-w-full min-w-0 flex-none items-center justify-start gap-2 rounded-md border border-[#bcb1aa] bg-white px-3 py-2 text-control whitespace-nowrap transition-[color,box-shadow] disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 data-[placeholder]:text-muted-foreground data-[size=default]:min-h-10 data-[size=sm]:min-h-9 *:data-[slot=select-value]:min-w-0 *:data-[slot=select-value]:truncate max-sm:gap-1 max-sm:px-2 max-sm:py-1 max-sm:data-[size=default]:min-h-9 dark:bg-input/30 dark:hover:bg-input/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-'])]:text-muted-foreground",
+        "inline-flex w-fit max-w-full min-w-0 flex-none items-center justify-start gap-2 rounded-md border border-[#968b86] bg-white px-3 py-2 text-control whitespace-nowrap transition-[color,box-shadow] disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 data-[placeholder]:text-muted-foreground data-[size=default]:min-h-10 data-[size=sm]:min-h-9 *:data-[slot=select-value]:min-w-0 *:data-[slot=select-value]:truncate max-sm:gap-1 max-sm:px-2 max-sm:py-1 max-sm:data-[size=default]:min-h-9 dark:bg-input/30 dark:hover:bg-input/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-'])]:text-muted-foreground",
         className,
       )}
       {...props}
@@ -40,7 +40,7 @@ function SelectTrigger({
       <SelectPrimitive.Icon asChild>
         <Iconify
           iconify="lucide:chevron-down-icon"
-          className="size-3.5 shrink-0 opacity-60"
+          className="size-3.5 shrink-0"
         />
       </SelectPrimitive.Icon>
     </SelectPrimitive.Trigger>

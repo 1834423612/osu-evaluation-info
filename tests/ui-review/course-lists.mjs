@@ -180,6 +180,20 @@ try {
     await page.goto(origin + "/lists");
     await page.getByText("Original list", { exact: true }).first().waitFor();
     await checkLayout();
+    const librarySearch = page.getByRole("searchbox", {
+      name: t("Search lists", "搜索课单"),
+    });
+    const searchBar = librarySearch.locator("xpath=..");
+    const barBounds = await searchBar.boundingBox();
+    assert.ok(barBounds && barBounds.height >= 44);
+    for (const y of [3, barBounds.height - 3]) {
+      await searchBar.click({ position: { x: 25, y } });
+      assert(
+        await librarySearch.evaluate((el) => el === document.activeElement),
+        "search strip accepts edge clicks",
+      );
+      await librarySearch.blur();
+    }
     if (width < 640) {
       const launcher = page.locator("[data-feedback-launcher]");
       await launcher.waitFor();

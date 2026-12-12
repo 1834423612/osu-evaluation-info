@@ -456,7 +456,7 @@ export function RmpAssistancePanel({
               ref={importer}
               type="file"
               accept="application/json,.json"
-              className="pointer-events-none absolute h-[1px] w-[1px] overflow-hidden opacity-[0]"
+              hidden
               aria-label={t("Suggestion JSON file", "建议 JSON 文件")}
               onChange={(event) => {
                 const file = event.target.files?.[0];
