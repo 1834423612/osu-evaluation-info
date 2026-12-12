@@ -1235,7 +1235,7 @@ export function SemesterBoard({
                                     " " +
                                     t("actions", "操作")
                                   }
-                                  className="@container/actions sticky bottom-0 z-10 mt-1 grid gap-1 bg-card py-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] [&_button]:min-w-0 [&_button]:px-1 [&_button]:whitespace-normal max-sm:[&_button]:leading-tight"
+                                  className="@container/actions [@media(min-height:32rem)]:sticky bottom-0 z-10 mt-1 grid gap-1 bg-card py-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] [&_button]:min-w-0 [&_button]:px-1 [&_button]:whitespace-normal max-sm:[&_button]:leading-tight"
                                 >
                                   <div className="grid grid-cols-2 gap-1">
                                     <Button

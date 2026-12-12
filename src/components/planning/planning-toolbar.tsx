@@ -19,12 +19,18 @@ export function PlanningToolbar({
     let intersection: IntersectionObserver | undefined;
     const measure = () => {
       if (!toolbar) return;
-      const top = parseFloat(getComputedStyle(toolbar).top) || 0;
+      const style = getComputedStyle(toolbar);
+      const top = parseFloat(style.top) || 0;
+      const pinned = style.position === "sticky";
       main?.style.setProperty(
         "--planning-tools-offset",
-        Math.ceil(toolbar.getBoundingClientRect().height + top + 16) + "px",
+        Math.ceil((pinned ? toolbar.getBoundingClientRect().height : 0) + top + 16) + "px",
       );
       intersection?.disconnect();
+      if (!pinned) {
+        setStuck(false);
+        return;
+      }
       intersection = new IntersectionObserver(
         ([entry]) =>
           setStuck(!entry.isIntersecting && entry.boundingClientRect.top < top),
@@ -35,8 +41,11 @@ export function PlanningToolbar({
     const observer = new ResizeObserver(measure);
     if (toolbar) observer.observe(toolbar);
     if (header) observer.observe(header);
+    const heightQuery = window.matchMedia("(min-height: 32rem)");
+    heightQuery.addEventListener("change", measure);
     measure();
     return () => {
+      heightQuery.removeEventListener("change", measure);
       observer.disconnect();
       intersection?.disconnect();
       main?.style.removeProperty("--planning-tools-offset");
@@ -51,7 +60,7 @@ export function PlanningToolbar({
       />
       <div
         ref={root}
-        className="sticky top-[calc(var(--app-header-height)+4px)] z-[35] mb-1 w-full min-w-0 border-y border-border bg-background py-1.5 data-stuck:bg-card data-stuck:shadow-md max-[600px]:py-1"
+        className="[@media(min-height:32rem)]:sticky top-[calc(var(--app-header-height)+4px)] z-[35] mb-1 w-full min-w-0 border-y border-border bg-background py-1.5 data-stuck:bg-card data-stuck:shadow-md max-[600px]:py-1"
         data-stuck={stuck || undefined}
         role="region"
         aria-label={text(locale, "Planning tools", "规划工具栏")}
