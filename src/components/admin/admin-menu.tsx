@@ -14,6 +14,16 @@ export function AdminMenu({ locale }: { locale: Locale }) {
   if (!admin) return null;
   const links = [
     {
+      href: "/admin/feedback" as Route,
+      icon: "lucide:inbox",
+      label: text(locale, "Feedback inbox", "反馈收件箱"),
+    },
+    {
+      href: "/admin/community" as Route,
+      icon: "lucide:messages-square",
+      label: text(locale, "Review comments", "评论管理"),
+    },
+    {
       href: "/admin/rmp" as Route,
       icon: "lucide:link",
       label: text(locale, "Course & teacher bindings", "课程与教师绑定"),

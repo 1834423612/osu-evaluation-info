@@ -27,6 +27,8 @@ type Page =
   | "calendar"
   | "planning"
   | "explore"
+  | "lists"
+  | "feedback"
   | "saved"
   | "methodology"
   | "reference"
@@ -148,6 +150,17 @@ function NavigationMenu({
               ),
             },
             {
+              page: "lists",
+              href: "/lists",
+              Icon: LibraryBig,
+              title: text(locale, "Course lists", "推荐课单"),
+              detail: text(
+                locale,
+                "Explore, save and build course lists",
+                "发现、收藏与编写课单",
+              ),
+            },
+            {
               page: "calendar" as Page,
               href: "/calendar" as Route,
               Icon: CalendarDays,
@@ -216,8 +229,10 @@ function NavigationMenu({
           ] satisfies NavigationItem[]
         ).filter((item) =>
           saved
-            ? ["saved", "share", "transfer"].includes(item.page)
-            : !["saved", "share", "transfer", "account"].includes(item.page),
+            ? ["saved", "lists", "share", "transfer"].includes(item.page)
+            : !["saved", "lists", "share", "transfer", "account"].includes(
+                item.page,
+              ),
         )
       : [
           {
@@ -229,6 +244,17 @@ function NavigationMenu({
               locale,
               "Class formats and rating scales",
               "授课方式、班次与评价量表",
+            ),
+          },
+          {
+            page: "feedback",
+            href: "/feedback",
+            Icon: MessageSquare,
+            title: text(locale, "Send feedback", "网站反馈"),
+            detail: text(
+              locale,
+              "Suggest a feature or report an issue",
+              "建议新功能或报告问题",
             ),
           },
           {
