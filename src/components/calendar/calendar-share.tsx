@@ -15,6 +15,7 @@ import { syncFeatures } from "@/lib/sync/features";
 import { flushSync } from "react-dom";
 import {
   ShareLinkField,
+  ShareNameField,
   copyShareField,
 } from "@/components/sharing/share-link-field";
 import { notify } from "@/lib/notify";
@@ -365,19 +366,17 @@ export function CalendarShare({
                 )}
               </p>
             </section>
-            <div className="grid grid-cols-[minmax(0,_1fr)_minmax(0,_1fr)] gap-3 max-[600px]:grid-cols-[minmax(0,_1fr)] [&_input]:w-full [&_input]:min-w-0 [&_input]:[flex:1] [&_input]:border-b [&_input]:border-border [&_input]:bg-transparent [&_input]:py-2 [&_input]:text-control [&_input]:text-foreground [&_[data-choice-select]]:border-0 [&_[data-choice-select]]:bg-transparent [&_label]:grid [&_label]:min-w-0 [&_label]:gap-[7px] [&_label]:text-meta [&_label]:text-muted-foreground">
-              <label>
-                {t("Public nickname (optional)", "公开昵称（可选）")}
-                <input
-                  maxLength={80}
-                  value={nickname}
-                  placeholder={t("Anonymous", "匿名")}
-                  onChange={(e) => {
-                    setNickname(e.target.value);
-                    setDirty(true);
-                  }}
-                />
-              </label>
+            <div className="grid grid-cols-[minmax(0,_1fr)_minmax(0,_1fr)] gap-3 max-[600px]:grid-cols-[minmax(0,_1fr)] [&_[data-choice-select]]:border-0 [&_[data-choice-select]]:bg-transparent [&_label]:grid [&_label]:min-w-0 [&_label]:gap-[7px] [&_label]:text-meta [&_label]:text-muted-foreground">
+              <ShareNameField
+                label={t("Public nickname (optional)", "公开昵称（可选）")}
+                maxLength={80}
+                value={nickname}
+                placeholder={t("Anonymous", "匿名")}
+                onChange={(value) => {
+                  setNickname(value);
+                  setDirty(true);
+                }}
+              />
               <label>
                 {t("Link expiry", "链接有效期")}
                 <ChoiceSelect

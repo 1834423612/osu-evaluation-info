@@ -1,7 +1,8 @@
 "use client";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { SearchField } from "@/components/ui/search-field";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
 import { Iconify } from "@/components/ui/icons";
 import { CollectionIcon } from "./collection-icon";
 import {
@@ -21,6 +22,7 @@ export function CollectionIconPicker({
   onChange: (icon: string) => void;
   disabled?: boolean;
 }) {
+  const field = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("all");
   const selected =
@@ -28,7 +30,7 @@ export function CollectionIconPicker({
     collectionIconCatalog[0];
   const icons = findCollectionIcons(query, category);
   return (
-    <section className="min-w-0 [&_>_input]:w-full [&_>_input]:min-w-0 [&_h3]:m-[14px_0_8px] [&_h3]:text-card-title [&_h3]:font-semibold">
+    <section className="min-w-0 [&_h3]:m-[14px_0_8px] [&_h3]:text-card-title [&_h3]:font-semibold">
       <h3>{text(locale, "Collection icon", "分组图标")}</h3>
       <div className="my-2 flex items-center gap-3 text-control [&_small]:ml-2 [&_small]:text-meta [&_small]:text-muted-foreground">
         <span className="grid size-10 shrink-0 place-items-center text-primary">
@@ -39,21 +41,43 @@ export function CollectionIconPicker({
           <small>{text(locale, "Selected icon", "当前图标")}</small>
         </span>
       </div>
-      <SearchField
-        className="mb-2 min-h-10 border-b border-foreground/40 text-control focus-visible:border-primary"
-        type="search"
-        value={query}
-        onChange={(event) => setQuery(event.target.value)}
-        onKeyDown={(event) => {
-          if (event.key === "Enter") event.preventDefault();
-        }}
-        placeholder={text(
-          locale,
-          "Search icons, e.g. book, lab, music",
-          "搜索图标，例如：书、实验、音乐",
+      <div className="mb-2 flex min-h-11 items-center gap-2 border-b-2 border-[#837589] bg-[#f2eee9] px-2.5 focus-within:border-primary focus-within:outline-2 focus-within:outline-primary hover:border-foreground">
+        <Iconify
+          iconify="lucide:search"
+          size={16}
+          className="shrink-0 text-foreground"
+        />
+        <SearchField
+          ref={field}
+          className="min-h-10 min-w-0 flex-1 bg-transparent text-control outline-none max-sm:text-body [&::-webkit-search-cancel-button]:hidden"
+          type="search"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") event.preventDefault();
+          }}
+          placeholder={text(
+            locale,
+            "Search icons, e.g. book, lab, music",
+            "搜索图标，例如：书、实验、音乐",
+          )}
+          aria-label={text(locale, "Find collection icon", "查找分组图标")}
+        />
+        {query && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            onClick={() => {
+              setQuery("");
+              field.current?.focus();
+            }}
+            aria-label={text(locale, "Clear icon search", "清空图标搜索")}
+          >
+            <Iconify iconify="lucide:x" size={15} />
+          </Button>
         )}
-        aria-label={text(locale, "Find collection icon", "查找分组图标")}
-      />
+      </div>
       <ToggleGroup
         type="single"
         value={category}

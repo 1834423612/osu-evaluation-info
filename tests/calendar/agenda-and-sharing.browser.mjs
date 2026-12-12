@@ -474,6 +474,10 @@ try {
     assert.equal(file.getFirstSubcomponent("vevent").getFirstPropertyValue("summary"), "感恩节");
     await page.getByRole("button", { name: t("Share & subscribe", "分享与订阅") }).click();
     const share = page.getByRole("dialog", { name: t("Share calendars", "分享日历") });
+    const author = share.getByRole("textbox", { name: t("Public nickname (optional)", "公开昵称（可选）"), exact: true });
+    assert(await author.isEditable());
+    await author.focus();
+    await capture("edit-share");
     assert.equal(await share.getByRole("checkbox", { name: new RegExp(t("Holidays & breaks", "假期与停课")) }).isChecked(), true);
     await share.getByRole("button", { name: t("Close", "关闭"), exact: true }).first().click();
     await share.waitFor({ state: "hidden" });

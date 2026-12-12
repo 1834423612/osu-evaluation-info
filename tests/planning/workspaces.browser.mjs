@@ -1011,6 +1011,13 @@ try {
       })
       .click();
     const scopedShare = signed.dialog(t("Share semester plan", "分享学期规划"));
+    const editableTitle = scopedShare.getByRole("textbox", { name: t("Share title", "分享标题"), exact: true });
+    const originalTitle=await editableTitle.inputValue();
+    await editableTitle.fill(t("Spring course plan","春季课程安排"));
+    assert(await editableTitle.isEditable());
+    await editableTitle.blur();
+    await signed.page.screenshot({animations:"disabled", path:resolve(out, `edit-share-${width}-${locale}.png`)});
+    await editableTitle.fill(originalTitle);
     await scopedShare
       .getByRole("button", {
         name: t("Create share link", "生成分享链接"),

@@ -114,6 +114,21 @@ try {
       await tags.fill(tag);
       await tags.press("Enter");
     }
+    const iconSearch = dialog.getByRole("searchbox", {
+      name: t("Find collection icon", "查找分组图标"),
+    });
+    await iconSearch.fill(t("book", "书"));
+    await iconSearch.press("Enter");
+    await iconSearch.blur();
+    await p.screenshot({
+      animations: "disabled",
+      path: resolve(out, `icon-search-${width}-${locale}.png`),
+    });
+    await dialog
+      .getByRole("button", { name: t("Clear icon search", "清空图标搜索") })
+      .click();
+    assert.equal(await iconSearch.inputValue(), "");
+    assert(await iconSearch.evaluate((el) => document.activeElement === el));
     await p.screenshot({
       animations: "disabled",
       path: resolve(out, `editor-${width}-${locale}.png`),

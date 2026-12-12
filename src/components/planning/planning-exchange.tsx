@@ -2,6 +2,7 @@
 import { flushSync } from "react-dom";
 import {
   ShareLinkField,
+  ShareNameField,
   copyShareField,
 } from "@/components/sharing/share-link-field";
 import { PlanningDialog, PlanningSurface } from "./planning-surface";
@@ -499,7 +500,7 @@ export function PlanningExchange({
         }
       >
         <div
-          className="grid gap-4.5 p-5 max-[600px]:p-4 [&_:where(input,_button,_a):focus-visible]:[outline:2px_solid_var(--primary)] [&_:where(input,_button,_a):focus-visible]:outline-offset-[3px] [&_:where(input:not([type='checkbox']),_select)]:min-h-10 [&_:where(input:not([type='checkbox']),_select)]:w-full [&_:where(input:not([type='checkbox']),_select)]:min-w-0 [&_input:not([type=checkbox])]:border-b [&_input:not([type=checkbox])]:border-border [&_input:not([type=checkbox])]:py-2 [&_input:not([type=checkbox])]:text-foreground [&_[data-choice-select]]:border-0 [&_[data-choice-select]]:bg-transparent [&_[data-choice-select]]:px-1 [&_label]:text-control [&_p]:m-0 [&_p]:text-control [&_p]:leading-[1.6] [&_p]:text-muted-foreground [&>label]:grid [&>label]:gap-[7px]"
+          className="grid gap-4.5 p-5 max-[600px]:p-4 [&_:where(input,_button,_a):focus-visible]:[outline:2px_solid_var(--primary)] [&_:where(input,_button,_a):focus-visible]:outline-offset-[3px] [&_:where(input:not([type='checkbox']),_select)]:min-h-10 [&_:where(input:not([type='checkbox']),_select)]:w-full [&_:where(input:not([type='checkbox']),_select)]:min-w-0 [&_input:not([type=checkbox])]:py-2 [&_input:not([type=checkbox])]:text-foreground [&_[data-choice-select]]:border-0 [&_[data-choice-select]]:bg-transparent [&_[data-choice-select]]:px-1 [&_label]:text-control [&_p]:m-0 [&_p]:text-control [&_p]:leading-[1.6] [&_p]:text-muted-foreground [&>label]:grid [&>label]:gap-[7px]"
           data-telemetry-private
         >
           {contextTerm ? (
@@ -640,14 +641,13 @@ export function PlanningExchange({
                 </ChoiceSelect>
               </label>
               {folder === "new" ? (
-                <label>
-                  {t("Folder name", "收藏夹名称")}
-                  <input
-                    maxLength={60}
-                    value={newName}
-                    onChange={(e) => setNewName(e.target.value)}
-                  />
-                </label>
+                <ShareNameField
+                  label={t("Folder name", "收藏夹名称")}
+                  placeholder={t("Name this folder", "填写收藏夹名称")}
+                  maxLength={60}
+                  value={newName}
+                  onChange={setNewName}
+                />
               ) : null}
               <p>
                 {rows.filter((r) => term === "all" || r.term === term).length}{" "}
@@ -675,14 +675,13 @@ export function PlanningExchange({
                   "快照包含所选学期、校区与课程。任何持有完整链接的人，都可在到期或撤销前查看。",
                 )}
               </p>
-              <label>
-                {t("Share title", "分享标题")}
-                <input
-                  maxLength={60}
-                  value={shareTitle}
-                  onChange={(e) => setShareTitle(e.target.value)}
-                />
-              </label>
+              <ShareNameField
+                label={t("Share title", "分享标题")}
+                placeholder={t("Name this plan", "填写分享标题")}
+                maxLength={60}
+                value={shareTitle}
+                onChange={setShareTitle}
+              />
               {!contextTerm ? (
                 <div className="flex flex-wrap items-center gap-2">
                   <span aria-live="polite" className="me-auto text-meta text-muted-foreground tabular-nums">{selectedTerms.length} / {terms.length} {t("selected", "已选")}</span>

@@ -284,19 +284,28 @@ export function CollectionOrganizer({
             }}
           >
             {!base && draft.members.length ? (
-              <p className="rounded-[8px] p-[12px_14px] text-control wrap-anywhere [background:var(--subtle-surface)] [border:1px_solid_var(--line)]">
+              <p className="border-l-2 border-primary py-1 pl-3 text-control wrap-anywhere">
                 {text(
                   locale,
-                  `Add ${draft.members.length} selected items to this collection.`,
+                  draft.members.length === 1
+                    ? "Add the selected item to this collection."
+                    : `Add ${draft.members.length} selected items to this collection.`,
                   `将 ${draft.members.length} 项所选收藏加入新分组。`,
                 )}
               </p>
             ) : null}
             <div className="m-[14px_0] grid gap-3 [&_label]:grid [&_label]:gap-1.5 [&_label]:text-control">
               <label>
-                {text(locale, "Name", "名称")}
+                <span className="flex items-center gap-1.5">
+                  <Iconify
+                    iconify="lucide:pencil"
+                    size={14}
+                    className="text-primary"
+                  />
+                  {text(locale, "Name", "名称")}
+                </span>
                 <Input
-                  className="rounded-none border-0 border-b border-foreground/40 bg-transparent px-0 text-section-title font-semibold shadow-none"
+                  className="rounded-none border-x-0 border-t-0 border-b-2 border-[#837589] bg-[#f2eee9] text-section-title font-semibold shadow-none hover:border-foreground focus-visible:outline-primary"
                   placeholder={text(
                     locale,
                     "Give the folder a name",
@@ -315,7 +324,7 @@ export function CollectionOrganizer({
                 </label>
                 <div className="flex items-center gap-2 [&_input]:min-w-0 [&_input]:[flex:1]">
                   <Input
-                    className="rounded-none border-0 border-b border-foreground/40 bg-transparent px-0 shadow-none"
+                    className="rounded-none border-0 border-b-2 border-[#837589] bg-transparent px-0 shadow-none hover:border-foreground focus-visible:outline-primary"
                     id={tagInputId}
                     aria-describedby={tagHelpId}
                     maxLength={24}
