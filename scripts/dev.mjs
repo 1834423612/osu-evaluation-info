@@ -6,12 +6,12 @@ import { randomBytes } from "node:crypto";
 import { startSandbox } from "./dev-db/start.mjs";
 import { join } from "node:path";
 import { storage } from "./dev-db/cluster.mjs";
-import { activeDev, activePostgres } from "./dev-session.mjs";
+import { activeDev, activePostgres, devArguments } from "./dev-session.mjs";
 import { createPreview } from "./dev-db/preview.mjs";
 
 const require = createRequire(import.meta.url);
 const isWsl = /microsoft/i.test(release());
-const args = process.argv.slice(2);
+const { args, detectTailscale } = devArguments(process.argv.slice(2));
 const customHostname = args.some(
   (arg) =>
     arg.startsWith("-H") ||
@@ -35,12 +35,13 @@ try {
 }
 
 let tailscale;
-for (const command of [
+const clients = [
   "tailscale",
   ...(isWsl
     ? ["tailscale.exe", "/mnt/c/Program Files/Tailscale/tailscale.exe"]
     : []),
-]) {
+];
+for (const command of detectTailscale ? clients : []) {
   try {
     const ip = run(command, ["ip", "-4"]);
     if (
@@ -143,7 +144,7 @@ function share(localUrl, label = "Tailscale") {
   console.log(`  - ${label}:     ${url.origin}`);
 }
 
-if (!tailscale) {
+if (detectTailscale && !tailscale) {
   console.warn(
     "[dev] Tailscale IPv4 not detected; localhost remains available.",
   );

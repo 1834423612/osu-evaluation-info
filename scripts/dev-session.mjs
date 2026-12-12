@@ -3,6 +3,15 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
+// pnpm accepts the flags directly. Also support the optional npm-style separator.
+export function devArguments(argv) {
+  const passed = argv[0] === "--" ? argv.slice(1) : argv;
+  return {
+    args: passed.filter((arg) => arg !== "--no-tailscale"),
+    detectTailscale: !passed.includes("--no-tailscale"),
+  };
+}
+
 function live(pid) {
   if (!Number.isSafeInteger(pid) || pid <= 0) return false;
   try {
