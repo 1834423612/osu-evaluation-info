@@ -1,0 +1,144 @@
+import { z } from "zod";
+import { collectionIcons } from "../saved/collection-icons.ts";
+
+const field = (size: number) =>
+  z
+    .string()
+    .trim()
+    .max(size)
+    .refine(
+      (value) =>
+        value.isWellFormed() && !/\p{Cc}/u.test(value.replace(/[\t\r\n]/g, "")),
+    );
+const title = field(100).min(1);
+const audience = field(80);
+const color = z.string().regex(/^#[\da-fA-F]{6}$/);
+export function validCoverUrl(raw: string) {
+  try {
+    const u = new URL(raw);
+    return (
+      u.protocol === "https:" &&
+      !u.username &&
+      !u.password &&
+      !u.port &&
+      /^[a-z\d][a-z\d.-]*\.[a-z]{2,}$/i.test(u.hostname) &&
+      !/(?:\.localhost|\.local|\.internal)$/i.test(u.hostname)
+    );
+  } catch {
+    return false;
+  }
+}
+const cover = z.discriminatedUnion("kind", [
+  z.strictObject({
+    kind: z.literal("icon"),
+    icon: z
+      .string()
+      .max(64)
+      .refine((name) => collectionIcons.some((i) => i.id === name)),
+    background: color,
+    color,
+  }),
+  z.strictObject({
+    kind: z.literal("url"),
+    url: field(2048).refine(validCoverUrl),
+  }),
+]);
+const uuid = z.uuid().toLowerCase();
+const item = z.strictObject({
+  id: uuid,
+  subject: field(24).min(1),
+  catalogNumber: field(24).min(1),
+  title: field(300).min(1),
+  campus: field(16),
+  term: field(24),
+  classNumber: field(24),
+  note: field(1000),
+  score: z.int().min(1).max(5).nullable(),
+});
+const group = z.strictObject({
+  id: uuid,
+  title,
+  items: z.array(item).max(300),
+});
+export const listContentSchema = z
+  .strictObject({
+    title,
+    description: field(4000),
+    major: audience,
+    career: audience,
+    year: audience,
+    term: audience,
+    session: audience,
+    cover,
+    groups: z.array(group).max(30),
+  })
+  .refine((value) => {
+    const ids = value.groups.flatMap((g) => [
+      g.id,
+      ...g.items.map((i) => i.id),
+    ]);
+    return (
+      ids.length <= 300 + value.groups.length &&
+      new Set(ids).size === ids.length
+    );
+  });
+const visibility = z.enum(["public", "private"]);
+const edit = { content: listContentSchema, visibility, author: field(60) };
+const version = z.int().positive().max(2147483647);
+const pair = { id: uuid, sourceId: uuid };
+export const mutationSchema = z.discriminatedUnion("action", [
+  z.strictObject({ action: z.literal("create"), ...edit }),
+  z.strictObject({ action: z.literal("edit"), id: uuid, version, ...edit }),
+  z.strictObject({
+    action: z.enum(["delete", "fork", "propose", "withdraw"]),
+    id: uuid,
+    version,
+  }),
+  z.strictObject({
+    action: z.literal("follow"),
+    id: uuid,
+    follow: z.boolean(),
+  }),
+  z.strictObject({ action: z.enum(["preview", "decline"]), ...pair }),
+  z.strictObject({
+    action: z.literal("merge"),
+    ...pair,
+    version,
+    sourceVersion: version,
+    choices: z.record(z.string().max(200), z.enum(["ours", "theirs"])),
+  }),
+]);
+export const browseSchema = z.strictObject({
+  scope: z.enum(["mine", "following", "public"]).default("public"),
+  q: field(120).default(""),
+  offset: z.coerce.number().int().nonnegative().max(1000000).default(0),
+});
+export type ListMutation = z.infer<typeof mutationSchema>;
+export type ListContent = z.infer<typeof listContentSchema>;
+export type ListGroup = z.infer<typeof group>;
+export type ListItem = z.infer<typeof item>;
+export type ListSummary = Omit<ListContent, "groups" | "description"> & {
+  id: string;
+  author: string | null;
+  followers: number;
+  itemCount: number;
+  version: number;
+  updatedAt: string;
+  owned: boolean;
+  following: boolean;
+  visibility: "public" | "private";
+  archived: boolean;
+};
+export type ListDetail = ListSummary & {
+  content: ListContent;
+  parent: ListSummary | null;
+  hasUpdates: boolean;
+  children: ListSummary[];
+  proposed: boolean;
+  proposals: ListSummary[];
+};
+export type MergePreview = {
+  version: number;
+  sourceVersion: number;
+  changes: { key: string; ours: string; theirs: string; conflict: boolean }[];
+};

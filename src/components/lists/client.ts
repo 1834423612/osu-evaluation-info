@@ -117,6 +117,7 @@ export function useListRead<T>(query: string, paused = false) {
   useEffect(() => {
     if (paused) return;
     const controller = new AbortController();
+    let tag: string | null = null;
     let busy = false,
       pending = false;
     async function refresh() {
@@ -127,14 +128,23 @@ export function useListRead<T>(query: string, paused = false) {
       }
       busy = true;
       try {
-        const data = await request<T>("/api/lists?" + query, {
+        const response = await fetch("/api/lists?" + query, {
+          cache: "no-store",
+          headers: tag ? { "If-None-Match": tag } : undefined,
           signal: AbortSignal.any([
             controller.signal,
             AbortSignal.timeout(20000),
           ]),
         });
-        if (!controller.signal.aborted && !pending) setState({ query, data });
+        if (response.status === 304 && tag) return;
+        const data = await response.json();
+        if (!response.ok) throw new Error(data?.error ?? "unavailable");
+        if (!controller.signal.aborted && !pending) {
+          tag = response.headers.get("etag");
+          setState({ query, data });
+        }
       } catch (e) {
+        tag = null;
         const error = failure(e);
         if (!controller.signal.aborted) setState({ query, error });
       } finally {
@@ -149,7 +159,7 @@ export function useListRead<T>(query: string, paused = false) {
       if (!document.hidden) void refresh();
     };
     void refresh();
-    const timer = setInterval(visible, 45000);
+    const timer = setInterval(visible, query.startsWith("id=") ? 10000 : 30000);
     let channel: BroadcastChannel | undefined;
     if (typeof BroadcastChannel !== "undefined") {
       try {

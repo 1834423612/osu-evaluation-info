@@ -160,9 +160,6 @@ function Item({
                   <Iconify iconify="lucide:arrow-up-right" />
                 </Link>
               </Button>
-              {row.visibility === "public" && (
-                <FeedbackButton compact target={target} />
-              )}
             </div>
             {row.visibility === "public" && <Community target={target} />}
           </>
