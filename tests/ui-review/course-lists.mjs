@@ -46,6 +46,9 @@ const content = {
     },
   ],
 };
+const [group] = content.groups;
+const [item] = group.items;
+const noteKey = `groups / ${group.id} / items / ${item.id} / ${item.subject} ${item.catalogNumber} / note`;
 const meta = { ...content };
 delete meta.description;
 delete meta.groups;
@@ -208,6 +211,12 @@ try {
                 conflict: true,
               },
               ...extraConflicts,
+              {
+                key: noteKey,
+                ours: item.note,
+                theirs: "Take the practice test.",
+                conflict: false,
+              },
             ],
           },
         });
@@ -468,6 +477,22 @@ try {
     const apply = button(t("Merge changes", "合并改动"));
     await apply.waitFor();
     assert.equal(await apply.isDisabled(), true);
+    const mergeDialog = page.getByRole("dialog");
+    const noteHeading = mergeDialog.getByRole("heading", { name: /MATH 1151/ });
+    const noteTitle = await noteHeading.innerText();
+    assert.match(
+      noteTitle,
+      /Foundations[\s\S]*MATH 1151[\s\S]*#12345[\s\S]*(Note|批注)/,
+    );
+    assert.doesNotMatch(noteTitle, / \/ |[\da-f-]{36}/i);
+    assert.equal(
+      await mergeDialog
+        .getByRole("radiogroup", {
+          name: /Foundations.*MATH 1151.*#12345.*(Note|批注)/,
+        })
+        .count(),
+      1,
+    );
     const count = 1 + extraConflicts.length;
     await page
       .getByText(t(`${count} unresolved`, `还有 ${count} 处冲突`))
@@ -509,8 +534,13 @@ try {
       version: 2,
       sourceVersion: 3,
       choices: shortPhone
-        ? { title: "theirs", description: "ours", major: "ours" }
-        : { title: "theirs" },
+        ? {
+            title: "theirs",
+            description: "ours",
+            major: "ours",
+            [noteKey]: "theirs",
+          }
+        : { title: "theirs", [noteKey]: "theirs" },
     });
 
     const focus = () =>

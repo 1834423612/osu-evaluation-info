@@ -10,48 +10,42 @@ import { failure, postList } from "./client";
 import { Iconify } from "@/components/ui/icons";
 import { Cover, Problem } from "./shared";
 
-function readablePath(row: ListDetail, key: string, locale: Locale) {
-  const fields: Record<string, [string, string]> = {
-    title: ["Title", "标题"],
-    description: ["Description", "简介"],
-    major: ["Major", "专业"],
-    career: ["Level", "学历层次"],
-    year: ["Year", "年级"],
-    term: ["Semester", "学期"],
-    session: ["Session", "学期时段"],
-    tags: ["Topics", "主题标签"],
-    cover: ["Cover", "封面"],
-    groups: ["Group", "分区"],
-    items: ["Item", "条目"],
-    order: ["Order", "排序"],
-    note: ["Note", "批注"],
-    score: ["Rating", "评分"],
-    course: ["Course", "课程"],
+function changeHeading(row: ListDetail, key: string, locale: Locale) {
+  const t = (en: string, zh: string) => text(locale, en, zh);
+  const fieldNames: Record<string, string> = {
+    title: t("Title", "标题"),
+    description: t("Description", "简介"),
+    major: t("Major", "专业"),
+    career: t("Level", "学历层次"),
+    year: t("Year", "年级"),
+    term: t("Semester", "学期"),
+    session: t("Session", "学期时段"),
+    tags: t("Topics", "主题标签"),
+    cover: t("Cover", "封面"),
+    note: t("Note", "批注"),
+    score: t("Rating", "评分"),
+    course: t("Course", "课程"),
   };
+  // Only use IDs for lookups. An incoming addition may have no matching local row.
   const parts = key.split(" / ");
-  return parts
-    .map((part, index) => {
-      if (Object.hasOwn(fields, part)) return text(locale, ...fields[part]);
-      if (!/^[\da-f-]{36}$/i.test(part)) return part;
-      if (index === 1)
-        return (
-          row.content.groups.find((group) => group.id === part)?.title ||
-          part.slice(0, 6)
-        );
-      const item = row.content.groups
-        .find((group) => group.id === parts[1])
-        ?.items.find((item) => item.id === part);
-      if (!item) return part.slice(0, 6);
-      const code = item.subject + " " + item.catalogNumber;
-      return [
-        parts[index + 1] === code ? "" : code,
-        item.classNumber && "#" + item.classNumber,
-      ]
-        .filter(Boolean)
-        .join(" ");
-    })
-    .filter(Boolean)
-    .join(" / ");
+  const [, groupId, slot, itemId] = parts;
+  const group = row.content.groups.find((g) => g.id === groupId);
+  const item = group?.items.find((i) => i.id === itemId);
+  const course = item ? item.subject + " " + item.catalogNumber : "";
+  const section = item?.classNumber ? "#" + item.classNumber : "";
+  const last = parts.at(-1)!;
+  let field = Object.hasOwn(fieldNames, last) ? fieldNames[last] : "";
+  if (groupId === "order") field = t("Group order", "分区顺序");
+  else if (itemId === "order") field = t("Course order", "课程顺序");
+  else if (slot === "items" && parts.length === 4) field = fieldNames.course;
+  else if (groupId && !slot) field = t("Group", "分区");
+  else if (slot === "title") field = t("Group title", "分区名称");
+  return {
+    group: group?.title,
+    course,
+    section,
+    field: field || t("List", "课单"),
+  };
 }
 
 export function Compare({
@@ -175,17 +169,39 @@ export function Compare({
                 : change.conflict
                   ? ""
                   : "theirs";
-              const label = readablePath(row, change.key, locale);
+              const { group, course, section, field } = changeHeading(
+                row,
+                change.key,
+                locale,
+              );
+              const label = [group, course, section, field]
+                .filter(Boolean)
+                .join(" · ");
               return (
                 <div key={change.key}>
-                  <h3 className="mb-2 flex flex-wrap items-center justify-between gap-2 text-control font-semibold wrap-anywhere">
-                    {label}
+                  <h3 className="mb-2 flex items-end justify-between gap-2 text-control font-semibold wrap-anywhere">
+                    <span className="grid min-w-0 gap-0.5">
+                      {group && (
+                        <span className="text-meta font-medium text-muted-foreground">
+                          {group}
+                        </span>
+                      )}
+                      <span className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                        {course && <b>{course}</b>}
+                        {section && (
+                          <span className="text-meta font-medium text-muted-foreground tabular-nums">
+                            {section}
+                          </span>
+                        )}
+                        <span className="break-keep">{field}</span>
+                      </span>
+                    </span>
                     {change.conflict && (
                       <span
                         className={
                           chosen
-                            ? "inline-flex items-center gap-1.5 text-meta text-[#136546]"
-                            : "inline-flex items-center gap-1.5 text-meta text-[#914c12]"
+                            ? "inline-flex shrink-0 items-center gap-1.5 text-meta text-[#136546]"
+                            : "inline-flex shrink-0 items-center gap-1.5 text-meta text-[#914c12]"
                         }
                       >
                         <Iconify
