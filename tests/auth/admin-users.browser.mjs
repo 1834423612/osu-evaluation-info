@@ -183,6 +183,23 @@ try {
     await page
       .getByText("Reviewed and approved account", { exact: true })
       .waitFor();
+    const search = page.getByRole("searchbox", { name: "Find account" });
+    await search.fill("sample");
+    await page
+      .getByRole("button", { name: "Clear search", exact: true })
+      .click();
+    assert.equal(await search.inputValue(), "");
+    assert(await search.evaluate((el) => el === document.activeElement));
+    const revokeButton = page
+      .getByRole("row")
+      .filter({ hasText: "user@example.test" })
+      .getByRole("button", { name: "Revoke admin" });
+    assert(
+      await revokeButton.evaluate(
+        (el) => el.getBoundingClientRect().right <= innerWidth,
+      ),
+      "role action visible without horizontal scrolling",
+    );
     const before = reads;
     await page.getByRole("button", { name: "Search", exact: true }).click();
     await page.waitForFunction(
