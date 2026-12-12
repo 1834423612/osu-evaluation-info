@@ -407,6 +407,34 @@ try {
       .click();
     await button(t("Done", "完成")).click();
     await checkLayout();
+    if (width === 390) {
+      const viewport = page.viewportSize();
+      await page.evaluate(() =>
+        window.scrollTo({ top: 0, behavior: "instant" }),
+      );
+      const counter = page.getByText("2/8", { exact: true }).first();
+      const bounds = await counter.boundingBox();
+      await page.setViewportSize({ width, height: Math.round(bounds.y + 241) });
+      await page.waitForTimeout(500);
+      const blocked = await counter.evaluate((node) => {
+        const launcher = document
+          .querySelector("[data-feedback-launcher]")
+          .getBoundingClientRect();
+        const r = node.getBoundingClientRect();
+        return (
+          r.left < launcher.right &&
+          r.right > launcher.left &&
+          r.top < launcher.bottom &&
+          r.bottom > launcher.top
+        );
+      });
+      assert.equal(
+        blocked,
+        false,
+        "the dock must fit between the editor rows without covering the topic count",
+      );
+      await page.setViewportSize(viewport);
+    }
     await button(t("Save list", "保存课单")).click();
     await page.waitForURL(origin + "/lists/" + id);
     assert.equal(writes[0].action, "create");

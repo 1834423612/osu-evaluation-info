@@ -117,8 +117,7 @@ export function Launcher({
       // few pixels of a row. Check the text runs, not the full-width wrapper.
       const runs = new Map<Element, DOMRect[]>();
       const range = document.createRange();
-      const coversLabel = (node: Element, y: number) => {
-        if (el.contains(node)) return false;
+      const overlappingText = (node: Element, y: number) => {
         let boxes = runs.get(node);
         if (!boxes) {
           boxes = [];
@@ -133,62 +132,79 @@ export function Launcher({
           }
           runs.set(node, boxes);
         }
-        return boxes.some(
+        return boxes.find(
           (run) => run.top < y + rect.height + 3 && run.bottom > y - 3,
         );
       };
+      // Search just outside the actual obstacles. A fixed grid of offsets
+      // misses narrow gaps, particularly between consecutive editor rows.
+      const candidates = new Set([Math.round(top)]);
+      const skirt = (box: DOMRect) => {
+        candidates.add(Math.floor(box.top - rect.height - 3));
+        candidates.add(Math.ceil(box.bottom + 3));
+      };
       let fallback: number | undefined;
-      const clear = (shift: number) => {
-        if (avoidFocus(top - shift)) return false;
-        let coversText = false;
-        if (top - shift < 120 || top - shift + rect.height > innerHeight - 4)
+      const clear = (candidate: number) => {
+        if (candidate < 120 || candidate + rect.height > innerHeight - 4)
           return false;
+        if (avoidFocus(candidate) && focus) {
+          skirt(focus);
+          return false;
+        }
+        let label: DOMRect | undefined;
         for (const x of [
-          Math.max(1, rect.left - 4),
+          Math.max(1, rect.left - 3),
           rect.left + rect.width / 2,
-          Math.min(innerWidth - 1, rect.right + 4),
+          Math.min(innerWidth - 1, rect.right + 3),
         ]) {
-          for (const dy of [-4, rect.height / 2, rect.height + 3]) {
-            const y = top - shift + dy;
-            const stack = document.elementsFromPoint(x, y);
-            if (
-              !coversText &&
-              stack.some((node) => coversLabel(node, top - shift))
-            )
-              coversText = true;
-            if (
-              stack.some((node) => {
-                if (el.contains(node)) return false;
-                const control = node.closest(
-                  'button,a,input,textarea,summary,select,[contenteditable=true],[role="tab"],[role="option"],[role="button"],[data-translation-guide],[data-language-notice]',
-                );
-                if (!control) return false;
-                // A stretched link's ::after can cover the entire result row.
-                // Give the actual bookmark, text and compare controls priority.
-                if (control.tagName !== "A") return true;
+          for (const dy of [
+            -2,
+            rect.height / 4,
+            rect.height / 2,
+            rect.height * 0.75,
+            rect.height + 2,
+          ]) {
+            const y = candidate + dy;
+            for (const node of document.elementsFromPoint(x, y)) {
+              if (el.contains(node)) continue;
+              const control = node.closest(
+                'button,a,input,textarea,summary,select,[contenteditable=true],[role="tab"],[role="option"],[role="button"],[data-translation-guide],[data-language-notice]',
+              );
+              if (control) {
                 const box = control.getBoundingClientRect();
-                return (
-                  x >= box.left &&
-                  x <= box.right &&
-                  y >= box.top &&
-                  y <= box.bottom
-                );
-              })
-            )
-              return false;
+                // A stretched link's ::after can cover the whole result row.
+                // Only its own box competes with the other action targets.
+                if (
+                  control.tagName !== "A" ||
+                  (x >= box.left &&
+                    x <= box.right &&
+                    y >= box.top &&
+                    y <= box.bottom)
+                ) {
+                  skirt(box);
+                  return false;
+                }
+              }
+              label ??= overlappingText(node, candidate);
+            }
           }
         }
-        fallback ??= shift;
-        return !coversText;
+        fallback ??= candidate;
+        if (label) skirt(label);
+        return !label;
       };
-      const lift =
-        [
-          0, 52, -52, 26, -26, 78, 104, 130, 156, 182, 208, 234, 260, 286, 312,
-        ].find(clear) ??
-        fallback ??
-        0;
-      el.style.translate = `0 ${-lift}px`;
-      el.style.visibility = avoidFocus(top - lift) ? "hidden" : "";
+      let spot: number | undefined;
+      let attempts = 0;
+      for (const candidate of candidates) {
+        if (++attempts > 18) break;
+        if (clear(candidate)) {
+          spot = candidate;
+          break;
+        }
+      }
+      const dockTop = spot ?? fallback ?? top;
+      el.style.translate = `0 ${dockTop - top}px`;
+      el.style.visibility = avoidFocus(dockTop) ? "hidden" : "";
     }
     function schedule() {
       clearTimeout(pending);
