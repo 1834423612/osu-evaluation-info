@@ -1,0 +1,298 @@
+import assert from "node:assert/strict";
+import { isolate, date, fixtureResponse } from "./fixtures.mjs";
+import { localOrigin } from "./routes.mjs";
+import { course } from "./catalog-fixtures.mjs";
+
+const origin = localOrigin(process.argv[2]);
+const { chromium } = await import(
+  process.env.PLAYWRIGHT_MODULE || "playwright"
+);
+const browser = await chromium.launch({
+  executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE,
+});
+const id = "12345678-1234-4234-8234-123456789abc";
+const sourceId = "22345678-1234-4234-8234-123456789abc";
+const content = {
+  title: "First year electives",
+  description: "**A tip**\n<img src=bad>",
+  major: "Biology",
+  term: "Autumn",
+  session: "",
+  career: "",
+  year: "1",
+  cover: {
+    kind: "icon",
+    icon: "lucide:book-open",
+    background: "#ba0c2f",
+    color: "#ffffff",
+  },
+  groups: [
+    {
+      id: "32345678-1234-4234-8234-123456789abc",
+      title: "Foundations",
+      items: [
+        {
+          id: "42345678-1234-4234-8234-123456789abc",
+          subject: "MATH",
+          catalogNumber: "1151",
+          title: "Calculus I",
+          term: "1268",
+          campus: "MNS",
+          classNumber: "12345",
+          score: 4,
+          note: "Read the chapter before class.",
+        },
+      ],
+    },
+  ],
+};
+const meta = { ...content };
+delete meta.description;
+delete meta.groups;
+const summary = {
+  id,
+  ...meta,
+  author: "Jordan",
+  followers: 7,
+  itemCount: 1,
+  version: 2,
+  updatedAt: date,
+  owned: true,
+  following: false,
+  visibility: "private",
+  archived: false,
+};
+const parent = {
+  ...summary,
+  id: sourceId,
+  title: "Original list",
+  owned: false,
+  visibility: "public",
+};
+const detail = {
+  ...summary,
+  content,
+  parent,
+  hasUpdates: true,
+  children: [],
+  proposed: false,
+  proposals: [],
+};
+try {
+  for (const [locale, width] of [
+    ["en", 1280],
+    ["zh", 390],
+  ]) {
+    const context = await browser.newContext({
+      viewport: { width, height: 850 },
+      serviceWorkers: "block",
+      reducedMotion: "reduce",
+    });
+    await isolate(context, origin, "account", locale, new Set());
+    const writes = [];
+    const accounts = [];
+    let access = true,
+      switched = false,
+      publicList = false;
+    await context.route("**/api/auth/get-session*", (route) => {
+      const response = fixtureResponse(
+        new URL(route.request().url()),
+        "account",
+      );
+      return route.fulfill(
+        switched
+          ? {
+              json: {
+                user: { ...response.json.user, id: "different-account" },
+                session: {
+                  ...response.json.session,
+                  userId: "different-account",
+                },
+              },
+            }
+          : response,
+      );
+    });
+    await context.route("**/api/catalog/search?*", (route) =>
+      route.fulfill({
+        json: {
+          courses: [course],
+          sourceMode: "index",
+          searchInfo: { engine: "fixture" },
+          terms: [{ code: "1268", label: "Autumn 2026" }],
+        },
+      }),
+    );
+    await context.route("**/api/lists*", (route) => {
+      const req = route.request();
+      if (req.method() === "GET" && (!access || switched))
+        return route.fulfill({ status: 404, json: { error: "not_found" } });
+      if (req.method() === "GET")
+        return route.fulfill({
+          json: new URL(req.url()).searchParams.has("id")
+            ? publicList
+              ? {
+                  ...detail,
+                  visibility: "public",
+                  owned: false,
+                  hasUpdates: false,
+                  parent: null,
+                }
+              : detail
+            : { lists: [parent], more: false },
+        });
+      accounts.push(req.headers()["x-waho-account"]);
+      const input = req.postDataJSON();
+      writes.push(input);
+      if (input.action === "preview")
+        return route.fulfill({
+          json: {
+            version: 2,
+            sourceVersion: 3,
+            changes: [
+              {
+                key: "title",
+                ours: "First year electives",
+                theirs: "Updated upstream",
+                conflict: true,
+              },
+            ],
+          },
+        });
+      return route.fulfill({ json: { id } });
+    });
+    const page = await context.newPage();
+
+    await page.clock.setFixedTime(new Date(date));
+    const errors = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    const button = (name) => page.getByRole("button", { name, exact: true });
+    const t = (en, zh) => (locale === "zh" ? zh : en);
+    const checkLayout = async () =>
+      assert.ok(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth + 1,
+        ),
+        "no horizontal scrolling at " + width,
+      );
+    await page.goto(origin + "/lists");
+    await page.getByText("Original list", { exact: true }).first().waitFor();
+    await checkLayout();
+    await button(t("New list", "新建课单")).click();
+    await page
+      .getByLabel(t("List title", "课单标题"), { exact: true })
+      .fill("Notes");
+    await button(t("Change cover", "更换封面")).click();
+    await page.getByRole("dialog").first().waitFor();
+    await checkLayout();
+    await button(t("Use cover", "使用封面")).click();
+    await button(t("Add courses", "添加课程")).first().click();
+    await page.getByRole("dialog").getByRole("searchbox").fill("Calculus");
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: t("Search", "搜索"), exact: true })
+      .click();
+    await page
+      .getByRole("dialog")
+      .getByText("Calculus I", { exact: true })
+      .first()
+      .waitFor();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: /MATH 1151/ })
+      .first()
+      .click();
+    await button(t("Done", "完成")).click();
+    await checkLayout();
+    await button(t("Save list", "保存课单")).click();
+    await page.waitForURL(origin + "/lists/" + id);
+    assert.equal(writes[0].action, "create");
+    assert.equal(writes[0].visibility, "private");
+    assert.equal(writes[0].content.groups[0].items[0].subject, "MATH");
+    await page
+      .locator("main strong")
+      .filter({ hasText: "A tip" })
+      .first()
+      .waitFor();
+    assert.equal(await page.locator('main img[src="bad"]').count(), 0);
+    await checkLayout();
+    await button(t("Details", "详情")).first().click();
+    await page
+      .getByText("Read the chapter before class.", { exact: true })
+      .waitFor();
+    assert.ok(
+      (
+        await page
+          .locator('main a[href*="focusSection"]')
+          .first()
+          .getAttribute("href")
+      ).includes("12345"),
+    );
+    await button(t("Review updates", "查看更新")).click();
+    const apply = button(t("Merge changes", "合并改动"));
+    await apply.waitFor();
+    assert.equal(await apply.isDisabled(), true);
+    await page.getByText("Updated upstream", { exact: true }).click();
+    await checkLayout();
+    await apply.click();
+    await page.getByRole("dialog").waitFor({ state: "hidden" });
+    assert.deepEqual(writes.at(-1), {
+      action: "merge",
+      id,
+      sourceId,
+      version: 2,
+      sourceVersion: 3,
+      choices: { title: "theirs" },
+    });
+
+    const focus = () =>
+      page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    publicList = true;
+    await focus();
+    const follow = page.waitForResponse(
+      (response) =>
+        response.url().endsWith("/api/lists") &&
+        response.request().postDataJSON()?.action === "follow",
+    );
+    await button(t("Save & follow", "收藏并跟随")).click();
+    await follow;
+    assert.equal(writes.at(-1).action, "follow");
+    assert.deepEqual(new Set(accounts), new Set(["review-user"]));
+    access = false;
+    const unavailable = page.getByText(
+      t("This list is unavailable or private.", "课单暂不可见或已设为私有。"),
+      { exact: false },
+    );
+    await focus();
+    await unavailable.first().waitFor();
+    assert.equal(
+      await page.getByText(content.title, { exact: true }).count(),
+      0,
+    );
+    access = true;
+    publicList = false;
+    await focus();
+    await button(t("Edit list", "编辑课单")).click();
+    const title = page.getByLabel(t("List title", "课单标题"), { exact: true });
+    await title.fill("Private draft");
+    const same = page.waitForResponse((resp) =>
+      resp.url().includes("/api/auth/get-session"),
+    );
+    await focus();
+    await same;
+    assert.equal(await title.inputValue(), "Private draft");
+    switched = true;
+    await focus();
+    await unavailable.first().waitFor();
+    assert.equal(await title.count(), 0);
+    assert.equal(
+      await page.getByText(content.title, { exact: true }).count(),
+      0,
+    );
+    assert.deepEqual(errors, []);
+    await context.close();
+    console.log("Course list workflow passed", locale, width);
+  }
+} finally {
+  await browser.close();
+}

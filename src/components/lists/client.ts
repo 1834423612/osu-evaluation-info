@@ -1,0 +1,179 @@
+import { useEffect, useState } from "react";
+import { authenticatedAccount } from "@/lib/saved/scope";
+import { text, type Locale } from "@/lib/i18n";
+import type {
+  ListContent,
+  ListSummary,
+  MergePreview,
+  ListMutation,
+} from "@/lib/lists/model";
+
+export type ListFields = {
+  content: ListContent;
+  visibility: ListSummary["visibility"];
+  author: string;
+};
+const channelName = "waho:lists:changed";
+type Preview = { action: "preview"; id: string; sourceId: string };
+
+async function request<T>(url: string, init: RequestInit): Promise<T> {
+  const response = await fetch(url, { ...init, cache: "no-store" });
+  const body = await response.json();
+  if (!response.ok) throw new Error(body?.error ?? "unavailable");
+  return body;
+}
+export function postList(action: Preview): Promise<MergePreview>;
+export function postList(action: ListMutation): Promise<{ id: string }>;
+export async function postList(action: ListMutation | Preview) {
+  const account = authenticatedAccount();
+  if (!account) throw Error("unauthorized");
+  const result = await request<MergePreview | { id: string }>("/api/lists", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Waho-Account": account },
+    body: JSON.stringify(action),
+    signal: AbortSignal.timeout(30000),
+  });
+  if (account !== authenticatedAccount()) throw Error("unauthorized");
+  if (action.action !== "preview" && typeof BroadcastChannel !== "undefined") {
+    try {
+      const channel = new BroadcastChannel(channelName);
+      // Send only an invalidation. Other tabs use their own authenticated reads.
+      channel.postMessage("refresh");
+      channel.close();
+    } catch {
+      /* Browsers that block cross-tab events use the visibility/poll fallback. */
+    }
+  }
+  return result;
+}
+
+export function failure(error: unknown) {
+  return error instanceof Error ? error.message : "unavailable";
+}
+
+export function explain(code: string, locale: Locale) {
+  switch (code) {
+    case "unauthorized":
+      return text(
+        locale,
+        "Sign in with a verified account.",
+        "请先登录已验证的账号。",
+      );
+    case "institution_required":
+      return text(
+        locale,
+        "Verify a school email before publishing.",
+        "发布前请先验证学校邮箱。",
+      );
+    case "not_found":
+      return text(
+        locale,
+        "This list is unavailable or private.",
+        "课单暂不可见或已设为私有。",
+      );
+    case "conflict":
+      return text(
+        locale,
+        "This list changed. Check the latest version before saving.",
+        "课单有新版本，请先查看最新内容。",
+      );
+    case "invalid":
+      return text(
+        locale,
+        "Check the title, cover and course details.",
+        "请检查标题、封面和课程信息。",
+      );
+    case "too_large":
+      return text(
+        locale,
+        "This list is too large. Shorten the notes or split it up.",
+        "课单过大，请缩短批注或拆分课单。",
+      );
+    case "budget":
+    case "rate_limited":
+    case "rate_limit":
+      return text(
+        locale,
+        "Too many requests. Try again later.",
+        "操作频繁，请稍后再试。",
+      );
+    default:
+      return text(
+        locale,
+        "Could not reach course lists. Try again.",
+        "暂时无法读取或保存课单，请重试。",
+      );
+  }
+}
+
+// Poll only while visible. An inactive editor never receives a background overwrite.
+export function useListRead<T>(query: string, paused = false) {
+  const [revision, setRevision] = useState(0);
+  const [state, setState] = useState<{
+    query: string;
+    data?: T;
+    error?: string;
+  }>();
+  useEffect(() => {
+    if (paused) return;
+    const controller = new AbortController();
+    let busy = false,
+      pending = false;
+    async function refresh() {
+      if (controller.signal.aborted) return;
+      if (busy) {
+        pending = true;
+        return;
+      }
+      busy = true;
+      try {
+        const data = await request<T>("/api/lists?" + query, {
+          signal: AbortSignal.any([
+            controller.signal,
+            AbortSignal.timeout(20000),
+          ]),
+        });
+        if (!controller.signal.aborted && !pending) setState({ query, data });
+      } catch (e) {
+        const error = failure(e);
+        if (!controller.signal.aborted) setState({ query, error });
+      } finally {
+        busy = false;
+        if (pending) {
+          pending = false;
+          void refresh();
+        }
+      }
+    }
+    const visible = () => {
+      if (!document.hidden) void refresh();
+    };
+    void refresh();
+    const timer = setInterval(visible, 45000);
+    let channel: BroadcastChannel | undefined;
+    if (typeof BroadcastChannel !== "undefined") {
+      try {
+        channel = new BroadcastChannel(channelName);
+        channel.onmessage = visible;
+      } catch {
+        /* Fall back to polling. */
+      }
+    }
+    window.addEventListener("focus", visible);
+    window.addEventListener("pageshow", visible);
+    document.addEventListener("visibilitychange", visible);
+    return () => {
+      controller.abort();
+      clearInterval(timer);
+      channel?.close();
+      window.removeEventListener("focus", visible);
+      window.removeEventListener("pageshow", visible);
+      document.removeEventListener("visibilitychange", visible);
+    };
+  }, [query, paused, revision]);
+  return {
+    data: state?.query === query ? state.data : undefined,
+    error: state?.query === query ? state.error : undefined,
+    refresh: () => setRevision((value) => value + 1),
+  };
+}
