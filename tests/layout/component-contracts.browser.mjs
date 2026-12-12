@@ -132,6 +132,18 @@ try {
       "Password visibility button must fit inside the mobile field");
     await hide.press("Space");
     assert.equal(await password.getAttribute("type"), "password");
+    const missing = await login.goto(origin + "/ui-review-missing");
+    assert.equal(missing.status(), 404);
+    const recovery = login.locator("main");
+    await recovery.locator("[data-mascot-expression]").waitFor();
+    assert.equal(await recovery.getByRole("heading", { level: 1 }).count(), 1);
+    assert.equal(await recovery.getByRole("link").first().getAttribute("href"), "/");
+    assert.equal(await recovery.getByRole("button", {
+      name: locale === "zh" ? "网站反馈" : "Site feedback", exact: true,
+    }).count(), 1);
+    assert.equal(await login.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true);
+    await recovery.getByRole("button").first().press("Enter");
+    await login.locator("[data-feedback-editor]").waitFor();
     await guest.close();
   }
   await writeFile(join(dest, "geometry.json"), JSON.stringify(rows, null, 2));

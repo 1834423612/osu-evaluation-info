@@ -1,33 +1,36 @@
 "use client";
-import { AppShell } from "@/components/layout/app-shell";
-
 import Link from "next/link";
 import { AppHeader } from "@/components/layout/app-header";
 import { AppFooter } from "@/components/layout/app-footer";
-import { SceneMascot } from "@/components/brand/scene-mascot";
-import { brand } from "@/lib/brand";
+import { AppShell } from "@/components/layout/app-shell";
+import { PageStatus } from "@/components/ui/page-status";
 import { Button } from "@/components/ui/button";
+import { Search } from "@/components/ui/icons";
 import { usePreferences } from "@/hooks/use-preferences";
 import { text } from "@/lib/i18n";
+
 export default function NotFound() {
   const { locale } = usePreferences();
   return (
     <>
       <AppHeader />
-      <AppShell className="saved-shell explorer-shell">
-        <section className="empty-results flex flex-col items-center rounded-lg border border-border bg-card px-4 py-12 text-center sm:py-18">
-          <SceneMascot scene="not-found" />
-          <p className="mt-4 text-meta font-bold text-primary">404 · {brand.names[locale]}</p>
-          <h1 className="status-heading mt-3 text-page-title text-balance">
-            {text(locale, "This page is off the map.", "这个页面还不在地图上。")}
-          </h1>
-          <p className="mt-2 mb-5 text-control text-muted-foreground">
-            {text(locale, "Head back and find your next course.", "回到课程查询，继续探索。")}
-          </p>
-          <Button asChild>
-            <Link href="/">{text(locale, "Explore courses", "探索课程")}</Link>
+      <AppShell width="form" className="flex items-center">
+        <PageStatus
+          scene="not-found"
+          title={text(locale, "Page not found", "找不到这个页面")}
+          description={text(
+            locale,
+            "Check the address or search for a course. If a link on WahO! brought you here, let us know.",
+            "请检查网址，或返回课程查询。如果是从本站链接跳转到这里，可以反馈给我们。",
+          )}
+        >
+          <Button asChild className="min-h-11">
+            <Link href="/">
+              <Search />
+              {text(locale, "Search courses", "查询课程")}
+            </Link>
           </Button>
-        </section>
+        </PageStatus>
       </AppShell>
       <AppFooter />
     </>
