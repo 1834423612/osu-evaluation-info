@@ -69,6 +69,7 @@
 - [产品事实](../../PRODUCT.zh-CN.md)
 - [设计系统与元素内样式规则](../../DESIGN.zh-CN.md)
 
+- [WahO! 2.0 分页面、分功能的界面设计参考](design/interaction-patterns.md)
 - [品牌资源与元数据](design/branding.md)
 - [界面动效与焦点](design/interface-motion.md)
 - [数据关联后台交互参考](design/reconciliation.md)

@@ -69,6 +69,7 @@ Run commands from the repository root. English is the default; the Chinese tree 
 - [Product facts](../PRODUCT.md)
 - [Design system and inline styling rules](../DESIGN.md)
 
+- [WahO! 2.0 interaction patterns and product references](design/interaction-patterns.md)
 - [WahO! branding](design/branding.md)
 - [Interface motion](design/interface-motion.md)
 - [Reconciliation interface references](design/reconciliation.md)

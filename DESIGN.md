@@ -3,14 +3,14 @@ name: WahO!
 description: A clear bilingual workspace for OSU course decisions.
 colors:
   scarlet: "#ba0c2f"
-  navigation: "#232326"
-  canvas: "#f6f6f7"
-  surface: "#ffffff"
-  ink: "#202024"
-  muted: "#53535c"
-  line: "#d9d9df"
-  accent-soft: "#fff1f3"
-  success: "#286347"
+  navigation: "#241f2e"
+  canvas: "#faf8f3"
+  surface: "#fffdf9"
+  ink: "#282331"
+  muted: "#615a64"
+  line: "#ded8d1"
+  accent-soft: "#fbece7"
+  success: "#1c674d"
 typography:
   page-title:
     fontSize: "1.75rem"
@@ -66,9 +66,9 @@ This guide is normative for new and changed interfaces. The runtime tokens in [g
 
 ## Colors
 
-Use `bg-background`, `bg-card`, `text-foreground`, `text-muted-foreground`, `border-border` and related Tailwind theme utilities. The canvas is neutral gray `#f6f6f7`, surfaces are white, primary text is `#202024`, secondary text is `#53535c`, and borders are `#d9d9df`. Content actions and focus rings use Scarlet `#ba0c2f`. Navigation uses charcoal with a light, high-contrast focus ring. The soft accent is `#fff1f3`.
+Use `bg-background`, `bg-card`, `text-foreground`, `text-muted-foreground`, `border-border` and related Tailwind theme utilities. The canvas is warm ivory `#faf8f3`, surfaces use `#fffdf9`, primary text is `#282331`, secondary text is `#615a64`, and borders are `#ded8d1`. Content actions and focus rings use Scarlet `#ba0c2f`. Navigation uses deep plum `#241f2e`, light labels and a warm underline for the current destination. The soft accent is `#fbece7`.
 
-Reserve success green `#286347`, warning and destructive colors for meaningful states. Pair color with text or an icon. Preserve source identities and warning semantics; color alone must not imply a confirmed instructor match.
+Reserve success green `#1c674d`, warning and destructive colors for meaningful states. Pair color with text or an icon. Preserve source identities and warning semantics; color alone must not imply a confirmed instructor match.
 
 ## Typography
 
@@ -114,12 +114,22 @@ Use the shared 6/8/12/16 px radius scale. Controls normally use 8 px corners, pa
 - Conflict review shows changed fields, side-by-side values and explicit choices. Long comparisons stay within bounded scrolling regions.
 - A public destination appears once among visible header links and expanded menus. Complementary breakpoints move planning and calendar between direct links and their menu. Course filters open from the results toolbar at every size; detail panels retain a viewport-bounded reading width.
 
+### Choosing the right interaction
+
+Check the relevant product or design-system guidance in [interaction patterns](docs/design/interaction-patterns.md) before changing a workflow. Use the same task and data volume when evaluating a pattern. Record the reference and how it applies. Check both languages with a keyboard and a touchscreen, including a filled field, a long name, a failed request and short landscape heights.
+
+- Search has its own visible input surface and a magnifier. Let the whole surface focus the input. Keep scope, filters and clear actions distinguishable. Label text outside the field must remain meaningful after typing.
+- Ordinary text fields use a visible boundary and a clear focus indicator. For editorial titles and names use an edit glyph, baseline and insertion caret. A placeholder alone cannot identify a filled field. Show the disclosure control on a populated choice. Make mobile text entry at least 16 px when possible.
+- Use aligned rows and restrained separators for comparisons. Reserve an illustration for a page’s subject, a cover or an empty state. Keep the course code, professor strip, seat cells, seven-day schedule and individual term charts in the course workflow.
+- Use touch targets of 44 px where space permits. Keep active controls visible past sticky headers, action rows and floating tools. Use a separate scrolling region for long decisions on short screens. A dialog must return focus to its opener.
+
 ### Lists, discussions and feedback
 
 Keep shared navigation, system fonts, keyboard controls and focus rings. These three workspaces use their own palettes and layouts. Keep the artwork outside the reading order. Use motion only for a change of state and honor reduced motion.
 
 - Course lists use a warm paper surface (`#fffdf8`) and a plum masthead (`#282233`). Align the discovery heading, creation button and first cover to the same gutter. Set the heading at 30px on phones, 36px on tablets and 44px on desktop. A stack of subject notebooks, a pencil and a weekly timetable anchor the illustration. Repeat the timetable behind the detail cover. Give icon covers a spine, ribbon and page edges. Keep photo covers free of decoration.
 - Show covers by default and align author and count columns in the desktop list view. Tint the detail masthead with the chosen cover color. Distinguish section numbers from item numbers, align ratings with disclosure controls and reveal notes in place. Use the full reading width when the sidebar has no content. Pair cover and audience settings with inline course titles, notes and ratings in the editor. Compare versions side by side or stacked on phones, with an explicit choice for each conflict.
+- In the editor, place the title beside the cover with an inline byline and a compact visibility control. Keep formatting with the introduction. Offer suggestions before custom labels and retain full folder names and counts at 320 px.
 - Discussions use lined paper and three intent marks. The marks describe a comment and never identify a person. Use teal and berry for opposing votes, with arrows and an explicit selected state. Keep the read-only RMP totals and the interactive local controls distinctly labelled.
 - Feedback uses navy (`#10274d`), blue actions and cyan selection marks. Provide a separate label and icon for each topic. Keep the draggable launcher clear of the review inboxes. On narrow list pages it docks on the right until moved. Review queues pair a compact index with a reading pane and expose the selected report or comment on phones.
 
