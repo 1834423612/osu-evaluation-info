@@ -9,6 +9,7 @@ const browser = await chromium.launch({
   args: ["--no-sandbox"],
 });
 const base = process.env.RMP_TEST_BASE_URL ?? "http://localhost:3000";
+const seeded = process.env.RMP_TEST_SEED === "1";
 const output = process.env.RMP_TEST_OUTPUT ?? "/tmp/osu-rmp-library-qa";
 await mkdir(output, { recursive: true });
 let active;
@@ -30,9 +31,12 @@ try {
       page.setDefaultTimeout(30000);
       const errors = [];
       page.on("pageerror", (e) => errors.push(e.message));
-      await page.goto(base + "/rmp?campus=MNS&identity=unverified", {
-        waitUntil: "domcontentloaded",
-      });
+      await page.goto(
+        base + `/rmp?campus=${seeded ? "COL" : "MNS"}&identity=unverified`,
+        {
+          waitUntil: "domcontentloaded",
+        },
+      );
       const cards = page.locator("[data-rmp-profile]");
       await cards.first().waitFor();
       assert((await cards.count()) > 0);
@@ -85,6 +89,63 @@ try {
         path: `${output}/library-${locale}-${width}.png`,
         fullPage: true,
       });
+      if (seeded) {
+        const choose = (id) => page.locator(`[data-compare-profile="${id}"]`);
+        const tray = page.locator("[data-compare-tray]");
+        await choose("128").click();
+        assert(await page.locator("[data-open-compare]").isDisabled());
+        await page
+          .getByRole("link", {
+            name: locale === "zh" ? "清除筛选" : "Clear filters",
+            exact: true,
+          })
+          .click();
+        await choose("125").waitFor();
+        await choose("125").click();
+        await choose("127").click();
+        assert(await choose("123").isDisabled());
+        await page.locator("[data-open-compare]").click();
+        const comparison = page.locator("[data-faculty-comparison]");
+        await comparison.waitFor();
+        assert.deepEqual(
+          await comparison
+            .locator("thead a")
+            .evaluateAll((links) =>
+              links.map((link) => link.getAttribute("href")),
+            ),
+          ["/rmp/128", "/rmp/125", "/rmp/127"],
+        );
+        assert(
+          await comparison
+            .locator("thead a")
+            .first()
+            .evaluate(
+              (link) =>
+                link.getBoundingClientRect().left -
+                  link.closest("table").getBoundingClientRect().left <=
+                (innerWidth < 640 ? 16 : 200),
+            ),
+        );
+        assert(
+          await page.evaluate(
+            () => document.documentElement.scrollWidth <= innerWidth + 1,
+          ),
+        );
+        await page.screenshot({
+          path: `${output}/compare-${locale}-${width}.png`,
+        });
+        await page.keyboard.press("Escape");
+        await comparison.waitFor({ state: "hidden" });
+        await tray
+          .getByRole("button", {
+            name: locale === "zh" ? "清空对比" : "Clear comparison",
+            exact: true,
+          })
+          .click();
+        assert.equal(await tray.count(), 0);
+        await page.goBack();
+        await choose("128").waitFor();
+      }
       await cards.first().getByRole("link").first().click();
       await page.waitForURL("**/rmp/*", { waitUntil: "domcontentloaded" });
       const reviews = page.locator("[data-library-review]");
@@ -92,11 +153,11 @@ try {
       const heading = await page.locator("h1").innerText();
       assert(heading.length > 0);
       if (width < 650) {
-        const select = page.locator("aside [data-choice-select]");
+        const select = page.locator("main aside [data-choice-select]");
         await select.click();
         await page.getByRole("option").nth(1).click();
       } else {
-        await page.locator("aside a").nth(1).click();
+        await page.locator("main aside a").nth(1).click();
       }
       await page.waitForFunction(() =>
         new URL(location.href).searchParams.has("course"),
@@ -149,7 +210,25 @@ try {
   });
   const extra = await extraContext.newPage();
   active = extra;
-  await extra.goto(base + "/rmp/582282", { waitUntil: "domcontentloaded" });
+  if (seeded) {
+    // The development database has no unresolved supplements.
+    await extra.route("**/api/rmp/professors/123?*", async (route) => {
+      const response = await route.fetch();
+      const data = await response.json();
+      data.supplements = ["first", "second"].map((key) => ({
+        key,
+        course: "MATH 1151",
+        date: "2024-01-01",
+        quality: 4,
+        difficulty: 3,
+        comment: "Historical note " + key,
+      }));
+      await route.fulfill({ response, json: data });
+    });
+  }
+  await extra.goto(base + (seeded ? "/rmp/123" : "/rmp/582282"), {
+    waitUntil: "domcontentloaded",
+  });
   const supplements = extra
     .locator("details")
     .filter({ has: extra.locator("summary", { hasText: "未核验的历史补充" }) });

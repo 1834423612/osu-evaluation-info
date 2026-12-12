@@ -25,6 +25,11 @@ import { RMP_LIBRARY_PAGE_SIZE } from "@/lib/rmp/library-input";
 import type { RmpLibraryResult } from "@/lib/rmp/library-types";
 import { cn } from "@/lib/utils";
 import { FacultyArtwork, FacultyMonogram } from "./faculty-art";
+import {
+  CompareButton,
+  CompareTray,
+  useFacultyComparison,
+} from "./faculty-compare";
 import { FacultyScores } from "./faculty-scores";
 import { RmpIdentityBadge } from "./library-shared";
 import { RmpSaveButton } from "./rmp-save-button";
@@ -85,6 +90,7 @@ export function RmpLibrary({
   const { data, loading, error, retry } = useRmpResource<RmpLibraryResult>(
     `/api/rmp/professors?${params}`,
   );
+  const comparison = useFacultyComparison(data?.profiles);
   function pageLink(next: number) {
     const p = new URLSearchParams(params);
     p.set("offset", String(next));
@@ -282,6 +288,7 @@ export function RmpLibrary({
             </Button>
           </div>
         )}
+        <CompareTray comparison={comparison} locale={locale} />
         {loading ? (
           <div role="status" className="grid gap-3">
             <span className="sr-only">
@@ -386,6 +393,11 @@ export function RmpLibrary({
                 <span className="wrap-anywhere">RMP #{profile.id}</span>
               </div>
               <div className="relative z-[1] flex items-center gap-1 justify-self-end">
+                <CompareButton
+                  profile={profile}
+                  comparison={comparison}
+                  locale={locale}
+                />
                 <RmpSaveButton profile={profile} compact />
               </div>
             </article>
