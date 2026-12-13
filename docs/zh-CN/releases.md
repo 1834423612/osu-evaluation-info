@@ -61,6 +61,15 @@ GitHub Release 名称与标签完全相同，例如 `v1.7.1`。数字部分不�
 | [v1.19.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.19.0) | 2026-12-08 | `v1.19.0` | SSLE 日程与班次归档 |
 | [v1.20.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.20.0) | 2026-12-10 | `v1.20.0` | SSLE 日程与参与班次 |
 | [v1.21.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.21.0) | 2026-12-12 | `v1.21.0` | 独立开发数据库与手机测试 |
+| [v1.21.1](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.21.1) | 2026-12-12 | `v1.21.1` | 补查 RMP 校区搜索遗漏的教师档案 |
+
+## v1.21.1 — 补查 RMP 校区搜索遗漏的教师档案
+
+每周同步 Rate My Professors 数据时，如果校区搜索跨页返回重复的教师 ID，采集器会用 RMP 当前结果核实遗漏的档案，必要时错开分页边界补扫。零评价教师也纳入核对。
+
+校区搜索不完整时不会停用缺失档案和评论。若仍无法确认覆盖完整，全量同步会报错退出。无需数据库迁移。
+
+[v1.21.0 → v1.21.1](https://github.com/1834423612/osu-evaluation-info/compare/v1.21.0...v1.21.1)
 
 ## v1.21.0 — 独立开发数据库与手机测试
 
