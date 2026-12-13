@@ -8,69 +8,91 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 <!-- END:nextjs-agent-rules -->
 
-## Git commit scope
+# Working in WahO!
 
-- Commit every new feature or fix independently after the relevant checks pass.
-- Use Conventional Commits with a concrete scope, such as `feat(search): ...`, `fix(nav): ...`, `docs(testing): ...`, or `test(rmp): ...`. Do not omit the type or scope.
-- Keep unrelated features, styles, maintenance tools, and documentation in separate commits.
-- Stage individual changes when a file contains more than one feature.
-- Include feature-specific tests with their feature; keep cross-feature regression suites in a clearly named test commit when appropriate.
-- Give each commit a concrete scope and description so its behavior can be traced later.
+Follow the user's branch, scope and release instructions. Check the current branch,
+uncommitted work and divergence before choosing a base. Preserve unrelated edits.
+Use the Node version and pnpm release in `package.json`.
 
-Store review reports, screenshots and one-off inspection output outside the checkout. Keep reusable regression tests and their run instructions in the project.
+## Working with agents
 
-## Releases
+Use the project’s GPT-6.3 Astra defaults. Keep a focused change in one thread.
+For independent investigations or separable work, delegate in parallel when it
+reduces uncertainty or elapsed time. Assign an outcome, boundaries and a way to
+check the result. Give each edited path one owner at a time. Keep shared contracts,
+migration order, integration, commits and publication with the lead.
 
-- Completing a feature or bugfix includes releasing the verified main-branch result according to `docs/releases.md`, unless the user explicitly limits the task or requests a different release boundary. Group related work into a coherent release.
-- Run `pnpm test`, `pnpm lint`, and the relevant type, build, integration or browser checks before publishing. State deliberately skipped external-service checks accurately; do not publish after a required check fails.
-- Choose SemVer from the changes since the previous release: compatible features increase MINOR, compatible fixes increase PATCH, and incompatible documented HTTP or saved-data/import-export changes increase MAJOR. Use normal numeric components without padding or leading zeroes.
-- Align `package.json`, English release history and its Chinese counterpart with the chosen version. Record migration requirements, source boundaries and verification accurately.
-- GitHub Release names must equal their version tags exactly, such as `v1.7.1`. Put the descriptive feature title on the first line of the body as a Markdown level-one heading (`# Title`), followed by bilingual update notes. Never append descriptive text to the Release name.
-- Publish the tag at the verified commit after it is on the main branch. Verify the remote tag, Release name, body and Latest selection before reporting completion.
-- Published version tags keep their original commit targets. Documentation or Release-display-only edits do not require a new software version; update the relevant documentation or Release metadata instead.
+Use `waho_data` for database and planning evidence, `waho_ui` for interaction
+verification, and `waho_review` for an independent defect review. Pick only the
+roles useful to the task. The lead can implement while they investigate. Return
+reproducible findings, affected paths and uncertainties. Recheck disputed claims
+against the running application, source or a regression test.
 
-## Design system routing
+## Verification
 
-- Read `PRODUCT.md` and `DESIGN.md` before changing product UI; keep their Simplified Chinese counterparts aligned when changing durable guidance.
-- Put Tailwind utility classes directly on rendered elements' `className`. Shared component variants belong inside that component; do not add `*.styles.ts`, exported style dictionaries, cross-file class maps, CSS Modules or feature stylesheets for component appearance.
-- Global CSS is for theme tokens, base/reset rules and CSS-only animation, scrolling or print/document behavior. Use shared `PageHeader`, `Button` and Iconify primitives, the documented type scale and concrete bilingual copy.
+Run the smallest checks that can falsify the change, then cover affected flows.
+Reproduce intermittent failures with timing, concurrent actions or stale state.
+Use `pnpm dev:db` with synthetic fixtures. Register routes in
+`scripts/dev-db/scenarios.mjs`, include permissions and missing data, and keep
+development isolated from production databases, mail and analytics. Keep durable
+regressions in the repository and inspection artifacts outside it.
 
-## Product copy
+For interface changes, use `PRODUCT.md`, `DESIGN.md` and the applicable interaction
+patterns. Inspect the rendered result on phones and desktop in English and
+Simplified Chinese, including long data, keyboard focus and recovery. Place
+Tailwind utilities on elements and keep variants in their components. Use shared
+controls, Iconify and the documented type scale. Reserve global CSS for theme,
+base and browser behavior. Keep actions concise and explanations contextual.
 
-- Use short, concrete labels for state, facts and actions in both languages.
-- Do not add routine paragraphs describing search internals, repeating source badges,
-  praising features, or asking users to interpret information already marked on each result.
-- Show warnings when the current data or action needs one. Put longer source and
-  calculation explanations in the methods page or contextual info panel.
+## Data contracts
+
+- Keep browser favorites in one IndexedDB workspace transaction via
+  `withSavedMutation`. Re-read synchronously inside it, preserve all four kinds
+  and v2 collection metadata, and acknowledge only after commit. Sync callbacks
+  already hold the transaction. Respect capacity and the storage guard. Private
+  collections stay out of public exchange snapshots.
+- Preserve source identity and scope. RMP bookmarks use `rmp:<profile-id>`.
+  Similar names and review labels do not establish official teaching assignments.
+  Keep audit versions distinct from sample schedules and use the requested
+  campus, term and career when resolving credits. Never infer a student's
+  completion from a public requirement or an example.
+- Use domain namespace helpers and a dedicated schema-scoped authentication pool.
+  Use `osu_identity` for accounts and personal data, `osu_analytics` for optional
+  analytics, and `osu_diagnostics` for reports. Use `_dev` locally. Cover new
+  storage in initialization, backups, retention and tests. Plan for existing data,
+  bounded locks and a rollback path.
+- Protect drafts across dismissal and navigation. Exclude filters from dirty
+  fingerprints and clear guards after persistence or unmount. Require a verified
+  account and `requireInstitutionalIdentity` on first-party publishing routes.
+  Mailbox control does not establish enrollment.
+- Project only explicitly public author fields through an allowlist such as
+  `publicAuthor`. Keep identifiers, non-public email, IP, device data, credentials,
+  audit records and personal academic history private. Separate security records
+  from optional telemetry. Document actual collection, encryption and retention.
 
 ## Documentation
 
-- English is the default for `README.md`, `docs/`, and source-content guides. Keep Simplified Chinese prose in `README.zh-CN.md` and the matching `docs/zh-CN/` categories.
-- Every public guide must have a language switch and a corresponding Chinese guide. Keep paths, commands, configuration names, tables, caveats, and observed dates consistent between languages.
-- Update both language indexes when adding or moving a guide. Fix repository-relative links; never publish local machine paths, temporary evidence paths, credentials, or session identifiers.
-- Write documentation for a new reader: state behavior, setup, operations, and limitations directly. Omit conversation history, user instructions, assistant task lists, ornamental filler, and unverified claims.
-- Keep historical audits dated and distinguish their observations from current behavior. Do not turn snapshot counts or local benchmarks into current guarantees.
-- Document each test script's purpose, how to run it, required services or flags, and whether it can write data or call external services. Update `docs/testing.md` and its Chinese counterpart when tests change.
-- Run `pnpm lint:docs` after documentation edits. Keep documentation changes separate from implementation commits.
+Keep public guides in English and Simplified Chinese with matching links, commands,
+source boundaries and dates. Update both indexes when guides move. Document test
+purpose, flags, services and side effects in both testing guides. Run
+`pnpm lint:docs`. Keep machine paths, credentials, session identifiers and local
+evidence out of public documentation.
 
-## Development data
+## Git commit scope
 
-- Add representative local PostgreSQL fixtures with each new feature. Include linked records, multiple states and permission boundaries, and keep empty and error states testable.
-- Register new API routes in `scripts/dev-db/scenarios.mjs`, extend seed assertions and run `pnpm dev:db` and the relevant browser checks. Keep fixtures synthetic and isolated from deployed databases, mail and analytics.
+Use focused Conventional Commits such as `fix(saved): await the workspace commit`.
+Include feature tests with the behavior. Separate independent changes, shared
+regressions and documentation. Stage only the intended paths or hunks.
 
-## Saved-data writes
+## Releases
 
-- Route browser favorite mutations through `withSavedMutation` in `src/lib/saved/mutations.ts`. Sync-state edit callbacks already hold the same IndexedDB transaction.
-- Re-read the workspace inside the synchronous transaction callback. Do not await network requests or UI work while editing; await transaction completion before reporting success or acknowledging transfers.
-- Keep all four favorite kinds in one workspace commit. Do not bypass the saved-storage guard or silently evict existing items at capacity.
-- Preserve version-2 collection metadata when editing favorites. Private sync items include collections; public exchange snapshots contain only the four favorite kinds.
-- Use stable `rmp:<profile-id>` identities for RMP bookmarks. Never merge unverified profiles or infer official teaching assignments from equal names or RMP course labels.
-- Keep related account and personal-data features in `osu_identity`: identity, sessions, passkeys, favorites sync, collections, sharing, transfers, principals, and abuse budgets. Use descriptive table names without arbitrary prefixes. Store product/visitor analytics in `osu_analytics` and diagnostic reports in `osu_diagnostics`. Development uses `_dev` schemas. A clearly unrelated feature must have its own schema; closely related features share a domain schema.
-- Resolve tables through the domain namespace helpers. Authentication always uses a dedicated schema-scoped pool; never inherit the course database search path. New features must declare their schema in initialization, backups, retention, and tests.
+Follow [the release guide](docs/releases.md) for a verified main-branch result
+unless the user sets another boundary. Before publishing, run `pnpm test`,
+`pnpm lint`, `pnpm typecheck`, `pnpm build` and relevant integration and browser
+checks. Report any omitted external checks. Required failures block release.
 
-## Drafts and publication privacy
-
-- Use the shared draft guard for editable forms and workspace dialogs. Protect unfinished input on outside click, refresh and navigation; clear guards after persistence or editor unmount. Exclude search/filter-only controls from dirty fingerprints.
-- First-party publishing endpoints must require a verified account and call `requireInstitutionalIdentity`. School-mailbox access is not proof of enrollment or official affiliation.
-- Build public author data through an explicit opt-in allowlist such as `publicAuthor`. Never expose private account IDs, emails without opt-in, sessions, IP/device context, credentials or audit records through public contribution responses. Keep necessary private security records separate from optional public identity and optional analytics.
-- Policies must describe actual encryption, collection and retention. Do not claim end-to-end encryption, universal legal compliance or complete legal immunity without implementation and applicable review establishing it.
+Choose SemVer from documented compatibility. Align the package and both histories,
+document migrations, publish the exact verified main commit and preserve existing
+tags. Use the version tag as the GitHub Release name and an H1 feature title with
+bilingual notes in the body. Verify the remote tag, body, Latest status and actual
+deployment separately.
