@@ -34,11 +34,7 @@ SCHOOLS = (
     (5207, "U2Nob29sLTUyMDc=", "WST", "Wooster / ATI"),
 )
 
-SEARCH_QUERY = """query TeacherSearchPaginationQuery(
-  $count: Int!, $cursor: String, $query: TeacherSearchQuery!
-) {
-  search: newSearch {
-    teachers(query: $query, first: $count, after: $cursor) {
+SEARCH_FIELDS = """{
       edges {
         cursor
         node {
@@ -49,7 +45,13 @@ SEARCH_QUERY = """query TeacherSearchPaginationQuery(
       }
       pageInfo { hasNextPage endCursor }
       resultCount
-    }
+    }"""
+
+SEARCH_QUERY = """query TeacherSearchPaginationQuery(
+  $count: Int!, $cursor: String, $query: TeacherSearchQuery!
+) {
+  search: newSearch {
+    teachers(query: $query, first: $count, after: $cursor) """ + SEARCH_FIELDS + """
   }
 }"""
 
@@ -609,7 +611,8 @@ def upsert_professor(conn, run_id: int, teacher: dict[str, Any], Jsonb, profile:
         ),
     )
     school_id = school.get("legacyId")
-    if school_id is not None:
+    # A detail lookup for a previously active teacher cannot prove search coverage.
+    if school_id is not None and not profile:
         conn.execute(
             """INSERT INTO osu_rmp.professor_school
                  (professor_id, school_id, first_seen_run_id, last_seen_run_id)
@@ -707,82 +710,200 @@ def collect_school(conn, Jsonb, client, run_id, legacy_id, graphql_id, campus_co
     while not complete:
         if client.at_limit:
             return
-        data = client.request(
-            "TeacherSearchPaginationQuery",
-            SEARCH_QUERY,
-            {
-                "count": client.page_size,
-                "cursor": cursor,
-                "query": {"text": "", "schoolID": graphql_id, "fallback": True, "departmentID": ""},
-            },
-        )
-        connection = data.get("search", {}).get("teachers")
-        if not isinstance(connection, dict):
-            raise CollectionError(f"Invalid teacher page for RMP campus {campus_name}.")
-        raw_result_count = connection.get("resultCount")
-        if not isinstance(raw_result_count, int) or raw_result_count < 0:
-            raise CollectionError(f"Invalid teacher result count for RMP campus {campus_name}.")
-        result_count = raw_result_count
-        edges, has_next, next_cursor = connection_page(connection, campus_name)
-        validate_page_progress(
-            cursor,
-            next_cursor,
-            has_next,
-            edges,
-            f"campus {campus_name}",
-            previous_cursor,
+        teachers, result_count, has_next, next_cursor = search_school_page(
+            client, legacy_id, graphql_id, campus_name, cursor, previous_cursor, client.page_size,
         )
         with conn.transaction():
             save_page_cursor(conn, run_id, "school", legacy_id, cursor, next_cursor)
-            teacher_ids = [
-                int(edge["node"]["legacyId"])
-                for edge in edges
-                if (edge.get("node") or {}).get("legacyId") is not None
-            ]
-            previous = {
-                int(row[0]): tuple(float(value) if value is not None else None for value in row[1:])
-                for row in conn.execute(
-                    "SELECT legacy_id, num_ratings, avg_rating, avg_difficulty, would_take_again_percent "
-                    "FROM osu_rmp.professor WHERE legacy_id = ANY(%s)",
-                    (teacher_ids,),
-                ).fetchall()
-            }
             conn.execute(
                 "UPDATE osu_rmp.school SET search_result_count = %s, updated_at = now() WHERE legacy_id = %s",
                 (result_count, legacy_id),
             )
-            pipeline = getattr(conn, "pipeline", None)
-            with pipeline() if callable(pipeline) else contextlib.nullcontext():
-                for edge in edges:
-                    teacher = edge.get("node") or {}
-                    if not teacher:
-                        continue
-                    professor_id = upsert_professor(conn, run_id, teacher, Jsonb)
-                    total = int(teacher.get("numRatings") or 0)
-                    signature = tuple(
-                        float(value) if value is not None else None
-                        for value in (total, teacher.get("avgRating"), teacher.get("avgDifficulty"), teacher.get("wouldTakeAgainPercent"))
-                    )
-                    conn.execute(
-                        """INSERT INTO osu_rmp.run_professor
-                               (run_id, professor_id, expected_count, source_changed)
-                           VALUES (%s, %s, %s, %s)
-                           ON CONFLICT (run_id, professor_id) DO NOTHING""",
-                        (run_id, professor_id, total, previous.get(professor_id) != signature),
-                    )
+            save_search_teachers(conn, Jsonb, run_id, teachers)
             conn.execute(
                 """UPDATE osu_rmp.run_school
                    SET previous_cursor = cursor, cursor = %s, page_count = page_count + 1, result_count = %s,
                        expected_count = %s, loaded_count = loaded_count + %s,
                        complete = %s, updated_at = now()
                    WHERE run_id = %s AND school_id = %s""",
-                (next_cursor, result_count, result_count, len(edges), not has_next, run_id, legacy_id),
+                (next_cursor, result_count, result_count, len(teachers), not has_next, run_id, legacy_id),
             )
         previous_cursor, cursor, complete = cursor, next_cursor, not has_next
         print(
-            f"[search] {campus_code} {campus_name}: {len(edges)} rows; "
+            f"[search] {campus_code} {campus_name}: {len(teachers)} rows; "
             f"{result_count} listed; cursor {'next' if has_next else 'complete'}"
         )
+    if not client.at_limit:
+        recover_school(conn, Jsonb, client, run_id, legacy_id, graphql_id, campus_code, campus_name)
+
+
+def save_search_teachers(conn, Jsonb, run_id, teachers):
+    if not teachers:
+        return
+    teacher_ids = [int(t["legacyId"]) for t in teachers]
+    previous = {
+        int(row[0]): row[1:]
+        for row in conn.execute(
+            "SELECT legacy_id, num_ratings, avg_rating, avg_difficulty, would_take_again_percent, graphql_id "
+            "FROM osu_rmp.professor WHERE legacy_id = ANY(%s)",
+            (teacher_ids,),
+        ).fetchall()
+    }
+    pipeline = getattr(conn, "pipeline", None)
+    with pipeline() if callable(pipeline) else contextlib.nullcontext():
+        for teacher in teachers:
+            prior = previous.get(int(teacher["legacyId"]))
+            if prior and prior[-1] != teacher.get("id"):
+                raise CollectionError(f"Conflicting GraphQL identity for teacher {teacher['legacyId']}.")
+            professor_id = upsert_professor(conn, run_id, teacher, Jsonb)
+            total = int(teacher.get("numRatings") or 0)
+            signature = (total, teacher.get("avgRating"), teacher.get("avgDifficulty"), teacher.get("wouldTakeAgainPercent"))
+            changed = prior is None or any(
+                old != new if old is None or new is None else float(old) != float(new)
+                for old, new in zip(prior[:-1], signature)
+            )
+            conn.execute(
+                """INSERT INTO osu_rmp.run_professor
+                       (run_id, professor_id, expected_count, source_changed)
+                   VALUES (%s, %s, %s, %s)
+                   ON CONFLICT (run_id, professor_id) DO NOTHING""",
+                (run_id, professor_id, total, changed),
+            )
+
+
+def school_filter(graphql_id, text=""):
+    return {"text": text, "schoolID": graphql_id, "fallback": not text, "departmentID": ""}
+
+
+def same_campus(teacher, legacy_id, graphql_id):
+    school = teacher.get("school") or {}
+    return str(school.get("legacyId")) == str(legacy_id) and school.get("id") == graphql_id
+
+
+def search_school_page(client, legacy_id, graphql_id, campus_name, cursor, previous_cursor, size):
+    data = client.request(
+        "TeacherSearchPaginationQuery", SEARCH_QUERY,
+        {"count": size, "cursor": cursor, "query": school_filter(graphql_id)},
+    )
+    connection = data.get("search", {}).get("teachers")
+    if not isinstance(connection, dict):
+        raise CollectionError(f"Invalid teacher page for RMP campus {campus_name}.")
+    total = connection.get("resultCount")
+    if type(total) is not int or total < 0:
+        raise CollectionError(f"Invalid teacher result count for RMP campus {campus_name}.")
+    edges, more, end = connection_page(connection, campus_name)
+    validate_page_progress(cursor, end, more, edges, f"campus {campus_name}", previous_cursor)
+    teachers = [edge["node"] for edge in edges]
+    if any(not same_campus(t, legacy_id, graphql_id) for t in teachers):
+        raise CollectionError(f"Unexpected school on the teacher page for {campus_name}.")
+    return teachers, total, more, end
+
+
+def search_known_teachers(client, legacy_id, graphql_id, batch, expected):
+    """Use old names only as search terms. Require current campus and both source IDs."""
+    declarations = ["$school: TeacherSearchQuery!"]
+    fields = ["inventory: teachers(query: $school, first: 1) { resultCount }"]
+    variables = {"school": school_filter(graphql_id)}
+    for index, (_, _, name) in enumerate(batch):
+        declarations.append(f"$q{index}: TeacherSearchQuery!")
+        fields.append(f"t{index}: teachers(query: $q{index}, first: 10) " + SEARCH_FIELDS)
+        variables[f"q{index}"] = school_filter(graphql_id, name)
+    query = ("query RecoverTeachers(" + ", ".join(declarations) + ") { search: newSearch { "
+             + " ".join(fields) + " } }")
+    search = client.request("RecoverTeachers", query, variables).get("search") or {}
+    actual = (search.get("inventory") or {}).get("resultCount")
+    if type(actual) is not int or actual != expected:
+        raise CollectionError(f"Campus search total changed during recovery: expected {expected}, got {actual}.")
+    for index, (pid, gid, _) in enumerate(batch):
+        edges, _, _ = connection_page(search.get(f"t{index}") or {}, f"teacher {pid}")
+        for edge in edges:
+            teacher = edge["node"]
+            if (int(teacher["legacyId"]) == pid and teacher.get("id") == gid
+                    and same_campus(teacher, legacy_id, graphql_id)):
+                yield teacher
+                break
+
+
+def recover_school(conn, Jsonb, client, run_id, legacy_id, graphql_id, campus_code, campus_name):
+    """Recheck missing IDs without changing the primary scan's row count or result total."""
+    expected, cursor, pages = conn.execute(
+        "SELECT result_count, cursor, page_count FROM osu_rmp.run_school WHERE run_id=%s AND school_id=%s",
+        (run_id, legacy_id),
+    ).fetchone()
+    seen = {row[0] for row in conn.execute(
+        "SELECT professor_id FROM osu_rmp.professor_school WHERE school_id=%s AND last_seen_run_id=%s",
+        (legacy_id, run_id),
+    )}
+    conn.commit()
+    if expected is None or (cursor is None and len(seen) >= expected):
+        return
+    print(f"[search] {campus_code}: {len(seen)}/{expected} distinct profiles; checking missing IDs.")
+    if cursor is None:
+        candidates = conn.execute(
+            """SELECT p.legacy_id, p.graphql_id, trim(concat_ws(' ', p.first_name, p.last_name))
+               FROM osu_rmp.professor_school ps JOIN osu_rmp.professor p ON p.legacy_id=ps.professor_id
+               WHERE ps.school_id=%s AND ps.last_seen_run_id<%s AND p.active
+               ORDER BY p.legacy_id LIMIT %s""", (legacy_id, run_id, expected - len(seen) + 1),
+        ).fetchall()
+        conn.commit()
+        # More old candidates than open slots can indicate removals. Use unfiltered pages instead.
+        if len(candidates) <= expected - len(seen):
+            candidates = [row for row in candidates if row[2]]
+            for start in range(0, len(candidates), client.batch_size):
+                if client.at_limit:
+                    return
+                batch = candidates[start:start + client.batch_size]
+                confirmed = list(search_known_teachers(client, legacy_id, graphql_id, batch, expected))
+                with conn.transaction():
+                    save_search_teachers(conn, Jsonb, run_id, confirmed)
+                    if client.at_limit and len(confirmed) < len(batch):
+                        # Do not spend each resumed request budget on the same missed lookup.
+                        conn.execute(
+                            "UPDATE osu_rmp.run_school SET cursor='' WHERE run_id=%s AND school_id=%s",
+                            (run_id, legacy_id),
+                        )
+                seen.update(int(t["legacyId"]) for t in confirmed)
+                print(f"[search] {campus_code}: verified {len(confirmed)}/{len(batch)}; distinct {len(seen)}/{expected}.")
+
+    # New profiles have no local name. Shift page boundaries once, using only source cursors.
+    # 'complete' records the terminal primary page. Its now-free cursor checkpoints this pass.
+    if (cursor is None and len(seen) == expected) or client.at_limit:
+        return
+    history = """FROM osu_rmp.page_cursor WHERE run_id=%s AND scope='school'
+                 AND entity_id=%s AND cursor LIKE 'recheck:%%'"""
+    visited = conn.execute("SELECT count(*) " + history, (run_id, legacy_id)).fetchone()[0]
+    conn.commit()
+    while not client.at_limit:
+        # A half-sized first page should add at most one page to the original scan.
+        if visited >= pages + 1:
+            raise CollectionError(f"Shifted campus search exceeded {pages + 1} pages.")
+        size = client.page_size if cursor else max(1, client.page_size // 2)
+        teachers, total, more, end = search_school_page(
+            client, legacy_id, graphql_id, campus_name, cursor or None, None, size,
+        )
+        if total != expected:
+            raise CollectionError(f"Campus search total changed during recovery: expected {expected}, got {total}.")
+        new = {int(t["legacyId"]): t for t in teachers if int(t["legacyId"]) not in seen}
+        if len(seen) + len(new) > expected:
+            raise CollectionError(f"Recovered IDs exceed the {expected} listed profiles.")
+        with conn.transaction():
+            save_page_cursor(conn, run_id, "school", legacy_id, f"recheck:{cursor or ''}",
+                             f"recheck:{end}" if more else None)
+            save_search_teachers(conn, Jsonb, run_id, list(new.values()))
+            seen.update(new)
+            visited += 1
+            cursor = end
+            if not more and len(seen) < expected:
+                # Allow a later explicit resume to retry a finished but still short pass.
+                conn.execute("DELETE " + history, (run_id, legacy_id))
+            conn.execute(
+                "UPDATE osu_rmp.run_school SET cursor=%s, updated_at=now() WHERE run_id=%s AND school_id=%s",
+                (cursor, run_id, legacy_id),
+            )
+        if new or not more:
+            print(f"[search] {campus_code}: shifted page added {len(new)}; distinct {len(seen)}/{expected}.")
+        if not more:
+            break
 
 
 def prepare_review_refresh(conn, run_id: int, full_refresh: bool, refresh_days: int) -> int:
@@ -800,10 +921,11 @@ def prepare_review_refresh(conn, run_id: int, full_refresh: bool, refresh_days: 
                 "WHERE school_id = %s AND last_seen_run_id = %s",
                 (school_id, run_id),
             ).fetchone()[0]
-            expected = conn.execute(
-                "SELECT result_count FROM osu_rmp.run_school WHERE run_id = %s AND school_id = %s",
+            expected, recovering = conn.execute(
+                "SELECT result_count, complete AND cursor IS NOT NULL "
+                "FROM osu_rmp.run_school WHERE run_id = %s AND school_id = %s",
                 (run_id, school_id),
-            ).fetchone()[0]
+            ).fetchone()
             conn.execute(
                 "UPDATE osu_rmp.run_school SET stored_count = %s WHERE run_id = %s AND school_id = %s",
                 (observed, run_id, school_id),
@@ -812,6 +934,9 @@ def prepare_review_refresh(conn, run_id: int, full_refresh: bool, refresh_days: 
                 search_differences += 1
                 continue
             difference = abs(int(expected) - int(observed))
+            if recovering and not difference:
+                search_differences += 1
+                print(f"[search] {campus_name}: shifted search has unfinished pages.", file=sys.stderr)
             if difference:
                 search_differences += difference
                 print(f"[search] {campus_name}: expected {expected}, observed {observed} distinct profiles.", file=sys.stderr)
