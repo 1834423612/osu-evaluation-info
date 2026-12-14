@@ -81,6 +81,10 @@ export function ScrollToTop({ locale }: { locale: Locale }) {
             [40, 2],
             [2, 40],
             [40, 40],
+            [2, 21],
+            [40, 21],
+            [21, 2],
+            [21, 40],
             [21, 21],
           ]) {
             for (const hit of document.elementsFromPoint(

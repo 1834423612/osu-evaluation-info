@@ -1,4 +1,5 @@
 "use client";
+import { showAttachedPopover } from "@/components/ui/attached-popover";
 import { useEffect, useState, useLayoutEffect, useRef } from "react";
 import { cn } from "@/lib/utils";
 import { useActiveDialog } from "@/components/ui/use-active-dialog";
@@ -25,8 +26,7 @@ export function ActionToast() {
   // A manual popover stays in the active focus scope but paints in the viewport's top layer.
   useLayoutEffect(() => {
     const element = surface.current;
-    if (toast && element?.showPopover && !element.matches(":popover-open"))
-      element.showPopover();
+    if (toast) showAttachedPopover(element);
   }, [toast, container]);
   const previousSize = useRef<{
     width: number;
@@ -34,7 +34,7 @@ export function ActionToast() {
   } | null>(null);
   useLayoutEffect(() => {
     const element = surface.current;
-    if (!element || !toast) {
+    if (!element?.isConnected || !toast) {
       previousSize.current = null;
       return;
     }

@@ -37,7 +37,7 @@ export function AppFooter() {
           href="/feedback"
           className="inline-flex min-h-9 items-center gap-1.5 hover:text-primary"
         >
-          <Iconify iconify="lucide:message-square-text" size={16} />
+          <Iconify iconify="lucide:send" size={16} />
           {text(locale, "Send feedback", "意见反馈")}
         </Link>
         <Link

@@ -1,4 +1,5 @@
 "use client";
+import { showAttachedPopover } from "@/components/ui/attached-popover";
 import { useRef, useSyncExternalStore } from "react";
 import { useActiveDialog } from "@/components/ui/use-active-dialog";
 import { createPortal } from "react-dom";
@@ -29,9 +30,7 @@ export function UpdateNotice({ locale }: { locale: Locale }) {
   return createPortal(
     <aside
       popover="manual"
-      ref={(node) => {
-        node?.showPopover?.();
-      }}
+      ref={showAttachedPopover}
       onFocusCapture={(event) => {
         if (
           event.relatedTarget instanceof HTMLElement &&

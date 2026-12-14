@@ -60,24 +60,39 @@ export function placeCornerControl(
     top = viewport.top + inset;
   const right = viewport.left + viewport.width - inset - size;
   const bottom = viewport.top + viewport.height - inset - size;
-  const xs = [right, ...obstacles.map((item) => item.left - size - gap)];
-  const ys = [bottom, ...obstacles.map((item) => item.top - size - gap)];
-  let best: { x: number; y: number; distance: number } | null = null;
-  for (const x of xs)
-    for (const y of ys) {
-      if (x < left || x > right || y < top || y > bottom) continue;
+  if (right < left || bottom < top) return null;
+  // For each possible x, descend through the forbidden intervals in reverse
+  // document order. Moving above a row can never hit a row already visited.
+  const rows = obstacles.filter(
+    (o) =>
+      o.left - gap < right + size &&
+      o.right + gap > left &&
+      o.top - gap < bottom + size &&
+      o.bottom + gap > top,
+  );
+  const xs = new Set([right, ...rows.map((o) => o.left - gap - size)]);
+  rows.sort((a, b) => b.top - a.top);
+  let best: { x: number; y: number } | null = null;
+  let distance = Infinity;
+  for (const x of xs) {
+    if (x < left || x > right || (right - x) * 1.15 >= distance) continue;
+    let y = bottom;
+    for (const row of rows) {
       if (
-        obstacles.some(
-          (item) =>
-            x < item.right + gap &&
-            x + size > item.left - gap &&
-            y < item.bottom + gap &&
-            y + size > item.top - gap,
-        )
+        x < row.right + gap &&
+        x + size > row.left - gap &&
+        y < row.bottom + gap &&
+        y + size > row.top - gap
       )
-        continue;
-      const distance = (right - x) * 1.15 + bottom - y;
-      if (!best || distance < best.distance) best = { x, y, distance };
+        y = row.top - gap - size;
+      if (y < top) break;
     }
-  return best ? { x: best.x, y: best.y } : null;
+    if (y < top) continue;
+    const next = (right - x) * 1.15 + bottom - y;
+    if (next < distance) {
+      best = { x, y };
+      distance = next;
+    }
+  }
+  return best;
 }

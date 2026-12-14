@@ -63,3 +63,12 @@ export function localizedTerm(value: string, locale: Locale) {
     .replace(/Summer\s*(\d{4})/i, "$1 夏季")
     .replace(/Autumn\s*(\d{4})/i, "$1 秋季");
 }
+
+export function localizedTermCode(value: string, locale: Locale) {
+  const match = /^1(\d{2})([248])$/.exec(value);
+  const season = { "2": "Spring", "4": "Summer", "8": "Autumn" };
+  return localizedTerm(
+    match ? season[match[2] as keyof typeof season] + " 20" + match[1] : value,
+    locale,
+  );
+}

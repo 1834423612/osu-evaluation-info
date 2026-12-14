@@ -5,7 +5,7 @@ import {
 import {
   facetLabels,
   localizedCampus,
-  localizedTerm,
+  localizedTermCode,
   text,
   type Locale,
 } from "../i18n.ts";
@@ -25,14 +25,6 @@ const sortLabels: Record<string, [string, string]> = {
   catalogNumber: ["Course number ↑", "课程编号升序"],
   "-catalogNumber": ["Course number ↓", "课程编号降序"],
 };
-function describeTerm(value: string, locale: Locale) {
-  const match = /^1(\d{2})([248])$/.exec(value);
-  const season = { "2": "Spring", "4": "Summer", "8": "Autumn" };
-  return localizedTerm(
-    match ? season[match[2] as keyof typeof season] + " 20" + match[1] : value,
-    locale,
-  );
-}
 export function historyDescription(item: HistoryEntry, locale: Locale) {
   const params = new URLSearchParams(item.href.slice(2));
   const contextParts = item.context.split(" · ");
@@ -44,7 +36,7 @@ export function historyDescription(item: HistoryEntry, locale: Locale) {
     (contextParts[0] !== knownCampus ? contextParts[0] : "");
   const campus = knownCampus || (item.kind === "search" ? "col" : "");
   const context = [
-    describeTerm(term, locale),
+    localizedTermCode(term, locale),
     campus.toLowerCase() === "all"
       ? "all"
       : campus && localizedCampus(campus, locale),

@@ -11,6 +11,7 @@ import {
   FileChartColumn,
   LibraryBig,
   MessageSquare,
+  Send,
   Search,
   History,
   UserRound,
@@ -249,7 +250,7 @@ function NavigationMenu({
           {
             page: "feedback",
             href: "/feedback",
-            Icon: MessageSquare,
+            Icon: Send,
             title: text(locale, "Send feedback", "网站反馈"),
             detail: text(
               locale,
