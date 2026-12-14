@@ -2,6 +2,31 @@ import { z } from "zod";
 import type { PoolClient } from "pg";
 import { getDatabasePool } from "../db.ts";
 import { userDataTable as table } from "../user-data/namespace.ts";
+import type { Topic } from "./model.ts";
+
+// Context is opt-in. Never infer it from a viewer's search, history or plan.
+// This is called only after target authorization, never for count previews.
+export async function discussionTerms(
+  target: Topic,
+  client: Pick<PoolClient, "query">,
+): Promise<string[]> {
+  if (target.kind === "section") return [];
+  const course = target.kind === "course";
+  const result = await client.query<{ term_code: string }>(
+    `SELECT DISTINCT a.term_code FROM osu_catalog.term_archives a
+      WHERE a.term_code ~ '^1[0-9]{2}[248]$'
+      ${
+        course
+          ? `AND EXISTS (SELECT 1 FROM osu_catalog.course_snapshots c
+        WHERE c.last_seen_run=a.run_id AND c.term_code=a.term_code
+        AND c.subject=$1 AND c.catalog_number=$2 AND c.campus_code=$3)`
+          : ""
+      }
+      ORDER BY a.term_code DESC`,
+    course ? target.id.split(":") : [],
+  );
+  return result.rows.map((row) => row.term_code);
+}
 
 // A target key identifies one source. An official profile and an RMP page never
 // inherit each other's comments, including when their display names match.

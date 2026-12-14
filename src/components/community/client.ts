@@ -1,3 +1,4 @@
+import { publicationFetch } from "../../lib/user-data/publication-fetch.ts";
 import { browserUuid } from "@/lib/uuid";
 import type { Mutation, Topic, Discussion, Votes } from "@/lib/community/model";
 import { text, type Locale } from "@/lib/i18n";
@@ -51,7 +52,7 @@ export async function changeDiscussion(
 ) {
   if (input.action !== "vote" && !ownerId) throw Error("account_changed");
   return result<{ votes?: Votes }>(
-    await fetch("/api/community", {
+    await publicationFetch("/api/community", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -81,6 +82,12 @@ export function communityError(locale: Locale, error: string) {
         locale,
         "This discussion or comment is no longer available.",
         "此讨论或评论已不可用。",
+      );
+    case "invalid_term":
+      return text(
+        locale,
+        "That term is no longer available for this discussion. Choose another term or All terms.",
+        "这个学期已不可用，请选择其他学期或不限学期。",
       );
     case "invalid":
       return text(

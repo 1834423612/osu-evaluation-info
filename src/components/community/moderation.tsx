@@ -1,4 +1,5 @@
 "use client";
+import { publicationFetch } from "../../lib/user-data/publication-fetch.ts";
 
 import { useState, useEffect, useSyncExternalStore } from "react";
 import { AppShell } from "@/components/layout/app-shell";
@@ -26,7 +27,7 @@ import {
 import { WorkspaceDialog } from "@/components/ui/workspace-dialog";
 import { useAdminAccess } from "@/hooks/use-admin-access";
 import { usePreferences } from "@/hooks/use-preferences";
-import { text } from "@/lib/i18n";
+import { localizedTermCode, text } from "@/lib/i18n";
 import type { Queue, ModerationItem } from "@/lib/community/model";
 
 function subscribe(change: () => void) {
@@ -121,7 +122,7 @@ function QueueView({ initial }: { initial: string }) {
     setBusy(true);
     setProblem(false);
     try {
-      const response = await fetch("/api/admin/community", {
+      const response = await publicationFetch("/api/admin/community", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -175,6 +176,11 @@ function QueueView({ initial }: { initial: string }) {
         <span className="inline-flex items-center gap-2 font-semibold text-[#433e35]">
           {!expanded && <IntentMark tag={current.tag} small />}
           {intentLabel(current.tag, locale)}
+          {current.termCode && (
+            <span className="rounded-md bg-[#def3ed] px-2 py-0.5 text-meta text-[#0b584d]">
+              {localizedTermCode(current.termCode, locale)}
+            </span>
+          )}
         </span>
         <time
           dateTime={current.createdAt}
@@ -361,6 +367,9 @@ function QueueView({ initial }: { initial: string }) {
                           <span className="flex items-center gap-2 text-meta text-[#70695d]">
                             <span className="flex-1 truncate font-semibold text-[#3b372f]">
                               {topic[item.target.kind]}
+                              {item.termCode &&
+                                " · " +
+                                  localizedTermCode(item.termCode, locale)}
                             </span>
                             {item.hidden && (
                               <EyeOff

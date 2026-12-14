@@ -1,3 +1,4 @@
+import { publicationRecorder } from "@/lib/user-data/publication";
 import type { PoolClient } from "pg";
 import { accountSession } from "@/lib/auth/server";
 import {
@@ -6,7 +7,10 @@ import {
 } from "@/lib/auth/institution";
 import { getDatabasePool } from "@/lib/db";
 import { mutationSchema, threadInput, type Topic } from "@/lib/community/model";
-import { canReadCommunityTarget } from "@/lib/community/resolve-target";
+import {
+  canReadCommunityTarget,
+  discussionTerms,
+} from "@/lib/community/resolve-target";
 import {
   postComment,
   removeComment,
@@ -78,7 +82,11 @@ export async function GET(request: Request) {
             (await institutionalStatus(session.user, client)).verified
           ? "publish"
           : "verify";
-      return userJson({ ...result, access });
+      const terms =
+        access === "publish" && !cursor
+          ? await discussionTerms(target, client)
+          : undefined;
+      return userJson({ ...result, access, terms });
     });
   });
 }
@@ -123,13 +131,39 @@ export async function POST(request: Request) {
         input.action,
       );
       let votes;
-      if (input.action === "vote")
-        votes = await setVote(query, input.target, actor, input);
-      else if (input.action === "comment") {
+      const audit = publicationRecorder(request.headers, {
+        accountId: session?.user.id,
+        id: actor.browserKey,
+      });
+      const target = input.target.kind + ":" + input.target.id;
+      if (input.action === "vote") {
+        votes = await setVote(query, input.target, actor, input, () =>
+          audit(
+            client,
+            input.value === 1
+              ? "community.up"
+              : input.value === -1
+                ? "community.down"
+                : "community.undo",
+            input.commentId ?? target,
+            input.commentId ? target : null,
+          ),
+        );
+      } else if (input.action === "comment") {
         await requireInstitutionalIdentity(session!.user, client);
-        await postComment(query, accountId!, input);
-      } else
+        if (
+          input.termCode &&
+          !(await discussionTerms(input.target, client)).includes(
+            input.termCode,
+          )
+        )
+          throw new UserDataError("invalid_term", 400);
+        const id = await postComment(query, accountId!, input);
+        if (id) await audit(client, "community.comment", id, target);
+      } else {
         await removeComment(query, accountId!, input.target, input.commentId);
+        await audit(client, "community.remove", input.commentId, target);
+      }
       const response = userJson(
         votes ? { votes } : { ok: true },
         input.action === "comment" ? 201 : 200,

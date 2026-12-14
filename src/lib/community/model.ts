@@ -65,6 +65,10 @@ export const mutationSchema = z.discriminatedUnion("action", [
     target: targetSchema,
     tag: z.enum(tags),
     body: plainText(commentLimit),
+    termCode: z
+      .string()
+      .regex(/^1\d{2}[248]$/)
+      .optional(),
     nonce: z.uuid(),
   }),
   z.strictObject({
@@ -88,6 +92,7 @@ export type PublicComment = {
   id: string;
   body: string;
   tag: Tag;
+  termCode?: string;
   createdAt: string;
   mine: boolean;
   votes: Votes;
@@ -98,10 +103,13 @@ export type Thread = {
   items: PublicComment[];
   next: string | null;
 };
-export type Discussion = Thread & { access?: "guest" | "verify" | "publish" };
+export type Discussion = Thread & {
+  access?: "guest" | "verify" | "publish";
+  terms?: string[];
+};
 export type ModerationItem = Pick<
   PublicComment,
-  "id" | "body" | "tag" | "createdAt"
+  "id" | "body" | "tag" | "createdAt" | "termCode"
 > & {
   target: Topic;
   accountId: string;

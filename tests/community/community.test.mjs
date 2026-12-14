@@ -114,7 +114,11 @@ test("disposable PostgreSQL tests for ballots, anonymous comments, removal, keys
   process.env.USER_DATA_SCHEMA = "test_community";
   const db = new PGlite();
   t.after(() => db.close());
-  for (const name of ["20261114_user_data_base", "20261211_community"]) {
+  for (const name of [
+    "20261114_user_data_base",
+    "20261211_community",
+    "20261213_community_context",
+  ]) {
     await db.exec(
       domainSQL(readFileSync("db/migrations/" + name + ".sql", "utf8")),
     );

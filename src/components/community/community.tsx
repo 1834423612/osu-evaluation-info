@@ -1,9 +1,11 @@
 "use client";
+import { PublicationNotice } from "@/components/user-data/publication-notice";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePreferences } from "@/hooks/use-preferences";
 import { cn } from "@/lib/utils";
 import { IntentMark, intentLabel } from "./intent-mark";
+import { CommentTranslation } from "./comment-translation";
 import {
   MessageCircle,
   Trash2,
@@ -16,9 +18,10 @@ import { WorkspaceDialog } from "@/components/ui/workspace-dialog";
 import { StateNotice } from "@/components/ui/workspace-panel";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/input";
+import { ChoiceSelect } from "@/components/ui/choice-select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { FeedbackButton } from "@/components/feedback/feedback";
-import { text } from "@/lib/i18n";
+import { localizedTermCode, text } from "@/lib/i18n";
 import { authClient } from "@/lib/auth/client";
 import { browserUuid } from "@/lib/uuid";
 import {
@@ -82,6 +85,10 @@ function DiscussionPanel({
   const [error, setError] = useState("");
   const [body, setBody] = useState("");
   const [tag, setTag] = useState<Tag>("note");
+  const [termCode, setTermCode] = useState("");
+  const fixedTerm = kind === "section" ? id.split(":")[0] : undefined;
+  const contextLabel = (code?: string) =>
+    code ? localizedTermCode(code, locale) : t("All terms", "不限学期");
   const load = useCallback(
     async (details: boolean, cursor: string | null = null) => {
       pending.current?.abort();
@@ -99,7 +106,11 @@ function DiscussionPanel({
         if (!controller.signal.aborted)
           setData((current) =>
             cursor && current
-              ? { ...next, items: [...current.items, ...next.items] }
+              ? {
+                  ...next,
+                  terms: next.terms ?? current.terms,
+                  items: [...current.items, ...next.items],
+                }
               : next,
           );
       } catch (err) {
@@ -163,6 +174,7 @@ function DiscussionPanel({
   const resetDraft = () => {
     setBody("");
     setTag("note");
+    setTermCode("");
     nonce.current = null;
   };
   async function mutate(input: Mutation) {
@@ -244,9 +256,9 @@ function DiscussionPanel({
       className="filter-match-count max-w-full min-w-0 text-control"
       onClick={(event) => event.stopPropagation()}
     >
-      <div className="inline-flex max-w-full flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground max-[520px]:gap-x-1 max-[520px]:[&>[data-source=rmp]]:basis-full">
+      <div className="inline-flex max-w-full flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground max-[520px]:gap-x-1">
         {preview && scores}
-        <div className="inline-flex items-center gap-1 [&>button[data-size=icon-sm]]:size-9">
+        <div className="inline-flex max-w-full flex-wrap items-center gap-1">
           <Button
             type="button"
             variant="ghost"
@@ -267,16 +279,13 @@ function DiscussionPanel({
               void load(true);
             }}
             aria-label={title + " · " + label}
-            className="group/discuss gap-1.5 text-control font-medium text-[#413d35] tabular-nums hover:bg-[#fff0cb] hover:text-[#644411] has-[>svg]:px-2 max-sm:text-meta"
+            className="gap-1.5 border border-amber-300 bg-amber-50 text-control font-semibold! text-amber-950 tabular-nums hover:bg-amber-100 hover:text-amber-950 has-[>svg]:px-2 max-sm:text-meta"
           >
-            <MessageCircle
-              className="fill-[#ffdb8f] text-[#63451e] group-hover/discuss:fill-[#ffcb58]"
-              size={16}
-            />
+            <MessageCircle className="text-amber-800" size={16} />
             {t("Discuss", "讨论")}
             {data && data.total > 0 ? <span>{data.total}</span> : null}
           </Button>
-          <FeedbackButton target={target} compact />
+          <FeedbackButton target={target} inline />
         </div>
       </div>
       {!open && issue}
@@ -284,16 +293,16 @@ function DiscussionPanel({
         open={open}
         className={cn(
           "w-[min(656px,calc(100vw_-_32px))] rounded-lg bg-[#fffefa] text-[#2b2925]",
-          "[&_[data-slot=drawer-grip]]:bg-[#bbb7ad] [&>[data-slot=drawer-handle]]:rounded-none! [&>[data-slot=drawer-handle]]:bg-[#2c2b28]! [&>[data-slot=drawer-handle]]:opacity-100!",
-          "[&>div:has(>h2)]:border-none [&>div:has(>h2)]:bg-[#2c2b28] [&>div:has(>h2)]:py-5 [&>div:has(>h2)]:text-[#fffefa] max-[600px]:[&>div:has(>h2)]:pt-0 max-[600px]:[&>div:has(>h2)]:pb-4",
-          "[&>div:has(>h2)]:before:absolute [&>div:has(>h2)]:before:inset-y-0 [&>div:has(>h2)]:before:left-0 [&>div:has(>h2)]:before:w-1.5 [&>div:has(>h2)]:before:bg-[#ffbd46]",
-          "[&>div:has(>h2)>button]:top-1/2 [&>div:has(>h2)>button]:-translate-y-1/2 [&>div:has(>h2)>button]:focus-visible:outline-[#ffd982] max-[600px]:[&>div:has(>h2)>button]:-mt-2 [&>div:has(>h2)>button:hover]:bg-white/15 [&>div:has(>h2)>button:hover]:text-white",
-          "max-[600px]:[&>div:has(>h2)]:px-4 [&>div:has(>h2)+div]:pt-4 max-[600px]:[&>div:has(>h2)+div]:px-4! max-[600px]:[&>div:has(>h2)+div]:pt-3! [&>div:has(>h2)>h2]:tracking-tight [&>div:has(>h2)>p]:mt-1 [&>div:has(>h2)>p]:mr-10 [&>div:has(>h2)>p]:max-h-[15dvh] [&>div:has(>h2)>p]:overflow-y-auto [&>div:has(>h2)>p]:text-[#ffda8b]",
+          "[&_[data-slot=drawer-grip]]:bg-[#7ca89e] [&>[data-slot=drawer-handle]]:rounded-none! [&>[data-slot=drawer-handle]]:bg-[#e7f4f1]! [&>[data-slot=drawer-handle]]:opacity-100!",
+          "[&>div:has(>h2)]:border-none [&>div:has(>h2)]:bg-[#e7f4f1] [&>div:has(>h2)]:py-5 [&>div:has(>h2)]:text-[#17473e] max-[600px]:[&>div:has(>h2)]:pt-0 max-[600px]:[&>div:has(>h2)]:pb-4",
+          "[&>div:has(>h2)]:before:absolute [&>div:has(>h2)]:before:inset-y-0 [&>div:has(>h2)]:before:left-0 [&>div:has(>h2)]:before:w-1.5 [&>div:has(>h2)]:before:bg-[#218574]",
+          "[&>div:has(>h2)>button]:top-1/2 [&>div:has(>h2)>button]:-translate-y-1/2 [&>div:has(>h2)>button]:focus-visible:outline-[#206d60] max-[600px]:[&>div:has(>h2)>button]:-mt-2 [&>div:has(>h2)>button:hover]:bg-[#cde9df] [&>div:has(>h2)>button:hover]:text-[#183b35]",
+          "max-[600px]:[&>div:has(>h2)]:px-4 [&>div:has(>h2)+div]:pt-4 max-[600px]:[&>div:has(>h2)+div]:px-4! max-[600px]:[&>div:has(>h2)+div]:pt-3! [&>div:has(>h2)>h2]:tracking-tight [&>div:has(>h2)>p]:mt-1 [&>div:has(>h2)>p]:mr-10 [&>div:has(>h2)>p]:max-h-[15dvh] [&>div:has(>h2)>p]:overflow-y-auto [&>div:has(>h2)>p]:text-[#206d60]",
         )}
         title={title}
         description={label}
         closeLabel={t("Close", "关闭")}
-        dirty={!!body.trim() || tag !== "note"}
+        dirty={!!body.trim() || tag !== "note" || !!termCode}
         detectFormChanges={false}
         onOpenChange={(next) => {
           if (saving) return;
@@ -325,7 +334,7 @@ function DiscussionPanel({
           <>
             {data.access === "publish" && ownerId ? (
               <form
-                className="mt-3 border-y border-[#e2d7c1] bg-[#fff7e5]"
+                className="mt-3 border-y border-[#e2d7c1] bg-[#fffaf0]"
                 onSubmit={(event) => {
                   event.preventDefault();
                   event.stopPropagation();
@@ -337,6 +346,7 @@ function DiscussionPanel({
                     nonce: nonce.current,
                     body,
                     tag,
+                    ...(termCode ? { termCode } : {}),
                   });
                 }}
               >
@@ -380,6 +390,44 @@ function DiscussionPanel({
                     </ToggleGroupItem>
                   ))}
                 </ToggleGroup>
+                {fixedTerm || data.terms?.length ? (
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-[#e5dac6] bg-[#fdfbf4] px-3 py-2 sm:px-5">
+                    <span className="text-control font-medium text-[#564d40]">
+                      {t("Applies to", "适用学期")}
+                    </span>
+                    {fixedTerm ? (
+                      <strong className="text-control text-[#075f55]">
+                        {contextLabel(fixedTerm)}
+                      </strong>
+                    ) : (
+                      <ChoiceSelect
+                        aria-label={t("Applies to", "适用学期")}
+                        className="min-h-9 min-w-32 rounded-md border-[#d2c8b4] bg-white text-control text-[#194e48] max-sm:min-h-10"
+                        disabled={saving}
+                        value={termCode}
+                        onValueChange={(value) => {
+                          setTermCode(value);
+                          nonce.current = null;
+                        }}
+                      >
+                        <option value="">{contextLabel()}</option>
+                        {data.terms?.map((code) => (
+                          <option key={code} value={code}>
+                            {contextLabel(code)}
+                          </option>
+                        ))}
+                      </ChoiceSelect>
+                    )}
+                    {termCode && (
+                      <span className="text-meta text-[#655f54]">
+                        {t(
+                          "Visible in every term with this label.",
+                          "其他学期也能看到这条评论及标签。",
+                        )}
+                      </span>
+                    )}
+                  </div>
+                ) : null}
                 <label className="relative block cursor-text pt-2 before:absolute before:inset-y-0 before:left-6 before:w-px before:bg-[#d58d7d] focus-within:bg-[#fffbee] focus-within:ring-2 focus-within:ring-[#b42743]/50 focus-within:ring-inset focus-within:before:w-0.5 focus-within:before:bg-[#b42743]">
                   <Pencil
                     aria-hidden
@@ -425,10 +473,10 @@ function DiscussionPanel({
                   <Button
                     type="submit"
                     size="sm"
-                    className="rounded-md bg-[#302e29] text-[#fffefa] hover:bg-[#514839] disabled:opacity-65 has-[>svg]:px-3 max-sm:min-h-11"
+                    className="rounded-md bg-[#176756] text-white hover:bg-[#0e5144] disabled:opacity-65 has-[>svg]:px-3 max-sm:min-h-11"
                     disabled={!body.trim() || busy}
                   >
-                    <Send size={15} className="text-[#ffd16d]" />
+                    <Send size={15} className="text-[#c2fae6]" />
                     {t("Post comment", "发布评论")}
                   </Button>
                 </div>
@@ -454,16 +502,11 @@ function DiscussionPanel({
                 </p>
               </div>
             )}
-            {data.access === "publish" && ownerId && (
-              <p className="mt-2 flex items-start gap-2 text-meta text-pretty text-[#686256]">
-                <LockKeyhole size={14} className="mt-0.5 shrink-0" />
-                {t(
-                  "Only moderators can see your account. Omit names and contact details.",
-                  "仅管理员可见账号，请勿留下姓名或联系方式。",
-                )}
-              </p>
-            )}
-            <div className="mt-6 flex flex-wrap items-baseline gap-2 border-b-2 border-[#3c3932] pb-2">
+            <PublicationNotice
+              locale={locale}
+              commenting={data.access === "publish" && !!ownerId}
+            />
+            <div className="mt-6 flex flex-wrap items-baseline gap-2 border-b-2 border-[#8eb7ac] pb-2">
               <h3 className="text-card-title font-semibold">
                 {t("Comments", "评论")}
               </h3>
@@ -506,6 +549,17 @@ function DiscussionPanel({
                       >
                         {intentLabel(item.tag, locale)}
                       </span>
+                      <span
+                        data-comment-term={fixedTerm ?? item.termCode ?? "all"}
+                        className={cn(
+                          "inline-flex items-center rounded-md px-2 py-0.5 font-medium",
+                          fixedTerm || item.termCode
+                            ? "bg-[#def3ed] text-[#0b584d]"
+                            : "bg-[#f2efe8] text-[#625c51]",
+                        )}
+                      >
+                        {contextLabel(fixedTerm ?? item.termCode)}
+                      </span>
                       {item.mine && (
                         <span className="inline-flex items-center gap-1">
                           <Pencil size={13} />
@@ -522,19 +576,13 @@ function DiscussionPanel({
                         )}
                       </time>
                     </div>
-                    <p
-                      className="mt-1 text-body text-pretty wrap-anywhere whitespace-pre-wrap text-[#34312c]"
-                      dir="auto"
-                    >
-                      {item.body}
-                    </p>
+                    <CommentTranslation text={item.body} locale={locale} />
                     <div className="mt-2 -ml-2 flex flex-wrap items-center justify-between gap-1 text-muted-foreground [&_button[data-size=icon-sm]]:size-9">
                       <VoteControls
                         locale={locale}
                         votes={item.votes}
                         label={t("comment", "评论")}
                         busy={busy}
-                        comment
                         submit={(value) => vote(value, item.id)}
                       />
                       <div className="flex items-center gap-1">

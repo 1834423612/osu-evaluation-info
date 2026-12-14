@@ -31,6 +31,7 @@ function note(row: Record<string, unknown>) {
     id: String(row.id),
     body: String(row.body),
     tag: row.tag as Tag,
+    ...(row.term_code ? { termCode: String(row.term_code) } : {}),
     createdAt: String(row.cursor_time),
   };
 }
@@ -56,7 +57,7 @@ export async function thread(
       ? (
           await query(
             `
-  SELECT c.id,c.body,c.tag,c.account_id=$4 AS mine,${timestamp} AS cursor_time,ballot.*
+  SELECT c.id,c.body,c.tag,c.term_code,c.account_id=$4 AS mine,${timestamp} AS cursor_time,ballot.*
   FROM ${table("community_comment")} c
   CROSS JOIN LATERAL (
     SELECT ${totals} FROM ${table("community_vote")} v WHERE v.comment_id=c.id
@@ -92,6 +93,7 @@ export async function setVote(
   target: Topic,
   actor: Voter,
   input: Extract<Mutation, { action: "vote" }>,
+  onChange?: () => Promise<void>,
 ) {
   if (!actor.voter || !actor.browserKey)
     throw new UserDataError("unauthorized", 401);
@@ -108,20 +110,27 @@ export async function setVote(
     "kind=$1 AND target_id=$2 AND comment_id IS NOT DISTINCT FROM $3::uuid";
   // If a guest later signs in, that one authenticated browser can replace
   // its own previous guest ballot. An unsigned device ID cannot claim it.
-  if (actor.accountId)
-    await query(
-      `DELETE FROM ${ballots} WHERE ${match} AND guest AND voter=$4`,
-      [...key.slice(0, 3), actor.browserKey],
-    );
+  const replacedGuest = actor.accountId
+    ? await query(
+        `DELETE FROM ${ballots} WHERE ${match} AND guest AND voter=$4 RETURNING 1`,
+        [...key.slice(0, 3), actor.browserKey],
+      )
+    : null;
+  let changed;
   if (input.value === 0) {
-    await query(`DELETE FROM ${ballots} WHERE ${match} AND voter=$4`, key);
+    changed = await query(
+      `DELETE FROM ${ballots} WHERE ${match} AND voter=$4 RETURNING 1`,
+      key,
+    );
   } else {
     try {
-      await query(
-        `INSERT INTO ${ballots}(kind,target_id,comment_id,voter,browser_key,device_key,guest,value)
+      changed = await query(
+        `INSERT INTO ${ballots} AS prior(kind,target_id,comment_id,voter,browser_key,device_key,guest,value)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
        ON CONFLICT (kind,target_id,comment_id,voter) DO UPDATE
-       SET value=excluded.value,updated_at=now(),browser_key=excluded.browser_key,device_key=excluded.device_key`,
+       SET value=excluded.value,updated_at=now(),browser_key=excluded.browser_key,device_key=excluded.device_key
+       WHERE prior.value IS DISTINCT FROM excluded.value
+       RETURNING 1`,
         [
           ...key,
           actor.browserKey,
@@ -136,6 +145,8 @@ export async function setVote(
       throw error;
     }
   }
+  // A guest-to-account replacement is one mutation, even if both rows changed.
+  if (changed.rows.length || replacedGuest?.rows.length) await onChange?.();
   const result = await query(
     `SELECT ${totals} FROM ${ballots} v WHERE v.kind=$1 AND v.target_id=$2 AND v.comment_id IS NOT DISTINCT FROM $4::uuid`,
     [target.kind, target.id, actor.voter, input.commentId],
@@ -149,10 +160,9 @@ export async function postComment(
 ) {
   const comments = table("community_comment");
   const result = await query(
-    `INSERT INTO ${comments} AS c(kind,target_id,account_id,nonce,body,tag)
- VALUES($1,$2,$3,$4,$5,$6)
- ON CONFLICT(account_id,nonce) DO UPDATE SET nonce=excluded.nonce
- WHERE c.kind=excluded.kind AND c.target_id=excluded.target_id AND c.body=excluded.body AND c.tag=excluded.tag AND c.removed_at IS NULL
+    `INSERT INTO ${comments} AS c(kind,target_id,account_id,nonce,body,tag,term_code)
+ VALUES($1,$2,$3,$4,$5,$6,$7)
+ ON CONFLICT(account_id,nonce) DO NOTHING
  RETURNING id`,
     [
       input.target.kind,
@@ -161,9 +171,28 @@ export async function postComment(
       input.nonce,
       input.body,
       input.tag,
+      input.termCode ?? null,
     ],
   );
-  if (!result.rows.length) throw new UserDataError("changed", 409);
+  if (result.rows.length) return String(result.rows[0].id);
+  // A retried request must neither rewrite the row nor duplicate its evidence.
+  // A new statement can see a concurrent insert that won ON CONFLICT.
+  const retry = await query(
+    `SELECT id FROM ${comments}
+    WHERE account_id=$1 AND nonce=$2 AND kind=$3 AND target_id=$4 AND body=$5
+      AND tag=$6 AND term_code IS NOT DISTINCT FROM $7 AND removed_at IS NULL`,
+    [
+      accountId,
+      input.nonce,
+      input.target.kind,
+      input.target.id,
+      input.body,
+      input.tag,
+      input.termCode ?? null,
+    ],
+  );
+  if (!retry.rows.length) throw new UserDataError("changed", 409);
+  return null;
 }
 export async function removeComment(
   query: CommunityQuery,
@@ -185,7 +214,7 @@ export async function moderationQueue(
   const cursor = readAdminCursor(after),
     size = 25;
   const { rows } = await query(
-    `SELECT c.id,c.kind,c.target_id,c.body,c.tag,c.hidden,c.account_id,${timestamp} AS cursor_time,
+    `SELECT c.id,c.kind,c.target_id,c.body,c.tag,c.term_code,c.hidden,c.account_id,${timestamp} AS cursor_time,
  (SELECT reason FROM ${table("community_moderation")} m WHERE m.comment_id=c.id ORDER BY m.id DESC LIMIT 1) AS reason
  FROM ${table("community_comment")} c WHERE c.removed_at IS NULL AND ($1::uuid IS NULL OR c.id=$1)
  AND ($2::timestamptz IS NULL OR (c.created_at,c.id)<($2,$3::uuid))

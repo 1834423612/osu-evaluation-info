@@ -47,7 +47,14 @@ try {
       const request = route.request();
       if (request.method() === "GET")
         return route.fulfill({
-          json: { access, votes, total: items.length, items, next: null },
+          json: {
+            access,
+            votes,
+            total: items.length,
+            items,
+            next: null,
+            terms: ["1272", "1268"],
+          },
         });
       const input = mutationSchema.parse(request.postDataJSON());
       writes.push(input);
@@ -67,6 +74,7 @@ try {
           id: "344a730a-a155-4cc9-a0b6-28a090678dbc",
           body: input.body,
           tag: input.tag,
+          termCode: input.termCode,
           mine: true,
         });
       return route.fulfill({ json: { ok: true } });
@@ -133,7 +141,12 @@ try {
         ? "RMP 原站反馈（只读）"
         : "Feedback recorded on RMP (read only)",
     });
-    assert.equal(await official.getByRole("img").count(), 2);
+    assert.match(await official.innerText(), zh ? /只读/ : /Read only/);
+    assert.match(
+      await official.innerText(),
+      zh ? /赞.*踩/s : /Upvotes.*Downvotes/s,
+    );
+    assert.match(await strip.innerText(), zh ? /反馈/ : /Feedback/);
     assert.equal(await official.locator("button,a,input").count(), 0);
     const original = await official.innerText();
     const up = strip.getByRole("button", { name: zh ? /^点赞/ : /^Upvote/ });
@@ -191,6 +204,14 @@ try {
       }),
       "the editor aligns with the discussion title",
     );
+    const termControl = dialog.getByRole("combobox", {
+      name: zh ? "适用学期" : "Applies to",
+    });
+    assert.equal(await termControl.innerText(), zh ? "不限学期" : "All terms");
+    await termControl.click();
+    await page
+      .getByRole("option", { name: zh ? "2026 秋季" : "Autumn 2026" })
+      .click();
     await input.fill("Labs every week");
     page.once("dialog", (alert) => alert.dismiss());
     await page.keyboard.press("Escape");
@@ -200,6 +221,12 @@ try {
       .click();
     await dialog.getByText("Labs every week", { exact: true }).waitFor();
     assert.equal(writes.at(-1).tag, "caution");
+    assert.equal(writes.at(-1).termCode, "1268");
+    assert.equal(
+      await dialog.locator('[data-comment-term="1268"]').innerText(),
+      zh ? "2026 秋季" : "Autumn 2026",
+    );
+    assert.equal(await termControl.innerText(), zh ? "不限学期" : "All terms");
     assert.deepEqual(postingAccounts, ["review-user"]);
     assert.equal(await input.inputValue(), "");
     assert.ok(
