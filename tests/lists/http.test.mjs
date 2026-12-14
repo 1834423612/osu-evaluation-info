@@ -69,7 +69,11 @@ test("authorize actual list routes and collect only unreachable snapshots in an 
   for (const name of [
     "20261114_user_data_base",
     "20261211_lists",
+    "20261213_list_history",
+    "20261213_list_trash",
     "20261211_community",
+    "20261213_community_context",
+    "20261213_publication",
     "20261211_feedback",
   ])
     await db.exec(
@@ -148,13 +152,31 @@ test("authorize actual list routes and collect only unreachable snapshots in an 
   assert.ok(id);
   user.id = "user-2";
   assert.equal((await read("id=" + id)).status, 404);
-  assert.equal((await send({ action: "delete", id, version: 1 })).status, 404);
+  assert.equal(
+    (await send({ action: "delete", id, version: 1, confirmKind: "original" }))
+      .status,
+    404,
+  );
   user.id = "user-1";
   user.email = "student.1@osu.edu";
   assert.equal(
     (await send({ ...create, action: "edit", version: 1, id })).status,
     200,
   );
+  globalThis.listSession = null;
+  const history = "id=" + id + "&history=1";
+  assert.equal((await read(history)).status, 404);
+  globalThis.listSession = { user };
+  const page = await (await read(history)).json();
+  assert.deepEqual(
+    page.revisions.map((r) => r.kind),
+    ["edit", "create"],
+  );
+  assert.doesNotMatch(JSON.stringify(page), /user-1|digest|owner_id/);
+  assert.equal((await read(history + "&revision=1")).status, 200);
+  user.id = "user-2";
+  assert.equal((await read(history + "&revision=1")).status, 404);
+  user.id = "user-1";
   globalThis.listSession = null;
   const result = await read("id=" + id);
   const tag = result.headers.get("etag");
@@ -176,20 +198,98 @@ test("authorize actual list routes and collect only unreachable snapshots in an 
   assert.equal((await read("id=" + id, { "If-None-Match": tag })).status, 304);
   globalThis.listSession = { user };
   user.id = "user-1";
-  assert.equal((await send({ action: "delete", id, version: 2 })).status, 200);
+  assert.equal((await send({ action: "delete", id, version: 2 })).status, 400);
+  assert.equal(
+    (await send({ action: "delete", id, version: 2, confirmKind: "fork" }))
+      .status,
+    409,
+  );
+  assert.equal(
+    (await send({ action: "delete", id, version: 2, confirmKind: "original" }))
+      .status,
+    200,
+  );
   assert.equal((await read("id=" + id, { "If-None-Match": tag })).status, 404);
+  const trash = await (await read("scope=trash")).json();
+  assert.deepEqual(
+    trash.lists.map((row) => row.id),
+    [id],
+  );
+  assert.doesNotMatch(
+    JSON.stringify(trash),
+    /user-1|student\.1|owner_id|digest/,
+  );
+  user.id = "user-2";
+  assert.deepEqual((await (await read("scope=trash")).json()).lists, []);
+  const recover = { action: "recover", id, version: 2, visibility: "public" };
+  assert.equal((await send(recover)).status, 404);
+  user.id = "user-1";
+  assert.equal((await send(recover)).status, 200);
+  assert.equal((await send(recover)).status, 404);
+  assert.equal((await (await read("id=" + id)).json()).version, 3);
+  assert.equal(
+    (await send({ action: "delete", id, version: 3, confirmKind: "original" }))
+      .status,
+    200,
+  );
   const first = await maintainUserData(true);
+  const events = await db.query(
+    "SELECT action FROM test_lists.publication_event",
+  );
+  for (const action of [
+    "list.create",
+    "list.edit",
+    "list.delete",
+    "list.fork",
+    "list.recover",
+  ])
+    assert.ok(
+      events.rows.some((row) => row.action === action),
+      action,
+    );
+  await db.exec(
+    "UPDATE test_lists.publication_event SET created_at=now()-interval '31 days'",
+  );
+  assert.equal(
+    (await maintainUserData(true)).tables.publication_event.removed,
+    events.rows.length,
+  );
   assert.equal(first.tables.list_blob.removed, 0);
   assert.equal(first.tables.diagnostic_feedback.removed, 1);
   user.id = "user-2";
   assert.equal((await read("id=" + fork.id)).status, 200);
   assert.equal(
-    (await send({ action: "delete", id: fork.id, version: 1 })).status,
+    (
+      await send({
+        action: "delete",
+        id: fork.id,
+        version: 1,
+        confirmKind: "fork",
+      })
+    ).status,
     200,
   );
   const dry = await maintainUserData(false);
-  assert.equal(dry.tables.list_snapshot.eligible, 1);
+  assert.equal(dry.tables.list_snapshot.eligible, 0);
+  assert.equal(dry.tables.course_list.eligible, 0);
+  assert.equal(dry.tables.list_trash.eligible, 0);
+  await db.exec(
+    "UPDATE test_lists.list_trash SET deleted_at=now()-interval '31 days'",
+  );
+  assert.equal(
+    (
+      await send({
+        action: "recover",
+        id: fork.id,
+        version: 1,
+        visibility: "private",
+      })
+    ).status,
+    404,
+  );
   const last = await maintainUserData(true);
+  assert.equal(last.tables.list_trash.removed, 2);
+  assert.equal(last.tables.course_list.removed, 2);
   assert.equal(last.tables.list_snapshot.removed, 1);
   assert.equal(last.tables.list_blob.removed, 2);
   assert.equal(last.tables.diagnostic_feedback.removed, 0);

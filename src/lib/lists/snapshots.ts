@@ -11,6 +11,9 @@ function digest(value: unknown) {
 // Zod returns a fixed property order, including when hydrating JSONB from Postgres.
 export async function writeSnapshot(db: Database, value: ListContent) {
   const content = listContentSchema.parse(value);
+  // The editor can clear the last topic. Match legacy untagged snapshots
+  // and the merge serializer so that a no-op fork never becomes discoverable.
+  if (!content.tags?.length) delete content.tags;
   const { groups, ...meta } = content;
   const data = {
     ...meta,

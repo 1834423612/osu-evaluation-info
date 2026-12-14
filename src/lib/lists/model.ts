@@ -96,23 +96,75 @@ export const listContentSchema = z
     );
   });
 const visibility = z.enum(["public", "private"]);
-const edit = { content: listContentSchema, visibility, author: field(60) };
+const message = field(400).optional();
+const edit = {
+  message,
+  content: listContentSchema,
+  visibility,
+  author: field(60),
+};
 const version = z.int().positive().max(2147483647);
 const pair = { id: uuid, sourceId: uuid };
 export const mutationSchema = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("create"), ...edit }),
-  z.strictObject({ action: z.literal("edit"), id: uuid, version, ...edit }),
   z.strictObject({
-    action: z.enum(["delete", "fork", "propose", "withdraw"]),
+    action: z.literal("edit"),
     id: uuid,
     version,
+    forkMode: z.enum(["independent", "contribution"]).optional(),
+    ...edit,
+  }),
+  z.strictObject({
+    action: z.enum(["withdraw", "detach"]),
+    id: uuid,
+    version,
+  }),
+  z.strictObject({
+    action: z.literal("delete"),
+    id: uuid,
+    version,
+    confirmKind: z.enum(["original", "fork"]),
+  }),
+  z.strictObject({
+    action: z.literal("recover"),
+    id: uuid,
+    version,
+    visibility,
   }),
   z.strictObject({
     action: z.literal("follow"),
     id: uuid,
     follow: z.boolean(),
   }),
-  z.strictObject({ action: z.enum(["preview", "decline"]), ...pair }),
+  z.strictObject({
+    action: z.literal("preview"),
+    outgoing: z.boolean().optional(),
+    ...pair,
+  }),
+  z.strictObject({
+    action: z.literal("decline"),
+    ...pair,
+    sourceVersion: version.optional(),
+  }),
+  z.strictObject({
+    action: z.literal("fork"),
+    id: uuid,
+    version,
+    author: field(60).optional(),
+  }),
+  z.strictObject({
+    action: z.literal("propose"),
+    id: uuid,
+    version,
+    parentVersion: version.optional(),
+    message,
+  }),
+  z.strictObject({
+    action: z.literal("restore"),
+    id: uuid,
+    version,
+    revision: version,
+  }),
   z.strictObject({
     action: z.literal("merge"),
     ...pair,
@@ -122,7 +174,12 @@ export const mutationSchema = z.discriminatedUnion("action", [
   }),
 ]);
 export const browseSchema = z.strictObject({
-  scope: z.enum(["mine", "following", "public"]).default("public"),
+  term: z
+    .string()
+    .regex(/^1\d{2}[248]$/)
+    .optional(),
+  kind: z.enum(["all", "semester", "recommendation"]).optional(),
+  scope: z.enum(["mine", "following", "public", "trash"]).default("public"),
   q: field(120).default(""),
   offset: z.coerce.number().int().nonnegative().max(1000000).default(0),
 });
@@ -141,17 +198,68 @@ export type ListSummary = Omit<ListContent, "groups" | "description"> & {
   following: boolean;
   visibility: "public" | "private";
   archived: boolean;
+  lineage?: "fork" | "original";
+  trashed?: {
+    kind: "fork" | "original";
+    visibility: "public" | "private";
+    deletedAt: string;
+    expiresAt: string;
+  };
 };
 export type ListDetail = ListSummary & {
   content: ListContent;
   parent: ListSummary | null;
   hasUpdates: boolean;
+  hasChanges: boolean;
+  proposalMessage?: string;
+  forkMode?: "independent" | "contribution";
   children: ListSummary[];
   proposed: boolean;
-  proposals: ListSummary[];
+  proposals: (ListSummary & { message?: string })[];
 };
 export type MergePreview = {
   version: number;
   sourceVersion: number;
-  changes: { key: string; ours: string; theirs: string; conflict: boolean }[];
+  changes: {
+    key: string;
+    base?: string;
+    absent?: "ours" | "theirs";
+    context?: { group: string; course?: string; section?: string };
+    ours: string;
+    theirs: string;
+    conflict: boolean;
+  }[];
 };
+
+export const historySchema = z
+  .strictObject({
+    id: uuid,
+    history: z.literal("1"),
+    before: z.coerce.number().int().positive().max(2147483647).optional(),
+    revision: z.coerce.number().int().positive().max(2147483647).optional(),
+    against: z.coerce.number().int().positive().max(2147483647).optional(),
+  })
+  .refine((input) => !input.against || !!input.revision);
+export type RevisionKind =
+  | "detach"
+  | "snapshot"
+  | "create"
+  | "fork"
+  | "edit"
+  | "propose"
+  | "withdraw"
+  | "decline"
+  | "merge"
+  | "sync"
+  | "accepted"
+  | "restore";
+export type Revision = {
+  kind: RevisionKind;
+  message: string | null;
+  version: number;
+  sourceVersion: number | null;
+  createdAt: string;
+  title: string;
+  itemCount: number;
+};
+export type ListHistory = { revisions: Revision[]; more: boolean };

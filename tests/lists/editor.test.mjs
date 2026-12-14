@@ -155,3 +155,38 @@ test("unresolved conflicts block submission, unchanged fields default to incomin
     year: "ours",
   });
 });
+
+test("term browsing keeps original sections anchored and course moves preserve annotations", async () => {
+  const { semesterCode, itemLink, moveCourse, filterGroups } =
+    await import("../../src/lib/lists/editor.ts");
+  assert.equal(semesterCode("Autumn 2026"), "1268");
+  assert.equal(semesterCode("2027 春季"), "1272");
+  assert.equal(semesterCode("Summer 2025"), "1254");
+  assert.equal(semesterCode("Spring"), "");
+  const item = {
+    id: "a",
+    subject: "MATH",
+    catalogNumber: "1151",
+    campus: "COL",
+    title: "Calculus",
+    classNumber: "123",
+    term: "1268",
+    score: 4,
+    note: "Hands-on lab",
+  };
+  assert.deepEqual(itemLink(item, "1272").query, {
+    q: "MATH 1151",
+    term: "1272",
+    campus: "col",
+  });
+  assert.equal(itemLink(item, "1268").query.focusSection, "123");
+  const groups = [
+    { id: "x", title: "Core", items: [item] },
+    { id: "y", title: "Backup", items: [] },
+  ];
+  assert.deepEqual(moveCourse(groups, "a", "y")[1].items, [item]);
+  assert.deepEqual(moveCourse(groups, "a", "no"), groups);
+  assert.equal(groups[0].items.length, 1);
+  assert.equal(filterGroups(groups, "LAB", "rated")[0].items[0], item);
+  assert.deepEqual(filterGroups(groups, "biology", "author"), []);
+});

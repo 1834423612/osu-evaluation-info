@@ -1,7 +1,7 @@
 import type { SavedCollection } from "../saved/collection-schema";
 import type { SavedSection } from "@/hooks/use-preferences";
 import type { CatalogCourse } from "@/lib/catalog/types";
-import type { ListItem, MergePreview } from "./model";
+import type { ListGroup, ListItem, MergePreview } from "./model";
 
 export type Candidate = Omit<ListItem, "id" | "note" | "score">;
 
@@ -85,7 +85,16 @@ export function candidateKey(row: Candidate) {
   ].join(":");
 }
 
-export function itemLink(row: Candidate) {
+export function itemLink(row: Candidate, targetTerm = "") {
+  if (targetTerm && targetTerm !== row.term)
+    return {
+      pathname: "/" as const,
+      query: {
+        q: row.subject + " " + row.catalogNumber,
+        term: targetTerm,
+        campus: row.campus.toLowerCase(),
+      },
+    };
   return {
     pathname: "/" as const,
     query: {
@@ -147,4 +156,78 @@ export function resolveChanges(
       Object.hasOwn(picks, row.key) ? picks[row.key] : "theirs",
     ]),
   );
+}
+
+export function semesterCode(label: string) {
+  if (/^1\d{2}[248]$/.test(label)) return label;
+  const en = /^(Spring|Summer|Autumn|Fall) 20(\d\d)$/i.exec(label.trim());
+  const zh = /^20(\d\d)\s*([春夏秋])季?$/.exec(label.trim());
+  const season = en?.[1].toLowerCase() ?? zh?.[2];
+  if (!season) return "";
+  return (
+    "1" +
+    (en?.[2] ?? zh?.[1]) +
+    (season === "spring" || season === "春"
+      ? "2"
+      : season === "summer" || season === "夏"
+        ? "4"
+        : "8")
+  );
+}
+
+export function moveCourse(
+  groups: ListGroup[],
+  itemId: string,
+  destination: string,
+) {
+  const target = groups.find((g) => g.id === destination);
+  const item = groups.flatMap((g) => g.items).find((i) => i.id === itemId);
+  if (!target || !item || target.items.some((i) => i.id === itemId))
+    return groups;
+  return groups.map((g) => ({
+    ...g,
+    items:
+      g === target
+        ? [...g.items, item]
+        : g.items.filter((i) => i.id !== itemId),
+  }));
+}
+export type ReadingOrder = "author" | "rated" | "code";
+export function filterGroups(
+  groups: ListGroup[],
+  query: string,
+  order: ReadingOrder,
+) {
+  const normalize = (s: string) =>
+    s.normalize("NFKC").toLowerCase().replace(/\s/g, "");
+  const needle = normalize(query);
+  return groups.flatMap((group) => {
+    const items = group.items.filter(
+      (i) =>
+        !needle ||
+        normalize(
+          [
+            group.title,
+            i.subject,
+            i.catalogNumber,
+            i.title,
+            i.campus,
+            i.classNumber,
+            i.note,
+          ].join(" "),
+        ).includes(needle),
+    );
+    if (needle && !items.length) return [];
+    if (order === "rated")
+      items.sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
+    if (order === "code")
+      items.sort((a, b) =>
+        (a.subject + a.catalogNumber).localeCompare(
+          b.subject + b.catalogNumber,
+          "en",
+          { numeric: true },
+        ),
+      );
+    return [{ ...group, items }];
+  });
 }

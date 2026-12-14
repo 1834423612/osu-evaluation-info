@@ -1,3 +1,4 @@
+import { publicationRecorder } from "@/lib/user-data/publication";
 import { z } from "zod";
 import { createHash } from "node:crypto";
 import type { PoolClient } from "pg";
@@ -12,7 +13,8 @@ import {
   userRoute,
   UserDataError,
 } from "@/lib/user-data/http";
-import { browseSchema, mutationSchema } from "@/lib/lists/model";
+import { listHistory } from "@/lib/lists/history";
+import { browseSchema, mutationSchema, historySchema } from "@/lib/lists/model";
 import { browseLists, mutateList, listOverview } from "@/lib/lists/store";
 
 export const runtime = "nodejs";
@@ -43,6 +45,8 @@ export async function GET(request: Request) {
     const session = await accountSession(request.headers);
     const user = session?.user.emailVerified ? session.user.id : null;
     return transaction(false, async (db) => {
+      if (params.history !== undefined)
+        return listHistory(db, user, historySchema.parse(params));
       // Recheck access on every refresh. The version covers all content edits.
       // A private child can never invalidate another reader's validator.
       const detail =
@@ -81,12 +85,29 @@ export async function POST(request: Request) {
       throw new UserDataError("unauthorized", 401);
     await checkBudget("course-list-write", user.id, 60, 60);
     const input = await readJson(request, mutationSchema, 1048576);
+    const audit = publicationRecorder(request.headers, { accountId: user.id });
     if (input.action === "create" || input.action === "fork")
       await checkBudget("course-list-create", user.id, 86400, 50);
-    return transaction(true, (db) =>
-      mutateList(db, user.id, input, () =>
+    return transaction(true, async (db) => {
+      const result = await mutateList(db, user.id, input, () =>
         requireInstitutionalIdentity(user, db),
-      ),
-    );
+      );
+      // Retry success has the same client response but no duplicate event.
+      if ("id" in result && result.unchanged) return { id: result.id };
+      if ("id" in result && input.action !== "preview") {
+        const action =
+          input.action === "follow" && !input.follow
+            ? "unfollow"
+            : input.action;
+        const related =
+          "sourceId" in input
+            ? input.sourceId
+            : input.action === "fork"
+              ? input.id
+              : null;
+        await audit(db, `list.${action}`, result.id, related);
+      }
+      return result;
+    });
   });
 }
