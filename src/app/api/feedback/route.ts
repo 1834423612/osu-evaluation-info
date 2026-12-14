@@ -1,3 +1,5 @@
+import { publicationRecorder } from "@/lib/user-data/publication";
+import { getTelemetryPool } from "@/lib/user-data/telemetry-pool";
 import { actorFor, actorResponse } from "@/lib/user-data/principal";
 import {
   sameOrigin,
@@ -25,7 +27,13 @@ export async function POST(request: Request) {
         50,
       );
     await checkBudget("feedback-global", "all", 3600, 2000);
-    const receipt = await saveFeedback(input, actor.id!, request.headers);
+    const receipt = await saveFeedback(
+      input,
+      actor.id!,
+      request.headers,
+      getTelemetryPool(),
+      publicationRecorder(request.headers, actor),
+    );
     return actorResponse(userJson(receipt, 201), actor);
   });
 }

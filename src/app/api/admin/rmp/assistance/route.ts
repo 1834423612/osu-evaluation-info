@@ -1,6 +1,7 @@
 import { authorizeAdminRequest, assertAdminOrigin } from "@/lib/auth/admin";
 import { z } from "zod";
 import { getDatabasePool } from "@/lib/db";
+import { auditedWrite, publicationRecorder } from "@/lib/user-data/publication";
 import {
   readJson,
   userJson,
@@ -85,49 +86,58 @@ export async function POST(request: Request) {
     if (!access.development)
       await checkBudget(access.actor, "rmp-assistance-write", 10, 30);
     const input = await readJson(request, assistanceHumanInput, 2_000_000);
-    const pool = getDatabasePool(),
-      query = (sql: string, values?: unknown[]) => pool.query(sql, values);
+    const audit = publicationRecorder(request.headers, {
+      accountId: access.userId,
+      id: access.actor,
+    });
     try {
       if (input.action === "create") {
         const groups = await buildAssistanceEvidence(input.groups);
         return userJson(
-          await createAssistanceJob(
-            query,
-            { groups, remote: input.remote, minutes: input.minutes },
-            { actor: access.actor, userId: access.userId ?? null },
+          await auditedWrite(
+            audit,
+            "rmp.job",
+            (result: Awaited<ReturnType<typeof createAssistanceJob>>) =>
+              result.id,
+            (db) =>
+              createAssistanceJob(
+                (sql, values) => db.query(sql, values),
+                { groups, remote: input.remote, minutes: input.minutes },
+                { actor: access.actor, userId: access.userId ?? null },
+              ),
           ),
         );
       }
       if (input.action === "import")
         return userJson(
-          await submitAssistanceProposal(
-            query,
-            input.proposal.jobId,
-            input.proposal,
-            "human-import",
+          await auditedWrite(audit, "rmp.propose", input.proposal.jobId, (db) =>
+            submitAssistanceProposal(
+              (sql, values) => db.query(sql, values),
+              input.proposal.jobId,
+              input.proposal,
+              "human-import",
+            ),
           ),
         );
       if (input.action === "revoke") {
-        await revokeAssistanceJob(query, input.jobId, access.actor);
+        await auditedWrite(audit, "rmp.close", input.jobId, (db) =>
+          revokeAssistanceJob(
+            (sql, values) => db.query(sql, values),
+            input.jobId,
+            access.actor,
+          ),
+        );
         return userJson({ revoked: true });
       }
-      const client = await pool.connect();
-      try {
-        await client.query("BEGIN");
-        await rejectAssistanceProposal(
+      await auditedWrite(audit, "rmp.reject", input.proposalId, (client) =>
+        rejectAssistanceProposal(
           (sql, values) => client.query(sql, values),
           input.proposalId,
           access.actor,
           process.env,
           input.groups,
-        );
-        await client.query("COMMIT");
-      } catch (error) {
-        await client.query("ROLLBACK");
-        throw error;
-      } finally {
-        client.release();
-      }
+        ),
+      );
       return userJson({ rejected: true });
     } catch (error) {
       mapped(error);

@@ -3,7 +3,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
 import dynamic from "next/dynamic";
 import { Button } from "@/components/ui/button";
-import { AlertTriangle, MessageSquareText, X } from "@/components/ui/icons";
+import { AlertTriangle, Pencil, X } from "@/components/ui/icons";
 import { usePreferences } from "@/hooks/use-preferences";
 import { safeRoute, type FeedbackTarget } from "@/lib/feedback/protocol";
 import { watchFeedbackErrors } from "@/lib/feedback/browser";
@@ -19,9 +19,11 @@ const subscribe = () => () => {};
 export function FeedbackButton({
   target,
   compact = false,
+  inline = false,
 }: {
   target?: FeedbackTarget;
   compact?: boolean;
+  inline?: boolean;
 }) {
   const zh = usePreferences().locale === "zh";
   const label =
@@ -32,7 +34,7 @@ export function FeedbackButton({
       : target
         ? zh
           ? "反馈或纠错"
-          : "Suggest a correction"
+          : "Feedback or correction"
         : zh
           ? "网站反馈"
           : "Site feedback";
@@ -40,11 +42,11 @@ export function FeedbackButton({
     <Button
       type="button"
       size={compact ? "icon-sm" : "sm"}
-      variant={compact ? "ghost" : "outline"}
+      variant={compact || inline ? "ghost" : "outline"}
       className={
         target?.kind === "comment"
           ? "text-slate-500 hover:bg-amber-50 hover:text-amber-800"
-          : "text-slate-500 hover:bg-blue-50 hover:text-blue-700"
+          : "gap-1.5 text-muted-foreground hover:bg-blue-50 hover:text-blue-800 has-[>svg]:px-2"
       }
       title={label}
       aria-label={label}
@@ -53,8 +55,8 @@ export function FeedbackButton({
         window.dispatchEvent(new CustomEvent(trigger, { detail: target }));
       }}
     >
-      {target?.kind === "comment" ? <AlertTriangle /> : <MessageSquareText />}
-      {!compact && label}
+      {target?.kind === "comment" ? <AlertTriangle /> : <Pencil />}
+      {inline ? (zh ? "反馈" : "Feedback") : !compact && label}
     </Button>
   );
 }

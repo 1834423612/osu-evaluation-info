@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { getDatabasePool } from "@/lib/db";
+import { recordMachinePublication } from "@/lib/user-data/publication";
 import {
   readJson,
   userJson,
@@ -66,7 +67,17 @@ export async function POST(request: Request, context: Context) {
       await client.query("BEGIN");
       const query = (sql: string, values?: unknown[]) =>
         client.query(sql, values);
-      await authorizeAssistanceToken(query, jobId, bearer, { lock: true });
+      await authorizeAssistanceToken(query, jobId, bearer, {
+        lock: true,
+        onAuthorized: (creator) =>
+          recordMachinePublication(
+            client,
+            request.headers,
+            "rmp.machine-propose",
+            jobId,
+            creator,
+          ),
+      });
       const result = await submitAssistanceProposal(
         query,
         jobId,

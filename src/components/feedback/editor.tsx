@@ -1,4 +1,6 @@
 "use client";
+import { PublicationNotice } from "@/components/user-data/publication-notice";
+import { publicationFetch } from "../../lib/user-data/publication-fetch.ts";
 import {
   useCallback,
   useEffect,
@@ -180,7 +182,7 @@ export function FeedbackEditor({
         );
         return;
       }
-      const response = await fetch("/api/feedback", {
+      const response = await publicationFetch("/api/feedback", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify(parsed.data),
@@ -467,6 +469,7 @@ export function FeedbackEditor({
             )}
           </details>
         </div>
+        <PublicationNotice locale={zh ? "zh" : "en"} />
         {error && <StateNotice tone="error">{error}</StateNotice>}
         <div className="flex flex-wrap items-center justify-end gap-2 border-t border-dashed border-slate-300 pt-3 sm:pt-4">
           <span

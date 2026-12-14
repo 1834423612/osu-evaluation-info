@@ -1,3 +1,4 @@
+import { auditedWrite, publicationRecorder } from "@/lib/user-data/publication";
 import { authorizeAdminRequest, assertAdminOrigin } from "@/lib/auth/admin";
 import { moderationInput, queueInput } from "@/lib/community/model";
 import { moderationQueue, moderate } from "@/lib/community/store";
@@ -37,7 +38,15 @@ export async function POST(request: Request) {
       throw new UserDataError("content_type", 415);
     await checkBudget("community-moderation", access.actor, 60, 60);
     const input = await readJson(request, moderationInput, 4096);
-    await moderate(queryDatabase, access.actor, input);
+    await auditedWrite(
+      publicationRecorder(request.headers, {
+        accountId: access.userId,
+        id: access.actor,
+      }),
+      input.hidden ? "community.hide" : "community.unhide",
+      input.id,
+      (db) => moderate((sql, args) => db.query(sql, args), access.actor, input),
+    );
     return userJson({ ok: true });
   });
 }

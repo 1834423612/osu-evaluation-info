@@ -1,3 +1,4 @@
+import type { PublicationRecorder } from "../user-data/publication.ts";
 import { getDatabasePool } from "../db.ts";
 import {
   adminRowsSQL,
@@ -164,6 +165,7 @@ export async function searchOfficialCourses(
 export async function decideRmpCourse(
   input: CourseDecisionInput,
   actor: string,
+  audit: PublicationRecorder,
 ) {
   const db = await getDatabasePool().connect();
   try {
@@ -189,6 +191,14 @@ export async function decideRmpCourse(
       (sql, values) => db.query(sql, values),
       input,
       actor,
+    );
+    await audit(
+      db,
+      "rmp.publish",
+      input.professorId,
+      [input.campus, input.token, input.action, input.expectedVersion].join(
+        ":",
+      ),
     );
     await db.query("COMMIT");
     return result;

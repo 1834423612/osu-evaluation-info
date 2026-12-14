@@ -1,4 +1,6 @@
 import { authorizeAdminRequest, assertAdminOrigin } from "@/lib/auth/admin";
+import { publicationRecorder } from "@/lib/user-data/publication";
+import { createHash } from "node:crypto";
 import { getDatabasePool } from "@/lib/db";
 import { applyRmpDecisionBatch, RmpBatchError } from "@/lib/rmp/admin-batch";
 import { courseDecisionBatchInput } from "@/lib/rmp/admin-input";
@@ -29,25 +31,48 @@ export async function POST(request: Request) {
           { query: (sql, values) => db.query(sql, values) },
           input,
           access.actor,
-          input.proposalId
-            ? {
-                beforeApply: (query, items) =>
-                  validateAssistanceApproval(
-                    query,
-                    input.proposalId!,
-                    access.actor,
-                    items,
-                    input.proposalSnapshot!,
-                  ),
-                afterApply: (query, applied) =>
-                  markAssistanceApproved(
-                    query,
-                    input.proposalId!,
-                    access.actor,
-                    applied,
-                  ),
-              }
-            : {},
+          {
+            authorize: () =>
+              publicationRecorder(request.headers, {
+                accountId: access.userId,
+                id: access.actor,
+              })(
+                db,
+                "rmp.publish",
+                input.proposalId ??
+                  createHash("sha256")
+                    .update(
+                      JSON.stringify(
+                        input.items.map((item) => [
+                          item.professorId,
+                          item.campus,
+                          item.token,
+                          item.expectedVersion,
+                        ]),
+                      ),
+                    )
+                    .digest("hex"),
+              ),
+            ...(input.proposalId
+              ? {
+                  beforeApply: (query, items) =>
+                    validateAssistanceApproval(
+                      query,
+                      input.proposalId!,
+                      access.actor,
+                      items,
+                      input.proposalSnapshot!,
+                    ),
+                  afterApply: (query, applied) =>
+                    markAssistanceApproved(
+                      query,
+                      input.proposalId!,
+                      access.actor,
+                      applied,
+                    ),
+                }
+              : {}),
+          },
         ),
       );
     } catch (error) {

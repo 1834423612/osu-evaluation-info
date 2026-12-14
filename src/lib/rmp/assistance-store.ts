@@ -140,11 +140,13 @@ export async function authorizeAssistanceToken(
     now = Date.now(),
     isAdmin = hasAdminRole,
     lock = false,
+    onAuthorized,
   }: {
     env?: Env;
     now?: number;
     isAdmin?: (id: string) => Promise<boolean>;
     lock?: boolean;
+    onAuthorized?: (creator: string | null) => Promise<void>;
   } = {},
 ) {
   if (!/^waho-rmp-ai_[A-Za-z0-9_-]{43}$/.test(token))
@@ -176,6 +178,7 @@ export async function authorizeAssistanceToken(
     (!job.creator_user_id || !(await isAdmin(job.creator_user_id)))
   )
     throw new AssistanceError("revoked");
+  await onAuthorized?.(job.creator_user_id);
   const claimed = (
     await query(
       `SELECT record_key FROM ${table("assistance_proposal_record", env)} WHERE job_id=$1 ORDER BY record_key`,

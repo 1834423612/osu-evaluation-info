@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { recordMachinePublication } from "@/lib/user-data/publication";
 import { getDatabasePool } from "@/lib/db";
 import { publishBindings } from "@/lib/rmp/assistance-access";
 import { accessPublishInput } from "@/lib/rmp/assistance-access-input";
@@ -27,6 +28,14 @@ export async function POST(request: Request, context: AccessContext) {
     try {
       return userJson(
         await publishBindings(client, id, token, input, {
+          onAuthorized: (creator) =>
+            recordMachinePublication(
+              client,
+              request.headers,
+              "rmp.machine-publish",
+              id,
+              creator,
+            ),
           consume:
             process.env.NODE_ENV === "production"
               ? (query) =>

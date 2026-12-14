@@ -1,6 +1,11 @@
+import {
+  auditedWrite,
+  requireRecorder,
+  type PublicationRecorder,
+} from "../user-data/publication.ts";
+import { getTelemetryPool } from "../user-data/telemetry-pool.ts";
 import { createHash } from "node:crypto";
 import type { Pool } from "pg";
-import { getTelemetryPool } from "../user-data/telemetry-pool.ts";
 import { userDataTable } from "../user-data/namespace.ts";
 import { privateDigest } from "../user-data/rate-limit.ts";
 import { UserDataError } from "../user-data/http.ts";
@@ -20,7 +25,25 @@ export async function saveFeedback(
   input: unknown,
   actor: string,
   headers: Headers,
-  pool: Pool = getTelemetryPool(),
+  pool: Pick<Pool, "connect"> = getTelemetryPool(),
+  audit: PublicationRecorder = requireRecorder,
+) {
+  const write = (db: Pick<Pool, "query">) =>
+    insertFeedback(input, actor, headers, db);
+  const result = await auditedWrite(
+    audit,
+    "feedback.submit",
+    (row) => (row.inserted ? row.receipt.id : null),
+    write,
+    pool,
+  );
+  return result.receipt;
+}
+async function insertFeedback(
+  input: unknown,
+  actor: string,
+  headers: Headers,
+  pool: Pick<Pool, "query">,
 ) {
   const report = feedbackSchema.parse(input);
   const payload = JSON.stringify(report);
@@ -37,23 +60,39 @@ export async function saveFeedback(
         browser: headers.get("sec-ch-ua")?.slice(0, 512),
       })
     : null;
+  const identity = [
+    report.id,
+    privateDigest(actor, "feedback-actor"),
+    createHash("sha256").update(payload).digest("hex"),
+  ];
+  const target = table();
   const result = await pool.query(
     "INSERT INTO " +
-      table() +
-      " AS saved(id,actor_digest,payload_digest,payload,observed_context) VALUES($1,$2,$3,$4::jsonb,$5::jsonb) ON CONFLICT(id) DO UPDATE SET id=excluded.id WHERE saved.actor_digest=excluded.actor_digest AND saved.payload_digest=excluded.payload_digest RETURNING id,created_at",
-    [
-      report.id,
-      privateDigest(actor, "feedback-actor"),
-      createHash("sha256").update(payload).digest("hex"),
-      payload,
-      observed,
-    ],
+      target +
+      " (id,actor_digest,payload_digest,payload,observed_context) VALUES($1,$2,$3,$4::jsonb,$5::jsonb) ON CONFLICT(id) DO NOTHING RETURNING created_at",
+    [...identity, payload, observed],
   );
-  if (!result.rows.length) throw new UserDataError("conflict", 409);
+  // A competing insert may commit while ON CONFLICT waits. Read its receipt
+  // with a fresh statement snapshot, without rewriting the original observation.
+  const inserted = result.rows.length === 1;
+  const row =
+    result.rows[0] ??
+    (
+      await pool.query(
+        "SELECT created_at FROM " +
+          target +
+          " WHERE id=$1 AND actor_digest=$2 AND payload_digest=$3",
+        identity,
+      )
+    ).rows[0];
+  if (!row) throw new UserDataError("conflict", 409);
   return {
-    id: report.id,
-    receivedAt: result.rows[0].created_at,
-    retentionDays: 30,
+    inserted,
+    receipt: {
+      id: report.id,
+      receivedAt: row.created_at,
+      retentionDays: 30,
+    },
   };
 }
 export async function listFeedback(
@@ -92,7 +131,7 @@ export async function feedbackDetail(
 }
 export async function updateFeedback(
   input: unknown,
-  pool: Pool = getTelemetryPool(),
+  pool: Pick<Pool, "query"> = getTelemetryPool(),
 ) {
   const { id, revision, status } = statusChange.parse(input);
   const { rows } = await pool.query(

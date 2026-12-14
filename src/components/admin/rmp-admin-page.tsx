@@ -1,4 +1,5 @@
 "use client";
+import { publicationFetch } from "../../lib/user-data/publication-fetch.ts";
 import {
   useCallback,
   useEffect,
@@ -419,7 +420,7 @@ function BindingWorkspace({
     setSaving(true);
     const list = Array.from(draftRef.current.values());
     try {
-      const res = await fetch("/api/admin/rmp/batch", {
+      const res = await publicationFetch("/api/admin/rmp/batch", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({

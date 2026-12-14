@@ -1,6 +1,11 @@
+import {
+  auditedWrite,
+  requireRecorder,
+  type PublicationRecorder,
+} from "../user-data/publication.ts";
+import { getTelemetryPool } from "../user-data/telemetry-pool.ts";
 import { createHash } from "node:crypto";
 import type { Pool } from "pg";
-import { getTelemetryPool } from "../user-data/telemetry-pool.ts";
 import { userDataTable as table } from "../user-data/namespace.ts";
 import { privateDigest } from "../user-data/rate-limit.ts";
 import { UserDataError } from "../user-data/http.ts";
@@ -11,7 +16,25 @@ export async function saveDiagnosticReport(
   input: unknown,
   actor: string,
   headers: Headers,
-  pool: Pool = getTelemetryPool(),
+  pool: Pick<Pool, "connect"> = getTelemetryPool(),
+  audit: PublicationRecorder = requireRecorder,
+) {
+  const write = (db: Pick<Pool, "query">) =>
+    insertDiagnosticReport(input, actor, headers, db);
+  const result = await auditedWrite(
+    audit,
+    "diagnostic.submit",
+    (row) => (row.inserted ? row.receipt.id : null),
+    write,
+    pool,
+  );
+  return result.receipt;
+}
+async function insertDiagnosticReport(
+  input: unknown,
+  actor: string,
+  headers: Headers,
+  pool: Pick<Pool, "query">,
 ) {
   const report = diagnosticReportSchema.parse(input),
     payload = JSON.stringify(report);
@@ -22,22 +45,36 @@ export async function saveDiagnosticReport(
   const observed = diagnosticContext(headers).results.filter((r) =>
     report.results.some((s) => s.id === r.id),
   );
+  const identity = [report.id, actorDigest, digest];
+  const target = table("diagnostic_report");
   const result = await pool.query(
     "INSERT INTO " +
-      table("diagnostic_report") +
-      "(id,actor_digest,payload_digest,payload,observed_context) VALUES($1,$2,$3,$4::jsonb,$5::jsonb) ON CONFLICT(id) DO UPDATE SET id=excluded.id WHERE " +
-      table("diagnostic_report") +
-      ".actor_digest=excluded.actor_digest AND " +
-      table("diagnostic_report") +
-      ".payload_digest=excluded.payload_digest RETURNING id,created_at",
-    [report.id, actorDigest, digest, payload, JSON.stringify(observed)],
+      target +
+      " (id,actor_digest,payload_digest,payload,observed_context) VALUES($1,$2,$3,$4::jsonb,$5::jsonb) ON CONFLICT(id) DO NOTHING RETURNING created_at",
+    [...identity, payload, JSON.stringify(observed)],
   );
-  if (!result.rows.length) throw new UserDataError("conflict", 409);
+  // A competing insert may commit while ON CONFLICT waits. Read its receipt
+  // with a fresh statement snapshot, without rewriting the original observation.
+  const inserted = result.rows.length === 1;
+  const row =
+    result.rows[0] ??
+    (
+      await pool.query(
+        "SELECT created_at FROM " +
+          target +
+          " WHERE id=$1 AND actor_digest=$2 AND payload_digest=$3",
+        identity,
+      )
+    ).rows[0];
+  if (!row) throw new UserDataError("conflict", 409);
   return {
-    id: report.id,
-    receivedAt: result.rows[0].created_at,
-    retentionDays: 7,
-    verification: "browser_reported",
+    inserted,
+    receipt: {
+      id: report.id,
+      receivedAt: row.created_at,
+      retentionDays: 7,
+      verification: "browser_reported",
+    },
   };
 }
 export async function listDiagnosticReports(

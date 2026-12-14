@@ -1,4 +1,5 @@
 import { authorizeAdminRequest, assertAdminOrigin } from "@/lib/auth/admin";
+import { publicationRecorder } from "@/lib/user-data/publication";
 import {
   adminDetailSchema,
   adminFiltersSchema,
@@ -73,7 +74,16 @@ export async function POST(request: Request) {
     assertAdminOrigin(request, access);
     const input = await readJson(request, courseDecisionInput, 32768);
     try {
-      return userJson(await decideRmpCourse(input, access.actor));
+      return userJson(
+        await decideRmpCourse(
+          input,
+          access.actor,
+          publicationRecorder(request.headers, {
+            accountId: access.userId,
+            id: access.actor,
+          }),
+        ),
+      );
     } catch (error) {
       if (error instanceof RmpDecisionError)
         throw new UserDataError(

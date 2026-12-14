@@ -1,4 +1,5 @@
 "use client";
+import { publicationFetch } from "../../lib/user-data/publication-fetch.ts";
 import { courseConversionInstructions } from "@/lib/rmp/assistance-course-conversions";
 import { RmpAssistanceAccessPanel } from "./rmp-assistance-access-panel";
 import { CampusIcon } from "@/components/ui/campus-label";
@@ -109,7 +110,7 @@ export function RmpAssistancePanel({
       job: queueJob,
     });
   async function request(path: string, body?: unknown) {
-    const response = await fetch(path, {
+    const response = await publicationFetch(path, {
       cache: "no-store",
       ...(body
         ? {

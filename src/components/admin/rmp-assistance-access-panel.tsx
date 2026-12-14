@@ -1,4 +1,5 @@
 "use client";
+import { publicationFetch } from "../../lib/user-data/publication-fetch.ts";
 import { courseConversionInstructions } from "@/lib/rmp/assistance-course-conversions";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -32,7 +33,7 @@ type GrantDetail = Grant & {
 };
 const endpoint = "/api/admin/rmp/assistance/access";
 async function change(body: unknown) {
-  const response = await fetch(endpoint, {
+  const response = await publicationFetch(endpoint, {
     method: "POST",
     cache: "no-store",
     headers: { "Content-Type": "application/json" },

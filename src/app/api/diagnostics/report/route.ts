@@ -1,3 +1,5 @@
+import { publicationRecorder } from "@/lib/user-data/publication";
+import { getTelemetryPool } from "@/lib/user-data/telemetry-pool";
 import { diagnosticReportSchema } from "@/lib/diagnostics/protocol";
 import { saveDiagnosticReport } from "@/lib/diagnostics/reports";
 import { actorFor, actorResponse } from "@/lib/user-data/principal";
@@ -17,7 +19,15 @@ export async function POST(request: Request) {
     await checkBudget("diagnostic-report", actor.id!, 3600, 10);
     await checkBudget("diagnostic-report-global", "all", 3600, 2000);
     return actorResponse(
-      userJson(await saveDiagnosticReport(input, actor.id!, request.headers)),
+      userJson(
+        await saveDiagnosticReport(
+          input,
+          actor.id!,
+          request.headers,
+          getTelemetryPool(),
+          publicationRecorder(request.headers, actor),
+        ),
+      ),
       actor,
     );
   });

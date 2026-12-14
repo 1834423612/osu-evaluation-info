@@ -1,4 +1,5 @@
 "use client";
+import { publicationFetch } from "../../lib/user-data/publication-fetch.ts";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { AppShell } from "@/components/layout/app-shell";
@@ -90,7 +91,7 @@ function ReportView({
     if (!detail || busy) return;
     setBusy(true);
     try {
-      const response = await fetch("/api/admin/feedback", {
+      const response = await publicationFetch("/api/admin/feedback", {
         method: "PATCH",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ id, status, revision: detail.revision }),

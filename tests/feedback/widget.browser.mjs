@@ -285,7 +285,7 @@ try {
     const course = app.locator(".course-details");
     await course
       .getByRole("button", {
-        name: zh ? "反馈或纠错" : "Suggest a correction",
+        name: zh ? "反馈或纠错" : "Feedback or correction",
         exact: true,
       })
       .first()

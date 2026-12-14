@@ -2,7 +2,7 @@
 import { useState, useRef, useEffect, type PointerEvent } from "react";
 import { createTextRunReader } from "@/lib/layout/visible-text";
 import { Button } from "@/components/ui/button";
-import { MessageSquareText, Pencil } from "@/components/ui/icons";
+import { Pencil, Send } from "@/components/ui/icons";
 import { usePreferences } from "@/hooks/use-preferences";
 import { useActiveDialog } from "@/components/ui/use-active-dialog";
 import { createPortal } from "react-dom";
@@ -236,7 +236,7 @@ export function Launcher({
       data-vaul-no-drag
       size="icon"
       variant="default"
-      className="pointer-events-auto fixed right-3 bottom-[calc(84px+env(safe-area-inset-bottom))] z-[8010] cursor-grab touch-none rounded-[50%_50%_50%_14%] border-2 border-white bg-[#144ec0] text-white shadow-[0_3px_14px_rgb(7_39_102/0.24)] transition-[background-color,box-shadow] select-none hover:bg-[#133e91] hover:shadow-[0_4px_20px_rgb(7_39_102/0.32)] active:cursor-grabbing motion-reduce:transition-none max-xl:data-dock:right-0 max-xl:data-dock:w-8 max-xl:data-dock:rounded-l-xl max-xl:data-dock:rounded-r-none max-xl:data-dock:border-r-0 max-sm:data-edge:right-0 max-sm:data-edge:w-8 max-sm:data-edge:rounded-l-xl max-sm:data-edge:rounded-r-none max-sm:data-edge:border-r-0 sm:right-5 sm:bottom-16 print:hidden [body:has([data-debug-tools][data-expanded])_&]:invisible max-md:[body:has(main_:is(input,textarea):focus)_&]:invisible"
+      className="pointer-events-auto fixed right-3 bottom-[calc(84px+env(safe-area-inset-bottom))] z-[8010] cursor-grab touch-none rounded-full border-2 border-white bg-[#144ec0] text-white shadow-[0_3px_14px_rgb(7_39_102/0.24)] transition-[background-color,box-shadow] select-none hover:bg-[#133e91] hover:shadow-[0_4px_20px_rgb(7_39_102/0.32)] active:cursor-grabbing motion-reduce:transition-none max-xl:data-dock:right-0 max-xl:data-dock:w-8 max-xl:data-dock:rounded-l-xl max-xl:data-dock:rounded-r-none max-xl:data-dock:border-r-0 max-sm:data-edge:right-0 max-sm:data-edge:w-8 max-sm:data-edge:rounded-l-xl max-sm:data-edge:rounded-r-none max-sm:data-edge:border-r-0 sm:right-5 sm:bottom-16 print:hidden [body:has([data-debug-tools][data-expanded])_&]:invisible max-md:[body:has(main_:is(input,textarea):focus)_&]:invisible"
       style={
         point
           ? {
@@ -262,11 +262,7 @@ export function Launcher({
         dragging.current = false;
       }}
     >
-      {draft ? (
-        <Pencil className="size-5" />
-      ) : (
-        <MessageSquareText className="size-[21px]" />
-      )}
+      {draft ? <Pencil className="size-5" /> : <Send className="size-[21px]" />}
       {draft && (
         <span
           aria-hidden

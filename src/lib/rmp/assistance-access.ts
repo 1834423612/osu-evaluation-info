@@ -59,6 +59,7 @@ type Options = {
   now?: number;
   lock?: boolean;
   consume?: (query: AdminQuery) => Promise<void>;
+  onAuthorized?: (creator: string | null) => Promise<void>;
 };
 const table = (env: Env) => rmpAdminTable("assistance_access", env);
 export async function authorizeAccess(
@@ -93,6 +94,9 @@ export async function authorizeAccess(
       !(await (options.isAdmin ?? hasAdminRole)(String(row.creator_user_id))))
   )
     throw new AssistanceError("revoked");
+  await options.onAuthorized?.(
+    row.creator_user_id ? String(row.creator_user_id) : null,
+  );
   return {
     id,
     scope: row.scope as Access["scope"],

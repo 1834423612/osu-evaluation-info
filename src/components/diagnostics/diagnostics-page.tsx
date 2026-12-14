@@ -1,4 +1,6 @@
 "use client";
+import { PublicationNotice } from "@/components/user-data/publication-notice";
+import { publicationFetch } from "../../lib/user-data/publication-fetch.ts";
 import { PageHeader } from "@/components/ui/page-header";
 import { StateNotice } from "@/components/ui/workspace-panel";
 import { AppShell } from "@/components/layout/app-shell";
@@ -154,7 +156,7 @@ export function DiagnosticsPage() {
     if (!report) return;
     setSending(true);
     try {
-      const response = await fetch("/api/diagnostics/report", {
+      const response = await publicationFetch("/api/diagnostics/report", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(report),
@@ -659,8 +661,8 @@ export function DiagnosticsPage() {
           title={text(locale, "Review diagnostic report", "预览诊断报告")}
           description={text(
             locale,
-            "Only the selected values below are submitted. Access is restricted; reports expire after 7 days.",
-            "仅提交下面选中的数据，仅管理端可访问，7 天后到期。",
+            "This report contains the selected values. Access is restricted and the report expires after 7 days.",
+            "报告包含下方选中的数据，仅管理端可访问，7 天后到期。",
           )}
           closeLabel={text(locale, "Close", "关闭")}
         >
@@ -672,6 +674,7 @@ export function DiagnosticsPage() {
                   `已选 ${report.results.length} 项`,
                 )}
               </h3>
+              <PublicationNotice locale={locale} />
               <dl className="max-h-[36dvh] divide-y divide-border overflow-y-auto overscroll-contain border-y border-border">
                 {report.results.map((item) => {
                   const label = registry.find(

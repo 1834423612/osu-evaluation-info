@@ -108,6 +108,9 @@ test("PostgreSQL feedback isolation, consent, idempotent retries, redaction, pag
   process.env.USER_DATA_SCHEMA = "osu_feedback_test";
   process.env.USER_DATA_SECRET = "qa".repeat(24);
   const db = new PGlite();
+  const pool = {
+    connect: async () => ({ query: db.query.bind(db), release() {} }),
+  };
   t.after(() => db.close());
   await db.exec(
     "CREATE SCHEMA osu_feedback_test;" +
@@ -124,19 +127,19 @@ test("PostgreSQL feedback isolation, consent, idempotent retries, redaction, pag
     message: "<b>Reported</b> ' --",
     contact: "q@example.org",
   };
-  const receipt = await saveFeedback(payload, "one", h, db);
+  const receipt = await saveFeedback(payload, "one", h, pool);
   assert.deepEqual(Object.keys(receipt).sort(), [
     "id",
     "receivedAt",
     "retentionDays",
   ]);
-  assert.deepEqual(await saveFeedback(payload, "one", h, db), receipt);
+  assert.deepEqual(await saveFeedback(payload, "one", h, pool), receipt);
   await assert.rejects(
-    () => saveFeedback(payload, "two", h, db),
+    () => saveFeedback(payload, "two", h, pool),
     (e) => e.status === 409,
   );
   await assert.rejects(
-    () => saveFeedback({ ...payload, message: "different" }, "one", h, db),
+    () => saveFeedback({ ...payload, message: "different" }, "one", h, pool),
     (e) => e.status === 409,
   );
   const detail = await feedbackDetail(payload.id, db);
@@ -163,7 +166,7 @@ test("PostgreSQL feedback isolation, consent, idempotent retries, redaction, pag
       umami: { visitId: randomUUID() },
     },
   };
-  await saveFeedback(data, "one", h, db);
+  await saveFeedback(data, "one", h, pool);
   const seen = await feedbackDetail(data.id, db);
   assert.doesNotMatch(
     JSON.stringify(seen),
@@ -184,7 +187,7 @@ test("PostgreSQL feedback isolation, consent, idempotent retries, redaction, pag
     (e) => e.status === 409,
   );
   for (let i = 0; i < 25; i++)
-    await saveFeedback({ ...report, id: randomUUID() }, "other", h, db);
+    await saveFeedback({ ...report, id: randomUUID() }, "other", h, pool);
   const first = await listFeedback(null, null, db);
   const last = await listFeedback(first.next, null, db);
   const merged = [...first.items, ...last.items];

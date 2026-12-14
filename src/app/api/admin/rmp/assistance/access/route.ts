@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { authorizeAdminRequest, assertAdminOrigin } from "@/lib/auth/admin";
 import { getDatabasePool } from "@/lib/db";
+import { auditedWrite, publicationRecorder } from "@/lib/user-data/publication";
 import {
   issueAccess,
   listAccess,
@@ -37,28 +38,72 @@ export async function POST(request: Request) {
     if (!admin.development)
       await checkBudget("rmp-access-issue", admin.actor, 60, 30);
     const input = await readJson(request, accessManagementInput);
+    const audit = publicationRecorder(request.headers, {
+      accountId: admin.userId,
+      id: admin.actor,
+    });
     const pool = getDatabasePool(),
       query = (sql: string, values?: unknown[]) => pool.query(sql, values);
     switch (input.action) {
       case "details":
         return userJson(await accessDetails(query, input.id, admin));
       case "reveal":
-        return userJson(await revealAccess(query, input.id, admin));
+        return userJson(
+          await auditedWrite(audit, "rmp.reveal", input.id, (db) =>
+            revealAccess(
+              (sql, values) => db.query(sql, values),
+              input.id,
+              admin,
+            ),
+          ),
+        );
       case "rotate":
         return userJson(
-          await rotateLegacyAccess(query, input.id, admin, input.confirmed),
+          await auditedWrite(audit, "rmp.rotate", input.id, (db) =>
+            rotateLegacyAccess(
+              (sql, values) => db.query(sql, values),
+              input.id,
+              admin,
+              input.confirmed,
+            ),
+          ),
         );
       case "delete":
         return userJson(
-          await deleteExpiredAccess(query, input.id, admin.actor),
+          await auditedWrite(audit, "rmp.delete", input.id, (db) =>
+            deleteExpiredAccess(
+              (sql, values) => db.query(sql, values),
+              input.id,
+              admin.actor,
+            ),
+          ),
         );
       case "revoke":
-        await revokeAccess(query, input.id, admin.actor);
+        await auditedWrite(audit, "rmp.revoke", input.id, (db) =>
+          revokeAccess(
+            (sql, values) => db.query(sql, values),
+            input.id,
+            admin.actor,
+          ),
+        );
         return userJson({ revoked: true });
       case "issue": {
         const { action, ...settings } = input;
         void action;
-        return userJson(await issueAccess(query, settings, admin), 201);
+        return userJson(
+          await auditedWrite(
+            audit,
+            "rmp.issue",
+            (result: Awaited<ReturnType<typeof issueAccess>>) => result.id,
+            (db) =>
+              issueAccess(
+                (sql, values) => db.query(sql, values),
+                settings,
+                admin,
+              ),
+          ),
+          201,
+        );
       }
     }
   });
