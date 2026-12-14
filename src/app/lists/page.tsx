@@ -6,7 +6,17 @@ export const metadata: Metadata = { title: "Course lists" };
 export default async function ListsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ create?: string }>;
+  searchParams: Promise<{ create?: string; scope?: string }>;
 }) {
-  return <ListsWorkspace create={(await searchParams).create === "1"} />;
+  const { create, scope } = await searchParams;
+  return (
+    <ListsWorkspace
+      create={create === "1"}
+      initialScope={
+        scope === "trash" || scope === "mine" || scope === "following"
+          ? scope
+          : "public"
+      }
+    />
+  );
 }

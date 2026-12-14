@@ -160,6 +160,7 @@ function Result({
 }
 
 export function CoursePicker({
+  initialTerm,
   group,
   remaining,
   locale,
@@ -167,6 +168,7 @@ export function CoursePicker({
   close,
 }: {
   group: ListGroup;
+  initialTerm: string;
   remaining: number;
   locale: Locale;
   add: (rows: Candidate[]) => void;
@@ -192,7 +194,7 @@ export function CoursePicker({
     return () => events.forEach((e) => window.removeEventListener(e, refresh));
   }, [source]);
   const [query, setQuery] = useState("");
-  const [term, setTerm] = useState("");
+  const [term, setTerm] = useState(initialTerm);
   const [campus, setCampus] = useState("col");
   const [terms, setTerms] = useState<CatalogTerm[]>([]);
   const [courses, setCourses] = useState<CatalogCourse[]>();
@@ -436,7 +438,7 @@ export function CoursePicker({
               setCampus(value);
             }}
           />
-          {terms.length > 0 && (
+          {(terms.length > 0 || term) && (
             <ChoiceSelect
               className="min-h-11 border-none bg-transparent px-0 text-muted-foreground max-sm:text-[0.9375rem]"
               aria-label={text(locale, "Term", "学期")}
@@ -449,6 +451,9 @@ export function CoursePicker({
               <option value="">
                 {text(locale, "Default term", "默认学期")}
               </option>
+              {term && !terms.some((o) => o.code === term) && (
+                <option value={term}>{term}</option>
+              )}
               {terms.map((option) => (
                 <option key={option.code} value={option.code}>
                   {localizedTerm(option.label, locale)}

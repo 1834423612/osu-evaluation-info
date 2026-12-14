@@ -199,7 +199,9 @@ export function audience(row: ListSummary, locale: Locale) {
         (/^\d+$/.test(row.year)
           ? text(locale, "Year " + row.year, "第 " + row.year + " 年")
           : row.year),
-      row.term,
+      row.term
+        ? localizedTerm(row.term, locale)
+        : text(locale, "Any term", "不限学期"),
       row.session,
     ]
       .filter(Boolean)
@@ -227,6 +229,21 @@ export function ListLink({
       >
         <span className="relative block motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-out motion-safe:group-hover:-translate-y-1">
           <Cover value={row.cover} size={240} fluid />
+          {row.owned && row.lineage && (
+            <span className="absolute top-2 left-2 inline-flex items-center gap-1 rounded-md bg-[#fcf9f3]/95 px-2 py-1 text-meta font-semibold text-[#393145] shadow-sm">
+              <Iconify
+                iconify={
+                  row.lineage === "fork"
+                    ? "lucide:git-branch"
+                    : "lucide:book-open"
+                }
+                size={14}
+              />
+              {row.lineage === "fork"
+                ? text(locale, "Copy", "副本")
+                : text(locale, "Original", "主课单")}
+            </span>
+          )}
           <span className="absolute right-2 bottom-3 flex items-center gap-1 rounded-sm bg-[#19141b]/85 px-1.5 py-0.5 text-meta font-medium text-white tabular-nums sm:right-3 sm:bottom-4 sm:px-2 sm:py-1">
             <Iconify iconify="lucide:list" size={14} />
             {countLabel(locale, row.itemCount, "item", "items", "项")}
@@ -283,6 +300,13 @@ export function ListLink({
         }
       >
         <span className="line-clamp-2 text-card-title font-bold text-pretty group-hover:text-primary">
+          {row.owned && row.lineage && !compact && (
+            <span className="mr-2 rounded bg-[#e7f2ee] px-1.5 py-0.5 align-middle text-meta font-medium text-[#235950]">
+              {row.lineage === "fork"
+                ? text(locale, "Copy", "副本")
+                : text(locale, "Original", "主课单")}
+            </span>
+          )}
           {row.title}
         </span>
         {!compact && (

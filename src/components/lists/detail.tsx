@@ -1,4 +1,6 @@
-import { useRef, useState } from "react";
+import { ReadingGroup } from "./reading-group";
+import { PublicationNotice } from "@/components/user-data/publication-notice";
+import { useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Community } from "@/components/community/community";
@@ -6,6 +8,7 @@ import { FeedbackButton } from "@/components/feedback/feedback";
 import {
   ShareLinkField,
   copyShareField,
+  confirmShareAction,
 } from "@/components/sharing/share-link-field";
 import { Button } from "@/components/ui/button";
 import { Iconify } from "@/components/ui/icons";
@@ -13,17 +16,22 @@ import { PageHeader, SectionHeading } from "@/components/ui/page-header";
 import { StateNotice } from "@/components/ui/workspace-panel";
 import { WorkspaceDialog } from "@/components/ui/workspace-dialog";
 import { text, type Locale } from "@/lib/i18n";
-import { itemLink } from "@/lib/lists/editor";
-import type {
-  ListDetail,
-  ListItem,
-  ListSummary,
-  ListMutation,
-} from "@/lib/lists/model";
+import { ChoiceSelect } from "@/components/ui/choice-select";
+import { SearchField } from "@/components/ui/search-field";
+import { suggestions } from "@/lib/lists/suggestions";
+import {
+  semesterCode,
+  filterGroups,
+  type ReadingOrder,
+} from "@/lib/lists/editor";
+import type { ListDetail, ListSummary, ListMutation } from "@/lib/lists/model";
 import { notify } from "@/lib/notify";
 import { sharingDate } from "@/lib/saved/share-links";
 import { postList, failure, useListRead } from "./client";
 import { TimetablePrint } from "./notebooks";
+import { History } from "./history";
+import { DeleteListDialog, RemovedList } from "./trash";
+import { Proposal } from "./proposal";
 import { Compare } from "./compare";
 import { ListEditor } from "./editor";
 import {
@@ -32,7 +40,6 @@ import {
   ListByline,
   ListLink,
   Problem,
-  itemContext,
   audience,
   listHref,
 } from "./shared";
@@ -70,6 +77,7 @@ function ShareList({
           <ListByline row={row} locale={locale} />
         </div>
       </div>
+      <PublicationNotice locale={locale} />
       <p className="mb-1.5 text-control font-semibold">
         {t("List link", "课单链接")}
       </p>
@@ -79,7 +87,14 @@ function ShareList({
         value={url}
       />
       <div className="mt-4 flex flex-wrap justify-end gap-2 [&_button]:min-h-11 max-sm:[&_button]:flex-1">
-        <Button onClick={() => void copyShareField(field.current, locale)}>
+        <Button
+          onClick={() =>
+            void copyShareField(field.current, locale, {
+              resource: "list",
+              id: row.id,
+            })
+          }
+        >
           <Iconify iconify="lucide:copy" />
           {t("Copy link", "复制链接")}
         </Button>
@@ -88,6 +103,16 @@ function ShareList({
             variant="outline"
             onClick={async () => {
               try {
+                if (
+                  !(await confirmShareAction(locale, {
+                    resource: "list",
+                    id: row.id,
+                    channel: "system-share",
+                  })) ||
+                  !field.current?.isConnected ||
+                  field.current.value !== url
+                )
+                  return;
                 await navigator.share({ title: row.title, url });
               } catch (e) {
                 if (!(e instanceof DOMException && e.name === "AbortError"))
@@ -104,143 +129,37 @@ function ShareList({
   );
 }
 
-function Item({
-  item,
-  index,
-  row,
-  locale,
-}: {
-  item: ListItem;
-  index: number;
-  row: ListDetail;
-  locale: Locale;
-}) {
-  const [open, setOpen] = useState(false);
-  const code = item.subject + " " + item.catalogNumber;
-  const target = {
-    kind: "list-item" as const,
-    id: row.id + ":" + item.id,
-    label: code + " " + item.title,
-  };
-  const t = (en: string, zh: string) => text(locale, en, zh);
-  return (
-    <li className="group/course relative grid min-w-0 grid-cols-[1.25rem_minmax(0,1fr)_auto] items-start gap-x-2 py-4 sm:grid-cols-[1.25rem_minmax(0,1fr)_6.25rem_5.5rem] sm:items-center sm:gap-x-3">
-      <span className="self-start pt-1 text-meta font-medium text-[#68616b] tabular-nums sm:self-center sm:pt-0">
-        {String(index + 1).padStart(2, "0")}
-      </span>
-      <div className="col-start-2 row-span-2 row-start-1 min-w-0 wrap-anywhere sm:row-span-1">
-        <div className="flex flex-col gap-x-3 sm:flex-row sm:flex-wrap sm:items-baseline">
-          <strong className="text-card-title font-bold tracking-tight">
-            {code}
-          </strong>
-          <span className="text-control">{item.title}</span>
-        </div>
-        <div className="mt-1 text-meta text-[#655d66] tabular-nums">
-          {itemContext(item, locale)}
-        </div>
-      </div>
-      <span className="col-start-3 row-start-1 inline-flex min-h-6 items-center justify-center gap-1 text-meta font-semibold tabular-nums">
-        {item.score && (
-          <>
-            <span className="hidden gap-0.5 sm:flex" aria-hidden>
-              {[1, 2, 3, 4, 5].map((n) => (
-                <Iconify
-                  key={n}
-                  iconify="lucide:star"
-                  className={
-                    n <= item.score!
-                      ? "text-[#ac670d] [&_path]:fill-[#eda12b]"
-                      : "text-[#948c80]"
-                  }
-                  size={15}
-                />
-              ))}
-            </span>
-            <Iconify
-              iconify="lucide:star"
-              className="text-[#ac670d] sm:hidden [&_path]:fill-[#eda12b]"
-              size={15}
-            />
-            <span className="sr-only">{t("Creator rating", "作者评分")}</span>
-            <span className="sm:sr-only">{item.score}/5</span>
-          </>
-        )}
-      </span>
-      <Button
-        size="sm"
-        variant="ghost"
-        aria-expanded={open}
-        aria-controls={"details-" + item.id}
-        className="col-start-3 row-start-2 min-h-11 gap-1 rounded-md text-[#5f5661] group-hover/course:text-primary after:absolute after:inset-x-0 after:top-0 after:bottom-0 aria-expanded:text-primary aria-expanded:after:hidden max-sm:px-1.5! sm:col-start-4 sm:row-start-1 sm:px-2!"
-        onClick={() => setOpen(!open)}
-      >
-        {open ? t("Less", "收起") : t("Details", "详情")}
-        <Iconify
-          iconify="lucide:chevron-down"
-          className={
-            open
-              ? "rotate-180 motion-safe:transition-transform"
-              : "motion-safe:transition-transform"
-          }
-        />
-      </Button>
-      <div
-        id={"details-" + item.id}
-        hidden={!open}
-        className="col-span-full min-w-0 sm:col-start-2 sm:col-end-[-1]"
-      >
-        {open && (
-          <>
-            {item.note && (
-              <div className="mt-3 flex items-start gap-3 border-y border-dashed border-[#d8c6a2] bg-[#fff6df] px-3 py-3 text-[#593f1c]">
-                <Iconify
-                  iconify="lucide:pencil"
-                  size={16}
-                  className="mt-0.5 shrink-0"
-                />
-                <p className="max-w-[70ch] text-control leading-relaxed wrap-anywhere whitespace-pre-wrap">
-                  {item.note}
-                </p>
-              </div>
-            )}
-            <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-4">
-              <Button
-                asChild
-                variant="link"
-                size="sm"
-                className="min-h-11 px-0!"
-              >
-                <Link href={itemLink(item)} prefetch={false}>
-                  {item.classNumber
-                    ? t("View section", "查看班次")
-                    : t("View course", "查看课程")}
-                  <Iconify iconify="lucide:arrow-up-right" />
-                </Link>
-              </Button>
-              {row.visibility === "public" && <Community target={target} />}
-            </div>
-          </>
-        )}
-      </div>
-    </li>
-  );
-}
-
 export function ListView({
   id,
   locale,
   verified,
+  nickname,
+  onRecovered,
 }: {
   id: string;
   locale: Locale;
   verified: boolean;
+  nickname: string;
+  onRecovered: () => void;
 }) {
   const router = useRouter();
   const t = (en: string, zh: string) => text(locale, en, zh);
+  const [targetTerm, setTargetTerm] = useState("");
+  const [order, setOrder] = useState<ReadingOrder>("author");
+  const [query, setQuery] = useState("");
+  const [showNotes, setShowNotes] = useState(false);
   const [editing, setEditing] = useState<ListDetail>();
   const [compare, setCompare] = useState<ListSummary>();
-  const [share, setShare] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [history, setHistory] = useState(false);
+  const [proposal, setProposal] = useState(false);
+  const [share, setShare] = useState<string | null>(null);
+  const [submitting, setBusy] = useState(false);
+  const [navigating, startNavigation] = useTransition();
+  const [opening, setOpening] = useState("");
+  const [deleting, setDeleting] = useState<ListDetail>();
+  const [removed, setRemoved] = useState<ListDetail>();
+  const inFlight = useRef(false);
+  const busy = submitting || navigating || !!deleting || !!removed;
   const [error, setError] = useState("");
   const {
     data: row,
@@ -248,9 +167,11 @@ export function ListView({
     refresh,
   } = useListRead<ListDetail>(
     "id=" + encodeURIComponent(id),
-    !!editing || !!compare || busy,
+    !!editing || !!compare || history || proposal || busy,
   );
   function done() {
+    setHistory(false);
+    setProposal(false);
     setEditing(undefined);
     setCompare(undefined);
     setError("");
@@ -258,17 +179,17 @@ export function ListView({
     window.scrollTo(0, 0);
   }
   async function act(input: ListMutation) {
-    if (busy || !row) return;
+    if (busy || inFlight.current || !row || row.id !== id) return;
     if (!verified) {
       setError("unauthorized");
       return;
     }
     if (
-      input.action === "delete" &&
+      input.action === "detach" &&
       !window.confirm(
         t(
-          "Delete this list? Readers who saved it can keep an archived version.",
-          "删除课单？已收藏的读者可继续查看归档版本。",
+          "Disconnect from the original and make this list private? This ends sync and open proposals, and removes followers. Your courses and history stay here.",
+          "确定脱离原课单并转为私有？同步和待审核提议会结束，收藏者将失去访问权。课程与历史记录保留。",
         ),
       )
     )
@@ -295,18 +216,18 @@ export function ListView({
       )
     )
       return;
+    inFlight.current = true;
     setBusy(true);
     setError("");
     try {
       const result = await postList(input);
       if (input.action === "fork") {
-        router.push(listHref(result.id));
+        if (result.id === id) throw new Error("conflict");
+        setOpening(result.id);
+        startNavigation(() => router.push(listHref(result.id)));
         return;
       }
-      if (
-        input.action === "delete" ||
-        (input.action === "follow" && row.archived)
-      ) {
+      if (input.action === "follow" && row.archived) {
         router.replace("/lists");
         return;
       }
@@ -325,9 +246,30 @@ export function ListView({
     } catch (e) {
       setError(failure(e));
     } finally {
+      inFlight.current = false;
       setBusy(false);
     }
   }
+  if (removed)
+    return (
+      <RemovedList row={removed} locale={locale} onRecovered={onRecovered} />
+    );
+  if (opening && navigating)
+    return (
+      <section className="mx-auto my-10 max-w-xl rounded-xl bg-[#eef8f4] px-5 py-6 text-center text-[#1b5147]">
+        <p role="status" className="mb-3 font-medium">
+          {t(
+            "Private copy created. Your original is unchanged.",
+            "私有副本已创建，原课单未变动。",
+          )}
+        </p>
+        <Button asChild variant="outline">
+          <Link href={listHref(opening)}>
+            {t("Open private copy", "打开私有副本")}
+          </Link>
+        </Button>
+      </section>
+    );
   if (editing)
     return (
       <ListEditor
@@ -374,10 +316,12 @@ export function ListView({
       </div>
     );
   const target = { kind: "list" as const, id: row.id, label: row.title };
+  const groups = filterGroups(row.content.groups, query, order);
+  const terms = suggestions("term", "", locale);
   const { version } = row;
   const visible = row.visibility === "public";
   const hasSidebar = Boolean(row.content.description || row.parent || visible);
-  const proposals = new Set(row.proposals.map((p) => p.id));
+
   return (
     <>
       <div
@@ -419,6 +363,32 @@ export function ListView({
               <Cover value={row.cover} size={240} fluid />
             </div>
             <div className="min-w-0 sm:self-end">
+              {row.owned && (
+                <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-meta">
+                  <span className="inline-flex items-center gap-1.5 rounded-md bg-white/12 px-2 py-1 font-semibold text-[#fff1cf]">
+                    <Iconify
+                      iconify={
+                        row.forkMode ? "lucide:git-branch" : "lucide:book-open"
+                      }
+                      size={15}
+                    />
+                    {row.forkMode
+                      ? visible
+                        ? t("Public copy", "公开副本")
+                        : t("Private copy", "私有副本")
+                      : t("Original list", "主课单")}
+                  </span>
+                  {row.forkMode && row.parent && (
+                    <Link
+                      href={listHref(row.parent.id)}
+                      className="inline-flex min-h-9 items-center gap-1 underline decoration-white/60 underline-offset-4"
+                    >
+                      {t("View original", "查看原课单")}
+                      <Iconify iconify="lucide:arrow-right" size={14} />
+                    </Link>
+                  )}
+                </div>
+              )}
               <PageHeader
                 title={
                   <span className="wrap-anywhere break-keep">{row.title}</span>
@@ -482,13 +452,25 @@ export function ListView({
                   </Link>
                 </Button>
               )}
+              {row.owned && (
+                <Button
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => setHistory(true)}
+                >
+                  <Iconify iconify="lucide:history" />
+                  {t("History", "历史")}
+                </Button>
+              )}
               {verified && (visible || row.archived) && (
                 <Button
                   variant="outline"
                   disabled={busy}
                   aria-label={t("Make private copy", "创建私有副本")}
                   title={t("Make private copy", "创建私有副本")}
-                  onClick={() => void act({ action: "fork", id, version })}
+                  onClick={() =>
+                    void act({ action: "fork", id, version, author: nickname })
+                  }
                 >
                   <Iconify iconify="lucide:git-branch" />
                   <span className="hidden md:inline">
@@ -502,7 +484,24 @@ export function ListView({
                   variant="outline"
                   title={t("Share", "分享")}
                   aria-label={t("Share", "分享")}
-                  onClick={() => setShare(true)}
+                  disabled={busy}
+                  onClick={async (e) => {
+                    const trigger = e.currentTarget;
+                    setBusy(true);
+                    try {
+                      if (
+                        (await confirmShareAction(locale, {
+                          resource: "list",
+                          id: row.id,
+                          channel: "show-link",
+                        })) &&
+                        trigger.isConnected
+                      )
+                        setShare(row.id);
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
                 >
                   <Iconify iconify="lucide:share2" />
                   <span className="max-sm:hidden">{t("Share", "分享")}</span>
@@ -530,6 +529,50 @@ export function ListView({
               refresh();
             }}
           />
+        )}
+        {!!row.proposals.length && (
+          <section className="mb-6 border-y border-[#cbbec9] py-3">
+            <SectionHeading>
+              {t("Open proposals", "待审核提议")} ({row.proposals.length})
+            </SectionHeading>
+            <ul className="divide-y divide-[#ded7ce]">
+              {row.proposals.map((child) => (
+                <li
+                  key={child.id}
+                  className="flex flex-wrap items-center gap-3 py-3"
+                >
+                  <div className="min-w-0 flex-1 basis-64">
+                    <ListLink row={child} locale={locale} compact />
+                    {child.message && (
+                      <p className="mt-2 border-l-2 border-[#cbbec9] pl-3 text-control wrap-anywhere whitespace-pre-wrap">
+                        {child.message}
+                      </p>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <Button disabled={busy} onClick={() => setCompare(child)}>
+                      <Iconify iconify="lucide:git-compare-arrows" />
+                      {t("Review proposal", "查看提议")}
+                    </Button>
+                    <Button
+                      variant="outline"
+                      disabled={busy}
+                      onClick={() =>
+                        void act({
+                          action: "decline",
+                          id,
+                          sourceId: child.id,
+                          sourceVersion: child.version,
+                        })
+                      }
+                    >
+                      {t("Decline", "拒绝")}
+                    </Button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
         )}
         <div
           className={
@@ -595,17 +638,27 @@ export function ListView({
                           {t("Review updates", "查看更新")}
                         </Button>
                       )}
-                      {visible ? (
+                      {row.proposed && row.proposalMessage && (
+                        <p className="basis-full text-control wrap-anywhere">
+                          {row.proposalMessage}
+                        </p>
+                      )}
+                      {visible && !row.proposed && !row.hasChanges ? (
+                        <span className="basis-full text-meta text-muted-foreground">
+                          {t(
+                            "No new changes to propose.",
+                            "暂无可提交的改动。",
+                          )}
+                        </span>
+                      ) : visible ? (
                         <Button
                           size="sm"
                           variant="outline"
                           disabled={busy}
                           onClick={() =>
-                            void act({
-                              action: row.proposed ? "withdraw" : "propose",
-                              id,
-                              version,
-                            })
+                            row.proposed
+                              ? void act({ action: "withdraw", id, version })
+                              : setProposal(true)
                           }
                         >
                           {row.proposed
@@ -640,37 +693,79 @@ export function ListView({
             </div>
           )}
           <div className="min-w-0 space-y-6 lg:col-start-1 lg:row-start-1">
-            {row.content.groups.map((group, groupIndex) => (
-              <section key={group.id}>
-                <div className="flex items-center gap-3 border-b-2 border-[#352b39] pb-2.5">
-                  <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-sm bg-[#f9e6e6] text-meta font-bold text-primary tabular-nums">
-                    {String(groupIndex + 1).padStart(2, "0")}
-                  </span>
-                  <h2 className="min-w-0 flex-1 text-section-title font-bold wrap-anywhere">
-                    {group.title}
-                  </h2>
-                  <span className="shrink-0 text-meta text-[#665f65] tabular-nums">
-                    {group.items.length}{" "}
-                    {t(group.items.length === 1 ? "item" : "items", "项")}
-                  </span>
+            {row.itemCount > 0 && (
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-[#d7cabc] pb-2 text-control">
+                <div className="flex min-w-0 flex-1 basis-48 items-center gap-2 rounded-md bg-[#eeeae3] px-3 focus-within:ring-2 focus-within:ring-primary">
+                  <Iconify iconify="lucide:search" size={16} />
+                  <SearchField
+                    aria-label={t("Search this list", "课单内搜索")}
+                    value={query}
+                    onValueChange={setQuery}
+                    className="min-h-11 w-full min-w-0 bg-transparent outline-none!"
+                    placeholder={t("Course or note", "课程或批注")}
+                  />
                 </div>
-                <ol className="divide-y divide-[#ddd7d0]">
-                  {group.items.map((item, index) => (
-                    <Item
-                      key={item.id}
-                      item={item}
-                      row={row}
-                      index={index}
-                      locale={locale}
-                    />
+                <ChoiceSelect
+                  value={targetTerm}
+                  onValueChange={setTargetTerm}
+                  aria-label={t("Catalog semester", "查课学期")}
+                  className="min-h-11 max-w-full border-none bg-transparent px-0 text-control"
+                >
+                  <option value="">{t("Original terms", "原始学期")}</option>
+                  {terms.map((term) => (
+                    <option key={term.value} value={semesterCode(term.value)}>
+                      {term.value}
+                    </option>
                   ))}
-                </ol>
-                {!group.items.length && (
-                  <p className="mt-3 text-control text-muted-foreground">
-                    {t("No courses yet.", "暂无课程。")}
+                </ChoiceSelect>
+                <ChoiceSelect
+                  aria-label={t("Sort courses", "课程排序")}
+                  value={order}
+                  onValueChange={(v) => setOrder(v as ReadingOrder)}
+                  className="min-h-11 max-w-full border-none bg-transparent px-0 text-control"
+                >
+                  <option value="author">
+                    {t("Original order", "原始排序")}
+                  </option>
+                  <option value="rated">{t("Top rated", "评分优先")}</option>
+                  <option value="code">{t("Course code", "课程代码")}</option>
+                </ChoiceSelect>
+                <Button
+                  variant="ghost"
+                  className="min-h-11 px-1! text-control"
+                  aria-pressed={showNotes}
+                  onClick={() => setShowNotes(!showNotes)}
+                >
+                  <Iconify iconify="lucide:pencil" />
+                  {showNotes
+                    ? t("Hide notes", "隐藏批注")
+                    : t("Show notes", "显示批注")}
+                </Button>
+                {!!targetTerm && (
+                  <p className="basis-full text-meta text-muted-foreground">
+                    {t(
+                      "Course links search this semester. Original sections may not be offered.",
+                      "课程链接将查询所选学期。原班次当期不一定开设。",
+                    )}
                   </p>
                 )}
-              </section>
+              </div>
+            )}
+            {query.trim() && !groups.length && (
+              <StateNotice>
+                {t("No matching courses or notes.", "没有匹配的课程或批注。")}
+              </StateNotice>
+            )}
+            {groups.map((group, groupIndex) => (
+              <ReadingGroup
+                key={group.id}
+                group={group}
+                groupIndex={groupIndex}
+                row={row}
+                locale={locale}
+                targetTerm={targetTerm}
+                showNotes={showNotes}
+              />
             ))}
             {!row.content.groups.length && (
               <StateNotice>{t("No groups yet.", "暂无分区。")}</StateNotice>
@@ -680,7 +775,7 @@ export function ListView({
         {!!row.children.length && (
           <section className="mt-8 border-t border-[#d7cabc] pt-5">
             <SectionHeading>
-              {t("Public versions", "公开的衍生课单")}
+              {t("Independent forks", "独立衍生课单")}
             </SectionHeading>
             <ul className="divide-y divide-border">
               {row.children.map((child) => (
@@ -689,35 +784,55 @@ export function ListView({
                   className="flex flex-wrap items-center gap-2 py-2"
                 >
                   <ListLink row={child} locale={locale} compact />
-                  {visible && row.owned && proposals.has(child.id) && (
-                    <div className="flex flex-wrap gap-2">
-                      <Button
-                        size="sm"
-                        disabled={busy}
-                        onClick={() => setCompare(child)}
-                      >
-                        {t("Review proposal", "查看提议")}
-                      </Button>
-                      <Button
-                        size="sm"
-                        disabled={busy}
-                        variant="outline"
-                        onClick={() =>
-                          void act({
-                            action: "decline",
-                            id,
-                            sourceId: child.id,
-                          })
-                        }
-                      >
-                        {t("Decline", "拒绝")}
-                      </Button>
-                    </div>
-                  )}
                 </li>
               ))}
             </ul>
           </section>
+        )}
+        {row.owned && row.forkMode && (
+          <div className="mt-6 flex flex-wrap items-center gap-2 border-t border-[#d7cabc] pt-3">
+            <span className="text-meta text-muted-foreground">
+              {!row.parent
+                ? t(
+                    "Original unavailable · This copy stays off the lists homepage until detached and published.",
+                    "原课单不可用。副本需主动脱离并重新公开，才会列在课单首页。",
+                  )
+                : !visible
+                  ? t(
+                      "Private copy · Only you can see it",
+                      "私有副本 · 仅自己可见",
+                    )
+                  : row.proposed
+                    ? t(
+                        "Awaiting review · Not listed under the original",
+                        "等待审核 · 暂不列在原课单下方",
+                      )
+                    : row.forkMode === "contribution"
+                      ? t(
+                          "Contribution only · Public by link",
+                          "仅用于贡献 · 可通过公开链接查看",
+                        )
+                      : row.hasChanges
+                        ? t(
+                            "Independent fork · Listed under the original",
+                            "独立衍生课单 · 列在原课单下方",
+                          )
+                        : t(
+                            "No independent changes · Not listed under the original",
+                            "暂无独立改动 · 不列在原课单下方",
+                          )}
+            </span>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="min-h-11"
+              disabled={busy}
+              onClick={() => void act({ action: "detach", id, version })}
+            >
+              <Iconify iconify="lucide:git-branch" />
+              {t("Detach as private list", "脱离并转为私有")}
+            </Button>
+          </div>
         )}
         {row.owned && (
           <Button
@@ -725,15 +840,47 @@ export function ListView({
             variant="ghost"
             className="mt-6 min-h-11 px-0! text-destructive"
             disabled={busy}
-            onClick={() => void act({ action: "delete", id, version })}
+            onClick={() => {
+              if (!inFlight.current && row.id === id) setDeleting(row);
+            }}
           >
             <Iconify iconify="lucide:trash2" />
-            {t("Delete list", "删除课单")}
+            {row.forkMode
+              ? t("Delete this copy", "删除这份副本")
+              : t("Delete original list", "删除主课单")}
           </Button>
         )}
       </div>
-      {share && visible && (
-        <ShareList row={row} locale={locale} close={() => setShare(false)} />
+      {deleting && (
+        <DeleteListDialog
+          locale={locale}
+          row={deleting}
+          close={() => setDeleting(undefined)}
+          removed={() => {
+            setRemoved(deleting);
+            setDeleting(undefined);
+            window.scrollTo(0, 0);
+          }}
+        />
+      )}
+      {history && row.owned && (
+        <History
+          row={row}
+          locale={locale}
+          close={() => setHistory(false)}
+          restored={done}
+        />
+      )}
+      {proposal && row.owned && (
+        <Proposal
+          row={row}
+          locale={locale}
+          close={() => setProposal(false)}
+          sent={done}
+        />
+      )}
+      {share === row.id && visible && (
+        <ShareList row={row} locale={locale} close={() => setShare(null)} />
       )}
       {compare && (
         <Compare

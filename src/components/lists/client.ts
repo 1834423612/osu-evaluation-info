@@ -1,3 +1,4 @@
+import { publicationFetch } from "../../lib/user-data/publication-fetch.ts";
 import { useEffect, useState } from "react";
 import { authenticatedAccount } from "@/lib/saved/scope";
 import { text, type Locale } from "@/lib/i18n";
@@ -14,23 +15,41 @@ export type ListFields = {
   author: string;
 };
 const channelName = "waho:lists:changed";
-type Preview = { action: "preview"; id: string; sourceId: string };
+type Preview = Extract<ListMutation, { action: "preview" }>;
 
 async function request<T>(url: string, init: RequestInit): Promise<T> {
-  const response = await fetch(url, { ...init, cache: "no-store" });
+  const response = await publicationFetch(url, { ...init, cache: "no-store" });
   const body = await response.json();
   if (!response.ok) throw new Error(body?.error ?? "unavailable");
   return body;
+}
+// Never infer consent from a profile display name or a failed request.
+export async function defaultByline(nickname: string) {
+  if (!nickname) return "";
+  try {
+    const { profile } = await request<{ profile: { show_nickname: boolean } }>(
+      "/api/account/institution",
+      { signal: AbortSignal.timeout(5000) },
+    );
+    return profile?.show_nickname === true ? nickname : "";
+  } catch {
+    return "";
+  }
 }
 export function postList(action: Preview): Promise<MergePreview>;
 export function postList(action: ListMutation): Promise<{ id: string }>;
 export async function postList(action: ListMutation | Preview) {
   const account = authenticatedAccount();
   if (!account) throw Error("unauthorized");
+  const submission =
+    action.action === "fork"
+      ? { ...action, author: await defaultByline(action.author ?? "") }
+      : action;
+  if (account !== authenticatedAccount()) throw Error("unauthorized");
   const result = await request<MergePreview | { id: string }>("/api/lists", {
     method: "POST",
     headers: { "Content-Type": "application/json", "X-Waho-Account": account },
-    body: JSON.stringify(action),
+    body: JSON.stringify(submission),
     signal: AbortSignal.timeout(30000),
   });
   if (account !== authenticatedAccount()) throw Error("unauthorized");
@@ -71,11 +90,19 @@ export function explain(code: string, locale: Locale) {
         "This list is unavailable or private.",
         "课单暂不可见或已设为私有。",
       );
+    case "no_changes":
+      return text(locale, "No new changes to apply.", "暂无可应用的改动。");
     case "conflict":
       return text(
         locale,
         "This list changed. Check the latest version before saving.",
         "课单有新版本，请先查看最新内容。",
+      );
+    case "term_required":
+      return text(
+        locale,
+        "Choose a semester or select Any term.",
+        "请选择学期或切换至不限学期推荐。",
       );
     case "invalid":
       return text(

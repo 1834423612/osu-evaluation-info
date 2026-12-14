@@ -6,33 +6,55 @@ import { AppFooter } from "@/components/layout/app-footer";
 import { AppShell } from "@/components/layout/app-shell";
 import { LibraryPrint } from "./notebooks";
 import { PageHeader } from "@/components/ui/page-header";
+import { ChoiceSelect } from "@/components/ui/choice-select";
 import { Button } from "@/components/ui/button";
 import { Iconify } from "@/components/ui/icons";
 import { SearchField } from "@/components/ui/search-field";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { StateNotice } from "@/components/ui/workspace-panel";
 import { usePreferences } from "@/hooks/use-preferences";
+import { semesterCode } from "@/lib/lists/editor";
+import { suggestions } from "@/lib/lists/suggestions";
+import { publicNickname } from "@/lib/auth/alias";
 import { authClient } from "@/lib/auth/client";
 import { text, type Locale } from "@/lib/i18n";
 import type { ListSummary } from "@/lib/lists/model";
 import { ListEditor } from "./editor";
 import { ListLink, listHref, Problem } from "./shared";
-import { useListRead } from "./client";
+import { defaultByline, useListRead } from "./client";
 import { ListView } from "./detail";
+import { TrashResults } from "./trash";
 
 function Library({
+  initialScope,
   create,
   verified,
+  nickname,
   locale,
 }: {
+  initialScope: string;
   create: boolean;
   verified: boolean;
+  nickname: string;
   locale: Locale;
 }) {
   const t = (en: string, zh: string) => text(locale, en, zh);
   const router = useRouter();
+  const [byline, setByline] = useState<string>();
+  useEffect(() => {
+    if (!create || !verified) return;
+    let active = true;
+    void defaultByline(nickname).then((value) => {
+      if (active) setByline(value);
+    });
+    return () => {
+      active = false;
+    };
+  }, [create, verified, nickname]);
   const [gallery, setGallery] = useState(true);
-  const [scope, setScope] = useState("public");
+  const [term, setTerm] = useState("");
+  const [kind, setKind] = useState("all");
+  const [scope, setScope] = useState(initialScope);
   const [query, setQuery] = useState("");
   const [keyword, setKeyword] = useState("");
   const [offset, setOffset] = useState(0);
@@ -44,6 +66,8 @@ function Library({
     new URLSearchParams({
       scope,
       q: keyword,
+      kind,
+      ...(term ? { term } : {}),
       offset: String(offset),
     }).toString(),
     create || needsAccount,
@@ -74,10 +98,13 @@ function Library({
         </div>
       </div>
     );
+  if (create && verified && byline === undefined)
+    return <StateNotice>{t("Loading…", "正在读取…")}</StateNotice>;
   if (create && verified)
     return (
       <div className="mx-auto max-w-[1168px]">
         <ListEditor
+          nickname={byline}
           locale={locale}
           cancel={() => router.replace("/lists")}
           saved={(id) => router.replace(listHref(id))}
@@ -144,12 +171,26 @@ function Library({
             type="single"
             spacing={2}
             value={scope}
-            className="-mb-px self-end max-md:order-last max-md:grid max-md:w-full max-md:grid-cols-3 md:gap-5"
+            className="-mb-px self-end max-md:order-last max-md:flex max-md:w-full max-md:justify-between max-md:gap-0 md:gap-3 lg:gap-5"
             aria-label={t("Browse lists", "浏览课单")}
             onValueChange={(next) => {
               if (next) {
                 setScope(next);
                 setOffset(0);
+                if (scope === "trash" || next === "trash") {
+                  setKeyword("");
+                  setQuery("");
+                  setTerm("");
+                  setKind("all");
+                }
+                const url = new URL(window.location.href);
+                if (next === "public") url.searchParams.delete("scope");
+                else url.searchParams.set("scope", next);
+                window.history.replaceState(
+                  null,
+                  "",
+                  url.pathname + url.search,
+                );
               }
             }}
           >
@@ -157,6 +198,7 @@ function Library({
               ["public", t("Discover", "发现")],
               ["mine", t("My lists", "我创建的")],
               ["following", t("Saved", "已收藏")],
+              ...(verified ? [["trash", t("Trash", "回收站")]] : []),
             ].map(([value, label]) => (
               <ToggleGroupItem
                 key={value}
@@ -188,8 +230,8 @@ function Library({
               maxLength={120}
               aria-label={t("Search lists", "搜索课单")}
               placeholder={t(
-                "Title, topic, major or author",
-                "标题、标签、专业、学期或作者",
+                "Course, title, topic or author",
+                "课程、标题、标签、专业或作者",
               )}
             />
             <Button
@@ -202,23 +244,65 @@ function Library({
               <Iconify iconify="lucide:search" className="size-[19px]" />
             </Button>
           </form>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="rounded-full text-[#504953] hover:bg-[#ece9e6] md:mb-2"
-            aria-label={
-              gallery ? t("List view", "列表视图") : t("Cover view", "封面视图")
-            }
-            title={
-              gallery ? t("List view", "列表视图") : t("Cover view", "封面视图")
-            }
-            onClick={() => setGallery(!gallery)}
+          {scope !== "trash" && (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="rounded-full text-[#504953] hover:bg-[#ece9e6] md:mb-2"
+              aria-label={
+                gallery
+                  ? t("List view", "列表视图")
+                  : t("Cover view", "封面视图")
+              }
+              title={
+                gallery
+                  ? t("List view", "列表视图")
+                  : t("Cover view", "封面视图")
+              }
+              onClick={() => setGallery(!gallery)}
+            >
+              <Iconify
+                iconify={gallery ? "lucide:list" : "lucide:layout-grid"}
+                className="size-5"
+              />
+            </Button>
+          )}
+        </div>
+        <div className="-mt-3 mb-5 flex flex-wrap items-center gap-2 text-control">
+          <ChoiceSelect
+            aria-label={t("List type", "课单类型")}
+            value={kind}
+            onValueChange={(v) => {
+              setKind(v);
+              setTerm("");
+              setOffset(0);
+            }}
+            className="min-h-10 border-none bg-transparent px-0 font-semibold"
           >
-            <Iconify
-              iconify={gallery ? "lucide:list" : "lucide:layout-grid"}
-              className="size-5"
-            />
-          </Button>
+            <option value="all">{t("All types", "全部类型")}</option>
+            <option value="recommendation">
+              {t("Any-term picks", "不限学期推荐")}
+            </option>
+            <option value="semester">{t("Semester lists", "学期课单")}</option>
+          </ChoiceSelect>
+          {kind === "semester" && (
+            <ChoiceSelect
+              aria-label={t("Semester", "学期")}
+              value={term}
+              onValueChange={(v) => {
+                setTerm(v);
+                setOffset(0);
+              }}
+              className="min-h-10 border-none bg-transparent text-control"
+            >
+              <option value="">{t("All semesters", "所有学期")}</option>
+              {suggestions("term", "", locale).map((option) => (
+                <option key={option.value} value={semesterCode(option.value)}>
+                  {option.value}
+                </option>
+              ))}
+            </ChoiceSelect>
+          )}
         </div>
         {scope === "public" &&
           data &&
@@ -293,6 +377,16 @@ function Library({
               />
             ))}
           </div>
+        ) : scope === "trash" ? (
+          <TrashResults
+            locale={locale}
+            lists={data.lists}
+            filtered={!!keyword || kind !== "all"}
+            onRecovered={(id) => {
+              refresh();
+              router.push(listHref(id));
+            }}
+          />
         ) : data.lists.length ? (
           <ul
             className={
@@ -323,7 +417,7 @@ function Library({
               className="mb-2 size-10 text-primary"
             />
             <h2 className="text-section-title font-semibold">
-              {keyword
+              {keyword || kind !== "all"
                 ? t("No matches", "没有匹配的课单")
                 : scope === "following"
                   ? t("No saved lists yet", "还没有收藏课单")
@@ -332,10 +426,10 @@ function Library({
                     : t("No public lists yet", "暂时还没有公开课单")}
             </h2>
             <p className="text-control text-muted-foreground">
-              {keyword
+              {keyword || kind !== "all"
                 ? t(
-                    "Try another course list title or major.",
-                    "试试其他课单标题或专业。",
+                    "Try another course or change the filters.",
+                    "试试其他课程或调整筛选条件。",
                   )
                 : scope === "following"
                   ? t(
@@ -350,7 +444,9 @@ function Library({
             <Button
               variant="link"
               onClick={() => {
-                if (keyword) {
+                if (keyword || kind !== "all") {
+                  setTerm("");
+                  setKind("all");
                   setQuery("");
                   setKeyword("");
                   setOffset(0);
@@ -360,8 +456,8 @@ function Library({
                 } else router.push("/lists?create=1");
               }}
             >
-              {keyword
-                ? t("Clear search", "清空搜索")
+              {keyword || kind !== "all"
+                ? t("Clear filters", "清空筛选")
                 : scope === "following"
                   ? t("Browse public lists", "浏览公开课单")
                   : t("Start a list", "开始创作")}
@@ -396,11 +492,14 @@ function Library({
 export function ListsWorkspace({
   id,
   create = false,
+  initialScope = "public",
 }: {
   id?: string;
   create?: boolean;
+  initialScope?: "public" | "mine" | "following" | "trash";
 }) {
   const { locale } = usePreferences();
+  const [recovered, setRecovered] = useState(0);
   const { data: session, isPending, refetch } = authClient.useSession();
   const verified = !!session?.user.emailVerified;
   const key = verified ? "account:" + session.user.id : "guest";
@@ -431,16 +530,20 @@ export function ListsWorkspace({
           <StateNotice>{text(locale, "Loading…", "正在读取…")}</StateNotice>
         ) : id ? (
           <ListView
-            key={key + ":" + id}
+            key={key + ":" + id + ":" + recovered}
+            onRecovered={() => setRecovered((n) => n + 1)}
             id={id}
             locale={locale}
+            nickname={publicNickname(session?.user)}
             verified={verified}
           />
         ) : (
           <Library
-            key={key + ":" + String(create)}
+            key={key + ":" + String(create) + ":" + initialScope}
+            initialScope={initialScope}
             create={create}
             locale={locale}
+            nickname={publicNickname(session?.user)}
             verified={verified}
           />
         )}

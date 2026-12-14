@@ -1,3 +1,5 @@
+import { DraftReview } from "./draft-review";
+import { PublicationNotice } from "@/components/user-data/publication-notice";
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Iconify } from "@/components/ui/icons";
@@ -7,7 +9,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { StateNotice } from "@/components/ui/workspace-panel";
 import { useDraftGuard, confirmDiscard } from "@/components/forms/draft-guard";
 import { text, type Locale } from "@/lib/i18n";
-import { reorder } from "@/lib/lists/editor";
+import { reorder, semesterCode, moveCourse } from "@/lib/lists/editor";
 import type { ListDetail, ListGroup, ListItem } from "@/lib/lists/model";
 import { browserUuid } from "@/lib/uuid";
 import { CoverPicker, DescriptionField, initialCover } from "./appearance";
@@ -17,7 +19,11 @@ import { CoursePicker } from "./picker";
 import { failure, postList, type ListFields } from "./client";
 import { Cover, Problem, itemContext } from "./shared";
 
-function initial(row: ListDetail | undefined, locale: Locale): ListFields {
+function initial(
+  row: ListDetail | undefined,
+  locale: Locale,
+  nickname: string,
+): ListFields {
   if (row)
     return {
       content: row.content,
@@ -25,7 +31,7 @@ function initial(row: ListDetail | undefined, locale: Locale): ListFields {
       visibility: row.visibility,
     };
   return {
-    author: "",
+    author: nickname,
     visibility: "private",
     content: {
       title: "",
@@ -171,6 +177,8 @@ function Rating({
 }
 
 function GroupEditor({
+  groups,
+  transfer,
   group,
   locale,
   index,
@@ -182,6 +190,8 @@ function GroupEditor({
   full,
 }: {
   group: ListGroup;
+  groups: ListGroup[];
+  transfer: (id: string, to: string) => void;
   locale: Locale;
   index: number;
   count: number;
@@ -278,6 +288,32 @@ function GroupEditor({
                     <p className="mt-1 text-control text-muted-foreground">
                       {itemContext(item, locale)}
                     </p>
+                    {groups.length > 1 && (
+                      <ChoiceSelect
+                        className="min-h-10 max-w-full border-none bg-transparent px-0 text-meta text-primary"
+                        value=""
+                        onValueChange={(target) => transfer(item.id, target)}
+                        aria-label={t(
+                          "Move " + code + " to group",
+                          "移动 " + code + " 至分区",
+                        )}
+                      >
+                        <option disabled value="">
+                          {t("Move to…", "移至分区…")}
+                        </option>
+                        {groups.map(
+                          (g, n) =>
+                            g.id !== group.id && (
+                              <option key={g.id} value={g.id}>
+                                {n +
+                                  1 +
+                                  " · " +
+                                  (g.title || t("Untitled", "未命名"))}
+                              </option>
+                            ),
+                        )}
+                      </ChoiceSelect>
+                    )}
                   </div>
                   <Order
                     locale={locale}
@@ -317,6 +353,7 @@ function GroupEditor({
                       className="[field-sizing:content] max-h-48 min-h-11 w-full min-w-0 bg-transparent py-2 text-control focus-visible:outline-none max-sm:text-body"
                       rows={1}
                       maxLength={1000}
+                      id={"list-note-" + item.id}
                       value={item.note}
                       placeholder={t(
                         "Recommendation or caution",
@@ -365,19 +402,28 @@ function GroupEditor({
 }
 
 export function ListEditor({
+  nickname = "",
   row,
   locale,
   cancel,
   saved,
 }: {
   row?: ListDetail;
+  nickname?: string;
   locale: Locale;
   cancel: () => void;
   saved: (id: string) => void;
 }) {
   const t = (en: string, zh: string) => text(locale, en, zh);
-  const [baseline] = useState(() => initial(row, locale));
+  const [baseline] = useState(() => initial(row, locale, nickname));
   const [form, setForm] = useState(baseline);
+  const lastTerm = useRef({
+    term: row?.term ?? "",
+    session: row?.session ?? "",
+  });
+  const [semester, setSemester] = useState(!!row?.term);
+  const [forkMode, setForkMode] = useState(row?.forkMode);
+  const [message, setMessage] = useState("");
   const [draft, setDraft] = useState("");
   const [showAudience, setShowAudience] = useState(false);
   const [naming, setNaming] = useState(false);
@@ -393,7 +439,10 @@ export function ListEditor({
   }
   const [busy, setBusy] = useState(false);
   const dirty =
-    !!draft.trim() || JSON.stringify(form) !== JSON.stringify(baseline);
+    forkMode !== row?.forkMode ||
+    !!message.trim() ||
+    !!draft.trim() ||
+    JSON.stringify(form) !== JSON.stringify(baseline);
   useDraftGuard(dirty);
   const { author, visibility, content } = form;
   const { groups } = content;
@@ -410,8 +459,20 @@ export function ListEditor({
   const changeGroup = (value: ListGroup) =>
     update({ groups: groups.map((g) => (g.id === value.id ? value : g)) });
   const publishing = visibility === "public";
+  const tags = content.tags ?? [];
+  const extra = draft.trim();
+  const submission =
+    extra &&
+    tags.length < 8 &&
+    !tags.some((tag) => normalized(tag) === normalized(extra))
+      ? { ...form, content: { ...content, tags: [...tags, extra] } }
+      : form;
   async function save(asCopy = false) {
     if (busy) return;
+    if (semester && !content.term.trim()) {
+      report("term_required");
+      return;
+    }
     if (!content.title.trim() || groups.some((g) => !g.title.trim())) {
       report("invalid");
       return;
@@ -431,17 +492,16 @@ export function ListEditor({
     setBusy(true);
     setError("");
     try {
-      const tags = content.tags ?? [];
-      const extra = draft.trim();
-      const submission =
-        extra &&
-        tags.length < 8 &&
-        !tags.some((tag) => normalized(tag) === normalized(extra))
-          ? { ...form, content: { ...content, tags: [...tags, extra] } }
-          : form;
       const result = await postList(
         row && !asCopy
-          ? { ...submission, action: "edit", id: row.id, version: row.version }
+          ? {
+              ...submission,
+              message,
+              forkMode,
+              action: "edit",
+              id: row.id,
+              version: row.version,
+            }
           : {
               ...submission,
               action: "create",
@@ -591,18 +651,20 @@ export function ListEditor({
                     " min-w-0 pb-2 md:pt-2"
                   }
                 >
-                  {audienceFields.map(([key, label, hint, icon]) => (
-                    <SuggestionField
-                      key={key}
-                      field={key}
-                      label={label}
-                      hint={hint}
-                      icon={icon}
-                      locale={locale}
-                      value={content[key]}
-                      change={(value) => update({ [key]: value })}
-                    />
-                  ))}
+                  {audienceFields
+                    .filter(([key]) => key !== "term" && key !== "session")
+                    .map(([key, label, hint, icon]) => (
+                      <SuggestionField
+                        key={key}
+                        field={key}
+                        label={label}
+                        hint={hint}
+                        icon={icon}
+                        locale={locale}
+                        value={content[key]}
+                        change={(value) => update({ [key]: value })}
+                      />
+                    ))}
                 </div>
               </div>
             </div>
@@ -711,11 +773,52 @@ export function ListEditor({
               </div>
             </div>
             <div className="col-span-full row-start-3 mt-2 min-w-0 md:col-start-2 md:row-start-2">
+              <PublicationNotice locale={locale} />
               {publishing && (
                 <StateNotice>
                   {t(
                     "Publishing requires a verified school email. Others can save and copy this list, including your display name and notes.",
                     "发布需验证学校邮箱。署名和批注将公开，其他人可以收藏课单和创建副本。",
+                  )}
+                </StateNotice>
+              )}
+              {publishing && row?.parent && forkMode && (
+                <div className="my-3 border-l-2 border-[#ac809f] pl-3">
+                  <ChoiceSelect
+                    aria-label={t("Fork visibility", "副本展示方式")}
+                    className="min-h-11 max-w-full border-none bg-transparent px-0 text-control font-semibold"
+                    value={forkMode}
+                    onValueChange={(v) =>
+                      setForkMode(
+                        v === "contribution" ? "contribution" : "independent",
+                      )
+                    }
+                  >
+                    <option value="independent">
+                      {t("Independent fork", "独立衍生课单")}
+                    </option>
+                    <option value="contribution">
+                      {t("Contribution only", "仅用于贡献")}
+                    </option>
+                  </ChoiceSelect>
+                  <p className="text-meta text-muted-foreground">
+                    {forkMode === "independent"
+                      ? t(
+                          "Your edited copy appears below the original until submitted or merged.",
+                          "有改动的副本会列在原课单下方，待审核和已合并版本除外。",
+                        )
+                      : t(
+                          "Public by link only. Send a proposal after publishing.",
+                          "仅通过公开链接访问。发布后可提交改进。",
+                        )}
+                  </p>
+                </div>
+              )}
+              {publishing && forkMode && !row?.parent && (
+                <StateNotice>
+                  {t(
+                    "Anyone with the link can read this copy. It stays off the lists homepage.",
+                    "任何持有链接的人都能查看此副本。副本不会列在课单首页。",
                   )}
                 </StateNotice>
               )}
@@ -727,6 +830,69 @@ export function ListEditor({
                   )}
                 </StateNotice>
               )}
+              <div className="mb-3 border-b border-[#d8d3cb] pb-2">
+                <ToggleGroup
+                  type="single"
+                  aria-label={t("List type", "课单类型")}
+                  value={semester ? "semester" : "general"}
+                  onValueChange={(value) => {
+                    if (!value) return;
+                    setSemester(value === "semester");
+                    if (value === "general") {
+                      lastTerm.current = {
+                        term: content.term,
+                        session: content.session,
+                      };
+                      update({ term: "", session: "" });
+                    } else update(lastTerm.current);
+                  }}
+                  className="flex w-full rounded-lg bg-[#eeeae3] p-1 [&>button]:min-h-11 [&>button]:flex-1 [&>button]:rounded-md [&>button]:text-control [&>button[data-state=on]]:bg-white [&>button[data-state=on]]:text-[#302637] [&>button[data-state=on]]:shadow-xs"
+                >
+                  <ToggleGroupItem value="general">
+                    <Iconify
+                      iconify="lucide:book-open"
+                      className="max-[380px]:hidden"
+                    />
+                    {t("Any term", "不限学期推荐")}
+                  </ToggleGroupItem>
+                  <ToggleGroupItem value="semester">
+                    <Iconify
+                      iconify="lucide:calendar-days"
+                      className="max-[380px]:hidden"
+                    />
+                    {t("Semester list", "学期课单")}
+                  </ToggleGroupItem>
+                </ToggleGroup>
+                {semester ? (
+                  <div className="grid gap-x-4 sm:grid-cols-2">
+                    {audienceFields
+                      .filter(([key]) => key === "term" || key === "session")
+                      .map(([key, label, hint, icon]) => (
+                        <SuggestionField
+                          key={key}
+                          field={key}
+                          label={label}
+                          hint={
+                            key === "term"
+                              ? t("Choose a semester", "选择学期")
+                              : hint
+                          }
+                          icon={icon}
+                          locale={locale}
+                          value={content[key]}
+                          change={(value) => update({ [key]: value })}
+                        />
+                      ))}
+                  </div>
+                ) : (
+                  <p className="mt-2 text-meta text-muted-foreground">
+                    {t(
+                      "Readers choose a semester to look up courses. Section numbers stay tied to their original term.",
+                      "读者可切换学期查课，班号保留原学期。",
+                    )}
+                  </p>
+                )}
+              </div>
               <DescriptionField
                 value={content.description}
                 locale={locale}
@@ -742,11 +908,37 @@ export function ListEditor({
                 draft={draft}
                 setDraft={setDraft}
               />
+              {row && (
+                <label className="mt-3 block text-control font-medium">
+                  {t("Version note · only you", "版本说明 · 仅自己可见")}
+                  <input
+                    className="mt-1 block min-h-11 w-full border-b border-[#c7bdb2] text-body font-normal"
+                    value={message}
+                    onChange={(e) => setMessage(e.target.value)}
+                    maxLength={400}
+                    placeholder={t(
+                      "Optional summary for your history",
+                      "选填，记录本次改动",
+                    )}
+                  />
+                </label>
+              )}
+              <DraftReview
+                form={submission}
+                locale={locale}
+                byLink={
+                  !!forkMode && (!row?.parent || forkMode === "contribution")
+                }
+              />
               <h2 className="sr-only">{t("Course groups", "课程分区")}</h2>
               {groups.map((group, index) => (
                 <GroupEditor
                   key={group.id}
                   group={group}
+                  groups={groups}
+                  transfer={(id, to) =>
+                    update({ groups: moveCourse(groups, id, to) })
+                  }
                   index={index}
                   count={groups.length}
                   move={(dir) =>
@@ -804,6 +996,7 @@ export function ListEditor({
       {active && (
         <CoursePicker
           group={active}
+          initialTerm={semesterCode(content.term)}
           remaining={300 - total}
           locale={locale}
           add={(candidates) =>
