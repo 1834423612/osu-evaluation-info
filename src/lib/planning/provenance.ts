@@ -1,5 +1,5 @@
 import { academicTitle } from "./academic-text.ts";
-import type { Plan } from "./model.ts";
+import type { Plan, PlanCourse } from "./model.ts";
 import type { PdfLine } from "./parser.ts";
 function categoryFor(
   line: string,
@@ -22,7 +22,11 @@ function categoryFor(
   return categories.find(([, pattern]) => pattern.test(line))?.[0] ?? "general";
 }
 /** Recognize only explicit program labels and narrow numeric requirements; discard all prose. */
-export function addProvenance(plan: Plan, lines: PdfLine[]): Plan {
+export function addProvenance(
+  plan: Plan,
+  lines: PdfLine[],
+  observations: ReadonlyMap<PdfLine, PlanCourse>,
+): Plan {
   const documentId = "document-1";
   plan.documents = [
     {
@@ -70,7 +74,9 @@ export function addProvenance(plan: Plan, lines: PdfLine[]): Plan {
       .map((c) => c.font),
   );
   let previousAcademicLine = "";
-  for (const { text: raw, page, cells } of lines) {
+  for (const row of lines) {
+    const { text: raw, page, cells } = row;
+    const observed = observations.get(row);
     const line = raw
       .trim()
       .replace(/\s+/g, " ")
@@ -293,7 +299,9 @@ export function addProvenance(plan: Plan, lines: PdfLine[]): Plan {
             ? "planned"
             : /\b[1-9]\d* in progress\b|\bcurrently taking\b/i.test(line)
               ? "in-progress"
-              : /\b[1-9]\d* taken\b|\b(?:KA|EM)$/.test(line)
+              : /\b[1-9]\d* taken\b/.test(line) ||
+                  (observed?.status === "completed" &&
+                    /\b(?:KA|EM)$/.test(line))
                 ? "completed"
                 : undefined,
         category: categoryFor(line),
@@ -371,13 +379,8 @@ export function addProvenance(plan: Plan, lines: PdfLine[]): Plan {
         /\b([A-Z][A-Z&]{1,11})\s+(\d{4}(?:\.\d{1,2})?[A-Z]?)\b/g,
       )) {
         if (["AU", "SP", "SU"].includes(m[1])) continue;
-        const through = line.search(/\bthrough\b/i);
         const observation =
-          through >= 0
-            ? m.index >= through
-            : /\b(?:CURRENTLY TAKING|TAKEN IN|TRANSFERRED|PLANNED FOR)|\b(?:taken|in progress|planned|KA|EM)\s*$/i.test(
-                line,
-              );
+          observed?.subject === m[1] && observed.number === m[2];
         const evidenceRole = observation ? "observation" : "option";
         const alternative = requirement.alternatives.find(
           (a) => a.subject === m[1] && a.number === m[2],
@@ -389,20 +392,23 @@ export function addProvenance(plan: Plan, lines: PdfLine[]): Plan {
             evidenceRole,
           });
         else if (evidenceRole === "option") alternative.evidenceRole = "option";
-        const course = plan.semesters
-          .flatMap((s) => s.courses)
-          .find((c) => c.subject === m[1] && c.number === m[2]);
-        if (
-          course?.id &&
-          !plan.allocations.some(
-            (a) =>
-              a.courseId === course.id && a.requirementId === requirement!.id,
-          )
-        )
+        // Keep unconfirmed choices for review, including repeated mentions.
+        // Only the line carrying the actual attempt can confirm its link.
+        const match = observation
+          ? observed
+          : plan.semesters
+              .flatMap((s) => s.courses)
+              .find((c) => c.subject === m[1] && c.number === m[2]);
+        if (!match?.id) continue;
+        const linked = plan.allocations.find(
+          (a) => a.courseId === match.id && a.requirementId === requirement!.id,
+        );
+        if (linked) linked.confirmed ||= observation;
+        else
           plan.allocations.push({
-            courseId: course.id,
+            courseId: match.id,
             requirementId: requirement.id,
-            confirmed: course.evidenceRole === "observation",
+            confirmed: observation,
           });
       }
     }

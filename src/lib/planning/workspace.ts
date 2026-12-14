@@ -1,5 +1,5 @@
 import { planSchema, type Plan, type PlanCourse } from "./model.ts";
-import { scheduledTerm, placeCourse, termOrder } from "./schedule.ts";
+import { scheduledTerm, placeCourse, termOrder, semesterCampus } from "./schedule.ts";
 
 export function semesterLabel(term: string, locale: "en" | "zh") {
   if (term === "unassigned") return locale === "zh" ? "待安排" : "To arrange";
@@ -81,7 +81,7 @@ export function boardCourses(plan: Plan) {
   };
   for (const row of rows) {
     const key = `${row.course.subject} ${row.course.number}`;
-    const status = row.term === "credit" ? "completed" : row.course.status;
+    const status = row.course.status;
     if (
       row.course.subject &&
       rank[status] > rank[resolved.get(key) ?? "unknown"]
@@ -227,7 +227,8 @@ export function addPlanningCourse(
     );
     return next;
   }
-  const document = plan.documents.find((d) => d.source === "manual") ?? {
+  const document = plan.documents.find((d) => d.source === "manual" &&
+    !plan.programs.some(p=>p.documentId===d.id&&p.reference)) ?? {
     id: id(),
     source: "manual" as const,
     pdfOrigin: "export" as const,
@@ -286,14 +287,7 @@ export function addPlanningCourse(
   });
 }
 
-export function semesterCampus(plan: Plan, term: string) {
-  return (
-    plan.schedule.campuses?.[term] ??
-    plan.semesters.find((s) => s.term?.replace(/ /g, "") === term && s.campus)
-      ?.campus ??
-    "COL"
-  );
-}
+export {semesterCampus} from "./schedule.ts";
 
 export function removeEmptySemester(plan: Plan, term: string) {
   if (

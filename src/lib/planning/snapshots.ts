@@ -1,4 +1,6 @@
 import { planSchema, type Plan } from "./model.ts";
+import { allocationEvidence } from "./academic-evidence.ts";
+import { referenceCoverages, referenceProgress } from "./reference-coverage.ts";
 /** Keep every source observation. Matching course codes never imply matching requirements. */
 export function mergeSnapshots(current: Plan, incoming: Plan): Plan {
   const left = planSchema.parse(current),
@@ -182,6 +184,10 @@ export function requirementProgress(
     ancestors.add(ancestor);
     ancestor = plan.requirements.find((r) => r.id === ancestor)?.parentId;
   }
+  if (node?.referenceRule)
+    return referenceProgress(
+      referenceCoverages(plan, node.programId).get(node.id),
+    );
   if (node?.reportedStatus)
     return {
       state:
@@ -208,18 +214,9 @@ export function requirementProgress(
     string,
     { credits: Set<number | null>; statuses: Set<string> }
   >();
-  const invalidObservation = plan.semesters
-    .flatMap((s) => s.courses)
-    .some(
-      (c) =>
-        c.id &&
-        confirmed.has(c.id) &&
-        (c.evidenceRole !== "observation" ||
-          c.kind === "placeholder" ||
-          !c.subject ||
-          !c.number),
-    );
-  for (const course of plan.semesters.flatMap((s) => s.courses)) {
+  const eligible = allocationEvidence(plan);
+  const invalidObservation = [...confirmed].some((id) => !eligible.has(id));
+  for (const course of eligible.values()) {
     if (
       !course.id ||
       !confirmed.has(course.id) ||

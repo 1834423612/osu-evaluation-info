@@ -44,6 +44,47 @@ export function detectPlanLayout(
   }
   return null;
 }
+/** Keep the report's status separate from its section heading. A transfer
+ * bucket also lists pending requests. Only one identifiable attempt can
+ * supply a grade, and a non-final or negative outcome overrides credit text. */
+function importedStatus(
+  line: string,
+  ambiguous: boolean,
+  gradeContext: boolean,
+  studentPlan: boolean,
+): PlanCourse["status"] {
+  if (ambiguous) return "unknown";
+  if (/\bwithdrawn\b|\bgrade\s*:?\s*W\b|\sW\s*$/i.test(line))
+    return "withdrawn";
+  if (/\bdropped\b/i.test(line)) return "dropped";
+  if (
+    /\bfailed\b|\bgrade\s*:?\s*(?:F|E|EN)\b/i.test(line) ||
+    (/\b(?:completed|taken in|transferred|credits?|hours?|\d+h)\b/i.test(
+      line,
+    ) &&
+      /\s(?:F|E|EN)\s*$/.test(line))
+  )
+    return "failed";
+  if (
+    /\b(?:pending|incomplete|unverified|denied|rejected|not (?:yet )?(?:completed?|taken|transferred|earned|awarded|approved|registered|passed)|no credit)\b/i.test(
+      line,
+    )
+  )
+    return "unknown";
+  if (
+    /\bplanned\b/i.test(line) ||
+    (studentPlan && /\bplaceholder\b/i.test(line))
+  )
+    return "planned";
+  if (/\bin.progress\b|currently taking|\bregistered\b/i.test(line))
+    return "in-progress";
+  if (
+    (gradeContext && /\s(?:KA|KB|KC|KD|EM)\b/.test(line)) ||
+    /\bcompleted\b|\btaken in\b|\btransferred\b/i.test(line)
+  )
+    return "completed";
+  return "unknown";
+}
 /** Conservative candidate extraction, not a degree audit or graduation calculation. */
 export function parsePlanLines(
   lines: PdfLine[],
@@ -80,7 +121,11 @@ export function parsePlanLines(
   };
   const conflictingCredits = new WeakSet<PlanCourse>();
   const conflictingStatuses = new WeakSet<PlanCourse>();
-  for (const { text: raw, page, cells } of lines) {
+  // Attach provenance to the exact parsed row. A code can also appear as
+  // a choice in another requirement or in a different semester.
+  const observations = new Map<PdfLine, PlanCourse>();
+  for (const row of lines) {
+    const { text: raw, page, cells } = row;
     const line = raw.normalize("NFKC").trim().replace(/\s+/g, " ");
     // Ignore known identity/footer lines before any matching. Raw strings are never returned.
     if (
@@ -158,9 +203,12 @@ export function parsePlanLines(
       ),
     ].filter((m) => !["AU", "SP", "SU"].includes(m[1]));
     if (!matches.length && !/\bplaceholder\b/i.test(line)) continue;
+    const ambiguous =
+      matches.length > 1 ||
+      /\d{4}(?:\.\d{1,2})?[A-Z]?\s*(?:\bor\b|\/)\s*\d{4}\b/i.test(courseText);
     // Multiple course alternatives/columns cannot establish status or credits reliably.
     const credit =
-      matches.length <= 1 &&
+      !ambiguous &&
       !/\b(?:minimum|at least|up to|maximum|per course|total|require[ds]?)\b/i.test(
         line,
       )
@@ -190,28 +238,15 @@ export function parsePlanLines(
         (rowTerm[2].length === 2 ? "20" : "") +
         rowTerm[2]
       : undefined;
-    const earned =
-      ["transfer", "exam"].includes(semester.creditOrigin ?? "") ||
-      (/\b(?:KA|KB|KC|KD|EM)\b/.test(line) && !!observedTerm);
-    const outcome = /\bwithdrawn\b|\bgrade\s*:?\s*W\b|\sW\s*$/i.test(line)
-      ? "withdrawn"
-      : /\bdropped\b/i.test(line)
-        ? "dropped"
-        : /\bfailed\b|\bgrade\s*:?\s*(?:F|E|EN)\b/i.test(line)
-          ? "failed"
-          : null;
-    const status: PlanCourse["status"] =
-      outcome ??
-      (earned
-        ? "completed"
-        : /\bplanned\b/i.test(line) ||
-            (source === "student-plan" && /\bplaceholder\b/i.test(line))
-          ? "planned"
-          : /\bin.progress\b|currently taking|\bregistered\b/i.test(line)
-            ? "in-progress"
-            : /\bcompleted\b|\btaken in\b|\btransferred\b/i.test(line)
-              ? "completed"
-              : "unknown");
+    const creditBucket = ["transfer", "exam"].includes(
+      semester.creditOrigin ?? "",
+    );
+    const status = importedStatus(
+      line,
+      ambiguous,
+      creditBucket || !!observedTerm,
+      source === "student-plan",
+    );
     const candidates = matches.length
       ? matches.map((m) => ({ subject: m[1], number: m[2] }))
       : [{ subject: null, number: null }];
@@ -246,17 +281,17 @@ export function parsePlanLines(
         session: line.match(/Session\s*([12])\b/i)?.[1] as
           "1" | "2" | undefined,
         kind: /\bplaceholder\b/i.test(line) ? "placeholder" : "course",
-        evidenceRole:
-          source === "student-plan" ||
-          earned ||
-          !!outcome ||
-          /\bthrough\b|\b(?:currently taking|taken in|transferred|in.progress|completed|planned|registered)\b/i.test(
-            line,
-          )
+        evidenceRole: ambiguous
+          ? source === "student-plan"
+            ? "unknown"
+            : "option"
+          : source === "student-plan" ||
+              status !== "unknown" ||
+              /\bthrough\b/i.test(line)
             ? "observation"
             : "option",
         credits:
-          matches.length <= 1 && tableCredits !== null
+          !ambiguous && tableCredits !== null
             ? tableCredits
             : credit
               ? Number(credit[1])
@@ -279,6 +314,8 @@ export function parsePlanLines(
             c.status === course.status) &&
           course.subject !== null,
       );
+      if (course.evidenceRole === "observation" && course.kind === "course")
+        observations.set(row, existing ?? course);
       if (!existing) {
         if (semester.courses.length >= 100)
           throw Error("Too many candidates; split the PDF");
@@ -314,7 +351,7 @@ export function parsePlanLines(
   if (catalogs.size === 1) plan.catalogTerm = [...catalogs][0];
   if (modes.size === 1) plan.auditMode = [...modes][0] as Plan["auditMode"];
   plan.semesters = plan.semesters.filter((s) => s.term || s.courses.length);
-  addProvenance(plan, lines);
+  addProvenance(plan, lines, observations);
   // BDP Official exports only show a notice for undeclared targets. Full target
   // requirements in an otherwise unlabelled audit identify the Planned view.
   if (

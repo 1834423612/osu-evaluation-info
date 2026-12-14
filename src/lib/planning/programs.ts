@@ -1,6 +1,12 @@
 import type { Plan } from "./model.ts";
 type Program = Plan["programs"][number];
 export function programKey(plan: Plan, program: Program) {
+  if (program.reference) {
+    const r = program.reference;
+    return ["reference", r.edition, r.programId, r.versionId, r.treeId].join(
+      "|",
+    );
+  }
   return [
     program.code ?? program.title ?? program.id,
     program.appliedVersion ?? "",
@@ -39,7 +45,7 @@ export function planningPrograms(plan: Plan) {
 }
 
 export function requirementCodes(rule: Plan["requirements"][number]) {
-  if (rule.alternatives.length) return rule.alternatives;
+  if (rule.alternatives.length || rule.referenceRule) return rule.alternatives;
   const match =
     /^(?:Placeholder:\s*)?([A-Z][A-Z&]{1,11})\s+(\d{4}(?:\.\d{1,2})?[A-Z]?)(?:\s+or\s+(\d{4}(?:\.\d{1,2})?[A-Z]?))?\b/.exec(
       rule.title ?? "",

@@ -1,10 +1,12 @@
 import { text as plannerText, type Locale } from "../i18n.ts";
 import type { Plan } from "./model.ts";
 import { requirementCoverage } from "./groups.ts";
+import {referenceCoverages,referenceProgress} from "./reference-coverage.ts";
 import { requirementCodes } from "./programs.ts";
 import { isGraduationConstraint } from "./requirement-search.ts";
 import { requirementProgress } from "./snapshots.ts";
-import { boardCourses, semesterLabel, type BoardCourse } from "./workspace.ts";
+import { semesterLabel, type BoardCourse } from "./workspace.ts";
+import { academicRows } from "./academic-evidence.ts";
 export type AuditMode = "official" | "planned" | "unknown";
 export type Status =
   "completed" | "in-progress" | "planned" | "remaining" | "unknown";
@@ -38,10 +40,19 @@ function courseKey(course: CourseRef) {
 function ruleCondition(rule: ImportedRule, locale: Locale) {
   const label = (en: string, zh: string) => plannerText(locale, en, zh);
   const conditions: string[] = [];
+  const ref = rule.referenceRule;
+  if(ref?.check)conditions.push(label("Additional check","附加核查"));
+  if(ref?.optional)conditions.push(label("If needed","视情况适用"));
+  if(ref?.review)conditions.push(label("Review restrictions","须复核限制"));
+  if(ref?.grade)conditions.push(label("Minimum grade ","最低成绩 ")+ref.grade);
+  if(ref?.children && rule.kind!=="all")conditions.push((ref.exactChildren
+    ? label("Exact number of subrequirements ","恰好满足子项 ")
+    : label("Minimum subrequirements ","至少满足子项 "))+ref.children);
   if (rule.kind === "all")
     conditions.push(label("All of the following", "须全部满足"));
   if (
     rule.kind === "any" &&
+    !ref?.children &&
     rule.minimumCourses === null &&
     rule.minimumCredits === null
   )
@@ -50,8 +61,8 @@ function ruleCondition(rule: ImportedRule, locale: Locale) {
     const n = rule.minimumCourses;
     conditions.push(
       label(
-        `At least ${n} ${n === 1 ? "course" : "courses"}`,
-        `至少 ${n} 门课`,
+        `${ref?.exactCourses?"Exactly":"At least"} ${n} ${n === 1 ? "course" : "courses"}`,
+        `${ref?.exactCourses?"恰好":"至少"} ${n} 门课`,
       ),
     );
   }
@@ -59,8 +70,8 @@ function ruleCondition(rule: ImportedRule, locale: Locale) {
     const n = rule.minimumCredits;
     conditions.push(
       label(
-        `At least ${n} ${n === 1 ? "credit" : "credits"}`,
-        `至少 ${n} 学分`,
+        `${ref?.exactCredits?"Exactly":"At least"} ${n} ${n === 1 ? "credit" : "credits"}`,
+        `${ref?.exactCredits?"恰好":"至少"} ${n} 学分`,
       ),
     );
   }
@@ -78,7 +89,7 @@ function makeBoardIndex(plan: Plan) {
     dropped: 1,
   };
   const index = new Map<string, BoardCourse>();
-  for (const row of boardCourses(plan)) {
+  for (const row of academicRows(plan)) {
     const { subject, number, kind, status } = row.course;
     if (kind !== "course" || !subject || !number) continue;
     const key = courseKey({ subject, number });
@@ -138,23 +149,26 @@ export function auditProgramView(
       .map((allocation) => allocation.requirementId),
   );
   const metadata: string[] = [];
+  if (program.reference) metadata.push("BDP · "+program.reference.label+" · "+program.reference.edition);
   if (program.declaration === "undeclared")
     metadata.push(
       t("Intended program · not declared", "目标专业 · 未正式注册"),
     );
   if (program.declaration === "declared")
     metadata.push(t("Declared program", "已申报专业"));
-  if (program.appliedVersion)
+  if (program.appliedVersion && !program.reference)
     metadata.push(t("Applied version ", "适用版本 ") + program.appliedVersion);
   if (program.catalogTerm)
     metadata.push(
       t("Catalog term ", "目录学期 ") +
         semesterLabel(program.catalogTerm, locale),
     );
+  const precomputed=program.reference?referenceCoverages(plan,program.id):null;
   const rules: RuleView[] = plan.requirements
     .filter((rule) => rule.programId === program.id)
     .map((rule) => {
-      const coverage = requirementCoverage(plan, rule.id);
+      const placement=precomputed?.get(rule.id);
+      const coverage = placement??requirementCoverage(plan, rule.id);
       const assignedIds = new Set(coverage.courses.map(course => course.id));
       const courses: CourseOption[] = [
         ...new Map(
@@ -179,10 +193,10 @@ export function auditProgramView(
         ).values(),
       ];
       let status: Status;
-      if (rule.reportedStatus) {
+      if (rule.reportedStatus&&!rule.referenceRule) {
         status = rule.reportedStatus;
       } else {
-        const state = requirementProgress(plan, rule.id).state;
+        const state = (placement?referenceProgress(placement):requirementProgress(plan, rule.id)).state;
         if (state === "satisfied") status = "completed";
         else if (
           state === "planned" ||
@@ -227,7 +241,7 @@ export function auditProgramView(
         condition: ruleCondition(rule, locale),
         courses,
         assigned: coverage.count,
-        constraint: isGraduationConstraint(title),
+        constraint: !!rule.referenceRule?.check || isGraduationConstraint(title),
         placeholder:
           placeholderRules.has(rule.id) || /^Placeholder:\s*/i.test(title),
         evidence,

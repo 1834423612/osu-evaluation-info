@@ -1,7 +1,11 @@
+import { assignmentCareer } from "./reference-model.ts";
 import { prerequisiteHeading } from "../catalog/prerequisite-heading.ts";
 import { createRequestPool } from "../catalog/request-pool.ts";
 import type { CatalogCourse } from "../catalog/types";
-import type { PlanCourse } from "./model.ts";
+import { courseAcademicCareers } from "../catalog/presentation.ts";
+import { plannedPlacement, semesterCampus } from "./workspace.ts";
+import { semesterCatalogCode } from "./simulation.ts";
+import type { Plan, PlanCourse } from "./model.ts";
 
 export type PlanningCourseDetail = {
   course: CatalogCourse;
@@ -14,6 +18,8 @@ export type CourseLookup = {
   number: string;
   term: string;
   campus: string;
+  career?: string;
+  campuses?: string[];
 };
 
 export function catalogKey(query: CourseLookup) {
@@ -85,6 +91,75 @@ export function createPlanningCatalog(fetcher: typeof fetch) {
   };
 }
 
+/** Use the actual placement retained by assignRequirement, including pinned campuses. */
+export function assignmentLookup(
+  plan: Plan,
+  requirementId: string,
+  code: { subject: string; number: string },
+  targetTerm: string,
+): CourseLookup {
+  const placement = plannedPlacement(plan, code)?.term ?? targetTerm;
+  const rule = plan.requirements.find((r) => r.id === requirementId);
+  const program =
+    rule &&
+    plan.programs.find(
+      (p) => p.id === rule.programId && p.documentId === rule.documentId,
+    );
+  return {
+    subject: code.subject,
+    number: code.number,
+    campus: semesterCampus(plan, placement),
+    term:
+      placement === "unassigned" || placement === "credit"
+        ? ""
+        : semesterCatalogCode(placement.replace(/ /g, "")),
+    career: assignmentCareer(program),
+    campuses: program?.reference?.campuses,
+  };
+}
+
+const levels = new Map([
+  ["UGRD", "Undergraduate"],
+  ["GRAD", "Graduate"],
+  ["PROF", "Professional"],
+]);
+/** Merged course records do not identify which level owns the stated credit range. */
+export function matchesOffering(query: CourseLookup, course: CatalogCourse) {
+  if (
+    !query.term ||
+    course.archive ||
+    course.termCode !== query.term ||
+    course.campusCode !== query.campus ||
+    course.subject !== query.subject ||
+    course.catalogNumber !== query.number ||
+    !course.sections?.length ||
+    (query.campuses?.length && !query.campuses.includes(query.campus))
+  )
+    return false;
+  const careers = new Set(
+    courseAcademicCareers(course).map((c) => levels.get(c) ?? c),
+  );
+  if (
+    careers.size !== 1 ||
+    (query.career && !careers.has(levels.get(query.career) ?? query.career))
+  )
+    return false;
+  const ids = new Set(
+    [course.courseId, ...(course.courseIds ?? [])].filter(Boolean),
+  );
+  const offerings = new Set<string>();
+  for (const s of course.sections) {
+    if (
+      (s.termCode && s.termCode !== query.term) ||
+      (s.campusCode && s.campusCode !== query.campus)
+    )
+      return false;
+    if (s.courseId) ids.add(s.courseId);
+    if (s.courseOfferingNumber) offerings.add(s.courseOfferingNumber);
+  }
+  return ids.size <= 1 && offerings.size <= 1;
+}
+
 /** A variable offering needs the student's chosen credits. Only a fixed catalog value confirms a quota. */
 export async function fixedCatalogCredits(
   reader: ReturnType<typeof createPlanningCatalog>,
@@ -92,7 +167,9 @@ export async function fixedCatalogCredits(
   signal: AbortSignal = new AbortController().signal,
 ): Promise<number | null> {
   try {
+    if (!query.term || signal.aborted) return null;
     const { course } = await reader.read(query, signal);
+    if (signal.aborted || !matchesOffering(query, course)) return null;
     return course.creditsMin === course.creditsMax ? course.creditsMin : null;
   } catch {
     return null;

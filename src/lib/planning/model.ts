@@ -32,13 +32,32 @@ const programSchema = z
     documentId: reference,
     code: z
       .string()
-      .regex(/^[A-Z][A-Z0-9-]{0,39}$/)
+      .regex(/^[A-Z][A-Z0-9&-]{0,39}$/)
       .nullable(),
     title,
     declaration: z.enum(["declared", "undeclared", "unknown"]),
     appliedVersion,
     catalogTerm: term,
     remainingCredits: z.number().min(0).max(999).nullable(),
+    reference: z
+      .object({
+        programId: z.number().int().positive(),
+        career: z
+          .string()
+          .regex(/^[A-Z]{2,8}$/)
+          .optional(),
+        campuses: z
+          .array(z.string().regex(/^[A-Z0-9]{2,8}$/))
+          .max(24)
+          .optional(),
+        versionId: z.number().int().positive(),
+        edition: z.string().regex(/^\d{8}-r\d{2}$/),
+        treeId: z.string().regex(/^\d+\.[0-9a-f]{20}$/),
+        label: z.string().regex(/^[a-zA-Z0-9 -]{1,48}$/),
+        state: z.string().regex(/^[a-z_]{1,48}$/),
+      })
+      .strip()
+      .optional(),
   })
   .strip();
 const requirementSchema = z
@@ -48,6 +67,25 @@ const requirementSchema = z
     programId: reference,
     parentId: reference.nullable(),
     hierarchyReviewed: z.boolean().optional(),
+    referenceRule: z
+      .object({
+        path: z.string().regex(/^0(?:\.\d{6}){0,15}$/),
+        children: z.number().int().min(0).max(1000).nullable(),
+        grade: z
+          .string()
+          .regex(/^[A-FSU][+-]?$/)
+          .nullable(),
+        check: z.boolean(),
+        review: z.boolean(),
+        restricted: z.boolean().optional(),
+        exactChildren: z.boolean().optional(),
+        exactCourses: z.boolean().optional(),
+        exactCredits: z.boolean().optional(),
+        optional: z.boolean(),
+        priority: z.number().finite().nullable(),
+      })
+      .strip()
+      .optional(),
     title,
     reportedStatus: z
       .enum(["completed", "in-progress", "planned", "remaining"])
@@ -85,7 +123,7 @@ const requirementSchema = z
           })
           .strip(),
       )
-      .max(100),
+      .max(300),
     page: z.number().int().min(1).max(200).nullable(),
   })
   .strip();
@@ -111,6 +149,17 @@ export const courseSchema = z
     kind: z.enum(["course", "placeholder"]),
     evidenceRole: z.enum(["observation", "option", "unknown"]).optional(),
     credits,
+    catalogPlacement: z
+      .object({
+        term: z.string().regex(/^(?:Autumn|Spring|Summer)20\d{2}$/),
+        campus: z.enum(["COL", "MNS", "LMA", "MRN", "NWK", "WST"]),
+        career: z
+          .string()
+          .regex(/^[A-Za-z-]{2,24}$/)
+          .optional(),
+        hours: z.number().min(0).max(99),
+      })
+      .optional(),
     status: z.enum([
       "planned",
       "completed",
@@ -202,7 +251,7 @@ const planObject = z
       .strip()
       .default({ terms: [], placements: [] }),
     hiddenPrograms: z
-      .array(z.string().regex(/^[A-Z][A-Z0-9-]{0,39}$/))
+      .array(z.string().regex(/^[A-Z][A-Z0-9&-]{0,39}$/))
       .max(100)
       .optional(),
     documents: z
@@ -220,7 +269,7 @@ const planObject = z
       .max(20)
       .default([]),
     programs: z.array(programSchema).max(100).default([]),
-    requirements: z.array(requirementSchema).max(1000).default([]),
+    requirements: z.array(requirementSchema).max(2400).default([]),
     allocations: z
       .array(
         z
@@ -319,6 +368,27 @@ function validatePlan(plan: z.infer<typeof planObject>, ctx: z.RefinementCtx) {
       if (c.documentId && !documents.has(c.documentId)) issue();
   }
   for (const r of plan.requirements) {
+    const ref = programs.get(r.programId)?.reference;
+    if (
+      !!ref !== !!r.referenceRule ||
+      (r.referenceRule &&
+        (r.reportedStatus !== undefined ||
+          r.hierarchyReviewed ||
+          r.alternatives.some((a) => a.evidenceRole !== "option")))
+    )
+      issue();
+    if (r.referenceRule) {
+      const parent = r.parentId
+        ? requirements.get(r.parentId)?.referenceRule
+        : null;
+      if (
+        parent
+          ? r.referenceRule.path.split(".").slice(0, -1).join(".") !==
+            parent.path
+          : r.referenceRule.path !== "0"
+      )
+        issue();
+    }
     if (
       !documents.has(r.documentId) ||
       programs.get(r.programId)?.documentId !== r.documentId

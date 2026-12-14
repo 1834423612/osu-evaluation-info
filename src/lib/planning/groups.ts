@@ -1,14 +1,28 @@
-import { planSchema, type Plan } from "./model.ts";
-import { planningPrograms, requirementCodes } from "./programs.ts";
+import { planSchema, type Plan, type PlanCourse } from "./model.ts";
+import { allocationEvidence } from "./academic-evidence.ts";
+import { planningPrograms, programKey, requirementCodes } from "./programs.ts";
 import { requirementSearch } from "./requirement-search.ts";
-import { placeCourse } from "./schedule.ts";
+import { placeCourse, placedCatalogEvidence } from "./schedule.ts";
+import { assignmentCareer } from "./reference-model.ts";
 import { requirementProgress } from "./snapshots.ts";
-import { addPlanningCourse, semesterCampus, plannedPlacement } from "./workspace.ts";
+import {
+  mayAllocate,
+  referenceCoverages,
+  referenceBranch,
+} from "./reference-coverage.ts";
+import {
+  addPlanningCourse,
+  boardCourses,
+  semesterCampus,
+  plannedPlacement,
+} from "./workspace.ts";
 export type CourseGroup = NonNullable<Plan["schedule"]["groups"]>[number];
 export function actionableRequirements(plan: Plan) {
   const selected = new Map<string, string>();
   for (const program of planningPrograms(plan)) {
-    const key = `${program.code ?? program.title}|${program.appliedVersion ?? ""}`;
+    const key = program.reference
+      ? programKey(plan, program)
+      : `${program.code ?? program.title}|${program.appliedVersion ?? ""}`;
     const previous = selected.get(key);
     const score = (id: string) =>
       plan.requirements.filter((r) => r.programId === id).length;
@@ -19,6 +33,7 @@ export function actionableRequirements(plan: Plan) {
   const candidates = plan.requirements.filter(
     (r) =>
       programs.has(r.programId) &&
+      mayAllocate(plan, r) &&
       (requirementCodes(r).length ||
         requirementSearch(r.title ?? "") ||
         r.minimumCourses ||
@@ -49,9 +64,11 @@ export function requirementCoverage(
   courses: Plan["semesters"][number]["courses"];
 } {
   const rule = plan.requirements.find((r) => r.id === requirementId);
-  const group = plan.schedule.groups?.find(
-    (g) => g.requirementId === requirementId,
-  );
+  if (rule?.referenceRule) {
+    const result = referenceCoverages(plan, rule.programId).get(rule.id);
+    if (result) return result;
+  }
+  const estimates = placedCatalogEvidence(plan);
   const descendantIds = new Set([requirementId]);
   for (let changed = true; changed;) {
     changed = false;
@@ -76,8 +93,7 @@ export function requirementCoverage(
   ]);
   const courses = [
     ...new Map(
-      plan.semesters
-        .flatMap((s) => s.courses)
+      [...allocationEvidence(plan).values()]
         .filter(
           (c) =>
             c.id &&
@@ -91,7 +107,11 @@ export function requirementCoverage(
     ).values(),
   ];
   const credits = courses.reduce(
-    (sum, c) => sum + (group?.credits?.[c.id!] ?? c.credits ?? 0),
+    (sum, c) =>
+      sum +
+      (c.status === "planned"
+        ? (estimates.get(c.id!)?.hours ?? 0)
+        : (c.credits ?? 0)),
     0,
   );
   const children = plan.requirements.filter(
@@ -121,7 +141,7 @@ export function reserveRequirement(
   id: () => string,
 ) {
   const rule = plan.requirements.find((r) => r.id === requirementId);
-  if (!rule) throw Error("Missing requirement");
+  if (!rule || !mayAllocate(plan, rule)) throw Error("Missing requirement");
   const groups = [...(plan.schedule.groups ?? [])];
   const existing = groups.find((g) => g.requirementId === requirementId);
   if (existing) groups[groups.indexOf(existing)] = { ...existing, term };
@@ -145,7 +165,11 @@ export function assignRequirement(
   id: () => string,
   creditCampus?: string,
 ) {
-  if (requirementProgress(plan, requirementId).state === "satisfied") return plan;
+  const rule = plan.requirements.find((r) => r.id === requirementId);
+  if (!rule || !mayAllocate(plan, rule, code))
+    throw Error("Course is outside the requirement");
+  if (requirementProgress(plan, requirementId).state === "satisfied")
+    return plan;
   const prepared = addPlanningCourse(plan, code, term, id, {
     keepPlannedPlacement: true,
   });
@@ -153,21 +177,86 @@ export function assignRequirement(
   if (!row?.course.id || row.protectedRecord)
     throw Error("Missing eligible planned course");
   // A course can move to another campus while the catalog lookup is pending.
-  if (creditCampus && creditCampus !== semesterCampus(prepared, row.term)) credits = null;
+  if (creditCampus && creditCampus !== semesterCampus(prepared, row.term))
+    credits = null;
   const courseId = row.course.id;
+  if (rule.referenceRule) {
+    const occupied = [
+      ...(prepared.schedule.groups ?? [])
+        .filter((g) => g.courseIds.includes(courseId))
+        .map((g) => g.requirementId),
+      ...prepared.allocations
+        .filter((a) => a.courseId === courseId && a.confirmed)
+        .map((a) => a.requirementId),
+    ];
+    if (
+      occupied.some(
+        (id) =>
+          id !== requirementId &&
+          prepared.requirements.some(
+            (r) => r.id === id && r.programId === rule.programId,
+          ),
+      )
+    )
+      throw Error("Course already allocated to another part of this program");
+  }
   const next = reserveRequirement(
     prepared,
     requirementId,
     row.term === "unassigned" ? null : row.term,
     id,
   );
+  const record = next.semesters
+    .flatMap((s) => s.courses)
+    .find((c) => c.id === courseId)!;
+  const program = next.programs.find((p) => p.id === rule.programId);
+  const campus = semesterCampus(next, row.term);
+  if (
+    row.term === "unassigned" ||
+    row.term === "credit" ||
+    (program?.reference?.campuses?.length &&
+      !program.reference.campuses.includes(campus))
+  )
+    credits = null;
+  const previous =
+    record.catalogPlacement?.campus === campus &&
+    record.catalogPlacement.term === row.term
+      ? record.catalogPlacement
+      : undefined;
+  const career = assignmentCareer(program);
+  if (previous?.career) {
+    if (career && previous.career !== career) throw Error("placement_career");
+    if (!career && credits !== null && previous.hours !== credits)
+      throw Error("placement_changed");
+    // A missing lookup cannot erase an already verified assignment.
+    if (credits === null && !program?.reference) credits = previous.hours;
+    if (credits === null) throw Error("placement_changed");
+  }
+  if (
+    record.status === "planned" &&
+    next.documents.some(
+      (d) => d.id === record.documentId && d.source === "manual",
+    )
+  )
+    record.credits = credits;
+  record.catalogPlacement =
+    credits === null
+      ? undefined
+      : {
+          term: row.term,
+          campus,
+          career: career ?? previous?.career,
+          hours: credits,
+        };
   next.schedule.groups = next.schedule.groups!.map((g) =>
     g.requirementId === requirementId
       ? {
           ...g,
           courseIds: [...new Set([...g.courseIds, courseId])],
           credits: {
-            ...g.credits,
+            ...Object.fromEntries(
+              Object.entries(g.credits ?? {}).filter(([id]) => id !== courseId),
+            ),
             ...(credits === null ? {} : { [courseId]: credits }),
           },
         }
@@ -181,8 +270,129 @@ export function assignRequirement(
     requirementId,
     confirmed: true,
   });
+  if (rule.referenceRule) {
+    const coverage = referenceCoverages(next, rule.programId);
+    const byId = new Map(next.requirements.map((r) => [r.id, r]));
+    if (referenceBranch(byId, rule).some((r) => coverage.get(r.id)?.exceeds))
+      throw Error("Course exceeds a required limit");
+  }
   return planSchema.parse(next);
 }
+/** Rechecking updates existing allocations in place, without reassigning a
+ * course, rebasing a group or modifying transcript data. */
+export function refreshAssignment(
+  plan: Plan,
+  courseId: string,
+  proof: NonNullable<PlanCourse["catalogPlacement"]>,
+) {
+  const row = boardCourses(plan).find((r) => r.course.id === courseId);
+  if (
+    !row ||
+    row.protectedRecord ||
+    row.course.status !== "planned" ||
+    row.term !== proof.term ||
+    semesterCampus(plan, row.term) !== proof.campus ||
+    (row.course.catalogPlacement?.career &&
+      row.course.catalogPlacement.career !== proof.career)
+  )
+    throw Error("placement_changed");
+  const ids = new Set(
+    plan.allocations
+      .filter((a) => a.courseId === courseId && a.confirmed)
+      .map((a) => a.requirementId),
+  );
+  for (const g of plan.schedule.groups ?? [])
+    if (g.requirementId && g.courseIds.includes(courseId))
+      ids.add(g.requirementId);
+  const rules = plan.requirements.filter(
+    (r) => ids.has(r.id) && r.referenceRule,
+  );
+  if (!rules.length) throw Error("placement_changed");
+  for (const r of rules) {
+    const program = plan.programs.find((p) => p.id === r.programId);
+    const campuses = program?.reference?.campuses;
+    if (
+      !program ||
+      !mayAllocate(plan, r, row.course) ||
+      !proof.career ||
+      proof.career !== assignmentCareer(program) ||
+      (campuses?.length && !campuses.includes(proof.campus))
+    )
+      throw Error("placement_changed");
+  }
+  const next = planSchema.parse({ ...plan, reviewed: false });
+  const course = next.semesters
+    .flatMap((s) => s.courses)
+    .find((c) => c.id === courseId)!;
+  course.catalogPlacement = { ...proof };
+  if (row.source?.source === "manual") course.credits = proof.hours;
+  for (const g of next.schedule.groups ?? [])
+    if (g.requirementId && g.courseIds.includes(courseId))
+      g.credits = { ...g.credits, [courseId]: proof.hours };
+  const byId = new Map(next.requirements.map((r) => [r.id, r]));
+  for (const r of rules) {
+    const coverage = referenceCoverages(next, r.programId);
+    if (referenceBranch(byId, r).some((item) => coverage.get(item.id)?.exceeds))
+      throw Error("assignment_limit");
+  }
+  return planSchema.parse(next);
+}
+
+export function unlinkReference(
+  plan: Plan,
+  requirementId: string,
+  courseId: string,
+): Plan {
+  if (!plan.requirements.some((r) => r.id === requirementId && r.referenceRule))
+    return plan;
+  return planSchema.parse({
+    ...plan,
+    reviewed: false,
+    allocations: plan.allocations.filter(
+      (a) => a.courseId !== courseId || a.requirementId !== requirementId,
+    ),
+    schedule: {
+      ...plan.schedule,
+      groups: plan.schedule.groups?.flatMap((g) => {
+        if (
+          g.requirementId !== requirementId ||
+          !g.courseIds.includes(courseId)
+        )
+          return [g];
+        const courseIds = g.courseIds.filter((id) => id !== courseId);
+        const credits = g.credits ? { ...g.credits } : undefined;
+        if (credits) delete credits[courseId];
+        return courseIds.length ? [{ ...g, courseIds, credits }] : [];
+      }),
+    },
+  });
+}
+
+export function removeCourseGroup(plan: Plan, groupId: string): Plan {
+  const group = plan.schedule.groups?.find((g) => g.id === groupId);
+  if (!group) return plan;
+  const ref =
+    group.requirementId &&
+    plan.requirements.some(
+      (r) => r.id === group.requirementId && r.referenceRule,
+    );
+  return planSchema.parse({
+    ...plan,
+    reviewed: false,
+    allocations: ref
+      ? plan.allocations.filter(
+          (a) =>
+            a.requirementId !== group.requirementId ||
+            !group.courseIds.includes(a.courseId),
+        )
+      : plan.allocations,
+    schedule: {
+      ...plan.schedule,
+      groups: plan.schedule.groups?.filter((g) => g.id !== group.id),
+    },
+  });
+}
+
 export function createAlternativeGroup(
   plan: Plan,
   courseIds: string[],

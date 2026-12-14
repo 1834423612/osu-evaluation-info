@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   createPlanningCatalog,
+  assignmentLookup,
   fixedCatalogCredits,
   catalogDetailUrl,
   planningCredits,
@@ -166,6 +167,10 @@ test("requirement assignments use fixed credits for the requested campus and cat
         course: {
           subject: "MATH",
           catalogNumber: "1151",
+          termCode: "1272",
+          campusCode: "LMA",
+          sections: [{}],
+          academicCareer: "Undergraduate",
           creditsMin: range[0],
           creditsMax: range[1],
         },
@@ -173,4 +178,104 @@ test("requirement assignments use fixed credits for the requested campus and cat
     });
     assert.equal(await fixedCatalogCredits(reader, query), expected);
   }
+});
+
+test("credits do not transfer between terms, campuses, careers or ambiguous offerings", async () => {
+  const query = {
+    subject: "MATH",
+    number: "1151",
+    term: "1272",
+    campus: "MNS",
+    career: "UGRD",
+    campuses: ["MNS"],
+  };
+  const course = {
+    subject: "MATH",
+    catalogNumber: "1151",
+    termCode: "1272",
+    campusCode: "MNS",
+    academicCareer: "Undergraduate",
+    courseId: "123",
+    creditsMin: 3,
+    creditsMax: 3,
+    sections: [{}],
+  };
+  for (const patch of [
+    { termCode: "1268" },
+    { campusCode: "COL" },
+    { academicCareer: "Graduate" },
+    { academicCareer: "Undergraduate / Graduate" },
+    { academicCareers: ["Professional"] },
+    { academicCareer: "" },
+    { archive: {} },
+    { courseIds: ["123", "456"] },
+    { sections: [{ courseId: "456" }] },
+    {
+      sections: [{ courseOfferingNumber: "1" }, { courseOfferingNumber: "2" }],
+    },
+    { sections: [{ termCode: "1268" }] },
+    { sections: [{ campusCode: "COL" }] },
+    { sections: [] },
+  ]) {
+    const reader = createPlanningCatalog(async () =>
+      Response.json({ course: { ...course, ...patch } }),
+    );
+    assert.equal(
+      await fixedCatalogCredits(reader, query),
+      null,
+      JSON.stringify(patch),
+    );
+  }
+  const reader = createPlanningCatalog(async () => Response.json({ course }));
+  assert.equal(await fixedCatalogCredits(reader, { ...query, term: "" }), null);
+  assert.equal(await fixedCatalogCredits(reader, query), 3);
+  assert.equal(
+    await fixedCatalogCredits(reader, { ...query, career: undefined }),
+    3,
+  );
+  assert.equal(
+    await fixedCatalogCredits(reader, { ...query, career: "GRAD" }),
+    null,
+  );
+  assert.equal(
+    await fixedCatalogCredits(reader, { ...query, campuses: ["COL"] }),
+    null,
+  );
+  assert.doesNotMatch(catalogDetailUrl(query), /career|UGRD|campuses/);
+});
+test("assignment lookup follows a reused placement and only its associated program", async () => {
+  const { fixture } = await import("./next-term-fixture.mjs");
+  const { plan } = fixture();
+  const { addPlanningCourse } =
+    await import("../../src/lib/planning/workspace.ts");
+  Object.assign(plan.programs[0].reference, {
+    career: "UGRD",
+    campuses: ["MNS", "LMA"],
+  });
+  const rule = plan.requirements[1].id;
+  const code = { subject: "MATH", number: "1151" };
+  assert.deepEqual(assignmentLookup(plan, rule, code, "Spring2027"), {
+    ...code,
+    campus: "MNS",
+    term: "1272",
+    career: "UGRD",
+    campuses: ["MNS", "LMA"],
+  });
+  let n = 0;
+  const reused = addPlanningCourse(
+    plan,
+    code,
+    "Autumn2026",
+    () => "case-" + ++n,
+  );
+  reused.schedule.campuses.Autumn2026 = "LMA";
+  assert.deepEqual(assignmentLookup(reused, rule, code, "Spring2027"), {
+    ...code,
+    campus: "LMA",
+    term: "1268",
+    career: "UGRD",
+    campuses: ["MNS", "LMA"],
+  });
+  const waiting = addPlanningCourse(plan, code, null, () => "case-" + ++n);
+  assert.equal(assignmentLookup(waiting, rule, code, "Spring2027").term, "");
 });

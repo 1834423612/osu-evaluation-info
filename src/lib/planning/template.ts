@@ -61,6 +61,7 @@ export function programTemplate(plan: Plan, programId: string) {
   if (
     !plan.reviewed ||
     !program?.code ||
+    program.reference ||
     !program.appliedVersion ||
     !rules.length ||
     rules.some((r) => !r.hierarchyReviewed)

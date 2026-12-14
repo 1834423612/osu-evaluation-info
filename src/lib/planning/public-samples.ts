@@ -1,3 +1,10 @@
+import {
+  referenceEdition,
+  refCodeParts,
+  type RefSample,
+  type RefTree,
+  type SampleDetail,
+} from "./reference-model.ts";
 import type { SampleCourse, PublicSample } from "./recommendation.ts";
 import type { z } from "zod";
 import type { curriculumSchema } from "./curriculum.ts";
@@ -65,13 +72,8 @@ export function publicSamples(
           return matches.flatMap((m) => {
             const { subject, number } = m;
             if (!/^[A-Z][A-Z& ]{1,11}$/.test(subject)) return [];
-            // Alternative bundles and credit ranges do not establish individual credits.
-            const credits =
-              matches.length === 1 &&
-              !/\bor\b|\/|•|\[|\bif\b/i.test(entry.evidence) &&
-              entry.credits?.min === entry.credits?.max
-                ? (entry.credits?.min ?? null)
-                : null;
+            // Historical samples expose the printed code for compatibility only.
+            const credits = null;
             return [
               {
                 subject,
@@ -90,4 +92,61 @@ export function publicSamples(
         }),
       ),
     }));
+}
+
+/** Only published, linked schedules are relevant. A missing audit link is disclosed in the UI. */
+export function applicableSample(s: RefSample, tree: RefTree) {
+  return (
+    s.candidate &&
+    s.type === "four_year_example" &&
+    s.publication === "published_example" &&
+    s.review !== "semester_label_review" &&
+    s.usage.length === 1 &&
+    s.usage[0] === "verify_before_advice" &&
+    s.programIds.includes(tree.program.id) &&
+    (s.verifiedVersion === null || s.verifiedVersion === tree.version.id)
+  );
+}
+export function sequenceHints(detail: SampleDetail, tree: RefTree) {
+  const byCode = new Map<string, { year: number; season: string }[]>();
+  const sample = detail.sample;
+  if (
+    detail.edition !== referenceEdition ||
+    detail.edition !== tree.edition ||
+    detail.programId !== tree.program.id ||
+    !applicableSample(sample, tree) ||
+    detail.periods.length !== sample.periods
+  )
+    return byCode;
+  for (const period of detail.periods) {
+    const { year, season } = period;
+    if (
+      year === null ||
+      !season ||
+      !["Autumn", "Spring", "Summer"].includes(season)
+    )
+      continue;
+    for (const item of period.items)
+      for (const ref of item.courses) {
+        if (
+          ref.relation !== "example_placement" ||
+          !ref.code ||
+          !refCodeParts(ref.code)
+        )
+          continue;
+        const exact =
+          ref.status === "as_printed_number_only" && ref.printed === ref.code;
+        const confirmed =
+          ref.status === "confirmed" &&
+          ref.versionId === tree.version.id &&
+          ref.versionId === sample.verifiedVersion &&
+          !ref.route;
+        if (!exact && !confirmed) continue;
+        byCode.set(ref.code, [
+          ...(byCode.get(ref.code) ?? []),
+          { year, season },
+        ]);
+      }
+  }
+  return byCode;
 }

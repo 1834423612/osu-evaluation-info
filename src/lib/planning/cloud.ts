@@ -1,3 +1,8 @@
+import { auditCalendarUpdates } from "../calendar/publication-update.ts";
+import {
+  requireRecorder,
+  type PublicationRecorder,
+} from "../user-data/publication.ts";
 import { createHash } from "node:crypto";
 import type { PoolClient } from "pg";
 import { getDatabasePool } from "../db.ts";
@@ -35,6 +40,7 @@ export async function writePlanningBackup(
   base: number,
   input: unknown | null,
   connection?: PoolClient,
+  audit: PublicationRecorder = requireRecorder,
 ) {
   await checkBudget("planning-backup", accountId, 60, 30);
   const plan = input === null ? null : planSchema.parse(input);
@@ -72,7 +78,22 @@ export async function writePlanningBackup(
       );
       if (!retry.rows[0].same)
         throw new UserDataError("planning_conflict", 409);
-    } else {
+    }
+    // Keep independently addressable calendars in the same transaction as the backup.
+    const calendars = plan?.schedule.calendars ?? [];
+    // A repeated source ID makes the projection ambiguous. The public renderer
+    // resolves the first occurrence and a sequence of upserts would keep the last.
+    if (new Set(calendars.map((c) => c.id)).size !== calendars.length)
+      throw new UserDataError("invalid");
+    await auditCalendarUpdates(
+      db,
+      accountId,
+      current.presentation,
+      calendars,
+      plan?.schedule.officialCalendarPresentation,
+      audit,
+    );
+    if (Number(current.version) === base) {
       await db.query(
         "UPDATE " +
           table("planning_backup") +
@@ -80,8 +101,6 @@ export async function writePlanningBackup(
         values,
       );
     }
-    // Keep independently addressable calendars in the same transaction as the backup.
-    const calendars = plan?.schedule.calendars ?? [];
     await db.query(
       "DELETE FROM " +
         table("calendar") +
@@ -111,6 +130,7 @@ export async function writePlanningBackup(
 export async function saveRequirementTemplates(
   accountId: string,
   input: unknown,
+  audit: PublicationRecorder = requireRecorder,
 ) {
   await checkBudget("planning-template", accountId, 3600, 20);
   const templates = genericRequirementTemplates(input);
@@ -134,6 +154,7 @@ export async function saveRequirementTemplates(
         ],
       );
       stored += result.rowCount ?? 0;
+      if (result.rowCount) await audit(db, "template.submit", digest);
     }
     await db.query("COMMIT");
     return { submitted: templates.length, stored };

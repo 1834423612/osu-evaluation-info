@@ -1,3 +1,4 @@
+import { publicationFetch } from "../user-data/publication-fetch.ts";
 import {
   emptyPlan,
   loadPlan,
@@ -190,6 +191,41 @@ function pendingPlanConflict(
     ? { remote, version, paths: [...new Set(paths)] }
     : undefined;
 }
+// A private sync never needs an external observation. Only a deliberate
+// rollback response from the server allows one publication attempt.
+export async function uploadPlanningBackup(
+  account: string,
+  version: number,
+  plan: Plan | null,
+  stillEnabled: () => Promise<boolean>,
+) {
+  const url = "/api/planning/backup";
+  const headers = {
+    "Content-Type": "application/json",
+    "X-Waho-Account": account,
+  };
+  const init = {
+    method: "PUT",
+    signal: AbortSignal.timeout(20000),
+    body: JSON.stringify({ accountId: account, version, plan: plan }),
+  };
+  const result = await fetch(url, {
+    ...init,
+    redirect: "error",
+    headers: { ...headers, "X-Waho-Calendar-Check": "1" },
+  });
+  if (
+    result.status !== 428 ||
+    (await result.clone().json()).error !== "calendar_publication_required"
+  )
+    return result;
+  if (!(await stillEnabled())) return;
+  return publicationFetch(url, {
+    ...init,
+    headers: { ...headers, "X-Waho-Calendar-Update": "1" },
+  });
+}
+
 async function synchronizePlanning(
   account: string,
   features: SyncFeatures,
@@ -269,16 +305,21 @@ async function synchronizePlanning(
         JSON.stringify(enabledFeatures)
     )
       return;
-    const put = await fetch("/api/planning/backup", {
-      method: "PUT",
-      signal: AbortSignal.timeout(20000),
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        accountId: account,
-        version: prepared.version,
-        plan: sent,
-      }),
-    });
+    const put = await uploadPlanningBackup(
+      account,
+      prepared.version,
+      sent,
+      async () => {
+        assertAuthenticatedAccount(account);
+        const prefs = await readSyncState(account);
+        return (
+          prefs.enabled &&
+          JSON.stringify(syncFeatures(prefs)) ===
+            JSON.stringify(enabledFeatures)
+        );
+      },
+    );
+    if (!put) return;
     if (!put.ok)
       throw Error(
         put.status === 409 ? "planning_conflict" : "Planning sync unavailable",
@@ -333,7 +374,7 @@ async function synchronizePlanning(
   )
     return;
   assertAuthenticatedAccount(account);
-  const submitted = await fetch("/api/planning/templates", {
+  const submitted = await publicationFetch("/api/planning/templates", {
     method: "POST",
     signal: AbortSignal.timeout(20000),
     headers: { "Content-Type": "application/json" },

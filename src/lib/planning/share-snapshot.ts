@@ -1,7 +1,9 @@
 import { z } from "zod";
 import { emptyPlan, type Plan } from "./model.ts";
 import { boardCourses, semesterCampus } from "./workspace.ts";
-import { termOrder } from "./schedule.ts";
+import { placedCatalogEvidence, termOrder } from "./schedule.ts";
+import { academicStatus } from "./academic-evidence.ts";
+import { academicTitle } from "./academic-text.ts";
 import { createScenario } from "./scenarios.ts";
 
 const term = z.string().regex(/^(?:Autumn|Spring|Summer)20\d{2}$/);
@@ -74,43 +76,111 @@ export const planShareSchema = z
       ctx.addIssue({ code: "custom", message: "Duplicate semester" });
   });
 export type PlanShare = z.infer<typeof planShareSchema>;
-/** Explicit allowlist: academic records and private workspace fields cannot escape. */
+type SharedSemester = PlanShare["semesters"][number];
+
+function publicLabel(value?: string) {
+  if (
+    !value ||
+    /\b(?:grade|GPA|withdrawn|dropped|failed|registered)\b|成绩|绩点|退课/i.test(
+      value,
+    )
+  )
+    return;
+  return academicTitle(value);
+}
+
+/** The picker and the final snapshot must count the same rows. A board row
+ * can combine statuses from several documents, so check its source attempt.
+ * Never forward report labels, earned hours, or private enrollment sections.
+ */
+export function shareableSemesters(plan: Plan) {
+  const evidence = placedCatalogEvidence(plan);
+  const omitted = new Set(
+    (plan.schedule.groups ?? []).flatMap((group) =>
+      group.kind === "alternatives"
+        ? group.courseIds.filter((id) => id !== group.selectedCourseId)
+        : [],
+    ),
+  );
+  const visible = new Map<string, SharedSemester>();
+  for (const row of boardCourses(plan)) {
+    if (!term.safeParse(row.term).success) continue;
+    const c = row.course.id
+      ? row.semester.courses.find((x) => x.id === row.course.id)
+      : row.course;
+    if (
+      !c ||
+      (c.id && omitted.has(c.id)) ||
+      c.userStatus === "withdrawn-w" ||
+      c.userStatus === "dropped-no-w"
+    )
+      continue;
+    const status = academicStatus(c, row.semester);
+    const manual = row.source?.source === "manual";
+    const semester: SharedSemester = visible.get(row.term) ?? {
+      term: row.term,
+      campus: semesterCampus(plan, row.term),
+      courses: [],
+      placeholders: [],
+    };
+    if (c.kind === "placeholder") {
+      if (c.status !== "planned") continue;
+      semester.placeholders!.push({
+        title: (manual && publicLabel(c.title)) || "Elective",
+        credits: null,
+      });
+    } else {
+      if (
+        !c.subject ||
+        !c.number ||
+        !["planned", "completed", "in-progress"].includes(status)
+      )
+        continue;
+      const proof = c.id ? evidence.get(c.id) : undefined;
+      const code = c.subject + " " + c.number;
+      const originalTerm = (row.semester.term ?? c.term)?.replaceAll(" ", "");
+      semester.courses.push({
+        subject: c.subject,
+        number: c.number,
+        ...(manual && status === "planned" && { title: publicLabel(c.title) }),
+        credits:
+          status === "planned" &&
+          proof?.term === row.term &&
+          proof.campus === semester.campus
+            ? proof.hours
+            : null,
+        ...(manual &&
+          status === "planned" &&
+          originalTerm === row.term &&
+          c.section && { section: c.section }),
+        ...(plan.schedule.sectionChoices?.[row.term]?.[code]?.length && {
+          sections: plan.schedule.sectionChoices[row.term][code],
+        }),
+      });
+    }
+    visible.set(row.term, semester);
+  }
+  return visible;
+}
+
 export function planShareSnapshot(
   plan: Plan,
   title: string,
   terms: string[],
 ): PlanShare {
-  const rows = boardCourses(plan);
+  const visible = shareableSemesters(plan);
   return planShareSchema.parse({
     version: 1,
     title,
-    semesters: [...new Set(terms)].sort(termOrder).map((term) => ({
-      term,
-      campus: semesterCampus(plan, term),
-      placeholders: rows
-        .filter((r) => r.term === term && r.course.kind === "placeholder")
-        .map(({ course }) => ({
-          title: course.title || "Elective",
-          credits: course.credits,
-        })),
-      courses: rows
-        .filter(
-          (r) =>
-            r.term === term &&
-            r.course.kind === "course" &&
-            r.course.subject &&
-            r.course.number,
-        )
-        .map(({ course: c }) => ({
-          subject: c.subject,
-          number: c.number,
-          title: c.title,
-          credits: c.credits,
-          section: c.section,
-          sections:
-            plan.schedule.sectionChoices?.[term]?.[`${c.subject} ${c.number}`],
-        })),
-    })),
+    semesters: [...new Set(terms)].sort(termOrder).map(
+      (term) =>
+        visible.get(term) ?? {
+          term,
+          campus: semesterCampus(plan, term),
+          courses: [],
+          placeholders: [],
+        },
+    ),
   });
 }
 export function copyPlanShare(
@@ -160,7 +230,8 @@ export function copyPlanShare(
           subject: course.subject,
           number: course.number,
           title: course.title,
-          credits: course.credits,
+          // A copied schedule is a draft, never evidence for the recipient.
+          credits: null,
           section: course.section,
           status: "planned",
           evidenceRole: "observation",
@@ -174,6 +245,7 @@ export function copyPlanShare(
     for (const slot of semester.placeholders ?? [])
       courses.push({
         ...slot,
+        credits: null,
         id: id(),
         documentId,
         subject: null,

@@ -1,39 +1,175 @@
+import { browserUuid } from "../uuid.ts";
 import { planSchema, type Plan } from "./model.ts";
 import {
   mergeSnapshots,
   removeSnapshot,
   pruneAllocations,
 } from "./snapshots.ts";
+type Program = Plan["programs"][number];
+type Rule = Plan["requirements"][number];
+const programIdentity = (p: Program) => [
+  p.code ?? p.title,
+  p.appliedVersion,
+  p.catalogTerm,
+];
 function reportKey(plan: Plan, document: Plan["documents"][number]) {
-  const versions = [
-    ...new Set(
-      plan.programs
-        .filter((p) => p.documentId === document.id)
-        .map((p) => p.appliedVersion)
-        .filter(Boolean),
-    ),
-  ].sort();
-  return [document.source, document.auditMode, ...versions].join("|");
+  const programs = plan.programs
+    .filter((p) => p.documentId === document.id)
+    .map((p) => JSON.stringify(programIdentity(p)))
+    .sort();
+  return JSON.stringify([
+    document.source,
+    document.auditMode,
+    document.catalogTerm,
+    programs,
+  ]);
 }
-function ruleKey(plan: Plan, rule: Plan["requirements"][number]) {
-  const program = plan.programs.find((p) => p.id === rule.programId);
-  const path: string[] = [];
-  let node: typeof rule | undefined = rule;
-  const seen = new Set<string>();
-  while (node && !seen.has(node.id)) {
-    seen.add(node.id);
-    path.unshift(
-      node.title ??
-        node.alternatives
-          .map((c) => `${c.subject} ${c.number}`)
-          .sort()
-          .join("/"),
-    );
-    node = plan.requirements.find((r) => r.id === node?.parentId);
+
+// Positional parser ids are only meaningful within one document. Both the
+// source and the incoming report must identify a single enrollment or rule.
+type Keyed = { id: string; key: string };
+function unique(rows: Keyed[]) {
+  const byKey = new Map<string, string | null>();
+  for (const { key, id } of rows) byKey.set(key, byKey.has(key) ? null : id);
+  return byKey;
+}
+function remap(oldRows: Keyed[], freshRows: Keyed[], retained: Set<string>) {
+  const result = new Map([...retained].map((id) => [id, id]));
+  const incoming = unique(freshRows.filter((r) => !retained.has(r.id)));
+  for (const [key, oldId] of unique(
+    oldRows.filter((r) => !retained.has(r.id)),
+  )) {
+    const id = incoming.get(key);
+    if (id && oldId) result.set(oldId, id);
   }
-  return [program?.code ?? program?.title, program?.appliedVersion, ...path]
-    .join("|")
-    .toLowerCase();
+  return result;
+}
+function identityKeys(plan: Plan) {
+  const documents = new Map(
+    plan.documents.map((d) => [d.id, reportKey(plan, d)]),
+  );
+  const programs = new Map(
+    plan.programs.map((p) => [p.id, programIdentity(p)]),
+  );
+  const rules = new Map(plan.requirements.map((r) => [r.id, r]));
+  const requirements = plan.requirements.map((r) => {
+    const path = [];
+    for (
+      let n: Rule | undefined = r;
+      n;
+      n = n.parentId ? rules.get(n.parentId) : undefined
+    ) {
+      const choices = n.alternatives
+        .filter((a) => a.evidenceRole !== "observation")
+        .map((a) => a.subject + " " + a.number)
+        .sort();
+      path.push([n.kind, n.title?.trim().toLowerCase(), choices]);
+    }
+    return {
+      id: r.id,
+      key: JSON.stringify([
+        documents.get(r.documentId),
+        programs.get(r.programId),
+        path,
+      ]),
+    };
+  });
+  const courses = plan.semesters.flatMap((s) =>
+    s.courses.flatMap((c) =>
+      c.id
+        ? [
+            {
+              id: c.id,
+              key: JSON.stringify([
+                documents.get(c.documentId ?? s.documentId ?? ""),
+                c.kind,
+                c.subject,
+                c.number,
+                c.kind === "placeholder" ? c.title : null,
+                c.evidenceRole,
+                c.status,
+                c.term ?? s.term,
+                s.campus,
+                s.creditOrigin,
+                c.section,
+                c.session,
+              ]),
+            },
+          ]
+        : [],
+    ),
+  );
+  return {
+    courses,
+    requirements,
+    documents: [...documents].map(([id, key]) => ({ id, key })),
+    programs: plan.programs.map((p) => ({
+      id: p.id,
+      key: JSON.stringify([documents.get(p.documentId), programIdentity(p)]),
+    })),
+  };
+}
+// Keep unique, still-current identities stable across reimports. A concurrent
+// client may have edited the previous row while this report was being read.
+// A newly introduced enrollment must not reuse a removed row's positional id.
+function stableIds(
+  plan: Plan,
+  courseMap: Map<string, string>,
+  ruleMap: Map<string, string>,
+  documentMap: Map<string, string>,
+  programMap: Map<string, string>,
+) {
+  const invert = (mapping: Map<string, string>) =>
+    new Map([...mapping].map(([old, fresh]) => [fresh, old]));
+  const documents = invert(documentMap),
+    programs = invert(programMap),
+    courses = invert(courseMap),
+    rules = invert(ruleMap);
+  for (const row of plan.documents) {
+    if (!documents.has(row.id)) documents.set(row.id, browserUuid());
+    row.id = documents.get(row.id)!;
+  }
+  for (const row of plan.programs) {
+    if (!programs.has(row.id)) programs.set(row.id, browserUuid());
+    row.id = programs.get(row.id)!;
+    row.documentId = documents.get(row.documentId)!;
+  }
+  for (const r of plan.requirements)
+    if (!rules.has(r.id)) rules.set(r.id, browserUuid());
+  for (const r of plan.requirements) {
+    r.id = rules.get(r.id)!;
+    r.documentId = documents.get(r.documentId)!;
+    r.programId = programs.get(r.programId)!;
+    if (r.parentId) r.parentId = rules.get(r.parentId)!;
+  }
+  for (const semester of plan.semesters) {
+    if (semester.documentId)
+      semester.documentId = documents.get(semester.documentId)!;
+    for (const c of semester.courses) {
+      if (c.documentId) c.documentId = documents.get(c.documentId)!;
+      if (!c.id) continue;
+      if (!courses.has(c.id)) courses.set(c.id, browserUuid());
+      c.id = courses.get(c.id)!;
+    }
+  }
+  for (const link of plan.allocations) {
+    link.courseId = courses.get(link.courseId)!;
+    link.requirementId = rules.get(link.requirementId)!;
+  }
+  for (const placement of plan.schedule.placements)
+    placement.courseId = courses.get(placement.courseId)!;
+  for (const g of plan.schedule.groups ?? []) {
+    if (g.requirementId) g.requirementId = rules.get(g.requirementId)!;
+    g.courseIds = g.courseIds.map((id) => courses.get(id)!);
+    if (g.selectedCourseId)
+      g.selectedCourseId = courses.get(g.selectedCourseId)!;
+    if (g.credits)
+      g.credits = Object.fromEntries(
+        Object.entries(g.credits).flatMap(([id, value]) =>
+          courses.has(id) ? [[courses.get(id), value]] : [],
+        ),
+      );
+  }
 }
 /** Fresh reports replace the same report type/version. Local placements and choices follow matching academic identities. */
 export function replaceImportedReports(current: Plan, incoming: Plan) {
@@ -50,57 +186,41 @@ export function replaceImportedReports(current: Plan, incoming: Plan) {
   for (const document of replaced)
     retained = removeSnapshot(retained, document.id);
   const next = mergeSnapshots(retained, incoming);
-  const newCourses = next.semesters.flatMap((s) =>
-    s.courses.map((c) => ({ c, term: c.term ?? s.term })),
+  const old = identityKeys(current),
+    fresh = identityKeys(next),
+    kept = identityKeys(retained);
+  const keptCourses = new Set(kept.courses.map((c) => c.id));
+  const keptRules = new Set(kept.requirements.map((r) => r.id));
+  const courseMap = remap(old.courses, fresh.courses, keptCourses);
+  const ruleMap = remap(old.requirements, fresh.requirements, keptRules);
+  const original = new Map(
+    current.semesters.flatMap((s) => s.courses.map((c) => [c.id, c] as const)),
   );
-  const courseMap = new Map<string, string>();
-  for (const s of current.semesters)
-    for (const c of s.courses) {
-      if (!c.id) continue;
-      if (newCourses.some((row) => row.c.id === c.id)) {
-        courseMap.set(c.id, c.id);
-        continue;
-      }
-      const matches = newCourses.filter(
-        (row) =>
-          row.c.kind === c.kind &&
-          row.c.subject === c.subject &&
-          row.c.number === c.number &&
-          (c.kind !== "placeholder" || row.c.title === c.title),
-      );
-      const match =
-        matches.find((row) => row.term === (c.term ?? s.term)) ??
-        (matches.length === 1 ? matches[0] : undefined);
-      if (match?.c.id) courseMap.set(c.id, match.c.id);
-    }
-  const ruleMap = new Map<string, string>();
-  const annotations = new Map(
-    current.semesters.flatMap((s) =>
-      s.courses.flatMap((c) =>
-        c.id && c.userStatus && courseMap.has(c.id)
-          ? [[courseMap.get(c.id)!, c.userStatus] as const]
-          : [],
-      ),
-    ),
+  const updated = new Map(
+    next.semesters.flatMap((s) => s.courses.map((c) => [c.id, c] as const)),
   );
-  next.semesters = next.semesters.map((s) => ({
-    ...s,
-    courses: s.courses.map((c) =>
-      c.id && annotations.has(c.id)
-        ? { ...c, userStatus: annotations.get(c.id) }
-        : c,
-    ),
-  }));
-  for (const rule of current.requirements) {
-    const match =
-      next.requirements.find((r) => r.id === rule.id) ??
-      next.requirements.find(
-        (r) => ruleKey(next, r) === ruleKey(current, rule),
-      );
-    if (match) ruleMap.set(rule.id, match.id);
+  // New evidence of a completed attempt must not inherit a withdrawal label
+  // or a planned placement from the previous export.
+  const movable = (oldId: string) => {
+    const id = courseMap.get(oldId);
+    return id &&
+      (keptCourses.has(oldId) || updated.get(id)?.status === "planned")
+      ? id
+      : undefined;
+  };
+  for (const [before, after] of courseMap) {
+    const row = updated.get(after),
+      previous = original.get(before);
+    if (
+      !keptCourses.has(before) &&
+      row &&
+      previous?.userStatus &&
+      previous.status === row.status
+    )
+      row.userStatus = previous.userStatus;
   }
   const placements = current.schedule.placements.flatMap((p) => {
-    const id = courseMap.get(p.courseId);
+    const id = movable(p.courseId);
     return id ? [{ ...p, courseId: id }] : [];
   });
   next.schedule.placements = [
@@ -118,15 +238,15 @@ export function replaceImportedReports(current: Plan, incoming: Plan) {
         ...g,
         requirementId,
         courseIds: g.courseIds.flatMap((id) =>
-          courseMap.get(id) ? [courseMap.get(id)!] : [],
+          movable(id) ? [movable(id)!] : [],
         ),
         selectedCourseId: g.selectedCourseId
-          ? (courseMap.get(g.selectedCourseId) ?? null)
+          ? (movable(g.selectedCourseId) ?? null)
           : null,
         credits: g.credits
           ? Object.fromEntries(
               Object.entries(g.credits).flatMap(([id, value]) =>
-                courseMap.get(id) ? [[courseMap.get(id)!, value]] : [],
+                keptCourses.has(id) ? [[id, value]] : [],
               ),
             )
           : undefined,
@@ -139,6 +259,10 @@ export function replaceImportedReports(current: Plan, incoming: Plan) {
     ).values(),
   ];
   const allocations = current.allocations.flatMap((a) => {
+    // A refreshed report supplies its own reported allocations. Preserve
+    // explicit links to other (e.g. manual or reference) workspaces.
+    if (!keptRules.has(a.requirementId) && !keptCourses.has(a.courseId))
+      return [];
     const courseId = courseMap.get(a.courseId),
       requirementId = ruleMap.get(a.requirementId);
     return courseId && requirementId ? [{ ...a, courseId, requirementId }] : [];
@@ -151,5 +275,20 @@ export function replaceImportedReports(current: Plan, incoming: Plan) {
       ]),
     ).values(),
   ];
+  stableIds(
+    next,
+    courseMap,
+    ruleMap,
+    remap(
+      old.documents,
+      fresh.documents,
+      new Set(retained.documents.map((d) => d.id)),
+    ),
+    remap(
+      old.programs,
+      fresh.programs,
+      new Set(retained.programs.map((p) => p.id)),
+    ),
+  );
   return planSchema.parse(pruneAllocations(next));
 }

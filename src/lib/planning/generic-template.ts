@@ -4,7 +4,7 @@ import { planSchema } from "./model.ts";
 export function genericRequirementTemplates(input: unknown) {
   const plan = planSchema.parse(input);
   return plan.programs
-    .filter((program) => program.code)
+    .filter((program) => program.code && !program.reference)
     .flatMap((program) => {
       const programRules = plan.requirements.filter(
         (rule) => rule.programId === program.id,

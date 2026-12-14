@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
@@ -56,6 +57,55 @@ test("plan capabilities, owner revocation, expiry and quotas protect sanitized s
         },
       ],
     };
+    const requestId = randomUUID();
+    const input = { snapshot, requestId, expiresIn: 0 };
+    const audit = [];
+    const publish = (data = input, owner = "retry") =>
+      publishPlanningShare(owner, data, async (_db, action, id) => {
+        audit.push({ action, id });
+      });
+    const first = await publish();
+    assert.notEqual(first.id, requestId);
+    assert.deepEqual(
+      await publish({
+        ...input,
+        requestId: requestId.toUpperCase(),
+        snapshot: { ...snapshot, ownerId: "another private field" },
+      }),
+      first,
+    );
+    for (const change of [
+      { snapshot: { ...snapshot, title: "A different plan" } },
+      { expiresIn: 86400 },
+    ])
+      await assert.rejects(publish({ ...input, ...change }), {
+        status: 409,
+        message: "request_conflict",
+      });
+    assert.deepEqual(audit, [{ action: "plan.create", id: first.id }]);
+    const other = await publish(input, "retry-other");
+    assert.notEqual(other.id, first.id);
+    assert.notEqual(other.capability, first.capability);
+    await assert.rejects(
+      readPlanningShare({ id: first.id, capability: other.capability }),
+      /unavailable/,
+    );
+    await revokePlanningShare("retry", first.id);
+    await assert.rejects(publish(), /request_conflict/);
+    const fresh = { ...input, requestId: randomUUID(), expiresIn: 86400 };
+    const live = await publish(fresh);
+    assert.notEqual(live.id, first.id);
+    assert.deepEqual(await publish(fresh), live);
+    assert.equal(
+      (await readPlanningShare(live)).snapshot.title,
+      snapshot.title,
+    );
+    await query(
+      "UPDATE osu_plan_share_test.planning_share SET created_at=created_at-interval '2 days', expires_at=expires_at-interval '2 days' WHERE id=$1",
+      [live.id],
+    );
+    await assert.rejects(publish(fresh), /request_conflict/);
+    assert.equal(audit.length, 3);
     const link = await publishPlanningShare("a", {
       snapshot,
       expiresIn: 604800,

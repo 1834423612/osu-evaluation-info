@@ -4,9 +4,44 @@ import {
   prerequisiteReferences,
   matchesPrerequisite,
 } from "./course-catalog.ts";
-import { termOrder, scheduledTerm } from "./schedule.ts";
+import { termOrder } from "./schedule.ts";
+import { academicRows } from "./academic-evidence.ts";
 
 export type Eligibility = "eligible" | "conditional" | "blocked" | "unknown";
+const creditThreshold =
+  /\b(?:at least|minimum(?: of)?|completion of|completed|earned|with|having)\s+\d+(?:\.\d+)?\+?\s*(?:semester\s+|quarter\s+)?(?:credits?|hours?|hrs?)\b|\b\d+(?:\.\d+)?\+?\s+(?:credits?|credit hours?|semester hours?|quarter hours?|hrs?)\s+(?:earned|completed|required|minimum)\b/i;
+const enrollmentRestriction =
+  /\b(?:open only to|only open to|restricted to|enrollment (?:is )?(?:limited|restricted) to|(?:sophomore|junior|senior|graduate) standing)\b/i;
+const concurrent = /\b(?:co[ -]?req(?:uisite)?s?|concur(?:rent(?:ly)?)?)\b/i;
+
+// Registration restrictions also appear outside the formal prerequisite block.
+// Keep descriptive words such as "programming" and "concurrency" out of this test.
+export function hasRegistrationRestriction(description: string) {
+  return (
+    /\b(?:not open|permission|consent|approval required|pre[ -]?req(?:uisite)?s?|placement (?:level|test|exam))\b/i.test(
+      description,
+    ) ||
+    enrollmentRestriction.test(description) ||
+    creditThreshold.test(description) ||
+    concurrent.test(description)
+  );
+}
+
+// A course code is evidence of attendance only. Grade thresholds may omit
+// the word "grade", and the "or" in "C- or better" is not a course choice.
+function requiresOtherEvidence(text: string) {
+  return (
+    enrollmentRestriction.test(text) ||
+    /\b\d+(?:\.\d+)?\+?\s*(?:(?:semester|quarter)\s+)?(?:credits?|hrs?|hours?)\b/i.test(
+      text,
+    ) ||
+    /\b(?:grades?|permission|consent|approval|standing|GPA|majors?|concur(?:rent)?|corequisites?|enroll(?:ed|ment)|admission|admitted|acceptance|accepted|programs?)\b/i.test(
+      text,
+    ) ||
+    /\b[A-DF][+−–-]?\s+or\s+(?:better|higher|above)\b/i.test(text) ||
+    /\b(?:minimum of|with)\s+(?:an?\s+)?[A-DF][+−–-]?(?=[.,;)]|$)/i.test(text)
+  );
+}
 /** Only evidence before the target term can satisfy a prerequisite. */
 export function courseEligibility(
   plan: Plan,
@@ -14,54 +49,57 @@ export function courseEligibility(
   description: string | undefined,
   subject: string,
   subjects: { code: string; title: string }[],
+  observations = academicRows(plan),
 ): Eligibility {
-  if (description === undefined) return "unknown";
+  if (!description?.trim()) return "unknown";
   const excluded = description.match(
     /Not open to students with credit for ([^.]+(?:\.\d+[^.]*)?)/i,
   )?.[1];
   if (
     excluded &&
     prerequisiteReferences(excluded, subject, subjects).some((reference) =>
-      plan.semesters.some((semester) =>
-        semester.courses.some(
-          (course) =>
-            course.subject === reference.subject &&
-            course.number === reference.number &&
-            ["completed", "in-progress"].includes(course.status) &&
-            course.evidenceRole !== "option",
-        ),
+      observations.some(
+        ({ course }) =>
+          course.subject === reference.subject &&
+          course.number === reference.number &&
+          ["completed", "in-progress"].includes(course.status) &&
+          course.evidenceRole !== "option",
       ),
     )
   )
     return "blocked";
   const text = prerequisiteText(description);
-  if (!text) return /\bprereq/i.test(description) ? "unknown" : "eligible";
-  const clause = text.split(/\b(?:not open|repeatability)\b/i)[0];
+  if (!text)
+    return hasRegistrationRestriction(description) ? "unknown" : "eligible";
+  // A concurrent course may be taken in the target term. Never treat it as
+  // required prior attendance or assume that its registration is confirmed.
+  const [prior, corequisite] = text.split(
+    /\b(?:co[ -]?req(?:uisite)?s?\s*[:.]|concurrent enrollment in\b)/i,
+    2,
+  );
+  const clause = prior.split(/\b(?:not open|repeatability)\b/i)[0];
+  const extra =
+    corequisite !== undefined ||
+    hasRegistrationRestriction(
+      description.slice(0, description.indexOf(text)),
+    ) ||
+    requiresOtherEvidence(clause);
   const references = prerequisiteReferences(clause, subject, subjects);
   if (!references.length)
-    return /\b(?:none|no prerequisites)\b/i.test(clause)
+    return !extra && /\b(?:none|no prerequisites)\b/i.test(clause)
       ? "eligible"
       : "unknown";
   const states = references.map((reference) => {
-    const evidence = plan.semesters.flatMap((semester) =>
-      semester.courses
-        .filter(
-          (course) =>
-            matchesPrerequisite(reference, course, clause) &&
-            course.evidenceRole !== "option",
-        )
-        .map((course) => ({
-          course,
-          term: course.id
-            ? scheduledTerm(plan, course.id, semester.term)
-            : semester.term,
-        })),
+    const evidence = observations.filter(({ course }) =>
+      matchesPrerequisite(reference, course, clause),
     );
     if (
       evidence.some(
         ({ course, term }) =>
           course.status === "completed" &&
-          (!term || termOrder(term, target) < 0),
+          (term === "credit" ||
+            term === "unassigned" ||
+            termOrder(term, target) < 0),
       )
     )
       return "eligible";
@@ -69,7 +107,8 @@ export function courseEligibility(
       evidence.some(
         ({ course, term }) =>
           course.status === "in-progress" &&
-          term &&
+          term !== "unassigned" &&
+          term !== "credit" &&
           termOrder(term, target) < 0,
       )
     )
@@ -83,10 +122,24 @@ export function courseEligibility(
   const passed = alternative
     ? states.some((state) => state !== "blocked")
     : states.every((state) => state !== "blocked");
-  if (!passed) return "blocked";
+  if (!passed) {
+    // An exam, placement or equivalent route cannot be disproved from a
+    // missing course. An explicit "or above" range alone is not such a route.
+    if (
+      alternative &&
+      (extra ||
+        /\b(?:placement|equivalent|equivalency|exam(?:ination)?)\b/i.test(
+          clause,
+        ))
+    )
+      return "unknown";
+    return "blocked";
+  }
+  if (extra) return "unknown";
+  // An OR between two courses does not waive a separate placement test.
   if (
-    /\b(?:grade|permission|standing|GPA|major|concur)\b/i.test(clause) ||
-    (/\bplacement\b/i.test(clause) && !/\bor\s+[^;]*placement\b/i.test(clause))
+    /\bplacement\b/i.test(clause) &&
+    !/\b(?:or\b[^.;]*\bplacement|placement\b[^.;]*\bor)\b/i.test(logical)
   )
     return "unknown";
   return alternative && states.includes("eligible")
