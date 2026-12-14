@@ -15,7 +15,8 @@ export const accountSnapshotSchema = z.object({
 export type AccountSnapshot = z.infer<typeof accountSnapshotSchema>;
 export type AccountContent = Pick<AccountSnapshot, "planning" | "favorites">;
 export const content = (snapshot: AccountSnapshot): AccountContent => ({
-  planning: snapshot.planning,
+  // A pairing can outlive a format upgrade. Compare all three plans in the same format.
+  planning: snapshot.planning ? planSchema.parse(snapshot.planning) : null,
   favorites: snapshot.favorites,
 });
 function identity(value: unknown, field: string): string | null {

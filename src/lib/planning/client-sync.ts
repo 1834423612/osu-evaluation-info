@@ -2,6 +2,7 @@ import { publicationFetch } from "../user-data/publication-fetch.ts";
 import {
   emptyPlan,
   loadPlan,
+  planFormatHeaders,
   planSchema,
   PLAN_STORAGE_KEY,
   type Plan,
@@ -57,6 +58,15 @@ export function planningState(account: string | null): PlanningState {
     ...value,
     plan: value.plan ? planSchema.parse(value.plan) : null,
     base: value.base ? planSchema.parse(value.base) : null,
+    ...(value.cloud ? { cloud: planSchema.parse(value.cloud) } : {}),
+    ...(value.conflict?.remote
+      ? {
+          conflict: {
+            ...value.conflict,
+            remote: planSchema.parse(value.conflict.remote),
+          },
+        }
+      : {}),
     version: Number(value.version) || 0,
   };
 }
@@ -202,6 +212,7 @@ export async function uploadPlanningBackup(
   const url = "/api/planning/backup";
   const headers = {
     "Content-Type": "application/json",
+    ...planFormatHeaders,
     "X-Waho-Account": account,
   };
   const init = {

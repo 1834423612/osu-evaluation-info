@@ -7,6 +7,8 @@ import {
   writeAccountSnapshot,
 } from "@/lib/development/accounts";
 import { accountSnapshotSchema } from "@/lib/development/model";
+import { requireCurrentPlanWriter } from "@/lib/planning/cloud";
+import { planUploadSchema } from "@/lib/planning/model";
 import {
   readJson,
   userJson,
@@ -20,7 +22,9 @@ const mergeSchema = z.object({
     planningVersion: z.number().int().nonnegative(),
     cursor: z.number().int().nonnegative(),
   }),
-  next: accountSnapshotSchema.pick({ planning: true, favorites: true }),
+  next: accountSnapshotSchema.pick({ favorites: true }).extend({
+    planning: planUploadSchema.nullable(),
+  }),
 });
 async function owner(request: Request) {
   if (process.env.NODE_ENV !== "production")
@@ -38,18 +42,19 @@ export async function GET(request: Request) {
 }
 export async function PUT(request: Request) {
   return userRoute(async () => {
-    const account = await owner(request),
-      packed = await readJson(
-        request,
-        z.object({
-          encoding: z.literal("gzip"),
-          data: z
-            .string()
-            .max(4 * 1024 * 1024)
-            .regex(/^[A-Za-z0-9_-]+$/),
-        }),
-        4 * 1024 * 1024,
-      );
+    const account = await owner(request);
+    requireCurrentPlanWriter(request.headers);
+    const packed = await readJson(
+      request,
+      z.object({
+        encoding: z.literal("gzip"),
+        data: z
+          .string()
+          .max(4 * 1024 * 1024)
+          .regex(/^[A-Za-z0-9_-]+$/),
+      }),
+      4 * 1024 * 1024,
+    );
     let input: z.infer<typeof mergeSchema>;
     try {
       input = mergeSchema.parse(

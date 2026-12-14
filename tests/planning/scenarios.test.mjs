@@ -186,11 +186,23 @@ test("first device merge preserves independent plans on both sides, and public c
 
 test("older backups remain readable while outdated writers cannot strip new workspace fields", async () => {
   const { planUploadSchema } = await import("../../src/lib/planning/model.ts");
-  for (const schemaVersion of [1, 2]) {
+  for (const schemaVersion of [1, 2, 3]) {
     const old = { ...emptyPlan(), schemaVersion };
-    assert.equal(planSchema.parse(old).schemaVersion, 3);
+    assert.equal(planSchema.parse(old).schemaVersion, 4);
     assert.equal(planUploadSchema.safeParse(old).success, false);
+    const mixed = {
+      ...emptyPlan(),
+      scenarios: [{ id: "old", title: "Previous plan", plan: old }],
+    };
+    assert.equal(planUploadSchema.safeParse(mixed).success, false);
+    const upgraded = planSchema.parse(mixed);
+    assert.equal(upgraded.scenarios[0].plan.schemaVersion, 4);
+    assert.equal(planUploadSchema.safeParse(upgraded).success, true);
   }
+  assert.equal(
+    planSchema.safeParse({ ...emptyPlan(), schemaVersion: 5 }).success,
+    false,
+  );
   assert.equal(planUploadSchema.safeParse(emptyPlan()).success, true);
 });
 test("official calendar preferences follow the owner across scenarios and first device merges", () => {

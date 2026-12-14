@@ -6,6 +6,7 @@ import {
   timingSafeEqual,
 } from "node:crypto";
 import { gzipSync } from "node:zlib";
+import { planFormatHeaders } from "../planning/model.ts";
 import { z } from "zod";
 import { getDatabasePool } from "../db.ts";
 import { userDataTable as table } from "../user-data/namespace.ts";
@@ -165,7 +166,9 @@ async function remote(pairing: string, body?: unknown) {
     cache: "no-store",
     headers: {
       Authorization: "Bearer " + pairing,
-      ...(body ? { "Content-Type": "application/json" } : {}),
+      ...(body
+        ? { ...planFormatHeaders, "Content-Type": "application/json" }
+        : {}),
     },
     ...(body
       ? {

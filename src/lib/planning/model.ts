@@ -176,9 +176,16 @@ export const courseSchema = z
     page: z.number().int().min(1).max(200).nullable(),
   })
   .strip();
+// v3 readers drop program references and exact catalog placements. Change the
+// stored version as well as the write handshake so a stale tab rejects v4.
+export const PLAN_SCHEMA_VERSION = 4;
+export const planFormatHeaders = {
+  "X-Waho-Planning-Format": String(PLAN_SCHEMA_VERSION),
+} as const;
+
 const planObject = z
   .object({
-    schemaVersion: z.literal(3),
+    schemaVersion: z.literal(PLAN_SCHEMA_VERSION),
     schedule: z
       .object({
         calendars: z.array(calendarSchema).max(40).optional(),
@@ -415,9 +422,11 @@ function migrateVersion(value: unknown) {
     value &&
     typeof value === "object" &&
     "schemaVersion" in value &&
-    (value.schemaVersion === 1 || value.schemaVersion === 2)
+    (value.schemaVersion === 1 ||
+      value.schemaVersion === 2 ||
+      value.schemaVersion === 3)
   )
-    return { ...value, schemaVersion: 3 };
+    return { ...value, schemaVersion: PLAN_SCHEMA_VERSION };
   return value;
 }
 // A scenario is a separate, bounded plan, never a recursive workspace tree.
@@ -446,25 +455,25 @@ export const planSchema = z
 export type Plan = z.infer<typeof planSchema>;
 // Old clients strip fields they do not know. Only the current format may replace
 // a cloud workspace; reading/importing older backups remains supported.
+const currentWriter = z.object({
+  schemaVersion: z.literal(PLAN_SCHEMA_VERSION),
+});
+const uploadVersion = currentWriter.extend({
+  scenarios: z
+    .array(z.object({ plan: currentWriter }))
+    .max(20)
+    .optional(),
+});
 export const planUploadSchema = z
   .unknown()
-  .superRefine((value, ctx) => {
-    if (
-      !value ||
-      typeof value !== "object" ||
-      !("schemaVersion" in value) ||
-      value.schemaVersion !== 3
-    )
-      ctx.addIssue({
-        code: "custom",
-        message: "Refresh to the current planning format before syncing",
-      });
+  .refine((value) => uploadVersion.safeParse(value).success, {
+    message: "Refresh to the current planning format before syncing",
   })
   .pipe(planSchema);
 export type PlanCourse = z.infer<typeof courseSchema>;
 export function emptyPlan(): Plan {
   return {
-    schemaVersion: 3,
+    schemaVersion: PLAN_SCHEMA_VERSION,
     schedule: { terms: [], placements: [] },
     documents: [],
     programs: [],

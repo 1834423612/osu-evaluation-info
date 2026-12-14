@@ -9,9 +9,16 @@ import { getDatabasePool } from "../db.ts";
 import { userDataTable as table } from "../user-data/namespace.ts";
 import { UserDataError } from "../user-data/http.ts";
 import { checkBudget } from "../user-data/rate-limit.ts";
-import { planSchema } from "./model.ts";
+import { PLAN_SCHEMA_VERSION, planSchema, planUploadSchema } from "./model.ts";
 import { genericRequirementTemplates } from "./generic-template.ts";
 import { officialCalendarPresentationSchema } from "../calendar/model.ts";
+
+// A null plan clears the workspace, so checking a version inside the plan
+// alone cannot protect a user who still has an older tab open.
+export function requireCurrentPlanWriter(headers: Headers) {
+  if (headers.get("X-Waho-Planning-Format") !== String(PLAN_SCHEMA_VERSION))
+    throw new UserDataError("planning_upgrade_required", 409);
+}
 
 type Query = Pick<PoolClient, "query">;
 export async function readPlanningBackup(
@@ -43,7 +50,7 @@ export async function writePlanningBackup(
   audit: PublicationRecorder = requireRecorder,
 ) {
   await checkBudget("planning-backup", accountId, 60, 30);
-  const plan = input === null ? null : planSchema.parse(input);
+  const plan = input === null ? null : planUploadSchema.parse(input);
   const db = connection ?? (await getDatabasePool().connect());
   try {
     if (!connection) await db.query("BEGIN");
@@ -60,7 +67,7 @@ export async function writePlanningBackup(
       [accountId],
     );
     const current = locked.rows[0];
-    // Previous version-3 clients omit this optional field from every upload.
+    // Preserve presentation settings when importing older calendars.
     if (
       plan &&
       !plan.schedule.officialCalendarPresentation &&

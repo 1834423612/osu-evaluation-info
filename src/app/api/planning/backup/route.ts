@@ -1,7 +1,11 @@
 import { publicationRecorder } from "@/lib/user-data/publication";
 import { z } from "zod";
 import { accountSession } from "@/lib/auth/server";
-import { readPlanningBackup, writePlanningBackup } from "@/lib/planning/cloud";
+import {
+  readPlanningBackup,
+  requireCurrentPlanWriter,
+  writePlanningBackup,
+} from "@/lib/planning/cloud";
 import { planUploadSchema } from "@/lib/planning/model";
 import {
   readJson,
@@ -30,6 +34,7 @@ export async function PUT(request: Request) {
     const session = await accountSession(request.headers);
     if (!session?.user.emailVerified)
       throw new UserDataError("unauthorized", 401);
+    requireCurrentPlanWriter(request.headers);
     const input = await readJson(request, requestSchema, 2097152);
     if (input.accountId !== session.user.id)
       throw new UserDataError("account_changed", 409);
