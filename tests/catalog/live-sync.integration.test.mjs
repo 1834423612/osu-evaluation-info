@@ -7,7 +7,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { it } from "node:test";
 import pg from "pg";
-import { loadCatalogEnvironment } from "../../scripts/catalog/database.mjs";
+import { catalogTestUrl } from "./test-database.mjs";
 
 /** Explicit opt-in: real upstream + real SQL, all writes isolated and removed. */
 it(
@@ -17,12 +17,11 @@ it(
     timeout: 25 * 60_000,
   },
   async () => {
-    loadCatalogEnvironment();
     const schema = `catalog_live_test_${randomUUID().replaceAll("-", "")}`;
     const root = new URL("../../", import.meta.url).pathname;
     const directory = await mkdtemp(join(tmpdir(), "osu-catalog-live-test-"));
     const client = new pg.Client({
-      connectionString: process.env.DATABASE_URL,
+      connectionString: catalogTestUrl(),
       application_name: "osu-catalog-live-test",
       statement_timeout: 30_000,
     });
@@ -93,7 +92,7 @@ it(
           ],
           {
             cwd: root,
-            env: process.env,
+            env: { ...process.env, DATABASE_URL: catalogTestUrl() },
             timeout: 24 * 60_000,
             maxBuffer: 5 * 1024 * 1024,
           },

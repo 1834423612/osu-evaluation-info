@@ -4,6 +4,8 @@ English · [简体中文](zh-CN/testing.md)
 
 ## Database connections and browser fallback
 
+For `CATALOG_DATABASE_TEST=1` or `CATALOG_LIVE_TEST=1`, pass a disposable local `DATABASE_URL` in the process or use an explicit `CATALOG_TEST_DATABASE_URL` for a remote test cluster. Catalog integration tests no longer load the application environment files. They create, populate and clean up random schemas. An interrupted process can leave test objects behind.
+
 Run `node --test tests/development/database-url.test.mjs tests/user-data/backup.test.mjs tests/user-data/publication-geo.test.mjs`. Synthetic URLs check credential preservation, host verification, backup roots, rejection of invalid options and development isolation. Mock browser responses exercise IPv4 priority, 429 cooldowns and unavailable storage. These checks need no flags, databases or external services.
 
 ## Discussions, feedback and course lists

@@ -4,6 +4,8 @@
 
 ## 数据库连接与浏览器备用服务
 
+启用 `CATALOG_DATABASE_TEST=1` 或 `CATALOG_LIVE_TEST=1` 前，在进程中提供本机临时库的 `DATABASE_URL`，远程临时库则单独设置 `CATALOG_TEST_DATABASE_URL`。目录集成测试不再加载应用的环境文件。测试会建表、写入并清理随机模式，进程异常退出仍可能留下测试对象。
+
 运行 `node --test tests/development/database-url.test.mjs tests/user-data/backup.test.mjs tests/user-data/publication-geo.test.mjs`。合成连接串验证托管入口、凭据保留、主机名校验、备份根证书、拒绝无效配置和开发库隔离。模拟浏览器请求检查 IPv4 优先、429 退避和本地存储不可用时的行为。无需额外开关、数据库或外部请求。
 
 ## 站内讨论、网站反馈与课单

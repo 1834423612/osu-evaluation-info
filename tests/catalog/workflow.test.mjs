@@ -1,6 +1,30 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { it } from "node:test";
+import { catalogTestUrl } from "./test-database.mjs";
+
+it("catalog tests never pick up an implicit remote application database", () => {
+  const local = "postgresql://localhost/fixture?host=/tmp/catalog-test";
+  const remote = "postgresql://db.example.org/test";
+  assert.equal(catalogTestUrl({ DATABASE_URL: local }), local);
+  assert.equal(
+    catalogTestUrl({ DATABASE_URL: remote, CATALOG_TEST_DATABASE_URL: local }),
+    local,
+  );
+  assert.equal(catalogTestUrl({ CATALOG_TEST_DATABASE_URL: remote }), remote);
+  for (const value of [
+    undefined,
+    remote,
+    local + "&host=remote.example",
+    local + "&hostaddr=192.0.2.5",
+  ]) {
+    assert.throws(() => catalogTestUrl({ DATABASE_URL: value }), /disposable/);
+  }
+  assert.throws(
+    () => catalogTestUrl({ DATABASE_URL: local, PGHOSTADDR: "192.0.2.5" }),
+    /disposable/,
+  );
+});
 
 it("catalog automation only accepts the four-hour scheduled event", async () => {
   const source = (

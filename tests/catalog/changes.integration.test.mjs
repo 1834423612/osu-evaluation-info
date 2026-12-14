@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { catalogTestUrl } from "./test-database.mjs";
 import test from "node:test";
 import { readFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
@@ -10,7 +11,7 @@ test(
   { skip: process.env.CATALOG_DATABASE_TEST !== "1", timeout: 60000 },
   async () => {
     const c = new pg.Client({
-      connectionString: process.env.DATABASE_URL,
+      connectionString: catalogTestUrl(),
       statement_timeout: 15000,
     });
     await c.connect();

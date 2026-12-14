@@ -7,7 +7,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { it } from "node:test";
 import pg from "pg";
-import { loadCatalogEnvironment } from "../../scripts/catalog/database.mjs";
+import { catalogTestUrl } from "./test-database.mjs";
 import { selectRun } from "../../scripts/catalog/checkpoints.mjs";
 import { FIND_CATALOG_SNAPSHOT_SQL } from "../../src/lib/catalog/snapshot-policy.ts";
 const exec = promisify(execFile);
@@ -16,10 +16,9 @@ it(
   "executes checkpoint recovery and rejects corrupt data through the real CLI",
   { skip: process.env.CATALOG_DATABASE_TEST !== "1", timeout: 120000 },
   async (t) => {
-    loadCatalogEnvironment();
     const schema = `catalog_cli_test_${randomUUID().replaceAll("-", "")}`;
     const client = new pg.Client({
-      connectionString: process.env.DATABASE_URL,
+      connectionString: catalogTestUrl(),
       application_name: "osu-catalog-cli-test",
       statement_timeout: 5000,
     });
@@ -124,7 +123,11 @@ it(
           ],
           {
             cwd: root,
-            env: { ...process.env, CATALOG_CLI_MODE: mode },
+            env: {
+              ...process.env,
+              DATABASE_URL: catalogTestUrl(),
+              CATALOG_CLI_MODE: mode,
+            },
             timeout: 30000,
           },
         );
@@ -182,7 +185,14 @@ it(
               "math",
               "--compare-archive",
             ],
-            { cwd: root, env: { ...process.env, CATALOG_CLI_MODE: "normal" } },
+            {
+              cwd: root,
+              env: {
+                ...process.env,
+                DATABASE_URL: catalogTestUrl(),
+                CATALOG_CLI_MODE: "normal",
+              },
+            },
           );
           const inspection = JSON.parse(result.stdout.trim());
           assert.equal(inspection.archive.readOnly, true);

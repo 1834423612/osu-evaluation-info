@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { catalogTestUrl } from "./test-database.mjs";
 import { randomInt, randomUUID } from "node:crypto";
 import { readFile, readdir } from "node:fs/promises";
 import test from "node:test";
@@ -13,7 +14,7 @@ test(
   { skip: process.env.CATALOG_DATABASE_TEST !== "1" },
   async () => {
     const client = new pg.Client({
-      connectionString: process.env.DATABASE_URL,
+      connectionString: catalogTestUrl(),
     });
     const schema = "catalog_compact_test_" + randomUUID().replaceAll("-", "");
     const lockKey = randomInt(1_000_000_000, 2_000_000_000);
@@ -114,7 +115,7 @@ test(
   "interleaved terms retain three accepted hot generations and promote a packed fallback after quarantine",
   { skip: process.env.CATALOG_DATABASE_TEST !== "1" },
   async () => {
-    const connectionString = process.env.DATABASE_URL;
+    const connectionString = catalogTestUrl();
     const client = new pg.Client({ connectionString });
     const observer = new pg.Client({
       connectionString,

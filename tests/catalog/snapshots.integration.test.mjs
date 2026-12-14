@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { it } from "node:test";
 import pg from "pg";
-import { loadCatalogEnvironment } from "../../scripts/catalog/database.mjs";
+import { catalogTestUrl } from "./test-database.mjs";
 import { pruneCatalogSnapshots } from "../../scripts/catalog/prune_snapshots.mjs";
 import { publishCatalogSnapshot } from "../../scripts/catalog/snapshots.mjs";
 import { FIND_CATALOG_SNAPSHOT_SQL } from "../../src/lib/catalog/snapshot-policy.ts";
@@ -12,16 +12,15 @@ it(
   "isolates staged generations, publishes atomically, preserves old cursors, and rolls back incomplete publication",
   { skip: process.env.CATALOG_DATABASE_TEST !== "1", timeout: 60000 },
   async () => {
-    loadCatalogEnvironment();
     const schema = `catalog_test_${randomUUID().replaceAll("-", "")}`;
     const client = new pg.Client({
-      connectionString: process.env.DATABASE_URL,
+      connectionString: catalogTestUrl(),
       application_name: "osu-catalog-integration",
       statement_timeout: 5000,
       lock_timeout: 1000,
     });
     const reader = new pg.Client({
-      connectionString: process.env.DATABASE_URL,
+      connectionString: catalogTestUrl(),
       application_name: "osu-catalog-integration-reader",
       statement_timeout: 5000,
       lock_timeout: 1000,

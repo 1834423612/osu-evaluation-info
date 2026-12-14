@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { catalogTestUrl } from "./test-database.mjs";
 import { readFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
@@ -14,7 +15,7 @@ test(
   "term rollover preserves one complete archive head while current corrections keep updating",
   { skip: process.env.CATALOG_DATABASE_TEST !== "1", timeout: 30000 },
   async () => {
-    const c = new pg.Client({ connectionString: process.env.DATABASE_URL });
+    const c = new pg.Client({ connectionString: catalogTestUrl() });
     await c.connect();
     const schema = "catalog_archive_test_" + randomUUID().replaceAll("-", "");
     const scoped = {
