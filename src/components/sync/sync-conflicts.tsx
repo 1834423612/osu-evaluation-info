@@ -194,10 +194,15 @@ export function Difference({
       >
         {label}
       </p>
-      <dl className="grid min-w-0 grid-cols-2 divide-x divide-background border-y border-border bg-[#eef2fb] [&>div:first-child]:bg-[#e7f3ed]">
+      <dl className="grid min-w-0 grid-cols-2 divide-x divide-border overflow-hidden rounded-md border border-border bg-[#eff4fb] [&>div:first-child]:bg-[#edf7f3]">
         {(["local", "cloud"] as const).map((side) => (
           <div key={side} className="min-w-0 px-2 py-2 sm:px-3">
-            <dt className="mb-1 text-meta font-semibold text-[#3e4557]">
+            <dt className="mb-1 flex flex-wrap items-center gap-1 text-meta font-semibold text-foreground">
+              {side === "local" ? (
+                <Monitor size={14} aria-hidden />
+              ) : (
+                <Cloud size={14} aria-hidden />
+              )}
               {sideLabels?.[side] ??
                 (side === "local"
                   ? text(locale, "This device", "本机")
@@ -238,7 +243,7 @@ function Conflict({
   const visible = expanded ? changes : changes.slice(0, 2);
   const timeOnly = !changes.length && timestamps.length > 0;
   return (
-    <article className="min-w-0 space-y-2 border-t border-border py-5">
+    <article className="my-3 min-w-0 space-y-2 rounded-lg border border-border bg-card p-3 sm:p-4">
       <div className="flex items-start gap-2">
         <GitCompareArrows
           className="mt-0.5 shrink-0 text-[#865415]"
@@ -333,7 +338,7 @@ function Conflict({
         </details>
       )}
       {onChoose && (
-        <div className="flex flex-wrap gap-2">
+        <div className="grid grid-cols-2 gap-2 border-t border-border pt-3 [&>button]:h-auto [&>button]:min-h-11 [&>button]:px-1 [&>button]:whitespace-normal [&>button:nth-child(3)]:col-span-2">
           <Button
             size="sm"
             variant="outline"
@@ -384,7 +389,7 @@ export function SyncConflicts({
   const [limit, setLimit] = useState(3);
   return (
     <section
-      className="mt-5 min-w-0 border-t-2 border-[#b7782a] pt-4"
+      className="mt-4 min-w-0 border-t border-border pt-3"
       data-telemetry-private
       aria-label={text(locale, "Sync conflicts", "同步冲突")}
     >

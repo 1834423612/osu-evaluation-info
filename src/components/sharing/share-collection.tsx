@@ -1,4 +1,9 @@
 "use client";
+import { PublicationNotice } from "@/components/user-data/publication-notice";
+import {
+  publicationFetch,
+  publicationScope,
+} from "../../lib/user-data/publication-fetch.ts";
 import { flushSync } from "react-dom";
 import { authenticatedAccount } from "@/lib/saved/scope";
 import {
@@ -42,6 +47,7 @@ import { text, type Locale } from "@/lib/i18n";
 type Created = {
   id: string;
   capability: string | null;
+  intentProof?: string;
   management: string;
   code: string | null;
   expiresAt: string | null;
@@ -59,6 +65,7 @@ export function ShareCollection({
 }) {
   const field = useRef<HTMLInputElement>(null);
   const generation = useRef(0);
+  const snapshotAccount = useRef<string | null>(null);
   const [groups, setGroups] = useState<ShareGroup[]>([]);
   const [selection, setSelection] = useState<ShareSelection>({});
   const [baseline, setBaseline] = useState("");
@@ -77,6 +84,7 @@ export function ShareCollection({
     generation.current++;
     setBusy(false);
     try {
+      snapshotAccount.current = authenticatedAccount();
       const next = createLocalSnapshot(
         title?.trim() || text(locale, "Shared collection", "分享的收藏"),
       );
@@ -143,10 +151,16 @@ export function ShareCollection({
     setAttempted(true);
     setNotice("");
     try {
+      if (snapshotAccount.current !== account) throw Error("account_changed");
       await ensureActorSession();
-      const response = await fetch("/api/shares", {
+      if (current !== generation.current || authenticatedAccount() !== account)
+        throw Error("account_changed");
+      const response = await publicationFetch("/api/shares", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "X-Waho-Publication-Scope": publicationScope(account),
+        },
         body: JSON.stringify({
           showAuthor,
           snapshot: snapshot
@@ -178,9 +192,19 @@ export function ShareCollection({
       });
       if (current !== generation.current) return;
       flushSync(() => setCreated(data));
-      await copyShareField(field.current, locale);
+      await copyShareField(field.current, locale, "issued");
     } catch (error) {
       if (current !== generation.current) return;
+      if (error instanceof Error && error.message === "account_changed") {
+        setNotice(
+          text(
+            locale,
+            "Your account changed. Reopen sharing under the intended account.",
+            "当前账号已变更，请在原账号下重新打开分享。",
+          ),
+        );
+        return;
+      }
       setNotice(
         text(
           locale,
@@ -209,9 +233,16 @@ export function ShareCollection({
     <>
       <Button variant="outline" onClick={begin}>
         <Iconify iconify="lucide:share2" size={14} />
-        {activeCollectionId
-          ? text(locale, "Share this folder", "分享此分类")
-          : text(locale, "Choose sharing contents", "选择分享内容")}
+        <span className="sr-only">
+          {activeCollectionId
+            ? text(locale, "Share this folder", "分享此分类")
+            : text(locale, "Choose sharing contents", "选择分享内容")}
+        </span>
+        <span aria-hidden="true">
+          {activeCollectionId
+            ? text(locale, "Share folder", "分享分类")
+            : text(locale, "Share", "分享")}
+        </span>
         {selected?.size ? " (" + selected.size + ")" : ""}
       </Button>
       {notice && !open ? (
@@ -254,13 +285,13 @@ export function ShareCollection({
         {notice ? (
           <p
             role="status"
-            className="mb-3 border-l-2 border-primary py-1 pl-3 text-control wrap-anywhere"
+            className="mb-3 rounded-lg border border-border bg-muted/50 p-3 text-control wrap-anywhere"
           >
             {notice}
           </p>
         ) : null}
         {!created ? (
-          <div className="grid min-w-0 grid-cols-1 items-start gap-6 min-[810px]:grid-cols-[minmax(0,1.25fr)_minmax(288px,1fr)]">
+          <div className="grid min-w-0 grid-cols-1 items-start gap-4 min-[810px]:grid-cols-[minmax(0,1.25fr)_minmax(288px,1fr)]">
             <ShareFolderPicker
               groups={groups}
               selection={selection}
@@ -270,7 +301,7 @@ export function ShareCollection({
               disabled={attempted}
             />
             <aside
-              className="grid min-w-0 gap-3 border-t border-border pt-4 min-[810px]:border-t-0 min-[810px]:border-l min-[810px]:pt-0 min-[810px]:pl-6 [&_h3]:flex [&_h3]:items-center [&_h3]:gap-2 [&_h3]:text-card-title [&_h3]:font-semibold [&_small]:text-meta [&_small]:leading-relaxed [&_small]:text-muted-foreground"
+              className="grid min-w-0 gap-3 rounded-lg border border-border bg-muted/40 p-4 max-sm:p-3 [&_h3]:flex [&_h3]:items-center [&_h3]:gap-2 [&_h3]:text-card-title [&_h3]:font-semibold [&_small]:text-meta [&_small]:leading-relaxed [&_small]:text-muted-foreground"
               aria-label={text(
                 locale,
                 "Sharing settings and preview",
@@ -306,7 +337,7 @@ export function ShareCollection({
                 aria-label={text(locale, "Sharing method", "分享方式")}
                 disabled={attempted}
                 spacing={1}
-                className="w-full flex-nowrap rounded-none border-b border-border [&_button]:min-h-10 [&_button]:flex-1 [&_button]:rounded-none [&_button]:border-b-2 [&_button]:border-transparent [&_button]:px-1 [&_button]:text-meta [&_button[data-state=on]]:border-primary [&_button[data-state=on]]:bg-transparent [&_button[data-state=on]]:text-primary"
+                className="w-full flex-nowrap rounded-lg border border-border bg-card p-1 [&_button]:min-h-10 [&_button]:min-w-0 [&_button]:flex-1 [&_button]:rounded-md [&_button]:px-1 [&_button]:text-meta [&_button]:whitespace-normal [&_button[data-state=on]]:bg-accent [&_button[data-state=on]]:font-semibold [&_button[data-state=on]]:text-primary"
               >
                 <ToggleGroupItem value="link">
                   <Iconify iconify="lucide:link2" size={14} />
@@ -339,7 +370,7 @@ export function ShareCollection({
                       "Link expires after",
                       "链接有效期",
                     )}
-                    className="rounded-none border-0 bg-transparent px-1 text-primary hover:underline"
+                    className="min-h-10 max-w-full border-border bg-card px-3 font-medium"
                   >
                     <SelectValue />
                   </SelectTrigger>
@@ -455,6 +486,7 @@ export function ShareCollection({
                   </p>
                 ) : null}
               </section>
+              <PublicationNotice locale={locale} />
               <Button
                 className="min-h-11 w-full"
                 disabled={busy || !snapshot?.title.trim() || !picked.size}
@@ -497,7 +529,7 @@ export function ShareCollection({
           </div>
         ) : (
           <>
-            <div className="mb-4 flex min-w-0 items-center gap-3">
+            <div className="mb-4 flex min-w-0 items-center gap-3 rounded-lg bg-success-soft p-3 text-success">
               <ExchangeArt className="w-24 shrink-0" />
               <strong className="min-w-0 text-card-title wrap-anywhere">
                 {snapshot?.title}
@@ -512,7 +544,7 @@ export function ShareCollection({
               />
             </label>
             {created.code ? (
-              <div className="mb-3 border-l-2 border-primary py-1 pl-3 text-control wrap-anywhere">
+              <div className="mb-3 rounded-lg border border-border bg-muted/50 p-3 text-control wrap-anywhere">
                 <strong className="mb-2 block text-page-title tracking-[0.18em] tabular-nums">
                   {created.code}
                 </strong>
@@ -531,7 +563,13 @@ export function ShareCollection({
             </p>
             <div className="flex flex-wrap items-center gap-2">
               <Button
-                onClick={() => void copyShareField(field.current, locale)}
+                onClick={() =>
+                  void copyShareField(field.current, locale, {
+                    resource: "share",
+                    id: created.id,
+                    intentProof: created.intentProof,
+                  })
+                }
               >
                 <Iconify iconify="lucide:copy" size={14} />
                 {text(locale, "Copy link", "复制链接")}

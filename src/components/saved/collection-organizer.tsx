@@ -121,7 +121,7 @@ export function CollectionOrganizer({
       {!creationOnly ? (
         <ToggleGroup
           ref={strip}
-          className="w-full min-w-0 [scrollbar-width:thin] flex-nowrap overflow-x-auto overscroll-x-contain py-1 min-[960px]:flex-col min-[960px]:overflow-x-hidden [&>button]:min-h-10 [&>button]:max-w-full [&>button]:shrink-0 [&>button]:justify-start [&>button]:gap-2 [&>button]:rounded-none [&>button]:border-l-2 [&>button]:border-transparent [&>button]:px-2 [&>button]:text-meta [&>button]:shadow-none [&>button]:data-[state=on]:border-primary [&>button]:data-[state=on]:bg-[#f9e9de] [&>button]:data-[state=on]:font-semibold [&>button]:data-[state=on]:text-primary min-[960px]:[&>button]:w-full [&>button>span:last-child]:ml-auto [&>button>span:last-child]:pl-1 [&>button>span:last-child]:tabular-nums"
+          className="w-full min-w-0 [scrollbar-width:thin] flex-nowrap overflow-x-auto overscroll-x-contain py-1 min-[960px]:flex-col min-[960px]:overflow-x-hidden [&>button]:min-h-10 [&>button]:max-w-full [&>button]:shrink-0 [&>button]:justify-start [&>button]:gap-2 [&>button]:rounded-md [&>button]:border [&>button]:border-transparent [&>button]:px-2 [&>button]:text-meta [&>button]:shadow-none [&>button]:data-[state=on]:border-primary/20 [&>button]:data-[state=on]:bg-accent [&>button]:data-[state=on]:font-semibold [&>button]:data-[state=on]:text-primary min-[960px]:[&>button]:w-full [&>button>span:last-child]:ml-auto [&>button>span:last-child]:pl-1 [&>button>span:last-child]:tabular-nums"
           type="single"
           value={active}
           onValueChange={(next) => {
@@ -150,7 +150,7 @@ export function CollectionOrganizer({
           ))}
         </ToggleGroup>
       ) : null}
-      <div className="flex min-w-0 flex-wrap items-center justify-between gap-1 max-[959px]:order-first min-[960px]:mt-3">
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-1 max-[959px]:order-first min-[960px]:mt-2 min-[960px]:border-t min-[960px]:border-border min-[960px]:pt-2">
         {!creationOnly && (
           <strong className="text-meta text-muted-foreground min-[960px]:hidden">
             {text(locale, "Folders", "收藏夹")}
@@ -305,7 +305,7 @@ export function CollectionOrganizer({
                   {text(locale, "Name", "名称")}
                 </span>
                 <Input
-                  className="rounded-none border-x-0 border-t-0 border-b-2 border-[#837589] bg-[#f2eee9] text-section-title font-semibold shadow-none hover:border-foreground focus-visible:outline-primary"
+                  className="rounded-md border border-border bg-background text-section-title font-semibold shadow-none hover:border-foreground focus-visible:outline-primary"
                   placeholder={text(
                     locale,
                     "Give the folder a name",
@@ -324,7 +324,7 @@ export function CollectionOrganizer({
                 </label>
                 <div className="flex items-center gap-2 [&_input]:min-w-0 [&_input]:[flex:1]">
                   <Input
-                    className="rounded-none border-0 border-b-2 border-[#837589] bg-transparent px-0 shadow-none hover:border-foreground focus-visible:outline-primary"
+                    className="rounded-md border border-border bg-background px-3 shadow-none hover:border-foreground focus-visible:outline-primary"
                     id={tagInputId}
                     aria-describedby={tagHelpId}
                     maxLength={24}
@@ -457,7 +457,7 @@ export function CollectionOrganizer({
                 {notice}
               </p>
             ) : null}
-            <div className="[@media(min-height:32rem)]:sticky bottom-0 mt-3.5 flex flex-wrap items-center gap-2 border-t border-border bg-card py-2">
+            <div className="bottom-0 mt-3.5 flex flex-wrap items-center gap-2 border-t border-border bg-card py-2 [@media(min-height:32rem)]:sticky">
               <Button type="submit" disabled={busy || !draft.name.trim()}>
                 {text(locale, "Save collection", "保存分组")}
               </Button>

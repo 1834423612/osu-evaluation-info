@@ -211,11 +211,13 @@ export function SavedCardFrame({
   id,
   title,
   locale,
+  action,
   children,
 }: {
   id: string;
   title: string;
   locale: Locale;
+  action?: ReactNode;
   children: ReactNode;
 }) {
   const { items, collections, active, selected, setSelected, selecting, sync } =
@@ -227,11 +229,12 @@ export function SavedCardFrame({
   const groups = collections.filter((x) => x.members.includes(id));
   return (
     <div
-      className="relative min-w-0 border-b border-border py-3 data-[selected=true]:border-l-[3px] data-[selected=true]:border-l-primary data-[selected=true]:bg-accent data-[selected=true]:pl-3 [&_.course-card]:rounded-none [&_.course-card]:border-0 [&_.course-card]:bg-transparent [&_.course-card]:shadow-none"
+      data-saved-card={id.split(":")[0]}
+      className="relative min-w-0 rounded-lg border border-border bg-card transition-colors data-[selected=true]:border-primary data-[selected=true]:bg-accent/30 data-[selected=true]:ring-1 data-[selected=true]:ring-primary [&_.course-card]:rounded-none [&_.course-card]:border-0 [&_.course-card]:bg-transparent [&_.course-card]:shadow-none [&>article:not(.course-card)]:px-3"
       data-selected={selecting && selected.has(id)}
     >
       {selecting ? (
-        <label className="filter-match-count flex min-h-10 cursor-pointer items-center gap-2 border-b border-dashed border-border text-meta font-medium text-foreground hover:text-primary [&_input]:size-4 [&_input]:accent-primary">
+        <label className="filter-match-count flex min-h-10 cursor-pointer items-center gap-2 rounded-t-lg border-b border-border bg-muted/50 px-3 text-meta font-medium text-foreground hover:text-primary [&_input]:size-4 [&_input]:accent-primary">
           <input
             type="checkbox"
             checked={selected.has(id)}
@@ -249,11 +252,15 @@ export function SavedCardFrame({
         </label>
       ) : null}
       {children}
-      <div className="course-credits preview-summary-label helper-text flex flex-wrap gap-[8px_15px] pt-2 text-meta text-muted-foreground [&_>_span]:inline-flex [&_>_span]:items-center [&_>_span]:gap-1 [&_>_span]:leading-[1.5] [&_>_span[data-cloud='true']]:[color:#386a5d]">
+      <div className="course-credits preview-summary-label helper-text flex flex-wrap items-center gap-x-3 gap-y-1 rounded-b-lg border-t border-border/60 bg-muted/40 px-3 py-1 text-meta text-muted-foreground max-[360px]:gap-x-1 max-[360px]:px-2 [&_>_span]:inline-flex [&_>_span]:items-center [&_>_span]:gap-1 [&_>_span]:leading-[1.5] [&_>_span[data-cloud='true']]:[color:#386a5d]">
         <span>
           <Iconify iconify="lucide:hard-drive" size={12} />
           {text(locale, "Local", "本地保存")}
-          <Iconify iconify="lucide:check" size={12} />
+          <Iconify
+            iconify="lucide:check"
+            className="max-[360px]:hidden"
+            size={12}
+          />
         </span>
         <span data-cloud={cloud}>
           {cloud ? (
@@ -284,6 +291,7 @@ export function SavedCardFrame({
             </span>
           </span>
         ) : null}
+        {action}
       </div>
     </div>
   );

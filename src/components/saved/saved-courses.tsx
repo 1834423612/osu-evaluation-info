@@ -1,4 +1,5 @@
 "use client";
+import { useState } from "react";
 import { CampusLabel } from "@/components/ui/campus-label";
 import { PageHeader } from "@/components/ui/page-header";
 import { AppShell } from "@/components/layout/app-shell";
@@ -152,6 +153,7 @@ export function SavedCourses() {
   );
 }
 function SavedCoursesBody() {
+  const [expanded, setExpanded] = useState(new Set<string>());
   const {
     locale,
     saved: allSaved,
@@ -322,12 +324,38 @@ function SavedCoursesBody() {
                   className={cn("min-w-0", compact && selecting && "hidden")}
                 >
                   {saved.length ? (
-                    <div className="grid min-w-0">
+                    <div className="grid min-w-0 gap-3">
                       {saved.map((course) => (
                         <SavedCardFrame
                           key={course.id}
                           id={"course:" + course.id}
                           title={course.subject + " " + course.catalogNumber}
+                          action={
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="ms-auto gap-1 px-1 text-meta text-primary max-[360px]:has-[>svg]:px-0"
+                              aria-expanded={expanded.has(course.id)}
+                              onClick={() =>
+                                setExpanded((current) => {
+                                  const next = new Set(current);
+                                  if (!next.delete(course.id))
+                                    next.add(course.id);
+                                  return next;
+                                })
+                              }
+                            >
+                              {expanded.has(course.id)
+                                ? text(locale, "Collapse", "收起概要")
+                                : text(locale, "Summary", "展开概要")}
+                              <Iconify
+                                iconify="lucide:chevron-down"
+                                className={
+                                  expanded.has(course.id) ? "rotate-180" : ""
+                                }
+                              />
+                            </Button>
+                          }
                           locale={locale}
                         >
                           <CourseCard
@@ -335,7 +363,8 @@ function SavedCoursesBody() {
                             course={course}
                             locale={locale}
                             saved
-                            refreshPreview
+                            compactSaved={!expanded.has(course.id)}
+                            refreshPreview={expanded.has(course.id)}
                             enrollmentWatch={enrollmentWatch}
                             enrollmentWatchInterval={enrollmentWatchInterval}
                             onEnrollmentWatchChange={setEnrollmentWatch}
@@ -358,7 +387,7 @@ function SavedCoursesBody() {
                   className={cn("min-w-0", compact && selecting && "hidden")}
                 >
                   {savedSections.length ? (
-                    <div className="grid min-w-0">
+                    <div className="grid min-w-0 gap-3">
                       {savedSections.map((item) => (
                         <SavedCardFrame
                           key={item.id}
@@ -366,7 +395,7 @@ function SavedCoursesBody() {
                           title={item.courseLabel}
                           locale={locale}
                         >
-                          <article className="min-w-0 py-2">
+                          <article className="min-w-0 py-2.5">
                             <div className="flex items-start justify-between gap-3">
                               <div className="grid min-w-0 gap-[3px]">
                                 <Link
@@ -452,7 +481,7 @@ function SavedCoursesBody() {
                                 ))}
                               </div>
                             ) : null}
-                            <div className="mt-[11px] grid gap-[7px]">
+                            <div className="mt-2 grid gap-1">
                               {item.section.meetings.length ? (
                                 item.section.meetings.map((meeting, index) => (
                                   <MeetingStrip
@@ -488,7 +517,7 @@ function SavedCoursesBody() {
                   className={cn("min-w-0", compact && selecting && "hidden")}
                 >
                   {savedInstructors.length ? (
-                    <div className="grid min-w-0">
+                    <div className="grid min-w-0 gap-3">
                       {savedInstructors.map((instructor) => (
                         <SavedCardFrame
                           key={instructor.id}
@@ -496,7 +525,7 @@ function SavedCoursesBody() {
                           title={instructor.name}
                           locale={locale}
                         >
-                          <article className="min-w-0 py-2">
+                          <article className="min-w-0 py-2.5">
                             <div className="flex items-start justify-between gap-3">
                               <div className="inline-flex min-w-0 items-center gap-2 text-meta text-secondary-foreground">
                                 {instructor.rmp ? (
@@ -556,7 +585,7 @@ function SavedCoursesBody() {
                                 </span>
                               )}
                             </div>
-                            <div className="mt-3 grid gap-1.5">
+                            <div className="mt-2 grid gap-1">
                               {instructor.courses.map((course) => (
                                 <div
                                   className="flex min-w-0 items-center justify-between gap-2.5 pt-2 [border-top:1px_solid_var(--line)]"

@@ -86,7 +86,7 @@ export function ShareFolderPicker({
           </Button>
         </div>
       </div>
-      <div className="flex min-h-11 items-center gap-2 border-b border-[#a698a9] px-1 text-muted-foreground focus-within:border-primary focus-within:outline-2 focus-within:outline-ring/40">
+      <div className="flex min-h-11 items-center gap-2 rounded-md border border-border bg-card px-3 text-muted-foreground focus-within:border-primary focus-within:outline-2 focus-within:outline-ring/40">
         <Iconify iconify="lucide:search" size={16} />
         <SearchField
           ref={field}
@@ -115,7 +115,7 @@ export function ShareFolderPicker({
           </Button>
         ) : null}
       </div>
-      <div className="mt-2 grid max-h-[min(55dvh,620px)] divide-y divide-border overflow-y-auto overscroll-contain py-1 pr-1 max-[760px]:max-h-[40dvh]">
+      <div className="mt-2 grid max-h-[min(55dvh,620px)] gap-2 overflow-y-auto overscroll-contain py-1 pr-1 max-[760px]:max-h-[40dvh]">
         {visible.map((group) => {
           const picked = new Set(selection[group.id] ?? []),
             keys = group.items.map(itemKey);
@@ -124,11 +124,11 @@ export function ShareFolderPicker({
           const id = `${prefix}-${group.id}`;
           return (
             <section
-              className="min-w-0 border-l-2 border-transparent data-selected:border-l-primary data-selected:bg-accent/25"
+              className="min-w-0 rounded-lg border border-border bg-card data-selected:border-primary/35 data-selected:bg-accent/25"
               key={group.id}
               data-selected={count > 0 || undefined}
             >
-              <div className="flex items-center gap-2.5 px-2 py-3 [&_>_label]:m-0 [&_>_label]:w-4.5 [&_>_label]:[flex:0_0_18px] [&_>_label]:gap-0 [&_>_label]:[font-size:0]">
+              <div className="flex items-center gap-2.5 px-3 py-2 [&_>_label]:m-0 [&_>_label]:w-4.5 [&_>_label]:[flex:0_0_18px] [&_>_label]:gap-0 [&_>_label]:[font-size:0]">
                 <SelectionCheckbox
                   keys={needle ? matches(group).map(itemKey) : keys}
                   selected={picked}

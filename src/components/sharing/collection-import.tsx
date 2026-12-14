@@ -4,10 +4,10 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { SearchField } from "@/components/ui/search-field";
 import { useDraftGuard } from "@/components/forms/draft-guard";
 import { authClient } from "@/lib/auth/client";
-import { savedScope } from "@/lib/saved/scope";
+import { authenticatedAccount, savedScope } from "@/lib/saved/scope";
 import { SelectionCheckbox } from "@/components/saved/selection-checkbox";
-import { useRef, useState, type ReactNode } from "react";
-import { editCollections } from "@/lib/saved/collections";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { editCollections, mergeImportedFolders } from "@/lib/saved/collections";
 import { CollectionIcon } from "@/components/saved/collection-icon";
 import { browserUuid } from "@/lib/uuid";
 import type { Route } from "next";
@@ -37,6 +37,7 @@ import { courseAcademicCareerLabel } from "@/lib/catalog/presentation";
 export function CollectionImport({
   snapshot,
   locale,
+  beforeImport,
   onImported,
   onOpen,
   disabled = false,
@@ -45,7 +46,8 @@ export function CollectionImport({
 }: {
   snapshot: SavedSnapshot;
   locale: Locale;
-  onImported?: (keys: string[]) => void;
+  beforeImport?: () => Promise<boolean>;
+  onImported?: (keys: string[]) => void | Promise<void>;
   onOpen?: (item: SavedSnapshot["items"][number]) => void;
   disabled?: boolean;
   mode?: "copy" | "sync";
@@ -84,13 +86,45 @@ export function CollectionImport({
   try {
     existing = new Set(readLocalItems().map(itemKey));
   } catch {}
+  const saving = useRef(false);
+  const alive = useRef(false);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
   async function save() {
+    if (saving.current || disabled || !selected.size) return;
+    saving.current = true;
     setBusy(true);
+    setResult(null);
     try {
-      const scope = savedScope();
+      const scope = savedScope(),
+        actor = authenticatedAccount();
+      const active = () =>
+        alive.current &&
+        scope === savedScope() &&
+        actor === authenticatedAccount();
+      // Authorize immediately before each explicit save. Never hold an
+      // IndexedDB transaction open while waiting for a network response.
+      if (
+        beforeImport &&
+        (!(await beforeImport().catch(() => false)) || !active())
+      ) {
+        if (alive.current)
+          setResult(
+            text(
+              locale,
+              "Could not confirm access. Nothing was saved.",
+              "无法核对分享权限，未转存任何内容。",
+            ),
+          );
+        return;
+      }
       const chosen = snapshot.items.filter((x) => selected.has(itemKey(x)));
       const outcome = await withSavedMutation(() => {
-        if (scope !== savedScope()) throw Error("account_changed");
+        if (!active()) throw Error("account_changed");
         const result = importLocalItems(chosen, mode);
         if (copyFolders && snapshot.collections?.length) {
           const keys = new Set(readLocalItems().map(itemKey));
@@ -103,13 +137,7 @@ export function CollectionImport({
               ),
             }))
             .filter((collection) => collection.members.length);
-          editCollections((live) => [
-            ...live.filter(
-              (collection) =>
-                !incoming.some((next) => next.id === collection.id),
-            ),
-            ...incoming,
-          ]);
+          editCollections((live) => mergeImportedFolders(live, incoming));
         }
         return result;
       });
@@ -121,7 +149,18 @@ export function CollectionImport({
         ),
       );
       setImported(true);
-      onImported?.(outcome.addedKeys);
+      try {
+        await onImported?.(outcome.addedKeys);
+      } catch {
+        // Local persistence has already committed. Do not ask the user to
+        // repeat the save just because its optional completion report failed.
+        if (active())
+          setResult(
+            (value) =>
+              value +
+              text(locale, " · Share count not updated", " · 分享统计未更新"),
+          );
+      }
     } catch {
       setResult(
         text(
@@ -131,7 +170,8 @@ export function CollectionImport({
         ),
       );
     } finally {
-      setBusy(false);
+      saving.current = false;
+      if (alive.current) setBusy(false);
     }
   }
   const folderKeys =
@@ -304,7 +344,7 @@ export function CollectionImport({
               {text(locale, "Preview before copying", "可先预览，再转存")}
             </p>
           </div>
-          <div className="flex min-h-10 w-full items-center gap-2 border-b border-[#a698a9] px-1 text-muted-foreground focus-within:border-primary focus-within:outline-2 focus-within:outline-ring/40 sm:max-w-72">
+          <div className="flex min-h-10 w-full items-center gap-2 rounded-md border border-border bg-card px-3 text-muted-foreground focus-within:border-primary focus-within:outline-2 focus-within:outline-ring/40 sm:max-w-72">
             <Iconify iconify="lucide:search" size={15} />
             <SearchField
               ref={field}
@@ -434,10 +474,13 @@ export function CollectionImport({
             {result}
           </p>
         ) : null}
-        <div className="grid grid-cols-[minmax(0,_1fr)] gap-7 max-[800px]:gap-6">
+        <div className="grid grid-cols-[minmax(0,_1fr)] gap-4">
           {groups.map((group) => (
-            <section key={group.id} className="min-w-0">
-              <header className="m-[0_0_12px] flex items-start justify-between gap-[12px_20px] max-[800px]:flex-wrap max-[800px]:gap-1.5">
+            <section
+              key={group.id}
+              className="min-w-0 overflow-hidden rounded-lg border border-border bg-card"
+            >
+              <header className="flex items-start justify-between gap-[12px_20px] bg-muted/50 p-3 max-[800px]:flex-wrap max-[800px]:gap-1.5">
                 <div className="min-w-0">
                   <h3 className="m-0 flex items-center gap-2 text-card-title leading-[1.5] font-semibold wrap-anywhere">
                     {group.kind === "course" ? (
@@ -482,7 +525,7 @@ export function CollectionImport({
                   </div>
                 ) : null}
               </header>
-              <ul className="border-y border-border">
+              <ul className="border-t border-border">
                 {group.items.map((item) => {
                   const key = itemKey(item),
                     href = itemHref(item);

@@ -1,7 +1,13 @@
 "use client";
+import { PublicationNotice } from "@/components/user-data/publication-notice";
+import { publicationFetch } from "../../lib/user-data/publication-fetch.ts";
 import { flushSync } from "react-dom";
 import { authenticatedAccount } from "@/lib/saved/scope";
-import { ShareLinkField, copyShareField } from "./share-link-field";
+import {
+  ShareLinkField,
+  copyShareField,
+  confirmShareAction,
+} from "./share-link-field";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useActionNotice } from "@/hooks/use-action-notice";
 import { authClient } from "@/lib/auth/client";
@@ -47,9 +53,20 @@ function SharedManagementBody({ locale }: { locale: Locale }) {
   const field = useRef<HTMLInputElement>(null);
   const linkRequest = useRef(0);
   const latestRequest = useRef(0);
+  useEffect(
+    () => () => {
+      linkRequest.current++;
+      latestRequest.current++;
+    },
+    [],
+  );
   const [filter, setFilter] = useState<"active" | "all">("active");
   const [now, setNow] = useState(() => Date.now());
-  const [manualUrl, setManualUrl] = useState("");
+  const [manual, setManual] = useState<{
+    id: string;
+    url: string;
+    intentProof?: string;
+  } | null>(null);
   const [open, setOpen] = useState(false),
     [rows, setRows] = useState<Row[] | null>(null),
     [loadFailed, setLoadFailed] = useState(false),
@@ -92,7 +109,7 @@ function SharedManagementBody({ locale }: { locale: Locale }) {
     setBusy(true);
     try {
       const local = readShareLinks().find((x) => x.id === pending.row.id),
-        r = await fetch("/api/shares/" + pending.row.id, {
+        r = await publicationFetch("/api/shares/" + pending.row.id, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -104,6 +121,11 @@ function SharedManagementBody({ locale }: { locale: Locale }) {
       const data = await r.json();
       if (authenticatedAccount() !== account) return;
       if (pending.action === "rotate") {
+        if (
+          typeof data.capability !== "string" ||
+          !/^[a-zA-Z0-9_-]{43}$/.test(data.capability)
+        )
+          throw Error();
         const url = shareLink(location.origin, pending.row.id, data.capability);
         rememberShare({
           id: pending.row.id,
@@ -114,12 +136,12 @@ function SharedManagementBody({ locale }: { locale: Locale }) {
         });
         if (request !== linkRequest.current) return;
         flushSync(() => {
-          setManualUrl(url);
+          setManual({ id: pending.row.id, url, intentProof: data.intentProof });
           setPending(null);
         });
-        await copyShareField(field.current, locale);
+        await copyShareField(field.current, locale, "issued");
       } else {
-        setManualUrl("");
+        setManual(null);
         setPending(null);
         setNotice(text(locale, "Share revoked", "分享已撤销"));
       }
@@ -138,8 +160,9 @@ function SharedManagementBody({ locale }: { locale: Locale }) {
     try {
       const local = readShareLinks().find((x) => x.id === row.id);
       let url = shareLink(location.origin, row.id);
+      let intentProof: string | undefined;
       if (row.visibility === "link") {
-        const response = await fetch("/api/shares/" + row.id, {
+        const response = await publicationFetch("/api/shares/" + row.id, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -154,9 +177,64 @@ function SharedManagementBody({ locale }: { locale: Locale }) {
         )
           return;
         if (!response.ok) {
-          if (data.error === "replace_link" && local?.url) url = local.url;
-          else throw Error();
-        } else url = shareLink(location.origin, row.id, data.capability);
+          const prefix = url + "#k=";
+          if (
+            response.status !== 409 ||
+            data.error !== "replace_link" ||
+            !local?.url.startsWith(prefix)
+          )
+            throw Error();
+          const capability = local.url.slice(prefix.length);
+          if (!/^[a-zA-Z0-9_-]{43}$/.test(capability)) throw Error();
+          // Legacy rows lack a recoverable seed. Authenticate this exact cached
+          // link on the normal read endpoint before requesting a copy receipt.
+          const read = await fetch("/api/shares/read", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ id: row.id, capability }),
+            redirect: "error",
+            cache: "no-store",
+            signal: AbortSignal.timeout(10000),
+          });
+          if (!read.ok) throw Error();
+          const receipt = await read.json();
+          if (
+            receipt.id !== row.id ||
+            receipt.visibility !== "link" ||
+            typeof receipt.intentProof !== "string" ||
+            !/^[a-f0-9]{64}$/.test(receipt.intentProof)
+          )
+            throw Error();
+          intentProof = receipt.intentProof;
+          if (
+            request !== linkRequest.current ||
+            authenticatedAccount() !== account
+          )
+            return;
+          if (
+            !(await confirmShareAction(locale, {
+              resource: "share",
+              id: row.id,
+              channel: "copy-link",
+              intentProof,
+            }))
+          )
+            throw Error();
+          if (
+            request !== linkRequest.current ||
+            authenticatedAccount() !== account
+          )
+            return;
+          url = local.url;
+        } else {
+          if (
+            typeof data.capability !== "string" ||
+            !/^[a-zA-Z0-9_-]{43}$/.test(data.capability)
+          )
+            throw Error();
+          url = shareLink(location.origin, row.id, data.capability);
+          intentProof = data.intentProof;
+        }
         rememberShare({
           id: row.id,
           url,
@@ -165,9 +243,19 @@ function SharedManagementBody({ locale }: { locale: Locale }) {
           expiresAt: row.expires_at,
         });
       }
-      if (request !== linkRequest.current) return;
-      flushSync(() => setManualUrl(url));
-      await copyShareField(field.current, locale);
+      if (
+        row.visibility === "public" &&
+        !(await confirmShareAction(locale, {
+          resource: "share",
+          id: row.id,
+          channel: "copy-link",
+        }))
+      )
+        return;
+      if (request !== linkRequest.current || authenticatedAccount() !== account)
+        return;
+      flushSync(() => setManual({ id: row.id, url, intentProof }));
+      await copyShareField(field.current, locale, "issued");
     } catch {
       setNotice(
         text(
@@ -191,7 +279,7 @@ function SharedManagementBody({ locale }: { locale: Locale }) {
         onClick={() => {
           setOpen(true);
           setPending(null);
-          setManualUrl("");
+          setManual(null);
           void load();
         }}
       >
@@ -230,8 +318,9 @@ function SharedManagementBody({ locale }: { locale: Locale }) {
         closeLabel={text(locale, "Close", "关闭")}
       >
         <div className="grid min-w-0 gap-4 text-control text-foreground [&_li_small]:text-meta [&_li_small]:text-muted-foreground [&_li_strong]:leading-normal [&_li_strong]:wrap-anywhere">
+          <PublicationNotice locale={locale} />
           {!pending && rows && (
-            <div className="grid grid-cols-3 items-start divide-x divide-border border-b border-border pb-4 text-center text-meta text-muted-foreground [&_span]:grid [&_span]:gap-1 [&_span]:px-1 [&_strong]:text-section-title [&_strong]:font-semibold [&_strong]:text-foreground [&_strong]:tabular-nums">
+            <div className="grid grid-cols-3 items-start divide-x divide-border rounded-lg bg-muted/60 py-3 text-center text-meta text-muted-foreground [&_span]:grid [&_span]:gap-1 [&_span]:px-1 [&_strong]:text-section-title [&_strong]:font-semibold [&_strong]:text-foreground [&_strong]:tabular-nums">
               <span>
                 <strong>
                   {
@@ -308,11 +397,11 @@ function SharedManagementBody({ locale }: { locale: Locale }) {
                       )}
                 </p>
               )}
-              {manualUrl ? (
+              {manual ? (
                 <div className="flex items-center gap-2">
                   <ShareLinkField
                     ref={field}
-                    value={manualUrl}
+                    value={manual.url}
                     label={text(
                       locale,
                       "Select and copy this link",
@@ -322,7 +411,13 @@ function SharedManagementBody({ locale }: { locale: Locale }) {
                   <Button
                     variant="outline"
                     size="sm"
-                    onClick={() => void copyShareField(field.current, locale)}
+                    onClick={() =>
+                      void copyShareField(field.current, locale, {
+                        resource: "share",
+                        id: manual.id,
+                        intentProof: manual.intentProof,
+                      })
+                    }
                   >
                     {text(locale, "Copy link", "复制链接")}
                   </Button>
@@ -381,14 +476,14 @@ function SharedManagementBody({ locale }: { locale: Locale }) {
                     : text(locale, "No shared links yet.", "还没有分享链接。")}
                 </p>
               ) : (
-                <ul className="grid divide-y divide-border">
+                <ul className="grid gap-3">
                   {visibleRows.map((row) => {
                     const active =
                       !row.revoked_at &&
                       (!row.expires_at || Date.parse(row.expires_at) > now);
                     return (
                       <li
-                        className="grid min-w-0 gap-2 py-4 first:pt-0 last:pb-0"
+                        className="grid min-w-0 gap-2 rounded-lg border border-border bg-card p-3"
                         data-active={active}
                         key={row.id}
                       >
@@ -463,7 +558,7 @@ function SharedManagementBody({ locale }: { locale: Locale }) {
                                 onClick={async () => {
                                   setBusy(true);
                                   try {
-                                    const response = await fetch(
+                                    const response = await publicationFetch(
                                       "/api/shares/" + row.id,
                                       {
                                         method: "POST",

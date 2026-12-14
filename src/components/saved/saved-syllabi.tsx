@@ -152,7 +152,7 @@ export function SavedSyllabi({ locale }: { locale: Locale }) {
           )}
         </p>
       ) : null}
-      <div className="grid min-w-0">
+      <div className="grid min-w-0 gap-3">
         {items.map((item) => (
           <SavedCardFrame
             key={item.id}

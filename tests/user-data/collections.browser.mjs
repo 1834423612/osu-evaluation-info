@@ -170,6 +170,13 @@ try {
       ]);
       return download.createReadStream();
     };
+    await dialog
+      .getByRole("button", { name: t("Download collection", "下载收藏清单") })
+      .waitFor();
+    await p.screenshot({
+      animations: "disabled",
+      path: resolve(out, "export-" + width + "-" + locale + ".png"),
+    });
     const exported = await fileDownload(
       t("Download collection", "下载收藏清单"),
     );

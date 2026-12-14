@@ -1,8 +1,11 @@
 "use client";
+import { PublicationNotice } from "@/components/user-data/publication-notice";
+import { publicationFetch } from "../../lib/user-data/publication-fetch.ts";
 import { flushSync } from "react-dom";
 import {
   ShareLinkField,
   copyShareField,
+  confirmShareAction,
 } from "@/components/sharing/share-link-field";
 import { CodeEntry } from "./code-entry";
 import { ExchangeArt } from "./exchange-art";
@@ -48,6 +51,7 @@ export function SharedPage({ id }: { id?: string }) {
   const preferences = usePreferences(),
     { locale } = preferences;
   const [isPublic, setIsPublic] = useState(false);
+  const [intentProof, setIntentProof] = useState<string>();
   const [snapshot, setSnapshot] = useState<SavedSnapshot | null>(null),
     [expiry, setExpiry] = useState<string | null>(""),
     [loading, setLoading] = useState(!!id),
@@ -58,7 +62,6 @@ export function SharedPage({ id }: { id?: string }) {
     [capability, setCapability] = useState<string | undefined>();
   const field = useRef<HTMLInputElement>(null);
   const [revealed, setRevealed] = useState<string>();
-  const opened = useRef<Promise<unknown> | null>(null);
   useEffect(() => {
     if (!id) return;
     const controller = new AbortController(),
@@ -74,10 +77,11 @@ export function SharedPage({ id }: { id?: string }) {
         const body = await r.json();
         if (controller.signal.aborted) return;
         setCapability(cap);
+        setIntentProof(body.intentProof);
         setSnapshot(snapshotSchema.parse(body.snapshot));
         setExpiry(body.expiresAt);
         setIsPublic(body.visibility === "public");
-        opened.current = ensureActorSession()
+        void ensureActorSession()
           .then(() =>
             fetch("/api/shares/" + id + "/events", {
               method: "POST",
@@ -211,10 +215,19 @@ export function SharedPage({ id }: { id?: string }) {
                 )}
                 <Button
                   variant="outline"
-                  onClick={() => {
-                    flushSync(() => setRevealed(id));
-                    void copyShareField(field.current, locale);
-                  }}
+                  onClick={(e) =>
+                    void copyShareField(
+                      {
+                        trigger: e.currentTarget,
+                        reveal: () => {
+                          flushSync(() => setRevealed(id));
+                          return field.current;
+                        },
+                      },
+                      locale,
+                      { resource: "share", id, intentProof },
+                    )
+                  }
                 >
                   <Iconify iconify="lucide:copy" size={14} />
                   {text(locale, "Copy link", "复制链接")}
@@ -223,6 +236,7 @@ export function SharedPage({ id }: { id?: string }) {
             ) : undefined
           }
         />
+        {id && snapshot && <PublicationNotice locale={locale} />}
         {notice ? <StateNotice>{notice}</StateNotice> : null}
         {!id ? (
           <div className="grid items-center gap-5 py-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] sm:gap-10 sm:py-6">
@@ -288,11 +302,21 @@ export function SharedPage({ id }: { id?: string }) {
                 ) : null
               }
               onOpen={openItem}
-              onImported={(keys) => {
+              beforeImport={async () => {
+                // Establish the guest cookie before the permission/intent write.
+                await ensureActorSession();
+                return confirmShareAction(locale, {
+                  resource: "share",
+                  id,
+                  channel: "import-request",
+                  intentProof,
+                });
+              }}
+              onImported={async (keys) => {
                 if (!keys.length) return;
-                void (async () => {
-                  await opened.current;
-                  await fetch("/api/shares/" + id + "/events", {
+                const response = await publicationFetch(
+                  "/api/shares/" + id + "/events",
+                  {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({
@@ -300,8 +324,10 @@ export function SharedPage({ id }: { id?: string }) {
                       keys,
                       capability,
                     }),
-                  });
-                })().catch(() => {});
+                    signal: AbortSignal.timeout(7000),
+                  },
+                );
+                if (!response.ok) throw Error("import_receipt");
               }}
             />
           </>

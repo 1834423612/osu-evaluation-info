@@ -36,7 +36,7 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { withSavedMutation } from "@/lib/saved/mutations";
 import { CollectionImport } from "@/components/sharing/collection-import";
-import { text, type Locale } from "@/lib/i18n";
+import { countLabel, text, type Locale } from "@/lib/i18n";
 import {
   createLocalSnapshot,
   createLocalBackup,
@@ -111,6 +111,7 @@ function SavedManagerBody({
     matches: browseMatches,
   } = useSavedWorkspace();
   const [exchange, setExchange] = useState<"import" | "export" | null>(null);
+  const [exportError, setExportError] = useState("");
   const [backup, setBackup] = useState<LocalBackup | null>(null);
   const [target, setTarget] = useState(""),
     [sort, setSort] = useState("kind"),
@@ -273,19 +274,25 @@ function SavedManagerBody({
               { numeric: true },
             ),
     );
+  const inExport = (item: ExchangeItem) => {
+    const key = itemKey(item);
+    return (
+      (!scopeKeys || scopeKeys.has(key)) &&
+      (!selected.size || selected.has(key))
+    );
+  };
+  const exportCount = exchange === "export" ? items.filter(inExport).length : 0;
   function exportItems() {
+    setExportError("");
     try {
       const snapshot = createLocalSnapshot(
         title.trim() || text(locale, "Saved collection", "收藏清单"),
       );
-      if (scopeKeys)
-        snapshot.items = snapshot.items.filter((x) =>
-          scopeKeys.has(itemKey(x)),
-        );
-      if (selected.size)
-        snapshot.items = snapshot.items.filter((x) => selected.has(itemKey(x)));
+      snapshot.items = snapshot.items.filter(inExport);
       if (!snapshot.items.length) {
-        setNotice(text(locale, "No items to export.", "没有可导出的收藏。"));
+        setExportError(
+          text(locale, "No items to export.", "没有可导出的收藏。"),
+        );
         return;
       }
       const url = URL.createObjectURL(
@@ -300,7 +307,7 @@ function SavedManagerBody({
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch {
-      setNotice(
+      setExportError(
         text(
           locale,
           "Export failed. Original data is unchanged.",
@@ -310,6 +317,7 @@ function SavedManagerBody({
     }
   }
   function exportBackup() {
+    setExportError("");
     try {
       const url = URL.createObjectURL(
           new Blob([JSON.stringify(createLocalBackup())], {
@@ -325,7 +333,7 @@ function SavedManagerBody({
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch {
-      setNotice(
+      setExportError(
         text(
           locale,
           "Backup failed. Check storage and the 10 MiB file limit.",
@@ -361,7 +369,7 @@ function SavedManagerBody({
     : filtered;
   const actionKeys = new Set(displayItems.map(itemKey));
   const search = (
-    <label className="flex min-h-10 min-w-0 flex-1 items-center gap-2 border-b border-foreground/35 text-muted-foreground focus-within:border-primary">
+    <label className="flex min-h-10 min-w-0 flex-1 items-center gap-2 rounded-md border border-border bg-card px-3 text-muted-foreground focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15">
       <Iconify iconify="lucide:search" className="shrink-0" size={16} />
       <SearchField
         className="min-w-0 flex-1 bg-transparent text-control text-foreground outline-none"
@@ -431,81 +439,92 @@ function SavedManagerBody({
       </label>
     </div>
   );
+  // Keep the requested order and pagination, including when a subject recurs.
+  // A subject checkbox always covers all matches, even on later pages.
+  const subjectKeys = new Map<string, string[]>();
+  const runs: { subject: string; id: string; entries: ExchangeItem[] }[] = [];
+  displayItems.forEach((item, index) => {
+    const subject = itemSubject(item, locale);
+    const id = JSON.stringify([item.kind, subject]);
+    if (!subjectKeys.has(id)) subjectKeys.set(id, []);
+    subjectKeys.get(id)!.push(itemKey(item));
+    if (index >= limit) return;
+    if (runs.at(-1)?.id !== id) runs.push({ id, subject, entries: [] });
+    runs.at(-1)!.entries.push(item);
+  });
   const itemRows = (
     <>
-      <ul className="my-3 grid min-w-0 p-0 [list-style:none]">
-        {displayItems.slice(0, limit).map((item, index) => {
-          const key = itemKey(item),
-            href = itemHref(item);
-          const subject = itemSubject(item, locale);
-          const subjectKeys = displayItems
-            .filter(
-              (x) =>
-                x.kind === item.kind &&
-                (x.kind === "course"
-                  ? x.payload.subject
-                  : x.kind === "section"
-                    ? x.payload.courseLabel.split(" ")[0]
-                    : x.kind === "syllabus"
-                      ? x.payload.entry.subject
-                      : text(locale, "Instructors", "教师")) === subject,
-            )
-            .map(itemKey);
+      <ul className="my-3 grid min-w-0 list-none gap-3 p-0">
+        {runs.map(({ id, subject, entries }) => {
+          const keys = subjectKeys.get(id)!;
           return (
-            <li className="[list-style:none]" key={key}>
-              {index === 0 ||
-              displayItems[index - 1].kind !== item.kind ||
-              itemSubject(displayItems[index - 1], locale) !== subject ? (
-                <div className="p-[14px_4px_9px] text-meta font-semibold text-muted-foreground">
-                  <SelectionCheckbox
-                    keys={subjectKeys}
-                    selected={selected}
-                    onChange={setSelected}
-                    label={subject + " · " + subjectKeys.length}
-                  />
-                </div>
-              ) : null}
-              <div className="flex min-w-0 items-center gap-3 border-b border-border px-1 py-2 hover:bg-muted has-[:checked]:bg-accent max-sm:gap-1 [&_a]:min-w-0 [&_a]:[flex:1] [&_a]:[color:inherit] [&_a]:no-underline [&_button]:shrink-0 [&_small]:mt-[5px] [&_small]:block [&_small]:text-meta [&_small]:text-muted-foreground [&_strong]:block [&_strong]:text-control [&_strong]:wrap-anywhere">
-                <label className="flex min-w-0 [flex:1] cursor-pointer items-center gap-3 [&_+_a]:inline-flex [&_+_a]:min-h-11 [&_+_a]:min-w-11 [&_+_a]:[flex:0_0_auto] [&_+_a]:items-center [&_+_a]:justify-center [&_+_a]:p-2.5">
-                  <input
-                    type="checkbox"
-                    className="h-4.5 w-4.5 shrink-0 [accent-color:var(--primary,_#ba0c2f)]"
-                    checked={selected.has(key)}
-                    onChange={() =>
-                      setSelected((current) => {
-                        const next = new Set(current);
-                        if (next.has(key)) next.delete(key);
-                        else next.add(key);
-                        return next;
-                      })
-                    }
-                  />
-                  <span>
-                    <strong>{itemTitle(item)}</strong>
-                    <small>
-                      {itemKindName(item.kind, locale)} ·{" "}
-                      <SavedItemContext item={item} locale={locale} />
-                    </small>
-                    <span className="mt-1.5 flex flex-wrap gap-[5px] [&_span]:max-w-full [&_span]:min-w-0 [&_span]:overflow-hidden [&_span]:py-0.5 [&_span]:text-meta [&_span]:text-ellipsis [&_span]:whitespace-nowrap [&_span]:text-muted-foreground [&_span]:before:mr-1 [&_span]:before:content-['#']">
-                      {collections
-                        .filter((x) => x.members.includes(key))
-                        .map((x) => (
-                          <span key={x.id} title={x.name}>
-                            {x.name}
-                          </span>
-                        ))}
-                    </span>
-                  </span>
-                </label>
-                {href ? (
-                  <Link
-                    href={href as Route}
-                    aria-label={text(locale, "Open item", "打开项目")}
-                  >
-                    <Iconify iconify="lucide:external-link" size={15} />
-                  </Link>
-                ) : null}
+            <li
+              key={itemKey(entries[0])}
+              data-saved-subject
+              className="min-w-0 rounded-lg border border-border bg-card"
+            >
+              <div className="flex min-h-10 items-center justify-between gap-2 rounded-t-lg border-b border-border bg-muted/60 px-3 text-control font-semibold">
+                <SelectionCheckbox
+                  keys={keys}
+                  selected={selected}
+                  onChange={setSelected}
+                  label={subject + " · " + keys.length}
+                />
+                <span className="text-meta font-normal text-muted-foreground">
+                  {itemKindName(entries[0].kind, locale)}
+                </span>
               </div>
+              {entries.map((item) => {
+                const key = itemKey(item),
+                  href = itemHref(item);
+                return (
+                  <div
+                    key={key}
+                    className="flex min-w-0 items-center gap-3 border-border px-3 py-2 not-last:border-b last:rounded-b-lg hover:bg-muted has-[:checked]:bg-accent max-sm:gap-1 [&_a]:min-w-0 [&_a]:[color:inherit] [&_a]:no-underline [&_button]:shrink-0 [&_small]:mt-[5px] [&_small]:block [&_small]:text-meta [&_small]:text-muted-foreground [&_strong]:block [&_strong]:text-control [&_strong]:wrap-anywhere"
+                  >
+                    <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 [&>span]:min-w-0">
+                      <input
+                        type="checkbox"
+                        className="h-4.5 w-4.5 shrink-0 [accent-color:var(--primary,_#ba0c2f)]"
+                        checked={selected.has(key)}
+                        onChange={() =>
+                          setSelected((current) => {
+                            const next = new Set(current);
+                            if (next.has(key)) next.delete(key);
+                            else next.add(key);
+                            return next;
+                          })
+                        }
+                      />
+                      <span>
+                        <strong>{itemTitle(item)}</strong>
+                        <small>
+                          {itemKindName(item.kind, locale)} ·{" "}
+                          <SavedItemContext item={item} locale={locale} />
+                        </small>
+                        <span className="mt-1 flex flex-wrap gap-1 empty:hidden [&_span]:max-w-full [&_span]:min-w-0 [&_span]:overflow-hidden [&_span]:py-0.5 [&_span]:text-meta [&_span]:text-ellipsis [&_span]:whitespace-nowrap [&_span]:text-muted-foreground [&_span]:before:mr-1 [&_span]:before:content-['#']">
+                          {collections
+                            .filter((x) => x.members.includes(key))
+                            .map((x) => (
+                              <span key={x.id} title={x.name}>
+                                {x.name}
+                              </span>
+                            ))}
+                        </span>
+                      </span>
+                    </label>
+                    {href ? (
+                      <Link
+                        href={href as Route}
+                        className="grid size-11 shrink-0 place-items-center rounded-md hover:bg-muted"
+                        aria-label={text(locale, "Open item", "打开项目")}
+                      >
+                        <Iconify iconify="lucide:external-link" size={15} />
+                      </Link>
+                    ) : null}
+                  </div>
+                );
+              })}
             </li>
           );
         })}
@@ -519,12 +538,12 @@ function SavedManagerBody({
   );
   return (
     <section
-      className="grid min-w-0 items-start gap-3 border-t border-border pt-2 min-[960px]:grid-cols-[clamp(13rem,19vw,17rem)_minmax(0,1fr)] min-[960px]:gap-7 min-[960px]:pt-4"
+      className="grid min-w-0 items-start gap-3 min-[960px]:grid-cols-[clamp(13rem,19vw,17rem)_minmax(0,1fr)] min-[960px]:gap-5"
       data-telemetry-private
       data-saved-manager
     >
       <aside
-        className="min-w-0 [scrollbar-width:thin] min-[960px]:sticky min-[960px]:top-36 min-[960px]:max-h-[calc(100dvh-10rem)] min-[960px]:overflow-y-auto min-[960px]:overscroll-contain min-[960px]:border-r min-[960px]:border-border min-[960px]:pr-4"
+        className="min-w-0 [scrollbar-width:thin] min-[960px]:sticky min-[960px]:top-36 min-[960px]:max-h-[calc(100dvh-10rem)] min-[960px]:overflow-y-auto min-[960px]:overscroll-contain min-[960px]:rounded-lg min-[960px]:border min-[960px]:border-border min-[960px]:bg-card min-[960px]:p-3"
         aria-label={text(locale, "Saved folders", "收藏夹")}
       >
         <CollectionOrganizer
@@ -536,8 +555,14 @@ function SavedManagerBody({
           selected={selected}
         />
       </aside>
-      <div className={selecting ? "min-w-0 [@media(min-height:32rem)]:[&_:is(button,a,input,[tabindex])]:scroll-mt-28" : "min-w-0"}>
-        <div className="mb-1 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+      <div
+        className={
+          selecting
+            ? "min-w-0 [@media(min-height:32rem)]:[&_:is(button,a,input,[tabindex])]:scroll-mt-28"
+            : "min-w-0"
+        }
+      >
+        <div className="mb-2 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
           <h2 className="mr-auto flex min-w-0 items-baseline gap-2 text-section-title font-semibold">
             <span className="min-w-0 truncate" title={collection?.name}>
               {collection?.name ?? text(locale, "All favorites", "全部收藏")}
@@ -553,8 +578,8 @@ function SavedManagerBody({
               )}
             </span>
           </h2>
-          <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-2 max-sm:w-full">
-            <div className="flex min-w-0 flex-wrap items-center gap-1 [&>button]:border-0 [&>button]:bg-transparent [&>button]:px-2 [&>button]:text-meta [&>button]:shadow-none max-sm:[&>button]:px-1 [&>button:hover]:bg-muted max-sm:[&>button>svg]:hidden">
+          <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-1 rounded-md border border-border bg-card px-1 max-sm:w-full">
+            <div className="flex min-w-0 flex-wrap items-center gap-1 [&>button]:border-0 [&>button]:bg-transparent [&>button]:px-2 [&>button]:text-meta [&>button]:shadow-none max-sm:[&>button]:px-1 [&>button:hover]:bg-muted max-[420px]:[&>button>svg]:hidden">
               <ShareCollection
                 locale={locale}
                 selected={selected}
@@ -573,6 +598,7 @@ function SavedManagerBody({
                 title={text(locale, "Export", "导出")}
                 onClick={() => {
                   if (!title.trim() && collection) setTitle(collection.name);
+                  setExportError("");
                   setExchange("export");
                 }}
               >
@@ -625,7 +651,7 @@ function SavedManagerBody({
             />
           </div>
         </div>
-        <div className="flex min-w-0 flex-wrap items-center gap-x-6 gap-y-1 [&>[role=tablist]]:min-w-0 [&>[role=tablist]]:flex-1 [&>[role=tablist]]:basis-[26rem]">
+        <div className="mb-3 flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 [&>[role=tablist]]:min-w-0 [&>[role=tablist]]:flex-1 [&>[role=tablist]]:basis-[26rem]">
           {navigation}
           {!(selecting && compact) && items.length > 0 && (
             <div data-draft-ignore className="flex min-w-0 flex-1 basis-52">
@@ -672,7 +698,7 @@ function SavedManagerBody({
           </div>
         ) : null}
         {selecting ? (
-          <div className="[@media(min-height:32rem)]:sticky top-[var(--app-header-height)] z-20 mt-2 flex flex-wrap items-center gap-x-2 gap-y-0.5 border-y border-[#e4c16f] bg-[#fff6dc] px-2 py-2 text-meta [&_>_label]:[flex:0_0_auto] [&_>_label]:whitespace-nowrap [&_>_span]:mr-auto [&_>_span]:font-semibold [&_>_span]:text-primary max-sm:[&>button]:px-1 max-sm:[&>button]:text-meta">
+          <div className="top-[var(--app-header-height)] z-20 mt-2 flex flex-wrap items-center gap-x-2 gap-y-0.5 rounded-lg border border-primary/20 bg-accent px-3 py-1.5 text-meta [&_>_label]:[flex:0_0_auto] [&_>_label]:whitespace-nowrap [&_>_span]:mr-auto [&_>_span]:font-semibold [&_>_span]:text-primary max-sm:[&>button]:px-1 max-sm:[&>button]:text-meta [@media(min-height:32rem)]:sticky">
             <span>
               {selected.size} {text(locale, "selected", "项已选")}
             </span>
@@ -743,13 +769,13 @@ function SavedManagerBody({
           )}
           closeLabel={text(locale, "Close", "关闭")}
         >
-          <div className="grid gap-4 [&_h3]:m-[0_0_8px] [&_h3]:text-card-title [&_p]:m-[0_0_6px] [&_p]:text-meta [&_p]:leading-[1.8] [&_p]:text-muted-foreground [&_section]:flex [&_section]:min-w-0 [&_section]:flex-col [&_section]:items-stretch [&_section]:gap-2.5 [&_section]:border-t [&_section]:border-border [&_section]:pt-4 [&_section>button]:justify-start [&_section>button]:border-0 [&_section>button]:text-primary">
+          <div className="grid gap-3 [&_h3]:flex [&_h3]:items-center [&_h3]:gap-2 [&_h3]:text-card-title [&_h3]:font-semibold [&_h3>svg]:text-primary [&_p]:text-meta [&_p]:text-muted-foreground [&>section]:grid [&>section]:min-w-0 [&>section]:gap-2 [&>section]:rounded-lg [&>section]:border [&>section]:border-border [&>section]:bg-muted/30 [&>section]:p-3 [&>section>a]:min-h-11 [&>section>button]:min-h-11">
             {exchange === "export" ? (
               <>
                 <label className="course-credits preview-summary-label helper-text grid gap-2 text-meta text-muted-foreground">
                   {text(locale, "Collection title", "清单标题")}
                   <Input
-                    className="rounded-none border-0 border-b border-foreground/40 bg-transparent px-1 font-semibold shadow-none"
+                    className="rounded-md border border-border bg-background px-3 font-medium shadow-none"
                     value={title}
                     maxLength={80}
                     onChange={(e) => setTitle(e.target.value)}
@@ -757,7 +783,10 @@ function SavedManagerBody({
                   />
                 </label>
                 <section>
-                  <h3>{text(locale, "Save a file", "保存到本地")}</h3>
+                  <h3>
+                    <Iconify iconify="lucide:file-down" size={18} />
+                    {text(locale, "Save a file", "保存到本地")}
+                  </h3>
                   {browseMatches && !selected.size && (
                     <p>
                       {text(
@@ -768,23 +797,70 @@ function SavedManagerBody({
                     </p>
                   )}
                   <p>
+                    <strong className="text-foreground tabular-nums">
+                      {countLabel(
+                        locale,
+                        exportCount,
+                        "item",
+                        "items",
+                        "项收藏",
+                      )}
+                    </strong>
+                    {" · "}
                     {text(
                       locale,
-                      "Export this selection or keep a complete private backup.",
-                      "导出当前选择，或保留包含分组的完整私人备份。",
+                      "Folder names and tags excluded",
+                      "不含收藏夹名称和标签",
                     )}
                   </p>
-                  <Button variant="outline" onClick={exportItems}>
+                  <Button onClick={exportItems}>
                     <Iconify iconify="lucide:download" size={14} />
                     {text(locale, "Download collection", "下载收藏清单")}
                   </Button>
+                  <p className="mt-1 border-t border-border pt-3">
+                    <strong className="text-foreground tabular-nums">
+                      {countLabel(
+                        locale,
+                        items.length,
+                        "item",
+                        "items",
+                        "项收藏",
+                      )}{" "}
+                      ·{" "}
+                      {countLabel(
+                        locale,
+                        collections.length,
+                        "folder",
+                        "folders",
+                        "个收藏夹",
+                      )}
+                    </strong>
+                    {" · "}
+                    {text(
+                      locale,
+                      "All favorites, folders and tags",
+                      "包含全部收藏、分组和标签",
+                    )}
+                  </p>
                   <Button variant="outline" onClick={exportBackup}>
-                    <Iconify iconify="lucide:download" size={14} />
+                    <Iconify iconify="lucide:lock-keyhole" size={14} />
                     {text(locale, "Full private backup", "完整私人备份")}
                   </Button>
+                  {exportError && (
+                    <div
+                      role="alert"
+                      className="flex items-center gap-2 rounded-md bg-accent px-3 py-2 text-control text-destructive"
+                    >
+                      <Iconify iconify="lucide:circle-alert" size={16} />
+                      {exportError}
+                    </div>
+                  )}
                 </section>
                 <section>
-                  <h3>{text(locale, "Send online", "在线转存")}</h3>
+                  <h3>
+                    <Iconify iconify="lucide:send" size={18} />
+                    {text(locale, "Send online", "在线转存")}
+                  </h3>
                   <p>
                     {text(
                       locale,
@@ -803,12 +879,15 @@ function SavedManagerBody({
             ) : (
               <>
                 <section>
-                  <h3>{text(locale, "From a file", "从本地文件导入")}</h3>
+                  <h3>
+                    <Iconify iconify="lucide:file-up" size={18} />
+                    {text(locale, "From a file", "从本地文件导入")}
+                  </h3>
                   <p>
                     {text(
                       locale,
-                      "Collection files and private backups are supported.",
-                      "支持收藏清单文件与完整私人备份。",
+                      "JSON collection files up to 1 MiB or private backups up to 10 MiB.",
+                      "支持 JSON 收藏清单（最大 1 MiB）或私人备份（最大 10 MiB）。",
                     )}
                   </p>
                   <Button
@@ -823,7 +902,10 @@ function SavedManagerBody({
                   </Button>
                 </section>
                 <section>
-                  <h3>{text(locale, "Receive online", "在线接收")}</h3>
+                  <h3>
+                    <Iconify iconify="lucide:inbox" size={18} />
+                    {text(locale, "Receive online", "在线接收")}
+                  </h3>
                   <p>
                     {text(
                       locale,
@@ -833,11 +915,13 @@ function SavedManagerBody({
                   </p>
                   <Button asChild variant="outline">
                     <Link href="/transfer">
+                      <Iconify iconify="lucide:download" />
                       {text(locale, "Receive a transfer", "接收转存")}
                     </Link>
                   </Button>
                   <Button asChild variant="ghost">
                     <Link href="/share">
+                      <Iconify iconify="lucide:hash" />
                       {text(locale, "Open share code", "打开分享码")}
                     </Link>
                   </Button>
@@ -903,10 +987,10 @@ function SavedManagerBody({
               </Button>
             </div>
             {collections.length && selected.size ? (
-              <div className="flex flex-wrap items-center gap-2 border-b border-border pb-3">
+              <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-muted/50 p-3">
                 <Select value={target} onValueChange={setTarget}>
                   <SelectTrigger
-                    className="max-w-full min-w-0 cursor-pointer rounded-none border-0 border-b border-foreground/40 bg-transparent px-1 font-medium text-primary"
+                    className="min-h-11 max-w-full min-w-0 flex-1 basis-48 cursor-pointer border-border bg-card font-medium"
                     aria-label={text(
                       locale,
                       "Destination collection",
@@ -966,7 +1050,7 @@ function SavedManagerBody({
               {selected.size ? (
                 <Button
                   variant="ghost"
-                  className="order-last text-primary"
+                  className="order-last text-destructive"
                   disabled={!actionKeys.size || mutating}
                   onClick={remove}
                 >
@@ -994,8 +1078,11 @@ function SavedManagerBody({
           </WorkspaceDialog>
         ) : null}
         {backup ? (
-          <section className="mb-4 w-full min-w-0 rounded-[18px] bg-card p-6 [border:1px_solid_var(--line)] max-[600px]:p-3.5 [&_h2]:m-[0_0_12px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-section-title [&_h2]:font-semibold">
-            <h2>{text(locale, "Restore private backup", "恢复私人备份")}</h2>
+          <section className="mb-4 grid w-full min-w-0 gap-3 rounded-lg border border-border bg-card p-4 [&_h2]:m-[0_0_12px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-section-title [&_h2]:font-semibold">
+            <h2>
+              <Iconify iconify="lucide:lock-keyhole" size={18} />
+              {text(locale, "Restore private backup", "恢复私人备份")}
+            </h2>
             <p className="text-control leading-[1.65] text-muted-foreground">
               {text(
                 locale,
@@ -1045,8 +1132,12 @@ function SavedManagerBody({
           </section>
         ) : null}
         {preview ? (
-          <div className="mt-3.5 flex flex-wrap items-center gap-2">
-            <Button variant="ghost" onClick={() => setPreview(null)}>
+          <div className="mt-3 grid min-w-0 gap-3 rounded-lg border border-border bg-card p-3">
+            <Button
+              className="justify-self-end"
+              variant="ghost"
+              onClick={() => setPreview(null)}
+            >
               {text(locale, "Close import", "关闭导入")}
             </Button>
             <CollectionImport
