@@ -23,6 +23,11 @@ export function CourseSaveButton({
   return (
     <Button
       type="button"
+      className={
+        saved
+          ? "border-primary/25 bg-accent text-primary hover:bg-primary/10"
+          : undefined
+      }
       variant={saved ? "outline" : "ghost"}
       size={compact ? "icon-sm" : "sm"}
       aria-label={`${label} · ${course.subject} ${course.catalogNumber}`}
@@ -33,6 +38,7 @@ export function CourseSaveButton({
       }
       onClick={(event) => {
         event.stopPropagation();
+        event.currentTarget.focus({ preventScroll: true });
         if (saved)
           window.dispatchEvent(
             new CustomEvent("course-atlas:favorite-added", {
@@ -47,7 +53,11 @@ export function CourseSaveButton({
       }}
     >
       {saved ? (
-        <Iconify iconify="lucide:folder-pen" size={15} />
+        <Iconify
+          iconify="lucide:bookmark"
+          className="[&_path]:fill-current"
+          size={15}
+        />
       ) : (
         <Iconify iconify="lucide:bookmark" size={15} />
       )}

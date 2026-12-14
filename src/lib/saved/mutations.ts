@@ -30,8 +30,24 @@ export async function withSavedMutation<T>(action: () => T): Promise<T> {
     tx.onerror = () => reject(tx.error);
   });
 }
-export function runSavedAction(action: () => boolean) {
+type SavedAction = () => boolean | (() => void);
+const pending = new Map<string, Promise<boolean>>();
+
+// Two activations before IndexedDB completes refer to the same rendered state.
+// Share that write across all buttons for the same item in this tab.
+export function runFavoriteToggle(key: unknown[], action: SavedAction) {
+  const id = JSON.stringify([savedScope(), ...key]);
+  const current = pending.get(id);
+  if (current) return current;
+  const saving = runSavedAction(action).finally(() => pending.delete(id));
+  pending.set(id, saving);
+  return saving;
+}
+
+export function runSavedAction(action: SavedAction) {
   const scope = savedScope();
+  const opener =
+    typeof document === "undefined" ? null : document.activeElement;
   return withSavedMutation(() => {
     let before = new Set<string>();
     try {
@@ -47,7 +63,15 @@ export function runSavedAction(action: () => boolean) {
     return { result, added };
   })
     .then(({ result, added }) => {
-      if (result && added.length === 1 && savedScope() === scope)
+      if (savedScope() !== scope) return false;
+      if (typeof result === "function") result();
+      // An IndexedDB write may finish after the user has moved on to another
+      // control. Keep the save feedback, but do not steal focus for folders.
+      if (
+        result &&
+        added.length === 1 &&
+        (!opener || document.activeElement === opener)
+      )
         window.dispatchEvent(
           new CustomEvent("course-atlas:favorite-added", {
             detail: {
@@ -57,7 +81,7 @@ export function runSavedAction(action: () => boolean) {
             },
           }),
         );
-      return result;
+      return !!result;
     })
     .catch((error) => {
       notifySaveFailure(error);

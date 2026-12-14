@@ -7,6 +7,25 @@ import {
   collectionsSchema,
   type SavedCollection,
 } from "./collection-schema.ts";
+/** The caller allocates fresh local ids for each open share. Further partial
+ * imports from that view extend the local folder, preserving edits and order. */
+export function mergeImportedFolders(
+  live: SavedCollection[],
+  incoming: SavedCollection[],
+) {
+  const updates = new Map(incoming.map((folder) => [folder.id, folder]));
+  const result = live.map((folder) => {
+    const imported = updates.get(folder.id);
+    if (!imported) return folder;
+    updates.delete(folder.id);
+    return {
+      ...folder,
+      members: [...new Set([...folder.members, ...imported.members])],
+    };
+  });
+  return [...result, ...updates.values()];
+}
+
 export function readCollections(): SavedCollection[] {
   return readSavedWorkspace(browserStorage()).collections ?? [];
 }

@@ -1,7 +1,12 @@
 "use client";
 
 import { debugFlag } from "@/lib/debug/flags";
-import { runSavedAction, withSavedMutation } from "@/lib/saved/mutations";
+import { savedScope } from "@/lib/saved/scope";
+import {
+  runFavoriteToggle,
+  runSavedAction,
+  withSavedMutation,
+} from "@/lib/saved/mutations";
 import { browserStorage } from "@/lib/preferences/browser-storage";
 import { notifySaveFailure } from "@/lib/saved/capacity";
 import {
@@ -191,6 +196,7 @@ function writeArray(key: string, value: unknown[]) {
   }
 }
 function notifySaved(added: boolean, label: string, undo: () => void) {
+  const scope = savedScope();
   window.dispatchEvent(
     new CustomEvent(TOAST_EVENT, {
       detail: {
@@ -198,6 +204,7 @@ function notifySaved(added: boolean, label: string, undo: () => void) {
         label,
         undo: () =>
           runSavedAction(() => {
+            if (savedScope() !== scope) throw Error("account_changed");
             undo();
             return true;
           }),
@@ -264,10 +271,13 @@ export function usePreferences() {
     window.dispatchEvent(new Event(EVENT));
   }
   function toggleSaved(value: CatalogCourse) {
-    return runSavedAction(() => {
+    return runFavoriteToggle(["course", value.id], () => {
       const course = withoutCourseAvailability(value);
       const current = getSaved();
-      const next = current.some((item) => item.id === course.id)
+      // Preserve the button's original intent while waiting on another tab.
+      const exists = current.some((item) => item.id === course.id);
+      if (exists !== saved.some((item) => item.id === course.id)) return true;
+      const next = exists
         ? current.filter((item) => item.id !== course.id)
         : [...current, course];
       try {
@@ -278,25 +288,25 @@ export function usePreferences() {
       }
       window.dispatchEvent(new Event(EVENT));
       const added = next.some((item) => item.id === course.id);
-      notifySaved(added, `${course.subject} ${course.catalogNumber}`, () => {
-        const latest = getSaved();
-        const undone = added
-          ? latest.filter((item) => item.id !== course.id)
-          : latest.some((item) => item.id === course.id)
-            ? latest
-            : [...latest, course];
-        try {
-          browserStorage().setItem(SAVED_KEY, JSON.stringify(undone));
-          window.dispatchEvent(new Event(EVENT));
-        } catch (error) {
-          notifySaveFailure(error);
-        }
-      });
-      return true;
+      return () =>
+        notifySaved(added, `${course.subject} ${course.catalogNumber}`, () => {
+          const latest = getSaved();
+          const undone = added
+            ? latest.filter((item) => item.id !== course.id)
+            : latest.some((item) => item.id === course.id)
+              ? latest
+              : [...latest, course];
+          try {
+            browserStorage().setItem(SAVED_KEY, JSON.stringify(undone));
+            window.dispatchEvent(new Event(EVENT));
+          } catch (error) {
+            notifySaveFailure(error);
+          }
+        });
     });
   }
   function toggleSection(course: CatalogCourse, value: CatalogSection) {
-    return runSavedAction(() => {
+    return runFavoriteToggle(["section", course.id, value.classNumber], () => {
       const section = withoutSectionAvailability(value);
       const current = getSavedDetails<SavedSection>(
         SAVED_SECTIONS_KEY,
@@ -305,6 +315,7 @@ export function usePreferences() {
       const id = `${course.id}:${section.classNumber}`;
       const previous = current.find((item) => item.id === id);
       const exists = Boolean(previous);
+      if (exists !== savedSections.some((item) => item.id === id)) return true;
       const next = exists
         ? current.filter((item) => item.id !== id)
         : [
@@ -326,156 +337,174 @@ export function usePreferences() {
           ];
       if (!writeArray(SAVED_SECTIONS_KEY, next)) return false;
       const added = !exists;
-      notifySaved(
-        added,
-        `${course.subject} ${course.catalogNumber} · ${section.section}`,
-        () => {
-          const latest = getSavedDetails<SavedSection>(
-            SAVED_SECTIONS_KEY,
-            "sections",
-          );
-          const undone = added
-            ? latest.filter((item) => item.id !== id)
-            : latest.some((item) => item.id === id)
-              ? latest
-              : [
-                  ...latest,
-                  previous ?? {
-                    id,
-                    courseId: course.id,
-                    courseLabel: `${course.subject} ${course.catalogNumber}`,
-                    courseTitle: course.title,
-                    term: course.term,
-                    campus: course.campus,
-                    termCode: course.termCode,
-                    campusCode: course.campusCode,
-                    officialCourseId: value.courseId || course.courseId,
-                    creditsMin: course.creditsMin,
-                    creditsMax: course.creditsMax,
-                    section,
-                  },
-                ];
-          writeArray(SAVED_SECTIONS_KEY, undone);
-        },
-      );
-      return true;
+      return () =>
+        notifySaved(
+          added,
+          `${course.subject} ${course.catalogNumber} · ${section.section}`,
+          () => {
+            const latest = getSavedDetails<SavedSection>(
+              SAVED_SECTIONS_KEY,
+              "sections",
+            );
+            const undone = added
+              ? latest.filter((item) => item.id !== id)
+              : latest.some((item) => item.id === id)
+                ? latest
+                : [
+                    ...latest,
+                    previous ?? {
+                      id,
+                      courseId: course.id,
+                      courseLabel: `${course.subject} ${course.catalogNumber}`,
+                      courseTitle: course.title,
+                      term: course.term,
+                      campus: course.campus,
+                      termCode: course.termCode,
+                      campusCode: course.campusCode,
+                      officialCourseId: value.courseId || course.courseId,
+                      creditsMin: course.creditsMin,
+                      creditsMax: course.creditsMax,
+                      section,
+                    },
+                  ];
+            writeArray(SAVED_SECTIONS_KEY, undone);
+          },
+        );
     });
   }
   function toggleInstructor(
     course: CatalogCourse,
     instructor: { name: string; email?: string | null },
   ) {
-    return runSavedAction(() => {
-      const identity = instructorKey(instructor.email || instructor.name);
-      const current = getSavedDetails<SavedInstructor>(
-        SAVED_INSTRUCTORS_KEY,
-        "instructors",
-      );
-      const existing = current.find(
-        (item) =>
-          instructorKey(item.id || item.email || item.name) === identity,
-      );
-      const relatedCourse = {
-        id: course.id,
-        label: `${course.subject} ${course.catalogNumber}`,
-        title: course.title,
-        term: course.term,
-        termCode: course.termCode,
-        campusCode: course.campusCode,
-        officialCourseId: course.courseId,
-        courseIds: course.courseIds,
-        creditsMin: course.creditsMin,
-        creditsMax: course.creditsMax,
-      };
-      const next = existing
-        ? existing.courses.some((item) => item.id === course.id)
-          ? current
-              .map((item) =>
-                item === existing
-                  ? {
-                      ...item,
-                      courses: item.courses.filter(
-                        (related) => related.id !== course.id,
-                      ),
-                    }
-                  : item,
-              )
-              .filter((item) => item.courses.length > 0)
-          : current.map((item) =>
-              item === existing
-                ? {
-                    ...item,
-                    courses: [...item.courses, relatedCourse],
-                  }
-                : item,
-            )
-        : [
-            ...current,
-            {
-              id: identity,
-              name: instructor.name,
-              email: instructor.email ?? null,
-              courses: [relatedCourse],
-            },
-          ];
-      if (!writeArray(SAVED_INSTRUCTORS_KEY, next)) return false;
-      const added =
-        !existing || !existing.courses.some((item) => item.id === course.id);
-      notifySaved(added, instructor.name, () => {
-        const latest = getSavedDetails<SavedInstructor>(
+    return runFavoriteToggle(
+      [
+        "instructor",
+        instructorKey(instructor.email || instructor.name),
+        course.id,
+      ],
+      () => {
+        const identity = instructorKey(instructor.email || instructor.name);
+        const current = getSavedDetails<SavedInstructor>(
           SAVED_INSTRUCTORS_KEY,
           "instructors",
         );
-        const currentInstructor = latest.find(
+        const existing = current.find(
           (item) =>
             instructorKey(item.id || item.email || item.name) === identity,
         );
-        if (added) {
-          if (!currentInstructor) return;
-          const courses = currentInstructor.courses.filter(
-            (item) => item.id !== course.id,
-          );
-          writeArray(
-            SAVED_INSTRUCTORS_KEY,
-            courses.length
-              ? latest.map((item) =>
-                  item === currentInstructor ? { ...item, courses } : item,
+        const alreadySaved = savedInstructors.some(
+          (item) =>
+            instructorKey(item.id || item.email || item.name) === identity &&
+            item.courses.some((related) => related.id === course.id),
+        );
+        if (
+          alreadySaved !== !!existing?.courses.some((x) => x.id === course.id)
+        )
+          return true;
+        const relatedCourse = {
+          id: course.id,
+          label: `${course.subject} ${course.catalogNumber}`,
+          title: course.title,
+          term: course.term,
+          termCode: course.termCode,
+          campusCode: course.campusCode,
+          officialCourseId: course.courseId,
+          courseIds: course.courseIds,
+          creditsMin: course.creditsMin,
+          creditsMax: course.creditsMax,
+        };
+        const next = existing
+          ? existing.courses.some((item) => item.id === course.id)
+            ? current
+                .map((item) =>
+                  item === existing
+                    ? {
+                        ...item,
+                        courses: item.courses.filter(
+                          (related) => related.id !== course.id,
+                        ),
+                      }
+                    : item,
                 )
-              : latest.filter((item) => item !== currentInstructor),
-          );
-          return;
-        }
-        if (currentInstructor) {
-          if (currentInstructor.courses.some((item) => item.id === course.id))
-            return;
-          writeArray(
-            SAVED_INSTRUCTORS_KEY,
-            latest.map((item) =>
-              item === currentInstructor
-                ? {
-                    ...item,
-                    courses: [...item.courses, relatedCourse],
-                  }
-                : item,
-            ),
-          );
-          return;
-        }
-        if (!existing) return;
-        writeArray(SAVED_INSTRUCTORS_KEY, [
-          ...latest,
-          {
-            ...existing,
-            id: identity,
-            courses: existing.courses,
-          },
-        ]);
-      });
-      return true;
-    });
+                .filter((item) => item.courses.length > 0)
+            : current.map((item) =>
+                item === existing
+                  ? {
+                      ...item,
+                      courses: [...item.courses, relatedCourse],
+                    }
+                  : item,
+              )
+          : [
+              ...current,
+              {
+                id: identity,
+                name: instructor.name,
+                email: instructor.email ?? null,
+                courses: [relatedCourse],
+              },
+            ];
+        if (!writeArray(SAVED_INSTRUCTORS_KEY, next)) return false;
+        const added =
+          !existing || !existing.courses.some((item) => item.id === course.id);
+        return () =>
+          notifySaved(added, instructor.name, () => {
+            const latest = getSavedDetails<SavedInstructor>(
+              SAVED_INSTRUCTORS_KEY,
+              "instructors",
+            );
+            const currentInstructor = latest.find(
+              (item) =>
+                instructorKey(item.id || item.email || item.name) === identity,
+            );
+            if (added) {
+              if (!currentInstructor) return;
+              const courses = currentInstructor.courses.filter(
+                (item) => item.id !== course.id,
+              );
+              writeArray(
+                SAVED_INSTRUCTORS_KEY,
+                courses.length
+                  ? latest.map((item) =>
+                      item === currentInstructor ? { ...item, courses } : item,
+                    )
+                  : latest.filter((item) => item !== currentInstructor),
+              );
+              return;
+            }
+            if (currentInstructor) {
+              if (
+                currentInstructor.courses.some((item) => item.id === course.id)
+              )
+                return;
+              writeArray(
+                SAVED_INSTRUCTORS_KEY,
+                latest.map((item) =>
+                  item === currentInstructor
+                    ? {
+                        ...item,
+                        courses: [...item.courses, relatedCourse],
+                      }
+                    : item,
+                ),
+              );
+              return;
+            }
+            if (!existing) return;
+            writeArray(SAVED_INSTRUCTORS_KEY, [
+              ...latest,
+              {
+                ...existing,
+                id: identity,
+                courses: existing.courses,
+              },
+            ]);
+          });
+      },
+    );
   }
   function toggleRmpProfile(profile: RmpBookmarkInput) {
-    return runSavedAction(() => {
+    return runFavoriteToggle(["rmp", profile.id], () => {
       const entry = rmpFavorite(profile),
         current = getSavedDetails<SavedInstructor>(
           SAVED_INSTRUCTORS_KEY,
@@ -483,6 +512,8 @@ export function usePreferences() {
         ),
         previous = current.find((x) => x.id === entry.id),
         added = !previous?.rmp;
+      if (added === savedInstructors.some((x) => x.id === entry.id && !!x.rmp))
+        return true;
       const without = (item: SavedInstructor) => {
         const copy = { ...item };
         delete copy.rmp;
@@ -498,30 +529,30 @@ export function usePreferences() {
             x.id !== entry.id ? [x] : x.courses.length ? [without(x)] : [],
           );
       if (!writeArray(SAVED_INSTRUCTORS_KEY, next)) return false;
-      notifySaved(added, profile.name, () => {
-        const live = getSavedDetails<SavedInstructor>(
-            SAVED_INSTRUCTORS_KEY,
-            "instructors",
-          ),
-          found = live.find((x) => x.id === entry.id);
-        if (added)
-          writeArray(
-            SAVED_INSTRUCTORS_KEY,
-            live.flatMap((x) =>
-              x.id !== entry.id ? [x] : x.courses.length ? [without(x)] : [],
+      return () =>
+        notifySaved(added, profile.name, () => {
+          const live = getSavedDetails<SavedInstructor>(
+              SAVED_INSTRUCTORS_KEY,
+              "instructors",
             ),
-          );
-        else if (previous)
-          writeArray(
-            SAVED_INSTRUCTORS_KEY,
-            found
-              ? live.map((x) =>
-                  x.id === entry.id ? { ...x, rmp: previous.rmp } : x,
-                )
-              : [...live, previous],
-          );
-      });
-      return true;
+            found = live.find((x) => x.id === entry.id);
+          if (added)
+            writeArray(
+              SAVED_INSTRUCTORS_KEY,
+              live.flatMap((x) =>
+                x.id !== entry.id ? [x] : x.courses.length ? [without(x)] : [],
+              ),
+            );
+          else if (previous)
+            writeArray(
+              SAVED_INSTRUCTORS_KEY,
+              found
+                ? live.map((x) =>
+                    x.id === entry.id ? { ...x, rmp: previous.rmp } : x,
+                  )
+                : [...live, previous],
+            );
+        });
     });
   }
   return {

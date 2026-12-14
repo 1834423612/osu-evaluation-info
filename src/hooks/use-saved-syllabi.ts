@@ -1,7 +1,8 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { runSavedAction } from "@/lib/saved/mutations";
+import { savedScope } from "@/lib/saved/scope";
+import { runFavoriteToggle, runSavedAction } from "@/lib/saved/mutations";
 import { browserStorage } from "@/lib/preferences/browser-storage";
 import { notifySaveFailure } from "@/lib/saved/capacity";
 import { PREFERENCES_EVENT } from "@/lib/preferences/locale";
@@ -64,10 +65,13 @@ export const savedSyllabiActions = {
     entry: SyllabusEntry,
     result?: SyllabusResult<SyllabusDocument>,
   ) {
-    return runSavedAction(() => {
+    const scope = savedScope();
+    const wasSaved = read().some((item) => item.id === entry.code);
+    return runFavoriteToggle(["syllabus", entry.code], () => {
       const current = read(),
         existing = current.find((item) => item.id === entry.code);
       const added = !existing;
+      if (added === wasSaved) return true;
       if (
         !write(
           existing
@@ -76,27 +80,28 @@ export const savedSyllabiActions = {
         )
       )
         return false;
-      window.dispatchEvent(
-        new CustomEvent("course-atlas:toast", {
-          detail: {
-            added,
-            label: `${entry.subject} ${entry.catalogNumber} · #${section.classNumber}`,
-            undo: () =>
-              runSavedAction(() => {
-                const latest = read();
-                write(
-                  added
-                    ? latest.filter((item) => item.id !== entry.code)
-                    : latest.some((item) => item.id === entry.code)
-                      ? latest
-                      : [...latest, existing!],
-                );
-                return true;
-              }),
-          },
-        }),
-      );
-      return true;
+      return () =>
+        window.dispatchEvent(
+          new CustomEvent("course-atlas:toast", {
+            detail: {
+              added,
+              label: `${entry.subject} ${entry.catalogNumber} · #${section.classNumber}`,
+              undo: () =>
+                runSavedAction(() => {
+                  if (scope !== savedScope()) throw Error("account_changed");
+                  const latest = read();
+                  write(
+                    added
+                      ? latest.filter((item) => item.id !== entry.code)
+                      : latest.some((item) => item.id === entry.code)
+                        ? latest
+                        : [...latest, existing!],
+                  );
+                  return true;
+                }),
+            },
+          }),
+        );
     });
   },
   observe(result: SyllabusResult<SyllabusDocument>) {
