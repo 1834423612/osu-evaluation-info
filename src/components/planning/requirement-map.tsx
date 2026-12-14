@@ -97,7 +97,7 @@ export function RequirementMap({
           <div role="group" aria-label={t("Audit source", "审核来源")} className="flex flex-wrap items-center gap-1">
             {modes.map(m => <button key={m} type="button" aria-pressed={m===mode} onClick={()=>changeMode(m)}
               className="min-h-9 border-b-2 border-transparent px-2 text-meta text-muted-foreground hover:bg-card/50 aria-pressed:border-foreground aria-pressed:font-semibold aria-pressed:text-foreground">
-              {modeText[m][zh ? 1 : 0]}
+              {m==="unknown"&&plan.programs.some(p=>p.reference)?t("Program references","项目参考"):modeText[m][zh ? 1 : 0]}
             </button>)}
           </div>
         </div>
@@ -128,7 +128,7 @@ export function RequirementMap({
       </header>
       {options.length > 1 && <label className="flex min-w-0 flex-wrap items-center gap-2 border-b border-border px-4 py-2 text-meta text-muted-foreground">
         {t("Program", "专业或项目")}<select value={program?.id ?? ""} onChange={e=>changeProgram(e.target.value)} className="min-h-11 min-w-0 max-w-full flex-1 rounded-md border border-border bg-card px-2 text-control text-foreground">
-          {options.map(p=><option key={p.id} value={p.id}>{p.title}</option>)}
+          {options.map(p=><option key={p.id} value={p.id}>{[p.title,p.reference?.label].filter(Boolean).join(" · ")}</option>)}
         </select>
       </label>}
     </>;

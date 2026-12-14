@@ -27,7 +27,7 @@ async function checkPendingAssignment(page, plan) {
     if (query.get("subject") !== "MATH" || query.get("catalog") !== "1151") return route.fallback();
     await release.promise;
     try {
-      await route.fulfill({ json: { course: { ...catalogCourse, creditsMin: 5, creditsMax: 5 } } });
+      await route.fulfill({ json: { course: { ...catalogCourse, termCode: query.get("term"), campusCode: query.get("campus").toUpperCase(), creditsMin: 5, creditsMax: 5 } } });
     } finally {
       settled.resolve();
     }
@@ -93,7 +93,7 @@ export async function checkRequirementTree(page) {
   await page.route("**/api/catalog/course?**", route => {
     const query = new URL(route.request().url()).searchParams;
     if (query.get("subject") !== "MATH" || query.get("catalog") !== "1151") return route.fallback();
-    return route.fulfill({ json: { course: { ...catalogCourse, creditsMin: 5, creditsMax: 5 } } });
+    return route.fulfill({ json: { course: { ...catalogCourse, termCode: query.get("term"), campusCode: query.get("campus").toUpperCase(), creditsMin: 5, creditsMax: 5 } } });
   });
   const plan = emptyPlan();
   for (const mode of ["planned", "official"]) {
