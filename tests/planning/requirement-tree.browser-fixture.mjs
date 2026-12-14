@@ -8,7 +8,11 @@ import {
 } from "../../src/lib/planning/model.ts";
 
 async function checkPendingAssignment(page, plan) {
-  const alternative = { id: "other-workspace", title: "Second plan", plan: emptyPlan() };
+  const alternative = {
+    id: "other-workspace",
+    title: "Second plan",
+    plan: emptyPlan(),
+  };
   await page.evaluate(({ key, value }) => localStorage.setItem(key, value), {
     key: PLAN_STORAGE_KEY,
     value: serializePlan({ ...plan, scenarios: [alternative] }),
@@ -16,57 +20,103 @@ async function checkPendingAssignment(page, plan) {
   await page.reload();
   await page.getByText("Saved on this device", { exact: true }).waitFor();
   await page.getByRole("button", { name: "Progress", exact: true }).click();
-  const panel = page.getByRole("region", { name: "Degree requirements", exact: true });
+  const panel = page.getByRole("region", {
+    name: "Degree requirements",
+    exact: true,
+  });
   await panel.getByRole("searchbox").fill("MATH1151");
 
   const release = Promise.withResolvers();
   const settled = Promise.withResolvers();
   const url = /\/api\/catalog\/course\?.*$/;
-  const hold = async route => {
+  const hold = async (route) => {
     const query = new URL(route.request().url()).searchParams;
-    if (query.get("subject") !== "MATH" || query.get("catalog") !== "1151") return route.fallback();
+    if (query.get("subject") !== "MATH" || query.get("catalog") !== "1151")
+      return route.fallback();
     await release.promise;
     try {
-      await route.fulfill({ json: { course: { ...catalogCourse, termCode: query.get("term"), campusCode: query.get("campus").toUpperCase(), creditsMin: 5, creditsMax: 5 } } });
+      await route.fulfill({
+        json: {
+          course: {
+            ...catalogCourse,
+            termCode: query.get("term"),
+            campusCode: query.get("campus").toUpperCase(),
+            creditsMin: 5,
+            creditsMax: 5,
+          },
+        },
+      });
     } finally {
       settled.resolve();
     }
   };
   await page.route(url, hold);
   try {
-    const lookup = page.waitForRequest(request => {
+    const lookup = page.waitForRequest((request) => {
       const { pathname, searchParams } = new URL(request.url());
-      return pathname === "/api/catalog/course" && searchParams.get("subject") === "MATH" &&
-        searchParams.get("catalog") === "1151";
+      return (
+        pathname === "/api/catalog/course" &&
+        searchParams.get("subject") === "MATH" &&
+        searchParams.get("catalog") === "1151"
+      );
     });
-    await Promise.all([lookup, panel.getByRole("button", { name: /^Add MATH 1151 / }).click()]);
-    await page.getByRole("combobox", { name: "Choose planning workspace" }).click();
-    await page.getByRole("option", { name: alternative.title, exact: true }).click();
+    await Promise.all([
+      lookup,
+      panel.getByRole("button", { name: /^Add MATH 1151 / }).click(),
+    ]);
+    await page
+      .getByRole("combobox", { name: "Choose planning workspace" })
+      .click();
+    await page
+      .getByRole("option", { name: alternative.title, exact: true })
+      .click();
 
     await page.evaluate(() => {
       const read = File.prototype.arrayBuffer;
       File.prototype.arrayBuffer = async function () {
         if (this.name === "second-plan.pdf") {
-          await new Promise(resolve => { window.resumeImport = resolve; });
+          await new Promise((resolve) => {
+            window.resumeImport = resolve;
+          });
         }
         return read.call(this);
       };
     });
     await page.locator('input[type="file"][accept*="pdf"]').setInputFiles({
-      name: "second-plan.pdf", mimeType: "application/pdf", buffer: syntheticPdf(),
+      name: "second-plan.pdf",
+      mimeType: "application/pdf",
+      buffer: syntheticPdf(),
     });
     await page.waitForFunction(() => typeof window.resumeImport === "function");
     release.resolve();
     await settled.promise;
     await page.evaluate(() => window.resumeImport());
-    await page.getByText("1 reports imported. Your plan is ready.", { exact: true }).waitFor({ timeout: 90000 });
-    const saved = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), PLAN_STORAGE_KEY);
-    const second = saved.scenarios.find(row => row.id === alternative.id).plan;
+    await page
+      .getByText("1 reports imported. Your plan is ready.", { exact: true })
+      .waitFor({ timeout: 90000 });
+    const saved = await page.evaluate(
+      (key) => JSON.parse(localStorage.getItem(key)),
+      PLAN_STORAGE_KEY,
+    );
+    const second = saved.scenarios.find(
+      (row) => row.id === alternative.id,
+    ).plan;
     assert.ok(second.documents.length > 0);
     for (const workspace of [saved, second]) {
-      assert.equal(workspace.allocations.some(row => row.requirementId === "calculus-planned"), false);
-      assert.equal(workspace.semesters.some(semester => semester.courses.some(course =>
-        course.subject === "MATH" && course.number === "1151")), false);
+      assert.equal(
+        workspace.allocations.some(
+          (row) => row.requirementId === "calculus-planned",
+        ),
+        false,
+      );
+      assert.equal(
+        workspace.semesters.some((semester) =>
+          semester.courses.some(
+            (course) => course.subject === "MATH" && course.number === "1151",
+          ),
+        ),
+        false,
+      );
     }
   } finally {
     release.resolve();
@@ -74,7 +124,10 @@ async function checkPendingAssignment(page, plan) {
   }
 }
 
-export async function checkRequirementTree(page) {
+export async function checkRequirementTree(
+  page,
+  evidenceDir = "/tmp/planning-evidence",
+) {
   const screenshotStyle =
     "nextjs-portal, [data-debug-tools], [data-language-notice] {visibility:hidden !important}";
   async function capturePanel(panel, name) {
@@ -84,16 +137,27 @@ export async function checkRequirementTree(page) {
     const clip = await panel.boundingBox();
     assert.ok(clip);
     await page.screenshot({
-      path: "/tmp/planning-evidence/" + name + ".png",
+      path: `${evidenceDir}/${name}.png`,
       fullPage: true,
       clip,
       style: screenshotStyle,
     });
   }
-  await page.route("**/api/catalog/course?**", route => {
+  await page.route("**/api/catalog/course?**", (route) => {
     const query = new URL(route.request().url()).searchParams;
-    if (query.get("subject") !== "MATH" || query.get("catalog") !== "1151") return route.fallback();
-    return route.fulfill({ json: { course: { ...catalogCourse, termCode: query.get("term"), campusCode: query.get("campus").toUpperCase(), creditsMin: 5, creditsMax: 5 } } });
+    if (query.get("subject") !== "MATH" || query.get("catalog") !== "1151")
+      return route.fallback();
+    return route.fulfill({
+      json: {
+        course: {
+          ...catalogCourse,
+          termCode: query.get("term"),
+          campusCode: query.get("campus").toUpperCase(),
+          creditsMin: 5,
+          creditsMax: 5,
+        },
+      },
+    });
   });
   const plan = emptyPlan();
   for (const mode of ["planned", "official"]) {
@@ -176,8 +240,14 @@ export async function checkRequirementTree(page) {
   const math = panel.getByRole("button", { name: /^Mathematics sequence/ });
   const calculus = panel.getByRole("button", { name: /^Calculus/ });
   const marker = root.locator(':scope > [data-status="remaining"]');
-  assert.equal(await marker.evaluate(el => getComputedStyle(el).borderTopColor), "rgb(165, 62, 70)");
-  assert.equal(await root.evaluate(el => getComputedStyle(el).backgroundColor), "rgb(244, 246, 242)");
+  assert.equal(
+    await marker.evaluate((el) => getComputedStyle(el).borderTopColor),
+    "rgb(165, 62, 70)",
+  );
+  assert.equal(
+    await root.evaluate((el) => getComputedStyle(el).backgroundColor),
+    "rgb(244, 246, 242)",
+  );
   await panel.getByRole("button", { name: "Collapse all" }).click();
   await root.focus();
   await root.press("ArrowRight");
@@ -208,11 +278,18 @@ export async function checkRequirementTree(page) {
   await panel.getByRole("button", { name: "Completed 1" }).click();
   const writing = panel.getByRole("button", { name: /^Writing/ });
   await writing.waitFor();
-  if (await writing.getAttribute("aria-expanded") === "false") await writing.press("ArrowRight");
-  const writingPanel = page.locator('[id="' + await writing.getAttribute("aria-controls") + '"]');
+  if ((await writing.getAttribute("aria-expanded")) === "false")
+    await writing.press("ArrowRight");
+  const writingPanel = page.locator(
+    '[id="' + (await writing.getAttribute("aria-controls")) + '"]',
+  );
   await writingPanel.locator("summary").waitFor();
   await writing.press("ArrowRight");
-  assert.ok(await writingPanel.evaluate(node => node.contains(document.activeElement)));
+  assert.ok(
+    await writingPanel.evaluate((node) =>
+      node.contains(document.activeElement),
+    ),
+  );
   assert.equal(await calculus.count(), 0);
   await panel.getByRole("button", { name: "Official", exact: true }).click();
   await panel
@@ -228,22 +305,63 @@ export async function checkRequirementTree(page) {
     ),
     true,
   );
+  // Choose a non-default destination before inspecting the course. The
+  // action, inspector and persisted allocation must all use the same pair.
+  const destination = page.getByRole("group", { name: "Course destination" });
+  const semester = destination.getByRole("combobox", {
+    name: "Target semester",
+  });
+  const originalTerm = (await semester.innerText()).trim();
+  await semester.click();
+  const next = page
+    .locator('[role="option"][data-choice-value][data-state="unchecked"]')
+    .first();
+  const expectedTerm = await next.getAttribute("data-choice-value");
+  assert.match(expectedTerm, /^(Spring|Summer|Autumn)20\d{2}$/);
+  const semesterLabel = expectedTerm.replace(/20\d{2}$/, " $&");
+  assert.notEqual(semesterLabel, originalTerm);
+  await next.click();
+  assert.equal((await semester.innerText()).trim(), semesterLabel);
+  const campus = destination.getByRole("combobox", { name: "Target campus" });
+  await campus.click();
+  await page.locator('[role="option"][data-choice-value="MNS"]').click();
+  assert.match(await campus.innerText(), /Mansfield/);
+  const target = semesterLabel + " · MNS";
   await search.fill("ＭＡＴＨ１１５１");
-  const addLabel = await panel.getByRole("button", {name: /^Add MATH 1151 /}).getAttribute("aria-label");
-  const semesterText = addLabel?.match(/(Spring|Summer|Autumn) (20\d{2})$/);
-  assert.ok(semesterText, "the add action names its destination semester");
-  const expectedTerm = semesterText[1] + semesterText[2];
+  const addLabel = await panel
+    .getByRole("button", { name: /^Add MATH 1151 / })
+    .getAttribute("aria-label");
+  assert.equal(addLabel, "Add MATH 1151 " + target);
 
-  await panel.getByRole("button", { name: "MATH 1151", exact:true }).click();
-  await page.getByRole("dialog").getByRole("button", {name: /Add to selected semester/}).click();
-  await page.waitForFunction(({key, expectedTerm}) => {
-    const saved = JSON.parse(localStorage.getItem(key));
-    const allocation = saved.allocations.find(item =>
-      item.requirementId === "calculus-official" && item.confirmed);
-    return allocation && saved.semesters.some(semester =>
-      semester.term?.replace(/ /g, "") === expectedTerm && semester.courses.some(course =>
-        course.id === allocation.courseId && course.subject === "MATH" && course.number === "1151"));
-  }, {key: PLAN_STORAGE_KEY, expectedTerm});
+  await panel.getByRole("button", { name: "MATH 1151", exact: true }).click();
+  const inspector = page.getByRole("dialog");
+  await inspector.getByText("MATH 1151 · " + target, { exact: true }).waitFor();
+  await inspector
+    .getByRole("button", { name: /Add to selected semester/ })
+    .click();
+  await page.waitForFunction(
+    ({ key, expectedTerm }) => {
+      const saved = JSON.parse(localStorage.getItem(key));
+      const allocation = saved.allocations.find(
+        (item) => item.requirementId === "calculus-official" && item.confirmed,
+      );
+      return (
+        allocation &&
+        saved.schedule.campuses?.[expectedTerm] === "MNS" &&
+        saved.semesters.some(
+          (semester) =>
+            semester.term?.replace(/ /g, "") === expectedTerm &&
+            semester.courses.some(
+              (course) =>
+                course.id === allocation.courseId &&
+                course.subject === "MATH" &&
+                course.number === "1151",
+            ),
+        )
+      );
+    },
+    { key: PLAN_STORAGE_KEY, expectedTerm },
+  );
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.getByRole("button", { name: "Progress", exact: true }).click();
   await panel.getByRole("button", { name: "Official", exact: true }).click();
@@ -254,25 +372,47 @@ export async function checkRequirementTree(page) {
     await panel.getByRole("button", { name: /^Add MATH 1151/ }).count(),
     0,
   );
-  const placement = await page.evaluate(key => {
+  const placement = await page.evaluate((key) => {
     const plan = JSON.parse(localStorage.getItem(key));
-    const semester = plan.semesters.find(s => s.courses.some(c => c.subject === "MATH"));
-    const id = semester.courses.find(c=>c.subject === "MATH").id;
-    const group = plan.schedule.groups.find(g => g.requirementId === "calculus-official");
-    return {term: semester.term, id, credits: group.credits[id]};
+    const semester = plan.semesters.find((s) =>
+      s.courses.some((c) => c.subject === "MATH"),
+    );
+    const id = semester.courses.find((c) => c.subject === "MATH").id;
+    const group = plan.schedule.groups.find(
+      (g) => g.requirementId === "calculus-official",
+    );
+    return { term: semester.term, id, credits: group.credits[id] };
   }, PLAN_STORAGE_KEY);
   assert.equal(placement.credits, 5);
-  await panel.getByRole("button", { name: "Planned", exact:true }).click();
+  await panel.getByRole("button", { name: "Planned", exact: true }).click();
   await search.fill("math1151");
-  await panel.getByRole("button", {name: /^Assign to requirement MATH 1151/}).click();
-  await page.waitForFunction(({key, id, term}) => {
-    const plan = JSON.parse(localStorage.getItem(key));
-    const rows = plan.semesters.flatMap(s => s.courses.filter(c => c.subject === "MATH").map(c => ({id:c.id,term:s.term})));
-    return rows.length === 1 && rows[0].id === id && rows[0].term === term &&
-      plan.allocations.some(a => a.courseId === id && a.requirementId === "calculus-planned" && a.confirmed);
-  }, {key:PLAN_STORAGE_KEY,...placement});
-  await page.getByRole("button", { name:"Progress", exact:true }).click();
-  await panel.getByRole("button", { name:"Official", exact:true }).click();
+  await panel
+    .getByRole("button", { name: /^Assign to requirement MATH 1151/ })
+    .click();
+  await page.waitForFunction(
+    ({ key, id, term }) => {
+      const plan = JSON.parse(localStorage.getItem(key));
+      const rows = plan.semesters.flatMap((s) =>
+        s.courses
+          .filter((c) => c.subject === "MATH")
+          .map((c) => ({ id: c.id, term: s.term })),
+      );
+      return (
+        rows.length === 1 &&
+        rows[0].id === id &&
+        rows[0].term === term &&
+        plan.allocations.some(
+          (a) =>
+            a.courseId === id &&
+            a.requirementId === "calculus-planned" &&
+            a.confirmed,
+        )
+      );
+    },
+    { key: PLAN_STORAGE_KEY, ...placement },
+  );
+  await page.getByRole("button", { name: "Progress", exact: true }).click();
+  await panel.getByRole("button", { name: "Official", exact: true }).click();
   await page
     .getByRole("button", { name: "Switch to Chinese", exact: true })
     .click();
@@ -291,73 +431,225 @@ export async function checkRequirementTree(page) {
   // An audit can list an alternative with a title without placing it on the student's plan.
   const degree = emptyPlan();
   degree.documents.push(plan.documents[0]);
-  degree.programs.push({ ...plan.programs[0], title: "Information Systems - BSBUSADM - INFOSYS-BS" });
-  const degreeRule = (id, parentId, title, status, courses = [], kind = "courses") => ({
-    ...plan.requirements[0], id, parentId, title, reportedStatus: status, kind,
-    minimumCourses: kind === "courses" && courses.length === 1 ? 1 : null,
-    alternatives: courses.map(([subject, number]) => ({subject, number})),
+  degree.programs.push({
+    ...plan.programs[0],
+    title: "Information Systems - BSBUSADM - INFOSYS-BS",
   });
-  const record = (subject, number, title, status, evidenceRole = "observation") => ({
-    id: (subject + number).toLowerCase().replaceAll(".", "-"), subject, number, title, status, evidenceRole, kind: "course", credits: 3, page: 1,
+  const degreeRule = (
+    id,
+    parentId,
+    title,
+    status,
+    courses = [],
+    kind = "courses",
+  ) => ({
+    ...plan.requirements[0],
+    id,
+    parentId,
+    title,
+    reportedStatus: status,
+    kind,
+    minimumCourses: kind === "courses" && courses.length === 1 ? 1 : null,
+    alternatives: courses.map(([subject, number]) => ({ subject, number })),
+  });
+  const record = (
+    subject,
+    number,
+    title,
+    status,
+    evidenceRole = "observation",
+  ) => ({
+    id: (subject + number).toLowerCase().replaceAll(".", "-"),
+    subject,
+    number,
+    title,
+    status,
+    evidenceRole,
+    kind: "course",
+    credits: 3,
+    page: 1,
   });
   degree.semesters.push(
-    { term: "Autumn2026", reportedCredits:null, courses: [record("MATH", "1131", "Calculus for Business", "in-progress"),
-      record("MATH", "1151", "Calculus", "unknown", "option")] },
-    { term: null, reportedCredits:null, creditOrigin: "transfer", courses: [record("ECON", "2001.01", "Principles of Microeconomics", "completed")] },
-    { term: "Autumn2027", reportedCredits:null, courses: [record("ACCTMIS", "2200", "Financial Accounting", "planned")] },
-    { term: "Spring2027", reportedCredits:null, courses: [record("CSE", "2111", "Modeling and Problem Solving with Spreadsheets and Databases", "planned")] },
+    {
+      term: "Autumn2026",
+      reportedCredits: null,
+      courses: [
+        record("MATH", "1131", "Calculus for Business", "in-progress"),
+        record("MATH", "1151", "Calculus", "unknown", "option"),
+      ],
+    },
+    {
+      term: null,
+      reportedCredits: null,
+      creditOrigin: "transfer",
+      courses: [
+        record("ECON", "2001.01", "Principles of Microeconomics", "completed"),
+      ],
+    },
+    {
+      term: "Autumn2027",
+      reportedCredits: null,
+      courses: [record("ACCTMIS", "2200", "Financial Accounting", "planned")],
+    },
+    {
+      term: "Spring2027",
+      reportedCredits: null,
+      courses: [
+        record(
+          "CSE",
+          "2111",
+          "Modeling and Problem Solving with Spreadsheets and Databases",
+          "planned",
+        ),
+      ],
+    },
   );
   degree.requirements.push(
-    degreeRule("foundation", null, "Business Foundation Courses", "remaining", [], "all"),
-    degreeRule("calculus-choice", "foundation", "MATH 1131 or 1151 Calculus", "in-progress", [["MATH","1131"],["MATH","1151"]], "any"),
-    degreeRule("microecon", "foundation", "ECON 2001.01 Principles of Microeconomics", "completed", [["ECON","2001.01"]]),
-    degreeRule("accounting", "foundation", "ACCTMIS 2200 Financial Accounting", "planned", [["ACCTMIS","2200"]]),
-    degreeRule("stats", "foundation", "STAT 1430 Statistics", "remaining", [["STAT","1430"]]),
-    degreeRule("sheets", "foundation", "CSE 2111 Modeling and Problem Solving with Spreadsheets and Databases", "remaining", [["CSE","2111"]]),
-    degreeRule("writing-choice", "foundation", "Advanced Writing Literacy", "planned", [], "any"),
-    degreeRule("writing-group", "foundation", "Writing and Information Literacy", "completed", [], "any"),
+    degreeRule(
+      "foundation",
+      null,
+      "Business Foundation Courses",
+      "remaining",
+      [],
+      "all",
+    ),
+    degreeRule(
+      "calculus-choice",
+      "foundation",
+      "MATH 1131 or 1151 Calculus",
+      "in-progress",
+      [
+        ["MATH", "1131"],
+        ["MATH", "1151"],
+      ],
+      "any",
+    ),
+    degreeRule(
+      "microecon",
+      "foundation",
+      "ECON 2001.01 Principles of Microeconomics",
+      "completed",
+      [["ECON", "2001.01"]],
+    ),
+    degreeRule(
+      "accounting",
+      "foundation",
+      "ACCTMIS 2200 Financial Accounting",
+      "planned",
+      [["ACCTMIS", "2200"]],
+    ),
+    degreeRule("stats", "foundation", "STAT 1430 Statistics", "remaining", [
+      ["STAT", "1430"],
+    ]),
+    degreeRule(
+      "sheets",
+      "foundation",
+      "CSE 2111 Modeling and Problem Solving with Spreadsheets and Databases",
+      "remaining",
+      [["CSE", "2111"]],
+    ),
+    degreeRule(
+      "writing-choice",
+      "foundation",
+      "Advanced Writing Literacy",
+      "planned",
+      [],
+      "any",
+    ),
+    degreeRule(
+      "writing-group",
+      "foundation",
+      "Writing and Information Literacy",
+      "completed",
+      [],
+      "any",
+    ),
     degreeRule("core", null, "Major Core", "remaining", [], "all"),
-    degreeRule("business", "core", "Business Skills & Environment", "remaining", [], "courses"),
+    degreeRule(
+      "business",
+      "core",
+      "Business Skills & Environment",
+      "remaining",
+      [],
+      "courses",
+    ),
     degreeRule("survey", null, "University Survey", "remaining", [], "all"),
     degreeRule("grad", null, "Graduation Requirements", "remaining", [], "all"),
   );
-  await page.evaluate(({key,value}) => localStorage.setItem(key,value), {
-    key: PLAN_STORAGE_KEY, value: serializePlan(degree),
+  await page.evaluate(({ key, value }) => localStorage.setItem(key, value), {
+    key: PLAN_STORAGE_KEY,
+    value: serializePlan(degree),
   });
   await page.reload();
-  const progress = page.getByRole("button", {name: /^(Progress|进度|学业进度)$/});
+  const progress = page.getByRole("button", {
+    name: /^(Progress|进度|学业进度)$/,
+  });
   await progress.click();
-  const toChinese = page.getByRole("button", {name: "Switch to Chinese", exact:true});
+  const toChinese = page.getByRole("button", {
+    name: "Switch to Chinese",
+    exact: true,
+  });
   if (await toChinese.isVisible()) await toChinese.click();
-  const business = page.getByRole("region", {name:"学业要求", exact:true});
-  await business.getByRole("button",{name:/^Business Foundation Courses/}).waitFor();
-  const outline = business.getByRole("list",{name:"学位要求目录"});
-  const candidate = outline.getByRole("button", {name:"MATH 1151",exact:true});
+  const business = page.getByRole("region", { name: "学业要求", exact: true });
+  await business
+    .getByRole("button", { name: /^Business Foundation Courses/ })
+    .waitFor();
+  const outline = business.getByRole("list", { name: "学位要求目录" });
+  const candidate = outline.getByRole("button", {
+    name: "MATH 1151",
+    exact: true,
+  });
   assert.match(await candidate.innerText(), /Calculus/);
   const statusColors = {
-    "calculus-choice":"rgb(146, 88, 35)", microecon:"rgb(51, 114, 83)", accounting:"rgb(62, 90, 172)",
+    "calculus-choice": "rgb(146, 88, 35)",
+    microecon: "rgb(51, 114, 83)",
+    accounting: "rgb(62, 90, 172)",
   };
-  for (const [id,color] of Object.entries(statusColors)) {
+  for (const [id, color] of Object.entries(statusColors)) {
     const mark = outline.locator(`[data-rule-id="${id}"] > [data-status]`);
-    assert.equal(await mark.evaluate(el => getComputedStyle(el).backgroundColor), color);
+    assert.equal(
+      await mark.evaluate((el) => getComputedStyle(el).backgroundColor),
+      color,
+    );
   }
-  assert.match(await outline.locator('[data-rule-id="microecon"]').innerText(), /转学学分/);
-  assert.match(await outline.locator('[data-rule-id="sheets"]').innerText(), /BDP 待完成/);
-  await outline.getByRole("button",{name:/^Major Core/}).click();
+  assert.match(
+    await outline.locator('[data-rule-id="microecon"]').innerText(),
+    /转学学分/,
+  );
+  assert.match(
+    await outline.locator('[data-rule-id="sheets"]').innerText(),
+    /BDP 待完成/,
+  );
+  await outline.getByRole("button", { name: /^Major Core/ }).click();
   for (const width of [1440, 768, 390, 320]) {
-    await page.setViewportSize({width, height:1000});
-    const layout = await outline.evaluate(el => {
+    await page.setViewportSize({ width, height: 1000 });
+    const layout = await outline.evaluate((el) => {
       const row = el.querySelector('[data-rule-id="microecon"]');
-      const badge = row.querySelector('strong');
-      const placed = row.querySelector('[data-status="completed"]:not(:first-child)');
-      const b=badge.getBoundingClientRect(), p=placed.getBoundingClientRect();
-      const overflow = [...el.querySelectorAll('button, summary')].filter(node=>node.getClientRects().length)
-        .some(node=>node.getBoundingClientRect().right>el.getBoundingClientRect().right+1);
-      return {overflow, sameLine: Math.abs(b.y-p.y)<8, documentOverflow:document.documentElement.scrollWidth>innerWidth};
+      const badge = row.querySelector("strong");
+      const placed = row.querySelector(
+        '[data-status="completed"]:not(:first-child)',
+      );
+      const b = badge.getBoundingClientRect(),
+        p = placed.getBoundingClientRect();
+      const overflow = [...el.querySelectorAll("button, summary")]
+        .filter((node) => node.getClientRects().length)
+        .some(
+          (node) =>
+            node.getBoundingClientRect().right >
+            el.getBoundingClientRect().right + 1,
+        );
+      return {
+        overflow,
+        sameLine: Math.abs(b.y - p.y) < 8,
+        documentOverflow: document.documentElement.scrollWidth > innerWidth,
+      };
     });
-    assert.equal(layout.overflow || layout.documentOverflow,false,`overflow at ${width}px`);
-    if (width===1440) assert.equal(layout.sameLine,true);
-    await capturePanel(outline, "business-tree-"+width);
+    assert.equal(
+      layout.overflow || layout.documentOverflow,
+      false,
+      `overflow at ${width}px`,
+    );
+    if (width === 1440) assert.equal(layout.sameLine, true);
+    await capturePanel(outline, "business-tree-" + width);
   }
-
 }

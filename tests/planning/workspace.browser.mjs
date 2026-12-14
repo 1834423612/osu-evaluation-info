@@ -7,6 +7,8 @@ import {
   sampleReferenceReader,
 } from "../../src/lib/planning/public-samples.ts";
 import { queryDirectory } from "../../src/lib/planning/directory.ts";
+const evidenceDir =
+  process.env.PLANNING_TEST_OUTPUT ?? "/tmp/planning-evidence";
 const base =
   process.env.PLANNING_TEST_BASE_URL ??
   process.env.BASE_URL ??
@@ -54,6 +56,7 @@ const browser = await chromium.launch({
 });
 let activePage;
 try {
+  await mkdir(evidenceDir, { recursive: true });
   const context = await browser.newContext({
     viewport: { width: 1440, height: 1000 },
     serviceWorkers: "block",
@@ -288,7 +291,7 @@ try {
     await readFile(await backup.path(), "utf8"),
     /Synthetic Private|private-student|rawText|filename/,
   );
-  await mkdir("/tmp/planning-evidence", { recursive: true });
+
   for (const width of [320, 390, 768, 1440]) {
     await page.setViewportSize({ width, height: 1000 });
     for (const name of ["Plans", "Progress", "Four-year examples", "Reports"]) {
@@ -302,7 +305,7 @@ try {
       );
     }
     await page.screenshot({
-      path: `/tmp/planning-evidence/${width}.png`,
+      path: `${evidenceDir}/${width}.png`,
       fullPage: true,
     });
   }
@@ -319,7 +322,7 @@ try {
     .getByRole("button", { name: "Switch to Chinese", exact: true })
     .click();
   await page.getByRole("heading", { name: "学期规划", exact: true }).waitFor();
-  await checkRequirementTree(page);
+  await checkRequirementTree(page, evidenceDir);
   assert.equal(
     requests.some((r) => /telemetry|diagnostics/.test(r.url)),
     false,
@@ -341,7 +344,7 @@ try {
   if (activePage && !activePage.isClosed()) {
     console.error((await activePage.locator("body").innerText()).slice(-4500));
     await activePage.screenshot({
-      path: "/tmp/planning-workspace-failure.png",
+      path: `${evidenceDir}/planning-workspace-failure.png`,
       fullPage: true,
     });
   }
