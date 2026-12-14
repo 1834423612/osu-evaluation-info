@@ -1,7 +1,8 @@
 import { ssleRosterSchemaSql } from "./ssle-roster-schema.mjs";
-import { createHash } from "node:crypto";
+import { backupConnectionEnv } from "../user-data/backup-config.mjs";
+import { createHash, randomUUID } from "node:crypto";
 import { publicCatalogSchema } from "../../src/lib/planning/public-catalog.ts";
-import { readFile, writeFile } from "node:fs/promises";
+import { link, open, readFile, unlink } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
 import { Pool } from "pg";
 import {
@@ -33,16 +34,51 @@ if (!connectionString)
   throw Error("Configure DATABASE_URL or PLANNING_DATABASE_URL");
 if (action === "backup") {
   if (!file || file.startsWith("--")) throw Error("Backup output required");
-  const result = spawnSync(
-    "pg_dump",
-    ["--format=custom", "--schema=" + schema],
-    {
-      env: { ...process.env, PGDATABASE: connectionString },
-      maxBuffer: 100 * 1024 * 1024,
-    },
-  );
-  if (result.status !== 0) throw Error("Planning backup failed");
-  await writeFile(file, result.stdout, { flag: "wx", mode: 0o600 });
+  if (schema.startsWith("osu_planning_reference_"))
+    throw Error("The reference edition has its own release archive");
+  // libpq expects individual fields in its environment. Do not pass a URI
+  // in PGDATABASE, credentials in argv, or inherited service/proxy settings.
+  const env = {
+    PATH: process.env.PATH,
+    LD_LIBRARY_PATH: process.env.LD_LIBRARY_PATH,
+    SystemRoot: process.env.SystemRoot,
+    ...backupConnectionEnv(connectionString),
+    PGAPPNAME: "waho-planning-backup",
+  };
+  const temporary = file + "." + randomUUID() + ".partial";
+  const output = await open(temporary, "wx", 0o600);
+  try {
+    try {
+      const dump = spawnSync(
+        "pg_dump",
+        [
+          "--no-password",
+          "--format=custom",
+          "--strict-names",
+          "--schema=" + schema,
+        ],
+        { env, stdio: ["ignore", output.fd, "ignore"] },
+      );
+      if (dump.status !== 0) throw Error("Planning backup failed");
+      await output.sync();
+    } finally {
+      await output.close();
+    }
+    const check = spawnSync(
+      "pg_restore",
+      [
+        "--exit-on-error",
+        "--file=" + (process.platform === "win32" ? "NUL" : "/dev/null"),
+        temporary,
+      ],
+      { env, stdio: "ignore" },
+    );
+    if (check.status !== 0) throw Error("Planning archive verification failed");
+    // Publish only a complete archive and never replace an existing path.
+    await link(temporary, file);
+  } finally {
+    await unlink(temporary);
+  }
   process.exit(0);
 }
 const pool = new Pool({
@@ -61,7 +97,7 @@ try {
         "utf8",
       )
     ).replaceAll("osu_planning", '"' + schema + '"');
-    await client.query(sql + "\n" + await ssleRosterSchemaSql(schema));
+    await client.query(sql + "\n" + (await ssleRosterSchemaSql(schema)));
   } else if (action === "publish") {
     const read = async (name) =>
       JSON.parse(
