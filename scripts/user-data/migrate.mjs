@@ -26,6 +26,11 @@ const files = [
   "20261211_lists.sql",
   "20261211_community.sql",
   "20261211_feedback.sql",
+  "20261213_list_history.sql",
+  "20261213_community_context.sql",
+  "20261213_publication.sql",
+  "20261213_publication_geo.sql",
+  "20261213_list_trash.sql",
 ];
 const db = getDatabasePool(),
   schema = userDataSchema(),
@@ -34,6 +39,7 @@ let client;
 try {
   client = await db.connect();
   await client.query("BEGIN");
+  await client.query("SET LOCAL lock_timeout = '2s'");
   await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [
     "waho-user-data:" + schema,
   ]);
