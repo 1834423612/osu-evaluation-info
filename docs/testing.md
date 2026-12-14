@@ -2,6 +2,10 @@
 
 English · [简体中文](zh-CN/testing.md)
 
+## Database connections and browser fallback
+
+Run `node --test tests/development/database-url.test.mjs tests/user-data/backup.test.mjs tests/user-data/publication-geo.test.mjs`. Synthetic URLs check credential preservation, host verification, backup roots, rejection of invalid options and development isolation. Mock browser responses exercise IPv4 priority, 429 cooldowns and unavailable storage. These checks need no flags, databases or external services.
+
 ## Discussions, feedback and course lists
 
 Run `node --test tests/community/*.test.mjs tests/feedback/*.test.mjs tests/lists/*.test.mjs` with Node 24 and installed dependencies. These tests also run under `pnpm test`. They write only to disposable in-memory PostgreSQL instances and make no external requests.

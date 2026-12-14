@@ -2,6 +2,10 @@
 
 [English](../testing.md) · 简体中文
 
+## 数据库连接与浏览器备用服务
+
+运行 `node --test tests/development/database-url.test.mjs tests/user-data/backup.test.mjs tests/user-data/publication-geo.test.mjs`。合成连接串验证托管入口、凭据保留、主机名校验、备份根证书、拒绝无效配置和开发库隔离。模拟浏览器请求检查 IPv4 优先、429 退避和本地存储不可用时的行为。无需额外开关、数据库或外部请求。
+
 ## 站内讨论、网站反馈与课单
 
 使用 Node 24 并安装项目依赖，运行 `node --test tests/community/*.test.mjs tests/feedback/*.test.mjs tests/lists/*.test.mjs`。这些用例也包含在 `pnpm test` 中，仅写入临时内存 PostgreSQL，不请求外部服务。

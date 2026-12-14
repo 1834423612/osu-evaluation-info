@@ -1,3 +1,4 @@
+import { databaseUrl } from "../database-url.ts";
 import { Pool } from "pg";
 import { DatabaseNotConfiguredError } from "../db.ts";
 declare global {
@@ -8,7 +9,7 @@ export function getTelemetryPool() {
   if (!process.env.DATABASE_URL?.trim()) throw new DatabaseNotConfiguredError();
   if (!global.osuTelemetryPool) {
     global.osuTelemetryPool = new Pool({
-      connectionString: process.env.DATABASE_URL,
+      connectionString: databaseUrl(),
       max: 2,
       idleTimeoutMillis: 30000,
       connectionTimeoutMillis: 2000,

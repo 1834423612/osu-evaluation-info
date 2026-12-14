@@ -1,3 +1,4 @@
+import { databaseUrl } from "../database-url.ts";
 import { Pool } from "pg";
 import type { TranslationObservation } from "./gateway.ts";
 
@@ -97,7 +98,7 @@ export const UPSERT_TRANSLATION_USAGE_SQL = `
 export function createDatabaseTranslationUsage(
   environment: NodeJS.ProcessEnv = process.env,
 ) {
-  const connectionString = environment.DATABASE_URL?.trim();
+  const connectionString = databaseUrl(environment);
   if (!connectionString || environment.TRANSLATION_USAGE_ENABLED === "false")
     return {
       observe: () => undefined,

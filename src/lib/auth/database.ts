@@ -1,3 +1,4 @@
+import { databaseUrl } from "../database-url.ts";
 import { Pool } from "pg";
 import { authSchema } from "./config.ts";
 declare global {
@@ -9,7 +10,7 @@ export function getAuthPool() {
   let pool = pools.get(schema);
   if (!pool) {
     pool = new Pool({
-      connectionString: process.env.DATABASE_URL,
+      connectionString: databaseUrl(),
       options: "-c search_path=" + schema,
       max: 4,
       connectionTimeoutMillis: 4000,

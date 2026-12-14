@@ -2,7 +2,15 @@
 
 English · [简体中文](zh-CN/database-review.md) · [Testing](testing.md) · [Catalog operations](catalog/operations.md) · [Search operations](search-operations.md)
 
-**2026-12-13** · The strongest opportunities were to reduce the rows considered for each catalog page, refresh estimates after large imports and reuse course reviews within a query. These changes use existing indexes and preserve historical records. The timings below come from synthetic PostgreSQL 18 databases. Production work was limited to read-only inspection.
+**2026-12-13** · The strongest opportunities were to reduce the rows considered for each catalog page, refresh estimates after large imports and reuse course reviews within a query. These changes use existing indexes and preserve historical records. The timings below come from synthetic PostgreSQL 18 databases. The initial inventory used read-only access. The release procedure below covers subsequent maintenance.
+
+## Connecting through a verified TLS endpoint
+
+Use a DNS name covered by the certificate and `sslmode=verify-full` in the remote `DATABASE_URL`. Configure a public CA bundle for libpq and psycopg with `PGSSLROOTCERT`. A URL with an explicit CA path takes precedence. Without either setting, the backup helper uses the [system roots supported by libpq](https://www.postgresql.org/docs/18/libpq-connect.html#LIBPQ-CONNECT-SSLROOTCERT). Remote production backups reject weaker modes. Keep file paths out of URLs shared with clients on different operating systems.
+
+A host that already stores a masked database secret can set server-only `DATABASE_TLS_ENDPOINT=db.example.org:6432`. The application retains the database name and credentials in that secret. It replaces the network address, discards legacy TLS settings and connects with hostname verification. Unexpected connection options fail closed. Leave this override unset when the URL already has the right endpoint. A separate `PLANNING_DATABASE_URL` must specify its own verified endpoint. For Actions and standalone jobs use a complete verified URL in the secret store. Redeploy after changing hosting settings. Never use the public endpoint in the development sandbox.
+
+Check a real connection with each client, including the authentication schema and session options. Verify that wrong names and plaintext fail. If TLS ends on a local proxy, restrict the upstream to a dedicated source, role and database with SCRAM. Test certificate renewal and effective certificate replacement. Keep a verified release that supports the endpoint for rollback. Restore service through the secure connection before reopening writes.
 
 ## What the inventory established
 

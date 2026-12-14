@@ -1,3 +1,4 @@
+import { databaseUrl } from "../database-url.ts";
 import { Pool, type PoolClient } from "pg";
 import {
   acquireProvider,
@@ -371,7 +372,7 @@ export function createTranslationStatePool(
   environment: NodeJS.ProcessEnv = process.env,
 ) {
   const pool = new Pool({
-    connectionString: environment.DATABASE_URL,
+    connectionString: databaseUrl(environment),
     max: 4,
     connectionTimeoutMillis: 1500,
     statement_timeout: 2000,

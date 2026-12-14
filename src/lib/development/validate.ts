@@ -5,6 +5,7 @@ export function validateSandbox(env: Record<string, string | undefined>) {
     env.NEXT_PUBLIC_WAHO_SANDBOX !== "1" ||
     env.AUTH_SCHEMA !== "osu_identity_dev" ||
     !env.DATABASE_URL ||
+    env.DATABASE_TLS_ENDPOINT ||
     env.SMTP_HOST ||
     env.SMTP_FROM ||
     env.KJCH_AI_SERVICES_API_URL ||

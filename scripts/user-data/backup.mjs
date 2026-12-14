@@ -1,3 +1,4 @@
+import { databaseUrl } from "../../src/lib/database-url.ts";
 import {
   existsSync,
   readFileSync,
@@ -18,7 +19,7 @@ const { getDatabasePool } = await import("../../src/lib/db.ts"),
     await import("../../src/lib/user-data/namespace.ts"),
   { authTablePrefix, authSchema: accountSchema } =
     await import("../../src/lib/auth/config.ts");
-const connection = backupConnectionEnv(process.env.DATABASE_URL);
+const connection = backupConnectionEnv(databaseUrl());
 const db = getDatabasePool(),
   schema = userDataSchema(),
   prefix = authTablePrefix(),

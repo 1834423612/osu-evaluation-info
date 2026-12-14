@@ -1,3 +1,4 @@
+import { databaseUrl } from "./database-url.ts";
 import { Pool, type QueryResultRow } from "pg";
 
 declare global {
@@ -17,7 +18,7 @@ export function isDatabaseConfigured() {
 
 /** One pool per Node process, including across Next development reloads. */
 export function getDatabasePool() {
-  const connectionString = process.env.DATABASE_URL?.trim();
+  const connectionString = databaseUrl();
   if (!connectionString) throw new DatabaseNotConfiguredError();
   if (!global.osuEvaluationPool) {
     global.osuEvaluationPool = new Pool({

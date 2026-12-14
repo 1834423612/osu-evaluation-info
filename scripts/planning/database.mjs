@@ -1,3 +1,4 @@
+import { databaseUrl } from "../../src/lib/database-url.ts";
 import { ssleRosterSchemaSql } from "./ssle-roster-schema.mjs";
 import { backupConnectionEnv } from "../user-data/backup-config.mjs";
 import { createHash, randomUUID } from "node:crypto";
@@ -28,8 +29,7 @@ if (!process.argv.includes("--apply")) {
   process.exit(0);
 }
 if (action === "retention") throw Error("No automatic deletion policy");
-const connectionString =
-  process.env.PLANNING_DATABASE_URL || process.env.DATABASE_URL;
+const connectionString = process.env.PLANNING_DATABASE_URL || databaseUrl();
 if (!connectionString)
   throw Error("Configure DATABASE_URL or PLANNING_DATABASE_URL");
 if (action === "backup") {
