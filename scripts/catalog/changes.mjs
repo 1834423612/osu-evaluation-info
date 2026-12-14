@@ -1,4 +1,4 @@
-import { withPageTransaction } from "./database.mjs";
+import { CATALOG_LOCK, withPageTransaction } from "./database.mjs";
 import { courseChangeStateSql } from "./change-state.mjs";
 export function parseChangeBackfillOptions(args) {
   const options = { maxBatches: 12, maxSeconds: 180 },
@@ -54,7 +54,47 @@ const candidatesSql = `
   GROUP BY course_id,class_number,offering_number,campus_code,subject,catalog_number,payload_id
   HAVING count(*)<>2 OR payload_id IS NULL`;
 
-/** Holds the shared session-level catalog lock across short, durable transactions. */
+const logicalPageSql = `SELECT DISTINCT course_id FROM osu_catalog.course_observations
+ WHERE last_seen_run=ANY($1::uuid[]) AND term_code=$2 AND course_id>$3 ORDER BY course_id LIMIT $4`;
+
+// Mirrors migration 009. A key outside any source's first K distinct keys
+// already has K predecessors in the union. Keep BOTH arms during compaction.
+export const courseIdPageSql = `
+SELECT DISTINCT page.course_id FROM unnest($1::uuid[]) active(run_id)
+CROSS JOIN LATERAL (
+ (SELECT DISTINCT course_id FROM osu_catalog.course_snapshot_rows
+  WHERE last_seen_run=active.run_id AND term_code=$2 AND course_id>$3
+  ORDER BY course_id LIMIT $4)
+ UNION ALL
+ (SELECT DISTINCT m.course_id FROM osu_catalog.archive_observations o
+  JOIN osu_catalog.course_block_members m USING(block_id,term_code)
+  WHERE o.last_seen_run=active.run_id AND o.term_code=$2 AND m.course_id>$3
+   AND EXISTS(SELECT 1 FROM osu_catalog.archive_observations z
+     WHERE z.last_seen_run=active.run_id AND z.term_code=$2)
+  ORDER BY m.course_id LIMIT $4)
+) page ORDER BY page.course_id LIMIT $4`;
+
+// All durable chunks for a single (run,term) share a lock. Release before
+// selecting another batch so recovery and publication can run in between.
+export async function withChangeBatchLock(client, action) {
+  const {
+    rows: [{ locked }],
+  } = await client.query("SELECT pg_try_advisory_lock($1) AS locked", [
+    CATALOG_LOCK,
+  ]);
+  if (!locked)
+    throw Object.assign(
+      Error("Another catalog maintenance operation is running."),
+      { code: "CATALOG_LOCK_BUSY" },
+    );
+  try {
+    return await action();
+  } finally {
+    await client.query("SELECT pg_advisory_unlock($1)", [CATALOG_LOCK]);
+  }
+}
+
+/** Caller holds the session-level catalog lock across short, durable transactions. */
 export async function captureCourseChanges(
   client,
   target,
@@ -87,6 +127,9 @@ export async function captureCourseChanges(
     rows: [snapshot],
   } = await client.query(
     `SELECT v.published_at::text AS published_at,
+    (SELECT bool_and(has_table_privilege(rel,'SELECT') AND NOT row_security_active(rel))
+      FROM unnest(ARRAY['osu_catalog.course_snapshot_rows'::regclass,
+        'osu_catalog.course_block_members'::regclass,'osu_catalog.archive_observations'::regclass]) rel) AS direct_read,
     (SELECT p.run_id FROM osu_catalog.snapshot_versions p JOIN osu_catalog.sync_runs pr ON pr.id=p.run_id
       WHERE pr.status='complete' AND pr.terms ? $2 AND (p.published_at,p.run_id)<(v.published_at,v.run_id)
       ORDER BY p.published_at DESC,p.run_id DESC LIMIT 1) previous
@@ -141,8 +184,7 @@ export async function captureCourseChanges(
         ]);
         await client.query("SET LOCAL jit=off");
         const { rows } = await client.query(
-          `SELECT DISTINCT course_id FROM osu_catalog.course_observations
-          WHERE last_seen_run=ANY($1::uuid[]) AND term_code=$2 AND course_id>$3 ORDER BY course_id LIMIT $4`,
+          snapshot.direct_read ? courseIdPageSql : logicalPageSql,
           [[previous, target], term, cursor, size],
         );
         const ids = rows.map((row) => row.course_id);

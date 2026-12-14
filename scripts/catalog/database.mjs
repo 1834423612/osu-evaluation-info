@@ -84,3 +84,33 @@ export async function withPageTransaction(
     }
   }
 }
+
+// Outside the publication transaction. Keep maintenance optional when a
+// concurrent vacuum owns the lock, or when this role lacks MAINTAIN.
+export async function refreshSectionStatistics(client) {
+  let skipped = false;
+  const notice = (message) => {
+    if (message.code === "42501" || message.severity === "WARNING")
+      skipped = true;
+  };
+  client.on("notice", notice);
+  try {
+    await withPageTransaction(
+      client,
+      async () => {
+        await client.query(
+          "SET LOCAL lock_timeout='250ms'; SET LOCAL statement_timeout='5s'; SET LOCAL client_min_messages='warning'",
+        );
+        await client.query(`ANALYZE osu_catalog.section_snapshot_rows
+ (last_seen_run,term_code,campus_code,subject,catalog_number,course_id)`);
+      },
+      { attempts: 1 },
+    );
+    return skipped ? "skipped" : "refreshed";
+  } catch (error) {
+    if (["55P03", "57014", "42501"].includes(error.code)) return error.code;
+    throw error;
+  } finally {
+    client.off("notice", notice);
+  }
+}
