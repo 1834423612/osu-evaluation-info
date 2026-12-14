@@ -185,6 +185,25 @@ it("records missing identity fields and wrong terms without dropping their sourc
   );
 });
 
+it("checks explicit links even when the parent has the requested subject", () => {
+  for (const mismatch of [
+    { _parent: "1-2-1272" },
+    { _parent: "1-1-1268" },
+    { secCatalogNumber: "1151.02" },
+  ]) {
+    const data = fixture();
+    Object.assign(data.courses[0].sections[0], mismatch);
+    assert.throws(() => preparePage(data, partition, 1), {
+      code: "CATALOG_IDENTITY_CONFLICT",
+    });
+  }
+  const ok = fixture();
+  Object.assign(ok.courses[0].sections[0], {
+    _parent: "1-1-1272",
+    secCatalogNumber: "1151",
+  });
+  assert.equal(preparePage(ok, partition, 1).sections.length, 2);
+});
 it("derives missing course offering/campus from official sections and strips volatile metadata", () => {
   const page = preparePage(fixture(), partition, 1);
   assert.equal(page.courses[0].offering_number, "1");

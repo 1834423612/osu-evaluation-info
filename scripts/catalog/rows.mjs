@@ -254,6 +254,22 @@ export function preparePage(data, partition, page) {
         : null;
       const subject = identity?.subject ?? parentSubject;
       const catalog = identity?.catalogNumber ?? parentCatalog;
+      // Some responses have only the secondary section code or the parent link.
+      // Missing optional fields are tolerated, but an explicit contradiction is not.
+      if (s.secCatalogNumber != null)
+        equalField(
+          String(s.secCatalogNumber).trim(),
+          catalog,
+          sectionPath + ".secCatalogNumber",
+          identities,
+        );
+      if (s._parent != null)
+        equalField(
+          s._parent,
+          [courseId, offering, term].join("-"),
+          sectionPath + "._parent",
+          identities,
+        );
       const provenance = identity
         ? {
             officialParentIdentity: {

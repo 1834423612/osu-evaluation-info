@@ -7,6 +7,7 @@ import {
   createCatalogClient,
   loadCatalogEnvironment,
   requireCatalogSchema,
+  refreshSectionStatistics,
 } from "./database.mjs";
 import {
   fetchOfficialJson,
@@ -26,6 +27,7 @@ import {
 import { selectRun } from "./checkpoints.mjs";
 import { preparePage } from "./rows.mjs";
 import { writePage } from "./writer.mjs";
+import { campusEvidence, reconcilePages } from "./reconcile-pages.mjs";
 import { prepareSearchGeneration } from "../search/prepare.mjs";
 import { publishCatalogSnapshot } from "./snapshots.mjs";
 import { assertCatalogCoverage } from "./coverage.mjs";
@@ -93,6 +95,13 @@ async function main() {
   const stop = () => {
     stopping = true;
   };
+  function checkInterrupted() {
+    if (stopping)
+      throw catalogError(
+        "Checkpoint saved, publication deferred.",
+        "CATALOG_INTERRUPTED",
+      );
+  }
   process.once("SIGTERM", stop);
   process.once("SIGINT", stop);
   try {
@@ -180,6 +189,7 @@ async function main() {
           )
         ).rows;
         stage("snapshot-ingestion", { run: runId });
+        const campusByPartition = new Map();
         for (const partition of partitions) {
           for (let page = partition.next_page; ; page++) {
             if (processed >= maxPages || stopping) {
@@ -205,6 +215,13 @@ async function main() {
             }
             context.operation = "page-validation";
             const prepared = preparePage(data, partition, page);
+            const key = partition.partition_key;
+            const counts = campusEvidence(
+              partition,
+              data,
+              campusByPartition.get(key),
+            );
+            if (counts) campusByPartition.set(key, counts);
             for (const resolution of prepared.identityResolutions)
               console.warn(
                 JSON.stringify({
@@ -235,6 +252,22 @@ async function main() {
             `Incomplete catalog: ${missing.length} source items need retry. First: ${missing[0]}`,
             "CATALOG_SOURCE_INCOMPLETE",
           );
+        stage("page-reconciliation", { run: runId });
+        const duplicates = await reconcilePages(
+          client,
+          runId,
+          plan,
+          async (query) => {
+            checkInterrupted();
+            await delay(100);
+            checkInterrupted();
+            const data = await search(query);
+            checkInterrupted();
+            return data;
+          },
+          campusByPartition,
+        );
+        checkInterrupted();
         stage("final-plan-validation", { run: runId });
         const finalPlan = await discoverPlan(terms, available, search);
         if (!samePlan(plan.partitions, finalPlan.partitions))
@@ -258,8 +291,26 @@ async function main() {
             )
           ).rows[0].n,
         );
+        if (count + duplicates !== plan.expectedTotal)
+          throw catalogError(
+            "Final distinct section count conflicts with reconciled coverage.",
+          );
         stage("coverage-validation", { run: runId });
         await assertCatalogCoverage(client, runId);
+        checkInterrupted();
+        if (count >= 1000 && process.env.CATALOG_ANALYZE_SECTIONS !== "0") {
+          stage("section-statistics", { run: runId });
+          const start = performance.now();
+          const status = await refreshSectionStatistics(client);
+          console.log(
+            JSON.stringify({
+              event: "catalog.section_statistics",
+              run: runId,
+              status,
+              ms: Math.round(performance.now() - start),
+            }),
+          );
+        }
         // Keep the old publication visible until every term has a complete index.
         // A failed preparation cannot expose a new generation to visitors.
         const searchTerms = terms.map((term) => ({
@@ -267,6 +318,7 @@ async function main() {
           label: term.descr,
         }));
         for (const term of termCodes) {
+          checkInterrupted();
           stage("search-preparation", { run: runId, term });
           await prepareSearchGeneration(client, {
             run: runId,
@@ -275,6 +327,7 @@ async function main() {
             snapshotAt: new Date().toISOString(),
           });
         }
+        checkInterrupted();
         stage("publication", { run: runId });
         await publishCatalogSnapshot(
           client,

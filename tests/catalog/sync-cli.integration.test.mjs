@@ -68,6 +68,10 @@ it(
         const scoped=sql.replaceAll('osu_catalog',${JSON.stringify(schema)});
         if(/\\b(?:INSERT|UPDATE|DELETE|CREATE|ALTER|DROP)\\b/i.test(scoped)&&!scoped.includes(${JSON.stringify(schema)}))throw new Error('Unscoped database mutation rejected');
         if(scoped.includes('pg_try_advisory_lock')||scoped.includes('pg_advisory_unlock'))values=[${randomInt(1000000000, 2000000000)}];
+        if(process.env.CATALOG_CLI_MODE==='stop-before-publish'&&sql.includes('INSERT INTO osu_catalog.search_artifacts')){
+          process.env.CATALOG_CLI_MODE='stopped';
+          process.emit('SIGTERM');
+        }
         return query.call(this,scoped,values,...rest);
       };
       let pageCalls=0;
@@ -87,6 +91,20 @@ it(
         if(mode==='conflict'&&page&&subject==='physics')sections[0].classNumber='100';
         if(mode==='variants'&&page)sections[1]={...sections[1],courseOfferingNumber:'2',secCampus:'MNS'};
         const course={courseId:subject==='math'?'1':'2',subject:subjects[subject]??'MATH',catalogNumber:'1151',title:'Fixture',description:'Test',enrollmentTotal:5};
+        if(mode==='wrong-campus'&&page&&subject==='math'){
+          sections[1].secCampus='COL';
+          return Response.json({data:{totalItems:2,totalPages:1,
+            filters:[{slug:'campus',items:[{term:'col',count:1},{term:'mns',count:1}]}],
+            courses:[{course,sections}]}});
+        }
+        if(mode.startsWith('overlap')&&page&&subject==='math'){
+          const campus=parsed.searchParams.get('campus');
+          const items=['col','mns'].map(term=>({term,count:1,selected:term===campus}));
+          if(campus==='col'&&mode==='overlap-lost') sections[0].classNumber='999';
+          return Response.json({data:{totalItems:campus?1:2,totalPages:campus?1:2,
+            filters:mode==='overlap-unknown'?[]:[{slug:'campus',items}],
+            courses:[{course,sections:[sections[campus==='mns'?1:0]]}]}});
+        }
         if(mode==='section-identity'&&subject==='math'){
           course.subject='KNSFHP';course.catalogNumber='1155.03';
           for(const section of sections)Object.assign(section,{subject:'Mathematics',subjectDesc:'Mathematics',catalogNumber:'1151',secCatalogNumber:'1151',_parent:'1-1-1272'});
@@ -213,6 +231,81 @@ it(
           );
           assert.equal(await published(), partial.id);
           stable = partial.id;
+        },
+      );
+      await t.test(
+        "a resumed overlapping page cannot hide the missing section or count a replay as another hit",
+        async () => {
+          await assert.rejects(
+            run("overlap", ["--new-run", "--max-pages", "1"]),
+            (e) => e.code === 1 && e.stdout.includes("Checkpoint saved"),
+          );
+          const partial = await latest();
+          const result = await run("overlap", ["--resume"]);
+          assert.match(result.stdout, /4 distinct sections/);
+          assert.equal(await published(), partial.id);
+          stable = partial.id;
+          const check = await latest();
+          assert.equal(check.fetched_hits, 4);
+          assert.equal(check.distinct_sections, 4);
+          assert.deepEqual(
+            (
+              await client.query(
+                `SELECT class_number, campus_code FROM ${schema}.section_snapshots
+        WHERE last_seen_run=$1 AND subject='MATH' ORDER BY 1`,
+                [stable],
+              )
+            ).rows,
+            [
+              { class_number: "100", campus_code: "COL" },
+              { class_number: "101", campus_code: "MNS" },
+            ],
+          );
+        },
+      );
+      await t.test(
+        "unproven replay or replacement of a staged class keeps the previous publication",
+        async () => {
+          for (const mode of ["overlap-unknown", "overlap-lost"]) {
+            await assert.rejects(
+              run(mode, ["--new-run"]),
+              (e) =>
+                e.code === 1 &&
+                /CATALOG_(DATA_INVALID|IDENTITY_CONFLICT)/.test(e.stderr),
+            );
+            assert.equal(await published(), stable);
+          }
+        },
+      );
+      await t.test(
+        "matching subject totals must agree with every complete campus facet",
+        async () => {
+          await assert.rejects(
+            run("wrong-campus", ["--new-run"]),
+            (e) => e.code === 1 && /campus/i.test(e.stderr),
+          );
+          assert.equal(await published(), stable);
+        },
+      );
+      await t.test(
+        "interruption during search preparation preserves the previous generation",
+        async () => {
+          await assert.rejects(
+            run("stop-before-publish", ["--new-run"]),
+            (e) =>
+              e.code === 1 &&
+              /publication deferred|CATALOG_INTERRUPTED/i.test(
+                e.stderr + e.stdout,
+              ),
+          );
+          assert.equal(await published(), stable);
+          const paused = await latest();
+          assert.match(
+            (await run("normal", ["--resume"])).stdout,
+            /Resuming run/,
+          );
+          assert.equal(await published(), paused.id);
+          stable = paused.id;
         },
       );
       for (const mode of ["shift", "keys"]) {
