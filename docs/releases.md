@@ -25,7 +25,7 @@ Documentation or Release-display-only edits can update the relevant text without
 
 The existing `v1.0.0` and `v1.1.5` tags and release records are retained. Missing labels `v1.1.0`–`v1.1.4` are not evidence of published releases. Subsequent milestones follow main-branch integration order, including merged feature branches. Historical commits retain their original package metadata.
 
-Eight subsequent Release records were reconstructed on November 26, 2026. Code dates below use `America/New_York`; GitHub publication timestamps record the actual time the records were created. These entries summarize source changes, without claiming that every historical checkout was retested or deployed on its code date. The current milestone is `1.11.1`; build SHA and build time remain the deployment identifiers.
+Eight subsequent Release records were reconstructed on November 26, 2026. Code dates below use `America/New_York`; GitHub publication timestamps record the actual time the records were created. These entries summarize source changes, without claiming that every historical checkout was retested or deployed on its code date. The build SHA and build time identify each deployment.
 
 ## Timeline
 
@@ -62,6 +62,27 @@ Eight subsequent Release records were reconstructed on November 26, 2026. Code d
 | [v1.20.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.20.0) | 2026-12-10 | `v1.20.0` | SSLE schedule and participating classes |
 | [v1.21.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.21.0) | 2026-12-12 | `v1.21.0` | Isolated development database and mobile testing |
 | [v1.21.1](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.21.1) | 2026-12-12 | `v1.21.1` | Recovering missing RMP campus profiles |
+| [v2.0.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.0.0) | 2026-12-13 | `v2.0.0` | From course discovery to semester plans |
+
+## v2.0.0 — From course discovery to semester plans
+
+Choose a program, audit version, term and campus in **Discover** and **Semester planning**. Compare courses against your progress and preferred workload. Requirements, prerequisites, catalog offerings and department examples retain their sources. Credit calculations use the matching term and campus. The planner flags missing evidence and requirements that need review.
+
+- **Courses and reviews**. Course codes and titles have separate lines. Filters group sections by category. Comments and votes follow the full course number across terms on the same campus. Add an optional term label or translate a comment on demand. RMP totals are read-only. Discussions, local voting and site feedback have distinct controls.
+- **Lists and saved items**. Share general recommendations or a term-specific list. Fork a private copy, compare versions, propose changes, resolve conflicts and restore history. Confirm the original or copy before deleting. Undo immediately or recover a list from Trash for 30 days. Review your default nickname, attribution and sharing scope before publishing.
+- **Calendars and sync**. Inspect and edit events, reminders and sharing. Review saved groups, imports and multi-device conflicts by category. Local development supports an isolated database with synthetic examples.
+
+### Sources and limits
+
+Edition `20261212-r02`, assembled on December 13, 2026, covers 784 programs, 2,111 audit version labels and 733 example records. There are 784 observed trees, including 102 program cases held for review. The other 1,327 version labels have metadata only. Examples may reuse sources and have no verified one-to-one mapping to audit versions. Personal progress stays separate. Confirm graduation requirements through an official university audit.
+
+### Upgrade and operations
+
+1. Export a plan backup first. The new client imports formats 1–3 and writes format 4. Refresh open tabs. Custom clients must send `X-Waho-Planning-Format: 4` when writing or clearing cloud or paired plans. Keep the format 4 write guard during rollback.
+2. When upgrading from v1.21.1, back up and test restoration. Check the separate academic edition and preserve existing keys. Review the eight migrations with `pnpm user-data:migrate --production`, apply with `--apply`, then confirm zero pending migrations. Verify database TLS, trusted proxy settings and retention policies before rollout.
+3. Publication security records are separate from optional analytics. When IP lookups are enabled, browsers contact the providers directly. See [user data](user-data.md), [planning sources](planning/reference.md) and [database operations](database-review.md).
+
+[v1.21.1 → v2.0.0](https://github.com/1834423612/osu-evaluation-info/compare/v1.21.1...v2.0.0)
 
 ## v1.21.1 — Recovering missing RMP campus profiles
 
