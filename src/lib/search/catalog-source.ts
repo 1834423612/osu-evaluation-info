@@ -169,17 +169,33 @@ export async function loadCatalogCorpus(
     campus_code,
     data: catalogData(data, digest),
   });
-  const courses = await connection
-    .query<EncodedRow>(
-      "SELECT subject,catalog_number,campus_code,encode(convert_to(data::text,'UTF8'),'base64') AS data,encode(sha256(convert_to(data::text,'UTF8')),'hex') digest FROM osu_catalog.course_snapshots WHERE last_seen_run=$1::uuid AND term_code=$2 ORDER BY subject,catalog_number,campus_code,course_id,offering_number",
+  // Both callers own a REPEATABLE READ transaction. Keep the same ordered
+  // snapshot and per-statement deadline across bounded transfers. On failure
+  // the caller rolls back, which closes the cursor without masking the error.
+  async function readRows(select: string) {
+    const batchSize = 1024;
+    await connection.query(
+      `DECLARE waho_search_source NO SCROLL CURSOR FOR ${select}`,
       [snapshot.run, snapshot.term],
-    )
-    .then(({ rows }) => rows.map(decode));
+    );
+    const decoded: RawCatalogRow[] = [];
+    for (;;) {
+      const { rows } = await connection.query<EncodedRow>(
+        `FETCH FORWARD ${batchSize} FROM waho_search_source`,
+      );
+      for (const row of rows) decoded.push(decode(row));
+      if (rows.length < batchSize) break;
+    }
+    await connection.query("CLOSE waho_search_source");
+    return decoded;
+  }
+  const courses = await readRows(
+    "SELECT subject,catalog_number,campus_code,encode(convert_to(data::text,'UTF8'),'base64') AS data,encode(sha256(convert_to(data::text,'UTF8')),'hex') digest FROM osu_catalog.course_snapshots WHERE last_seen_run=$1::uuid AND term_code=$2 ORDER BY subject,catalog_number,campus_code,course_id,offering_number",
+  );
   // Snapshot rows also contain repeated parent descriptions. Project only the
   // section fields used for rendering and exact filtering before transferring.
-  const sections = await connection
-    .query<EncodedRow>(
-      `SELECT subject,catalog_number,campus_code,encode(convert_to(payload,'UTF8'),'base64') data,
+  const sections = await readRows(
+    `SELECT subject,catalog_number,campus_code,encode(convert_to(payload,'UTF8'),'base64') data,
     encode(sha256(convert_to(payload,'UTF8')),'hex') digest FROM (
     SELECT subject,catalog_number,campus_code,class_number,jsonb_build_object(
     'classNumber',class_number,'courseId',course_id,'courseOfferingNumber',data->'courseOfferingNumber',
@@ -192,9 +208,7 @@ export async function loadCatalogCorpus(
       FROM jsonb_array_elements(CASE WHEN jsonb_typeof(data->'meetings')='array' THEN data->'meetings' ELSE '[]'::jsonb END) meeting))::text payload
     FROM osu_catalog.section_snapshots WHERE last_seen_run=$1::uuid AND term_code=$2
     ) projected ORDER BY subject,catalog_number,campus_code,class_number`,
-      [snapshot.run, snapshot.term],
-    )
-    .then(({ rows }) => rows.map(decode));
+  );
   if (!courses.length || !sections.length)
     throw new Error("Empty published search corpus");
   return buildCatalogCorpus(courses, sections, snapshot);

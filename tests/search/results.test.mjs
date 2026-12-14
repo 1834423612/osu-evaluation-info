@@ -165,16 +165,85 @@ test("pagination pins query, filters and generation; ranking never mutates the s
   );
   assert.equal(corpus.courses.values().next().value.searchMatch, undefined);
 });
+// Approximate a link where a full-term result cannot arrive before the
+// statement timeout. A single transaction must keep both ordered streams pinned.
+function batchReader(source, failSecondSectionRead = false) {
+  const batches = { courses: [], sections: [] };
+  const cursors = new Map();
+  return {
+    batches,
+    cursors,
+    async query(sql, values) {
+      if (/^SELECT/.test(sql)) {
+        throw Object.assign(new Error("term exceeds transfer budget"), {
+          code: "57014",
+        });
+      }
+      const start = /^DECLARE (\w+) NO SCROLL CURSOR FOR SELECT/.exec(sql);
+      if (start) {
+        assert.deepEqual(values, [snapshot.run, snapshot.term]);
+        const name = sql.includes("course_snapshots") ? "courses" : "sections";
+        assert.match(sql, /ORDER BY subject,catalog_number,campus_code/);
+        assert(!cursors.has(start[1]));
+        cursors.set(start[1], { name, position: 0 });
+        return { rows: [] };
+      }
+      const close = /^CLOSE (\w+)$/.exec(sql);
+      if (close) {
+        assert(cursors.delete(close[1]));
+        return { rows: [] };
+      }
+      const [, size, cursor] = /^FETCH FORWARD (\d+) FROM (\w+)$/.exec(sql);
+      assert(Number(size) > 0 && Number(size) <= 2048);
+      const state = cursors.get(cursor);
+      if (
+        failSecondSectionRead &&
+        state.name === "sections" &&
+        state.position > 0
+      )
+        throw Object.assign(new Error("section transfer interrupted"), {
+          code: "57014",
+        });
+      const chunk = source[state.name].slice(
+        state.position,
+        state.position + Number(size),
+      );
+      state.position += chunk.length;
+      batches[state.name].push(chunk.length);
+      return { rows: chunk.map((row) => ({ ...row, ...wire(row.data) })) };
+    },
+  };
+}
+
+test("search preparation bounds course and section transfers across exact and partial batches", async () => {
+  const source = rows(1025);
+  source.sections.splice(-2);
+  const reader = batchReader(source);
+  const corpus = await loadCatalogCorpus(reader, snapshot);
+  assert.deepEqual(reader.batches, {
+    courses: [1024, 1],
+    sections: [1024, 1024, 0],
+  });
+  assert.equal(reader.cursors.size, 0);
+  assert.deepEqual(
+    [...corpus.sections.keys()],
+    source.sections.map((row) => snapshot.term + "-" + row.data.classNumber),
+  );
+  assert.equal(corpus.courses.size, 1024);
+});
+
+test("interrupted section transfer aborts before publishing a partial search corpus", async () => {
+  const reader = batchReader(rows(520), true);
+  await assert.rejects(loadCatalogCorpus(reader, snapshot), {
+    code: "57014",
+    message: "section transfer interrupted",
+  });
+  assert.deepEqual(reader.batches.sections, [1024]);
+});
+
 test("bulk decoding fails closed and visible timetable hydration leaves the index untouched", async () => {
   const source = rows();
-  const reader = {
-    query: async (sql) => ({
-      rows: (sql.includes("course_snapshots")
-        ? source.courses
-        : source.sections
-      ).map((row) => ({ ...row, ...wire(row.data) })),
-    }),
-  };
+  const reader = batchReader(source);
   const corpus = await loadCatalogCorpus(reader, snapshot);
   const result = searchCorpus(corpus, { q: "laboratory methods" });
   await hydrateSearchPage(

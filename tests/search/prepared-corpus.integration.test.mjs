@@ -77,6 +77,29 @@ test(
           }),
         ],
       );
+      // Lose the first read of the section stream. The failed transaction
+      // must release the cursor and must not leave a partially usable index.
+      let reads = 0;
+      const interrupted = {
+        query(sql, params) {
+          if (sql.startsWith("FETCH ") && ++reads === 2)
+            throw Object.assign(new Error("read interrupted"), {
+              code: "57014",
+            });
+          return db.query(sql, params);
+        },
+      };
+      await assert.rejects(prepareSearchGeneration(interrupted, snapshot), {
+        code: "57014",
+      });
+      assert.equal(
+        (
+          await db.query(
+            "SELECT count(*)::int AS n FROM osu_catalog.search_artifacts",
+          )
+        ).rows[0].n,
+        0,
+      );
       await prepareSearchGeneration(db, snapshot);
       assert.equal(
         (

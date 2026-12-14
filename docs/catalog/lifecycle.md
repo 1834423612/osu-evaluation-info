@@ -21,7 +21,11 @@ Without reliable discovery evidence, status stays `unknown`. Completeness checks
 
 ## Catalog
 
-Run `pnpm catalog:migrate`; schema version 4 adds term heads and discovery observations.
+Run `pnpm catalog:migrate` before syncing. Schema version 4 introduced term heads and discovery observations. This release requires catalog schema 16.
+
+Search preparation reads courses and sections through transaction-local cursors, up to 1,024 rows per fetch. Each term keeps one repeatable snapshot and the normal statement timeout. A failed fetch rolls back that preparation. Visitors continue to see the last published version until all terms pass the publication checks.
+
+After a transient interruption, use `pnpm catalog:sync --resume` with the original term selection. It checks the official partition plan again and reuses an intact, compatible checkpoint less than six hours old. An incompatible checkpoint triggers a fresh run. Verify the final distinct section count, any confirmed duplicate hits and the search results for each published term.
 
 - `snapshot_versions` publishes only after all partitions, counts and parent/child identities pass validation.
 - `term_archives` selects one head per term and records complete official discovery from successful publications.

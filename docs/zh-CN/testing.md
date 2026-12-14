@@ -764,6 +764,8 @@ USER_DATA_INTEGRATION=1 node --test tests/user-data/auth-migration.integration.t
 
 ## 预构建搜索回归测试
 
+`tests/search/results.test.mjs` 用合成数据验证单批读取上限、最后不足一批或空批次的处理和后续批次传输中断，无需数据库或网络。
+
 `tests/search/prepared-corpus.test.mjs` 使用合成公开课程样本和模拟数据库响应，
 检查引擎等价性、压缩索引完整性、版本匹配、请求侧无 DDL、预构建复用与发布顺序。
 它不联网，也不写数据库。`tests/catalog/sync-cli.integration.test.mjs` 在明确开启
@@ -771,7 +773,7 @@ USER_DATA_INTEGRATION=1 node --test tests/user-data/auth-migration.integration.t
 跳过集成测试不代表生产 PostgreSQL 性能通过验证。
 
 ```sh
-node --test tests/search/prepared-corpus.test.mjs
+node --test tests/search/results.test.mjs tests/search/prepared-corpus.test.mjs
 ```
 
 `tests/translation/translation-release.test.mjs` 使用内存提供商与状态存储模拟，
@@ -783,7 +785,7 @@ node --test tests/translation/translation-release.test.mjs
 ```
 
 `tests/search/prepared-corpus.integration.test.mjs` 可通过 `PGLITE_MODULE`
-加载已经安装的 PGlite 模块，仅创建内存表，验证迁移 6、压缩 bytea 恢复、
+加载已经安装的 PGlite 模块，仅创建内存表，验证迁移 6、分批读取中断后的回滚与重试、压缩 bytea 恢复、
 损坏修复与保护已发布版本的保留策略。它不使用 `DATABASE_URL`、凭据、
 网络数据库或外部服务。原生 PostgreSQL 连接与多会话并发行为仍需单独验证。
 

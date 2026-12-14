@@ -284,7 +284,9 @@ test("preparation repairs damaged artifacts atomically instead of reusing them",
         return {
           rows: [{ payload: Buffer.from("broken"), digest: "0".repeat(64) }],
         };
-      if (sql.includes("FROM osu_catalog.course_snapshots"))
+      // The fixture fits in one fetch after each declaration.
+      const source = sql.startsWith("FETCH ") ? statements.at(-2) : "";
+      if (source?.includes("FROM osu_catalog.course_snapshots"))
         return {
           rows: [
             wire({
@@ -299,7 +301,7 @@ test("preparation repairs damaged artifacts atomically instead of reusing them",
             }),
           ],
         };
-      if (sql.includes("FROM osu_catalog.section_snapshots"))
+      if (source?.includes("FROM osu_catalog.section_snapshots"))
         return {
           rows: [
             wire({

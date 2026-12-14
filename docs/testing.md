@@ -766,6 +766,8 @@ These unit checks run with `pnpm test` without external requests. The account in
 
 ## Prepared search regression tests
 
+`tests/search/results.test.mjs` checks bounded transfers, the final partial or empty batch and interruption on a later batch with synthetic data. It requires no database or network access.
+
 `tests/search/prepared-corpus.test.mjs` uses synthetic public course fixtures and
 mock database responses to verify engine equivalence, compressed artifact integrity,
 generation matching, schema-free request reads, preparation reuse and publication
@@ -776,7 +778,7 @@ its disposable catalog schema. A skipped integration run is not validation of
 production PostgreSQL performance.
 
 ```sh
-node --test tests/search/prepared-corpus.test.mjs
+node --test tests/search/results.test.mjs tests/search/prepared-corpus.test.mjs
 ```
 
 `tests/translation/translation-release.test.mjs` covers confirmed completion,
@@ -789,7 +791,8 @@ node --test tests/translation/translation-release.test.mjs
 
 `tests/search/prepared-corpus.integration.test.mjs` optionally loads an already
 installed PGlite module through `PGLITE_MODULE`. It creates only in-memory tables
-and validates migration 6, compressed bytea restoration, corruption repair and
+and validates migration 6, rollback and retry after an interrupted fetch,
+compressed bytea restoration, corruption repair and
 retention that protects published generations. It does not use `DATABASE_URL`,
 credentials, a network database, or external services. Native PostgreSQL
 connectivity and concurrent-session behavior still require separate validation.
