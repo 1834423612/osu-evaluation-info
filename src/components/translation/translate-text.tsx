@@ -23,6 +23,7 @@ import {
   Settings2,
   WholeWord,
 } from "@/components/ui/icons";
+import type { CommentLanguage } from "@/lib/translation/comment-language";
 import type { Locale } from "@/lib/i18n";
 import {
   MAX_TRANSLATION_LENGTH,
@@ -40,7 +41,10 @@ import {
 import { createTranslationRetry } from "@/lib/translation/retry";
 import { TRANSLATION_SUCCESS_EVENT } from "@/lib/translation/onboarding";
 import { translationDisplayText } from "@/lib/translation/display-text";
-import { TranslationModelIcon, TranslationSources } from "./translation-sources";
+import {
+  TranslationModelIcon,
+  TranslationSources,
+} from "./translation-sources";
 import { translationGuide } from "./translation-guide-store";
 import { TranslationSettingsGuide } from "./translation-guide";
 import { browserModel } from "./browser-model-store";
@@ -144,6 +148,7 @@ export function TranslateText({
   as = "p",
   preview = false,
   compact = false,
+  commentSource,
 }: {
   text: string;
   locale: Locale;
@@ -151,6 +156,8 @@ export function TranslateText({
   as?: "p" | "div";
   preview?: boolean;
   compact?: boolean;
+  /** Comments require a click and target the UI language. */
+  commentSource?: CommentLanguage;
 }) {
   const Container = as as ElementType;
   const contentId = useId();
@@ -167,11 +174,12 @@ export function TranslateText({
     getStoredMode,
     getServerMode,
   );
-  const automatic = useSyncExternalStore(
+  const automaticPreference = useSyncExternalStore(
     subscribeToMode,
     getStoredAuto,
     () => false,
   );
+  const automatic = !commentSource && automaticPreference;
   const automaticCloud = useSyncExternalStore(
     subscribeToMode,
     getStoredCloudAuto,
@@ -196,20 +204,29 @@ export function TranslateText({
   );
   const [translationState, setTranslationState] = useState<{
     key: string;
-    value: DisplayTranslation;
+    value:
+      | DisplayTranslation
+      | { translation: string; provider: "sample"; glossaryVersion: null };
   } | null>(null);
   const [visible, setVisible] = useState(false);
-  const pair = translationLanguagePair(text);
+  const pair = commentSource
+    ? {
+        sourceLanguage: locale === "zh" ? ("en" as const) : ("zh" as const),
+        targetLanguage: locale === "zh" ? ("zh-CN" as const) : ("en" as const),
+      }
+    : translationLanguagePair(text);
   const localAvailability = useSyncExternalStore(
     browserModel.subscribe,
     () => browserModel.availability(pair),
     () => "checking",
   );
   const localDisabled =
+    commentSource === "other" ||
     localAvailability === "checking" ||
     localAvailability === "unsupported" ||
     localAvailability === "unavailable";
   const model =
+    !commentSource &&
     storedModel === "chrome" &&
     (localAvailability === "unsupported" || localAvailability === "unavailable")
       ? "auto"
@@ -246,7 +263,12 @@ export function TranslateText({
         if (activeKeyRef.current === requestKey)
           setStatusState({ key: requestKey, value });
       };
-      if (!text.trim() || text.length > MAX_TRANSLATION_LENGTH) {
+      if (commentSource && !manual) return;
+      if (
+        !text.trim() ||
+        text.length > MAX_TRANSLATION_LENGTH ||
+        (commentSource === "other" && selectedModel === "chrome")
+      ) {
         setStatus("error");
         return;
       }
@@ -295,19 +317,41 @@ export function TranslateText({
           }
           if (activeKeyRef.current !== requestKey) return;
         }
-        const result = await requestTextTranslation(
-          text,
-          selectedModel,
-          manual,
-          {
-            onQueued: () => setStatus("queued"),
-            onStarted: () => setStatus("loading"),
-            onDownload: () => setStatus("downloading"),
-            canStart: () =>
-              activeKeyRef.current === requestKey &&
-              (manual || (isIntersectingRef.current && automaticRef.current)),
-          },
-        );
+        // Keep built-in demo comments usable offline without attributing a
+        // saved example to a live provider. Explicit model choices still run.
+        const sample =
+          process.env.NEXT_PUBLIC_WAHO_SANDBOX === "1" &&
+          commentSource &&
+          selectedModel === "auto" &&
+          !debugServiceControlled("translation")
+            ? (
+                await import("@/lib/development/translated-comments")
+              ).exampleComment(text, pair.targetLanguage)
+            : undefined;
+        if (activeKeyRef.current !== requestKey) return;
+        const result = sample
+          ? {
+              translation: sample,
+              provider: "sample" as const,
+              glossaryVersion: null,
+            }
+          : await requestTextTranslation(
+              text,
+              selectedModel,
+              manual,
+              {
+                onQueued: () => setStatus("queued"),
+                onStarted: () => setStatus("loading"),
+                onDownload: () => setStatus("downloading"),
+                canStart: () =>
+                  activeKeyRef.current === requestKey &&
+                  (manual ||
+                    (isIntersectingRef.current && automaticRef.current)),
+              },
+              commentSource ? pair.targetLanguage : undefined,
+              commentSource ? { kind: "student-review" } : undefined,
+              commentSource === "other",
+            );
         if (activeKeyRef.current !== requestKey) return;
         retryRef.current.reset();
         setTranslationState({ key: requestKey, value: result });
@@ -339,6 +383,7 @@ export function TranslateText({
       }
     },
     [
+      commentSource,
       contentId,
       locale,
       model,
@@ -352,11 +397,15 @@ export function TranslateText({
   async function showCachedTranslation() {
     const requestKey = key;
     setStatusState({ key: requestKey, value: "loading" });
-    const glossary = await readTranslationGlossary(true);
+    const version =
+      translationState?.key === requestKey &&
+      translationState.value.provider === "sample"
+        ? null
+        : (await readTranslationGlossary(true)).version;
     if (activeKeyRef.current !== requestKey) return;
     if (
       translationState?.key !== requestKey ||
-      translationState.value.glossaryVersion !== glossary.version
+      translationState.value.glossaryVersion !== version
     ) {
       void translate();
       return;
@@ -475,13 +524,13 @@ export function TranslateText({
     }
     activeKeyRef.current = cacheKey(text, pair.targetLanguage, value);
     window.dispatchEvent(new Event(MODE_EVENT));
-    if (visible || status !== "idle" || value === "chrome")
+    if (!commentSource && (visible || status !== "idle" || value === "chrome"))
       void translate(true, value);
   }
   const labels =
     locale === "zh"
       ? {
-          translate: "翻译",
+          translate: commentSource ? "翻译为中文" : "翻译",
           showTranslation: "显示译文",
           hideTranslation: "隐藏译文",
           original: "显示原文",
@@ -510,7 +559,7 @@ export function TranslateText({
           selectedUnavailable: "所选模型暂不可用，可切换为“自动”。",
         }
       : {
-          translate: "Translate",
+          translate: commentSource ? "Translate to English" : "Translate",
           showTranslation: "Show translation",
           hideTranslation: "Hide translation",
           original: "Show original",
@@ -580,9 +629,7 @@ export function TranslateText({
     },
   ] satisfies { value: TranslationModel; label: string; hint: string }[];
   const selectedBilibili = model.startsWith("bilibili-");
-  const selectedModel = modelOptions.find(
-    (option) => option.value === model,
-  )!;
+  const selectedModel = modelOptions.find((option) => option.value === model)!;
   const translatedResult =
     translationState?.key === key ? translationState.value : null;
   const translation = translatedResult
@@ -610,7 +657,8 @@ export function TranslateText({
     blocks.forEach((block) => observer.observe(block));
     return () => observer.disconnect();
   }, [preview, text, translation, showingTranslation, mode, lines]);
-  const lineClamp = preview && !expanded && (lines === 1 ? "line-clamp-1" : "line-clamp-2");
+  const lineClamp =
+    preview && !expanded && (lines === 1 ? "line-clamp-1" : "line-clamp-2");
   const action = translationAction(
     mode,
     showingTranslation,
@@ -641,9 +689,16 @@ export function TranslateText({
               event.preventDefault();
           }}
         >
-          <TranslationModelIcon model={value} disabled={value === "chrome" && localDisabled} />
+          <TranslationModelIcon
+            model={value}
+            disabled={value === "chrome" && localDisabled}
+          />
           <span className="grid min-w-0 gap-[3px] leading-[1.35]">
-            <span className={value.startsWith("bilibili-") ? "text-[#a32f62]" : undefined}>
+            <span
+              className={
+                value.startsWith("bilibili-") ? "text-[#a32f62]" : undefined
+              }
+            >
               {label}
             </span>
             <span className="filter-match-count text-meta text-muted-foreground">
@@ -680,6 +735,7 @@ export function TranslateText({
     >
       {mode === "bilingual" || !showingTranslation ? (
         <span
+          dir={commentSource ? "auto" : undefined}
           id={contentId + "-original"}
           data-translation-copy
           className={cn(
@@ -697,9 +753,15 @@ export function TranslateText({
           data-translation-copy
           className={cn(
             "min-w-0 wrap-anywhere whitespace-pre-wrap",
-            compact && mode === "replace" ? "inline max-w-full [font-size:inherit]" : "block",
-            mode === "bilingual" && "border-l-2 border-[var(--accent-border)] text-secondary-foreground",
-            mode === "bilingual" && (compact ? "mt-0.75 basis-full pl-1.25 [font-size:inherit]" : "mt-1.75 pl-2.25"),
+            compact && mode === "replace"
+              ? "inline max-w-full [font-size:inherit]"
+              : "block",
+            mode === "bilingual" &&
+              "border-l-2 border-[var(--accent-border)] text-secondary-foreground",
+            mode === "bilingual" &&
+              (compact
+                ? "mt-0.75 basis-full pl-1.25 [font-size:inherit]"
+                : "mt-1.75 pl-2.25"),
             lineClamp,
           )}
           lang={pair.targetLanguage}
@@ -811,56 +873,60 @@ export function TranslateText({
               }}
               onClick={(event) => event.stopPropagation()}
             >
-              <TranslationSettingsGuide contentId={contentId} />
-              <DropdownMenu.CheckboxItem
-                className="flex min-h-[35px] cursor-pointer items-center justify-between gap-4 rounded-[4px] bg-transparent p-[6px_7px] text-control font-medium text-secondary-foreground [border:0] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px] [&:hover]:bg-accent [&[data-highlighted]]:bg-accent [&[data-highlighted]]:text-accent-foreground [&[data-highlighted]]:[outline:none] [@media_(pointer:_coarse)]:min-h-10.5"
-                data-analytics-action="translation_auto_toggle"
-                aria-label={labels.auto}
-                checked={automatic}
-                onSelect={(event) => {
-                  if (translationGuide.isSettingsGuided(contentId))
-                    event.preventDefault();
-                }}
-                onCheckedChange={toggleAutomatic}
-              >
-                <span>{labels.auto}</span>
-                <span
-                  className="flex h-[17px] w-[29px] [flex:0_0_auto] items-center rounded-[999px] bg-secondary p-0.5 [border:1px_solid_var(--line)] [&[data-checked='true']]:border-primary [&[data-checked='true']]:bg-primary"
-                  data-checked={automatic}
-                >
-                  <span
-                    className={`size-2.75 rounded-full bg-white shadow-[0_1px_3px_color-mix(in_srgb,_var(--ink)_20%,_transparent)] transition-transform duration-160 ease-[ease] motion-reduce:transition-none ${automatic ? "translate-x-2.75" : ""}`}
-                  />
-                </span>
-              </DropdownMenu.CheckboxItem>
-              <span className="px-[7px] pb-1 text-[12px] leading-[18px] text-muted-foreground">
-                {labels.autoHint}
-              </span>
-              <DropdownMenu.CheckboxItem
-                className="flex min-h-[35px] cursor-pointer items-center justify-between gap-4 rounded-[4px] bg-transparent p-[6px_7px] text-control font-medium text-secondary-foreground [border:0] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px] [&:hover]:bg-accent [&[data-highlighted]]:bg-accent [&[data-highlighted]]:text-accent-foreground [&[data-highlighted]]:[outline:none] [@media_(pointer:_coarse)]:min-h-10.5"
-                data-translation-cloud-auto
-                aria-label={labels.autoCloud}
-                checked={automaticCloud}
-                onSelect={(event) => {
-                  if (translationGuide.isSettingsGuided(contentId))
-                    event.preventDefault();
-                }}
-                onCheckedChange={toggleAutomaticCloud}
-              >
-                <span>{labels.autoCloud}</span>
-                <span
-                  className="flex h-[17px] w-[29px] [flex:0_0_auto] items-center rounded-[999px] bg-secondary p-0.5 [border:1px_solid_var(--line)] [&[data-checked='true']]:border-primary [&[data-checked='true']]:bg-primary"
-                  data-checked={automaticCloud}
-                >
-                  <span
-                    className={`size-2.75 rounded-full bg-white shadow-[0_1px_3px_color-mix(in_srgb,_var(--ink)_20%,_transparent)] transition-transform duration-160 ease-[ease] motion-reduce:transition-none ${automaticCloud ? "translate-x-2.75" : ""}`}
-                  />
-                </span>
-              </DropdownMenu.CheckboxItem>
-              <span className="px-[7px] pb-1 text-[12px] leading-[18px] text-muted-foreground">
-                {labels.autoCloudHint}
-              </span>
-              <DropdownMenu.Separator className="m-[2px_3px] h-[1px] bg-border" />
+              {!commentSource && (
+                <>
+                  <TranslationSettingsGuide contentId={contentId} />
+                  <DropdownMenu.CheckboxItem
+                    className="flex min-h-[35px] cursor-pointer items-center justify-between gap-4 rounded-[4px] bg-transparent p-[6px_7px] text-control font-medium text-secondary-foreground [border:0] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px] [&:hover]:bg-accent [&[data-highlighted]]:bg-accent [&[data-highlighted]]:text-accent-foreground [&[data-highlighted]]:[outline:none] [@media_(pointer:_coarse)]:min-h-10.5"
+                    data-analytics-action="translation_auto_toggle"
+                    aria-label={labels.auto}
+                    checked={automatic}
+                    onSelect={(event) => {
+                      if (translationGuide.isSettingsGuided(contentId))
+                        event.preventDefault();
+                    }}
+                    onCheckedChange={toggleAutomatic}
+                  >
+                    <span>{labels.auto}</span>
+                    <span
+                      className="flex h-[17px] w-[29px] [flex:0_0_auto] items-center rounded-[999px] bg-secondary p-0.5 [border:1px_solid_var(--line)] [&[data-checked='true']]:border-primary [&[data-checked='true']]:bg-primary"
+                      data-checked={automatic}
+                    >
+                      <span
+                        className={`size-2.75 rounded-full bg-white shadow-[0_1px_3px_color-mix(in_srgb,_var(--ink)_20%,_transparent)] transition-transform duration-160 ease-[ease] motion-reduce:transition-none ${automatic ? "translate-x-2.75" : ""}`}
+                      />
+                    </span>
+                  </DropdownMenu.CheckboxItem>
+                  <span className="px-[7px] pb-1 text-[12px] leading-[18px] text-muted-foreground">
+                    {labels.autoHint}
+                  </span>
+                  <DropdownMenu.CheckboxItem
+                    className="flex min-h-[35px] cursor-pointer items-center justify-between gap-4 rounded-[4px] bg-transparent p-[6px_7px] text-control font-medium text-secondary-foreground [border:0] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px] [&:hover]:bg-accent [&[data-highlighted]]:bg-accent [&[data-highlighted]]:text-accent-foreground [&[data-highlighted]]:[outline:none] [@media_(pointer:_coarse)]:min-h-10.5"
+                    data-translation-cloud-auto
+                    aria-label={labels.autoCloud}
+                    checked={automaticCloud}
+                    onSelect={(event) => {
+                      if (translationGuide.isSettingsGuided(contentId))
+                        event.preventDefault();
+                    }}
+                    onCheckedChange={toggleAutomaticCloud}
+                  >
+                    <span>{labels.autoCloud}</span>
+                    <span
+                      className="flex h-[17px] w-[29px] [flex:0_0_auto] items-center rounded-[999px] bg-secondary p-0.5 [border:1px_solid_var(--line)] [&[data-checked='true']]:border-primary [&[data-checked='true']]:bg-primary"
+                      data-checked={automaticCloud}
+                    >
+                      <span
+                        className={`size-2.75 rounded-full bg-white shadow-[0_1px_3px_color-mix(in_srgb,_var(--ink)_20%,_transparent)] transition-transform duration-160 ease-[ease] motion-reduce:transition-none ${automaticCloud ? "translate-x-2.75" : ""}`}
+                      />
+                    </span>
+                  </DropdownMenu.CheckboxItem>
+                  <span className="px-[7px] pb-1 text-[12px] leading-[18px] text-muted-foreground">
+                    {labels.autoCloudHint}
+                  </span>
+                  <DropdownMenu.Separator className="m-[2px_3px] h-[1px] bg-border" />
+                </>
+              )}
               <DropdownMenu.Sub
                 open={modelMenuOpen}
                 onOpenChange={(open) => {
@@ -883,7 +949,10 @@ export function TranslateText({
                   }}
                   className="flex min-h-[33px] cursor-pointer items-center gap-2 gap-[7px] rounded-[4px] bg-transparent p-[5px_7px] text-left text-meta whitespace-normal text-secondary-foreground [border:0] [&:focus-visible]:[outline:2px_solid_var(--ring)] [&:focus-visible]:outline-offset-[2px] [&:hover]:bg-accent [&:hover]:text-accent-foreground [&[data-highlighted]]:bg-accent [&[data-highlighted]]:text-accent-foreground [&[data-highlighted]]:[outline:none] [&[data-state='checked']]:bg-accent [&[data-state='checked']]:text-accent-foreground [&[data-state='checked']]:[outline:none] [&[data-state='open']]:bg-accent [&[data-state='open']]:text-accent-foreground [&[data-state='open']]:[outline:none] [@media_(pointer:_coarse)]:min-h-10.5"
                 >
-                  <TranslationModelIcon model={model} disabled={model === "chrome" && localDisabled} />
+                  <TranslationModelIcon
+                    model={model}
+                    disabled={model === "chrome" && localDisabled}
+                  />
                   <span className="shrink-0">{labels.model}</span>
                   <span
                     className={cn(
@@ -891,7 +960,9 @@ export function TranslateText({
                       selectedBilibili && "text-[#a32f62]",
                     )}
                   >
-                    {selectedBilibili ? selectedModel.hint : selectedModel.label}
+                    {selectedBilibili
+                      ? selectedModel.hint
+                      : selectedModel.label}
                   </span>
                   <ChevronRight
                     size={12}
@@ -1012,15 +1083,33 @@ export function TranslateText({
             className="min-h-7 rounded-sm px-1 text-meta font-medium text-primary hover:underline focus-visible:outline-2 focus-visible:outline-ring"
             aria-expanded={expanded}
             aria-controls={[
-              (!showingTranslation || mode === "bilingual") && contentId + "-original",
+              (!showingTranslation || mode === "bilingual") &&
+                contentId + "-original",
               showingTranslation && contentId + "-translated",
-            ].filter(Boolean).join(" ")}
+            ]
+              .filter(Boolean)
+              .join(" ")}
             onClick={() => setExpandedText(expanded ? null : text)}
           >
-            {locale === "zh" ? (expanded ? "收起简介" : "展开简介") : (expanded ? "Show less" : "Show more")}
+            {locale === "zh"
+              ? expanded
+                ? "收起简介"
+                : "展开简介"
+              : expanded
+                ? "Show less"
+                : "Show more"}
           </button>
         ) : null}
-        {provider && !compact ? <TranslationSources providers={[provider]} locale={locale} /> : null}
+        {provider === "sample" ? (
+          <span
+            className="text-meta font-medium text-[#166b50]"
+            data-translation-provider="sample"
+          >
+            {locale === "zh" ? "DEV · 样例译文" : "DEV · Sample translation"}
+          </span>
+        ) : provider && !compact ? (
+          <TranslationSources providers={[provider]} locale={locale} />
+        ) : null}
         {status === "error" ? (
           <span
             className="filter-match-count ml-1 [display:inline-block] min-w-0 text-meta leading-[1.4] [color:#9b3c42] text-muted-foreground"
@@ -1029,7 +1118,7 @@ export function TranslateText({
             {model === "auto" ? labels.unavailable : labels.selectedUnavailable}
           </span>
         ) : null}
-        {locale === "zh" && !compact ? (
+        {locale === "zh" && !compact && !commentSource ? (
           // Reserve space only on the guided toolbar. Long labels can wrap
           // without the hint covering the next line or the course ratings.
           <span

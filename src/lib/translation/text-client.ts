@@ -47,6 +47,7 @@ export function requestTextTranslation(
   callbacks: TranslationCallbacks = {},
   target?: TranslationTarget,
   context?: TranslationContext,
+  skipBilingualModel = false,
 ) {
   const inferred = translationLanguagePair(source);
   const pair = target
@@ -55,61 +56,57 @@ export function requestTextTranslation(
         targetLanguage: target,
       }
     : inferred;
-  return debugServiceValue(
-    "translation",
-    translationCacheKey(source, pair.targetLanguage, model, context),
-    () => {
-      // Start on-device work within the click's user activation; refresh public metadata alongside it.
-      const snapshot = glossary.read();
-      return scheduler.request(
-        `${glossary.cacheIdentity()}\0${translationCacheKey(source, pair.targetLanguage, model, context)}`,
-        async (consumers) => {
-          let result: Pick<
-            DisplayTranslation,
-            "translation" | "provider"
-          > | null = null;
-          let glossaryVersion = glossary.version();
-          if (model === "auto" || model === "chrome") {
-            try {
-              const local = await translateInBrowser(
-                source,
-                pair.sourceLanguage,
-                pair.targetLanguage,
-              );
-              if (local) result = { translation: local, provider: "chrome" };
-            } catch {
-              result = null;
-            }
-          }
-          if (!result && model === "chrome")
-            throw new TranslationUnavailableError();
-          if (!result) {
-            if (!consumers.canStart?.())
-              throw new DOMException(
-                "Translation model changed.",
-                "AbortError",
-              );
-            consumers.onStarted?.();
-            const currentGlossary = await snapshot;
-            glossaryVersion = currentGlossary.version;
-            result = await remote.request(
+  const key =
+    translationCacheKey(source, pair.targetLanguage, model, context) +
+    (skipBilingualModel ? "\0multilingual" : "");
+  return debugServiceValue("translation", key, () => {
+    // Start on-device work within the click's user activation; refresh public metadata alongside it.
+    const snapshot = glossary.read();
+    return scheduler.request(
+      `${glossary.cacheIdentity()}\0${key}`,
+      async (consumers) => {
+        let result: Pick<
+          DisplayTranslation,
+          "translation" | "provider"
+        > | null = null;
+        let glossaryVersion = glossary.version();
+        if (!skipBilingualModel && (model === "auto" || model === "chrome")) {
+          try {
+            const local = await translateInBrowser(
               source,
+              pair.sourceLanguage,
               pair.targetLanguage,
-              model === "chrome" ? "auto" : model,
-              consumers,
-              context,
-              glossaryVersion,
             );
+            if (local) result = { translation: local, provider: "chrome" };
+          } catch {
+            result = null;
           }
-          return {
-            translation: result.translation,
-            provider: result.provider,
+        }
+        if (!result && model === "chrome")
+          throw new TranslationUnavailableError();
+        if (!result) {
+          if (!consumers.canStart?.())
+            throw new DOMException("Translation model changed.", "AbortError");
+          consumers.onStarted?.();
+          const currentGlossary = await snapshot;
+          glossaryVersion = currentGlossary.version;
+          result = await remote.request(
+            source,
+            pair.targetLanguage,
+            model === "chrome" ? "auto" : model,
+            consumers,
+            context,
             glossaryVersion,
-          };
-        },
-        manual,
-        callbacks,
-      );
-    },
-  );
+          );
+        }
+        return {
+          translation: result.translation,
+          provider: result.provider,
+          glossaryVersion,
+        };
+      },
+      manual,
+      callbacks,
+    );
+  });
 }
