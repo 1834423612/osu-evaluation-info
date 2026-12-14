@@ -12,6 +12,39 @@ const endpoints = {
   backup: "https://api.ipapi.is/",
 } as const;
 const maxBytes = 16 * 1024;
+// Only the anonymous fallback shares its daily quota across a campus NAT.
+// Keep observations in memory. Share just the retry time across tabs.
+const retryKey = "waho:ipapi:retryAt";
+let retryAt = 0;
+function backupDeadline() {
+  try {
+    const stored = Number(window.localStorage.getItem(retryKey));
+    if (Number.isSafeInteger(stored) && stored > retryAt) retryAt = stored;
+  } catch {
+    // Private browsing can deny access even to the localStorage getter.
+  }
+  return retryAt;
+}
+
+function deferBackup(header: string | null) {
+  const now = Date.now();
+  const date =
+    header && /^\d+$/.test(header)
+      ? now + Number(header) * 1000
+      : Date.parse(header ?? "");
+  // Cross-origin responses need not expose Retry-After. The anonymous
+  // provider resets its daily limit at midnight UTC.
+  const day = 86_400_000;
+  const until =
+    Number.isSafeInteger(date) && date >= now ? date : now - (now % day) + day;
+  retryAt = Math.max(backupDeadline(), until);
+  try {
+    window.localStorage.setItem(retryKey, String(retryAt));
+  } catch {
+    // This tab still honors the in-memory deadline.
+  }
+}
+
 async function request(endpoint: keyof typeof endpoints, signal: AbortSignal) {
   const url = endpoints[endpoint];
   const response = await fetch(url, {
@@ -23,6 +56,10 @@ async function request(endpoint: keyof typeof endpoints, signal: AbortSignal) {
     cache: "no-store",
     signal,
   });
+  if (endpoint === "backup" && response.status === 429) {
+    deferBackup(response.headers.get("retry-after"));
+    return null;
+  }
   if (
     !response.ok ||
     response.redirected ||
@@ -92,8 +129,8 @@ function score(observation: GeoObservation | null) {
 async function collect(): Promise<BrowserGeo | null> {
   const [ipv4, ipv6] = await Promise.all([lookup("ipv4"), lookup("ipv6")]);
   const data = { collectedAt: new Date().toISOString(), ipv4, ipv6 };
-  // IPv4-only clients do not need another lookup after a complete primary result.
-  if (score(ipv4) < 3 || (ipv6 && score(ipv6) < 3)) {
+  // Try to recover IPv4 even when IPv6 succeeds, never just to enrich IPv6.
+  if (score(ipv4) < 3 && Date.now() >= backupDeadline()) {
     const backup = await lookup("backup");
     if (backup) {
       const family = backup.address.includes(":") ? "ipv6" : "ipv4";

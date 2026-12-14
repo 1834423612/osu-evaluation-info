@@ -162,7 +162,7 @@ pnpm user-data:migrate --apply
 
 生产环境由用户主动发起的发布事务都要求有效的入口 IP 和 User-Agent。自建部署应隔离源站，将 `USER_DATA_TRUSTED_PROXY_HEADER` 指向由可信边缘节点覆盖、仅含一个地址的请求头。Vercel 默认使用 `x-vercel-forwarded-for`。缺少必要请求头时返回 `audit_ingress`（503）并回滚。开发环境可用 `PUBLICATION_REQUIRE_IP=1` 测试 IP 校验。建议设置至少 32 字节的独立高熵 `PUBLICATION_AUDIT_SECRET`，否则应用会从用户数据密钥或认证密钥派生。新旧密钥均须与数据库备份分开保管。
 
-只有访问者的浏览器会连接外部 IP 服务。审核告知内容与服务条款后，在构建和运行时同时设置 `NEXT_PUBLIC_PUBLICATION_GEO=1`。开发沙盒禁用此项。浏览器并行查询 [GeoJS](https://www.geojs.io/docs/v1/endpoints/geo/) 的 IPv4 和 IPv6 入口，主数据缺失或不完整时可尝试 [ipapi.is](https://ipapi.is/developers.html)。每次最长等待 1.2 秒。成功后在内存中缓存两分钟，失败缓存 30 秒。请求省略凭据和来源页。服务商能看到连接 IP 等网络元数据。请求中不附账号、正文或转发的 IP 参数。
+只有访问者的浏览器会连接外部 IP 服务。审核告知内容与服务条款后，在构建和运行时同时设置 `NEXT_PUBLIC_PUBLICATION_GEO=1`。开发沙盒禁用此项。浏览器并行查询 [GeoJS](https://www.geojs.io/docs/v1/endpoints/geo/) 的 IPv4 和 IPv6 入口，IPv4 数据缺失或不完整时可尝试 [ipapi.is](https://ipapi.is/developers.html)。备用服务返回 429 后，浏览器按 `Retry-After` 暂停请求，无法读取时等到下个 UTC 日。允许本地存储时，各标签页仅共享下次重试时间。同一公网出口的访客共用[匿名限额](https://ipapi.is/free-tier.html)。[该服务](https://ipapi.is/privacy.html)会独立保留请求 IP 和每日调用次数 31 天。每次最长等待 1.2 秒。成功后在内存中缓存两分钟，失败缓存 30 秒。请求省略凭据和来源页。服务商能看到连接 IP 等网络元数据。请求中不附账号、正文或转发的 IP 参数。
 
 同源写入可携带限长的 `X-Waho-Geo` 请求头。可保留近似经纬度、地区、时区、网络及组织等通过校验的字段。浏览器报告优先选用 IPv4，IPv6 作为补充或在缺少 IPv4 时作为主地址。服务端记录它与入口 IP 的一致性。浏览器报告无法代替可信地址，报告缺失或未通过校验不影响其他条件合格的写入。位置来自 IP 估算，无需 GPS。授权、审核结论和公开响应均不应使用浏览器自报信息作为依据。
 

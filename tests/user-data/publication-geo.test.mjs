@@ -331,3 +331,84 @@ test("failed MIME checks back off 30 seconds and successful observations expire 
   assert.equal((await browserGeo()).ipv4.address, address);
   assert.equal(calls.length, 7);
 });
+
+test("a complete IPv4 result needs no backup even when IPv6 lacks location", async (t) => {
+  const { calls, browserGeo } = await browser(t, (url) =>
+    Response.json(url === v4 ? { ip: address, ...details } : { ip: other }),
+  );
+  const data = await browserGeo();
+  assert.equal(data.ipv4.address, address);
+  assert.equal(data.ipv6.address, other);
+  assert.deepEqual(
+    calls.map((c) => c.url),
+    [v4, v6],
+  );
+});
+
+for (const [name, header, seconds] of [
+  ["seconds", "600", 600],
+  ["HTTP date", new Date(now + 900000).toUTCString(), 900],
+  ["unexposed header", null, 7 * 3600],
+  ["invalid header", "unknown", 7 * 3600],
+]) {
+  test(
+    "ipapi 429 across tabs with " + name + " stores only a deadline",
+    async (t) => {
+      t.mock.timers.enable({ apis: ["Date"], now });
+      const { calls, browserGeo } = await browser(t, (url) =>
+        url === fallback
+          ? new Response(null, {
+              status: 429,
+              headers: header ? { "Retry-After": header } : {},
+            })
+          : Response.json({ ip: other, ...details }),
+      );
+      const store = new Map();
+      window.localStorage = {
+        getItem: (key) => store.get(key) ?? null,
+        setItem: (key, value) => store.set(key, value),
+        removeItem: (key) => store.delete(key),
+      };
+      const count = () => calls.filter((c) => c.url === fallback).length;
+      assert.equal((await browserGeo()).ipv6.address, other);
+      assert.equal(count(), 1);
+      assert.deepEqual([...store.values()], [String(now + seconds * 1000)]);
+      const second = await import(
+        "../../src/lib/user-data/publication-geo.ts?tab=" + seconds + name
+      );
+      t.mock.timers.tick(seconds * 1000 - 120000);
+      assert.equal((await second.browserGeo()).ipv6.address, other);
+      assert.equal(count(), 1);
+      t.mock.timers.tick(120000);
+      await second.browserGeo();
+      assert.equal(count(), 2);
+    },
+  );
+}
+
+test("blocked local storage keeps 429 cooldown in memory without suppressing GeoJS", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now });
+  const { browserGeo, calls } = await browser(
+    t,
+    (url) =>
+      new Response(null, {
+        status: url === fallback ? 429 : 503,
+        headers: { "Retry-After": "180" },
+      }),
+  );
+  Object.defineProperty(window, "localStorage", {
+    get() {
+      throw Error("blocked");
+    },
+  });
+  assert.equal(await browserGeo(), null);
+  t.mock.timers.tick(31000);
+  assert.equal(await browserGeo(), null);
+  assert.deepEqual(
+    calls.map((c) => c.url),
+    [v4, v6, fallback, v4, v6],
+  );
+  t.mock.timers.tick(150000);
+  await browserGeo();
+  assert.equal(calls.filter((c) => c.url === fallback).length, 2);
+});
