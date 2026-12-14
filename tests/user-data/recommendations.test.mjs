@@ -1,36 +1,23 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import {
-  sampleRecommendations,
-  recommendationWeight,
-} from "../../src/lib/catalog/recommendation-score.ts";
+import { weight, priors } from "../../src/lib/catalog/recommendation-score.ts";
 import { browserContextSchema } from "../../src/lib/telemetry/context.ts";
 import { toggleSelection } from "../../src/lib/saved/selection.ts";
-const base = {
-  id: "one",
-  subject: "CSE",
-  catalogNumber: "1000",
-  description: "Course description",
-  sections: [{}],
-  attributes: [],
-  evaluation: { primary: { score: 4.6, responseCount: 80 } },
-};
 test("recommendations favor evidence without making unrated courses invisible", () => {
-  const high = { ...base, id: "high" },
-    low = {
-      ...base,
-      id: "low",
-      evaluation: { primary: { score: 2, responseCount: 80 } },
+  const base = {
+    count: 1,
+    rating: {
+      instrument: "SSLE",
+      weightedResponseCount: 80,
+      confidence: "high",
     },
-    unknown = { ...base, id: "new", evaluation: undefined };
-  assert.ok(recommendationWeight(high) > recommendationWeight(low));
-  assert.ok(recommendationWeight(unknown) > 0);
-  let wins = 0;
-  for (let i = 0; i < 400; i++)
-    if (sampleRecommendations([high, low], String(i), 1)[0].id === "high")
-      wins++;
-  assert.ok(wins > 220);
-  assert.equal(sampleRecommendations([unknown], "seed", 1)[0].id, "new");
+  };
+  const high = { ...base, rating: { ...base.rating, score: 4.6 } },
+    low = { ...base, rating: { ...base.rating, score: 2 } },
+    unknown = { count: 1 };
+  const baseline = priors([high, low, unknown]);
+  assert.ok(weight(high, baseline, "any") > weight(low, baseline, "any"));
+  assert.ok(weight(unknown, baseline, "any") > 0);
 });
 test("selection toggles a filtered group and preserves choices in other groups", () => {
   const initial = new Set(["other", "a"]);
