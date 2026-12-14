@@ -3,7 +3,7 @@
 import { ReferenceInfo } from "@/components/reference/reference-info";
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { ToggleGroup } from "radix-ui";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Iconify } from "@/components/ui/icons";
 import type { CatalogCourse } from "@/lib/catalog/types";
 import {
@@ -253,7 +253,7 @@ export default function SectionsPanel({
             </Button>
           )}
         </div>
-        <div className="dw-filter-content" id={id} hidden={!filtersOpen}>
+        <div className="dw-filter-content @max-[16rem]/details:grid-cols-1!" id={id} hidden={!filtersOpen}>
           {(
             [
               {
@@ -284,16 +284,18 @@ export default function SectionsPanel({
                   : "dw-filter-line"
               }
             >
-              <div className="dw-filter-label" id={`${id}-${group.key}`}>
+              <div className="dw-filter-label min-w-0 flex-wrap text-meta! font-semibold whitespace-normal!" id={`${id}-${group.key}`}>
                 {group.title}
                 {group.topic && (
                   <ReferenceInfo topic={group.topic} locale={locale} />
                 )}
               </div>
-              <ToggleGroup.Root
+              <ToggleGroup
+                spacing={2}
+                size="sm"
                 type="multiple"
                 role="group"
-                className="dw-choices"
+                className={group.key === "days" ? "dw-choices min-w-0 gap-1" : "dw-choices min-w-0 gap-1.5"}
                 aria-labelledby={`${id}-${group.key}`}
                 value={Array.from<string | number>(filters[group.key]).map(
                   String,
@@ -309,14 +311,13 @@ export default function SectionsPanel({
                 }
               >
                 {group.values.map((value) => (
-                  <ToggleGroup.Item
-                    data-slot="toggle-group-item"
+                  <ToggleGroupItem
                     key={value}
                     value={String(value)}
                     className={
                       group.key === "days"
-                        ? "dw-choice dw-day-choice rounded-sm! border-transparent! bg-secondary! aria-pressed:bg-foreground! aria-pressed:text-background!"
-                        : "dw-choice rounded-none! border-0! border-b! border-dashed! bg-transparent! px-1! aria-pressed:border-primary! aria-pressed:font-bold!"
+                        ? "dw-choice dw-day-choice min-h-8 min-w-9 border border-transparent bg-secondary px-0.5 text-meta! hover:bg-card aria-pressed:bg-foreground aria-pressed:text-background"
+                        : "dw-choice min-h-8 max-w-full border border-[var(--dw-line)] bg-card px-2 py-1 text-meta! wrap-anywhere hover:border-primary hover:bg-[var(--dw-brand-soft)] hover:text-primary aria-pressed:border-primary aria-pressed:bg-[var(--dw-brand-soft)] aria-pressed:font-semibold! aria-pressed:text-primary aria-pressed:inset-ring-1 aria-pressed:inset-ring-primary"
                     }
                     data-analytics-action="section_filter"
                     data-analytics-label={
@@ -331,9 +332,9 @@ export default function SectionsPanel({
                     }
                   >
                     {typeof value === "number" ? DAYS[locale][value] : value}
-                  </ToggleGroup.Item>
+                  </ToggleGroupItem>
                 ))}
-              </ToggleGroup.Root>
+              </ToggleGroup>
             </div>
           ))}
           <div className="dw-time-preferences">

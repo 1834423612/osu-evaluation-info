@@ -998,7 +998,9 @@ export function CourseExplorer() {
                     enrollmentWatchInterval={enrollmentWatchInterval}
                     onEnrollmentWatchChange={setEnrollmentWatch}
                     onEnrollmentWatchIntervalChange={setEnrollmentWatchInterval}
-                    onSave={(item) => setStorageError(!toggleSaved(item))}
+                    onSave={(item) =>
+                      toggleSaved(item).then((ok) => setStorageError(!ok))
+                    }
                   />
                 ))}
               </div>

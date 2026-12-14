@@ -2,6 +2,7 @@
 import { CampusSelect } from "@/components/ui/campus-select";
 import { CampusLabel } from "@/components/ui/campus-label";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { AppShell } from "@/components/layout/app-shell";
 
@@ -64,117 +65,144 @@ const changeIcons = {
   changed: "lucide:pencil",
   removed: "lucide:minus",
 } as const;
-const changeColors = {
-  added: "text-[#126451] dark:text-[#99dbc9]",
-  restored: "text-[#385c91] dark:text-[#a4caff]",
-  changed: "text-[#825913] dark:text-[#f6cb84]",
-  removed: "text-muted-foreground",
-} as const;
+function ChangeLabel({
+  kind,
+  locale,
+}: {
+  kind: CatalogChange["kind"];
+  locale: Locale;
+}) {
+  return (
+    <span
+      data-kind={kind}
+      className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-meta font-semibold data-[kind=added]:bg-emerald-50 data-[kind=added]:text-emerald-800 data-[kind=changed]:bg-amber-50 data-[kind=changed]:text-amber-900 data-[kind=removed]:bg-secondary data-[kind=removed]:text-muted-foreground data-[kind=restored]:bg-sky-50 data-[kind=restored]:text-sky-800"
+    >
+      <Iconify iconify={changeIcons[kind]} size={14} aria-hidden="true" />
+      {text(locale, labels[kind][0], labels[kind][1])}
+    </span>
+  );
+}
 
 function ChangeRow({ item, locale }: { item: CatalogChange; locale: Locale }) {
-  const courseId = `${item.term}-${item.subject}-${item.catalog}-${item.campus}`;
+  const code = `${item.subject} ${item.catalog}`;
+  const titleChanged =
+    item.fields.includes("title") &&
+    item.beforeTitle &&
+    item.beforeTitle !== item.title;
+  const creditsChanged = item.fields.includes("credits");
   return (
     <article
-      className="relative min-w-0 border-b border-border py-4 pl-10 last:border-b-0 @min-[58rem]/updates:pl-12"
+      className="@container/row min-w-0 border-b border-border py-3 last:border-b-0"
       data-course-update={item.kind}
       data-update-id={item.id}
     >
-      <div
-        className={`absolute top-4 left-0 grid size-8 place-items-center rounded-full border border-border bg-card ${changeColors[item.kind]}`}
-      >
-        <Iconify
-          iconify={changeIcons[item.kind]}
-          size={16}
-          aria-hidden="true"
-        />
-      </div>
-      <div className="flex min-h-8 flex-wrap items-center gap-x-3 gap-y-1 text-meta text-muted-foreground">
-        <span className="font-mono text-control font-semibold text-foreground">
-          {item.subject} {item.catalog}
-        </span>
-        <CampusLabel value={item.campus} locale={locale} />
-        {item.offering !== "1" && (
-          <span>
-            {text(locale, "Offering", "开课编号")} {item.offering}
+      <div className="grid items-baseline gap-x-4 gap-y-1.5 @min-[42rem]/row:grid-cols-[8.5rem_minmax(0,1fr)_auto]">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 @min-[42rem]/row:grid">
+          <ChangeLabel kind={item.kind} locale={locale} />
+          <span className="text-meta text-muted-foreground @min-[42rem]/row:pl-2">
+            <CampusLabel value={item.campus} locale={locale} />
           </span>
-        )}
-        <span
-          className={`font-semibold ${changeColors[item.kind]}`}
-          data-kind={item.kind}
-        >
-          {text(locale, labels[item.kind][0], labels[item.kind][1])}
-        </span>
-      </div>
-      <h2 className="my-1.5 text-body leading-snug font-semibold wrap-anywhere text-foreground @min-[58rem]/updates:text-section-title">
-        {item.title || text(locale, "Title not provided", "未提供课程名称")}
-      </h2>
-      <div className="course-credits preview-summary-label helper-text flex flex-wrap items-center gap-[9px_20px] text-meta text-muted-foreground [&_b]:ml-[5px] [&_b]:font-semibold [&_b]:text-secondary-foreground [&_time]:inline-flex [&_time]:items-center [&_time]:gap-[5px]">
-        <span>
-          {text(locale, "Sections", "班次")}{" "}
-          <b>
-            {item.beforeSections} → {item.afterSections}
-          </b>
-        </span>
-        <time dateTime={item.observedAt}>
-          <Iconify iconify="lucide:clock3" size={12} aria-hidden="true" />
-          {timestamp(item.observedAt, locale)}
-        </time>
-      </div>
-      {item.kind === "changed" ? (
-        <div className="mt-1 text-meta leading-6 text-muted-foreground">
-          {item.fields
-            .map((f) => (fields[f] ? text(locale, ...fields[f]) : f))
-            .join(" · ")}
         </div>
-      ) : null}
-      {(item.fields.includes("title") &&
-        item.beforeTitle &&
-        item.beforeTitle !== item.title) ||
-      item.fields.includes("credits") ? (
-        <details className="course-credits preview-summary-label helper-text mt-1 text-meta leading-[1.6] text-muted-foreground [&_p]:m-[6px_0] [&_p]:wrap-anywhere [&_summary]:w-fit [&_summary]:cursor-pointer [&_summary]:py-2 [&_summary]:font-semibold [&_summary]:text-foreground">
-          <summary>{text(locale, "Previous values", "修改前")}</summary>
-          {item.fields.includes("title") ? (
-            <p>
-              {text(locale, "Title", "标题")}: {item.beforeTitle}
-            </p>
-          ) : null}
-          {item.fields.includes("credits") ? (
-            <p>
-              {text(locale, "Credits", "学分")}: {credits(item.beforeCredits)} →{" "}
-              {credits(item.afterCredits)}
-            </p>
-          ) : null}
-        </details>
-      ) : null}
-      {item.current ? (
-        <Link
-          className="inline-flex min-h-10 items-center gap-1 text-control font-semibold text-primary hover:underline"
-          href={{
-            pathname: "/",
-            query: {
-              q: `${item.subject} ${item.catalog}`,
-              term: item.term,
-              campus: item.campus,
-              course: courseId,
-            },
-          }}
-        >
-          {text(locale, "Open course", "查看课程")}
-          <Iconify
-            iconify="lucide:arrow-up-right"
-            size={13}
-            aria-hidden="true"
-          />
-        </Link>
-      ) : (
-        <span className="course-credits preview-summary-label helper-text mt-[13px] block text-meta text-muted-foreground">
-          {text(
-            locale,
-            "Not in the current catalog · historical copy retained",
-            "当前目录未收录 · 历史副本仍保留",
+        <div className="grid min-w-0 gap-1">
+          <h2 className="text-card-title font-semibold wrap-anywhere">
+            <span className="mr-2 inline-block text-foreground tabular-nums">
+              {code}
+            </span>
+            {item.title || text(locale, "Title not provided", "未提供课程名称")}
+          </h2>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-meta text-muted-foreground tabular-nums">
+            {item.offering !== "1" && (
+              <span>
+                {text(locale, "Offering", "开课编号")} {item.offering}
+              </span>
+            )}
+            <span>
+              {text(locale, "Sections", "班次")}{" "}
+              <strong className="font-medium text-foreground">
+                {item.beforeSections} → {item.afterSections}
+              </strong>
+            </span>
+            <time dateTime={item.observedAt}>
+              {timestamp(item.observedAt, locale)}
+            </time>
+          </div>
+          {item.kind === "changed" && item.fields.length > 0 && (
+            <div className="text-meta text-muted-foreground">
+              {item.fields
+                .map((f) => (fields[f] ? text(locale, ...fields[f]) : f))
+                .join(" · ")}
+            </div>
           )}
-        </span>
-      )}
+          {(titleChanged || creditsChanged) && (
+            <details className="group/changes text-meta">
+              <summary className="inline-flex min-h-8 cursor-pointer list-none items-center gap-1 font-medium text-primary hover:underline [&::-webkit-details-marker]:hidden">
+                <Iconify
+                  iconify="lucide:chevron-right"
+                  size={14}
+                  className="group-open/changes:rotate-90"
+                />
+                {text(locale, "Compare changes", "对比改动")}
+              </summary>
+              <dl className="grid gap-2 rounded-md bg-secondary/60 p-3 wrap-anywhere">
+                {titleChanged && (
+                  <div>
+                    <dt className="mb-1 text-muted-foreground">
+                      {text(locale, "Previous title", "原课程名称")}
+                    </dt>
+                    <dd>{item.beforeTitle}</dd>
+                  </div>
+                )}
+                {creditsChanged && (
+                  <div className="flex flex-wrap gap-x-2">
+                    <dt className="text-muted-foreground">
+                      {text(locale, "Credits", "学分")}
+                    </dt>
+                    <dd className="tabular-nums">
+                      {credits(item.beforeCredits)} →{" "}
+                      {credits(item.afterCredits)}
+                    </dd>
+                  </div>
+                )}
+              </dl>
+            </details>
+          )}
+          {!item.current && (
+            <p className="text-meta text-muted-foreground">
+              {text(
+                locale,
+                "Not in the current catalog · historical copy retained",
+                "当前目录未收录 · 历史副本仍保留",
+              )}
+            </p>
+          )}
+        </div>
+        {item.current && (
+          <Link
+            className="inline-flex min-h-9 w-fit items-center gap-1 text-meta font-semibold text-primary hover:underline"
+            aria-label={text(
+              locale,
+              `Open course · ${code}`,
+              `查看课程 · ${code}`,
+            )}
+            href={{
+              pathname: "/",
+              query: {
+                q: code,
+                term: item.term,
+                campus: item.campus,
+                course: `${item.term}-${item.subject}-${item.catalog}-${item.campus}`,
+              },
+            }}
+          >
+            {text(locale, "Open course", "查看课程")}
+            <Iconify
+              iconify="lucide:arrow-up-right"
+              size={14}
+              aria-hidden="true"
+            />
+          </Link>
+        )}
+      </div>
     </article>
   );
 }
@@ -211,7 +239,7 @@ function UpdateSearch({
         router.push(`/updates?${next}`);
       }}
     >
-      <div className="flex min-h-12 items-center gap-2 rounded-lg border border-muted-foreground/80 bg-card pr-1 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15">
+      <div className="flex min-h-12 items-center gap-2 rounded-lg border border-border bg-card pr-1 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15">
         <label className="flex min-h-12 min-w-0 flex-1 cursor-text items-center gap-2 self-stretch pl-3">
           <Iconify
             iconify="lucide:search"
@@ -229,12 +257,7 @@ function UpdateSearch({
           />
         </label>
         <input type="hidden" name="kind" value={params.get("kind") || "all"} />
-        <button
-          className="min-h-10 rounded-md bg-primary px-4 text-control font-semibold text-primary-foreground hover:bg-primary/90"
-          type="submit"
-        >
-          {text(locale, "Apply", "筛选")}
-        </button>
+        <Button type="submit">{text(locale, "Apply", "筛选")}</Button>
       </div>
       <details className="group/range mt-1" data-update-range>
         <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-meta leading-5 hover:text-primary [&::-webkit-details-marker]:hidden">
@@ -249,7 +272,7 @@ function UpdateSearch({
             {" · "}
             {localizedCampus(campus, locale)}
             {" · "}
-            {text(locale, `Last ${days} days`, `最近 ${days} 天`)}
+            {text(locale, `${days} days`, `最近 ${days} 天`)}
           </span>
           <Iconify
             iconify="lucide:chevron-down"
@@ -353,14 +376,10 @@ export function CatalogUpdates({ query }: { query: string }) {
       <AppShell className="saved-shell explorer-shell @container/updates">
         <PageHeader
           title={text(locale, "Course updates", "课程更新")}
-          description={text(
-            locale,
-            "New offerings and changes to courses and sections.",
-            "新增开课、课程资料与班次调整。",
-          )}
+          className="mb-3 gap-y-1 sm:mb-4"
           actions={
             <a
-              className="flex shrink-0 items-center gap-[5px] text-meta [color:#386a5d]"
+              className="inline-flex min-h-9 items-center gap-1 text-meta text-muted-foreground hover:text-primary hover:underline"
               href="https://registrar.osu.edu/staff-resources/class-catalog-and-space/circulating-forms-archive/"
               target="_blank"
               rel="noreferrer"
@@ -370,8 +389,8 @@ export function CatalogUpdates({ query }: { query: string }) {
             </a>
           }
         />
-        <div className="grid min-w-0 items-start gap-x-12 gap-y-3 @min-[58rem]/updates:grid-cols-[minmax(18rem,22rem)_minmax(0,1fr)]">
-          <div className="min-w-0 @min-[58rem]/updates:sticky @min-[58rem]/updates:top-32">
+        <div className="grid min-w-0 items-start gap-x-6 gap-y-2 @min-[58rem]/updates:grid-cols-[19rem_minmax(0,1fr)]">
+          <div className="min-w-0 @min-[58rem]/updates:rounded-xl @min-[58rem]/updates:border @min-[58rem]/updates:border-border @min-[58rem]/updates:bg-card @min-[58rem]/updates:p-3">
             <UpdateSearch
               key={query}
               query={query}
@@ -384,70 +403,98 @@ export function CatalogUpdates({ query }: { query: string }) {
               value={kind === "all" ? "" : kind}
               onValueChange={(next) => change("kind", next || "all")}
               aria-label={text(locale, "Change type", "变更类型")}
-              className="my-1 grid w-full grid-cols-2 gap-x-3 gap-y-0 rounded-none border-y border-border @min-[35rem]/updates:grid-cols-4 @min-[58rem]/updates:grid-cols-1"
+              className="my-1 grid w-full grid-cols-2 gap-1.5 @min-[35rem]/updates:grid-cols-4 @min-[58rem]/updates:grid-cols-1"
             >
               {CHANGE_KINDS.map((k) => (
                 <ToggleGroupItem
                   key={k}
                   value={k}
                   data-kind={k}
-                  className="min-h-11 justify-between gap-1 rounded-none border-l-2 border-transparent px-1.5 text-left text-meta hover:bg-card data-[state=on]:border-primary data-[state=on]:bg-card data-[state=on]:font-semibold data-[state=on]:text-primary max-sm:min-h-11 @min-[58rem]/updates:px-3 @min-[58rem]/updates:text-control"
+                  className="min-h-11 justify-between gap-1 border border-border bg-card px-2 text-left text-meta hover:border-primary/60 hover:bg-card data-[state=on]:border-primary data-[state=on]:bg-primary/5 data-[state=on]:font-semibold data-[state=on]:text-primary data-[state=on]:inset-ring-1 data-[state=on]:inset-ring-primary max-sm:min-h-11 @min-[58rem]/updates:px-3 @min-[58rem]/updates:text-control"
                 >
-                  <span>{text(locale, labels[k][0], labels[k][1])}</span>
+                  <span className="inline-flex min-w-0 items-center gap-2">
+                    <Iconify
+                      iconify={changeIcons[k]}
+                      size={16}
+                      aria-hidden="true"
+                      className="@max-[22rem]/updates:hidden"
+                    />
+                    {text(locale, labels[k][0], labels[k][1])}
+                  </span>
                   <strong className="text-control font-semibold tabular-nums">
                     {data?.counts[k] ?? "—"}
                   </strong>
                 </ToggleGroupItem>
               ))}
             </ToggleGroup>
-            <div className="filter-match-count flex flex-wrap items-center justify-between gap-4 text-meta text-muted-foreground max-[480px]:items-start [&_button]:flex [&_button]:min-h-7.5 [&_button]:items-center [&_button]:gap-[5px] [&_button]:text-meta [&_button]:[color:#386a5d]">
+            <div className="mt-2 flex flex-wrap items-start justify-between gap-2 text-meta text-muted-foreground">
+              <details className="min-w-0 flex-1 [&_p]:my-2">
+                <summary className="w-fit cursor-pointer py-2 hover:text-foreground">
+                  {text(locale, "About these records", "记录口径")}
+                </summary>
+                <p>
+                  {text(
+                    locale,
+                    "Detected by complete syncs · browser timezone",
+                    "完整同步检测 · 浏览器时区",
+                  )}
+                </p>
+                <p>
+                  {text(
+                    locale,
+                    "New means added to this term and campus since the previous complete check; it does not establish when OSU first created the course. Times are our detection times. A term’s first snapshot establishes a baseline.",
+                    "新增指上次完整检查后出现在该学期、该校区的开课记录，不代表学校首次设立该课。时间为本站检测时间；每个学期首次同步只建立基线。",
+                  )}
+                </p>
+                <p>
+                  {text(
+                    locale,
+                    "Live seats are separate. Official proposals and approvals are in the registrar archive linked above.",
+                    "实时空位单独查询；正式提案与审批记录请查看上方官方档案。",
+                  )}
+                </p>
+                {data?.baselineSince ? (
+                  <p>
+                    {text(locale, "Records since", "开始记录于")}{" "}
+                    {timestamp(data.baselineSince, locale)}
+                  </p>
+                ) : null}
+              </details>
+              {kind !== "all" && (
+                <Button
+                  variant="link"
+                  size="sm"
+                  onClick={() => change("kind", "all")}
+                >
+                  {text(locale, "All changes", "全部变化")}
+                </Button>
+              )}
+            </div>
+          </div>
+          <div className="min-w-0" aria-busy={loading}>
+            <div className="flex items-center justify-between gap-x-2 border-b border-border pb-1 text-meta text-muted-foreground">
               <span>
-                {text(
-                  locale,
-                  "Detected by complete syncs · browser timezone",
-                  "完整同步检测 · 浏览器时区",
+                {data?.latestCheck && (
+                  <>
+                    {text(locale, "Last compared", "最近核对")}{" "}
+                    <time dateTime={data.latestCheck}>
+                      {timestamp(data.latestCheck, locale)}
+                    </time>
+                  </>
                 )}
               </span>
-              {kind !== "all" ? (
-                <button onClick={() => change("kind", "all")}>
-                  {text(locale, "All changes", "全部变化")}
-                </button>
-              ) : null}
-              <button
+              <Button
+                size="sm"
+                variant="ghost"
                 onClick={() => setAttempt((n) => n + 1)}
                 disabled={loading}
               >
-                <Iconify iconify="lucide:refresh-cw" size={13} />
-                {text(locale, "Reload", "刷新")}
-              </button>
+                <Iconify iconify="lucide:refresh-cw" size={14} />
+                <span className="@max-[23rem]/updates:sr-only">
+                  {text(locale, "Reload", "刷新")}
+                </span>
+              </Button>
             </div>
-            <details className="course-credits preview-summary-label helper-text mt-1 text-meta leading-[1.65] text-muted-foreground [&_p]:m-[8px_0] [&_p]:max-w-185 [&_summary]:w-[fit-content] [&_summary]:cursor-pointer">
-              <summary className="py-2">
-                {text(locale, "About these records", "记录口径")}
-              </summary>
-              <p>
-                {text(
-                  locale,
-                  "New means added to this term and campus since the previous complete check; it does not establish when OSU first created the course. Times are our detection times. A term’s first snapshot establishes a baseline.",
-                  "新增指上次完整检查后出现在该学期、该校区的开课记录，不代表学校首次设立该课。时间为本站检测时间；每个学期首次同步只建立基线。",
-                )}
-              </p>
-              <p>
-                {text(
-                  locale,
-                  "Live seats are separate. Official proposals and approvals are in the registrar archive linked above.",
-                  "实时空位单独查询；正式提案与审批记录请查看上方官方档案。",
-                )}
-              </p>
-              {data?.baselineSince ? (
-                <p>
-                  {text(locale, "Records since", "开始记录于")}{" "}
-                  {timestamp(data.baselineSince, locale)}
-                </p>
-              ) : null}
-            </details>
-          </div>
-          <div className="min-w-0" aria-busy={loading}>
             {data?.archived ? (
               <p className="rounded-[7px] p-[10px_13px] text-meta [color:#7c5712] [background:#fff9eb] [border:1px_solid_#e7d4a5]">
                 {text(
@@ -515,14 +562,14 @@ export function CatalogUpdates({ query }: { query: string }) {
                       )}
               </EmptyResult>
             ) : (
-              <div className="relative border-t-2 border-foreground before:absolute before:inset-y-4 before:left-4 before:w-px before:bg-border">
+              <div className="min-w-0">
                 {data?.items.map((item) => (
                   <ChangeRow key={item.id} item={item} locale={locale} />
                 ))}
               </div>
             )}
             {data ? (
-              <footer className="mt-6 flex items-center justify-between gap-4 text-meta text-accent-foreground [&_a]:rounded-[6px] [&_a]:bg-card [&_a]:p-[7px_10px] [&_a]:[border:1px_solid_var(--line)]">
+              <footer className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 text-meta text-foreground [&_a]:rounded-md [&_a]:border [&_a]:border-border [&_a]:bg-card [&_a]:px-3 [&_a]:py-2 [&_a]:hover:border-primary [&_a]:hover:text-primary">
                 {params.has("cursor") ? (
                   <Link
                     href={`/updates?${new URLSearchParams([...params].filter(([k]) => k !== "cursor"))}`}
@@ -540,12 +587,6 @@ export function CatalogUpdates({ query }: { query: string }) {
                   </Link>
                 ) : null}
               </footer>
-            ) : null}
-            {data?.latestCheck ? (
-              <p className="course-credits preview-summary-label helper-text mt-5 text-meta text-muted-foreground">
-                {text(locale, "Last compared", "最近核对")}{" "}
-                {timestamp(data.latestCheck, locale)}
-              </p>
             ) : null}
           </div>
         </div>

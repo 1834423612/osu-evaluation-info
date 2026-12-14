@@ -281,6 +281,8 @@ try {
           return route.fulfill({
             json: { authorized: false, configured: true },
           });
+        if (url.pathname === "/api/catalog/search")
+          return route.fulfill({ json: { ...catalog, sourceMode: "index" } });
         if (url.pathname === "/api/catalog")
           return route.fulfill({ json: catalog });
         if (url.pathname === "/api/catalog/facets")
@@ -367,6 +369,12 @@ try {
         exact: true,
       });
       await opener.waitFor();
+      const codeBox = await bounds(card.locator(".course-code"));
+      const termBox = await bounds(card.locator(".course-code + span"));
+      const titleBox = await bounds(opener);
+      assert(titleBox.y >= Math.max(codeBox.bottom, termBox.bottom), "title starts below code and term");
+      assert(Math.abs(titleBox.x - codeBox.x) <= 1, "title shares the code's left edge");
+      assert(titleBox.scrollWidth <= titleBox.clientWidth + 1, "long title wraps within its card");
       if ([320, 390, 1440].includes(width)) {
         const campus = t("Columbus", "哥伦布");
         await page.locator("#search-campus [data-campus-icon]").waitFor();
@@ -591,9 +599,9 @@ try {
       assert.equal(await cloud.locator('[data-original="Tough grader"]').getAttribute("data-tone"),"concern");
       assert.equal(await cloud.locator('[data-original="Group projects"]').getAttribute("data-tone"),"neutral");
       const totals = cloud.locator("[data-feedback-mentions]");
-      assert.match(await totals.locator('[data-mention-tone="praise"]').innerText(), /7/);
-      assert.match(await totals.locator('[data-mention-tone="concern"]').innerText(), /4/);
-      assert.match(await totals.locator('[data-mention-tone="neutral"]').innerText(), /4/);
+      assert.equal(await totals.locator('[data-mention-tone="praise"]').innerText(), t("Positive 7", "积极 7"));
+      assert.equal(await totals.locator('[data-mention-tone="concern"]').innerText(), t("Negative 4", "负面 4"));
+      assert.equal(await totals.locator('[data-mention-tone="neutral"]').innerText(), t("Neutral 4", "中立 4"));
       assert.equal(await cloud.locator("[data-cloud-word]").count(), 4);
       await cloud.locator("button[aria-expanded]").click();
       assert.equal(await cloud.locator("[data-cloud-word]").count(), 5);
@@ -930,10 +938,11 @@ try {
           title: "Program Analysis",
           sections: [{ ...firstSection, meetings: [] }],
         };
-        await page.route("**/api/catalog?*", (route) =>
+        await page.route("**/api/catalog/search?*", (route) =>
           route.fulfill({
             json: {
               ...catalog,
+              sourceMode: "index",
               totalCourses: 3,
               courses: [normal, pending, tba],
             },

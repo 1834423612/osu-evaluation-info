@@ -71,12 +71,25 @@ try {
       name: t("Saved categories", "收藏分类"),
     });
     await categories.waitFor();
+    const firstCard = manager.locator('[data-saved-card="course"]').first();
+    await firstCard
+      .getByRole("button", { name: t("Summary", "展开概要"), exact: true })
+      .click();
+    await firstCard
+      .getByRole("button", { name: t("Collapse", "收起概要"), exact: true })
+      .click();
+    await firstCard
+      .getByRole("button", { name: t("Summary", "展开概要"), exact: true })
+      .waitFor();
     await button(t("Manage", "管理")).click();
     await button(t("Compact list", "简略列表")).click();
     const compact = manager.getByRole("region", {
       name: t("Compact favorites", "简略收藏列表"),
     });
     await compact.waitFor();
+    const subject = compact.locator("[data-saved-subject]");
+    assert.equal(await subject.count(), 1);
+    assert.equal(await subject.getByRole("checkbox").count(), 3);
     for (const name of [
       t("Courses", "课程"),
       t("Sections", "班次"),

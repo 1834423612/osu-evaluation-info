@@ -161,7 +161,7 @@ function DetailWorkspaceView({
           })
         }
       >
-        <div className="dw-nav-shell detail-tabs-row sticky top-0 z-10 flex min-h-12 items-center justify-center bg-[#2e263b] px-2">
+        <div className="dw-nav-shell detail-tabs-row sticky top-0 z-10 flex min-h-12 items-center justify-center border-y border-[var(--dw-line)] bg-[var(--dw-surface)] px-2">
           <RadixTabs.List
             className="dw-main-tabs detail-tabs flex w-full min-w-0 items-center justify-center gap-0.5 @min-[31rem]/details:w-auto @min-[31rem]/details:gap-4"
             aria-label={text(locale, "Course details", "课程详情")}
@@ -173,7 +173,7 @@ function DetailWorkspaceView({
                 aria-label={labels}
                 data-slot="tabs-trigger"
                 data-tab-value={key}
-                className="dw-main-tab relative inline-flex min-h-11 min-w-0 flex-1 items-center justify-center gap-1 px-1 text-[13px]! font-medium! whitespace-nowrap text-white/80 transition-colors after:absolute after:inset-x-1 after:bottom-0 after:h-0.5 hover:text-white focus-visible:outline-offset-[-2px]! focus-visible:outline-amber-200! data-[state=active]:font-bold! data-[state=active]:text-[#ffe098] data-[state=active]:after:bg-[#ffd575] @min-[31rem]/details:flex-none @min-[31rem]/details:gap-2 @min-[31rem]/details:px-4 @min-[31rem]/details:text-control! @max-[22rem]/details:[&_svg]:hidden"
+                className="dw-main-tab relative inline-flex min-h-11 min-w-0 flex-1 items-center justify-center gap-1 px-1 text-meta! font-medium! whitespace-nowrap text-muted-foreground transition-colors after:absolute after:inset-x-1 after:bottom-0 after:h-0.5 hover:text-foreground focus-visible:outline-offset-[-2px]! focus-visible:outline-ring! data-[state=active]:font-bold! data-[state=active]:text-primary data-[state=active]:after:bg-primary @min-[31rem]/details:flex-none @min-[31rem]/details:gap-2 @min-[31rem]/details:px-4 @min-[31rem]/details:text-control! @max-[22rem]/details:[&_svg]:hidden"
               >
                 <Iconify iconify={icon} size={16} aria-hidden="true" />
                 <span>{short}</span>
@@ -397,7 +397,7 @@ function DetailWorkspaceView({
       <WorkspaceAppearance />
       <header
         data-slot={mobile ? "drawer-header" : "sheet-header"}
-        className="dw-header course-detail-header relative max-h-[36dvh] shrink-0 overflow-y-auto bg-[linear-gradient(105deg,var(--dw-bg)_35%,transparent),radial-gradient(var(--dw-line)_0.8px,transparent_0.8px)] [background-size:100%_100%,12px_12px] px-3 py-3 text-left @min-[24rem]/details:px-4 @min-[40rem]/details:px-5"
+        className="dw-header course-detail-header relative max-h-[36dvh] shrink-0 overflow-y-auto bg-card px-3 pt-3 pb-2 text-left @min-[24rem]/details:px-4 @min-[40rem]/details:px-5"
       >
         <div className="dw-eyebrow flex flex-wrap items-center gap-x-2 gap-y-1 pr-10 text-meta text-muted-foreground">
           <strong className="inline-flex items-center gap-1.5 rounded-l-sm bg-[#ba0c2f] py-1 pr-4 pl-2 text-white [clip-path:polygon(0_0,100%_0,calc(100%-7px)_50%,100%_100%,0_100%)] before:size-1 before:rounded-full before:bg-[#ffe8bc]">{code}</strong>
@@ -409,7 +409,7 @@ function DetailWorkspaceView({
           )}
           <span>{localizedTerm(current.term, locale)}</span>
         </div>
-        <Title className="dw-title mt-1.5! mr-7! mb-1! text-course-title font-bold tracking-tight wrap-anywhere @min-[25rem]/details:text-section-title">{current.title || code}</Title>
+        <Title className="dw-title mt-1! mr-7! mb-1! text-course-title font-bold tracking-tight wrap-anywhere @min-[25rem]/details:text-section-title">{current.title || code}</Title>
         <Description
           className="sr-only"
           id={mobile ? undefined : `${detailId}-description`}

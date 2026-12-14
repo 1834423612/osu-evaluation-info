@@ -11,18 +11,22 @@ import type {
 import { text, type Locale } from "@/lib/i18n";
 
 export function CourseSummary({
+  compact = false,
   identity,
   official,
   feedback,
   overview,
   meetings,
 }: {
+  compact?: boolean;
   identity: ReactNode;
   official: ReactNode;
   feedback: ReactNode;
   overview: ReactNode;
   meetings: ReactNode;
 }) {
+  if (compact)
+    return <div className="course-main min-w-0 px-4 py-2">{identity}</div>;
   return (
     <div className="course-main min-w-0 rounded-[inherit]">
       <div className="min-w-0 px-4 pt-3 pb-2 @min-[640px]/course:px-5 @min-[640px]/course:pt-3">

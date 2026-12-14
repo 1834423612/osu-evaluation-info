@@ -28,6 +28,7 @@ first.meetings.push({
   endDate: "2026-12-04",
   location: "Hitchcock Hall, Room 207",
 });
+course.sections[0].component = "Lecture";
 course.sections[1].component = "Recitation";
 course.sections[1].meetings[0].days = [1, 3, 5, 6];
 const measurements = [];
@@ -312,6 +313,19 @@ try {
           exact: true,
         })
         .getByRole("button");
+      for (const category of ["component", "instruction_mode"]) {
+        const choices = disclosure.locator(`[data-analytics-label="${category}"]`);
+        assert((await choices.count()) >= 2);
+        assert(await choices.evaluateAll((items) =>
+          items.every((item) => getComputedStyle(item).borderInlineStartStyle === "solid" &&
+            item.scrollWidth <= item.clientWidth + 1),
+        ));
+        await choices.first().click();
+        await choices.last().click();
+        assert.equal(await choices.and(disclosure.locator('[aria-pressed="true"]')).count(), 2);
+        await choices.first().click();
+        await choices.last().click();
+      }
       const filterLayout = await disclosure.evaluate((el) => {
         const buttons = [
           ...el.querySelectorAll("[data-analytics-label=meeting_day]"),

@@ -33,6 +33,67 @@ test("corner control stays within the visual viewport and clears stacked floatin
   }
 });
 
+test("dense planning rows choose the nearest available point without covering credit labels", () => {
+  let seed = 494;
+  const random = (n) =>
+    (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) % n;
+  for (let sample = 0; sample < 256; sample++) {
+    const view = {
+      left: random(24),
+      top: random(60),
+      width: 300 + random(1400),
+      height: 330 + random(610),
+    };
+    const size = sample % 2 ? 42 : 21;
+    const gap = sample % 2 ? 12 : 6;
+    const inset = sample % 2 ? 16 : 8;
+    const right = view.left + view.width - size - inset,
+      bottom = view.top + view.height - size - inset;
+    const obstacles = Array.from({ length: 32 }, () => {
+      const x = right + 40 - random(240),
+        y = bottom + 400 - random(view.height + 800);
+      return {
+        left: x,
+        right: x + random(120) + 4,
+        top: y,
+        bottom: y + random(140) + 8,
+      };
+    });
+    const xs = [right, ...obstacles.map((o) => o.left - size - gap)];
+    const ys = [bottom, ...obstacles.map((o) => o.top - size - gap)];
+    let best = null,
+      distance = Infinity;
+    for (const x of xs)
+      for (const y of ys) {
+        if (
+          x < view.left + inset ||
+          y < view.top + inset ||
+          x > right ||
+          y > bottom
+        )
+          continue;
+        const d = (right - x) * 1.15 + bottom - y;
+        if (
+          d >= distance ||
+          obstacles.some(
+            (o) =>
+              x < o.right + gap &&
+              x + size > o.left - gap &&
+              y < o.bottom + gap &&
+              y + size > o.top - gap,
+          )
+        )
+          continue;
+        distance = d;
+        best = { x, y };
+      }
+    assert.deepEqual(
+      placeCornerControl(view, obstacles, size, inset, gap),
+      best,
+    );
+  }
+});
+
 test("pinch zoom preserves screen size, edge insets and scroll visibility through panning", () => {
   for (const zoom of [0.75, 1, 1.5, 2, 3, 5]) {
     for (const [left, top] of [

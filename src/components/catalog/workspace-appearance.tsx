@@ -362,36 +362,6 @@ const appearance = `
   gap: 4px;
   color: var(--dw-muted);
 }
-.dw-choices {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.dw-choice {
-  min-height: 28px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid var(--dw-line);
-  background: var(--dw-bg);
-  color: var(--dw-text);
-  border-radius: 5px;
-  padding: 3px 8px;
-  font-size: 12px !important;
-  line-height: 20px !important;
-}
-.dw-choice[aria-pressed="true"] {
-  background: var(--dw-brand-soft);
-  border-color: color-mix(in srgb, var(--dw-brand) 40%, var(--dw-line));
-  color: var(--dw-brand);
-}
-.dw-choice:hover {
-  background: var(--dw-surface);
-}
-.dw-day-choice {
-  min-width: 36px;
-}
 .dw-time-preferences {
   display: flex;
   align-items: center;
@@ -1266,6 +1236,10 @@ const appearance = `
   .dw-section-seats [data-section-availability] > div:first-child {
     grid-column: 1;
     grid-row: 1;
+  }
+  .dw-section-seats [data-section-availability]:not([data-has-seats]) > div:first-child {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
   }
   .dw-section-seats [data-section-availability] > div:nth-child(2) {
     grid-column: 2;

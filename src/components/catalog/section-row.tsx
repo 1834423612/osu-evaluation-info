@@ -271,22 +271,27 @@ export function SectionRow({
                 </div>
               ))}
             </dl>
-            <div className="mt-2 grid gap-1">
-              <Community
-                compact
-                target={{
-                  kind: "section",
-                  id: termCode + ":" + section.classNumber,
-                  label:
-                    subject + " · " + termCode + " #" + section.classNumber,
-                }}
-              />
+            <div className="mt-3 grid divide-y divide-[var(--dw-line)] border-t border-[var(--dw-line)]">
+              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 pt-2 pb-2 last:pb-0">
+                <span className="text-meta font-semibold tabular-nums">
+                  {text(locale, "Section", "班次")} #{section.classNumber}
+                </span>
+                <Community
+                  compact
+                  target={{
+                    kind: "section",
+                    id: termCode + ":" + section.classNumber,
+                    label:
+                      subject + " · " + termCode + " #" + section.classNumber,
+                  }}
+                />
+              </div>
               {section.instructors.map((person) => {
                 const id = nameDotNumberFromEmail(person.email);
                 return id ? (
                   <div
                     key={id}
-                    className="flex flex-wrap items-center gap-x-3 text-meta"
+                    className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2 text-meta last:pb-0"
                   >
                     <span>{person.name}</span>
                     <Community

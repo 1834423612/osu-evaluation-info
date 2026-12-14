@@ -52,6 +52,7 @@ function useMobileViewport() {
 export function CourseCard({
   course,
   showSearchMatch = false,
+  compactSaved = false,
   refreshPreview = false,
   restrictPreviewSections = false,
   locale,
@@ -64,6 +65,7 @@ export function CourseCard({
 }: {
   course: CatalogCourse;
   showSearchMatch?: boolean;
+  compactSaved?: boolean;
   refreshPreview?: boolean;
   restrictPreviewSections?: boolean;
   locale: Locale;
@@ -75,8 +77,13 @@ export function CourseCard({
   onEnrollmentWatchIntervalChange: (seconds: EnrollmentWatchInterval) => void;
 }) {
   const survey = useSSLECourse(course.id);
-  const notice = survey && getSSLECourseNotice(survey.course, survey.lifecycle, survey.now);
-  const flag = notice?.visible && ["awaiting-release","release-soon","release-day"].includes(notice.phase);
+  const notice =
+    !compactSaved && survey
+      ? getSSLECourseNotice(survey.course, survey.lifecycle, survey.now)
+      : null;
+  const flag =
+    notice?.visible &&
+    ["awaiting-release", "release-soon", "release-day"].includes(notice.phase);
   const corner = notice?.visible && !flag;
   const searchParams = useSearchParams();
   const { ref: cardRef, visible } = useCourseVisible();
@@ -110,7 +117,8 @@ export function CourseCard({
     course,
     isSelected
       ? "detail"
-      : !restrictPreviewSections &&
+      : !compactSaved &&
+          !restrictPreviewSections &&
           visible &&
           (refreshPreview || !course.courseId)
         ? "preview"
@@ -125,7 +133,7 @@ export function CourseCard({
       Boolean(course.courseId));
   const loaded = !isSelected && scopedPreview ? course : (detail ?? course);
   const seatChecks = useSectionAvailability(loaded, {
-    visible,
+    visible: visible && !compactSaved,
     open: isSelected && requestedTab === "sections",
     focused: isSelected,
     watch: enrollmentWatch,
@@ -176,14 +184,20 @@ export function CourseCard({
       );
     }
   }, [course.id, isSelected]);
-  function updateDetailLocation(params: URLSearchParams, rememberInstructor = false) {
+  function updateDetailLocation(
+    params: URLSearchParams,
+    rememberInstructor = false,
+  ) {
     const state = window.history.state;
     const depth =
       state?.courseDetail === course.id &&
       Number.isSafeInteger(state.courseDetailDepth)
         ? state.courseDetailDepth
         : 0;
-    const nextState = { courseDetail: course.id, courseDetailDepth: depth + Number(!isSelected || depth > 0) };
+    const nextState = {
+      courseDetail: course.id,
+      courseDetailDepth: depth + Number(!isSelected || depth > 0),
+    };
     const url = `${window.location.pathname}?${params}${window.location.hash}`;
     // Direct course links have no underlying catalog entry. Preserve their existing
     // tab navigation, while allowing Back/Forward between an instructor and the list.
@@ -327,10 +341,12 @@ export function CourseCard({
   return (
     <article
       ref={cardRef}
-      data-ssle-open={(notice?.phase==="open" || notice?.phase==="closing") || undefined}
+      data-ssle-open={
+        notice?.phase === "open" || notice?.phase === "closing" || undefined
+      }
       data-ssle-corner={corner || undefined}
       data-ssle-report={flag || undefined}
-      className="course-card relative data-[ssle-corner]:[&_[data-search-match]]:pr-24 data-[ssle-report]:[&_[data-search-match]]:pt-5 group/course @container/course min-w-0 cursor-pointer rounded-xl border border-[#d9d1c5] bg-card shadow-[0_2px_0_#ede6d9] transition-colors hover:border-[#aa9180] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      className="course-card group/course @container/course relative min-w-0 cursor-pointer rounded-xl border border-[#d9d1c5] bg-card shadow-[0_2px_0_#ede6d9] transition-colors hover:border-[#aa9180] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring data-[ssle-corner]:[&_[data-search-match]]:pr-24 data-[ssle-report]:[&_[data-search-match]]:pt-5"
       data-analytics-label="course_card"
       data-analytics-value={`${course.subject} ${course.catalogNumber}`}
       tabIndex={0}
@@ -367,14 +383,20 @@ export function CourseCard({
       aria-label={`${course.subject} ${course.catalogNumber}: ${current.title}`}
     >
       {(corner || flag) && notice && <SSLECourseRibbon notice={notice} />}
-      {showSearchMatch ? (
+      {showSearchMatch && !compactSaved ? (
         <SearchMatch evidence={course.searchMatch} locale={locale} />
       ) : null}
       <CourseSummary
+        compact={compactSaved}
         identity={
-          <div className={cn("course-content min-w-0 @min-[54rem]/course:grid @min-[54rem]/course:grid-cols-[auto_minmax(0,1fr)_auto] @min-[54rem]/course:items-center @min-[54rem]/course:gap-x-3", corner && "pr-[76px]")}>
-            <div className={cn("course-eyeline flex min-w-0 flex-wrap items-start justify-between gap-x-2 @min-[54rem]/course:contents", flag && "pt-1.5")}>
-              <div className="flex min-w-min flex-1 flex-wrap items-center gap-x-2 gap-y-1 pt-0.5 @min-[54rem]/course:py-0">
+          <div className={cn("course-content min-w-0", corner && "pr-[76px]")}>
+            <div
+              className={cn(
+                "course-eyeline flex min-w-0 flex-wrap items-center justify-between gap-x-1 gap-y-1",
+                flag && "pt-1.5",
+              )}
+            >
+              <div className="flex max-w-full flex-wrap items-center gap-x-2 gap-y-1">
                 <span className="course-code inline-flex max-w-full items-center gap-1.5 rounded-l-sm bg-primary py-0.5 pr-4 pl-2 text-control leading-5 font-bold tracking-normal whitespace-nowrap text-primary-foreground [clip-path:polygon(0_0,100%_0,calc(100%-7px)_50%,100%_100%,0_100%)] before:size-1 before:rounded-full before:bg-[#ffe8bc]">
                   {course.subject} {course.catalogNumber}
                 </span>
@@ -384,7 +406,7 @@ export function CourseCard({
                   </span>
                 )}
               </div>
-              <div className="flex shrink-0 items-center gap-1 @min-[54rem]/course:col-start-3 @min-[54rem]/course:row-start-1">
+              <div className="ml-auto flex shrink-0 items-center gap-1">
                 <PageShare locale={locale} course={current} compact />
                 <CourseSaveButton
                   course={current}
@@ -395,16 +417,7 @@ export function CourseCard({
                 />
               </div>
             </div>
-            {notice?.visible && !!notice.openSections && (
-              <p className="col-span-full mb-1 text-meta text-muted-foreground">
-                {text(locale, "SSLE survey open", "SSLE 问卷开放")} ·{" "}
-                <span className="inline-block tabular-nums">
-                  {notice.openSections} / {notice.totalSections}{" "}
-                  {text(locale, notice.totalSections === 1 ? "section" : "sections", "个班次")}
-                </span>
-              </p>
-            )}
-            <h2 className="mt-1 mb-1 text-left text-course-title font-bold text-foreground @min-[54rem]/course:col-start-2 @min-[54rem]/course:row-start-1 @min-[54rem]/course:my-0">
+            <h2 className="my-1 text-left text-course-title font-bold text-foreground">
               <button
                 className="flex w-full flex-wrap items-baseline gap-x-2 gap-y-0.5 rounded-sm text-left wrap-anywhere [font:inherit] focus-visible:outline-2 focus-visible:outline-ring"
                 data-analytics-action="course_open"
@@ -415,7 +428,7 @@ export function CourseCard({
                 aria-expanded={Boolean(tab)}
                 aria-controls={tab ? detailId : undefined}
               >
-                <span>
+                <span className="max-w-full min-w-0 wrap-anywhere">
                   {current.title || `${course.subject} ${course.catalogNumber}`}
                 </span>
                 <span
@@ -427,65 +440,82 @@ export function CourseCard({
                 </span>
               </button>
             </h2>
-            <TranslateText
-              text={current.description}
-              locale={locale}
-              className="course-description col-span-full mt-1 mb-1 max-w-[85ch] text-control leading-relaxed text-muted-foreground"
-              preview
-            />
-            <div className="course-meta col-span-full flex flex-wrap items-center gap-x-3 gap-y-1 text-meta text-muted-foreground">
-              <CourseIdentityFacts
-                course={current}
-                locale={locale}
-                compact
-                className="flex-none"
-              />
-              <span className="inline-flex items-center gap-1.5">
-                <Iconify
-                  className="size-3.5"
-                  iconify="lucide:book-open"
-                  size={13}
+            {notice?.visible && !!notice.openSections && (
+              <p className="col-span-full mb-1 text-meta text-muted-foreground">
+                {text(locale, "SSLE survey open", "SSLE 问卷开放")} ·{" "}
+                <span className="inline-block tabular-nums">
+                  {notice.openSections} / {notice.totalSections}{" "}
+                  {text(
+                    locale,
+                    notice.totalSections === 1 ? "section" : "sections",
+                    "个班次",
+                  )}
+                </span>
+              </p>
+            )}
+            {!compactSaved && (
+              <>
+                <TranslateText
+                  text={current.description}
+                  locale={locale}
+                  className="course-description col-span-full mt-1 mb-1 max-w-[85ch] text-control leading-relaxed text-muted-foreground"
+                  preview
                 />
-                {courseAcademicCareerLabel(current, locale)}
-              </span>
-              <CampusLabel
-                value={course.campusCode || course.campus}
-                locale={locale}
-              />
-              {course.attributes.slice(0, 1).map((attribute) => (
-                <Badge
-                  className="max-w-full rounded-sm bg-[#fff1cd] text-[#6e4a17] whitespace-normal"
-                  variant="secondary"
-                  key={attribute}
-                >
-                  {attribute}
-                </Badge>
-              ))}
-              <Button
-                variant="ghost"
-                size="xs"
-                className="min-h-8 gap-1.5 px-1 text-meta font-semibold text-primary"
-                onClick={() => openTab("syllabus", true)}
-                aria-haspopup="dialog"
-                aria-controls={tab ? detailId : undefined}
-              >
-                <Iconify
-                  className="size-3.5"
-                  iconify="lucide:file-text"
-                  size={13}
-                />
-                {text(locale, "Syllabus", "教学大纲")}
-              </Button>
-            </div>
-            <div className="col-span-full mt-2 [&:empty]:hidden">
-              <CourseFees course={current} locale={locale} compact />
-            </div>
+                <div className="course-meta col-span-full flex flex-wrap items-center gap-x-3 gap-y-1 text-meta text-muted-foreground">
+                  <CourseIdentityFacts
+                    course={current}
+                    locale={locale}
+                    compact
+                    className="flex-none"
+                  />
+                  <span className="inline-flex items-center gap-1.5">
+                    <Iconify
+                      className="size-3.5"
+                      iconify="lucide:book-open"
+                      size={13}
+                    />
+                    {courseAcademicCareerLabel(current, locale)}
+                  </span>
+                  <CampusLabel
+                    value={course.campusCode || course.campus}
+                    locale={locale}
+                  />
+                  {course.attributes.slice(0, 1).map((attribute) => (
+                    <Badge
+                      className="max-w-full rounded-sm bg-[#fff1cd] whitespace-normal text-[#6e4a17]"
+                      variant="secondary"
+                      key={attribute}
+                    >
+                      {attribute}
+                    </Badge>
+                  ))}
+                  <Button
+                    variant="ghost"
+                    size="xs"
+                    className="min-h-8 gap-1.5 px-1 text-meta font-semibold text-primary"
+                    onClick={() => openTab("syllabus", true)}
+                    aria-haspopup="dialog"
+                    aria-controls={tab ? detailId : undefined}
+                  >
+                    <Iconify
+                      className="size-3.5"
+                      iconify="lucide:file-text"
+                      size={13}
+                    />
+                    {text(locale, "Syllabus", "教学大纲")}
+                  </Button>
+                </div>
+                <div className="col-span-full mt-2 [&:empty]:hidden">
+                  <CourseFees course={current} locale={locale} compact />
+                </div>
+              </>
+            )}
           </div>
         }
         official={
           <button
             type="button"
-            className="rating-trigger group grid w-full min-w-0 gap-1 rounded-r-md border-l-[3px] border-[#35867d] bg-[#eef8f4] px-3 py-2 text-left text-[#175851] transition-colors hover:bg-[#dff2eb] @min-[62rem]/course:grid-cols-[auto_minmax(0,1fr)] @min-[62rem]/course:items-center @min-[62rem]/course:gap-x-3 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+            className="rating-trigger group grid w-full min-w-0 gap-1 rounded-r-md border-l-[3px] border-[#35867d] bg-[#eef8f4] px-3 py-2 text-left text-[#175851] transition-colors hover:bg-[#dff2eb] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring @min-[62rem]/course:grid-cols-[auto_minmax(0,1fr)] @min-[62rem]/course:items-center @min-[62rem]/course:gap-x-3"
             onClick={() => openTab("ratings", true, "official")}
             aria-haspopup="dialog"
             aria-controls={tab ? detailId : undefined}
@@ -531,7 +561,9 @@ export function CourseCard({
                 ? detailSource.snapshotAt
                 : current.archive?.snapshotAt
             }
-            onOpen={(classNumber) => openTab("sections", true, undefined, classNumber)}
+            onOpen={(classNumber) =>
+              openTab("sections", true, undefined, classNumber)
+            }
           />
         }
         meetings={<MeetingPreview course={current} locale={locale} />}
@@ -545,7 +577,7 @@ export function CourseCard({
           handleOnly
         >
           <DrawerContent
-            className="course-detail-drawer h-[94dvh] max-h-[94dvh] w-full max-w-full overflow-clip overscroll-none rounded-[16px_16px_0_0] border-border bg-white p-0 data-[vaul-drawer-direction=bottom]:max-h-[94dvh] [&::after]:hidden [@media_(hover:_none),_(pointer:_coarse)]:rounded-[17px_17px_0_0]"
+            className="course-detail-drawer h-[94dvh] max-h-[94dvh] w-full max-w-full overflow-clip overscroll-none rounded-[16px_16px_0_0] border-border bg-white p-0 data-[vaul-drawer-direction=bottom]:max-h-[94dvh] [&::after]:hidden [&>[data-slot=drawer-handle]]:z-10 [&>[data-slot=drawer-handle]]:-mb-3 [@media_(hover:_none),_(pointer:_coarse)]:rounded-[17px_17px_0_0]"
             onHandleDismiss={closeDetails}
             handleLabel={text(
               locale,

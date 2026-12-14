@@ -36,8 +36,9 @@ export function SectionAvailabilityView({
       : null;
   return (
     <div
-      className="w-full min-w-0 tabular-nums max-[380px]:grid max-[380px]:grid-cols-[minmax(0,_1fr)_minmax(0,_1fr)] max-[380px]:items-start max-[380px]:gap-x-3"
+      className="w-full min-w-0 tabular-nums max-[380px]:grid-cols-[minmax(0,_1fr)_minmax(0,_1fr)] max-[380px]:items-start max-[380px]:gap-x-3 max-[380px]:data-[has-seats]:grid"
       data-section-availability={section.classNumber}
+      data-has-seats={data ? "" : undefined}
     >
       <div className="flex items-center justify-between gap-[5px] max-[380px]:col-[1] max-[380px]:row-[1]">
         <span
