@@ -1,0 +1,6 @@
+# Loaded in trusted checkouts. Parent effort and approval controls are inherited.
+model = "gpt-6.3-astra"
+
+[agents]
+enabled = true
+default_subagent_model = "gpt-6.3-astra"

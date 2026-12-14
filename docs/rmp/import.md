@@ -31,7 +31,13 @@ By default the collector fetches every campus and all review pages, including pr
 pnpm rmp:collect --confirm-authorization --new-run --full-refresh
 ```
 
-Do not add `--full-refresh` when resuming an incremental run; start a new run for that mode. The saved run retains its original mode across interruptions. Cursor history detects repeated, stalled, empty intermediate, or duplicate review pages. Review completeness uses `ratingsDistribution.total`, since `numRatings` can differ from the published connection. Source search count drift is recorded and suppresses deletion synchronization. Only a verified professor page scan may mark missing reviews inactive; global review reconciliation requires a complete full refresh. Deletion is soft (`active=false`), with source IDs and audit history retained.
+The saved run retains its original mode across interruptions. Use `--resume --incremental` to resume an incremental run. Cursor history detects repeated or stalled pages. Review completeness uses `ratingsDistribution.total`, since `numRatings` can differ from the published connection.
+
+### Recovering missing campus profiles
+
+Search pages can repeat a professor ID even when the row count matches the campus total. If a completed search yields too few distinct IDs, the collector uses names from earlier records at that campus to search RMP in batches. A name is only a search hint. The current response must confirm the professor ID and campus. If gaps remain, the collector makes one bounded pass with different page boundaries. Recovery requests follow the same 10-second minimum interval.
+
+Recovery requires a stable campus total and the same number of distinct professor IDs. A profile detail lookup alone cannot confirm its presence in campus search. If coverage remains incomplete, the full refresh exits nonzero and leaves missing profiles and reviews active. Use `--resume` to retry from saved progress. Only a verified professor scan may deactivate missing reviews. Global review reconciliation requires a complete full refresh. Deactivation preserves source IDs and audit history.
 
 The collector uses a nonblocking session advisory lock, connection/statement/lock timeouts, and short page transactions. Network waits happen outside page writes. Installed schema versions skip repeated DDL. An interrupted transaction rolls back before progress is marked paused; add `--resume` to continue its checkpoints.
 
@@ -59,7 +65,9 @@ The course detail API queries accepted profiles for the selected campus and a ve
 
 ## Maintenance order
 
-After a completed authorized RMP collection or import, run mapping again. The same command reevaluates every campus from current source data and preserves manual decisions. A nonzero exit must stop dependent steps. Refresh the official catalog first when new teaching facts are needed. The existing scheduled catalog workflow also refreshes these mappings; no separate RMP collection automation is installed.
+The [weekly RMP workflow](../../.github/workflows/rmp-sync.yml) starts a new full refresh on Saturdays at 03:30 New York time. It runs mapping only after successful collection. The scheduled catalog workflow also refreshes mappings.
+
+After a successful manual collection or import, run mapping again. It reevaluates all campuses and preserves manual decisions. A nonzero exit must stop dependent steps. Refresh the official catalog first when new teaching facts are needed.
 
 ```sh
 pnpm rmp:collect --confirm-authorization && pnpm rmp:mappings
@@ -72,7 +80,7 @@ The [SQLite supplement importer](supplement.md) preserves unmatched records with
 
 The serving tables are `osu_rmp.school`, `osu_rmp.professor`, `osu_rmp.professor_school`, and `osu_rmp.review`. `osu_rmp.collection_run`, `osu_rmp.run_school`, and `osu_rmp.run_professor` retain run state and cursors so interrupted runs can continue. Collector schema v2 also stores hash-deduplicated source versions in `osu_rmp.professor_observation` and `osu_rmp.review_observation`; search summaries and detailed profile responses remain distinct, and changed upstream payloads are retained without duplicating unchanged comments on every run. Existing latest-state rows are not backfilled as historical versions, so this preserves changes collected after the migration rather than reconstructing overwritten history. Reviewer device identifiers are not requested or stored.
 
-Inspect progress with:
+The second query shows the latest run by campus. After search validation, compare `stored_count` (distinct profiles) with `result_count` (campus total). The page row count `loaded_count` can include duplicates.
 
 ```sql
 SELECT id, status, started_at, completed_at, validation_status,
@@ -81,11 +89,11 @@ FROM osu_rmp.collection_run
 ORDER BY id DESC
 LIMIT 5;
 
-SELECT s.campus_code, s.name, s.search_result_count,
-       count(DISTINCT ps.professor_id) AS professors
-FROM osu_rmp.school s
-LEFT JOIN osu_rmp.professor_school ps ON ps.school_id = s.legacy_id
-GROUP BY s.legacy_id
+SELECT rs.run_id, s.campus_code, rs.complete, rs.result_count,
+       rs.loaded_count, rs.stored_count
+FROM osu_rmp.run_school rs
+JOIN osu_rmp.school s ON s.legacy_id = rs.school_id
+WHERE rs.run_id = (SELECT max(id) FROM osu_rmp.collection_run)
 ORDER BY s.campus_code;
 
 SELECT count(*) FILTER (WHERE active) AS active_reviews,

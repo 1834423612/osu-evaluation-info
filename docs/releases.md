@@ -61,6 +61,15 @@ Eight subsequent Release records were reconstructed on November 26, 2026. Code d
 | [v1.19.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.19.0) | 2026-12-08 | `v1.19.0` | SSLE dates and class roster archive |
 | [v1.20.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.20.0) | 2026-12-10 | `v1.20.0` | SSLE schedule and participating classes |
 | [v1.21.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.21.0) | 2026-12-12 | `v1.21.0` | Isolated development database and mobile testing |
+| [v1.21.1](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.21.1) | 2026-12-12 | `v1.21.1` | Recovering missing RMP campus profiles |
+
+## v1.21.1 — Recovering missing RMP campus profiles
+
+The weekly Rate My Professors refresh now checks for missing profiles when a campus search repeats teacher IDs across pages. It verifies each recovered profile against current RMP results and retries with different page boundaries if needed. Profiles with no reviews are included.
+
+An incomplete campus search still blocks deactivation and the full refresh fails if coverage cannot be verified. No database migration is required.
+
+[v1.21.0 → v1.21.1](https://github.com/1834423612/osu-evaluation-info/compare/v1.21.0...v1.21.1)
 
 ## v1.21.0 — Isolated development database and mobile testing
 
