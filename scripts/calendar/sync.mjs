@@ -206,6 +206,7 @@ if (
     const schema = planningSchema();
     const pool = new Pool({
       connectionString: process.env.DATABASE_URL,
+      connectionTimeoutMillis: 10_000,
       max: 1,
     });
     try {

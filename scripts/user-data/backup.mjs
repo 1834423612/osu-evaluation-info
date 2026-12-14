@@ -18,6 +18,7 @@ const { getDatabasePool } = await import("../../src/lib/db.ts"),
     await import("../../src/lib/user-data/namespace.ts"),
   { authTablePrefix, authSchema: accountSchema } =
     await import("../../src/lib/auth/config.ts");
+const connection = backupConnectionEnv(process.env.DATABASE_URL);
 const db = getDatabasePool(),
   schema = userDataSchema(),
   prefix = authTablePrefix(),
@@ -99,8 +100,10 @@ try {
   );
   if (apply) {
     const env = {
-        ...process.env,
-        ...backupConnectionEnv(process.env.DATABASE_URL),
+        PATH: process.env.PATH,
+        LD_LIBRARY_PATH: process.env.LD_LIBRARY_PATH,
+        SystemRoot: process.env.SystemRoot,
+        ...connection,
       },
       root = resolve(".cache/user-data-backups");
     mkdirSync(root, { recursive: true, mode: 0o700 });

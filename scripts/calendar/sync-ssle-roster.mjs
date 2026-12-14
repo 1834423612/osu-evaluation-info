@@ -16,7 +16,11 @@ if (apply) {
     process.env.PLANNING_DATABASE_URL || process.env.DATABASE_URL;
   if (!connectionString)
     throw Error("Configure PLANNING_DATABASE_URL or DATABASE_URL");
-  const pool = new Pool({ connectionString, max: 1 });
+  const pool = new Pool({
+    connectionString,
+    connectionTimeoutMillis: 10_000,
+    max: 1,
+  });
   try {
     const client = await pool.connect();
     try {

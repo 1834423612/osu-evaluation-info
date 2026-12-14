@@ -32,3 +32,44 @@ test("backup scopes exact auth models and puts connection secrets only in child 
     backupConnectionEnv("postgresql://localhost/db?options=unexpected"),
   );
 });
+
+test("remote backups require hostname verification and keep the operator's trust store", () => {
+  const remote = "postgresql://qa:fictitious@db.example.org:6432/test";
+  const env = {
+    NODE_ENV: "production",
+    PGSSLROOTCERT: "/etc/qa/ca.pem",
+    PGHOSTADDR: "192.0.2.10",
+    PGSERVICE: "unrelated",
+  };
+  for (const mode of [
+    "",
+    "?sslmode=prefer",
+    "?sslmode=require",
+    "?sslmode=verify-ca",
+    "?sslmode=disable",
+    "?sslmode=verify-full&sslmode=disable",
+  ]) {
+    assert.throws(() => backupConnectionEnv(remote + mode, env), /verify-full/);
+  }
+  const verified = remote + "?sslmode=verify-full";
+  const config = backupConnectionEnv(verified, env);
+  assert.equal(config.PGSSLROOTCERT, env.PGSSLROOTCERT);
+  assert.equal(config.PGSSLMODE, "verify-full");
+  assert.equal(config.PGHOSTADDR, undefined);
+  assert.equal(config.PGSERVICE, undefined);
+  assert.equal(backupConnectionEnv(verified, {}).PGSSLROOTCERT, "system");
+  assert.equal(
+    backupConnectionEnv(verified + "&sslrootcert=%2Fqa%2Froot.pem", env)
+      .PGSSLROOTCERT,
+    "/qa/root.pem",
+  );
+  assert.equal(
+    backupConnectionEnv("postgresql://localhost/test", env).PGSSLMODE,
+    "prefer",
+  );
+  assert.equal(
+    backupConnectionEnv("postgresql://localhost/test?sslmode=disable", env)
+      .PGSSLROOTCERT,
+    undefined,
+  );
+});

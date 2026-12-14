@@ -9,7 +9,11 @@ for (const path of [".env.local", ".env"])
 const apply = process.argv.includes("--apply");
 const schema = planningSchema();
 if (apply) {
-  const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
+  const pool = new Pool({
+    connectionString: process.env.DATABASE_URL,
+    connectionTimeoutMillis: 10_000,
+    max: 1,
+  });
   try {
     const client = await pool.connect();
     try {
