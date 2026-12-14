@@ -19,6 +19,10 @@ const options = {
   targetTerm: "Spring2027",
   sampleYear: 1,
   maxCredits: 6,
+  catalogCredits: {
+    "MATH 1151": { min: 5, max: 5 },
+    "CSE 1223": { min: 3, max: 3 },
+  },
   quantitativeSubjects: ["MATH"],
   maxQuantitative: 1,
 };
@@ -76,8 +80,8 @@ function fixture() {
       minimumCredits: null,
       minimumCourses: 1,
       alternatives: [
-        { subject: "MATH", number: "1151" },
-        { subject: "CSE", number: "1223" },
+        { subject: "MATH", number: "1151", evidenceRole: "option" },
+        { subject: "CSE", number: "1223", evidenceRole: "option" },
       ],
       page: 1,
       hierarchyReviewed: true,
@@ -139,7 +143,7 @@ function fixture() {
   plan.requirements.push({
     ...plan.requirements[0],
     id: "stat",
-    alternatives: [{ subject: "STAT", number: "3201" }],
+    alternatives: [{ subject: "STAT", number: "3201", evidenceRole: "option" }],
   });
   return planSchema.parse(plan);
 }
@@ -219,6 +223,7 @@ test("public samples expose course evidence without assigning a bundle's credits
   );
   const samples = publicSamples(curricula, subjects.subjects);
   assert.ok(samples.length >= 4);
+  assert(samples.every((s) => s.courses.every((c) => c.credits === null)));
   assert.notEqual(samples[0].label, samples[1].label);
   assert.ok(samples.some((s) => s.courses.some((c) => c.subject === "MATH")));
   const sample = {
@@ -253,7 +258,11 @@ test("future-only sample courses stay out of an earlier semester combination", (
       ],
     },
   });
-  assert.ok(result.candidates.some((c) => c.key === "ARTSSCI 1100"));
+  assert.ok(
+    !result.candidates.some(
+      (c) => c.key === "ARTSSCI 1100" || c.key === "CHEM 1220",
+    ),
+  );
   assert.ok(!result.bundle.some((c) => c.key === "ARTSSCI 1100"));
 });
 
@@ -392,7 +401,7 @@ test("recommendation caps include courses already placed in the target semester"
   assert.equal(unknown.bundle.length, 0);
 });
 
-test("summer terms do not shift subsequent sample-year matching", () => {
+test("an unverified historical example cannot introduce candidates or change an existing rank", () => {
   const result = recommendCourses(fixture(), {
     ...options,
     sampleYear: 2,
@@ -421,14 +430,7 @@ test("summer terms do not shift subsequent sample-year matching", () => {
       ],
     },
   });
-  assert.equal(
-    result.candidates.find((c) => c.key === "CHEM 1220").sampleMatch,
-    true,
-  );
-  assert.equal(
-    result.candidates.find((c) => c.key === "ARTSSCI 1100").sampleMatch,
-    false,
-  );
+  assert.deepEqual(result, recommendCourses(fixture(), options));
 });
 
 test("same-program requirements remain available across report IDs without unrelated planned courses", () => {
@@ -444,7 +446,7 @@ test("same-program requirements remain available across report IDs without unrel
     id: "r2",
     programId: "p2",
     documentId: "d2",
-    alternatives: [{ subject: "CSE", number: "2221" }],
+    alternatives: [{ subject: "CSE", number: "2221", evidenceRole: "option" }],
   });
   plan.semesters[0].courses.push({
     id: "unrelated",

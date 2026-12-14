@@ -16,6 +16,127 @@ export function scheduledTerm(
   );
   return placement ? placement.term : original;
 }
+
+export function semesterCampus(plan: Plan, term: string) {
+  return (
+    plan.schedule.campuses?.[term] ??
+    plan.semesters.find((s) => s.term?.replace(/ /g, "") === term && s.campus)
+      ?.campus ??
+    "COL"
+  );
+}
+
+type Campus = NonNullable<Plan["schedule"]["campuses"]>[string];
+
+function plannedTerms(plan: Plan) {
+  const terms = new Map<string, string | null>();
+  for (const semester of plan.semesters) {
+    for (const c of semester.courses)
+      if (c.id && c.status === "planned" && c.kind === "course")
+        terms.set(c.id, (semester.term ?? c.term)?.replace(/ /g, "") ?? null);
+  }
+  for (const p of plan.schedule.placements)
+    if (terms.has(p.courseId))
+      terms.set(p.courseId, p.term?.replace(/ /g, "") ?? null);
+  for (const g of plan.schedule.groups ?? [])
+    if (
+      g.kind === "alternatives" &&
+      g.selectedCourseId &&
+      terms.has(g.selectedCourseId)
+    )
+      terms.set(g.selectedCourseId, g.term?.replace(/ /g, "") ?? null);
+  return terms;
+}
+
+/** A manual estimate describes a specific catalog lookup. Verify it on read
+ * as well as on edits, since snapshots can be merged with other campus maps. */
+export function placedCatalogEvidence(plan: Plan) {
+  const terms = plannedTerms(plan);
+  const current = new Map<
+    string,
+    NonNullable<PlanCourse["catalogPlacement"]>
+  >();
+  for (const semester of plan.semesters)
+    for (const c of semester.courses) {
+      const evidence = c.catalogPlacement;
+      if (
+        c.id &&
+        evidence &&
+        terms.get(c.id) === evidence.term &&
+        evidence.campus === semesterCampus(plan, evidence.term)
+      )
+        current.set(c.id, evidence);
+    }
+  return current;
+}
+
+function invalidatePlacements(plan: Plan, ids: ReadonlySet<string>): Plan {
+  if (!ids.size) return plan;
+  const manual = new Set(
+    plan.documents.filter((d) => d.source === "manual").map((d) => d.id),
+  );
+  return {
+    ...plan,
+    semesters: plan.semesters.map((s) => ({
+      ...s,
+      courses: s.courses.map((c) => {
+        if (
+          !c.id ||
+          !ids.has(c.id) ||
+          c.status !== "planned" ||
+          c.kind !== "course"
+        )
+          return c;
+        // Preserve every original imported value. Only manual local estimates expire.
+        const updated = { ...c };
+        if (
+          c.catalogPlacement &&
+          manual.has(c.documentId ?? s.documentId ?? "")
+        )
+          updated.credits = null;
+        delete updated.catalogPlacement;
+        return updated;
+      }),
+    })),
+    schedule: {
+      ...plan.schedule,
+      groups: plan.schedule.groups?.map((g) =>
+        g.credits
+          ? {
+              ...g,
+              credits: Object.fromEntries(
+                Object.entries(g.credits).filter(([id]) => !ids.has(id)),
+              ),
+            }
+          : g,
+      ),
+    },
+  };
+}
+
+export function setSemesterCampus(
+  plan: Plan,
+  term: string,
+  campus: Campus,
+): Plan {
+  if (semesterCampus(plan, term) === campus) return plan;
+  const ids = new Set(
+    [...plannedTerms(plan)].filter(([, t]) => t === term).map(([id]) => id),
+  );
+  const next = invalidatePlacements(plan, ids);
+  const choices = { ...next.schedule.sectionChoices };
+  delete choices[term];
+  return planSchema.parse({
+    ...next,
+    reviewed: false,
+    schedule: {
+      ...next.schedule,
+      sectionChoices: choices,
+      campuses: { ...next.schedule.campuses, [term]: campus },
+    },
+  });
+}
+
 export function placeCourse(
   plan: Plan,
   courseId: string,
@@ -51,11 +172,16 @@ export function placeCourse(
     semester?.creditOrigin === "exam"
   )
     throw Error("Course cannot be moved");
+  const before = plannedTerms(plan).get(courseId);
+  const updated =
+    before === (term?.replace(/ /g, "") ?? null)
+      ? plan
+      : invalidatePlacements(plan, new Set([courseId]));
   return planSchema.parse({
-    ...plan,
+    ...updated,
     reviewed: false,
     schedule: {
-      ...plan.schedule,
+      ...updated.schedule,
       terms: [
         ...new Set([...plan.schedule.terms, ...(term ? [term] : [])]),
       ].sort(termOrder),
@@ -63,7 +189,7 @@ export function placeCourse(
         ...plan.schedule.placements.filter((p) => p.courseId !== courseId),
         { courseId, term },
       ],
-      groups: plan.schedule.groups?.map((group) =>
+      groups: updated.schedule.groups?.map((group) =>
         group.kind === "alternatives" && group.selectedCourseId === courseId
           ? { ...group, term }
           : group,
