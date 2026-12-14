@@ -23,10 +23,10 @@ import {
 import { useTranslationPreferences } from "@/components/translation/translate-text";
 import { browserModel } from "@/components/translation/browser-model-store";
 const toneLabels: Record<FeedbackTone, [string, string]> = {
-  praise: ["Praise", "肯定"],
-  concern: ["Caution", "提醒"],
+  praise: ["Positive", "积极"],
+  concern: ["Negative", "负面"],
   mixed: ["Mixed", "褒贬并存"],
-  neutral: ["Descriptive", "描述"],
+  neutral: ["Neutral", "中立"],
 };
 
 export function RmpWordCloud({
@@ -451,7 +451,7 @@ export function RmpWordCloud({
               <span
                 key={tone}
                 data-mention-tone={tone}
-                className="tabular-nums data-[mention-tone=concern]:text-rose-800 data-[mention-tone=mixed]:text-amber-800 data-[mention-tone=praise]:text-emerald-800"
+                className="whitespace-nowrap tabular-nums data-[mention-tone=concern]:text-rose-800 data-[mention-tone=mixed]:text-amber-800 data-[mention-tone=praise]:text-emerald-800"
               >
                 {text(locale, ...toneLabels[tone])} {mentions[tone]}
               </span>

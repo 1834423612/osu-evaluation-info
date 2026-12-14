@@ -18,6 +18,20 @@ export function RmpIdentityBadge({
 }) {
   return (
     <span
+      data-rmp-link={profile.username ? "linked" : "unlinked"}
+      title={
+        profile.username
+          ? text(
+              locale,
+              "This RMP profile is linked to OSU username ",
+              "此 RMP 档案关联的 OSU 用户名为 ",
+            ) + profile.username
+          : text(
+              locale,
+              "No OSU username is linked to this RMP profile.",
+              "此 RMP 档案尚未关联 OSU 用户名。",
+            )
+      }
       className={
         profile.username
           ? "inline-flex items-center gap-1 rounded-[4px] p-[3px_6px] text-meta leading-[1.4] font-medium [color:#3a6a4e] [background:#edf5ef]"
@@ -30,8 +44,8 @@ export function RmpIdentityBadge({
         <Iconify iconify="lucide:alert-triangle" size={12} />
       )}{" "}
       {profile.username
-        ? text(locale, "Identity verified", "身份已确认")
-        : text(locale, "Identity unconfirmed", "身份待确认")}
+        ? text(locale, "RMP profile linked", "RMP 档案已关联")
+        : text(locale, "RMP profile unlinked", "RMP 档案未关联")}
     </span>
   );
 }

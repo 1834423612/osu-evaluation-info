@@ -88,7 +88,7 @@ export function CourseRmpLeads({
               <Iconify iconify="lucide:alert-triangle" size={11} />
               {p.username
                 ? text(locale, "Teaching link unconfirmed", "任课关联待确认")
-                : text(locale, "Identity unconfirmed", "身份待确认")}
+                : text(locale, "RMP profile unlinked", "RMP 档案未关联")}
             </span>
           </div>
           <p className="filter-match-count m-[7px_0] text-meta wrap-anywhere text-muted-foreground">

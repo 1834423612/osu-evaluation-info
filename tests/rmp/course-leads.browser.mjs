@@ -131,7 +131,11 @@ try {
     await toggle.click();
     const reader = leads.locator('[data-rmp-selected="1117448"]');
     await reader.locator("[data-rmp-review-content]").waitFor();
-    assert((await reader.innerText()).includes("身份待确认"));
+    assert((await reader.innerText()).includes("任课关联待确认"));
+    assert.equal(
+      await reader.locator("[data-rmp-link]").getAttribute("data-rmp-link"),
+      teacher.nameDotNumber ? "linked" : "unlinked",
+    );
     assert((await reader.innerText()).includes("课程评论"));
     const review = reader.locator("[data-rmp-review]").first();
     await review.waitFor();
@@ -139,7 +143,7 @@ try {
     assert((await review.innerText()).includes("清晰度"));
     const feedback = review.locator('[aria-label="RMP 原站反馈（只读）"]');
     assert.equal(await feedback.locator("button, a, input").count(), 0);
-    assert.equal(await feedback.getByRole("img").count(), 2);
+    assert.match(await feedback.innerText(), /只读.*赞.*踩/s);
     const details = review.locator("summary");
     if (await details.count()) {
       await details.click();

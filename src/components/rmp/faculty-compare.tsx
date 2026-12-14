@@ -210,7 +210,7 @@ function ComparisonTable({
       (p) => <CampusLabel value={p.campuses} locale={locale} />,
     ],
     [
-      text(locale, "Official identity", "官方身份"),
+      text(locale, "OSU account link", "OSU 账号关联"),
       (p) => <RmpIdentityBadge profile={p} locale={locale} />,
     ],
     [

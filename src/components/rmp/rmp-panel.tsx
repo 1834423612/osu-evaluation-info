@@ -200,7 +200,7 @@ export default function RmpPanel({
               {text(locale, "Course reviews", "本课程评价")}
             </TabsTrigger>
             <TabsTrigger value="profiles">
-              {text(locale, "Teacher’s courses", "教师全部课程")}
+              {text(locale, "By instructor", "教师全部课程")}
             </TabsTrigger>
           </TabsList>
           <TabsContent value="profiles" className="min-w-0 p-0">
@@ -401,6 +401,9 @@ function RmpInstructorOverview({
     (row) => row.professorId === selectedInstructor,
   );
   const recent = period === "recent";
+  const reviewCount = recent
+    ? selected?.recentReviewCount
+    : selected?.reviewCount;
   const periodLabel = recent
     ? t("Past 2 years", "近两年")
     : t("All time", "全部时间");
@@ -562,50 +565,67 @@ function RmpInstructorOverview({
           data-rmp-selected={selected.professorId}
         >
           <div className="we-selected-summary mt-0! border-t-0! pt-2!">
-            <div className="we-professor-heading">
-              <div className="min-w-0">
-                <RmpTeacherIdentity
-                  instructor={selected}
-                  subject={course.subject}
+            <div className="grid min-w-0 gap-2">
+              <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+                <div className="min-w-0">
+                  <RmpTeacherIdentity
+                    instructor={selected}
+                    subject={course.subject}
+                    locale={locale}
+                  />
+                </div>
+                <RmpIdentityBadge
+                  profile={{ username: selected.nameDotNumber }}
                   locale={locale}
                 />
+                {selected.association === "unconfirmed" && (
+                  <span className="text-meta text-warning">
+                    {scopeLabel(selected)}
+                  </span>
+                )}
               </div>
-              <Link
-                className="we-text-button"
-                prefetch={false}
-                target="_blank"
-                rel="noopener"
-                href={`/rmp/${selected.professorId}`}
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-meta">
+                {selected.nameDotNumber && (
+                  <InstructorEmail
+                    locale={locale}
+                    username={selected.nameDotNumber}
+                  />
+                )}
+                <Link
+                  className="we-inline-link min-h-8 shrink-0 text-meta! whitespace-nowrap"
+                  prefetch={false}
+                  target="_blank"
+                  rel="noopener"
+                  href={`/rmp/${selected.professorId}`}
+                >
+                  {t("Full profile", "完整档案")}
+                  <Iconify iconify="lucide:arrow-up-right" size={14} />
+                </Link>
+                <a
+                  className="we-inline-link min-h-8 shrink-0 text-meta! whitespace-nowrap"
+                  target="_blank"
+                  rel="noreferrer"
+                  href={selected.profileUrl}
+                >
+                  {t("RMP source profile", "RMP 原站档案")}
+                  <Iconify iconify="lucide:external-link" size={13} />
+                </a>
+              </div>
+              <div
+                className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-t border-[var(--we-border)] pt-3 text-meta text-muted-foreground tabular-nums"
+                data-rmp-scope
               >
-                {t("Full profile", "完整档案")}
-                <Iconify iconify="lucide:arrow-up-right" size={14} />
-              </Link>
-            </div>
-            <div className="we-summary-scope">
-              {course.subject} {course.catalogNumber} · {periodLabel} ·{" "}
-              {t(
-                `${recent ? selected.recentReviewCount : selected.reviewCount} course reviews`,
-                `本课程评论 ${recent ? selected.recentReviewCount : selected.reviewCount} 条`,
-              )}
-              <RmpIdentityBadge
-                profile={{ username: selected.nameDotNumber }}
-                locale={locale}
-              />
-              {selected.nameDotNumber && (
-                <InstructorEmail
-                  locale={locale}
-                  username={selected.nameDotNumber}
-                />
-              )}
-              <a
-                className="we-inline-link"
-                target="_blank"
-                rel="noreferrer"
-                href={selected.profileUrl}
-              >
-                {t("RMP source profile", "RMP 原站档案")}
-                <Iconify iconify="lucide:external-link" size={12} />
-              </a>
+                <strong className="text-foreground">
+                  {course.subject} {course.catalogNumber}
+                </strong>
+                <span>{periodLabel}</span>
+                <span>
+                  {t(
+                    `${reviewCount} course ${reviewCount === 1 ? "review" : "reviews"}`,
+                    `本课程评论 ${reviewCount} 条`,
+                  )}
+                </span>
+              </div>
             </div>
             <div className="my-3 [&_.we-overview-rmp-scores]:pl-0">
               <InstructorScores
@@ -617,8 +637,8 @@ function RmpInstructorOverview({
             {selected.association === "unconfirmed" && (
               <p className="we-sample-note we-note-amber">
                 {t(
-                  "Teaching link unconfirmed. Excluded from course-matched totals.",
-                  "任课关联待核实，已匹配评论总数另行统计。",
+                  "These reviews are excluded from the course-matched total.",
+                  "这些评论不计入课程已匹配的评论总数。",
                 )}
               </p>
             )}

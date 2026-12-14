@@ -1,6 +1,8 @@
+import { isDevSandbox, isLivePreview } from "../development/sandbox.ts";
 import { cacheBypassed } from "../debug/flags.ts";
 import { debugServiceControlled } from "../debug/services.ts";
 import {
+  instructorPhotoPlan,
   instructorPhotoUrl,
   isInstructorPhotoPlan,
   validPhotoIdentity,
@@ -17,8 +19,13 @@ export function createInstructorPhotoClient(
   } | null = null;
   return {
     async url(identity: string): Promise<string | null> {
-      if (debugServiceControlled("people")) return null;
+      // Local fixtures use initials, including when the degree archive is loaded.
+      if (isDevSandbox() || debugServiceControlled("people")) return null;
       if (!validPhotoIdentity(identity)) return null;
+      // The anonymous preview cannot request the discovery route. Use the
+      // same public endpoint dictionary without forwarding an identity.
+      if (isLivePreview())
+        return instructorPhotoUrl(instructorPhotoPlan(), identity);
       if (cacheBypassed() || !cached || cached.expires <= Date.now()) {
         const promise = (async () => {
           const response = await fetcher("/api/instructors/photo", {

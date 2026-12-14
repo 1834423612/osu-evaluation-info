@@ -188,8 +188,8 @@ export function FacultyHeading({
             )
           : text(
               locale,
-              "Identity unconfirmed · Profile and course labels come from RMP.",
-              "身份待确认 · 档案及课程标注来自 RMP。",
+              "No OSU username linked · Profile and course labels come from RMP.",
+              "未关联 OSU 用户名 · 档案及课程标注来自 RMP。",
             )}
       </p>
     </>

@@ -37,7 +37,9 @@ export function RmpFeedbackTag({
     >
       {children ?? tag}
       {showCount && count !== undefined && (
-        <b className="font-semibold tabular-nums">{count}</b>
+        <b className="shrink-0 font-semibold whitespace-nowrap tabular-nums">
+          {count}
+        </b>
       )}
     </span>
   );

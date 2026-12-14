@@ -569,8 +569,8 @@ export function InstructorDirectoryIdentity({
               type="button"
               aria-label={
                 props.locale === "zh"
-                  ? `${checked ? "查看" : "核验"}${props.name}的身份信息`
-                  : `${checked ? "View" : "Verify"} ${props.name}'s OSU identity`
+                  ? `${checked ? "查看" : "查询"}${props.name}的 OSU 目录任职信息`
+                  : `${checked ? "View" : "Check"} ${props.name}'s role in the OSU directory`
               }
               aria-expanded={open}
             >
@@ -586,15 +586,15 @@ export function InstructorDirectoryIdentity({
                 <span>
                   {props.locale === "zh"
                     ? loading
-                      ? "身份核验中"
+                      ? "查询 OSU 目录中"
                       : checked
-                        ? "任职未提供"
-                        : "身份待核验"
+                        ? "OSU 未列任职"
+                        : "查询 OSU 任职"
                     : loading
-                      ? "Verifying role"
+                      ? "Checking OSU directory"
                       : checked
-                        ? "Role not listed"
-                        : "Role unverified"}
+                        ? "No OSU role listed"
+                        : "Check OSU role"}
                 </span>
               ) : null}
               {additionalRoles > 0 ? (
@@ -657,15 +657,15 @@ export function InstructorDirectoryIdentity({
             <strong>
               {person
                 ? props.locale === "zh"
-                  ? "OSU 目录身份"
-                  : "OSU directory identity"
+                  ? "OSU 目录任职信息"
+                  : "OSU directory roles"
                 : loading
                   ? props.locale === "zh"
                     ? "正在读取官方目录"
                     : "Checking OSU directory"
                   : props.locale === "zh"
-                    ? "身份核验"
-                    : "Identity check"}
+                    ? "OSU 人员目录"
+                    : "OSU directory"}
             </strong>
           </div>
           {!person && !loading && effectiveResult?.status === "available" ? (
@@ -725,8 +725,8 @@ export function InstructorDirectoryIdentity({
                       ? "当前官方目录未列出可核实的任职。"
                       : "The current directory has no verified appointment for this person."
                     : props.locale === "zh"
-                      ? "点击教师姓名，通过 OSU 官方目录核验。"
-                      : "Verify this instructor against the official OSU directory."}
+                      ? "正在准备查询 OSU 人员目录。"
+                      : "Preparing to check the OSU directory."}
             </p>
           )}
           {person && effectiveResult?.status === "available" ? (
@@ -781,7 +781,7 @@ export function InstructorDirectoryIdentity({
 export function InstructorDirectoryBadge(props: Props) {
   return (
     <span className="inline-flex w-[fit-content] max-w-full items-center rounded-[5px] p-[1px_4px] text-[11px] leading-[1.25] font-medium whitespace-nowrap text-muted-foreground [background:var(--muted-surface)] [border:1px_solid_var(--line)]">
-      {props.locale === "zh" ? "身份未核验" : "Unverified identity"}
+      {props.locale === "zh" ? "OSU 任职未核实" : "OSU role unverified"}
     </span>
   );
 }

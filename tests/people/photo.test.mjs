@@ -63,6 +63,53 @@ describe("direct official instructor photos", { concurrency: false }, () => {
       null,
     );
   });
+  it("keeps both local DEV sources offline and the read-only preview direct", async () => {
+    const saved = { ...process.env },
+      oldWindow = globalThis.window;
+    let lookups = 0;
+    const client = createInstructorPhotoClient(async () => {
+      lookups++;
+      return Response.json(instructorPhotoPlan());
+    });
+    try {
+      globalThis.window = { location: { port: "3380" } };
+      process.env.NODE_ENV = "development";
+      process.env.NEXT_PUBLIC_WAHO_SANDBOX = "1";
+      process.env.NEXT_PUBLIC_WAHO_PREVIEW_PORT = "3381";
+      for (const mode of ["synthetic", "archive"]) {
+        process.env.NEXT_PUBLIC_WAHO_REFERENCE_SOURCE = mode;
+        assert.equal(await client.url("example.101"), null);
+      }
+      assert.equal(lookups, 0);
+      globalThis.window.location.port = "3381";
+      const direct = "https://opic.osu.edu/example.101?width=96&d=404";
+      assert.equal(await client.url("example.101"), direct);
+      assert.equal(await client.url("../example"), null);
+      assert.equal(lookups, 0, "the preview blocks private API paths");
+      process.env.NODE_ENV = "production";
+      assert.equal(await client.url("example.101"), direct);
+      assert.equal(lookups, 1);
+      process.env.NODE_ENV = "development";
+      globalThis.window.location.port = "3380";
+      assert.equal(
+        await client.url("example.101"),
+        null,
+        "ignore even a cached directory",
+      );
+    } finally {
+      if (oldWindow === undefined) delete globalThis.window;
+      else globalThis.window = oldWindow;
+      for (const key of [
+        "NODE_ENV",
+        "NEXT_PUBLIC_WAHO_SANDBOX",
+        "NEXT_PUBLIC_WAHO_PREVIEW_PORT",
+        "NEXT_PUBLIC_WAHO_REFERENCE_SOURCE",
+      ]) {
+        if (saved[key] === undefined) delete process.env[key];
+        else process.env[key] = saved[key];
+      }
+    }
+  });
   it("shares one discovery for concurrent avatars and caches it without sending teacher identities", async () => {
     const seen = [];
     const client = createInstructorPhotoClient(async (url) => {

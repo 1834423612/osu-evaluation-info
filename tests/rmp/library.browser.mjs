@@ -47,7 +47,7 @@ try {
       );
       assert(
         (await cards.first().innerText()).includes(
-          locale === "zh" ? "身份待确认" : "Identity unconfirmed",
+          locale === "zh" ? "RMP 档案未关联" : "RMP profile unlinked",
         ),
       );
       assert(

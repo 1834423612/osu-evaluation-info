@@ -698,6 +698,9 @@ try {
       await panel.locator('[data-rmp-selected="1001"]').waitFor();
       assert.equal(await panel.locator("[data-rmp-card]").count(), 0);
       const email = selected.locator('[data-analytics-action="instructor_email_reveal"]');
+      const scopeBounds = await selected.locator("[data-rmp-scope]").boundingBox();
+      const emailBox = await email.boundingBox();
+      assert(scopeBounds.y >= emailBox.y + emailBox.height);
       await email.click();
       assert.equal(await email.getAttribute("aria-pressed"), "true");
       assert((await email.innerText()).includes(usernames.current + "@osu.edu"));
@@ -763,6 +766,17 @@ try {
       assert.equal(
         await selected.locator("time").first().getAttribute("datetime"),
         "2026-11-01",
+      );
+      const mentions = selected.locator('.we-feedback-row [data-count="12"] b');
+      assert.equal(await mentions.innerText(), "12");
+      assert.equal(
+        await mentions.evaluate((number) => {
+          const range = document.createRange();
+          range.selectNodeContents(number);
+          return range.getClientRects().length;
+        }),
+        1,
+        "A multi-digit mention count must stay on one line beside a long tag",
       );
       await page.screenshot({
         path: `${output}/details-${locale}-${width}.png`,

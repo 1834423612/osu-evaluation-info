@@ -209,7 +209,7 @@ export function RmpLibrary({
             layout="categories"
             spacing={1}
             value={identity}
-            aria-label={text(locale, "Official identity", "官方身份")}
+            aria-label={text(locale, "OSU account link", "OSU 账号关联")}
             onValueChange={(value) => {
               if (value) search(value);
             }}
@@ -217,8 +217,8 @@ export function RmpLibrary({
           >
             {[
               ["all", text(locale, "All profiles", "全部档案")],
-              ["verified", text(locale, "Verified", "已确认")],
-              ["unverified", text(locale, "Unconfirmed", "待确认")],
+              ["verified", text(locale, "Linked", "已关联")],
+              ["unverified", text(locale, "Unlinked", "未关联")],
             ].map(([value, label]) => (
               <ToggleGroupItem
                 key={value}
