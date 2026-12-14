@@ -31,6 +31,8 @@ test(
       "20261114_user_data_base.sql",
       "20261114_sync.sql",
       "20261114_telemetry.sql",
+      "20261213_publication.sql",
+      "20261213_publication_geo.sql",
     ])
       await db.query(
         readFileSync("db/migrations/" + f, "utf8").replace(
@@ -77,11 +79,65 @@ test(
         "\".visitor_context(session_id,actor_digest,user_agent,accept_language,language,languages,time_zone,viewport,network_source,environment,created_at) VALUES($1,'hash','old UA','en','en','[]','UTC','small','not_configured','test',now()-interval '8 days')",
       [randomUUID()],
     );
+
+    const evidence = '"' + schema + '".publication_event';
+    await db.query(`INSERT INTO ${evidence}(id,created_at,action,target_digest,key_id,evidence)
+      SELECT gen_random_uuid(),now()-age*interval '1 day',action,decode(repeat('11',32),'hex'),
+        repeat('1',16),decode(repeat('12',40),'hex')
+      FROM (VALUES ('diagnostic.submit',8),('diagnostic.submit',6),
+                   ('list.create',31),('list.create',8)) fixture(action,age)`);
+    const geo = '"' + schema + '".publication_geo';
+    await db.query(`INSERT INTO ${geo}(digest,created_at,key_id,evidence)
+      SELECT decode(repeat(v,32),'hex'),now()-age*interval '1 day',repeat('1',16),decode(repeat('12',40),'hex')
+      FROM (VALUES ('01',31),('02',8),('03',7),('04',0)) fixture(v,age)`);
+    await db.query(
+      `UPDATE ${evidence} SET geo_digest=decode(repeat(CASE WHEN created_at<now()-interval '30 days' THEN '01' ELSE '02' END,32),'hex')`,
+    );
     const dry = await maintainUserData();
+    assert.equal(dry.tables.publication_geo.eligible, 1);
+    assert.deepEqual(dry.tables.publication_event, {
+      eligible: 2,
+      removed: 0,
+      remaining: 2,
+    });
     assert.equal(dry.tables.visitor_context.eligible, 1);
     assert.equal(dry.tables.visitor_context.removed, 0);
     assert.equal(dry.tables.sync_tombstones.eligible, 1);
-    const report = await maintainUserData(true);
+
+    const peer = await db.connect();
+    let report;
+    try {
+      await peer.query("BEGIN");
+      await peer.query(
+        `SELECT 1 FROM ${evidence} WHERE action='list.create' FOR UPDATE`,
+      );
+      report = await maintainUserData(true);
+      assert.equal(report.tables.publication_geo.removed, 1);
+      assert.deepEqual(report.tables.publication_event, {
+        eligible: 2,
+        removed: 1,
+        remaining: 1,
+      });
+    } finally {
+      await peer.query("ROLLBACK");
+      peer.release();
+    }
+    const final = await maintainUserData(true);
+    assert.equal(final.tables.publication_geo.removed, 1);
+    assert.deepEqual(
+      (await db.query(`SELECT get_byte(digest,0) AS n FROM ${geo} ORDER BY 1`))
+        .rows,
+      [{ n: 2 }, { n: 4 }],
+    );
+    assert.deepEqual(final.tables.publication_event, {
+      eligible: 1,
+      removed: 1,
+      remaining: 0,
+    });
+    assert.deepEqual(
+      (await db.query(`SELECT action FROM ${evidence} ORDER BY action`)).rows,
+      [{ action: "diagnostic.submit" }, { action: "list.create" }],
+    );
     assert.equal(report.tables.visitor_context.removed, 1);
     assert.equal(report.tables.sync_tombstones.removed, 1);
     assert.equal(

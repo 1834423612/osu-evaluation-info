@@ -9,6 +9,18 @@ export class UserDataError extends Error {
     this.status = status;
   }
 }
+/** A UI precondition, never an identity. Older callers may omit it. */
+export function assertPublicationScope(
+  headers: Headers,
+  accountId?: string | null,
+) {
+  const expected = headers.get("X-Waho-Publication-Scope");
+  if (
+    expected !== null &&
+    expected !== (accountId ? "u:" + accountId : "guest")
+  )
+    throw new UserDataError("account_changed", 401);
+}
 export function sameOrigin(request: Request) {
   const origin = request.headers.get("origin");
   if (!origin || !authOrigins(process.env, request).includes(origin))

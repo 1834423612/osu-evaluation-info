@@ -30,6 +30,16 @@ const rules = [
   ["cooldown_bucket", "expires_at<now()"],
   ["institutional_challenge", "expires_at<now()"],
   ["security_event", "created_at<now()-interval '7 days'"],
+  [
+    "publication_event",
+    "created_at<now()-interval '30 days' OR (action='diagnostic.submit' AND created_at<now()-interval '7 days')",
+  ],
+  [
+    "publication_geo",
+    `created_at<now()-interval '1 day' AND NOT EXISTS (
+      SELECT 1 FROM ${table("publication_event")} e WHERE e.geo_digest=${table("publication_geo")}.digest
+    )`,
+  ],
   ["visitor_context", "created_at<now()-interval '7 days'"],
   ["diagnostic_report", "created_at<now()-interval '7 days'"],
   ["diagnostic_feedback", "created_at<now()-interval '30 days'"],
@@ -42,6 +52,11 @@ const rules = [
   [
     "list_follow",
     `account_id NOT IN (SELECT id FROM "${authSchema()}"."${authTablePrefix()}user")`,
+  ],
+  [
+    "list_trash",
+    `deleted_at<=now()-interval '720 hours'
+       OR owner_id NOT IN (SELECT id FROM "${authSchema()}"."${authTablePrefix()}user")`,
   ],
   [
     "course_list",
@@ -113,10 +128,16 @@ export async function maintainUserData(apply = false) {
       if (!locked)
         throw new Error("Another user-data maintenance job is running");
     }
-    for (const [name, predicate] of rules) {
+    const hasTrash = await exists("list_trash");
+    for (const [name, basePredicate] of rules) {
       if (!(await exists(name))) continue;
+      // A retained claim pins its head even after the last follower leaves.
+      const predicate =
+        name === "course_list" && hasTrash
+          ? `(${basePredicate}) AND NOT EXISTS(SELECT FROM ${table("list_trash")} WHERE list_id=${table("course_list")}.id)`
+          : basePredicate;
       if (name === "course_list") {
-        // Account deletion has the same semantics as explicit list removal.
+        // Account deletion leaves followers a snapshot without recovery rights.
         // Do not cascade into other people's libraries.
         const orphaned = `owner_id NOT IN (SELECT id FROM "${authSchema()}"."${authTablePrefix()}user")
           AND EXISTS(SELECT FROM ${table("list_follow")} WHERE list_id=${table(name)}.id)`;
@@ -163,7 +184,7 @@ export async function maintainUserData(apply = false) {
               table(name) +
               " WHERE " +
               predicate +
-              " LIMIT 10000)",
+              " LIMIT 10000 FOR UPDATE SKIP LOCKED)",
           );
           removed += result.rowCount ?? 0;
           if ((result.rowCount ?? 0) < 10000) break;

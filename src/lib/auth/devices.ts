@@ -2,7 +2,6 @@ import type { Pool } from "pg";
 import { getAuthPool } from "./database.ts";
 import { authTablePrefix } from "./config.ts";
 import { userDataTable } from "../user-data/namespace.ts";
-import { networkLocation } from "../user-data/location.ts";
 export type AccountDevice = {
   id: string;
   ip: string | null;
@@ -30,7 +29,6 @@ export async function accountDeviceToken(
 export async function readAccountDevices(
   userId: string,
   pool: Pool = getAuthPool(),
-  lookup = networkLocation,
 ) {
   const rows = await pool
     .query<AccountDevice>(
@@ -50,10 +48,9 @@ export async function readAccountDevices(
         [userId],
       ),
     );
-  return Promise.all(
-    rows.rows.map(async (row) => ({
-      ...row,
-      location: row.location ?? (await lookup(row.ip).catch(() => null)),
-    })),
-  );
+  // Display only information already provided for this session.
+  return rows.rows.map((row) => ({
+    ...row,
+    location: row.location ?? null,
+  }));
 }

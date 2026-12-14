@@ -11,7 +11,7 @@ export const publicNetworkSchema = z
   .strict();
 export type PublicNetwork = z.infer<typeof publicNetworkSchema>;
 const providers = [
-  { source: "geojs", url: "https://get.geojs.io/v1/ip/geo.json" },
+  { source: "geojs", url: "https://ipv4.geojs.io/v1/ip/geo.json" },
   { source: "ipapi", url: "https://ipapi.co/json/" },
   { source: "ipify", url: "https://api64.ipify.org?format=json" },
 ] as const;
@@ -21,6 +21,11 @@ export async function lookupPublicNetwork(
   fetcher: typeof fetch = fetch,
   signal?: AbortSignal,
 ): Promise<PublicNetwork | null> {
+  if (
+    typeof window === "undefined" ||
+    process.env.NEXT_PUBLIC_WAHO_SANDBOX === "1"
+  )
+    return null;
   for (const provider of providers) {
     if (signal?.aborted) return null;
     try {

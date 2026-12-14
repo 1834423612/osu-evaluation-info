@@ -24,7 +24,7 @@ test("device listing includes old active sessions, excludes expired and other ac
       ('old-active','owner','never-expose','127.0.0.1','Old browser',now()-interval '2 days',now(),now()+interval '1 day'),
       ('expired','owner','expired-secret','127.0.0.1','Expired browser',now()-interval '40 days',now(),now()-interval '1 day'),
       ('other','other-owner','other-secret','127.0.0.1','Other browser',now(),now(),now()+interval '1 day');`);
-  const devices = await readAccountDevices("owner", db, async () => null);
+  const devices = await readAccountDevices("owner", db);
   assert.deepEqual(
     devices.map((device) => device.id),
     ["old-active"],
@@ -33,14 +33,12 @@ test("device listing includes old active sessions, excludes expired and other ac
   assert.equal(Object.hasOwn(devices[0], "token"), false);
 });
 
-test("an unavailable optional location lookup cannot hide the account devices", async (t) => {
+test("account devices with a public address need no external location lookup", async (t) => {
   const db = new PGlite();
   t.after(() => db.close());
   await db.exec(`CREATE TABLE session(id text, "userId" text, token text, "ipAddress" text, "userAgent" text, "createdAt" timestamptz, "updatedAt" timestamptz, "expiresAt" timestamptz);
     INSERT INTO session VALUES ('visible','owner','secret','8.8.8.8','Browser',now(),now(),now()+interval '1 day');`);
-  const devices = await readAccountDevices("owner", db, async () => {
-    throw Error("location offline");
-  });
+  const devices = await readAccountDevices("owner", db);
   assert.equal(devices[0].id, "visible");
   assert.equal(devices[0].location, null);
 });

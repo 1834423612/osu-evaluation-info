@@ -50,3 +50,44 @@ test("school mailbox checks reject deceptive suffixes and public authors expose 
     { email: account.email },
   );
 });
+
+test("the default byline comes only from the editable account nickname", async () => {
+  const { publicNickname, initialVisibility } =
+    await import("../../src/lib/auth/alias.ts");
+  const account = {
+    id: "private-id",
+    name: "  Maple 芽 ",
+    email: "test@example.invalid",
+    display_name: "Legal name",
+  };
+  assert.equal(publicNickname(account), "Maple 芽");
+  assert.deepEqual(initialVisibility(account), {
+    display_name: "",
+    show_name: false,
+    show_nickname: true,
+    show_email: false,
+  });
+  for (const name of [
+    "",
+    "private-id",
+    "test@example.invalid",
+    "Bad\nname",
+    "a".repeat(61),
+    "\u202eabc",
+    "\ud800",
+  ]) {
+    const unsafe = { ...account, name };
+    assert.equal(publicNickname(unsafe), "");
+    assert.equal(initialVisibility(unsafe).show_nickname, false);
+    assert.deepEqual(
+      publicAuthor(unsafe, { ...initialVisibility(account) }),
+      {},
+    );
+  }
+  assert.equal(publicNickname({ id: account.id }), "");
+  assert.equal(publicNickname(null), "");
+  assert.equal(
+    publicNickname({ ...account, name: "🌿".repeat(30) }).length,
+    60,
+  );
+});

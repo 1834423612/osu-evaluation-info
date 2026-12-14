@@ -1,4 +1,5 @@
 import { randomBytes, randomUUID } from "node:crypto";
+import { assertPublicationScope } from "./http.ts";
 import { accountSession } from "../auth/server.ts";
 import { queryDatabase } from "../db.ts";
 import { privateDigest, checkBudget } from "./rate-limit.ts";
@@ -28,6 +29,7 @@ export async function actorFor(
   create = false,
 ): Promise<Actor> {
   const session = await accountSession(request.headers);
+  assertPublicationScope(request.headers, session?.user.id);
   const token = cookieToken(request);
   let guest: string | null = null;
   if (token) {

@@ -1,5 +1,5 @@
 import { accountSession } from "../auth/server.ts";
-import { networkLocation } from "./location.ts";
+import { browserPlace } from "./location.ts";
 import { telemetryBatchSchema } from "../telemetry/protocol.ts";
 import type { Pool } from "pg";
 import { getTelemetryPool } from "./telemetry-pool.ts";
@@ -35,20 +35,8 @@ export async function recordProductEvents(
     : reported
       ? "browser-reported:" + reported.source
       : network.source;
-  const [session, place] = await Promise.all([
-    accountSession(headers).catch(() => null),
-    network.address
-      ? networkLocation(network.address)
-      : Promise.resolve(
-          reported
-            ? {
-                country: reported.country ?? "",
-                region: reported.region ?? "",
-                city: reported.city ?? "",
-              }
-            : null,
-        ),
-  ]);
+  const session = await accountSession(headers).catch(() => null);
+  const place = browserPlace(network.address, reported);
   const db = await pool.connect();
   let accepted = 0;
   try {
@@ -56,7 +44,7 @@ export async function recordProductEvents(
     await db.query(
       "INSERT INTO " +
         table("visitor_context") +
-        "(session_id,actor_digest,user_agent,accept_language,language,languages,time_zone,viewport,network_address,network_source,environment,account_id,browser_context,network_location,umami_id) VALUES($1,$2,$3,$4,$5,$6::jsonb,$7,$8,$9::inet,$10,$11,$12,$13::jsonb,$14::jsonb,$2) ON CONFLICT(session_id) DO UPDATE SET account_id=EXCLUDED.account_id,network_address=EXCLUDED.network_address,network_source=EXCLUDED.network_source,browser_context=EXCLUDED.browser_context,network_location=coalesce(EXCLUDED.network_location,visitor_context.network_location) WHERE visitor_context.actor_digest=EXCLUDED.actor_digest",
+        "(session_id,actor_digest,user_agent,accept_language,language,languages,time_zone,viewport,network_address,network_source,environment,account_id,browser_context,network_location,umami_id) VALUES($1,$2,$3,$4,$5,$6::jsonb,$7,$8,$9::inet,$10,$11,$12,$13::jsonb,$14::jsonb,$2) ON CONFLICT(session_id) DO UPDATE SET account_id=EXCLUDED.account_id,network_address=EXCLUDED.network_address,network_source=EXCLUDED.network_source,browser_context=EXCLUDED.browser_context,network_location=CASE WHEN visitor_context.network_address IS NOT DISTINCT FROM EXCLUDED.network_address THEN coalesce(EXCLUDED.network_location,visitor_context.network_location) ELSE EXCLUDED.network_location END WHERE visitor_context.actor_digest=EXCLUDED.actor_digest",
       [
         input.session,
         actor,

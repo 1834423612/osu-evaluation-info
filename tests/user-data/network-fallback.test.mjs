@@ -4,7 +4,19 @@ import {
   lookupPublicNetwork,
   publicNetworkSchema,
 } from "../../src/lib/telemetry/network.ts";
-test("public network fallback rejects invalid responses and never sends credentials or retains precise coordinates", async () => {
+function asBrowser(t) {
+  const original = Object.getOwnPropertyDescriptor(globalThis, "window");
+  Object.defineProperty(globalThis, "window", {
+    value: {},
+    configurable: true,
+  });
+  t.after(() => {
+    if (original) Object.defineProperty(globalThis, "window", original);
+    else delete globalThis.window;
+  });
+}
+test("public network fallback rejects invalid responses and never sends credentials or retains precise coordinates", async (t) => {
+  asBrowser(t);
   const calls = [];
   const fetcher = async (url, options) => {
     calls.push([url, options]);
@@ -38,7 +50,8 @@ test("public network fallback rejects invalid responses and never sends credenti
     false,
   );
 });
-test("network fallback remains bounded and supports the IP-only final provider", async () => {
+test("network fallback remains bounded and supports the IP-only final provider", async (t) => {
+  asBrowser(t);
   const calls = [];
   const result = await lookupPublicNetwork(async (url) => {
     calls.push(url);
@@ -63,30 +76,54 @@ test("network fallback remains bounded and supports the IP-only final provider",
   );
 });
 
-test("private and documentation addresses are never sent to a location provider", async () => {
-  const { networkLocation } =
-    await import("../../src/lib/user-data/location.ts");
+test("server and sandbox never request IP information for a visitor or a signed-in device", async (t) => {
+  const { readAccountDevices } = await import("../../src/lib/auth/devices.ts");
   const original = globalThis.fetch;
   let calls = 0;
   globalThis.fetch = async () => {
     calls++;
     throw Error("must not fetch");
   };
+  const old = process.env.NEXT_PUBLIC_WAHO_SANDBOX;
   try {
-    for (const ip of [
-      "127.0.0.1",
-      "10.1.2.3",
-      "192.168.1.2",
-      "::1",
-      "::ffff:127.0.0.1",
-      "fc00::1",
-      "fe80::1",
-      "203.0.113.1",
-      "2001:db8::1",
-    ])
-      assert.equal(await networkLocation(ip), null);
+    const devices = await readAccountDevices("account", {
+      query: async () => ({
+        rows: [
+          { ip: "8.8.8.8" },
+          { ip: "2606:4700:4700::1111" },
+          { ip: "203.0.113.1", location: { city: "saved" } },
+        ],
+      }),
+    });
+    assert.equal(devices[0].location, null);
+    assert.equal(devices[1].location, null);
+    assert.equal(devices[2].location.city, "saved");
+    assert.equal(await lookupPublicNetwork(), null);
+    asBrowser(t);
+    process.env.NEXT_PUBLIC_WAHO_SANDBOX = "1";
+    assert.equal(await lookupPublicNetwork(globalThis.fetch), null);
     assert.equal(calls, 0);
   } finally {
     globalThis.fetch = original;
+    if (old === undefined) delete process.env.NEXT_PUBLIC_WAHO_SANDBOX;
+    else process.env.NEXT_PUBLIC_WAHO_SANDBOX = old;
   }
+});
+test("browser place hints cannot be attributed to a different network address", async () => {
+  const { browserPlace } = await import("../../src/lib/user-data/location.ts");
+  const reported = {
+    ip: "8.8.4.4",
+    country: "US",
+    city: "Example",
+    source: "geojs",
+  };
+  assert.equal(browserPlace("8.8.8.8", reported), null);
+  assert.equal(browserPlace("8.8.8.8", undefined), null);
+  assert.deepEqual(browserPlace("8.8.4.4", reported), {
+    country: "US",
+    city: "Example",
+    region: "",
+    source: "browser-reported:geojs",
+  });
+  assert.equal(browserPlace(null, reported)?.city, "Example");
 });

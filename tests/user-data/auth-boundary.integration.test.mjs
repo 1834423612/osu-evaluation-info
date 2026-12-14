@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import { POLICY_VERSION } from "../../src/content/legal/policy.ts";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import {
@@ -85,7 +86,7 @@ test(
           headers: {
             origin,
             "content-type": "application/json",
-            "x-waho-policy-version": "2026-11-15",
+            "x-waho-policy-version": POLICY_VERSION,
             ...headers,
             ...(cookie ? { cookie } : {}),
           },
@@ -191,11 +192,7 @@ test(
       },
       db,
     );
-    const deviceList = await readAccountDevices(
-      login.data.user.id,
-      pool,
-      async () => null,
-    );
+    const deviceList = await readAccountDevices(login.data.user.id, pool);
     assert.ok(
       deviceList.some(
         (row) =>

@@ -1,12 +1,17 @@
 {
   "title": "Privacy notice",
-  "intro": "Collection, purposes, access and choices. Updated December 11, 2026.",
+  "intro": "Collection, purposes, access and choices. Updated December 13, 2026.",
   "sections": [
     {
       "title": "Community discussions and course lists",
       "paragraphs": [
+        "You may label a comment with a term. Comments and votes for a course remain visible in other terms on the same campus. Section discussions stay with their section.",
+        "For abuse investigations we keep a separate security record of comments, votes, list changes, sharing, transfers, profile visibility, submissions and moderation. Each action is timestamped. We encrypt the affected record identifier, your account ID when signed in or an available guest pseudonym, the network address from our configured proxy and the user agent. Publishing requires these last two fields in production. These records are private and independent of optional analytics. They become eligible for cleanup after 30 days, or seven days for diagnostic submissions.",
+        "If browser IP checks are enabled, your browser contacts GeoJS directly when you publish or submit, with ipapi.is as a fallback. This can include automatic submissions of de-identified program templates. Each provider sees your public IP and normal connection metadata such as the browser and site origin. We do not send them your account, cookies, page address, message, or an IP parameter.",
+        "We keep the reported IPv4 address and, when available, IPv6, provider, estimated location including the provider’s coordinates and accuracy, time zone, network and organization details encrypted with the security records. Estimates are unverified. The device’s GPS is not used. Identical observations may be reused during the same UTC day. They are removed after their last associated record expires and cleanup runs. Blocking these lookups will not block a submission.",
         "Comments appear without your account identity. Authorized moderators can see the account linked to a comment. Avoid including personal details in your text. Votes use a signed browser cookie and a locally generated device identifier for up to 90 days, plus your account if signed in. We store keyed digests per discussion and limit activity using several signals including available network address, browser and language.",
         "Lists and copies start private. Publishing shares the courses, notes, cover and any byline you enter. External cover hosts receive the reader’s network request when an image loads. Making a list private ends follow access. Deleting a public list leaves an uncredited archive for existing followers until the last one leaves. Independent copies persist. Only public copies and proposals are visible to the original author.",
+        "For 30 days after deletion, we retain your account ID, byline and previous visibility separately to let you recover the list. Only the deleting owner can restore it. Restoring as private ends access to the saved archive. Expired recovery records are removed during maintenance.",
         "Maintenance clears guest votes after 90 days of inactivity, deleted comments after 30 days and their moderation history with them. Other moderation entries expire after 180 days. List history is eligible for removal after 30 days. Shared data stays while a list, merge base or retained revision uses it."
       ]
     },
