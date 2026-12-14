@@ -2,13 +2,15 @@
 
 English · [简体中文](../zh-CN/planning/guide.md)
 
-Open **Your space → Schedule planning** at `/planning`. The workspace has Plans, Progress, Four-year examples and Reports. Import creates a usable plan immediately and saves changes automatically on this device. There is no mandatory row-by-row review or save approval.
+Open **Your space → Schedule planning** at `/planning`. Start with a versioned program, a blank plan or two personal reports. Changes are saved locally. The [reference guide](reference.md) explains program availability, version labels, credits, official examples and situations that require human review. Use a separate plan to compare options without changing the original.
 
 ## Plan a semester
 
 Select the campus at the top of each semester. As you scroll through a long semester, its simulation, import, save, share and add-course actions stay within reach at the bottom of the viewport.
 
 Open **Requirements** to browse a report by program, status and requirement. Expand a branch to inspect courses and their conditions. In **Plans**, choose the destination semester in the sidebar. In **Progress**, the add button names the next semester. Assigning a course already in your plan links its existing record to the requirement and keeps its semester. Fixed catalog credits use the campus of that placement. A completed requirement cannot receive another course. Planning search uses the same keyword and advanced fields as course exploration. Searching a base code such as `TEST1234` includes published decimal variants in the selected catalog and campus. Select the specific course to add.
+
+In the program library, choose a degree and its exact audit version. A label without a tree supports identification only. Where an observed tree is available, inspect the condition, eligible courses, alternatives and unresolved checks. When the preview finds matching records in your active plan, choose which links to keep. The act of linking does not change attendance status. If an older import shows an option as completed in error, create a backup and reimport the original reports. The old plan alone may lack the evidence needed to distinguish a printed option from attendance.
 
 ## Bring two reports
 
@@ -50,11 +52,15 @@ Choose one day, one week, 30 days or until revoked. Each account may have 20 act
 
 ## Recommendations
 
-Recommendations exclude completed/current courses even when another report calls them planned, and exclude courses already placed in the target semester. They draw from remaining requirement options, existing future plans and an optional public sample. The default program prefers an intended major with course options. Advanced semester, workload, sample and evaluation controls are collapsed; users can choose a credit ceiling and a maximum count of courses from selected prefixes.
+For a multi-semester program plan, use the [workload preview](reference.md). Match the intended career, campus, term and program version. Enter a credit ceiling and a load limit for difficult subjects or individual courses. Include prior credit only if you can confirm it. The preview checks fixed placements, branch alternatives, prerequisite order and capacity, calls out unknowns and separates published courses from forecasts. Recheck any review notice. Only eligible published proposals and explicitly selected links can be saved. This workflow does not submit registration.
 
-The local score combines requirement evidence (45 points for structurally verified rules, 15 for other imported options), matching sample year/season (25), another sample term (8), planned observations (10), evaluation (0–15) and conflicting observations (−20). Summer terms retain their explicit year/season. Ratings use `(score × responses + 3.6 × 20) / (responses + 20)`; missing ratings stay unknown and use a neutral baseline. SEI and SSLE are not pooled. Loading ratings is an explicit action and sends course codes/campus only.
+### One-semester suggestions
 
-A 128-state beam search over at most 60 candidates includes courses already in the target semester when enforcing credit/prefix ceilings. It reduces repeated rewards for alternatives to the same requirement. Unknown/variable/conflicting credits cannot enter an automatic bounded combination. Unknown credits already in that semester prevent claiming a valid total; individual additions remain available. This is a planning heuristic, not a prerequisite/seat/time-conflict solver or an official degree audit. It does not infer mathematical ability from personal data.
+One-semester suggestions exclude completed or current courses and those already in the target semester. A versioned program checks its current catalog publication and requirement evidence before presenting eligible options. An imported personal report uses its own printed options. Select the program explicitly when several versioned programs are in the plan. The advanced controls adjust the ceiling, preferred subjects, course load and optional ratings.
+
+The local score combines requirement evidence (45 points for reviewed options, 15 for other options), matching example semester (25), another example semester (8), existing plans (10), preferred subjects (25), ratings (0–15, up to 40 when prioritized) and conflicting observations (−20). Summer retains its year and season. Ratings use `(score × responses + 3.6 × 20) / (responses + 20)`. Missing ratings stay unknown and receive a neutral baseline. SEI and SSLE remain separate. Loading ratings is an explicit action and sends only course identifiers and campus.
+
+The one-semester beam search keeps up to 128 states. It includes the existing load in credit and subject limits and reduces repeated rewards for alternatives to the same requirement. Unknown, variable or conflicting units stay out of automatic bounded combinations. If the existing total is unknown, inspect each course. Verify prerequisites, seat availability, meeting times and degree applicability before enrollment. No algorithm infers mathematical ability from student records.
 
 ## Privacy and storage
 
@@ -72,9 +78,9 @@ Run `pnpm user-data:migrate --apply` against the configured account-data databas
 
 Planning links also require `20261123_planning_shares.sql`. For production, run `pnpm user-data:migrate --production --apply` with the production database configuration. The account-domain `planning_share` table belongs to `osu_identity` / `osu_identity_dev`; existing domain backups include it, and maintenance handles expired/revoked links and orphaned owners. Migration preview is available by omitting `--apply`.
 
-## Public sample coverage
+## Earlier sample archive
 
-The 2026-11-16 dataset contains **63 samples, 514 semester assignments and 49 program/track labels across six colleges**. These are not 63 independent majors. Coverage remains partial.
+The following table documents the 2026-11-16 import of **63 samples, 514 semester assignments and 49 program/track labels across six colleges**. These counts describe the legacy archive. For current gallery coverage, source confidence and version alignment, use the [versioned reference](reference.md).
 
 | College                     | Program/track source entries |
 | --------------------------- | ---------------------------: |

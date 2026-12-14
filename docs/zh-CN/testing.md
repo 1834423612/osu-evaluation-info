@@ -26,6 +26,163 @@ node tests/ui-review/course-lists.mjs http://127.0.0.1:3218
 
 集成测试核对多个模块协作，包括 SQL、事务和恢复；浏览器脚本核对实际渲染、键盘／触摸、导航和接口到页面的链路。三者互补，不能相互代替。
 
+## 规划、课程发现与发布回归
+
+### 离线检查
+
+使用 Node 24 并安装项目依赖。以下测试使用合成记录、模拟服务和临时内存 PostgreSQL（PGlite），无需启动应用、提供个人学业报告、服务密钥或真实账号。默认的 `pnpm test` 也会发现下文的可选测试，记录覆盖范围前请核对跳过数量。
+
+```sh
+node --test tests/database/inventory.test.mjs tests/translation/comment-language.test.mjs \
+  tests/community/*.test.mjs tests/feedback/*.test.mjs tests/lists/*.test.mjs \
+  tests/user-data/institutional-policy.test.mjs tests/user-data/recommendations.test.mjs \
+  tests/user-data/discovery.test.mjs tests/user-data/publication.test.mjs \
+  tests/user-data/publication-geo.test.mjs tests/user-data/publication-transport.test.mjs \
+  tests/planning/recommendation.test.mjs tests/planning/next-term.test.mjs \
+  tests/planning/reference-http.test.mjs tests/planning/reference-solver.test.mjs
+```
+
+- 数据库清单检查验证连接强制只读，并在不导出数据行或定义的情况下识别依赖关系和可比较的索引。评论语言识别应区分课程代码和正文，且不触发模型下载。
+- 讨论测试覆盖学期上下文和审核。课单测试覆盖匿名及非所有者访问、历史恢复、连续书写的课程号、学期别名、过期提议和分区顺序。若一方移动课程而另一方删除目标分区，选择任意一侧布局后该课都应保留且只出现一次。
+- 昵称测试拒绝不安全的默认署名。课程发现测试区分数据缺失与零评价，跨学期去重时保留校区及小数课程号差异，并按本机进度、学业要求和先修条件筛选推荐。
+- 规划测试将公开示例的修课顺序限定在相应专业、版本和校区内。未经核实的示例不能引入候选课程或提高排名。检查接口范围、缓存边界、学分和负担上限、先修、同修、互斥、主动启用预测及预览失效。排课可行性本身无法证明已满足毕业要求。
+- 发布测试验证加密记录与操作、签发人和可信入口的关联。地理信息测试覆盖 IPv4/IPv6 选择、超时、大小限制、过期、关闭功能和沙箱模式。传输测试解压请求头，确认仅符合条件的同源写入携带观测信息。服务异常不能导致重复写入或重新发送已取消的请求。
+
+以下离线用例使用相同的 Node 环境。名称含 `education-browser` 的测试直接检查通识目录查询逻辑，无需安装浏览器。
+
+```sh
+node --test tests/calendar/publication-update.test.mjs \
+  tests/lists/draft-review.test.mjs tests/planning/academic-evidence.test.mjs \
+  tests/planning/import-evidence.test.mjs tests/planning/education-browser.test.mjs \
+  tests/planning/reference-coverage.test.mjs tests/planning/reference-placement.test.mjs \
+  tests/planning/reference-workload.test.mjs tests/planning/next-term-constraints.test.mjs \
+  tests/lists/equivalence.test.mjs tests/lists/merge-identity.test.mjs \
+  tests/planning/share-snapshot.test.mjs \
+  tests/planning/reference-standing.test.mjs tests/planning/next-term-placement.test.mjs \
+  tests/development/transfer-practice.test.mjs tests/user-data/folder-import.test.mjs \
+  tests/user-data/publication-retries.test.mjs tests/user-data/publication-storage.test.mjs
+```
+
+### 可选的本地数据库与求解器检查
+
+使用 Linux 或 WSL 普通用户，预留临时磁盘空间和本机回环端口。前两项测试各自启动嵌入式 PostgreSQL 18，生成合成数据，使用并发连接，结束后清理临时目录。课程目录检查分页、统计信息和锁争用。RMP 检查评价汇总是否按教师、校区和快照隔离。性能结果仅代表本机测试负载。
+
+```sh
+CATALOG_LOCAL_BENCHMARK=1 node --test tests/catalog/catalog-performance.test.mjs
+RMP_LOCAL_BENCHMARK=1 node --test tests/rmp/rollup-performance.test.mjs
+node --test tests/development/planning-backup.test.mjs
+WAHO_PLANNING_REFERENCE_DUMP=/absolute/path/osu_planning_reference_20261212-release02.dump \
+  node --test tests/development/planning-reference.test.mjs
+```
+
+备份和恢复测试需要将 PostgreSQL 18 的 `pg_dump` 和 `pg_restore` 加入 `PATH`。工具版本不匹配或使用原生 Windows 时，备份测试会跳过。该测试将选定的规划 schema 恢复到另一个临时数据库，确认不包含其他 schema。未指定归档时，参考库测试仍检查沙箱密钥和无效输入。提供 [release02 归档](../../scripts/dev-db/README.md) 的绝对路径后，测试通过私有套接字恢复数据，主动破坏临时副本以验证自动修复，并确认规划备份不含参考库。输入归档保持不变。
+
+```sh
+PLANNING_ORTOOLS_PYTHON=/absolute/path/venv/bin/python \
+  node --test tests/planning/reference-cp-sat.test.mjs
+REFERENCE_TEST_SOCKET=/absolute/path/private-socket REFERENCE_TEST_PORT=53643 \
+  node --test tests/planning/reference.integration.test.mjs
+```
+
+- 第一条命令需要已安装 `ortools` 的 Python 解释器。它通过管道向 `scripts/planning/verify_schedule.py` 传入限定规模的合成排课问题，用 CP-SAT 独立比对结果。此检查不验证学业规则的提取准确性。
+- 第二条命令使用 `$USER` 只读访问**独立恢复到本机的副本**，数据库名为 `postgres`。指定私有套接字目录的绝对路径（权限 0700）和匹配端口。检查该版本的 784 个专业、2,111 个版本、别名、示例归属及缺失的开课数据。设置 `REFERENCE_TEST_ALL=1` 可遍历全部要求树与示例上下文。仅在副本还包含预期的本地课程快照时设置 `REFERENCE_TEST_LIVE_COPY`。无需连接上游。
+- 以下集成测试会**创建和删除 schema**。请在当前终端将 `DISPOSABLE_LOCAL_URL` 指向允许建 schema 的本机专用临时 PostgreSQL 测试库。测试覆盖审计记录保留、分享导入、接收迁移与撤销。避免凭证进入日志，也不要依赖环境文件中的默认数据库。
+
+```sh
+USER_DATA_INTEGRATION=1 USER_DATA_TEST_DATABASE_URL="${DISPOSABLE_LOCAL_URL:?}" \
+  node --test tests/user-data/maintenance.integration.test.mjs \
+    tests/user-data/sharing.integration.test.mjs tests/user-data/transfers.integration.test.mjs
+```
+
+以下四条命令各自创建并清理临时 PostgreSQL 18 数据库，无需启动 Next 或提供数据库连接。使用 Linux 或 WSL 普通用户，关闭当前终端的生产模式。两个 DEV 测试使用合成数据，功能矩阵还会重启沙箱以核对数据是否保留。未设置 `DEV_MATRIX_TEST` 时，仅运行文件中的离线检查。发布审计测试仅在 Linux 上启用，通过私有 Unix 套接字执行实际迁移，注入失败后检查回滚、旧版写入兼容和多连接锁等待。
+
+```sh
+CATALOG_LOCAL_BENCHMARK=1 node --test tests/catalog/snapshot-writes.test.mjs tests/user-data/discovery-offerings.test.mjs
+DEV_MATRIX_TEST=1 node --test tests/development/feature-matrix.test.mjs
+LIST_DISCUSSION_FIXTURES=1 node --test tests/development/list-discussions.test.mjs
+PUBLICATION_PG18_TEST=1 node --test tests/user-data/publication-postgres.test.mjs
+```
+
+使用上文独立恢复的 release02 只读副本验证通识清单。没有 `REFERENCE_TEST_SOCKET` 时跳过。仅有参考库时请取消设置 `REFERENCE_TEST_LIVE_COPY`，此时应返回未知学分和空的目录匹配结果。副本另含符合样例的本地公开课程快照时，设置 `REFERENCE_TEST_LIVE_COPY=1` 验证标签、校区差异和配套实验课。
+
+```sh
+REFERENCE_TEST_SOCKET=/absolute/path/private-socket REFERENCE_TEST_PORT=53643 \
+  node --test tests/planning/education-reference.integration.test.mjs
+```
+
+### 浏览器验收
+
+按上文配置回环地址上的本地构建和 Chromium，在新的终端运行。脚本模拟访客、账号、贡献者和所有者会话，拦截应用接口并使用临时浏览器存储。运行期间可能写入本地截图和下载文件。无需真实登录、发送邮件、调用翻译服务或实际发布。
+
+```sh
+origin=http://127.0.0.1:3218
+export BASE_URL=$origin USER_DATA_TEST_BASE_URL=$origin CALENDAR_TEST_BASE_URL=$origin
+export PLANNING_TEST_BASE_URL=$origin SEARCH_TEST_BASE_URL=$origin RMP_TEST_BASE_URL=$origin
+node tests/community/comment-translation.browser.mjs
+node tests/lists/review.browser.mjs "$origin"
+node tests/user-data/nickname.browser.mjs
+node tests/user-data/discovery.browser.mjs
+node tests/user-data/favorite-picker.browser.mjs
+node tests/user-data/collections.browser.mjs
+node tests/user-data/compact-tabs.browser.mjs
+node tests/catalog/responsive-layout.browser.mjs
+node tests/catalog/course-drawer.browser.mjs
+node tests/catalog/section-details-layout.browser.mjs
+node tests/rmp/period-layout.browser.mjs
+node tests/calendar/agenda-and-sharing.browser.mjs
+CALENDAR_TEST_WIDTH=390 node tests/calendar/workspace.browser.mjs
+node tests/planning/next-term.browser.mjs
+node tests/planning/board-assignment.browser.mjs
+node tests/planning/sample-gallery.browser.mjs
+node tests/planning/search.browser.mjs
+node tests/planning/workspace.browser.mjs
+node tests/planning/simulation.browser.mjs
+```
+
+- **讨论与课单。** 上文讨论流程中的官方汇总应为只读，发言后学期选择应重置。翻译流程按需发送选中的评论和目标语言，并可切回原文。课单审核在 1280、390 和 320 像素下使用 PGlite。审核期间若提议被替换，旧版合并必须停用，并要求重新选择。检查版本恢复、撤回、脱离原课单及署名隐私。
+- **账号与收藏。** 分别检查新用户和已配置资料用户的昵称可见性。课程发现使用合成计划在本机筛选课程、教师和班次。收藏夹测试让两个标签页在同一把 IndexedDB 写锁后排队，验证双击、存储配额不足及其他标签移除收藏后浮层关闭。检查收藏夹操作、按范围导出和紧凑的科目分组。
+- **课程与评价。** 长标题应在课程号和学期下方换行。检查各类评价情绪计数、课程组成与授课方式多选，以及教师评价范围是否位于邮箱下方。
+- **日程。** 官方日期使用限制尺寸的只读面板。另一标签页修改日程或删除所属日历时应保留草稿并停用保存。省略 `CALENDAR_TEST_WIDTH` 可覆盖全部视口。检查提醒、ICS 导出及分享响应延迟时的撤销结果。
+- **规划。** 检查专业对应的示例、分页、依据、推荐不可用状态和目标学期放置。遇到 429 后重试应保留查询内容。移动课程后焦点应跟随。取消删除或替换课表应保留原数据。禁止重复添加相同的避开时段。
+
+使用 `COMMENT_TRANSLATION_OUTPUT` 和 `LIST_SCREENSHOTS` 可以启用截图。课程发现、下一学期推荐和示例课表默认分别写入 `.cache/discovery-browser`、`.cache/next-term`、`.cache/sample-plans`。可分别用 `USER_DATA_SCREENSHOT_DIR`、`PLANNING_NEXT_TERM_OUTPUT`、`PLANNING_SAMPLE_OUTPUT` 更改目录。每次运行使用独立目录，可避免覆盖已有证据。
+
+课程抽屉截图默认写入 `.cache/course-drawer`，可用 `COURSE_DRAWER_OUTPUT` 改到单独目录。以下传输检查只需要 Node 和 Playwright Chromium。脚本拦截页面、模块、地理服务和提交请求，不需要启动应用、提供凭证或查询真实 IP。
+
+```sh
+node tests/user-data/publication-transport.browser.mjs
+```
+
+### 使用本地 release02 的浏览器检查
+
+在单独的本地副本中，按[本地规划参考库指南](../../scripts/dev-db/README.md)配置 `WAHO_PLANNING_REFERENCE_DUMP`，运行 `pnpm dev --no-tailscale -H 127.0.0.1 -p 3219`。确认启动日志已核实 release02，且当前端口对应这份沙箱。在另一终端运行下列检查。
+
+```sh
+BASE_URL=http://127.0.0.1:3219 node tests/planning/reference.browser.mjs
+```
+
+默认读取沙箱中的真实参考库，验证 784 个专业、版本、规则、通识及规划请求不会携带私人选课依据。若要验证八学期负荷、草案保存和开班信息不可用时的恢复流程，在测试终端同时提供 `REFERENCE_TEST_LIVE_COPY=1`、`REFERENCE_TEST_SOCKET` 和 `REFERENCE_TEST_PORT`。套接字目录必须由当前用户持有，权限为 0700，并指向含预期公开课程快照的本地只读副本。截图默认保存在 `.cache/planning-reference`，可通过 `PLANNING_REFERENCE_OUTPUT` 更改。
+
+### 仅在一次性 DEV 沙箱中写入
+
+**以下两个浏览器测试会实际写入本地数据库。** 每轮使用独立、可丢弃的本地项目副本和全新的默认合成数据。在启动终端取消设置 `WAHO_PLANNING_REFERENCE_DUMP`，使用专用回环端口。仅换端口无法隔离同一项目副本的数据库。
+
+```sh
+pnpm dev --no-tailscale -H 127.0.0.1 -p 3220
+```
+
+确认服务使用本机 DEV 样例账号后，在另一终端选择一条命令。社区脚本要求显式指定不小于 1024 且不为 3000 的端口。
+
+```sh
+LIST_SANDBOX_WRITE=1 node tests/lists/collaboration.browser.mjs http://127.0.0.1:3220
+COMMUNITY_SANDBOX_WRITE=1 node tests/development/community-samples.browser.mjs http://127.0.0.1:3220
+TRANSFER_SANDBOX_WRITE=1 node tests/development/transfer-practice.browser.mjs http://127.0.0.1:3317
+```
+
+课单测试会创建并删除原课单，解除关联后保留作者的私有副本。社区测试用 Alex 和 Robin 验证手动样例翻译与未认证拒写，会留下收藏、投票、评论和操作历史。两者均阻止浏览器访问外部站点。可分别用 `LIST_SCREENSHOTS` 和 `COMMUNITY_SCREENSHOTS` 指定工作树外的截图目录。
+
+换机练习仅接受端口 3317 上的临时样例服务。Alex 与 Jordan 分别登录两个隔离浏览器上下文，完成一笔转存，验证授权前禁止领取、重复项处理与刷新后的收藏。操作记录留在样例库中，无需手填凭据。课单测试还会延迟同一账号创建副本后的跳转，检查等待期间不能删除主课单，并验证取消确认与刷新后恢复。
+
 ## 界面与开发环境回归
 
 [界面参考](design/interaction-patterns.md)按功能列出设计依据。浏览器检查使用上文的回环地址构建、模拟数据、浏览器存储和本地检查文件，不发布内容或调用学校服务。Node 测试需安装项目依赖并使用非 root 账号，无需预先启动网站或外部数据库。
@@ -91,6 +248,8 @@ RMP_TEST_SEED=1 RMP_TEST_BASE_URL=http://127.0.0.1:3000 RMP_TEST_OUTPUT=.cache/r
 
 `tests/catalog/sync-safety.test.mjs` 还覆盖 null 学期占位、异常筛选项分类、受限重试日志和维护错误凭据脱敏；使用合成响应，不请求网络。
 
+使用 `node --test tests/catalog/pagination-repair.test.mjs` 离线验证合成分页，无需数据库。若要验证断点补查、校区分布冲突、准备索引时中断和保留旧版，将 `DATABASE_URL` 指向一次性 PostgreSQL，运行 `CATALOG_DATABASE_TEST=1 node --test tests/catalog/sync-cli.integration.test.mjs`。该测试模拟 OSU 响应并调用实际同步命令，创建独立测试模式，结束时移除该模式。
+
 课程诊断回归还覆盖父子身份核验与依据缺失／矛盾时拒绝处理、来源 JSON 路径、校验代码位置、传输底层原因，以及 Actions 摘要保留身份差异。运行 `node --test tests/catalog/sync-safety.test.mjs tests/catalog/workflow-diagnostics.test.mjs tests/catalog/inspection.test.mjs`。检查脚本测试按学期／班级比较身份，用注入的官方响应启动 CLI，并在内存 PGlite 中执行 SQL，验证校区变化仍能关联旧身份。它创建和删除临时预加载文件，不请求网络或连接外部数据库。`CATALOG_DATABASE_TEST=1 node --test tests/catalog/sync-cli.integration.test.mjs` 额外在隔离 PostgreSQL schema 中发布核验后的合成记录，再通过检查 CLI 的只读事务比对该存档。它需要 `DATABASE_URL`，只创建和删除随机测试 schema，不请求官方服务。
 
 规划审查回归覆盖失败修读后的重修、独立审计记录、重复占位项、JSONB 键顺序变化后的重试，以及仅含明确可选课程的通用模板。`tests/planning/import-profile.test.mjs` 还使用 PDF.js 提取浏览器合成 PDF 后验证自动识别。浏览器工作区脚本通过自定义选择框选项操作，并在刷新后核对恢复的标签。私有 HAR 对比遇到学分冲突会失败。统计隐私测试覆盖规划页面访问、元数据白名单、弹窗与私密选择器浮层回放屏蔽、自定义选择器埋点和分享路径脱敏。可通过 `pnpm test` 执行，浏览器与私有文件脚本仍按下文说明显式运行。
@@ -115,7 +274,7 @@ python3 -m unittest tests.rmp.test_course_matching
 
 ## 数据库与外部服务开关
 
-使用独立测试库或已备份的开发库。schema 测试建立随机临时 schema，结束后回滚／清理，需要建 schema 权限；RMP 集成查询对现有数据使用只读事务。普通迁移／采集命令不一定具备同样隔离，不能把它们当成测试直接执行。
+使用独立测试库或已备份的开发库。schema 测试建立随机临时 schema，结束后回滚或清理，需要建 schema 权限。按需开启的 RMP 数据查询使用只读事务。默认的原始数据保护测试在 PGlite 内存库中重复执行迁移，验证三张源表的删除和清空保护，全程不读 `DATABASE_URL`。普通迁移／采集命令不一定具备同样隔离，不能把它们当成测试直接执行。
 
 | 开关                           | 范围与影响                                       |
 | ------------------------------ | ------------------------------------------------ |
@@ -165,20 +324,48 @@ Windows 测试进程无法解析 Linux 包链接时，`FONT_TEST_DOCUMENT_FILE` 
 
 每行说明一个脚本的主要目的。完整夹具、断言和启用条件在源文件内；某些集成文件同时含有确定性单元检查和受开关控制的数据库检查。
 
+### 学业依据、目录写入和协作回归
+
+| 脚本                                                                                                                     | 类型      | 用途                                                                                           |
+| ------------------------------------------------------------------------------------------------------------------------ | --------- | ---------------------------------------------------------------------------------------------- |
+| [tests/calendar/publication-update.test.mjs](../../tests/calendar/publication-update.test.mjs)                           | PGlite    | 备份与公开日历更新在同一事务内记录审计，核验隐私字段、过期链接与回滚                           |
+| [tests/lists/draft-review.test.mjs](../../tests/lists/draft-review.test.mjs)                                             | 单元      | 草稿错误定位、完整开课标识及按显示顺序复制去重课程号并保留小数后缀                             |
+| [tests/planning/academic-evidence.test.mjs](../../tests/planning/academic-evidence.test.mjs)                             | 单元      | 先修、年级和课程发现分别使用已修、在修和计划记录                                               |
+| [tests/planning/import-evidence.test.mjs](../../tests/planning/import-evidence.test.mjs)                                 | 单元      | 考试和转学分标题不能证明修读，重新导入仅保留匹配修读记录的个人选择                             |
+| [tests/planning/education-browser.test.mjs](../../tests/planning/education-browser.test.mjs)                             | 单元      | 通识清单有效期、本科课程标签、适用范围及数据库访问前的请求校验                                 |
+| [tests/planning/reference-coverage.test.mjs](../../tests/planning/reference-coverage.test.mjs)                           | 单元      | 独立子组、课程门数、学分、精确门槛、重复归属及进度估算                                         |
+| [tests/planning/reference-placement.test.mjs](../../tests/planning/reference-placement.test.mjs)                         | 单元      | 从通识及示例添加时保留已有落点、校区和学期，不采用纸面学分                                     |
+| [tests/planning/reference-workload.test.mjs](../../tests/planning/reference-workload.test.mjs)                           | 单元      | 利用公开学期数据在本机核对已排负荷，拒绝不匹配的发布批次、校区和学段                           |
+| [tests/planning/next-term-constraints.test.mjs](../../tests/planning/next-term-constraints.test.mjs)                     | 单元      | 生成和保存时复核已排课程的先修、同修、排他、年级、剩余选择数及负荷                             |
+| [tests/user-data/publication-retries.test.mjs](../../tests/user-data/publication-retries.test.mjs)                       | PGlite    | 报告幂等性、重试不匹配、链接复用、复制权限及审计失败回滚                                       |
+| [tests/user-data/publication-storage.test.mjs](../../tests/user-data/publication-storage.test.mjs)                       | PGlite    | 分别校验加密双栈地址与入口证据，服务时钟变化不重复存储当日相同观测                             |
+| [tests/catalog/snapshot-writes.test.mjs](../../tests/catalog/snapshot-writes.test.mjs)                                   | 本地 PG18 | 快照数据行与 WAL 开销、分页重叠、检查点中断及并发恢复                                          |
+| [tests/user-data/discovery-offerings.test.mjs](../../tests/user-data/discovery-offerings.test.mjs)                       | 本地 PG18 | 按校区及课号合并课程发现结果，要求学段依据一致                                                 |
+| [tests/development/feature-matrix.test.mjs](../../tests/development/feature-matrix.test.mjs)                             | 本地 PG18 | 精确样例翻译和安全表名，启用数据库后核验隐私、加密证据及重启后的样例身份                       |
+| [tests/development/list-discussions.test.mjs](../../tests/development/list-discussions.test.mjs)                         | 本地 PG18 | 认证发布与审核权限、课单归属、评论学期、投票、分页及反馈版本                                   |
+| [tests/user-data/publication-postgres.test.mjs](../../tests/user-data/publication-postgres.test.mjs)                     | 本地 PG18 | 迁移回滚、旧记录兼容、报告和规划分享并发重试、受众核验及链接复制与撤销竞争                     |
+| [tests/planning/education-reference.integration.test.mjs](../../tests/planning/education-reference.integration.test.mjs) | 只读      | 用有或无本地目录快照的 release02 副本核实通识范围、来源版本和配套实验课                        |
+| [tests/user-data/publication-transport.browser.mjs](../../tests/user-data/publication-transport.browser.mjs)             | 浏览器    | 拦截 Chromium 全部请求，核对双栈、备用路径、停用模式和请求头隐私                               |
+| [tests/catalog/course-drawer.browser.mjs](../../tests/catalog/course-drawer.browser.mjs)                                 | 浏览器    | 320、390 和 1280 像素中英界面检查课名换行、书签、筛选、讨论与反馈图标、教师关联及 RMP 只读赞踩 |
+| [tests/planning/board-assignment.browser.mjs](../../tests/planning/board-assignment.browser.mjs)                         | 浏览器    | 看板按实际落点查询，匹配不唯一或学期、校区、学段不符时学分保留未知                             |
+| [tests/planning/reference.browser.mjs](../../tests/planning/reference.browser.mjs)                                       | 浏览器    | 专业版本、要求树、通识与目录可用性，可选逐学期负荷、创建草案和异常恢复                         |
+| [tests/lists/collaboration.browser.mjs](../../tests/lists/collaboration.browser.mjs)                                     | DEV 写入  | Alex、Jordan 与访客验证发布、私有副本、冲突提议、合并、恢复及解除关联                          |
+| [tests/development/community-samples.browser.mjs](../../tests/development/community-samples.browser.mjs)                 | DEV 写入  | MATH 1151 跨学期评论、手动样例翻译、收藏、投票、指定学期发布和未认证用户拒写                   |
+
 ### 新增规划、日历与分享检查
 
-| 脚本                                                                                             | 类型   | 目的                                                                                               |
-| ------------------------------------------------------------------------------------------------ | ------ | -------------------------------------------------------------------------------------------------- |
-| [tests/planning/scenarios.test.mjs](../../tests/planning/scenarios.test.mjs)                     | 单元   | 独立方案隔离、合并恢复、账号日历归属、公开副本白名单及旧版读取／新版写入兼容                       |
-| [tests/planning/sharing.test.mjs](../../tests/planning/sharing.test.mjs)                         | 集成   | 内存 PGlite 验证能力链接权限、所有者撤销、过期、容量与规划快照脱敏                                 |
-| [tests/planning/favorites.test.mjs](../../tests/planning/favorites.test.mjs)                     | 单元   | 混合收藏导入课程、避免重复移动及保留历史课程事实                                                   |
-| [tests/planning/favorites-export.test.mjs](../../tests/planning/favorites-export.test.mjs)       | 单元   | 收藏与分类的原子转存、容量校验及本地存储失败回滚                                                   |
-| [tests/planning/course-status.test.mjs](../../tests/planning/course-status.test.mjs)             | 单元   | 个人注册标注独立保存、原状态保留及刷新报告后保留标注                                               |
-| [tests/user-data/share-groups.test.mjs](../../tests/user-data/share-groups.test.mjs)             | 单元   | 课程／学期／校区分组、教师身份隔离及旧版父课程上下文的保守恢复                                     |
-| [tests/catalog/workflow-diagnostics.test.mjs](../../tests/catalog/workflow-diagnostics.test.mjs) | 单元   | 可定位的工作流注解与摘要、覆盖率差异表、日志上限及凭据／命令注入保护                               |
+| 脚本                                                                                             | 类型   | 目的                                                                                                                                               |
+| ------------------------------------------------------------------------------------------------ | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [tests/planning/scenarios.test.mjs](../../tests/planning/scenarios.test.mjs)                     | 单元   | 独立方案隔离、合并恢复、账号日历归属、公开副本白名单及旧版读取／新版写入兼容                                                                       |
+| [tests/planning/sharing.test.mjs](../../tests/planning/sharing.test.mjs)                         | 集成   | 内存 PGlite 验证能力链接权限、账号间重试隔离、快照和期限冲突、所有者撤销、过期、容量与规划快照脱敏                                                 |
+| [tests/planning/favorites.test.mjs](../../tests/planning/favorites.test.mjs)                     | 单元   | 混合收藏导入课程、避免重复移动及保留历史课程事实                                                                                                   |
+| [tests/planning/favorites-export.test.mjs](../../tests/planning/favorites-export.test.mjs)       | 单元   | 收藏与分类的原子转存、容量校验及本地存储失败回滚                                                                                                   |
+| [tests/planning/course-status.test.mjs](../../tests/planning/course-status.test.mjs)             | 单元   | 个人注册标注独立保存、原状态保留及刷新报告后保留标注                                                                                               |
+| [tests/user-data/share-groups.test.mjs](../../tests/user-data/share-groups.test.mjs)             | 单元   | 课程／学期／校区分组、教师身份隔离及旧版父课程上下文的保守恢复                                                                                     |
+| [tests/catalog/workflow-diagnostics.test.mjs](../../tests/catalog/workflow-diagnostics.test.mjs) | 单元   | 可定位的工作流注解与摘要、覆盖率差异表、日志上限及凭据／命令注入保护                                                                               |
 | [tests/calendar/workspace.browser.mjs](../../tests/calendar/workspace.browser.mjs)               | 浏览器 | 重新进入和延迟订阅刷新时的日历选中状态、受限滚动、不同来源的周预览、预览下方的个人日历操作、方向键导航、手机详情、多次提醒及模拟登录分享／撤销时序 |
-| [tests/planning/simulation.browser.mjs](../../tests/planning/simulation.browser.mjs)             | 浏览器 | 主按钮悬停对比度、关闭按钮焦点方向键、实时余位／候补、自动／固定方案与响应式保存 覆盖会议详情开关、外部控件焦点和 Escape。 |
-| [tests/planning/workspaces.browser.mjs](../../tests/planning/workspaces.browser.mjs)             | 浏览器 | 检查方案隔离、导入导出、分享复制，以及桌面和手机的备选课边框、选择与移除操作和紧凑培养要求。 |
+| [tests/planning/simulation.browser.mjs](../../tests/planning/simulation.browser.mjs)             | 浏览器 | 主按钮悬停对比度、关闭按钮焦点方向键、实时余位／候补、自动／固定方案与响应式保存 覆盖会议详情开关、外部控件焦点和 Escape。                         |
+| [tests/planning/workspaces.browser.mjs](../../tests/planning/workspaces.browser.mjs)             | 浏览器 | 检查方案隔离、导入导出、分享重试与复制权限，以及桌面和手机的备选课边框、选择与移除操作和紧凑培养要求。                                             |
 
 上述七个 `.test.mjs` 文件通过 `pnpm test` 运行，也可用 `node --test <脚本>` 单独执行。它们使用受控本地输入，不请求网络服务。分享集成测试在内存 PGlite 数据库中执行迁移与权限、过期、容量检查，不需要外部数据库或启用开关。工作流诊断测试创建并删除临时日志和摘要文件；其他单元测试使用内存存储，不做持久写入。
 
@@ -194,14 +381,14 @@ node tests/planning/workspaces.browser.mjs
 
 ### 新增账号与大纲检查
 
-| 脚本                                                                                                 | 类型 | 目的                                                                           |
-| ---------------------------------------------------------------------------------------------------- | ---- | ------------------------------------------------------------------------------ |
-| [tests/user-data/draft-guard.test.mjs](../../tests/user-data/draft-guard.test.mjs)                   | 单元 | 草稿注册表、链接／刷新提示及前进后退恢复；模拟历史，不联网或写入               |
-| [tests/user-data/institutional-policy.test.mjs](../../tests/user-data/institutional-policy.test.mjs) | 单元 | 学校邮箱精确域名和主动公开字段；无服务或写入                                   |
-| [tests/user-data/network-fallback.test.mjs](../../tests/user-data/network-fallback.test.mjs)         | 单元 | 模拟降级、取消边界、无坐标／凭据及内网地址排除；不发送外部请求                 |
-| [tests/user-data/share-scope.test.mjs](../../tests/user-data/share-scope.test.mjs)                   | 单元 | 内存存储验证账号与游客切换时的能力缓存隔离                                     |
+| 脚本                                                                                                 | 类型 | 目的                                                                                                         |
+| ---------------------------------------------------------------------------------------------------- | ---- | ------------------------------------------------------------------------------------------------------------ |
+| [tests/user-data/draft-guard.test.mjs](../../tests/user-data/draft-guard.test.mjs)                   | 单元 | 草稿注册表、链接／刷新提示及前进后退恢复；模拟历史，不联网或写入                                             |
+| [tests/user-data/institutional-policy.test.mjs](../../tests/user-data/institutional-policy.test.mjs) | 单元 | 学校邮箱精确域名和主动公开字段；无服务或写入                                                                 |
+| [tests/user-data/network-fallback.test.mjs](../../tests/user-data/network-fallback.test.mjs)         | 单元 | 模拟降级、取消边界、无坐标／凭据及内网地址排除；不发送外部请求                                               |
+| [tests/user-data/share-scope.test.mjs](../../tests/user-data/share-scope.test.mjs)                   | 单元 | 内存存储验证账号与游客切换时的能力缓存隔离                                                                   |
 | [tests/syllabus/translation.test.mjs](../../tests/syllabus/translation.test.mjs)                     | 单元 | 覆盖 Unicode 分块、双语与替换 HTML、安全换行、取消操作及翻译时间线中的活动和链接。模拟翻译，无需服务或写入。 |
-| [tests/syllabus/cjk-font.test.mjs](../../tests/syllabus/cjk-font.test.mjs)                           | 单元 | 本地 WOFF2 解码、真实中文字形和 OFL 署名；无写入                               |
+| [tests/syllabus/cjk-font.test.mjs](../../tests/syllabus/cjk-font.test.mjs)                           | 单元 | 本地 WOFF2 解码、真实中文字形和 OFL 署名；无写入                                                             |
 
 ### analytics
 
@@ -213,41 +400,42 @@ node tests/planning/workspaces.browser.mjs
 
 ### catalog
 
-| 脚本                                                                                                       | 类型   | 用途                                                       |
-| ---------------------------------------------------------------------------------------------------------- | ------ | ---------------------------------------------------------- |
-| [tests/calendar/presentation.test.mjs](../../tests/calendar/presentation.test.mjs)                         | 单元   | 手机完整课号、同日／全天紧凑时间和有效分享过期边界         |
-| [tests/planning/simulation-availability.test.mjs](../../tests/planning/simulation-availability.test.mjs)   | 单元   | 每次模拟实时读取、受限并发、取消、清除旧值及余位／候补状态 |
-| [tests/catalog/availability.test.mjs](../../tests/catalog/availability.test.mjs)                           | 单元   | 实时席位与归档数据隔离                                     |
-| [tests/catalog/browser-transport.test.mjs](../../tests/catalog/browser-transport.test.mjs)                 | 单元   | 官方直连、发现配置与副本回退                               |
-| [tests/catalog/detail-refresh.test.mjs](../../tests/catalog/detail-refresh.test.mjs)                       | 单元   | 详情去重、取消和过期响应隔离                               |
-| [tests/catalog/empty-card.browser.mjs](../../tests/catalog/empty-card.browser.mjs)                         | 浏览器 | 搜索卡片无数据时只显示文本                                 |
-| [tests/catalog/exact-search.test.mjs](../../tests/catalog/exact-search.test.mjs)                           | 单元   | 完整课程代码解析与学科筛选                                 |
-| [tests/catalog/experience.browser.mjs](../../tests/catalog/experience.browser.mjs)                         | 浏览器 | 完整页面操作、响应式布局与滚动                             |
+| 脚本                                                                                                       | 类型   | 用途                                                                                                 |
+| ---------------------------------------------------------------------------------------------------------- | ------ | ---------------------------------------------------------------------------------------------------- |
+| [tests/calendar/presentation.test.mjs](../../tests/calendar/presentation.test.mjs)                         | 单元   | 手机完整课号、同日／全天紧凑时间和有效分享过期边界                                                   |
+| [tests/planning/simulation-availability.test.mjs](../../tests/planning/simulation-availability.test.mjs)   | 单元   | 每次模拟实时读取、受限并发、取消、清除旧值及余位／候补状态                                           |
+| [tests/catalog/availability.test.mjs](../../tests/catalog/availability.test.mjs)                           | 单元   | 实时席位与归档数据隔离                                                                               |
+| [tests/catalog/browser-transport.test.mjs](../../tests/catalog/browser-transport.test.mjs)                 | 单元   | 官方直连、发现配置与副本回退                                                                         |
+| [tests/catalog/detail-refresh.test.mjs](../../tests/catalog/detail-refresh.test.mjs)                       | 单元   | 详情去重、取消和过期响应隔离                                                                         |
+| [tests/catalog/empty-card.browser.mjs](../../tests/catalog/empty-card.browser.mjs)                         | 浏览器 | 搜索卡片无数据时只显示文本                                                                           |
+| [tests/catalog/exact-search.test.mjs](../../tests/catalog/exact-search.test.mjs)                           | 单元   | 完整课程代码解析与学科筛选                                                                           |
+| [tests/catalog/experience.browser.mjs](../../tests/catalog/experience.browser.mjs)                         | 浏览器 | 完整页面操作、响应式布局与滚动                                                                       |
 | [tests/catalog/filters.browser.mjs](../../tests/catalog/filters.browser.mjs)                               | 浏览器 | 在七种宽度验证校区顺序、双语选项层级、收起菜单的单行值、分类边框、官方选项原文、键盘导航和面板高度。 |
-| [tests/catalog/floating-controls.test.mjs](../../tests/catalog/floating-controls.test.mjs)                 | 单元   | 回顶等悬浮控件的视口避让                                   |
-| [tests/catalog/live-sync.integration.test.mjs](../../tests/catalog/live-sync.integration.test.mjs)         | 集成   | 真实官方全量同步到隔离存储                                 |
-| [tests/catalog/inspection.test.mjs](../../tests/catalog/inspection.test.mjs) | 单元 | 稳定身份差异、校区变化及失败上下文；注入 HTTP、内存 SQL、临时文件，无外部服务 |
-| [tests/catalog/official-availability.test.mjs](../../tests/catalog/official-availability.test.mjs)         | 单元   | 固定官方空位地址、限流与匿名请求                           |
-| [tests/catalog/official-exact.test.mjs](../../tests/catalog/official-exact.test.mjs)                       | 单元   | 精确编号、筛选、跨页和校区边界                             |
-| [tests/catalog/permanent-archive.test.mjs](../../tests/catalog/permanent-archive.test.mjs)                 | 单元   | 永久副本不会被旧清理选项删除                               |
-| [tests/catalog/presentation.test.mjs](../../tests/catalog/presentation.test.mjs)                           | 单元   | 学生层级与线上授课显示证据                                 |
-| [tests/catalog/ranked-search.test.mjs](../../tests/catalog/ranked-search.test.mjs)                         | 单元   | 字段相关性、排序与分页边界                                 |
-| [tests/catalog/related-search.test.mjs](../../tests/catalog/related-search.test.mjs)                       | 单元   | 近似学科与官方请求次数边界                                 |
-| [tests/catalog/request-pool.test.mjs](../../tests/catalog/request-pool.test.mjs)                           | 单元   | 请求并发、去重、优先级与取消                               |
-| [tests/catalog/search-debug.browser.mjs](../../tests/catalog/search-debug.browser.mjs)                     | 浏览器 | 调试模拟与真实搜索隔离                                     |
-| [tests/catalog/search-query.test.mjs](../../tests/catalog/search-query.test.mjs)                           | 单元   | 学科名、简称、歧义和筛选冲突                               |
-| [tests/catalog/search.browser.mjs](../../tests/catalog/search.browser.mjs)                                 | 浏览器 | 检索页面的匹配、分页与来源                                 |
-| [tests/catalog/section-availability.test.mjs](../../tests/catalog/section-availability.test.mjs)           | 单元   | 班次实时空位与课程身份                                     |
-| [tests/catalog/active-filters.test.mjs](../../tests/catalog/active-filters.test.mjs)                       | 单元   | 默认校区、取消校区限制与实际筛选计数；无服务或写入         |
-| [tests/catalog/section-filters.test.mjs](../../tests/catalog/section-filters.test.mjs)                     | 单元   | 多个筛选必须匹配同一班次                                   |
-| [tests/catalog/smart-search.test.mjs](../../tests/catalog/smart-search.test.mjs)                           | 单元   | 检索规划、回退与原输入保留                                 |
-| [tests/catalog/snapshots.integration.test.mjs](../../tests/catalog/snapshots.integration.test.mjs)         | 集成   | 不可变版本、发布与失败恢复                                 |
-| [tests/catalog/sync-cli.integration.test.mjs](../../tests/catalog/sync-cli.integration.test.mjs)           | 集成   | 真实命令的断点恢复和损坏数据拒绝                           |
-| [tests/catalog/sync-safety.test.mjs](../../tests/catalog/sync-safety.test.mjs)                             | 单元   | 同步分页、计数和安全发布                                   |
-| [tests/catalog/term-archives.integration.test.mjs](../../tests/catalog/term-archives.integration.test.mjs) | 集成   | 学期消失、删改和历史恢复                                   |
-| [tests/catalog/transactions.test.mjs](../../tests/catalog/transactions.test.mjs)                           | 单元   | 事务提交、回滚与版本边界                                   |
-| [tests/catalog/watch-selection.test.mjs](../../tests/catalog/watch-selection.test.mjs)                     | 单元   | 班次监控选择与本机偏好                                     |
-| [tests/catalog/workflow.test.mjs](../../tests/catalog/workflow.test.mjs)                                   | 单元   | 计划任务和同步运行约束                                     |
+| [tests/catalog/floating-controls.test.mjs](../../tests/catalog/floating-controls.test.mjs)                 | 单元   | 回顶等悬浮控件的视口避让                                                                             |
+| [tests/catalog/live-sync.integration.test.mjs](../../tests/catalog/live-sync.integration.test.mjs)         | 集成   | 真实官方全量同步到隔离存储                                                                           |
+| [tests/catalog/inspection.test.mjs](../../tests/catalog/inspection.test.mjs)                               | 单元   | 稳定身份差异、校区变化及失败上下文；注入 HTTP、内存 SQL、临时文件，无外部服务                        |
+| [tests/catalog/official-availability.test.mjs](../../tests/catalog/official-availability.test.mjs)         | 单元   | 固定官方空位地址、限流与匿名请求                                                                     |
+| [tests/catalog/official-exact.test.mjs](../../tests/catalog/official-exact.test.mjs)                       | 单元   | 精确编号、筛选、跨页和校区边界                                                                       |
+| [tests/catalog/pagination-repair.test.mjs](../../tests/catalog/pagination-repair.test.mjs)                 | 单元   | 校区漏班、重复命中、拆分歧义与身份冲突                                                               |
+| [tests/catalog/permanent-archive.test.mjs](../../tests/catalog/permanent-archive.test.mjs)                 | 单元   | 永久副本不会被旧清理选项删除                                                                         |
+| [tests/catalog/presentation.test.mjs](../../tests/catalog/presentation.test.mjs)                           | 单元   | 学生层级与线上授课显示证据                                                                           |
+| [tests/catalog/ranked-search.test.mjs](../../tests/catalog/ranked-search.test.mjs)                         | 单元   | 字段相关性、排序与分页边界                                                                           |
+| [tests/catalog/related-search.test.mjs](../../tests/catalog/related-search.test.mjs)                       | 单元   | 近似学科与官方请求次数边界                                                                           |
+| [tests/catalog/request-pool.test.mjs](../../tests/catalog/request-pool.test.mjs)                           | 单元   | 请求并发、去重、优先级与取消                                                                         |
+| [tests/catalog/search-debug.browser.mjs](../../tests/catalog/search-debug.browser.mjs)                     | 浏览器 | 调试模拟与真实搜索隔离                                                                               |
+| [tests/catalog/search-query.test.mjs](../../tests/catalog/search-query.test.mjs)                           | 单元   | 学科名、简称、歧义和筛选冲突                                                                         |
+| [tests/catalog/search.browser.mjs](../../tests/catalog/search.browser.mjs)                                 | 浏览器 | 检索页面的匹配、分页与来源                                                                           |
+| [tests/catalog/section-availability.test.mjs](../../tests/catalog/section-availability.test.mjs)           | 单元   | 班次实时空位与课程身份                                                                               |
+| [tests/catalog/active-filters.test.mjs](../../tests/catalog/active-filters.test.mjs)                       | 单元   | 默认校区、取消校区限制与实际筛选计数；无服务或写入                                                   |
+| [tests/catalog/section-filters.test.mjs](../../tests/catalog/section-filters.test.mjs)                     | 单元   | 多个筛选必须匹配同一班次                                                                             |
+| [tests/catalog/smart-search.test.mjs](../../tests/catalog/smart-search.test.mjs)                           | 单元   | 检索规划、回退与原输入保留                                                                           |
+| [tests/catalog/snapshots.integration.test.mjs](../../tests/catalog/snapshots.integration.test.mjs)         | 集成   | 不可变版本、发布与失败恢复                                                                           |
+| [tests/catalog/sync-cli.integration.test.mjs](../../tests/catalog/sync-cli.integration.test.mjs)           | 集成   | 真实命令的断点恢复和损坏数据拒绝                                                                     |
+| [tests/catalog/sync-safety.test.mjs](../../tests/catalog/sync-safety.test.mjs)                             | 单元   | 同步分页、计数和安全发布                                                                             |
+| [tests/catalog/term-archives.integration.test.mjs](../../tests/catalog/term-archives.integration.test.mjs) | 集成   | 学期消失、删改和历史恢复                                                                             |
+| [tests/catalog/transactions.test.mjs](../../tests/catalog/transactions.test.mjs)                           | 单元   | 事务提交、回滚与版本边界                                                                             |
+| [tests/catalog/watch-selection.test.mjs](../../tests/catalog/watch-selection.test.mjs)                     | 单元   | 班次监控选择与本机偏好                                                                               |
+| [tests/catalog/workflow.test.mjs](../../tests/catalog/workflow.test.mjs)                                   | 单元   | 计划任务和同步运行约束                                                                               |
 
 | [tests/catalog/changes.test.mjs](../../tests/catalog/changes.test.mjs) | 单元 | 变化筛选和固定游标校验 |
 | [tests/catalog/changes.integration.test.mjs](../../tests/catalog/changes.integration.test.mjs) | 集成 | 完整快照变化、基线、噪声和只追加保护 |
@@ -268,19 +456,19 @@ node tests/planning/workspaces.browser.mjs
 
 ### layout
 
-| 脚本                                                                             | 类型   | 用途                    |
-| -------------------------------------------------------------------------------- | ------ | ----------------------- |
+| 脚本                                                                             | 类型   | 用途                                                                                                   |
+| -------------------------------------------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------ |
 | [tests/layout/navigation.browser.mjs](../../tests/layout/navigation.browser.mjs) | 浏览器 | 检查含课单和反馈在内的导航选中状态、菜单入口唯一性、手机宽度、键盘和表单值，同时检查个人菜单没有空标记 |
 
 ### people
 
-| 脚本                                                                                     | 类型 | 用途                         |
-| ---------------------------------------------------------------------------------------- | ---- | ---------------------------- |
-| [tests/people/identity-research.test.mjs](../../tests/people/identity-research.test.mjs) | 单元 | 姓名证据与来源判定           |
-| [tests/people/evidence.browser.mjs](../../tests/people/evidence.browser.mjs) | 浏览器 | 公开人员来源、历史任职、无资料和失败重试 |
-| [tests/people/people-cache.test.mjs](../../tests/people/people-cache.test.mjs)           | 单元 | 人员缓存、失败与过期状态     |
-| [tests/people/people-directory.test.mjs](../../tests/people/people-directory.test.mjs)   | 单元 | 官方账号、姓名查询及员工标签 |
-| [tests/people/photo.test.mjs](../../tests/people/photo.test.mjs)                         | 单元 | 固定照片来源与响应校验       |
+| 脚本                                                                                     | 类型   | 用途                                     |
+| ---------------------------------------------------------------------------------------- | ------ | ---------------------------------------- |
+| [tests/people/identity-research.test.mjs](../../tests/people/identity-research.test.mjs) | 单元   | 姓名证据与来源判定                       |
+| [tests/people/evidence.browser.mjs](../../tests/people/evidence.browser.mjs)             | 浏览器 | 公开人员来源、历史任职、无资料和失败重试 |
+| [tests/people/people-cache.test.mjs](../../tests/people/people-cache.test.mjs)           | 单元   | 人员缓存、失败与过期状态                 |
+| [tests/people/people-directory.test.mjs](../../tests/people/people-directory.test.mjs)   | 单元   | 官方账号、姓名查询及员工标签             |
+| [tests/people/photo.test.mjs](../../tests/people/photo.test.mjs)                         | 单元   | 固定照片来源与响应校验                   |
 
 ### preferences
 
@@ -298,56 +486,56 @@ node tests/planning/workspaces.browser.mjs
 
 ### reference
 
-| 脚本                                                                                         | 类型   | 用途                           |
-| -------------------------------------------------------------------------------------------- | ------ | ------------------------------ |
-| [tests/reference/experience.browser.mjs](../../tests/reference/experience.browser.mjs)       | 浏览器 | 完整页面操作、响应式布局与滚动 |
-| [tests/reference/methodology.browser.mjs](../../tests/reference/methodology.browser.mjs)     | 浏览器 | 数据方法文章的语言和布局       |
-| [tests/reference/nested-drawer.browser.mjs](../../tests/reference/nested-drawer.browser.mjs) | 浏览器 | 课程内二级说明抽屉的视口和焦点 |
+| 脚本                                                                                           | 类型   | 用途                                                         |
+| ---------------------------------------------------------------------------------------------- | ------ | ------------------------------------------------------------ |
+| [tests/reference/experience.browser.mjs](../../tests/reference/experience.browser.mjs)         | 浏览器 | 完整页面操作、响应式布局与滚动                               |
+| [tests/reference/methodology.browser.mjs](../../tests/reference/methodology.browser.mjs)       | 浏览器 | 数据方法文章的语言和布局                                     |
+| [tests/reference/nested-drawer.browser.mjs](../../tests/reference/nested-drawer.browser.mjs)   | 浏览器 | 课程内二级说明抽屉的视口和焦点                               |
 | [tests/reference/dialog-actions.browser.mjs](../../tests/reference/dialog-actions.browser.mjs) | 浏览器 | 普通课程和规划弹层内的真实点击、参考链接、焦点恢复及撤回收藏 |
 
 ### rmp
 
-| 脚本                                                                                                         | 类型   | 用途                               |
-| ------------------------------------------------------------------------------------------------------------ | ------ | ---------------------------------- |
-| [tests/rmp/course-groups.test.mjs](../../tests/rmp/course-groups.test.mjs)                                   | 单元   | 本学期／历史教师分区及歧义姓名     |
-| [tests/rmp/course-leads.browser.mjs](../../tests/rmp/course-leads.browser.mjs)                               | 浏览器 | 真实校区课程线索与待确认档案       |
-| [tests/rmp/course-leads.integration.test.mjs](../../tests/rmp/course-leads.integration.test.mjs)             | 集成   | 真实校区课程线索与待确认档案       |
-| [tests/rmp/course-matching.integration.test.mjs](../../tests/rmp/course-matching.integration.test.mjs)       | 集成   | RMP 课程证据映射与校区约束         |
-| [tests/rmp/course.browser.mjs](../../tests/rmp/course.browser.mjs)                                           | 浏览器 | 课程内 RMP 展开、分页与评分        |
-| [tests/rmp/display.test.mjs](../../tests/rmp/display.test.mjs)                                               | 单元   | 缺失分数、百分比和姓名缩写         |
-| [tests/rmp/inline-unconfirmed.integration.test.mjs](../../tests/rmp/inline-unconfirmed.integration.test.mjs) | 集成   | 未确认档案在课程内显示且不混分     |
-| [tests/rmp/library-input.test.mjs](../../tests/rmp/library-input.test.mjs)                                   | 单元   | 教师库输入、过滤与分页边界         |
-| [tests/rmp/counts.browser.mjs](../../tests/rmp/counts.browser.mjs) | 浏览器 | 英文教师目录中 0、1、2 个教师档案及评价数的单复数。 |
-| [tests/rmp/library.browser.mjs](../../tests/rmp/library.browser.mjs)                                         | 浏览器 | 教师库、原始课程过滤与返回导航     |
-| [tests/rmp/library.integration.test.mjs](../../tests/rmp/library.integration.test.mjs)                       | 集成   | 教师库、原始课程过滤与返回导航     |
-| [tests/rmp/period-layout.browser.mjs](../../tests/rmp/period-layout.browser.mjs)                             | 浏览器 | 课程和教师评分、学期准确数据、教师直达链接与浏览器历史、邮箱复制、身份、分页及嵌套滚动 |
-| [tests/rmp/review-facts.test.mjs](../../tests/rmp/review-facts.test.mjs)                                     | 单元   | 评论字段、未知值与只读点赞         |
-| [tests/rmp/review-fields.integration.test.mjs](../../tests/rmp/review-fields.integration.test.mjs)           | 集成   | 预览、日期筛选分页与教师页的计数及完整评论字段 |
-| [tests/rmp/rmp-input.test.mjs](../../tests/rmp/rmp-input.test.mjs)                                           | 单元   | RMP 请求身份和参数校验             |
-| [tests/rmp/rmp-insights.test.mjs](../../tests/rmp/rmp-insights.test.mjs)                                     | 单元   | 已确认评分汇总和未确认隔离         |
-| [tests/rmp/rmp-pagination.test.mjs](../../tests/rmp/rmp-pagination.test.mjs)                                 | 单元   | 评论分页、数量和可达范围           |
-| [tests/rmp/source-retention.integration.test.mjs](../../tests/rmp/source-retention.integration.test.mjs)     | 集成   | 源档案与评论删除保护               |
-| [tests/rmp/test_course_matching.py](../../tests/rmp/test_course_matching.py)                                 | 单元   | 课程别名、小数点恢复、后缀和姓名变体证据       |
-| [tests/rmp/test_mapping_batches.py](../../tests/rmp/test_mapping_batches.py)                                 | 单元   | 关联批次、事务和冲突重试           |
-| [tests/rmp/test_mapping_coverage.py](../../tests/rmp/test_mapping_coverage.py)                               | 单元   | 全目录证据覆盖与可重复映射         |
-| [tests/rmp/test_review_resume.py](../../tests/rmp/test_review_resume.py) | 集成 | 分页偏移、跨运行续传、重试上限和停用保护。提供用于测试的 PostgreSQL 连接串 `RMP_COLLECTOR_TEST_DSN` 后运行 `python3 -m unittest discover -s tests/rmp -p test_review_resume.py`。需要 psycopg 和建库权限。每个用例创建并清理独立数据库，使用模拟 RMP 响应。 |
-| [tests/rmp/test_rmp_collector.py](../../tests/rmp/test_rmp_collector.py)                                     | 单元   | RMP 查询、游标、限额与异常恢复     |
-| [tests/rmp/test_rmp_mapping.py](../../tests/rmp/test_rmp_mapping.py)                                         | 单元   | 教师身份候选、证据和人工决定       |
-| [tests/rmp/test_rmp_supplement.py](../../tests/rmp/test_rmp_supplement.py)                                   | 单元   | 旧 SQLite 补充导入与幂等           |
-| [tests/rmp/word-cloud.test.mjs](../../tests/rmp/word-cloud.test.mjs)                                         | 单元   | 中英文词云的字号权重、不同宽度下的排布与碰撞检测         |
+| 脚本                                                                                                         | 类型   | 用途                                                                                                                                                                                                                                                        |
+| ------------------------------------------------------------------------------------------------------------ | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [tests/rmp/course-groups.test.mjs](../../tests/rmp/course-groups.test.mjs)                                   | 单元   | 本学期／历史教师分区及歧义姓名                                                                                                                                                                                                                              |
+| [tests/rmp/course-leads.browser.mjs](../../tests/rmp/course-leads.browser.mjs)                               | 浏览器 | 真实校区课程线索与待确认档案                                                                                                                                                                                                                                |
+| [tests/rmp/course-leads.integration.test.mjs](../../tests/rmp/course-leads.integration.test.mjs)             | 集成   | 真实校区课程线索与待确认档案                                                                                                                                                                                                                                |
+| [tests/rmp/course-matching.integration.test.mjs](../../tests/rmp/course-matching.integration.test.mjs)       | 集成   | RMP 课程证据映射与校区约束                                                                                                                                                                                                                                  |
+| [tests/rmp/course.browser.mjs](../../tests/rmp/course.browser.mjs)                                           | 浏览器 | 课程内 RMP 展开、分页与评分                                                                                                                                                                                                                                 |
+| [tests/rmp/display.test.mjs](../../tests/rmp/display.test.mjs)                                               | 单元   | 缺失分数、百分比和姓名缩写                                                                                                                                                                                                                                  |
+| [tests/rmp/inline-unconfirmed.integration.test.mjs](../../tests/rmp/inline-unconfirmed.integration.test.mjs) | 集成   | 未确认档案在课程内显示且不混分                                                                                                                                                                                                                              |
+| [tests/rmp/library-input.test.mjs](../../tests/rmp/library-input.test.mjs)                                   | 单元   | 教师库输入、过滤与分页边界                                                                                                                                                                                                                                  |
+| [tests/rmp/counts.browser.mjs](../../tests/rmp/counts.browser.mjs)                                           | 浏览器 | 英文教师目录中 0、1、2 个教师档案及评价数的单复数。                                                                                                                                                                                                         |
+| [tests/rmp/library.browser.mjs](../../tests/rmp/library.browser.mjs)                                         | 浏览器 | 教师库、原始课程过滤与返回导航                                                                                                                                                                                                                              |
+| [tests/rmp/library.integration.test.mjs](../../tests/rmp/library.integration.test.mjs)                       | 集成   | 教师库、原始课程过滤与返回导航                                                                                                                                                                                                                              |
+| [tests/rmp/period-layout.browser.mjs](../../tests/rmp/period-layout.browser.mjs)                             | 浏览器 | 课程和教师评分、学期准确数据、教师直达链接与浏览器历史、邮箱复制、身份、分页及嵌套滚动                                                                                                                                                                      |
+| [tests/rmp/review-facts.test.mjs](../../tests/rmp/review-facts.test.mjs)                                     | 单元   | 评论字段、未知值与只读点赞                                                                                                                                                                                                                                  |
+| [tests/rmp/review-fields.integration.test.mjs](../../tests/rmp/review-fields.integration.test.mjs)           | 集成   | 预览、日期筛选分页与教师页的计数及完整评论字段                                                                                                                                                                                                              |
+| [tests/rmp/rmp-input.test.mjs](../../tests/rmp/rmp-input.test.mjs)                                           | 单元   | RMP 请求身份和参数校验                                                                                                                                                                                                                                      |
+| [tests/rmp/rmp-insights.test.mjs](../../tests/rmp/rmp-insights.test.mjs)                                     | 单元   | 已确认评分汇总和未确认隔离                                                                                                                                                                                                                                  |
+| [tests/rmp/rmp-pagination.test.mjs](../../tests/rmp/rmp-pagination.test.mjs)                                 | 单元   | 评论分页、数量和可达范围                                                                                                                                                                                                                                    |
+| [tests/rmp/source-retention.integration.test.mjs](../../tests/rmp/source-retention.integration.test.mjs)     | 集成   | 内存库迁移与三张源表删除保护                                                                                                                                                                                                                                |
+| [tests/rmp/test_course_matching.py](../../tests/rmp/test_course_matching.py)                                 | 单元   | 课程别名、小数点恢复、后缀和姓名变体证据                                                                                                                                                                                                                    |
+| [tests/rmp/test_mapping_batches.py](../../tests/rmp/test_mapping_batches.py)                                 | 单元   | 关联批次、事务和冲突重试                                                                                                                                                                                                                                    |
+| [tests/rmp/test_mapping_coverage.py](../../tests/rmp/test_mapping_coverage.py)                               | 单元   | 全目录证据覆盖与可重复映射                                                                                                                                                                                                                                  |
+| [tests/rmp/test_review_resume.py](../../tests/rmp/test_review_resume.py)                                     | 集成   | 分页偏移、跨运行续传、重试上限和停用保护。提供用于测试的 PostgreSQL 连接串 `RMP_COLLECTOR_TEST_DSN` 后运行 `python3 -m unittest discover -s tests/rmp -p test_review_resume.py`。需要 psycopg 和建库权限。每个用例创建并清理独立数据库，使用模拟 RMP 响应。 |
+| [tests/rmp/test_rmp_collector.py](../../tests/rmp/test_rmp_collector.py)                                     | 单元   | RMP 查询、游标、限额与异常恢复                                                                                                                                                                                                                              |
+| [tests/rmp/test_rmp_mapping.py](../../tests/rmp/test_rmp_mapping.py)                                         | 单元   | 教师身份候选、证据和人工决定                                                                                                                                                                                                                                |
+| [tests/rmp/test_rmp_supplement.py](../../tests/rmp/test_rmp_supplement.py)                                   | 单元   | 旧 SQLite 补充导入与幂等                                                                                                                                                                                                                                    |
+| [tests/rmp/word-cloud.test.mjs](../../tests/rmp/word-cloud.test.mjs)                                         | 单元   | 中英文词云的字号权重、不同宽度下的排布与碰撞检测                                                                                                                                                                                                            |
 
 ### search
 
-| 脚本                                                                                 | 类型   | 用途                               |
-| ------------------------------------------------------------------------------------ | ------ | ---------------------------------- |
-| [tests/search/cache.test.mjs](../../tests/search/cache.test.mjs)                     | 单元   | 索引缓存与版本并发加载             |
-| [tests/search/client.test.mjs](../../tests/search/client.test.mjs)                   | 单元   | 索引查询、游标与官方回退           |
-| [tests/search/engine.test.mjs](../../tests/search/engine.test.mjs)                   | 单元   | 全词汇召回、拼写和课程号容错       |
-| [tests/search/exact-route.test.mjs](../../tests/search/exact-route.test.mjs)         | 单元   | 元数据简称、官方单页和超时回退     |
-| [tests/search/live-routing.browser.mjs](../../tests/search/live-routing.browser.mjs) | 浏览器 | 官方单页查找、部分排课与模糊结果按需读取详情   |
-| [tests/search/result-cache.test.mjs](../../tests/search/result-cache.test.mjs)       | 单元   | 相同查询合并与内存／队列上限       |
-| [tests/search/results.test.mjs](../../tests/search/results.test.mjs)                 | 单元   | 排名结果、同班次筛选和固定版本游标 |
-| [tests/search/search.browser.mjs](../../tests/search/search.browser.mjs)             | 浏览器 | 检索页面的匹配、分页与来源         |
+| 脚本                                                                                 | 类型   | 用途                                         |
+| ------------------------------------------------------------------------------------ | ------ | -------------------------------------------- |
+| [tests/search/cache.test.mjs](../../tests/search/cache.test.mjs)                     | 单元   | 索引缓存与版本并发加载                       |
+| [tests/search/client.test.mjs](../../tests/search/client.test.mjs)                   | 单元   | 索引查询、游标与官方回退                     |
+| [tests/search/engine.test.mjs](../../tests/search/engine.test.mjs)                   | 单元   | 全词汇召回、拼写和课程号容错                 |
+| [tests/search/exact-route.test.mjs](../../tests/search/exact-route.test.mjs)         | 单元   | 元数据简称、官方单页和超时回退               |
+| [tests/search/live-routing.browser.mjs](../../tests/search/live-routing.browser.mjs) | 浏览器 | 官方单页查找、部分排课与模糊结果按需读取详情 |
+| [tests/search/result-cache.test.mjs](../../tests/search/result-cache.test.mjs)       | 单元   | 相同查询合并与内存／队列上限                 |
+| [tests/search/results.test.mjs](../../tests/search/results.test.mjs)                 | 单元   | 排名结果、同班次筛选和固定版本游标           |
+| [tests/search/search.browser.mjs](../../tests/search/search.browser.mjs)             | 浏览器 | 检索页面的匹配、分页与来源                   |
 
 ### styles
 
@@ -362,9 +550,9 @@ node tests/planning/workspaces.browser.mjs
 | [tests/syllabus/assets.test.mjs](../../tests/syllabus/assets.test.mjs)                           | 单元     | 字体／图片白名单、文件签名和字节上限                                                                                                           |
 | [tests/syllabus/check-pdf.py](../../tests/syllabus/check-pdf.py)                                 | PDF 检查 | 生成 PDF 的页面、文本、链接与布局检查                                                                                                          |
 | [tests/syllabus/choices.test.mjs](../../tests/syllabus/choices.test.mjs)                         | 单元     | 大纲默认顺序、教师与评分筛选                                                                                                                   |
-| [tests/syllabus/experience.browser.mjs](../../tests/syllabus/experience.browser.mjs)             | 浏览器   | 页面操作、响应式布局、滚动及大纲标题旁翻译按钮与所选分区的关联                                                                                                                 |
+| [tests/syllabus/experience.browser.mjs](../../tests/syllabus/experience.browser.mjs)             | 浏览器   | 页面操作、响应式布局、滚动及大纲标题旁翻译按钮与所选分区的关联                                                                                 |
 | [tests/syllabus/fonts.browser.mjs](../../tests/syllabus/fonts.browser.mjs)                       | 浏览器   | 真实官方 CDN 字体的跨域和 CSP                                                                                                                  |
-| [tests/syllabus/insights.test.mjs](../../tests/syllabus/insights.test.mjs)                       | 单元     | 归档周次列举、混合区间、原始日期、双语标签与主题链接                                                                                                                 |
+| [tests/syllabus/insights.test.mjs](../../tests/syllabus/insights.test.mjs)                       | 单元     | 归档周次列举、混合区间、原始日期、双语标签与主题链接                                                                                           |
 | [tests/syllabus/normalize.test.mjs](../../tests/syllabus/normalize.test.mjs)                     | 单元     | 官方大纲结构、分页和精确身份                                                                                                                   |
 | [tests/syllabus/official-render.test.mjs](../../tests/syllabus/official-render.test.mjs)         | 单元     | 官方 DOM、样式清理与隔离 CSP                                                                                                                   |
 | [tests/syllabus/pdf-content.test.mjs](../../tests/syllabus/pdf-content.test.mjs)                 | 单元     | PDF 文字、标题、链接及下划线范围                                                                                                               |
@@ -379,7 +567,7 @@ node tests/planning/workspaces.browser.mjs
 | [tests/syllabus/storage.integration.test.mjs](../../tests/syllabus/storage.integration.test.mjs) | 集成     | 索引版本、归档、断点和数据库回退                                                                                                               |
 | [tests/syllabus/teacher-data.test.mjs](../../tests/syllabus/teacher-data.test.mjs)               | 单元     | 教师精确评分、来源和颜色                                                                                                                       |
 | [tests/syllabus/time.test.mjs](../../tests/syllabus/time.test.mjs)                               | 单元     | 浏览器时区中的官方更新时间                                                                                                                     |
-| [tests/syllabus/transport.test.mjs](../../tests/syllabus/transport.test.mjs)                     | 单元     | 官方大纲直连、转发和缓存更新，模拟官方学期筛选，验证春季 STAT 1350.01 不混入秋季班次                                                                                                                   |
+| [tests/syllabus/transport.test.mjs](../../tests/syllabus/transport.test.mjs)                     | 单元     | 官方大纲直连、转发和缓存更新，模拟官方学期筛选，验证春季 STAT 1350.01 不混入秋季班次                                                           |
 
 ### tests
 
@@ -391,27 +579,27 @@ node tests/planning/workspaces.browser.mjs
 
 ### translation
 
-| 脚本                                                                                                                       | 类型   | 用途                             |
-| -------------------------------------------------------------------------------------------------------------------------- | ------ | -------------------------------- |
-| [tests/translation/local-model.browser.mjs](../../tests/translation/local-model.browser.mjs)                               | 浏览器 | 浏览器模型检测、授权下载和恢复   |
-| [tests/translation/onboarding.browser.mjs](../../tests/translation/onboarding.browser.mjs)                                 | 浏览器 | 翻译首次引导及设置流程           |
-| [tests/translation/provider-state.integration.test.mjs](../../tests/translation/provider-state.integration.test.mjs)       | 集成   | 提供者状态、租约与过期结果隔离   |
-| [tests/translation/provider-state.test.mjs](../../tests/translation/provider-state.test.mjs)                               | 单元   | 提供者状态、租约与过期结果隔离   |
-| [tests/translation/translation-browser-usage.test.mjs](../../tests/translation/translation-browser-usage.test.mjs)         | 单元   | 匿名浏览器报告、限额和状态维度   |
-| [tests/translation/translation-browser.test.mjs](../../tests/translation/translation-browser.test.mjs)                     | 单元   | Chrome 模型能力检测与资源释放    |
-| [tests/translation/translation-concurrency.test.mjs](../../tests/translation/translation-concurrency.test.mjs)             | 单元   | 共享并发名额、FIFO 和缓存复用    |
-| [tests/translation/translation-gateway.test.mjs](../../tests/translation/translation-gateway.test.mjs)                     | 单元   | NAS 请求格式、凭据和安全边界     |
-| [tests/translation/translation-handler.test.mjs](../../tests/translation/translation-handler.test.mjs)                     | 单元   | 批量输入、限流和错误脱敏         |
-| [tests/translation/translation-management.test.mjs](../../tests/translation/translation-management.test.mjs)               | 单元   | 管理命令校验与配置同步边界       |
-| [tests/translation/translation-model.test.mjs](../../tests/translation/translation-model.test.mjs)                         | 单元   | 手动提供者选择与自动回退隔离     |
-| [tests/translation/translation-onboarding.test.mjs](../../tests/translation/translation-onboarding.test.mjs)               | 单元   | 引导进度、显式完成和重复点击     |
-| [tests/translation/translation-recovery.test.mjs](../../tests/translation/translation-recovery.test.mjs)                   | 单元   | 临时故障、冷却和单次恢复探测     |
-| [tests/translation/translation-retry.test.mjs](../../tests/translation/translation-retry.test.mjs)                         | 单元   | 指数退避、Retry-After 和重试恢复 |
-| [tests/translation/translation-scheduler.test.mjs](../../tests/translation/translation-scheduler.test.mjs)                 | 单元   | 可见文本调度、取消与去重         |
+| 脚本                                                                                                                       | 类型   | 用途                                                                  |
+| -------------------------------------------------------------------------------------------------------------------------- | ------ | --------------------------------------------------------------------- |
+| [tests/translation/local-model.browser.mjs](../../tests/translation/local-model.browser.mjs)                               | 浏览器 | 浏览器模型检测、授权下载和恢复                                        |
+| [tests/translation/onboarding.browser.mjs](../../tests/translation/onboarding.browser.mjs)                                 | 浏览器 | 翻译首次引导及设置流程                                                |
+| [tests/translation/provider-state.integration.test.mjs](../../tests/translation/provider-state.integration.test.mjs)       | 集成   | 提供者状态、租约与过期结果隔离                                        |
+| [tests/translation/provider-state.test.mjs](../../tests/translation/provider-state.test.mjs)                               | 单元   | 提供者状态、租约与过期结果隔离                                        |
+| [tests/translation/translation-browser-usage.test.mjs](../../tests/translation/translation-browser-usage.test.mjs)         | 单元   | 匿名浏览器报告、限额和状态维度                                        |
+| [tests/translation/translation-browser.test.mjs](../../tests/translation/translation-browser.test.mjs)                     | 单元   | Chrome 模型能力检测与资源释放                                         |
+| [tests/translation/translation-concurrency.test.mjs](../../tests/translation/translation-concurrency.test.mjs)             | 单元   | 共享并发名额、FIFO 和缓存复用                                         |
+| [tests/translation/translation-gateway.test.mjs](../../tests/translation/translation-gateway.test.mjs)                     | 单元   | NAS 请求格式、凭据和安全边界                                          |
+| [tests/translation/translation-handler.test.mjs](../../tests/translation/translation-handler.test.mjs)                     | 单元   | 批量输入、限流和错误脱敏                                              |
+| [tests/translation/translation-management.test.mjs](../../tests/translation/translation-management.test.mjs)               | 单元   | 管理命令校验与配置同步边界                                            |
+| [tests/translation/translation-model.test.mjs](../../tests/translation/translation-model.test.mjs)                         | 单元   | 手动提供者选择与自动回退隔离                                          |
+| [tests/translation/translation-onboarding.test.mjs](../../tests/translation/translation-onboarding.test.mjs)               | 单元   | 引导进度、显式完成和重复点击                                          |
+| [tests/translation/translation-recovery.test.mjs](../../tests/translation/translation-recovery.test.mjs)                   | 单元   | 临时故障、冷却和单次恢复探测                                          |
+| [tests/translation/translation-retry.test.mjs](../../tests/translation/translation-retry.test.mjs)                         | 单元   | 指数退避、Retry-After 和重试恢复                                      |
+| [tests/translation/translation-scheduler.test.mjs](../../tests/translation/translation-scheduler.test.mjs)                 | 单元   | 可见文本调度、取消与去重                                              |
 | [tests/translation/translation-service.test.mjs](../../tests/translation/translation-service.test.mjs)                     | 单元   | 目标语言、解析和译文校验 覆盖译文、JSON、代码与文件路径中的转义换行。 |
-| [tests/translation/translation-usage.integration.test.mjs](../../tests/translation/translation-usage.integration.test.mjs) | 集成   | 汇总缓冲、失败重试与隐私         |
-| [tests/translation/translation-usage.test.mjs](../../tests/translation/translation-usage.test.mjs)                         | 单元   | 汇总缓冲、失败重试与隐私         |
-| [tests/translation/word-cloud-preference.test.mjs](../../tests/translation/word-cloud-preference.test.mjs)                 | 单元   | 新旧配置均默认关闭词云自动翻译   |
+| [tests/translation/translation-usage.integration.test.mjs](../../tests/translation/translation-usage.integration.test.mjs) | 集成   | 汇总缓冲、失败重试与隐私                                              |
+| [tests/translation/translation-usage.test.mjs](../../tests/translation/translation-usage.test.mjs)                         | 单元   | 汇总缓冲、失败重试与隐私                                              |
+| [tests/translation/word-cloud-preference.test.mjs](../../tests/translation/word-cloud-preference.test.mjs)                 | 单元   | 新旧配置均默认关闭词云自动翻译                                        |
 
 夹具文件（如 `tests/syllabus/fixtures.mjs` 与 HTML 样本）提供输入，不是独立测试命令。`scripts/catalog/benchmark-search.mjs` 测量本机并发，`scripts/search/evaluate.mjs` 评估完整语料召回，均不包含在默认单元测试中。
 
@@ -436,7 +624,7 @@ node tests/planning/workspaces.browser.mjs
 | [tests/user-data/sync-model.test.mjs](../../tests/user-data/sync-model.test.mjs)                               | Unit        | 请求期间改动、删除冲突、游标过期和账号存储键                                                                                                                                                                                |
 | [tests/user-data/sync.integration.test.mjs](../../tests/user-data/sync.integration.test.mjs)                   | Integration | 真实 SQL 验证版本、重试、并发冲突、删除、账号隔离和过期合并                                                                                                                                                                 |
 | [tests/user-data/sync.browser.mjs](../../tests/user-data/sync.browser.mjs)                                     | Browser     | 模拟认证与同步；双设备、响应丢失与刷新、冲突、暂停恢复和游客隔离                                                                                                                                                            |
-| [tests/user-data/sync-initialization.browser.mjs](../../tests/user-data/sync-initialization.browser.mjs) | 浏览器 | 使用隔离的登录账号验证延迟返回的自动初始化、仅合并一次及手动暂停 |
+| [tests/user-data/sync-initialization.browser.mjs](../../tests/user-data/sync-initialization.browser.mjs)       | 浏览器      | 使用隔离的登录账号验证延迟返回的自动初始化、仅合并一次及手动暂停                                                                                                                                                            |
 
 ```sh
 USER_DATA_INTEGRATION=1 node --test tests/user-data/*.integration.test.mjs
@@ -454,13 +642,13 @@ ALLOW_SERVER_WRITES=1 node tests/user-data/sharing.browser.mjs
 | ------------------------------------------------------------------------------------------------------ | ----------- | --------------------------------------------------------------------------- |
 | [tests/user-data/transfers.integration.test.mjs](../../tests/user-data/transfers.integration.test.mjs) | Integration | 真实 SQL 的配对确认、权限、并发租约、过期、幂等完成和只读访问               |
 | [tests/user-data/transfers.browser.mjs](../../tests/user-data/transfers.browser.mjs)                   | Browser     | 真实接口的双浏览器配对、部分导入、刷新恢复、确认响应丢失及 320/390 像素布局 |
-| [tests/user-data/transfer-recovery.browser.mjs](../../tests/user-data/transfer-recovery.browser.mjs) | Browser | 终态转存链接、可重试错误及 390／1440 像素中英文法律正文行宽 |
+| [tests/user-data/transfer-recovery.browser.mjs](../../tests/user-data/transfer-recovery.browser.mjs)   | Browser     | 终态转存链接、可重试错误及 390／1440 像素中英文法律正文行宽                 |
 
 页面分享浏览器测试使用 `ALLOW_SERVER_WRITES=1`，创建测试公开链接并在结束时通过所有者接口删除；课程来源请求和外部统计被拦截。数据库测试使用 `USER_DATA_INTEGRATION=1` 和临时 schema，开关及目标地址与其他分享测试一致。
 
 | 脚本                                                                                                     | 类型        | 用途                                                                   |
 | -------------------------------------------------------------------------------------------------------- | ----------- | ---------------------------------------------------------------------- |
-| [tests/user-data/page-links.test.mjs](../../tests/user-data/page-links.test.mjs)                         | Unit        | 公开 URL 白名单、凭据剔除及课程、来源与教师选择                              |
+| [tests/user-data/page-links.test.mjs](../../tests/user-data/page-links.test.mjs)                         | Unit        | 公开 URL 白名单、凭据剔除及课程、来源与教师选择                        |
 | [tests/user-data/page-links.integration.test.mjs](../../tests/user-data/page-links.integration.test.mjs) | Integration | 真实 SQL 的规范链接复用、公开快照和独立预览/打开计数                   |
 | [tests/user-data/page-links.browser.mjs](../../tests/user-data/page-links.browser.mjs)                   | Browser     | 真实链接创建与清理、爬虫预览、缺失结果时的课程抽屉、文档锚点和取消分享 |
 
@@ -515,17 +703,17 @@ ALLOW_SERVER_WRITES=1 node tests/user-data/sharing.browser.mjs
 
 分组与备份浏览器检查沿用上述 Node／Playwright 环境，模拟全部 API，仅写入隔离浏览器存储和本地下载文件。迁移集成检查需 `USER_DATA_INTEGRATION=1`，会创建随机前缀表、调用真实 CLI，最后移除临时表。备份单元测试不连接 PostgreSQL。
 
-| 脚本                                                                                                             | 类型       | 用途                                                                                       |
-| ---------------------------------------------------------------------------------------------------------------- | ---------- | ------------------------------------------------------------------------------------------ |
-| [tests/user-data/collections.test.mjs](../../tests/user-data/collections.test.mjs)                               | 单元       | 私人分组校验、保留分组结构、批次体积限制与重命名冲突                                       |
-| [tests/user-data/compact-tabs.browser.mjs](../../tests/user-data/compact-tabs.browser.mjs)                       | 浏览器     | 1440／768／390／320 像素下简略列表分类标签位于结果上方；使用本地合成数据并阻止外部请求     |
-| [tests/user-data/collections.browser.mjs](../../tests/user-data/collections.browser.mjs)                         | 浏览器     | 1440／768／390／320 像素下的新建、整理、改名、删除撤销、分组导出和私人恢复                 |
-| [tests/user-data/rmp-favorites.test.mjs](../../tests/user-data/rmp-favorites.test.mjs)                           | 单元       | RMP 来源身份、评分保留及公开交换格式校验                                                   |
-| [tests/user-data/rmp-favorites.browser.mjs](../../tests/user-data/rmp-favorites.browser.mjs)                     | 浏览器     | 教师库、档案、收藏页操作，以及同名已确认／待确认档案与撤回                                 |
-| [tests/user-data/backup.test.mjs](../../tests/user-data/backup.test.mjs)                                         | 单元       | 认证表精确白名单及安全的备份连接凭据传递                                                   |
-| [tests/user-data/auth-migration.integration.test.mjs](../../tests/user-data/auth-migration.integration.test.mjs) | 集成       | 拒绝接管当前搜索路径 schema 中无归属标记的认证表                                           |
+| 脚本                                                                                                             | 类型       | 用途                                                                                                                |
+| ---------------------------------------------------------------------------------------------------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------- |
+| [tests/user-data/collections.test.mjs](../../tests/user-data/collections.test.mjs)                               | 单元       | 私人分组校验、保留分组结构、批次体积限制与重命名冲突                                                                |
+| [tests/user-data/compact-tabs.browser.mjs](../../tests/user-data/compact-tabs.browser.mjs)                       | 浏览器     | 1440／768／390／320 像素下简略列表分类标签位于结果上方；使用本地合成数据并阻止外部请求                              |
+| [tests/user-data/collections.browser.mjs](../../tests/user-data/collections.browser.mjs)                         | 浏览器     | 1440／768／390／320 像素下的新建、整理、改名、删除撤销、分组导出和私人恢复                                          |
+| [tests/user-data/rmp-favorites.test.mjs](../../tests/user-data/rmp-favorites.test.mjs)                           | 单元       | RMP 来源身份、评分保留及公开交换格式校验                                                                            |
+| [tests/user-data/rmp-favorites.browser.mjs](../../tests/user-data/rmp-favorites.browser.mjs)                     | 浏览器     | 教师库、档案、收藏页操作，以及同名已确认／待确认档案与撤回                                                          |
+| [tests/user-data/backup.test.mjs](../../tests/user-data/backup.test.mjs)                                         | 单元       | 认证表精确白名单及安全的备份连接凭据传递                                                                            |
+| [tests/user-data/auth-migration.integration.test.mjs](../../tests/user-data/auth-migration.integration.test.mjs) | 集成       | 拒绝接管当前搜索路径 schema 中无归属标记的认证表                                                                    |
 | [tests/user-data/history.browser.mjs](../../tests/user-data/history.browser.mjs)                                 | 浏览器     | 检查清理后的导出、清空与取消、跨标签删除，以及英文 1440px 和中文 320px 下长短记录按列对齐、键盘横滚时操作位置稳定。 |
-| [tests/user-data/email-login.live.browser.mjs](../../tests/user-data/email-login.live.browser.mjs)               | 真实浏览器 | 两封实际投递的验证码、拒绝重复使用、独立设备登录同一账号与分别退出                         |
+| [tests/user-data/email-login.live.browser.mjs](../../tests/user-data/email-login.live.browser.mjs)               | 真实浏览器 | 两封实际投递的验证码、拒绝重复使用、独立设备登录同一账号与分别退出                                                  |
 
 运行 `BASE_URL="$TEST_ORIGIN" node tests/search/history-navigation.browser.mjs`，在英文 1440px、中文 320px 下检查修改关键词后直接切换筛选或排序、同一词的多组条件、从最近和历史恢复、从课程详情返回，以及长行横向滚动。通过 `HISTORY_TEST_OUTPUT` 将截图保存在仓库之外。还会检查仅含筛选条件的搜索是否等到本次响应确定学期后才保存，以及缺少学期数据的结果是否跳过历史记录。 打开并关闭课程详情后，未提交的关键词仍保留在搜索框，改变筛选时会应用该词。
 
@@ -692,41 +880,41 @@ PGLITE_MODULE=/absolute/path/to/pglite/dist/index.js node --test tests/search/pr
 
 默认 JavaScript 测试包含以下规则与真实 SQL 检查：
 
-| 测试 | 覆盖内容 |
-| --- | --- |
-| `tests/auth/admin-roles.test.mjs` | 现有账号授权、前缀隔离、不可修改审计、显式 CLI 授权、同源校验和最后一个管理员保护；使用 PGlite。 |
-| `tests/auth/admin-roles-postgres.integration.test.mjs` | 可选的真实 PostgreSQL 锁、并发撤销最后管理员、等待锁期间撤销操作人权限。设置 `ADMIN_ROLES_DATABASE_TEST=1`；只创建并清理隔离临时 schema，不在应用命名空间给真实用户授权。 |
-| `tests/calendar/no-class-days.test.mjs` | 官方停课标记、日历校验、日期型节假日结束边界。 |
-| `tests/gestures/tab-swipe.test.mjs` | 已注册可见标签的顺序、滑动方向和不应触发滑动的目标。 |
-| `tests/rmp/admin-auth.test.mjs` | 有效会话、已验证账号、当前角色、拒绝机器令牌与测试库角色校验。 |
-| `tests/rmp/dev-ingress.test.mjs` | 真实 HTTP socket 签名、替换伪造请求头、签名过期和可信内网范围。 |
-| `tests/rmp/admin-decisions.test.mjs` | 人工覆盖、过期写入冲突、审计保留、事务回滚、重建后人工决定仍有效；使用 PGlite。 |
-| `tests/rmp/admin-list.test.mjs` | 验证绑定状态、决定来源和校区的组合筛选，以及总数和分页。 |
-| `tests/rmp/admin-batch.test.mjs` | 批量变更的必填源指纹、版本冲突、官方目标校验、原子回滚和逐组审计。 |
-| `tests/rmp/official-courses.test.mjs` | 精确课程和校区匹配、已发布目录学期范围、官方授课历史及批量查询。 |
-| `tests/rmp/library-overlay.test.mjs` | PGlite 中核验没有有效评论的档案级课程搜索、人工绑定/解绑/排除优先级、校区隔离及原始评论精确搜索回退；`node --test tests/rmp/library-overlay.test.mjs`，无网络或持久写入。 |
-| `tests/rmp/assistance-access.test.mjs` | 运行 `node --test tests/rmp/assistance-access.test.mjs`，使用内存 PGlite 样本验证授权范围、读写权限、候选依据、事务审计、到期撤销、限签发人取回、旧令牌更换及过期删除。 |
-| `tests/rmp/assistance.test.mjs` · `tests/rmp/assistance-queue.test.mjs` | 任务范围、短期令牌、不可变提案、分页、部分审核、重放及实时授课证据变化失效；PGlite 中执行真实 SQL。 |
-| `tests/rmp/assistance-evidence.test.mjs` | 批量导出、校区隔离、抽样标识、公开证据裁剪和 Unicode 边界。 |
-| `tests/rmp/assistance-client.test.mjs` | 显式目标、TLS/内网范围、令牌保密及拒绝重定向；模拟传输。 |
-| `tests/search/advanced-query.test.mjs` | 先修要求、标题和单个教师的精确筛选；小数点边界、合并先修标题、语法错误与禁止语义不同的兜底。 |
-| `tests/syllabus/revisions.test.mjs` | 语义文档差异、来源与格式分类、重复版本合并和不完整旧归档。 |
-| `tests/syllabus/revision-storage.test.mjs` | PGlite 中的真实归档插入与去重，不重写已有内容。 |
+| 测试                                                                    | 覆盖内容                                                                                                                                                                  |
+| ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tests/auth/admin-roles.test.mjs`                                       | 现有账号授权、前缀隔离、不可修改审计、显式 CLI 授权、同源校验和最后一个管理员保护；使用 PGlite。                                                                          |
+| `tests/auth/admin-roles-postgres.integration.test.mjs`                  | 可选的真实 PostgreSQL 锁、并发撤销最后管理员、等待锁期间撤销操作人权限。设置 `ADMIN_ROLES_DATABASE_TEST=1`；只创建并清理隔离临时 schema，不在应用命名空间给真实用户授权。 |
+| `tests/calendar/no-class-days.test.mjs`                                 | 官方停课标记、日历校验、日期型节假日结束边界。                                                                                                                            |
+| `tests/gestures/tab-swipe.test.mjs`                                     | 已注册可见标签的顺序、滑动方向和不应触发滑动的目标。                                                                                                                      |
+| `tests/rmp/admin-auth.test.mjs`                                         | 有效会话、已验证账号、当前角色、拒绝机器令牌与测试库角色校验。                                                                                                            |
+| `tests/rmp/dev-ingress.test.mjs`                                        | 真实 HTTP socket 签名、替换伪造请求头、签名过期和可信内网范围。                                                                                                           |
+| `tests/rmp/admin-decisions.test.mjs`                                    | 人工覆盖、过期写入冲突、审计保留、事务回滚、重建后人工决定仍有效；使用 PGlite。                                                                                           |
+| `tests/rmp/admin-list.test.mjs`                                         | 验证绑定状态、决定来源和校区的组合筛选，以及总数和分页。                                                                                                                  |
+| `tests/rmp/admin-batch.test.mjs`                                        | 批量变更的必填源指纹、版本冲突、官方目标校验、原子回滚和逐组审计。                                                                                                        |
+| `tests/rmp/official-courses.test.mjs`                                   | 精确课程和校区匹配、已发布目录学期范围、官方授课历史及批量查询。                                                                                                          |
+| `tests/rmp/library-overlay.test.mjs`                                    | PGlite 中核验没有有效评论的档案级课程搜索、人工绑定/解绑/排除优先级、校区隔离及原始评论精确搜索回退；`node --test tests/rmp/library-overlay.test.mjs`，无网络或持久写入。 |
+| `tests/rmp/assistance-access.test.mjs`                                  | 运行 `node --test tests/rmp/assistance-access.test.mjs`，使用内存 PGlite 样本验证授权范围、读写权限、候选依据、事务审计、到期撤销、限签发人取回、旧令牌更换及过期删除。   |
+| `tests/rmp/assistance.test.mjs` · `tests/rmp/assistance-queue.test.mjs` | 任务范围、短期令牌、不可变提案、分页、部分审核、重放及实时授课证据变化失效；PGlite 中执行真实 SQL。                                                                       |
+| `tests/rmp/assistance-evidence.test.mjs`                                | 批量导出、校区隔离、抽样标识、公开证据裁剪和 Unicode 边界。                                                                                                               |
+| `tests/rmp/assistance-client.test.mjs`                                  | 显式目标、TLS/内网范围、令牌保密及拒绝重定向；模拟传输。                                                                                                                  |
+| `tests/search/advanced-query.test.mjs`                                  | 先修要求、标题和单个教师的精确筛选；小数点边界、合并先修标题、语法错误与禁止语义不同的兜底。                                                                              |
+| `tests/syllabus/revisions.test.mjs`                                     | 语义文档差异、来源与格式分类、重复版本合并和不完整旧归档。                                                                                                                |
+| `tests/syllabus/revision-storage.test.mjs`                              | PGlite 中的真实归档插入与去重，不重写已有内容。                                                                                                                           |
 
 `tests/rmp/test_numeric_reconciliation.py` 检查数字课号的官方学科证据、校区核验和多学科同号冲突。`tests/rmp/test_course_matching.py` 检查学季转换日期、Fisher 更名前后的课程编号以及学生缩写所需的教师证据。`tests/rmp/test_reconciliation_plan.py` 检查仅课程关联的变更计划与摘要。除默认测试外运行 `pnpm test:python`。这些测试使用本地样本，另行启用的课程匹配数据库测试会在只读事务内独立核对已接受的学季制映射中所有评论的日期。
 
 浏览器脚本使用受控 API 样例和本地已安装浏览器，不给生产账号授权，也不修改生产 RMP 记录。配置脚本的基础 URL；需要时通过 `PLAYWRIGHT_MODULE` 与 `PLAYWRIGHT_CHROMIUM_EXECUTABLE` 指向已安装运行环境。
 
-| 浏览器脚本 | 检查内容 |
-| --- | --- |
-| `tests/auth/admin-users.browser.mjs` | 桌面和手机账号搜索、理由校验、授权请求、审计预览、最后管理员报错和无权限状态隐私。 |
-| `tests/rmp/admin.browser.mjs` | 中英文 320/390/768/1440px 列表、组合筛选、分页、歧义原因、候选依据和决定编辑。 |
-| `tests/rmp/admin-batch.browser.mjs` | 中英文批量填充、粘贴单列、键盘移行、跨筛选保留草稿、逐格高亮、原子提交及冲突恢复。使用拦截 API 的浏览器样本，无生产写入。 |
-| `tests/rmp/assistance.browser.mjs` | 中英文桌面和移动端样本验证凭证签发、复看、复制与撤销，旧版令牌更换、过期删除、离线导出及部分审批。 |
-| `tests/calendar/no-class-days.browser.mjs` | 在不同时区和屏宽验证单日与多日假期的日期跨度、整日底色、当日日程、美国东部时间的今天标记、课号字号和真实时长。 |
-| `tests/gestures/course-tabs.browser.mjs` | 实际触摸切换大纲标签、醒目的官方/RMP 来源及数量。 |
-| `tests/gestures/scroll-chain.browser.mjs` | 原生与同源 iframe 的滚轮、触摸边界衔接，以及模态框不带动背景。 |
-| `tests/planning/search.browser.mjs` | 在桌面和手机验证长学期顶部校区、操作栏吸附与解除、小数课号搜索、明确选择、返回路径与高级字段。桌面测试还核对详情面板关联的来源要求、学分配额、原有占位项，以及单独加入先修课。 |
+| 浏览器脚本                                 | 检查内容                                                                                                                                                                       |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `tests/auth/admin-users.browser.mjs`       | 桌面和手机账号搜索、理由校验、授权请求、审计预览、最后管理员报错和无权限状态隐私。                                                                                             |
+| `tests/rmp/admin.browser.mjs`              | 中英文 320/390/768/1440px 列表、组合筛选、分页、歧义原因、候选依据和决定编辑。                                                                                                 |
+| `tests/rmp/admin-batch.browser.mjs`        | 中英文批量填充、粘贴单列、键盘移行、跨筛选保留草稿、逐格高亮、原子提交及冲突恢复。使用拦截 API 的浏览器样本，无生产写入。                                                      |
+| `tests/rmp/assistance.browser.mjs`         | 中英文桌面和移动端样本验证凭证签发、复看、复制与撤销，旧版令牌更换、过期删除、离线导出及部分审批。                                                                             |
+| `tests/calendar/no-class-days.browser.mjs` | 在不同时区和屏宽验证单日与多日假期的日期跨度、整日底色、当日日程、美国东部时间的今天标记、课号字号和真实时长。                                                                 |
+| `tests/gestures/course-tabs.browser.mjs`   | 实际触摸切换大纲标签、醒目的官方/RMP 来源及数量。                                                                                                                              |
+| `tests/gestures/scroll-chain.browser.mjs`  | 原生与同源 iframe 的滚轮、触摸边界衔接，以及模态框不带动背景。                                                                                                                 |
+| `tests/planning/search.browser.mjs`        | 在桌面和手机验证长学期顶部校区、操作栏吸附与解除、小数课号搜索、明确选择、返回路径与高级字段。桌面测试还核对详情面板关联的来源要求、学分配额、原有占位项，以及单独加入先修课。 |
 
 `tests/planning/simulation.browser.mjs` 还会在班次全部完成前观察进度变化，检查足够宽的课程块确实显示准确时间，并继续覆盖余位刷新、排课方案切换、保存和响应式布局。`tests/syllabus/experience.browser.mjs` 增加文档/逐行切换、语义表格、颜色可区分、仅在正文变化时显示入口和手机焦点/布局检查。
 
@@ -734,25 +922,25 @@ PGLITE_MODULE=/absolute/path/to/pglite/dist/index.js node --test tests/search/pr
 
 下列新增 `*.test.mjs` 默认通过 `pnpm test` 运行，显式选择的真实外部检查除外。普通单元／SQL 测试使用合成数据、注入传输或一次性内存 PGlite，不修改生产账号、RMP 映射或术语记录。`glossary-command` 创建临时本地输入文件；浏览器脚本独立运行，使用受控应用 API。
 
-| 脚本 | 用途 |
-| --- | --- |
-| `tests/auth/devices.test.mjs` | PGlite 检查会话全期有效设备、归属校验、token 不外发及可选归属地失败隔离。 |
-| `tests/auth/account-session.browser.mjs` | 旧有效会话、通行密钥／设备错误隔离、实时管理员权限和有界字段比较，并保留分类元数据。 |
-| `tests/rmp/admin-draft.test.mjs` | 验证批量目标修改、版本冲突及歧义候选与授课证据的双语说明。 |
-| `tests/rmp/assistance-sources.test.mjs` | 任务组来源范围、严格公开字段白名单、完整评论／课程介绍分页、过期来源与隐私边界。 |
-| `tests/search/local-text.test.mjs` | 一次规范化、重音、词序变化、紧凑课程代码与每快照一次字段提取。 |
-| `tests/search/query-builder.test.mjs` | 可视字段编辑和移除标签保留关键词、精确条件与查询上限。 |
-| `tests/search/query-builder.browser.mjs` | 受控 API 下检查双语主搜索框按姓名找教师、按校区展示档案、各字段输入提示、联想不可用、字段编辑、验证、条件标签及桌面／手机溢出。 |
-| `tests/translation/academic-glossary.test.mjs` | 学术术语辨义、双向匹配、有界验证、提示词数据边界和按版本失效的网关缓存。 |
-| `tests/translation/bilibili.test.mjs` | 模拟传输检查固定官方地址／模型、优先模型回退、输出验证和冷却／限流。 |
-| `tests/translation/bilibili-api.integration.test.mjs` | 设置 BILIBILI_TRANSLATION_TEST=1 后，向两个 Bilibili 模型发送合成大学文本的真实调用。 |
-| `tests/translation/bilibili.browser.mjs` | 使用模拟翻译检查服务标识、术语和展开/替换模式；在 320、390、700px 与桌面检查课程简介。手机原文、译文和翻译控件对齐课程标签字号，桌面正文 16px，两个翻译控件 13px。 |
-| `tests/translation/glossary-client.test.mjs` | 公开快照有界读取、合并并发、版本单调、强制刷新和保留最近有效术语表。 |
-| `tests/translation/glossary-command.test.mjs` | 注入存储检查 seed/show、本地文件验证与 apply、文件上限及修订保留。 |
-| `tests/translation/glossary-store.test.mjs` | PGlite 检查翻译域 JSONB 快照、修订零内置内容和乐观锁原子替换。 |
-| `tests/translation/text-priority.test.mjs` | 已就绪本机翻译不等待在线术语元数据启动，在线回退保留当前术语。 |
-| `tests/user-data/saved-search.test.mjs` | 私有本机项目／分类／标签索引及成员变化后的刷新。 |
-| `tests/user-data/sync-differences.test.mjs` | 嵌套变化字段、false／空／删除值和分类成员／标签差异，不改变同步修改规则。 |
+| 脚本                                                  | 用途                                                                                                                                                               |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `tests/auth/devices.test.mjs`                         | PGlite 检查会话全期有效设备、归属校验、token 不外发及可选归属地失败隔离。                                                                                          |
+| `tests/auth/account-session.browser.mjs`              | 旧有效会话、通行密钥／设备错误隔离、实时管理员权限和有界字段比较，并保留分类元数据。                                                                               |
+| `tests/rmp/admin-draft.test.mjs`                      | 验证批量目标修改、版本冲突及歧义候选与授课证据的双语说明。                                                                                                         |
+| `tests/rmp/assistance-sources.test.mjs`               | 任务组来源范围、严格公开字段白名单、完整评论／课程介绍分页、过期来源与隐私边界。                                                                                   |
+| `tests/search/local-text.test.mjs`                    | 一次规范化、重音、词序变化、紧凑课程代码与每快照一次字段提取。                                                                                                     |
+| `tests/search/query-builder.test.mjs`                 | 可视字段编辑和移除标签保留关键词、精确条件与查询上限。                                                                                                             |
+| `tests/search/query-builder.browser.mjs`              | 受控 API 下检查双语主搜索框按姓名找教师、按校区展示档案、各字段输入提示、联想不可用、字段编辑、验证、条件标签及桌面／手机溢出。                                    |
+| `tests/translation/academic-glossary.test.mjs`        | 学术术语辨义、双向匹配、有界验证、提示词数据边界和按版本失效的网关缓存。                                                                                           |
+| `tests/translation/bilibili.test.mjs`                 | 模拟传输检查固定官方地址／模型、优先模型回退、输出验证和冷却／限流。                                                                                               |
+| `tests/translation/bilibili-api.integration.test.mjs` | 设置 BILIBILI_TRANSLATION_TEST=1 后，向两个 Bilibili 模型发送合成大学文本的真实调用。                                                                              |
+| `tests/translation/bilibili.browser.mjs`              | 使用模拟翻译检查服务标识、术语和展开/替换模式；在 320、390、700px 与桌面检查课程简介。手机原文、译文和翻译控件对齐课程标签字号，桌面正文 16px，两个翻译控件 13px。 |
+| `tests/translation/glossary-client.test.mjs`          | 公开快照有界读取、合并并发、版本单调、强制刷新和保留最近有效术语表。                                                                                               |
+| `tests/translation/glossary-command.test.mjs`         | 注入存储检查 seed/show、本地文件验证与 apply、文件上限及修订保留。                                                                                                 |
+| `tests/translation/glossary-store.test.mjs`           | PGlite 检查翻译域 JSONB 快照、修订零内置内容和乐观锁原子替换。                                                                                                     |
+| `tests/translation/text-priority.test.mjs`            | 已就绪本机翻译不等待在线术语元数据启动，在线回退保留当前术语。                                                                                                     |
+| `tests/user-data/saved-search.test.mjs`               | 私有本机项目／分类／标签索引及成员变化后的刷新。                                                                                                                   |
+| `tests/user-data/sync-differences.test.mjs`           | 嵌套变化字段、false／空／删除值和分类成员／标签差异，不改变同步修改规则。                                                                                          |
 
 在仓库根目录运行关联单元／SQL 或独立浏览器检查：
 
@@ -780,11 +968,11 @@ BILIBILI_TRANSLATION_TEST=1 node --test tests/translation/bilibili-api.integrati
 
 ### 搜索数据库工具
 
-| 脚本 | 运行与影响 |
-| --- | --- |
-| `scripts/search/audit.mjs` | `node --env-file-if-exists=.env.local scripts/search/audit.mjs REPORT_FILE`；需要已有数据库，以只读事务执行 EXPLAIN ANALYZE，仅写本地报告。 |
-| `scripts/search/benchmark.mjs` | `node --env-file-if-exists=.env.local scripts/search/benchmark.mjs`；可选基线模块与报告文件参数，只读比较数据库并写本地报告。 |
-| `scripts/search/migrate.mjs` | `node --env-file-if-exists=.env.local scripts/search/migrate.mjs --after-query-release`；增量写 CONCURRENTLY 索引，可创建 pg_trgm，必须先部署集合查询。 |
+| 脚本                           | 运行与影响                                                                                                                                              |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `scripts/search/audit.mjs`     | `node --env-file-if-exists=.env.local scripts/search/audit.mjs REPORT_FILE`；需要已有数据库，以只读事务执行 EXPLAIN ANALYZE，仅写本地报告。             |
+| `scripts/search/benchmark.mjs` | `node --env-file-if-exists=.env.local scripts/search/benchmark.mjs`；可选基线模块与报告文件参数，只读比较数据库并写本地报告。                           |
+| `scripts/search/migrate.mjs`   | `node --env-file-if-exists=.env.local scripts/search/migrate.mjs --after-query-release`；增量写 CONCURRENTLY 索引，可创建 pg_trgm，必须先部署集合查询。 |
 
 工具需要 `DATABASE_URL`，均不调用外部 AI 服务。前两项虽只读，仍会占用真实数据库资源；迁移属于运维操作，不在 `pnpm test` 中。安全顺序、部分索引处理与带日期本地基准见[搜索运维](search-operations.md)。测量和样本命中数相同不保证生产耗时或完整语义等价。
 
@@ -824,9 +1012,7 @@ BILIBILI_TRANSLATION_TEST=1 node --test tests/translation/bilibili-api.integrati
 
 规划工作区浏览器测试通过合成数据核对报告选择、课程树键盘操作、状态筛选及课程归属。日历分享测试覆盖顶部显示控件和 Google 订阅流程。翻译测试核对六个模型选项及选择后的按钮图标。
 
-
 RMP 课程面板的双语浏览器夹具还覆盖本课程零评价、已核验教师的跨课程评分、原始课程标注、按需评论预览和相同姓名的未绑定档案。人员缓存测试覆盖最近的院系任职资料；历史名册单独保留日期。
-
 
 运行 `node tests/people/evidence.browser.mjs` 检查职位、历史名册、无资料及失败重试。设置 `PEOPLE_TEST_BASE_URL` 指向测试站点，`PEOPLE_TEST_OUTPUT` 用于保存截图。默认使用夹具，`PEOPLE_EVIDENCE_LIVE=1` 改为读取指定站点真实资料。真实测试实例使用只读数据库连接。
 
@@ -843,7 +1029,6 @@ RMP 课程面板的双语浏览器夹具还覆盖本课程零评价、已核验�
 ```sh
 BASE_URL=http://localhost:3000 WORKSPACE_SCREENSHOT_DIR=/tmp/workspace-captures node tests/catalog/course-workspace-live.browser.mjs
 ```
-
 
 ## 全量采集回归
 

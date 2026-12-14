@@ -56,6 +56,8 @@ Official catalog, syllabus and RMP jobs have separate timestamps and states.
 
 Inputs, page sizes and offsets are bounded; SQL values are parameterized. Failures report unavailable data rather than empty reviews. Profile counts, course lists and review pages use one read-only transaction.
 
+The full-data checks run inside read-only transactions. The source-retention check runs by default against its own in-memory PGlite instance. It applies the migration twice, verifies a review can be deactivated and checks that all three raw tables reject deletion and truncation.
+
 ```sh
 RMP_INTEGRATION_TESTS=1 node --env-file-if-exists=.env.local --test tests/rmp/*integration.test.mjs
 node tests/rmp/library.browser.mjs

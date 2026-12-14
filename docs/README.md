@@ -7,6 +7,8 @@ Run commands from the repository root. English is the default; the Chinese tree 
 ## Start here
 
 - [Testing](testing.md)
+- [Database review and rollout rehearsal](database-review.md)
+- [Versioned programs, planning and verification](planning/reference.md)
 - [Search controls and operations](search-operations.md)
 - [Releases and versioning](releases.md)
 - [Accounts, favorites and sharing](user-data.md)

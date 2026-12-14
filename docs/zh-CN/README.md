@@ -7,6 +7,8 @@
 ## 从这里开始
 
 - [测试说明](testing.md)
+- [数据库清查与上线演练](database-review.md)
+- [专业版本、排课与核验](planning/reference.md)
 - [搜索控件与运维](search-operations.md)
 - [Release 与版本管理](releases.md)
 - [账号、收藏与分享](user-data.md)

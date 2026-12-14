@@ -85,14 +85,15 @@ GitHub 的定时任务可能延迟，见[官方 schedule 说明](https://docs.gi
 失败返回不可用状态，不伪装为无评价。档案详情在同一只读事务中读取，
 避免数量、课程列表和评论分页来自不同快照。
 
-真实数据库测试验证全部校区、未确认档案、原始课程过滤、分页去重、
-历史补充、原始数据保护和已确认评分隔离。
+全量数据库测试使用只读事务，验证全部校区、未确认档案、原始课程过滤、分页去重、历史补充和已确认评分隔离。
+原始数据保护测试默认在独立 PGlite 内存库重复执行迁移，验证评价可以更新，三张源表都阻止删除和清空。
 浏览器测试覆盖双语、320/390/768/1440px、返回导航及真实 Mansfield 评价线索。
 
 ```sh
 RMP_INTEGRATION_TESTS=1 node --env-file-if-exists=.env.local --test tests/rmp/*integration.test.mjs
 node tests/rmp/library.browser.mjs
 node tests/rmp/course-leads.browser.mjs
+node tests/rmp/period-layout.browser.mjs
 ```
 
 浏览器脚本接受 `PLAYWRIGHT_MODULE`、`PLAYWRIGHT_CHROMIUM_EXECUTABLE`、

@@ -2,7 +2,9 @@
 
 English · [简体中文](zh-CN/translation.md) · [Provider operations](translation-operations.md)
 
-Translation starts when a reader requests it inside the existing Next.js application. There is no separate process or health-polling job. Source text stays visible until a validated result arrives; failure leaves it available. English and Simplified Chinese are supported; `zh` normalizes to `zh-CN`. The content-language heuristic chooses the opposite language independently of the interface language.
+Translation starts when a reader requests it inside the existing Next.js application. There is no separate process or health-polling job. Source text stays visible until a validated result arrives; failure leaves it available. English and Simplified Chinese are supported; `zh` normalizes to `zh-CN`. Academic text uses a language heuristic to choose the direction.
+
+Public comments target the reader's current interface language. Local matching discounts course identifiers, links, acronyms and grades. A browser with an installed language detector can refine a tentative result without downloading a model. A different detected language reveals a manual translation action. Same-language or nonlinguistic messages stay unchanged. Short and mixed-language comments can be misclassified. Comments never auto-translate, even if automatic academic translation is enabled. For languages outside the supported local pair, explicitly choose a compatible server model. The isolated sandbox can return exact bilingual demo translations without a provider call.
 
 ## Routing and model choices
 

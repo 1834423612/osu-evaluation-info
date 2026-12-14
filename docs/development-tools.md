@@ -4,7 +4,7 @@ English · [简体中文](zh-CN/development-tools.md)
 
 ## Local database and live comparison
 
-Open `/lists` for 26 public course lists. With Alex, open **My lists** to compare an edited fork with an updated original, review incoming changes, or open an archived favorite. In the course picker, choose **Saved items** to compare a folder containing courses and sections with a folder containing only faculty and syllabi. Try unfiled items and bulk selection across overlapping folders. The public guide at `/lists/12345678-1234-4234-8234-123456789abc` has separate discussions for the list and its courses. Try `/rmp/123` for site votes alongside RMP totals. The local admin pages `/admin/community` and `/admin/feedback` include a hidden comment linked to a report and six feedback submissions with different statuses, diagnostics and element annotations.
+Open `/lists` to browse the public originals. The 40 list records include private drafts, independent forks, contributions and three lists available for recovery. The public guide at `/lists/12345678-1234-4234-8234-123456789abc` has separate discussions for the list and its courses. Compare course and section folders against faculty and syllabus folders in the saved-items picker. Use `/rmp/123` to check the difference between interactive votes and the read-only RMP counts. The two queues at `/admin/community` and `/admin/feedback` include moderation, seven reports and associated context.
 
 Use Node 24 and a non-root account. Run `pnpm install --frozen-lockfile` and `pnpm dev`. The launcher starts a password-protected PostgreSQL 18 instance on loopback, runs the existing migrations and loads synthetic data. It replaces database and service settings in the child process only. A remote `DATABASE_URL` in `.env.local` is never a fallback. Starting `next dev` directly without the isolated configuration is blocked. Deployments still use the ordinary production API and database settings.
 
@@ -12,7 +12,31 @@ Use Node 24 and a non-root account. Run `pnpm install --frozen-lockfile` and `pn
 - Try Columbus MATH 1151, class 12345 in Autumn 2026, CSE 2221 or PSYCH 1100 in Columbus and Mansfield. Open `/rmp/123` or syllabus `example123`. Test seat availability, revisions, previous terms, instructor reviews, mapping decisions, conversion history, plans, SSLE, calendars, shared collections, transfers, analytics and diagnostics. Use the account sync controls to preview cloud favorites. Existing fault and empty-state switches remain available.
 - Open **DEV** and select **Sample history · resets on reload**. Visit `/history` to explore five searches and four course visits across dates and campuses. Changes to these entries and to the recording switch stay in memory. Reload to recreate the sample or turn it off to restore your own browser history, preference and last search. This option only appears with the local sample database outside factory mode.
 - **View live** opens the local UI on a separate port. Phones keep the same private hostname. WSL can forward both ports over Tailscale. Existing Serve listeners are preserved. Only allowlisted public reads reach the production API, including validated course-summary batches. Queries on this screen go to live services. Login, user uploads, private links, administration and writes stay blocked. No browser cookie or bearer token is passed upstream. Unpublished pages have no production equivalent. Use **Back to local** to return to your editable samples.
-- Stop the dev server before running `pnpm dev:db` to prepare the data alone or `pnpm dev:db:reset` to select a fresh generation. Data persists outside the repository in `~/.local/share/osu-eval/<checkout>/pg18`. Reopening the same seed version reuses edits. Changed fixtures or migrations select a separate database after all checks pass. Old generations are retained locally and account sync IDs change on reset. Stop the server before switching branches.
+- Stop the server using a given database before preparing that database with `pnpm dev:db` or selecting a fresh generation with `pnpm dev:db:reset`. Under `~/.local/share/osu-eval/<checkout>/pg18/`, new clusters use `synthetic/data` or `reference/data`. Existing matching generations can still use `data`. Reopening the same seed version reuses edits. Changed fixtures or migrations select a separate database after all checks pass. Old generations are retained locally and account sync IDs change on reset. Stop the server before switching branches.
+
+### Rehearse the complete workflow
+
+1. On a clean generation, Alex can compare an edited fork with its source. The statistics and programming guide has incoming changes with two conflicts. The programming self-study and section-comparison examples exercise history and editing. Jordan owns the first-year science guide. Sam has a separate public adaptation. Robin has a draft and can test the unverified publication boundary.
+
+   Open `/lists?scope=trash` as Alex to recover a private copy of the statistics and programming guide. Its original remains public. Jordan has a private music list to restore. Sam has an archived public list saved by Alex. Choose a visibility on recovery and confirm that the link is unchanged. These are disposable practice records.
+2. Open the cloud plan for Jordan and inspect the reference version. The archive contains Information Systems, AU2022, with ECON 2002.01 planned for Spring 2027. Try CSE 2123 and the conditional STAT 1430.01 recommendation. Switch to the lighter scenario to see how a grade or placement check affects the semester. Sam has another version and Alex has an alternate degree scenario. A user must load the sample backup to put it in the local planner.
+3. Add MATH 1151 in one term, select a term label in its discussion, change term on the same campus and check that the comment and vote remain. Try comment translation in either language. Seeded translations run locally. Inspect the separate guest and student paths, an inactive calendar, a combined calendar subscription and a pending transfer.
+4. The launcher's six scenarios have minimum counts for every stateful route. Fixtures include local encrypted audit examples for comments, votes, lists, diagnostics, feedback, calendars, transfers, pages, plan links and collection links. The test identities and provider observations are synthetic. The local browser does not contact external IP services, live translation or the production photo directory.
+
+5. In Alex’s DEV panel, open the device transfer exercise. On the transfer page clear the selection and pick one saved item Jordan does not have, such as CSE 2231. If needed, save MATH 1151 in term 1262 from the exercise first. Create a temporary transfer. In a private window open `/transfer` on the same origin, sign in as Jordan through DEV, enter the new six-digit pairing code, request access and leave the tab open. Compare the confirmation numbers before granting access as Alex. Return to Jordan’s tab to receive and save the selected favorite. Both the pairing code and the approval request last at most ten minutes. Creating another transfer uses quota even after a code expires.
+
+### Choose the reference for this checkout
+
+A new checkout starts with two synthetic programs. The optional [reference archive](planning/reference.md) provides the verified program and sample material. Its selection is private to the checkout. It has no effect on hosted services, other checkouts or independent test clusters.
+
+```sh
+export WAHO_PLANNING_REFERENCE_DUMP=/absolute/path/osu_planning_reference_20261212-release02.dump
+pnpm dev:db --default-reference
+unset WAHO_PLANNING_REFERENCE_DUMP
+pnpm dev -H 127.0.0.1
+```
+
+New synthetic and reference generations use separate PostgreSQL directories. An existing matching generation stays in its original location. You can prepare the other mode while the current one is running. The new default takes effect on the next restart. Run `WAHO_PLANNING_REFERENCE_DUMP='' pnpm dev:db` to prepare the synthetic generation once, or `pnpm dev:db --default-synthetic` to make it the default. An explicit environment variable overrides the saved selection. The local data still uses fictitious people, schedules and class availability. No reset is necessary.
 
 ### Starting and restarting
 
