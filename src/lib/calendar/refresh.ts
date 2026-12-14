@@ -1,4 +1,5 @@
 import { getDatabasePool } from "../db.ts";
+import { calendarFeedRecorder } from "../user-data/publication.ts";
 import { userDataTable as table } from "../user-data/namespace.ts";
 import { readPlanningBackup, writePlanningBackup } from "../planning/cloud.ts";
 import { checkBudget } from "../user-data/rate-limit.ts";
@@ -50,15 +51,21 @@ export async function refreshStoredFeeds(
           updatedAt: new Date().toISOString(),
         });
         try {
-          await writePlanningBackup(owner, backup.version, {
-            ...backup.plan,
-            schedule: {
-              ...backup.plan.schedule,
-              calendars: backup.plan.schedule.calendars?.map((item) =>
-                item.id === updated.id ? updated : item,
-              ),
+          await writePlanningBackup(
+            owner,
+            backup.version,
+            {
+              ...backup.plan,
+              schedule: {
+                ...backup.plan.schedule,
+                calendars: backup.plan.schedule.calendars?.map((item) =>
+                  item.id === updated.id ? updated : item,
+                ),
+              },
             },
-          });
+            undefined,
+            calendarFeedRecorder(owner),
+          );
           return;
         } catch (error) {
           if (

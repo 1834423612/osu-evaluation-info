@@ -1,3 +1,8 @@
+import { calendarView, visibleCalendar } from "./publication-update.ts";
+import {
+  requireRecorder,
+  type PublicationRecorder,
+} from "../user-data/publication.ts";
 import { randomUUID, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { getDatabasePool } from "../db.ts";
@@ -5,16 +10,13 @@ import { userDataTable as table } from "../user-data/namespace.ts";
 import { privateDigest, checkBudget } from "../user-data/rate-limit.ts";
 import { UserDataError } from "../user-data/http.ts";
 import {
-  combinedEvents,
   calendarSchema,
   officialCalendarPresentationSchema,
   DEFAULT_OFFICIAL_CALENDAR_PRESENTATION,
 } from "./model.ts";
 import { planningTable } from "../planning/namespace.ts";
 import {
-  academicForCalendar,
   academicDaySchema,
-  officialCalendars,
   isOfficialCalendar,
   selectionIncludesAcademic,
 } from "./academic.ts";
@@ -49,6 +51,8 @@ const token = (row: LinkRow) =>
     privateDigest(`${row.id}:${row.owner_id}:${row.seed}`, "calendar-link"),
     "hex",
   ).toString("base64url");
+const intentProof = (row: LinkRow) =>
+  privateDigest(row.id + ":" + row.seed, "calendar-intent");
 export async function calendarLinks(owner: string) {
   const result = await getDatabasePool().query(
     `SELECT * FROM ${table("calendar_link")} WHERE owner_id=$1 AND revoked_at IS NULL ORDER BY created_at DESC`,
@@ -61,23 +65,17 @@ export async function calendarLinks(owner: string) {
     author: row.author,
     expiresAt: row.expires_at,
     token: token(row),
+    intentProof: intentProof(row),
   }));
 }
 export async function publishCalendar(
   owner: string,
   input: z.infer<typeof calendarLinkInput>,
+  audit: PublicationRecorder = requireRecorder,
 ) {
   await checkBudget("calendar-publish", owner, 3600, 30);
   const ids = [...new Set(input.calendarIds)].sort();
   const privateIds = ids.filter((id) => !isOfficialCalendar(id));
-  if (privateIds.length) {
-    const owned = await getDatabasePool().query(
-      `SELECT id FROM ${table("calendar")} WHERE owner_id=$1 AND id=ANY($2::text[])`,
-      [owner, privateIds],
-    );
-    if (owned.rows.length !== privateIds.length)
-      throw new UserDataError("calendar_not_synced", 409);
-  }
   const key = privateDigest(JSON.stringify(ids), "calendar-selection");
   const db = await getDatabasePool().connect();
   try {
@@ -85,6 +83,14 @@ export async function publishCalendar(
     await db.query("SELECT pg_advisory_xact_lock(hashtext($1))", [
       "calendar-publish:" + owner,
     ]);
+    if (privateIds.length) {
+      const owned = await db.query(
+        `SELECT id FROM ${table("calendar")} WHERE owner_id=$1 AND id=ANY($2::text[])`,
+        [owner, privateIds],
+      );
+      if (owned.rows.length !== privateIds.length)
+        throw new UserDataError("calendar_not_synced", 409);
+    }
     const capacity = await db.query(
       `SELECT count(*) AS n FROM ${table("calendar_link")} WHERE owner_id=$1 AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at>now()) AND selection_key<>$2`,
       [owner, key],
@@ -92,7 +98,7 @@ export async function publishCalendar(
     if (Number(capacity.rows[0].n) >= 50)
       throw new UserDataError("calendar_link_capacity", 409);
     const result = await db.query(
-      `INSERT INTO ${table("calendar_link")}(id,owner_id,selection_key,calendar_ids,categories,author,seed,expires_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT(owner_id,selection_key) DO UPDATE SET categories=excluded.categories,author=excluded.author,expires_at=excluded.expires_at,seed=CASE WHEN ${table("calendar_link")}.revoked_at IS NULL THEN ${table("calendar_link")}.seed ELSE excluded.seed END,revoked_at=NULL RETURNING *`,
+      `INSERT INTO ${table("calendar_link")}(id,owner_id,selection_key,calendar_ids,categories,author,seed,expires_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT(owner_id,selection_key) DO UPDATE SET categories=excluded.categories,author=excluded.author,expires_at=excluded.expires_at,seed=CASE WHEN ${table("calendar_link")}.revoked_at IS NULL AND (${table("calendar_link")}.expires_at IS NULL OR ${table("calendar_link")}.expires_at>now()) THEN ${table("calendar_link")}.seed ELSE excluded.seed END,revoked_at=NULL RETURNING *`,
       [
         randomUUID(),
         owner,
@@ -105,8 +111,14 @@ export async function publishCalendar(
       ],
     );
     const row = result.rows[0] as LinkRow;
+    await audit(db, "calendar.create", row.id);
     await db.query("COMMIT");
-    return { id: row.id, token: token(row), expiresAt: row.expires_at };
+    return {
+      id: row.id,
+      token: token(row),
+      intentProof: intentProof(row),
+      expiresAt: row.expires_at,
+    };
   } catch (error) {
     await db.query("ROLLBACK");
     throw error;
@@ -150,40 +162,30 @@ export async function publicCalendar(id: string, provided: string) {
   const days = academic.rows.map((record) =>
     academicDaySchema.parse(record.data),
   );
-  const sources = [
-    ...all.filter((calendar) => !isOfficialCalendar(calendar.id)),
-    ...officialCalendars(days, presentation.locale, presentation),
-  ];
-  const selected = sources.filter((calendar) =>
-    row.calendar_ids.includes(calendar.id),
-  );
+  // A remote refresh may take several seconds. Confirm the link still grants
+  // this selection before returning the now-current private calendar rows.
+  const active = (
+    await getDatabasePool().query<Pick<LinkRow, "author" | "expires_at">>(
+      `SELECT author,expires_at FROM ${table("calendar_link")} WHERE id=$1 AND seed=$2
+       AND calendar_ids=$3::jsonb AND categories=$4::jsonb AND revoked_at IS NULL
+       AND (expires_at IS NULL OR expires_at>now())`,
+      [
+        row.id,
+        row.seed,
+        JSON.stringify(row.calendar_ids),
+        JSON.stringify(row.categories),
+      ],
+    )
+  ).rows[0];
+  if (!active) throw new UserDataError("unavailable", 404);
+  const view = calendarView(all, days, presentation);
   return {
     id,
-    author: row.author,
-    expiresAt: row.expires_at,
-    calendars: selected.map((c) => {
-      const events = combinedEvents(sources, c);
-      return {
-        id: c.id,
-        title: c.title,
-        description: c.description,
-        icon: c.icon,
-        color: c.color,
-        includeAcademic: false,
-        events: [
-          ...new Map(
-            [
-              ...events,
-              ...academicForCalendar(c, events, days, presentation),
-            ].map((event) => [event.id, event]),
-          ).values(),
-        ]
-          .filter((e) => row.categories.includes(e.category))
-          .map((event) => ({
-            ...event,
-            reminders: event.reminders ?? c.reminders,
-          })),
-      };
-    }),
+    intentProof: intentProof(row),
+    author: active.author,
+    expiresAt: active.expires_at,
+    calendars: view.sources
+      .filter((c) => row.calendar_ids.includes(c.id))
+      .map((c) => visibleCalendar(view.project(c.id), row.categories)!),
   };
 }

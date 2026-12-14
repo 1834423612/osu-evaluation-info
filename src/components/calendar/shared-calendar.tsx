@@ -48,7 +48,7 @@ export function SharedCalendar() {
     { plan, setPlan, ready, persist } = usePlanningWorkspace(account);
   const [data, setData] = useState<{
       calendars: UserCalendar[];
-      subscription: { id: string; token: string };
+      subscription: { id: string; token: string; intentProof?: string };
       author: {
         nickname?: string;
       };
@@ -81,7 +81,11 @@ export function SharedCalendar() {
               updatedAt: new Date().toISOString(),
             }),
         );
-        setData({ ...body, calendars, subscription: { id, token } });
+        setData({
+          ...body,
+          calendars,
+          subscription: { id, token, intentProof: body.intentProof },
+        });
         const events = calendars
           .flatMap((calendar) => calendar.events)
           .sort((a, b) => a.start.localeCompare(b.start));
@@ -348,13 +352,10 @@ export function SharedCalendar() {
                     locale={locale}
                     dates={Array.from({ length: 7 }, (_, i) => shift(week, i))}
                     onEvent={(event, opener) => {
-                      const rect = opener.getBoundingClientRect();
                       setPreview({
                         event,
                         opener,
                         readOnly: true,
-                        left: rect.left,
-                        top: rect.bottom,
                       });
                     }}
                     events={

@@ -1,9 +1,11 @@
 import { useRef } from "react";
+import { PublicationNotice } from "@/components/user-data/publication-notice";
 import { Button } from "@/components/ui/button";
 import { Iconify } from "@/components/ui/icons";
 import {
   ShareLinkField,
   copyShareField,
+  confirmShareAction,
 } from "@/components/sharing/share-link-field";
 import { text, type Locale } from "@/lib/i18n";
 
@@ -12,12 +14,15 @@ export function CalendarSubscription({
   token,
   locale,
   otherClients = false,
-  onCopy = (input) => copyShareField(input, locale),
+  intentProof,
+  onCopy = (input) =>
+    copyShareField(input, locale, { resource: "calendar", id, intentProof }),
 }: {
   id: string;
   token: string;
   locale: Locale;
   otherClients?: boolean;
+  intentProof?: string;
   onCopy?: (input: HTMLInputElement | null) => Promise<unknown>;
 }) {
   const field = useRef<HTMLInputElement>(null);
@@ -66,7 +71,25 @@ export function CalendarSubscription({
               </a>
             </Button>
             <Button asChild variant="outline" size="sm">
-              <a href={url.href.replace(/^https?:/, "webcal:")}>
+              <a
+                href={url.href.replace(/^https?:/, "webcal:")}
+                onClick={async (event) => {
+                  event.preventDefault();
+                  const anchor = event.currentTarget;
+                  const target = anchor.href;
+                  if (
+                    (await confirmShareAction(locale, {
+                      resource: "calendar",
+                      id,
+                      channel: "subscribe",
+                      intentProof,
+                    })) &&
+                    anchor.isConnected &&
+                    anchor.href === target
+                  )
+                    window.location.assign(target);
+                }}
+              >
                 <Iconify iconify="lucide:globe2" size={14} />
                 {t("System calendar", "系统日历")}
               </a>
@@ -74,6 +97,7 @@ export function CalendarSubscription({
           </>
         )}
       </div>
+      {!otherClients && <PublicationNotice locale={locale} />}
       <p className="m-0 text-meta text-muted-foreground">
         {t(
           "For Google Calendar, copy the subscription URL and paste it into “From URL” in a computer browser.",

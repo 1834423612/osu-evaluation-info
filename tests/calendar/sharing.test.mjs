@@ -332,7 +332,11 @@ test("calendar feeds stay current without exposing private sources, revoke old t
     };
     const link = await publishCalendar("account-a", input);
     assert.equal(link.expiresAt, null);
+    const { calendarLinks } = await import("../../src/lib/calendar/sharing.ts");
+    assert.match(link.intentProof, /^[a-f0-9]{64}$/);
+    assert.equal((await calendarLinks("account-a"))[0].intentProof, link.intentProof);
     const shared = await publicCalendar(link.id, link.token);
+    assert.equal(shared.intentProof, link.intentProof);
     assert.equal(shared.calendars[0].events.length, 1);
     assert.deepEqual(shared.calendars[0].events[0].reminders, [10, 30]);
     const { exportCalendar } = await import("../../src/lib/calendar/ical.ts");
@@ -353,6 +357,7 @@ test("calendar feeds stay current without exposing private sources, revoke old t
     const same = await publishCalendar("account-a", input);
     assert.equal(same.id, link.id);
     assert.equal(same.token, link.token);
+    assert.equal(same.intentProof, link.intentProof);
     plan.schedule.calendars[0].events[0].title = "Changed event";
     await writePlanningBackup("account-a", 1, plan);
     assert.equal(
@@ -366,6 +371,9 @@ test("calendar feeds stay current without exposing private sources, revoke old t
     await assert.rejects(publicCalendar(link.id, link.token));
     const replaced = await publishCalendar("account-a", input);
     assert.notEqual(replaced.token, link.token);
+    assert.equal(replaced.id, link.id);
+    assert.notEqual(replaced.intentProof, link.intentProof);
+    assert.equal((await calendarLinks("account-a"))[0].intentProof, replaced.intentProof);
     await assert.rejects(publicCalendar(link.id, link.token));
     const { refreshStoredFeeds } =
       await import("../../src/lib/calendar/refresh.ts");

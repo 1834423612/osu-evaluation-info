@@ -53,7 +53,7 @@ export function DateField({
           className={
             rangeLabel
               ? "inline-flex min-h-9 min-w-0 cursor-pointer items-center gap-1 rounded-md px-1 text-meta font-semibold whitespace-nowrap tabular-nums hover:bg-muted hover:text-primary focus-visible:outline-2 focus-visible:outline-primary"
-              : "ui-components-calendar-calendar-forms-dateTrigger inline-flex min-h-10 w-full cursor-pointer items-center justify-start gap-1.5 rounded-sm px-1 py-2 text-control font-medium text-foreground tabular-nums hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-55"
+              : "ui-components-calendar-calendar-forms-dateTrigger inline-flex min-h-10 w-full cursor-pointer items-center justify-start gap-1.5 rounded-md border border-border bg-card px-2 py-2 text-control font-medium text-foreground tabular-nums hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-55"
           }
           aria-label={rangeLabel ? `${label} · ${rangeLabel}` : label}
         >

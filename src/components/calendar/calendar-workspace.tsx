@@ -80,13 +80,17 @@ function monday(date: string) {
 const shift = (date: string, days: number) =>
   dateString(new Date(Date.parse(date + "T12:00:00Z") + days * 86400000));
 export function CalendarWorkspace() {
-  const { locale } = usePreferences(),
-    t = (en: string, zh: string) => (locale === "zh" ? zh : en);
   const account = useSyncExternalStore(
     subscribePlanningScope,
     planningScope,
     () => null,
   );
+  return <CalendarSession key={JSON.stringify(account)} account={account} />;
+}
+
+function CalendarSession({ account }: { account: string | null }) {
+  const { locale } = usePreferences(),
+    t = (en: string, zh: string) => (locale === "zh" ? zh : en);
   const { plan, setPlan, ready, storageError, persist } =
     usePlanningWorkspace(account);
   const [academic, setAcademic] = useState<AcademicDay[]>([]);
@@ -269,7 +273,6 @@ export function CalendarWorkspace() {
     null,
   );
   function previewEvent(event: CalendarEvent, anchor?: HTMLElement) {
-    const rect = anchor?.getBoundingClientRect();
     setEventPreview({
       event,
       opener: anchor,
@@ -282,8 +285,6 @@ export function CalendarWorkspace() {
               : JSON.stringify([calendar.id, item.id]) === event.id,
           ),
       ),
-      left: rect?.left ?? innerWidth / 2,
-      top: rect?.bottom ?? 120,
     });
   }
   const [now, setNow] = useState(() => Date.now());
@@ -396,9 +397,32 @@ export function CalendarWorkspace() {
   );
   const [feed, setFeed] = useState(false),
     [feedUrl, setFeedUrl] = useState("");
-  const [eventEditor, setEventEditor] = useState<CalendarEvent | null>(null);
-  const existingEvent =
-    eventEditor && selected?.events.some((item) => item.id === eventEditor.id);
+  const [eventDraft, setEventEditor] = useState<{
+    calendarId: string;
+    event: CalendarEvent;
+    existing: boolean;
+    readOnly: boolean;
+  } | null>(null);
+  const eventEditor = eventDraft?.event;
+  const existingEvent = eventDraft?.existing;
+  // A remote deletion can select a fallback calendar while a draft is open.
+  // Compare just the edited event so unrelated changes are still merged.
+  const staleEvent =
+    !!eventDraft &&
+    (eventDraft.calendarId !== selected?.id ||
+      eventDraft.readOnly !== (selected?.kind === "feed") ||
+      JSON.stringify(
+        selected?.events.find((e) => e.id === eventDraft.event.id),
+      ) !== JSON.stringify(eventDraft.existing ? eventDraft.event : undefined));
+  const currentCalendar = editor && calendars.find((c) => c.id === editor.id);
+  const staleCalendar =
+    !!editor &&
+    editingExisting &&
+    (!currentCalendar ||
+      JSON.stringify({
+        ...currentCalendar,
+        editorSession: editor.editorSession,
+      }) !== editorBaseline);
   const [eventDirty, setEventDirty] = useState(false);
   const upload = useRef<HTMLInputElement>(null);
   const busy = useRef(false);
@@ -419,6 +443,7 @@ export function CalendarWorkspace() {
     return () => c.abort();
   }, [academicRetry]);
   function save(calendar: UserCalendar) {
+    if (planningScope() !== account) return false;
     if (calendar.kind === "official" || isOfficialCalendar(calendar.id))
       return false;
     try {
@@ -506,7 +531,13 @@ export function CalendarWorkspace() {
     if (owner && original && (owner.kind !== "feed" || copyFeed)) {
       setEventDirty(false);
       selectCalendar(owner.id);
-      setEventEditor(structuredClone(original));
+      setEventPreview(null);
+      setEventEditor({
+        calendarId: owner.id,
+        existing: true,
+        event: structuredClone(original),
+        readOnly: owner.kind === "feed",
+      });
     }
   }
   function create(kind: UserCalendar["kind"] = "personal") {
@@ -867,7 +898,7 @@ export function CalendarWorkspace() {
         >
           <aside
             ref={sources}
-            className="grid min-h-0 [scrollbar-width:thin] [scrollbar-color:var(--line)_transparent] auto-rows-[196px] gap-1 overflow-y-auto [overscroll-behavior:contain] p-0.5 content-[start] max-[800px]:static max-[800px]:flex max-[800px]:items-stretch max-[800px]:overflow-x-auto max-[800px]:overflow-y-hidden max-[800px]:pb-[5px] pointer-fine:auto-rows-[184px]"
+            className="grid min-h-0 [scrollbar-width:thin] [scrollbar-color:var(--line)_transparent] auto-rows-[156px] gap-2 overflow-y-auto [overscroll-behavior:contain] p-0.5 content-[start] max-[800px]:static max-[800px]:flex max-[800px]:items-stretch max-[800px]:overflow-x-auto max-[800px]:overflow-y-hidden max-[800px]:pb-[5px] pointer-fine:auto-rows-[140px]"
             aria-label={t("Calendars", "日历清单")}
           >
             {calendars.map((c) => {
@@ -885,7 +916,7 @@ export function CalendarWorkspace() {
               return (
                 <div
                   key={c.id}
-                  className="ui-components-calendar-calendar-calendar group/calendar-card relative grid h-[196px] w-full min-w-0 shrink-0 grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)_auto] border-y border-border bg-transparent text-left has-[:focus-visible]:border-primary data-[active=true]:border-foreground data-[active=true]:bg-[#282233] data-[active=true]:text-[#fffdf8] data-[color=amber]:[--calendar-color:#b0883a] data-[color=blue]:[--calendar-color:#4784bb] data-[color=mint]:[--calendar-color:#398675] data-[color=rose]:[--calendar-color:#bd5777] data-[color=violet]:[--calendar-color:#8b69b0] data-[official=true]:[--calendar-color:#398675] max-[800px]:h-[126px]! max-[800px]:flex-[0_0_min(288px,86%)] pointer-fine:h-[184px]"
+                  className="ui-components-calendar-calendar-calendar group/calendar-card relative grid h-[156px] w-full min-w-0 shrink-0 grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)_auto] rounded-lg border border-border bg-card text-left transition-colors has-[:focus-visible]:border-primary data-[active=true]:border-[var(--calendar-color)] data-[active=true]:bg-[color-mix(in_srgb,var(--calendar-color)_10%,var(--surface))] data-[active=true]:ring-1 data-[active=true]:ring-[var(--calendar-color)] data-[color=amber]:[--calendar-color:#b0883a] data-[color=blue]:[--calendar-color:#4784bb] data-[color=mint]:[--calendar-color:#398675] data-[color=rose]:[--calendar-color:#bd5777] data-[color=violet]:[--calendar-color:#8b69b0] data-[official=true]:[--calendar-color:#398675] max-[800px]:h-[126px]! max-[800px]:flex-[0_0_min(288px,86%)] pointer-fine:h-[140px]"
                   data-calendar-id={c.id}
                   data-active={c.id === selected?.id}
                   data-color={c.color}
@@ -895,7 +926,7 @@ export function CalendarWorkspace() {
                     variant="outline"
                     type="button"
                     size="sm"
-                    className="ui-components-calendar-calendar-calendarSelect grid h-full w-full min-w-0 cursor-pointer grid-cols-[minmax(0,1fr)] content-between items-center justify-stretch gap-1.5 rounded-[inherit] border-0 bg-transparent p-2.5 text-left whitespace-normal text-inherit hover:bg-foreground/5 focus-visible:-outline-offset-2 aria-pressed:hover:bg-white/5 aria-pressed:focus-visible:outline-[#ffcf72] max-[800px]:grid-cols-[minmax(0,1fr)_34%] max-[800px]:content-center max-[800px]:gap-x-2 max-[800px]:gap-y-1 max-[800px]:p-2 max-[800px]:[&_.ui-components-calendar-calendar-mini]:col-start-2 max-[800px]:[&_.ui-components-calendar-calendar-mini]:row-span-2 max-[800px]:[&_.ui-components-calendar-calendar-mini]:row-start-1"
+                    className="ui-components-calendar-calendar-calendarSelect grid h-full w-full min-w-0 cursor-pointer grid-cols-[minmax(0,1fr)] content-between items-center justify-stretch gap-1.5 rounded-[inherit] border-0 bg-transparent p-2.5 text-left whitespace-normal text-inherit hover:bg-foreground/5 focus-visible:-outline-offset-2 max-[800px]:grid-cols-[minmax(0,1fr)_34%] max-[800px]:content-center max-[800px]:gap-x-2 max-[800px]:gap-y-1 max-[800px]:p-2 min-[801px]:grid-cols-[minmax(0,1fr)_48%] min-[801px]:content-center min-[801px]:gap-y-1 min-[801px]:py-2 max-[800px]:[&_.ui-components-calendar-calendar-mini]:col-start-2 max-[800px]:[&_.ui-components-calendar-calendar-mini]:row-span-2 max-[800px]:[&_.ui-components-calendar-calendar-mini]:row-start-1 min-[801px]:[&_.ui-components-calendar-calendar-mini]:col-start-2 min-[801px]:[&_.ui-components-calendar-calendar-mini]:row-start-2 min-[801px]:[&_.ui-components-calendar-calendar-mini]:h-12 min-[801px]:[&>strong]:col-span-full"
                     aria-pressed={c.id === selected?.id}
                     onClick={() => {
                       selectCalendar(c.id);
@@ -929,7 +960,7 @@ export function CalendarWorkspace() {
                         <Iconify
                           iconify="lucide:circle-check"
                           size={16}
-                          className="shrink-0 text-[#ffcf72]"
+                          className="shrink-0 text-success"
                           aria-hidden="true"
                         />
                       ) : (
@@ -947,7 +978,7 @@ export function CalendarWorkspace() {
                       </span>
                       {sharedIds.has(c.id) && (
                         <span
-                          className="ui-components-calendar-calendar-sharedMark inline-flex [flex:0_0_auto] items-center text-primary group-data-[active=true]/calendar-card:text-[#ffcf72]"
+                          className="ui-components-calendar-calendar-sharedMark inline-flex [flex:0_0_auto] items-center text-primary"
                           role="img"
                           aria-label={t("Shared calendar", "已分享日历")}
                         >
@@ -969,7 +1000,7 @@ export function CalendarWorkspace() {
                           : undefined
                       }
                     />
-                    <small className="min-w-0 text-meta leading-snug text-muted-foreground group-data-[active=true]/calendar-card:text-[#e8e2ee] max-[800px]:col-start-1 max-[800px]:row-start-2">
+                    <small className="col-start-1 row-start-2 min-w-0 text-meta leading-snug text-muted-foreground">
                       {countLabel(
                         locale,
                         items.length,
@@ -977,7 +1008,8 @@ export function CalendarWorkspace() {
                         "events",
                         "个日程",
                       )}{" "}
-                      ·{" "}
+                      <span className="block max-[800px]:hidden" />
+                      <span className="min-[801px]:hidden">· </span>
                       {official ? (
                         <span className="inline-flex items-center gap-1 rounded-[5px] bg-[#dcf2e8] p-[3px_6px] text-meta text-[#265c51]">
                           {t("Official", "官方")}
@@ -995,12 +1027,12 @@ export function CalendarWorkspace() {
                   </Button>
                   {!official && (
                     <div
-                      className="ui-components-calendar-calendar-cardActions flex items-center justify-end gap-0.5 px-1.5 pointer-fine:gap-1 group-data-[active=true]/calendar-card:[&>button]:text-[#fffdf8] group-data-[active=true]/calendar-card:[&>button:focus-visible]:outline-[#ffcf72] group-data-[active=true]/calendar-card:[&>button:hover]:bg-white/15"
+                      className="ui-components-calendar-calendar-cardActions flex items-center justify-around gap-0.5 border-t border-border/60 px-1.5 pointer-fine:gap-1"
                       role="group"
                       aria-label={t("Calendar actions", "日历操作")}
                     >
                       <Button
-                        className="h-11 w-11 rounded-sm text-muted-foreground hover:bg-muted hover:text-primary pointer-fine:size-8 [&_svg]:size-3.5"
+                        className="h-11 w-11 rounded-sm text-muted-foreground hover:bg-muted hover:text-primary pointer-fine:h-8 pointer-fine:w-12 [&_svg]:size-4"
                         size="icon-sm"
                         variant="ghost"
                         type="button"
@@ -1015,7 +1047,7 @@ export function CalendarWorkspace() {
                         />
                       </Button>
                       <Button
-                        className="h-11 w-11 rounded-sm text-muted-foreground hover:bg-muted hover:text-primary pointer-fine:size-8 [&_svg]:size-3.5"
+                        className="h-11 w-11 rounded-sm text-muted-foreground hover:bg-muted hover:text-primary pointer-fine:h-8 pointer-fine:w-12 [&_svg]:size-4"
                         size="icon-sm"
                         variant="ghost"
                         type="button"
@@ -1030,7 +1062,7 @@ export function CalendarWorkspace() {
                         />
                       </Button>
                       <Button
-                        className="h-11 w-11 rounded-sm text-muted-foreground hover:bg-muted hover:text-primary pointer-fine:size-8 [&_svg]:size-3.5"
+                        className="h-11 w-11 rounded-sm text-muted-foreground hover:bg-muted hover:text-primary pointer-fine:h-8 pointer-fine:w-12 [&_svg]:size-4"
                         size="icon-sm"
                         variant="ghost"
                         type="button"
@@ -1052,7 +1084,7 @@ export function CalendarWorkspace() {
           </aside>
           <section
             ref={contentRef}
-            className="ui-components-calendar-calendar-content min-h-0 min-w-0 [scrollbar-width:thin] [scrollbar-color:var(--line)_transparent] [scrollbar-gutter:stable] overflow-auto [overscroll-behavior:contain] border-s border-border bg-card p-4 data-[simulation=true]:p-3 max-[800px]:max-h-[max(440px,_calc(100dvh_-_180px))] max-[800px]:p-3 max-[800px]:data-[simulation=true]:h-[max(520px,_calc(100dvh_-_310px))] max-[800px]:data-[simulation=true]:max-h-none max-[600px]:max-h-none max-[600px]:[scrollbar-gutter:auto] max-[600px]:overflow-visible max-[600px]:rounded-none max-[600px]:border-0 max-[600px]:bg-transparent max-[600px]:p-0 max-[600px]:data-[simulation=true]:h-auto max-[600px]:data-[simulation=true]:p-0 [&[data-simulation='true']]:flex [&[data-simulation='true']]:flex-col [&[data-simulation='true']]:overflow-hidden"
+            className="ui-components-calendar-calendar-content min-h-0 min-w-0 [scrollbar-width:thin] [scrollbar-color:var(--line)_transparent] [scrollbar-gutter:stable] overflow-auto [overscroll-behavior:contain] rounded-xl border border-border bg-card p-4 data-[simulation=true]:p-3 max-[800px]:max-h-[max(440px,_calc(100dvh_-_180px))] max-[800px]:p-3 max-[800px]:data-[simulation=true]:h-[max(520px,_calc(100dvh_-_310px))] max-[800px]:data-[simulation=true]:max-h-none max-[600px]:max-h-none max-[600px]:[scrollbar-gutter:auto] max-[600px]:overflow-visible max-[600px]:rounded-none max-[600px]:border-0 max-[600px]:bg-transparent max-[600px]:p-0 max-[600px]:data-[simulation=true]:h-auto max-[600px]:data-[simulation=true]:p-0 [&[data-simulation='true']]:flex [&[data-simulation='true']]:flex-col [&[data-simulation='true']]:overflow-hidden"
             data-simulation={
               (simulationSelected && view === "week") || undefined
             }
@@ -1077,7 +1109,7 @@ export function CalendarWorkspace() {
                       {selected.title}
                       {sharedIds.has(selected.id) && (
                         <span
-                          className="ui-components-calendar-calendar-sharedMark inline-flex [flex:0_0_auto] items-center text-primary group-data-[active=true]/calendar-card:text-[#ffcf72]"
+                          className="ui-components-calendar-calendar-sharedMark inline-flex [flex:0_0_auto] items-center text-primary"
                           role="img"
                           aria-label={t("Shared calendar", "已分享日历")}
                         >
@@ -1159,14 +1191,19 @@ export function CalendarWorkspace() {
                         onClick={() => {
                           setEventDirty(false);
                           setEventEditor({
-                            id: browserUuid(),
-                            title: "",
-                            start: week,
-                            end: shift(week, 1),
-                            allDay: true,
-                            category: "event",
-                            description: "",
-                            location: "",
+                            calendarId: selected.id,
+                            existing: false,
+                            readOnly: false,
+                            event: {
+                              id: browserUuid(),
+                              title: "",
+                              start: week,
+                              end: shift(week, 1),
+                              allDay: true,
+                              category: "event",
+                              description: "",
+                              location: "",
+                            },
                           });
                         }}
                       >
@@ -1600,6 +1637,7 @@ export function CalendarWorkspace() {
           {editor ? (
             <CalendarSettings
               key={editor.editorSession}
+              stale={staleCalendar}
               value={editor}
               onChange={(value) =>
                 setEditor({
@@ -1700,54 +1738,47 @@ export function CalendarWorkspace() {
             <Button variant="outline">{t("Subscribe", "订阅")}</Button>
           </form>
         </WorkspaceDialog>
-        <WorkspaceDialog
-          open={!!eventEditor}
-          onOpenChange={(open) => {
-            if (!open) setEventEditor(null);
-          }}
-          title={
-            existingEvent
-              ? t("Edit event", "编辑日程")
-              : t("New event", "新建日程")
-          }
-          description={selected?.title ?? ""}
-          closeLabel={t("Close", "关闭")}
-          dirty={eventDirty}
-          detectFormChanges={false}
-          closeOnly
-        >
-          {eventEditor && selected && (
-            <CalendarEventEditor
-              key={eventEditor.id}
-              event={eventEditor}
-              locale={locale}
-              readOnly={selected.kind === "feed"}
-              onDirtyChange={setEventDirty}
-              onSave={async (event) => {
-                if (
-                  !save({
-                    ...selected,
-                    events: [
-                      ...selected.events.filter((item) => item.id !== event.id),
-                      event,
-                    ],
-                  }) ||
-                  !(await persist())
-                )
-                  return false;
-                setEventDirty(false);
-                setEventEditor(null);
-                return true;
-              }}
-              onRemove={
-                existingEvent
-                  ? async () => {
+      </AppShell>
+      <EventDetails
+        preview={eventPreview}
+        source={
+          eventDraft
+            ? calendars.find((c) => c.id === eventDraft.calendarId)?.title
+            : selected?.title
+        }
+        locale={locale}
+        onClose={() => {
+          setEventPreview(null);
+          setEventEditor(null);
+          setEventDirty(false);
+        }}
+        onEdit={(event) => editEvent(event)}
+        onCopy={(event) => editEvent(event, true)}
+        editor={
+          eventEditor && selected
+            ? {
+                title: existingEvent
+                  ? t("Edit event", "编辑日程")
+                  : t("New event", "新建日程"),
+                dirty: eventDirty,
+                form: (
+                  <CalendarEventEditor
+                    key={eventEditor.id}
+                    event={eventEditor}
+                    locale={locale}
+                    readOnly={eventDraft.readOnly}
+                    stale={staleEvent}
+                    onDirtyChange={setEventDirty}
+                    onSave={async (event) => {
                       if (
                         !save({
                           ...selected,
-                          events: selected.events.filter(
-                            (event) => event.id !== eventEditor.id,
-                          ),
+                          events: [
+                            ...selected.events.filter(
+                              (item) => item.id !== event.id,
+                            ),
+                            event,
+                          ],
                         }) ||
                         !(await persist())
                       )
@@ -1755,37 +1786,50 @@ export function CalendarWorkspace() {
                       setEventDirty(false);
                       setEventEditor(null);
                       return true;
+                    }}
+                    onRemove={
+                      existingEvent
+                        ? async () => {
+                            if (
+                              !save({
+                                ...selected,
+                                events: selected.events.filter(
+                                  (event) => event.id !== eventEditor.id,
+                                ),
+                              }) ||
+                              !(await persist())
+                            )
+                              return false;
+                            setEventDirty(false);
+                            setEventEditor(null);
+                            return true;
+                          }
+                        : undefined
                     }
-                  : undefined
+                    onCopy={async () => {
+                      const copy = calendarSchema.parse({
+                        ...selected,
+                        id: browserUuid(),
+                        kind: "personal",
+                        title: (
+                          selected.title +
+                          t(" · editable copy", " · 可编辑副本")
+                        ).slice(0, 120),
+                        feedUrl: undefined,
+                        refreshedAt: undefined,
+                        sourceIds: [],
+                        fingerprint: undefined,
+                      });
+                      if (!save(copy) || !(await persist())) return false;
+                      setEventDirty(false);
+                      setEventEditor(null);
+                      return true;
+                    }}
+                  />
+                ),
               }
-              onCopy={async () => {
-                const copy = calendarSchema.parse({
-                  ...selected,
-                  id: browserUuid(),
-                  kind: "personal",
-                  title: (
-                    selected.title + t(" · editable copy", " · 可编辑副本")
-                  ).slice(0, 120),
-                  feedUrl: undefined,
-                  refreshedAt: undefined,
-                  sourceIds: [],
-                  fingerprint: undefined,
-                });
-                if (!save(copy) || !(await persist())) return false;
-                setEventDirty(false);
-                setEventEditor(null);
-                return true;
-              }}
-            />
-          )}
-        </WorkspaceDialog>
-      </AppShell>
-      <EventDetails
-        preview={eventPreview}
-        locale={locale}
-        onClose={() => setEventPreview(null)}
-        onEdit={(event) => editEvent(event)}
-        onCopy={(event) => editEvent(event, true)}
+            : null
+        }
       />
       <AppFooter />
     </>

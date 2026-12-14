@@ -23,6 +23,7 @@ export function CalendarSettings({
   onChange,
   calendars,
   locale,
+  stale = false,
   onSave,
   onRemove,
 }: {
@@ -30,6 +31,7 @@ export function CalendarSettings({
   onChange: (calendar: UserCalendar) => void;
   calendars: UserCalendar[];
   locale: Locale;
+  stale?: boolean;
   onSave: () => Promise<void>;
   onRemove?: () => Promise<void>;
 }) {
@@ -41,9 +43,10 @@ export function CalendarSettings({
   const sourceIds = availableSourceIds(value, calendars);
   return (
     <form
-      className="grid min-w-0 gap-4.5 max-sm:gap-2.5 text-meta text-foreground"
+      className="grid min-w-0 gap-4.5 text-meta text-foreground max-sm:gap-2.5"
       onSubmit={async (event) => {
         event.preventDefault();
+        if (busy || stale) return;
         setError(false);
         setBusy(true);
         try {
@@ -56,14 +59,14 @@ export function CalendarSettings({
       }}
     >
       <fieldset
-        disabled={busy}
-        className="ui-components-calendar-calendar-settings-fields m-0 grid min-w-0 gap-4.5 max-sm:gap-2.5 border-0 p-0"
+        disabled={busy || stale}
+        className="ui-components-calendar-calendar-settings-fields m-0 grid min-w-0 gap-4.5 border-0 p-0 max-sm:gap-2.5"
       >
         <div
-          className="ui-components-calendar-calendar-settings-preview flex items-center gap-[13px] border-b border-border pb-3 max-sm:gap-2 data-[color=amber]:[--calendar-tone:#b0883a] data-[color=blue]:[--calendar-tone:#4784bb] data-[color=mint]:[--calendar-tone:#398675] data-[color=rose]:[--calendar-tone:#bd5777] data-[color=violet]:[--calendar-tone:#8b69b0]"
+          className="ui-components-calendar-calendar-settings-preview flex items-center gap-[13px] border-b border-border pb-3 data-[color=amber]:[--calendar-tone:#b0883a] data-[color=blue]:[--calendar-tone:#4784bb] data-[color=mint]:[--calendar-tone:#398675] data-[color=rose]:[--calendar-tone:#bd5777] data-[color=violet]:[--calendar-tone:#8b69b0] max-sm:gap-2"
           data-color={value.color}
         >
-          <span className="grid size-11.5 shrink-0 max-sm:size-8 max-sm:[&_svg]:size-4 place-items-center rounded-[12px] bg-[color-mix(in_srgb,var(--calendar-tone)_13%,var(--surface))] text-[var(--calendar-tone)]">
+          <span className="grid size-11.5 shrink-0 place-items-center rounded-[12px] bg-[color-mix(in_srgb,var(--calendar-tone)_13%,var(--surface))] text-[var(--calendar-tone)] max-sm:size-8 max-sm:[&_svg]:size-4">
             <Icon size={24} />
           </span>
           <div className="min-w-0">
@@ -79,10 +82,10 @@ export function CalendarSettings({
             </small>
           </div>
         </div>
-        <label className="grid min-w-0 gap-[7px] max-sm:gap-1 text-meta font-medium">
+        <label className="grid min-w-0 gap-[7px] text-meta font-medium max-sm:gap-1">
           {t("Calendar name", "日历名称")}
           <input
-            className="box-border w-full min-w-0 border-b border-foreground/40 bg-transparent py-2 max-sm:py-1.5 text-control font-normal text-foreground hover:border-primary focus:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            className="box-border w-full min-w-0 border-b border-foreground/40 bg-transparent py-2 text-control font-normal text-foreground hover:border-primary focus:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary max-sm:py-1.5"
             name="calendar-title"
             required
             autoComplete="off"
@@ -94,10 +97,10 @@ export function CalendarSettings({
             }
           />
         </label>
-        <label className="grid min-w-0 gap-[7px] max-sm:gap-1 text-meta font-medium">
+        <label className="grid min-w-0 gap-[7px] text-meta font-medium max-sm:gap-1">
           {t("Description (optional)", "介绍（选填）")}
           <textarea
-            className="box-border min-h-18 max-sm:min-h-12 w-full min-w-0 resize-y border-b border-foreground/40 bg-transparent py-2 max-sm:py-1.5 text-control font-normal text-foreground hover:border-primary focus:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            className="box-border min-h-18 w-full min-w-0 resize-y border-b border-foreground/40 bg-transparent py-2 text-control font-normal text-foreground hover:border-primary focus:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary max-sm:min-h-12 max-sm:py-1.5"
             name="calendar-description"
             maxLength={1000}
             placeholder={t(
@@ -112,7 +115,7 @@ export function CalendarSettings({
         </label>
         <div className="flex flex-wrap gap-[16px_24px] max-sm:gap-3">
           <fieldset className="m-0 min-w-0 border-0 p-0">
-            <legend className="mb-[9px] max-sm:mb-1 flex items-center gap-1.5 text-meta text-muted-foreground">
+            <legend className="mb-[9px] flex items-center gap-1.5 text-meta text-muted-foreground max-sm:mb-1">
               {t("Icon", "图标")}
             </legend>
             <RadioGroup
@@ -141,7 +144,7 @@ export function CalendarSettings({
             </RadioGroup>
           </fieldset>
           <fieldset className="m-0 min-w-0 border-0 p-0">
-            <legend className="mb-[9px] max-sm:mb-1 flex items-center gap-1.5 text-meta text-muted-foreground">
+            <legend className="mb-[9px] flex items-center gap-1.5 text-meta text-muted-foreground max-sm:mb-1">
               {t("Color", "颜色")}
             </legend>
             <RadioGroup
@@ -201,7 +204,7 @@ export function CalendarSettings({
         </label>
         {value.kind === "combined" ? (
           <fieldset className="m-0 min-w-0 border-0 p-0">
-            <legend className="mb-[9px] max-sm:mb-1 flex items-center gap-1.5 text-meta text-muted-foreground">
+            <legend className="mb-[9px] flex items-center gap-1.5 text-meta text-muted-foreground max-sm:mb-1">
               <Iconify iconify="lucide:layers" size={15} />
               {t("Choose source calendars", "选择组合来源")}
             </legend>
@@ -249,7 +252,7 @@ export function CalendarSettings({
               ))}
           </fieldset>
         ) : (
-          <p className="filter-match-count m-0 flex gap-[7px] max-sm:gap-1 text-meta leading-[1.7] text-muted-foreground">
+          <p className="filter-match-count m-0 flex gap-[7px] text-meta leading-[1.7] text-muted-foreground max-sm:gap-1">
             <Iconify
               className="mt-0.5 shrink-0"
               iconify="lucide:info"
@@ -309,7 +312,17 @@ export function CalendarSettings({
           </div>
         ) : null}
       </fieldset>
-      {error ? (
+      {stale ? (
+        <p
+          role="alert"
+          className="bg-amber-50 px-4 py-3 text-control text-amber-950"
+        >
+          {t(
+            "This calendar changed elsewhere. Reopen it to review the latest version.",
+            "日历已在其他位置变更。请重新打开并查看最新版本。",
+          )}
+        </p>
+      ) : error ? (
         <p role="alert">
           {t(
             "Could not save changes. Your draft is still here; try again.",

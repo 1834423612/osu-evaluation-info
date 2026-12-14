@@ -99,15 +99,26 @@ try {
       },
       { key: PLAN_STORAGE_KEY, plan, locale, shareIds },
     );
+    const intentProof = "e".repeat(64);
+    const intents = [];
+    let rejectIntent = true;
     await context.route("**/*", (route) => {
       const url = new URL(route.request().url());
       if (url.origin !== base.origin) return route.abort();
+      if (url.pathname === "/api/share-actions") {
+        assert.equal(route.request().method(), "POST");
+        intents.push(route.request().postDataJSON());
+        return rejectIntent
+          ? route.fulfill({ status: 404, json: { error: "missing" } })
+          : route.fulfill({ json: { ok: true } });
+      }
       if (url.pathname === "/api/calendar/public") {
         const id = url.searchParams.get("id");
         return id === shareIds.expired
           ? route.fulfill({ status: 404, json: {} })
           : route.fulfill({
               json: {
+                intentProof,
                 calendars: [
                   id === shareIds.empty
                     ? { ...calendar, events: [] }
@@ -443,8 +454,22 @@ try {
     await capture("official-week");
     await officialEvent.click();
     const detail = page.getByRole("dialog", { name: academicTitle });
+    await detail.evaluate(async (node) => {
+      await Promise.all(node.getAnimations().map((animation) => animation.finished));
+    });
     const detailBox = await detail.boundingBox();
-    assert.ok(detailBox.width <= 300 && detailBox.height < 220);
+    const viewport = page.viewportSize();
+    assert.equal(await detail.getAttribute("data-slot"), "sheet-content");
+    assert.ok(detailBox.x >= 0 && detailBox.y >= 0);
+    assert.ok(Math.abs(detailBox.x + detailBox.width - viewport.width) <= 1);
+    assert.ok(Math.abs(detailBox.y + detailBox.height - viewport.height) <= 1);
+    if (viewport.width <= 600) {
+      assert.equal(detailBox.width, viewport.width);
+      assert.ok(detailBox.height < viewport.height * 0.6);
+    } else {
+      assert.ok(detailBox.width <= 480);
+    }
+    assert.equal(await detail.getByRole("button", { name: t("Edit event", "编辑日程") }).count(), 0);
     await capture("official-details");
     await page.keyboard.press("Escape");
     const holidays = page.locator('[data-calendar-id="osu-official-holidays"]');
@@ -525,9 +550,17 @@ try {
         assert.equal(subscription.hash, "");
         assert.equal(await page.getByRole("link", { name: "Google Calendar" }).getAttribute("href"),
           "https://calendar.google.com/calendar/u/0/r/settings/addbyurl");
+        const copy = page.getByRole("button", { name: t("Copy subscription URL", "复制订阅地址") });
+        const intent = { resource: "calendar", id: shareIds.published, channel: "copy-link", intentProof };
+        await copy.click();
+        await page.getByText(t("Could not verify the share. Refresh the link and try again.", "无法确认分享权限，请刷新链接后重试。"), { exact: true }).waitFor();
+        assert.deepEqual(intents, [intent]);
+        assert.deepEqual(await page.evaluate(() => window.shareCopies), []);
+        rejectIntent = false;
         await page.evaluate(() => { window.denyCopy = true; });
         await page.getByRole("button", { name: t("Copy subscription URL", "复制订阅地址") }).click();
         await page.getByText(t("Select the link and copy it manually.", "请选择链接后手动复制。"), { exact: true }).waitFor();
+        assert.deepEqual(intents, [intent, intent]);
         await field.focus();
         assert.equal(await field.evaluate(input => input.value.slice(input.selectionStart, input.selectionEnd)), subscription.href);
         assert.equal(await formats.count(), 0, "recipients use the owner's published format");

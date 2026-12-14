@@ -95,6 +95,7 @@ async function verifyShareLifecycle() {
   const published = {
     id: "db86554a-e4ad-42ca-a781-89ec78f1909c",
     token: "S".repeat(43),
+    intentProof: "a".repeat(64),
     calendarIds: [privateCalendar.id],
     expiresAt: null,
   };
@@ -138,6 +139,8 @@ async function verifyShareLifecycle() {
         ),
     );
   };
+  const intents = [];
+  let denyCopy = true;
   const publications = [],
     revocations = [],
     errors = [];
@@ -145,7 +148,8 @@ async function verifyShareLifecycle() {
     viewport: { width: 1440, height: 900 },
     permissions: ["clipboard-read", "clipboard-write"],
   });
-  const { recordShareCopies } = await import("../user-data/share-clipboard.mjs");
+  const { recordShareCopies } =
+    await import("../user-data/share-clipboard.mjs");
   await context.addInitScript(recordShareCopies);
   await context.route("**/*", async (route) => {
     const request = route.request(),
@@ -193,6 +197,13 @@ async function verifyShareLifecycle() {
         json: { accountId: account, version: cloudVersion, plan: cloudPlan },
       });
     }
+    if (url.pathname === "/api/share-actions") {
+      assert.equal(request.method(), "POST");
+      intents.push(request.postDataJSON());
+      return denyCopy
+        ? route.fulfill({ status: 403, json: { error: "denied" } })
+        : route.fulfill({ json: { ok: true } });
+    }
     if (url.pathname === "/api/calendar/links") {
       if (request.method() === "GET") {
         const snapshot = structuredClone(serverLinks);
@@ -213,6 +224,7 @@ async function verifyShareLifecycle() {
           json: {
             id: published.id,
             token: published.token,
+            intentProof: published.intentProof,
             expiresAt: published.expiresAt,
           },
         });
@@ -387,27 +399,74 @@ async function verifyShareLifecycle() {
       .getByRole("heading", { name: "Share link ready", exact: true })
       .waitFor();
     await backgroundMark.waitFor();
-    const view = await shares.getByRole("textbox", {name:"Calendar share link"}).inputValue();
-    const feed = await shares.getByRole("textbox", {name:"Subscription URL"}).inputValue();
+    const view = await shares
+      .getByRole("textbox", { name: "Calendar share link" })
+      .inputValue();
+    const feed = await shares
+      .getByRole("textbox", { name: "Subscription URL" })
+      .inputValue();
     const subscription = new URL(feed);
     assert.equal(subscription.pathname, "/api/calendar/feed.ics");
     assert.equal(subscription.searchParams.get("id"), published.id);
     assert.equal(subscription.searchParams.get("key"), published.token);
     assert.equal(subscription.hash, "");
     assert.equal(new URL(view).pathname, "/calendar/shared");
-    assert.deepEqual(await page.evaluate(() => window.shareCopies), [{value:view, revealed:true}]);
-    await shares.getByRole("button", {name:"Copy subscription URL"}).click();
-    assert.deepEqual(await page.evaluate(() => window.shareCopies), [{value:view, revealed:true},{value:feed, revealed:true}]);
+    assert.deepEqual(await page.evaluate(() => window.shareCopies), [
+      { value: view, revealed: true },
+    ]);
+    assert.deepEqual(intents, [], "fresh publication is already recorded");
+    const copySubscription = shares.getByRole("button", {
+      name: "Copy subscription URL",
+    });
+    const intent = {
+      id: published.id,
+      resource: "calendar",
+      channel: "copy-link",
+      intentProof: published.intentProof,
+    };
+    await copySubscription.click();
+    await page
+      .getByText(
+        "Could not verify the share. Refresh the link and try again.",
+        { exact: true },
+      )
+      .waitFor();
+    assert.deepEqual(intents, [intent]);
+    assert.deepEqual(await page.evaluate(() => window.shareCopies), [
+      { value: view, revealed: true },
+    ]);
+    denyCopy = false;
+    await copySubscription.click();
+    await page.waitForFunction(() => window.shareCopies.length === 2);
+    assert.deepEqual(intents, [intent, intent]);
+    assert.deepEqual(await page.evaluate(() => window.shareCopies), [
+      { value: view, revealed: true },
+      { value: feed, revealed: true },
+    ]);
     const google = shares.getByRole("link", { name: "Google Calendar" });
-    assert.equal(await shares.getByRole("link", { name: "Outlook" }).getAttribute("href"),
-      "https://outlook.live.com/calendar/0/addfromweb");
-    assert.equal(await shares.getByRole("link", { name: "System calendar" }).getAttribute("href"),
-      feed.replace(/^https?:/, "webcal:"));
-    assert.equal(await google.getAttribute("href"), "https://calendar.google.com/calendar/u/0/r/settings/addbyurl");
+    assert.equal(
+      await shares.getByRole("link", { name: "Outlook" }).getAttribute("href"),
+      "https://outlook.live.com/calendar/0/addfromweb",
+    );
+    assert.equal(
+      await shares
+        .getByRole("link", { name: "System calendar" })
+        .getAttribute("href"),
+      feed.replace(/^https?:/, "webcal:"),
+    );
+    assert.equal(
+      await google.getAttribute("href"),
+      "https://calendar.google.com/calendar/u/0/r/settings/addbyurl",
+    );
     const popup = page.waitForEvent("popup");
     await google.click();
     await (await popup).close();
-    assert.deepEqual((await page.evaluate(() => window.shareCopies)).at(-1), {value:feed, revealed:true});
+    await page.waitForFunction(() => window.shareCopies.length === 3);
+    assert.deepEqual(intents, [intent, intent, intent]);
+    assert.deepEqual((await page.evaluate(() => window.shareCopies)).at(-1), {
+      value: feed,
+      revealed: true,
+    });
 
     assert.deepEqual(
       publications.map((body) => body.calendarIds),
@@ -436,6 +495,47 @@ async function verifyShareLifecycle() {
       .getByRole("button", { name: "Revoke calendar share", exact: true })
       .first();
     await revoke.waitFor();
+    const existing = shares.getByRole("button", {
+      name: "View links",
+      exact: true,
+    });
+    assert.equal(
+      await shares
+        .getByRole("button", { name: "Expired", exact: true })
+        .isDisabled(),
+      true,
+    );
+    const denied = page.getByText(
+      "Could not verify the share. Refresh the link and try again.",
+      { exact: true },
+    );
+    await denied.waitFor({ state: "hidden" });
+    denyCopy = true;
+    await existing.click();
+    await denied.waitFor();
+    assert.equal(
+      await shares
+        .getByRole("textbox", { name: "Calendar share link" })
+        .count(),
+      0,
+    );
+    assert.equal(await page.evaluate(() => window.shareCopies.length), 3);
+    denyCopy = false;
+    await existing.click();
+    await page.waitForFunction(() => window.shareCopies.length === 4);
+    assert.deepEqual((await page.evaluate(() => window.shareCopies)).at(-1), {
+      value: view,
+      revealed: true,
+    });
+    assert.deepEqual(intents, Array(5).fill(intent));
+    await denied.waitFor({ state: "hidden" });
+    denyCopy = true;
+    await shares.getByRole("link", { name: "System calendar" }).click();
+    await denied.waitFor();
+    assert.deepEqual(intents.at(-1), { ...intent, channel: "subscribe" });
+    assert.equal(intents.length, 6);
+    assert.equal(await page.evaluate(() => window.shareCopies.length), 4);
+    assert.equal(new URL(page.url()).pathname, "/calendar");
     const staleActiveList = pauseList();
     await page.evaluate(() => window.dispatchEvent(new Event("focus")));
     await staleActiveList;
@@ -589,10 +689,12 @@ try {
       const fresh = page.getByRole("dialog");
       await fresh.waitFor();
       assert.equal(
-        await fresh.getByRole("heading", {
-          name: t("New event", "新建日程"),
-          exact: true,
-        }).count(),
+        await fresh
+          .getByRole("heading", {
+            name: t("New event", "新建日程"),
+            exact: true,
+          })
+          .count(),
         1,
         "Creating an event must not imply that an existing event is being changed",
       );
@@ -606,15 +708,26 @@ try {
         assert.ok(await field.isEditable(), label);
         assert.ok((await field.getAttribute("placeholder"))?.trim(), label);
       }
-      await fresh.getByRole("button", { name: t("Close", "关闭"), exact: true }).click();
+      await fresh
+        .getByRole("button", { name: t("Close", "关闭"), exact: true })
+        .click();
       await fresh.waitFor({ state: "hidden" });
-      const dateJump = content.getByRole("button", { name: new RegExp(t("^Jump to date", "^跳转至日期")) });
+      const dateJump = content.getByRole("button", {
+        name: new RegExp(t("^Jump to date", "^跳转至日期")),
+      });
       await dateJump.click();
-      const picker = page.getByRole("dialog", { name: t("Jump to date", "跳转至日期"), exact: true });
-      await picker.getByRole("button", { name: "2027-01-27", exact: true }).click();
+      const picker = page.getByRole("dialog", {
+        name: t("Jump to date", "跳转至日期"),
+        exact: true,
+      });
+      await picker
+        .getByRole("button", { name: "2027-01-27", exact: true })
+        .click();
       await content.getByText("2027-01-25 — 01-31", { exact: true }).waitFor();
       await dateJump.click();
-      await picker.getByRole("button", { name: "2027-01-12", exact: true }).click();
+      await picker
+        .getByRole("button", { name: "2027-01-12", exact: true })
+        .click();
       await initialRange.waitFor();
       await dateJump.locator(":scope:focus").waitFor();
       assert.equal(
@@ -730,6 +843,15 @@ try {
         await details
           .getByRole("heading", { name: titles[index], exact: true })
           .waitFor();
+        await details.evaluate(async (node) => {
+          await Promise.all(
+            node.getAnimations().map((animation) => animation.finished),
+          );
+        });
+        if (index === 0)
+          await page.screenshot({
+            path: resolve(out, "details-" + width + ".png"),
+          });
         if (width <= 600) {
           const detailLayout = await details.evaluate((node) => {
             const box = node.getBoundingClientRect();
@@ -861,6 +983,48 @@ try {
           exact: true,
         }),
       });
+      await editor.getByRole("checkbox").first().waitFor();
+      await page.screenshot({ path: resolve(out, "editor-" + width + ".png") });
+      // Sync in a second tab must not silently retarget a draft.
+      const writer = await context.newPage();
+      await writer.route("**/qa-calendar-sync", (route) =>
+        route.fulfill({ contentType: "text/html", body: "<html></html>" }),
+      );
+      await writer.goto(new URL("/qa-calendar-sync", base).href);
+      const before = await stored();
+      const writePlan = (value) =>
+        writer.evaluate(
+          ({ key, value }) => localStorage.setItem(key, JSON.stringify(value)),
+          { key: PLAN_STORAGE_KEY, value },
+        );
+      const altered = structuredClone(before);
+      const otherCalendar = altered.schedule.calendars.find(
+        (c) => c.id === "calendar-0",
+      );
+      otherCalendar.events.find((e) => e.id === "dense-0").title =
+        "Other tab changed the title";
+      await writePlan(altered);
+      const saveDraft = editor.getByRole("button", {
+        name: t("Save event", "保存日程"),
+        exact: true,
+      });
+      await editor.getByRole("alert").waitFor({ timeout: 4000 });
+      assert.ok(await saveDraft.isDisabled());
+      altered.schedule.calendars = altered.schedule.calendars.filter(
+        (c) => c.id !== "calendar-0",
+      );
+      await writePlan(altered);
+      await sidebar.locator('[data-calendar-id="calendar-0"]').waitFor({
+        state: "detached",
+      });
+      assert.ok(
+        await saveDraft.isDisabled(),
+        "a deleted source must not redirect edits",
+      );
+      await writePlan(before);
+      await editor.getByRole("alert").waitFor({ state: "detached" });
+      assert.ok(await saveDraft.isEnabled());
+      await writer.close();
       await editor
         .getByRole("checkbox", {
           name: t("Use calendar reminders", "使用此日历的默认提醒"),
@@ -894,7 +1058,10 @@ try {
         name: /^Synthetic busy calendar/,
       });
       await rememberedCalendar.waitFor();
-      assert.equal(await rememberedCalendar.getAttribute("aria-pressed"), "true");
+      assert.equal(
+        await rememberedCalendar.getAttribute("aria-pressed"),
+        "true",
+      );
       await dense.waitFor();
       const saved = (await stored()).schedule.calendars.find(
         (calendar) => calendar.id === "calendar-0",
@@ -1118,10 +1285,16 @@ try {
         `13px saved-week axis glyphs must fit without overlap at ${width}px: ${JSON.stringify(axisGeometry)}`,
       );
       assert.equal(
-        await fitWeek.locator(".ui-components-calendar-calendar-week-allDay").count(), 0,
+        await fitWeek
+          .locator(".ui-components-calendar-calendar-week-allDay")
+          .count(),
+        0,
         "a timed-only week omits the all-day row",
       );
-      const courseDay = fitWeek.getByRole("button", {name: "2027-01-12", exact: true});
+      const courseDay = fitWeek.getByRole("button", {
+        name: "2027-01-12",
+        exact: true,
+      });
       await courseDay.click();
       assert.equal(await fitWeek.locator("[data-agenda-row]").count(), 3);
       await courseDay.click();

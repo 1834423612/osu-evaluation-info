@@ -1,4 +1,9 @@
 "use client";
+import { PublicationNotice } from "@/components/user-data/publication-notice";
+import {
+  publicationFetch,
+  publicationScope,
+} from "../../lib/user-data/publication-fetch.ts";
 import { useEffect, useRef, useState } from "react";
 import { Iconify } from "@/components/ui/icons";
 import { WorkspaceDialog } from "@/components/ui/workspace-dialog";
@@ -17,6 +22,7 @@ import {
   ShareLinkField,
   ShareNameField,
   copyShareField,
+  confirmShareAction,
 } from "@/components/sharing/share-link-field";
 import { notify } from "@/lib/notify";
 import { CalendarSubscription } from "./calendar-subscription";
@@ -33,6 +39,7 @@ const labels = ["课程", "作业", "考试", "假日", "个人日程"];
 type SavedLink = {
   id: string;
   token: string;
+  intentProof: string;
   calendarIds: string[];
   expiresAt: string | null;
 };
@@ -74,6 +81,9 @@ export function CalendarShare({
     [kinds, setKinds] = useState([...categories]),
     [nickname, setNickname] = useState(""),
     [expiry, setExpiry] = useState("604800");
+  const [clock, setClock] = useState(() => Date.now());
+  const validLink = (link: SavedLink) =>
+    !link.expiresAt || Date.parse(link.expiresAt) > clock;
   const [links, setLinks] = useState<SavedLink[]>([]),
     [current, setCurrent] = useState<SavedLink | null>(null),
     [busy, setBusy] = useState(false),
@@ -106,16 +116,62 @@ export function CalendarShare({
         links.map(({ calendarIds, expiresAt }) => ({ calendarIds, expiresAt })),
       );
   }, [links, loading, failed, onSharesChange]);
+  useEffect(() => {
+    const upcoming = links
+      .map((l) => Date.parse(l.expiresAt ?? ""))
+      .filter((time) => time > clock);
+    if (!upcoming.length) return;
+    const wake = () => setClock(Date.now());
+    const timer = setTimeout(
+      wake,
+      Math.min(
+        2147483647,
+        Math.max(20, Math.min(...upcoming) - Date.now() + 1),
+      ),
+    );
+    document.addEventListener("visibilitychange", wake);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", wake);
+    };
+  }, [links, clock]);
   const view = (link: SavedLink) =>
     `${location.origin}/calendar/shared?id=${link.id}#k=${link.token}`;
   async function copy(field: HTMLInputElement | null) {
     const value = field?.value;
-    const copied = await copyShareField(field, locale);
-    if (value && field?.isConnected) setCopiedUrl(copied ? value : "");
+    if (!current || !validLink(current)) return;
+    const copied = await copyShareField(field, locale, {
+      resource: "calendar",
+      id: current.id,
+      intentProof: current.intentProof,
+    });
+    if (value && field?.isConnected && field.value === value)
+      setCopiedUrl(copied ? value : "");
   }
-  function showLink(link: SavedLink) {
+  async function showLink(link: SavedLink, issued = false) {
+    const session = generation.current;
+    if (
+      !issued &&
+      !(await confirmShareAction(locale, {
+        resource: "calendar",
+        id: link.id,
+        channel: "copy-link",
+        intentProof: link.intentProof,
+      }))
+    )
+      return;
+    if (
+      session !== generation.current ||
+      (link.expiresAt && Date.parse(link.expiresAt) <= Date.now())
+    )
+      return;
     flushSync(() => setCurrent(link));
-    return copy(viewField.current);
+    const copied = await copyShareField(viewField.current, locale, "issued");
+    if (
+      session === generation.current &&
+      viewField.current?.value === view(link)
+    )
+      setCopiedUrl(copied ? view(link) : "");
   }
   async function publish() {
     if (busy || loading) return;
@@ -153,9 +209,12 @@ export function CalendarShare({
         publishedPresentation.locale !== presentation.locale
       )
         throw Error("calendar_not_synced");
-      const response = await fetch("/api/calendar/links", {
+      const response = await publicationFetch("/api/calendar/links", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "X-Waho-Publication-Scope": publicationScope(account),
+        },
         body: JSON.stringify({
           calendarIds: ids,
           categories: kinds,
@@ -173,35 +232,40 @@ export function CalendarShare({
       setLinks((rows) => [link, ...rows.filter((r) => r.id !== link.id)]);
       setDirty(false);
       initialSettings.current = { kinds: [...kinds], nickname, expiry };
-      await showLink(link);
+      await showLink(link, true);
     } catch (error) {
       if (session !== generation.current) return;
       const code = error instanceof Error ? error.message : "";
       notify(
-        code === "institution_required"
+        code === "account_changed"
           ? t(
-              "Verify your school email in Account before sharing.",
-              "请先在账号页面验证学校邮箱，再创建分享。",
+              "Your account changed. Reopen the calendar to share.",
+              "当前账号已变更，请重新打开日历再分享。",
             )
-          : code === "sync_paused"
+          : code === "institution_required"
             ? t(
-                "Open Calendar sync on this page and resume syncing before sharing.",
-                "请打开本页的日历同步，恢复同步后再分享。",
+                "Verify your school email in Account before sharing.",
+                "请先在账号页面验证学校邮箱，再创建分享。",
               )
-            : code === "conflict"
+            : code === "sync_paused"
               ? t(
-                  "Open Calendar sync on this page to compare the conflicting changes before sharing.",
-                  "请打开本页的日历同步，核对冲突改动后再分享。",
+                  "Open Calendar sync on this page and resume syncing before sharing.",
+                  "请打开本页的日历同步，恢复同步后再分享。",
                 )
-              : code === "calendar_not_synced"
+              : code === "conflict"
                 ? t(
-                    "Wait for calendar sync to finish, then create the link again.",
-                    "请等待日历同步完成，再次创建链接。",
+                    "Open Calendar sync on this page to compare the conflicting changes before sharing.",
+                    "请打开本页的日历同步，核对冲突改动后再分享。",
                   )
-                : t(
-                    "Could not publish. Check sign-in and calendar sync, then retry.",
-                    "发布未完成，请检查登录与日历同步后重试。",
-                  ),
+                : code === "calendar_not_synced"
+                  ? t(
+                      "Wait for calendar sync to finish, then create the link again.",
+                      "请等待日历同步完成，再次创建链接。",
+                    )
+                  : t(
+                      "Could not publish. Check sign-in and calendar sync, then retry.",
+                      "发布未完成，请检查登录与日历同步后重试。",
+                    ),
         "error",
       );
     } finally {
@@ -213,9 +277,12 @@ export function CalendarShare({
     const session = generation.current;
     setBusy(true);
     try {
-      const r = await fetch("/api/calendar/links", {
+      const r = await publicationFetch("/api/calendar/links", {
         method: "DELETE",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "X-Waho-Publication-Scope": publicationScope(planningScope()),
+        },
         body: JSON.stringify({ id: link.id }),
       });
       if (!r.ok) throw Error();
@@ -273,19 +340,23 @@ export function CalendarShare({
                 <Iconify iconify="lucide:calendar-days" size={16} />
                 <h3>{t("Calendars", "分享哪些日历")}</h3>
                 <small>
-                  {ids.length} / {Math.min(30, calendars.length)} {t("selected", "个已选")}
+                  {ids.length} / {Math.min(30, calendars.length)}{" "}
+                  {t("selected", "个已选")}
                 </small>
               </div>
               {ids.length > 30 && (
                 <p role="alert" className="text-meta text-destructive">
-                  {t("You can share up to 30 calendars at once.", "每次最多分享 30 个日历。")}
+                  {t(
+                    "You can share up to 30 calendars at once.",
+                    "每次最多分享 30 个日历。",
+                  )}
                 </p>
               )}
-              <div className="grid max-h-[min(40dvh,20rem)] grid-cols-1 divide-y divide-border overflow-y-auto overscroll-contain p-1 [scrollbar-width:thin]">
+              <div className="grid max-h-[min(40dvh,20rem)] [scrollbar-width:thin] grid-cols-1 divide-y divide-border overflow-y-auto overscroll-contain p-1">
                 {calendars.map((c) => (
                   <button
                     key={c.id}
-                    className="group/calendar-share-option flex min-h-12 min-w-0 cursor-pointer items-center gap-3 bg-card px-2 py-1 text-left text-foreground [&_span:last-child]:flex [&_span:last-child]:flex-1 [&_span:last-child]:flex-wrap [&_span:last-child]:items-baseline [&_span:last-child]:justify-between [&_span:last-child]:gap-x-2 [&_>_span:last-child]:min-w-0 [&_small]:mt-1 [&_small]:block [&_small]:text-meta [&_small]:text-muted-foreground [&_strong]:block [&_strong]:text-control [&_strong]:font-semibold [&_strong]:wrap-anywhere aria-checked:bg-[#edf7f2] hover:bg-muted"
+                    className="group/calendar-share-option flex min-h-12 min-w-0 cursor-pointer items-center gap-3 bg-card px-2 py-1 text-left text-foreground hover:bg-muted aria-checked:bg-[#edf7f2] [&_>_span:last-child]:min-w-0 [&_small]:mt-1 [&_small]:block [&_small]:text-meta [&_small]:text-muted-foreground [&_span:last-child]:flex [&_span:last-child]:flex-1 [&_span:last-child]:flex-wrap [&_span:last-child]:items-baseline [&_span:last-child]:justify-between [&_span:last-child]:gap-x-2 [&_strong]:block [&_strong]:text-control [&_strong]:font-semibold [&_strong]:wrap-anywhere"
                     role="checkbox"
                     aria-checked={ids.includes(c.id)}
                     onClick={() => {
@@ -359,7 +430,11 @@ export function CalendarShare({
                 ))}
               </div>
               <p className="filter-match-count m-0 flex items-center gap-2 text-meta text-muted-foreground">
-                <Iconify iconify="lucide:shield-check" size={16} className="shrink-0 text-[#28675e]"/>
+                <Iconify
+                  iconify="lucide:shield-check"
+                  size={16}
+                  className="shrink-0 text-[#28675e]"
+                />
                 {t(
                   "Private subscription addresses are excluded.",
                   "私密订阅来源地址不会出现在分享内容中。",
@@ -397,6 +472,13 @@ export function CalendarShare({
               </label>
             </div>
           </fieldset>
+          <p className="text-meta leading-relaxed text-muted-foreground">
+            {t(
+              "This calendar stays live. Changes visible through an active link are logged when synced.",
+              "日历会持续更新。同步时，通过有效链接对外可见的更改也会写入安全日志。",
+            )}
+          </p>
+          <PublicationNotice locale={locale} />
           <Button
             disabled={
               busy || loading || !ids.length || ids.length > 30 || !kinds.length
@@ -417,7 +499,7 @@ export function CalendarShare({
               ? t("Publishing…", "正在生成…")
               : t("Create or update link", "生成或更新分享链接")}
           </Button>
-          {current && (
+          {current && validLink(current) && (
             <section className="grid gap-3 rounded-[12px] p-4 [background:color-mix(in_srgb,_#347c75_4%,_var(--surface))] [border:1px_solid_#a2c5bd]">
               <div className="flex items-center gap-[7px] [&_>_small]:ml-auto [&_>_small]:text-meta [&_>_small]:text-muted-foreground [&_>_svg]:shrink-0 [&_>_svg]:[color:#347c75] [&_h3]:m-0 [&_h3]:text-card-title [&_h3]:font-semibold">
                 <Iconify iconify="lucide:check" size={16} />
@@ -450,6 +532,7 @@ export function CalendarShare({
               <CalendarSubscription
                 id={current.id}
                 token={current.token}
+                intentProof={current.intentProof}
                 locale={locale}
                 onCopy={copy}
                 otherClients
@@ -464,7 +547,11 @@ export function CalendarShare({
             </div>
             {loading ? (
               <p className="filter-match-count m-0 flex items-center gap-2 text-meta text-muted-foreground">
-                <Iconify iconify="lucide:shield-check" size={16} className="shrink-0 text-[#28675e]"/>
+                <Iconify
+                  iconify="lucide:shield-check"
+                  size={16}
+                  className="shrink-0 text-[#28675e]"
+                />
                 {t("Loading…", "正在加载…")}
               </p>
             ) : failed ? (
@@ -481,7 +568,11 @@ export function CalendarShare({
               </Button>
             ) : !links.length ? (
               <p className="filter-match-count m-0 flex items-center gap-2 text-meta text-muted-foreground">
-                <Iconify iconify="lucide:shield-check" size={16} className="shrink-0 text-[#28675e]"/>
+                <Iconify
+                  iconify="lucide:shield-check"
+                  size={16}
+                  className="shrink-0 text-[#28675e]"
+                />
                 {t("No calendar links yet.", "还没有日历分享链接。")}
               </p>
             ) : (
@@ -511,9 +602,12 @@ export function CalendarShare({
                   <Button
                     variant="outline"
                     size="sm"
+                    disabled={busy || !validLink(link)}
                     onClick={() => void showLink(link)}
                   >
-                    {t("View links", "查看链接")}
+                    {validLink(link)
+                      ? t("View links", "查看链接")
+                      : t("Expired", "已过期")}
                   </Button>
                   <Button
                     variant="ghost"
