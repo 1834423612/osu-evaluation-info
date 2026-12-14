@@ -24,7 +24,9 @@ export function PlanningToolbar({
       const pinned = style.position === "sticky";
       main?.style.setProperty(
         "--planning-tools-offset",
-        Math.ceil((pinned ? toolbar.getBoundingClientRect().height : 0) + top + 16) + "px",
+        Math.ceil(
+          (pinned ? toolbar.getBoundingClientRect().height : 0) + top + 16,
+        ) + "px",
       );
       intersection?.disconnect();
       if (!pinned) {
@@ -60,7 +62,7 @@ export function PlanningToolbar({
       />
       <div
         ref={root}
-        className="[@media(min-height:32rem)]:sticky top-[calc(var(--app-header-height)+4px)] z-[35] mb-1 w-full min-w-0 border-y border-border bg-background py-1.5 data-stuck:bg-card data-stuck:shadow-md max-[600px]:py-1"
+        className="[@media(min-height:32rem)]:sticky top-[calc(var(--app-header-height)+4px)] z-[35] mb-2 w-full min-w-0 rounded-lg border border-border bg-card px-1.5 py-1.5 data-stuck:border-transparent data-stuck:shadow-md max-[600px]:py-1"
         data-stuck={stuck || undefined}
         role="region"
         aria-label={text(locale, "Planning tools", "规划工具栏")}

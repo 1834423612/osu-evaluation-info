@@ -62,11 +62,11 @@ export function CloudBackup({
     ) !== JSON.stringify(state.base);
   return (
     <section
-      className="m-[24px_0] rounded-[10px] bg-card p-5 [border:1px_solid_var(--line)] [&_a]:text-meta [&_a]:text-primary [&_h2]:m-[0_0_8px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-section-title [&_p]:text-meta [&_p]:leading-[1.7] [&_p]:text-muted-foreground [&_small]:text-meta [&_small]:text-muted-foreground"
+      className="my-3 rounded-xl border border-border bg-card p-3 sm:p-4 [&_a]:text-meta [&_a]:text-primary [&_h2]:m-[0_0_8px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-section-title [&_p]:text-meta [&_p]:leading-[1.7] [&_p]:text-muted-foreground [&_small]:text-meta [&_small]:text-muted-foreground"
       data-analytics-area="planning_sync"
     >
       <h2>
-        <Iconify iconify="lucide:cloud" size={18} />
+        <Iconify iconify="lucide:cloud" size={18} className="text-success" />
         {t("Account sync", "账号同步")}
       </h2>
       <p role="status">
@@ -110,7 +110,7 @@ export function CloudBackup({
           )}
         </small>
       )}
-      <div className="m-[14px_0] flex flex-wrap items-center gap-2">
+      <div className="mt-2 flex flex-wrap items-center gap-2">
         <FeatureSyncStatus feature="planning" locale={locale} />
       </div>
       <div className="mt-3 flex items-start gap-2.5 pt-3 text-muted-foreground [border-top:1px_solid_var(--line)] [&_p]:m-0 [&_svg]:mt-0.5 [&_svg]:shrink-0">

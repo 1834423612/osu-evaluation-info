@@ -1,4 +1,5 @@
 "use client";
+import { PlanAction } from "./plan-action";
 import { useState } from "react";
 import { Iconify } from "@/components/ui/icons";
 import type { Plan } from "@/lib/planning/model";
@@ -7,6 +8,7 @@ import {
   requirementCoverage,
   createAlternativeGroup,
   moveCourseGroup,
+  removeCourseGroup,
   editAlternativeGroup,
 } from "@/lib/planning/groups";
 import { planningPrograms } from "@/lib/planning/programs";
@@ -135,6 +137,9 @@ export function SemesterGroups({
   const candidates = [
     ...new Map(eligible.map((c) => [`${c.subject} ${c.number}`, c])).values(),
   ];
+  const eligibleSelection = selected.filter((id) =>
+    candidates.some((c) => c.id === id),
+  );
   return (
     <div className="grid gap-2" data-analytics-area="planning_groups">
       {groups
@@ -151,28 +156,34 @@ export function SemesterGroups({
               data-filled={coverage?.fulfilled ?? Boolean(g.selectedCourseId)}
             >
               <header className="flex items-center gap-2">
-                <strong className="[flex:1]">
+                <strong className="min-w-0 flex-1 wrap-anywhere">
                   {g.kind === "alternatives"
                     ? t("Choose one alternative", "备选课程 · 多选一")
                     : g.title}
                 </strong>
-                <button
-                  className="inline-flex min-h-8 cursor-pointer items-center justify-center gap-[5px] rounded-[5px] border border-border bg-transparent p-[3px] text-meta text-foreground transition-colors [background:var(--subtle-surface)] [border:1px_solid_var(--line)] hover:bg-[var(--subtle-surface)] hover:[background:color-mix(in_srgb,_var(--primary)_12%,_var(--surface))] disabled:cursor-default disabled:opacity-55"
-                  aria-label={t("Remove group", "移除分组")}
-                  onClick={() =>
-                    update((p) => ({
-                      ...p,
-                      schedule: {
-                        ...p.schedule,
-                        groups: p.schedule.groups?.filter(
-                          (row) => row.id !== g.id,
-                        ),
-                      },
-                    }))
-                  }
-                >
-                  <Iconify iconify="lucide:x" size={13} />
-                </button>
+                <PlanAction
+                  locale={locale}
+                  title={t("Remove group?", "移除分组？")}
+                  item={g.title + " · " + semesterLabel(term, locale)}
+                  description={t(
+                    "Courses stay in your plan. This removes the group and its links to the program requirements.",
+                    "课程会保留在规划中。移除分组时，也会解除该组与专业要求的关联。",
+                  )}
+                  label={t("Remove group", "移除分组")}
+                  trigger={(open) => (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      onClick={open}
+                      className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                      aria-label={t("Remove group", "移除分组")}
+                    >
+                      <Iconify iconify="lucide:x" size={15} />
+                    </Button>
+                  )}
+                  confirm={() => update((p) => removeCourseGroup(p, g.id))}
+                />
               </header>
               {coverage && (
                 <small className="flex items-center gap-[5px] text-muted-foreground">
@@ -311,16 +322,33 @@ export function SemesterGroups({
           );
         })}
       {term !== "unassigned" && candidates.length > 1 && (
-        <details className="mb-2 rounded-[7px] bg-card p-[0_10px] [border:1px_solid_var(--line)]">
-          <summary className="flex min-h-8 cursor-pointer items-center gap-[5px] p-[7px_0] text-meta text-muted-foreground [list-style:none] [&::-webkit-details-marker]:hidden [details[open]>&]:before:content-['−']">
-            <Iconify iconify="lucide:plus" size={13} />
+        <details className="group/alternatives mb-2 rounded-[7px] bg-card p-[0_10px] [border:1px_solid_var(--line)]">
+          <summary className="flex min-h-10 cursor-pointer items-center gap-[5px] p-[7px_0] text-meta text-muted-foreground [list-style:none] [&::-webkit-details-marker]:hidden">
+            <Iconify
+              iconify="lucide:plus"
+              size={15}
+              className="group-open/alternatives:rotate-45"
+            />
             {t("Alternative course group", "备选课程组")}
+            <span className="ms-auto tabular-nums">
+              {eligibleSelection.length} / {candidates.length}
+            </span>
           </summary>
-          <div className="m-[8px_0] flex max-h-40 flex-col gap-1.5 overflow-auto text-meta">
+          <p className="text-meta text-muted-foreground">
+            {t(
+              "Select two or more courses, then choose one for this semester.",
+              "先选至少两门课程组成备选组，再确定本学期修读哪一门。",
+            )}
+          </p>
+          <div className="m-[8px_0] flex max-h-40 flex-col gap-0.5 overflow-auto overscroll-contain text-meta">
             {candidates.map((c) => (
-              <label className="flex items-center gap-1.5" key={c.id}>
+              <label
+                className="flex min-h-9 cursor-pointer items-center gap-2 rounded-md px-1.5 hover:bg-muted has-checked:bg-success-soft"
+                key={c.id}
+              >
                 <input
                   type="checkbox"
+                  className="size-4 shrink-0 accent-primary"
                   checked={selected.includes(c.id!)}
                   onChange={(e) =>
                     setSelected((ids) =>
@@ -331,17 +359,27 @@ export function SemesterGroups({
                   }
                 />
                 {c.subject} {c.number}
+                {c.title && (
+                  <span
+                    className="min-w-0 flex-1 truncate text-muted-foreground"
+                    title={c.title}
+                  >
+                    {c.title}
+                  </span>
+                )}
               </label>
             ))}
           </div>
-          <button
-            className="inline-flex min-h-8 cursor-pointer items-center justify-center gap-[5px] rounded-[5px] border border-border bg-transparent p-[5px_7px] text-meta text-foreground transition-colors [background:var(--subtle-surface)] [border:1px_solid_var(--line)] hover:bg-[var(--subtle-surface)] hover:[background:color-mix(in_srgb,_var(--primary)_12%,_var(--surface))] disabled:cursor-default disabled:opacity-55"
-            disabled={selected.length < 2}
+          <Button
+            type="button"
+            size="sm"
+            className="mb-2"
+            disabled={eligibleSelection.length < 2}
             onClick={() => {
               try {
                 const next = createAlternativeGroup(
                   plan,
-                  selected,
+                  eligibleSelection,
                   term,
                   browserUuid,
                 );
@@ -359,7 +397,7 @@ export function SemesterGroups({
             }}
           >
             {t("Create group", "创建备选组")}
-          </button>
+          </Button>
           <p role="status">{error}</p>
         </details>
       )}

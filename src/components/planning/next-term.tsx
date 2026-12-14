@@ -1,21 +1,25 @@
 "use client";
 import { Switch } from "@/components/ui/switch";
-import { CampusSelect } from "@/components/ui/campus-select";
+import { CampusLabel } from "@/components/ui/campus-label";
+import { termOrder } from "@/lib/planning/schedule";
+import { semesterCatalogCode } from "@/lib/planning/simulation";
+import { useNextTermSource } from "./next-term-source";
 import { cn } from "@/lib/utils";
 import { ChoiceSelect } from "@/components/ui/choice-select";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useMemo } from "react";
 import { Iconify } from "@/components/ui/icons";
-import { courseEligibility } from "@/lib/planning/eligibility";
-import { courseSearchHref, type Plan } from "@/lib/planning/model";
+import { type Plan } from "@/lib/planning/model";
 import {
   recommendCourses,
   ratingRequest,
-  type PublicSample,
   type Rating,
   type PlanningCandidate,
+  type RecommendationOptions,
 } from "@/lib/planning/recommendation";
 import { text, type Locale } from "@/lib/i18n";
 import { usePlanningCatalog } from "./course-catalog";
+import { matchesOffering } from "@/lib/planning/course-catalog";
+import { referenceCareers } from "@/lib/planning/reference-model";
 import {
   planningPrograms,
   programRequirements,
@@ -29,6 +33,8 @@ import {
   boardCourses,
   nextSemester,
   currentSemester,
+  semesterCampus,
+  semesterLabel,
 } from "@/lib/planning/workspace";
 export function NextTerm({
   plan,
@@ -42,7 +48,11 @@ export function NextTerm({
 }: {
   plan: Plan;
   locale: Locale;
-  apply: (items: PlanningCandidate[], term: string) => void;
+  apply: (
+    items: PlanningCandidate[],
+    term: string,
+    options: RecommendationOptions,
+  ) => void;
   onReview: () => void;
   initialTarget?: string;
   onTargetChange?: (term: string) => void;
@@ -52,27 +62,39 @@ export function NextTerm({
   const t = (en: string, zh: string) => text(locale, en, zh);
   const [programId, setProgramId] = useState("");
   const programs = planningPrograms(plan);
-  const major = (p: Plan["programs"][number]) =>
-    /-(BA|BS|MN)$/.test(p.code ?? "");
+  const references = programs.filter((p) => p.reference);
   const program =
     programId === "manual"
       ? undefined
       : (programs.find((p) => p.id === programId) ??
-        programs.find(
-          (p) =>
-            major(p) &&
-            plan.documents.some(
-              (d) => d.id === p.documentId && d.auditMode === "planned",
-            ),
-        ) ??
-        programs.find(major) ??
-        programs[0]);
+        (references.length === 1
+          ? references[0]
+          : references.length === 0
+            ? programs[0]
+            : undefined));
   const [currentTerm, setCurrentTerm] = useState(currentSemester);
   const [localTarget, setLocalTarget] = useState(nextSemester);
   const targetTerm = initialTarget ?? localTarget;
   const setTargetTerm = onTargetChange ?? setLocalTarget;
-  const catalog = usePlanningCatalog();
-  const catalogScope = catalog.campus + "|" + catalog.term;
+  const { reader } = usePlanningCatalog();
+  const campus = semesterCampus(plan, targetTerm);
+  const term = /^(Autumn|Spring|Summer)20\d{2}$/.test(targetTerm)
+    ? semesterCatalogCode(targetTerm)
+    : "";
+  const [career, setCareer] = useState("Undergraduate");
+  const careerKey =
+    career === "Law"
+      ? "Law"
+      : Object.entries(referenceCareers).find(
+          ([, label]) => label === career,
+        )?.[0];
+  const catalog = useMemo(
+    () => ({ campus, term, reader }),
+    [campus, term, reader],
+  );
+  const catalogScope = [campus, term, career, program?.id ?? "manual"].join(
+    "|",
+  );
   const [catalogState, setCatalogState] = useState<{
     scope: string;
     credits: Record<
@@ -100,6 +122,7 @@ export function NextTerm({
   >([]);
   useEffect(() => {
     const controller = new AbortController();
+    if (!catalog.term) return;
     fetch(`/api/catalog/subjects?term=${catalog.term}`, {
       signal: controller.signal,
     })
@@ -119,48 +142,50 @@ export function NextTerm({
       .catch(() => {});
     return () => controller.abort();
   }, [catalog.term]);
-  const [samples, setSamples] = useState<PublicSample[]>([]);
   const [sampleId, setSampleId] = useState("");
   const [sampleYear, setSampleYear] = useState(1);
-  const [campus, setCampus] = useState(catalog.campus);
+  const reference = useNextTermSource(program, plan, campus, sampleId);
+  const { source, samples, selected, example } = reference;
+  const firstYear = Number(currentSemester().slice(-4)) - 2;
+  const semesters = [
+    ...new Set([
+      currentTerm,
+      targetTerm,
+      ...plan.schedule.terms,
+      ...Array.from({ length: 8 }, (_, i) =>
+        ["Spring", "Summer", "Autumn"].map(
+          (season) => season + (firstYear + i),
+        ),
+      ).flat(),
+    ]),
+  ]
+    .filter((value) => /^(Spring|Summer|Autumn)20\d{2}$/.test(value))
+    .sort(termOrder);
   const [ratings, setRatings] = useState<Record<string, Rating>>({});
-  useEffect(() => {
-    queueMicrotask(() => {
-      setCampus(catalog.campus);
-      setRatings({});
-    });
-  }, [catalog.campus]);
   const [visibleCount, setVisibleCount] = useState(12);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const request = useRef<AbortController | null>(null);
   useEffect(() => {
-    const controller = new AbortController();
-    fetch("/api/planning/curricula?samples=1", { signal: controller.signal })
-      .then((r) => {
-        if (!r.ok) throw Error();
-        return r.json();
-      })
-      .then((data) => {
-        if (!controller.signal.aborted) setSamples(data.samples);
-      })
-      .catch(() => {
-        if (!controller.signal.aborted)
-          setMessage(t("Public examples unavailable.", "公开样表暂不可用。"));
-      });
-    return () => {
-      controller.abort();
-      request.current?.abort();
-    };
-    // Language changes do not restart public fetches.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  const categoryRules = programRequirements(plan, program?.id ?? "").filter(
-    (r) =>
-      !requirementCodes(r).length &&
-      requirementSearch(r.title ?? "") &&
-      requirementProgress(plan, r.id).state !== "satisfied",
-  );
+    request.current?.abort();
+    queueMicrotask(() => {
+      setRatings({});
+      setMessage("");
+      setBusy(false);
+      setVisibleCount(12);
+    });
+    return () => request.current?.abort();
+  }, [catalogScope]);
+  const categoryRules =
+    program?.reference || !term
+      ? []
+      : programRequirements(plan, program?.id ?? "").filter(
+          (r) =>
+            !r.referenceRule &&
+            !requirementCodes(r).length &&
+            requirementSearch(r.title ?? "") &&
+            requirementProgress(plan, r.id).state !== "satisfied",
+        );
   const categoriesKey = JSON.stringify(
     categoryRules.map((r) => [r.id, r.title]),
   );
@@ -215,6 +240,9 @@ export function NextTerm({
   }, [categoriesKey, candidateScope, catalog]);
   const recommendationOptions = {
     preferredSubjects,
+    manualCatalog: program?.reference
+      ? undefined
+      : { campus, subjects, career: careerKey },
     ratingPriority,
     programId: program?.id ?? "",
     currentTerm,
@@ -222,7 +250,8 @@ export function NextTerm({
     maxCredits,
     maxQuantitative,
     quantitativeSubjects: prefixes.split(/[ ,]+/),
-    sample: samples.find((s) => s.id === sampleId),
+    source,
+    example,
     sampleYear,
     ratings,
     requirementCandidates:
@@ -233,43 +262,38 @@ export function NextTerm({
   let rawResult: ReturnType<typeof recommendCourses> | null = null;
   let result: ReturnType<typeof recommendCourses> | null = null;
   try {
-    rawResult = recommendCourses(plan, recommendationOptions);
-    result = recommendCourses(plan, {
-      ...recommendationOptions,
-      eligibility: Object.fromEntries(
-        rawResult.candidates.map((c) => [
-          c.key,
-          courseEligibility(
-            plan,
-            targetTerm,
-            catalogState.scope === catalogScope
-              ? catalogState.credits[c.key]?.description
-              : undefined,
-            c.subject,
-            subjects,
-          ),
-        ]),
-      ),
-    });
+    if (program?.reference) {
+      if (source && term && source.catalog.terms.includes(term))
+        result = recommendCourses(plan, recommendationOptions);
+    } else {
+      rawResult = recommendCourses(plan, {
+        ...recommendationOptions,
+        manualCatalog: undefined,
+      });
+      result = recommendCourses(plan, recommendationOptions);
+    }
   } catch {}
-  const candidateCodes = [
-    ...new Set([
-      ...(rawResult?.candidates
-        .slice(0, 60)
-        .map((c) => c.subject + " " + c.number) ?? []),
-      ...boardCourses(plan)
-        .filter(
-          (row) =>
-            row.term === targetTerm &&
-            row.course.kind === "course" &&
-            row.course.subject &&
-            row.course.number,
-        )
-        .map((row) => row.course.subject + " " + row.course.number),
-    ]),
-  ]
-    .sort()
-    .join(",");
+  const candidateCodes =
+    program?.reference || !term
+      ? ""
+      : [
+          ...new Set([
+            ...(rawResult?.candidates
+              .slice(0, 60)
+              .map((c) => c.subject + " " + c.number) ?? []),
+            ...boardCourses(plan)
+              .filter(
+                (row) =>
+                  row.term === targetTerm &&
+                  row.course.kind === "course" &&
+                  row.course.subject &&
+                  row.course.number,
+              )
+              .map((row) => row.course.subject + " " + row.course.number),
+          ]),
+        ]
+          .sort()
+          .join(",");
   useEffect(() => {
     if (!candidateCodes) return;
     const controller = new AbortController();
@@ -285,19 +309,21 @@ export function NextTerm({
           },
           controller.signal,
         );
-        if (!controller.signal.aborted)
-          setCatalogState((previous) => ({
-            scope: catalogScope,
-            credits: {
-              ...(previous.scope === catalogScope ? previous.credits : {}),
-              [code]: {
-                min: detail.course.creditsMin,
-                max: detail.course.creditsMax,
-                title: detail.course.title,
-                description: detail.course.description,
-              },
+        const course = detail.course;
+        if (
+          !course.description ||
+          !matchesOffering(
+            {
+              term: catalog.term,
+              campus: catalog.campus,
+              career,
+              subject: code.slice(0, split),
+              number: code.slice(split + 1),
             },
-          }));
+            course,
+          )
+        )
+          throw Error("catalog_mismatch");
         return [
           code,
           {
@@ -311,18 +337,81 @@ export function NextTerm({
     ).then((results) => {
       if (controller.signal.aborted) return;
       setDetailsChecked(catalogScope + "|" + candidateCodes);
-      setCatalogState((previous) => ({
+      setCatalogState({
         scope: catalogScope,
         credits: {
-          ...(previous.scope === catalogScope ? previous.credits : {}),
           ...Object.fromEntries(
             results.flatMap((r) => (r.status === "fulfilled" ? [r.value] : [])),
           ),
         },
-      }));
+      });
     });
     return () => controller.abort();
-  }, [candidateCodes, catalog, catalogScope]);
+  }, [candidateCodes, catalog, catalogScope, career]);
+  const verifying = useRef<AbortController | null>(null);
+  const [checking, setChecking] = useState(false);
+  const selectionKey = JSON.stringify([
+    targetTerm,
+    currentTerm,
+    preferredSubjects,
+    maxCredits,
+    maxQuantitative,
+    prefixes,
+    ratingPriority,
+    ratings,
+    sampleId,
+    sampleYear,
+  ]);
+  useLayoutEffect(
+    () => () => {
+      verifying.current?.abort();
+    },
+    [plan, source, selectionKey],
+  );
+  async function addChecked(items: PlanningCandidate[]) {
+    if (!program?.reference) {
+      try {
+        apply(items, targetTerm, recommendationOptions);
+      } catch {
+        setMessage(
+          t(
+            "Recheck the plan and available offerings before adding.",
+            "方案或开班信息有变，请重新核对后再添加。",
+          ),
+        );
+      }
+      return;
+    }
+    if (!source || verifying.current || !items.length) return;
+    const c = new AbortController();
+    verifying.current = c;
+    setChecking(true);
+    setMessage(t("Rechecking the published catalog…", "正在复核已发布目录…"));
+    try {
+      await reference.verify(
+        AbortSignal.any([c.signal, AbortSignal.timeout(25000)]),
+      );
+      if (c.signal.aborted) return;
+      apply(items, targetTerm, recommendationOptions);
+      setMessage("");
+    } catch {
+      if (!c.signal.aborted) {
+        setMessage(
+          t(
+            "The catalog or plan changed, or verification was unavailable. Review the refreshed options.",
+            "目录或方案有变，或暂时无法核验，请检查刷新的选项。",
+          ),
+        );
+        reference.retry();
+      }
+    } finally {
+      if (verifying.current === c) {
+        verifying.current = null;
+        setChecking(false);
+        if (c.signal.aborted) setMessage("");
+      }
+    }
+  }
   async function lookupRatings() {
     if (!result) return;
     request.current?.abort();
@@ -380,24 +469,38 @@ export function NextTerm({
       if (!controller.signal.aborted) setBusy(false);
     }
   }
-  const ratingCodes =
-    result?.candidates
-      .slice(0, 24)
-      .map((c) => c.key)
-      .sort()
-      .join(",") ?? "";
-  const ratedScope = useRef(new Set<string>());
-  useEffect(() => {
-    const key = campus + "|" + ratingCodes;
-    if (!ratingCodes || ratedScope.current.has(key)) return;
-    ratedScope.current.add(key);
-    void lookupRatings();
-    // Stable identifier set controls automatic score refresh, not ranking order.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [campus, ratingCodes]);
+  const referenceStatus = program?.reference
+    ? reference.loading
+      ? t(
+          "Checking the selected version and offerings…",
+          "正在核对所选版本和开班信息…",
+        )
+      : reference.failed || !source
+        ? t(
+            "Cannot verify this program version. No draft was created.",
+            "当前无法核验专业版本，未生成组合。",
+          )
+        : source.catalog.status !== "published" ||
+            (term && !source.catalog.terms.includes(term))
+          ? t(
+              "No published catalog for this term and campus. Select another target semester.",
+              "所选校区和学期暂无已发布目录，请切换目标学期。",
+            )
+          : !result &&
+              term &&
+              maxCredits >= 1 &&
+              maxCredits <= 30 &&
+              targetTerm !== currentTerm
+            ? t(
+                "Check the version, campus, semester order and workload limits.",
+                "请核对版本、校区、学期顺序和负担上限。",
+              )
+            : ""
+    : "";
   return (
     <section
       className="min-w-0"
+      data-telemetry-private=""
       data-compact={compact}
       data-analytics-area="planning_recommendations"
     >
@@ -423,8 +526,8 @@ export function NextTerm({
             )}
           >
             {t(
-              "Combine your remaining requirements, an official example, workload limits and course evaluations.",
-              "结合剩余学业要求、官方样表、负担限制和课程评价。",
+              "Preview a term using confirmed offerings, remaining options and your workload limits.",
+              "按目标学期开班、备选课程和负担上限预览组合。",
             )}
           </p>
         </div>
@@ -441,8 +544,12 @@ export function NextTerm({
         <label className="flex min-h-10 min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 text-meta text-muted-foreground">
           {t("Planning program", "规划专业")}
           <ChoiceSelect
+            aria-label={t("Planning program", "规划专业")}
             value={program?.id ?? "manual"}
-            onValueChange={(value) => setProgramId(value)}
+            onValueChange={(value) => {
+              setSampleId("");
+              setProgramId(value);
+            }}
           >
             <option value="manual">
               {t("Manual plan only", "仅手动规划")}
@@ -451,7 +558,8 @@ export function NextTerm({
               <option key={p.id} value={p.id}>
                 {[
                   p.title ?? p.code ?? t("Academic requirements", "学业要求"),
-                  p.appliedVersion,
+                  p.reference?.label ?? p.appliedVersion,
+                  p.reference ? "#" + p.reference.versionId : "",
                   plan.documents.find((d) => d.id === p.documentId)?.auditMode,
                 ]
                   .filter((v) => v && v !== "unknown")
@@ -461,7 +569,41 @@ export function NextTerm({
           </ChoiceSelect>
         </label>
       </div>
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 py-2 text-meta text-muted-foreground">
+        <strong className="text-foreground">
+          {semesterLabel(targetTerm, locale)}
+        </strong>
+        <CampusLabel value={campus} locale={locale} />
+        {program?.reference ? (
+          <span>
+            {program.reference.label} · {program.reference.edition}
+          </span>
+        ) : (
+          <ChoiceSelect
+            aria-label={t("Academic career", "课程层次")}
+            value={career}
+            onValueChange={setCareer}
+          >
+            {["Undergraduate", "Graduate", "Professional", "Law"].map(
+              (value, i) => (
+                <option key={value} value={value}>
+                  {t(value, ["本科", "研究生", "专业学位", "法律"][i])}
+                </option>
+              ),
+            )}
+          </ChoiceSelect>
+        )}
+      </div>
+      {!program && references.length > 1 && (
+        <p className="text-meta text-muted-foreground">
+          {t(
+            "Select a program version above. No versions are combined.",
+            "请在上方选择一个专业版本，不会混用多个版本。",
+          )}
+        </p>
+      )}
       {program &&
+        !program.reference &&
         !programRequirements(plan, program.id).some(
           (r) =>
             !/^unmatched courses$/i.test(r.title ?? "") &&
@@ -573,21 +715,31 @@ export function NextTerm({
                 </legend>
                 <label className="flex min-h-10 min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 text-meta text-muted-foreground">
                   {t("Current semester", "当前学期")}
-                  <input
-                    className="w-28 min-w-0 border-b border-foreground/40 bg-transparent px-1 py-2 text-right text-meta font-semibold text-foreground tabular-nums hover:border-primary focus-visible:outline-2 focus-visible:outline-primary"
+                  <ChoiceSelect
+                    aria-label={t("Current semester", "当前学期")}
                     value={currentTerm}
-                    onChange={(e) => setCurrentTerm(e.target.value)}
-                    placeholder="Autumn2026"
-                  />
+                    onValueChange={setCurrentTerm}
+                  >
+                    {semesters.map((value) => (
+                      <option key={value} value={value}>
+                        {semesterLabel(value, locale)}
+                      </option>
+                    ))}
+                  </ChoiceSelect>
                 </label>
                 <label className="flex min-h-10 min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 text-meta text-muted-foreground">
                   {t("Target semester", "目标学期")}
-                  <input
-                    className="w-28 min-w-0 border-b border-foreground/40 bg-transparent px-1 py-2 text-right text-meta font-semibold text-foreground tabular-nums hover:border-primary focus-visible:outline-2 focus-visible:outline-primary"
+                  <ChoiceSelect
+                    aria-label={t("Target semester", "目标学期")}
                     value={targetTerm}
-                    onChange={(e) => setTargetTerm(e.target.value)}
-                    placeholder="Spring2027"
-                  />
+                    onValueChange={setTargetTerm}
+                  >
+                    {semesters.map((value) => (
+                      <option key={value} value={value}>
+                        {semesterLabel(value, locale)}
+                      </option>
+                    ))}
+                  </ChoiceSelect>
                 </label>
                 <label className="flex min-h-10 min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 text-meta text-muted-foreground">
                   {t("Credit ceiling", "学分上限")}
@@ -601,40 +753,76 @@ export function NextTerm({
                   />
                 </label>
               </fieldset>
-              <fieldset className="min-w-0 border-t border-border pt-2 pb-4">
-                <legend className="pr-2 text-control font-semibold">
-                  {t("Sample plan", "参考方案")}
-                </legend>
-                <label className="flex min-h-10 min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 text-meta text-muted-foreground">
-                  {t("Official sample (optional)", "官方样表（可选）")}
-                  <ChoiceSelect
-                    value={sampleId}
-                    onValueChange={(value) => setSampleId(value)}
-                  >
-                    <option value="">
-                      {t("No example selected", "未选择样表")}
-                    </option>
-                    {samples.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.label ?? s.program}
+              {program?.reference && (
+                <fieldset className="min-w-0 border-t border-border pt-2 pb-4">
+                  <legend className="pr-2 text-control font-semibold">
+                    {t("Sample plan", "参考方案")}
+                  </legend>
+                  <label className="flex min-h-10 min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 text-meta text-muted-foreground">
+                    {t("Official sample (optional)", "官方样表（可选）")}
+                    <ChoiceSelect
+                      aria-label={t(
+                        "Official sample (optional)",
+                        "官方样表（可选）",
+                      )}
+                      disabled={!samples.length}
+                      value={selected?.id ?? ""}
+                      onValueChange={(value) => setSampleId(value)}
+                    >
+                      <option value="">
+                        {t("No example selected", "未选择样表")}
                       </option>
-                    ))}
-                  </ChoiceSelect>
-                </label>
-                <label className="flex min-h-10 min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 text-meta text-muted-foreground">
-                  {t("Sample year", "样表年级")}
-                  <ChoiceSelect
-                    value={sampleYear}
-                    onValueChange={(value) => setSampleYear(Number(value))}
+                      {samples.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {[s.title, s.focus, s.year, s.campus]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </option>
+                      ))}
+                    </ChoiceSelect>
+                  </label>
+                  <label className="flex min-h-10 min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 text-meta text-muted-foreground">
+                    {t("Sample year", "样表年级")}
+                    <ChoiceSelect
+                      disabled={!selected}
+                      value={sampleYear}
+                      onValueChange={(value) => setSampleYear(Number(value))}
+                    >
+                      {[1, 2, 3, 4].map((n) => (
+                        <option key={n} value={n}>
+                          {n}
+                        </option>
+                      ))}
+                    </ChoiceSelect>
+                  </label>
+                  <p
+                    className="my-1 text-meta text-muted-foreground"
+                    role="status"
                   >
-                    {[1, 2, 3, 4].map((n) => (
-                      <option key={n} value={n}>
-                        {n}
-                      </option>
-                    ))}
-                  </ChoiceSelect>
-                </label>
-              </fieldset>
+                    {reference.sampleFailed
+                      ? t(
+                          "Examples unavailable. Ranking uses the program only.",
+                          "示例不可用，排序仅依据专业要求。",
+                        )
+                      : reference.sampleLoading
+                        ? t("Loading examples…", "正在读取示例…")
+                        : !samples.length
+                          ? t(
+                              "No published examples match this program.",
+                              "未找到适用于该专业的已发布示例。",
+                            )
+                          : selected?.verifiedVersion
+                            ? t(
+                                "Matched to the selected version. The example affects order only.",
+                                "已匹配所选版本。示例仅影响排序。",
+                              )
+                            : t(
+                                "The audit version is unverified. An example can change order only, never requirements or credits.",
+                                "审核版本尚未核实。示例只影响排序，不生成毕业要求或学分。",
+                              )}
+                  </p>
+                </fieldset>
+              )}
               <fieldset className="min-w-0 border-t border-border py-2">
                 <legend className="pr-2 text-control font-semibold">
                   {t("Workload by subject", "按科目限制负担")}
@@ -728,18 +916,8 @@ export function NextTerm({
               )}
             >
               <label className="flex min-h-10 min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 text-meta text-muted-foreground">
-                {t("Evaluation campus", "评价校区")}
-                <CampusSelect
-                  locale={locale}
-                  value={campus}
-                  onValueChange={(value) => {
-                    request.current?.abort();
-                    setBusy(false);
-                    setCampus(value);
-                    setRatings({});
-                    setMessage("");
-                  }}
-                />
+                {t("Evaluation campus", "评价校区")}{" "}
+                <CampusLabel value={campus} locale={locale} />
               </label>
               <button
                 disabled={busy || !result?.candidates.length}
@@ -761,7 +939,16 @@ export function NextTerm({
         )}
       </section>
       {message && <p role="status">{message}</p>}
-      {!result ? (
+      {referenceStatus ? (
+        <p role="status" className="text-control text-muted-foreground">
+          {referenceStatus}{" "}
+          {reference.failed && (
+            <button className="min-h-11 text-primary" onClick={reference.retry}>
+              {t("Retry", "重试")}
+            </button>
+          )}
+        </p>
+      ) : !result ? (
         <p role="alert">
           {t(
             "Use semester labels such as Autumn2026 and choose a later target; check workload limits.",
@@ -770,6 +957,62 @@ export function NextTerm({
         </p>
       ) : (
         <>
+          {result.blockedByExisting && !result.unresolvedExisting ? (
+            <p
+              role="status"
+              data-existing-conflict
+              className="mb-2 text-control text-warning"
+            >
+              {result.conflict
+                ? (() => {
+                    const { code, kind, detail, strict } = result.conflict;
+                    if (kind === "missing")
+                      return t(
+                        `The catalog could not verify the enrollment rules for ${code} in this semester and campus. Check the course or move it before adding recommendations.`,
+                        `课程目录无法核实 ${code} 在该学期、校区的选课条件。请核对或移走这门课后再添加推荐。`,
+                      );
+                    if (kind === "review")
+                      return t(
+                        `The planner cannot verify this condition for ${code}. Review it before scheduling other courses manually. ${detail}`,
+                        `系统无法自动验证已排课程 ${code} 的以下条件。请核对后手动排课。${detail}`,
+                      );
+                    if (strict)
+                      return t(
+                        `Complete ${detail} before the semester you take ${code}. Check your record or move ${code} to a later semester.`,
+                        `须在选修 ${code} 的学期之前修完 ${detail}。请核对修读记录，或将 ${code} 移至之后的学期。`,
+                      );
+                    if (kind === "standing")
+                      return t(
+                        `${code} requires ${detail} credits before this semester.`,
+                        `${code} 要求在本学期开始前已修满 ${detail} 学分。`,
+                      );
+                    if (kind === "duplicate")
+                      return t(
+                        `Check the exclusion between ${code} and ${detail}.`,
+                        `请核对 ${code} 与 ${detail} 的排他条件。`,
+                      );
+                    return t(
+                      `Check prerequisites or concurrent enrollment for ${code} (${detail}).`,
+                      `请核对 ${code} 的先修或同修条件（${detail}）。`,
+                    );
+                  })()
+                : t(
+                    "Check the requirements and workload of scheduled courses before adding more. ",
+                    "请核对已排课程的选课条件和负荷上限后再添加。",
+                  ) + result.locked.join(" · ")}
+            </p>
+          ) : (
+            program?.reference &&
+            !result.candidates.length &&
+            !result.unresolvedExisting && (
+              <p role="status" className="text-control">
+                {t(
+                  "No confirmed, eligible offerings for this version. Check electives, prerequisites and the target semester.",
+                  "该版本没有可确认且满足条件的开班，请核对选修范围、先修条件和目标学期。",
+                )}
+              </p>
+            )
+          )}
           <div className="ui-components-planning-next-term-bundle mb-3 grid gap-3 border-y border-[#e5ca88] bg-[#fff7e1] p-4">
             <div>
               <h3 className="m-[0_0_8px] text-card-title">
@@ -805,8 +1048,8 @@ export function NextTerm({
             </div>
             <button
               className="inline-flex min-h-8 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-[6px] border border-border bg-transparent px-[9px] py-1.5 text-foreground transition-colors hover:bg-[var(--subtle-surface)] disabled:cursor-default disabled:opacity-55"
-              disabled={!result.bundle.length}
-              onClick={() => apply(result!.bundle, targetTerm)}
+              disabled={checking || !result.bundle.length}
+              onClick={() => void addChecked(result!.bundle)}
             >
               <Iconify iconify="lucide:plus" size={16} />
               {t("Add combination to board", "将组合加入看板")}
@@ -835,7 +1078,13 @@ export function NextTerm({
                     {Math.round(c.score)} {t("points", "分")}
                   </span>
                 </div>
-                {catalogState.scope === catalogScope &&
+                {c.title && (
+                  <p className="m-0 text-meta text-muted-foreground">
+                    {c.title}
+                  </p>
+                )}
+                {!program?.reference &&
+                  catalogState.scope === catalogScope &&
                   catalogState.credits[c.key]?.title && (
                     <p
                       className={cn(
@@ -858,8 +1107,8 @@ export function NextTerm({
                   {c.ruleIds.length > 0 && (
                     <li>
                       {t(
-                        "Matches a remaining degree requirement",
-                        "匹配尚未完成的学业要求",
+                        "Listed option for an open requirement",
+                        "待核对要求中的备选课号",
                       )}
                     </li>
                   )}
@@ -889,6 +1138,14 @@ export function NextTerm({
                       )}
                     </li>
                   )}
+                  {c.combinedOnly && (
+                    <li>
+                      {t(
+                        "Add only as part of the checked combination.",
+                        "该课程只能随核验过的组合一起添加。",
+                      )}
+                    </li>
+                  )}
                   {c.eligibility === "conditional" && (
                     <li>
                       {t(
@@ -915,7 +1172,8 @@ export function NextTerm({
                   <button
                     className="inline-flex min-h-8 cursor-pointer items-center justify-center gap-1.5 rounded-[6px] border border-border bg-transparent px-[9px] py-1.5 text-foreground transition-colors hover:bg-[var(--subtle-surface)] disabled:cursor-default disabled:opacity-55"
                     data-analytics-action="planning_recommendation_apply"
-                    onClick={() => apply([c], targetTerm)}
+                    disabled={checking || c.combinedOnly}
+                    onClick={() => void addChecked([c])}
                   >
                     <Iconify iconify="lucide:plus" size={15} />
                     {t("Add draft", "加入草稿")}
@@ -923,14 +1181,12 @@ export function NextTerm({
                   <a
                     className="inline-flex items-center gap-1 text-meta text-accent-foreground"
                     href={
-                      courseSearchHref({
-                        subject: c.subject,
-                        number: c.number,
-                        kind: "course",
-                        credits: c.credits,
-                        status: "planned",
-                        page: null,
-                      }) ?? undefined
+                      "/?" +
+                      new URLSearchParams({
+                        q: c.key,
+                        term,
+                        campus: campus.toLowerCase(),
+                      })
                     }
                     target="_blank"
                     rel="noreferrer"
@@ -968,14 +1224,14 @@ export function NextTerm({
           className={`leading-[1.7] text-muted-foreground ${compact ? "text-meta" : "text-control"}`}
         >
           {t(
-            "Samples are pending human review, may omit GE or electives, and have not been matched to your Applied Version. Choose the relevant document with your advisor.",
-            "样表尚待人工核对，可能省略通识或选修，且尚未与你的 Applied Version 匹配。请和顾问选择适用文件。",
+            "Only exact course placements from a published example can affect order. Confirm degree applicability with your advisor.",
+            "仅已发布示例中可核验的排课课号参与排序。是否适用毕业要求，请咨询顾问。",
           )}
         </p>
-        {samples.find((s) => s.id === sampleId) && (
+        {selected && (
           <a
             className="mr-4 text-meta text-accent-foreground"
-            href={samples.find((s) => s.id === sampleId)!.url}
+            href={selected.url}
             target="_blank"
             rel="noreferrer"
           >

@@ -1,3 +1,4 @@
+import { publicationRecorder } from "@/lib/user-data/publication";
 import { z } from "zod";
 import { accountSession } from "@/lib/auth/server";
 import { requireInstitutionalIdentity } from "@/lib/auth/institution";
@@ -8,6 +9,7 @@ import {
   planningShareInput,
 } from "@/lib/planning/sharing";
 import {
+  assertPublicationScope,
   sameOrigin,
   readJson,
   userJson,
@@ -19,6 +21,7 @@ async function user(request: Request) {
   const session = await accountSession(request.headers);
   if (!session?.user.emailVerified)
     throw new UserDataError("unauthorized", 401);
+  assertPublicationScope(request.headers, session.user.id);
   return session.user;
 }
 export async function GET(request: Request) {
@@ -32,7 +35,14 @@ export async function POST(request: Request) {
     const account = await user(request);
     await requireInstitutionalIdentity(account);
     const input = await readJson(request, planningShareInput, 524288);
-    return userJson(await publishPlanningShare(account.id, input), 201);
+    return userJson(
+      await publishPlanningShare(
+        account.id,
+        input,
+        publicationRecorder(request.headers, { accountId: account.id }),
+      ),
+      201,
+    );
   });
 }
 export async function DELETE(request: Request) {
@@ -40,7 +50,11 @@ export async function DELETE(request: Request) {
     sameOrigin(request);
     const account = await user(request),
       input = await readJson(request, z.object({ id: z.uuid() }));
-    await revokePlanningShare(account.id, input.id);
+    await revokePlanningShare(
+      account.id,
+      input.id,
+      publicationRecorder(request.headers, { accountId: account.id }),
+    );
     return userJson({ ok: true });
   });
 }

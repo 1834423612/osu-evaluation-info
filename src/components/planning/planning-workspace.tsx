@@ -35,7 +35,20 @@ import { useDraftGuard } from "@/components/forms/draft-guard";
 import { text } from "@/lib/i18n";
 import { emptyPlan, serializePlan, type Plan } from "@/lib/planning/model";
 import { extractPlan } from "@/lib/planning/pdf";
-import { fixedCatalogCredits } from "@/lib/planning/course-catalog";
+import { periodLabel } from "@/lib/planning/reference-profile";
+import {
+  parseCampus,
+  pinnedCampus,
+  referenceDestination,
+  insertReferenceCourse,
+  prepareAssignment,
+  type Destination,
+} from "@/lib/planning/reference-placement";
+import { ReferenceTarget } from "./reference-target";
+import {
+  assignmentLookup,
+  fixedCatalogCredits,
+} from "@/lib/planning/course-catalog";
 import { assignRequirement } from "@/lib/planning/groups";
 import { pruneAllocations, removeSnapshot } from "@/lib/planning/snapshots";
 import { importPlanningFiles } from "@/lib/planning/batch-import";
@@ -46,11 +59,10 @@ import {
   type ImportProfile,
 } from "@/lib/planning/import-profile";
 import {
-  addPlanningCourse,
+  plannedPlacement,
   boardCourses,
   nextSemester,
   semesterLabel,
-  assignmentCampus,
   semesterCampus,
 } from "@/lib/planning/workspace";
 import { browserUuid } from "@/lib/uuid";
@@ -65,7 +77,13 @@ import { CloudBackup } from "./cloud-backup";
 import { PlanLibrary } from "./plan-library";
 import { PlanningToolbar } from "./planning-toolbar";
 import { PlanningExchange } from "./planning-exchange";
-import { scenarioPlan, editScenario } from "@/lib/planning/scenarios";
+import {
+  scenarioPlan,
+  editScenario,
+  createScenario,
+} from "@/lib/planning/scenarios";
+import { semesterCatalogCode } from "@/lib/planning/simulation";
+import type { ProgramChoice } from "./reference-browser";
 import { ImportGuide } from "./import-guide";
 const SemesterBoard = dynamic(() =>
   import("./semester-board").then((m) => m.SemesterBoard),
@@ -75,6 +93,12 @@ const RequirementMap = dynamic(() =>
 );
 const SampleGallery = dynamic(() =>
   import("./sample-gallery").then((m) => m.SampleGallery),
+);
+const EducationBrowser = dynamic(() =>
+  import("./education-browser").then((m) => m.EducationBrowser),
+);
+const ReferenceBrowser = dynamic(() =>
+  import("./reference-browser").then((m) => m.ReferenceBrowser),
 );
 export function PlanningWorkspace() {
   const account = useSyncExternalStore(
@@ -128,6 +152,31 @@ function PlanningWorkspaceBody({
   const [tab, setTab] = useState<"board" | "map" | "official" | "import">(
     "board",
   );
+  const [referenceMode, setReferenceMode] = useState<
+    "catalog" | "mine" | "education" | null
+  >(null);
+  const [choice, choose] = useState<ProgramChoice | null>(null);
+  const [exampleProgram, setExampleProgram] = useState<number>();
+  const [jump, setJump] = useState(false);
+  const [arrival, setArrival] = useState<string | null>(null);
+  const mine = referenceMode
+    ? referenceMode === "mine"
+    : plan.requirements.length > 0;
+  const savedReference = plan.programs.find(
+    (p) => p.reference && !plan.hiddenPrograms?.includes(p.code ?? ""),
+  )?.reference;
+  const [removeSource, setRemoveSource] = useState<string | null>(null);
+  function openPrograms(balance = false) {
+    if (savedReference)
+      choose({
+        id: savedReference.programId,
+        version: savedReference.versionId,
+      });
+    else choose(null);
+    setJump(balance);
+    setReferenceMode("catalog");
+    setTab("map");
+  }
   const catalog = usePlanningCatalog();
   const [confirmClear, setConfirmClear] = useState(false);
   const [busy, setBusy] = useState(false),
@@ -147,12 +196,23 @@ function PlanningWorkspaceBody({
     assignments.current?.abort();
     assignments.current = null;
   }
-  useLayoutEffect(() => cancelAssignments, [activePlan]);
+  useLayoutEffect(() => cancelAssignments, [activePlan, tab, referenceMode]);
   const selectedFromLink = useRef(false);
   useEffect(() => {
     if (!ready || selectedFromLink.current) return;
     selectedFromLink.current = true;
-    const id = new URLSearchParams(location.search).get("plan");
+    const parameters = new URLSearchParams(location.search);
+    const id = parameters.get("plan");
+    if (parameters.get("tool") === "education")
+      queueMicrotask(() => {
+        setReferenceMode("education");
+        setTab("map");
+      });
+    if (parameters.get("tool") === "requirements")
+      queueMicrotask(() => {
+        setReferenceMode("catalog");
+        setTab("map");
+      });
     if (id && workspace.plan.scenarios?.some((s) => s.id === id))
       queueMicrotask(() => selectPlan(id));
   }, [ready, workspace.plan.scenarios]);
@@ -287,50 +347,141 @@ function PlanningWorkspaceBody({
       if (backupInput.current) backupInput.current.value = "";
     }
   }
-  const progressTarget = nextSemester();
-  const progressCampus = semesterCampus(plan, progressTarget);
+  const [selectedTarget, setTarget] = useState<Destination>();
+  const [educationTarget, setEducationTarget] = useState<Destination>();
+  const progressTarget = selectedTarget?.term ?? nextSemester();
+  const progressCampus =
+    pinnedCampus(plan, progressTarget) ??
+    selectedTarget?.campus ??
+    semesterCampus(plan, progressTarget);
+  const target = { term: progressTarget, campus: progressCampus };
+  const education = tab === "map" && referenceMode === "education";
+  const destination = education && educationTarget ? educationTarget : target;
+  const planned = inspected?.requirementId
+    ? plannedPlacement(plan, inspected.code)
+    : undefined;
+  const inspectionTerm = planned?.term ?? destination.term;
+  const inspectionCampus = planned
+    ? semesterCampus(plan, planned.term)
+    : destination.campus;
+  const referenceTerm =
+    inspectionTerm === "credit" || inspectionTerm === "unassigned"
+      ? ""
+      : semesterCatalogCode(inspectionTerm);
+  function destinationLabel(term: string, campus: string) {
+    return (
+      semesterLabel(term, locale) +
+      (term === "unassigned" || term === "credit" ? "" : " · " + campus)
+    );
+  }
+  function obstacle(code: { subject: string; number: string }) {
+    const dest = referenceDestination(plan, code, destination);
+    const where = destinationLabel(dest.term, dest.campus);
+    switch (dest.blocked) {
+      case "campus":
+        return t(
+          `This semester is set to ${where}. Use that campus or update the semester from Plans.`,
+          `规划已指定 ${where}。请按此校区选课，或先在学期规划更改校区。`,
+        );
+      case "planned":
+        return t(
+          `Already in your plan for ${where}. Move it from Plans to change semesters.`,
+          `这门课已安排在 ${where}。可在学期规划中移动它。`,
+        );
+      case "recorded":
+        return t(
+          `Your records already include this course · ${where}.`,
+          `已有此课程记录 · ${where}。`,
+        );
+    }
+  }
+  const targetControl = (
+    <ReferenceTarget
+      locale={locale}
+      plan={plan}
+      target={target}
+      change={(v) => {
+        cancelAssignments();
+        setTarget(v);
+      }}
+    />
+  );
   async function addCourse(
     code: { subject: string; number: string },
     requirementId?: string,
   ) {
     const signal = assignmentSignal();
-    const campus = requirementId
-      ? assignmentCampus(plan, code, progressTarget)
-      : undefined;
     try {
-      const credits = campus
-        ? await fixedCatalogCredits(
-            catalog.reader,
-            {
-              ...code,
-              campus,
-              term: catalog.term,
-            },
-            signal,
-          )
-        : null;
-      if (signal.aborted) return;
-      update((current) =>
-        requirementId
-          ? assignRequirement(
-              current,
-              requirementId,
-              code,
-              progressTarget,
-              credits,
-              browserUuid,
-              campus,
-            )
-          : addPlanningCourse(current, code, progressTarget, browserUuid),
+      if (!requirementId) {
+        const reason = obstacle(code);
+        if (reason) {
+          setMessage(reason);
+          return;
+        }
+        update((current) =>
+          insertReferenceCourse(current, code, destination, browserUuid),
+        );
+        setMessage(
+          code.subject +
+            " " +
+            code.number +
+            " · " +
+            t("Added", "已加入") +
+            " · " +
+            destinationLabel(destination.term, destination.campus),
+        );
+        closeInspection();
+        return;
+      }
+      const lookup = assignmentLookup(
+        prepareAssignment(plan, code, target),
+        requirementId,
+        code,
+        target.term,
       );
+      const credits = await fixedCatalogCredits(catalog.reader, lookup, signal);
+      if (signal.aborted) return;
+      update((current) => {
+        const prepared = prepareAssignment(current, code, target);
+        const actual = assignmentLookup(
+          prepared,
+          requirementId,
+          code,
+          target.term,
+        );
+        if (
+          actual.term !== lookup.term ||
+          actual.campus !== lookup.campus ||
+          actual.career !== lookup.career ||
+          JSON.stringify(actual.campuses) !== JSON.stringify(lookup.campuses)
+        )
+          throw Error("placement_changed");
+        const next = assignRequirement(
+          prepared,
+          requirementId,
+          code,
+          target.term,
+          credits,
+          browserUuid,
+          lookup.campus,
+        );
+        return next === prepared ? current : next;
+      });
       closeInspection();
+      setArrival(target.term);
       setTab("board");
-    } catch {
+    } catch (err) {
+      if (signal.aborted) return;
       setMessage(
-        t(
-          "This course is already completed or in progress.",
-          "这门课程已经完成或正在修读。",
-        ),
+        err instanceof Error && err.message === "placement_changed"
+          ? t(
+              "The term or campus changed. Check the new destination and try again.",
+              "学期或校区已改变，请核对新位置后重试。",
+            )
+          : t(
+              "Can't add this course. Check your records, the requirement and remaining space.",
+              "无法加入。请核对已有课程、要求和计划容量。",
+            ),
       );
     }
   }
@@ -347,8 +498,10 @@ function PlanningWorkspaceBody({
   rows.forEach((r) => counts[r.course.status]++);
   return (
     <PlanningCatalogProvider
-      campus={tab === "map" ? progressCampus : catalog.campus}
-      term={catalog.term}
+      campus={
+        tab === "map" || tab === "official" ? inspectionCampus : catalog.campus
+      }
+      term={tab === "map" || tab === "official" ? referenceTerm : catalog.term}
     >
       <div
         className="rr-block min-h-[100vh] bg-background text-foreground"
@@ -441,6 +594,30 @@ function PlanningWorkspaceBody({
               </DropdownMenu.Root>
             }
           />
+          {process.env.NEXT_PUBLIC_WAHO_SANDBOX === "1" && (
+            <p
+              data-dev-reference
+              className="mb-2 flex flex-wrap items-baseline gap-x-2 gap-y-1 border-l-2 border-teal-600 pl-2 text-meta text-[#285b52]"
+            >
+              <strong className="font-semibold">
+                DEV ·{" "}
+                {process.env.NEXT_PUBLIC_WAHO_REFERENCE_SOURCE === "archive"
+                  ? "release02"
+                  : t("Sample data", "样例数据")}
+              </strong>
+              <span>
+                {process.env.NEXT_PUBLIC_WAHO_REFERENCE_SOURCE === "archive"
+                  ? t(
+                      "Dec 2026 reference library with selected catalog entries. Sections and progress are simulated.",
+                      "使用 2026 年 12 月资料库和部分目录。班次与学习进度为模拟数据。",
+                    )
+                  : t(
+                      "DEV programs, GE rules, course offerings and progress are simulated.",
+                      "DEV 专业、通识规则、开课信息和学习进度均为模拟数据。",
+                    )}
+              </span>
+            </p>
+          )}
           <PlanningToolbar
             title={
               workspace.plan.scenarios?.find((s) => s.id === activePlan)
@@ -454,7 +631,15 @@ function PlanningWorkspaceBody({
               active={activePlan}
               select={(id) => {
                 guard.current.invalidate();
+                setReferenceMode(null);
+                choose(null);
+                setExampleProgram(undefined);
+                setRemoveSource(null);
+                setJump(false);
                 selectPlan(id);
+                setTarget(undefined);
+                setEducationTarget(undefined);
+                setArrival(null);
                 closeInspection();
               }}
               locale={locale}
@@ -568,7 +753,13 @@ function PlanningWorkspaceBody({
                   data-analytics-action="planning_view"
                   data-analytics-label={item.id}
                   aria-current={tab === item.id ? "page" : undefined}
-                  onClick={() => setTab(item.id)}
+                  onClick={() => {
+                    if (item.id === "official")
+                      setExampleProgram(
+                        choice?.id ?? savedReference?.programId,
+                      );
+                    setTab(item.id);
+                  }}
                 >
                   <item.Icon size={17} />
                   {t(item.en, item.zh)}
@@ -576,6 +767,28 @@ function PlanningWorkspaceBody({
               ))}
             </div>
           </nav>
+          {ready && tab === "board" && (
+            <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-control">
+              {savedReference && (
+                <span className="mr-auto min-w-0 text-meta font-medium wrap-anywhere text-muted-foreground">
+                  BDP ·{" "}
+                  {
+                    plan.programs.find((p) => p.reference === savedReference)
+                      ?.title
+                  }{" "}
+                  · {savedReference.label}
+                </span>
+              )}
+              <Button variant="ghost" onClick={() => openPrograms()}>
+                <Iconify iconify="lucide:git-branch" size={16} />
+                {t("Browse requirements", "查找专业要求")}
+              </Button>
+              <Button variant="outline" onClick={() => openPrograms(true)}>
+                <Iconify iconify="lucide:calendar-days" size={16} />
+                {t("Balance semesters", "多学期排课")}
+              </Button>
+            </div>
+          )}
           {!!rows.length && tab === "board" && (
             <details
               className="mb-3 border-b border-border pb-2"
@@ -752,6 +965,8 @@ function PlanningWorkspaceBody({
           )}
           {tab === "board" && (
             <SemesterBoard
+              arrival={arrival}
+              onArrive={setArrival}
               assignmentSignal={assignmentSignal}
               plan={plan}
               locale={locale}
@@ -777,11 +992,114 @@ function PlanningWorkspaceBody({
             />
           )}
           {tab === "map" && (
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+              <div
+                role="group"
+                aria-label={t("Requirement views", "要求视图")}
+                className="inline-flex max-w-full min-w-0 gap-1 rounded-lg border border-border bg-[var(--subtle-surface)] p-1 max-sm:w-full max-sm:[&>button]:h-auto max-sm:[&>button]:min-h-11 max-sm:[&>button]:min-w-0 max-sm:[&>button]:flex-1 max-sm:[&>button]:px-1 max-sm:[&>button]:text-meta max-sm:[&>button]:leading-tight max-sm:[&>button]:whitespace-normal"
+              >
+                <Button
+                  variant={mine || education ? "ghost" : "outline"}
+                  aria-pressed={!mine && !education}
+                  onClick={() => {
+                    setJump(false);
+                    setReferenceMode("catalog");
+                  }}
+                >
+                  {t("Program library", "专业资料库")}
+                </Button>
+                <Button
+                  variant={education ? "outline" : "ghost"}
+                  aria-pressed={education}
+                  onClick={() => setReferenceMode("education")}
+                >
+                  {t("GE courses", "通识课程")}
+                </Button>
+                <Button
+                  variant={mine ? "outline" : "ghost"}
+                  aria-pressed={mine}
+                  onClick={() => setReferenceMode("mine")}
+                >
+                  {t("My progress", "我的进度")}
+                </Button>
+              </div>
+              {mine && targetControl}
+            </div>
+          )}
+          {education && (
+            <EducationBrowser
+              key={activePlan ?? "personal"}
+              locale={locale}
+              plan={plan}
+              onCourse={(code, term, campus) => {
+                setEducationTarget({
+                  term: periodLabel(term),
+                  campus: parseCampus(campus),
+                });
+                inspect(code);
+              }}
+            />
+          )}
+          {tab === "map" && !mine && !education && (
+            <ReferenceBrowser
+              key={activePlan ?? "personal"}
+              selection={choice}
+              choose={choose}
+              locale={locale}
+              plan={plan}
+              backToReports={() => setReferenceMode("mine")}
+              jumpToBuilder={jump}
+              examples={(program) => {
+                setExampleProgram(program);
+                setTab("official");
+              }}
+              attach={(p) => {
+                update(() => p);
+                setReferenceMode("mine");
+                setMessage(
+                  t(
+                    "Program requirements added. Your course history is unchanged.",
+                    "已加入专业要求，原有课程记录不变。",
+                  ),
+                );
+              }}
+              save={(p, copy, title) => {
+                if (copy) {
+                  const id = browserUuid();
+                  const next = createScenario(workspace.plan, title, id, p);
+                  workspace.setPlan(next);
+                  selectPlan(id);
+                } else update(() => p);
+                const before = new Set(rows.map((r) => r.course.id));
+                const destination = boardCourses(p)
+                  .filter(
+                    (r) =>
+                      !before.has(r.course.id) &&
+                      r.course.status === "planned" &&
+                      /^(Spring|Summer|Autumn)20\d{2}$/.test(r.term),
+                  )
+                  .sort((a, b) =>
+                    semesterCatalogCode(a.term).localeCompare(
+                      semesterCatalogCode(b.term),
+                    ),
+                  )[0];
+                setArrival(destination?.term ?? null);
+                setReferenceMode("mine");
+                setTab("board");
+                setMessage(
+                  copy
+                    ? t("Separate plan created.", "已创建独立方案。")
+                    : t("Proposed courses added.", "课程已加入计划。"),
+                );
+              }}
+            />
+          )}
+          {tab === "map" && mine && (
             <RequirementMap
               plan={plan}
               locale={locale}
               addCourse={addCourse}
-              targetLabel={semesterLabel(progressTarget, locale)}
+              targetLabel={destinationLabel(progressTarget, progressCampus)}
               inspectCourse={inspect}
               onReview={() => setTab("import")}
             />
@@ -796,7 +1114,7 @@ function PlanningWorkspaceBody({
             title={t("Course details", "课程详情")}
             description={
               inspected
-                ? `${inspected.code.subject} ${inspected.code.number} · ${semesterLabel(progressTarget, locale)}`
+                ? `${inspected.code.subject} ${inspected.code.number} · ${destinationLabel(inspectionTerm, inspectionCampus)}`
                 : ""
             }
             closeLabel={t("Close", "关闭")}
@@ -805,6 +1123,9 @@ function PlanningWorkspaceBody({
             {inspected && (
               <CourseInspector
                 code={inspected.code}
+                blockedReason={
+                  inspected.requirementId ? undefined : obstacle(inspected.code)
+                }
                 requirementId={inspected.requirementId}
                 plan={plan}
                 locale={locale}
@@ -815,7 +1136,42 @@ function PlanningWorkspaceBody({
             )}
           </PlanningDialog>
           {tab === "official" && (
-            <SampleGallery locale={locale} addCourse={addCourse} />
+            <SampleGallery
+              locale={locale}
+              addCourse={addCourse}
+              programId={exampleProgram}
+              destination={{
+                control: targetControl,
+                label: destinationLabel(progressTarget, progressCampus),
+                existing: new Map(
+                  rows
+                    .filter(
+                      (r) =>
+                        r.course.kind === "course" &&
+                        !["withdrawn", "dropped", "failed"].includes(
+                          r.course.status,
+                        ),
+                    )
+                    .map((r) => [
+                      r.course.subject + " " + r.course.number,
+                      semesterLabel(r.term, locale),
+                    ]),
+                ),
+              }}
+              onProgram={(id, version) => {
+                setExampleProgram(id);
+                choose(
+                  version
+                    ? { id, version }
+                    : choice?.id === id
+                      ? choice
+                      : { id, version: 0 },
+                );
+                setJump(false);
+                setReferenceMode("catalog");
+                setTab("map");
+              }}
+            />
           )}
           {tab === "import" && (
             <div className="m-auto max-w-280">
@@ -848,10 +1204,27 @@ function PlanningWorkspaceBody({
                     <Iconify iconify="lucide:check" size={18} />
                     <div>
                       <strong>
-                        {document.source} ·{" "}
-                        {document.auditMode === "unknown"
-                          ? t("Plan", "计划")
-                          : document.auditMode}
+                        {plan.programs.some(
+                          (p) => p.documentId === document.id && p.reference,
+                        )
+                          ? plan.programs
+                              .filter(
+                                (p) =>
+                                  p.documentId === document.id && p.reference,
+                              )
+                              .map(
+                                (p) =>
+                                  "BDP · " +
+                                  p.code +
+                                  " · " +
+                                  p.reference!.label,
+                              )
+                              .join(" / ")
+                          : document.source +
+                            " · " +
+                            (document.auditMode === "unknown"
+                              ? t("Plan", "计划")
+                              : document.auditMode)}
                       </strong>
                       <span>
                         {t("Report", "报告")} {i + 1} ·{" "}
@@ -863,9 +1236,7 @@ function PlanningWorkspaceBody({
                     </div>
                     <Button
                       variant="outline"
-                      onClick={() =>
-                        update((p) => removeSnapshot(p, document.id))
-                      }
+                      onClick={() => setRemoveSource(document.id)}
                     >
                       {t("Remove", "移除")}
                     </Button>
@@ -882,6 +1253,44 @@ function PlanningWorkspaceBody({
             </div>
           )}
         </PlanningShell>
+        <PlanningDialog
+          open={!!removeSource}
+          onOpenChange={(v) => {
+            if (!v) setRemoveSource(null);
+          }}
+          title={t("Remove this source?", "移除此来源？")}
+          description={
+            plan.programs.some(
+              (p) => p.documentId === removeSource && p.reference,
+            )
+              ? t(
+                  "The reference and its links are removed. Courses in your plan stay where they are.",
+                  "将移除项目规则和对应关联，已排入的课程将保留。",
+                )
+              : t(
+                  "Removes this report’s courses and associated links from this plan.",
+                  "将从本方案中移除此报告的课程及关联。",
+                )
+          }
+          closeLabel={t("Close", "关闭")}
+          guard={false}
+        >
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button variant="outline" onClick={() => setRemoveSource(null)}>
+              {t("Cancel", "取消")}
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={() => {
+                if (removeSource)
+                  update((p) => removeSnapshot(p, removeSource));
+                setRemoveSource(null);
+              }}
+            >
+              {t("Remove source", "移除来源")}
+            </Button>
+          </div>
+        </PlanningDialog>
         <PlanningDialog
           open={backup !== null}
           onOpenChange={(open) => {

@@ -195,6 +195,24 @@ try {
     .getByRole("combobox", { name: "Move CSE 2111", exact: true })
     .click();
   await page.getByRole("option", { name: "Autumn 2027", exact: true }).click();
+  await page.waitForFunction(
+    () =>
+      document.activeElement?.getAttribute("data-planned-id") &&
+      document.activeElement.closest('[id="planning-term-Autumn2027"]'),
+  );
+  const course = page
+    .locator('[id="planning-term-Autumn2027"] article')
+    .filter({ has: move });
+  const removeCourse = course.getByRole("button", { name: /^Remove / });
+  await removeCourse.focus();
+  await removeCourse.press("Enter");
+  const removeDialog = page.getByRole("dialog", {
+    name: "Remove course from plan?",
+  });
+  await removeDialog.getByRole("button", { name: "Cancel" }).click();
+  await removeDialog.waitFor({ state: "hidden" });
+  assert.equal(await move.innerText(), "Autumn 2027");
+
   await page.getByText("Saved on this device", { exact: true }).waitFor();
   await page.reload();
   await page

@@ -2,7 +2,7 @@
 import { PageHeader } from "@/components/ui/page-header";
 import { PlannerArtwork, TermRibbon } from "./planner-paper";
 import { PlanningShell } from "./planning-surface";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useRef, useEffect, useState, useSyncExternalStore } from "react";
 import { Iconify } from "@/components/ui/icons";
 import { AppHeader } from "@/components/layout/app-header";
 import { AppFooter } from "@/components/layout/app-footer";
@@ -27,13 +27,29 @@ import { CampusLabel } from "@/components/ui/campus-label";
 import { semesterLabel } from "@/lib/planning/workspace";
 import { linkCapability, sharingDate } from "@/lib/saved/share-links";
 export function SharedPlan({ id }: { id: string }) {
-  const { locale } = usePreferences();
-  const t = (en: string, zh: string) => text(locale, en, zh);
   const account = useSyncExternalStore(
     subscribePlanningScope,
     planningScope,
     () => null,
   );
+  return (
+    <SharedPlanContent
+      key={JSON.stringify([id, account])}
+      account={account}
+      id={id}
+    />
+  );
+}
+function SharedPlanContent({
+  id,
+  account,
+}: {
+  id: string;
+  account: string | null;
+}) {
+  const { locale } = usePreferences();
+  const t = (en: string, zh: string) => text(locale, en, zh);
+  const copyLock = useRef(false);
   const { data: session, isPending } = authClient.useSession();
   const [snapshot, setSnapshot] = useState<PlanShare | null>(null);
   const [expiry, setExpiry] = useState<string | null>(null);
@@ -63,7 +79,15 @@ export function SharedPlan({ id }: { id: string }) {
     return () => controller.abort();
   }, [id]);
   async function copy() {
-    if (!snapshot || !account || session?.user.id !== account || copied) return;
+    if (
+      !snapshot ||
+      !account ||
+      session?.user.id !== account ||
+      copied ||
+      copyLock.current
+    )
+      return;
+    copyLock.current = true;
     setBusy(true);
     setNotice("");
     try {
@@ -90,6 +114,7 @@ export function SharedPlan({ id }: { id: string }) {
       );
     } finally {
       setBusy(false);
+      copyLock.current = false;
     }
   }
   return (
@@ -162,6 +187,15 @@ export function SharedPlan({ id }: { id: string }) {
             ) : null
           }
         />
+        {snapshot && !copied && (
+          <p className="mb-3 flex items-start gap-2 rounded-lg bg-muted px-3 py-2 text-meta text-muted-foreground">
+            <Iconify iconify="lucide:info" className="shrink-0" size={16} />
+            {t(
+              "Read-only snapshot. Save a copy to change courses without affecting the original.",
+              "这是只读快照。转存后可以调整自己的课程，原方案不受影响。",
+            )}
+          </p>
+        )}
         {snapshot && !isPending && !session?.user && (
           <aside className="mb-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg border border-primary/20 bg-accent/50 px-4 py-3">
             <p className="flex items-center gap-2 text-control font-semibold">
@@ -182,7 +216,7 @@ export function SharedPlan({ id }: { id: string }) {
         )}
         {notice ? (
           <p
-            className="rounded-[8px] p-3 wrap-anywhere [background:var(--subtle-surface)] [&_a]:text-primary [&_a]:[text-underline-offset:3px]"
+            className="mb-3 rounded-lg bg-muted p-3 text-control wrap-anywhere"
             role="status"
           >
             {notice}
@@ -218,7 +252,7 @@ export function SharedPlan({ id }: { id: string }) {
                   className="min-w-0 overflow-hidden rounded-xl border border-border bg-card wrap-anywhere"
                   key={semester.term}
                 >
-                  <header className="flex items-start gap-3 border-b border-border bg-muted/50 px-4 pb-3">
+                  <header className="flex items-start gap-3 border-b border-border bg-success-soft px-4 pb-3">
                     <TermRibbon term={semester.term} />
                     <div className="min-w-0">
                       <h2 className="mb-1 pt-2 text-section-title font-semibold">
@@ -242,7 +276,7 @@ export function SharedPlan({ id }: { id: string }) {
                       </p>
                     </div>
                   </header>
-                  <ul className="m-0 p-0 [list-style:none] [&_li]:grid [&_li]:gap-[7px] [&_li]:p-[16px_18px] [&_li_+_li]:[border-top:1px_solid_var(--line)] [&_p]:m-0 [&_p]:text-control [&_p]:leading-[1.5] [&_small]:text-meta [&_small]:text-muted-foreground">
+                  <ul className="m-0 p-0 [list-style:none] [&_li]:grid [&_li]:gap-[7px] [&_li]:p-[10px_14px] [&_li_+_li]:[border-top:1px_solid_var(--line)] [&_p]:m-0 [&_p]:text-control [&_p]:leading-[1.5] [&_small]:text-meta [&_small]:text-muted-foreground">
                     {semester.courses.map((course, index) => (
                       <li key={course.subject + course.number + index}>
                         <div className="flex justify-between gap-3 text-control">

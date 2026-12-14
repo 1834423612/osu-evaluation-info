@@ -61,6 +61,7 @@ function ScopedPlanningSearch({
   }).toString();
   const [searching, setSearching] = useState(false);
   const [message, setMessage] = useState("");
+  const [failed, setFailed] = useState(false);
   const request = useRef<AbortController | null>(null);
   useEffect(() => {
     if (query.trim() || category) void search();
@@ -74,6 +75,7 @@ function ScopedPlanningSearch({
     const controller = new AbortController();
     request.current = controller;
     setSearching(true);
+    setFailed(false);
     setMessage("");
     if (!cursor) {
       setResult(null);
@@ -113,29 +115,29 @@ function ScopedPlanningSearch({
             ),
           );
       }
-    } catch (error) {
-      if (!controller.signal.aborted)
+    } catch {
+      if (!controller.signal.aborted) {
+        setFailed(true);
         setMessage(
-          error instanceof Error
-            ? error.message
-            : t(
-                "Search unavailable. Try a full course code or retry.",
-                "查询暂不可用，请尝试完整课号或重试。",
-              ),
+          t(
+            "The catalog did not respond. Your search is still here.",
+            "课程目录暂未响应，已保留你的搜索条件。",
+          ),
         );
+      }
     } finally {
       if (!controller.signal.aborted) setSearching(false);
     }
   }
   return (
-    <div className="" data-analytics-area="planning_search">
+    <div className="min-w-0" data-analytics-area="planning_search">
       {scoped && (
         <nav
           aria-label={t("Search path", "搜索路径")}
-          className="mb-2.5 flex min-w-0 items-baseline gap-2 text-meta"
+          className="mb-2 flex min-w-0 items-center gap-2 text-meta"
         >
           <button
-            className="inline-flex min-h-8 cursor-pointer items-center justify-center gap-1.5 rounded-[6px] border border-border bg-transparent p-[4px_0] whitespace-nowrap text-primary transition-colors [border:0] hover:bg-[var(--subtle-surface)] disabled:cursor-default disabled:opacity-55"
+            className="inline-flex min-h-9 shrink-0 items-center rounded-md border bg-card px-2 hover:bg-muted"
             type="button"
             onClick={() => {
               request.current?.abort();
@@ -144,27 +146,24 @@ function ScopedPlanningSearch({
               setResult(null);
               setMessage("");
               setSearching(false);
+              setFailed(false);
             }}
           >
             {t("All courses", "全部课程搜索")}
           </button>
           <span aria-hidden="true">/</span>
           <span
-            className="[&[aria-current]]:overflow-hidden [&[aria-current]]:text-ellipsis [&[aria-current]]:whitespace-nowrap"
+            className="min-w-0 wrap-anywhere text-muted-foreground"
             aria-current="page"
           >
-            {requirementLabel || category || initialQuery}
+            {category || initialQuery}
           </span>
         </nav>
       )}
-      {requirementLabel && scoped && (
-        <p className="mb-3 rounded-[7px] p-2.5 text-meta [background:var(--subtle-surface)]">
-          {t("Replacing requirement", "替换要求占位项")} · {requirementLabel}
-        </p>
-      )}
-      {category && (
-        <p className="mb-3 rounded-[7px] p-2.5 text-meta [background:var(--subtle-surface)]">
-          {category}
+      {requirementLabel && (
+        <p className="mb-2 rounded-lg bg-success-soft px-2.5 py-2 text-meta wrap-anywhere text-success">
+          {t("Replacing requirement", "替换要求占位项")} ·{" "}
+          <strong>{requirementLabel}</strong>
         </p>
       )}
       <CourseSearchBox
@@ -172,7 +171,16 @@ function ScopedPlanningSearch({
         label={t("Course code or keyword", "课号或关键词")}
         scope={scope}
         query={query}
-        onChange={setQuery}
+        onChange={(value) => {
+          setQuery(value);
+          if (value.trim() !== submitted.trim()) {
+            request.current?.abort();
+            setSearching(false);
+            setMessage("");
+            setFailed(false);
+            setResult(null);
+          }
+        }}
         onSearch={(next) => {
           setQuery(next);
           void search(next);
@@ -193,45 +201,59 @@ function ScopedPlanningSearch({
       <p className="text-meta text-muted-foreground empty:hidden" role="status">
         {searching ? t("Searching catalog…", "正在查询目录…") : message}
       </p>
+      {failed && !results.length && (
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          onClick={() => void search(submitted)}
+        >
+          {t("Retry search", "重新搜索")}
+        </Button>
+      )}
       {results.map((c) => (
         <article
           key={c.id}
-          className="flex items-center justify-between gap-2 p-[10px_0] [border-bottom:1px_solid_var(--line)]"
+          className="flex min-w-0 items-center justify-between gap-2 border-b border-border py-2"
         >
           <button
-            className="ui-components-planning-semester-board-resultTitle grid min-h-8 min-w-0 cursor-pointer items-center justify-start gap-1 rounded-[6px] border border-border bg-transparent p-0 text-left text-foreground transition-colors [border:0] hover:bg-[var(--subtle-surface)] disabled:cursor-default disabled:opacity-55"
+            className="grid min-h-10 min-w-0 flex-1 gap-0.5 rounded-md px-1 py-1 text-left wrap-anywhere hover:bg-muted"
             onClick={() =>
               inspect({ subject: c.subject, number: c.catalogNumber })
             }
           >
-            <strong className="inline-flex items-center gap-[5px] text-meta">
+            <strong className="inline-flex items-center gap-[5px] text-control">
               {c.subject} {c.catalogNumber}{" "}
               <Iconify iconify="lucide:info" size={12} aria-hidden="true" />
             </strong>
             <span className="text-meta leading-[1.45] text-muted-foreground">
               {c.title}
             </span>
-          </button>
-          <div className="flex shrink-0 items-center gap-1.5 text-meta text-muted-foreground">
-            <span>
+
+            <span className="text-meta text-muted-foreground">
               {creditLabel({ min: c.creditsMin, max: c.creditsMax })}{" "}
               {t("credits", "学分")}
             </span>
-            <button
-              data-analytics-action="planning_course_add"
-              disabled={unavailable.includes(`${c.subject} ${c.catalogNumber}`)}
-              aria-label={`${t("Add", "添加")} ${c.subject} ${c.catalogNumber}`}
-              onClick={() =>
-                add({ subject: c.subject, number: c.catalogNumber })
+          </button>
+          <button
+            data-analytics-action="planning_course_add"
+            disabled={unavailable.includes(`${c.subject} ${c.catalogNumber}`)}
+            aria-label={`${t("Add", "添加")} ${c.subject} ${c.catalogNumber}`}
+            onClick={() => add({ subject: c.subject, number: c.catalogNumber })}
+            className="inline-flex min-h-9 shrink-0 items-center justify-center gap-1 rounded-md border border-border px-2 text-meta text-primary hover:bg-accent disabled:bg-success-soft disabled:text-success"
+          >
+            <Iconify
+              iconify={
+                unavailable.includes(c.subject + " " + c.catalogNumber)
+                  ? "lucide:check"
+                  : "lucide:plus"
               }
-              className="inline-flex min-h-8 cursor-pointer items-center justify-center gap-1.5 rounded-[6px] border border-border bg-transparent px-[9px] py-1.5 text-foreground transition-colors hover:bg-[var(--subtle-surface)] disabled:cursor-default disabled:opacity-55"
-            >
-              <Iconify iconify="lucide:plus" size={16} />
-              {unavailable.includes(`${c.subject} ${c.catalogNumber}`)
-                ? t("On record", "已有修读记录")
-                : t("Add", "添加")}
-            </button>
-          </div>
+              size={15}
+            />
+            {unavailable.includes(`${c.subject} ${c.catalogNumber}`)
+              ? t("On record", "已有修读记录")
+              : t("Add", "添加")}
+          </button>
         </article>
       ))}
       {result?.hasMore && result.nextCursor && (
@@ -245,7 +267,7 @@ function ScopedPlanningSearch({
           {t("Load more courses", "显示更多课程")}
         </Button>
       )}
-      {!results.length && !searching && (
+      {!results.length && !searching && !failed && (
         <p className="course-credits preview-summary-label helper-text text-meta leading-[1.6] text-muted-foreground">
           {t(
             "Search by prefix, course number or title. Select a result for prerequisites and course details.",

@@ -90,11 +90,21 @@ try {
         );
         return route.fulfill({
           status: found ? 200 : 404,
-          json: { course: found ?? null },
+          json: {
+            course: found ? { ...found, sections: course.sections } : null,
+          },
         });
       }
       if (u.pathname === "/api/catalog/search") {
         queries.push(u.searchParams.get("q"));
+        if (
+          u.searchParams.get("q") === "CSE2200" &&
+          queries.filter((q) => q === "CSE2200").length === 1
+        )
+          return route.fulfill({
+            status: 429,
+            json: { error: "search_busy" },
+          });
         return route.fulfill({
           json: {
             sourceMode: "index",
@@ -241,9 +251,24 @@ try {
     });
     await field.fill("CSE2200");
     await field.press("Enter");
+    const retry = search.getByRole("button", {
+      name: "Retry search",
+      exact: true,
+    });
+    await retry.waitFor({ timeout: 8000 }).catch(async (e) => {
+      console.error(queries, await search.innerText());
+      throw e;
+    });
+    await retry.click();
+    assert.equal(await field.inputValue(), "CSE2200");
     await search.getByRole("button", { name: /^CSE 2200.02/ }).waitFor();
+    assert.equal(queries.filter((q) => q === "CSE2200").length, 2);
     assert.ok(queries.includes("CSE2200"));
     await field.fill('prereq:"MATH 1151.01"');
+    assert.equal(
+      await search.getByRole("button", { name: /^CSE 2200.02/ }).count(),
+      0,
+    );
     await search
       .locator("form")
       .getByRole("button", { name: "Search", exact: true })

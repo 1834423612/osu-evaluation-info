@@ -134,6 +134,7 @@ export async function authenticateDevelopmentGrant(request: Request) {
   if (!owner.rows.length) throw new UserDataError("unauthorized", 401);
   await checkBudget("development-remote", row.account_id, 60, 20);
   return {
+    grantId: id,
     accountId: row.account_id as string,
     label: row.display_label as string,
   };

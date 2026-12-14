@@ -1,4 +1,6 @@
 "use client";
+import { PlanAction } from "./plan-action";
+import { Button } from "@/components/ui/button";
 import { RadioGroup } from "radix-ui";
 import { CampusLabel } from "@/components/ui/campus-label";
 import { Switch } from "@/components/ui/switch";
@@ -117,6 +119,10 @@ export function SemesterSimulation({
   } | null>(null);
   const [view, setView] = useState("settings");
   const [replaceId, setReplaceId] = useState("");
+  const [saving, setSaving] = useState(false);
+  const writing = useRef(false);
+  const [saveNotice, setSaveNotice] = useState("");
+
   const [preview, setPreview] = useState<UserCalendar | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const navigation = useRef<HTMLElement>(null);
@@ -226,6 +232,7 @@ export function SemesterSimulation({
       if (!step) return;
       event.preventDefault();
       event.stopPropagation();
+      setSaveNotice("");
       setOptionIndex(
         Math.max(
           0,
@@ -291,6 +298,7 @@ export function SemesterSimulation({
     setPhase("courses");
     setProgress({ completed: 0, total: codes.length, failed: 0 });
     setMessage("");
+    setSaveNotice("");
     setResult(null);
     const controller = new AbortController();
     request.current = controller;
@@ -425,6 +433,38 @@ export function SemesterSimulation({
         ),
       )
       .map((choice) => choice.key) ?? [];
+  const alreadyBlocked = (from: number, to: number) =>
+    preferences.blocked.some(
+      (b) => b.days.includes(Number(day)) && b.start <= from && b.end >= to,
+    );
+  const blockMessage =
+    preferences.blocked.length >= 30
+      ? t(
+          "Remove a time before adding more. The limit is 30.",
+          "已达 30 条上限，请先移除一个时段。",
+        )
+      : Number(end) <= Number(start)
+        ? t(
+            "End time must be later than start time.",
+            "结束时间应晚于开始时间。",
+          )
+        : alreadyBlocked(Number(start), Number(end))
+          ? t("This time is already blocked.", "这个时段已在避开范围内。")
+          : "";
+  function reviewConflict() {
+    setView("settings");
+    requestAnimationFrame(() => {
+      const target =
+        root.current?.querySelector<HTMLElement>(
+          'article[data-conflict="true"] [role="combobox"]',
+        ) ??
+        root.current?.querySelector<HTMLElement>(
+          '[role="radiogroup"] [aria-checked="true"]',
+        );
+      target?.focus({ preventScroll: true });
+      target?.scrollIntoView({ block: "center", behavior: "instant" });
+    });
+  }
   const notices = output
     ? [
         ...output.conflicts.map(
@@ -462,6 +502,95 @@ export function SemesterSimulation({
           : []),
       ]
     : [];
+  const replaceGroup = savedGroups.find((group) => group.id === replaceId);
+  const saveBlock = !output
+    ? ""
+    : output.conflicts.length
+      ? t("Resolve the conflicts before saving.", "解决时间冲突后才能保存。")
+      : loaded?.failed.length ||
+          output.unavailable.length ||
+          !output.choices.length
+        ? t(
+            "Check unavailable sections and run again.",
+            "请核对缺失的班次，再运行一次模拟。",
+          )
+        : !replaceId && (plan.schedule.calendars?.length ?? 0) >= 40
+          ? t(
+              "40 groups saved. Choose a group to replace.",
+              "已保存 40 组课表，请选择要替换的课表。",
+            )
+          : replaceId && !replaceGroup
+            ? t("Choose a new destination.", "请重新选择保存位置。")
+            : "";
+  async function saveSchedule() {
+    if (!output || writing.current || saveBlock) return;
+    writing.current = true;
+    setSaving(true);
+    setSaveNotice("");
+    try {
+      const id = replaceId || browserUuid();
+      update((p) => {
+        const previous = p.schedule.calendars?.find(
+          (calendar) => calendar.id === id,
+        );
+        const generated = calendarFromSimulation(
+          p,
+          term,
+          output.choices,
+          academicDays,
+          id,
+        );
+        const calendar = {
+          ...generated,
+          title:
+            previous?.title ??
+            `${semesterLabel(term, locale)} · ${output.choices.length}${t(" courses", " 门课程")} · ${t("Simulation", "模拟课表")}`,
+          description: previous?.description || generated.description,
+          icon: previous?.icon ?? generated.icon,
+          color: previous?.color ?? generated.color,
+          reminders: previous?.reminders ?? generated.reminders,
+        };
+        return {
+          ...p,
+          schedule: {
+            ...p.schedule,
+            calendars: [
+              ...(p.schedule.calendars ?? []).filter(
+                (calendar) => calendar.id !== id,
+              ),
+              calendar,
+            ],
+          },
+        };
+      });
+      setReplaceId(id);
+      if (!(await persist())) throw new Error();
+      setSaveNotice(t("Schedule group saved", "课表组已保存"));
+    } catch {
+      setSaveNotice(
+        t(
+          "Could not save. Export a backup to keep your changes.",
+          "保存失败，请导出备份保留修改。",
+        ),
+      );
+    } finally {
+      writing.current = false;
+      setSaving(false);
+    }
+  }
+  const saveButton = (onClick?: () => void) => (
+    <Button
+      type="button"
+      className="h-9 px-3 text-control"
+      disabled={saving || !!saveBlock}
+      aria-busy={saving}
+      onClick={onClick ?? saveSchedule}
+    >
+      {saving
+        ? t("Saving…", "正在保存…")
+        : t("Save this schedule group", "保存这组课表")}
+    </Button>
+  );
   return (
     <div
       className={cn(
@@ -486,7 +615,7 @@ export function SemesterSimulation({
       {!output && (
         <section
           aria-label={t("Weekly timetable", "每周时间表")}
-          className="flex min-w-0 items-start gap-3 border-l-2 border-[#b48a36] bg-[#fff7e1] p-3 sm:p-4"
+          className="flex min-w-0 items-start gap-3 rounded-xl border border-[#bfddd5] bg-success-soft p-3 sm:p-4"
         >
           <Iconify
             iconify="lucide:calendar-days"
@@ -603,7 +732,7 @@ export function SemesterSimulation({
                 value={day}
                 onValueChange={setDay}
                 orientation="horizontal"
-                className="col-span-full grid grid-cols-7 border-b border-border"
+                className="col-span-full grid grid-cols-7 gap-0.5 rounded-lg bg-muted p-0.5"
                 aria-label={t("Day to avoid", "避开星期")}
               >
                 {days.map((label, i) => (
@@ -611,7 +740,7 @@ export function SemesterSimulation({
                     type="button"
                     key={label}
                     value={String(i)}
-                    className="min-h-10 min-w-0 cursor-pointer border-b-2 border-transparent text-meta text-muted-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary data-[state=checked]:border-primary data-[state=checked]:bg-accent data-[state=checked]:font-semibold data-[state=checked]:text-primary"
+                    className="min-h-10 min-w-0 cursor-pointer rounded-md text-meta text-muted-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary data-[state=checked]:bg-card data-[state=checked]:font-semibold data-[state=checked]:text-primary data-[state=checked]:shadow-sm"
                   >
                     {label}
                   </RadioGroup.Item>
@@ -649,10 +778,7 @@ export function SemesterSimulation({
               </label>
               <button
                 className="inline-flex min-h-9 cursor-pointer items-center justify-center gap-1 text-meta font-semibold text-primary hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-default disabled:opacity-50"
-                disabled={
-                  Number(end) <= Number(start) ||
-                  preferences.blocked.length >= 30
-                }
+                disabled={!!blockMessage}
                 onClick={() =>
                   preference({
                     ...preferences,
@@ -672,7 +798,9 @@ export function SemesterSimulation({
               </button>
               <button
                 className="inline-flex min-h-9 cursor-pointer items-center justify-center gap-1 border-l border-border text-meta font-semibold text-primary hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-default disabled:opacity-50"
-                disabled={preferences.blocked.length >= 30}
+                disabled={
+                  preferences.blocked.length >= 30 || alreadyBlocked(0, 1440)
+                }
                 onClick={() =>
                   preference({
                     ...preferences,
@@ -687,6 +815,14 @@ export function SemesterSimulation({
                 {t("Block day", "避开全天")}
               </button>
             </div>
+            {blockMessage && (
+              <p
+                role="status"
+                className="mt-1 rounded-md bg-[#fff5db] px-2 py-1 text-meta text-[#774b12]"
+              >
+                {blockMessage}
+              </p>
+            )}
             <div className="m-[8px_0_0] flex flex-wrap items-center gap-[5px] [&:empty]:hidden">
               {preferences.blocked.map((b, i) => (
                 <button
@@ -698,7 +834,7 @@ export function SemesterSimulation({
                       blocked: preferences.blocked.filter((_, j) => j !== i),
                     })
                   }
-                  aria-label={`${t("Remove", "移除")} ${days[b.days[0]]} ${timeLabel(b.start)}`}
+                  aria-label={`${t("Remove", "移除")} ${b.days.map((d) => days[d]).join("/")} ${timeLabel(b.start)}–${timeLabel(b.end)}`}
                 >
                   {b.days.map((d) => days[d]).join("/")} {timeLabel(b.start)}–
                   {timeLabel(b.end)}
@@ -792,7 +928,7 @@ export function SemesterSimulation({
               return (
                 <article
                   key={key}
-                  className="min-w-0 border-b border-border py-3 data-[conflict=true]:border-[#e9b3ac] data-[conflict=true]:bg-[#fff0ee] data-[conflict=true]:text-[#a4352a] max-[850px]:m-0 [&[data-uncertain='true']]:border-dashed [&[data-uncertain='true']]:border-[#bd8a28] [&[data-uncertain='true']]:[background:color-mix(in_srgb,_#e9b949_7%,_var(--surface))]"
+                  className="min-w-0 rounded-lg border border-border bg-card p-2.5 data-[conflict=true]:border-[#e9b3ac] data-[conflict=true]:bg-[#fff0ee] data-[conflict=true]:text-[#a4352a] max-[850px]:m-0 [&[data-uncertain='true']]:border-dashed [&[data-uncertain='true']]:border-[#bd8a28] [&[data-uncertain='true']]:[background:color-mix(in_srgb,_#e9b949_7%,_var(--surface))]"
                   style={{ "--course-color": colors[key] } as CSSProperties}
                   data-conflict={conflicted.has(key)}
                   data-uncertain={
@@ -938,7 +1074,7 @@ export function SemesterSimulation({
               <nav
                 ref={navigation}
                 tabIndex={0}
-                className="mb-2 flex shrink-0 items-center gap-1.5 rounded-[6px] max-[600px]:mb-1 max-[600px]:text-meta [&:focus-visible]:[outline:2px_solid_var(--primary)] [&:focus-visible]:outline-offset-[-2px]"
+                className="mb-2 flex shrink-0 items-center gap-1.5 rounded-lg bg-muted/55 px-2 py-1 max-[600px]:mb-1 max-[600px]:text-meta [&:focus-visible]:[outline:2px_solid_var(--primary)] [&:focus-visible]:outline-offset-[-2px]"
                 aria-label={t("Timetable alternatives", "可选时间表")}
               >
                 <div className="mr-auto grid gap-[3px]">
@@ -957,6 +1093,7 @@ export function SemesterSimulation({
                   disabled={activeIndex === 0}
                   onClick={() => {
                     navigation.current?.focus({ preventScroll: true });
+                    setSaveNotice("");
                     setOptionIndex(activeIndex - 1);
                   }}
                 >
@@ -969,6 +1106,7 @@ export function SemesterSimulation({
                   disabled={activeIndex + 1 >= output.alternatives.length}
                   onClick={() => {
                     navigation.current?.focus({ preventScroll: true });
+                    setSaveNotice("");
                     setOptionIndex(activeIndex + 1);
                   }}
                 >
@@ -1022,6 +1160,27 @@ export function SemesterSimulation({
                         )
                       : t("No meeting-time conflicts", "上课时间无冲突")}
                 </strong>
+                {output.conflicts.length > 0 && (
+                  <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1">
+                    {" "}
+                    <div className="max-h-20 min-w-0 overflow-auto overscroll-contain text-meta wrap-anywhere">
+                      {[
+                        ...new Set(notices.slice(0, output.conflicts.length)),
+                      ].map((line) => (
+                        <p key={line}>{line}</p>
+                      ))}
+                    </div>
+                    <Button
+                      size="sm"
+                      type="button"
+                      variant="outline"
+                      className="ms-auto"
+                      onClick={reviewConflict}
+                    >
+                      {t("Review", "调整班次")}
+                    </Button>
+                  </div>
+                )}
               </div>
               <SimulationTimetable
                 academic={academicDays}
@@ -1032,12 +1191,24 @@ export function SemesterSimulation({
                 warnings={notices}
               />
             </div>
-            <div className="mt-2 flex shrink-0 flex-wrap items-center gap-2 pt-2.5 [border-top:1px_solid_var(--line)]">
+            <div className="mt-2 flex shrink-0 flex-wrap items-center gap-2 border-t border-border pt-2">
+              {(saveBlock || saveNotice) && (
+                <p
+                  className="basis-full text-meta wrap-anywhere text-foreground"
+                  role="status"
+                >
+                  {saveBlock || saveNotice}
+                </p>
+              )}
               <ChoiceSelect
-                className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-[7px] border border-border bg-card px-2.5 py-[7px] text-foreground hover:bg-[var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-default disabled:opacity-50"
+                className="min-h-9 max-w-full min-w-0 rounded-md border border-border bg-card px-2 text-control sm:max-w-[48%]"
+                disabled={saving}
                 aria-label={t("Save destination", "课表保存位置")}
                 value={replaceId}
-                onValueChange={setReplaceId}
+                onValueChange={(value) => {
+                  setReplaceId(value);
+                  setSaveNotice("");
+                }}
               >
                 <option value="">
                   {t("Save as a new group", "保存为新的课表组")}
@@ -1048,68 +1219,24 @@ export function SemesterSimulation({
                   </option>
                 ))}
               </ChoiceSelect>
-              <button
-                className="ui-components-planning-semester-simulation-run inline-flex cursor-pointer items-center gap-1.5 rounded-[7px] border border-transparent bg-primary px-2.5 py-[7px] text-control text-white hover:bg-[color-mix(in_srgb,var(--primary)_90%,black)] hover:text-white focus-visible:bg-[color-mix(in_srgb,var(--primary)_90%,black)] focus-visible:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary active:bg-[color-mix(in_srgb,var(--primary)_90%,black)] active:text-white disabled:cursor-default disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100"
-                disabled={
-                  !output.choices.length ||
-                  output.conflicts.length > 0 ||
-                  (!replaceId &&
-                    (plan.schedule.calendars?.length ?? 0) >= 40) ||
-                  !!loaded?.failed.length ||
-                  !!output.unavailable.length
-                }
-                onClick={async () => {
-                  const id = replaceId || browserUuid();
-                  update((p) => {
-                    const previous = p.schedule.calendars?.find(
-                      (calendar) => calendar.id === id,
-                    );
-                    const generated = calendarFromSimulation(
-                      p,
-                      term,
-                      output.choices,
-                      academicDays,
-                      id,
-                    );
-                    const calendar = {
-                      ...generated,
-                      title:
-                        previous?.title ??
-                        `${semesterLabel(term, locale)} · ${output.choices.length}${t(" courses", " 门课程")} · ${t("Simulation", "模拟课表")}`,
-                      description:
-                        previous?.description || generated.description,
-                      icon: previous?.icon ?? generated.icon,
-                      color: previous?.color ?? generated.color,
-                      reminders: previous?.reminders ?? generated.reminders,
-                    };
-                    return {
-                      ...p,
-                      schedule: {
-                        ...p.schedule,
-                        calendars: [
-                          ...(p.schedule.calendars ?? []).filter(
-                            (calendar) => calendar.id !== id,
-                          ),
-                          calendar,
-                        ],
-                      },
-                    };
-                  });
-                  setReplaceId(id);
-                  setMessage(
-                    (await persist())
-                      ? t("Schedule group saved", "课表组已保存")
-                      : t(
-                          "Could not save. Export a backup to keep your changes.",
-                          "保存失败，请导出备份保留修改。",
-                        ),
-                  );
-                }}
-              >
-                {t("Save this schedule group", "保存这组课表")}
-              </button>
+              {replaceGroup ? (
+                <PlanAction
+                  locale={locale}
+                  title={t("Replace this schedule?", "替换已保存的课表？")}
+                  description={t(
+                    "The new schedule will replace the events in this group. Its name, color and reminders will stay the same.",
+                    "这组日程将替换为当前方案，原名称、颜色和提醒设置保留。",
+                  )}
+                  item={replaceGroup.title}
+                  label={t("Replace schedule", "替换课表")}
+                  trigger={saveButton}
+                  confirm={() => void saveSchedule()}
+                />
+              ) : (
+                saveButton()
+              )}
               <a
-                className="text-meta text-primary underline-offset-[3px]"
+                className="ms-auto inline-flex min-h-9 items-center text-meta text-primary hover:underline"
                 href="/calendar"
               >
                 {t("My calendars", "我的日程")}

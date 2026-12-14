@@ -57,12 +57,12 @@ export function TermRibbon({ term }: { term: string }) {
         d="M0 0h32v44L16 37 0 44z"
         fill={
           autumn
-            ? "#8c3340"
+            ? "#b14943"
             : spring
-              ? "#165b57"
+              ? "#197568"
               : summer
-                ? "#edb94f"
-                : "#59478e"
+                ? "#ffd375"
+                : "#7761aa"
         }
       />
       <path

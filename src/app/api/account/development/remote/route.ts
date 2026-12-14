@@ -1,3 +1,4 @@
+import { delegatedCalendarRecorder } from "@/lib/user-data/publication";
 import { z } from "zod";
 import { gunzipSync } from "node:zlib";
 import { authenticateDevelopmentGrant } from "@/lib/development/server";
@@ -66,6 +67,12 @@ export async function PUT(request: Request) {
         account.accountId,
         input.expected,
         input.next,
+        undefined,
+        delegatedCalendarRecorder(
+          request.headers,
+          account.grantId,
+          account.accountId,
+        ),
       )),
       label: account.label,
     });

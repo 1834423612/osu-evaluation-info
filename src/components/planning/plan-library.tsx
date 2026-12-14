@@ -289,7 +289,7 @@ export function PlanLibrary({
         closeLabel={t("Close", "关闭")}
       >
         <form
-          className="grid gap-4.5 p-5 max-[600px]:p-4 [&_:where(input,_button,_a):focus-visible]:[outline:2px_solid_var(--primary)] [&_:where(input,_button,_a):focus-visible]:outline-offset-[3px] [&_:where(input:not([type='checkbox']),_select)]:min-h-10 [&_:where(input:not([type='checkbox']),_select)]:w-full [&_:where(input:not([type='checkbox']),_select)]:min-w-0 [&_:where(input:not([type='checkbox']),_select)]:rounded-[8px] [&_:where(input:not([type='checkbox']),_select)]:bg-card [&_:where(input:not([type='checkbox']),_select)]:p-[10px_12px] [&_:where(input:not([type='checkbox']),_select)]:text-foreground [&_:where(input:not([type='checkbox']),_select)]:[border:1px_solid_var(--line)] [&_label]:grid [&_label]:gap-[7px] [&_label]:text-control [&_p]:m-0 [&_p]:text-control [&_p]:leading-[1.6] [&_p]:text-muted-foreground"
+          className="grid gap-4 [&_:where(input,_button,_a):focus-visible]:[outline:2px_solid_var(--primary)] [&_:where(input,_button,_a):focus-visible]:outline-offset-[3px] [&_:where(input:not([type='checkbox']),_select)]:min-h-10 [&_:where(input:not([type='checkbox']),_select)]:w-full [&_:where(input:not([type='checkbox']),_select)]:min-w-0 [&_:where(input:not([type='checkbox']),_select)]:rounded-[8px] [&_:where(input:not([type='checkbox']),_select)]:bg-card [&_:where(input:not([type='checkbox']),_select)]:p-[10px_12px] [&_:where(input:not([type='checkbox']),_select)]:text-foreground [&_:where(input:not([type='checkbox']),_select)]:[border:1px_solid_var(--line)] [&_label]:grid [&_label]:gap-[7px] [&_label]:text-control [&_p]:m-0 [&_p]:text-control [&_p]:leading-[1.6] [&_p]:text-muted-foreground"
           onSubmit={(event) => {
             event.preventDefault();
             save();
@@ -297,8 +297,14 @@ export function PlanLibrary({
         >
           {mode !== "delete" ? (
             <label>
-              {t("Plan name", "方案名称")}
+              <span className="flex justify-between gap-2">
+                <span> {t("Plan name", "方案名称")}</span>
+                <span className="text-muted-foreground tabular-nums">
+                  {name.length}/60
+                </span>
+              </span>
               <input
+                aria-label={t("Plan name", "方案名称")}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 maxLength={60}
@@ -307,10 +313,12 @@ export function PlanLibrary({
               />
             </label>
           ) : (
-            <p>{current?.title}</p>
+            <p className="rounded-lg bg-destructive/5 px-3 py-2 font-semibold wrap-anywhere text-destructive!">
+              {current?.title}
+            </p>
           )}
           {error ? <p role="alert">{error}</p> : null}
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-2">
             <Button
               type="button"
               variant="outline"
@@ -318,7 +326,10 @@ export function PlanLibrary({
             >
               {t("Cancel", "取消")}
             </Button>
-            <Button disabled={mode !== "delete" && !name.trim()}>
+            <Button
+              variant={mode === "delete" ? "destructive" : "default"}
+              disabled={mode !== "delete" && !name.trim()}
+            >
               {mode === "delete"
                 ? t("Delete plan", "删除方案")
                 : t("Save plan", "保存方案")}

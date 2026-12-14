@@ -1,3 +1,4 @@
+import { publicationRecorder } from "@/lib/user-data/publication";
 import { z } from "zod";
 import { accountSession } from "@/lib/auth/server";
 import { requireInstitutionalIdentity } from "@/lib/auth/institution";
@@ -26,7 +27,11 @@ export async function POST(request: Request) {
     if (input.accountId !== session.user.id)
       throw new UserDataError("account_changed", 409);
     return userJson(
-      await saveRequirementTemplates(session.user.id, input.plan),
+      await saveRequirementTemplates(
+        session.user.id,
+        input.plan,
+        publicationRecorder(request.headers, { accountId: session.user.id }),
+      ),
     );
   });
 }

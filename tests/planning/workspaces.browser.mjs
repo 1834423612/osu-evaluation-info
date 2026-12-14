@@ -124,6 +124,7 @@ async function createContext(
   await context.addInitScript(recordShareCopies);
   const requests = [],
     publications = [],
+    shareActions = [],
     reads = [],
     errors = [];
   await context.addInitScript(
@@ -215,9 +216,17 @@ async function createContext(
         json: { snapshot: publicSnapshot, expiresAt: null },
       });
     }
+    if (url.pathname === "/api/share-actions") {
+      shareActions.push(route.request().postDataJSON());
+      if (shareActions.length === 1)
+        return route.fulfill({ status: 403, json: { ok: false } });
+      return route.fulfill({ json: { ok: true } });
+    }
     if (url.pathname === "/api/planning/shares") {
       if (route.request().method() === "POST") {
         publications.push(route.request().postDataJSON());
+        if (publications.length === 1)
+          return route.fulfill({ status: 503, json: { error: "temporary" } });
         return route.fulfill({
           json: { id: shareId, title: "QA share", capability, expiresAt: null },
         });
@@ -358,6 +367,7 @@ async function createContext(
     page,
     requests,
     publications,
+    shareActions,
     reads,
     errors,
     t,
@@ -988,7 +998,11 @@ try {
       `workspaces ${width}px: independent plan, scoped import/export/share and sticky controls passed`,
     );
 
-    const signed = await createContext(width, height, locale, true);
+    const signedPlan = structuredClone(personal);
+    signedPlan.schedule.sectionChoices = {
+      Spring2027: { "MATH 1151": ["32101", "32102"] },
+    };
+    const signed = await createContext(width, height, locale, true, signedPlan);
     await signed.page.goto(new URL("/planning", base).href, {
       waitUntil: "domcontentloaded",
       timeout: 90_000,
@@ -1011,6 +1025,7 @@ try {
       })
       .click();
     const scopedShare = signed.dialog(t("Share semester plan", "分享学期规划"));
+    await scopedShare.getByText(t("1 course · COL", "1 门课程 · COL"), {exact:true}).waitFor();
     const editableTitle = scopedShare.getByRole("textbox", { name: t("Share title", "分享标题"), exact: true });
     const originalTitle=await editableTitle.inputValue();
     await editableTitle.fill(t("Spring course plan","春季课程安排"));
@@ -1018,12 +1033,16 @@ try {
     await editableTitle.blur();
     await signed.page.screenshot({animations:"disabled", path:resolve(out, `edit-share-${width}-${locale}.png`)});
     await editableTitle.fill(originalTitle);
+    const issue = scopedShare.getByRole("button", {
+      name: t("Create share link", "生成分享链接"),
+      exact: true,
+    });
+    await issue.click();
     await scopedShare
-      .getByRole("button", {
-        name: t("Create share link", "生成分享链接"),
-        exact: true,
-      })
-      .click();
+      .getByText(t("Sharing failed. Please retry.", "分享失败，请重试。"))
+      .waitFor();
+    assert.deepEqual(await signed.page.evaluate(() => window.shareCopies), []);
+    await issue.click();
     await scopedShare
       .getByRole("link", {
         name: t("Open shared plan", "打开分享页"),
@@ -1047,6 +1066,31 @@ try {
       ),
       ["MATH"],
     );
+    assert.match(signed.publications[0].requestId, /^[a-f0-9-]{36}$/);
+    const math = signed.publications[0].snapshot.semesters[0].courses[0];
+    assert.equal(math.credits, null, "a bare local estimate has no catalog context");
+    assert.deepEqual(math.sections, ["32101", "32102"]);
+    assert.deepEqual(signed.publications[1], signed.publications[0]);
+    assert.deepEqual(signed.shareActions, []);
+    const copyAgain = scopedShare.getByRole("button", {
+      name: t("Copy link", "复制链接"),
+      exact: true,
+    });
+    await copyAgain.click();
+    await signed.page
+      .getByText(
+        t(
+          "Could not verify the share. Refresh the link and try again.",
+          "无法确认分享权限，请刷新链接后重试。",
+        ),
+      )
+      .first()
+      .waitFor();
+    assert.equal(await signed.page.evaluate(() => window.shareCopies.length), 1);
+    await copyAgain.click();
+    await signed.page.waitForFunction(() => window.shareCopies.length === 2);
+    const intent = { resource: "plan", id: shareId, channel: "copy-link" };
+    assert.deepEqual(signed.shareActions, [intent, intent]);
     await signed.close(scopedShare);
     await signed.openGlobalShare();
     const globalShare = signed.dialog(t("Share semester plan", "分享学期规划"));
@@ -1068,8 +1112,12 @@ try {
         exact: true,
       })
       .waitFor();
+    assert.notEqual(
+      signed.publications[2].requestId,
+      signed.publications[0].requestId,
+    );
     assert.deepEqual(
-      signed.publications[1].snapshot.semesters.map((s) => s.term),
+      signed.publications[2].snapshot.semesters.map((s) => s.term),
       ["Autumn2026", "Spring2027"],
     );
     await signed.close(globalShare);
@@ -1099,6 +1147,7 @@ try {
     assert.deepEqual(readRows(copiedState.plan), personalRows);
     assert.equal(copiedState.plan.scenarios.length, 1);
     assert.equal(copiedState.plan.scenarios[0].title, publicSnapshot.title);
+    assert.equal(copiedState.plan.scenarios[0].plan.semesters[0].courses[0].credits, null);
     assert.deepEqual(readRows(copiedState.plan.scenarios[0].plan), [
       ["CSE", "2221", "Spring2027"],
     ]);
@@ -1120,6 +1169,29 @@ try {
     });
     assert.deepEqual(signed.errors, []);
     await signed.context.close();
+    if (width !== 320) {
+      const inactive = structuredClone(personal);
+      inactive.semesters[0].courses[0].status = "failed";
+      inactive.semesters[1].courses[0].userStatus = "withdrawn-w";
+      const hidden = await createContext(width, height, locale, true, inactive);
+      try {
+        await hidden.page.goto(new URL("/planning", base).href);
+        await hidden.page.getByRole("button", {name:"MATH 1151",exact:true}).first().waitFor();
+        await hidden.openGlobalShare();
+        const empty = hidden.dialog(t("Share semester plan", "分享学期规划"));
+        await empty.getByText(t(
+          "No courses or elective slots to share. Add a course or select an alternative first.",
+          "还没有可分享的课程或待定名额。请先添加课程或选定备选课。",
+        )).waitFor();
+        assert.equal(await empty.getByText(t("0 courses · COL", "0 门课程 · COL"), {exact:true}).count(), 2);
+        assert.ok(await empty.getByRole("button",{name:t("Create share link", "生成分享链接")}).isDisabled());
+        assert.equal(await empty.getByRole("checkbox",{checked:true}).count(), 0);
+        assert.deepEqual(hidden.publications, []);
+        assert.deepEqual(hidden.errors, []);
+      } finally {
+        await hidden.context.close();
+      }
+    }
     console.log(
       `workspaces ${width}px: publication scope, capability cleanup and account copy passed`,
     );

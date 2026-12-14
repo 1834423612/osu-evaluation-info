@@ -48,6 +48,7 @@ export function CourseInspector({
   plan,
   locale,
   back,
+  blockedReason,
   requirementId,
   add,
   inspect,
@@ -59,6 +60,7 @@ export function CourseInspector({
   plan: Plan;
   locale: Locale;
   back: () => void;
+  blockedReason?: string;
   requirementId?: string;
   add: (code: { subject: string; number: string }) => void;
   inspect: (code: CourseCode, relation: "variant" | "prerequisite") => void;
@@ -194,6 +196,7 @@ export function CourseInspector({
         <button
           className="ui-components-planning-semester-board-primary inline-flex min-h-8 cursor-pointer items-center justify-center gap-1.5 rounded-[7px] border border-primary bg-card p-[7px_10px] text-meta text-white transition-colors [border:1px_solid_var(--line)] hover:bg-[var(--subtle-surface)] disabled:cursor-default disabled:opacity-[0.5]"
           disabled={
+            !!blockedReason ||
             (!!requirementId && requirementProgress(plan, requirementId).state === "satisfied") ||
             matching.some((row) => row.protectedRecord) ||
             observations.some(
@@ -207,6 +210,7 @@ export function CourseInspector({
             ? t("Assign to requirement", "关联此要求")
             : t("Add to selected semester", "加入所选学期")}
         </button>
+        {blockedReason && <p role="status" className="basis-full text-meta text-muted-foreground">{blockedReason}</p>}
       </div>
       <div className="m-[18px_0] grid grid-cols-[minmax(0,_1fr)] gap-4 max-[750px]:grid-cols-[1fr] max-[750px]:gap-4">
         {overview && (

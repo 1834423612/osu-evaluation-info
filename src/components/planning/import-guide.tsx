@@ -56,11 +56,11 @@ export function ImportGuide({
           "规划其他专业或未来课程时，再补充一份 Planned 报告。",
         )}
       </p>
-      <div className="my-4 divide-y divide-border border-y border-border">
+      <div className="my-3 grid gap-2.5">
         {reports.map((item) => (
           <article
             key={item.id}
-            className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2 py-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)_auto]"
+            className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2 rounded-xl border border-border bg-card p-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)_auto]"
           >
             <header className="flex min-w-0 items-center gap-2 text-control [&>svg]:shrink-0 [&>svg]:text-primary">
               {coverage[item.id] ? (
@@ -71,7 +71,7 @@ export function ImportGuide({
               <strong>{item.title}</strong>
             </header>
             <p className="col-span-2 my-0! sm:col-span-1">{item.detail}</p>
-            <details className="group col-span-full sm:col-span-2 sm:col-start-2 [&_p]:max-w-[70ch] [&_p]:text-meta">
+            <details className="group col-span-full rounded-lg open:bg-muted/60 open:px-2.5 open:pb-2 sm:col-span-2 sm:col-start-2 [&_p]:max-w-[70ch] [&_p]:text-meta">
               <summary className="flex min-h-9 cursor-pointer list-none items-center gap-2 text-meta font-medium text-primary hover:underline [&::-webkit-details-marker]:hidden">
                 <Iconify
                   iconify="lucide:chevron-right"

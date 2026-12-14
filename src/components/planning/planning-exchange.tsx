@@ -1,4 +1,10 @@
 "use client";
+import { PublicationNotice } from "@/components/user-data/publication-notice";
+import {
+  publicationFetch,
+  publicationScope,
+} from "../../lib/user-data/publication-fetch.ts";
+import { PlanAction } from "./plan-action";
 import { flushSync } from "react-dom";
 import {
   ShareLinkField,
@@ -36,7 +42,10 @@ import {
 } from "@/lib/planning/workspace";
 import { termOrder } from "@/lib/planning/schedule";
 import { semesterCatalogCode } from "@/lib/planning/simulation";
-import { planShareSnapshot } from "@/lib/planning/share-snapshot";
+import {
+  planShareSnapshot,
+  shareableSemesters,
+} from "@/lib/planning/share-snapshot";
 import type { Plan } from "@/lib/planning/model";
 import { browserUuid } from "@/lib/uuid";
 import { text, type Locale } from "@/lib/i18n";
@@ -85,6 +94,9 @@ export function PlanningExchange({
   const [newName, setNewName] = useState(title.slice(0, 60));
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
+  const writing = useRef(false);
+  const pendingShare = useRef<{ key: string; requestId: string } | null>(null);
+  const [exported, setExported] = useState(false);
   const [shareTitle, setShareTitle] = useState(title.slice(0, 60));
   const [shareTerms, setShareTerms] = useState<string[] | null>(null);
   const [expiry, setExpiry] = useState("604800");
@@ -114,16 +126,34 @@ export function PlanningExchange({
         );
   const importCourses = favoritePlanCourses(visibleItems);
   const selected = chosen ?? new Set(importCourses.map((c) => c.key));
-  const selectedTerms = contextTerm ? [contextTerm] : (shareTerms ?? terms);
+  const visible = mode === "share" ? shareableSemesters(plan) : null;
+  const shareOptions = contextTerm
+    ? [contextTerm]
+    : [...new Set([...terms, ...(visible?.keys() ?? [])])].sort(termOrder);
+  const available = shareOptions.filter((term) => visible?.has(term));
+  const selectedTerms = available.filter(
+    (term) => contextTerm || !shareTerms || shareTerms.includes(term),
+  );
+  const exportCount = rows.filter(
+    (r) => term === "all" || r.term === term,
+  ).length;
   const url = (share: Share) =>
     location.origin + "/planning/share/" + share.id + "#k=" + share.capability;
   async function loadShares(signal?: AbortSignal) {
-    const response = await fetch("/api/planning/shares", { signal });
+    const response = await fetch("/api/planning/shares", {
+      signal: signal
+        ? AbortSignal.any([signal, AbortSignal.timeout(15000)])
+        : AbortSignal.timeout(15000),
+    });
     if (!response.ok) throw Error();
     const body = await response.json();
     if (!signal?.aborted) setShares(body.shares);
   }
   function open(next: typeof mode) {
+    setExported(false);
+    setShares([]);
+    setItems([]);
+    setFolders([]);
     setNewName(title.slice(0, 60));
     setShareTitle(title.slice(0, 60));
     setShareTerms(null);
@@ -195,6 +225,9 @@ export function PlanningExchange({
     }
   }
   async function exportCourses() {
+    if (writing.current) return;
+    writing.current = true;
+    setExported(false);
     setBusy(true);
     setNotice("");
     const scope = savedScope(),
@@ -243,6 +276,7 @@ export function PlanningExchange({
         ...new Map(incoming.map((item) => [itemKey(item), item])).values(),
       ];
       await withSavedMutation(() => {
+        if (abort.signal.aborted) return;
         if (scope !== savedScope()) throw Error("account_changed");
         exportPlanningFavorites(
           unique,
@@ -251,6 +285,8 @@ export function PlanningExchange({
             : { id: folder },
         );
       });
+      if (abort.signal.aborted) return;
+      setExported(true);
       setFolders(readCollections());
       setNotice(
         t(
@@ -273,56 +309,97 @@ export function PlanningExchange({
           ),
         );
     } finally {
-      setBusy(false);
+      if (!abort.signal.aborted) {
+        writing.current = false;
+        setBusy(false);
+      }
     }
   }
   async function publish() {
+    if (writing.current || !account || !selectedTerms.length) return;
+    writing.current = true;
+    controller.current?.abort();
     setBusy(true);
     setNotice("");
     try {
-      const response = await fetch("/api/planning/shares", {
+      const input = {
+        snapshot: planShareSnapshot(plan, shareTitle, selectedTerms),
+        expiresIn: Number(expiry),
+      };
+      const key = JSON.stringify([account, input]);
+      if (pendingShare.current?.key !== key)
+        pendingShare.current = { key, requestId: browserUuid() };
+      const response = await publicationFetch("/api/planning/shares", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        signal: AbortSignal.timeout(15000),
+        headers: {
+          "Content-Type": "application/json",
+          "X-Waho-Publication-Scope": publicationScope(account),
+        },
         body: JSON.stringify({
-          snapshot: planShareSnapshot(plan, shareTitle, selectedTerms),
-          expiresIn: Number(expiry),
+          ...input,
+          requestId: pendingShare.current.requestId,
         }),
       });
       if (!response.ok) {
         const body = await response.json().catch(() => ({}));
+        if (body.error === "request_conflict") {
+          pendingShare.current = null;
+          setNotice(
+            t(
+              "The previous request is no longer valid. Check your links before creating a new one.",
+              "上次请求已失效，请检查已有链接后再创建新链接。",
+            ),
+          );
+          return;
+        }
         setNotice(
-          response.status === 401 || response.status === 403
+          body.error === "account_changed"
             ? t(
-                "Sign in and verify your OSU identity in Account to publish.",
-                "请登录，并在账号中完成 OSU 身份验证后分享。",
+                "The account changed. Reopen the plan under your intended account.",
+                "当前账号已变更，请切换到原账号后重新打开方案。",
               )
-            : body.error === "share_capacity"
+            : response.status === 401 || response.status === 403
               ? t(
-                  "Share limit reached. Revoke an old link first.",
-                  "分享数量已达上限，请先撤销旧链接。",
+                  "Sign in and verify your OSU identity in Account to publish.",
+                  "请登录，并在账号中完成 OSU 身份验证后分享。",
                 )
-              : t("Sharing failed. Please retry.", "分享失败，请重试。"),
+              : body.error === "share_capacity"
+                ? t(
+                    "Share limit reached. Revoke an old link first.",
+                    "分享数量已达上限，请先撤销旧链接。",
+                  )
+                : t("Sharing failed. Please retry.", "分享失败，请重试。"),
         );
         return;
       }
       const share = (await response.json()) as Share;
       flushSync(() => setCreated(share));
-      await copyShareField(field.current, locale);
+      await copyShareField(field.current, locale, "issued");
       await loadShares().catch(() => {});
+      pendingShare.current = null;
     } catch {
       setNotice(
         t("Sharing is unavailable. Please retry.", "分享暂不可用，请重试。"),
       );
     } finally {
+      writing.current = false;
       setBusy(false);
     }
   }
   async function revoke(id: string) {
+    if (writing.current) return;
+    writing.current = true;
+    controller.current?.abort();
     setBusy(true);
     try {
-      const response = await fetch("/api/planning/shares", {
+      const response = await publicationFetch("/api/planning/shares", {
         method: "DELETE",
-        headers: { "Content-Type": "application/json" },
+        signal: AbortSignal.timeout(15000),
+        headers: {
+          "Content-Type": "application/json",
+          "X-Waho-Publication-Scope": publicationScope(account),
+        },
         body: JSON.stringify({ id }),
       });
       if (!response.ok) throw Error();
@@ -332,15 +409,18 @@ export function PlanningExchange({
     } catch {
       setNotice(t("Could not revoke. Please retry.", "撤销失败，请重试。"));
     } finally {
+      writing.current = false;
       setBusy(false);
     }
   }
   return (
     <>
       <div
-        className={contextTerm
-          ? "grid grid-cols-3 gap-1 border-t border-border pt-1 [&>button]:h-8 [&>button]:min-w-0 [&>button]:gap-1 [&>button]:px-1 [&>button]:text-meta"
-          : "mb-4.5 flex flex-wrap items-center gap-2 max-[600px]:[&_>_button]:flex-1"}
+        className={
+          contextTerm
+            ? "grid grid-cols-3 gap-1 border-t border-border pt-1 [&>button]:h-8 [&>button]:min-w-0 [&>button]:gap-1 [&>button]:px-1 [&>button]:text-meta"
+            : "mb-4.5 flex flex-wrap items-center gap-2 max-[600px]:[&_>_button]:flex-1"
+        }
         data-planning-tools
         data-global={!contextTerm || undefined}
         data-scoped={!!contextTerm || undefined}
@@ -458,7 +538,9 @@ export function PlanningExchange({
         key={mode ?? "closed"}
         open={!!mode}
         onOpenChange={(open) => {
-          if (!open && !busy) {
+          if (!open && (!busy || mode === "export")) {
+            writing.current = false;
+            setBusy(false);
             controller.current?.abort();
             setMode(null);
           }
@@ -487,7 +569,7 @@ export function PlanningExchange({
                 )
         }
         closeLabel={t("Close", "关闭")}
-        guard={mode !== "import" && !created && !notice}
+        guard={mode !== "import" && !created && !exported}
         detectFormChanges={false}
         dirty={
           mode === "share"
@@ -499,12 +581,14 @@ export function PlanningExchange({
               : false
         }
       >
-        <div
-          className="grid gap-4.5 p-5 max-[600px]:p-4 [&_:where(input,_button,_a):focus-visible]:[outline:2px_solid_var(--primary)] [&_:where(input,_button,_a):focus-visible]:outline-offset-[3px] [&_:where(input:not([type='checkbox']),_select)]:min-h-10 [&_:where(input:not([type='checkbox']),_select)]:w-full [&_:where(input:not([type='checkbox']),_select)]:min-w-0 [&_input:not([type=checkbox])]:py-2 [&_input:not([type=checkbox])]:text-foreground [&_[data-choice-select]]:border-0 [&_[data-choice-select]]:bg-transparent [&_[data-choice-select]]:px-1 [&_label]:text-control [&_p]:m-0 [&_p]:text-control [&_p]:leading-[1.6] [&_p]:text-muted-foreground [&>label]:grid [&>label]:gap-[7px]"
+        <fieldset
+          disabled={busy}
+          aria-busy={busy}
+          className="grid min-w-0 gap-3 [&_:where(input,_button,_a):focus-visible]:[outline:2px_solid_var(--primary)] [&_:where(input,_button,_a):focus-visible]:outline-offset-[3px] [&_:where(input:not([type='checkbox']),_select)]:min-h-10 [&_:where(input:not([type='checkbox']),_select)]:w-full [&_:where(input:not([type='checkbox']),_select)]:min-w-0 [&_[data-choice-select]]:border-border [&_[data-choice-select]]:bg-card [&_[data-choice-select]]:px-2.5 [&_input:not([type=checkbox])]:py-2 [&_input:not([type=checkbox])]:text-foreground [&_label]:text-control [&_p]:m-0 [&_p]:text-control [&_p]:leading-[1.6] [&_p]:text-muted-foreground [&>label]:grid [&>label]:gap-[7px]"
           data-telemetry-private
         >
           {contextTerm ? (
-            <p>
+            <p className="rounded-lg bg-muted px-3 py-2 text-meta!">
               <strong>
                 {semesterLabel(contextTerm, locale)} ·{" "}
                 {semesterCampus(plan, contextTerm)}
@@ -550,21 +634,35 @@ export function PlanningExchange({
                 </ChoiceSelect>
               </label>
               <div className="flex flex-wrap items-center gap-2">
+                <span
+                  className="me-auto text-meta text-muted-foreground tabular-nums"
+                  role="status"
+                >
+                  {selected.size} / {importCourses.length}
+                </span>
                 <Button
                   variant="ghost"
+                  size="sm"
                   onClick={() =>
                     setChosen(new Set(importCourses.map((c) => c.key)))
                   }
                 >
                   {t("Select entire folder", "选择整个收藏夹")}
                 </Button>
-                <Button variant="ghost" onClick={() => setChosen(new Set())}>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => setChosen(new Set())}
+                >
                   {t("Clear selection", "取消全选")}
                 </Button>
               </div>
-              <ul className="m-0 max-h-[min(340px,_40dvh)] overflow-y-auto rounded-[10px] p-0 [border:1px_solid_var(--line)] [list-style:none] [&_input]:mt-[3px] [&_input]:[accent-color:var(--primary)] [&_label]:flex [&_label]:cursor-pointer [&_label]:items-start [&_label]:gap-2.5 [&_label]:p-3 [&_li_+_li]:[border-top:1px_solid_var(--line)] [&_small]:text-meta [&_small]:text-muted-foreground [&_span]:grid [&_span]:min-w-0 [&_span]:gap-1 [&_span]:wrap-anywhere">
+              <ul className="m-0 max-h-[min(340px,_40dvh)] overflow-y-auto overscroll-contain rounded-[10px] p-0 [border:1px_solid_var(--line)] [list-style:none] empty:hidden [&_input]:mt-[3px] [&_input]:[accent-color:var(--primary)] [&_label]:flex [&_label]:cursor-pointer [&_label]:items-start [&_label]:gap-2.5 [&_label]:p-2.5 [&_li_+_li]:[border-top:1px_solid_var(--line)] [&_small]:text-meta [&_small]:text-muted-foreground [&_span]:grid [&_span]:min-w-0 [&_span]:gap-1 [&_span]:wrap-anywhere">
                 {importCourses.map((c) => (
-                  <li key={c.key}>
+                  <li
+                    key={c.key}
+                    className="hover:bg-muted has-checked:bg-success-soft/70"
+                  >
                     <label>
                       <input
                         type="checkbox"
@@ -612,7 +710,11 @@ export function PlanningExchange({
                 {t("Courses from", "转存范围")}
                 <ChoiceSelect
                   value={term}
-                  onValueChange={setTerm}
+                  onValueChange={(value) => {
+                    setTerm(value);
+                    setExported(false);
+                    setNotice("");
+                  }}
                   disabled={!!contextTerm}
                 >
                   {!contextTerm ? (
@@ -629,7 +731,14 @@ export function PlanningExchange({
               </label>
               <label>
                 {t("Destination folder", "目标收藏夹")}
-                <ChoiceSelect value={folder} onValueChange={setFolder}>
+                <ChoiceSelect
+                  value={folder}
+                  onValueChange={(value) => {
+                    setFolder(value);
+                    setExported(false);
+                    setNotice("");
+                  }}
+                >
                   <option value="new">
                     {t("Create a new folder", "新建收藏夹")}
                   </option>
@@ -646,18 +755,24 @@ export function PlanningExchange({
                   placeholder={t("Name this folder", "填写收藏夹名称")}
                   maxLength={60}
                   value={newName}
-                  onChange={setNewName}
+                  onChange={(value) => {
+                    setNewName(value);
+                    setExported(false);
+                    setNotice("");
+                  }}
                 />
               ) : null}
               <p>
-                {rows.filter((r) => term === "all" || r.term === term).length}{" "}
+                {exportCount}{" "}
                 {t(
                   "courses. Existing favorites and folder contents are retained.",
                   "门课程。已有收藏与收藏夹内容会保留。",
                 )}
               </p>
               <Button
-                disabled={busy || (folder === "new" && !newName.trim())}
+                disabled={
+                  busy || !exportCount || (folder === "new" && !newName.trim())
+                }
                 onClick={() => void exportCourses()}
               >
                 <Iconify iconify="lucide:folder-output" size={15} />
@@ -668,11 +783,15 @@ export function PlanningExchange({
             </>
           ) : mode === "share" ? (
             <>
-              <p className="flex gap-2 rounded-lg bg-[#fff2ce] p-3 text-foreground!">
-                <Iconify iconify="lucide:shield-check" size={18} className="mt-0.5 shrink-0"/>
+              <p className="flex gap-2 rounded-lg bg-[#fff5db] p-2.5 text-meta! text-foreground!">
+                <Iconify
+                  iconify="lucide:shield-check"
+                  size={18}
+                  className="mt-0.5 shrink-0"
+                />
                 {t(
-                  "This snapshot contains the selected semesters, campuses and courses. Anyone with its complete link can open it until it expires or you revoke it.",
-                  "快照包含所选学期、校区与课程。任何持有完整链接的人，都可在到期或撤销前查看。",
+                  "Anyone with this link can see the selected semesters, campuses, courses, elective slots and chosen sections until it expires or you revoke it. Grades, enrollment status and unselected alternatives stay private.",
+                  "持有链接的人可在到期或撤销前查看所选学期、校区、课程、待定名额和已选班次。成绩、修读状态与未选备选课不会分享。",
                 )}
               </p>
               <ShareNameField
@@ -680,64 +799,108 @@ export function PlanningExchange({
                 placeholder={t("Name this plan", "填写分享标题")}
                 maxLength={60}
                 value={shareTitle}
-                onChange={setShareTitle}
+                onChange={(value) => {
+                  setShareTitle(value);
+                  setCreated(null);
+                }}
               />
               {!contextTerm ? (
                 <div className="flex flex-wrap items-center gap-2">
-                  <span aria-live="polite" className="me-auto text-meta text-muted-foreground tabular-nums">{selectedTerms.length} / {terms.length} {t("selected", "已选")}</span>
-                  <Button variant="ghost" size="sm" onClick={() => setShareTerms(terms)}>
+                  <span
+                    aria-live="polite"
+                    className="me-auto text-meta text-muted-foreground tabular-nums"
+                  >
+                    {selectedTerms.length} / {available.length}{" "}
+                    {t("selected", "已选")}
+                  </span>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      setShareTerms(available);
+                      setCreated(null);
+                    }}
+                  >
                     {t("All semesters", "全部学期")}
                   </Button>
-                  <Button variant="ghost" size="sm" onClick={() => setShareTerms([])}>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      setShareTerms([]);
+                      setCreated(null);
+                    }}
+                  >
                     {t("Clear selection", "取消全选")}
                   </Button>
                 </div>
               ) : null}
-              <ul className="m-0 max-h-[min(340px,_40dvh)] overflow-y-auto rounded-[10px] p-0 [border:1px_solid_var(--line)] [list-style:none] [&_input]:mt-[3px] [&_input]:[accent-color:var(--primary)] [&_label]:flex [&_label]:cursor-pointer [&_label]:items-start [&_label]:gap-2.5 [&_label]:p-3 [&_li_+_li]:[border-top:1px_solid_var(--line)] [&_small]:text-meta [&_small]:text-muted-foreground [&_span]:grid [&_span]:min-w-0 [&_span]:gap-1 [&_span]:wrap-anywhere">
-                {(contextTerm ? [contextTerm] : terms).map((s) => (
+              <ul className="m-0 max-h-[min(340px,_40dvh)] overflow-y-auto overscroll-contain rounded-[10px] p-0 [border:1px_solid_var(--line)] [list-style:none] [&_input]:mt-[3px] [&_input]:[accent-color:var(--primary)] [&_label]:flex [&_label]:cursor-pointer [&_label]:items-start [&_label]:gap-2.5 [&_label]:p-3 [&_li_+_li]:[border-top:1px_solid_var(--line)] [&_small]:text-meta [&_small]:text-muted-foreground [&_span]:grid [&_span]:min-w-0 [&_span]:gap-1 [&_span]:wrap-anywhere">
+                {shareOptions.map((s) => (
                   <li key={s} className="has-checked:bg-[#edf7f2]">
                     <label>
                       <input
                         type="checkbox"
                         className="size-5 shrink-0 accent-primary"
                         checked={selectedTerms.includes(s)}
-                        disabled={!!contextTerm}
-                        onChange={() =>
+                        disabled={!!contextTerm || !visible?.has(s)}
+                        onChange={() => {
                           setShareTerms(
                             selectedTerms.includes(s)
                               ? selectedTerms.filter((x) => x !== s)
                               : [...selectedTerms, s],
-                          )
-                        }
+                          );
+                          setCreated(null);
+                        }}
                       />
                       <span>
                         <strong>{semesterLabel(s, locale)}</strong>
                         <small>
-                          {rows.filter((r) => r.term === s).length}{" "}
-                          {t("courses", "门课程")} · {semesterCampus(plan, s)}
+                          {visible?.get(s)?.courses.length ?? 0}{" "}
+                          {t(
+                            visible?.get(s)?.courses.length === 1
+                              ? "course"
+                              : "courses",
+                            "门课程",
+                          )}
+                          {!!visible?.get(s)?.placeholders?.length && (
+                            <>
+                              {" "}
+                              · {t("Elective slots", "待定名额")}{" "}
+                              {visible.get(s)?.placeholders?.length}
+                            </>
+                          )}{" "}
+                          · {semesterCampus(plan, s)}
                         </small>
                       </span>
                     </label>
                   </li>
                 ))}
               </ul>
-              {!terms.length ? (
-                <p>
+              {!available.length ? (
+                <p role="status">
                   {t(
-                    "Add a semester and courses before sharing.",
-                    "请先添加学期与课程。",
+                    "No courses or elective slots to share. Add a course or select an alternative first.",
+                    "还没有可分享的课程或待定名额。请先添加课程或选定备选课。",
                   )}
                 </p>
               ) : null}
               <label>
                 {t("Link expires", "链接有效期")}
-                <ChoiceSelect value={expiry} onValueChange={setExpiry}>
+                <ChoiceSelect
+                  value={expiry}
+                  onValueChange={(value) => {
+                    setExpiry(value);
+                    setCreated(null);
+                  }}
+                >
                   <option value="86400">{t("1 day", "1 天")}</option>
                   <option value="604800">{t("7 days", "7 天")}</option>
                   <option value="2592000">{t("30 days", "30 天")}</option>
                   <option value="0">{t("Until revoked", "直到撤销")}</option>
                 </ChoiceSelect>
               </label>
+              <PublicationNotice locale={locale} />
               {!account ? (
                 <p>
                   <a href="/account">
@@ -760,7 +923,7 @@ export function PlanningExchange({
                   : t("Create share link", "生成分享链接")}
               </Button>
               {created ? (
-                <div className="rounded-[8px] p-3 wrap-anywhere [background:var(--subtle-surface)] [&_a]:text-primary [&_a]:[text-underline-offset:3px]">
+                <div className="grid min-w-0 gap-2 rounded-xl border border-success/25 bg-success-soft p-3 wrap-anywhere [&_a]:text-primary [&_a]:underline">
                   <ShareLinkField
                     ref={field}
                     value={url(created)}
@@ -771,7 +934,12 @@ export function PlanningExchange({
                   </a>
                   <Button
                     variant="ghost"
-                    onClick={() => void copyShareField(field.current, locale)}
+                    onClick={() =>
+                      void copyShareField(field.current, locale, {
+                        resource: "plan",
+                        id: created.id,
+                      })
+                    }
                   >
                     <Iconify iconify="lucide:copy" size={14} />
                     {t("Copy link", "复制链接")}
@@ -784,7 +952,7 @@ export function PlanningExchange({
                   {shares.map((s) => (
                     <div
                       key={s.id}
-                      className="flex flex-wrap items-center gap-2 [&_small]:text-muted-foreground [&_span]:grid [&_span]:min-w-45 [&_span]:[flex:1] [&_span]:gap-1 [&_span]:text-control"
+                      className="flex min-w-0 flex-wrap items-center gap-2 rounded-lg border border-border bg-card p-2 [&_small]:text-muted-foreground [&_span]:grid [&_span]:min-w-0 [&_span]:flex-1 [&_span]:gap-1 [&_span]:text-control [&_span]:wrap-anywhere"
                     >
                       <span>
                         {s.title}
@@ -794,24 +962,50 @@ export function PlanningExchange({
                         variant="outline"
                         size="icon-sm"
                         aria-label={t("Copy link", "复制链接") + " " + s.title}
-                        onClick={() => {
-                          flushSync(() => setCreated(s));
-                          void copyShareField(field.current, locale);
-                        }}
+                        onClick={(e) =>
+                          void copyShareField(
+                            {
+                              trigger: e.currentTarget,
+                              reveal: () => {
+                                flushSync(() => setCreated(s));
+                                return field.current;
+                              },
+                            },
+                            locale,
+                            { resource: "plan", id: s.id },
+                          )
+                        }
                       >
                         <Iconify iconify="lucide:copy" size={14} />
                       </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon-sm"
-                        disabled={busy}
-                        aria-label={
-                          t("Revoke link", "撤销链接") + " " + s.title
+                      <PlanAction
+                        locale={locale}
+                        title={t("Revoke this link?", "撤销分享链接？")}
+                        description={t(
+                          "People with the link will lose access. Copies they already saved will remain.",
+                          "持有链接的人将无法再打开此规划，已转存的副本会保留。",
+                        )}
+                        item={
+                          s.title + " · " + sharingDate(s.expiresAt, locale)
                         }
-                        onClick={() => void revoke(s.id)}
-                      >
-                        <Iconify iconify="lucide:trash2" size={14} />
-                      </Button>
+                        label={t("Revoke link", "撤销链接")}
+                        trigger={(open) => (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-sm"
+                            disabled={busy}
+                            aria-label={
+                              t("Revoke link", "撤销链接") + " " + s.title
+                            }
+                            onClick={open}
+                            className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                          >
+                            <Iconify iconify="lucide:trash2" size={15} />
+                          </Button>
+                        )}
+                        confirm={() => void revoke(s.id)}
+                      />
                     </div>
                   ))}
                 </div>
@@ -826,7 +1020,7 @@ export function PlanningExchange({
               {notice}
             </p>
           ) : null}
-        </div>
+        </fieldset>
       </PlanningDialog>
     </>
   );

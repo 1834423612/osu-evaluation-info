@@ -158,7 +158,7 @@ export function SimulationTimetable({
             <button
               type="button"
               data-simulation-details-trigger
-              className="group inline-flex min-h-8 min-w-0 cursor-pointer items-center gap-1 border-0 bg-transparent py-1 text-meta whitespace-nowrap text-muted-foreground hover:text-foreground"
+              className="group inline-flex min-h-8 min-w-0 cursor-pointer items-center gap-1 rounded-md border-0 bg-muted/50 px-1.5 py-1 text-meta whitespace-nowrap text-muted-foreground hover:text-foreground"
               aria-label={t("Teaching week details", "教学周与时间详情")}
             >
               <Iconify
@@ -181,11 +181,22 @@ export function SimulationTimetable({
                 align="end"
                 sideOffset={6}
                 collisionPadding={12}
-                onOpenAutoFocus={(event) => event.preventDefault()}
+
                 aria-label={t("Teaching week details", "教学周与时间详情")}
                 data-telemetry-private
                 className="rr-block z-[8505] max-h-[min(420px,_var(--radix-popover-content-available-height))] w-[min(650px,_calc(100vw_-_32px))] [scrollbar-width:thin] overflow-auto [overscroll-behavior:contain] rounded-[10px] bg-card p-3 text-meta text-foreground [box-shadow:0_8px_22px_rgb(20_16_21_/_12%)] [border:1px_solid_var(--line)]"
               >
+                <header className="mb-2 flex items-center justify-between gap-2 text-control">
+                  <strong>
+                    {t("Teaching week details", "教学周与时间详情")}
+                  </strong>
+                  <Popover.Close
+                    className="grid size-9 place-items-center rounded-md hover:bg-muted"
+                    aria-label={t("Close details", "关闭详情")}
+                  >
+                    <Iconify iconify="lucide:x" size={16} />
+                  </Popover.Close>
+                </header>
                 {!!weeks.length && (
                   <ToggleGroup
                     type="single"
@@ -443,7 +454,7 @@ export function SimulationTimetable({
                           sideOffset={5}
                           collisionPadding={10}
                           data-telemetry-private
-                          className="rr-block z-[8505] grid max-h-[min(350px,var(--radix-popover-content-available-height))] w-fit max-w-[min(430px,calc(100vw-24px))] gap-1.5 overflow-auto rounded-lg border border-[var(--course-color)] bg-card py-2 ps-3 pe-9 text-meta text-foreground shadow-lg [&>span]:flex [&>span]:items-center [&>span]:gap-1"
+                          className="rr-block z-[8505] grid max-h-[min(350px,var(--radix-popover-content-available-height))] w-[min(340px,calc(100vw-24px))] gap-1.5 overflow-auto overscroll-contain rounded-xl border border-s-4 border-border border-s-[var(--course-color)] bg-card py-3 ps-3 pe-11 text-meta wrap-anywhere text-foreground shadow-lg [&>span]:flex [&>span]:items-center [&>span]:gap-1"
                           style={courseStyle(event.key)}
                           aria-label={t(
                             "Selected class details",
@@ -452,7 +463,7 @@ export function SimulationTimetable({
                         >
                           <Popover.Close
                             type="button"
-                            className="absolute top-[5px] right-[5px] p-1 [border:0]"
+                            className="absolute top-1 right-1 grid size-9 place-items-center rounded-md hover:bg-muted"
                             data-simulation-close
                             aria-label={t(
                               "Close class details",
@@ -461,10 +472,12 @@ export function SimulationTimetable({
                           >
                             <Iconify iconify="lucide:x" size={14} />
                           </Popover.Close>
-                          <strong>
+                          <strong className="text-card-title font-semibold">
                             {event.key} · {t("Section", "班次")} {event.section}
                           </strong>
-                          <p>{courseTitle(event.key)}</p>
+                          <p className="border-b border-border pb-2 text-control text-muted-foreground">
+                            {courseTitle(event.key)}
+                          </p>
                           <span
                             className="course-credits preview-summary-label helper-text text-meta text-muted-foreground [&[data-availability='full']]:[color:#a4352a] [&[data-availability='unknown']]:[color:#966817] [&[data-availability='waitlist']]:[color:#a4352a]"
                             data-availability={state}

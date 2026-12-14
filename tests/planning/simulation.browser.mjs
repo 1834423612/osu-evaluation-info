@@ -383,6 +383,21 @@ try {
     await page.screenshot({
       path: resolve(out, `preferences-${width}-${locale}.png`),
     });
+    const block = settings.getByRole("button", {
+      name: t("Block time", "避开时段"),
+      exact: true,
+    });
+    await block.click();
+    await settings
+      .getByText(t("This time is already blocked.", "这个时段已在避开范围内。"))
+      .waitFor();
+    assert.ok(await block.isDisabled());
+    await settings
+      .getByRole("button", {
+        name: t("Remove Mon 12:00–13:00", "移除 周一 12:00–13:00"),
+      })
+      .click();
+    assert.ok(await block.isEnabled());
     const runBackground = await run.evaluate(
       (element) => getComputedStyle(element).backgroundColor,
     );
@@ -885,6 +900,24 @@ try {
           event.title.includes("CSE 2222") &&
           easternMinutes(event.start) === 720,
       ),
+    );
+    await dialog
+      .getByText(t("Schedule group saved", "课表组已保存"), { exact: true })
+      .waitFor();
+    await save.click();
+    const replaceDialog = page.getByRole("dialog", {
+      name: t("Replace this schedule?", "替换已保存的课表？"),
+    });
+    await replaceDialog
+      .getByRole("button", { name: t("Cancel", "取消"), exact: true })
+      .click();
+    await replaceDialog.waitFor({ state: "hidden" });
+    assert.deepEqual(
+      await page.evaluate(
+        (key) => JSON.parse(localStorage.getItem(key)).schedule.calendars,
+        PLAN_STORAGE_KEY,
+      ),
+      stored.schedule.calendars,
     );
     if (width <= 850)
       await dialog
