@@ -1,7 +1,10 @@
 "use client";
+import { PublicationNotice } from "@/components/user-data/publication-notice";
+import { publicationFetch } from "../../lib/user-data/publication-fetch.ts";
+import { publicNickname } from "@/lib/auth/alias";
 import { Input } from "@/components/ui/input";
 import { useActionNotice } from "@/hooks/use-action-notice";
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import { Mail, ShieldCheck } from "@/components/ui/icons";
 import { DraftForm } from "@/components/forms/draft-guard";
 import { Button } from "@/components/ui/button";
@@ -21,10 +24,19 @@ type State = {
     verifiedAt?: string;
   };
   profile: Profile;
+  profileConfigured: boolean;
 };
-export function InstitutionalProfile({ locale }: { locale: Locale }) {
+export function InstitutionalProfile({
+  locale,
+  user,
+}: {
+  locale: Locale;
+  user: { id: string; name: string };
+}) {
+  const alias = publicNickname(user);
   const [data, setData] = useState<State | null>(null),
-    [profile, setProfile] = useState<Profile>({
+    [nicknameTouched, setNicknameTouched] = useState(false),
+    [draft, setProfile] = useState<Profile>({
       display_name: "",
       show_name: false,
       show_nickname: false,
@@ -36,11 +48,23 @@ export function InstitutionalProfile({ locale }: { locale: Locale }) {
     [busy, setBusy] = useState(false),
     [notice, setNotice] = useActionNotice(),
     [cooldown, setCooldown] = useState(0),
-    [revision, setRevision] = useState(0);
+    [revision, setRevision] = useState(0),
+    [mailRevision, setMailRevision] = useState(0);
+  // An unsaved visibility choice takes precedence over future nickname edits.
+  const profile =
+    data?.profileConfigured === false && !nicknameTouched
+      ? { ...draft, show_nickname: !!alias }
+      : draft;
+  const loadFailure = useEffectEvent(() =>
+    setNotice(
+      text(locale, "Email settings unavailable.", "邮箱设置暂不可用。"),
+    ),
+  );
   useEffect(() => {
     const c = new AbortController();
     void fetch("/api/account/institution", {
       signal: c.signal,
+      headers: { "X-Waho-Account": user.id },
       cache: "no-store",
     })
       .then((r) => {
@@ -48,17 +72,15 @@ export function InstitutionalProfile({ locale }: { locale: Locale }) {
         return r.json();
       })
       .then((value) => {
+        if (c.signal.aborted) return;
         setData(value);
         setProfile(value.profile);
       })
       .catch(() => {
-        if (!c.signal.aborted)
-          setNotice(
-            text(locale, "Email settings unavailable.", "邮箱设置暂不可用。"),
-          );
+        if (!c.signal.aborted) loadFailure();
       });
     return () => c.abort();
-  }, [locale, setNotice]);
+  }, [user.id]);
   useEffect(() => {
     if (!cooldown) return;
     const t = setTimeout(() => setCooldown((n) => Math.max(0, n - 1)), 1000);
@@ -69,11 +91,12 @@ export function InstitutionalProfile({ locale }: { locale: Locale }) {
     setBusy(true);
     setNotice("");
     try {
-      const r = await fetch("/api/account/institution", {
+      const r = await publicationFetch("/api/account/institution", {
         method: "POST",
         headers: {
           "content-type": "application/json",
           "x-waho-locale": locale,
+          "X-Waho-Account": user.id,
         },
         body: JSON.stringify(body),
       });
@@ -96,13 +119,24 @@ export function InstitutionalProfile({ locale }: { locale: Locale }) {
           ),
         );
       } else {
+        const savedProfile = body.action === "profile";
+        if (savedProfile) setProfile(profile);
         setData((old) =>
-          old ? { ...old, institution: result.institution } : old,
+          old
+            ? {
+                ...old,
+                institution: result.institution,
+                ...(savedProfile ? { profile, profileConfigured: true } : {}),
+              }
+            : old,
         );
-        setEmail("");
-        setCode("");
-        setSent(false);
-        setRevision((n) => n + 1);
+        if (savedProfile) setRevision((n) => n + 1);
+        else {
+          setEmail("");
+          setCode("");
+          setSent(false);
+          setMailRevision((n) => n + 1);
+        }
         setNotice(text(locale, "Saved.", "已保存。"));
       }
     } catch (e) {
@@ -130,8 +164,8 @@ export function InstitutionalProfile({ locale }: { locale: Locale }) {
       <p className="mb-3 text-control leading-[1.7] text-muted-foreground">
         {text(
           locale,
-          "School-email verification is required for on-site contributions. It does not connect a university account.",
-          "本站投稿需验证学校邮箱，不会关联学校账号。",
+          "Verify your school email to contribute. This does not link your university account.",
+          "投稿需验证学校邮箱，不会关联学校账号。",
         )}
       </p>
       {data?.institution.verified ? (
@@ -152,7 +186,7 @@ export function InstitutionalProfile({ locale }: { locale: Locale }) {
         </div>
       ) : (
         <DraftForm
-          key={"mail" + revision}
+          key={"mail" + mailRevision}
           onSubmit={(e) => {
             e.preventDefault();
             void submit(
@@ -231,8 +265,8 @@ export function InstitutionalProfile({ locale }: { locale: Locale }) {
           <p>
             {text(
               locale,
-              "Anonymous by default. Changing what others can see does not remove private security records.",
-              "默认匿名。修改公开范围不会删除后台安全记录。",
+              "Choose your public details. You can change or remove the byline on each list.",
+              "选择公开的信息。创建课单时可以单独修改或清空署名。",
             )}
           </p>
           <label>
@@ -243,6 +277,7 @@ export function InstitutionalProfile({ locale }: { locale: Locale }) {
                 "Name to display when shared",
                 "填写希望公开的姓名",
               )}
+              disabled={busy}
               value={profile.display_name}
               maxLength={60}
               onChange={(e) =>
@@ -253,8 +288,8 @@ export function InstitutionalProfile({ locale }: { locale: Locale }) {
           <div className="flex flex-wrap gap-x-5 [&_input]:size-4 [&_input]:accent-primary [&_label]:flex [&_label]:min-h-11 [&_label]:cursor-pointer [&_label]:items-center [&_label]:gap-2 [&_label]:text-control">
             {(
               [
-                ["show_name", "Name", "姓名"],
-                ["show_nickname", "Nickname", "昵称"],
+                ["show_nickname", "nickname", "昵称"],
+                ["show_name", "name", "姓名"],
                 ["show_email", "Email", "邮箱"],
               ] as const
             ).map(([key, en, zh]) => (
@@ -262,14 +297,28 @@ export function InstitutionalProfile({ locale }: { locale: Locale }) {
                 <input
                   type="checkbox"
                   checked={profile[key]}
-                  onChange={(e) =>
-                    setProfile({ ...profile, [key]: e.target.checked })
+                  disabled={
+                    busy || (key === "show_nickname" && !alias && !profile[key])
                   }
+                  onChange={(e) => {
+                    if (key === "show_nickname") setNicknameTouched(true);
+                    setProfile({ ...profile, [key]: e.target.checked });
+                  }}
                 />
                 {text(locale, "Show " + en, "公开" + zh)}
+                {key === "show_nickname" && (
+                  <span
+                    className="max-w-64 truncate font-semibold text-[#17634e]"
+                    title={alias}
+                  >
+                    {alias ||
+                      text(locale, "Set a nickname first", "请先设置昵称")}
+                  </span>
+                )}
               </label>
             ))}
           </div>
+          <PublicationNotice locale={locale} />
           <Button className="min-h-11 justify-self-start" disabled={busy}>
             {text(locale, "Save visibility", "保存公开范围")}
           </Button>

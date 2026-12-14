@@ -482,7 +482,11 @@ function AccountWorkspace() {
                   </DraftForm>
                 </section>
                 {status?.profile ? (
-                  <InstitutionalProfile locale={locale} />
+                  <InstitutionalProfile
+                    key={session.user.id}
+                    locale={locale}
+                    user={session.user}
+                  />
                 ) : (
                   <WorkspacePanel>
                     <h2>
