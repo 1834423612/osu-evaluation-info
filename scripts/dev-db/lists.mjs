@@ -2,7 +2,11 @@ import { randomUUID } from "node:crypto";
 import { requireInstitutionalIdentity } from "../../src/lib/auth/institution.ts";
 import { mutationSchema } from "../../src/lib/lists/model.ts";
 import { writeSnapshot } from "../../src/lib/lists/snapshots.ts";
-import { mutateList } from "../../src/lib/lists/store.ts";
+import {
+  browseLists,
+  readList,
+  mutateList,
+} from "../../src/lib/lists/store.ts";
 import { userDataTable as table } from "../../src/lib/user-data/namespace.ts";
 import { sampleId, validateSandbox } from "./environment.mjs";
 
@@ -161,13 +165,17 @@ async function library(db) {
     [
       group(
         "先写出能跑的程序",
-        item("CSE 1223", "循环和数组多动手，给每道练习加一个边界情况。", 5),
+        item("CSE 1223", "循环和数组多动手，给每道练习加一个边界情况。", 5, {
+          term: "1262",
+        }),
         item("CSE 2221", "有编程基础再选。提前熟悉接口和测试。", 4),
       ),
       group(
         "再解释数据",
         item("STAT 3470", "把条件概率画成树状图，期中复习会省不少时间。", 5),
-        item("BUSOBA 2320", "偏应用，适合想做业务分析的同学。", 4),
+        item("BUSOBA 2320", "偏应用，适合想做业务分析的同学。", 4, {
+          term: "1272",
+        }),
       ),
     ],
     { year: "", term: "" },
@@ -337,6 +345,36 @@ async function library(db) {
   // different locations and the second page of the public gallery.
   const pairs = [
     [
+      "选课前的编程热身",
+      "CSE",
+      "terminal",
+      "CSE 1223",
+      "先用一周时间写小程序。",
+      "CSE 2221",
+      "熟悉接口和测试后再选。",
+      { term: "", year: "" },
+    ],
+    [
+      "气候与环境记录",
+      "Environment",
+      "leaf",
+      "ENR 2100",
+      "观察固定地点，记录每周的变化。",
+      "GEOG 1900",
+      "把天气图和观察日记放在一起。",
+      { term: "", year: "" },
+    ],
+    [
+      "从实验到写作",
+      "Science",
+      "book-open",
+      "CHEM 1210",
+      "给实验报告预留一个晚上。",
+      "ENGLISH 1110.01",
+      "同伴互评也能帮你写好实验报告。",
+    ],
+
+    [
       "数学进阶路线",
       "Mathematics",
       "sigma",
@@ -469,8 +507,11 @@ async function library(db) {
   ] of pairs.entries()) {
     const term =
       { "Spring 2027": "1272", "Summer 2026": "1264" }[scope?.term] ?? "1268";
-    const options = { term, campus: i === 3 ? "MNS" : "COL" };
-    const short = i === 2;
+    const options = {
+      term,
+      campus: title === "曼斯菲尔德校区起步" ? "MNS" : "COL",
+    };
+    const short = scope?.session === "7W2";
     const groups = [
       group(
         "选课建议",
@@ -499,6 +540,36 @@ async function library(db) {
       ),
     ]);
   }
+
+  books.push([
+    jordan,
+    book(
+      "Spring 2026 · Calculus notebook",
+      "Mathematics",
+      "book-open",
+      "#466856",
+      "#fff1dc",
+      "Compare two recitations from the same term. Choose one to fit your week.",
+      [
+        group(
+          "Recitation options",
+          item(
+            "MATH 1151",
+            "Bring one question from the lecture to work through with a partner.",
+            5,
+            { term: "1262", classNumber: "12345" },
+          ),
+          item(
+            "MATH 1151",
+            "Leave time after class to check your solutions.",
+            4,
+            { term: "1262", classNumber: "12346" },
+          ),
+        ),
+      ],
+      { term: "Spring 2026", tags: ["Calculus", "Recitation"] },
+    ),
+  ]);
   return books;
 }
 
@@ -552,7 +623,7 @@ async function populate(db) {
     [guideId, jordan, names.get(jordan), head],
   );
   await db.query(
-    `INSERT INTO ${table("list_revision")}(list_id,version,snapshot) VALUES($1,1,$2)`,
+    `INSERT INTO ${table("list_revision")}(list_id,version,snapshot,kind) VALUES($1,1,$2,'create')`,
     [guideId, head],
   );
   const order = [guideId];
@@ -602,26 +673,139 @@ async function populate(db) {
     copy.groups[0].items[0].note =
       "用一份模拟销售表练习数组，比较不同门店的周均销量。";
     copy.groups[1].items[1].score = 5;
+    copy.groups[1].title = "用门店数据练习分析";
+    copy.groups[1].items.push(copy.groups[0].items.pop());
   });
   const updated = structuredClone(data);
   updated.groups[0].items[0].note =
     "先用一周气温练习数组，再自己写一个计算均值的方法。";
+  updated.groups[1].title = "用气温记录检验假设";
+  updated.groups[0].items[1].note =
+    "保留一组已知平均值的输入，改动接口时用它做回归测试。";
   await edit(alex, dataId, 1, updated);
-  await act(sam, { action: "propose", id: incoming, version: 2 });
+  await act(sam, {
+    action: "propose",
+    id: incoming,
+    version: 2,
+    message: "补充商科数据练习和选课体会，请对照原课单中的编程建议。",
+  });
   const outgoing = await fork(alex, order[1], books[1][1], "public", (copy) => {
     copy.title = "工作室清单 · 作品集批注版";
     copy.cover = { ...books[3][1].cover, icon: "lucide:brush" };
     copy.groups[0].items[1].note =
       "每次练习保留两张不同阶段的草图，展示修改过程。";
   });
-  await act(alex, { action: "propose", id: outgoing, version: 2 });
+  await act(alex, {
+    action: "propose",
+    id: outgoing,
+    version: 2,
+    message: "补充作品集的过程记录方法。",
+  });
+
+  // A published, unchanged copy and a merged contribution both stay out of discovery.
+  const unchanged = await fork(alex, order[3], books[3][1], "public", () => {});
+  const accepted = await act(alex, {
+    action: "fork",
+    id: order[4],
+    version: 1,
+    author: names.get(alex),
+  });
+  const revised = structuredClone(books[4][1]);
+  revised.groups[0].items[0].note = "固定每周的观察时间，便于比较光照变化。";
+  await act(alex, {
+    action: "edit",
+    id: accepted.id,
+    version: 1,
+    content: revised,
+    visibility: "public",
+    author: names.get(alex),
+    forkMode: "contribution",
+    message: "增加自然观察笔记",
+  });
+  await act(alex, {
+    action: "propose",
+    id: accepted.id,
+    version: 2,
+    message: "增加观察记录的时间建议。",
+  });
+  await act(sam, {
+    action: "merge",
+    id: order[4],
+    sourceId: accepted.id,
+    version: 1,
+    sourceVersion: 3,
+    choices: {},
+  });
+  const restored = await create(
+    alex,
+    { ...data, title: "编程自学清单" },
+    "private",
+  );
+  await edit(alex, restored.id, 1, { ...data, title: "进阶计划" }, "private");
+  await act(alex, {
+    action: "restore",
+    id: restored.id,
+    version: 2,
+    revision: 1,
+  });
+
+  const gallery = await browseLists(db, null, {
+    scope: "public",
+    q: "",
+    offset: 0,
+  });
+  if (!gallery.more || gallery.lists.some((list) => !order.includes(list.id)))
+    throw Error("Discovery must paginate originals only");
+  const primary = await readList(db, null, guideId);
+  if (primary.children.length !== 1 || primary.children[0].id !== independent)
+    throw Error("Expected one independent fork");
+  if (
+    (await readList(db, null, order[3])).children.length ||
+    (await readList(db, null, order[4])).children.length
+  )
+    throw Error("Unchanged or accepted fork listed");
+  if (
+    (await readList(db, alex, accepted.id)).forkMode !== "contribution" ||
+    (await readList(db, alex, dataId)).proposals[0]?.id !== incoming
+  )
+    throw Error("Missing proposal fixture");
 
   const old = await create(sam, {
     ...books[9][1],
     title: "往期收藏 · 气候与自然",
   });
   await follow(alex, old.id);
-  await act(sam, { action: "delete", id: old.id, version: 1 });
+  await act(sam, {
+    action: "delete",
+    id: old.id,
+    version: 1,
+    confirmKind: "original",
+  });
+  // An identical, independently recoverable copy is the case most easily
+  // mistaken for its source. Do not change the source or its open proposal.
+  const trial = await act(alex, {
+    action: "fork",
+    id: dataId,
+    version: 2,
+    author: "Alex",
+  });
+  await act(alex, {
+    action: "delete",
+    id: trial.id,
+    version: 1,
+    confirmKind: "fork",
+  });
+  const binned = await create(
+    jordan,
+    { ...books[3][1], title: "音乐与文化 · 恢复练习" },
+    "private",
+  );
+  await act(jordan, {
+    action: "delete",
+    id: binned.id,
+    version: 1,
+    confirmKind: "original",
+  });
   const personal = await create(
     alex,
     {
@@ -633,17 +817,48 @@ async function populate(db) {
     },
     "private",
   );
+
+  // A private worksheet includes one true duplicate, a different section,
+  // a previous term and an empty group for the editor's optional checks.
+  const practice = structuredClone(guide);
+  practice.title = "班次对照 · 编辑练习";
+  practice.description = "检查重复课程，补写推荐理由，再整理春季班次和空组。";
+  const [math] = practice.groups[0].items;
+  practice.groups[0].items = [
+    math,
+    { ...math, id: randomUUID(), classNumber: "12346", note: "" },
+    { ...math, id: randomUUID(), note: "周四提前把小测错题整理出来。" },
+    {
+      ...math,
+      id: randomUUID(),
+      term: "1262",
+      note: "春季的旧记录，留作对照。",
+    },
+  ];
+  practice.groups[1].items = [];
+  const worksheet = await create(alex, practice, "private");
+  const firstDraft = await create(
+    sampleId("guest"),
+    { ...books.at(-1)[1], title: "My first course draft" },
+    "private",
+    "",
+  );
   // SQL now() is constant within this transaction. Stagger timestamps so the
   // public gallery and private library have reproducible initial order.
   // Preserve the gallery's five distinct lead subjects.
   const sequence = [
     draft,
     personal.id,
+    worksheet.id,
+    firstDraft.id,
     ...order,
     outgoing,
     independent,
     incoming,
     old.id,
+    unchanged,
+    accepted.id,
+    restored.id,
   ];
   await db.query(
     `UPDATE ${table("course_list")} l SET updated_at=now()-ordinality*interval '2 hours'

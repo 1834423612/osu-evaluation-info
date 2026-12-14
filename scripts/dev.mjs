@@ -3,9 +3,12 @@ import { createRequire } from "node:module";
 import { hostname, networkInterfaces, release } from "node:os";
 import { stripVTControlCharacters } from "node:util";
 import { randomBytes } from "node:crypto";
-import { startSandbox } from "./dev-db/start.mjs";
+import {
+  startSandbox,
+  launcherReference,
+  launcherRoots,
+} from "./dev-db/start.mjs";
 import { join } from "node:path";
-import { storage } from "./dev-db/cluster.mjs";
 import { activeDev, activePostgres, devArguments } from "./dev-session.mjs";
 import { createPreview } from "./dev-db/preview.mjs";
 
@@ -152,13 +155,16 @@ if (detectTailscale && !tailscale) {
 
 async function start() {
   const running = activeDev();
-  if (running && activePostgres(join(storage, "data"))) {
+  if (
+    running &&
+    launcherRoots().some((root) => activePostgres(join(root, "data")))
+  ) {
     console.log(
       `[dev] This checkout is already running at ${running.url} (PID ${running.pid}). Open it now, or stop the first pnpm dev with Ctrl+C to restart.`,
     );
     return;
   }
-  const sandbox = await startSandbox();
+  const sandbox = await startSandbox({ referenceDump: launcherReference() });
   const preview = await createPreview(fetch, {
     privateNetwork:
       !customHostname ||

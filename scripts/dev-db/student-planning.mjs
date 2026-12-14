@@ -10,6 +10,9 @@ import {
   planningTable,
 } from "../../src/lib/planning/namespace.ts";
 import { publicCatalogSchema } from "../../src/lib/planning/public-catalog.ts";
+import { referenceReader } from "../../src/lib/planning/reference-database.ts";
+import { projectReference } from "../../src/lib/planning/reference-plan.ts";
+import { seedDemoReference } from "./planning-fixture.mjs";
 import { createScenario } from "../../src/lib/planning/scenarios.ts";
 
 const file = (path) =>
@@ -46,6 +49,7 @@ async function loadPrograms(db) {
 
 export async function seedPlanning(db, courses) {
   await loadPrograms(db);
+  await seedDemoReference(db);
   const days = [
     ["2026-08-25", "First day of classes | Autumn semester", "term"],
     [
@@ -192,6 +196,13 @@ function personalCalendar(name) {
     title,
     category,
     location,
+    ...(index === 1
+      ? {
+          description:
+            "DEV · Compare course sections and prepare questions for advising.\n讨论选课并整理咨询问题。",
+          reminders: [10, 30],
+        }
+      : {}),
     start: newYorkTime(day(offset), hour * 60),
     end: newYorkTime(day(offset), hour * 60 + duration),
     allDay: false,
@@ -230,6 +241,7 @@ export function buildPlan(name, subjects, days) {
     number: c.catalogNumber,
     title: c.title,
     kind: "course",
+    evidenceRole: "observation",
     credits: c.creditsMin,
     status: index === 0 ? "in-progress" : "planned",
     page: null,
@@ -275,7 +287,9 @@ export function buildPlan(name, subjects, days) {
       kind: "courses",
       minimumCredits: r.credits,
       minimumCourses: 1,
-      alternatives: [{ subject: r.subject, number: r.number }],
+      alternatives: [
+        { subject: r.subject, number: r.number, evidenceRole: "option" },
+      ],
       page: null,
     })),
     allocations: rows.slice(0, 2).map((r, i) => ({
@@ -291,6 +305,7 @@ export function buildPlan(name, subjects, days) {
         courses: [
           {
             kind: "course",
+            evidenceRole: "observation",
             subject: "ENGLISH",
             number: "1110.01",
             title: "First-Year English Composition",
@@ -361,4 +376,146 @@ export function buildPlan(name, subjects, days) {
   alternative.schedule.placements = [{ courseId: rows[1].id, term: next }];
   delete alternative.schedule.sectionChoices[term][choices[1].key];
   return createScenario(plan, "Lighter autumn", "lighter", alternative);
+}
+
+export async function planningDemo(db, name, plan, courses) {
+  const archive = process.env.WAHO_DEV_REFERENCE_MODE === "archive";
+  const info = name === "Jordan" || (!archive && name === "Sam");
+  const id = archive ? (info ? 918 : 403) : info ? 990001 : 990002;
+  const reader = referenceReader(db);
+  const program = (await reader.index()).programs.find((p) => p.id === id);
+  const versionLabel = archive
+    ? info
+      ? "AU2022"
+      : "AU2024"
+    : name === "Sam"
+      ? "AU2025"
+      : "AU2026";
+  const version = program?.versions.find(
+    (v) => v.label === versionLabel && v.treeId,
+  );
+  if (!version) throw Error("Missing DEV reference " + id + " " + versionLabel);
+  const tree = await reader.tree(id, version.id);
+  const primary = structuredClone(plan);
+  // Keep the older simulation (including a deliberately unpriced elective)
+  // available as an alternative. The main Spring exercise has known loads.
+  primary.semesters.find((s) => s.term === "Spring2027").courses =
+    primary.semesters
+      .find((s) => s.term === "Spring2027")
+      .courses.filter((c) => c.kind === "course");
+  if (archive && name === "Jordan") {
+    // MATH 1151 requires a grade or placement review. Do not silently grant
+    // that condition to a scheduled class. The original plan in the lighter
+    // scenario keeps that case. This main plan demonstrates conditional picks
+    // alongside an independently eligible one with a verified Spring load.
+    const spring = primary.semesters.find((s) => s.term === "Spring2027");
+    const autumn = primary.semesters.find((s) => s.term === "Autumn2026");
+    const calculus = spring.courses[0];
+    const macro = courses.find(
+      (c) =>
+        c.termCode === "1272" &&
+        c.campusCode === "COL" &&
+        label(c) === "ECON 2002.01",
+    );
+    if (
+      !macro ||
+      macro.creditsMin !== macro.creditsMax ||
+      label({ subject: calculus.subject, catalogNumber: calculus.number }) !==
+        "MATH 1151"
+    ) {
+      throw Error("Missing verified Jordan semester examples");
+    }
+    autumn.courses.push({ ...calculus, status: "in-progress" });
+    spring.courses = [
+      {
+        id: "dev-spring-macro",
+        kind: "course",
+        evidenceRole: "observation",
+        subject: macro.subject,
+        number: macro.catalogNumber,
+        title: macro.title,
+        credits: macro.creditsMin,
+        status: "planned",
+        page: null,
+      },
+    ];
+  }
+  const first = primary.semesters.find((s) => s.term === "Spring2026");
+  const completed = [
+    "MATH 1150",
+    "CSE 1223",
+    ...(name === "Jordan" ? ["ECON 2001.01"] : []),
+  ];
+  for (const code of completed) {
+    const course = courses.find(
+      (c) =>
+        c.termCode === "1262" && c.campusCode === "COL" && label(c) === code,
+    );
+    if (!course) throw Error("Missing sample course " + code);
+    first.courses.push({
+      id: "dev-" + course.subject.toLowerCase(),
+      kind: "course",
+      evidenceRole: "observation",
+      subject: course.subject,
+      number: course.catalogNumber,
+      title: course.title,
+      credits: course.creditsMin,
+      status: "completed",
+      page: null,
+    });
+    first.reportedCredits += course.creditsMin;
+  }
+  if (name === "Jordan") {
+    const breadth = ["HISTORY 1151", "ART 2100", "MUSIC 2252", "CHEM 1210"].map(
+      (code) => {
+        const row = courses.find(
+          (c) =>
+            c.termCode === "1264" &&
+            c.campusCode === "COL" &&
+            label(c) === code,
+        );
+        if (!row) throw Error("Missing DEV breadth course " + code);
+        return {
+          id: "summer-" + row.subject.toLowerCase(),
+          subject: row.subject,
+          number: row.catalogNumber,
+          title: row.title,
+          credits: row.creditsMin,
+          status: "completed",
+          kind: "course",
+          evidenceRole: "observation",
+          page: null,
+        };
+      },
+    );
+    primary.schedule.terms.splice(1, 0, "Summer2026");
+    primary.semesters.splice(1, 0, {
+      term: "Summer2026",
+      campus: "COL",
+      courses: breadth,
+      reportedCredits: breadth.reduce((n, c) => n + c.credits, 0),
+    });
+  }
+  const main = projectReference(planSchema.parse(primary), tree);
+  const reference = main.programs.pop();
+  main.programs.unshift(reference);
+  for (const c of first.courses) {
+    const req = main.requirements.find(
+      (r) =>
+        r.programId === reference.id &&
+        !r.referenceRule.review &&
+        r.alternatives.some(
+          (a) => a.subject === c.subject && a.number === c.number,
+        ),
+    );
+    if (req)
+      main.allocations.push({
+        courseId: c.id,
+        requirementId: req.id,
+        confirmed: true,
+      });
+  }
+  return name === "Alex"
+    ? createScenario(plan, "DEV · " + program.code, "degree", main)
+    : planSchema.parse(main);
 }

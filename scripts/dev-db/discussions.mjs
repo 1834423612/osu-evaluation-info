@@ -1,6 +1,11 @@
 import { randomUUID } from "node:crypto";
+import { fixtureRecorder } from "./publication.mjs";
+import { Pool } from "pg";
 import { mutationSchema } from "../../src/lib/community/model.ts";
-import { canReadCommunityTarget } from "../../src/lib/community/resolve-target.ts";
+import {
+  canReadCommunityTarget,
+  discussionTerms,
+} from "../../src/lib/community/resolve-target.ts";
 import { moderate, setVote } from "../../src/lib/community/store.ts";
 import { voterFor } from "../../src/lib/community/voter.ts";
 import {
@@ -16,6 +21,10 @@ const accounts = [sampleId("jordan"), sampleId("sam"), sampleId("alex")];
 
 // Leave other sections empty for first-comment and first-vote flows.
 // Calculus spans the page boundary for both students and moderators.
+const pendingNote = [
+  "caution",
+  "小测和实验报告经常在同一天截止，搭配化学实验课时建议预留周四晚上。",
+];
 const topics = [
   [
     "course",
@@ -26,23 +35,27 @@ const topics = [
         "每周先做两道极限题，再看讲义。期中前复习错题比刷整套题更有效。",
       ],
       ["note", "把习题课和讲座都放进日历，考前的答疑时间有时会调整。"],
-      [
-        "caution",
-        "小测和实验报告经常在同一天截止，搭配化学实验课时建议预留周四晚上。",
-      ],
+      pendingNote,
       [
         "recommend",
         "Study groups made the difference for me. We took turns explaining each solution on the whiteboard.",
+        "1268",
       ],
-      ["note", "期中前整理一张常见求导方法表，做练习时先尝试自己推一遍。"],
+      [
+        "note",
+        "期中前整理一张常见求导方法表，做练习时先尝试自己推一遍。",
+        "1264",
+      ],
       [
         "caution",
         "如果高中毕业后隔了一年再学数学，建议开学前补一下三角函数和对数。",
+        "1268",
       ],
       ["note", "讲义里的定义和例题分开记，回看时找知识点会更快。"],
       [
         "recommend",
         "Recitations helped me move from memorizing rules to recognizing when to use them.",
+        "1262",
       ],
       ["note", "上课前先下载当周习题，地铁或公交上也能离线复习。"],
       [
@@ -164,48 +177,89 @@ const topics = [
       ],
     ],
   ],
+  [
+    "section",
+    "1262:12345",
+    [
+      ["note", "春季的习题课上，我们轮流讲解上周的错题。"],
+      [
+        "recommend",
+        "The spring recitation was a good place to check my steps before the quiz.",
+      ],
+    ],
+  ],
 ];
 
 async function vote(db, target, commentId, amount, offset) {
   // Use the same per-target HMACs as real votes. Guest credentials live
   // only in this initializer and never enter a browser or an exported file.
-  for (let i = 0; i < amount; i++) {
-    const actor = voterFor(
-      new Headers(),
-      target,
-      i === 0 ? accounts[offset % accounts.length] : null,
-      true,
-    );
-    await setVote(db.query.bind(db), target, actor, {
-      action: "vote",
-      target,
-      device: randomUUID(),
-      commentId,
-      value: (i + offset) % 5 === 4 ? -1 : 1,
-    });
+  const topic = target.kind + ":" + target.id;
+  await db.query("BEGIN");
+  try {
+    for (let i = 0; i < amount; i++) {
+      const actor = voterFor(
+        new Headers(),
+        target,
+        i === 0
+          ? accounts[(offset + (commentId ? 1 : 0)) % accounts.length]
+          : null,
+        true,
+      );
+      const value = (i + offset) % 5 === 4 ? -1 : 1;
+      await setVote(db.query.bind(db), target, actor, {
+        action: "vote",
+        target,
+        device: randomUUID(),
+        commentId,
+        value,
+      });
+      // Only the creator of the ballot knows the account behind its HMAC.
+      await fixtureRecorder(actor.accountId, offset + i, actor.browserKey)(
+        db,
+        value === 1 ? "community.up" : "community.down",
+        commentId ?? topic,
+        commentId ? topic : null,
+      );
+    }
+    await db.query("COMMIT");
+  } catch (error) {
+    await db.query("ROLLBACK");
+    throw error;
   }
 }
 
 export async function seed(db) {
   validateSandbox(process.env);
+  const pendingId = randomUUID();
   const comments = userDataTable("community_comment");
   for (const [index, [kind, id, notes]] of topics.entries()) {
     const target = { kind, id };
     if (!(await canReadCommunityTarget(target, null, db)))
       throw Error("Missing local discussion target " + kind + " " + id);
     await vote(db, target, null, 6 + (index % 9), index);
-    for (const [position, [tag, body]] of notes.entries()) {
+    const terms = await discussionTerms(target, db);
+    for (const [position, note] of notes.entries()) {
+      const [tag, body, semester] = note;
+      // Sections already have a term in their key. Keep some other comments
+      // untagged so the archive also exercises general recommendations.
+      const termCode =
+        kind === "section"
+          ? undefined
+          : (semester ?? ["1268", "1262"][position]);
+      if (termCode && !terms.includes(termCode))
+        throw Error("Unavailable discussion term for " + id);
       const input = mutationSchema.parse({
         action: "comment",
         target,
         body,
         tag,
+        termCode,
         nonce: randomUUID(),
       });
-      const commentId = randomUUID();
+      const commentId = note === pendingNote ? pendingId : randomUUID();
       await db.query(
-        `INSERT INTO ${comments}(id,kind,target_id,account_id,nonce,body,tag,created_at)
-        VALUES ($1,$2,$3,$4,$5,$6,$7,now()-$8::int*interval '1 minute')`,
+        `INSERT INTO ${comments}(id,kind,target_id,account_id,nonce,body,tag,created_at,term_code)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,now()-$8::int*interval '1 minute',$9)`,
         [
           commentId,
           kind,
@@ -215,9 +269,16 @@ export async function seed(db) {
           input.body,
           input.tag,
           45 + index * 43 + position * 617,
+          input.termCode ?? null,
         ],
       );
-      await vote(db, target, commentId, 2 + ((index + position) % 5), position);
+      await vote(
+        db,
+        target,
+        commentId,
+        2 + ((index + position) % 5),
+        index + position,
+      );
     }
   }
   // This item is visible only in moderation. Its UUID links the abuse report.
@@ -232,7 +293,12 @@ export async function seed(db) {
     hidden: true,
     reason: "与课程体验无关的交易信息。",
   });
-  await reports(db, hiddenId);
+  const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
+  try {
+    await reports(pool, hiddenId, pendingId);
+  } finally {
+    await pool.end();
+  }
 }
 
 const viewport = [390, 844];
@@ -256,7 +322,7 @@ function mark(tag, trail, box, detail) {
     neighbors,
   };
 }
-async function reports(db, commentId) {
+async function reports(db, commentId, pendingId) {
   const at = new Date(Date.now() - 12 * 60_000).toISOString();
   const diagnostics = {
     consent: "feedback-v1",
@@ -381,6 +447,16 @@ async function reports(db, commentId) {
         message: "在日历周视图里切换到周一时滚动位置会跳到凌晨。",
       },
     ],
+    [
+      "new",
+      {
+        category: "report",
+        route: "/",
+        message:
+          "Please check whether the quiz and lab deadlines apply to every section or only one group.",
+        target: { kind: "comment", id: pendingId, label: "MATH 1151 · COL" },
+      },
+    ],
   ];
   for (const [index, [status, example]] of examples.entries()) {
     const id = randomUUID();
@@ -394,14 +470,19 @@ async function reports(db, commentId) {
       "demo:" + index,
       headers,
       db,
+      fixtureRecorder(
+        index === 0 ? null : accounts[index % accounts.length],
+        index,
+      ),
     );
     if (status !== "new") await updateFeedback({ id, status, revision: 0 }, db);
+    const age = example.target?.id === pendingId ? 26 : index * 360 + 12;
     await db.query(
       `UPDATE ${userDataTable("diagnostic_feedback")}
       SET created_at=now()-$2::int*interval '1 minute',
           updated_at=now()-$3::int*interval '1 minute'
       WHERE id=$1`,
-      [id, index * 360 + 12, status === "new" ? index * 360 + 12 : index * 250],
+      [id, age, status === "new" ? age : index * 250],
     );
   }
 }

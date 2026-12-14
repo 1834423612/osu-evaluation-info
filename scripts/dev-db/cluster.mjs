@@ -2,6 +2,8 @@ import { randomBytes, createHash } from "node:crypto";
 import {
   existsSync,
   mkdirSync,
+  mkdtempSync,
+  rmdirSync,
   readFileSync,
   writeFileSync,
   realpathSync,
@@ -11,6 +13,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { once } from "node:events";
 import { activePostgres } from "../dev-session.mjs";
+import { ensureReference } from "./planning-reference.mjs";
 import EmbeddedPostgres from "embedded-postgres";
 import { sandboxEnvironment } from "./environment.mjs";
 
@@ -36,8 +39,27 @@ async function freePort() {
   return port;
 }
 
-export async function cluster(root = storage) {
+export async function cluster(root = storage, { reference = false } = {}) {
   if (process.env.NODE_ENV === "production") throw Error("Local dev only");
+  if (!reference) return startCluster(root, "");
+  if (process.platform === "win32")
+    throw Error("Use Linux or WSL for a local reference restore.");
+  const socket = mkdtempSync("/tmp/waho-ref-");
+  try {
+    const pg = await startCluster(root, socket);
+    return {
+      ...pg,
+      stop: async () => {
+        await pg.stop();
+        rmdirSync(socket);
+      },
+    };
+  } catch (error) {
+    rmdirSync(socket);
+    throw error;
+  }
+}
+async function startCluster(root, socket) {
   mkdirSync(root, { recursive: true, mode: 0o700 });
   const credentials = join(root, "credentials.json");
   if (!existsSync(credentials))
@@ -66,7 +88,7 @@ export async function cluster(root = storage) {
       "-h",
       "127.0.0.1",
       "-c",
-      "unix_socket_directories=",
+      "unix_socket_directories=" + socket,
       "-c",
       "timezone=America/New_York",
     ],
@@ -114,6 +136,8 @@ export async function cluster(root = storage) {
     root,
     async database(existing) {
       const name = existing ?? "waho_" + randomBytes(6).toString("hex");
+      if (!/^waho_[0-9a-f]{12}$/.test(name))
+        throw Error("Invalid sandbox database pointer");
       const env = sandboxEnvironment({ port, password, secret, name });
       if (!existing) {
         const admin = server.getPgClient("postgres", "127.0.0.1");
@@ -138,7 +162,21 @@ export async function cluster(root = storage) {
         await db.end();
         throw Error("Not the embedded PostgreSQL server");
       }
-      return { db, env, name };
+      return {
+        db,
+        env,
+        name,
+        async restoreReference(archive) {
+          if (!socket) throw Error("No private reference socket");
+          const local = server.getPgClient(name, socket);
+          try {
+            await local.connect();
+            await ensureReference(local, archive, realpathSync(databaseDir));
+          } finally {
+            await local.end();
+          }
+        },
+      };
     },
   };
 }

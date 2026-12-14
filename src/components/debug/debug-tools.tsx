@@ -1,4 +1,8 @@
 "use client";
+import {
+  showAttachedPopover,
+  hideAttachedPopover,
+} from "@/components/ui/attached-popover";
 import { ChoiceSelect } from "@/components/ui/choice-select";
 import {
   useCallback,
@@ -27,6 +31,7 @@ import {
 import { usePreferences } from "@/hooks/use-preferences";
 import { text } from "@/lib/i18n";
 import { SSLEPreviewSection } from "./ssle-preview";
+import { transferPractice } from "./transfer-practice";
 import { DataSource } from "./data-source";
 import { localDevHost } from "@/lib/development/hosts";
 import { isDevSandbox, isLivePreview } from "@/lib/development/sandbox";
@@ -136,12 +141,9 @@ export function DebugTools() {
   }, []);
   useEffect(() => {
     const node = toolsRef.current;
-    if (!state.visible || !node || typeof node.showPopover !== "function")
-      return;
-    node.showPopover();
-    return () => {
-      if (node.matches(":popover-open")) node.hidePopover();
-    };
+    if (!state.visible) return;
+    showAttachedPopover(node);
+    return () => hideAttachedPopover(node);
   }, [state.visible, state.expanded, portalTarget]);
   // A dialog can cover both the site navigation and the usual bottom
   // corner. Keep the compact trigger away from its headings and actions.
@@ -423,6 +425,7 @@ export function DebugTools() {
   ];
   if (!portalTarget) return null;
   const preview = isLivePreview();
+  const practice = state.expanded ? transferPractice(locale) : null;
   const sandbox =
     preview ||
     (isDevSandbox() &&
@@ -552,6 +555,84 @@ export function DebugTools() {
               {state.expanded ? (
                 <section className="max-h-[min(73dvh,700px,calc(100dvh_-_112px))] w-[min(392px,calc(100vw_-_24px))] overflow-y-auto overscroll-contain rounded-b-xl border-x border-b border-border bg-card px-3 pt-3 pb-4 shadow-[0_12px_40px_rgb(25_18_29_/_20%)] sm:px-4 [&_details]:mt-3 [&_details]:text-meta [&_details]:text-muted-foreground [&_form]:grid [&_form]:gap-2 [&_form>button]:min-h-11 [&_form>button]:rounded-md [&_form>button]:bg-primary [&_form>button]:text-control [&_form>button]:text-white [&_form>label]:grid [&_form>label]:gap-1.5 [&_form>label]:text-control [&_form>label]:font-medium [&_input[type=password]]:min-h-11 [&_input[type=password]]:w-full [&_input[type=password]]:rounded-md [&_input[type=password]]:border [&_input[type=password]]:border-input [&_input[type=password]]:bg-white [&_input[type=password]]:px-3 [&_p]:my-2 [&_p]:text-meta [&_p]:leading-relaxed [&_p]:text-muted-foreground [&_summary]:cursor-pointer">
                   {sandbox && <DataSource locale={locale} preview={preview} />}
+                  {practice && (
+                    <details
+                      className="border-y border-border"
+                      data-telemetry-private
+                    >
+                      <summary className="py-3 text-control font-semibold text-foreground">
+                        {text(
+                          locale,
+                          "Practice a device transfer",
+                          "练习设备间转存",
+                        )}
+                      </summary>
+                      {state.flags.factory || state.flags.offline ? (
+                        <p>
+                          {text(
+                            locale,
+                            "Turn off Factory preview and simulated failures before pairing.",
+                            "请先关闭出厂预览和模拟请求失败，再尝试配对。",
+                          )}
+                        </p>
+                      ) : (
+                        <>
+                          <ol className="list-decimal space-y-2 pl-5 leading-5 text-foreground">
+                            {practice.steps.map((step) => (
+                              <li key={step}>{step}</li>
+                            ))}
+                          </ol>
+                          <label className="mt-3 block">
+                            {text(
+                              locale,
+                              "Receiver address · private window",
+                              "接收端地址 · 无痕窗口",
+                            )}
+                            <input
+                              type="text"
+                              className="mt-1 h-10 w-full rounded-md border border-input bg-background px-2 text-control text-foreground"
+                              value={practice.receiver}
+                              readOnly
+                              onFocus={(event) => event.currentTarget.select()}
+                            />
+                          </label>
+                          <p>{practice.expiry}</p>
+                          <div className="mb-2 flex flex-wrap gap-2">
+                            <button
+                              type="button"
+                              className="min-h-11 rounded-md bg-primary px-3 text-control font-medium text-primary-foreground"
+                              onClick={() => {
+                                collapse();
+                                router.push("/transfer");
+                              }}
+                            >
+                              {text(
+                                locale,
+                                "Open device transfers",
+                                "进入设备间转存",
+                              )}
+                            </button>
+                            <button
+                              type="button"
+                              className="min-h-11 rounded-md px-2 text-control font-medium text-primary hover:underline"
+                              onClick={() => {
+                                collapse();
+                                router.push(
+                                  "/?q=MATH%201151&term=1262&campus=col",
+                                );
+                              }}
+                            >
+                              {text(
+                                locale,
+                                "Need a favorite? Try MATH 1151",
+                                "没有可转存的收藏？试试 MATH 1151",
+                              )}
+                            </button>
+                          </div>
+                        </>
+                      )}
+                    </details>
+                  )}
                   <div className="mt-2">
                     <BuildStamp locale={locale} />
                   </div>

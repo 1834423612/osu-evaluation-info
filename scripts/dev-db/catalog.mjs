@@ -6,6 +6,11 @@ import { publishCatalogSnapshot } from "../catalog/snapshots.mjs";
 import { prepareSearchArtifacts } from "../search/prepare.mjs";
 import { saveDocument, savePage, saveTerms } from "../syllabus/store.mjs";
 import { importEdition } from "../catalog/course-conversion-archive.mjs";
+import {
+  archiveCourses,
+  catalogRows,
+  demoAttributes,
+} from "./planning-catalog.mjs";
 import { sampleEdition } from "./catalog-conversions.mjs";
 
 const terms = [
@@ -251,25 +256,30 @@ const offerings = [
   ],
 ];
 
-function rows(term, previous) {
+function rows(term, previous, archive) {
   const courses = [],
     sections = [],
     seats = [];
-  for (const [
-    index,
-    [subject, catalogNumber, title, units, subjectDesc, description],
-  ] of offerings.entries()) {
+  for (const [index, entry] of catalogRows(
+    offerings,
+    archive.get(term.code),
+    term.code,
+  ).entries()) {
     if (previous && index === offerings.length - 1) continue;
-    const courseId = String(1234 + index * 1000);
+    const [subject, catalogNumber] = entry;
     const regional = index === 2 || index === 16;
     const graduate = catalogNumber.startsWith("6");
     const engineering = subject === "CSE";
     for (const campusCode of regional ? ["COL", "MNS"] : ["COL"]) {
+      const [, , title, units, subjectDesc, description, match] =
+        campusCode === "COL" ? entry : offerings[index];
+      const courseId = match?.course_id ?? String(1234 + index * 1000);
+      const offeringNumber = match?.offering_number ?? "1";
       const campus = campusCode === "COL" ? "Columbus" : "Mansfield";
       const base = {
         term_code: term.code,
         course_id: courseId,
-        offering_number: "1",
+        offering_number: offeringNumber,
         campus_code: campusCode,
         subject,
         catalog_number: catalogNumber,
@@ -285,9 +295,14 @@ function rows(term, previous) {
         termCode: term.code,
         campusCode,
         campus,
-        offeringNumber: "1",
+        offeringNumber,
+        effectiveStatus: "A",
         minUnits: units,
-        maxUnits: catalogNumber === "4998" ? 5 : units,
+        maxUnits: match
+          ? Number(match.hi)
+          : catalogNumber === "4998"
+            ? 5
+            : units,
         academicCareer: graduate ? "Graduate" : "Undergraduate",
         academicGroup: engineering ? "Engineering" : "Arts and Sciences",
         grading: "Graded A-E",
@@ -310,6 +325,11 @@ function rows(term, previous) {
                 },
               ],
       };
+      if (match) data.courseAttributes = match.attributes;
+      else if (!archive.size)
+        data.courseAttributes.push(
+          ...demoAttributes(subject + " " + catalogNumber),
+        );
       courses.push({ ...base, title, description, data });
       for (const slot of campusCode === "MNS"
         ? [2]
@@ -363,7 +383,7 @@ function rows(term, previous) {
         const section = {
           classNumber,
           courseId,
-          courseOfferingNumber: "1",
+          courseOfferingNumber: offeringNumber,
           subject,
           catalogNumber,
           secCampus: campusCode,
@@ -454,13 +474,18 @@ async function install(db) {
   );
 }
 
-async function publish(db, term, previous) {
-  const { courses, sections, seats } = rows(term, previous);
+async function publish(db, term, previous, archive, current) {
+  const batch = rows(term, previous, archive);
+  // Single current release for both main semesters. The planner deliberately
+  // ignores previous run ids when deciding if a course was offered.
+  const courses = [...batch.courses, ...(current?.courses ?? [])];
+  const sections = [...batch.sections, ...(current?.sections ?? [])];
+  const seats = batch.seats;
   const run = randomUUID(),
     count = sections.length;
   await db.query(
     "INSERT INTO osu_catalog.sync_runs(id,status,terms,expected_sections) VALUES($1,'running',$2,$3)",
-    [run, JSON.stringify([term.code]), count],
+    [run, JSON.stringify(current ? ["1268", term.code] : [term.code]), count],
   );
   await db.query(
     "INSERT INTO osu_catalog.snapshot_versions(run_id) VALUES($1)",
@@ -486,16 +511,28 @@ async function publish(db, term, previous) {
       "INSERT INTO osu_catalog.dev_availability SELECT term,number,payload FROM jsonb_to_recordset($1::jsonb) AS x(term text,number text,payload jsonb)",
       [JSON.stringify(seats)],
     );
-  return { courses, sections };
+  return batch;
 }
 
 export async function seed(db) {
   await install(db);
+  const archive = await archiveCourses(db);
   const published = [];
   for (const term of terms) {
     if (term.code === "1268" || term.code === "1272")
-      await publish(db, term, true);
-    published.push({ term, ...(await publish(db, term, false)) });
+      await publish(db, term, true, archive);
+    published.push({
+      term,
+      ...(await publish(
+        db,
+        term,
+        false,
+        archive,
+        term.code === "1272"
+          ? published.find((t) => t.term.code === "1268")
+          : undefined,
+      )),
+    });
   }
   await prepareSearchArtifacts(db);
   await syllabi(db, published);

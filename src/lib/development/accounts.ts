@@ -1,3 +1,4 @@
+import type { PublicationRecorder } from "../user-data/publication.ts";
 import { randomUUID } from "node:crypto";
 import type { PoolClient } from "pg";
 import { getDatabasePool } from "../db.ts";
@@ -43,6 +44,7 @@ export async function writeAccountSnapshot(
   expected: Pick<AccountSnapshot, "planningVersion" | "cursor">,
   next: AccountContent,
   connection?: PoolClient,
+  audit?: PublicationRecorder,
 ) {
   const db = connection ?? (await getDatabasePool().connect()),
     owner = "u:" + accountId;
@@ -75,6 +77,7 @@ export async function writeAccountSnapshot(
       current.planningVersion,
       next.planning,
       db,
+      audit,
     );
     const stored = await db.query(
       `SELECT key,version,item FROM ${table("sync_item")} WHERE owner_id=$1`,

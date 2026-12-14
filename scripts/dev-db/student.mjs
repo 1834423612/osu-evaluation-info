@@ -23,13 +23,21 @@ import {
   requestTransfer,
 } from "../../src/lib/user-data/transfers.ts";
 import { validateSandbox } from "./environment.mjs";
-import { buildPlan, seedPlanning } from "./student-planning.mjs";
+import { fixtureRecorder } from "./publication.mjs";
+import { recordShareIntent } from "../../src/lib/user-data/share-intent.ts";
+import { buildPlan, seedPlanning, planningDemo } from "./student-planning.mjs";
 import { sampleId } from "./environment.mjs";
 
 const accounts = ["Alex", "Jordan", "Sam"].map((name) => {
   const accountId = sampleId(name.toLowerCase());
   const id = "u:" + accountId;
-  return { name, id, accountId, owners: [id] };
+  return {
+    name,
+    id,
+    accountId,
+    owners: [id],
+    byline: name === "Sam" ? "夏禾" : name,
+  };
 });
 
 async function readCourses(db) {
@@ -131,8 +139,8 @@ async function favorites(db, courses, account) {
     });
   const snapshot = snapshotSchema.parse({
     version: 1,
-    title: account.name + " · Semester shortlist",
-    author: { nickname: account.name },
+    title: account.byline + " · Semester shortlist",
+    author: { nickname: account.byline },
     createdAt: new Date().toISOString(),
     items,
   });
@@ -183,67 +191,132 @@ async function favorites(db, courses, account) {
   return { snapshot, resources, folders };
 }
 
-async function seedWorkspace(db, account, subjects, extras, days) {
-  const { id, accountId, name } = account;
+async function seedWorkspace(db, account, subjects, extras, days, courses) {
+  const { id, accountId, name, byline } = account;
   const { snapshot, resources, folders } = await favorites(
     db,
     [...subjects, ...extras],
     account,
   );
-  const shared = await createShare(account, {
-    snapshot,
-    visibility: "public",
-    expiresIn: 0,
-  });
+  let serial = 0;
+  const audit = () => fixtureRecorder(accountId, serial++);
+  const intent = (resource, resourceId, channel = "copy-link", intentProof) =>
+    recordShareIntent(
+      account,
+      { resource, id: resourceId, channel, intentProof },
+      audit(),
+    );
+  const shared = await createShare(
+    account,
+    {
+      snapshot: { ...snapshot, collections: folders },
+      visibility: "public",
+      expiresIn: 0,
+    },
+    audit(),
+  );
+  await intent("share", shared.id);
   const viewer = accounts.find((other) => other.id !== id);
+  await recordShareIntent(
+    viewer,
+    { resource: "share", id: shared.id, channel: "import-request" },
+    fixtureRecorder(viewer.accountId, serial++),
+  );
   for (const action of ["preview", "open", "import"])
     await recordShareEvent(
       shared.id,
       action,
       viewer.id,
-      viewer.id,
+      action === "open"
+        ? viewer.id + ":" + Math.floor(Date.now() / 86400000)
+        : viewer.id,
       action === "import" ? 2 : 0,
+      "browser",
+      fixtureRecorder(viewer.accountId, serial++),
     );
-  await createShare(account, {
-    snapshot: {
-      ...snapshot,
-      title: name + " · Course materials",
-      items: resources,
+  await createShare(
+    account,
+    {
+      snapshot: {
+        ...snapshot,
+        title: byline + " · Course materials",
+        items: resources,
+      },
+      visibility: "link",
+      expiresIn: 604800,
     },
-    visibility: "link",
-    expiresIn: 604800,
-  });
+    audit(),
+  );
   const course = subjects[0];
-  await createPageLink(account, {
-    href: "/?course=" + course.id,
-    title: course.title,
-    course,
-  });
-  await createPageLink(account, { href: "/rmp/123", title: "Alex Riverstone" });
-  const transfer = await createTransfer(account, {
-    requestId: randomUUID(),
-    snapshot: { ...snapshot, collections: folders },
-    expiresIn: 604800,
-  });
+  const page = await createPageLink(
+    account,
+    {
+      href: "/?course=" + course.id,
+      title: course.title,
+      course,
+    },
+    audit(),
+  );
+  await intent("page", page.id, "system-share");
+  await createPageLink(
+    account,
+    { href: "/rmp/123", title: "Alex Riverstone" },
+    audit(),
+  );
+  const transfer = await createTransfer(
+    account,
+    {
+      requestId: randomUUID(),
+      snapshot: { ...snapshot, collections: folders },
+      expiresIn: 604800,
+    },
+    audit(),
+  );
+  await intent("transfer", transfer.id, "show-link");
   if (account === accounts[0])
-    await requestTransfer(viewer, { code: transfer.code });
+    await requestTransfer(
+      viewer,
+      { code: transfer.code },
+      fixtureRecorder(viewer.accountId, serial++),
+    );
 
-  const plan = buildPlan(name, subjects, days);
+  const plan = await planningDemo(
+    db,
+    name,
+    buildPlan(name, subjects, days),
+    courses,
+  );
   await writePlanningBackup(accountId, 0, plan);
-  await publishPlanningShare(accountId, {
-    snapshot: planShareSnapshot(plan, name + " · First year", [
-      "Autumn2026",
-      "Spring2027",
-    ]),
-    expiresIn: 0,
-  });
-  for (const ids of [["autumn"], ["combined"]])
-    await publishCalendar(accountId, {
-      calendarIds: ids,
-      categories: ["assignment", "class", "event", "exam", "holiday"],
-      nickname: name,
-      expiresIn: ids[0] === "combined" ? 604800 : 0,
-    });
+  const publishedPlan = await publishPlanningShare(
+    accountId,
+    {
+      snapshot: planShareSnapshot(plan, byline + " · First year", [
+        "Autumn2026",
+        "Spring2027",
+      ]),
+      expiresIn: 0,
+    },
+    audit(),
+  );
+  await intent("plan", publishedPlan.id);
+  for (const ids of [["autumn"], ["combined"]]) {
+    const link = await publishCalendar(
+      accountId,
+      {
+        calendarIds: ids,
+        categories: ["assignment", "class", "event", "exam", "holiday"],
+        nickname: name === "Sam" ? "" : byline,
+        expiresIn: ids[0] === "combined" ? 604800 : 0,
+      },
+      audit(),
+    );
+    await intent(
+      "calendar",
+      link.id,
+      ids[0] === "combined" ? "subscribe" : "copy-link",
+      link.intentProof,
+    );
+  }
 }
 
 async function seedActivity() {
@@ -390,7 +463,13 @@ export async function seed(db) {
     },
     {
       core: ["CSE 2221", "PSYCH 1100", "MATH 1151"],
-      extra: [course("CSE 2321", "1272"), course("ENGLISH 1110.01", "1262")],
+      extra: [
+        course("CSE 2321", "1272"),
+        course("ENGLISH 1110.01", "1262"),
+        course("ACCTMIS 2200", "1272"),
+        course("BUSOBA 2320", "1272"),
+        course("ECON 2001.01", "1272"),
+      ],
     },
     {
       core: ["MATH 1151", "PSYCH 1100", "CSE 2221"],
@@ -404,6 +483,7 @@ export async function seed(db) {
       core.map((label) => course(label)),
       extra,
       days,
+      courses,
     );
   }
   await seedActivity();

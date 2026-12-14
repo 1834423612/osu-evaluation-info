@@ -41,12 +41,15 @@ export async function seed(db) {
         "(user_id,version) VALUES ($1,$2)",
       [id, POLICY_VERSION],
     );
-    await db.query(
-      "INSERT INTO " +
-        userDataTable("public_profile") +
-        "(user_id,display_name,show_name) VALUES ($1,$2,true)",
-      [id, name],
-    );
+    // Alex and the unverified account exercise the true never-configured default.
+    // The other two keep an explicit nickname opt-in and opt-out respectively.
+    if (login === "jordan" || login === "sam")
+      await db.query(
+        "INSERT INTO " +
+          userDataTable("public_profile") +
+          "(user_id,display_name,show_name,show_nickname,show_email) VALUES ($1,'',false,$2,false)",
+        [id, login === "jordan"],
+      );
     if (login !== "guest")
       await db.query(
         "INSERT INTO " +
