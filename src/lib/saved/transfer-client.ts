@@ -1,4 +1,9 @@
 "use client";
+import { authenticatedAccount } from "./scope.ts";
+import {
+  publicationFetch,
+  publicationScope,
+} from "../user-data/publication-fetch.ts";
 import { ensureActorSession } from "./share-links.ts";
 export type TransferSummary = {
   id: string;
@@ -30,17 +35,23 @@ export async function transferRequest<T>(
   path: string,
   body?: unknown,
 ): Promise<T> {
+  const account = authenticatedAccount();
   if (
     body &&
     !(typeof body === "object" && "action" in body && body.action === "status")
   )
     await ensureActorSession();
-  const r = await fetch(
+  if (account !== authenticatedAccount())
+    throw new TransferRequestError(401, "account_changed");
+  const r = await publicationFetch(
     "/api/transfers" + path,
     body
       ? {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            "X-Waho-Publication-Scope": publicationScope(account),
+          },
           body: JSON.stringify(body),
           signal: AbortSignal.timeout(15000),
         }

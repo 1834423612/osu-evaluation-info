@@ -1,3 +1,4 @@
+import { requireRecorder, type PublicationRecorder } from "./publication.ts";
 import { randomUUID, randomInt, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { snapshotSchema, type SavedSnapshot } from "../saved/exchange.ts";
@@ -81,7 +82,11 @@ function created(row: Transfer, actor: Actor, digest: string) {
     expiresAt: new Date(row.expires_at).toISOString(),
   };
 }
-export async function createTransfer(actor: Actor, raw: unknown) {
+export async function createTransfer(
+  actor: Actor,
+  raw: unknown,
+  audit: PublicationRecorder = requireRecorder,
+) {
   const input = transferCreateSchema.parse(raw);
   if (!actor.id) throw new UserDataError("unauthorized", 401);
   const encoded = JSON.stringify(input.snapshot),
@@ -162,6 +167,7 @@ export async function createTransfer(actor: Actor, raw: unknown) {
       if (result.rows.length) row.code = code;
     }
     if (!row.code) throw new UserDataError("code_capacity", 503);
+    await audit(db, "transfer.create", input.requestId);
     await db.query("COMMIT");
     return created(row, actor, digest);
   } catch (e) {
@@ -171,7 +177,11 @@ export async function createTransfer(actor: Actor, raw: unknown) {
     db.release();
   }
 }
-export async function requestTransfer(actor: Actor, raw: unknown) {
+export async function requestTransfer(
+  actor: Actor,
+  raw: unknown,
+  audit: PublicationRecorder = requireRecorder,
+) {
   const { code } = transferRequestSchema.parse(raw);
   if (!actor.id) throw new UserDataError("unauthorized", 401);
   await checkBudget("transfer-code", actor.id, 60, 5);
@@ -220,6 +230,7 @@ export async function requestTransfer(actor: Actor, raw: unknown) {
         "(id,transfer_id,recipient_id,challenge,expires_at) VALUES($1,$2,$3,$4,least($5::timestamptz,now()+interval '10 minutes')) ON CONFLICT(transfer_id,recipient_id) DO UPDATE SET id=EXCLUDED.id,challenge=EXCLUDED.challenge,expires_at=EXCLUDED.expires_at,approved_at=NULL",
       [id, row.id, actor.id, challenge, row.expires_at],
     );
+    await audit(db, "transfer.request", row.id, id);
     await db.query("COMMIT");
     return { id: row.id, pairId: id, challenge };
   } catch (e) {
@@ -229,7 +240,12 @@ export async function requestTransfer(actor: Actor, raw: unknown) {
     db.release();
   }
 }
-export async function transferAction(actor: Actor, id: string, raw: unknown) {
+export async function transferAction(
+  actor: Actor,
+  id: string,
+  raw: unknown,
+  audit: PublicationRecorder = requireRecorder,
+) {
   z.uuid().parse(id);
   const input = transferActionSchema.parse(raw);
   if (!actor.id && input.action !== "status")
@@ -253,12 +269,13 @@ export async function transferAction(actor: Actor, id: string, raw: unknown) {
     const owner = actor.owners.includes(stored.owner_id);
     if (input.action === "revoke") {
       if (!owner) throw new UserDataError("not_available", 404);
-      await db.query(
-        "UPDATE " +
-          table("transfer") +
-          " SET revoked_at=coalesce(revoked_at,now()) WHERE id=$1",
-        [id],
-      );
+      if (!stored.revoked_at) {
+        await db.query(
+          "UPDATE " + table("transfer") + " SET revoked_at=now() WHERE id=$1",
+          [stored.id],
+        );
+        await audit(db, "transfer.revoke", stored.id);
+      }
       await db.query("COMMIT");
       return { revoked: true };
     }
@@ -269,12 +286,13 @@ export async function transferAction(actor: Actor, id: string, raw: unknown) {
       )
         throw new UserDataError("not_available", 404);
       if (stored.revoked_at) throw new UserDataError("not_available", 404);
-      await db.query(
-        "UPDATE " +
-          table("transfer") +
-          " SET completed_at=coalesce(completed_at,now()) WHERE id=$1",
-        [id],
-      );
+      if (!stored.completed_at) {
+        await db.query(
+          "UPDATE " + table("transfer") + " SET completed_at=now() WHERE id=$1",
+          [stored.id],
+        );
+        await audit(db, "transfer.ack", stored.id);
+      }
       await db.query("COMMIT");
       return { completed: true };
     }
@@ -324,13 +342,14 @@ export async function transferAction(actor: Actor, id: string, raw: unknown) {
           " SET claimed_by=$2,claim_seed=$3,lease_until=least(expires_at,now()+interval '15 minutes') WHERE id=$1",
         [id, pair.recipient_id, randomUUID()],
       );
+      await audit(db, "transfer.approve", stored.id, pair.id);
       await db.query("COMMIT");
       return { approved: true };
     }
     const pair = input.pairId
       ? (
           await db.query(
-            "SELECT approved_at FROM " +
+            "SELECT id,approved_at FROM " +
               table("transfer_pair") +
               " WHERE id=$1 AND transfer_id=$2 AND recipient_id=$3 AND expires_at>now()",
             [input.pairId, id, actor.id],
@@ -370,6 +389,7 @@ export async function transferAction(actor: Actor, id: string, raw: unknown) {
         " SET claimed_by=$2,claim_seed=$3,lease_until=least(expires_at,now()+interval '15 minutes') WHERE id=$1",
       [id, actor.id, row.claim_seed],
     );
+    await audit(db, "transfer.claim", stored.id, link ? null : pair.id);
     await db.query("COMMIT");
     return {
       id,

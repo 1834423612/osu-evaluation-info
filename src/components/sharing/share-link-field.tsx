@@ -6,6 +6,12 @@ import { Iconify } from "@/components/ui/icons";
 import { text, type Locale } from "@/lib/i18n";
 import { notify } from "@/lib/notify";
 import { copyLink } from "@/lib/saved/share-links";
+import type { ShareIntent } from "@/lib/user-data/share-intent";
+import { authenticatedAccount } from "@/lib/saved/scope";
+import {
+  publicationFetch,
+  publicationScope,
+} from "@/lib/user-data/publication-fetch";
 
 /** The pencil and field surface remain visible when the title is prefilled. */
 export function ShareNameField({
@@ -62,12 +68,81 @@ export function ShareLinkField({
   );
 }
 
-/** Only copy the URL actually revealed by this user action, including its capability fragment. */
+/** Authorize each explicit redistribution against its current audience.
+ * Receipt fields never include URLs, capabilities, clipboard text or titles. */
+export async function confirmShareAction(locale: Locale, intent: ShareIntent) {
+  const owner = authenticatedAccount();
+  try {
+    const response = await publicationFetch("/api/share-actions", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Waho-Publication-Scope": publicationScope(owner),
+      },
+      body: JSON.stringify(intent),
+      signal: AbortSignal.timeout(7000),
+    });
+    if (
+      response.ok &&
+      (await response.json()).ok === true &&
+      owner === authenticatedAccount()
+    )
+      return true;
+  } catch {}
+  notify(
+    text(
+      locale,
+      "Could not verify the share. Refresh the link and try again.",
+      "无法确认分享权限，请刷新链接后重试。",
+    ),
+    "error",
+  );
+  return false;
+}
+
+type CopyTarget = Omit<ShareIntent, "channel">;
+type Source =
+  | HTMLInputElement
+  | null
+  | { trigger: HTMLElement; reveal: () => HTMLInputElement | null };
+const pendingCopies = new WeakSet<HTMLElement>();
+
+/** Use 'issued' only for the immediate, automatic copy following an
+ * already audited issuance. Later clicks need a fresh access check. */
 export async function copyShareField(
-  field: HTMLInputElement | null,
+  source: Source,
   locale: Locale,
+  authorization: CopyTarget | "issued",
 ) {
-  if (!field?.isConnected || !field.value) return false;
+  const lazy = source && "reveal" in source ? source : null;
+  const trigger = source && "trigger" in source ? source.trigger : source;
+  if (!trigger?.isConnected || pendingCopies.has(trigger)) return false;
+  const original = source && "value" in source ? source.value : null;
+  pendingCopies.add(trigger);
+  try {
+    if (
+      authorization !== "issued" &&
+      !(await confirmShareAction(locale, {
+        ...authorization,
+        channel: "copy-link",
+      }))
+    )
+      return false;
+    if (!trigger.isConnected) return false;
+    const field = lazy ? lazy.reveal() : (source as HTMLInputElement | null);
+    if (
+      !field?.isConnected ||
+      !field.value ||
+      (!lazy && original !== field.value)
+    )
+      return false;
+    return await writeField(field, locale);
+  } finally {
+    pendingCopies.delete(trigger);
+  }
+}
+
+async function writeField(field: HTMLInputElement, locale: Locale) {
   const value = field.value;
   const copied = await copyLink(value);
   if (field.isConnected && field.value === value)

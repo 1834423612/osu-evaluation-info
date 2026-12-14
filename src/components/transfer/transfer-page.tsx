@@ -1,4 +1,5 @@
 "use client";
+import { PublicationNotice } from "@/components/user-data/publication-notice";
 import { PageHeader } from "@/components/ui/page-header";
 import { WorkspacePanel, StateNotice } from "@/components/ui/workspace-panel";
 import { AppShell } from "@/components/layout/app-shell";
@@ -242,6 +243,7 @@ export function TransferPage({ id }: { id?: string }) {
           )}
           actions={!id ? <TransferSender locale={locale} /> : undefined}
         />
+        <PublicationNotice locale={locale} />
         {notice && !linkUnavailable ? (
           <StateNotice>{notice}</StateNotice>
         ) : null}
@@ -322,10 +324,19 @@ export function TransferPage({ id }: { id?: string }) {
                       <Button
                         variant="ghost"
                         size="sm"
-                        onClick={() => {
-                          flushSync(() => setRevealed(row.id));
-                          void copyShareField(field.current, locale);
-                        }}
+                        onClick={(e) =>
+                          void copyShareField(
+                            {
+                              trigger: e.currentTarget,
+                              reveal: () => {
+                                flushSync(() => setRevealed(row.id));
+                                return field.current;
+                              },
+                            },
+                            locale,
+                            { resource: "transfer", id: row.id },
+                          )
+                        }
                       >
                         <Iconify iconify="lucide:copy" size={14} />
                         {text(locale, "Copy link", "复制链接")}

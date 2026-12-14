@@ -1,4 +1,9 @@
-import { randomInt, randomUUID } from "node:crypto";
+import {
+  auditedWrite,
+  requireRecorder,
+  type PublicationRecorder,
+} from "./publication.ts";
+import { randomInt, randomUUID, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { getDatabasePool, queryDatabase } from "../db.ts";
 import {
@@ -77,6 +82,7 @@ function createdResult(row: CreatedRow, digest: string, owner: string) {
 export async function createShare(
   actor: Actor,
   input: z.infer<typeof shareCreateSchema>,
+  audit: PublicationRecorder = requireRecorder,
 ) {
   if (!actor.id) throw new UserDataError("unauthorized", 401);
   const snapshot = publicSnapshot(input.snapshot),
@@ -180,6 +186,7 @@ export async function createShare(
       }
       if (!code) throw new UserDataError("code_capacity", 503);
     }
+    await audit(db, "share.create", id);
     await db.query("COMMIT");
   } catch (error) {
     await db.query("ROLLBACK");
@@ -199,15 +206,26 @@ export async function readShare(
   id: string,
   capability?: string,
   owners: string[] = [],
-): Promise<ShareRow> {
-  const r = await queryDatabase<ShareRow>(
-    "SELECT id,owner_id,title,snapshot,visibility,created_at,expires_at,revoked_at FROM " +
+): Promise<ShareRow & { intentProof?: string }> {
+  const r = await queryDatabase<ShareRow & { capability_digest: string }>(
+    "SELECT id,owner_id,title,snapshot,visibility,created_at,expires_at,revoked_at,capability_digest FROM " +
       userDataTable("shared_collection") +
       " WHERE id=$1 AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at>now()) AND (visibility='public' OR (owner_id=ANY($3::text[]) AND $2='') OR capability_digest=$2)",
     [id, capability ? privateDigest(capability, "share") : "", owners],
   );
   if (!r.rows[0]) throw new UserDataError("not_found", 404);
-  return r.rows[0];
+  // Owners may open their own collection by ID without presenting the URL.
+  // Return a generation receipt from the same authorized read, never the digest.
+  const { capability_digest, ...row } = r.rows[0];
+  return row.visibility === "link"
+    ? {
+        ...row,
+        intentProof: privateDigest(
+          row.id + ":" + capability_digest,
+          "share-intent",
+        ),
+      }
+    : row;
 }
 export async function resolveShareCode(code: string) {
   await checkBudget("code-read", "all", 60, 600);
@@ -229,16 +247,61 @@ export async function recordShareEvent(
   key: string,
   itemCount = 0,
   source: "browser" | "bot" | "unknown" = "browser",
+  audit: PublicationRecorder = requireRecorder,
+  intentProof?: string,
 ) {
-  const eventKey = privateDigest(id + ":" + action + ":" + key, "share-event");
-  await queryDatabase(
-    "INSERT INTO " +
-      userDataTable("share_event") +
-      "(event_key,share_id,action,principal_id,item_count,source) SELECT $1,id,$3,$4,$5,$6 FROM " +
-      userDataTable("shared_collection") +
-      " WHERE id=$2 AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at>now()) ON CONFLICT DO NOTHING",
-    [eventKey, id, action, actorId, itemCount, source],
+  const eventKey = privateDigest(
+    id.toLowerCase() + ":" + action + ":" + key,
+    "share-event",
   );
+  const sql =
+    "INSERT INTO " +
+    userDataTable("share_event") +
+    "(event_key,share_id,action,principal_id,item_count,source) SELECT $1,id,$3,$4,$5,$6 FROM " +
+    userDataTable("shared_collection") +
+    " WHERE id=$2 AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at>now()) ON CONFLICT DO NOTHING";
+  const params = [eventKey, id, action, actorId, itemCount, source];
+  if (action === "import")
+    await auditedWrite(
+      audit,
+      "share.import",
+      (inserted: boolean) => (inserted ? id : null),
+      async (db) => {
+        // The original read preceded item validation. Serialize with rotation
+        // and revocation until the event and its evidence commit together.
+        const {
+          rows: [live],
+        } = await db.query<{
+          id: string;
+          visibility: string;
+          capability_digest: string;
+        }>(
+          `SELECT id,visibility,capability_digest FROM ${userDataTable("shared_collection")}
+           WHERE id=$1 AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at>clock_timestamp())
+           FOR SHARE`,
+          [id],
+        );
+        if (!live) return false;
+        if (
+          live.visibility === "link" &&
+          (!intentProof ||
+            !/^[a-f0-9]{64}$/.test(intentProof) ||
+            !timingSafeEqual(
+              Buffer.from(intentProof, "hex"),
+              Buffer.from(
+                privateDigest(
+                  live.id + ":" + live.capability_digest,
+                  "share-intent",
+                ),
+                "hex",
+              ),
+            ))
+        )
+          throw new UserDataError("not_found", 404);
+        return (await db.query(sql, params)).rowCount === 1;
+      },
+    );
+  else await queryDatabase(sql, params);
 }
 export async function listShares(owners: string[]) {
   if (!owners.length) return [];
@@ -259,7 +322,36 @@ export async function manageShare(
   id: string,
   action: "revoke" | "rotate" | "copy" | "renew-code",
   management?: string,
+  audit: PublicationRecorder = requireRecorder,
 ) {
+  if (action === "copy") {
+    return auditedWrite(audit, "share.copy", id, async (db) => {
+      const { rows } = await db.query<CreatedRow>(
+        "SELECT id,owner_id,visibility,expires_at,capability_seed FROM " +
+          userDataTable("shared_collection") +
+          " WHERE id=$1 AND (owner_id=ANY($2::text[]) OR management_digest=$3) AND revoked_at IS NULL AND visibility='link' AND (expires_at IS NULL OR expires_at>now()) FOR SHARE",
+        [
+          id,
+          actor.owners,
+          management ? privateDigest(management, "share-management") : "",
+        ],
+      );
+      const row = rows[0];
+      if (!row) throw new UserDataError("not_found", 404);
+      if (!row.capability_seed) throw new UserDataError("replace_link", 409);
+      return {
+        id: row.id,
+        visibility: row.visibility,
+        expires_at: row.expires_at,
+        capability: issuedToken(
+          row.id,
+          row.owner_id,
+          row.capability_seed,
+          "share-issued-link",
+        ),
+      };
+    });
+  }
   const r = await queryDatabase<CreatedRow>(
     "SELECT * FROM " +
       userDataTable("shared_collection") +
@@ -273,12 +365,15 @@ export async function manageShare(
   const row = r.rows[0];
   if (!row) throw new UserDataError("not_found", 404);
   if (action === "revoke") {
-    await queryDatabase(
-      "UPDATE " +
-        userDataTable("shared_collection") +
-        " SET revoked_at=now() WHERE id=$1",
-      [id],
-    );
+    await auditedWrite(audit, "share.revoke", id, async (db) => {
+      const changed = await db.query(
+        "UPDATE " +
+          userDataTable("shared_collection") +
+          " SET revoked_at=now() WHERE id=$1 AND revoked_at IS NULL RETURNING id",
+        [id],
+      );
+      if (!changed.rows.length) throw new UserDataError("not_found", 404);
+    });
     return {
       id,
       visibility: row.visibility,
@@ -299,8 +394,22 @@ export async function manageShare(
       await db.query("SELECT pg_advisory_xact_lock(hashtext($1))", [
         "waho-public-code-allocation",
       ]);
+      // Recheck authority and expiry after waiting for the allocator. Hold the
+      // same share lock whether returning an existing code or issuing a new one.
+      const active = await db.query(
+        `SELECT expires_at FROM ${userDataTable("shared_collection")}
+         WHERE id=$1 AND visibility='public' AND revoked_at IS NULL
+         AND (owner_id=ANY($2::text[]) OR management_digest=$3)
+         AND (expires_at IS NULL OR expires_at>clock_timestamp()) FOR UPDATE`,
+        [
+          id,
+          actor.owners,
+          management ? privateDigest(management, "share-management") : "",
+        ],
+      );
+      if (!active.rows.length) throw new UserDataError("not_found", 404);
       const current = await db.query(
-        `SELECT c.code,c.expires_at FROM ${userDataTable("share_code")} c JOIN ${userDataTable("shared_collection")} s ON s.id=c.share_id WHERE c.share_id=$1 AND c.expires_at>now() AND s.revoked_at IS NULL LIMIT 1`,
+        `SELECT code,expires_at FROM ${userDataTable("share_code")} WHERE share_id=$1 AND expires_at>clock_timestamp() LIMIT 1`,
         [id],
       );
       if (current.rows.length) {
@@ -311,11 +420,6 @@ export async function manageShare(
           expiresAt: current.rows[0].expires_at,
         };
       }
-      const active = await db.query(
-        `SELECT id FROM ${userDataTable("shared_collection")} WHERE id=$1 AND revoked_at IS NULL FOR UPDATE`,
-        [id],
-      );
-      if (!active.rows.length) throw new UserDataError("not_found", 404);
       const allocated = await db.query(
         `SELECT count(*) AS n FROM ${userDataTable("share_code")} WHERE reusable_after>now()`,
       );
@@ -325,9 +429,10 @@ export async function manageShare(
         const code = String(randomInt(1000000)).padStart(6, "0");
         const result = await db.query(
           `INSERT INTO ${userDataTable("share_code")}(code,share_id,expires_at,reusable_after) VALUES($1,$2,least($3::timestamptz,now()+interval '24 hours'),least($3::timestamptz,now()+interval '24 hours')+interval '24 hours') ON CONFLICT(code) DO UPDATE SET share_id=excluded.share_id,expires_at=excluded.expires_at,reusable_after=excluded.reusable_after WHERE ${userDataTable("share_code")}.reusable_after<now() RETURNING code,expires_at`,
-          [code, id, row.expires_at],
+          [code, id, active.rows[0].expires_at],
         );
         if (result.rows.length) {
+          await audit(db, "share.renew-code", id);
           await db.query("COMMIT");
           return { id, code, expiresAt: result.rows[0].expires_at };
         }
@@ -341,27 +446,31 @@ export async function manageShare(
     }
   }
   if (
+    action !== "rotate" ||
     (row.expires_at && new Date(row.expires_at).getTime() <= Date.now()) ||
     row.visibility !== "link"
   )
     throw new UserDataError("not_found", 404);
-  let seed = row.capability_seed;
-  if (action === "rotate") {
-    seed = randomUUID();
-    const capability = issuedToken(id, row.owner_id, seed, "share-issued-link");
-    const changed = await queryDatabase(
+  const seed = randomUUID();
+  const capability = issuedToken(
+    row.id,
+    row.owner_id,
+    seed,
+    "share-issued-link",
+  );
+  return auditedWrite(audit, "share.rotate", row.id, async (db) => {
+    const changed = await db.query(
       "UPDATE " +
         userDataTable("shared_collection") +
-        " SET capability_seed=$2,capability_digest=$4 WHERE id=$1 AND capability_seed IS NOT DISTINCT FROM $3::uuid AND revoked_at IS NULL RETURNING id",
-      [id, seed, row.capability_seed, privateDigest(capability, "share")],
+        " SET capability_seed=$2,capability_digest=$4 WHERE id=$1 AND capability_seed IS NOT DISTINCT FROM $3::uuid AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at>now()) RETURNING id",
+      [row.id, seed, row.capability_seed, privateDigest(capability, "share")],
     );
     if (!changed.rows.length) throw new UserDataError("conflict", 409);
-  }
-  if (!seed) throw new UserDataError("replace_link", 409);
-  return {
-    id,
-    visibility: row.visibility,
-    expires_at: row.expires_at,
-    capability: issuedToken(id, row.owner_id, seed, "share-issued-link"),
-  };
+    return {
+      id: row.id,
+      visibility: row.visibility,
+      expires_at: row.expires_at,
+      capability,
+    };
+  });
 }

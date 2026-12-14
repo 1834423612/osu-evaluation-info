@@ -1,4 +1,5 @@
 "use client";
+import { PublicationNotice } from "@/components/user-data/publication-notice";
 import {
   ShareLinkField,
   copyShareField,
@@ -173,6 +174,7 @@ export function TransferSender({
         )}
         closeLabel={text(locale, "Close", "关闭")}
       >
+        <PublicationNotice locale={locale} />
         {!created ? (
           <>
             <SavedItemPicker
@@ -182,7 +184,7 @@ export function TransferSender({
               locale={locale}
               disabled={attempted}
             />
-            <div className="my-2 flex items-center justify-between gap-2 border-t border-border py-2 text-control">
+            <div className="my-3 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-muted/60 p-3 text-control">
               <span className="inline-flex items-center gap-1.5">
                 <Iconify iconify="lucide:clock3" size={15} />
                 {text(locale, "Expires after", "有效期")}
@@ -193,7 +195,7 @@ export function TransferSender({
                 disabled={attempted}
               >
                 <SelectTrigger
-                  className="rounded-none border-0 bg-transparent px-1 text-primary hover:underline"
+                  className="min-h-10 max-w-full border-border bg-card px-3 font-medium"
                   aria-label={text(locale, "Expires after", "有效期")}
                 >
                   <SelectValue />
@@ -246,14 +248,19 @@ export function TransferSender({
               />
               <Button
                 size="sm"
-                onClick={() => void copyShareField(field.current, locale)}
+                onClick={() =>
+                  void copyShareField(field.current, locale, {
+                    resource: "transfer",
+                    id: created.id,
+                  })
+                }
               >
                 <Iconify iconify="lucide:copy" size={14} />
                 {text(locale, "Copy link", "复制链接")}
               </Button>
             </div>
             {created.code ? (
-              <p className="mt-5 border-t border-border pt-3 text-control [&_small]:text-meta">
+              <p className="mt-4 rounded-lg border border-border bg-muted/40 p-3 text-control [&_small]:text-meta">
                 <strong className="my-1 block font-mono text-section-title font-semibold tracking-[0.15em] text-primary tabular-nums">
                   {created.code}
                 </strong>
@@ -272,7 +279,7 @@ export function TransferSender({
             </small>
             {pairs.map((pair) => (
               <div
-                className="mt-4 min-w-0 border-l-2 border-primary pl-3 text-control [&_button]:mt-2"
+                className="mt-4 min-w-0 rounded-lg border border-primary/30 bg-accent/40 p-3 text-control [&_button]:mt-2"
                 key={pair.id}
               >
                 <strong className="my-1 block font-mono text-section-title font-semibold tracking-[0.15em] text-primary tabular-nums">

@@ -1,3 +1,4 @@
+import { publicationRecorder } from "@/lib/user-data/publication";
 import { z } from "zod";
 import { actorFor, actorResponse } from "@/lib/user-data/principal";
 import {
@@ -43,10 +44,21 @@ export async function POST(
     )
       throw new UserDataError("invalid");
     const actor = await actorFor(request, true);
+    if (before.id && before.id !== actor.id)
+      throw new UserDataError("account_changed", 401);
     const dedupe =
       actor.id +
       (input.action === "open" ? ":" + Math.floor(Date.now() / 86400000) : "");
-    await recordShareEvent(id, input.action, actor.id, dedupe, keys.length);
+    await recordShareEvent(
+      id,
+      input.action,
+      actor.id,
+      dedupe,
+      keys.length,
+      "browser",
+      publicationRecorder(request.headers, actor),
+      share.intentProof,
+    );
     return actorResponse(userJson({ ok: true }), actor);
   });
 }

@@ -1,3 +1,4 @@
+import { publicationRecorder } from "@/lib/user-data/publication";
 import { actorFor, actorResponse } from "@/lib/user-data/principal";
 import { createPageLink, pageLinkSchema } from "@/lib/user-data/page-links";
 import {
@@ -13,7 +14,14 @@ export async function POST(request: Request) {
     const data = await readJson(request, pageLinkSchema, 65536),
       actor = await actorFor(request, true);
     return actorResponse(
-      userJson(await createPageLink(actor, data), 201),
+      userJson(
+        await createPageLink(
+          actor,
+          data,
+          publicationRecorder(request.headers, actor),
+        ),
+        201,
+      ),
       actor,
     );
   });

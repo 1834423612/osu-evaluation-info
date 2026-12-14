@@ -1,3 +1,5 @@
+import { collectionIntentProof } from "@/lib/user-data/share-intent";
+import { publicationRecorder } from "@/lib/user-data/publication";
 import { z } from "zod";
 import { actorFor } from "@/lib/user-data/principal";
 import { readShare, shareIdSchema, manageShare } from "@/lib/user-data/sharing";
@@ -37,8 +39,20 @@ export async function POST(request: Request, context: Context) {
         2048,
       ),
       actor = await actorFor(request);
+    const result = await manageShare(
+      actor,
+      id,
+      input.action,
+      input.management,
+      publicationRecorder(request.headers, actor),
+    );
     return userJson(
-      await manageShare(actor, id, input.action, input.management),
+      "capability" in result && result.capability
+        ? {
+            ...result,
+            intentProof: collectionIntentProof(id, result.capability),
+          }
+        : result,
     );
   });
 }

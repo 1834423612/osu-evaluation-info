@@ -1,8 +1,15 @@
 "use client";
+import { PublicationNotice } from "@/components/user-data/publication-notice";
+import { authenticatedAccount } from "@/lib/saved/scope";
+import {
+  publicationFetch,
+  publicationScope,
+} from "../../lib/user-data/publication-fetch.ts";
 import { flushSync } from "react-dom";
 import {
   ShareLinkField,
   copyShareField,
+  confirmShareAction,
 } from "@/components/sharing/share-link-field";
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
@@ -49,6 +56,15 @@ export function PageShare({
     : undefined;
   async function shareOnDevice(link: string, current: number) {
     try {
+      if (
+        !(await confirmShareAction(locale, {
+          resource: "page",
+          id: link.split("/").at(-1)!,
+          channel: "system-share",
+        })) ||
+        current !== generation.current
+      )
+        return;
       await navigator.share({ title: title ?? document.title, url: link });
       if (generation.current === current) setNotice("");
     } catch (error) {
@@ -65,6 +81,7 @@ export function PageShare({
     }
   }
   async function publish() {
+    const account = authenticatedAccount();
     const current = ++generation.current;
     setBusy(true);
     setUrl("");
@@ -74,41 +91,51 @@ export function PageShare({
       const href = course
         ? courseShareHref(course, location.search)
         : pageShareHref(location.pathname + location.search + location.hash);
-      let link = location.origin + href;
-      setUrl(link);
-      try {
-        await ensureActorSession();
-        const r = await fetch("/api/page-links", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({
-            href,
-            title: (title ?? document.title).slice(0, 200),
-            course: course
-              ? courseSnapshotSchema.parse({
-                  ...course,
-                  description: course.description.slice(0, 4000),
-                  sections: [],
-                  sectionsPartial: true,
-                })
-              : undefined,
-          }),
-          signal: AbortSignal.timeout(4000),
-        });
-        if (r.ok) {
-          const data = await r.json();
-          if (/^[a-f0-9-]{36}$/.test(data.id))
-            link = location.origin + "/l/" + data.id;
-        }
-      } catch {}
+      await ensureActorSession();
       if (current !== generation.current) return;
-      flushSync(() => setUrl(link));
-      const copied = await copyShareField(field.current, locale);
+      if (account !== authenticatedAccount()) throw Error("account_changed");
+      const r = await publicationFetch("/api/page-links", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "X-Waho-Publication-Scope": publicationScope(account),
+        },
+        body: JSON.stringify({
+          href,
+          title: (title ?? document.title).slice(0, 200),
+          course: course
+            ? courseSnapshotSchema.parse({
+                ...course,
+                description: course.description.slice(0, 4000),
+                sections: [],
+                sectionsPartial: true,
+              })
+            : undefined,
+        }),
+        signal: AbortSignal.timeout(7000),
+      });
+      if (!r.ok) throw Error("link_unavailable");
+      const data = await r.json();
+      if (
+        typeof data.id !== "string" ||
+        !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(data.id)
+      )
+        throw Error("link_unavailable");
+      if (current !== generation.current) return;
+      if (account !== authenticatedAccount()) throw Error("account_changed");
+      flushSync(() => setUrl(location.origin + "/l/" + data.id));
+      const copied = await copyShareField(field.current, locale, "issued");
       if (current === generation.current) setCopied(copied);
     } catch {
       if (current !== generation.current) return;
       setNotice(
-        text(locale, "A link could not be created.", "暂时无法生成链接。"),
+        account !== authenticatedAccount()
+          ? text(
+              locale,
+              "Your account changed. Try again to create a link under the current account.",
+              "账号已切换，请在当前账号下重新生成链接。",
+            )
+          : text(locale, "A link could not be created.", "暂时无法生成链接。"),
       );
     } finally {
       if (current === generation.current) setBusy(false);
@@ -122,6 +149,7 @@ export function PageShare({
         if (next) void publish();
         else {
           generation.current++;
+          setUrl("");
           setBusy(false);
         }
       }}
@@ -172,7 +200,12 @@ export function PageShare({
               disabled={!url || busy}
               aria-label={text(locale, "Copy link", "复制链接")}
               onClick={async () => {
-                setCopied(await copyShareField(field.current, locale));
+                const current = generation.current;
+                const ok = await copyShareField(field.current, locale, {
+                  resource: "page",
+                  id: url.split("/").at(-1)!,
+                });
+                if (current === generation.current) setCopied(ok);
               }}
             >
               {busy ? (
@@ -202,6 +235,17 @@ export function PageShare({
               </Button>
             )}
           {notice ? <small role="status">{notice}</small> : null}
+          {!url && !busy && notice && (
+            <Button
+              type="button"
+              variant="outline"
+              className="mt-2 w-full"
+              onClick={() => void publish()}
+            >
+              {text(locale, "Try again", "重新生成")}
+            </Button>
+          )}
+          <PublicationNotice locale={locale} />
           <Popover.Arrow className="[fill:var(--surface)]" />
         </Popover.Content>
       </Popover.Portal>

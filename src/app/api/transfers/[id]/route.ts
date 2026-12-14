@@ -1,3 +1,4 @@
+import { publicationRecorder } from "@/lib/user-data/publication";
 import { actorFor, actorResponse } from "@/lib/user-data/principal";
 import {
   transferAction,
@@ -20,7 +21,14 @@ export async function POST(
       input = await readJson(request, transferActionSchema, 2048),
       actor = await actorFor(request, input.action !== "status");
     return actorResponse(
-      userJson(await transferAction(actor, id, input)),
+      userJson(
+        await transferAction(
+          actor,
+          id,
+          input,
+          publicationRecorder(request.headers, actor),
+        ),
+      ),
       actor,
     );
   });

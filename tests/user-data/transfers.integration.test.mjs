@@ -27,6 +27,7 @@ test(
     });
     for (const file of [
       "20261114_user_data_base.sql",
+      "20261213_publication.sql",
       "20261114_sharing.sql",
       "20261114_transfers.sql",
     ])
@@ -43,6 +44,18 @@ test(
       'INSERT INTO "' + schema + '".principal(id) VALUES($1),($2),($3)',
       [a.id, b.id, c.id],
     );
+
+    const { publicationRecorder, readPublicationEvidence } =
+      await import("../../src/lib/user-data/publication.ts");
+    const audit = (actor) =>
+      publicationRecorder(new Headers({ "user-agent": "Fixture" }), actor);
+    const evidence = async (action) =>
+      (
+        await db.query(
+          'SELECT * FROM "' + schema + '".publication_event WHERE action=$1',
+          [action],
+        )
+      ).rows.map((row) => readPublicationEvidence(row));
     const input = { requestId: randomUUID(), snapshot, expiresIn: 3600 },
       created = await createTransfer(a, input);
     assert.deepEqual(await createTransfer(a, input), created);
@@ -88,19 +101,36 @@ test(
       transferAction(c, created.id, { action: "approve", pairId: pair.pairId }),
       (e) => e.status === 404,
     );
-    await transferAction(a, created.id, {
-      action: "approve",
-      pairId: pair.pairId,
-    });
-    const claimed = await transferAction(b, created.id, {
-      action: "claim",
-      pairId: pair.pairId,
-    });
+    await transferAction(
+      a,
+      created.id,
+      {
+        action: "approve",
+        pairId: pair.pairId,
+      },
+      audit(a),
+    );
+    const claimed = await transferAction(
+      b,
+      created.id,
+      {
+        action: "claim",
+        pairId: pair.pairId,
+      },
+      audit(b),
+    );
+    assert.equal((await evidence("transfer.claim"))[0].related, pair.pairId);
     assert.equal(claimed.snapshot.items.length, 4);
-    await transferAction(a, created.id, {
-      action: "approve",
-      pairId: pair.pairId,
-    });
+    await transferAction(
+      a,
+      created.id,
+      {
+        action: "approve",
+        pairId: pair.pairId,
+      },
+      audit(a),
+    );
+    assert.equal((await evidence("transfer.approve")).length, 1);
     assert.equal(
       (
         await transferAction(b, created.id, {
@@ -122,14 +152,25 @@ test(
       transferAction(c, created.id, { action: "ack", claim: claimed.claim }),
       (e) => e.status === 404,
     );
-    await transferAction(b, created.id, {
-      action: "ack",
-      claim: claimed.claim,
-    });
-    await transferAction(b, created.id, {
-      action: "ack",
-      claim: claimed.claim,
-    });
+    await transferAction(
+      b,
+      created.id,
+      {
+        action: "ack",
+        claim: claimed.claim,
+      },
+      audit(b),
+    );
+    await transferAction(
+      b,
+      created.id,
+      {
+        action: "ack",
+        claim: claimed.claim,
+      },
+      audit(b),
+    );
+    assert.equal((await evidence("transfer.ack")).length, 1);
     await assert.rejects(
       transferAction(b, created.id, { action: "claim", pairId: pair.pairId }),
       (e) => e.status === 404,
@@ -152,12 +193,31 @@ test(
         "\".transfer SET lease_until=now()-interval '1 second' WHERE id=$1",
       [link.id],
     );
-    const resumed = await transferAction(c, link.id, {
-      action: "claim",
-      capability: link.capability,
-    });
+    const resumed = await transferAction(
+      c,
+      link.id,
+      {
+        action: "claim",
+        capability: link.capability,
+        pairId: randomUUID(),
+      },
+      audit(c),
+    );
+    assert.equal(
+      (await evidence("transfer.claim")).find((x) => x.target === link.id)
+        .related,
+      null,
+    );
     assert.ok(resumed.claim);
-    await transferAction(a, link.id, { action: "revoke" });
+    await transferAction(
+      a,
+      link.id,
+      { action: "revoke", pairId: randomUUID() },
+      audit(a),
+    );
+    await transferAction(a, link.id, { action: "revoke" }, audit(a));
+    assert.equal((await evidence("transfer.revoke")).length, 1);
+    assert.equal((await evidence("transfer.revoke"))[0].related, null);
     await assert.rejects(
       transferAction(c, link.id, {
         action: "claim",

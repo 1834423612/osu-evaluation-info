@@ -1,3 +1,8 @@
+import {
+  requireRecorder,
+  auditedWrite,
+  type PublicationRecorder,
+} from "./publication.ts";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import {
@@ -16,7 +21,11 @@ export const pageLinkSchema = z.object({
   title: z.string().trim().min(1).max(200),
   course: courseSnapshotSchema.optional(),
 });
-export async function createPageLink(actor: Actor, raw: unknown) {
+export async function createPageLink(
+  actor: Actor,
+  raw: unknown,
+  audit: PublicationRecorder = requireRecorder,
+) {
   if (!actor.id) throw new UserDataError("unauthorized", 401);
   const input = pageLinkSchema.parse(raw),
     href = pageShareHref(input.href);
@@ -57,11 +66,12 @@ export async function createPageLink(actor: Actor, raw: unknown) {
       await db.query<{ id: string }>(
         "SELECT id FROM " +
           table("page_link") +
-          " WHERE owner_id=$1 AND href=$2",
+          " WHERE owner_id=$1 AND href=$2 FOR SHARE",
         [actor.id, href],
       )
     ).rows[0];
     if (old) {
+      await audit(db, "page.reuse", old.id);
       await db.query("COMMIT");
       return { id: old.id };
     }
@@ -81,6 +91,7 @@ export async function createPageLink(actor: Actor, raw: unknown) {
         "(id,owner_id,href,title,course) VALUES($1,$2,$3,$4,$5::jsonb)",
       [id, actor.id, href, input.title, course ? JSON.stringify(course) : null],
     );
+    await audit(db, "page.create", id);
     await db.query("COMMIT");
     return { id };
   } catch (e) {
@@ -118,13 +129,19 @@ export async function readPageLink(id: string, action?: "preview" | "open") {
     );
   return row;
 }
-export async function revokePageLink(actor: Actor, id: string) {
+export async function revokePageLink(
+  actor: Actor,
+  id: string,
+  audit: PublicationRecorder = requireRecorder,
+) {
   z.uuid().parse(id);
-  const result = await queryDatabase(
-    "DELETE FROM " +
-      table("page_link") +
-      " WHERE id=$1 AND owner_id=ANY($2::text[]) RETURNING id",
-    [id, actor.owners],
-  );
-  if (!result.rows.length) throw new UserDataError("not_found", 404);
+  await auditedWrite(audit, "page.revoke", id, async (db) => {
+    const result = await db.query(
+      "DELETE FROM " +
+        table("page_link") +
+        " WHERE id=$1 AND owner_id=ANY($2::text[]) RETURNING id",
+      [id, actor.owners],
+    );
+    if (!result.rows.length) throw new UserDataError("not_found", 404);
+  });
 }

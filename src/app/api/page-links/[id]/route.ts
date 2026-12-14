@@ -1,3 +1,4 @@
+import { publicationRecorder } from "@/lib/user-data/publication";
 import { readPageLink, revokePageLink } from "@/lib/user-data/page-links";
 import { actorFor } from "@/lib/user-data/principal";
 import { sameOrigin, userJson, userRoute } from "@/lib/user-data/http";
@@ -14,7 +15,12 @@ export async function DELETE(
 ) {
   return userRoute(async () => {
     sameOrigin(request);
-    await revokePageLink(await actorFor(request), (await params).id);
+    const actor = await actorFor(request);
+    await revokePageLink(
+      actor,
+      (await params).id,
+      publicationRecorder(request.headers, actor),
+    );
     return userJson({ revoked: true });
   });
 }

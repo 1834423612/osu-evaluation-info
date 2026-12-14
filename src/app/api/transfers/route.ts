@@ -1,3 +1,4 @@
+import { publicationRecorder } from "@/lib/user-data/publication";
 import { actorFor, actorResponse } from "@/lib/user-data/principal";
 import {
   createTransfer,
@@ -22,7 +23,14 @@ export async function POST(request: Request) {
     const input = await readJson(request, transferCreateSchema, 1048576),
       actor = await actorFor(request, true);
     return actorResponse(
-      userJson(await createTransfer(actor, input), 201),
+      userJson(
+        await createTransfer(
+          actor,
+          input,
+          publicationRecorder(request.headers, actor),
+        ),
+        201,
+      ),
       actor,
     );
   });

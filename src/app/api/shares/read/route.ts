@@ -17,6 +17,7 @@ export async function POST(request: Request) {
       id: row.id,
       snapshot: row.snapshot,
       visibility: row.visibility,
+      intentProof: row.intentProof,
       expiresAt: row.expires_at,
     });
   });

@@ -1,3 +1,5 @@
+import { collectionIntentProof } from "@/lib/user-data/share-intent";
+import { publicationRecorder } from "@/lib/user-data/publication";
 import { actorFor, actorResponse } from "@/lib/user-data/principal";
 import { accountSession } from "@/lib/auth/server";
 import { requireInstitutionalIdentity } from "@/lib/auth/institution";
@@ -48,13 +50,25 @@ export async function POST(request: Request) {
           )
         : undefined;
     const actor = await actorFor(request, true),
-      created = await createShare(actor, {
-        ...input,
-        snapshot: {
-          ...input.snapshot,
-          author: author?.nickname ? { nickname: author.nickname } : undefined,
+      created = await createShare(
+        actor,
+        {
+          ...input,
+          snapshot: {
+            ...input.snapshot,
+            author: author?.nickname
+              ? { nickname: author.nickname }
+              : undefined,
+          },
         },
-      });
-    return actorResponse(userJson(created, 201), actor);
+        publicationRecorder(request.headers, actor),
+      );
+    const result = created.capability
+      ? {
+          ...created,
+          intentProof: collectionIntentProof(created.id, created.capability),
+        }
+      : created;
+    return actorResponse(userJson(result, 201), actor);
   });
 }
