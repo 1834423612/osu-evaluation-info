@@ -95,6 +95,8 @@ async function main() {
   const failed = catalogEvents.findLast(
     (entry) => entry.event === "catalog.sync_failed",
   );
+  const replay = failed?.stage === "page-reconciliation";
+  const page = failed?.page ?? failed?.p;
   const rejected = catalogEvents.findLast(
     (entry) => entry.event === "catalog.publication_rejected",
   );
@@ -116,11 +118,14 @@ async function main() {
         ? "Official coverage regressed. Publication was refused; the last accepted catalog remains selected."
         : failed?.message ||
           "No structured error was captured. Open this run's failed step for its complete log.";
+      const query = failed?.subject
+        ? ` ${replay ? "Last query for term" : "Term"} ${failed.term}, subject ${failed.subject}, page ${page ?? "—"}.`
+        : "";
       annotation(
         coverageRejected
           ? "Catalog refresh rejected"
           : "Catalog refresh failed",
-        `${failed?.stage || "catalog"}: ${failed?.code || "CATALOG_OPERATION_FAILED"}. ${cause}${failed?.details?.path ? ` Field: ${failed.details.path}; expected ${failed.details.expected}; actual ${failed.details.actual}.` : ""}${failed?.subject ? ` Term ${failed.term}, subject ${failed.subject}, page ${failed.page ?? "—"}.` : ""}`,
+        `${failed?.stage || "catalog"}: ${failed?.code || "CATALOG_OPERATION_FAILED"}. ${cause}${failed?.details?.path ? ` Field: ${failed.details.path}; expected ${failed.details.expected}; actual ${failed.details.actual}.` : ""}${query}`,
         failed?.location,
       );
     } else
@@ -214,12 +219,15 @@ async function main() {
       "term",
       "subject",
       "campus",
+      "class-session",
       "page",
       "expectedSections",
       "requestUrl",
-    ])
-      if (failed[name] != null)
-        output.push(`| ${cell(name)} | ${cell(failed[name], 1200)} |`);
+    ]) {
+      const value = name === "page" ? page : failed[name];
+      if (value != null)
+        output.push(`| ${cell(name)} | ${cell(value, 1200)} |`);
+    }
     if (failed.location)
       output.push(
         `| Validator | ${cell(failed.location.file)}:${cell(failed.location.line)}:${cell(failed.location.column)} |`,
@@ -238,7 +246,9 @@ async function main() {
         output.push(`| ${label} | ${cell(failed.details[name], 800)} |`);
     output.push(
       "",
-      "A failed candidate is not published. Page validation runs before its write; inspect the operation, request and field comparison before retrying.",
+      replay
+        ? "A failed candidate is not published. The request fields describe the last query. Reconciliation checks coverage across pages and can fail after a successful response."
+        : "A failed candidate is not published. Page validation runs before its write; inspect the operation, request and field comparison before retrying.",
       "",
     );
   }

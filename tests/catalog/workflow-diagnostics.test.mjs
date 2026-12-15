@@ -103,6 +103,10 @@ it("redacts secrets and bounds logs while escaping workflow commands and Markdow
           code: "ECONNRESET",
           stage: "discovery",
           message,
+          term: "1264",
+          subject: "ece",
+          p: "3\n::warning::injected",
+          "class-session": "7w1|<test>",
         }),
         "start " + "x".repeat(20_000),
         ...Array.from({ length: 200 }, (_, i) => `log ${i}`),
@@ -115,6 +119,7 @@ it("redacts secrets and bounds logs while escaping workflow commands and Markdow
     assert.ok(!`${result.stdout}${result.summary}`.includes(secret));
   assert.ok(result.summary.length < 20_000);
   assert.ok(!result.stdout.includes("\n::warning::injected"));
+  assert.match(result.summary, /\| class-session \| 7w1&#124;&lt;test&gt; \|/);
   assert.match(result.summary, /log 199/);
   assert.match(result.summary, /\[REDACTED/);
   assert.ok(result.summary.includes("    ::error::untrusted log"));
@@ -185,6 +190,8 @@ it("pinpoints the request, source field, identities and validator line for inges
     { CATALOG_OUTCOME: "failure" },
   );
   assert.match(result.stdout, /file=scripts\/catalog\/rows.mjs,line=88,col=7/);
+  assert.match(result.stdout, /subject airsci, page 1/);
+  assert.match(result.summary, /\| page \| 1 \|/);
   for (const value of [
     "courses[4].sections[0].subject",
     "Air Force Aerospace Studies",
@@ -199,6 +206,29 @@ it("pinpoints the request, source field, identities and validator line for inges
     assert.ok(result.summary.includes(value), value);
   assert.match(result.summary, /Expected/);
   assert.match(result.summary, /Actual/);
+});
+
+it("shows the last replay query for cross-page reconciliation errors", async () => {
+  const result = await report(
+    {
+      "catalog-sync": JSON.stringify({
+        event: "catalog.sync_failed",
+        stage: "page-reconciliation",
+        operation: "official-request",
+        code: "CATALOG_DATA_INVALID",
+        message: "Unresolved page overlap without a complete disjoint facet.",
+        term: "1264",
+        subject: "ece",
+        p: "3",
+        "class-session": "7w1",
+      }),
+    },
+    { CATALOG_OUTCOME: "failure" },
+  );
+  assert.match(result.stdout, /Last query for term 1264, subject ece, page 3/);
+  assert.match(result.summary, /\| page \| 3 \|/);
+  assert.match(result.summary, /\| class-session \| 7w1 \|/);
+  assert.match(result.summary, /last query.*across pages/i);
 });
 
 it("removes package-download credentials and token fields from captured setup errors", async () => {
