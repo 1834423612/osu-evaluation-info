@@ -1,5 +1,11 @@
 import { planSchema, type Plan, type PlanCourse } from "./model.ts";
-import { scheduledTerm, placeCourse, termOrder, semesterCampus } from "./schedule.ts";
+import {
+  courseCampus,
+  scheduledTerm,
+  placeCourse,
+  termOrder,
+  semesterCampus,
+} from "./schedule.ts";
 
 export function semesterLabel(term: string, locale: "en" | "zh") {
   if (term === "unassigned") return locale === "zh" ? "待安排" : "To arrange";
@@ -145,7 +151,10 @@ export function boardCourses(plan: Plan) {
 
 export type BoardCourse = ReturnType<typeof boardCourses>[number];
 
-export function plannedPlacement(plan: Plan, code: { subject: string; number: string }) {
+export function plannedPlacement(
+  plan: Plan,
+  code: { subject: string; number: string },
+) {
   return boardCourses(plan).find(
     (row) =>
       row.course.kind === "course" &&
@@ -155,8 +164,15 @@ export function plannedPlacement(plan: Plan, code: { subject: string; number: st
   );
 }
 
-export function assignmentCampus(plan: Plan, code: { subject: string; number: string }, targetTerm: string) {
-  return semesterCampus(plan, plannedPlacement(plan, code)?.term ?? targetTerm);
+export function assignmentCampus(
+  plan: Plan,
+  code: { subject: string; number: string },
+  targetTerm: string,
+) {
+  const row = plannedPlacement(plan, code);
+  return row
+    ? courseCampus(plan, row.course, row.term)
+    : semesterCampus(plan, targetTerm);
 }
 
 export function addPlanningCourse(
@@ -227,8 +243,11 @@ export function addPlanningCourse(
     );
     return next;
   }
-  const document = plan.documents.find((d) => d.source === "manual" &&
-    !plan.programs.some(p=>p.documentId===d.id&&p.reference)) ?? {
+  const document = plan.documents.find(
+    (d) =>
+      d.source === "manual" &&
+      !plan.programs.some((p) => p.documentId === d.id && p.reference),
+  ) ?? {
     id: id(),
     source: "manual" as const,
     pdfOrigin: "export" as const,
@@ -287,7 +306,7 @@ export function addPlanningCourse(
   });
 }
 
-export {semesterCampus} from "./schedule.ts";
+export { semesterCampus } from "./schedule.ts";
 
 export function removeEmptySemester(plan: Plan, term: string) {
   if (

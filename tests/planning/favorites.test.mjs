@@ -58,3 +58,30 @@ test("a retake import leaves historical course titles and credits unchanged", ()
     5,
   );
 });
+
+test("retaining a saved regional campus requires explicit consent and the identical term; never copy enrollment proof", () => {
+  const item = structuredClone(
+    snapshot.items.find((item) => item.kind === "course"),
+  );
+  Object.assign(item.payload, { campusCode: "mns", termCode: "1272" });
+  const draft = (when, consent) =>
+    boardCourses(
+      importFavoriteCourses(
+        emptyPlan(),
+        [item],
+        when,
+        () => "selected",
+        consent,
+      ).plan,
+    )[0].course;
+  assert.equal(draft("Spring2027").draftCampus, undefined);
+  assert.equal(draft("Autumn2027", true).draftCampus, undefined);
+  const c = draft("Spring2027", true);
+  assert.deepEqual(c.draftCampus, {
+    term: "Spring2027",
+    homeCampus: "COL",
+    campus: "MNS",
+  });
+  assert.equal(c.catalogPlacement, undefined);
+  assert.equal(c.credits, null);
+});

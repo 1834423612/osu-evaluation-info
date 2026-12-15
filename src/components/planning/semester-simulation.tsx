@@ -16,15 +16,11 @@ import {
 import { Iconify } from "@/components/ui/icons";
 import type { Plan } from "@/lib/planning/model";
 import type { CatalogCourse } from "@/lib/catalog/types";
-import {
-  boardCourses,
-  semesterCampus,
-  semesterLabel,
-} from "@/lib/planning/workspace";
+import { semesterCampus, semesterLabel } from "@/lib/planning/workspace";
+import { semesterCourseLookups } from "@/lib/planning/course-catalog";
 import {
   defaultSimulationPreferences,
   sectionGroups,
-  semesterCatalogCode,
   type simulateSchedule,
 } from "@/lib/planning/simulation";
 import { text, type Locale } from "@/lib/i18n";
@@ -96,21 +92,11 @@ export function SemesterSimulation({
 }) {
   const t = (en: string, zh: string) => text(locale, en, zh);
   const context = usePlanningCatalog();
-  const campus = semesterCampus(plan, term),
-    catalogTerm = semesterCatalogCode(term);
-  const codes = [
-    ...new Set(
-      boardCourses(plan)
-        .filter(
-          (r) =>
-            r.term === term &&
-            r.course.kind === "course" &&
-            !["withdrawn", "dropped", "failed"].includes(r.course.status),
-        )
-        .map((r) => `${r.course.subject} ${r.course.number}`),
-    ),
-  ];
-  const scope = [term, campus, ...codes].join("|");
+  const campus = semesterCampus(plan, term);
+  const queries = semesterCourseLookups(plan, term);
+  const codes = queries.map((q) => `${q.subject} ${q.number}`);
+  const campuses = [...new Set([campus, ...queries.map((q) => q.campus)])];
+  const scope = JSON.stringify([term, campus, queries]);
   const colors = simulationCourseColors(codes);
   const [loaded, setLoaded] = useState<{
     scope: string;
@@ -309,21 +295,15 @@ export function SemesterSimulation({
     }
     if (data?.scope !== scope || data.failed.length) {
       const responses = await Promise.allSettled(
-        codes.map(async (code) => {
+        queries.map(async (query) => {
           try {
-            const split = code.lastIndexOf(" ");
             const response = await context.reader.read(
-              {
-                subject: code.slice(0, split),
-                number: code.slice(split + 1),
-                campus,
-                term: catalogTerm,
-              },
+              query,
               controller.signal,
             );
             if (
-              response.course.termCode !== catalogTerm ||
-              response.course.campusCode.toUpperCase() !== campus
+              response.course.termCode !== query.term ||
+              response.course.campusCode.toUpperCase() !== query.campus
             )
               throw Error();
             return response.course;
@@ -530,6 +510,8 @@ export function SemesterSimulation({
     try {
       const id = replaceId || browserUuid();
       update((p) => {
+        if (semesterFingerprint(p, term) !== semesterFingerprint(plan, term))
+          throw Error("placement_changed");
         const previous = p.schedule.calendars?.find(
           (calendar) => calendar.id === id,
         );
@@ -607,7 +589,7 @@ export function SemesterSimulation({
           <Iconify iconify="lucide:calendar-clock" size={17} />
           {semesterLabel(term, locale)}
         </strong>
-        <CampusLabel value={campus} locale={locale} />
+        <CampusLabel value={campuses} locale={locale} />
         <span className="ms-auto text-meta text-muted-foreground">
           {codes.length} {t("courses", "门课程")}
         </span>
@@ -639,12 +621,14 @@ export function SemesterSimulation({
             </p>
             {codes.length > 0 && (
               <ul className="mt-2 flex flex-wrap gap-1.5">
-                {codes.map((code) => (
+                {codes.map((code, index) => (
                   <li
                     key={code}
                     className="text-meta font-medium after:ms-1.5 after:text-muted-foreground after:content-['·'] last:after:content-none"
                   >
                     {code}
+                    {queries[index].campus !== campus &&
+                      " · " + queries[index].campus}
                   </li>
                 ))}
               </ul>
@@ -937,6 +921,8 @@ export function SemesterSimulation({
                 >
                   <strong className="grid grid-cols-[9px_minmax(0,_1fr)] items-center gap-1 gap-x-[7px] text-meta before:inline-block before:size-[9px] before:shrink-0 before:rounded-full before:bg-[var(--course-color,var(--primary))] before:content-['']">
                     {key}
+                    {c.campusCode.toUpperCase() !== campus &&
+                      " · " + c.campusCode}
                     <span className="col-[2] text-meta leading-[1.45] font-normal text-muted-foreground">
                       {c.title}
                     </span>

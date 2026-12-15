@@ -28,6 +28,26 @@ export function semesterCampus(plan: Plan, term: string) {
 
 type Campus = NonNullable<Plan["schedule"]["campuses"]>[string];
 
+/** A copied draft can select a catalog, but never substantiate its hours. */
+export function courseCampus(
+  plan: Plan,
+  course: Pick<
+    PlanCourse,
+    "catalogPlacement" | "draftCampus" | "status" | "kind"
+  >,
+  term: string,
+): Campus {
+  const home = semesterCampus(plan, term);
+  const placement = course.catalogPlacement ?? course.draftCampus;
+  return course.status === "planned" &&
+    course.kind === "course" &&
+    home === "COL" &&
+    placement?.term === term &&
+    placement.homeCampus === home
+    ? placement.campus
+    : home;
+}
+
 function plannedTerms(plan: Plan) {
   const terms = new Map<string, string | null>();
   for (const semester of plan.semesters) {
@@ -63,7 +83,11 @@ export function placedCatalogEvidence(plan: Plan) {
         c.id &&
         evidence &&
         terms.get(c.id) === evidence.term &&
-        evidence.campus === semesterCampus(plan, evidence.term)
+        evidence.campus === courseCampus(plan, c, evidence.term) &&
+        (!evidence.homeCampus ||
+          (evidence.homeCampus === "COL" &&
+            evidence.campus !== "COL" &&
+            semesterCampus(plan, evidence.term) === evidence.homeCampus))
       )
         current.set(c.id, evidence);
     }
@@ -89,12 +113,13 @@ function invalidatePlacements(plan: Plan, ids: ReadonlySet<string>): Plan {
           return c;
         // Preserve every original imported value. Only manual local estimates expire.
         const updated = { ...c };
-        if (
-          c.catalogPlacement &&
-          manual.has(c.documentId ?? s.documentId ?? "")
-        )
-          updated.credits = null;
+        if (manual.has(c.documentId ?? s.documentId ?? "")) {
+          if (c.catalogPlacement) updated.credits = null;
+          if (c.draftCampus || c.catalogPlacement?.homeCampus)
+            delete updated.section;
+        }
         delete updated.catalogPlacement;
+        delete updated.draftCampus;
         return updated;
       }),
     })),
@@ -177,6 +202,21 @@ export function placeCourse(
     before === (term?.replace(/ /g, "") ?? null)
       ? plan
       : invalidatePlacements(plan, new Set([courseId]));
+  // A section selected on a secondary campus cannot become a home-campus
+  // constraint if the course is later brought back to this semester.
+  if (
+    updated !== plan &&
+    before &&
+    (course.draftCampus || course.catalogPlacement?.homeCampus) &&
+    updated.schedule.sectionChoices?.[before]
+  ) {
+    const choices = { ...updated.schedule.sectionChoices[before] };
+    delete choices[`${course.subject} ${course.number}`];
+    updated.schedule.sectionChoices = {
+      ...updated.schedule.sectionChoices,
+      [before]: choices,
+    };
+  }
   return planSchema.parse({
     ...updated,
     reviewed: false,

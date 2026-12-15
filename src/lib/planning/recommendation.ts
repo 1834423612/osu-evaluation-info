@@ -253,9 +253,11 @@ export function recommendCourses(plan: Plan, options: RecommendationOptions) {
       continue;
     for (const code of [
       ...(rule.alternatives.length
-        ? rule.alternatives.filter((c) => c.evidenceRole === "option")
+        ? requirementCodes(rule, plan).filter(
+            (c) => c.evidenceRole === "option",
+          )
         : rule.hierarchyReviewed
-          ? requirementCodes(rule)
+          ? requirementCodes(rule, plan)
           : []),
       ...(reference ? [] : (options.requirementCandidates?.[rule.id] ?? [])),
     ]) {

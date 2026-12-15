@@ -1,4 +1,5 @@
 "use client";
+import { courseCampus } from "@/lib/planning/schedule";
 import { PlannerArtwork } from "./planner-paper";
 import {
   PlanningDialog,
@@ -362,7 +363,7 @@ function PlanningWorkspaceBody({
     : undefined;
   const inspectionTerm = planned?.term ?? destination.term;
   const inspectionCampus = planned
-    ? semesterCampus(plan, planned.term)
+    ? courseCampus(plan, planned.course, planned.term)
     : destination.campus;
   const referenceTerm =
     inspectionTerm === "credit" || inspectionTerm === "unassigned"
@@ -452,6 +453,7 @@ function PlanningWorkspaceBody({
         if (
           actual.term !== lookup.term ||
           actual.campus !== lookup.campus ||
+          actual.homeCampus !== lookup.homeCampus ||
           actual.career !== lookup.career ||
           JSON.stringify(actual.campuses) !== JSON.stringify(lookup.campuses)
         )

@@ -2,6 +2,7 @@ import { newYorkTime } from "./dates.ts";
 export { newYorkTime } from "./dates.ts";
 import type { Plan } from "../planning/model.ts";
 import { boardCourses, semesterCampus } from "../planning/workspace.ts";
+import { courseCampus } from "../planning/schedule.ts";
 import { meetingSlots, type SimulationChoice } from "../planning/simulation.ts";
 import { isNoClassDate, type AcademicDay } from "./academic.ts";
 import {
@@ -11,17 +12,23 @@ import {
 } from "./model.ts";
 
 export function semesterFingerprint(plan: Plan, term: string) {
+  const home = semesterCampus(plan, term);
   return JSON.stringify([
-    semesterCampus(plan, term),
+    home,
     boardCourses(plan)
       .filter((r) => r.term === term)
-      .map((r) => [
-        r.course.id,
-        r.course.subject,
-        r.course.number,
-        r.course.status,
-        r.course.section,
-      ])
+      .map(({ course }) => {
+        const campus = courseCampus(plan, course, term);
+        // Preserve saved fingerprints for plans that only use their home campus.
+        return [
+          course.id,
+          course.subject,
+          course.number,
+          course.status,
+          course.section,
+          ...(campus !== home ? [campus] : []),
+        ];
+      })
       .sort((a, b) => String(a[0]).localeCompare(String(b[0]))),
   ]);
 }
@@ -34,6 +41,19 @@ export function calendarFromSimulation(
 ): UserCalendar {
   const events: CalendarEvent[] = [];
   const flexible: string[] = [];
+  const home = semesterCampus(plan, term);
+  const campuses = new Map(
+    boardCourses(plan)
+      .filter(
+        (r) =>
+          r.term === term &&
+          !["withdrawn", "dropped", "failed"].includes(r.course.status),
+      )
+      .map(({ course }) => [
+        `${course.subject} ${course.number}`,
+        courseCampus(plan, course, term),
+      ]),
+  );
   const dates = choices
     .flatMap((choice) =>
       choice.sections.flatMap((section) =>
@@ -48,11 +68,19 @@ export function calendarFromSimulation(
     .sort();
   for (const choice of choices)
     for (const section of choice.sections) {
+      const campus = campuses.get(choice.key);
+      if (
+        campus &&
+        section.campusCode &&
+        section.campusCode.toUpperCase() !== campus
+      )
+        throw Error("placement_changed");
+      const suffix = campus && campus !== home ? " · " + campus : "";
       if (
         !section.meetings.some((meeting) => meetingSlots([meeting]).length) &&
         /distance learning|^DL$/i.test(section.instructionMode)
       )
-        flexible.push(choice.key);
+        flexible.push(choice.key + suffix);
       for (const [index, meeting] of section.meetings.entries()) {
         const slots = meetingSlots([meeting]);
         const start = meeting.startDate?.slice(0, 10),
@@ -75,7 +103,7 @@ export function calendarFromSimulation(
               end: newYorkTime(date, slot.end),
               allDay: false,
               category: "class",
-              description: `${section.component} ${section.section} · ${section.instructionMode}`,
+              description: `${section.component} ${section.section} · ${section.instructionMode}${suffix}`,
               location: meeting.location ?? "",
               session: section.session,
             });
@@ -90,7 +118,7 @@ export function calendarFromSimulation(
       : "",
     kind: "simulation",
     term,
-    campus: semesterCampus(plan, term),
+    campus: home,
     fingerprint: semesterFingerprint(plan, term),
     events,
     ...(dates.length ? { range: { start: dates[0], end: dates.at(-1)! } } : {}),

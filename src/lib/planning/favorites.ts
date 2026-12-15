@@ -1,3 +1,5 @@
+import { semesterCatalogCode } from "./simulation.ts";
+import { semesterCampus } from "./schedule.ts";
 import {
   courseForItem,
   itemKey,
@@ -27,6 +29,7 @@ export function favoritePlanCourses(items: ExchangeItem[]) {
         title: course.title,
         campus: course.campusCode,
         term: course.term,
+        termCode: course.termCode,
         credits:
           item.kind === "section" && item.payload.creditsMin === undefined
             ? null
@@ -37,11 +40,31 @@ export function favoritePlanCourses(items: ExchangeItem[]) {
     ];
   });
 }
+export function savedRegionalCampus(
+  plan: Plan,
+  favorite: ReturnType<typeof favoritePlanCourses>[number],
+  term: string,
+) {
+  const campus = favorite.campus?.toUpperCase();
+  if (
+    !/^(Autumn|Spring|Summer)20\d{2}$/.test(term) ||
+    semesterCatalogCode(term) !== favorite.termCode ||
+    semesterCampus(plan, term) !== "COL" ||
+    (campus !== "MNS" &&
+      campus !== "LMA" &&
+      campus !== "MRN" &&
+      campus !== "NWK" &&
+      campus !== "WST")
+  )
+    return;
+  return { campus, term, homeCampus: "COL" } as const;
+}
 export function importFavoriteCourses(
   plan: Plan,
   items: ExchangeItem[],
   term: string,
   id: () => string,
+  retainRegional = false,
 ) {
   let next = plan,
     added = 0,
@@ -62,6 +85,9 @@ export function importFavoriteCourses(
     const previousIds = new Set(
       next.semesters.flatMap((s) => s.courses.map((c) => c.id)),
     );
+    const draftCampus = retainRegional
+      ? savedRegionalCampus(next, favorite, term)
+      : undefined;
     next = addPlanningCourse(next, favorite, term, id);
     next.semesters = next.semesters.map((semester) => ({
       ...semester,
@@ -70,7 +96,12 @@ export function importFavoriteCourses(
         !previousIds.has(course.id) &&
         course.subject === favorite.subject &&
         course.number === favorite.number
-          ? { ...course, title: favorite.title, credits: favorite.credits }
+          ? {
+              ...course,
+              title: favorite.title,
+              credits: draftCampus ? null : favorite.credits,
+              ...(draftCampus && { draftCampus }),
+            }
           : course,
       ),
     }));

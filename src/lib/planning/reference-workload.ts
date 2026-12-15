@@ -9,7 +9,7 @@ import {
   type TermOffering,
 } from "./reference-model.ts";
 import { semesterCatalogCode } from "./simulation.ts";
-import { semesterCampus } from "./workspace.ts";
+import { courseCampus } from "./schedule.ts";
 
 /** The registration list never leaves the browser. A code outside a program can only
  * reserve load or constrain an existing placement, never extend the candidate pool. */
@@ -41,7 +41,7 @@ export async function extendWorkload(
       !c.number ||
       !["planned", "in-progress"].includes(c.status) ||
       !/^(?:Summer|Spring|Autumn)20\d{2}$/.test(t) ||
-      semesterCampus(plan, t) !== catalog.campus
+      courseCampus(plan, c, t) !== catalog.campus
     )
       continue;
     const term = semesterCatalogCode(t),

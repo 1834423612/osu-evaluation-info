@@ -1,5 +1,6 @@
 import type { Plan } from "./model.ts";
 import { referenceCampuses, type Campus } from "./reference-model.ts";
+import { courseCampus } from "./schedule.ts";
 import { semesterCatalogCode } from "./simulation.ts";
 import {
   addPlanningCourse,
@@ -49,7 +50,7 @@ export function referenceDestination(
   if (row)
     return {
       term: row.term,
-      campus: semesterCampus(plan, row.term),
+      campus: courseCampus(plan, row.course, row.term),
       blocked: recorded ? ("recorded" as const) : ("planned" as const),
     };
   const campus = pinnedCampus(plan, target.term);

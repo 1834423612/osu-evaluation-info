@@ -3,7 +3,13 @@ import { prerequisiteHeading } from "../catalog/prerequisite-heading.ts";
 import { createRequestPool } from "../catalog/request-pool.ts";
 import type { CatalogCourse } from "../catalog/types";
 import { courseAcademicCareers } from "../catalog/presentation.ts";
-import { plannedPlacement, semesterCampus } from "./workspace.ts";
+import {
+  boardCourses,
+  plannedPlacement,
+  semesterCampus,
+  type BoardCourse,
+} from "./workspace.ts";
+import { courseCampus } from "./schedule.ts";
 import { semesterCatalogCode } from "./simulation.ts";
 import type { Plan, PlanCourse } from "./model.ts";
 
@@ -18,6 +24,8 @@ export type CourseLookup = {
   number: string;
   term: string;
   campus: string;
+  /** Compare on late assignments only. Never send the home campus to the catalog. */
+  homeCampus?: string;
   career?: string;
   campuses?: string[];
 };
@@ -72,6 +80,16 @@ export function createPlanningCatalog(fetcher: typeof fetch) {
             !course ||
             course.subject.toUpperCase() !== query.subject ||
             course.catalogNumber.toUpperCase() !== query.number ||
+            (course.campusCode &&
+              course.campusCode.toUpperCase() !== query.campus) ||
+            course.sections?.some(
+              (section) =>
+                (section.campusCode &&
+                  section.campusCode.toUpperCase() !== query.campus) ||
+                (section.termCode &&
+                  course.termCode &&
+                  section.termCode !== course.termCode),
+            ) ||
             !Number.isFinite(course.creditsMin) ||
             !Number.isFinite(course.creditsMax) ||
             course.creditsMin < 0 ||
@@ -91,6 +109,40 @@ export function createPlanningCatalog(fetcher: typeof fetch) {
   };
 }
 
+/** Shared by simulation and export. Never infer a semester for a credit bucket. */
+export function planningCourseLookup(
+  plan: Plan,
+  row: BoardCourse,
+): CourseLookup | null {
+  const { course, term } = row;
+  if (course.kind !== "course" || !course.subject || !course.number)
+    return null;
+  return {
+    subject: course.subject,
+    number: course.number,
+    term: /^(Autumn|Spring|Summer)20\d{2}$/.test(term)
+      ? semesterCatalogCode(term)
+      : "",
+    campus: courseCampus(plan, course, term),
+  };
+}
+
+export function semesterCourseLookups(plan: Plan, term: string) {
+  const queries = new Map<string, CourseLookup>();
+  for (const row of boardCourses(plan)) {
+    if (
+      row.term !== term ||
+      ["withdrawn", "dropped", "failed"].includes(row.course.status)
+    )
+      continue;
+    const query = planningCourseLookup(plan, row);
+    if (!query?.term) continue;
+    const key = query.subject + " " + query.number;
+    if (!queries.has(key)) queries.set(key, query);
+  }
+  return [...queries.values()];
+}
+
 /** Use the actual placement retained by assignRequirement, including pinned campuses. */
 export function assignmentLookup(
   plan: Plan,
@@ -98,7 +150,10 @@ export function assignmentLookup(
   code: { subject: string; number: string },
   targetTerm: string,
 ): CourseLookup {
-  const placement = plannedPlacement(plan, code)?.term ?? targetTerm;
+  const row = plannedPlacement(plan, code);
+  const placement = row?.term ?? targetTerm;
+  const home = semesterCampus(plan, placement);
+  const campus = row ? courseCampus(plan, row.course, placement) : home;
   const rule = plan.requirements.find((r) => r.id === requirementId);
   const program =
     rule &&
@@ -108,7 +163,8 @@ export function assignmentLookup(
   return {
     subject: code.subject,
     number: code.number,
-    campus: semesterCampus(plan, placement),
+    campus,
+    ...(campus !== home && { homeCampus: home }),
     term:
       placement === "unassigned" || placement === "credit"
         ? ""

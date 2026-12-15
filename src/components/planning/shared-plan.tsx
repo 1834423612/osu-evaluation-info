@@ -282,6 +282,16 @@ function SharedPlanContent({
                         <div className="flex justify-between gap-3 text-control">
                           <strong>
                             {course.subject} {course.number}
+                            {course.campus && (
+                              <>
+                                {" "}
+                                ·{" "}
+                                <CampusLabel
+                                  value={course.campus}
+                                  locale={locale}
+                                />
+                              </>
+                            )}
                           </strong>
                           <small>
                             {course.credits === null

@@ -182,7 +182,7 @@ export function NextTerm({
       : programRequirements(plan, program?.id ?? "").filter(
           (r) =>
             !r.referenceRule &&
-            !requirementCodes(r).length &&
+            !requirementCodes(r, plan).length &&
             requirementSearch(r.title ?? "") &&
             requirementProgress(plan, r.id).state !== "satisfied",
         );
@@ -607,7 +607,8 @@ export function NextTerm({
         !programRequirements(plan, program.id).some(
           (r) =>
             !/^unmatched courses$/i.test(r.title ?? "") &&
-            (requirementCodes(r).length || requirementSearch(r.title ?? "")),
+            (requirementCodes(r, plan).length ||
+              requirementSearch(r.title ?? "")),
         ) && (
           <p
             className={cn(

@@ -2,7 +2,11 @@ import { planSchema, type Plan, type PlanCourse } from "./model.ts";
 import { allocationEvidence } from "./academic-evidence.ts";
 import { planningPrograms, programKey, requirementCodes } from "./programs.ts";
 import { requirementSearch } from "./requirement-search.ts";
-import { placeCourse, placedCatalogEvidence } from "./schedule.ts";
+import {
+  courseCampus,
+  placeCourse,
+  placedCatalogEvidence,
+} from "./schedule.ts";
 import { assignmentCareer } from "./reference-model.ts";
 import { requirementProgress } from "./snapshots.ts";
 import {
@@ -34,7 +38,7 @@ export function actionableRequirements(plan: Plan) {
     (r) =>
       programs.has(r.programId) &&
       mayAllocate(plan, r) &&
-      (requirementCodes(r).length ||
+      (requirementCodes(r, plan).length ||
         requirementSearch(r.title ?? "") ||
         r.minimumCourses ||
         r.minimumCredits ||
@@ -177,8 +181,9 @@ export function assignRequirement(
   if (!row?.course.id || row.protectedRecord)
     throw Error("Missing eligible planned course");
   // A course can move to another campus while the catalog lookup is pending.
-  if (creditCampus && creditCampus !== semesterCampus(prepared, row.term))
-    credits = null;
+  const campus = courseCampus(prepared, row.course, row.term);
+  const home = semesterCampus(prepared, row.term);
+  if (creditCampus && creditCampus !== campus) credits = null;
   const courseId = row.course.id;
   if (rule.referenceRule) {
     const occupied = [
@@ -210,7 +215,6 @@ export function assignRequirement(
     .flatMap((s) => s.courses)
     .find((c) => c.id === courseId)!;
   const program = next.programs.find((p) => p.id === rule.programId);
-  const campus = semesterCampus(next, row.term);
   if (
     row.term === "unassigned" ||
     row.term === "credit" ||
@@ -218,11 +222,7 @@ export function assignRequirement(
       !program.reference.campuses.includes(campus))
   )
     credits = null;
-  const previous =
-    record.catalogPlacement?.campus === campus &&
-    record.catalogPlacement.term === row.term
-      ? record.catalogPlacement
-      : undefined;
+  const previous = placedCatalogEvidence(next).get(courseId);
   const career = assignmentCareer(program);
   if (previous?.career) {
     if (career && previous.career !== career) throw Error("placement_career");
@@ -245,9 +245,13 @@ export function assignRequirement(
       : {
           term: row.term,
           campus,
+          ...(campus !== home && { homeCampus: home }),
           career: career ?? previous?.career,
           hours: credits,
         };
+  if (credits === null && home === "COL" && campus !== home)
+    record.draftCampus = { term: row.term, homeCampus: home, campus };
+  else delete record.draftCampus;
   next.schedule.groups = next.schedule.groups!.map((g) =>
     g.requirementId === requirementId
       ? {
@@ -286,12 +290,15 @@ export function refreshAssignment(
   proof: NonNullable<PlanCourse["catalogPlacement"]>,
 ) {
   const row = boardCourses(plan).find((r) => r.course.id === courseId);
+  const home = semesterCampus(plan, proof.term);
   if (
     !row ||
     row.protectedRecord ||
     row.course.status !== "planned" ||
     row.term !== proof.term ||
-    semesterCampus(plan, row.term) !== proof.campus ||
+    courseCampus(plan, row.course, row.term) !== proof.campus ||
+    (proof.homeCampus &&
+      (proof.homeCampus !== home || proof.campus === home)) ||
     (row.course.catalogPlacement?.career &&
       row.course.catalogPlacement.career !== proof.career)
   )
@@ -324,7 +331,11 @@ export function refreshAssignment(
   const course = next.semesters
     .flatMap((s) => s.courses)
     .find((c) => c.id === courseId)!;
-  course.catalogPlacement = { ...proof };
+  course.catalogPlacement = {
+    ...proof,
+    ...(proof.campus !== home && { homeCampus: home }),
+  };
+  delete course.draftCampus;
   if (row.source?.source === "manual") course.credits = proof.hours;
   for (const g of next.schedule.groups ?? [])
     if (g.requirementId && g.courseIds.includes(courseId))

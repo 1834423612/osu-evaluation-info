@@ -33,6 +33,7 @@ import { sharingDate } from "@/lib/saved/share-links";
 import {
   favoritePlanCourses,
   importFavoriteCourses,
+  savedRegionalCampus,
 } from "@/lib/planning/favorites";
 import {
   boardCourses,
@@ -41,7 +42,7 @@ import {
   semesterCampus,
 } from "@/lib/planning/workspace";
 import { termOrder } from "@/lib/planning/schedule";
-import { semesterCatalogCode } from "@/lib/planning/simulation";
+import { planningCourseLookup } from "@/lib/planning/course-catalog";
 import {
   planShareSnapshot,
   shareableSemesters,
@@ -89,6 +90,7 @@ export function PlanningExchange({
   const [items, setItems] = useState<ExchangeItem[]>([]);
   const [folders, setFolders] = useState<SavedCollection[]>([]);
   const [folder, setFolder] = useState("all");
+  const [retainRegional, setRetainRegional] = useState(false);
   const [chosen, setChosen] = useState<Set<string> | null>(null);
   const [term, setTerm] = useState(nextSemester);
   const [newName, setNewName] = useState(title.slice(0, 60));
@@ -127,6 +129,20 @@ export function PlanningExchange({
   const importCourses = favoritePlanCourses(visibleItems);
   const selected = chosen ?? new Set(importCourses.map((c) => c.key));
   const visible = mode === "share" ? shareableSemesters(plan) : null;
+  function campusLabel(term: string) {
+    const campuses = new Set<string>([semesterCampus(plan, term)]);
+    if (mode === "share") {
+      for (const course of visible?.get(term)?.courses ?? [])
+        if (course.campus) campuses.add(course.campus);
+    } else if (mode === "export") {
+      for (const row of rows) {
+        if (row.term !== term) continue;
+        const lookup = planningCourseLookup(plan, row);
+        if (lookup) campuses.add(lookup.campus);
+      }
+    }
+    return [...campuses].join(" / ");
+  }
   const shareOptions = contextTerm
     ? [contextTerm]
     : [...new Set([...terms, ...(visible?.keys() ?? [])])].sort(termOrder);
@@ -161,6 +177,7 @@ export function PlanningExchange({
     setNotice("");
     setCreated(null);
     setMode(next);
+    setRetainRegional(false);
     setChosen(null);
     setFolder(next === "export" ? "new" : "all");
     setTerm(contextTerm ?? (next === "import" ? nextSemester() : "all"));
@@ -198,7 +215,13 @@ export function PlanningExchange({
       );
       let outcome = { added: 0, skipped: 0 };
       update((current) => {
-        const result = importFavoriteCourses(current, live, term, browserUuid);
+        const result = importFavoriteCourses(
+          current,
+          live,
+          term,
+          browserUuid,
+          retainRegional,
+        );
         outcome = result;
         return result.plan;
       });
@@ -241,22 +264,12 @@ export function PlanningExchange({
       await Promise.all(
         target.map(async (row) => {
           try {
-            const detail = await reader.read(
-              {
-                subject: row.course.subject!,
-                number: row.course.number!,
-                term: /^(Autumn|Spring|Summer)20\d{2}$/.test(row.term)
-                  ? semesterCatalogCode(row.term)
-                  : "",
-                campus: semesterCampus(plan, row.term),
-              },
-              abort.signal,
-            );
+            const lookup = planningCourseLookup(plan, row);
+            if (!lookup) throw Error("offering_mismatch");
+            const detail = await reader.read(lookup, abort.signal);
             if (
-              (/^(Autumn|Spring|Summer)20\d{2}$/.test(row.term) &&
-                detail.course.termCode !== semesterCatalogCode(row.term)) ||
-              detail.course.campusCode.toUpperCase() !==
-                semesterCampus(plan, row.term)
+              (lookup.term && detail.course.termCode !== lookup.term) ||
+              detail.course.campusCode.toUpperCase() !== lookup.campus
             )
               throw Error("offering_mismatch");
             incoming.push(
@@ -591,7 +604,7 @@ export function PlanningExchange({
             <p className="rounded-lg bg-muted px-3 py-2 text-meta!">
               <strong>
                 {semesterLabel(contextTerm, locale)} ·{" "}
-                {semesterCampus(plan, contextTerm)}
+                {campusLabel(contextTerm)}
               </strong>
               {" · "}
               {t(
@@ -657,6 +670,25 @@ export function PlanningExchange({
                   {t("Clear selection", "取消全选")}
                 </Button>
               </div>
+              {importCourses.some(
+                (c) =>
+                  selected.has(c.key) && savedRegionalCampus(plan, c, term),
+              ) && (
+                <label className="flex cursor-pointer items-start gap-2 rounded-xl bg-accent/60 p-3 text-meta">
+                  <input
+                    type="checkbox"
+                    className="mt-0.5 size-5 shrink-0 accent-primary"
+                    checked={retainRegional}
+                    onChange={(e) => setRetainRegional(e.currentTarget.checked)}
+                  />
+                  <span>
+                    {t(
+                      "Keep regional campuses for courses saved for this term. Check credits against the current catalog.",
+                      "保留同学期收藏课程的分校。学分请按该校区当期目录核对。",
+                    )}
+                  </span>
+                </label>
+              )}
               <ul className="m-0 max-h-[min(340px,_40dvh)] overflow-y-auto overscroll-contain rounded-[10px] p-0 [border:1px_solid_var(--line)] [list-style:none] empty:hidden [&_input]:mt-[3px] [&_input]:[accent-color:var(--primary)] [&_label]:flex [&_label]:cursor-pointer [&_label]:items-start [&_label]:gap-2.5 [&_label]:p-2.5 [&_li_+_li]:[border-top:1px_solid_var(--line)] [&_small]:text-meta [&_small]:text-muted-foreground [&_span]:grid [&_span]:min-w-0 [&_span]:gap-1 [&_span]:wrap-anywhere">
                 {importCourses.map((c) => (
                   <li
@@ -724,7 +756,7 @@ export function PlanningExchange({
                   ) : null}
                   {(contextTerm ? [contextTerm] : terms).map((s) => (
                     <option key={s} value={s}>
-                      {semesterLabel(s, locale)}
+                      {semesterLabel(s, locale)} · {campusLabel(s)}
                     </option>
                   ))}
                 </ChoiceSelect>
@@ -870,7 +902,7 @@ export function PlanningExchange({
                               {visible.get(s)?.placeholders?.length}
                             </>
                           )}{" "}
-                          · {semesterCampus(plan, s)}
+                          · {campusLabel(s)}
                         </small>
                       </span>
                     </label>

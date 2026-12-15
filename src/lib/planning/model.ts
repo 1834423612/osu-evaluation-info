@@ -149,8 +149,22 @@ export const courseSchema = z
     kind: z.enum(["course", "placeholder"]),
     evidenceRole: z.enum(["observation", "option", "unknown"]).optional(),
     credits,
+    // A copied draft can retain the requested campus, never another
+    // student's proof of credits or release-specific allocation.
+    draftCampus: z
+      .object({
+        term: z.string().regex(/^(?:Autumn|Spring|Summer)20\d{2}$/),
+        homeCampus: z.literal("COL"),
+        campus: z.enum(["MNS", "LMA", "MRN", "NWK", "WST"]),
+      })
+      .optional(),
     catalogPlacement: z
       .object({
+        // Only an explicitly chosen, secondary offering can differ from
+        // the semester's home campus. Both identities expire on a move.
+        homeCampus: z
+          .enum(["COL", "MNS", "LMA", "MRN", "NWK", "WST"])
+          .optional(),
         term: z.string().regex(/^(?:Autumn|Spring|Summer)20\d{2}$/),
         campus: z.enum(["COL", "MNS", "LMA", "MRN", "NWK", "WST"]),
         career: z

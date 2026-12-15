@@ -3,6 +3,7 @@ import { PlanAction } from "./plan-action";
 import { TermRibbon } from "./planner-paper";
 import { assignmentCareer } from "@/lib/planning/reference-model";
 import { CampusSelect } from "@/components/ui/campus-select";
+import { CampusLabel } from "@/components/ui/campus-label";
 import { PlanningAssistantFrame } from "./planning-assistant-frame";
 import { cn } from "@/lib/utils";
 import { SearchField } from "@/components/ui/search-field";
@@ -58,6 +59,7 @@ import {
   removeEmptySemester,
 } from "@/lib/planning/workspace";
 import {
+  courseCampus,
   placeCourse,
   termOrder,
   setSemesterCampus,
@@ -143,6 +145,20 @@ function boardCredits(
     exact ? detail : undefined,
   );
 }
+function SemesterCourse({
+  plan,
+  ...props
+}: React.ComponentProps<typeof CourseCard> & { plan: Plan }) {
+  const { row } = props;
+  const campus = courseCampus(plan, row.course, row.term);
+  if (campus === semesterCampus(plan, row.term))
+    return <CourseCard {...props} />;
+  return (
+    <PlanningCatalogProvider campus={campus} term={boardTerm(row.term)}>
+      <CourseCard {...props} secondary />
+    </PlanningCatalogProvider>
+  );
+}
 function CourseCard({
   levels,
   reviewLink,
@@ -156,6 +172,7 @@ function CourseCard({
   choose,
   annotate,
   compact = false,
+  secondary = false,
 }: {
   row: BoardCourse;
   levels?: RequirementLink[];
@@ -166,6 +183,7 @@ function CourseCard({
   inspect: (code: { subject: string; number: string }) => void;
   loaded: (key: string, detail: PlanningCourseDetail) => void;
   compact?: boolean;
+  secondary?: boolean;
   remove: (id: string) => void;
   choose: (row: BoardCourse) => void;
   annotate: (
@@ -239,6 +257,7 @@ function CourseCard({
       )}
       tabIndex={-1}
       data-planned-id={c.id}
+      data-course-campus={context.campus}
       data-status={c.status}
       data-dragging={isDragging}
       data-placeholder={c.kind === "placeholder"}
@@ -322,6 +341,11 @@ function CourseCard({
       </div>
       {c.kind !== "placeholder" && (
         <p className="ui-components-planning-semester-board-courseTitle filter-match-count m-[4px_0_8px] mb-0 text-meta wrap-anywhere text-muted-foreground">
+          {secondary && (
+            <>
+              <CampusLabel value={context.campus} locale={locale} /> ·{" "}
+            </>
+          )}
           {lookup.detail?.course.title ??
             c.title ??
             (lookup.status === "loading"
@@ -333,7 +357,17 @@ function CourseCard({
         <RequirementLinks
           row={row}
           links={levels}
-          review={reviewLink}
+          review={(id, decision) =>
+            reviewLink(
+              id,
+              secondary && decision.action === "check"
+                ? {
+                    ...decision,
+                    proof: { ...decision.proof, homeCampus: "COL" },
+                  }
+                : decision,
+            )
+          }
           locale={locale}
           campus={parseCampus(context.campus)}
           hours={
@@ -507,9 +541,21 @@ export function SemesterBoard({
     });
     return () => cancelAnimationFrame(frame);
   }, [arrival, onArrive]);
-  const inspectionTerm = selected?.requirementId
-    ? (plannedPlacement(plan, selected.code)?.term ?? targetTerm)
-    : targetTerm;
+  const all = boardCourses(plan);
+  const retained = selected?.requirementId
+    ? plannedPlacement(plan, selected.code)
+    : selected &&
+      all.find(
+        ({ term, course }) =>
+          term === targetTerm &&
+          course.status === "planned" &&
+          course.subject === selected.code.subject &&
+          course.number === selected.code.number,
+      );
+  const inspectionTerm = retained?.term ?? targetTerm;
+  const inspectionCampus = retained
+    ? courseCampus(plan, retained.course, inspectionTerm)
+    : semesterCampus(plan, inspectionTerm);
   const levels = new Map<string, RequirementLink[]>();
   const programs = new Map(plan.programs.map((p) => [p.id, p]));
   const requirements = new Map(plan.requirements.map((r) => [r.id, r]));
@@ -542,7 +588,6 @@ export function SemesterBoard({
     useSensor(KeyboardSensor),
   );
   const [message, setMessage] = useActionNotice();
-  const all = boardCourses(plan);
   const query = filter.trim().toLowerCase().replace(/\s+/g, "");
   const rows = query
     ? all.filter(({ course }) =>
@@ -615,6 +660,7 @@ export function SemesterBoard({
           lookup &&
           actual.term === lookup.term &&
           actual.campus === lookup.campus &&
+          actual.homeCampus === lookup.homeCampus &&
           actual.career === lookup.career &&
           (!actual.campuses?.length || actual.campuses.includes(actual.campus));
         const next = requirementId
@@ -904,7 +950,7 @@ export function SemesterBoard({
               (r) => r.id === activeRequirement,
             );
             if (!rule) return null;
-            const codes = requirementCodes(rule);
+            const codes = requirementCodes(rule, plan);
             const choices = plan.requirements.filter(
               (child) => child.parentId === rule.id,
             );
@@ -975,7 +1021,7 @@ export function SemesterBoard({
                       ...new Set(
                         plan.requirements
                           .filter((row) => row.programId === rule.programId)
-                          .flatMap(requirementCodes)
+                          .flatMap((row) => requirementCodes(row, plan))
                           .map((code) => code.subject),
                       ),
                     ]}
@@ -1228,16 +1274,17 @@ export function SemesterBoard({
                               r.course.subject && r.course.number
                                 ? `${r.course.subject} ${r.course.number}`
                                 : `placeholder-${index}`;
+                            const campus = courseCampus(plan, r.course, term);
                             const range = boardCredits(
                               r,
-                              semesterCampus(plan, term),
+                              campus,
                               levels.get(r.course.id ?? ""),
                               details[
                                 catalogKey({
                                   subject: r.course.subject ?? "",
                                   number: r.course.number ?? "",
                                   term: boardTerm(term),
-                                  campus: semesterCampus(plan, term),
+                                  campus,
                                 })
                               ],
                             ).range;
@@ -1401,8 +1448,9 @@ export function SemesterBoard({
                                     update={update}
                                   />
                                   {group.map((row, i) => (
-                                    <CourseCard
+                                    <SemesterCourse
                                       key={row.course.id ?? i}
+                                      plan={plan}
                                       row={row}
                                       levels={levels.get(row.course.id ?? "")}
                                       reviewLink={reviewLink}
@@ -1691,11 +1739,16 @@ export function SemesterBoard({
                 if (!open) closeInspection();
               }}
               title={t("Course details", "课程详情")}
-              description={semesterLabel(inspectionTerm, locale)}
+              description={
+                semesterLabel(inspectionTerm, locale) +
+                (inspectionCampus === semesterCampus(plan, inspectionTerm)
+                  ? ""
+                  : " · " + inspectionCampus)
+              }
               closeLabel={t("Close", "关闭")}
             >
               <PlanningCatalogProvider
-                campus={semesterCampus(plan, inspectionTerm)}
+                campus={inspectionCampus}
                 term={boardTerm(inspectionTerm)}
               >
                 {selected && (

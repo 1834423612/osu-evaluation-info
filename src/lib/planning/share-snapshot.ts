@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { emptyPlan, type Plan } from "./model.ts";
 import { boardCourses, semesterCampus } from "./workspace.ts";
-import { placedCatalogEvidence, termOrder } from "./schedule.ts";
+import { courseCampus, placedCatalogEvidence, termOrder } from "./schedule.ts";
 import { academicStatus } from "./academic-evidence.ts";
 import { academicTitle } from "./academic-text.ts";
 import { createScenario } from "./scenarios.ts";
@@ -34,6 +34,9 @@ export const planShareSchema = z
                   .object({
                     subject: z.string().regex(/^[A-Z][A-Z& ]{1,11}$/),
                     number: z.string().regex(/^\d{4}(?:\.\d{1,2})?[A-Z]?$/),
+                    campus: z
+                      .enum(["MNS", "LMA", "MRN", "NWK", "WST"])
+                      .optional(),
                     title: z.string().max(400).optional(),
                     credits: z.number().min(0).max(99).nullable(),
                     section: z
@@ -56,6 +59,12 @@ export const planShareSchema = z
   })
   .strip()
   .superRefine((value, ctx) => {
+    if (
+      value.semesters.some(
+        (s) => s.campus !== "COL" && s.courses.some((c) => c.campus),
+      )
+    )
+      ctx.addIssue({ code: "custom", message: "Invalid secondary campus" });
     const courses = value.semesters.flatMap((s) =>
       s.courses.map((c) => `${s.term}|${c.subject} ${c.number}`),
     );
@@ -137,25 +146,35 @@ export function shareableSemesters(plan: Plan) {
       )
         continue;
       const proof = c.id ? evidence.get(c.id) : undefined;
+      const campus =
+        status === "planned"
+          ? courseCampus(plan, c, row.term)
+          : semester.campus;
+      const staleSecondary =
+        (c.catalogPlacement?.homeCampus || c.draftCampus) &&
+        campus === semester.campus;
       const code = c.subject + " " + c.number;
       const originalTerm = (row.semester.term ?? c.term)?.replaceAll(" ", "");
       semester.courses.push({
         subject: c.subject,
         number: c.number,
+        ...(semester.campus === "COL" && campus !== "COL" && { campus }),
         ...(manual && status === "planned" && { title: publicLabel(c.title) }),
         credits:
           status === "planned" &&
           proof?.term === row.term &&
-          proof.campus === semester.campus
+          proof.campus === campus
             ? proof.hours
             : null,
         ...(manual &&
           status === "planned" &&
+          !staleSecondary &&
           originalTerm === row.term &&
           c.section && { section: c.section }),
-        ...(plan.schedule.sectionChoices?.[row.term]?.[code]?.length && {
-          sections: plan.schedule.sectionChoices[row.term][code],
-        }),
+        ...(!staleSecondary &&
+          plan.schedule.sectionChoices?.[row.term]?.[code]?.length && {
+            sections: plan.schedule.sectionChoices[row.term][code],
+          }),
       });
     }
     visible.set(row.term, semester);
@@ -232,6 +251,13 @@ export function copyPlanShare(
           title: course.title,
           // A copied schedule is a draft, never evidence for the recipient.
           credits: null,
+          ...(course.campus && {
+            draftCampus: {
+              term: semester.term,
+              homeCampus: "COL" as const,
+              campus: course.campus,
+            },
+          }),
           section: course.section,
           status: "planned",
           evidenceRole: "observation",
