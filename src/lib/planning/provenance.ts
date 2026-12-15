@@ -1,3 +1,4 @@
+import { auditRequirement } from "./programs.ts";
 import { academicTitle } from "./academic-text.ts";
 import type { Plan, PlanCourse } from "./model.ts";
 import type { PdfLine } from "./parser.ts";
@@ -263,17 +264,8 @@ export function addProvenance(
       const countClause = line.match(
         /(?:at least|minimum(?: of)?)\s+(\d{1,2})\s+courses?/i,
       );
-      const progressClause = line.match(/\(Courses:\s*\(([^)]*)\)/i)?.[1];
-      const progressCount = progressClause
-        ? [
-            ...progressClause.matchAll(
-              /(\d+)\s+(?:taken|planned|in progress|remaining)/gi,
-            ),
-          ].reduce((n, m) => n + Number(m[1]), 0)
-        : 0;
-      const minimumCourses = countClause
-        ? Number(countClause[1])
-        : progressCount || null;
+      // Progress totals can count branches. Only an explicit minimum is a rule.
+      const minimumCourses = countClause ? Number(countClause[1]) : null;
       const codes = [
         ...line.matchAll(
           /\b([A-Z][A-Z&]{1,11})\s+(\d{4}(?:\.\d{1,2})?[A-Z]?)\b/g,
@@ -301,7 +293,7 @@ export function addProvenance(
               ? "in-progress"
               : /\b[1-9]\d* taken\b/.test(line) ||
                   (observed?.status === "completed" &&
-                    /\b(?:KA|EM)$/.test(line))
+                    /\b(?:K[ABCD]|EM)\s*\)*$/.test(line))
                 ? "completed"
                 : undefined,
         category: categoryFor(line),
@@ -413,5 +405,6 @@ export function addProvenance(
       }
     }
   }
+  plan.requirements = plan.requirements.map((r) => auditRequirement(plan, r));
   return plan;
 }

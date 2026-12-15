@@ -1,6 +1,8 @@
 "use client";
 import { requirementProgress } from "@/lib/planning/snapshots";
-import { useState } from "react";
+import { auditProgramView } from "@/lib/planning/requirement-outline";
+import { useId, useMemo, useState } from "react";
+import { Button } from "@/components/ui/button";
 import { CampusLabel } from "@/components/ui/campus-label";
 import { Iconify } from "@/components/ui/icons";
 import subjectVocabulary from "../../../data/planning/subjects.json";
@@ -66,6 +68,7 @@ export function CourseInspector({
   inspect: (code: CourseCode, relation: "variant" | "prerequisite") => void;
 }) {
   const t = (en: string, zh: string) => text(locale, en, zh);
+  const restrictionId = useId();
   const lookup = usePlanningCourse(code.subject, code.number, true);
   const preferences = usePreferences();
   const course = lookup.detail?.course;
@@ -96,6 +99,38 @@ export function CourseInspector({
   const alreadyPlanned = matching.some(
     (row) => row.course.status === "planned",
   );
+  const reference = useMemo(() => {
+    if (!requirementId) return;
+    const rule = plan.requirements.find((r) => r.id === requirementId);
+    if (!rule?.referenceRule) return;
+    const program = plan.programs.find((p) => p.id === rule.programId);
+    return (
+      program &&
+      auditProgramView(plan, program, locale).rules.find(
+        (r) => r.id === requirementId,
+      )
+    );
+  }, [locale, plan, requirementId]);
+  const option = reference?.courses.find(
+    (c) => c.subject === code.subject && c.number === code.number,
+  );
+  const restriction =
+    blockedReason ??
+    (reference?.record?.report?.status === "completed"
+      ? t(
+          "Your BDP report already marks this requirement complete. Review your reports to check the match.",
+          "你的 BDP 报告已将此项标为完成。可返回查看报告，核对此项记录。",
+        )
+      : reference &&
+          (reference.blocked ||
+            !option ||
+            option.review ||
+            (option.boardState === "planned" && !option.assignExisting))
+        ? t(
+            "Check the requirement and existing course assignments before adding this course.",
+            "请先核对该要求与现有课程关联。",
+          )
+        : undefined);
   const rating = course?.evaluation?.primary;
   return (
     <div className="min-w-0" data-analytics-area="planning_course_details">
@@ -193,11 +228,15 @@ export function CourseInspector({
             onSave={preferences.toggleSaved}
           />
         )}
-        <button
-          className="ui-components-planning-semester-board-primary inline-flex min-h-8 cursor-pointer items-center justify-center gap-1.5 rounded-[7px] border border-primary bg-card p-[7px_10px] text-meta text-white transition-colors [border:1px_solid_var(--line)] hover:bg-[var(--subtle-surface)] disabled:cursor-default disabled:opacity-[0.5]"
+        <Button
+          type="button"
+          className="h-auto min-h-11 max-w-full whitespace-normal disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100"
+          aria-describedby={restriction ? restrictionId : undefined}
           disabled={
-            !!blockedReason ||
-            (!!requirementId && requirementProgress(plan, requirementId).state === "satisfied") ||
+            !!restriction ||
+            (!reference &&
+              !!requirementId &&
+              requirementProgress(plan, requirementId).state === "satisfied") ||
             matching.some((row) => row.protectedRecord) ||
             observations.some(
               (c) => c.status === "completed" || c.status === "in-progress",
@@ -209,8 +248,16 @@ export function CourseInspector({
           {requirementId && alreadyPlanned
             ? t("Assign to requirement", "关联此要求")
             : t("Add to selected semester", "加入所选学期")}
-        </button>
-        {blockedReason && <p role="status" className="basis-full text-meta text-muted-foreground">{blockedReason}</p>}
+        </Button>
+        {restriction && (
+          <p
+            id={restrictionId}
+            role="status"
+            className="basis-full text-meta text-muted-foreground"
+          >
+            {restriction}
+          </p>
+        )}
       </div>
       <div className="m-[18px_0] grid grid-cols-[minmax(0,_1fr)] gap-4 max-[750px]:grid-cols-[1fr] max-[750px]:gap-4">
         {overview && (

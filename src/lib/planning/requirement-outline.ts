@@ -1,12 +1,16 @@
 import { text as plannerText, type Locale } from "../i18n.ts";
 import type { Plan } from "./model.ts";
 import { requirementCoverage } from "./groups.ts";
-import {referenceCoverages,referenceProgress} from "./reference-coverage.ts";
-import { requirementCodes } from "./programs.ts";
+import { referenceCoverages, referenceProgress } from "./reference-coverage.ts";
+import { auditRequirement, requirementCodes } from "./programs.ts";
 import { isGraduationConstraint } from "./requirement-search.ts";
 import { requirementProgress } from "./snapshots.ts";
 import { semesterLabel, type BoardCourse } from "./workspace.ts";
 import { academicRows } from "./academic-evidence.ts";
+import {
+  referenceEvidence,
+  type ReferenceRecord,
+} from "./reference-evidence.ts";
 export type AuditMode = "official" | "planned" | "unknown";
 export type Status =
   "completed" | "in-progress" | "planned" | "remaining" | "unknown";
@@ -17,6 +21,8 @@ export type CourseOption = CourseRef & {
   term?: string;
   creditOrigin?: "transfer" | "exam";
   assignExisting?: boolean;
+  registered?: boolean;
+  review?: boolean;
 };
 export type RuleView = {
   id: string;
@@ -30,9 +36,45 @@ export type RuleView = {
   constraint: boolean;
   placeholder?: boolean;
   evidence: string[];
+  record?: ReferenceRecord;
+  blocked?: boolean;
 };
 
 type ImportedRule = Plan["requirements"][number];
+function reviewReason(
+  issue: NonNullable<ReferenceRecord["issue"]>,
+  locale: Locale,
+) {
+  const t = (en: string, zh: string) => plannerText(locale, en, zh);
+  switch (issue) {
+    case "attempt":
+      return t(
+        "Course records disagree. Check the term, status, credits and source.",
+        "课程记录不一致，请核对学期、状态、学分和来源。",
+      );
+    case "assignment":
+      return t(
+        "Another requirement uses this course. Check where it should count.",
+        "这门课已用于其他要求，请核对归属。",
+      );
+    case "limit":
+      return t(
+        "The records exceed a requirement limit. Check which courses apply.",
+        "现有记录超过了要求的上限，请核对应计入的课程。",
+      );
+    case "placement":
+      return t(
+        "Check the catalog credits for the planned term, campus and academic level.",
+        "请核对计划学期、校区和学业层级对应的目录学分。",
+      );
+    case "report":
+      return t(
+        "The report entries do not give a unique match. Compare their titles and status.",
+        "报告中的条目无法唯一对应，请核对要求名称与状态。",
+      );
+  }
+}
+
 function courseKey(course: CourseRef) {
   return course.subject + " " + course.number;
 }
@@ -41,13 +83,17 @@ function ruleCondition(rule: ImportedRule, locale: Locale) {
   const label = (en: string, zh: string) => plannerText(locale, en, zh);
   const conditions: string[] = [];
   const ref = rule.referenceRule;
-  if(ref?.check)conditions.push(label("Additional check","附加核查"));
-  if(ref?.optional)conditions.push(label("If needed","视情况适用"));
-  if(ref?.review)conditions.push(label("Review restrictions","须复核限制"));
-  if(ref?.grade)conditions.push(label("Minimum grade ","最低成绩 ")+ref.grade);
-  if(ref?.children && rule.kind!=="all")conditions.push((ref.exactChildren
-    ? label("Exact number of subrequirements ","恰好满足子项 ")
-    : label("Minimum subrequirements ","至少满足子项 "))+ref.children);
+  if (ref?.check) conditions.push(label("Additional check", "附加核查"));
+  if (ref?.optional) conditions.push(label("If needed", "视情况适用"));
+  if (ref?.review) conditions.push(label("Review restrictions", "须复核限制"));
+  if (ref?.grade)
+    conditions.push(label("Minimum grade ", "最低成绩 ") + ref.grade);
+  if (ref?.children && rule.kind !== "all")
+    conditions.push(
+      (ref.exactChildren
+        ? label("Exact number of subrequirements ", "恰好满足子项 ")
+        : label("Minimum subrequirements ", "至少满足子项 ")) + ref.children,
+    );
   if (rule.kind === "all")
     conditions.push(label("All of the following", "须全部满足"));
   if (
@@ -61,8 +107,8 @@ function ruleCondition(rule: ImportedRule, locale: Locale) {
     const n = rule.minimumCourses;
     conditions.push(
       label(
-        `${ref?.exactCourses?"Exactly":"At least"} ${n} ${n === 1 ? "course" : "courses"}`,
-        `${ref?.exactCourses?"恰好":"至少"} ${n} 门课`,
+        `${ref?.exactCourses ? "Exactly" : "At least"} ${n} ${n === 1 ? "course" : "courses"}`,
+        `${ref?.exactCourses ? "恰好" : "至少"} ${n} 门课`,
       ),
     );
   }
@@ -70,8 +116,8 @@ function ruleCondition(rule: ImportedRule, locale: Locale) {
     const n = rule.minimumCredits;
     conditions.push(
       label(
-        `${ref?.exactCredits?"Exactly":"At least"} ${n} ${n === 1 ? "credit" : "credits"}`,
-        `${ref?.exactCredits?"恰好":"至少"} ${n} 学分`,
+        `${ref?.exactCredits ? "Exactly" : "At least"} ${n} ${n === 1 ? "credit" : "credits"}`,
+        `${ref?.exactCredits ? "恰好" : "至少"} ${n} 学分`,
       ),
     );
   }
@@ -108,11 +154,20 @@ export function auditProgramView(
   const t = (en: string, zh: string) => plannerText(locale, en, zh);
   const roster = makeBoardIndex(plan);
   const optionTitles = new Map<string, string>();
-  const originsById = new Map<string, Plan["semesters"][number]["creditOrigin"]>();
+  const originsById = new Map<
+    string,
+    Plan["semesters"][number]["creditOrigin"]
+  >();
   for (const semester of plan.semesters) {
     for (const course of semester.courses) {
       if (course.id) originsById.set(course.id, semester.creditOrigin);
-      if (course.evidenceRole === "option" && course.title && course.subject && course.number) {
+      if (
+        course.evidenceRole === "option" &&
+        course.title &&
+        !/^(?:or\s+\d{4}|\/\s*\d{4})\b/i.test(course.title) &&
+        course.subject &&
+        course.number
+      ) {
         optionTitles.set(course.subject + " " + course.number, course.title);
       }
     }
@@ -149,7 +204,10 @@ export function auditProgramView(
       .map((allocation) => allocation.requirementId),
   );
   const metadata: string[] = [];
-  if (program.reference) metadata.push("BDP · "+program.reference.label+" · "+program.reference.edition);
+  if (program.reference)
+    metadata.push(
+      "BDP · " + program.reference.label + " · " + program.reference.edition,
+    );
   if (program.declaration === "undeclared")
     metadata.push(
       t("Intended program · not declared", "目标专业 · 未正式注册"),
@@ -163,16 +221,23 @@ export function auditProgramView(
       t("Catalog term ", "目录学期 ") +
         semesterLabel(program.catalogTerm, locale),
     );
-  const precomputed=program.reference?referenceCoverages(plan,program.id):null;
+  const precomputed = program.reference
+    ? referenceCoverages(plan, program.id)
+    : null;
+  const personal =
+    precomputed && referenceEvidence(plan, program, precomputed, roster);
   const rules: RuleView[] = plan.requirements
     .filter((rule) => rule.programId === program.id)
-    .map((rule) => {
-      const placement=precomputed?.get(rule.id);
-      const coverage = placement??requirementCoverage(plan, rule.id);
-      const assignedIds = new Set(coverage.courses.map(course => course.id));
+    .map((stored) => {
+      const rule = auditRequirement(plan, stored);
+      const placement = precomputed?.get(rule.id);
+      const record = personal?.records.get(rule.id);
+      const blocked = !!personal && !personal.eligible.has(rule.id);
+      const coverage = placement ?? requirementCoverage(plan, rule.id);
+      const assignedIds = new Set(coverage.courses.map((course) => course.id));
       const courses: CourseOption[] = [
         ...new Map(
-          requirementCodes(rule).map((option) => {
+          requirementCodes(rule, plan).map((option) => {
             const key = courseKey(option);
             const row = roster.get(key);
             const course: CourseOption = {
@@ -182,21 +247,50 @@ export function auditProgramView(
             course.title = row?.course.title || optionTitles.get(key);
             if (row) {
               course.boardState = row.course.status;
-              course.assignExisting = row.course.status === "planned" && !row.protectedRecord &&
-                !!row.course.id && !assignedIds.has(row.course.id);
+              if (
+                row.course.userStatus === "registered" &&
+                row.course.status === "planned"
+              )
+                course.registered = true;
+              if (
+                personal &&
+                row.course.status === "unknown" &&
+                row.course.evidenceRole === "observation"
+              )
+                course.review = true;
+              course.assignExisting =
+                row.course.status === "planned" &&
+                !row.protectedRecord &&
+                !!row.course.id &&
+                !assignedIds.has(row.course.id) &&
+                !blocked &&
+                !personal?.occupied.has(key) &&
+                record?.kind !== "conflict";
               course.term = semesterLabel(row.term, locale);
               const origin = row.semester.creditOrigin;
-              if (origin === "transfer" || origin === "exam") course.creditOrigin = origin;
+              if (
+                row.course.status === "completed" &&
+                (origin === "transfer" || origin === "exam")
+              )
+                course.creditOrigin = origin;
             }
             return [key, course] as const;
           }),
         ).values(),
       ];
       let status: Status;
-      if (rule.reportedStatus&&!rule.referenceRule) {
+      if (record?.report) {
+        status = record.report.status;
+      } else if (record?.kind === "unlinked" || record?.kind === "conflict") {
+        status = "unknown";
+      } else if (rule.reportedStatus && !rule.referenceRule) {
         status = rule.reportedStatus;
       } else {
-        const state = (placement?referenceProgress(placement):requirementProgress(plan, rule.id)).state;
+        const state = (
+          placement
+            ? referenceProgress(placement)
+            : requirementProgress(plan, rule.id)
+        ).state;
         if (state === "satisfied") status = "completed";
         else if (
           state === "planned" ||
@@ -206,6 +300,48 @@ export function auditProgramView(
         else status = state === "insufficient" ? "remaining" : "unknown";
       }
       const evidence: string[] = [];
+      if (record?.report) {
+        const { mode, version, page } = record.report;
+        const label =
+          mode === "official"
+            ? t("Official BDP report", "BDP 正式报告")
+            : mode === "planned"
+              ? t("Planned BDP report", "BDP 规划报告")
+              : t("Imported BDP report", "导入的 BDP 报告");
+        evidence.push(
+          [
+            label,
+            program.code,
+            version,
+            page && t(`Report page ${page}`, `报告第 ${page} 页`),
+          ]
+            .filter(Boolean)
+            .join(" · "),
+        );
+        evidence.push(
+          t(
+            "The report shows this result. No credits were added to the reference.",
+            "状态来自个人报告，项目参考未额外计入学分。",
+          ),
+        );
+      }
+      if (record?.kind === "unlinked")
+        evidence.push(
+          t(
+            "A course number matches. Check how it counts for this requirement.",
+            "课号与候选课一致，请核对该课程能否计入此项。",
+          ),
+        );
+      if (record?.issue) evidence.push(reviewReason(record.issue, locale));
+      if (record?.grade)
+        evidence.push(
+          t(
+            "Check the minimum grade in your report",
+            "请在报告中核对最低成绩要求",
+          ) +
+            " · " +
+            record.grade,
+        );
       if (rule.page !== null)
         evidence.push(t(`Report page ${rule.page}`, `报告第 ${rule.page} 页`));
       if (coverage.count > 0 && coverage.credits > 0) {
@@ -237,11 +373,14 @@ export function auditProgramView(
         parentId: rule.parentId,
         title,
         status,
-        source: rule.reportedStatus ? "report" : "estimate",
+        source: rule.reportedStatus || record?.report ? "report" : "estimate",
+        ...(record && { record }),
+        ...(blocked && { blocked }),
         condition: ruleCondition(rule, locale),
         courses,
         assigned: coverage.count,
-        constraint: !!rule.referenceRule?.check || isGraduationConstraint(title),
+        constraint:
+          !!rule.referenceRule?.check || isGraduationConstraint(title),
         placeholder:
           placeholderRules.has(rule.id) || /^Placeholder:\s*/i.test(title),
         evidence,

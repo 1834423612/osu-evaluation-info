@@ -124,6 +124,7 @@ export function parsePlanLines(
   // Attach provenance to the exact parsed row. A code can also appear as
   // a choice in another requirement or in a different semester.
   const observations = new Map<PdfLine, PlanCourse>();
+  const awardOrigins = new Map<PlanCourse, "exam" | "transfer">();
   for (const row of lines) {
     const { text: raw, page, cells } = row;
     const line = raw.normalize("NFKC").trim().replace(/\s+/g, " ");
@@ -316,6 +317,18 @@ export function parsePlanLines(
       );
       if (course.evidenceRole === "observation" && course.kind === "course")
         observations.set(row, existing ?? course);
+      if (
+        source !== "student-plan" &&
+        !ambiguous &&
+        status === "completed" &&
+        course.kind === "course" &&
+        /\b(?:TRANSFERRED\b|K[ABCD]\s*\)*$|EM\s*\)*$)/i.test(courseText)
+      ) {
+        awardOrigins.set(
+          existing ?? course,
+          /\bEM\s*\)*$/i.test(courseText) ? "exam" : "transfer",
+        );
+      }
       if (!existing) {
         if (semester.courses.length >= 100)
           throw Error("Too many candidates; split the PDF");
@@ -350,6 +363,25 @@ export function parsePlanLines(
   if (versions.size === 1) plan.appliedVersion = [...versions][0];
   if (catalogs.size === 1) plan.catalogTerm = [...catalogs][0];
   if (modes.size === 1) plan.auditMode = [...modes][0] as Plan["auditMode"];
+  // Posting a transfer never consumes seats or capacity that semester.
+  for (const creditOrigin of ["transfer", "exam"] as const) {
+    const courses = [...awardOrigins]
+      .filter(
+        ([course, origin]) =>
+          origin === creditOrigin && course.status === "completed",
+      )
+      .map(([course]) => course);
+    if (!courses.length) continue;
+    const awards = new Set(courses);
+    for (const section of plan.semesters)
+      section.courses = section.courses.filter((c) => !awards.has(c));
+    plan.semesters.push({
+      term: null,
+      creditOrigin,
+      courses,
+      reportedCredits: null,
+    });
+  }
   plan.semesters = plan.semesters.filter((s) => s.term || s.courses.length);
   addProvenance(plan, lines, observations);
   // BDP Official exports only show a notice for undeclared targets. Full target

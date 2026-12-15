@@ -1,4 +1,5 @@
 import { planSchema, type Plan } from "./model.ts";
+import { auditRequirement } from "./programs.ts";
 import { allocationEvidence } from "./academic-evidence.ts";
 import { referenceCoverages, referenceProgress } from "./reference-coverage.ts";
 /** Keep every source observation. Matching course codes never imply matching requirements. */
@@ -175,7 +176,8 @@ export function requirementProgress(
   if (visited.has(requirementId))
     return { state: "unresolved", knownCredits: 0, distinctCourses: 0 };
   visited = new Set([...visited, requirementId]);
-  const node = plan.requirements.find((r) => r.id === requirementId);
+  const stored = plan.requirements.find((r) => r.id === requirementId);
+  const node = stored && auditRequirement(plan, stored);
   const ancestors = new Set([requirementId]);
   let ancestor = node?.parentId;
   while (ancestor) {
