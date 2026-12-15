@@ -254,7 +254,9 @@ RMP_TEST_SEED=1 RMP_TEST_BASE_URL=http://127.0.0.1:3000 RMP_TEST_OUTPUT=.cache/r
 
 `tests/catalog/sync-safety.test.mjs` 还覆盖 null 学期占位、异常筛选项分类、受限重试日志和维护错误凭据脱敏；使用合成响应，不请求网络。
 
-使用 `node --test tests/catalog/pagination-repair.test.mjs` 离线验证合成分页，无需数据库。若要验证断点补查、校区分布冲突、准备索引时中断和保留旧版，将 `DATABASE_URL` 指向一次性 PostgreSQL，运行 `CATALOG_DATABASE_TEST=1 node --test tests/catalog/sync-cli.integration.test.mjs`。该测试模拟 OSU 响应并调用实际同步命令，创建独立测试模式，结束时移除该模式。
+使用 `node --test tests/catalog/pagination-repair.test.mjs` 离线验证合成分页，无需数据库。测试覆盖教学形式统计不完整时，使用完整的教学时段计数补回跨页重叠造成的遗漏。按时段拆分后，选中的筛选项和每个班次的 `sessionCode` 必须与请求一致，结果必须覆盖已暂存的班次，且不同时段之间不能出现相同的班次号。
+
+若要验证断点补查、校区分布冲突、暂存时段冲突、准备索引时中断和保留旧版，将 `DATABASE_URL` 指向一次性 PostgreSQL，运行 `CATALOG_DATABASE_TEST=1 node --test tests/catalog/sync-cli.integration.test.mjs`。该测试模拟 OSU 响应并调用实际同步命令，创建独立测试模式，结束时移除该模式。
 
 课程诊断回归还覆盖父子身份核验与依据缺失／矛盾时拒绝处理、来源 JSON 路径、校验代码位置、传输底层原因，以及 Actions 摘要保留身份差异。运行 `node --test tests/catalog/sync-safety.test.mjs tests/catalog/workflow-diagnostics.test.mjs tests/catalog/inspection.test.mjs`。检查脚本测试按学期／班级比较身份，用注入的官方响应启动 CLI，并在内存 PGlite 中执行 SQL，验证校区变化仍能关联旧身份。它创建和删除临时预加载文件，不请求网络或连接外部数据库。`CATALOG_DATABASE_TEST=1 node --test tests/catalog/sync-cli.integration.test.mjs` 额外在隔离 PostgreSQL schema 中发布核验后的合成记录，再通过检查 CLI 的只读事务比对该存档。它需要 `DATABASE_URL`，只创建和删除随机测试 schema，不请求官方服务。
 
