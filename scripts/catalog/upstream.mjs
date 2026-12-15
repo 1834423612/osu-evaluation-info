@@ -4,20 +4,23 @@ import { redactCatalogText } from "./diagnostics.mjs";
 export const officialSearchPath = (query) =>
   `search?${new URLSearchParams({ q: "", client: "class-search-ui", sort: "subject", ...query })}`;
 
+export const officialScopeKeys = [
+  "term",
+  "campus",
+  "subject",
+  "p",
+  "component",
+  "catalog-number",
+  "academic-career",
+  "class-session",
+];
+
 export function officialRequestContext(path) {
   const [endpoint, query] = path.split("?");
   const scope = Object.fromEntries(
     [...new URLSearchParams(query)].filter(
       ([key, value]) =>
-        [
-          "term",
-          "campus",
-          "subject",
-          "p",
-          "component",
-          "catalog-number",
-          "academic-career",
-        ].includes(key) && /^[\w.-]{1,32}$/.test(value),
+        officialScopeKeys.includes(key) && /^[\w.-]{1,40}$/.test(value),
     ),
   );
   const params = new URLSearchParams(
