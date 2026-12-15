@@ -11,7 +11,12 @@ export function setCourseUserStatus(
     ...plan,
     semesters: plan.semesters.map((s) => ({
       ...s,
-      courses: s.courses.map((c) => (c.id === id ? { ...c, userStatus } : c)),
+      courses: s.courses.map((c) => {
+        if (c.id !== id) return c;
+        const next = { ...c, userStatus };
+        if (userStatus) delete next.studySuggestion;
+        return next;
+      }),
     })),
   });
 }

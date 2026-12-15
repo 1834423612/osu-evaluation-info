@@ -135,13 +135,20 @@ test("live calendar publication follows the public projection in the backup tran
     });
     const { PUT } = await import("../../src/app/api/planning/backup/route.ts");
     hooks.deregister();
-    for (const stalePlan of [null, { ...plan, schemaVersion: 3 }]) {
+    const beforeStaleWrites = await readPlanningBackup(account);
+    for (const [stalePlan, format] of [
+      [null, {}],
+      [{ ...plan, schemaVersion: 3 }, {}],
+      [null, { "X-Waho-Planning-Format": "4" }],
+      [{ ...plan, schemaVersion: 4 }, { "X-Waho-Planning-Format": "4" }],
+    ]) {
       const refused = await PUT(
         new Request("http://localhost:3000/api/planning/backup", {
           method: "PUT",
           headers: {
             origin: "http://localhost:3000",
             "content-type": "application/json",
+            ...format,
           },
           body: JSON.stringify({
             accountId: account,
@@ -152,7 +159,7 @@ test("live calendar publication follows the public projection in the backup tran
       );
       assert.equal(refused.status, 409);
       assert.equal((await refused.json()).error, "planning_upgrade_required");
-      assert.equal((await readPlanningBackup(account)).version, 1);
+      assert.deepEqual(await readPlanningBackup(account), beforeStaleWrites);
     }
     const { uploadPlanningBackup } =
       await import("../../src/lib/planning/client-sync.ts");
@@ -403,7 +410,8 @@ test("non-publication conflicts, authentication changes and network failures nev
   try {
     for (const status of [401, 403, 409, 428, 429, 500, 503, 0]) {
       let attempts = 0;
-      global.fetch = async () => {
+      global.fetch = async (_url, init) => {
+        assert.equal(init.headers["X-Waho-Planning-Format"], "5");
         attempts++;
         if (!status) throw Error("offline");
         return Response.json({ error: "another_error" }, { status });

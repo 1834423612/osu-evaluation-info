@@ -14,18 +14,20 @@ test("migrating the development baseline does not conflict with a one-sided dele
     ...emptyPlan(),
     scenarios: [{ id: "sample", title: "Term", plan: emptyPlan() }],
   };
-  const previous = structuredClone(plan);
-  previous.schemaVersion = 3;
-  previous.scenarios[0].plan.schemaVersion = 3;
-  const baseline = content({ favorites: [], planning: previous });
-  for (const remote of [null, { ...plan, scenarios: [] }]) {
-    const result = mergeAccountContent(
-      baseline,
-      { favorites: [], planning: plan },
-      { favorites: [], planning: remote },
-    );
-    assert.deepEqual(result.conflicts, []);
-    assert.deepEqual(result.value.planning, remote);
+  for (const version of [3, 4]) {
+    const previous = structuredClone(plan);
+    previous.schemaVersion = version;
+    previous.scenarios[0].plan.schemaVersion = version;
+    const baseline = content({ favorites: [], planning: previous });
+    for (const remote of [null, { ...plan, scenarios: [] }]) {
+      const result = mergeAccountContent(
+        baseline,
+        { favorites: [], planning: plan },
+        { favorites: [], planning: remote },
+      );
+      assert.deepEqual(result.conflicts, []);
+      assert.deepEqual(result.value.planning, remote);
+    }
   }
 });
 test("three-way account merge keeps independent additions and reports competing edits", () => {
@@ -136,7 +138,7 @@ test("paired accounts pull without automatic production writes, reject stale/con
       assert.equal(options.headers.Authorization, "Bearer " + grant.pairing);
       if (offline) return new Response("", { status: 503 });
       if (options.method === "PUT") {
-        assert.equal(options.headers["X-Waho-Planning-Format"], "4");
+        assert.equal(options.headers["X-Waho-Planning-Format"], "5");
         pushes++;
         const packed = JSON.parse(options.body),
           input = JSON.parse(

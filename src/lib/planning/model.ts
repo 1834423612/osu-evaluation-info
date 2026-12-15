@@ -26,6 +26,57 @@ const source = z.enum([
 ]);
 const auditMode = z.enum(["official", "planned", "unknown"]);
 const pdfOrigin = z.enum(["export", "browser-print"]);
+const studyTerm = z.string().regex(/^1[0-8]\d[248]$/);
+const branchPath = z.string().regex(/^0(?:\.\d{6}){0,15}$/);
+const regionalCampus = z.enum(["MNS", "LMA", "MRN", "NWK", "WST"]);
+// Private scenario defaults only, scoped by the attached reference identity.
+// Do not serialize self-assessed difficulty, interests, free text or progress.
+export const studyGoalSchema = z
+  .object({
+    entry: studyTerm,
+    start: studyTerm,
+    graduation: studyTerm,
+    summer: z.boolean(),
+    campus: z.union([z.literal("COL"), regionalCampus]),
+    move: studyTerm.or(z.literal("")),
+    regional: z.array(regionalCampus).max(5),
+    regionalFrom: studyTerm.or(z.literal("")),
+    campusApproved: z.boolean(),
+    admission: studyTerm.or(z.enum(["admitted", "pending"])),
+    education: z.enum(["legacy", "auto", "new"]),
+    tracks: z
+      .record(branchPath, branchPath)
+      .refine((t) => Object.keys(t).length <= 32),
+    language: z.enum([
+      "",
+      "proficiency",
+      "SPANISH",
+      "FRENCH",
+      "GERMAN",
+      "CHINESE",
+      "JAPANSE",
+      "ITALIAN",
+      "KOREAN",
+      "ARABIC",
+      "RUSSIAN",
+      "ASL",
+    ]),
+    theme: z.string().regex(/^(?:T[2-8])?$/),
+    connection: z.boolean(),
+    recentEarthScience: z.boolean(),
+    civicExempt: z.boolean(),
+    complete: z.boolean(),
+    forecast: z.boolean(),
+    honors: z.boolean(),
+    limit: z.number().min(1).max(30).multipleOf(0.5),
+    target: z.number().min(1).max(300).optional(),
+    // A v4 value awaiting correction. Never use this as a degree target.
+    legacyTarget: z.number().positive().lt(1).optional(),
+  })
+  .strip()
+  .refine(
+    (goal) => goal.target === undefined || goal.legacyTarget === undefined,
+  );
 const programSchema = z
   .object({
     id: reference,
@@ -39,6 +90,7 @@ const programSchema = z
     appliedVersion,
     catalogTerm: term,
     remainingCredits: z.number().min(0).max(999).nullable(),
+    studyGoal: studyGoalSchema.optional(),
     reference: z
       .object({
         programId: z.number().int().positive(),
@@ -149,6 +201,14 @@ export const courseSchema = z
     kind: z.enum(["course", "placeholder"]),
     evidenceRole: z.enum(["observation", "option", "unknown"]).optional(),
     credits,
+    // A local reminder only. It cannot certify hours or a rule assignment.
+    studySuggestion: z
+      .object({
+        kind: z.enum(["season", "choice", "elective"]),
+        term: z.string().regex(/^(?:Autumn|Spring|Summer)20\d{2}$/),
+        observedTerm: z.string().regex(/^1\d{2}[248]$/),
+      })
+      .optional(),
     // A copied draft can retain the requested campus, never another
     // student's proof of credits or release-specific allocation.
     draftCampus: z
@@ -190,9 +250,9 @@ export const courseSchema = z
     page: z.number().int().min(1).max(200).nullable(),
   })
   .strip();
-// v3 readers drop program references and exact catalog placements. Change the
-// stored version as well as the write handshake so a stale tab rejects v4.
-export const PLAN_SCHEMA_VERSION = 4;
+// v4 readers drop study goals, forecasts and secondary campus choices.
+// Stored plans and both write handshakes must advance together.
+export const PLAN_SCHEMA_VERSION = 5;
 export const planFormatHeaders = {
   "X-Waho-Planning-Format": String(PLAN_SCHEMA_VERSION),
 } as const;
@@ -380,13 +440,23 @@ function validatePlan(plan: z.infer<typeof planObject>, ctx: z.RefinementCtx) {
       issue();
     groupIds.add(group.id);
   }
-  for (const p of plan.programs) if (!documents.has(p.documentId)) issue();
+  for (const p of plan.programs)
+    if (!documents.has(p.documentId) || (p.studyGoal && !p.reference)) issue();
   for (const s of plan.semesters) {
     if (s.term && (s.creditOrigin === "transfer" || s.creditOrigin === "exam"))
       issue();
     if (s.documentId && !documents.has(s.documentId)) issue();
-    for (const c of s.courses)
+    for (const c of s.courses) {
       if (c.documentId && !documents.has(c.documentId)) issue();
+      if (
+        c.studySuggestion &&
+        (c.catalogPlacement ||
+          c.kind !== "course" ||
+          c.status !== "planned" ||
+          c.credits !== null)
+      )
+        issue();
+    }
   }
   for (const r of plan.requirements) {
     const ref = programs.get(r.programId)?.reference;
@@ -431,6 +501,16 @@ function validatePlan(plan: z.infer<typeof planObject>, ctx: z.RefinementCtx) {
     if (!courseIds.has(a.courseId) || !requirements.has(a.requirementId))
       issue();
 }
+function migrateProgram(program: unknown) {
+  if (!program || typeof program !== "object" || !("studyGoal" in program))
+    return program;
+  const goal = program.studyGoal;
+  if (!goal || typeof goal !== "object" || !("target" in goal)) return program;
+  const { target, ...settings } = goal;
+  return typeof target === "number" && target > 0 && target < 1
+    ? { ...program, studyGoal: { ...settings, legacyTarget: target } }
+    : program;
+}
 function migrateVersion(value: unknown) {
   if (
     value &&
@@ -438,9 +518,16 @@ function migrateVersion(value: unknown) {
     "schemaVersion" in value &&
     (value.schemaVersion === 1 ||
       value.schemaVersion === 2 ||
-      value.schemaVersion === 3)
+      value.schemaVersion === 3 ||
+      value.schemaVersion === 4)
   )
-    return { ...value, schemaVersion: PLAN_SCHEMA_VERSION };
+    return {
+      ...value,
+      schemaVersion: PLAN_SCHEMA_VERSION,
+      ...("programs" in value && Array.isArray(value.programs)
+        ? { programs: value.programs.map(migrateProgram) }
+        : {}),
+    };
   return value;
 }
 // A scenario is a separate, bounded plan, never a recursive workspace tree.

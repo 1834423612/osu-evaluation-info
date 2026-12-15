@@ -48,6 +48,38 @@ export function courseCampus(
     : home;
 }
 
+/** Transcript rows retain their original campus when a student changes
+ * the board's home campus. Only a plan can carry a per-course override. */
+export function academicCampus(
+  plan: Plan,
+  course: PlanCourse,
+  term: string,
+  semester: Plan["semesters"][number],
+) {
+  return (course.status === "completed" || course.status === "in-progress") &&
+    semester.campus
+    ? semester.campus
+    : courseCampus(plan, course, term);
+}
+
+export function staleDraftScope(
+  plan: Plan,
+  course: PlanCourse,
+  term: string,
+  home: Campus,
+) {
+  if (course.status !== "planned") return false;
+  const draft = course.draftCampus;
+  return !!(
+    (course.studySuggestion && course.studySuggestion.term !== term) ||
+    (draft &&
+      (draft.term !== term ||
+        draft.homeCampus !== home ||
+        draft.homeCampus !== semesterCampus(plan, term) ||
+        draft.campus !== courseCampus(plan, course, term)))
+  );
+}
+
 function plannedTerms(plan: Plan) {
   const terms = new Map<string, string | null>();
   for (const semester of plan.semesters) {
@@ -82,6 +114,7 @@ export function placedCatalogEvidence(plan: Plan) {
       if (
         c.id &&
         evidence &&
+        !c.studySuggestion &&
         terms.get(c.id) === evidence.term &&
         evidence.campus === courseCampus(plan, c, evidence.term) &&
         (!evidence.homeCampus ||
@@ -120,6 +153,7 @@ function invalidatePlacements(plan: Plan, ids: ReadonlySet<string>): Plan {
         }
         delete updated.catalogPlacement;
         delete updated.draftCampus;
+        delete updated.studySuggestion;
         return updated;
       }),
     })),
