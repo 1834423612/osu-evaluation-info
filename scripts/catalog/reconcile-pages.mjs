@@ -6,7 +6,13 @@ import { writeRecoveredRows } from "./writer.mjs";
 
 // Some official pages use a non-unique sort. Equal total hits can mask both
 // a repeated class on two pages and a missing class on another campus.
-const dimensions = ["campus", "academic-career", "catalog-number", "component"];
+const dimensions = [
+  "campus",
+  "academic-career",
+  "catalog-number",
+  "component",
+  "class-session",
+];
 const offering = (r) =>
   JSON.stringify([r.term_code, r.course_id, r.offering_number, r.campus_code]);
 const scope = (term, subject) => JSON.stringify([term, subject.toLowerCase()]);
@@ -29,6 +35,14 @@ function addDistribution(output, counts) {
 function verifyCampuses(expected, actual) {
   if (expected && !isDeepStrictEqual(expected, actual))
     invalid("Official campus counts conflict with observed coverage.");
+}
+
+function inSession(row, session) {
+  const code = row.data?.sessionCode;
+  return (
+    typeof code === "string" &&
+    code.trim().toLowerCase() === session.toLowerCase()
+  );
 }
 
 // OSU sometimes omits facet entries. An incomplete breakdown cannot prove
@@ -59,6 +73,11 @@ function splitScope(query, expected, data) {
     )
       continue;
     if (!values.every((x) => /^[\w.-]{1,40}$/.test(x.term))) continue;
+    if (
+      dimension === "class-session" &&
+      new Set(values.map((x) => x.term.toLowerCase())).size !== values.length
+    )
+      continue;
     // Prefer fewer multi-page children, then fewer total requests.
     const cost = values.reduce(
       (n, x) => n + Math.ceil(x.count / 200) + (x.count > 200 ? 2 : 0),
@@ -103,6 +122,7 @@ const empty = () => ({
 // every already staged identity. The CLI provides pacing and cancellation.
 export async function recoverSubject(partitions, existing, search) {
   let budget = 128;
+  const staged = new Map(existing.map((row) => [row.class_number, row]));
   async function read({ query, expected_sections, campusEvidence: known }) {
     const partition = {
       query,
@@ -119,8 +139,24 @@ export async function recoverSubject(partitions, existing, search) {
       for (const key of dimensions) {
         if (!Object.hasOwn(query, key)) continue;
         const selected = facet(data, key).filter((f) => f.selected);
-        if (selected.length !== 1 || selected[0].term !== query[key])
+        if (
+          selected.length !== 1 ||
+          selected[0].selected !== true ||
+          selected[0].term !== query[key]
+        )
           invalid("Coverage facet scope changed during replay.");
+        // actualCount uses the minimum across selected filters, which can
+        // mask a session count that drifted above the planned bucket size.
+        if (key === "class-session" && selected[0].count !== expected_sections)
+          throw catalogError(
+            "Official class-session count changed during replay.",
+            "CATALOG_INDEX_CHANGED",
+            {
+              path: "filters[class-session].count",
+              expected: expected_sections,
+              actual: selected[0].count,
+            },
+          );
       }
       const page = preparePage(data, partition, p);
       known = campusEvidence(partition, data, known);
@@ -156,6 +192,14 @@ export async function recoverSubject(partitions, existing, search) {
           query.campus.toLowerCase() !== row.campus_code.toLowerCase()
         )
           invalid("Coverage campus scope changed during replay.");
+        const session = query["class-session"];
+        if (session) {
+          if (!inSession(row, session))
+            invalid("Coverage class-session scope changed during replay.");
+          // Staged rows stay in the publication. Only missing rows are inserted.
+          const prior = staged.get(row.class_number);
+          if (prior && !inSession(prior, session)) conflict();
+        }
         const old = rows.sections.get(row.class_number);
         if (old && !isDeepStrictEqual(old, row)) conflict();
         rows.sections.set(row.class_number, row);
@@ -246,8 +290,9 @@ export async function reconcilePages(
     if (n === 0 || n > expected)
       invalid("Staged subject count conflicts with the official plan.");
     const existing = await client.query(
-      `SELECT term_code,class_number,course_id,offering_number,campus_code,subject,catalog_number
-     FROM osu_catalog.section_snapshot_rows WHERE last_seen_run=$1 AND term_code=$2 AND lower(subject)=lower($3)`,
+      `SELECT term_code,class_number,course_id,offering_number,campus_code,subject,catalog_number,
+             jsonb_build_object('sessionCode',data->'sessionCode') AS data
+     FROM osu_catalog.section_snapshots WHERE last_seen_run=$1 AND term_code=$2 AND lower(subject)=lower($3)`,
       [runId, term, subject],
     );
     if (existing.rowCount !== n)

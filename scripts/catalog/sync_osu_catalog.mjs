@@ -17,6 +17,7 @@ import {
   facet,
   catalogError,
   officialRequestContext,
+  officialScopeKeys,
   officialSearchPath,
 } from "./upstream.mjs";
 import {
@@ -75,16 +76,7 @@ async function main() {
   let locked = false,
     runId;
   const search = (query) => {
-    for (const key of [
-      "term",
-      "subject",
-      "campus",
-      "p",
-      "component",
-      "catalog-number",
-      "academic-career",
-    ])
-      delete context[key];
+    for (const key of officialScopeKeys) delete context[key];
     Object.assign(context, officialRequestContext(officialSearchPath(query)), {
       operation: "official-request",
     });

@@ -97,6 +97,14 @@ it(
             courses:[{course,sections}]}});
         }
         if(mode.startsWith('overlap')&&page&&subject==='math'){
+          if(mode.startsWith('overlap-session')){
+            const session=parsed.searchParams.get('class-session');
+            const items=['1s','4ws'].map(term=>({term,count:1,selected:term===session}));
+            const row=sections[session==='4ws'?1:0];
+            row.sessionCode=session?.toUpperCase()??(mode==='overlap-session-conflict'?'4WS':'1S');
+            return Response.json({data:{totalItems:session?1:2,totalPages:session?1:2,
+              filters:[{slug:'class-session',items}],courses:[{course,sections:[row]}]}});
+          }
           const campus=parsed.searchParams.get('campus');
           const items=['col','mns'].map(term=>({term,count:1,selected:term===campus}));
           if(campus==='col'&&mode==='overlap-lost') sections[0].classNumber='999';
@@ -271,6 +279,28 @@ it(
               { class_number: "101", campus_code: "MNS" },
             ],
           );
+        },
+      );
+      await t.test(
+        "session recovery verifies persisted session codes before publishing the missing class",
+        async () => {
+          await assert.rejects(
+            run("overlap-session-conflict", ["--new-run"]),
+            (e) => e.code === 1 && /CATALOG_IDENTITY_CONFLICT/.test(e.stderr),
+          );
+          assert.equal(await published(), stable);
+          const result = await run("overlap-session", ["--new-run"]);
+          assert.match(result.stdout, /4 distinct sections/);
+          stable = await published();
+          const { rows } = await client.query(
+            `SELECT class_number,data->>'sessionCode' AS session FROM ${schema}.section_snapshots
+             WHERE last_seen_run=$1 AND subject='MATH' ORDER BY 1`,
+            [stable],
+          );
+          assert.deepEqual(rows, [
+            { class_number: "100", session: "1S" },
+            { class_number: "101", session: "4WS" },
+          ]);
         },
       );
       await t.test(

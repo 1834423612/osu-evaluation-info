@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { recoverSubject } from "../../scripts/catalog/reconcile-pages.mjs";
+import {
+  officialRequestContext,
+  officialSearchPath,
+} from "../../scripts/catalog/upstream.mjs";
 
 const query = { term: "1264", subject: "animsci" };
 const partition = {
@@ -16,7 +20,11 @@ const base = {
   catalog_number: "4999",
   campus_code: "COL",
 };
-const old = ["10", "11"].map((id) => ({ ...base, class_number: id }));
+const old = ["10", "11"].map((id) => ({
+  ...base,
+  class_number: id,
+  data: { sessionCode: "1S" },
+}));
 
 function page(
   ids,
@@ -60,6 +68,187 @@ function repeated({ p, campus }) {
   if (campus) return page(campus === "col" ? ["10", "11"] : ["12"], { campus });
   return page(p === "1" ? ["10", "11"] : ["10"], { total: 3, pages: 2 });
 }
+
+// A single campus, one unclassified component and two complete sessions.
+const graduate = {
+  ...partition,
+  query: { ...query, "academic-career": "grad", "catalog-number": "4xxx" },
+};
+function sessionPage(q) {
+  const session = q["class-session"];
+  const ids =
+    session === "4ws" ? ["12"] : session || q.p === "1" ? ["10", "11"] : ["10"];
+  const total = session ? ids.length : 3;
+  const data = page(ids, { pages: session ? 1 : 2, total, facets: false });
+  data.filters = [
+    {
+      slug: "academic-career",
+      items: [{ term: "grad", count: total, selected: true }],
+    },
+    {
+      slug: "catalog-number",
+      items: [{ term: "4xxx", count: total, selected: true }],
+    },
+    { slug: "campus", items: [{ term: "col", count: total }] },
+    {
+      slug: "component",
+      items: [
+        { term: "ind", count: 1 },
+        { term: "sem", count: 1 },
+      ],
+    },
+    {
+      slug: "class-session",
+      items: [
+        { term: "1s", count: 2, selected: session === "1s" },
+        { term: "4ws", count: 1, selected: session === "4ws" },
+      ],
+    },
+  ];
+  for (const s of data.courses[0].sections) {
+    s.secCampus = "COL";
+    s.sessionCode = s.classNumber === "12" ? "4WS" : "1S";
+  }
+  return data;
+}
+
+test("complete sessions recover an overlap when the component breakdown omits a class", async () => {
+  const calls = [];
+  const out = await recoverSubject([graduate], old, async (q) => {
+    calls.push(q);
+    return sessionPage(q);
+  });
+  assert.deepEqual(calls, [
+    { ...graduate.query, p: "1" },
+    { ...graduate.query, p: "2" },
+    { ...graduate.query, "class-session": "1s", p: "1" },
+    { ...graduate.query, "class-session": "4ws", p: "1" },
+  ]);
+  assert.deepEqual(
+    out.sections.map((s) => [s.class_number, s.data.sessionCode]),
+    [["12", "4WS"]],
+  );
+  assert.equal(out.duplicates, 0);
+});
+
+test("incomplete or inflated session totals cannot prove coverage", async () => {
+  for (const count of [1, 3]) {
+    await assert.rejects(
+      recoverSubject([graduate], old, async (q) => {
+        const data = sessionPage(q);
+        data.filters.at(-1).items[0].count = count;
+        return data;
+      }),
+      /without a complete disjoint facet/,
+    );
+  }
+});
+
+test("drift in either direction triggers the bounded index rebuild even when other counts mask it", async () => {
+  for (const count of [1, 3]) {
+    await assert.rejects(
+      recoverSubject([graduate], old, async (q) => {
+        const data = sessionPage(q);
+        if (q["class-session"] === "1s")
+          data.filters.at(-1).items[0].count = count;
+        return data;
+      }),
+      {
+        code: "CATALOG_INDEX_CHANGED",
+        details: {
+          path: "filters[class-session].count",
+          expected: 2,
+          actual: count,
+        },
+      },
+    );
+  }
+});
+
+test("session replay rejects ambiguous selections and contradictory section codes", async () => {
+  for (const change of [
+    ([first]) => {
+      first.selected = false;
+    },
+    ([first, second]) => {
+      first.selected = false;
+      second.selected = true;
+    },
+    ([, second]) => {
+      second.selected = true;
+    },
+    ([first]) => {
+      first.selected = "false";
+    },
+    ...[undefined, "4WS", ["1S"]].map((code) => (_, row) => {
+      row.sessionCode = code;
+    }),
+  ]) {
+    await assert.rejects(
+      recoverSubject([graduate], old, async (q) => {
+        const data = sessionPage(q);
+        if (q["class-session"] === "1s")
+          change(data.filters.at(-1).items, data.courses[0].sections[1]);
+        return data;
+      }),
+      /scope changed/i,
+    );
+  }
+});
+
+test("a complete split must agree with the session already stored for each staged class", async () => {
+  for (const sessionCode of ["4WS", null, ["1S"]]) {
+    const staged = [old[0], { ...old[1], data: { sessionCode } }];
+    await assert.rejects(recoverSubject([graduate], staged, sessionPage), {
+      code: "CATALOG_IDENTITY_CONFLICT",
+    });
+  }
+});
+
+test("case variants of the same session cannot form disjoint buckets", async () => {
+  await assert.rejects(
+    recoverSubject([graduate], old, async (q) => {
+      const data = sessionPage(q);
+      data.filters.at(-1).items[1].term = "1S";
+      return data;
+    }),
+    /without a complete disjoint facet/,
+  );
+});
+
+test("sessions cannot share a class number or replace a staged class", async () => {
+  for (const [id, expected] of [
+    ["12", /duplicate class/i],
+    ["99", /conflicting official/i],
+  ]) {
+    await assert.rejects(
+      recoverSubject([graduate], old, async (q) => {
+        const data = sessionPage(q);
+        if (q["class-session"] === "1s")
+          data.courses[0].sections[1].classNumber = id;
+        return data;
+      }),
+      expected,
+    );
+  }
+});
+
+test("official diagnostics retain the class session without copying unrelated parameters", () => {
+  const ctx = officialRequestContext(
+    officialSearchPath({
+      ...graduate.query,
+      "class-session": "4ws",
+      p: "1",
+      token: "private",
+    }),
+  );
+  assert.equal(ctx["class-session"], "4ws");
+  assert.equal(
+    new URL(ctx.requestUrl).searchParams.get("class-session"),
+    "4ws",
+  );
+  assert.doesNotMatch(JSON.stringify(ctx), /private/);
+});
 
 test("an overlapping subject page recovers only the missing campus section, keeping source counts", async () => {
   const calls = [];
