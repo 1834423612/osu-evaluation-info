@@ -11,6 +11,7 @@ import {
   catalogRows,
   demoAttributes,
 } from "./planning-catalog.mjs";
+import { regionalMeeting } from "./planning-mansfield.mjs";
 import { sampleEdition } from "./catalog-conversions.mjs";
 
 const terms = [
@@ -260,20 +261,29 @@ function rows(term, previous, archive) {
   const courses = [],
     sections = [],
     seats = [];
-  for (const [index, entry] of catalogRows(
+  for (const [index, campuses] of catalogRows(
     offerings,
-    archive.get(term.code),
+    archive,
     term.code,
   ).entries()) {
     if (previous && index === offerings.length - 1) continue;
-    const [subject, catalogNumber] = entry;
-    const regional = index === 2 || index === 16;
-    const graduate = catalogNumber.startsWith("6");
-    const engineering = subject === "CSE";
-    for (const campusCode of regional ? ["COL", "MNS"] : ["COL"]) {
-      const [, , title, units, subjectDesc, description, match] =
-        campusCode === "COL" ? entry : offerings[index];
-      const courseId = match?.course_id ?? String(1234 + index * 1000);
+    for (const [campusCode, entry] of campuses) {
+      const [
+        subject,
+        catalogNumber,
+        title,
+        units,
+        subjectDesc,
+        description,
+        match,
+      ] = entry;
+      const regional = campusCode === "MNS";
+      const graduate = catalogNumber.startsWith("6");
+      const engineering = subject === "CSE";
+      const legacy = index === 2 || index === 16;
+      const courseId =
+        match?.course_id ??
+        String((regional && !legacy ? 701234 : 1234) + index * 1000);
       const offeringNumber = match?.offering_number ?? "1";
       const campus = campusCode === "COL" ? "Columbus" : "Mansfield";
       const base = {
@@ -326,10 +336,14 @@ function rows(term, previous, archive) {
               ],
       };
       if (match) data.courseAttributes = match.attributes;
-      else if (!archive.size)
-        data.courseAttributes.push(
-          ...demoAttributes(subject + " " + catalogNumber),
-        );
+      else if (!archive.size) {
+        const tags = demoAttributes(subject + " " + catalogNumber);
+        // New courses have only the listed tags. Do not label a Survey or
+        // the launch seminar as a synthetic Foundation.
+        if ((regional && !legacy) || index >= offerings.length)
+          data.courseAttributes = tags;
+        else data.courseAttributes.push(...tags);
+      }
       courses.push({ ...base, title, description, data });
       for (const slot of campusCode === "MNS"
         ? [2]
@@ -347,12 +361,11 @@ function rows(term, previous, archive) {
         const room = String(
           101 + index + slot + (previous && index === 0 ? 10 : 0),
         );
-        const building =
-          regional && campusCode === "MNS"
-            ? "Founders Hall"
-            : engineering
-              ? "Dreese Laboratories"
-              : "University Hall";
+        const building = regional
+          ? "Founders Hall"
+          : engineering
+            ? "Dreese Laboratories"
+            : "University Hall";
         const firstDay = new Date(term.startsAt).valueOf(),
           lastDay = new Date(term.endsAt).valueOf();
         const startDate = second
@@ -369,6 +382,7 @@ function rows(term, previous, archive) {
           friday: morning && units >= 4,
           tuesday: !morning,
           thursday: !morning,
+          ...(regional && regionalMeeting(subject + " " + catalogNumber)),
           room: online ? "" : room,
           facilityDescription: online ? "Online" : building,
           facilityId: online ? "WEB" : "BLD" + room,

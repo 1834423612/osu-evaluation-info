@@ -1,3 +1,33 @@
+// Jordan's alternative starts at enrollment. The synthetic curriculum uses
+// the precalculus sequence, while the archive has a business-calculus path.
+export function mansfieldScenario(archive) {
+  return {
+    id: "mansfield",
+    title: "Mansfield · AU26 → SP27",
+    semesters: [
+      {
+        term: "Autumn2026",
+        code: "1268",
+        completed: true,
+        labels: [
+          "EXP 1100.01",
+          "GENED 1201",
+          archive ? "MATH 1131" : "MATH 1150",
+          "ENGLISH 1110.01",
+          "ECON 2001.01",
+          "ART 2100",
+        ],
+      },
+      {
+        term: "Spring2027",
+        code: "1272",
+        completed: false,
+        labels: ["ECON 2002.01", "CIVICLL 2120"],
+      },
+    ],
+  };
+}
+
 // Keep exact route names. A new endpoint needs a scenario, even when its
 // parent already has data. Mutations run against the same seeded entities.
 export const scenarios = [

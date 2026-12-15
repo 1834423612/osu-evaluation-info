@@ -35,6 +35,13 @@ import {
 } from "../../src/lib/planning/reference-solver.ts";
 import { recommendCourses } from "../../src/lib/planning/recommendation.ts";
 import { openRequirements } from "../../src/lib/catalog/recommendation-plan.ts";
+import { loadStudyCatalog } from "../../src/lib/planning/study-catalog.ts";
+import {
+  initialStudy,
+  studyRequest,
+} from "../../src/lib/planning/study-settings.ts";
+import { scenarioPlan } from "../../src/lib/planning/scenarios.ts";
+import { campusFeasibility } from "../../src/lib/planning/campus-feasibility.ts";
 import { syntheticEdition } from "../../src/lib/planning/reference-samples.ts";
 
 test("DEV modes have separate data directories while an existing generation stays reachable", async (t) => {
@@ -92,6 +99,116 @@ test("a UI flag cannot opt into demo completeness checks", async () => {
     process.env = parent;
   }
 });
+
+async function inspectMansfield(workspace, tree, request, archive) {
+  const plan = scenarioPlan(workspace, "mansfield");
+  const form = initialStudy(plan, new Date("2026-12-15T12:00:00Z"));
+  assert.deepEqual(
+    [form.entry, form.start, form.graduation, form.campus],
+    ["1268", "1272", "1302", "MNS"],
+  );
+  assert.equal(plan.programs.length, 1);
+  assert.equal(plan.programs[0].reference.programId, tree.program.id);
+  assert.deepEqual(
+    plan.semesters.map((s) => s.term),
+    ["Autumn2026", "Spring2027"],
+  );
+  assert.equal(plan.semesters[0].reportedCredits, 16);
+  assert.equal(plan.semesters[1].reportedCredits, null);
+  const { catalog, catalogs } = await loadStudyCatalog(
+    tree,
+    form.campus,
+    ["COL"],
+    new AbortController().signal,
+    request,
+  );
+  const at = (term, code, source = catalog) =>
+    source.offerings.find((c) => c.term === term && c.code === code);
+  assert.deepEqual(catalog.terms, ["1268", "1272"]);
+  assert.equal(at("1268", "CIVICLL 2120"), undefined);
+  assert.equal(at("1272", "ACCTMIS 2200"), undefined);
+  assert.equal(at("1268", "BUSOBA 2320"), undefined);
+  assert.equal(at("1272", "BUSOBA 2320").credits, 3);
+  assert.equal(at("1268", "EXP 1100.02").credits, 1);
+  assert.equal(at("1272", "EXP 1100.02"), undefined);
+  assert.equal(at("1272", "GENED 4001"), undefined);
+  assert.deepEqual(at("1272", "GENED 4001", catalogs[0]).tags, ["S2"]);
+  assert.deepEqual(at("1272", "CIVICLL 2120").tags, ["CIV", "F4"]);
+  assert.deepEqual(at("1268", "GENED 1201").tags, ["S1"]);
+  assert.deepEqual(at("1272", "KNHES 2995").tags, ["H2", "T3"]);
+  if (archive) {
+    const survey = at("1268", "EXP 1100.01");
+    assert.equal(survey.offering, "3");
+    assert.equal(survey.courseId, "160576");
+    assert.ok(survey.rules.some((r) => /permission/i.test(r.text)));
+  }
+  for (const [i, semester] of plan.semesters.entries()) {
+    const term = i ? "1272" : "1268";
+    assert.equal(semester.campus, "MNS");
+    for (const course of semester.courses) {
+      const match = at(term, course.subject + " " + course.number);
+      assert.ok(match?.verifiedRules);
+      assert.equal(course.credits, match.credits);
+      assert.equal(course.title, match.title);
+      assert.equal(course.status, i ? "planned" : "completed");
+    }
+  }
+  const study = studyRequest(
+    tree,
+    { ...form, move: "1278" },
+    {
+      pace: {},
+      interests: [],
+      sensitive: [],
+      heavyLimit: 3,
+    },
+    16,
+  );
+  assert.ok(study.options.degree);
+  const input = { plan, tree, catalog, catalogs, options: study.options };
+  const preview = solveReference(input);
+  assert.ok(!preview.blockedByExisting);
+  const row = (key) => preview.degree.find((r) => r.key === key);
+  assert.equal(row("survey").state, "completed");
+  assert.deepEqual(row("survey").codes, ["EXP 1100.01"]);
+  assert.equal(row("S1").state, "completed");
+  assert.deepEqual(row("CIV").codes, ["CIVICLL 2120"]);
+  assert.ok(["planned", "suggested"].includes(row("CIV").state));
+  assert.equal(row("CIV").conditional, true);
+  assert.equal(row("F4").state, row("CIV").state);
+  assert.equal(
+    preview.picks.some((p) => p.code === "BUSADM 1100"),
+    false,
+  );
+  const review = campusFeasibility(input, preview);
+  assert.deepEqual(
+    review.phases.map((p) => p.home),
+    ["MNS", "COL"],
+  );
+  assert.ok(
+    review.selected.some(
+      (r) =>
+        r.code === "CIVICLL 2120" &&
+        r.state === "published" &&
+        r.campus === "MNS",
+    ),
+  );
+  assert.ok(
+    review.requirements.some(
+      (r) => r.stay.state === "elsewhere" && r.current.state === "forecast",
+    ),
+  );
+  assert.ok(
+    preview.picks.some(
+      (p) => p.term === "1272" && p.campus === "MNS" && p.credits !== null,
+    ),
+  );
+  assert.ok(
+    preview.picks.some(
+      (p) => p.term >= "1278" && p.campus === "COL" && p.credits === null,
+    ),
+  );
+}
 
 async function inspectPlanning(env, archive) {
   const original = process.env;
@@ -160,6 +277,7 @@ async function inspectPlanning(env, archive) {
     assert.ok(openRequirements(plan, id).length > 0);
     const params = "&program=" + ref.programId + "&version=" + ref.versionId;
     const tree = await get("tree" + params);
+    await inspectMansfield(plan, tree, request, archive);
     const previous = tree.program.versions.find((v) => v.id !== ref.versionId);
     const older = await get(
       "tree&program=" + ref.programId + "&version=" + previous.id,
@@ -265,6 +383,21 @@ const isolatedRoot = async (t) => {
   t.after(() => rm(root, { recursive: true, force: true }));
   return root;
 };
+test(
+  "Mansfield, the campus change and degree checklist use the synthetic publication",
+  {
+    skip: process.env.DEV_MATRIX_TEST !== "1" || !!dump,
+  },
+  async (t) => {
+    const root = await isolatedRoot(t);
+    const sandbox = await startSandbox({ root, referenceDump: "" });
+    try {
+      await inspectPlanning(sandbox.env, false);
+    } finally {
+      await sandbox.stop();
+    }
+  },
+);
 test("the launcher remembers an explicitly chosen reference only after the sandbox succeeds", async (t) => {
   const root = await isolatedRoot(t);
   assert.equal(launcherReference(root, {}), "");

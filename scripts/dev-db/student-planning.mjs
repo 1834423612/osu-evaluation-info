@@ -13,6 +13,7 @@ import { publicCatalogSchema } from "../../src/lib/planning/public-catalog.ts";
 import { referenceReader } from "../../src/lib/planning/reference-database.ts";
 import { projectReference } from "../../src/lib/planning/reference-plan.ts";
 import { seedDemoReference } from "./planning-fixture.mjs";
+import { mansfieldScenario } from "./scenarios.mjs";
 import { createScenario } from "../../src/lib/planning/scenarios.ts";
 
 const file = (path) =>
@@ -378,6 +379,63 @@ export function buildPlan(name, subjects, days) {
   return createScenario(plan, "Lighter autumn", "lighter", alternative);
 }
 
+// A separate local alternative. Do not clone the main example's earlier
+// semesters, application status, allocations or reserved Columbus sections.
+function mansfieldPlan(tree, courses, periods) {
+  const semesters = periods.map(({ term, code, completed, labels }) => {
+    const selected = labels.map((key) => {
+      const matches = courses.filter(
+        (c) =>
+          c.termCode === code &&
+          c.campusCode === "MNS" &&
+          c.subject + " " + c.catalogNumber === key,
+      );
+      const c = matches[0];
+      if (
+        matches.length !== 1 ||
+        c.creditsMin !== c.creditsMax ||
+        !(c.creditsMin > 0) ||
+        !c.sections.length
+      )
+        throw Error("Missing DEV Mansfield course " + code + " " + key);
+      return {
+        id: "mns-" + code + "-" + key.toLowerCase().replace(/[ .]/g, "-"),
+        kind: "course",
+        evidenceRole: "observation",
+        subject: c.subject,
+        number: c.catalogNumber,
+        title: c.title,
+        credits: c.creditsMin,
+        page: null,
+        status: completed ? "completed" : "planned",
+      };
+    });
+    return {
+      term,
+      campus: "MNS",
+      reportedCredits: completed
+        ? selected.reduce((n, c) => n + c.credits, 0)
+        : null,
+      courses: selected,
+    };
+  });
+  const terms = semesters.map((s) => s.term);
+  return projectReference(
+    planSchema.parse({
+      ...emptyPlan(),
+      catalogTerm: terms[0],
+      reviewed: true,
+      semesters,
+      schedule: {
+        terms,
+        campuses: Object.fromEntries(terms.map((term) => [term, "MNS"])),
+        placements: [],
+      },
+    }),
+    tree,
+  );
+}
+
 export async function planningDemo(db, name, plan, courses) {
   const archive = process.env.WAHO_DEV_REFERENCE_MODE === "archive";
   const info = name === "Jordan" || (!archive && name === "Sam");
@@ -514,6 +572,15 @@ export async function planningDemo(db, name, plan, courses) {
         requirementId: req.id,
         confirmed: true,
       });
+  }
+  if (name === "Jordan") {
+    const { title, id, semesters } = mansfieldScenario(archive);
+    return createScenario(
+      main,
+      title,
+      id,
+      mansfieldPlan(tree, courses, semesters),
+    );
   }
   return name === "Alex"
     ? createScenario(plan, "DEV · " + program.code, "degree", main)

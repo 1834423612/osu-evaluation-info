@@ -1,3 +1,4 @@
+import { campusRecords, syntheticCampusRows } from "./planning-mansfield.mjs";
 import { validateSandbox } from "./environment.mjs";
 
 // Matched 135/135 identities, titles, descriptions, attributes and min/max
@@ -25,12 +26,23 @@ order by o.term_code, d.code collate "C",o.course_id
   if (result?.digest !== digest || result.items.length !== 135)
     throw Error("Unverified development catalog batch");
   const terms = new Map();
-  for (const item of result.items) {
-    if (!terms.has(item.term_code)) terms.set(item.term_code, new Map());
-    terms.get(item.term_code).set(item.code, item);
+  const records = [
+    ...result.items.map((item) => ({ ...item, campus_code: "COL" })),
+    ...(await campusRecords(db)),
+  ];
+  for (const item of records) {
+    if (!terms.has(item.term_code)) terms.set(item.term_code, []);
+    const term = terms.get(item.term_code);
+    if (
+      term.some(
+        (row) => row.campus_code === item.campus_code && row.code === item.code,
+      )
+    )
+      throw Error("Ambiguous DEV campus offering");
+    term.push(item);
   }
   console.log(
-    "[dev] release02 · 135 checked Columbus course records across 1268 and 1272 · synthetic meetings, seats and student histories",
+    "[dev] release02 · 135 checked Columbus records and 75 checked campus records across 1268 and 1272 · synthetic meetings, seats and student histories",
   );
   return terms;
 }
@@ -39,54 +51,95 @@ const tags = {
   F1: ["Writing and information literacy", "ENGLISH 1110.01"],
   F2: [
     "Mathematical and quantitative reasoning",
+    "MATH 1131",
+    "MATH 1150",
+    "CSE 2111",
     "MATH 1151",
     "MATH 1152",
     "MATH 1172",
     "STAT 3470",
   ],
-  F3: ["Literary, visual and performing arts", "MUSIC 2252", "ART 2100"],
-  F4: ["Historical and cultural studies", "HISTORY 1151"],
-  F5: ["Natural science", "CHEM 1210", "BIOLOGY 1113", "PHYSICS 1250"],
-  F6: ["Social and behavioral sciences", "PSYCH 1100", "ECON 2001.01"],
+  F3: [
+    "Literary, visual and performing arts",
+    "MUSIC 2252",
+    "ART 2100",
+    "COMPSTD 1100",
+  ],
+  F4: ["Historical and cultural studies", "HISTORY 1151", "CIVICLL 2120"],
+  F5: [
+    "Natural science",
+    "CHEM 1210",
+    "BIOLOGY 1113",
+    "PHYSICS 1250",
+    "ANTHROP 2200",
+  ],
+  F6: [
+    "Social and behavioral sciences",
+    "PSYCH 1100",
+    "ECON 2001.01",
+    "ECON 2002.01",
+    "CIVICLL 2110",
+  ],
+  F7: ["Race, ethnicity and gender diversity", "COMPSTD 1100"],
+  S1: ["Launch or connection", "GENED 1201", "GENED 2601.01"],
+  S2: ["Reflection", "GENED 4001"],
+  T1: ["Citizenship", "HISTORY 3676", "INTSTDS 3450", "CIVICLL 2000"],
+  T3: ["Health and well-being", "KNHES 2995"],
+  H2: ["High-impact practice", "KNHES 2995"],
+  CIV: ["Civic literacy", "CIVICLL 2110", "CIVICLL 2120"],
 };
 export function demoAttributes(code) {
   return Object.entries(tags)
     .filter(([, [, ...codes]]) => codes.includes(code))
     .map(([value, [label]]) => ({
-      name: "GE2",
+      name: value === "CIV" ? "CIV" : "GE2",
       value,
       description: "DEV · " + label,
     }));
 }
 
-// Keep the first three legacy 1268 ids for existing deep links, seats and simulations.
-// The current 1272 demo instead uses the exact scoped identity if available.
-export function catalogRows(offerings, reference, term) {
-  const local = new Set(
-    offerings.map(([subject, number]) => subject + " " + number),
-  );
+// Keep existing Columbus positions (including ids derived from them).
+// The first three 1268 links predate the archive and are intentionally
+// synthetic. A regional offering never shares its course data by default.
+export function catalogRows(offerings, archive, term) {
+  const rows = new Map();
+  const add = (campus, row) => {
+    const key = row[0] + " " + row[1];
+    if (!rows.has(key)) rows.set(key, new Map());
+    rows.get(key).set(campus, row);
+  };
+  for (const row of offerings) add("COL", row);
+  if (term !== "1268" && term !== "1272") {
+    for (const index of [2, 16]) add("MNS", offerings[index]);
+    return [...rows.values()];
+  }
+
   const departments = new Map(offerings.map((row) => [row[0], row[4]]));
-  const additional = Array.from(reference?.values() ?? [])
-    .filter((r) => !local.has(r.code))
-    .map((r) => [
-      ...r.code.split(" "),
-      r.title,
-      Number(r.lo),
-      departments.get(r.code.split(" ")[0]) ?? "DEV · " + r.code.split(" ")[0],
-      r.description,
-      r,
-    ]);
-  return [
-    ...offerings.map((row, index) => {
-      const [subject, number, , , dept] = row;
-      const r =
-        term === "1272" || index >= 3
-          ? reference?.get(subject + " " + number)
-          : null;
-      return r
-        ? [subject, number, r.title, Number(r.lo), dept, r.description, r]
-        : row;
-    }),
-    ...additional,
-  ];
+  if (!archive.size) {
+    for (const [campus, row] of syntheticCampusRows(
+      offerings,
+      term,
+      departments,
+    ))
+      add(campus, row);
+  } else {
+    const legacy = new Set(
+      offerings.slice(0, 3).map((row) => row[0] + " " + row[1]),
+    );
+    for (const r of archive.get(term)) {
+      if (r.campus_code === "COL" && term === "1268" && legacy.has(r.code))
+        continue;
+      const [subject, number] = r.code.split(" ");
+      add(r.campus_code, [
+        subject,
+        number,
+        r.title,
+        Number(r.lo),
+        departments.get(subject) ?? "DEV · " + subject,
+        r.description,
+        r,
+      ]);
+    }
+  }
+  return [...rows.values()];
 }

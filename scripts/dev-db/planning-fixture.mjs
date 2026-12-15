@@ -13,7 +13,7 @@ export async function seedDemoReference(db) {
 CREATE SCHEMA osu_planning_reference_20261212;
 SET LOCAL search_path = osu_planning_reference_20261212,pg_catalog;
 CREATE TABLE edition AS SELECT 'waho-dev-synthetic'::text id, now() assembled_at;
-CREATE TABLE program_type AS SELECT 1 type_id, 'DEV · Major'::text name,'开发样例 · 主修'::text category_zh;
+CREATE TABLE program_type AS SELECT 1 type_id, 'major'::text name,'开发样例 · 主修'::text category_zh;
 CREATE TABLE program AS
   SELECT *,title AS full_name,'DEV · Sample college'::text school,'BS'::text degree,'UGRD'::text career,
     1 type_id, null::text page_url,false is_archived
@@ -87,7 +87,9 @@ CREATE VIEW resolved_plan_courses AS SELECT *,wording source_code,wording catalo
 
 CREATE TABLE demo_tags AS SELECT DISTINCT code,a->>'name' attribute,a->>'value' attribute_value,a->>'description' attribute_label
  FROM demo_courses CROSS JOIN LATERAL jsonb_array_elements(data->'courseAttributes') a WHERE a->>'name'='GE2';
-CREATE VIEW catalog_attribute AS SELECT DISTINCT attribute,attribute_value,attribute_label FROM demo_tags;
+-- Keep the six printed DEV foundation categories separate from the planner's
+-- course-level tags, which are scoped to each live term and campus.
+CREATE VIEW catalog_attribute AS SELECT DISTINCT attribute,attribute_value,attribute_label FROM demo_tags WHERE attribute_value ~ '^F[1-6]$';
 CREATE TABLE education_group AS
  SELECT 'DEV'::text document_id,scope source_scope,'AU2026'::text printed_edition,'DEV · '||scope audience,attribute_value category
  FROM catalog_attribute CROSS JOIN unnest(ARRAY['BA','BS','PPA']) scope;

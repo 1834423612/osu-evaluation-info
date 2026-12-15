@@ -1,6 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { PGlite } from "@electric-sql/pglite";
+import { mansfieldScenario } from "../../scripts/dev-db/scenarios.mjs";
+import {
+  simulateSchedule,
+  defaultSimulationPreferences,
+} from "../../src/lib/planning/simulation.ts";
 import { seed } from "../../scripts/dev-db/catalog.mjs";
 import { sampleEdition } from "../../scripts/dev-db/catalog-conversions.mjs";
 import {
@@ -8,6 +13,7 @@ import {
   isLivePreview,
 } from "../../src/lib/development/sandbox.ts";
 import { sandboxAvailability } from "../../src/lib/development/availability.ts";
+import { hydrateSearchPage } from "../../src/lib/search/catalog-source.ts";
 import { loadPreparedCorpus } from "../../src/lib/search/prepared-corpus.ts";
 import { searchCorpus } from "../../src/lib/search/results.ts";
 import { createCatalogTransport } from "../../src/lib/catalog/browser-transport.ts";
@@ -107,6 +113,41 @@ test("local catalog seeds real publications, filters, course changes, seats and 
       }).courses[0];
       assert.equal(math.sections.length, 1);
       assert.equal(math.sections[0].classNumber, "12345");
+      const regional = [...corpus.courses.values()].filter(
+        (c) => c.campusCode === "MNS",
+      );
+      const exercise = mansfieldScenario(false).semesters.find(
+        (s) => s.code === code,
+      );
+      if (!exercise) {
+        // A synthetic schedule is never backfilled into an older term.
+        assert.deepEqual(regional.map((c) => c.subject).sort(), [
+          "BUSOBA",
+          "PSYCH",
+        ]);
+        continue;
+      }
+      const classes = exercise.labels.map((label) => {
+        const course = regional.find(
+          (c) => c.subject + " " + c.catalogNumber === label,
+        );
+        assert.ok(course, label);
+        return course;
+      });
+      await hydrateSearchPage(db, corpus, { courses: classes });
+      const simulation = simulateSchedule(
+        classes,
+        {},
+        defaultSimulationPreferences,
+      );
+      assert.deepEqual(simulation.conflicts, []);
+      assert.deepEqual(simulation.unknown, []);
+      assert.deepEqual(simulation.unavailable, []);
+      assert.equal(simulation.choices.length, classes.length);
+      assert.equal(
+        classes.reduce((sum, c) => sum + c.creditsMin, 0),
+        code === "1268" ? 16 : 6,
+      );
     }
     assert.ok(
       +(await db.query("SELECT count(*) FROM osu_catalog.course_changes"))
@@ -141,7 +182,11 @@ test("local catalog seeds real publications, filters, course changes, seats and 
       throw Error("Unexpected external request");
     };
     const syllabus = createSyllabusClient(local);
-    assert.equal((await syllabus.entries(query)).data.length, 2);
+    // Two legacy Columbus sections plus one local planning section.
+    const classNumbers = (await syllabus.entries(query)).data.map(
+      (s) => s.classNumber,
+    );
+    assert.deepEqual(classNumbers.sort(), ["12345", "12346", "12347"]);
     assert.ok(
       (await syllabus.document("example123")).data.components.length >= 4,
     );
