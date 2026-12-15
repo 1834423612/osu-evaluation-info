@@ -101,6 +101,7 @@ export type RefSample = {
   campus: string | null;
   year: string | null;
   version: string | null;
+  geSystem?: string | null;
   type: string;
   publication: string;
   review: string;
@@ -122,12 +123,23 @@ export type SampleCourseRef = {
   versionId: number | null;
   route: string | null;
 };
+/** Historical number comparisons never establish a placement or award credit. */
+export type SampleNumber = {
+  printed: string;
+  matches: {
+    semester: string;
+    page: number | null;
+    conditional: boolean;
+    catalog: string | null;
+  }[];
+};
 export type SampleItem = {
   order: number;
   label: string;
   type: string;
   locator: string | null;
   courses: SampleCourseRef[];
+  numbers?: SampleNumber[];
 };
 export type SamplePeriod = {
   order: number;

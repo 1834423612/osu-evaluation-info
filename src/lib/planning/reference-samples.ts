@@ -1,5 +1,7 @@
 import { validateSandbox } from "../development/validate.ts";
 import type { Pool } from "pg";
+import { oldSubjectNumber, publishedSemesterSample } from "./public-samples.ts";
+import { sampleNumbers } from "./sample-numbers.ts";
 import {
   referenceEdition,
   refCodeParts,
@@ -65,6 +67,7 @@ export async function loadExampleIndex(db: Pool): Promise<SampleIndex> {
     )
     SELECT s.plan_id id, s.plan_title title, s.specialization focus, s.campus,
       s.academic_year AS year,s.plan_version AS version,s.plan_type AS type,
+      to_jsonb(s)->>'ge_system' AS "geSystem",
       s.publication_status publication, s.review_state review, coalesce(p.ids,'{}') AS "programIds",
       s.semester_count semesters,s.period_count periods, d.source_url url,
       d.checked_at::text "checkedAt",s.verified_audit_version::int "verifiedVersion",
@@ -85,13 +88,7 @@ export async function loadExampleIndex(db: Pool): Promise<SampleIndex> {
       ...row,
       url,
       checkedAt: row.checkedAt ? new Date(row.checkedAt).toISOString() : null,
-      candidate:
-        row.programIds.length > 0 &&
-        row.publication === "published_example" &&
-        row.type === "four_year_example" &&
-        row.review !== "semester_label_review" &&
-        row.usage.length === 1 &&
-        row.usage[0] === "verify_before_advice",
+      candidate: publishedSemesterSample(row),
     };
   });
   return { edition: referenceEdition, samples };
@@ -115,6 +112,7 @@ export async function loadSample(
     wording: string;
     type: string;
     locator: string | null;
+    calendar: string | null;
     courses: SampleCourseRef[];
   };
   const { rows } = await db.query<Row>(
@@ -129,12 +127,18 @@ export async function loadSample(
       GROUP BY term_order,item_order
     )
     SELECT t.term_order AS "order",t.label,t.year_index AS year,t.season,
+      to_jsonb(t)->'metadata'->>'calendar' AS calendar,
       i.item_order item,i.wording,i.item_type AS type,i.locator,coalesce(c.courses,'[]') courses
     FROM osu_planning_reference_20261212.study_period t
       LEFT JOIN osu_planning_reference_20261212.plan_item i USING(plan_id,term_order)
       LEFT JOIN codes c USING(term_order,item_order)
     WHERE t.plan_id=$1 ORDER BY t.term_order,i.item_order`,
     [sample.id, programId],
+  );
+  const numbers = await sampleNumbers(
+    db,
+    sample,
+    rows.filter((row) => row.item !== null),
   );
   const byTerm = new Map<number, SamplePeriod>();
   for (const row of rows) {
@@ -156,6 +160,7 @@ export async function loadSample(
         c.relation === "example_placement" &&
         (c.status === "confirmed" || c.status === "as_printed_number_only") &&
         c.code &&
+        !oldSubjectNumber(c.code) &&
         refCodeParts(c.code)
           ? c.code
           : null,
@@ -166,6 +171,7 @@ export async function loadSample(
       type: row.type,
       locator: row.locator,
       courses,
+      numbers: numbers.get(row),
     });
   }
   if (byTerm.size !== sample.periods) throw Error("incomplete_periods");

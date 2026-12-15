@@ -94,15 +94,45 @@ export function publicSamples(
     }));
 }
 
+export function hasQuarters(s: Pick<RefSample, "usage" | "type" | "version">) {
+  return (
+    s.usage.includes("exclude_quarter") ||
+    /quarter|mixed_calendar/.test(s.type) ||
+    /\b(?:quarters?|conversion)\b/i.test(s.version ?? "")
+  );
+}
+
+export function legacyEducation(s: Pick<RefSample, "geSystem">) {
+  return /^(GEL|GEC|legacy(?: GE| terminology)?|mixed_legacy|historical)$/i.test(
+    s.geSystem?.trim() ?? "",
+  );
+}
+
+/** Shared by the index, the gallery and timing hints. A source label alone
+ * does not override a proposal, an excluded calendar or a missing link. */
+export function publishedSemesterSample(s: Omit<RefSample, "candidate">) {
+  return (
+    s.programIds.length > 0 &&
+    s.type === "four_year_example" &&
+    s.publication === "published_example" &&
+    (s.semesters ?? s.periods) > 0 &&
+    !hasQuarters(s) &&
+    !legacyEducation(s) &&
+    !/propos(?:al|ed)|draft|archived?|historical/i.test(
+      [s.review, s.version, s.title].join(" "),
+    ) &&
+    s.review !== "semester_label_review" &&
+    s.usage.length === 1 &&
+    s.usage[0] === "verify_before_advice"
+  );
+}
+
 /** Only published, linked schedules are relevant. A missing audit link is disclosed in the UI. */
 export function applicableSample(s: RefSample, tree: RefTree) {
   return (
     s.candidate &&
-    s.type === "four_year_example" &&
-    s.publication === "published_example" &&
-    s.review !== "semester_label_review" &&
-    s.usage.length === 1 &&
-    s.usage[0] === "verify_before_advice" &&
+    publishedSemesterSample(s) &&
+    !tree.program.hold &&
     s.programIds.includes(tree.program.id) &&
     (s.verifiedVersion === null || s.verifiedVersion === tree.version.id)
   );
@@ -131,6 +161,7 @@ export function sequenceHints(detail: SampleDetail, tree: RefTree) {
         if (
           ref.relation !== "example_placement" ||
           !ref.code ||
+          oldSubjectNumber(ref.code) ||
           !refCodeParts(ref.code)
         )
           continue;
@@ -149,4 +180,20 @@ export function sequenceHints(detail: SampleDetail, tree: RefTree) {
       }
   }
   return byCode;
+}
+
+// Exact numbers only. The OSU 2021–22 and 2025–26 bulletins list the same
+// four Fisher courses under the two different subjects. The GE change is
+// documented by ASC Curriculum and Assessment Services (request 5628).
+export function oldSubjectNumber(code: string) {
+  switch (code) {
+    case "ACADAFF 1201":
+    case "ACADAFF 4001":
+      return code.replace("ACADAFF", "GENED");
+    case "BUSMGT 2320":
+    case "BUSMGT 2321":
+    case "BUSMGT 3130":
+    case "BUSMGT 3230":
+      return code.replace("BUSMGT", "BUSOBA");
+  }
 }

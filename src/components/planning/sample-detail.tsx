@@ -6,8 +6,16 @@ import type {
   SampleDetail,
   RefProgram,
   SampleCourseRef,
+  SampleNumber,
 } from "@/lib/planning/reference-model";
-import { sampleKind, sampleLabel, placement } from "./sample-evidence";
+import {
+  category,
+  sampleKind,
+  sampleLabel,
+  sampleYear,
+  placement,
+} from "./sample-evidence";
+import { oldSubjectNumber, hasQuarters } from "@/lib/planning/public-samples";
 export type ExampleDestination = {
   control: React.ReactNode;
   label: string;
@@ -15,6 +23,127 @@ export type ExampleDestination = {
 };
 export type ProgramLink = (id: number, versionId?: number) => void;
 export type AddCourse = (code: { subject: string; number: string }) => void;
+
+export function ProgramActions({
+  locale,
+  program,
+  onProgram,
+  onPlanProgram,
+  versionId,
+}: {
+  locale: Locale;
+  program: RefProgram;
+  onProgram?: ProgramLink;
+  onPlanProgram?: (programId: number) => void;
+  versionId?: number;
+}) {
+  return (
+    <>
+      {!program.hold && onPlanProgram && (
+        <Button
+          className="h-auto min-h-11 max-w-full whitespace-normal"
+          onClick={() => onPlanProgram(program.id)}
+        >
+          {text(locale, "Plan from requirements", "按专业要求规划")}
+        </Button>
+      )}
+      {onProgram && (
+        <Button
+          variant="link"
+          className="h-auto min-h-11 max-w-full px-0 whitespace-normal"
+          onClick={() => onProgram(program.id, versionId)}
+        >
+          {text(locale, "View program requirements", "查看专业要求")}
+        </Button>
+      )}
+    </>
+  );
+}
+
+const bulletin =
+  "https://registrar.osu.edu/media/1cojczyq/course-offerings-bulletin-2025-2026-final.pdf";
+function NumberComparison({
+  number,
+  locale,
+  showPrinted,
+}: {
+  number: SampleNumber;
+  locale: Locale;
+  showPrinted: boolean;
+}) {
+  const t = (en: string, zh: string) => text(locale, en, zh);
+  return (
+    <div className="w-full min-w-0 text-meta leading-relaxed text-muted-foreground">
+      {(showPrinted || number.matches.length > 1) && (
+        <p className="m-0 font-medium text-foreground">
+          {[
+            showPrinted && number.printed,
+            number.matches.length > 1 &&
+              t("Multiple guide entries", "指南列有多个对应课号"),
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        </p>
+      )}
+      <ul className="m-0 list-none p-0">
+        {number.matches.map(({ catalog, semester, page, conditional }) => {
+          const updated = oldSubjectNumber(semester);
+          return (
+            <li
+              key={semester + "-" + page}
+              className="flex flex-wrap items-baseline gap-x-2"
+            >
+              {catalog ? (
+                <>
+                  <strong className="font-mono text-control font-semibold text-foreground">
+                    {catalog}
+                  </strong>
+                  <span>{t("In catalog", "目录已收录")}</span>
+                </>
+              ) : (
+                <>
+                  <span className="font-mono">{updated ?? semester}</span>
+                  <span>{t("Catalog match unverified", "当前目录未核实")}</span>
+                </>
+              )}
+              {conditional && (
+                <span>{t("Check conditions", "需核对条件")}</span>
+              )}
+              {page && (
+                <a
+                  className="inline-flex min-h-9 items-center text-primary underline underline-offset-4"
+                  target="_blank"
+                  rel="noreferrer"
+                  href={
+                    "https://registrar.osu.edu/media/1526/q2s_guide.pdf#page=" +
+                    page
+                  }
+                >
+                  {t("Guide p. " + page, "转换指南第 " + page + " 页")}
+                  {updated ? " · " + semester : ""}
+                </a>
+              )}
+              {updated && (
+                <a
+                  className="inline-flex min-h-9 items-center text-primary underline underline-offset-4"
+                  target="_blank"
+                  rel="noreferrer"
+                  href={
+                    bulletin +
+                    "#page=" +
+                    (updated.startsWith("GENED ") ? 211 : 77)
+                  }
+                >
+                  {t("2025–26 bulletin", "2025–26 课程手册")}
+                </a>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
 
 function caveat(course: SampleCourseRef, locale: Locale) {
   const t = (en: string, zh: string) => text(locale, en, zh);
@@ -43,6 +172,7 @@ export function SampleTimeline({
   locale,
   addCourse,
   onProgram,
+  onPlanProgram,
   destination,
 }: {
   detail: SampleDetail;
@@ -50,6 +180,7 @@ export function SampleTimeline({
   locale: Locale;
   addCourse: AddCourse;
   onProgram?: ProgramLink;
+  onPlanProgram?: (programId: number) => void;
   destination?: ExampleDestination;
 }) {
   const t = (en: string, zh: string) => text(locale, en, zh);
@@ -57,6 +188,7 @@ export function SampleTimeline({
   const version = program?.versions.find((v) => v.id === s.verifiedVersion);
   const years = Array.from(new Set(detail.periods.map((p) => p.year)));
   const archive = detail.edition === "archive";
+  const usable = !archive && !program?.hold && category(s) === "candidate";
   return (
     <div className="min-w-0">
       <div className="my-2 border-y border-border bg-card px-3 py-3 sm:px-4">
@@ -64,7 +196,7 @@ export function SampleTimeline({
           <span className="font-semibold text-primary">
             {sampleLabel(s, locale)} · {sampleKind(s, locale)}
           </span>
-          <span>{[s.campus, s.year].filter(Boolean).join(" · ")}</span>
+          <span>{[s.campus, sampleYear(s)].filter(Boolean).join(" · ")}</span>
         </div>
         <p className="mt-2 mb-0 text-control leading-relaxed">
           {version
@@ -75,15 +207,20 @@ export function SampleTimeline({
               )}
         </p>
         <p className="mt-1 mb-0 text-meta leading-relaxed text-muted-foreground">
-          {s.candidate
+          {usable
             ? t(
                 "Adding a course copies its code only. Check prerequisites and current credits in the catalog for your target term and campus.",
                 "手动添加只带入课号。请按目标学期和校区实时核对目录学分及先修条件。",
               )
-            : t(
-                "Read-only source. Check course numbers and current credits in the catalog for your term and campus.",
-                "这份资料仅供查阅。课号与学分请按目标学期和校区实时核验。",
-              )}
+            : hasQuarters(s)
+              ? t(
+                  "This source covers the quarter system. Semester course numbers are for comparison only. Check the guide for conditions and your degree audit for credit.",
+                  "原资料涉及季度制。学期制课号仅供对照，适用条件请查转换指南，学分以个人学业审核为准。",
+                )
+              : t(
+                  "Read only. This source does not affect course recommendations.",
+                  "仅供查阅，这份资料不会用于课程推荐。",
+                )}
         </p>
         <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-meta">
           {/^https:\/\//.test(s.url) && (
@@ -102,17 +239,17 @@ export function SampleTimeline({
               {t("Checked", "核对日期")} · {s.checkedAt.slice(0, 10)}
             </span>
           )}
-          {program && onProgram && (
-            <Button
-              variant="link"
-              className="min-h-10 px-0"
-              onClick={() => onProgram(program.id, version?.id)}
-            >
-              {t("View program requirements", "查看专业要求")}
-            </Button>
+          {program && (
+            <ProgramActions
+              locale={locale}
+              program={program}
+              versionId={version?.id}
+              onProgram={onProgram}
+              onPlanProgram={usable ? undefined : onPlanProgram}
+            />
           )}
         </div>
-        {!archive && s.candidate && destination && (
+        {usable && destination && (
           <div className="my-2 border-t pt-3">{destination.control}</div>
         )}
         {!archive && (
@@ -124,6 +261,7 @@ export function SampleTimeline({
               {[
                 [t("Edition", "数据版本"), detail.edition],
                 [t("Source version", "来源版本"), s.version ?? "—"],
+                [t("General education", "通识制度"), s.geSystem ?? "—"],
                 [t("Document", "文件类型"), s.type],
                 [t("Publication", "发布状态"), s.publication],
                 [t("Review", "核查状态"), s.review],
@@ -174,8 +312,23 @@ export function SampleTimeline({
                         <span className="min-w-0 leading-relaxed">
                           {item.label}
                         </span>
-                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                        {item.numbers?.map((n) => (
+                          <NumberComparison
+                            key={n.printed}
+                            number={n}
+                            showPrinted={(item.numbers?.length ?? 0) > 1}
+                            locale={locale}
+                          />
+                        ))}
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 empty:hidden">
                           {item.courses.map((ref, i) => {
+                            if (
+                              item.numbers?.some(
+                                (n) => n.printed === ref.printed,
+                              ) &&
+                              !ref.code
+                            )
+                              return null;
                             const code = placement(detail, ref, program);
                             const existing =
                               ref.code && destination?.existing.get(ref.code);
@@ -217,11 +370,13 @@ export function SampleTimeline({
                               </span>
                             );
                           })}
-                          {!item.courses.length && !archive && (
-                            <span className="text-meta text-muted-foreground">
-                              {t("Check source wording", "请核对原文")}
-                            </span>
-                          )}
+                          {!item.courses.length &&
+                            !item.numbers?.length &&
+                            !archive && (
+                              <span className="text-meta text-muted-foreground">
+                                {t("Check source wording", "请核对原文")}
+                              </span>
+                            )}
                         </div>
                       </li>
                     ))}

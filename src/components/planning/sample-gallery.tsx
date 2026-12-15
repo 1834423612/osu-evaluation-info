@@ -15,6 +15,7 @@ import {
 } from "@/lib/planning/reference-model";
 import {
   SampleTimeline,
+  ProgramActions,
   type AddCourse,
   type ExampleDestination,
   type ProgramLink,
@@ -26,6 +27,7 @@ import {
   programTitle,
   sampleKind,
   sampleLabel,
+  sampleYear,
   type Archive,
 } from "./sample-evidence";
 
@@ -94,6 +96,7 @@ function Schedule({
   gallery,
   selection,
   onProgram,
+  onPlanProgram,
   destination,
   addCourse,
 }: {
@@ -101,6 +104,7 @@ function Schedule({
   gallery: Gallery;
   selection: Selection;
   onProgram?: ProgramLink;
+  onPlanProgram?: (programId: number) => void;
   destination?: ExampleDestination;
   addCourse: AddCourse;
 }) {
@@ -148,6 +152,7 @@ function Schedule({
       program={gallery.programs.find((p) => p.id === selection.program)}
       addCourse={addCourse}
       onProgram={onProgram}
+      onPlanProgram={onPlanProgram}
       destination={destination}
     />
   );
@@ -157,6 +162,7 @@ type Props = {
   addCourse: AddCourse;
   programId?: number;
   onProgram?: ProgramLink;
+  onPlanProgram?: (programId: number) => void;
   destination?: ExampleDestination;
 };
 export function SampleGallery(props: Props) {
@@ -167,6 +173,7 @@ function GalleryView({
   addCourse,
   programId,
   onProgram,
+  onPlanProgram,
   destination,
 }: Props) {
   const t = (en: string, zh: string) => text(locale, en, zh);
@@ -175,11 +182,12 @@ function GalleryView({
     [attempt, setAttempt] = useState(0);
   const [query, setQuery] = useState(""),
     [program, setProgram] = useState(programId ? String(programId) : ""),
-    [scope, setScope] = useState(""),
+    [scope, setScope] = useState("candidate"),
     [college, setCollege] = useState("");
   const [selection, setSelection] = useState<Selection | null>(null),
     [limit, setLimit] = useState(24);
   const heading = useRef<HTMLHeadingElement>(null),
+    revealFirst = useRef(false),
     previous = useRef("");
   useEffect(() => {
     const c = new AbortController();
@@ -191,7 +199,7 @@ function GalleryView({
             setProgram("");
             setCollege("");
             setScope("");
-          }
+          } else setScope("candidate");
         }
       })
       .catch(() => {
@@ -219,20 +227,18 @@ function GalleryView({
       .filter((p) => ids.has(p.id) || String(p.id) === program)
       .sort((a, b) => a.title.localeCompare(b.title));
   }, [gallery, program]);
-  const visible = useMemo(() => {
+  const matches = useMemo(() => {
     const terms = query.toLowerCase().trim().split(/\s+/);
     return (gallery?.samples ?? [])
       .filter((s) => {
         if (program && !s.programIds.includes(Number(program))) return false;
         const paths = s.programIds.map((id) => directory.get(id));
         if (college && !paths.some((p) => p?.college === college)) return false;
-        if (scope === "four" && s.type !== "four_year_example") return false;
-        if (scope === "candidate" && category(s) !== "candidate") return false;
-        if (scope === "review" && category(s) === "candidate") return false;
         const content = [
           s.title,
           s.focus,
           s.year,
+          s.geSystem,
           s.version,
           s.campus,
           ...paths.flatMap((p) =>
@@ -250,11 +256,41 @@ function GalleryView({
           String(b.year ?? "").localeCompare(String(a.year ?? "")) ||
           a.id.localeCompare(b.id),
       );
-  }, [gallery, directory, program, college, scope, query]);
+  }, [gallery, directory, program, college, query]);
+  const visible = useMemo(
+    () =>
+      matches.filter((s) => {
+        if (scope === "four") return s.type.startsWith("four_year");
+        if (scope === "candidate") return category(s) === "candidate";
+        if (scope === "review") return category(s) !== "candidate";
+        return true;
+      }),
+    [scope, matches],
+  );
+  const selectedProgram = useMemo(() => {
+    if (program) return directory.get(Number(program));
+    const input = query.trim().toLowerCase();
+    if (!input) return;
+    const exact = linked.filter(
+      (p) =>
+        (!college || p.college === college) &&
+        [p.code, p.title, p.fullName].some(
+          (name) => name?.toLowerCase() === input,
+        ),
+    );
+    return exact.length === 1 ? exact[0] : undefined;
+  }, [program, directory, query, college, linked]);
+  useEffect(() => {
+    if (!revealFirst.current) return;
+    revealFirst.current = false;
+    if (visible[0]) document.getElementById("sample-" + visible[0].id)?.focus();
+  }, [visible]);
+  const readOnlyMatches =
+    scope === "candidate" ? matches.length - visible.length : 0;
   const selected = gallery?.samples.find((s) => s.id === selection?.id);
   function choose(s: RefSample) {
     const id =
-      s.programIds.find((id) => String(id) === program) ??
+      s.programIds.find((id) => id === selectedProgram?.id) ??
       s.programIds.find(
         (id) => college && directory.get(id)?.college === college,
       ) ??
@@ -286,8 +322,8 @@ function GalleryView({
         )}
         <p className="m-0 w-full basis-full text-control leading-relaxed text-muted-foreground">
           {t(
-            "Compare course sequences across programs. Check your own audit for degree requirements. Examples never award credit.",
-            "对照学校示例查看课程顺序。毕业要求以个人学业审核为准，示例不计入已修学分。",
+            "Compare course sequences. Use your own degree audit to check requirements and credits.",
+            "参考示例了解课程顺序。毕业要求和学分以个人学业审核为准。",
           )}
         </p>
       </header>
@@ -366,6 +402,7 @@ function GalleryView({
                 selection={selection}
                 addCourse={addCourse}
                 onProgram={onProgram}
+                onPlanProgram={onPlanProgram}
                 destination={destination}
               />
             </>
@@ -434,24 +471,26 @@ function GalleryView({
                         setLimit(24);
                       }}
                     >
-                      <option value="">{t("All examples", "所有示例")}</option>
                       <option value="candidate">
-                        {t("Published examples", "已发布示例")}
-                      </option>
-                      <option value="four">
-                        {t("Four-year samples", "四年课表")}
+                        {t("Published semester plans", "已发布的学期制示例")}
                       </option>
                       <option value="review">
-                        {t("Historical and review", "历史与待核对")}
+                        {t(
+                          "Archives, proposals and review",
+                          "历史、提案与待核对资料",
+                        )}
                       </option>
+                      <option value="four">
+                        {t("All four-year sources", "全部四年资料")}
+                      </option>
+                      <option value="">{t("All sources", "全部资料")}</option>
                     </ChoiceSelect>
                   </>
                 )}
               </div>
               <div className="flex min-h-12 flex-wrap items-center justify-between gap-x-3 text-meta text-muted-foreground">
                 <span role="status">
-                  {visible.length} / {gallery.samples.length}{" "}
-                  {t("examples", "份示例")}
+                  {visible.length} / {matches.length} {t("examples", "份示例")}
                 </span>
                 <Button
                   variant="ghost"
@@ -460,7 +499,7 @@ function GalleryView({
                     setCollege("");
                     setProgram("");
                     setQuery("");
-                    setScope("");
+                    setScope(gallery.archive ? "" : "candidate");
                     setLimit(24);
                   }}
                 >
@@ -468,12 +507,50 @@ function GalleryView({
                 </Button>
               </div>
               {!visible.length && (
-                <p role="status">
-                  {t(
-                    "No matching examples. Clear filters or check the program requirements.",
-                    "暂无匹配示例。请清除筛选或查看专业要求。",
+                <div className="border-t border-border pt-4 pb-2">
+                  <p role="status" className="m-0 text-control leading-relaxed">
+                    {selectedProgram && !program && (
+                      <strong>{programTitle(selectedProgram)} · </strong>
+                    )}
+                    {scope === "candidate" &&
+                    (selectedProgram || readOnlyMatches > 0)
+                      ? t(
+                          "No published four-year semester schedule matches this selection.",
+                          "当前筛选下暂无已发布的学期制四年课表。",
+                        )
+                      : t(
+                          "No matching examples. Clear filters or check the program requirements.",
+                          "暂无匹配示例。请清除筛选或查看专业要求。",
+                        )}
+                  </p>
+                  {selectedProgram && (
+                    <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
+                      <ProgramActions
+                        locale={locale}
+                        program={selectedProgram}
+                        onProgram={onProgram}
+                        onPlanProgram={onPlanProgram}
+                      />
+                    </div>
                   )}
-                </p>
+                </div>
+              )}
+              {readOnlyMatches > 0 && (
+                <Button
+                  variant="link"
+                  className="mb-2 h-auto min-h-11 max-w-full justify-start px-0 text-left whitespace-normal"
+                  onClick={() => {
+                    revealFirst.current = true;
+                    setScope("review");
+                    setLimit(24);
+                  }}
+                >
+                  <Iconify iconify="lucide:file-text" size={16} />
+                  {t(
+                    `View ${readOnlyMatches} read-only source${readOnlyMatches === 1 ? "" : "s"}`,
+                    `查看 ${readOnlyMatches} 份只读资料`,
+                  )}
+                </Button>
               )}
               <div className="grid min-w-0 gap-x-6 @min-[38rem]/gallery:grid-cols-2 @min-[65rem]/gallery:grid-cols-3">
                 {visible.slice(0, limit).map((s) => (
@@ -505,7 +582,7 @@ function GalleryView({
                     )}
                     <span className="text-meta text-muted-foreground">
                       {[
-                        s.year,
+                        sampleYear(s),
                         s.campus,
                         ...s.programIds.map((id) => directory.get(id)?.code),
                       ]
@@ -518,10 +595,14 @@ function GalleryView({
                         {s.semesters || s.periods}{" "}
                         {s.semesters
                           ? t("semesters", "个学期")
-                          : t("periods", "个阶段")}
+                          : s.type.includes("quarter")
+                            ? t("quarters", "个季度")
+                            : t("periods", "个阶段")}
                       </span>
                       <span className="inline-flex items-center gap-1 font-medium text-primary">
-                        {t("View schedule", "查看课表")}
+                        {category(s) === "candidate"
+                          ? t("View schedule", "查看课表")
+                          : t("View source", "查看资料")}
                         <Iconify iconify="lucide:chevron-right" size={15} />
                       </span>
                     </span>

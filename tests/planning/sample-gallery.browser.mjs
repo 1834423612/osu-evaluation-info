@@ -9,10 +9,15 @@ const base = localOrigin(process.env.BASE_URL ?? "http://127.0.0.1:3000");
 const dir = process.env.PLANNING_SAMPLE_OUTPUT ?? ".cache/sample-plans";
 await mkdir(dir, { recursive: true });
 const edition = "20261212-r02";
-const programs = [101, 202].map((id) => ({
+const programs = [101, 202, 918].map((id) => ({
   id,
   code: "TEST-" + id,
-  title: id === 101 ? "Visual Arts" : "Art Education",
+  title:
+    id === 101
+      ? "Visual Arts"
+      : id === 918
+        ? "Information Systems"
+        : "Art Education",
   degree: "BA",
   college: "Arts and Sciences",
   hold: false,
@@ -52,15 +57,82 @@ const proposal = {
   candidate: false,
   programIds: [],
 };
+const quarters = {
+  ...history,
+  id: "d".repeat(24),
+  programIds: [918],
+  type: "four_year_quarters",
+  title: "Information Systems",
+  version: "2011 conversion file · preceding quarter curriculum",
+  year: null,
+  semesters: 0,
+  periods: 1,
+  publication: "archived_quarter_example",
+  usage: ["exclude_quarter"],
+};
 const samples = [
   history,
   proposal,
+  quarters,
   candidate,
-  ...Array.from({ length: 25 }, (_, i) => ({
+  { ...candidate, id: "e".repeat(24), geSystem: "GEL", title: "Dietetics" },
+  ...Array.from({ length: 24 }, (_, i) => ({
     ...history,
     id: (100 + i).toString(16).padStart(24, "0"),
     title: "Archive " + i,
   })),
+];
+const quarterPeriods = [
+  {
+    year: 1,
+    season: "Autumn",
+    label: "Year 1 · Autumn quarter",
+    order: 1,
+    items: [
+      {
+        order: 1,
+        label: "CSE 670",
+        courses: [],
+        numbers: [
+          {
+            printed: "CSE 670",
+            matches: [
+              {
+                semester: "CSE 3241",
+                catalog: "CSE 3241",
+                page: 102,
+                conditional: false,
+              },
+              {
+                semester: "CSE 5241",
+                catalog: null,
+                page: 103,
+                conditional: true,
+              },
+            ],
+          },
+        ],
+      },
+      {
+        order: 2,
+        label: "BUSMGT 330",
+        courses: [],
+        numbers: [
+          {
+            printed: "BUSMGT 330",
+            matches: [
+              {
+                semester: "BUSMGT 2320",
+                catalog: "BUSOBA 2320",
+                page: 64,
+                conditional: false,
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  },
 ];
 const periods = Array.from({ length: 8 }, (_, i) => {
   const year = Math.ceil((i + 1) / 2),
@@ -134,6 +206,7 @@ const browser = await chromium.launch({
 try {
   for (const [width, locale] of [
     [1440, "en"],
+    [1280, "zh"],
     [390, "zh"],
     [320, "en"],
   ]) {
@@ -148,7 +221,8 @@ try {
     const errors = [],
       read = [],
       calls = [];
-    let offline = false;
+    let offline = false,
+      sampleOffline = false;
     await context.route("**/*", (route) => {
       const r = route.request(),
         u = new URL(r.url());
@@ -178,6 +252,9 @@ try {
         if (view === "examples")
           return route.fulfill({ json: { edition, samples } });
         if (view === "sample") {
+          if (sampleOffline) {
+            return route.fulfill({ status: 503, json: {} });
+          }
           const sample = samples.find(
               (s) => s.id === u.searchParams.get("example"),
             ),
@@ -186,7 +263,12 @@ try {
               : null;
           read.push([sample.id, programId]);
           return route.fulfill({
-            json: { sample, edition, programId, periods },
+            json: {
+              sample,
+              edition,
+              programId,
+              periods: sample === quarters ? quarterPeriods : periods,
+            },
           });
         }
       }
@@ -260,13 +342,71 @@ try {
       );
     };
     await show();
-    assert.equal(await rows.count(), 24);
+    assert.equal(await rows.count(), 1);
     assert.match(await rows.first().innerText(), /Visual Arts and Design/);
     await check("gallery");
-    await button(t("Show more examples", "显示更多示例")).click();
-    assert.equal(await rows.count(), 28);
     const back = () => button(t("All examples", "所有示例")).click();
     const add = button(/Add to plan|添加到规划/);
+    await gallery.getByRole("searchbox").fill("test-918");
+    assert.equal(await rows.count(), 0);
+    assert.equal(
+      await button(t("View program requirements", "查看专业要求")).count(),
+      1,
+    );
+    await gallery.getByRole("searchbox").clear();
+    await gallery
+      .getByRole("combobox", { name: t("Program", "专业"), exact: true })
+      .click();
+    await p.locator('[data-choice-value="918"]').click();
+    assert.equal(await rows.count(), 0);
+    await button(t("View program requirements", "查看专业要求")).waitFor();
+    await check("program");
+    await button(/read-only source|只读资料/).click();
+    assert.equal(await rows.count(), 1);
+    assert.match(await rows.first().innerText(), /quarter|季度制/i);
+    assert.match(await rows.first().innerText(), /2011/);
+    await p.waitForFunction(() =>
+      document.activeElement?.id.startsWith("sample-"),
+    );
+    sampleOffline = true;
+    await p.keyboard.press("Enter");
+    const retry = button(t("Retry", "重试"));
+    await retry.waitFor();
+    sampleOffline = false;
+    await retry.click();
+    await gallery.getByText("BUSOBA 2320", { exact: true }).waitFor();
+    assert.match(await gallery.innerText(), /CSE 3241/);
+    assert.match(await gallery.innerText(), /CSE 5241/);
+    assert.match(await gallery.innerText(), /Multiple|多条|多个/);
+    assert.match(await gallery.innerText(), /conditions|条件/i);
+    assert.equal(
+      await gallery.locator('a[href$="q2s_guide.pdf#page=102"]').count(),
+      1,
+    );
+    assert.equal(await add.count(), 0);
+    await check("quarters");
+    await back();
+    assert.equal(
+      await rows.first().evaluate((el) => el === document.activeElement),
+      true,
+    );
+    await button(t("Reset filters", "重置筛选")).click();
+    assert.equal(await rows.count(), 1);
+    await gallery
+      .getByRole("combobox", { name: t("Schedule type", "示例类型") })
+      .click();
+    await p.locator('[data-choice-value="review"]').click();
+    assert.equal(await rows.count(), 24);
+    await button(t("Show more examples", "显示更多示例")).click();
+    assert.equal(await rows.count(), 28);
+    const legacy = button(/Dietetics/);
+    assert.match(await legacy.innerText(), /Legacy GE|旧通识/);
+    await legacy.click();
+    await gallery
+      .getByText("MATH 1151 — Calculus I", { exact: true })
+      .waitFor();
+    assert.equal(await add.count(), 0);
+    await back();
     for (const sample of [history, proposal]) {
       await button(new RegExp(sample.title)).click();
       await gallery
@@ -276,6 +416,7 @@ try {
       await back();
     }
     assert.deepEqual(read.at(-1), [proposal.id, null]);
+    await button(t("Reset filters", "重置筛选")).click();
     await gallery.getByRole("searchbox").fill("Visual Arts and Design");
     await rows.first().click();
     await add.waitFor();

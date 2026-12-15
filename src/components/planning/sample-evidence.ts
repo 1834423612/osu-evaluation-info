@@ -6,6 +6,12 @@ import {
   type SampleDetail,
 } from "@/lib/planning/reference-model";
 import { text, type Locale } from "@/lib/i18n";
+import {
+  hasQuarters,
+  legacyEducation,
+  oldSubjectNumber,
+  publishedSemesterSample,
+} from "@/lib/planning/public-samples";
 
 export function category(sample: RefSample) {
   if (
@@ -14,19 +20,28 @@ export function category(sample: RefSample) {
   )
     return "history";
   if (
-    /proposal/.test(sample.publication) ||
+    /propos(?:al|ed)/i.test(
+      [sample.publication, sample.title, sample.review].join(" "),
+    ) ||
     sample.usage.includes("proposal_review")
   )
     return "proposal";
   if (sample.usage.includes("new_entry_hold")) return "hold";
   if (sample.usage.includes("identity_review")) return "identity";
-  return sample.candidate ? "candidate" : "review";
+  if (legacyEducation(sample)) return "legacy";
+  return sample.candidate && publishedSemesterSample(sample)
+    ? "candidate"
+    : "review";
+}
+export function sampleYear(sample: RefSample) {
+  return sample.year ?? sample.version?.match(/\b(?:19|20)\d{2}\b/)?.[0];
 }
 export function sampleLabel(sample: RefSample, locale: Locale) {
   const t = (en: string, zh: string) => text(locale, en, zh);
   return {
-    history: t("Historical", "历史资料"),
-    proposal: t("Proposal", "提案资料"),
+    history: t("Archive · read only", "历史资料 · 只读"),
+    proposal: t("Proposal · read only", "提案 · 只读"),
+    legacy: t("Legacy GE · read only", "旧通识制度 · 只读"),
     hold: t("New entry on hold", "新生录取暂停"),
     identity: t("Verify course identity", "课号待核验"),
     candidate: t("Published example", "已发布示例"),
@@ -35,6 +50,10 @@ export function sampleLabel(sample: RefSample, locale: Locale) {
 }
 export function sampleKind(sample: RefSample, locale: Locale) {
   const t = (en: string, zh: string) => text(locale, en, zh);
+  if (hasQuarters(sample))
+    return sample.semesters === 0
+      ? t("Quarter system", "季度制")
+      : t("Calendar transition", "学制过渡期");
   if (sample.type === "four_year_example") return t("Four years", "四年课表");
   if (sample.type === "first_semester_example")
     return t("First semester", "第一学期");
@@ -64,16 +83,14 @@ export function placement(
   const sample = detail.sample;
   if (
     !program ||
+    detail.edition === "archive" ||
     program.hold ||
     detail.programId !== program.id ||
     !sample.programIds.includes(program.id) ||
     category(sample) !== "candidate" ||
-    !sample.candidate ||
-    sample.publication !== "published_example" ||
-    !sample.usage.includes("verify_before_advice") ||
-    sample.usage.some((u) => u !== "verify_before_advice") ||
     course.relation !== "example_placement" ||
-    !course.code
+    !course.code ||
+    oldSubjectNumber(course.code)
   )
     return null;
   if (
