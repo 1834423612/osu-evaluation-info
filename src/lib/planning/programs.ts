@@ -46,6 +46,19 @@ export function planningPrograms(plan: Plan) {
 
 type Requirement = Plan["requirements"][number];
 
+/** Match the initially visible report and the “plan remaining” action. */
+export function progressProgram(plan: Plan, id?: string) {
+  const choices = planningPrograms(plan);
+  const selected = choices.find((p) => p.id === id);
+  if (selected) return selected;
+  const docs = new Map(plan.documents.map((d) => [d.id, d.auditMode]));
+  return (
+    choices.find((p) => p.reference && p.studyGoal) ??
+    choices.find((p) => docs.get(p.documentId) === "planned") ??
+    choices.find((p) => docs.get(p.documentId) === "official") ??
+    choices[0]
+  );
+}
 function headingCodes(rule: Requirement): Requirement["alternatives"] {
   const match =
     /^(?:Placeholder:\s*)?([A-Z][A-Z&]{1,11})\s+(\d{4}(?:\.\d{1,2})?[A-Z]?)(?:\s+or\s+(\d{4}(?:\.\d{1,2})?[A-Z]?))?\b/.exec(

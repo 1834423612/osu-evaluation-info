@@ -15,6 +15,7 @@ import {
 } from "./requirement-outline";
 import { ChoiceSelect } from "@/components/ui/choice-select";
 
+import { inStudyTrack } from "@/lib/planning/requirement-outline";
 import { normalizeLocalSearchText } from "@/lib/search/local-text";
 import type {
   AuditMode,
@@ -78,10 +79,12 @@ export function StatusLabel({
   state,
   locale,
   reportLabel = false,
+  linkedStudy,
 }: {
   state: Status;
   locale: Locale;
   reportLabel?: boolean;
+  linkedStudy?: "completed" | "in-progress";
 }) {
   return (
     <>
@@ -90,7 +93,15 @@ export function StatusLabel({
         className={`text-meta font-medium text-(--state-ink) ${statusTone({ state })}`}
       >
         {reportLabel ? "BDP " : ""}
-        {stateText[state][locale === "zh" ? 1 : 0]}
+        {linkedStudy === "completed"
+          ? locale === "zh"
+            ? "已修 · 已关联"
+            : "Taken · Linked"
+          : linkedStudy === "in-progress"
+            ? locale === "zh"
+              ? "在修 · 已关联"
+              : "In progress · Linked"
+            : stateText[state][locale === "zh" ? 1 : 0]}
       </span>
     </>
   );
@@ -192,6 +203,7 @@ function pruneForest(
   }
   for (let i = ordered.length - 1; i >= 0; i--) {
     const { rule, children } = ordered[i];
+    if (filter !== "all" && !inStudyTrack(rule)) continue;
     const retained = children
       .map((branch) => visible.get(branch.rule.id))
       .filter((child): child is TreeBranch => Boolean(child));
@@ -316,11 +328,15 @@ export function ProgramTree({
   const stateCounts = useMemo(() => {
     const counts = new Map<Status, number>();
     for (const { rule, children } of ordered) {
-      if (!children.length || rule.courses.length || rule.constraint)
+      if (
+        inStudyTrack(rule) &&
+        (!children.length || rule.courses.length || rule.constraint)
+      )
         counts.set(rule.status, (counts.get(rule.status) ?? 0) + 1);
     }
     return counts;
   }, [ordered]);
+  const selectedTracks = program.rules.filter((r) => r.track === "selected");
   const selectLabel = t("Filter requirements by status", "按要求状态筛选");
   return (
     <>
@@ -362,6 +378,35 @@ export function ProgramTree({
             ))}
           </ChoiceSelect>
         </div>
+        {!!selectedTracks.length && (
+          <div
+            className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-border bg-teal-50/60 px-3 py-2 text-meta @min-[540px]:px-5"
+            data-study-track-summary=""
+          >
+            <strong className="font-semibold wrap-anywhere text-teal-900">
+              {t("In this plan · ", "本方案方向 · ")}
+              {selectedTracks.map((r) => r.title).join(" · ")}
+            </strong>
+            <span className="text-muted-foreground">
+              {t(
+                "Counts and status filters cover this path only. Your declared major is unchanged.",
+                "统计和状态筛选只计入本方案方向。这里的选择不会更改学校的专业申报。",
+              )}
+            </span>
+            {filter !== "all" && (
+              <button
+                type="button"
+                className="min-h-10 text-primary underline underline-offset-4"
+                onClick={() => {
+                  search("");
+                  pickFilter("all");
+                }}
+              >
+                {t("View all tracks", "查看所有方向")}
+              </button>
+            )}
+          </div>
+        )}
         {filtering && (
           <div
             aria-live="polite"
@@ -800,15 +845,19 @@ function RuleForest({
       rule.status !== "completed";
     const conditions = [
       rule.condition,
-      record?.kind === "unlinked" && !childCount
+      rule.surveyMatch
         ? zh
-          ? "有记录，待关联"
-          : "Record found · Not linked"
-        : record?.kind === "conflict" && !childCount
+          ? "已有入学课，待新学院确认"
+          : "Survey found · Confirm with the new college"
+        : record?.kind === "unlinked" && !childCount
           ? zh
-            ? "请核对记录和关联"
-            : "Check records and assignments"
-          : "",
+            ? "有记录，待关联"
+            : "Record found · Not linked"
+          : record?.kind === "conflict" && !childCount
+            ? zh
+              ? "请核对记录和关联"
+              : "Check records and assignments"
+            : "",
       rule.placeholder ? (zh ? "占位要求" : "Placeholder") : "",
       rule.constraint ? (zh ? "毕业条件" : "Constraint") : "",
     ].filter(Boolean);
@@ -837,7 +886,26 @@ function RuleForest({
         key={rule.id}
         nodeId={rule.id}
         depth={depth}
-        title={<RuleTitle title={name} />}
+        title={
+          <>
+            <RuleTitle title={name} />
+            {(rule.track === "selected" || rule.track === "alternative") && (
+              <span
+                data-study-track={rule.track}
+                className="ms-2 inline-block rounded-sm bg-slate-100 px-1.5 py-0.5 align-middle text-meta font-medium text-slate-700 data-[study-track=selected]:bg-teal-100 data-[study-track=selected]:text-teal-900"
+              >
+                {rule.track === "selected"
+                  ? zh
+                    ? "本方案方向"
+                    : "In this plan"
+                  : zh
+                    ? "其他方向"
+                    : "Alternative track"}
+              </span>
+            )}
+          </>
+        }
+
         metadata={
           (conditions.length > 0 || countLabel || placementLabel) && (
             <>
@@ -863,11 +931,20 @@ function RuleForest({
           )
         }
         status={
-          <StatusLabel
-            state={rule.status}
-            locale={view.locale}
-            reportLabel={distinguishReport}
-          />
+          !inStudyTrack(rule) &&
+          rule.source !== "report" &&
+          (rule.status === "remaining" || rule.status === "unknown") ? (
+            <span className="text-meta text-muted-foreground">
+              {zh ? "不计入本方向" : "Outside this path"}
+            </span>
+          ) : (
+            <StatusLabel
+              state={rule.status}
+              locale={view.locale}
+              reportLabel={distinguishReport}
+              linkedStudy={rule.linkedStudy}
+            />
+          )
         }
         match={active}
         expanded={expanded}

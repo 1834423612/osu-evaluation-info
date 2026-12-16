@@ -1,7 +1,12 @@
 import { text as plannerText, type Locale } from "../i18n.ts";
 import type { Plan } from "./model.ts";
 import { requirementCoverage } from "./groups.ts";
-import { referenceCoverages, referenceProgress } from "./reference-coverage.ts";
+import { isUniversitySurvey, universitySurvey } from "./degree-policy.ts";
+import {
+  activeReference,
+  referenceCoverages,
+  referenceProgress,
+} from "./reference-coverage.ts";
 import { auditRequirement, requirementCodes } from "./programs.ts";
 import { isGraduationConstraint } from "./requirement-search.ts";
 import { requirementProgress } from "./snapshots.ts";
@@ -35,12 +40,70 @@ export type RuleView = {
   assigned: number;
   constraint: boolean;
   placeholder?: boolean;
+  surveyMatch?: boolean;
+  track?: "selected" | "alternative" | "outside";
+  linkedStudy?: "completed" | "in-progress";
   evidence: string[];
   record?: ReferenceRecord;
   blocked?: boolean;
 };
 
 type ImportedRule = Plan["requirements"][number];
+/** Filter only the local scenario. An imported BDP report keeps every
+ * reported branch and status. Ignore stale, missing and non-sibling paths. */
+function trackRoles(program: Plan["programs"][number], rules: ImportedRule[]) {
+  const roles = new Map<string, NonNullable<RuleView["track"]>>();
+  if (!activeReference(program) || !program.studyGoal) return roles;
+  const paths = new Map<string, ImportedRule>();
+  const duplicate = new Set<string>();
+  for (const rule of rules)
+    if (rule.referenceRule) {
+      const path = rule.referenceRule.path;
+      if (paths.has(path)) duplicate.add(path);
+      paths.set(path, rule);
+    }
+  const choices = new Map<string, string>();
+  for (const [parent, value] of Object.entries(program.studyGoal.tracks)) {
+    const root = paths.get(parent),
+      child = paths.get(value);
+    if (
+      !root ||
+      !child ||
+      duplicate.has(parent) ||
+      duplicate.has(value) ||
+      root.kind !== "any" ||
+      root.referenceRule?.children !== 1 ||
+      root.referenceRule.check ||
+      root.referenceRule.optional ||
+      child.parentId !== root.id ||
+      child.referenceRule?.check
+    )
+      continue;
+    choices.set(parent, value);
+  }
+  for (const [path, rule] of paths) {
+    const steps = path.split(".");
+    let parent = steps[0];
+    for (const step of steps.slice(1)) {
+      const next = parent + "." + step;
+      const selected = choices.get(parent);
+      if (selected && paths.get(next)?.referenceRule?.check === false) {
+        if (next !== selected) {
+          roles.set(rule.id, path === next ? "alternative" : "outside");
+          break;
+        }
+        if (next === path) roles.set(rule.id, "selected");
+      }
+      parent = next;
+    }
+  }
+  return roles;
+}
+
+export function inStudyTrack(rule: Pick<RuleView, "track">) {
+  return rule.track !== "alternative" && rule.track !== "outside";
+}
+
 function reviewReason(
   issue: NonNullable<ReferenceRecord["issue"]>,
   locale: Locale,
@@ -226,166 +289,243 @@ export function auditProgramView(
     : null;
   const personal =
     precomputed && referenceEvidence(plan, program, precomputed, roster);
-  const rules: RuleView[] = plan.requirements
-    .filter((rule) => rule.programId === program.id)
-    .map((stored) => {
-      const rule = auditRequirement(plan, stored);
-      const placement = precomputed?.get(rule.id);
-      const record = personal?.records.get(rule.id);
-      const blocked = !!personal && !personal.eligible.has(rule.id);
-      const coverage = placement ?? requirementCoverage(plan, rule.id);
-      const assignedIds = new Set(coverage.courses.map((course) => course.id));
-      const courses: CourseOption[] = [
-        ...new Map(
-          requirementCodes(rule, plan).map((option) => {
-            const key = courseKey(option);
-            const row = roster.get(key);
-            const course: CourseOption = {
-              subject: option.subject,
-              number: option.number,
-            };
-            course.title = row?.course.title || optionTitles.get(key);
-            if (row) {
-              course.boardState = row.course.status;
-              if (
-                row.course.userStatus === "registered" &&
-                row.course.status === "planned"
-              )
-                course.registered = true;
-              if (
-                personal &&
-                row.course.status === "unknown" &&
-                row.course.evidenceRole === "observation"
-              )
-                course.review = true;
-              course.assignExisting =
-                row.course.status === "planned" &&
-                !row.protectedRecord &&
-                !!row.course.id &&
-                !assignedIds.has(row.course.id) &&
-                !blocked &&
-                !personal?.occupied.has(key) &&
-                record?.kind !== "conflict";
-              course.term = semesterLabel(row.term, locale);
-              const origin = row.semester.creditOrigin;
-              if (
-                row.course.status === "completed" &&
-                (origin === "transfer" || origin === "exam")
-              )
-                course.creditOrigin = origin;
-            }
-            return [key, course] as const;
-          }),
-        ).values(),
-      ];
-      let status: Status;
-      if (record?.report) {
-        status = record.report.status;
-      } else if (record?.kind === "unlinked" || record?.kind === "conflict") {
-        status = "unknown";
-      } else if (rule.reportedStatus && !rule.referenceRule) {
-        status = rule.reportedStatus;
-      } else {
-        const state = (
-          placement
-            ? referenceProgress(placement)
-            : requirementProgress(plan, rule.id)
-        ).state;
-        if (state === "satisfied") status = "completed";
-        else if (
-          state === "planned" ||
-          (requirementGroups.has(rule.id) && coverage.fulfilled)
-        )
-          status = "planned";
-        else status = state === "insufficient" ? "remaining" : "unknown";
-      }
-      const evidence: string[] = [];
-      if (record?.report) {
-        const { mode, version, page } = record.report;
-        const label =
-          mode === "official"
-            ? t("Official BDP report", "BDP 正式报告")
-            : mode === "planned"
-              ? t("Planned BDP report", "BDP 规划报告")
-              : t("Imported BDP report", "导入的 BDP 报告");
-        evidence.push(
-          [
-            label,
-            program.code,
-            version,
-            page && t(`Report page ${page}`, `报告第 ${page} 页`),
-          ]
-            .filter(Boolean)
-            .join(" · "),
-        );
-        evidence.push(
-          t(
-            "The report shows this result. No credits were added to the reference.",
-            "状态来自个人报告，项目参考未额外计入学分。",
-          ),
-        );
-      }
-      if (record?.kind === "unlinked")
-        evidence.push(
-          t(
-            "A course number matches. Check how it counts for this requirement.",
-            "课号与候选课一致，请核对该课程能否计入此项。",
-          ),
-        );
-      if (record?.issue) evidence.push(reviewReason(record.issue, locale));
-      if (record?.grade)
-        evidence.push(
-          t(
-            "Check the minimum grade in your report",
-            "请在报告中核对最低成绩要求",
-          ) +
-            " · " +
-            record.grade,
-        );
-      if (rule.page !== null)
-        evidence.push(t(`Report page ${rule.page}`, `报告第 ${rule.page} 页`));
-      if (coverage.count > 0 && coverage.credits > 0) {
-        evidence.push(
-          t(
-            `Known assigned credits: ${coverage.credits}`,
-            `已关联课程的已知学分 ${coverage.credits}`,
-          ),
-        );
-      }
-      for (const course of coverage.courses) {
-        if (!course.subject || !course.number) continue;
-        const key = courseKey({
-          subject: course.subject,
-          number: course.number,
-        });
-        const creditOrigin = course.id && originsById.get(course.id);
-        if (creditOrigin === "transfer")
-          evidence.push(`${key} · ${t("Transfer credit", "转学学分")}`);
-        if (creditOrigin === "exam")
-          evidence.push(`${key} · ${t("Exam credit", "考试学分")}`);
-      }
-      const title =
-        rule.title ||
-        courses.map(courseKey).join(" / ") ||
-        t("Degree requirement", "学业要求");
-      return {
-        id: rule.id,
-        parentId: rule.parentId,
-        title,
-        status,
-        source: rule.reportedStatus || record?.report ? "report" : "estimate",
-        ...(record && { record }),
-        ...(blocked && { blocked }),
-        condition: ruleCondition(rule, locale),
-        courses,
-        assigned: coverage.count,
-        constraint:
-          !!rule.referenceRule?.check || isGraduationConstraint(title),
-        placeholder:
-          placeholderRules.has(rule.id) || /^Placeholder:\s*/i.test(title),
-        evidence,
-      };
-    });
+  const parents = new Set(plan.requirements.map((r) => r.parentId));
+  const survey =
+    program.reference && activeReference(program)
+      ? universitySurvey(plan)
+      : null;
+  const requirements = plan.requirements.filter(
+    (rule) => rule.programId === program.id,
+  );
+  const tracks = trackRoles(program, requirements);
+  const rules: RuleView[] = requirements.map((stored) => {
+    const rule = auditRequirement(plan, stored);
+    const placement = precomputed?.get(rule.id);
+    let record = personal?.records.get(rule.id);
+    const blocked = !!personal && !personal.eligible.has(rule.id);
+    const coverage = placement ?? requirementCoverage(plan, rule.id);
+    const assignedIds = new Set(coverage.courses.map((course) => course.id));
+    const courses: CourseOption[] = [
+      ...new Map(
+        requirementCodes(rule, plan).map((option) => {
+          const key = courseKey(option);
+          const row = roster.get(key);
+          const course: CourseOption = {
+            subject: option.subject,
+            number: option.number,
+          };
+          course.title = row?.course.title || optionTitles.get(key);
+          if (row) {
+            course.boardState = row.course.status;
+            if (
+              row.course.userStatus === "registered" &&
+              row.course.status === "planned"
+            )
+              course.registered = true;
+            if (
+              personal &&
+              row.course.status === "unknown" &&
+              row.course.evidenceRole === "observation"
+            )
+              course.review = true;
+            course.assignExisting =
+              row.course.status === "planned" &&
+              !row.protectedRecord &&
+              !!row.course.id &&
+              !assignedIds.has(row.course.id) &&
+              !blocked &&
+              !personal?.occupied.has(key) &&
+              record?.kind !== "conflict";
+            course.term = semesterLabel(row.term, locale);
+            const origin = row.semester.creditOrigin;
+            if (
+              row.course.status === "completed" &&
+              (origin === "transfer" || origin === "exam")
+            )
+              course.creditOrigin = origin;
+          }
+          return [key, course] as const;
+        }),
+      ).values(),
+    ];
+    // A previously taken first-year survey may be outside the new college's
+    // menu. Present it first without changing the public menu or allocating it.
+    const surveyMatch =
+      survey?.confirmed &&
+      !record &&
+      !parents.has(rule.id) &&
+      rule.minimumCourses === 1 &&
+      isUniversitySurvey(rule.title ?? "") &&
+      !coverage.count &&
+      !survey.row.course.repeated &&
+      !survey.row.course.studySuggestion
+        ? survey
+        : null;
+    if (surveyMatch) {
+      const { course } = surveyMatch.row;
+      courses.unshift({
+        subject: course.subject!,
+        number: course.number!,
+        title: course.title,
+        boardState: course.status,
+        registered: course.userStatus === "registered",
+        term: semesterLabel(surveyMatch.row.term, locale),
+      });
+      record = { kind: "unlinked", single: true, codes: [surveyMatch.code] };
+    }
+    let status: Status;
+    if (record?.report) {
+      status = record.report.status;
+    } else if (record?.kind === "unlinked" || record?.kind === "conflict") {
+      status = "unknown";
+    } else if (rule.reportedStatus && !rule.referenceRule) {
+      status = rule.reportedStatus;
+    } else {
+      const state = (
+        placement
+          ? referenceProgress(placement)
+          : requirementProgress(plan, rule.id)
+      ).state;
+      if (state === "satisfied") status = "completed";
+      else if (
+        state === "planned" ||
+        (requirementGroups.has(rule.id) && coverage.fulfilled)
+      )
+        status = "planned";
+      else status = state === "insufficient" ? "remaining" : "unknown";
+    }
+    if (
+      !rule.reportedStatus &&
+      !record?.report &&
+      isUniversitySurvey(rule.title ?? "") &&
+      (surveyMatch?.row.course.status === "in-progress" ||
+        (!program.reference &&
+          coverage.courses.length === 1 &&
+          coverage.courses[0].status === "in-progress"))
+    )
+      status = "in-progress";
+    // A local choice has no authority to confirm a grade or a program
+    // decision. Describe the linked attempt separately from that decision.
+    const study =
+      record?.single &&
+      record.kind === "linked" &&
+      status === "planned" &&
+      placement?.fulfilled &&
+      coverage.courses.length === 1
+        ? coverage.courses[0].status
+        : undefined;
+    const linkedStudy =
+      study === "completed" || study === "in-progress" ? study : undefined;
+    const evidence: string[] = [];
+    if (linkedStudy === "completed")
+      evidence.push(
+        t(
+          "You've taken this course and linked it here. The school confirms whether it satisfies the requirement.",
+          "这门课已修并关联到此项，能否满足要求仍由学校确认。",
+        ),
+      );
+    if (linkedStudy === "in-progress")
+      evidence.push(
+        t(
+          "You've linked a course in progress. Check the result with your school after completion.",
+          "已关联正在修读的课程，完成后请核对学校的审核结果。",
+        ),
+      );
+    if (record?.report) {
+      const { mode, version, page } = record.report;
+      const label =
+        mode === "official"
+          ? t("Official BDP report", "BDP 正式报告")
+          : mode === "planned"
+            ? t("Planned BDP report", "BDP 规划报告")
+            : t("Imported BDP report", "导入的 BDP 报告");
+      evidence.push(
+        [
+          label,
+          program.code,
+          version,
+          page && t(`Report page ${page}`, `报告第 ${page} 页`),
+        ]
+          .filter(Boolean)
+          .join(" · "),
+      );
+      evidence.push(
+        t(
+          "The report shows this result. No credits were added to the reference.",
+          "状态来自个人报告，项目参考未额外计入学分。",
+        ),
+      );
+    }
+    if (surveyMatch)
+      evidence.push(
+        t(
+          "Your first-year survey is already on the plan. Confirm that the new college accepts it before taking another.",
+          "方案已有入学课。换专业后请先向新学院确认是否认可，再决定是否补修。",
+        ),
+      );
+    else if (record?.kind === "unlinked")
+      evidence.push(
+        t(
+          "A course number matches. Check how it counts for this requirement.",
+          "课号与候选课一致，请核对该课程能否计入此项。",
+        ),
+      );
+    if (record?.issue) evidence.push(reviewReason(record.issue, locale));
+    if (record?.grade)
+      evidence.push(
+        t(
+          "Check the minimum grade in your report",
+          "请在报告中核对最低成绩要求",
+        ) +
+          " · " +
+          record.grade,
+      );
+    if (rule.page !== null)
+      evidence.push(t(`Report page ${rule.page}`, `报告第 ${rule.page} 页`));
+    if (coverage.count > 0 && coverage.credits > 0) {
+      evidence.push(
+        t(
+          `Known assigned credits: ${coverage.credits}`,
+          `已关联课程的已知学分 ${coverage.credits}`,
+        ),
+      );
+    }
+    for (const course of coverage.courses) {
+      if (!course.subject || !course.number) continue;
+      const key = courseKey({
+        subject: course.subject,
+        number: course.number,
+      });
+      const creditOrigin = course.id && originsById.get(course.id);
+      if (creditOrigin === "transfer")
+        evidence.push(`${key} · ${t("Transfer credit", "转学学分")}`);
+      if (creditOrigin === "exam")
+        evidence.push(`${key} · ${t("Exam credit", "考试学分")}`);
+    }
+    const title =
+      rule.title ||
+      courses.map(courseKey).join(" / ") ||
+      t("Degree requirement", "学业要求");
+    return {
+      id: rule.id,
+      parentId: rule.parentId,
+      title,
+      status,
+      source: rule.reportedStatus || record?.report ? "report" : "estimate",
+      ...(record && { record }),
+      ...(surveyMatch && { surveyMatch: true }),
+      ...(tracks.has(rule.id) && { track: tracks.get(rule.id) }),
+      ...(linkedStudy && { linkedStudy }),
+      ...(blocked && { blocked }),
+      condition: ruleCondition(rule, locale),
+      courses,
+      assigned: coverage.count,
+      constraint: !!rule.referenceRule?.check || isGraduationConstraint(title),
+      placeholder:
+        placeholderRules.has(rule.id) || /^Placeholder:\s*/i.test(title),
+      evidence,
+    };
+  });
   return {
     title: program.title || program.code || t("Program", "专业"),
     metadata,

@@ -290,3 +290,26 @@ test("conditional, excluded or unsupported reference paths do not offer a person
   assert.equal(excluded.record, undefined);
   assert.ok(!excluded.courses.some((c) => c.number === "1110.01"));
 });
+
+test("a settled transfer on a locally linked path is not worded as future study or official approval", () => {
+  const plan = report();
+  plan.programs[0].appliedVersion = null;
+  const local = reference(plan, { rules: [grade] });
+  const choice = view(local)[2];
+  const attempt = local.semesters
+    .flatMap((s) => s.courses)
+    .find((c) => c.number === "1110.01");
+  local.allocations.push({
+    courseId: attempt.id,
+    requirementId: choice.id,
+    confirmed: true,
+  });
+  for (const item of view(local).slice(1, 3)) {
+    assert.equal(item.status, "planned");
+    assert.equal(item.record.kind, "linked");
+    assert.equal(item.linkedStudy, "completed");
+    assert.equal(item.source, "estimate");
+    assert.match(item.evidence.join(" "), /taken.+school/i);
+  }
+  assert.match(view(local, "zh")[2].evidence.join(" "), /已修.+学校/);
+});

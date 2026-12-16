@@ -316,7 +316,7 @@ try {
       });
       await page
         .getByRole("button", {
-          name: t("My progress", "我的进度"),
+          name: t("Check progress", "查看进度"),
           exact: true,
         })
         .click();

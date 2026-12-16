@@ -1,5 +1,5 @@
 import type { Plan, PlanCourse } from "./model.ts";
-import { termOrder } from "./schedule.ts";
+import { recordedSemesterCampus, termOrder } from "./schedule.ts";
 import type { BoardCourse } from "./workspace.ts";
 
 type Semester = Plan["semesters"][number];
@@ -68,11 +68,72 @@ export function allocationEvidence(plan: Plan) {
   return eligible;
 }
 
+// The board chooses one observation for display. Keep the lower bound from
+// all reports of that dated attempt, without mixing statuses or retakes.
+export function postedAttempts(plan: Plan) {
+  const attempts = new Map<
+    string,
+    {
+      hours: number | null;
+      disputed: boolean;
+      campus?: Semester["campus"] | null;
+      unknownOrigin: boolean;
+    }
+  >();
+  for (const semester of plan.semesters) {
+    if (
+      semester.creditOrigin === "exam" ||
+      semester.creditOrigin === "transfer"
+    )
+      continue;
+    for (const course of semester.courses) {
+      const status = academicStatus(course, semester);
+      const term = (semester.term ?? course.term)?.replaceAll(" ", "");
+      if (!term || (status !== "completed" && status !== "in-progress"))
+        continue;
+      const key =
+        course.subject + " " + course.number + "|" + term + "|" + status;
+      const prior = attempts.get(key);
+      const { credits } = course;
+      const { campus } = semester;
+      if (!prior) {
+        attempts.set(key, {
+          hours: credits,
+          disputed: false,
+          campus,
+          unknownOrigin: semester.creditOrigin === "unknown",
+        });
+        continue;
+      }
+      if (prior.hours !== credits) {
+        prior.disputed = true;
+        prior.hours = Math.min(prior.hours ?? 0, credits ?? 0);
+      }
+      if (campus && prior.campus !== campus)
+        prior.campus = prior.campus === undefined ? campus : null;
+      if (semester.creditOrigin === "unknown") prior.unknownOrigin = true;
+    }
+  }
+  return attempts;
+}
+
+/** Planning may retain the lower bound for standing, while a disputed
+ * attempt cannot confer an exact GE, Survey or prerequisite placement. */
+export function disputedAttempts(plan: Plan) {
+  const conflicts = new Set<string>();
+  for (const [key, attempt] of postedAttempts(plan)) {
+    if (attempt.disputed || attempt.campus === null)
+      conflicts.add(key.slice(0, key.lastIndexOf("|")));
+  }
+  return conflicts;
+}
+
 /** Board rows intentionally coalesce statuses for display. For prerequisite
  * timing, the status, identity and term must come from the same attempt. */
 export function academicRows(
   plan: Plan,
   conflicts?: Set<string>,
+  purpose: "progress" | "workload" = "progress",
 ): BoardCourse[] {
   const sources = new Map(plan.documents.map((d) => [d.id, d]));
   const placements = new Map(
@@ -110,6 +171,11 @@ export function academicRows(
     );
   }
   const possibleDates = new Map<string, Set<string>>();
+  // Progress keeps a single best observation. A registered seat or current
+  // attempt can still consume time independently of an earlier award.
+  const seats = new Map<string, BoardCourse>();
+  const seatKey = (r: BoardCourse) =>
+    r.course.subject + " " + r.course.number + "|" + r.term;
   for (const semester of plan.semesters)
     for (const original of semester.courses) {
       // A BDP placeholder belongs on the board, never in enrollment or load.
@@ -143,6 +209,16 @@ export function academicRows(
         protectedRecord:
           credit || status === "completed" || status === "in-progress",
       };
+      if (
+        purpose === "workload" &&
+        term !== "credit" &&
+        term !== "unassigned" &&
+        (status === "in-progress" || status === "planned")
+      ) {
+        const seat = seatKey(next);
+        const known = seats.get(seat);
+        if (!known || strength(known) < strength(next)) seats.set(seat, next);
+      }
       const delta = previous ? strength(next) - strength(previous) : 1;
       if (delta < 0) continue;
       if (
@@ -166,5 +242,73 @@ export function academicRows(
       if (dates.size > 1)
         for (const term of dates) conflicts.add(key + "|" + term);
     }
-  return [...rows.values()];
+  if (seats.size) {
+    for (const row of rows.values())
+      if (["completed", "planned", "in-progress"].includes(row.course.status))
+        seats.delete(seatKey(row));
+    for (const [key, row] of seats) rows.set("seat|" + key, row);
+  }
+  // An otherwise identical transcript observation may supply the campus
+  // omitted by another report. Use only the same code, term and status. An
+  // actual disagreement remains a conflict, never a preferred campus.
+  const attempts = postedAttempts(plan);
+  for (const row of rows.values()) {
+    const c = row.course;
+    if (
+      row.semester.campus ||
+      row.term === "credit" ||
+      row.term === "unassigned" ||
+      (c.status !== "completed" && c.status !== "in-progress")
+    )
+      continue;
+    const campus = attempts.get(
+      c.subject + " " + c.number + "|" + row.term + "|" + c.status,
+    )?.campus;
+    if (campus) row.semester = { ...row.semester, campus };
+  }
+  const observations = [...rows.values()];
+  if (purpose !== "workload") return observations;
+  // Repeat is often reported in only one of two documents. An exact match
+  // on the actual seat (including session) is still a single load.
+  const sections = new Set<string>();
+  return observations.filter((row) => {
+    const c = row.course;
+    if (
+      !c.section ||
+      !c.session ||
+      !row.semester.campus ||
+      !["in-progress", "planned"].includes(c.status)
+    )
+      return true;
+    const id = JSON.stringify([
+      seatKey(row),
+      c.section,
+      c.session,
+      c.status,
+      c.credits,
+      row.semester.campus,
+    ]);
+    if (sections.has(id)) return false;
+    sections.add(id);
+    return true;
+  });
+}
+
+/** Unoccupied semesters without an explicit campus are free for the route
+ * to set. An occupied term defaults to the same home as the semester board.
+ * The campus of an individual visiting class does not change this rule. */
+export function pinnedCampuses(
+  plan: Plan,
+  rows = academicRows(plan, undefined, "workload"),
+) {
+  const occupied = new Set(
+    rows
+      .filter(
+        (r) => !["failed", "dropped", "withdrawn"].includes(r.course.status),
+      )
+      .map((r) => r.term),
+  );
+  return (term: string) =>
+    recordedSemesterCampus(plan, term) ??
+    (occupied.has(term) ? "COL" : undefined);
 }
