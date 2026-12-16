@@ -1,0 +1,7207 @@
+{
+  "edition": "20261212-r02",
+  "publication": "690fa22a-0706-4fb4-96bc-1eb21473de29",
+  "publishedAt": "2026-12-14T02:14:21.802Z",
+  "awardSource": "https://nces.ed.gov/ipeds/datacenter/data/C2024_A.zip",
+  "unitid": 204796,
+  "cases": [
+    {
+      "id": 641,
+      "code": "FINANCE-BS",
+      "title": "Finance",
+      "college": "Business",
+      "version": 26941,
+      "versionLabel": "AU2024",
+      "sample": "development",
+      "cip": "52.0801",
+      "awards": 893,
+      "scenario": {
+        "tracks": {}
+      },
+      "track": "Finance with a corporate finance and investments focus",
+      "trackZh": "金融学，侧重公司金融与投资",
+      "sources": [
+        "https://fisher.osu.edu/undergraduate/academics/specializations/finance",
+        "https://fisher.osu.edu/undergraduate/academics/curriculum-requirements",
+        "https://fisher.osu.edu/academic-departments/department-finance/programs",
+        "https://www.ugeducation.osu.edu/academics/degree-components"
+      ],
+      "assumptions": "Columbus, AU26 to SP30, no prior credit or honors. Entry placement, required grades, approvals and admission are assumed. Offerings after SP27 are seasonal estimates. HISTORY 2003 covers historical studies and civic literacy with a passing final. Use the Fisher core for entrants through SP27, with direct specialization admission. Earn C or higher in first-year writing and calculus and at least C− in BUSFIN 3220. BUSFIN 4219 is the advanced course. Use 4265, 4225 and 4255 for nine finance elective hours. Upper-level ECON and COMM courses are open electives. CSCFFS 3000 is the four-credit citizenship course. PHILOS 2342 and HISTORY 3706 form the sustainability theme.",
+      "assumptionsZh": "哥伦布校区，2026 年秋季入学，2030 年春季毕业，无既有学分，非荣誉项目。假定分级、成绩、专业录取与审批均达标。2027 年春季之后按同季开课记录估计。HISTORY 2003 兼顾历史与文化研究和公民素养，须通过期末考试。按 2027 年春季及以前入学的 Fisher 核心课要求，假定入学时已录取至该方向。初级写作和微积分至少 C，BUSFIN 3220 至少 C−。进阶课选 BUSFIN 4219，方向选修 9 学分选 BUSFIN 4265、4225、4255。高年级经济学与传播学课程作自由选修。CSCFFS 3000 为 4 学分公民主题课，PHILOS 2342 与 HISTORY 3706 组成可持续发展主题。",
+      "minimum": 121,
+      "terms": [
+        [
+          "BUSADM 1100",
+          "GENED 1201",
+          "MATH 1131",
+          "ENGLISH 1110.01",
+          "ECON 2001.01",
+          "CSE 2111"
+        ],
+        [
+          "STAT 1430.01",
+          "ECON 2002.01",
+          "ACCTMIS 2200",
+          "BUSMHR 2292",
+          "HISTORY 2003"
+        ],
+        [
+          "ACCTMIS 2300",
+          "BUSOBA 2320",
+          "BUSOBA 2321",
+          "BUSML 3380",
+          "BUSML 3250",
+          "ENGLISH 3304"
+        ],
+        [
+          "BUSFIN 3220",
+          "BUSFIN 3500",
+          "BUSMHR 2000",
+          "BUSOBA 3230",
+          "ANTHROP 2200",
+          "ESHESA 2577"
+        ],
+        [
+          "BUSFIN 4211",
+          "BUSFIN 4221",
+          "BUSFIN 4201",
+          "BUSFIN 4250",
+          "BUSMHR 3200",
+          "ARTEDUC 1600"
+        ],
+        [
+          "BUSFIN 4219",
+          "BUSFIN 4265",
+          "ECON 4200",
+          "ECON 4002.01",
+          "PHILOS 2342"
+        ],
+        [
+          "BUSFIN 4225",
+          "HISTORY 3706",
+          "ECON 4300",
+          "COMM 3331",
+          "COMM 3332"
+        ],
+        [
+          "BUSFIN 4255",
+          "BUSMHR 4490",
+          "GENED 4001",
+          "CSCFFS 3000",
+          "ECON 4560"
+        ]
+      ],
+      "milestones": [
+        [
+          "MATH 1131",
+          1
+        ],
+        [
+          "CSE 2111",
+          2
+        ],
+        [
+          "ACCTMIS 2200",
+          3
+        ],
+        [
+          "ACCTMIS 2300",
+          4
+        ],
+        [
+          "BUSOBA 2320",
+          4
+        ],
+        [
+          "BUSOBA 2321",
+          4
+        ],
+        [
+          "BUSFIN 3220",
+          4
+        ],
+        [
+          "BUSFIN 4211",
+          5
+        ],
+        [
+          "BUSFIN 4221",
+          5
+        ],
+        [
+          "BUSFIN 4201",
+          6
+        ],
+        [
+          "BUSFIN 4250",
+          6
+        ],
+        [
+          "BUSMHR 4490",
+          8
+        ]
+      ],
+      "edges": [
+        [
+          "MATH 1131",
+          "STAT 1430.01"
+        ],
+        [
+          "STAT 1430.01",
+          "BUSOBA 2320"
+        ],
+        [
+          "CSE 2111",
+          "BUSOBA 2321"
+        ],
+        [
+          "ECON 2001.01",
+          "ACCTMIS 2200"
+        ],
+        [
+          "ACCTMIS 2200",
+          "ACCTMIS 2300"
+        ],
+        [
+          "ACCTMIS 2200",
+          "BUSFIN 3220"
+        ],
+        [
+          "BUSFIN 3220",
+          "BUSFIN 4211"
+        ],
+        [
+          "BUSFIN 3220",
+          "BUSFIN 4221"
+        ],
+        [
+          "BUSFIN 4211",
+          "BUSFIN 4219"
+        ],
+        [
+          "BUSFIN 4221",
+          "BUSFIN 4219"
+        ],
+        [
+          "BUSFIN 4221",
+          "BUSFIN 4225"
+        ],
+        [
+          "BUSFIN 3220",
+          "BUSMHR 4490"
+        ]
+      ],
+      "units": [
+        [
+          1,
+          1,
+          5,
+          3,
+          3,
+          3
+        ],
+        [
+          4,
+          3,
+          3,
+          3,
+          3
+        ],
+        [
+          3,
+          3,
+          1.5,
+          1.5,
+          3,
+          3
+        ],
+        [
+          3,
+          1.5,
+          1.5,
+          3,
+          4,
+          3
+        ],
+        [
+          3,
+          3,
+          1.5,
+          1.5,
+          3,
+          3
+        ],
+        [
+          3,
+          3,
+          3,
+          3,
+          3
+        ],
+        [
+          3,
+          3,
+          3,
+          3,
+          3
+        ],
+        [
+          3,
+          3,
+          1,
+          4,
+          3
+        ]
+      ]
+    },
+    {
+      "id": 1348,
+      "code": "PSYCH-BS",
+      "title": "Psychology",
+      "college": "Arts and Sciences",
+      "version": 35255,
+      "versionLabel": "AU2026",
+      "sample": "holdout",
+      "cip": "42.2704",
+      "awards": 683,
+      "scenario": {
+        "tracks": {},
+        "language": "FRENCH"
+      },
+      "track": "BS in Psychology · cognitive and clinical research electives",
+      "trackZh": "心理学理学士 · 认知与临床研究选修",
+      "sources": [
+        "https://psychology.osu.edu/undergraduate/degree-options/bachelor-science",
+        "https://artsandsciences.osu.edu/sites/default/files/2026-08/BS_%28new%29_GE_AU26.pdf",
+        "https://degreeplanner.osu.edu/app/program/info?id=1348"
+      ],
+      "assumptions": "Columbus, AU26–SP30. This non-honors example assumes no prior credit, qualifying placements and grades, and timely approvals. Terms after SP27 use same-season estimates. Begin French at 1101.01 and calculus at MATH 1151. PSYCH 1100 supplies the social science foundation. Earn B or better in 2220 for 3321. Complete methods and relevant core prerequisites before advanced work, with advisor review. Use 4510 for lab and writing, 4532 and 4511 for advanced work, and 3340, 3513 and 4531 as electives. Use SOCIOL 3306 + LING 3605 for Citizenship and ANTHROP 3302 + COMM 4736 for Health and Well-being.",
+      "assumptionsZh": "Columbus 校区 2026 秋至 2030 春普通项目示例，假设无转入学分，分班、成绩和审批均符合要求。2027 春后按同季开课推估。从法语 1101.01 和微积分 MATH 1151 起修，PSYCH 1100 满足社会科学基础。2220 至少获 B 后修 3321。进阶前先完成研究方法及相关核心课，并由顾问复核。4510 对应实验和写作，4532 和 4511 作进阶课，3340、3513、4531 作选修。公民主题选 SOCIOL 3306 + LING 3605，健康与福祉主题选 ANTHROP 3302 + COMM 4736。",
+      "minimum": 121,
+      "terms": [
+        [
+          "ARTSSCI 1100.15",
+          "GENED 1201",
+          "ENGLISH 1110.01",
+          "MATH 1151",
+          "PSYCH 1100",
+          "HISTORY 2003"
+        ],
+        [
+          "FRENCH 1101.01",
+          "BIOLOGY 1101",
+          "PSYCH 2220",
+          "WGSST 1110"
+        ],
+        [
+          "FRENCH 1102.01",
+          "PSYCH 2300",
+          "PSYCH 3313",
+          "MUSIC 2252",
+          "SOCIOL 1101"
+        ],
+        [
+          "FRENCH 1103.01",
+          "PSYCH 3321",
+          "PSYCH 3312",
+          "LING 2000",
+          "SOCIOL 3306"
+        ],
+        [
+          "PSYCH 3331",
+          "PSYCH 3325",
+          "LING 3605",
+          "ANTHROP 3302",
+          "COMM 3620"
+        ],
+        [
+          "PSYCH 4510",
+          "PSYCH 3340",
+          "COMM 4736",
+          "PHILOS 2465",
+          "SOCIOL 3630"
+        ],
+        [
+          "PSYCH 4511",
+          "PSYCH 3513",
+          "COMM 3330",
+          "SOCIOL 4506",
+          "LING 3601"
+        ],
+        [
+          "PSYCH 4532",
+          "PSYCH 4531",
+          "SOCIOL 3680",
+          "SOCIOL 3380",
+          "LING 3603",
+          "GENED 4001"
+        ]
+      ],
+      "milestones": [
+        [
+          "PSYCH 1100",
+          1
+        ],
+        [
+          "MATH 1151",
+          2
+        ],
+        [
+          "PSYCH 2220",
+          3
+        ],
+        [
+          "PSYCH 2300",
+          3
+        ],
+        [
+          "PSYCH 3313",
+          4
+        ],
+        [
+          "PSYCH 3321",
+          5
+        ],
+        [
+          "PSYCH 3312",
+          5
+        ],
+        [
+          "PSYCH 3331",
+          6
+        ],
+        [
+          "PSYCH 3325",
+          6
+        ],
+        [
+          "PSYCH 4510",
+          7
+        ],
+        [
+          "PSYCH 4511",
+          8
+        ],
+        [
+          "PSYCH 4532",
+          8
+        ]
+      ],
+      "edges": [
+        [
+          "PSYCH 1100",
+          "PSYCH 2220"
+        ],
+        [
+          "PSYCH 1100",
+          "PSYCH 2300"
+        ],
+        [
+          "PSYCH 1100",
+          "PSYCH 3313"
+        ],
+        [
+          "PSYCH 1100",
+          "PSYCH 3312"
+        ],
+        [
+          "PSYCH 1100",
+          "PSYCH 3331"
+        ],
+        [
+          "PSYCH 2220",
+          "PSYCH 3321"
+        ],
+        [
+          "PSYCH 2220",
+          "PSYCH 4510"
+        ],
+        [
+          "PSYCH 2220",
+          "PSYCH 4532"
+        ],
+        [
+          "PSYCH 2300",
+          "PSYCH 4510"
+        ],
+        [
+          "PSYCH 2300",
+          "PSYCH 4532"
+        ],
+        [
+          "PSYCH 3312",
+          "PSYCH 4510"
+        ],
+        [
+          "PSYCH 3331",
+          "PSYCH 4532"
+        ]
+      ],
+      "units": [
+        [
+          1,
+          1,
+          3,
+          5,
+          3,
+          3
+        ],
+        [
+          4,
+          4,
+          3,
+          3
+        ],
+        [
+          4,
+          3,
+          3,
+          3,
+          3
+        ],
+        [
+          4,
+          3,
+          3,
+          3,
+          3
+        ],
+        [
+          3,
+          3,
+          3,
+          3,
+          3
+        ],
+        [
+          3,
+          3,
+          3,
+          3,
+          3
+        ],
+        [
+          3,
+          3,
+          3,
+          3,
+          3
+        ],
+        [
+          3,
+          3,
+          3,
+          3,
+          3,
+          1
+        ]
+      ]
+    },
+    {
+      "id": 1040,
+      "code": "MARKETG-BS",
+      "title": "Marketing",
+      "college": "Business",
+      "version": 30379,
+      "versionLabel": "AU2022",
+      "sample": "development",
+      "cip": "52.1401",
+      "awards": 537,
+      "scenario": {
+        "tracks": {}
+      },
+      "track": "Marketing with digital and brand management electives",
+      "trackZh": "市场营销，侧重数字营销与品牌管理",
+      "sources": [
+        "https://fisher.osu.edu/undergraduate/academics/specializations/marketing",
+        "https://fisher.osu.edu/undergraduate/academics/curriculum-requirements",
+        "https://www.ugeducation.osu.edu/academics/degree-components"
+      ],
+      "assumptions": "Columbus, AU26 to SP30, no prior credit or honors. Entry placement, required grades, approvals and admission are assumed. Offerings after SP27 are seasonal estimates. HISTORY 2003 covers historical studies and civic literacy with a passing final. Use the Fisher core for entrants through SP27, with direct specialization admission. Earn C or higher in writing and calculus and at least C− in BUSML 3250. Take 4201 and 4202 before both strategy and projects. BUSML 4232 and the spring offering of 4256 provide six marketing elective hours. BUSML 4240 is an additional product elective. GEOG 2400.02 covers citizenship. COMM 2331 and LING 3603 cover lived environments.",
+      "assumptionsZh": "哥伦布校区，2026 年秋季入学，2030 年春季毕业，无既有学分，非荣誉项目。假定分级、成绩、专业录取与审批均达标。2027 年春季之后按同季开课记录估计。HISTORY 2003 兼顾历史与文化研究和公民素养，须通过期末考试。按 2027 年春季及以前入学的 Fisher 核心课要求，假定入学时已录取至该方向。写作与微积分至少 C，BUSML 3250 至少 C−。先完成 BUSML 4201 和 4202，再修策略与项目课。BUSML 4232 与春季开设的 4256 满足 6 学分方向选修，另选 4240 学习新产品管理。GEOG 2400.02 满足公民主题，COMM 2331 与 LING 3603 满足生活环境主题。",
+      "minimum": 121,
+      "terms": [
+        [
+          "BUSADM 1100",
+          "GENED 1201",
+          "MATH 1131",
+          "ENGLISH 1110.01",
+          "ECON 2001.01",
+          "CSE 2111"
+        ],
+        [
+          "STAT 1430.01",
+          "ECON 2002.01",
+          "ACCTMIS 2200",
+          "BUSMHR 2292",
+          "HISTORY 2003"
+        ],
+        [
+          "ACCTMIS 2300",
+          "BUSOBA 2320",
+          "BUSOBA 2321",
+          "BUSML 3380",
+          "BUSML 3250",
+          "PSYCH 1100"
+        ],
+        [
+          "BUSFIN 3220",
+          "BUSFIN 3500",
+          "BUSMHR 2000",
+          "BUSOBA 3230",
+          "ANTHROP 2200",
+          "ENGLISH 3304"
+        ],
+        [
+          "BUSML 4201",
+          "BUSML 4202",
+          "BUSMHR 3200",
+          "ESHESA 2577",
+          "COMM 2331"
+        ],
+        [
+          "BUSML 4203",
+          "BUSML 4232",
+          "BUSML 4240",
+          "PSYCH 3325",
+          "ARTEDUC 1600",
+          "COMM 3444"
+        ],
+        [
+          "BUSML 4204",
+          "COMM 3404",
+          "COMM 2540",
+          "COMM 2850",
+          "LING 3603"
+        ],
+        [
+          "BUSML 4256",
+          "BUSMHR 4490",
+          "GENED 4001",
+          "GEOG 2400.02",
+          "COMM 3333"
+        ]
+      ],
+      "milestones": [
+        [
+          "MATH 1131",
+          1
+        ],
+        [
+          "CSE 2111",
+          2
+        ],
+        [
+          "ACCTMIS 2200",
+          3
+        ],
+        [
+          "ACCTMIS 2300",
+          4
+        ],
+        [
+          "BUSOBA 2320",
+          4
+        ],
+        [
+          "BUSOBA 2321",
+          4
+        ],
+        [
+          "BUSML 3250",
+          4
+        ],
+        [
+          "BUSML 4201",
+          5
+        ],
+        [
+          "BUSML 4202",
+          5
+        ],
+        [
+          "BUSML 4203",
+          7
+        ],
+        [
+          "BUSML 4204",
+          8
+        ],
+        [
+          "BUSMHR 4490",
+          8
+        ]
+      ],
+      "edges": [
+        [
+          "MATH 1131",
+          "STAT 1430.01"
+        ],
+        [
+          "STAT 1430.01",
+          "BUSOBA 2320"
+        ],
+        [
+          "CSE 2111",
+          "BUSOBA 2321"
+        ],
+        [
+          "ECON 2001.01",
+          "ACCTMIS 2200"
+        ],
+        [
+          "ACCTMIS 2200",
+          "ACCTMIS 2300"
+        ],
+        [
+          "BUSML 3250",
+          "BUSML 4201"
+        ],
+        [
+          "BUSML 3250",
+          "BUSML 4202"
+        ],
+        [
+          "BUSML 4201",
+          "BUSML 4203"
+        ],
+        [
+          "BUSML 4202",
+          "BUSML 4203"
+        ],
+        [
+          "BUSML 4201",
+          "BUSML 4204"
+        ],
+        [
+          "BUSML 4202",
+          "BUSML 4204"
+        ],
+        [
+          "BUSML 3250",
+          "BUSMHR 4490"
+        ]
+      ],
+      "units": [
+        [
+          1,
+          1,
+          5,
+          3,
+          3,
+          3
+        ],
+        [
+          4,
+          3,
+          3,
+          3,
+          3
+        ],
+        [
+          3,
+          3,
+          1.5,
+          1.5,
+          3,
+          3
+        ],
+        [
+          3,
+          1.5,
+          1.5,
+          3,
+          4,
+          3
+        ],
+        [
+          3,
+          3,
+          3,
+          3,
+          3
+        ],
+        [
+          1.5,
+          3,
+          1.5,
+          3,
+          3,
+          3
+        ],
+        [
+          3,
+          3,
+          3,
+          3,
+          3
+        ],
+        [
+          3,
+          3,
+          1,
+          4,
+          3
+        ]
+      ]
+    },
+    {
+      "id": 226,
+      "code": "BIOLOGY-BS",
+      "title": "Biology",
+      "college": "Arts and Sciences",
+      "version": 34940,
+      "versionLabel": "AU2024",
+      "sample": "development",
+      "cip": "26.0101",
+      "awards": 489,
+      "scenario": {
+        "tracks": {
+          "0.000003.000002": "0.000003.000002.000004"
+        },
+        "language": "SPANISH"
+      },
+      "track": "Pre-Health Professions",
+      "trackZh": "健康专业预备方向",
+      "sources": [
+        "https://clse.osu.edu/students/requirements/prehealth",
+        "https://clse.osu.edu/students/requirements/bs-ba-compare",
+        "https://artsandsciences.osu.edu/sites/default/files/2025-08/BS_%28new%29_GE_AU25_2nd_printing.pdf"
+      ],
+      "assumptions": "Columbus, AU26 entry with no prior credit. Assumes high school chemistry, calculus and writing placement, beginning Spanish eligibility and departmental approval of the Biology major. The Columbus core pairs BIOLOGY 3501.05 with 4901. The 32 major hours include laboratory work in MOLGEN 4501, EEOB 2511 and 3410, and MICRBIO 4000.01. HISTORY 2003 meets civics. ENGLISH 3307 is an elective. Verify future sections and separate professional school prerequisites.",
+      "assumptionsZh": "哥伦布校区 2026 年秋季零学分起读，假设学过高中化学、达到微积分与写作要求、可从西班牙语 1101 起修，并获生物系审核通过。哥伦布校区核心课采用 BIOLOGY 3501.05 与 4901 的组合。32 学分专业课含 MOLGEN 4501、EEOB 2511 和 3410、MICRBIO 4000.01 实验课程。HISTORY 2003 满足公民素养，ENGLISH 3307 作自由选修。未来开课及各专业院校入学先修须另行核对。",
+      "minimum": 121,
+      "terms": [
+        [
+          "ARTSSCI 1100.07",
+          "GENED 1201",
+          "CHEM 1210",
+          "BIOLOGY 1113.01",
+          "MATH 1151"
+        ],
+        [
+          "CHEM 1220",
+          "BIOLOGY 1114.01",
+          "ENGLISH 1110.01",
+          "PSYCH 1100"
+        ],
+        [
+          "CHEM 2510",
+          "CHEM 2540",
+          "BIOLOGY 3501.05",
+          "STAT 2480.01",
+          "WGSST 1110"
+        ],
+        [
+          "CHEM 2520",
+          "CHEM 2550",
+          "MOLGEN 4500.01",
+          "MOLGEN 4501",
+          "SPANISH 1101"
+        ],
+        [
+          "PHYSICS 1200",
+          "BIOCHEM 4511",
+          "SPANISH 1102",
+          "HISTORY 2003"
+        ],
+        [
+          "PHYSICS 1201",
+          "SPANISH 1103",
+          "EEOB 2511",
+          "MUSIC 2252"
+        ],
+        [
+          "EEOB 3310.01",
+          "EEOB 2520",
+          "GEOG 2400.02",
+          "COMPSTD 4645"
+        ],
+        [
+          "MICRBIO 4000.01",
+          "EEOB 3410",
+          "BIOLOGY 4901",
+          "GENED 4001",
+          "ENGLISH 3307"
+        ]
+      ],
+      "milestones": [
+        [
+          "CHEM 1210",
+          1
+        ],
+        [
+          "BIOLOGY 1113.01",
+          2
+        ],
+        [
+          "BIOLOGY 1114.01",
+          2
+        ],
+        [
+          "CHEM 1220",
+          2
+        ],
+        [
+          "CHEM 2510",
+          3
+        ],
+        [
+          "BIOLOGY 3501.05",
+          4
+        ],
+        [
+          "CHEM 2520",
+          4
+        ],
+        [
+          "CHEM 2550",
+          5
+        ],
+        [
+          "MOLGEN 4500.01",
+          5
+        ],
+        [
+          "BIOCHEM 4511",
+          6
+        ],
+        [
+          "PHYSICS 1201",
+          7
+        ],
+        [
+          "BIOLOGY 4901",
+          8
+        ]
+      ],
+      "edges": [
+        [
+          "CHEM 1210",
+          "CHEM 1220"
+        ],
+        [
+          "CHEM 1220",
+          "CHEM 2510"
+        ],
+        [
+          "CHEM 2510",
+          "CHEM 2520"
+        ],
+        [
+          "CHEM 2540",
+          "CHEM 2550"
+        ],
+        [
+          "BIOLOGY 1113.01",
+          "BIOLOGY 3501.05"
+        ],
+        [
+          "BIOLOGY 1114.01",
+          "BIOLOGY 3501.05"
+        ],
+        [
+          "CHEM 1220",
+          "BIOLOGY 3501.05"
+        ],
+        [
+          "BIOLOGY 3501.05",
+          "BIOLOGY 4901"
+        ],
+        [
+          "BIOLOGY 1114.01",
+          "EEOB 3310.01"
+        ],
+        [
+          "CHEM 2510",
+          "BIOCHEM 4511"
+        ],
+        [
+          "PHYSICS 1200",
+          "PHYSICS 1201"
+        ]
+      ],
+      "units": [
+        [
+          1,
+          1,
+          5,
+          4,
+          5
+        ],
+        [
+          5,
+          4,
+          3,
+          3
+        ],
+        [
+          4,
+          2,
+          3,
+          3,
+          3
+        ],
+        [
+          4,
+          2,
+          3,
+          1,
+          4
+        ],
+        [
+          5,
+          4,
+          4,
+          3
+        ],
+        [
+          5,
+          4,
+          4,
+          3
+        ],
+        [
+          4,
+          3,
+          4,
+          4
+        ],
+        [
+          4,
+          4,
+          2,
+          1,
+          3
+        ]
+      ]
+    },
+    {
+      "id": 867,
+      "code": "HSPROG-BS",
+      "title": "Health Sciences",
+      "college": "Health & Rehabilitation Sci",
+      "version": 35269,
+      "versionLabel": "AU2025",
+      "sample": "development",
+      "cip": "51.0899",
+      "awards": 484,
+      "scenario": {
+        "tracks": {}
+      },
+      "track": "On-campus Health Sciences with a Sociology minor",
+      "trackZh": "校内健康科学，辅修社会学",
+      "sources": [
+        "https://u.osu.edu/hrssso/health-sciences-on-campus-gen/",
+        "https://hrs.osu.edu/academics/undergraduate-programs/health-sciences/traditional-program-admissions",
+        "https://hrs.osu.edu/academics/undergraduate-programs/health-sciences/curriculum",
+        "https://hrs.osu.edu/-/media/files/hrs/academics/undergraduate-programs/health-sciences/curriculum/hs-major-elective-sheet-ada.docx?sc_lang=en&hash=754E0581BDC455992CCB711C2286D104",
+        "https://artsandsciences.osu.edu/sites/default/files/2024-01/minor-sociology.pdf",
+        "https://www.ugeducation.osu.edu/academics/degree-components"
+      ],
+      "assumptions": "Columbus, AU26 to SP30, no prior credit or honors. Entry placement, required grades, approvals and admission are assumed. Offerings after SP27 are seasonal estimates. HISTORY 2003 covers historical studies and civic literacy with a passing final. Apply for junior-year entry with at least 2.50 cumulative GPA and C− or higher in the six prerequisites. BIOLOGY 1101, CHEM 1110 and MICRBIO 4000.01 are the three sciences. The 121 listed hours include HTHRHSC 1100.01, excluded from the 120-hour degree minimum. HTHRHSC 4001 fulfills the GE reflection. Declare Sociology with 3487, 3488, 2202, 3306 and 3630 after 1101. Its 15 hours are separate from the major. Use HTHRHSC 4320 for the patient elective, 4950 for science, and 4570 and 4900 for six more hours. GEOG 2400.02 and COMPSTD 4645 cover both themes.",
+      "assumptionsZh": "哥伦布校区，2026 年秋季入学，2030 年春季毕业，无既有学分，非荣誉项目。假定分级、成绩、专业录取与审批均达标。2027 年春季之后按同季开课记录估计。HISTORY 2003 兼顾历史与文化研究和公民素养，须通过期末考试。按大三秋季进入正式专业安排，申请时累计 GPA 至少 2.50，六项先修至少 C−。三门科学课为 BIOLOGY 1101、CHEM 1110、MICRBIO 4000.01。表内 121 学分含 HTHRHSC 1100.01，该课不计入毕业要求的 120 学分。HTHRHSC 4001 满足通识反思要求。完成 SOCIOL 1101 后申报社会学辅修，选 3487、3488、2202、3306、3630，15 学分均独立于主修。患者类选 HTHRHSC 4320，科学类选 4950，另选 4570 和 4900。两门主题课为 GEOG 2400.02 与 COMPSTD 4645。",
+      "minimum": 121,
+      "terms": [
+        [
+          "HTHRHSC 1100.01",
+          "GENED 1201",
+          "BIOLOGY 1101",
+          "PSYCH 1100",
+          "MATH 1148",
+          "ARTEDUC 1600"
+        ],
+        [
+          "ENGLISH 1110.01",
+          "CHEM 1110",
+          "MICRBIO 4000.01",
+          "SOCIOL 1101"
+        ],
+        [
+          "ANATOMY 2300",
+          "HTHRHSC 2500",
+          "GEOG 2400.02",
+          "SOCIOL 2202"
+        ],
+        [
+          "EEOB 2520",
+          "STAT 1450.01",
+          "HISTORY 2003",
+          "COMPSTD 4645",
+          "SOCIOL 3487"
+        ],
+        [
+          "HTHRHSC 3000",
+          "HTHRHSC 3400",
+          "HTHRHSC 5300",
+          "HTHRHSC 5500",
+          "HTHRHSC 4570"
+        ],
+        [
+          "HTHRHSC 3500",
+          "HTHRHSC 5370",
+          "HTHRHSC 4900",
+          "SOCIOL 3488",
+          "ESHESA 2577"
+        ],
+        [
+          "HTHRHSC 4000",
+          "HTHRHSC 4400",
+          "HTHRHSC 4320",
+          "PUBHEPI 2410",
+          "SOCIOL 3306"
+        ],
+        [
+          "HTHRHSC 4001",
+          "HTHRHSC 4300",
+          "HTHRHSC 4370",
+          "HTHRHSC 5900",
+          "HTHRHSC 4950",
+          "SOCIOL 3630"
+        ]
+      ],
+      "milestones": [
+        [
+          "BIOLOGY 1101",
+          2
+        ],
+        [
+          "ANATOMY 2300",
+          4
+        ],
+        [
+          "EEOB 2520",
+          4
+        ],
+        [
+          "HTHRHSC 2500",
+          4
+        ],
+        [
+          "STAT 1450.01",
+          4
+        ],
+        [
+          "HTHRHSC 3000",
+          5
+        ],
+        [
+          "HTHRHSC 3400",
+          5
+        ],
+        [
+          "HTHRHSC 5500",
+          6
+        ],
+        [
+          "HTHRHSC 5370",
+          6
+        ],
+        [
+          "HTHRHSC 4400",
+          7
+        ],
+        [
+          "HTHRHSC 4300",
+          8
+        ],
+        [
+          "HTHRHSC 4001",
+          8
+        ]
+      ],
+      "edges": [
+        [
+          "BIOLOGY 1101",
+          "MICRBIO 4000.01"
+        ],
+        [
+          "BIOLOGY 1101",
+          "EEOB 2520"
+        ],
+        [
+          "EEOB 2520",
+          "HTHRHSC 5500"
+        ],
+        [
+          "PSYCH 1100",
+          "HTHRHSC 3500"
+        ],
+        [
+          "HTHRHSC 3400",
+          "HTHRHSC 4900"
+        ],
+        [
+          "HTHRHSC 3400",
+          "HTHRHSC 4370"
+        ],
+        [
+          "HTHRHSC 3400",
+          "HTHRHSC 4400"
+        ],
+        [
+          "HTHRHSC 3400",
+          "HTHRHSC 4320"
+        ],
+        [
+          "HTHRHSC 3400",
+          "HTHRHSC 4950"
+        ],
+        [
+          "HTHRHSC 4400",
+          "HTHRHSC 4300"
+        ],
+        [
+          "HTHRHSC 3400",
+          "HTHRHSC 4300"
+        ],
+        [
+          "GENED 1201",
+          "HTHRHSC 4001"
+        ]
+      ],
+      "units": [
+        [
+          1,
+          1,
+          4,
+          3,
+          4,
+          3
+        ],
+        [
+          3,
+          5,
+          4,
+          3
+        ],
+        [
+          4,
+          3,
+          4,
+          3
+        ],
+        [
+          3,
+          3,
+          3,
+          4,
+          3
+        ],
+        [
+          1,
+          3,
+          3,
+          4,
+          3
+        ],
+        [
+          3,
+          3,
+          3,
+          3,
+          3
+        ],
+        [
+          3,
+          3,
+          3,
+          3,
+          3
+        ],
+        [
+          1,
+          3,
+          3,
+          3,
+          3,
+          3
+        ]
+      ]
+    },
+    {
+      "id": 341,
+      "code": "COMM-BA",
+      "title": "Communication",
+      "college": "Arts and Sciences",
+      "version": 34994,
+      "versionLabel": "AU2022",
+      "sample": "holdout",
+      "cip": "09.0101",
+      "awards": 433,
+      "scenario": {
+        "tracks": {
+          "0.000003": "0.000003.000002"
+        },
+        "language": "SPANISH"
+      },
+      "track": "Strategic Communication · public campaigns and social media",
+      "trackZh": "战略传播 · 公共传播策划与社交媒体",
+      "sources": [
+        "https://comm.osu.edu/undergraduate/communication/scm",
+        "https://comm.osu.edu/sites/default/files/2024-05/SCM%20Major%20Curriculum%20Sheet.pdf",
+        "https://comm.osu.edu/undergraduate/pre-major/declaring",
+        "https://artsandsciences.osu.edu/sites/default/files/2026-08/BA_%28new%29_GE_AU26.pdf",
+        "https://degreeplanner.osu.edu/app/program/info?id=341"
+      ],
+      "assumptions": "Columbus, AU26–SP30. This non-honors example assumes no prior credit, qualifying placements and grades, and timely approvals. Terms after SP27 use same-season estimates. Assume Spanish level 9 and competitive admission after SP27 with at least C− in COMM 1100 and 1101. COMM 1100 covers social science. Pair HISTORY 2003 with PHILOS 1100 in historical and cultural studies. The 35-credit specialization uses 3333, 3800, 2110 and focus electives 3332, 3558, 4558. Use GERMAN 3456 for Citizenship and COMM 2331 + LING 3603 for Lived Environments.",
+      "assumptionsZh": "Columbus 校区 2026 秋至 2030 春普通项目示例，假设无转入学分，分班、成绩和审批均符合要求。2027 春后按同季开课推估。假设西班牙语分班为 9，COMM 1100 和 1101 至少取得 C−，2027 春后通过竞争性选拔。1100 满足社会科学基础。HISTORY 2003 和 PHILOS 1100 对应同一历史文化类别。35 学分方向选 3333、3800、2110 和方向选修 3332、3558、4558。公民主题选 GERMAN 3456，生活环境主题选 COMM 2331 + LING 3603。",
+      "minimum": 121,
+      "terms": [
+        [
+          "ARTSSCI 1100.14",
+          "GENED 1201",
+          "ENGLISH 1110.01",
+          "COMM 1100",
+          "SPANISH 1101",
+          "HISTORY 2003"
+        ],
+        [
+          "COMM 1101",
+          "STAT 1450.01",
+          "SPANISH 1102",
+          "ANTHROP 2200"
+        ],
+        [
+          "COMM 2321",
+          "COMM 2331",
+          "SPANISH 1103",
+          "SOCIOL 1101",
+          "HISTART 2002"
+        ],
+        [
+          "COMM 3163",
+          "COMM 2110",
+          "PSYCH 1100",
+          "PHILOS 1100",
+          "WGSST 1110"
+        ],
+        [
+          "COMM 3334",
+          "COMM 3332",
+          "COMM 3558",
+          "PSYCH 3325",
+          "ENGLISH 3304"
+        ],
+        [
+          "COMM 3333",
+          "COMM 3800",
+          "GERMAN 3456",
+          "LING 3603",
+          "ENGLISH 2268"
+        ],
+        [
+          "COMM 4558",
+          "LING 3605",
+          "SOCIOL 3302",
+          "ENGLISH 3305",
+          "POLITSC 3115"
+        ],
+        [
+          "COMM 4337",
+          "PSYCH 3375",
+          "LING 3802",
+          "ENGLISH 4150",
+          "GENED 4001"
+        ]
+      ],
+      "milestones": [
+        [
+          "COMM 1100",
+          2
+        ],
+        [
+          "COMM 1101",
+          2
+        ],
+        [
+          "ENGLISH 1110.01",
+          2
+        ],
+        [
+          "STAT 1450.01",
+          3
+        ],
+        [
+          "COMM 2321",
+          4
+        ],
+        [
+          "COMM 2331",
+          4
+        ],
+        [
+          "COMM 3163",
+          5
+        ],
+        [
+          "COMM 3334",
+          6
+        ],
+        [
+          "COMM 3800",
+          7
+        ],
+        [
+          "COMM 4558",
+          8
+        ],
+        [
+          "COMM 4337",
+          8
+        ]
+      ],
+      "edges": [
+        [
+          "ENGLISH 1110.01",
+          "COMM 2321"
+        ],
+        [
+          "COMM 1100",
+          "COMM 2321"
+        ],
+        [
+          "COMM 1100",
+          "COMM 3334"
+        ],
+        [
+          "COMM 1101",
+          "COMM 2321"
+        ],
+        [
+          "COMM 1101",
+          "COMM 3334"
+        ],
+        [
+          "STAT 1450.01",
+          "COMM 3163"
+        ],
+        [
+          "COMM 3163",
+          "COMM 4558"
+        ],
+        [
+          "COMM 2331",
+          "COMM 4337"
+        ],
+        [
+          "PSYCH 1100",
+          "PSYCH 3325"
+        ],
+        [
+          "PSYCH 1100",
+          "PSYCH 3375"
+        ]
+      ],
+      "units": [
+        [
+          1,
+          1,
+          3,
+          3,
+          4,
+          3
+        ],
+        [
+          3,
+          3,
+          4,
+          4
+        ],
+        [
+          3,
+          3,
+          4,
+          3,
+          3
+        ],
+        [
+          4,
+          3,
+          3,
+          3,
+          3
+        ],
+        [
+          3,
+          3,
+          3,
+          3,
+          3
+        ],
+        [
+          3,
+          3,
+          4,
+          3,
+          3
+        ],
+        [
+          3,
+          3,
+          3,
+          3,
+          3
+        ],
+        [
+          4,
+          3,
+          3,
+          3,
+          1
+        ]
+      ]
+    },
+    {
+      "id": 403,
+      "code": "CSENG-BS",
+      "title": "Computer Science & Engineering",
+      "college": "Engineering",
+      "version": 34253,
+      "versionLabel": "AU2024",
+      "sample": "development",
+      "cip": "14.0901",
+      "awards": 416,
+      "scenario": {
+        "tracks": {
+          "0.000003.000009": "0.000003.000009.000001"
+        }
+      },
+      "track": "Artificial Intelligence",
+      "trackZh": "人工智能",
+      "sources": [
+        "https://cse.osu.edu/prospective-students/undergrad/majors/bs-cse-program-information",
+        "https://cse.osu.edu/bscse-and-bscis-specializations",
+        "https://cse.osu.edu/sites/default/files/2023-03/CSE-Curriculum-Sheet-New-GE-IND-sample-schedule-with-GE-FINAL-1.pdf",
+        "https://www.advising.engineering.osu.edu/current-students/curriculum/general-education"
+      ],
+      "assumptions": "Columbus, AU26 entry without prior credit. Assumes calculus and writing placement, eligibility for introductory Java, high school chemistry, timely major status and permission for restricted sections. The current department page and AU24 degree rules require ECE 2360. ANTHROP 2200 and CHEM 1250 supply eight science hours. CSE 4251, 4256, 4471, 5243, 5523, 5525 and 5526 provide 17 technical hours outside the core. HISTORY 2003 covers civics and history. PHILOS 2338 covers computing ethics and Citizenship. CSE 5914 embeds GE Reflection. Later terms project Columbus seasonal offerings.",
+      "assumptionsZh": "哥伦布校区 2026 年秋季零学分起读，假设达到微积分和写作安置要求，可修 Java 入门课，学过高中化学并及时取得专业和选课资格。按院系现行说明及 AU24 版学位要求选 ECE 2360。ANTHROP 2200 与 CHEM 1250 共 8 学分科学选修。CSE 4251、4256、4471、5243、5523、5525 和 5526 共 17 学分技术选修，独立于核心课。HISTORY 2003 同时满足公民素养与历史基础，PHILOS 2338 兼顾计算伦理与公民主题，CSE 5914 内含通识反思。未来学期按本校区同季开课推测。",
+      "minimum": 126,
+      "terms": [
+        [
+          "ENGR 1100.15",
+          "ENGR 1181.01",
+          "MATH 1151",
+          "PHYSICS 1250",
+          "CSE 1223"
+        ],
+        [
+          "ENGR 1182.01",
+          "MATH 1172",
+          "CSE 2221",
+          "CHEM 1250",
+          "GENED 1201"
+        ],
+        [
+          "CSE 2231",
+          "CSE 2321",
+          "STAT 3470.01",
+          "MATH 2568",
+          "SOCIOL 1101"
+        ],
+        [
+          "CSE 2331",
+          "CSE 2421",
+          "ECE 2060",
+          "ENGLISH 1110.01",
+          "WGSST 1110"
+        ],
+        [
+          "CSE 3901",
+          "CSE 2431",
+          "CSE 3521",
+          "ECE 2360",
+          "HISTORY 2003"
+        ],
+        [
+          "CSE 3241",
+          "ENR 2501",
+          "MATH 3345",
+          "ANTHROP 2200",
+          "CSE 4251",
+          "CSE 4256"
+        ],
+        [
+          "CSE 3341",
+          "CSE 5243",
+          "CSE 5523",
+          "CSE 4471",
+          "PHILOS 2338"
+        ],
+        [
+          "CSE 5914",
+          "CSE 5525",
+          "CSE 5526",
+          "CSE 3421",
+          "MUSIC 2252"
+        ]
+      ],
+      "milestones": [
+        [
+          "CSE 1223",
+          1
+        ],
+        [
+          "MATH 1151",
+          1
+        ],
+        [
+          "CSE 2221",
+          2
+        ],
+        [
+          "CSE 2231",
+          3
+        ],
+        [
+          "CSE 2321",
+          3
+        ],
+        [
+          "STAT 3470.01",
+          3
+        ],
+        [
+          "CSE 2331",
+          4
+        ],
+        [
+          "CSE 2421",
+          4
+        ],
+        [
+          "CSE 3901",
+          5
+        ],
+        [
+          "CSE 3521",
+          6
+        ],
+        [
+          "CSE 3341",
+          7
+        ],
+        [
+          "CSE 5914",
+          8
+        ]
+      ],
+      "edges": [
+        [
+          "CSE 1223",
+          "CSE 2221"
+        ],
+        [
+          "CSE 2221",
+          "CSE 2231"
+        ],
+        [
+          "CSE 2221",
+          "CSE 2321"
+        ],
+        [
+          "CSE 2231",
+          "CSE 2421"
+        ],
+        [
+          "CSE 2321",
+          "CSE 2331"
+        ],
+        [
+          "STAT 3470.01",
+          "CSE 2331"
+        ],
+        [
+          "CSE 2421",
+          "CSE 3901"
+        ],
+        [
+          "CSE 2421",
+          "CSE 2431"
+        ],
+        [
+          "CSE 2331",
+          "CSE 3521"
+        ],
+        [
+          "CSE 3901",
+          "CSE 3341"
+        ],
+        [
+          "CSE 3521",
+          "CSE 5914"
+        ],
+        [
+          "CSE 3901",
+          "CSE 5914"
+        ]
+      ],
+      "units": [
+        [
+          1,
+          2,
+          5,
+          5,
+          3
+        ],
+        [
+          2,
+          5,
+          4,
+          4,
+          1
+        ],
+        [
+          4,
+          3,
+          3,
+          3,
+          3
+        ],
+        [
+          3,
+          4,
+          3,
+          3,
+          3
+        ],
+        [
+          4,
+          3,
+          3,
+          3,
+          3
+        ],
+        [
+          3,
+          4,
+          3,
+          4,
+          1,
+          1
+        ],
+        [
+          3,
+          3,
+          3,
+          3,
+          4
+        ],
+        [
+          4,
+          3,
+          3,
+          3,
+          3
+        ]
+      ]
+    },
+    {
+      "id": 10,
+      "code": "ACCTING-BS",
+      "title": "Accounting",
+      "college": "Business",
+      "version": 35285,
+      "versionLabel": "AU2022",
+      "sample": "development",
+      "cip": "52.0301",
+      "awards": 316,
+      "scenario": {
+        "tracks": {}
+      },
+      "track": "Accounting with a fraud examination elective",
+      "trackZh": "会计学，选修舞弊审查",
+      "sources": [
+        "https://fisher.osu.edu/undergraduate/academics/specializations/accounting",
+        "https://fisher.osu.edu/undergraduate/academics/curriculum-requirements",
+        "https://www.ugeducation.osu.edu/academics/degree-components"
+      ],
+      "assumptions": "Columbus, AU26 to SP30, no prior credit or honors. Entry placement, required grades, approvals and admission are assumed. Offerings after SP27 are seasonal estimates. HISTORY 2003 covers historical studies and civic literacy with a passing final. Use the Fisher core for entrants through SP27, with direct specialization admission. Earn C or higher in writing and calculus and at least C− in ACCTMIS 2200 and 2300. Start ACCTMIS 3200 at junior standing. ECON 4001.01 and BUSFIN 4510 are required outside the specialization GPA. Follow Fisher's BUSMHR 2292 prerequisite for BUSFIN 4510, confirming the catalog's older 2291 wording with advising. ACCTMIS 4510 is the separate elective. CSCFFS 3000 and AEDECON 2501 are four-credit themes. This plan addresses the BSBA only.",
+      "assumptionsZh": "哥伦布校区，2026 年秋季入学，2030 年春季毕业，无既有学分，非荣誉项目。假定分级、成绩、专业录取与审批均达标。2027 年春季之后按同季开课记录估计。HISTORY 2003 兼顾历史与文化研究和公民素养，须通过期末考试。按 2027 年春季及以前入学的 Fisher 核心课要求，假定入学时已录取至该方向。写作与微积分至少 C，ACCTMIS 2200 和 2300 至少 C−。大三开始修 ACCTMIS 3200。ECON 4001.01 与 BUSFIN 4510 为必修，但不计入方向 GPA。BUSFIN 4510 按 Fisher 的 BUSMHR 2292 要求排课，目录中旧号 2291 的对应关系需由学院确认。另选 ACCTMIS 4510。CSCFFS 3000 与 AEDECON 2501 各承担一个 4 学分主题。本方案仅覆盖学士学位。",
+      "minimum": 121,
+      "terms": [
+        [
+          "BUSADM 1100",
+          "GENED 1201",
+          "MATH 1131",
+          "ENGLISH 1110.01",
+          "ECON 2001.01",
+          "CSE 2111"
+        ],
+        [
+          "STAT 1430.01",
+          "ECON 2002.01",
+          "ACCTMIS 2200",
+          "BUSMHR 2292",
+          "HISTORY 2003"
+        ],
+        [
+          "ACCTMIS 2300",
+          "BUSOBA 2320",
+          "BUSOBA 2321",
+          "BUSML 3380",
+          "BUSML 3250",
+          "ENGLISH 3304"
+        ],
+        [
+          "BUSFIN 3220",
+          "BUSFIN 3500",
+          "BUSMHR 2000",
+          "BUSOBA 3230",
+          "ANTHROP 2200",
+          "ESHESA 2577"
+        ],
+        [
+          "ACCTMIS 3200",
+          "ACCTMIS 3300",
+          "BUSMHR 3200",
+          "ECON 4001.01",
+          "ARTEDUC 1600"
+        ],
+        [
+          "ACCTMIS 3201",
+          "ACCTMIS 3400",
+          "ACCTMIS 3600",
+          "BUSFIN 4510",
+          "CSCFFS 3000"
+        ],
+        [
+          "ACCTMIS 4200",
+          "ACCTMIS 4500",
+          "ECON 4300",
+          "COMM 3331",
+          "ECON 4597.01"
+        ],
+        [
+          "ACCTMIS 4510",
+          "BUSMHR 4490",
+          "GENED 4001",
+          "AEDECON 2501",
+          "COMM 3332"
+        ]
+      ],
+      "milestones": [
+        [
+          "MATH 1131",
+          1
+        ],
+        [
+          "ACCTMIS 2200",
+          3
+        ],
+        [
+          "ACCTMIS 2300",
+          4
+        ],
+        [
+          "BUSOBA 2320",
+          4
+        ],
+        [
+          "ACCTMIS 3200",
+          5
+        ],
+        [
+          "ACCTMIS 3300",
+          6
+        ],
+        [
+          "ACCTMIS 3201",
+          6
+        ],
+        [
+          "ACCTMIS 3400",
+          7
+        ],
+        [
+          "ACCTMIS 3600",
+          7
+        ],
+        [
+          "ACCTMIS 4200",
+          8
+        ],
+        [
+          "ACCTMIS 4500",
+          8
+        ],
+        [
+          "BUSMHR 4490",
+          8
+        ]
+      ],
+      "edges": [
+        [
+          "ECON 2001.01",
+          "ACCTMIS 2200"
+        ],
+        [
+          "ACCTMIS 2200",
+          "ACCTMIS 2300"
+        ],
+        [
+          "ACCTMIS 2300",
+          "ACCTMIS 3200"
+        ],
+        [
+          "BUSOBA 2320",
+          "ACCTMIS 3200"
+        ],
+        [
+          "ACCTMIS 3200",
+          "ACCTMIS 3201"
+        ],
+        [
+          "ACCTMIS 3200",
+          "ACCTMIS 3400"
+        ],
+        [
+          "ACCTMIS 3200",
+          "ACCTMIS 3600"
+        ],
+        [
+          "ACCTMIS 3201",
+          "ACCTMIS 4200"
+        ],
+        [
+          "ACCTMIS 3200",
+          "ACCTMIS 4500"
+        ],
+        [
+          "ACCTMIS 3201",
+          "ACCTMIS 4510"
+        ],
+        [
+          "ACCTMIS 3600",
+          "ACCTMIS 4510"
+        ],
+        [
+          "BUSFIN 3220",
+          "BUSMHR 4490"
+        ]
+      ],
+      "units": [
+        [
+          1,
+          1,
+          5,
+          3,
+          3,
+          3
+        ],
+        [
+          4,
+          3,
+          3,
+          3,
+          3
+        ],
+        [
+          3,
+          3,
+          1.5,
+          1.5,
+          3,
+          3
+        ],
+        [
+          3,
+          1.5,
+          1.5,
+          3,
+          4,
+          3
+        ],
+        [
+          3,
+          3,
+          3,
+          3,
+          3
+        ],
+        [
+          3,
+          3,
+          3,
+          1.5,
+          4
+        ],
+        [
+          3,
+          3,
+          3,
+          3,
+          3
+        ],
+        [
+          3,
+          3,
+          1,
+          4,
+          3
+        ]
+      ]
+    },
+    {
+      "id": 1085,
+      "code": "MECHENG-BS",
+      "title": "Mechanical Engineering",
+      "college": "Engineering",
+      "version": 34313,
+      "versionLabel": "AU2026",
+      "sample": "development",
+      "cip": "14.1901",
+      "awards": 297,
+      "scenario": {
+        "tracks": {}
+      },
+      "track": "Standard technical electives in dynamics and control",
+      "trackZh": "标准技术选修，侧重动力学与控制",
+      "sources": [
+        "https://mae.osu.edu/me-students-starting-math-1151",
+        "https://mae.osu.edu/undergraduate-mechanical-engineering/mechanical-engineering-technical-electives",
+        "https://mae.osu.edu/undergraduate-mechanical-engineering/mechanical-engineering-capstone",
+        "https://www.advising.engineering.osu.edu/current-students/curriculum/general-education"
+      ],
+      "assumptions": "Columbus, AU26 entry with no prior credit. Assumes engineering enrollment, calculus and writing placement, high school chemistry and access to Statics in spring after the listed prerequisites. STAT 3450.01 precedes measurements. MECHENG 5240 and 5339 cover design and computation. MECHENG 5372 and 5463 complete the 12 technical hours. The general capstone starts alongside heat transfer and incorporates GE Reflection. HISTORY 2003 covers civics. The 130-hour target follows the department’s eight-term path. Future sections may change.",
+      "assumptionsZh": "哥伦布校区 2026 年秋季零学分起读，假设已入读工程专业，达到微积分和写作要求，学过高中化学并可在完成先修后的首个春季选静力学。STAT 3450.01 排在测量课之前。MECHENG 5240 与 5339 分属设计和计算类，另选 5372 与 5463，技术选修合计 12 学分。通用毕业设计与传热学同时开始，含通识反思。HISTORY 2003 满足公民素养。按院系八学期路径设定 130 学分目标，未来开课待确认。",
+      "minimum": 130,
+      "terms": [
+        [
+          "ENGR 1100.15",
+          "ENGR 1181.01",
+          "MATH 1151",
+          "PHYSICS 1250",
+          "WGSST 1110"
+        ],
+        [
+          "ENGR 1182.01",
+          "MATH 1172",
+          "CHEM 1250",
+          "MECHENG 2010",
+          "ENGLISH 1110.01",
+          "GENED 1201"
+        ],
+        [
+          "MATH 2173",
+          "PHYSICS 1251",
+          "MATSCEN 2010",
+          "STAT 3450.01",
+          "HISTORY 2003"
+        ],
+        [
+          "MATH 2174",
+          "MECHENG 2020",
+          "MECHENG 2030",
+          "MECHENG 2850.01",
+          "MECHENG 2900",
+          "ISE 2040.01"
+        ],
+        [
+          "ECE 2300",
+          "MECHENG 3260",
+          "MECHENG 3501",
+          "MECHENG 3670",
+          "MECHENG 3751",
+          "ARTEDUC 1600"
+        ],
+        [
+          "MECHENG 3360",
+          "MECHENG 3503",
+          "MECHENG 3671",
+          "MECHENG 3870",
+          "PHILOS 2332.02"
+        ],
+        [
+          "MECHENG 4901.01",
+          "MECHENG 4510",
+          "MECHENG 4870",
+          "MECHENG 5240",
+          "MECHENG 5339",
+          "PSYCH 1100"
+        ],
+        [
+          "MECHENG 4901.02",
+          "ISE 4500",
+          "MECHENG 5372",
+          "MECHENG 5463",
+          "ENR 2501"
+        ]
+      ],
+      "milestones": [
+        [
+          "MATH 1172",
+          2
+        ],
+        [
+          "MECHENG 2010",
+          3
+        ],
+        [
+          "PHYSICS 1251",
+          3
+        ],
+        [
+          "MECHENG 2030",
+          4
+        ],
+        [
+          "MECHENG 2850.01",
+          4
+        ],
+        [
+          "MECHENG 3260",
+          5
+        ],
+        [
+          "MECHENG 3501",
+          5
+        ],
+        [
+          "MECHENG 3360",
+          6
+        ],
+        [
+          "MECHENG 3671",
+          6
+        ],
+        [
+          "MECHENG 3870",
+          6
+        ],
+        [
+          "MECHENG 4901.01",
+          7
+        ],
+        [
+          "MECHENG 4901.02",
+          8
+        ]
+      ],
+      "edges": [
+        [
+          "MECHENG 2010",
+          "MECHENG 2030"
+        ],
+        [
+          "MECHENG 2010",
+          "MECHENG 2850.01"
+        ],
+        [
+          "MECHENG 2030",
+          "MECHENG 3260"
+        ],
+        [
+          "MECHENG 2850.01",
+          "MECHENG 3670"
+        ],
+        [
+          "MECHENG 3260",
+          "MECHENG 3360"
+        ],
+        [
+          "MECHENG 3501",
+          "MECHENG 3503"
+        ],
+        [
+          "MECHENG 3670",
+          "MECHENG 3671"
+        ],
+        [
+          "MECHENG 3503",
+          "MECHENG 4510"
+        ],
+        [
+          "MECHENG 3360",
+          "MECHENG 4901.01"
+        ],
+        [
+          "MECHENG 3671",
+          "MECHENG 4901.01"
+        ],
+        [
+          "MECHENG 3870",
+          "MECHENG 4901.01"
+        ],
+        [
+          "MECHENG 4901.01",
+          "MECHENG 4901.02"
+        ]
+      ],
+      "units": [
+        [
+          1,
+          2,
+          5,
+          5,
+          3
+        ],
+        [
+          2,
+          5,
+          4,
+          2,
+          3,
+          1
+        ],
+        [
+          3,
+          5,
+          3,
+          2,
+          3
+        ],
+        [
+          3,
+          3,
+          3,
+          3,
+          3,
+          2
+        ],
+        [
+          3,
+          3,
+          3,
+          2,
+          2,
+          3
+        ],
+        [
+          3,
+          3,
+          3,
+          3,
+          4
+        ],
+        [
+          2.5,
+          3,
+          2,
+          3,
+          3,
+          3
+        ],
+        [
+          2.5,
+          3,
+          3,
+          3,
+          4
+        ]
+      ]
+    },
+    {
+      "id": 1316,
+      "code": "POLSCI-BA",
+      "title": "Political Science",
+      "college": "Arts and Sciences",
+      "version": 35251,
+      "versionLabel": "AU2025",
+      "sample": "development",
+      "cip": "45.1001",
+      "awards": 278,
+      "scenario": {
+        "tracks": {
+          "0.000004.000005": "0.000004.000005.000001"
+        },
+        "language": "FRENCH"
+      },
+      "track": "American Politics · institutions and public opinion",
+      "trackZh": "美国政治 · 政治制度与公共舆论",
+      "sources": [
+        "https://polisci.osu.edu/sites/default/files/2026-07/PoliSci%20BA%20Major%20Requirements.pdf",
+        "https://polisci.osu.edu/undergraduate/prospective-students/first-year",
+        "https://artsandsciences.osu.edu/sites/default/files/2026-08/BA_%28new%29_GE_AU26.pdf",
+        "https://degreeplanner.osu.edu/app/program/info?id=1316"
+      ],
+      "assumptions": "Columbus, AU26–SP30. This non-honors example assumes no prior credit, qualifying placements and grades, and timely approvals. Terms after SP27 use same-season estimates. The available planner version is AU25. Follow the AU26 department sheet with 1100 as introductory social science and 2150, 3115, 4120, 4127 and 4160 for the U.S. focus. Use 2400, 3290, 4300 for the other fields and 3780, 3115, 3549 for data, writing and technology. Begin French at 1101.01 and place into MATH 1148. HISTORY 2003 and PHILOS 1100 are distinct F4 courses. Use POLITSC 2150 + SOCIOL 3306 for Citizenship and HISTORY 3706 + SOCIOL 3460 for Sustainability.",
+      "assumptionsZh": "Columbus 校区 2026 秋至 2030 春普通项目示例，假设无转入学分，分班、成绩和审批均符合要求。2027 春后按同季开课推估。规划器可见版本为 2025 秋。按 2026 秋院系表，1100 作社会科学导论，2150、3115、4120、4127、4160 构成美国政治侧重。2400、3290、4300 覆盖其余领域，3780、3115、3549 分别对应数据、写作和技术。法语从 1101.01 起修，数学分班达 1148，HISTORY 2003 和 PHILOS 1100 分列历史文化类别。公民主题选 POLITSC 2150 + SOCIOL 3306，可持续发展主题选 HISTORY 3706 + SOCIOL 3460。",
+      "minimum": 121,
+      "terms": [
+        [
+          "ARTSSCI 1100.15",
+          "GENED 1201",
+          "ENGLISH 1110.01",
+          "POLITSC 1100",
+          "FRENCH 1101.01",
+          "HISTORY 2003"
+        ],
+        [
+          "POLITSC 1300",
+          "ANTHROP 2200",
+          "FRENCH 1102.01",
+          "MATH 1148"
+        ],
+        [
+          "POLITSC 2400",
+          "POLITSC 3780",
+          "FRENCH 1103.01",
+          "PHILOS 1100",
+          "MUSIC 2252"
+        ],
+        [
+          "POLITSC 2150",
+          "POLITSC 3549",
+          "SOCIOL 3306",
+          "WGSST 1110",
+          "ECON 2001.01"
+        ],
+        [
+          "POLITSC 3290",
+          "POLITSC 3115",
+          "GEOG 3600",
+          "COMM 2110",
+          "HISTORY 3706"
+        ],
+        [
+          "POLITSC 4127",
+          "PSYCH 1100",
+          "SOCIOL 3460",
+          "ECON 2002.01",
+          "COMM 3440"
+        ],
+        [
+          "POLITSC 4300",
+          "POLITSC 4120",
+          "ENGLISH 3305",
+          "SOCIOL 3380",
+          "SOCIOL 3302"
+        ],
+        [
+          "POLITSC 4160",
+          "POLITSC 3912",
+          "ENGLISH 3304",
+          "SOCIOL 4509",
+          "PSYCH 3325",
+          "GENED 4001"
+        ]
+      ],
+      "milestones": [
+        [
+          "POLITSC 1100",
+          2
+        ],
+        [
+          "POLITSC 1300",
+          3
+        ],
+        [
+          "POLITSC 2400",
+          4
+        ],
+        [
+          "POLITSC 3780",
+          4
+        ],
+        [
+          "POLITSC 2150",
+          5
+        ],
+        [
+          "POLITSC 3549",
+          5
+        ],
+        [
+          "POLITSC 3115",
+          6
+        ],
+        [
+          "POLITSC 3290",
+          7
+        ],
+        [
+          "POLITSC 4127",
+          8
+        ],
+        [
+          "POLITSC 4120",
+          8
+        ],
+        [
+          "POLITSC 4300",
+          8
+        ],
+        [
+          "POLITSC 4160",
+          8
+        ]
+      ],
+      "edges": [
+        [
+          "POLITSC 1100",
+          "POLITSC 3912"
+        ],
+        [
+          "POLITSC 1300",
+          "POLITSC 4300"
+        ],
+        [
+          "ENGLISH 1110.01",
+          "ENGLISH 3304"
+        ],
+        [
+          "ENGLISH 1110.01",
+          "ENGLISH 3305"
+        ],
+        [
+          "PSYCH 1100",
+          "PSYCH 3325"
+        ],
+        [
+          "FRENCH 1101.01",
+          "FRENCH 1102.01"
+        ],
+        [
+          "FRENCH 1102.01",
+          "FRENCH 1103.01"
+        ]
+      ],
+      "units": [
+        [
+          1,
+          1,
+          3,
+          3,
+          4,
+          3
+        ],
+        [
+          3,
+          4,
+          4,
+          4
+        ],
+        [
+          3,
+          3,
+          4,
+          3,
+          3
+        ],
+        [
+          3,
+          3,
+          3,
+          3,
+          3
+        ],
+        [
+          3,
+          3,
+          3,
+          3,
+          3
+        ],
+        [
+          3,
+          3,
+          3,
+          3,
+          3
+        ],
+        [
+          3,
+          3,
+          3,
+          3,
+          3
+        ],
+        [
+          3,
+          3,
+          3,
+          3,
+          3,
+          1
+        ]
+      ]
+    },
+    {
+      "id": 1181,
+      "code": "NEURO-BS",
+      "title": "Neuroscience",
+      "college": "Arts and Sciences",
+      "version": 35401,
+      "versionLabel": "AU2023",
+      "sample": "development",
+      "cip": "26.1501",
+      "awards": 274,
+      "scenario": {
+        "tracks": {
+          "0.000003.000005": "0.000003.000005.000003"
+        },
+        "language": "SPANISH"
+      },
+      "track": "Systems and Behavioral Neuroscience",
+      "trackZh": "系统与行为神经科学",
+      "sources": [
+        "https://neurosciencemajor.osu.edu/neuroscience-major-requirements",
+        "https://neurosciencemajor.osu.edu/sample-4-year-plan-pre-medicine-majors",
+        "https://artsandsciences.osu.edu/sites/default/files/2025-08/BS_%28new%29_GE_AU25_2nd_printing.pdf"
+      ],
+      "assumptions": "Columbus, AU26 entry without prior credit. Assumes high school chemistry, calculus and writing placement, beginning Spanish eligibility and pre-major enrollment. By SP27, assume at least 24 hours including 12 graded at OSU, GPA 3.0 or better, and B or better in NRO 1100, PSYCH 3313 and NEUROSC 3000. NRO 1100 is separate from the college survey and 33 major hours. NEUROSC 3010 provides breadth. The four specialization classes are NEUROSC 4100 and PSYCH 4501, 4644 and 5898. HISTORY 2003 meets civics. Future seats and professional school eligibility require separate checks.",
+      "assumptionsZh": "哥伦布校区 2026 年秋季零学分进入预专业，假设学过高中化学，达到微积分和写作要求，可从西班牙语 1101 起修。假设 2027 年春季末已修足 24 学分，其中至少 12 学分有 OSU 等级成绩，总绩点至少 3.0，NRO 1100、PSYCH 3313 和 NEUROSC 3000 均达 B。NRO 1100 独立于学院导论及 33 学分专业课。NEUROSC 3010 为拓展课，NEUROSC 4100 和 PSYCH 4501、4644、5898 为四门方向课。HISTORY 2003 满足公民素养。后续选课名额和专业院校入学要求须另行确认。",
+      "minimum": 121,
+      "terms": [
+        [
+          "ARTSSCI 1100.01",
+          "NRO 1100",
+          "GENED 1201",
+          "CHEM 1210",
+          "BIOLOGY 1113.01",
+          "PSYCH 1100"
+        ],
+        [
+          "PSYCH 3313",
+          "NEUROSC 3000",
+          "CHEM 1220",
+          "ENGLISH 1110.01"
+        ],
+        [
+          "MATH 1151",
+          "CHEM 2510",
+          "BIOLOGY 1114.01",
+          "PSYCH 3513"
+        ],
+        [
+          "CHEM 2520",
+          "CHEM 2540",
+          "NEUROSC 3050",
+          "PSYCH 2220",
+          "MUSIC 2252"
+        ],
+        [
+          "PHYSICS 1200",
+          "CHEM 2550",
+          "SPANISH 1101",
+          "NEUROSC 4100"
+        ],
+        [
+          "PHYSICS 1201",
+          "SPANISH 1102",
+          "PSYCH 4501",
+          "BIOCHEM 4511"
+        ],
+        [
+          "SPANISH 1103",
+          "NEUROSC 3010",
+          "PSYCH 4644",
+          "HISTORY 2003",
+          "WGSST 1110"
+        ],
+        [
+          "PSYCH 5898",
+          "GENED 4001",
+          "ENGLISH 3307",
+          "GEOG 2400.02",
+          "COMPSTD 4645"
+        ]
+      ],
+      "milestones": [
+        [
+          "NRO 1100",
+          1
+        ],
+        [
+          "BIOLOGY 1113.01",
+          1
+        ],
+        [
+          "PSYCH 1100",
+          1
+        ],
+        [
+          "PSYCH 3313",
+          2
+        ],
+        [
+          "NEUROSC 3000",
+          2
+        ],
+        [
+          "PSYCH 3513",
+          4
+        ],
+        [
+          "NEUROSC 3050",
+          5
+        ],
+        [
+          "PSYCH 2220",
+          5
+        ],
+        [
+          "NEUROSC 4100",
+          6
+        ],
+        [
+          "PSYCH 4501",
+          7
+        ],
+        [
+          "PSYCH 5898",
+          8
+        ]
+      ],
+      "edges": [
+        [
+          "PSYCH 1100",
+          "PSYCH 3313"
+        ],
+        [
+          "BIOLOGY 1113.01",
+          "NEUROSC 3000"
+        ],
+        [
+          "PSYCH 1100",
+          "PSYCH 3513"
+        ],
+        [
+          "NEUROSC 3000",
+          "NEUROSC 3050"
+        ],
+        [
+          "NEUROSC 3000",
+          "NEUROSC 4100"
+        ],
+        [
+          "PSYCH 3313",
+          "PSYCH 4501"
+        ],
+        [
+          "NEUROSC 3000",
+          "PSYCH 4501"
+        ],
+        [
+          "NEUROSC 3000",
+          "NEUROSC 3010"
+        ],
+        [
+          "PSYCH 4501",
+          "PSYCH 5898"
+        ],
+        [
+          "ENGLISH 1110.01",
+          "ENGLISH 3307"
+        ]
+      ],
+      "units": [
+        [
+          1,
+          1,
+          1,
+          5,
+          4,
+          3
+        ],
+        [
+          3,
+          3,
+          5,
+          3
+        ],
+        [
+          5,
+          4,
+          4,
+          3
+        ],
+        [
+          4,
+          2,
+          3,
+          3,
+          3
+        ],
+        [
+          5,
+          2,
+          4,
+          3
+        ],
+        [
+          5,
+          4,
+          3,
+          4
+        ],
+        [
+          4,
+          3,
+          3,
+          3,
+          3
+        ],
+        [
+          3,
+          1,
+          3,
+          4,
+          4
+        ]
+      ]
+    },
+    {
+      "id": 474,
+      "code": "ECENG-BS",
+      "title": "Electrical and Computer Eng",
+      "college": "Engineering",
+      "version": 34262,
+      "versionLabel": "AU2025",
+      "sample": "development",
+      "cip": "14.1001",
+      "awards": 244,
+      "scenario": {
+        "tracks": {
+          "0.000004": "0.000004.000002"
+        }
+      },
+      "track": "Electrical Engineering, Energy and Power Systems",
+      "trackZh": "电气工程，能源与电力系统方向",
+      "sources": [
+        "https://www.advising.engineering.osu.edu/media/document/2026-05-27/2026-2027-ee-bingo-sheet-5-18-26.pdf",
+        "https://www.advising.engineering.osu.edu/current-students/curriculum/general-education"
+      ],
+      "assumptions": "Columbus, AU26 entry with no prior credit. Assumes calculus and writing placement, high school chemistry and timely EE enrollment. The first three engineering hours split into Survey and Fundamentals I. ECE 2050 accompanies MATH 2174 to meet the catalog prerequisite. PHILOS 1332 covers ethics and history. POLITSC 1166 covers civics and social science. The 27 elective hours include power, controls, computer systems, signal processing and three labs. ECE 4905 embeds Reflection. Future offerings are seasonal projections.",
+      "assumptionsZh": "哥伦布校区 2026 年秋季零学分起读，假设达到微积分与写作要求，学过高中化学并及时进入电气工程方向。首学期工程课的 3 学分拆为入学导论和工程基础一。按目录将 ECE 2050 与 MATH 2174 同修。PHILOS 1332 兼顾伦理与历史基础，POLITSC 1166 兼顾公民素养与社会科学。27 学分选修覆盖电力、控制、计算机系统和信号处理，含三门实验。ECE 4905 包含通识反思。未来学期按同季推测。",
+      "minimum": 128,
+      "terms": [
+        [
+          "ENGR 1100.15",
+          "ENGR 1181.01",
+          "MATH 1151",
+          "PHYSICS 1250",
+          "CSE 1222"
+        ],
+        [
+          "ENGR 1182.01",
+          "MATH 1172",
+          "ECE 2060",
+          "ENGLISH 1110.01",
+          "GENED 1201",
+          "PHILOS 1332"
+        ],
+        [
+          "PHYSICS 1251",
+          "MATH 2173",
+          "ECE 2020",
+          "ECE 2560",
+          "POLITSC 1166"
+        ],
+        [
+          "MATH 2174",
+          "ECE 2050",
+          "ECE 3020",
+          "CHEM 1250",
+          "STAT 3470.01"
+        ],
+        [
+          "ECE 3010",
+          "ECE 3027",
+          "ECE 3040",
+          "ECE 3050",
+          "ISE 2040.01",
+          "ENGR 2301"
+        ],
+        [
+          "ECE 3030",
+          "ECE 3551",
+          "ECE 3561",
+          "ECE 3047",
+          "WGSST 1110",
+          "MUSIC 2252"
+        ],
+        [
+          "ECE 3906",
+          "ECE 5042",
+          "ECE 5025",
+          "ECE 5551",
+          "ECE 5127",
+          "ECE 3567"
+        ],
+        [
+          "ECE 4905",
+          "ECE 5041",
+          "ECE 5554",
+          "ECE 5200",
+          "ENR 2501"
+        ]
+      ],
+      "milestones": [
+        [
+          "MATH 1172",
+          2
+        ],
+        [
+          "ECE 2060",
+          2
+        ],
+        [
+          "ECE 2020",
+          3
+        ],
+        [
+          "MATH 2173",
+          3
+        ],
+        [
+          "MATH 2174",
+          4
+        ],
+        [
+          "ECE 2050",
+          4
+        ],
+        [
+          "ECE 3020",
+          4
+        ],
+        [
+          "ECE 3050",
+          5
+        ],
+        [
+          "ECE 3040",
+          5
+        ],
+        [
+          "ECE 3030",
+          6
+        ],
+        [
+          "ECE 3906",
+          7
+        ],
+        [
+          "ECE 4905",
+          8
+        ]
+      ],
+      "edges": [
+        [
+          "MATH 1172",
+          "MATH 2173"
+        ],
+        [
+          "MATH 2173",
+          "MATH 2174"
+        ],
+        [
+          "ECE 2060",
+          "ECE 2050"
+        ],
+        [
+          "ECE 2060",
+          "ECE 2560"
+        ],
+        [
+          "ECE 2020",
+          "ECE 3020"
+        ],
+        [
+          "ECE 3020",
+          "ECE 3027"
+        ],
+        [
+          "ECE 2020",
+          "ECE 3040"
+        ],
+        [
+          "ECE 2050",
+          "ECE 3050"
+        ],
+        [
+          "ECE 3050",
+          "ECE 3551"
+        ],
+        [
+          "ECE 3040",
+          "ECE 5042"
+        ],
+        [
+          "ECE 5551",
+          "ECE 5554"
+        ],
+        [
+          "ECE 3906",
+          "ECE 4905"
+        ]
+      ],
+      "units": [
+        [
+          1,
+          2,
+          5,
+          5,
+          3
+        ],
+        [
+          2,
+          5,
+          3,
+          3,
+          1,
+          3
+        ],
+        [
+          5,
+          3,
+          3,
+          2,
+          3
+        ],
+        [
+          3,
+          3,
+          3,
+          4,
+          3
+        ],
+        [
+          3,
+          1,
+          3,
+          3,
+          2,
+          4
+        ],
+        [
+          3,
+          3,
+          3,
+          1,
+          3,
+          3
+        ],
+        [
+          4,
+          3,
+          3,
+          3,
+          1,
+          1
+        ],
+        [
+          3,
+          3,
+          3,
+          3,
+          4
+        ]
+      ]
+    },
+    {
+      "id": 1212,
+      "code": "NURSING-BS",
+      "title": "Nursing",
+      "college": "Nursing",
+      "version": 34708,
+      "versionLabel": "AU2026",
+      "sample": "holdout",
+      "cip": "51.3801",
+      "awards": 243,
+      "scenario": {
+        "tracks": {}
+      },
+      "track": "Traditional BSN via pre-nursing with primary care electives",
+      "trackZh": "传统护理学学士，预护理入学，侧重初级保健",
+      "sources": [
+        "https://nursing.osu.edu/degrees-programs/bachelor-science-nursing",
+        "https://nursing.osu.edu/degrees-programs/second-year-enrollment",
+        "https://nursing.osu.edu/sites/default/files/attachments/Student%20Affairs/CNUR_SA_CurriculumUpdates_6071901_BSN-022025_R1-2.pdf",
+        "https://www.ugeducation.osu.edu/academics/degree-components"
+      ],
+      "assumptions": "Columbus, AU26 to SP30, no prior credit or honors. Entry placement, required grades, approvals and admission are assumed. Offerings after SP27 are seasonal estimates. HISTORY 2003 covers historical studies and civic literacy with a passing final. Assume pre-nursing enrollment, application by February 1, 2027, and successful second-year admission. By May 18, complete 30 hours, seven prerequisites with C+ or better and a 3.2 cumulative GPA. Maintain C+ or better in nursing and support courses and obtain clinical clearance and placements. NURSING 1100 satisfies MINDSTRONG under the sample plan. Use MICRBIO 4010 and HUMNNTR 2200 before junior nursing, and NRSADVN 3114 and 3117 as six nursing elective hours. GEOG 2400.02 and HISTORY 3708 are the four-credit themes. Keep the clinical sequence fixed.",
+      "assumptionsZh": "哥伦布校区，2026 年秋季入学，2030 年春季毕业，无既有学分，非荣誉项目。假定分级、成绩、专业录取与审批均达标。2027 年春季之后按同季开课记录估计。HISTORY 2003 兼顾历史与文化研究和公民素养，须通过期末考试。假定以预护理身份入学，在 2027 年 2 月 1 日前申请并获准大二进入正式专业。5 月 18 日前完成 30 学分，七门先修至少 C+，累计 GPA 至少 3.2。护理及支持课程须保持 C+ 或以上，并满足临床资格且获得实习安排。按院系样表，NURSING 1100 已满足 MINDSTRONG。大三护理课前完成 MICRBIO 4010 和 HUMNNTR 2200。NRSADVN 3114 与 3117 共 6 学分，作为护理专业选修。GEOG 2400.02 和 HISTORY 3708 分别完成两个 4 学分主题。临床课程按固定顺序修读。",
+      "minimum": 122,
+      "terms": [
+        [
+          "NURSING 1100",
+          "GENED 1201",
+          "CHEM 1110",
+          "BIOLOGY 1101",
+          "PSYCH 1100"
+        ],
+        [
+          "ENGLISH 1110.01",
+          "EEOB 2520",
+          "ANATOMY 2300",
+          "SOCIOL 1101",
+          "HISTORY 2003"
+        ],
+        [
+          "NURSING 2271",
+          "NURSING 2451",
+          "NURSING 2200",
+          "NURSING 2500",
+          "MICRBIO 4010",
+          "STAT 1350.01"
+        ],
+        [
+          "NURSING 2272",
+          "NURSING 2452",
+          "NURSING 2201",
+          "NURSING 2782",
+          "HUMNNTR 2200",
+          "ARTEDUC 1600"
+        ],
+        [
+          "NURSING 3271",
+          "NURSING 3460",
+          "NURSING 3280",
+          "NRSADVN 3114",
+          "GEOG 2400.02"
+        ],
+        [
+          "NURSING 3272",
+          "NURSING 3260",
+          "NURSING 3780",
+          "NURSING 3240",
+          "ESHESA 2577"
+        ],
+        [
+          "NURSING 4241",
+          "NURSING 4341",
+          "NURSING 4401",
+          "NURSING 4310",
+          "NRSADVN 3117"
+        ],
+        [
+          "NURSING 4402",
+          "NURSING 4520",
+          "NURSING 4590",
+          "GENED 4001",
+          "HISTORY 3708"
+        ]
+      ],
+      "milestones": [
+        [
+          "ANATOMY 2300",
+          2
+        ],
+        [
+          "EEOB 2520",
+          2
+        ],
+        [
+          "NURSING 2271",
+          3
+        ],
+        [
+          "NURSING 2451",
+          3
+        ],
+        [
+          "NURSING 2272",
+          4
+        ],
+        [
+          "NURSING 2452",
+          4
+        ],
+        [
+          "NURSING 3271",
+          5
+        ],
+        [
+          "NURSING 3280",
+          5
+        ],
+        [
+          "NURSING 3272",
+          6
+        ],
+        [
+          "NURSING 3240",
+          6
+        ],
+        [
+          "NURSING 4341",
+          7
+        ],
+        [
+          "NURSING 4590",
+          8
+        ]
+      ],
+      "edges": [
+        [
+          "BIOLOGY 1101",
+          "EEOB 2520"
+        ],
+        [
+          "BIOLOGY 1101",
+          "MICRBIO 4010"
+        ],
+        [
+          "NURSING 2271",
+          "NURSING 2272"
+        ],
+        [
+          "NURSING 2451",
+          "NURSING 2452"
+        ],
+        [
+          "NURSING 2200",
+          "NURSING 2201"
+        ],
+        [
+          "NURSING 2272",
+          "NURSING 3271"
+        ],
+        [
+          "HUMNNTR 2200",
+          "NURSING 3271"
+        ],
+        [
+          "MICRBIO 4010",
+          "NURSING 3280"
+        ],
+        [
+          "NURSING 3271",
+          "NURSING 3272"
+        ],
+        [
+          "NURSING 3272",
+          "NURSING 4341"
+        ],
+        [
+          "NURSING 3240",
+          "NURSING 4402"
+        ],
+        [
+          "NURSING 3272",
+          "NURSING 4590"
+        ]
+      ],
+      "units": [
+        [
+          1,
+          1,
+          5,
+          4,
+          3
+        ],
+        [
+          3,
+          3,
+          4,
+          3,
+          3
+        ],
+        [
+          4,
+          3,
+          2,
+          1,
+          3,
+          3
+        ],
+        [
+          4,
+          3,
+          2,
+          2,
+          2,
+          3
+        ],
+        [
+          4,
+          1,
+          4,
+          3,
+          4
+        ],
+        [
+          4,
+          4,
+          2,
+          3,
+          3
+        ],
+        [
+          4,
+          4,
+          2,
+          1,
+          3
+        ],
+        [
+          2,
+          1,
+          6,
+          1,
+          4
+        ]
+      ]
+    },
+    {
+      "id": 288,
+      "code": "CHEMENG-BS",
+      "title": "Chemical Engineering",
+      "college": "Engineering",
+      "version": 34222,
+      "versionLabel": "AU2026",
+      "sample": "development",
+      "cip": "14.0701",
+      "awards": 187,
+      "scenario": {
+        "tracks": {}
+      },
+      "track": "Standard Chemical Engineering with bioprocess electives",
+      "trackZh": "标准化学工程，选修生物过程工程",
+      "sources": [
+        "https://cbe.osu.edu/curriculum-students-starting-math-1151",
+        "https://cbe.osu.edu/approved-technical-electives",
+        "https://www.advising.engineering.osu.edu/current-students/curriculum/general-education"
+      ],
+      "assumptions": "Columbus, AU26 entry with no prior credit. Assumes calculus and writing placement, high school chemistry and timely CBE enrollment. The standard 126-hour path uses CBE 5779 for statistics, 5765 and 5766 for departmental electives, 5715 and 5730 for industry and 5738 for the remaining three hours. This does not claim the optional biomolecular focus. HISTORY 2003 covers civics. CBE 4764 embeds Reflection and allows concurrent 4624 and 4755. Later offerings are projections.",
+      "assumptionsZh": "哥伦布校区 2026 年秋季零学分起读，假设达到微积分和写作要求，学过高中化学并及时进入化工专业。按标准 126 学分路径，CBE 5779 用于统计，5765 和 5766 用于院系选修，5715 和 5730 用于行业选修，5738 补足另外 3 学分。此安排不主张取得正式生物分子方向资格。HISTORY 2003 满足公民素养。CBE 4764 含通识反思，可与 4624、4755 同修。后续开课按同季推测。",
+      "minimum": 126,
+      "terms": [
+        [
+          "ENGR 1100.15",
+          "ENGR 1181.01",
+          "CHEM 1210",
+          "MATH 1151",
+          "CBE 2100",
+          "GENED 1201"
+        ],
+        [
+          "MATH 1172",
+          "CHEM 1220",
+          "ENGR 1182.01",
+          "ENGR 1221",
+          "ENGLISH 1110.01"
+        ],
+        [
+          "MATH 2173",
+          "CHEM 2510",
+          "PHYSICS 1250",
+          "CBE 2200"
+        ],
+        [
+          "CBE 2345",
+          "CBE 3508",
+          "CHEM 2540",
+          "HISTORY 2003",
+          "PSYCH 1100"
+        ],
+        [
+          "CBE 2420",
+          "CBE 2523",
+          "CBE 3509",
+          "CBE 5779",
+          "PHILOS 2332.02"
+        ],
+        [
+          "CBE 3421",
+          "CBE 3610",
+          "CBE 3730",
+          "CBE 5765",
+          "CBE 5738",
+          "WGSST 1110"
+        ],
+        [
+          "CBE 3422",
+          "CBE 3731",
+          "CBE 4760",
+          "CBE 5766",
+          "CBE 5715",
+          "ARTEDUC 1600"
+        ],
+        [
+          "CBE 3732",
+          "CBE 4624",
+          "CBE 4755",
+          "CBE 4764",
+          "CBE 5730",
+          "ENR 2501"
+        ]
+      ],
+      "milestones": [
+        [
+          "CHEM 1210",
+          1
+        ],
+        [
+          "CHEM 1220",
+          2
+        ],
+        [
+          "MATH 1172",
+          2
+        ],
+        [
+          "CBE 2200",
+          3
+        ],
+        [
+          "CBE 3508",
+          4
+        ],
+        [
+          "CBE 2420",
+          5
+        ],
+        [
+          "CBE 3421",
+          6
+        ],
+        [
+          "CBE 3610",
+          6
+        ],
+        [
+          "CBE 3730",
+          6
+        ],
+        [
+          "CBE 3422",
+          7
+        ],
+        [
+          "CBE 4760",
+          7
+        ],
+        [
+          "CBE 4764",
+          8
+        ]
+      ],
+      "edges": [
+        [
+          "CHEM 1210",
+          "CHEM 1220"
+        ],
+        [
+          "CHEM 1220",
+          "CHEM 2510"
+        ],
+        [
+          "MATH 1172",
+          "CBE 2200"
+        ],
+        [
+          "CBE 2200",
+          "CBE 2345"
+        ],
+        [
+          "CBE 2200",
+          "CBE 3508"
+        ],
+        [
+          "CBE 3508",
+          "CBE 3509"
+        ],
+        [
+          "CBE 2420",
+          "CBE 3421"
+        ],
+        [
+          "CBE 3421",
+          "CBE 3422"
+        ],
+        [
+          "CBE 3422",
+          "CBE 4755"
+        ],
+        [
+          "CBE 3730",
+          "CBE 3731"
+        ],
+        [
+          "CBE 3731",
+          "CBE 3732"
+        ],
+        [
+          "CBE 3610",
+          "CBE 4760"
+        ]
+      ],
+      "units": [
+        [
+          1,
+          2,
+          5,
+          5,
+          1,
+          1
+        ],
+        [
+          5,
+          5,
+          2,
+          2,
+          3
+        ],
+        [
+          3,
+          4,
+          5,
+          3
+        ],
+        [
+          3,
+          3,
+          2,
+          3,
+          3
+        ],
+        [
+          3,
+          3,
+          3,
+          3,
+          4
+        ],
+        [
+          3,
+          3,
+          1,
+          3,
+          3,
+          3
+        ],
+        [
+          3,
+          1,
+          3,
+          3,
+          3,
+          3
+        ],
+        [
+          2,
+          3,
+          2,
+          3,
+          3,
+          4
+        ]
+      ]
+    },
+    {
+      "id": 484,
+      "code": "ECON-BS",
+      "title": "Economics",
+      "college": "Arts and Sciences",
+      "version": 34554,
+      "versionLabel": "AU2026",
+      "sample": "development",
+      "cip": "45.0603",
+      "awards": 184,
+      "scenario": {
+        "tracks": {},
+        "language": "FRENCH"
+      },
+      "track": "Economics BS · empirical public and industrial economics",
+      "trackZh": "经济学理学士 · 公共经济学与产业经济学实证分析",
+      "sources": [
+        "https://economics.osu.edu/undergraduate-programs/degree-options/economics-major-and-minor-requirements",
+        "https://economics.osu.edu/majors-and-minors",
+        "https://artsandsciences.osu.edu/sites/default/files/2026-08/BS_%28new%29_GE_AU26.pdf",
+        "https://degreeplanner.osu.edu/app/program/info?id=484"
+      ],
+      "assumptions": "Columbus, AU26–SP30. This non-honors example assumes no prior credit, qualifying placements and grades, and timely approvals. Terms after SP27 use same-season estimates. Assume placement into MATH 1151 and beginning French. Use ECON 2001.01 as the social science foundation and prerequisite. The 33-credit major uses calculus-based .02 theory, 2367.02 for writing, 4410, 4300 and 4310 as electives, and 5700 and 5910 as advanced electives covering technology. Further math and programming support empirical work. Use GEOG 2400.02 for Citizenship and SOCIOL 3460 + HISTORY 3706 for Sustainability.",
+      "assumptionsZh": "Columbus 校区 2026 秋至 2030 春普通项目示例，假设无转入学分，分班、成绩和审批均符合要求。2027 春后按同季开课推估。假设可直接修 MATH 1151 和初级法语。ECON 2001.01 兼作社会科学基础与先修。33 学分专业课采用微积分版 .02 中级理论，以 2367.02 完成写作，4410、4300、4310 作选修，5700、5910 作高阶选修并覆盖技术要求。额外数学和编程课支持实证分析。公民主题选 GEOG 2400.02，可持续发展主题选 SOCIOL 3460 + HISTORY 3706。",
+      "minimum": 121,
+      "terms": [
+        [
+          "ARTSSCI 1100.15",
+          "GENED 1201",
+          "ENGLISH 1110.01",
+          "MATH 1151",
+          "ECON 2001.01",
+          "HISTORY 2003"
+        ],
+        [
+          "ECON 2002.01",
+          "STAT 2450.01",
+          "MATH 1152",
+          "FRENCH 1101.01"
+        ],
+        [
+          "ECON 4001.02",
+          "MATH 2153",
+          "FRENCH 1102.01",
+          "WGSST 1110"
+        ],
+        [
+          "ECON 4002.02",
+          "ECON 2367.02",
+          "FRENCH 1103.01",
+          "MATH 2568",
+          "MUSIC 2252"
+        ],
+        [
+          "ECON 5410",
+          "CSE 1224",
+          "GEOG 2400.02",
+          "BIOLOGY 1101"
+        ],
+        [
+          "ECON 5420",
+          "ECON 4300",
+          "SOCIOL 3460",
+          "ECON 4410",
+          "HISTORY 3706"
+        ],
+        [
+          "ECON 5700",
+          "POLITSC 3115",
+          "ENGLISH 3305",
+          "SOCIOL 3302",
+          "POLITSC 3280"
+        ],
+        [
+          "ECON 5910",
+          "ECON 4310",
+          "POLITSC 4127",
+          "ENGLISH 3304",
+          "SOCIOL 3306",
+          "GENED 4001"
+        ]
+      ],
+      "milestones": [
+        [
+          "ECON 2001.01",
+          2
+        ],
+        [
+          "MATH 1151",
+          2
+        ],
+        [
+          "ECON 2002.01",
+          2
+        ],
+        [
+          "STAT 2450.01",
+          3
+        ],
+        [
+          "ECON 4001.02",
+          4
+        ],
+        [
+          "ECON 4002.02",
+          5
+        ],
+        [
+          "ECON 2367.02",
+          5
+        ],
+        [
+          "ECON 5410",
+          6
+        ],
+        [
+          "ECON 5420",
+          7
+        ],
+        [
+          "ECON 5700",
+          7
+        ],
+        [
+          "ECON 5910",
+          8
+        ]
+      ],
+      "edges": [
+        [
+          "MATH 1151",
+          "STAT 2450.01"
+        ],
+        [
+          "MATH 1151",
+          "ECON 4001.02"
+        ],
+        [
+          "MATH 1151",
+          "ECON 4002.02"
+        ],
+        [
+          "ECON 2001.01",
+          "ECON 4001.02"
+        ],
+        [
+          "ECON 2001.01",
+          "ECON 4002.02"
+        ],
+        [
+          "ECON 2002.01",
+          "ECON 4001.02"
+        ],
+        [
+          "ECON 2002.01",
+          "ECON 4002.02"
+        ],
+        [
+          "ECON 4001.02",
+          "ECON 5410"
+        ],
+        [
+          "ECON 4001.02",
+          "ECON 5700"
+        ],
+        [
+          "STAT 2450.01",
+          "ECON 5410"
+        ],
+        [
+          "ECON 5410",
+          "ECON 5420"
+        ],
+        [
+          "ECON 4002.02",
+          "ECON 5420"
+        ]
+      ],
+      "units": [
+        [
+          1,
+          1,
+          3,
+          5,
+          3,
+          3
+        ],
+        [
+          3,
+          3,
+          5,
+          4
+        ],
+        [
+          3,
+          4,
+          4,
+          3
+        ],
+        [
+          3,
+          3,
+          4,
+          3,
+          3
+        ],
+        [
+          3,
+          3,
+          4,
+          4
+        ],
+        [
+          3,
+          3,
+          3,
+          3,
+          3
+        ],
+        [
+          3,
+          3,
+          3,
+          3,
+          3
+        ],
+        [
+          3,
+          3,
+          3,
+          3,
+          3,
+          1
+        ]
+      ]
+    },
+    {
+      "id": 382,
+      "code": "CRIMINO-BA",
+      "title": "Criminology & Criminal Justice",
+      "college": "Arts and Sciences",
+      "version": 34496,
+      "versionLabel": "AU2022",
+      "sample": "development",
+      "cip": "45.0401",
+      "awards": 162,
+      "scenario": {
+        "tracks": {},
+        "language": "SPANISH"
+      },
+      "track": "Criminology and Criminal Justice Studies · law and community corrections",
+      "trackZh": "犯罪学与刑事司法研究 · 法律与社区矫正",
+      "sources": [
+        "https://sociology.osu.edu/undergraduate-program/curriculum-majors-minors-and-certificates",
+        "https://sociology.osu.edu/media/4191",
+        "https://sociology.osu.edu/sites/default/files/2023-09/criminology_and_criminal_justice_studies_major_au22_and_beyond_92623.pdf",
+        "https://artsandsciences.osu.edu/sites/default/files/2026-08/BA_%28new%29_GE_AU26.pdf",
+        "https://degreeplanner.osu.edu/app/program/info?id=382"
+      ],
+      "assumptions": "Columbus, AU26–SP30. This non-honors example assumes no prior credit, qualifying placements and grades, and timely approvals. Terms after SP27 use same-season estimates. Start Spanish at level 9. Declare with a sociology advisor after 1101. The 2210 elective meets the level prerequisite for 3488. Use MATH 1116 and LING 3601 for GE, keeping 3549 and 2309 in the major. Pair HISTORY 2003 with PHILOS 1300. With departmental approval, 4629 supplies experiential learning and a four-credit theme. Use 3302 for technology. Four distinct upper electives are 4507, 4509, 4511 and 4611. Use SOCIOL 3306 + WGSST 3303 for Citizenship and SOCIOL 4629 for Health and Well-being.",
+      "assumptionsZh": "Columbus 校区 2026 秋至 2030 春普通项目示例，假设无转入学分，分班、成绩和审批均符合要求。2027 春后按同季开课推估。西班牙语按 9 级起修。1101 后由社会学系顾问办理专业申报。选修 2210 满足 3488 的先修课程级别要求。MATH 1116 和 LING 3601 作通识，3549、2309 仅作专业课。HISTORY 2003 与 PHILOS 1300 分列历史文化类别。假设系里批准 4629 作为实践学习兼健康主题，3302 完成技术要求。四门高阶选修为 4507、4509、4511、4611。公民主题选 SOCIOL 3306 + WGSST 3303，健康与福祉主题选 SOCIOL 4629。",
+      "minimum": 121,
+      "terms": [
+        [
+          "ARTSSCI 1100.14",
+          "GENED 1201",
+          "ENGLISH 1110.01",
+          "SOCIOL 1101",
+          "SPANISH 1101",
+          "PHILOS 1300"
+        ],
+        [
+          "SOCIOL 2210",
+          "MATH 1116",
+          "SPANISH 1102",
+          "ANTHROP 2200"
+        ],
+        [
+          "SOCIOL 3410",
+          "SOCIOL 2309",
+          "SPANISH 1103",
+          "HISTORY 2003",
+          "PSYCH 1100"
+        ],
+        [
+          "SOCIOL 3549",
+          "SOCIOL 3488",
+          "LING 3601",
+          "HISTART 2002",
+          "COMM 2110"
+        ],
+        [
+          "SOCIOL 3487",
+          "SOCIOL 3302",
+          "SOCIOL 3306",
+          "WGSST 3303",
+          "PSYCH 3551"
+        ],
+        [
+          "SOCIOL 4507",
+          "SOCIOL 4629",
+          "POLITSC 4130",
+          "COMM 3402",
+          "PSYCH 3325"
+        ],
+        [
+          "SOCIOL 4509",
+          "SOCIOL 4511",
+          "POLITSC 4135",
+          "ENGLISH 3304",
+          "COMM 3330"
+        ],
+        [
+          "SOCIOL 4611",
+          "POLITSC 4136",
+          "PSYCH 3375",
+          "POLITSC 4127",
+          "ENGLISH 3305",
+          "GENED 4001"
+        ]
+      ],
+      "milestones": [
+        [
+          "SOCIOL 1101",
+          2
+        ],
+        [
+          "SOCIOL 2210",
+          3
+        ],
+        [
+          "SOCIOL 3410",
+          4
+        ],
+        [
+          "SOCIOL 3488",
+          5
+        ],
+        [
+          "SOCIOL 3549",
+          5
+        ],
+        [
+          "SOCIOL 3487",
+          6
+        ],
+        [
+          "SOCIOL 3302",
+          6
+        ],
+        [
+          "SOCIOL 4507",
+          7
+        ],
+        [
+          "SOCIOL 4629",
+          7
+        ],
+        [
+          "SOCIOL 4509",
+          8
+        ],
+        [
+          "SOCIOL 4511",
+          8
+        ],
+        [
+          "SOCIOL 4611",
+          8
+        ]
+      ],
+      "edges": [
+        [
+          "SOCIOL 2210",
+          "SOCIOL 3488"
+        ],
+        [
+          "ENGLISH 1110.01",
+          "ENGLISH 3304"
+        ],
+        [
+          "ENGLISH 1110.01",
+          "ENGLISH 3305"
+        ],
+        [
+          "SPANISH 1101",
+          "SPANISH 1102"
+        ],
+        [
+          "SPANISH 1102",
+          "SPANISH 1103"
+        ],
+        [
+          "PSYCH 1100",
+          "PSYCH 3551"
+        ],
+        [
+          "PSYCH 1100",
+          "PSYCH 3325"
+        ],
+        [
+          "PSYCH 1100",
+          "PSYCH 3375"
+        ]
+      ],
+      "units": [
+        [
+          1,
+          1,
+          3,
+          3,
+          4,
+          3
+        ],
+        [
+          3,
+          3,
+          4,
+          4
+        ],
+        [
+          3,
+          3,
+          4,
+          3,
+          3
+        ],
+        [
+          3,
+          3,
+          3,
+          3,
+          3
+        ],
+        [
+          3,
+          3,
+          3,
+          3,
+          3
+        ],
+        [
+          3,
+          4,
+          3,
+          3,
+          3
+        ],
+        [
+          3,
+          3,
+          3,
+          3,
+          3
+        ],
+        [
+          3,
+          3,
+          3,
+          3,
+          3,
+          1
+        ]
+      ]
+    },
+    {
+      "id": 1484,
+      "code": "SOCWORK-BS",
+      "title": "Social Work",
+      "college": "Social Work",
+      "version": 32489,
+      "versionLabel": "AU2024",
+      "sample": "development",
+      "cip": "44.0701",
+      "awards": 154,
+      "scenario": {
+        "tracks": {}
+      },
+      "track": "BSSW · concurrent practicum with child and family electives",
+      "trackZh": "社会工作学士 · 双学期同步实习与儿童家庭方向选修",
+      "sources": [
+        "https://csw.osu.edu/wp-content/uploads/documents/BSSW-Degree-Plan_Concurrent-Field-Placement_GEN_AU26.pdf",
+        "https://csw.osu.edu/academics/bachelors/curriculum/",
+        "https://csw.osu.edu/academics/bachelors/admissions/",
+        "https://www.ugeducation.osu.edu/academics/degree-components",
+        "https://degreeplanner.osu.edu/app/program/info?id=1484"
+      ],
+      "assumptions": "Columbus, AU26–SP30. This non-honors example assumes no prior credit, qualifying placements and grades, and timely approvals. Terms after SP27 use same-season estimates. The AU26 concurrent plan guides course order for the AU24 program version. Complete pre-major work and declaration before year three. The 13 elective credits are 5007, 5008, 5011, 5012 and 5517. Assume an approved practicum with five SOCWORK 4189 hours per senior term, each paired with its one-hour seminar. Field placement and professional eligibility require separate approval. Use SOCIOL 3306 + WGSST 3303 for Citizenship and ANTHROP 3302 + COMM 4736 for Health and Well-being.",
+      "assumptionsZh": "Columbus 校区 2026 秋至 2030 春普通项目示例，假设无转入学分，分班、成绩和审批均符合要求。2027 春后按同季开课推估。以 2026 秋同步实习表核对 2024 秋规划器版本。大三前完成先修和专业申报。5007、5008、5011、5012、5517 合计 13 学分选修。假设实习获批，大四每学期安排 5 学分 SOCWORK 4189，同修 1 学分实习研讨。实习安排和职业资格另需确认。公民主题选 SOCIOL 3306 + WGSST 3303，健康与福祉主题选 ANTHROP 3302 + COMM 4736。",
+      "minimum": 120,
+      "terms": [
+        [
+          "SOCWORK 1100",
+          "SOCWORK 1130",
+          "ENGLISH 1110.01",
+          "SOCIOL 1101",
+          "BIOLOGY 1101",
+          "GENED 1201"
+        ],
+        [
+          "SOCWORK 1140",
+          "SOCWORK 1120",
+          "PSYCH 1100",
+          "SOCWORK 3301",
+          "COMM 2110"
+        ],
+        [
+          "STAT 1450.01",
+          "SOCIOL 3306",
+          "WGSST 3303",
+          "MUSIC 2252",
+          "PSYCH 3550"
+        ],
+        [
+          "ANTHROP 3302",
+          "COMM 4736",
+          "PHILOS 1100",
+          "HISTORY 2003",
+          "PSYCH 3551"
+        ],
+        [
+          "SOCWORK 3101",
+          "SOCWORK 3401",
+          "SOCWORK 3501",
+          "SOCWORK 3600",
+          "SOCWORK 5007"
+        ],
+        [
+          "SOCWORK 3201",
+          "SOCWORK 3402",
+          "SOCWORK 3502",
+          "SOCWORK 3503",
+          "SOCWORK 5008"
+        ],
+        [
+          "SOCWORK 4501",
+          "SOCWORK 4502",
+          "SOCWORK 5011",
+          "SOCWORK 4188.01",
+          "@SOCWORK 4189 concurrent practicum I|5"
+        ],
+        [
+          "SOCWORK 4503",
+          "SOCWORK 5012",
+          "SOCWORK 5517",
+          "SOCWORK 4188.02",
+          "@SOCWORK 4189 concurrent practicum II|5",
+          "GENED 4001"
+        ]
+      ],
+      "milestones": [
+        [
+          "SOCWORK 1130",
+          2
+        ],
+        [
+          "SOCWORK 1120",
+          3
+        ],
+        [
+          "SOCWORK 3301",
+          4
+        ],
+        [
+          "SOCWORK 3101",
+          5
+        ],
+        [
+          "SOCWORK 3401",
+          5
+        ],
+        [
+          "SOCWORK 3501",
+          5
+        ],
+        [
+          "SOCWORK 3402",
+          6
+        ],
+        [
+          "SOCWORK 3502",
+          6
+        ],
+        [
+          "SOCWORK 4502",
+          7
+        ],
+        [
+          "SOCWORK 4188.01",
+          7
+        ],
+        [
+          "SOCWORK 4503",
+          8
+        ],
+        [
+          "SOCWORK 4188.02",
+          8
+        ]
+      ],
+      "edges": [
+        [
+          "SOCWORK 1120",
+          "SOCWORK 3201"
+        ],
+        [
+          "SOCWORK 3401",
+          "SOCWORK 3402"
+        ],
+        [
+          "SOCWORK 3501",
+          "SOCWORK 4188.01"
+        ],
+        [
+          "SOCWORK 3501",
+          "SOCWORK 4501"
+        ],
+        [
+          "SOCWORK 3501",
+          "SOCWORK 4502"
+        ],
+        [
+          "SOCWORK 3502",
+          "SOCWORK 4188.01"
+        ],
+        [
+          "SOCWORK 3502",
+          "SOCWORK 4501"
+        ],
+        [
+          "SOCWORK 3502",
+          "SOCWORK 4502"
+        ],
+        [
+          "SOCWORK 4502",
+          "SOCWORK 4503"
+        ],
+        [
+          "SOCWORK 4188.01",
+          "SOCWORK 4188.02"
+        ],
+        [
+          "PSYCH 1100",
+          "PSYCH 3550"
+        ],
+        [
+          "PSYCH 1100",
+          "PSYCH 3551"
+        ]
+      ],
+      "units": [
+        [
+          1,
+          3,
+          3,
+          3,
+          4,
+          1
+        ],
+        [
+          3,
+          3,
+          3,
+          3,
+          3
+        ],
+        [
+          3,
+          3,
+          3,
+          3,
+          3
+        ],
+        [
+          3,
+          3,
+          3,
+          3,
+          3
+        ],
+        [
+          3,
+          3,
+          3,
+          3,
+          3
+        ],
+        [
+          3,
+          3,
+          4,
+          3,
+          3
+        ],
+        [
+          3,
+          3,
+          2,
+          1,
+          5.0
+        ],
+        [
+          3,
+          2,
+          3,
+          1,
+          5.0,
+          1
+        ]
+      ]
+    },
+    {
+      "id": 1523,
+      "code": "SPRTIND-BS",
+      "title": "Sport Industry",
+      "college": "Education and Human Ecology",
+      "version": 30724,
+      "versionLabel": "AU2022",
+      "sample": "development",
+      "cip": "31.0504",
+      "awards": 149,
+      "scenario": {
+        "tracks": {}
+      },
+      "track": "Sport Industry with a Business minor and a sport internship",
+      "trackZh": "体育产业，辅修商科并安排体育行业实习",
+      "sources": [
+        "https://ehe.osu.edu/academics/curriculum/sport-industry-bs",
+        "https://u.osu.edu/ehearg/files/2026/09/GEN-Sport-Industry-Sample-Plan.pdf",
+        "https://ehe.osu.edu/career-development/internships/internship-courses-prerequisites",
+        "https://fisher.osu.edu/undergraduate/academics/minors/business",
+        "https://www.ugeducation.osu.edu/academics/degree-components"
+      ],
+      "assumptions": "Columbus, AU26 to SP30, no prior credit or honors. Entry placement, required grades, approvals and admission are assumed. Offerings after SP27 are seasonal estimates. HISTORY 2003 covers historical studies and civic literacy with a passing final. Assume admission after 12 Ohio State credits with at least a 2.75 GPA. KNSISM 2211 is the supporting course. Group A uses 3550, 4113 and 4191. Group B uses COMM 3415 and ECON 4830 and 4831. Open electives include the optional 15-credit Fisher Business minor, with ACCTMIS 2000 before BUSFIN 3120. Secure approved placements for KNSISM 3189 (180 hours) and 4191 (360 hours) during their respective terms. The final term is lighter to accommodate this work. COMM 2850 and PHILOS 2390 cover citizenship. KNHES 2995 covers health and well-being.",
+      "assumptionsZh": "哥伦布校区，2026 年秋季入学，2030 年春季毕业，无既有学分，非荣誉项目。假定分级、成绩、专业录取与审批均达标。2027 年春季之后按同季开课记录估计。HISTORY 2003 兼顾历史与文化研究和公民素养，须通过期末考试。假定在俄州立修满 12 学分且 GPA 至少 2.75 后获专业录取。支撑课选 KNSISM 2211，A 组选 3550、4113、4191，B 组选 COMM 3415、ECON 4830 和 4831。自由选修中安排可选的 Fisher 商科辅修 15 学分，先修 ACCTMIS 2000 再修 BUSFIN 3120。须提前落实获批岗位，分别在 KNSISM 3189 和 4191 当学期完成 180 和 360 小时实践，所以最后一学期适当减负。COMM 2850 和 PHILOS 2390 满足公民主题，KNHES 2995 满足健康与福祉主题。",
+      "minimum": 120,
+      "terms": [
+        [
+          "EHE 1100",
+          "GENED 1201",
+          "ENGLISH 1110.01",
+          "MATH 1148",
+          "KNSISM 2211",
+          "ECON 2001.01"
+        ],
+        [
+          "ARTEDUC 1600",
+          "COMM 3415",
+          "HUMNNTR 2410",
+          "ACCTMIS 2000",
+          "COMM 2850"
+        ],
+        [
+          "KNSISM 3208",
+          "BUSFIN 3120",
+          "HISTORY 2003",
+          "STAT 1450.01",
+          "PHILOS 2390"
+        ],
+        [
+          "KNSISM 4245",
+          "ESHESA 2577",
+          "BUSML 3150",
+          "BUSMHR 3100",
+          "KNHES 2995"
+        ],
+        [
+          "KNSISM 4411",
+          "KNSISM 3550",
+          "ECON 4830",
+          "BUSOBA 3130",
+          "CSE 2111"
+        ],
+        [
+          "KNSISM 4509",
+          "KNSISM 4113",
+          "ECON 4831",
+          "ECON 2002.01",
+          "COMM 3414"
+        ],
+        [
+          "KNSISM 4607",
+          "KNSISM 3189",
+          "COMM 3444",
+          "COMM 3333",
+          "ECON 4001.01"
+        ],
+        [
+          "KNSISM 4900",
+          "KNSISM 4191",
+          "GENED 4001",
+          "COMM 3330"
+        ]
+      ],
+      "milestones": [
+        [
+          "KNSISM 2211",
+          2
+        ],
+        [
+          "KNSISM 3208",
+          3
+        ],
+        [
+          "KNSISM 4245",
+          4
+        ],
+        [
+          "KNSISM 4411",
+          6
+        ],
+        [
+          "KNSISM 4509",
+          6
+        ],
+        [
+          "KNSISM 4607",
+          7
+        ],
+        [
+          "KNSISM 3189",
+          7
+        ],
+        [
+          "KNSISM 4900",
+          8
+        ],
+        [
+          "KNSISM 4191",
+          8
+        ]
+      ],
+      "edges": [
+        [
+          "KNSISM 3189",
+          "KNSISM 4191"
+        ],
+        [
+          "ECON 2001.01",
+          "ECON 4830"
+        ],
+        [
+          "ECON 2001.01",
+          "ECON 4831"
+        ],
+        [
+          "ACCTMIS 2000",
+          "BUSFIN 3120"
+        ],
+        [
+          "MATH 1148",
+          "STAT 1450.01"
+        ],
+        [
+          "ECON 2001.01",
+          "BUSML 3150"
+        ],
+        [
+          "ECON 2001.01",
+          "BUSOBA 3130"
+        ]
+      ],
+      "units": [
+        [
+          1,
+          1,
+          3,
+          4,
+          3,
+          3
+        ],
+        [
+          3,
+          3,
+          4,
+          3,
+          3
+        ],
+        [
+          3,
+          3,
+          3,
+          3,
+          3
+        ],
+        [
+          3,
+          3,
+          3,
+          3,
+          4
+        ],
+        [
+          3,
+          3,
+          3,
+          3,
+          3
+        ],
+        [
+          3,
+          3,
+          3,
+          3,
+          3
+        ],
+        [
+          3,
+          3,
+          3,
+          3,
+          3
+        ],
+        [
+          3,
+          6,
+          1,
+          3
+        ]
+      ]
+    },
+    {
+      "id": 375,
+      "code": "CPTRINF-BS",
+      "title": "Computer & Information Science",
+      "college": "Arts and Sciences",
+      "version": 34868,
+      "versionLabel": "AU2024",
+      "sample": "development",
+      "cip": "11.0101",
+      "awards": 138,
+      "scenario": {
+        "tracks": {
+          "0.000003.000009": "0.000003.000009.000005"
+        },
+        "language": "SPANISH"
+      },
+      "track": "Database Systems and Data Analytics",
+      "trackZh": "数据库系统与数据分析",
+      "sources": [
+        "https://cse.osu.edu/prospective-students/undergrad/majors/bs-cis-program-information",
+        "https://cse.osu.edu/bscse-and-bscis-specializations",
+        "https://cse.osu.edu/sites/default/files/2023-03/BSCIS_Curriculum_Sheet-New-GE-and-sample-schedule-IND-FINAL.pdf",
+        "https://artsandsciences.osu.edu/sites/default/files/2025-08/BS_%28new%29_GE_AU25_2nd_printing.pdf"
+      ],
+      "assumptions": "Columbus, AU26 entry without prior credit. Assumes calculus and writing placement, eligibility for introductory Java, eligibility for beginning Spanish and timely program enrollment. PHYSICS 1251 supplies five additional science hours. CSE 4256, 4471, 5242, 5243, 5544 and 3231 provide 16 technical hours. HISTORY 2003 also meets civics and PHILOS 2338 combines computing ethics with Citizenship. The BS CIS sheet and degree rules place GE Reflection in CSE 5915. Verify future terms against each new schedule.",
+      "assumptionsZh": "哥伦布校区 2026 年秋季零学分起读，假设达到微积分、写作和 Java 入门要求，可从西班牙语 1101 起修并及时进入专业。PHYSICS 1251 满足额外 5 学分科学要求。CSE 4256、4471、5242、5243、5544 和 3231 共 16 学分技术选修。HISTORY 2003 同时满足公民素养，PHILOS 2338 兼顾计算伦理与公民主题。按 CIS 理学士课程表和学位规则，CSE 5915 包含通识反思。后续学期须复核实际课表。",
+      "minimum": 124,
+      "terms": [
+        [
+          "ARTSSCI 1100.01",
+          "MATH 1151",
+          "CSE 1223",
+          "ENGLISH 1110.01",
+          "SPANISH 1101"
+        ],
+        [
+          "CSE 2221",
+          "MATH 1152",
+          "ECE 2060",
+          "SPANISH 1102"
+        ],
+        [
+          "CSE 2231",
+          "CSE 2321",
+          "STAT 3470.01",
+          "SPANISH 1103",
+          "GENED 1201"
+        ],
+        [
+          "CSE 2331",
+          "CSE 2421",
+          "PSYCH 1100",
+          "PHYSICS 1250",
+          "CSE 4256"
+        ],
+        [
+          "CSE 3901",
+          "CSE 2431",
+          "PHYSICS 1251",
+          "HISTORY 2003"
+        ],
+        [
+          "CSE 3241",
+          "CSE 3421",
+          "CSE 3541",
+          "MATH 3345",
+          "PHILOS 2338"
+        ],
+        [
+          "CSE 3341",
+          "CSE 5242",
+          "CSE 5243",
+          "WGSST 1110",
+          "ENR 2501"
+        ],
+        [
+          "CSE 5915",
+          "CSE 5544",
+          "CSE 3231",
+          "CSE 4471",
+          "MUSIC 2252"
+        ]
+      ],
+      "milestones": [
+        [
+          "MATH 1151",
+          1
+        ],
+        [
+          "CSE 2221",
+          2
+        ],
+        [
+          "MATH 1152",
+          2
+        ],
+        [
+          "CSE 2231",
+          3
+        ],
+        [
+          "CSE 2321",
+          3
+        ],
+        [
+          "STAT 3470.01",
+          3
+        ],
+        [
+          "CSE 2331",
+          4
+        ],
+        [
+          "CSE 2421",
+          4
+        ],
+        [
+          "CSE 3901",
+          5
+        ],
+        [
+          "CSE 3241",
+          6
+        ],
+        [
+          "CSE 3341",
+          7
+        ],
+        [
+          "CSE 5915",
+          8
+        ]
+      ],
+      "edges": [
+        [
+          "CSE 1223",
+          "CSE 2221"
+        ],
+        [
+          "CSE 2221",
+          "CSE 2231"
+        ],
+        [
+          "CSE 2221",
+          "CSE 2321"
+        ],
+        [
+          "CSE 2321",
+          "CSE 2421"
+        ],
+        [
+          "STAT 3470.01",
+          "CSE 2331"
+        ],
+        [
+          "CSE 2421",
+          "CSE 2431"
+        ],
+        [
+          "CSE 2421",
+          "CSE 3901"
+        ],
+        [
+          "CSE 3901",
+          "CSE 3341"
+        ],
+        [
+          "CSE 3241",
+          "CSE 5242"
+        ],
+        [
+          "CSE 3241",
+          "CSE 5243"
+        ],
+        [
+          "CSE 3241",
+          "CSE 5915"
+        ],
+        [
+          "CSE 3901",
+          "CSE 5915"
+        ]
+      ],
+      "units": [
+        [
+          1,
+          5,
+          3,
+          3,
+          4
+        ],
+        [
+          4,
+          5,
+          3,
+          4
+        ],
+        [
+          4,
+          3,
+          3,
+          4,
+          1
+        ],
+        [
+          3,
+          4,
+          3,
+          5,
+          1
+        ],
+        [
+          4,
+          3,
+          5,
+          3
+        ],
+        [
+          3,
+          3,
+          3,
+          3,
+          4
+        ],
+        [
+          3,
+          3,
+          3,
+          3,
+          4
+        ],
+        [
+          4,
+          3,
+          3,
+          3,
+          3
+        ]
+      ]
+    },
+    {
+      "id": 96,
+      "code": "ANIMSC-BS",
+      "title": "Animal Sciences",
+      "college": "Agriculture",
+      "version": 34579,
+      "versionLabel": "AU2026",
+      "sample": "development",
+      "cip": "01.0901",
+      "awards": 133,
+      "scenario": {
+        "tracks": {
+          "0.000007": "0.000007.000001"
+        }
+      },
+      "track": "Animal Biosciences with a dairy and beef production focus",
+      "trackZh": "动物生物科学，侧重奶牛与肉牛生产",
+      "sources": [
+        "https://ansci.osu.edu/undergraduate/animal-biosciences-specialization",
+        "https://ansci.osu.edu/internships",
+        "https://cfaes.osu.edu/academics/department-animal-sciences/major/animal-sciences-bs",
+        "https://www.ugeducation.osu.edu/academics/degree-components"
+      ],
+      "assumptions": "Columbus, AU26 to SP30, no prior credit or honors. Entry placement, required grades, approvals and admission are assumed. Offerings after SP27 are seasonal estimates. HISTORY 2003 covers historical studies and civic literacy with a passing final. Assume one high-school chemistry unit and math placement M or L for CHEM 1210, with eligibility or permission to enroll in MATH 1148. Use CHEM 1220 for supporting coursework. BIOLOGY 1114.01, MICRBIO 4000.01, CHEM 2510 and BIOCHEM 4511 supply 16 distinct minor-equivalent hours. Take ANIMSCI 3430 and 3440 as the two labs and 3160 for physiology. Complete an approved internship with advisor permission. The AU29 row groups the zero-credit FAES 3191 registration and two ANIMSCI 3191 credits. Confirm registration timing before any summer work. Use ANIMSCI 4007 and 4002.01 with its lab for production. ENR 2400 and PHILOS 2390 form citizenship. HISTORY 2702 and PHILOS 2342 form sustainability.",
+      "assumptionsZh": "哥伦布校区，2026 年秋季入学，2030 年春季毕业，无既有学分，非荣誉项目。假定分级、成绩、专业录取与审批均达标。2027 年春季之后按同季开课记录估计。HISTORY 2003 兼顾历史与文化研究和公民素养，须通过期末考试。假定已修高中化学，数学分级 M 或 L，可修 CHEM 1210，并满足 MATH 1148 的选课资格或获院系许可。CHEM 1220 计入专业支撑课，BIOLOGY 1114.01、MICRBIO 4000.01、CHEM 2510 和 BIOCHEM 4511 共 16 学分独立满足辅修等效要求。两门实验选 ANIMSCI 3430、3440，生理学选 3160。实习须获导师批准，2029 年秋季一行合列零学分 FAES 3191 与 2 学分 ANIMSCI 3191，若暑期实习则须事先确认注册学期。生产类选 ANIMSCI 4007 和 4002.01 及配套实验。ENR 2400 与 PHILOS 2390 满足公民主题，HISTORY 2702 与 PHILOS 2342 满足可持续发展主题。",
+      "minimum": 121,
+      "terms": [
+        [
+          "FAES 1100",
+          "ANIMSCI 1100",
+          "GENED 1201",
+          "MATH 1148",
+          "CHEM 1210",
+          "ANIMSCI 2200.01",
+          "ANIMSCI 2200.02"
+        ],
+        [
+          "ANIMSCI 2200.03",
+          "ANIMSCI 2000",
+          "BIOLOGY 1113.01",
+          "CHEM 1220",
+          "ENGLISH 1110.01"
+        ],
+        [
+          "BIOLOGY 1114.01",
+          "ANIMSCI 2260",
+          "ANIMSCI 3140",
+          "ARTEDUC 1600",
+          "AEDECON 2001"
+        ],
+        [
+          "MICRBIO 4000.01",
+          "ANIMSCI 3150",
+          "ANIMSCI 3130",
+          "ANIMSCI 3180",
+          "HISTORY 2003"
+        ],
+        [
+          "CHEM 2510",
+          "ANIMSCI 3170",
+          "ANIMSCI 3430",
+          "ANIMSCI 3440",
+          "ESHESA 2577",
+          "AGRCOMM 3130",
+          "ANIMSCI 3500"
+        ],
+        [
+          "BIOCHEM 4511",
+          "ANIMSCI 3270",
+          "ANIMSCI 3160",
+          "ANIMSCI 2367",
+          "ENR 2400"
+        ],
+        [
+          "ANIMSCI 4007",
+          "FAES 3191",
+          "ANIMSCI 3191",
+          "ANIMSCI 5031",
+          "PHILOS 2390",
+          "HISTORY 2702"
+        ],
+        [
+          "ANIMSCI 4002.01",
+          "ANIMSCI 4002.02",
+          "ANIMSCI 5033",
+          "ANIMSCI 3600",
+          "PHILOS 2342",
+          "GENED 4001"
+        ]
+      ],
+      "milestones": [
+        [
+          "ANIMSCI 2200.01",
+          1
+        ],
+        [
+          "ANIMSCI 2200.02",
+          2
+        ],
+        [
+          "BIOLOGY 1113.01",
+          2
+        ],
+        [
+          "ANIMSCI 2000",
+          2
+        ],
+        [
+          "ANIMSCI 2260",
+          3
+        ],
+        [
+          "ANIMSCI 3140",
+          4
+        ],
+        [
+          "ANIMSCI 3150",
+          5
+        ],
+        [
+          "ANIMSCI 3130",
+          5
+        ],
+        [
+          "ANIMSCI 3170",
+          6
+        ],
+        [
+          "ANIMSCI 3180",
+          6
+        ],
+        [
+          "ANIMSCI 3191",
+          7
+        ],
+        [
+          "ANIMSCI 4007",
+          7
+        ]
+      ],
+      "edges": [
+        [
+          "CHEM 1210",
+          "CHEM 1220"
+        ],
+        [
+          "CHEM 1220",
+          "CHEM 2510"
+        ],
+        [
+          "CHEM 2510",
+          "BIOCHEM 4511"
+        ],
+        [
+          "MATH 1148",
+          "ANIMSCI 2260"
+        ],
+        [
+          "ANIMSCI 2260",
+          "ANIMSCI 3150"
+        ],
+        [
+          "BIOLOGY 1113.01",
+          "ANIMSCI 3140"
+        ],
+        [
+          "ANIMSCI 3140",
+          "ANIMSCI 3160"
+        ],
+        [
+          "ANIMSCI 2200.02",
+          "ANIMSCI 3440"
+        ],
+        [
+          "ANIMSCI 3130",
+          "ANIMSCI 5031"
+        ],
+        [
+          "ANIMSCI 3150",
+          "ANIMSCI 4007"
+        ],
+        [
+          "ANIMSCI 3180",
+          "ANIMSCI 4007"
+        ],
+        [
+          "ANIMSCI 3170",
+          "ANIMSCI 4002.01"
+        ]
+      ],
+      "units": [
+        [
+          0.5,
+          0.5,
+          1,
+          4,
+          5,
+          3,
+          1
+        ],
+        [
+          2,
+          2,
+          4,
+          5,
+          3
+        ],
+        [
+          4,
+          3,
+          3,
+          3,
+          3
+        ],
+        [
+          4,
+          3,
+          3,
+          2,
+          3
+        ],
+        [
+          4,
+          2,
+          0.5,
+          0.5,
+          3,
+          3,
+          2
+        ],
+        [
+          4,
+          2,
+          3,
+          3,
+          3
+        ],
+        [
+          4,
+          0,
+          2,
+          3,
+          3,
+          3
+        ],
+        [
+          3,
+          1,
+          3,
+          3,
+          3,
+          1
+        ]
+      ]
+    },
+    {
+      "id": 534,
+      "code": "ENGLISH-BA",
+      "title": "English",
+      "college": "Arts and Sciences",
+      "version": 35018,
+      "versionLabel": "AU2026",
+      "sample": "development",
+      "cip": "23.0101",
+      "awards": 130,
+      "scenario": {
+        "tracks": {
+          "0.000002.000001.000001": "0.000002.000001.000001.000003"
+        },
+        "language": "FRENCH"
+      },
+      "track": "Literature, Film, Folklore and Popular Culture Studies · print and screen",
+      "trackZh": "文学、电影、民俗与流行文化研究 · 文字与影像",
+      "sources": [
+        "https://english.osu.edu/english-major-au-23/literature-film-folklore-and-popular-culture-studies-specialization",
+        "https://english.osu.edu/english-major-au-23",
+        "https://artsandsciences.osu.edu/sites/default/files/2026-08/BA_%28new%29_GE_AU26.pdf",
+        "https://degreeplanner.osu.edu/app/program/info?id=534"
+      ],
+      "assumptions": "Columbus, AU26–SP30. This non-honors example assumes no prior credit, qualifying placements and grades, and timely approvals. Terms after SP27 use same-season estimates. Begin French at 1101.01. Use HISTART 2002 for arts and PHILOS 1100 alongside HISTORY 2003. Declare before 3398 and earn at least C. The 12 distinct major courses include nine at 3000+, with 2201 and 2291 as surveys, 4520.01 and 4551 for advanced periods, 4582 for diversity, 3662 outside literature and 2269 for technology. The two surveys jointly supply the six lower-level credits used for advanced study. Use LING 4602 for Citizenship and LING 3603 + WGSST 3101 for Lived Environments.",
+      "assumptionsZh": "Columbus 校区 2026 秋至 2030 春普通项目示例，假设无转入学分，分班、成绩和审批均符合要求。2027 春后按同季开课推估。法语从 1101.01 起修。艺术基础用 HISTART 2002，历史文化类别分列 PHILOS 1100 和 HISTORY 2003。3398 前申报专业且该课至少为 C。12 门专业课含 9 门 3000 级以上课程，2201、2291 作概论，4520.01、4551 覆盖高阶时期，4582 满足多样性要求，3662 为方向外课程，2269 满足技术要求。两门概论合计 6 学分，供进阶先修使用。公民主题选 LING 4602，生活环境主题选 LING 3603 + WGSST 3101。",
+      "minimum": 121,
+      "terms": [
+        [
+          "ARTSSCI 1100.06",
+          "GENED 1201",
+          "ENGLISH 1110.01",
+          "FRENCH 1101.01",
+          "PSYCH 1100",
+          "HISTORY 2003"
+        ],
+        [
+          "ENGLISH 2201",
+          "MATH 1116",
+          "FRENCH 1102.01",
+          "ANTHROP 2200"
+        ],
+        [
+          "ENGLISH 2291",
+          "ENGLISH 3398",
+          "FRENCH 1103.01",
+          "HISTART 2002",
+          "LING 2000"
+        ],
+        [
+          "ENGLISH 2269",
+          "ENGLISH 3662",
+          "PHILOS 1100",
+          "LING 3601",
+          "COMM 2110"
+        ],
+        [
+          "ENGLISH 3331",
+          "ENGLISH 3378",
+          "LING 4602",
+          "COMM 3440",
+          "LING 3901"
+        ],
+        [
+          "ENGLISH 4520.01",
+          "ENGLISH 4569",
+          "LING 3603",
+          "WGSST 3101",
+          "HISTORY 3260"
+        ],
+        [
+          "ENGLISH 4582",
+          "ENGLISH 4578",
+          "COMM 3558",
+          "PSYCH 3312",
+          "SOCIOL 3380"
+        ],
+        [
+          "ENGLISH 4551",
+          "LING 3802",
+          "COMM 3554",
+          "PSYCH 3371",
+          "COMPSTD 3607",
+          "GENED 4001"
+        ]
+      ],
+      "milestones": [
+        [
+          "ENGLISH 1110.01",
+          1
+        ],
+        [
+          "ENGLISH 2201",
+          3
+        ],
+        [
+          "ENGLISH 2291",
+          4
+        ],
+        [
+          "ENGLISH 3398",
+          4
+        ],
+        [
+          "ENGLISH 2269",
+          5
+        ],
+        [
+          "ENGLISH 3331",
+          5
+        ],
+        [
+          "ENGLISH 4520.01",
+          6
+        ],
+        [
+          "ENGLISH 4551",
+          8
+        ],
+        [
+          "ENGLISH 4582",
+          7
+        ],
+        [
+          "ENGLISH 4578",
+          8
+        ],
+        [
+          "ENGLISH 4569",
+          7
+        ]
+      ],
+      "edges": [
+        [
+          "ENGLISH 1110.01",
+          "ENGLISH 2201"
+        ],
+        [
+          "ENGLISH 1110.01",
+          "ENGLISH 2291"
+        ],
+        [
+          "ENGLISH 1110.01",
+          "ENGLISH 3398"
+        ],
+        [
+          "ENGLISH 1110.01",
+          "ENGLISH 2269"
+        ],
+        [
+          "ENGLISH 1110.01",
+          "ENGLISH 3662"
+        ],
+        [
+          "ENGLISH 2201",
+          "ENGLISH 4520.01"
+        ],
+        [
+          "ENGLISH 2201",
+          "ENGLISH 4551"
+        ],
+        [
+          "ENGLISH 2291",
+          "ENGLISH 4520.01"
+        ],
+        [
+          "ENGLISH 2291",
+          "ENGLISH 4551"
+        ],
+        [
+          "LING 2000",
+          "LING 4602"
+        ],
+        [
+          "PSYCH 1100",
+          "PSYCH 3312"
+        ],
+        [
+          "PSYCH 1100",
+          "PSYCH 3371"
+        ]
+      ],
+      "units": [
+        [
+          1,
+          1,
+          3,
+          4,
+          3,
+          3
+        ],
+        [
+          3,
+          3,
+          4,
+          4
+        ],
+        [
+          3,
+          3,
+          4,
+          3,
+          3
+        ],
+        [
+          3,
+          3,
+          3,
+          3,
+          3
+        ],
+        [
+          3,
+          3,
+          4,
+          3,
+          3
+        ],
+        [
+          3,
+          3,
+          3,
+          3,
+          3
+        ],
+        [
+          3,
+          3,
+          3,
+          3,
+          3
+        ],
+        [
+          3,
+          3,
+          3,
+          3,
+          3,
+          1
+        ]
+      ]
+    },
+    {
+      "id": 581,
+      "code": "ENVSCI-BS",
+      "title": "Environmental Science",
+      "college": "Environment & Natural Resource",
+      "version": 31596,
+      "versionLabel": "AU2023",
+      "sample": "development",
+      "cip": "03.0104",
+      "awards": 127,
+      "scenario": {
+        "tracks": {
+          "0.000003.000003": "0.000003.000003.000005"
+        }
+      },
+      "track": "Environmental Science, Water Science specialization",
+      "trackZh": "环境科学，水科学方向",
+      "sources": [
+        "https://senr.osu.edu/environmental-science-degree-planning-tools",
+        "https://senr.osu.edu/sites/default/files/2026-08/ENVSCI_SU24%20with%20semesters.pdf",
+        "https://senr.osu.edu/sites/default/files/2026-11/ENVSCI_Math%20and%20Natural%20Science%20Progression.pdf",
+        "https://senr.osu.edu/sites/default/files/2026-09/EnvSci_WTR%20Curriculum%20Map.pdf",
+        "https://www.ugeducation.osu.edu/academics/degree-components"
+      ],
+      "assumptions": "Columbus, AU26 to SP30, no prior credit or honors. Entry placement, required grades, approvals and admission are assumed. Offerings after SP27 are seasonal estimates. HISTORY 2003 covers historical studies and civic literacy with a passing final. Assume math placement L and high-school chemistry. Confirm PHYSICS 1200 eligibility with the higher placement or completed calculus. Follow the SENR sequence through CHEM 2310 and EEOB 3410. Reserve autumn for ENR 4345 and 5250.01, spring for 5273 and 4285. ENR 5250.01, GEOG 5210, ENR 4342 and EARTHSC 4450 provide 12 water-management hours alongside 14 required hours, so no directed elective is needed. GEOG 2400.02 covers citizenship. Pair ENR 3200 with COMM 2596 for sustainability, counting only one major course toward that theme.",
+      "assumptionsZh": "哥伦布校区，2026 年秋季入学，2030 年春季毕业，无既有学分，非荣誉项目。假定分级、成绩、专业录取与审批均达标。2027 年春季之后按同季开课记录估计。HISTORY 2003 兼顾历史与文化研究和公民素养，须通过期末考试。假定数学分级 L 且具备高中化学背景。需确认 PHYSICS 1200 接受较高数学分级或已修微积分。按学院建议衔接 CHEM 2310 与 EEOB 3410。秋季安排 ENR 4345 和 5250.01，春季安排 5273 和 4285。ENR 5250.01、GEOG 5210、ENR 4342、EARTHSC 4450 提供 12 学分水资源管理课，与 14 学分方向必修合计 26 学分，无需额外定向选修。GEOG 2400.02 满足公民主题，ENR 3200 与 COMM 2596 组成可持续发展主题，该主题仅重叠一门专业课。",
+      "minimum": 121,
+      "terms": [
+        [
+          "ENR 1100",
+          "GENED 1201",
+          "ENR 2100",
+          "MATH 1151",
+          "CHEM 1210"
+        ],
+        [
+          "ENR 2300",
+          "CHEM 1220",
+          "ENGLISH 1110.01",
+          "BIOLOGY 1113.01"
+        ],
+        [
+          "CHEM 2310",
+          "BIOLOGY 1114.01",
+          "ENR 3280",
+          "ENR 3300",
+          "HISTORY 2003"
+        ],
+        [
+          "EEOB 3410",
+          "ENR 2000",
+          "ENR 2367",
+          "ENR 3000",
+          "ENR 3001"
+        ],
+        [
+          "ENR 4345",
+          "ENR 3700",
+          "ENR 5250.01",
+          "ENR 3500",
+          "ESHESA 2577"
+        ],
+        [
+          "ENR 5273",
+          "ENR 4285",
+          "ENR 3200",
+          "EARTHSC 1121",
+          "EARTHSC 1200",
+          "COMM 2596"
+        ],
+        [
+          "ENR 5280",
+          "GEOG 5210",
+          "PHYSICS 1200",
+          "ARTEDUC 1600"
+        ],
+        [
+          "ENR 4900.01",
+          "ENR 4342",
+          "EARTHSC 4450",
+          "GEOG 2400.02",
+          "GENED 4001"
+        ]
+      ],
+      "milestones": [
+        [
+          "MATH 1151",
+          2
+        ],
+        [
+          "CHEM 1210",
+          1
+        ],
+        [
+          "CHEM 1220",
+          2
+        ],
+        [
+          "BIOLOGY 1114.01",
+          3
+        ],
+        [
+          "ENR 2300",
+          2
+        ],
+        [
+          "EEOB 3410",
+          4
+        ],
+        [
+          "ENR 2000",
+          4
+        ],
+        [
+          "ENR 4345",
+          5
+        ],
+        [
+          "ENR 4285",
+          6
+        ],
+        [
+          "ENR 5273",
+          6
+        ],
+        [
+          "ENR 5280",
+          7
+        ],
+        [
+          "ENR 4900.01",
+          8
+        ]
+      ],
+      "edges": [
+        [
+          "CHEM 1210",
+          "CHEM 1220"
+        ],
+        [
+          "CHEM 1220",
+          "CHEM 2310"
+        ],
+        [
+          "BIOLOGY 1114.01",
+          "EEOB 3410"
+        ],
+        [
+          "EEOB 3410",
+          "ENR 5250.01"
+        ],
+        [
+          "ENR 2000",
+          "ENR 4345"
+        ],
+        [
+          "ENGLISH 1110.01",
+          "ENR 2367"
+        ],
+        [
+          "ENR 2300",
+          "ENR 3500"
+        ],
+        [
+          "MATH 1151",
+          "ENR 4285"
+        ],
+        [
+          "CHEM 1210",
+          "ENR 4285"
+        ],
+        [
+          "ENR 3300",
+          "ENR 5280"
+        ],
+        [
+          "ENR 3300",
+          "ENR 4342"
+        ],
+        [
+          "EARTHSC 1121",
+          "EARTHSC 4450"
+        ]
+      ],
+      "units": [
+        [
+          1,
+          1,
+          3,
+          5,
+          5
+        ],
+        [
+          3,
+          5,
+          3,
+          4
+        ],
+        [
+          4,
+          4,
+          2,
+          3,
+          3
+        ],
+        [
+          4,
+          3,
+          3,
+          3,
+          1
+        ],
+        [
+          4,
+          3,
+          3,
+          3,
+          3
+        ],
+        [
+          3,
+          3,
+          3,
+          3,
+          1,
+          3
+        ],
+        [
+          4,
+          3,
+          5,
+          3
+        ],
+        [
+          3,
+          3,
+          3,
+          4,
+          1
+        ]
+      ]
+    },
+    {
+      "id": 1047,
+      "code": "MATH-BS",
+      "title": "Mathematics",
+      "college": "Arts and Sciences",
+      "version": 33766,
+      "versionLabel": "AU2022",
+      "sample": "development",
+      "cip": "27.0101",
+      "awards": 127,
+      "scenario": {
+        "tracks": {
+          "0.000004.000001": "0.000004.000001.000006"
+        },
+        "language": "SPANISH"
+      },
+      "track": "Theoretical Mathematics",
+      "trackZh": "理论数学",
+      "sources": [
+        "https://math.osu.edu/undergrad/current-majors/requirements/theoretical",
+        "https://math.osu.edu/sites/default/files/2021-02/Math%20Theoretical%20Track%20Requirements%20and%20Sample%20Schedule.pdf",
+        "https://artsandsciences.osu.edu/sites/default/files/2025-08/BS_%28new%29_GE_AU25_2nd_printing.pdf"
+      ],
+      "assumptions": "Columbus, AU26 entry without prior credit. Assumes Math major status, calculus and writing placement and eligibility for beginning Spanish. The 39-hour major includes STAT 4201 and 4202 as advised by the department. MATH 4556 and 4573 are the two math electives. The Python sequence, second physics course, technical writing and economics beyond the social science foundation are free electives. HISTORY 2003 meets civics. Future terms assume recurring seasonal offerings.",
+      "assumptionsZh": "哥伦布校区 2026 年秋季零学分起读，假设已进入数学专业、达到微积分与写作要求并可从西班牙语 1101 起修。39 学分专业课包括院系要求的 STAT 4201、4202 统计序列。数学选修为 MATH 4556 和 4573。Python 序列、第二门物理、技术写作及社会科学基础之外的经济学课作自由选修。HISTORY 2003 满足公民素养。后续开课按同季推测。",
+      "minimum": 121,
+      "terms": [
+        [
+          "ARTSSCI 1100.10",
+          "GENED 1201",
+          "MATH 1295",
+          "MATH 1151",
+          "PHYSICS 1250",
+          "ENGLISH 1110.01"
+        ],
+        [
+          "MATH 1152",
+          "PHYSICS 1251",
+          "ECON 2001.01",
+          "CSE 1224"
+        ],
+        [
+          "MATH 2153",
+          "SPANISH 1101",
+          "ECON 2002.01",
+          "CSE 2124"
+        ],
+        [
+          "MATH 2568",
+          "MATH 3345",
+          "SPANISH 1102",
+          "WGSST 1110",
+          "ECON 4001.02"
+        ],
+        [
+          "MATH 4547",
+          "MATH 2255",
+          "STAT 4201",
+          "SPANISH 1103"
+        ],
+        [
+          "MATH 4548",
+          "STAT 4202",
+          "ECON 4002.02",
+          "HISTORY 2003",
+          "MUSIC 2252"
+        ],
+        [
+          "MATH 4580",
+          "MATH 4556",
+          "ECON 5410",
+          "GEOG 2400.02",
+          "ENGLISH 3305"
+        ],
+        [
+          "MATH 4581",
+          "MATH 4573",
+          "ECON 5420",
+          "ENR 2501",
+          "GENED 4001"
+        ]
+      ],
+      "milestones": [
+        [
+          "MATH 1151",
+          1
+        ],
+        [
+          "MATH 1152",
+          2
+        ],
+        [
+          "MATH 2153",
+          3
+        ],
+        [
+          "MATH 1295",
+          4
+        ],
+        [
+          "MATH 2568",
+          4
+        ],
+        [
+          "MATH 3345",
+          4
+        ],
+        [
+          "MATH 2255",
+          5
+        ],
+        [
+          "STAT 4201",
+          5
+        ],
+        [
+          "MATH 4547",
+          5
+        ],
+        [
+          "MATH 4548",
+          6
+        ],
+        [
+          "MATH 4580",
+          7
+        ],
+        [
+          "MATH 4581",
+          8
+        ]
+      ],
+      "edges": [
+        [
+          "MATH 1151",
+          "MATH 1152"
+        ],
+        [
+          "MATH 1152",
+          "MATH 2153"
+        ],
+        [
+          "MATH 2153",
+          "MATH 3345"
+        ],
+        [
+          "MATH 2153",
+          "MATH 2568"
+        ],
+        [
+          "MATH 2153",
+          "MATH 2255"
+        ],
+        [
+          "MATH 2153",
+          "STAT 4201"
+        ],
+        [
+          "STAT 4201",
+          "STAT 4202"
+        ],
+        [
+          "MATH 3345",
+          "MATH 4547"
+        ],
+        [
+          "MATH 4547",
+          "MATH 4548"
+        ],
+        [
+          "MATH 3345",
+          "MATH 4580"
+        ],
+        [
+          "MATH 2568",
+          "MATH 4580"
+        ],
+        [
+          "MATH 4580",
+          "MATH 4581"
+        ]
+      ],
+      "units": [
+        [
+          1,
+          1,
+          1,
+          5,
+          5,
+          3
+        ],
+        [
+          5,
+          5,
+          3,
+          3
+        ],
+        [
+          4,
+          4,
+          3,
+          3
+        ],
+        [
+          3,
+          3,
+          4,
+          3,
+          3
+        ],
+        [
+          3,
+          3,
+          4,
+          4
+        ],
+        [
+          3,
+          4,
+          3,
+          3,
+          3
+        ],
+        [
+          3,
+          3,
+          3,
+          4,
+          3
+        ],
+        [
+          3,
+          3,
+          3,
+          4,
+          1
+        ]
+      ]
+    },
+    {
+      "id": 1030,
+      "code": "LOGMGMT-BS",
+      "title": "Logistics Management",
+      "college": "Business",
+      "version": 35393,
+      "versionLabel": "AU2022",
+      "sample": "holdout",
+      "cip": "52.0205",
+      "awards": 121,
+      "scenario": {
+        "tracks": {}
+      },
+      "track": "Logistics Management with supply chain analytics and GIS electives",
+      "trackZh": "物流管理，侧重供应链分析与地理信息系统",
+      "sources": [
+        "https://fisher.osu.edu/undergraduate/academics/specializations/logistics-management",
+        "https://fisher.osu.edu/undergraduate/academics/curriculum-requirements",
+        "https://www.ugeducation.osu.edu/academics/degree-components"
+      ],
+      "assumptions": "Columbus, AU26 to SP30, no prior credit or honors. Entry placement, required grades, approvals and admission are assumed. Offerings after SP27 are seasonal estimates. HISTORY 2003 covers historical studies and civic literacy with a passing final. Use the Fisher core for entrants through SP27, with direct specialization admission. Earn C or higher in writing and calculus and at least C− in BUSML 3380. Use BUSML 4381 for the former 5381. Seek instructor approval for 4383 and confirm Fisher's 2292 against the older 2291 reference. BUSML 4384, 4388 and 5389 provide six elective hours. Geography electives add spatial analysis. GEOG 2400.02 covers citizenship. PHILOS 2342 and HISTORY 3706 cover sustainability.",
+      "assumptionsZh": "哥伦布校区，2026 年秋季入学，2030 年春季毕业，无既有学分，非荣誉项目。假定分级、成绩、专业录取与审批均达标。2027 年春季之后按同季开课记录估计。HISTORY 2003 兼顾历史与文化研究和公民素养，须通过期末考试。按 2027 年春季及以前入学的 Fisher 核心课要求，假定入学时已录取至该方向。写作与微积分至少 C，BUSML 3380 至少 C−。按现行课号修 BUSML 4381（原 5381）。选 4383 须获教师许可，并核对学院所列 2292 与目录旧号 2291。BUSML 4384、4388、5389 合计 6 学分方向选修。地理课程补充空间分析。GEOG 2400.02 满足公民主题，PHILOS 2342 与 HISTORY 3706 满足可持续发展主题。",
+      "minimum": 121,
+      "terms": [
+        [
+          "BUSADM 1100",
+          "GENED 1201",
+          "MATH 1131",
+          "ENGLISH 1110.01",
+          "ECON 2001.01",
+          "CSE 2111"
+        ],
+        [
+          "STAT 1430.01",
+          "ECON 2002.01",
+          "ACCTMIS 2200",
+          "BUSMHR 2292",
+          "HISTORY 2003"
+        ],
+        [
+          "ACCTMIS 2300",
+          "BUSOBA 2320",
+          "BUSOBA 2321",
+          "BUSML 3380",
+          "BUSML 3250",
+          "ENGLISH 3304"
+        ],
+        [
+          "BUSFIN 3220",
+          "BUSFIN 3500",
+          "BUSMHR 2000",
+          "BUSOBA 3230",
+          "ANTHROP 2200",
+          "ESHESA 2577"
+        ],
+        [
+          "BUSML 4380",
+          "BUSML 4381",
+          "BUSML 4383",
+          "BUSMHR 3200",
+          "GEOG 2200",
+          "ARTEDUC 1600"
+        ],
+        [
+          "BUSML 4382",
+          "BUSML 4384",
+          "BUSML 4388",
+          "GEOG 5210",
+          "ECON 4560",
+          "PHILOS 2342"
+        ],
+        [
+          "BUSML 5389",
+          "GEOG 5212",
+          "GEOG 4103",
+          "COMM 3330",
+          "HISTORY 3706"
+        ],
+        [
+          "BUSMHR 4490",
+          "GENED 4001",
+          "GEOG 2400.02",
+          "GEOG 5501",
+          "COMM 3332"
+        ]
+      ],
+      "milestones": [
+        [
+          "MATH 1131",
+          1
+        ],
+        [
+          "CSE 2111",
+          2
+        ],
+        [
+          "ACCTMIS 2200",
+          3
+        ],
+        [
+          "ACCTMIS 2300",
+          4
+        ],
+        [
+          "BUSOBA 2320",
+          4
+        ],
+        [
+          "BUSOBA 2321",
+          4
+        ],
+        [
+          "BUSML 3380",
+          4
+        ],
+        [
+          "BUSML 4380",
+          6
+        ],
+        [
+          "BUSML 4381",
+          5
+        ],
+        [
+          "BUSML 4382",
+          6
+        ],
+        [
+          "BUSML 4383",
+          5
+        ],
+        [
+          "BUSMHR 4490",
+          8
+        ]
+      ],
+      "edges": [
+        [
+          "MATH 1131",
+          "STAT 1430.01"
+        ],
+        [
+          "STAT 1430.01",
+          "BUSOBA 2320"
+        ],
+        [
+          "CSE 2111",
+          "BUSOBA 2321"
+        ],
+        [
+          "ECON 2001.01",
+          "ACCTMIS 2200"
+        ],
+        [
+          "ACCTMIS 2200",
+          "ACCTMIS 2300"
+        ],
+        [
+          "BUSML 3380",
+          "BUSML 4380"
+        ],
+        [
+          "BUSML 3380",
+          "BUSML 4381"
+        ],
+        [
+          "BUSML 3380",
+          "BUSML 4382"
+        ],
+        [
+          "BUSML 3380",
+          "BUSML 4383"
+        ],
+        [
+          "BUSML 4383",
+          "BUSML 4384"
+        ],
+        [
+          "BUSML 4381",
+          "BUSML 4388"
+        ],
+        [
+          "BUSML 3380",
+          "BUSMHR 4490"
+        ]
+      ],
+      "units": [
+        [
+          1,
+          1,
+          5,
+          3,
+          3,
+          3
+        ],
+        [
+          4,
+          3,
+          3,
+          3,
+          3
+        ],
+        [
+          3,
+          3,
+          1.5,
+          1.5,
+          3,
+          3
+        ],
+        [
+          3,
+          1.5,
+          1.5,
+          3,
+          4,
+          3
+        ],
+        [
+          1.5,
+          3,
+          1.5,
+          3,
+          3,
+          3
+        ],
+        [
+          3,
+          1.5,
+          1.5,
+          3,
+          3,
+          3
+        ],
+        [
+          3,
+          3,
+          3,
+          3,
+          3
+        ],
+        [
+          3,
+          1,
+          4,
+          3,
+          3
+        ]
+      ]
+    },
+    {
+      "id": 869,
+      "code": "HUMDFS-BS",
+      "title": "Human Dvlpmt & Family Science",
+      "college": "Education and Human Ecology",
+      "version": 30705,
+      "versionLabel": "AU2025",
+      "sample": "development",
+      "cip": "19.0701",
+      "awards": 118,
+      "scenario": {
+        "tracks": {},
+        "language": "SPANISH"
+      },
+      "track": "Human Development and Family Science · child and adolescent development",
+      "trackZh": "人类发展与家庭科学 · 儿童与青少年发展",
+      "sources": [
+        "https://ehe.osu.edu/academics/curriculum/human-development-and-family-science-bs",
+        "https://ehe.osu.edu/hdfs-course-offerings",
+        "https://www.ugeducation.osu.edu/academics/degree-components",
+        "https://degreeplanner.osu.edu/app/program/info?id=869"
+      ],
+      "assumptions": "Columbus, AU26–SP30. This non-honors example assumes no prior credit, qualifying placements and grades, and timely approvals. Terms after SP27 use same-season estimates. Use PSYCH 1100, SOCIOL 1102 and STAT 1450.01 for support and the corresponding foundations. Select 2410 for the core, 4370 and 5350 for Group A, and 2350, 2420, 2189 and 3800 for Group B. Assume GPA of at least 2.5 and instructor permission for field work. Beginning Spanish is elective, with placement level 9. Use SOCIOL 3306 + WGSST 3303 for Citizenship and SOCWORK 2110 + COMM 4736 for Health and Well-being.",
+      "assumptionsZh": "Columbus 校区 2026 秋至 2030 春普通项目示例，假设无转入学分，分班、成绩和审批均符合要求。2027 春后按同季开课推估。以 PSYCH 1100、SOCIOL 1102、STAT 1450.01 同时满足支持课程和相应基础。核心选 2410，A 组选 4370、5350，B 组选 2350、2420、2189、3800。假设绩点至少为 2.5 并取得实习任课教师许可。西班牙语按分班 9 级作为自由选修。公民主题选 SOCIOL 3306 + WGSST 3303，健康与福祉主题选 SOCWORK 2110 + COMM 4736。",
+      "minimum": 120,
+      "terms": [
+        [
+          "EHE 1100",
+          "GENED 1201",
+          "ENGLISH 1110.01",
+          "HDFS 2101",
+          "PSYCH 1100",
+          "BIOLOGY 1101"
+        ],
+        [
+          "HDFS 2200",
+          "HDFS 2400",
+          "SOCIOL 1102",
+          "STAT 1450.01",
+          "HISTORY 2003"
+        ],
+        [
+          "HDFS 2210",
+          "HDFS 2410",
+          "HDFS 2350",
+          "SPANISH 1101",
+          "MUSIC 2252"
+        ],
+        [
+          "HDFS 2367",
+          "HDFS 2900",
+          "HDFS 2420",
+          "SPANISH 1102",
+          "SOCIOL 2320"
+        ],
+        [
+          "HDFS 3200",
+          "HDFS 3440",
+          "SPANISH 1103",
+          "SOCIOL 3306",
+          "PSYCH 3550"
+        ],
+        [
+          "HDFS 4370",
+          "SOCIOL 3430",
+          "PSYCH 3551",
+          "WGSST 3303",
+          "COMM 3620"
+        ],
+        [
+          "HDFS 2189",
+          "SOCWORK 2110",
+          "LING 3606",
+          "COMM 3330",
+          "SOCIOL 3380"
+        ],
+        [
+          "HDFS 5350",
+          "COMM 4736",
+          "SOCWORK 5014",
+          "ENGLISH 3304",
+          "GENED 4001",
+          "HDFS 3800"
+        ]
+      ],
+      "milestones": [
+        [
+          "HDFS 2101",
+          2
+        ],
+        [
+          "HDFS 2200",
+          2
+        ],
+        [
+          "HDFS 2400",
+          3
+        ],
+        [
+          "HDFS 2210",
+          4
+        ],
+        [
+          "HDFS 2410",
+          4
+        ],
+        [
+          "HDFS 2367",
+          5
+        ],
+        [
+          "HDFS 2900",
+          5
+        ],
+        [
+          "HDFS 3200",
+          6
+        ],
+        [
+          "HDFS 3440",
+          6
+        ],
+        [
+          "HDFS 4370",
+          7
+        ],
+        [
+          "HDFS 2189",
+          7
+        ],
+        [
+          "HDFS 5350",
+          8
+        ]
+      ],
+      "edges": [
+        [
+          "HDFS 2200",
+          "HDFS 2210"
+        ],
+        [
+          "HDFS 2200",
+          "HDFS 4370"
+        ],
+        [
+          "HDFS 2210",
+          "HDFS 2189"
+        ],
+        [
+          "HDFS 2400",
+          "HDFS 5350"
+        ],
+        [
+          "ENGLISH 1110.01",
+          "HDFS 2367"
+        ],
+        [
+          "PSYCH 1100",
+          "PSYCH 3550"
+        ],
+        [
+          "PSYCH 1100",
+          "PSYCH 3551"
+        ],
+        [
+          "SPANISH 1101",
+          "SPANISH 1102"
+        ],
+        [
+          "SPANISH 1102",
+          "SPANISH 1103"
+        ]
+      ],
+      "units": [
+        [
+          1,
+          1,
+          3,
+          3,
+          3,
+          4
+        ],
+        [
+          3,
+          3,
+          3,
+          3,
+          3
+        ],
+        [
+          3,
+          3,
+          3,
+          4,
+          3
+        ],
+        [
+          3,
+          3,
+          3,
+          4,
+          3
+        ],
+        [
+          3,
+          3,
+          4,
+          3,
+          3
+        ],
+        [
+          3,
+          3,
+          3,
+          3,
+          3
+        ],
+        [
+          4,
+          3,
+          3,
+          3,
+          3
+        ],
+        [
+          3,
+          3,
+          3,
+          3,
+          1,
+          1
+        ]
+      ]
+    },
+    {
+      "id": 918,
+      "code": "INFOSYS-BS",
+      "title": "Information Systems",
+      "college": "Business",
+      "version": 30392,
+      "versionLabel": "AU2022",
+      "sample": "development",
+      "cip": "52.1201",
+      "awards": 118,
+      "scenario": {
+        "tracks": {}
+      },
+      "track": "Information Systems with decision support and IT management electives",
+      "trackZh": "信息系统，侧重决策支持与信息技术管理",
+      "sources": [
+        "https://fisher.osu.edu/undergraduate/academics/specializations/information-systems",
+        "https://fisher.osu.edu/undergraduate/academics/curriculum-requirements",
+        "https://www.ugeducation.osu.edu/academics/degree-components"
+      ],
+      "assumptions": "Columbus, AU26 to SP30, no prior credit or honors. Entry placement, required grades, approvals and admission are assumed. Offerings after SP27 are seasonal estimates. HISTORY 2003 covers historical studies and civic literacy with a passing final. Use the Fisher core for entrants through SP27, with direct specialization admission. Use MATH 1151 with level L placement and a C or higher in calculus and writing. Retain both CSE 2111 and Java. Reserve spring for the two-credit MATH 2366 and autumn for ACCTMIS 4650 after CSE 3232. Senior-level ACCTMIS 4670 supplies the other three elective hours. PHILOS 2338 covers citizenship. HISTORY 2701 and CYBRSEC 2111 cover lived environments.",
+      "assumptionsZh": "哥伦布校区，2026 年秋季入学，2030 年春季毕业，无既有学分，非荣誉项目。假定分级、成绩、专业录取与审批均达标。2027 年春季之后按同季开课记录估计。HISTORY 2003 兼顾历史与文化研究和公民素养，须通过期末考试。按 2027 年春季及以前入学的 Fisher 核心课要求，假定入学时已录取至该方向。按数学分级 L 修 MATH 1151，微积分与写作至少 C。保留 CSE 2111 和 Java 课。春季修 2 学分 MATH 2366，完成 CSE 3232 后在秋季修 ACCTMIS 4650，另 3 学分方向选修为大四的 ACCTMIS 4670。PHILOS 2338 满足公民主题，HISTORY 2701 与 CYBRSEC 2111 满足生活环境主题。",
+      "minimum": 121,
+      "terms": [
+        [
+          "BUSADM 1100",
+          "GENED 1201",
+          "MATH 1151",
+          "ENGLISH 1110.01",
+          "ECON 2001.01",
+          "CSE 2111"
+        ],
+        [
+          "STAT 1430.01",
+          "ECON 2002.01",
+          "ACCTMIS 2200",
+          "BUSMHR 2292",
+          "CSE 1223"
+        ],
+        [
+          "CSE 2123",
+          "ACCTMIS 2300",
+          "BUSOBA 2320",
+          "BUSOBA 2321",
+          "BUSML 3380",
+          "HISTORY 2003"
+        ],
+        [
+          "MATH 2366",
+          "BUSFIN 3220",
+          "BUSFIN 3500",
+          "BUSMHR 2000",
+          "ENGLISH 3305",
+          "ANTHROP 2200"
+        ],
+        [
+          "CSE 3241",
+          "ACCTMIS 3620",
+          "BUSML 3250",
+          "BUSOBA 3230",
+          "ARTEDUC 1600"
+        ],
+        [
+          "CSE 3232",
+          "ACCTMIS 4630",
+          "BUSMHR 3200",
+          "ESHESA 2577",
+          "HISTORY 2701"
+        ],
+        [
+          "ACCTMIS 4650",
+          "CYBRSEC 2111",
+          "COMM 2540",
+          "COMM 3325",
+          "SOCIOL 3302"
+        ],
+        [
+          "ACCTMIS 4670",
+          "BUSMHR 4490",
+          "GENED 4001",
+          "PHILOS 2338",
+          "ECON 4001.01"
+        ]
+      ],
+      "milestones": [
+        [
+          "MATH 1151",
+          1
+        ],
+        [
+          "CSE 2111",
+          2
+        ],
+        [
+          "CSE 1223",
+          3
+        ],
+        [
+          "CSE 2123",
+          4
+        ],
+        [
+          "MATH 2366",
+          4
+        ],
+        [
+          "ACCTMIS 2300",
+          4
+        ],
+        [
+          "BUSOBA 2320",
+          4
+        ],
+        [
+          "CSE 3241",
+          5
+        ],
+        [
+          "ACCTMIS 3620",
+          6
+        ],
+        [
+          "CSE 3232",
+          6
+        ],
+        [
+          "ACCTMIS 4630",
+          7
+        ],
+        [
+          "BUSMHR 4490",
+          8
+        ]
+      ],
+      "edges": [
+        [
+          "MATH 1151",
+          "MATH 2366"
+        ],
+        [
+          "CSE 1223",
+          "CSE 2123"
+        ],
+        [
+          "CSE 2123",
+          "CSE 3241"
+        ],
+        [
+          "MATH 2366",
+          "CSE 3241"
+        ],
+        [
+          "CSE 2111",
+          "CSE 3241"
+        ],
+        [
+          "CSE 3241",
+          "CSE 3232"
+        ],
+        [
+          "CSE 3232",
+          "ACCTMIS 4650"
+        ],
+        [
+          "ACCTMIS 2300",
+          "ACCTMIS 3620"
+        ],
+        [
+          "CSE 1223",
+          "ACCTMIS 3620"
+        ],
+        [
+          "CSE 2123",
+          "ACCTMIS 4630"
+        ],
+        [
+          "CSE 2123",
+          "ACCTMIS 4670"
+        ],
+        [
+          "BUSOBA 3230",
+          "BUSMHR 4490"
+        ]
+      ],
+      "units": [
+        [
+          1,
+          1,
+          5,
+          3,
+          3,
+          3
+        ],
+        [
+          4,
+          3,
+          3,
+          3,
+          3
+        ],
+        [
+          3,
+          3,
+          3,
+          1.5,
+          1.5,
+          3
+        ],
+        [
+          2,
+          3,
+          1.5,
+          1.5,
+          3,
+          4
+        ],
+        [
+          3,
+          3,
+          3,
+          3,
+          3
+        ],
+        [
+          3,
+          3,
+          3,
+          3,
+          3
+        ],
+        [
+          3,
+          3,
+          3,
+          3,
+          3
+        ],
+        [
+          3,
+          3,
+          1,
+          4,
+          3
+        ]
+      ]
+    },
+    {
+      "id": 913,
+      "code": "INDENG-BS",
+      "title": "Industrial and Systems Eng",
+      "college": "Engineering",
+      "version": 34292,
+      "versionLabel": "AU2023",
+      "sample": "holdout",
+      "cip": "14.3501",
+      "awards": 114,
+      "scenario": {
+        "tracks": {
+          "0.000004": "0.000004.000003"
+        }
+      },
+      "track": "Management Systems and Operations Research",
+      "trackZh": "管理系统与运筹学",
+      "sources": [
+        "https://ise.osu.edu/media/document/2026-05-22/ise-bingo-sheet-2026-2027.pdf",
+        "https://ise.osu.edu/management-systems-operations-research",
+        "https://ise.osu.edu/2026-2027-undergraduate-course-offerings",
+        "https://www.advising.engineering.osu.edu/current-students/curriculum/general-education"
+      ],
+      "assumptions": "Columbus, AU26 entry with no prior credit. Assumes calculus and writing placement, high school chemistry and timely ISE status. Cross-checked the AU23 degree rules against the 2026–27 sheet. CSE 2112 precedes ISE 3200. ISE 4230, 5410 and 5830 provide depth, 5350 and 5800 add six connected skills hours. ECON 2001.01 fills the free elective. PHILOS 1332 and ENGR 2301 overlap GE. POLITSC 1166 covers civics. ISE 4900 embeds Reflection. Future courses follow seasonal patterns.",
+      "assumptionsZh": "哥伦布校区 2026 年秋季零学分起读，假设达到微积分和写作要求，学过高中化学并及时进入工业工程专业。将 AU23 版规则与 2026–27 学年院系表交叉核对。CSE 2112 先于 ISE 3200。ISE 4230、5410、5830 对应方向深入课，5350、5800 提供 6 学分相关技能课。ECON 2001.01 作自由选修。PHILOS 1332 和 ENGR 2301 同时满足通识要求。POLITSC 1166 满足公民素养，ISE 4900 含通识反思。未来开课按同季推测。",
+      "minimum": 127,
+      "terms": [
+        [
+          "ENGR 1100.15",
+          "ENGR 1181.01",
+          "MATH 1151",
+          "PHYSICS 1250",
+          "ENGLISH 1110.01"
+        ],
+        [
+          "MATH 1172",
+          "PHYSICS 1251",
+          "ENGR 1182.01",
+          "CSE 1224",
+          "GENED 1201"
+        ],
+        [
+          "MATH 2568",
+          "STAT 3470.01",
+          "MECHENG 2040",
+          "ISE 2500",
+          "CSE 2112"
+        ],
+        [
+          "MATH 2415",
+          "ISE 2400",
+          "ISE 2040.01",
+          "ISE 3200",
+          "WGSST 1110",
+          "ECON 2001.01"
+        ],
+        [
+          "ISE 3210",
+          "ISE 3800",
+          "ISE 3600",
+          "ISE 3700",
+          "ENGR 2301"
+        ],
+        [
+          "POLITSC 1166",
+          "CHEM 1250",
+          "ISE 4120",
+          "ISE 3400",
+          "PHILOS 1332"
+        ],
+        [
+          "ISE 4100",
+          "ISE 4230",
+          "ISE 5410",
+          "ISE 5830",
+          "THEATRE 2100"
+        ],
+        [
+          "ISE 4900",
+          "ISE 5350",
+          "ISE 5800",
+          "ENR 2501"
+        ]
+      ],
+      "milestones": [
+        [
+          "MATH 1172",
+          2
+        ],
+        [
+          "CSE 1224",
+          2
+        ],
+        [
+          "MATH 2568",
+          3
+        ],
+        [
+          "STAT 3470.01",
+          3
+        ],
+        [
+          "ISE 2400",
+          4
+        ],
+        [
+          "ISE 3200",
+          4
+        ],
+        [
+          "ISE 3210",
+          5
+        ],
+        [
+          "ISE 3600",
+          5
+        ],
+        [
+          "ISE 3400",
+          6
+        ],
+        [
+          "ISE 4120",
+          6
+        ],
+        [
+          "ISE 4100",
+          7
+        ],
+        [
+          "ISE 4900",
+          8
+        ]
+      ],
+      "edges": [
+        [
+          "STAT 3470.01",
+          "ISE 2400"
+        ],
+        [
+          "CSE 1224",
+          "CSE 2112"
+        ],
+        [
+          "MATH 2568",
+          "ISE 3200"
+        ],
+        [
+          "ISE 3200",
+          "ISE 3210"
+        ],
+        [
+          "ISE 2400",
+          "ISE 3700"
+        ],
+        [
+          "ISE 2400",
+          "ISE 3800"
+        ],
+        [
+          "ISE 2040.01",
+          "ISE 3600"
+        ],
+        [
+          "ISE 3600",
+          "ISE 3400"
+        ],
+        [
+          "ISE 3200",
+          "ISE 4120"
+        ],
+        [
+          "ISE 2400",
+          "ISE 4100"
+        ],
+        [
+          "ISE 3400",
+          "ISE 4900"
+        ],
+        [
+          "ISE 4100",
+          "ISE 4900"
+        ]
+      ],
+      "units": [
+        [
+          1,
+          2,
+          5,
+          5,
+          3
+        ],
+        [
+          5,
+          5,
+          2,
+          3,
+          1
+        ],
+        [
+          3,
+          3,
+          4,
+          3,
+          3
+        ],
+        [
+          3,
+          2,
+          2,
+          3,
+          3,
+          3
+        ],
+        [
+          3,
+          3,
+          3,
+          3,
+          4
+        ],
+        [
+          3,
+          4,
+          3,
+          4,
+          3
+        ],
+        [
+          4,
+          3,
+          3,
+          3,
+          3
+        ],
+        [
+          4,
+          3,
+          3,
+          4
+        ]
+      ]
+    },
+    {
+      "id": 210,
+      "code": "BIOCHEM-BS",
+      "title": "Biochemistry",
+      "college": "Arts and Sciences",
+      "version": 34626,
+      "versionLabel": "AU2022",
+      "sample": "holdout",
+      "cip": "26.0202",
+      "awards": 114,
+      "scenario": {
+        "tracks": {},
+        "language": "SPANISH"
+      },
+      "track": "Biochemistry BS with chemistry courses for majors",
+      "trackZh": "生物化学理学士，采用化学专业课序列",
+      "sources": [
+        "https://chemistry.osu.edu/undergrad/biochem/requirements",
+        "https://chemistry.osu.edu/sites/default/files/2022-09/bs_in_biochemistry_sample_curriculum_new_ge_pdf.pdf",
+        "https://artsandsciences.osu.edu/sites/default/files/2025-08/BS_%28new%29_GE_AU25_2nd_printing.pdf"
+      ],
+      "assumptions": "Columbus, AU26 entry with no prior credit. Assumes enrollment in Biochemistry, high school chemistry, calculus and writing placement and eligibility for introductory Spanish. CHEM 1612 and 1622 accompany the recommended majors sequence. MOLGEN 4606 brings the major to 39 hours. BIOCHEM 5615 and 5722 use projected spring offerings, and 5721 follows both physics courses in autumn. HISTORY 2003 meets civics. MICRBIO 4000.01 is an elective. Future sections and the major plan require confirmation.",
+      "assumptionsZh": "哥伦布校区 2026 年秋季零学分起读，假设已入读生物化学专业，学过高中化学、达到微积分与写作要求并可从西班牙语 1101 起修。CHEM 1612 和 1622 与院系推荐的专业版普通化学同修。选 MOLGEN 4606 后专业课共 39 学分。BIOCHEM 5615 和 5722 按春季安排，5721 在两门物理结束后的秋季修读。HISTORY 2003 满足公民素养，MICRBIO 4000.01 作自由选修。后续开课和专业方案须复核。",
+      "minimum": 121,
+      "terms": [
+        [
+          "ARTSSCI 1100.10",
+          "MATH 1151",
+          "CHEM 1610",
+          "CHEM 1612",
+          "ENGLISH 1110.01"
+        ],
+        [
+          "MATH 1152",
+          "CHEM 1620",
+          "CHEM 1622",
+          "BIOLOGY 1113.01",
+          "GENED 1201"
+        ],
+        [
+          "MATH 2153",
+          "CHEM 2610",
+          "CHEM 2540",
+          "BIOLOGY 1114.01"
+        ],
+        [
+          "CHEM 2620",
+          "CHEM 2550",
+          "BIOCHEM 5613",
+          "SPANISH 1101",
+          "PSYCH 1100"
+        ],
+        [
+          "PHYSICS 1250",
+          "BIOCHEM 5614",
+          "SPANISH 1102",
+          "MUSIC 2252"
+        ],
+        [
+          "PHYSICS 1251",
+          "BIOCHEM 5615",
+          "BIOCHEM 5621",
+          "SPANISH 1103"
+        ],
+        [
+          "BIOCHEM 5721",
+          "MOLGEN 4606",
+          "GEOG 2400.02",
+          "HISTORY 2003"
+        ],
+        [
+          "BIOCHEM 5722",
+          "GENED 4001",
+          "MICRBIO 4000.01",
+          "COMPSTD 4645",
+          "WGSST 1110"
+        ]
+      ],
+      "milestones": [
+        [
+          "CHEM 1610",
+          1
+        ],
+        [
+          "CHEM 1620",
+          2
+        ],
+        [
+          "MATH 1152",
+          2
+        ],
+        [
+          "CHEM 2610",
+          3
+        ],
+        [
+          "MATH 2153",
+          4
+        ],
+        [
+          "CHEM 2620",
+          4
+        ],
+        [
+          "BIOCHEM 5613",
+          4
+        ],
+        [
+          "BIOCHEM 5614",
+          5
+        ],
+        [
+          "BIOCHEM 5615",
+          6
+        ],
+        [
+          "PHYSICS 1251",
+          6
+        ],
+        [
+          "BIOCHEM 5721",
+          7
+        ],
+        [
+          "BIOCHEM 5722",
+          8
+        ]
+      ],
+      "edges": [
+        [
+          "CHEM 1610",
+          "CHEM 1620"
+        ],
+        [
+          "CHEM 1620",
+          "CHEM 2610"
+        ],
+        [
+          "CHEM 2610",
+          "CHEM 2620"
+        ],
+        [
+          "CHEM 2540",
+          "CHEM 2550"
+        ],
+        [
+          "MATH 1152",
+          "MATH 2153"
+        ],
+        [
+          "CHEM 2610",
+          "BIOCHEM 5613"
+        ],
+        [
+          "BIOCHEM 5613",
+          "BIOCHEM 5614"
+        ],
+        [
+          "BIOCHEM 5614",
+          "BIOCHEM 5615"
+        ],
+        [
+          "BIOCHEM 5613",
+          "BIOCHEM 5621"
+        ],
+        [
+          "PHYSICS 1250",
+          "PHYSICS 1251"
+        ],
+        [
+          "PHYSICS 1251",
+          "BIOCHEM 5721"
+        ],
+        [
+          "BIOCHEM 5721",
+          "BIOCHEM 5722"
+        ]
+      ],
+      "units": [
+        [
+          1,
+          5,
+          5,
+          1,
+          3
+        ],
+        [
+          5,
+          5,
+          1,
+          4,
+          1
+        ],
+        [
+          4,
+          4,
+          2,
+          4
+        ],
+        [
+          4,
+          2,
+          3,
+          4,
+          3
+        ],
+        [
+          5,
+          3,
+          4,
+          3
+        ],
+        [
+          5,
+          3,
+          4,
+          4
+        ],
+        [
+          3,
+          4,
+          4,
+          3
+        ],
+        [
+          3,
+          1,
+          4,
+          4,
+          3
+        ]
+      ]
+    },
+    {
+      "id": 936,
+      "code": "INTSTD-BA",
+      "title": "International Studies",
+      "college": "Arts and Sciences",
+      "version": 33560,
+      "versionLabel": "AU2023",
+      "sample": "development",
+      "cip": "45.0901",
+      "awards": 106,
+      "scenario": {
+        "tracks": {
+          "0.000003.000004": "0.000003.000004.000008",
+          "0.000003.000005": "0.000003.000005.000014"
+        },
+        "language": "FRENCH"
+      },
+      "track": "International Relations and Diplomacy with World Economy and Business",
+      "trackZh": "国际关系与外交主方向，世界经济与商业第二方向",
+      "sources": [
+        "https://internationalstudies.osu.edu/academics/majors/international-relations-diplomacy",
+        "https://internationalstudies.osu.edu/academics/majors/world-economy-and-business",
+        "https://internationalstudies.osu.edu/sites/default/files/2023-04/ird-ba_au23.pdf",
+        "https://internationalstudies.osu.edu/courses/intstds-4852",
+        "https://artsandsciences.osu.edu/sites/default/files/2026-08/BA_%28new%29_GE_AU26.pdf",
+        "https://degreeplanner.osu.edu/app/program/info?id=936"
+      ],
+      "assumptions": "Columbus, AU26–SP30. This non-honors example assumes no prior credit, qualifying placements and grades, and timely approvals. Terms after SP27 use same-season estimates. French through 2101.01 is outside the 33 major hours. The primary five are 2800, 3703 (technology), GEOG 3600 and POLITSC 4300 and 4331. The secondary three are 4532, 4535 and 4560. Use HISTORY 2003 plus PHILOS 1300. Obtain major approval. The spring 4852 model uses 3850 as listed for SP27 and by the department. Recheck before moving to autumn, as AU26 also listed COMPSTD 3360 or instructor permission. Use INTSTDS 2800 + SOCIOL 3306 for Citizenship and LING 3603 + WGSST 3101 for Lived Environments.",
+      "assumptionsZh": "Columbus 校区 2026 秋至 2030 春普通项目示例，假设无转入学分，分班、成绩和审批均符合要求。2027 春后按同季开课推估。法语修到 2101.01，另计于 33 学分专业课之外。主方向为 2800、3703（技术）、GEOG 3600 和 POLITSC 4300、4331，第二方向为 4532、4535、4560。HISTORY 2003 与 PHILOS 1300 分列历史文化类别。须经院系审批。春季 4852 按 2027 春目录和院系页采用 3850 先修。若改至秋季须重查，2026 秋另列 COMPSTD 3360 或教师许可。公民主题选 INTSTDS 2800 + SOCIOL 3306，生活环境主题选 LING 3603 + WGSST 3101。",
+      "minimum": 121,
+      "terms": [
+        [
+          "ARTSSCI 1100.15",
+          "GENED 1201",
+          "ENGLISH 1110.01",
+          "FRENCH 1101.01",
+          "POLITSC 1300",
+          "ECON 2001.01"
+        ],
+        [
+          "FRENCH 1102.01",
+          "ECON 2002.01",
+          "MATH 1130",
+          "ANTHROP 2200"
+        ],
+        [
+          "FRENCH 1103.01",
+          "INTSTDS 3850",
+          "PHILOS 1300",
+          "INTSTDS 2800",
+          "WGSST 1110"
+        ],
+        [
+          "HISTORY 2003",
+          "INTSTDS 3400",
+          "FRENCH 2101.01",
+          "GEOG 3600",
+          "COMM 2110"
+        ],
+        [
+          "INTSTDS 3703",
+          "INTSTDS 4532",
+          "FRENCH 3101",
+          "POLITSC 4300",
+          "SOCIOL 3306"
+        ],
+        [
+          "INTSTDS 4535",
+          "HISTART 2002",
+          "HISTORY 3706",
+          "COMM 3330",
+          "LING 3603"
+        ],
+        [
+          "INTSTDS 4560",
+          "POLITSC 4331",
+          "FRENCH 3103",
+          "WGSST 3101",
+          "ENGLISH 3304"
+        ],
+        [
+          "INTSTDS 4852",
+          "POLITSC 3380",
+          "SOCIOL 3200.01",
+          "GEOG 3701",
+          "COMPSTD 3302",
+          "GENED 4001"
+        ]
+      ],
+      "milestones": [
+        [
+          "INTSTDS 2800",
+          4
+        ],
+        [
+          "INTSTDS 3850",
+          4
+        ],
+        [
+          "INTSTDS 3400",
+          5
+        ],
+        [
+          "FRENCH 2101.01",
+          5
+        ],
+        [
+          "GEOG 3600",
+          6
+        ],
+        [
+          "INTSTDS 3703",
+          6
+        ],
+        [
+          "INTSTDS 4532",
+          7
+        ],
+        [
+          "POLITSC 4300",
+          7
+        ],
+        [
+          "INTSTDS 4535",
+          8
+        ],
+        [
+          "INTSTDS 4560",
+          7
+        ],
+        [
+          "POLITSC 4331",
+          7
+        ],
+        [
+          "INTSTDS 4852",
+          8
+        ]
+      ],
+      "edges": [
+        [
+          "FRENCH 1101.01",
+          "FRENCH 1102.01"
+        ],
+        [
+          "FRENCH 1102.01",
+          "FRENCH 1103.01"
+        ],
+        [
+          "FRENCH 1103.01",
+          "FRENCH 2101.01"
+        ],
+        [
+          "FRENCH 2101.01",
+          "FRENCH 3103"
+        ],
+        [
+          "ECON 2001.01",
+          "INTSTDS 4532"
+        ],
+        [
+          "ECON 2001.01",
+          "INTSTDS 4535"
+        ],
+        [
+          "ECON 2001.01",
+          "INTSTDS 4560"
+        ],
+        [
+          "ECON 2002.01",
+          "INTSTDS 4560"
+        ],
+        [
+          "POLITSC 1300",
+          "POLITSC 4300"
+        ],
+        [
+          "INTSTDS 3850",
+          "INTSTDS 4852"
+        ],
+        [
+          "FRENCH 1103.01",
+          "FRENCH 3101"
+        ]
+      ],
+      "units": [
+        [
+          1,
+          1,
+          3,
+          4,
+          3,
+          3
+        ],
+        [
+          4,
+          3,
+          4,
+          4
+        ],
+        [
+          4,
+          3,
+          3,
+          3,
+          3
+        ],
+        [
+          3,
+          3,
+          3,
+          3,
+          3
+        ],
+        [
+          3,
+          3,
+          3,
+          3,
+          3
+        ],
+        [
+          3,
+          3,
+          3,
+          3,
+          3
+        ],
+        [
+          3,
+          3,
+          3,
+          3,
+          3
+        ],
+        [
+          3,
+          3,
+          3,
+          3,
+          3,
+          1
+        ]
+      ]
+    },
+    {
+      "id": 817,
+      "code": "HISTORY-BA",
+      "title": "History",
+      "college": "Arts and Sciences",
+      "version": 34409,
+      "versionLabel": "AU2022",
+      "sample": "development",
+      "cip": "54.0101",
+      "awards": 100,
+      "scenario": {
+        "tracks": {},
+        "language": "SPANISH"
+      },
+      "track": "North American history · constitutional and social change",
+      "trackZh": "北美史 · 宪政与社会变迁",
+      "sources": [
+        "https://history.osu.edu/undergrad/major/resources/2026-2027-undergraduate-student-handbook",
+        "https://history.osu.edu/course-information/course-descriptions/autumn-2026-undergraduate-course-descriptions",
+        "https://history.osu.edu/spring-2027-undergraduate-course-descriptions",
+        "https://history.osu.edu/undergrad/major",
+        "https://artsandsciences.osu.edu/sites/default/files/2026-08/BA_%28new%29_GE_AU26.pdf",
+        "https://degreeplanner.osu.edu/app/program/info?id=817"
+      ],
+      "assumptions": "Columbus, AU26–SP30. This non-honors example assumes no prior credit, qualifying placements and grades, and timely approvals. Terms after SP27 use same-season estimates. Assume Spanish level 9 and advisor approval. HISTORY 2003 and PHILOS 1300 are outside the major. Finish 2800 with C or better and a 3000-level history course ahead of the senior seminars 4015 and 4085. Courses 3005, 3006, 3002 and 3083 provide the North America concentration. Use 2202 and 3100 before 1750, 3404 and 3100 beyond North America and Europe, and 3376 for transregional history. Use HISTORY 3002 + SOCIOL 3306 for Citizenship and HISTORY 3376 + LING 3902 for Migration, Mobility and Immobility.",
+      "assumptionsZh": "Columbus 校区 2026 秋至 2030 春普通项目示例，假设无转入学分，分班、成绩和审批均符合要求。2027 春后按同季开课推估。西班牙语按 9 级起修，方案需顾问批准。HISTORY 2003、PHILOS 1300 均在专业外。2800 至少获 C 并修完一门 3000 级历史课后，再上大四研讨课 4015 和 4085。3005、3006、3002、3083 构成北美方向。2202、3100 覆盖 1750 年前，3404、3100 覆盖欧美以外地区，3376 覆盖跨区域史。公民主题选 HISTORY 3002 + SOCIOL 3306，迁移、流动与停滞主题选 HISTORY 3376 + LING 3902。",
+      "minimum": 121,
+      "terms": [
+        [
+          "ARTSSCI 1100.06",
+          "GENED 1201",
+          "ENGLISH 1110.01",
+          "SPANISH 1101",
+          "POLITSC 1100",
+          "HISTORY 2202"
+        ],
+        [
+          "HISTORY 2800",
+          "SPANISH 1102",
+          "ANTHROP 2200",
+          "MATH 1116"
+        ],
+        [
+          "HISTORY 3005",
+          "HISTORY 2003",
+          "PHILOS 1300",
+          "HISTART 2002",
+          "SPANISH 1103"
+        ],
+        [
+          "HISTORY 3404",
+          "HISTORY 3006",
+          "WGSST 1110",
+          "LING 2000",
+          "COMM 2110"
+        ],
+        [
+          "HISTORY 3100",
+          "HISTORY 3002",
+          "SOCIOL 3306",
+          "ENGLISH 3304",
+          "POLITSC 3115"
+        ],
+        [
+          "HISTORY 3376",
+          "LING 3902",
+          "ENGLISH 2269",
+          "POLITSC 4136",
+          "SPANISH 2202"
+        ],
+        [
+          "HISTORY 4015",
+          "HISTORY 3083",
+          "POLITSC 4135",
+          "SOCIOL 3380",
+          "SPANISH 3401"
+        ],
+        [
+          "HISTORY 4085",
+          "SOCIOL 4509",
+          "ENGLISH 3305",
+          "POLITSC 4143",
+          "SPANISH 3403",
+          "GENED 4001"
+        ]
+      ],
+      "milestones": [
+        [
+          "HISTORY 2202",
+          3
+        ],
+        [
+          "HISTORY 2800",
+          3
+        ],
+        [
+          "HISTORY 3005",
+          5
+        ],
+        [
+          "HISTORY 3404",
+          5
+        ],
+        [
+          "HISTORY 3006",
+          6
+        ],
+        [
+          "HISTORY 3100",
+          6
+        ],
+        [
+          "HISTORY 3002",
+          7
+        ],
+        [
+          "HISTORY 3376",
+          7
+        ],
+        [
+          "HISTORY 4015",
+          7
+        ],
+        [
+          "HISTORY 3083",
+          8
+        ],
+        [
+          "HISTORY 4085",
+          8
+        ]
+      ],
+      "edges": [
+        [
+          "ENGLISH 1110.01",
+          "HISTORY 3002"
+        ],
+        [
+          "ENGLISH 1110.01",
+          "HISTORY 3100"
+        ],
+        [
+          "SPANISH 1101",
+          "SPANISH 1102"
+        ],
+        [
+          "SPANISH 1102",
+          "SPANISH 1103"
+        ],
+        [
+          "SPANISH 1103",
+          "SPANISH 2202"
+        ],
+        [
+          "SPANISH 2202",
+          "SPANISH 3401"
+        ],
+        [
+          "SPANISH 2202",
+          "SPANISH 3403"
+        ],
+        [
+          "HISTORY 2800",
+          "HISTORY 4015"
+        ],
+        [
+          "HISTORY 2800",
+          "HISTORY 4085"
+        ]
+      ],
+      "units": [
+        [
+          1,
+          1,
+          3,
+          4,
+          3,
+          3
+        ],
+        [
+          3,
+          4,
+          4,
+          3
+        ],
+        [
+          3,
+          3,
+          3,
+          3,
+          4
+        ],
+        [
+          3,
+          3,
+          3,
+          3,
+          3
+        ],
+        [
+          3,
+          3,
+          3,
+          3,
+          3
+        ],
+        [
+          3,
+          3,
+          3,
+          3,
+          3
+        ],
+        [
+          3,
+          3,
+          3,
+          3,
+          3
+        ],
+        [
+          3,
+          3,
+          3,
+          3,
+          3,
+          1
+        ]
+      ]
+    }
+  ]
+}
