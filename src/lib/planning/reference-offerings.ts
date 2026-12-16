@@ -27,6 +27,7 @@ type CatalogRow = {
   lo: string | null;
   hi: string | null;
   fetched_at: Date;
+  tags?: string[] | null;
   verified: boolean;
   clauses:
     | {
@@ -129,6 +130,15 @@ export function projectOfferings(
       min,
       max,
       fetchedAt: new Date(r.fetched_at).toISOString(),
+      ...(r.tags && {
+        tags: [
+          ...new Set(
+            r.tags.filter((t) =>
+              /^(?:CIV|F[1-8]|T[1-8]|H[1-8]|S[12])$/.test(t),
+            ),
+          ),
+        ].sort(),
+      }),
       verifiedRules: r.verified,
       rules,
     };
@@ -248,7 +258,12 @@ async function batch(
       SELECT s.term_code,s.campus_code,s.course_id,s.offering_number,s.title,s.fetched_at,
         s.subject||' '||s.catalog_number code,s.data->>'academicCareer' career,
         s.data->>'minUnits' lo,s.data->>'maxUnits' hi,s.data->>'effectiveStatus' active,
-        s.data->>'description' description
+        s.data->>'description' description,
+        ARRAY(SELECT a->>'value' FROM jsonb_array_elements(
+          CASE WHEN jsonb_typeof(s.data->'courseAttributes')='array'
+               THEN s.data->'courseAttributes' ELSE '[]'::jsonb END) a
+          WHERE (a->>'name'='GE2' AND a->>'value' ~ '^[FTSH][1-8]$')
+             OR (a->>'name'='CIV' AND a->>'value'='CIV')) tags
       FROM osu_catalog.course_snapshots s
       ${codes ? "JOIN jsonb_to_recordset($1::jsonb) AS w(subject text,number text) ON s.subject=w.subject AND s.catalog_number=w.number" : ""}
       WHERE ${codes ? "" : "s.term_code=$1 AND "}s.last_seen_run=$2 AND s.term_code=ANY($3::text[]) AND s.campus_code=$4 AND s.data->>'academicCareer'=$5
@@ -261,7 +276,7 @@ async function batch(
         ON d.definition_id=o.definition_id AND d.code=l.code AND d.career=l.career AND d.title=l.title
           AND d.description=l.description AND d.status=l.active
     )
-    SELECT m.code,m.term_code AS term,m.course_id,m.offering_number,m.title,m.fetched_at,m.career,m.lo,m.hi,m.active,
+    SELECT m.code,m.tags,m.term_code AS term,m.course_id,m.offering_number,m.title,m.fetched_at,m.career,m.lo,m.hi,m.active,
       m.definition_id IS NOT NULL AS verified,
       (SELECT jsonb_agg(jsonb_build_object('kind',c.category,'text',c.literal,'parse',c.parse_status,'expression',c.expression,
          'mentions',ARRAY(SELECT DISTINCT x.mentioned_code FROM osu_planning_reference_20261212.course_mention x

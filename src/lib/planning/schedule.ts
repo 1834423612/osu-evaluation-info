@@ -17,13 +17,15 @@ export function scheduledTerm(
   return placement ? placement.term : original;
 }
 
-export function semesterCampus(plan: Plan, term: string) {
+export function recordedSemesterCampus(plan: Plan, term: string) {
   return (
     plan.schedule.campuses?.[term] ??
     plan.semesters.find((s) => s.term?.replace(/ /g, "") === term && s.campus)
-      ?.campus ??
-    "COL"
+      ?.campus
   );
+}
+export function semesterCampus(plan: Plan, term: string) {
+  return recordedSemesterCampus(plan, term) ?? "COL";
 }
 
 type Campus = NonNullable<Plan["schedule"]["campuses"]>[string];

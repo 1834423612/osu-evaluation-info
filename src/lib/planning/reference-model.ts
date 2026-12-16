@@ -180,6 +180,8 @@ export type TermOffering = {
   credits: number | null;
   min: number | null;
   max: number | null;
+  /** Public course-level GE/CIV attributes for this offering only. */
+  tags?: string[];
   verifiedRules: boolean;
   rules: CatalogRule[];
   fetchedAt: string;

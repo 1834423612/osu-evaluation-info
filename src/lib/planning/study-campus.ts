@@ -1,0 +1,254 @@
+import type { StudyInput, StudyOptions } from "./reference-profile.ts";
+import {
+  referenceCampuses,
+  referenceCareer,
+  type Campus,
+  type ProgramCatalog,
+  type TermOffering,
+} from "./reference-model.ts";
+
+export function homeFor(
+  input: Pick<StudyInput, "catalog" | "options">,
+  term: string,
+): Campus {
+  return input.options.campuses?.[term] ?? input.catalog.campus;
+}
+
+export function allowedCampuses(
+  home: Campus,
+  term: string,
+  options: Pick<StudyOptions, "regional" | "regionalFrom">,
+): Campus[] {
+  if (home !== "COL" || (options.regionalFrom && term < options.regionalFrom))
+    return [home];
+  return [
+    ...new Set([
+      home,
+      ...(options.regional ?? []).filter(
+        (c) => referenceCampuses.includes(c) && c !== "COL",
+      ),
+    ]),
+  ];
+}
+
+export function exactHours(row: TermOffering | null | undefined) {
+  if (
+    !row ||
+    row.status !== "fixed" ||
+    row.credits === null ||
+    !Number.isFinite(row.credits) ||
+    row.credits < 0 ||
+    row.credits > 99 ||
+    row.credits !== row.min ||
+    row.credits !== row.max
+  )
+    return null;
+  return row.credits;
+}
+
+/** One snapshot, one program/version. Never fill a missing season with the
+ * other campus or silently switch a previously scheduled course. */
+export function campusIndex(input: StudyInput) {
+  const { catalog, tree, options } = input;
+  const career = referenceCareer(tree.program);
+  const catalogs = new Map<Campus, ProgramCatalog>();
+  const offerings = new Map<string, Map<string, TermOffering | null>>();
+  const terms = [...catalog.terms].sort().reverse();
+  const latest = terms[0];
+  for (const batch of [catalog, ...(input.catalogs ?? [])]) {
+    if (
+      batch.status !== "published" ||
+      batch.edition !== catalog.edition ||
+      batch.programId !== catalog.programId ||
+      batch.versionId !== catalog.versionId ||
+      batch.publication !== catalog.publication ||
+      batch.terms.length !== terms.length ||
+      !batch.terms.every((t) => terms.includes(t)) ||
+      catalogs.has(batch.campus) ||
+      !referenceCampuses.includes(batch.campus)
+    )
+      throw Error("reference_mismatch");
+    catalogs.set(batch.campus, batch);
+    for (const row of batch.offerings) {
+      if (
+        !career ||
+        row.career !== career ||
+        row.campus !== batch.campus ||
+        !terms.includes(row.term)
+      )
+        continue;
+      const entries =
+        offerings.get(row.code) ?? new Map<string, TermOffering | null>();
+      const key = batch.campus + "|" + row.term;
+      entries.set(key, entries.has(key) ? null : row);
+      offerings.set(row.code, entries);
+    }
+  }
+  const home = (term: string) => homeFor(input, term);
+  const allowed = (term: string) => allowedCampuses(home(term), term, options);
+  function observed(term: string) {
+    return terms.includes(term)
+      ? term
+      : options.forecast && term > latest
+        ? terms.find((t) => t[3] === term[3])
+        : undefined;
+  }
+  function at(code: string, term: string, campus: Campus) {
+    return offerings.get(code)?.get(campus + "|" + term);
+  }
+  // On otherwise identical choices prefer a program-listed location,
+  // then the home campus. Checkbox and API response order are not intent.
+  function campusRank(term: string, campus: Campus) {
+    const listed = tree.program.campuses;
+    return (
+      (listed.length && !listed.includes(campus) ? 2 : 0) +
+      Number(home(term) !== campus)
+    );
+  }
+  const compare = (term: string) => (a: Campus, b: Campus) =>
+    campusRank(term, a) - campusRank(term, b) || a.localeCompare(b, "en");
+  function candidates(code: string, term: string) {
+    const seen = observed(term);
+    if (!seen) return [];
+    return allowed(term)
+      .sort(compare(term))
+      .flatMap((campus) => {
+        const row = at(code, seen, campus);
+        return row?.verifiedRules && exactHours(row) !== null ? [row] : [];
+      });
+  }
+  // Permission to add a second campus is derived from the home semester.
+  // A pending Columbus move therefore affects every seat in that semester.
+  const awaitingTransfer = (term: string) =>
+    tree.program.career === "UGRD" &&
+    !(options.degree ?? options.campusPlan)?.campusApproved &&
+    input.catalog.campus !== "COL" &&
+    home(term) === "COL";
+  return {
+    catalogs,
+    offerings,
+    home,
+    allowed,
+    at,
+    observed,
+    candidates,
+    compare,
+    campusRank,
+    latest,
+    terms,
+    awaitingTransfer,
+  };
+}
+
+export type ForecastReservation = {
+  term: string;
+  code: string;
+  campus: Campus;
+  observedTerm: string;
+  alternatives: string[];
+  hours: number;
+  path?: string;
+};
+
+/** A future draft is kept in its own semester. A shorthand family can
+ * reserve capacity only when all active, explicit decimal options under
+ * one auditable path agree on fixed hours. It never chooses a suffix. */
+export function draftReservation(
+  input: StudyInput,
+  index: ReturnType<typeof campusIndex>,
+  code: string,
+  term: string,
+  campus: Campus,
+): ForecastReservation | null {
+  if (
+    !input.options.forecast ||
+    term <= index.latest ||
+    !index.allowed(term).includes(campus)
+  )
+    return null;
+  const observedTerm = index.observed(term);
+  if (!observedTerm) return null;
+  const exact = index.at(code, observedTerm, campus);
+  const hours = exactHours(exact);
+  if (exact?.verifiedRules && hours !== null)
+    return { term, code, observedTerm, campus, alternatives: [code], hours };
+  if (exact !== undefined || !/^[A-Z& ]+ \d{4}$/.test(code)) return null;
+  const family = (c: string) =>
+    c.startsWith(code + ".") && /\.\d{1,2}$/.test(c);
+  const branches = input.tree.nodes.filter(
+    (n) => !n.check && n.options.some(family),
+  );
+  if (branches.length !== 1 || branches[0].options.includes(code)) return null;
+  const branch = branches[0];
+  const alternatives = branch.options.filter(
+    (c) =>
+      family(c) &&
+      !branch.excluded.includes(c) &&
+      index.at(c, observedTerm, campus) !== undefined,
+  );
+  if (!alternatives.length) return null;
+  const rows = alternatives.map((c) => index.at(c, observedTerm, campus));
+  const first = exactHours(rows[0]);
+  if (
+    first === null ||
+    rows.some((r) => !r?.verifiedRules || exactHours(r) !== first)
+  )
+    return null;
+  return {
+    term,
+    code,
+    observedTerm,
+    campus,
+    alternatives,
+    hours: first,
+    path: branch.path,
+  };
+}
+
+/** A draft can retain the shared restrictions without impersonating a
+ * specific decimal course. Reciprocal exclusions between variants are
+ * already enforced by reserving the entire family. Any material difference
+ * in requirements is left for explicit section selection. */
+export function sharedVariantRules(
+  index: ReturnType<typeof campusIndex>,
+  r: ForecastReservation,
+) {
+  if (!r.path || !r.alternatives.length) return null;
+  const members = new Set([r.code, ...r.alternatives]);
+  const digits = r.code.split(" ").at(-1)!;
+  if (!/^\d{4}$/.test(digits)) return null;
+  const suffix = new RegExp("\\b" + digits + "\\.\\d{1,2}\\b", "g");
+  let baseline: string | undefined, common: TermOffering | undefined;
+  for (const alt of r.alternatives) {
+    const row = index.at(alt, r.observedTerm, r.campus);
+    if (!row?.verifiedRules || exactHours(row) !== r.hours) return null;
+    const rules = row.rules.map((rule) =>
+      rule.kind !== "exclusion"
+        ? rule
+        : {
+            ...rule,
+            mentions: rule.mentions.filter((c) => !members.has(c)),
+          },
+    );
+    const key = JSON.stringify(
+      rules.map((rule, i) =>
+        rule.kind !== "exclusion"
+          ? rule
+          : {
+              ...rule,
+              text: rule.text.replace(suffix, (n) =>
+                row.rules[i].mentions.some(
+                  (m) => members.has(m) && m.endsWith(" " + n),
+                )
+                  ? digits + ".XX"
+                  : n,
+              ),
+            },
+      ),
+    );
+    if (baseline !== undefined && key !== baseline) return null;
+    baseline = key;
+    common ??= { ...row, code: r.code, rules };
+  }
+  return common ?? null;
+}
