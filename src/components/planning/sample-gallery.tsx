@@ -1,5 +1,14 @@
 "use client";
-import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { SearchField } from "@/components/ui/search-field";
 import { ChoiceSelect } from "@/components/ui/choice-select";
 import { Button } from "@/components/ui/button";
@@ -33,6 +42,7 @@ import {
 
 type Gallery = SampleIndex &
   Pick<ReferenceIndex, "programs"> & { archive?: SampleDetail[] };
+const SimulatedExamples = lazy(() => import("./simulated-examples"));
 type Selection = { id: string; program: number | null };
 async function load(signal: AbortSignal): Promise<Gallery> {
   const examples = await fetch(referenceUrl({ view: "examples" }), { signal });
@@ -167,6 +177,94 @@ type Props = {
 };
 export function SampleGallery(props: Props) {
   return <GalleryView key={props.programId ?? "all"} {...props} />;
+}
+
+function GallerySources({
+  locale,
+  edition,
+  directory,
+  programId,
+  onPlanProgram,
+  onProgram,
+  children,
+}: Pick<Props, "locale" | "programId" | "onPlanProgram" | "onProgram"> & {
+  edition?: string;
+  directory: ReadonlyMap<number, ReferenceIndex["programs"][number]>;
+  children: ReactNode;
+}) {
+  const t = (en: string, zh: string) => text(locale, en, zh);
+  return (
+    <section
+      className="rr-block @container/gallery mr-5 min-w-0 sm:mr-3 xl:mr-9 2xl:mr-0"
+      data-analytics-area="planning_examples"
+      data-telemetry-private=""
+    >
+      <h2 className="mt-0 mb-3 text-section-title font-semibold tracking-tight">
+        {t("Four-year sample schedules", "四年示例课表")}
+      </h2>
+      <Tabs
+        defaultValue="official"
+        activationMode="manual"
+        className="min-w-0 gap-3"
+      >
+        <TabsList
+          aria-label={t("Schedule source", "课表来源")}
+          className="grid w-full max-w-sm grid-cols-2"
+        >
+          <TabsTrigger value="official" className="min-h-11 whitespace-normal">
+            {t("OSU sources", "OSU 资料")}
+          </TabsTrigger>
+          <TabsTrigger
+            value="simulation"
+            className="min-h-11 whitespace-normal"
+          >
+            {t("AI simulations", "AI 模拟示例")}
+          </TabsTrigger>
+        </TabsList>
+        <TabsContent
+          value="official"
+          className="min-w-0 focus-visible:outline-2 focus-visible:outline-ring"
+        >
+          <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+            <p className="m-0 text-control leading-relaxed text-muted-foreground">
+              {t(
+                "Compare course sequences. Use your own degree audit to check requirements and credits.",
+                "参考示例了解课程顺序。毕业要求和学分以个人学业审核为准。",
+              )}
+            </p>
+            {edition && (
+              <span className="text-meta text-muted-foreground">
+                {t("Edition", "数据版本")} · {edition}
+              </span>
+            )}
+          </div>
+          {children}
+        </TabsContent>
+        <TabsContent
+          value="simulation"
+          className="min-w-0 focus-visible:outline-2 focus-visible:outline-ring"
+        >
+          <Suspense
+            fallback={
+              <p role="status">
+                {t("Loading AI simulations…", "正在读取 AI 模拟示例…")}
+              </p>
+            }
+          >
+            <SimulatedExamples
+              key={programId ?? "all"}
+              locale={locale}
+              directory={directory}
+              edition={edition}
+              initialProgram={programId}
+              onProgram={onProgram}
+              onPlanProgram={onPlanProgram}
+            />
+          </Suspense>
+        </TabsContent>
+      </Tabs>
+    </section>
+  );
 }
 function GalleryView({
   locale,
@@ -306,27 +404,18 @@ function GalleryView({
   };
   const field = "h-11 w-full min-w-0 justify-between";
   return (
-    <section
-      className="rr-block @container/gallery mr-5 min-w-0 sm:mr-3 xl:mr-9 2xl:mr-0"
-      data-analytics-area="planning_examples"
-      data-telemetry-private=""
+    <GallerySources
+      locale={locale}
+      directory={directory}
+      edition={gallery?.archive ? undefined : gallery?.edition}
+      programId={
+        selection?.program ??
+        selectedProgram?.id ??
+        (program ? Number(program) : gallery?.archive ? programId : undefined)
+      }
+      onProgram={onProgram}
+      onPlanProgram={onPlanProgram}
     >
-      <header className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-        <h2 className="m-0 text-section-title font-semibold tracking-tight">
-          {t("Four-year sample schedules", "四年示例课表")}
-        </h2>
-        {gallery && !gallery.archive && (
-          <span className="font-mono text-meta text-muted-foreground">
-            {t("Edition", "数据版本")} · {gallery.edition}
-          </span>
-        )}
-        <p className="m-0 w-full basis-full text-control leading-relaxed text-muted-foreground">
-          {t(
-            "Compare course sequences. Use your own degree audit to check requirements and credits.",
-            "参考示例了解课程顺序。毕业要求和学分以个人学业审核为准。",
-          )}
-        </p>
-      </header>
       {error ? (
         <StateNotice>
           {t("The sample library is unavailable.", "示例库暂不可用。")}{" "}
@@ -622,6 +711,6 @@ function GalleryView({
           )}
         </>
       )}
-    </section>
+    </GallerySources>
   );
 }

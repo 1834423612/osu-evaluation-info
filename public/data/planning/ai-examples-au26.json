@@ -1,0 +1,2317 @@
+{
+  "edition": "20261212-r02",
+  "publishedAt": "2026-12-14T02:14:21.802Z",
+  "programs": [
+    {
+      "id": 10,
+      "code": "ACCTING-BS",
+      "title": "Accounting",
+      "college": "Business",
+      "version": 35285,
+      "versionLabel": "AU2022",
+      "track": "Accounting with a fraud examination elective",
+      "trackZh": "会计学，选修舞弊审查",
+      "assumptions": "Columbus, AU26 to SP30, no prior credit or honors. Entry placement, required grades, approvals and admission are assumed. Offerings after SP27 are seasonal estimates. HISTORY 2003 covers historical studies and civic literacy with a passing final. Use the Fisher core for entrants through SP27, with direct specialization admission. Earn C or higher in writing and calculus and at least C− in ACCTMIS 2200 and 2300. Start ACCTMIS 3200 at junior standing. ECON 4001.01 and BUSFIN 4510 are required outside the specialization GPA. Follow Fisher's BUSMHR 2292 prerequisite for BUSFIN 4510, confirming the catalog's older 2291 wording with advising. ACCTMIS 4510 is the separate elective. CSCFFS 3000 and AEDECON 2501 are four-credit themes. This plan addresses the BSBA only.",
+      "assumptionsZh": "哥伦布校区，2026 年秋季入学，2030 年春季毕业，无既有学分，非荣誉项目。假定分级、成绩、专业录取与审批均达标。2027 年春季之后按同季开课记录估计。HISTORY 2003 兼顾历史与文化研究和公民素养，须通过期末考试。按 2027 年春季及以前入学的 Fisher 核心课要求，假定入学时已录取至该方向。写作与微积分至少 C，ACCTMIS 2200 和 2300 至少 C−。大三开始修 ACCTMIS 3200。ECON 4001.01 与 BUSFIN 4510 为必修，但不计入方向 GPA。BUSFIN 4510 按 Fisher 的 BUSMHR 2292 要求排课，目录中旧号 2291 的对应关系需由学院确认。另选 ACCTMIS 4510。CSCFFS 3000 与 AEDECON 2501 各承担一个 4 学分主题。本方案仅覆盖学士学位。",
+      "sources": [
+        "https://fisher.osu.edu/undergraduate/academics/specializations/accounting",
+        "https://fisher.osu.edu/undergraduate/academics/curriculum-requirements",
+        "https://www.ugeducation.osu.edu/academics/degree-components"
+      ],
+      "terms": [
+        [
+          ["BUSADM 1100", 1],
+          ["GENED 1201", 1],
+          ["MATH 1131", 5],
+          ["ENGLISH 1110.01", 3],
+          ["ECON 2001.01", 3],
+          ["CSE 2111", 3]
+        ],
+        [
+          ["STAT 1430.01", 4],
+          ["ECON 2002.01", 3],
+          ["ACCTMIS 2200", 3],
+          ["BUSMHR 2292", 3],
+          ["HISTORY 2003", 3]
+        ],
+        [
+          ["ACCTMIS 2300", 3],
+          ["BUSOBA 2320", 3],
+          ["BUSOBA 2321", 1.5],
+          ["BUSML 3380", 1.5],
+          ["BUSML 3250", 3],
+          ["ENGLISH 3304", 3]
+        ],
+        [
+          ["BUSFIN 3220", 3],
+          ["BUSFIN 3500", 1.5],
+          ["BUSMHR 2000", 1.5],
+          ["BUSOBA 3230", 3],
+          ["ANTHROP 2200", 4],
+          ["ESHESA 2577", 3]
+        ],
+        [
+          ["ACCTMIS 3200", 3],
+          ["ACCTMIS 3300", 3],
+          ["BUSMHR 3200", 3],
+          ["ECON 4001.01", 3],
+          ["ARTEDUC 1600", 3]
+        ],
+        [
+          ["ACCTMIS 3201", 3],
+          ["ACCTMIS 3400", 3],
+          ["ACCTMIS 3600", 3],
+          ["BUSFIN 4510", 1.5],
+          ["CSCFFS 3000", 4]
+        ],
+        [
+          ["ACCTMIS 4200", 3],
+          ["ACCTMIS 4500", 3],
+          ["ECON 4300", 3],
+          ["COMM 3331", 3],
+          ["ECON 4597.01", 3]
+        ],
+        [
+          ["ACCTMIS 4510", 3],
+          ["BUSMHR 4490", 3],
+          ["GENED 4001", 1],
+          ["AEDECON 2501", 4],
+          ["COMM 3332", 3]
+        ]
+      ]
+    },
+    {
+      "id": 96,
+      "code": "ANIMSC-BS",
+      "title": "Animal Sciences",
+      "college": "Agriculture",
+      "version": 34579,
+      "versionLabel": "AU2026",
+      "track": "Animal Biosciences with a dairy and beef production focus",
+      "trackZh": "动物生物科学，侧重奶牛与肉牛生产",
+      "assumptions": "Columbus, AU26 to SP30, no prior credit or honors. Entry placement, required grades, approvals and admission are assumed. Offerings after SP27 are seasonal estimates. HISTORY 2003 covers historical studies and civic literacy with a passing final. Assume one high-school chemistry unit and math placement M or L for CHEM 1210, with eligibility or permission to enroll in MATH 1148. Use CHEM 1220 for supporting coursework. BIOLOGY 1114.01, MICRBIO 4000.01, CHEM 2510 and BIOCHEM 4511 supply 16 distinct minor-equivalent hours. Take ANIMSCI 3430 and 3440 as the two labs and 3160 for physiology. Complete an approved internship with advisor permission. The AU29 row groups the zero-credit FAES 3191 registration and two ANIMSCI 3191 credits. Confirm registration timing before any summer work. Use ANIMSCI 4007 and 4002.01 with its lab for production. ENR 2400 and PHILOS 2390 form citizenship. HISTORY 2702 and PHILOS 2342 form sustainability.",
+      "assumptionsZh": "哥伦布校区，2026 年秋季入学，2030 年春季毕业，无既有学分，非荣誉项目。假定分级、成绩、专业录取与审批均达标。2027 年春季之后按同季开课记录估计。HISTORY 2003 兼顾历史与文化研究和公民素养，须通过期末考试。假定已修高中化学，数学分级 M 或 L，可修 CHEM 1210，并满足 MATH 1148 的选课资格或获院系许可。CHEM 1220 计入专业支撑课，BIOLOGY 1114.01、MICRBIO 4000.01、CHEM 2510 和 BIOCHEM 4511 共 16 学分独立满足辅修等效要求。两门实验选 ANIMSCI 3430、3440，生理学选 3160。实习须获导师批准，2029 年秋季一行合列零学分 FAES 3191 与 2 学分 ANIMSCI 3191，若暑期实习则须事先确认注册学期。生产类选 ANIMSCI 4007 和 4002.01 及配套实验。ENR 2400 与 PHILOS 2390 满足公民主题，HISTORY 2702 与 PHILOS 2342 满足可持续发展主题。",
+      "sources": [
+        "https://ansci.osu.edu/undergraduate/animal-biosciences-specialization",
+        "https://ansci.osu.edu/internships",
+        "https://cfaes.osu.edu/academics/department-animal-sciences/major/animal-sciences-bs",
+        "https://www.ugeducation.osu.edu/academics/degree-components"
+      ],
+      "terms": [
+        [
+          ["FAES 1100", 0.5],
+          ["ANIMSCI 1100", 0.5],
+          ["GENED 1201", 1],
+          ["MATH 1148", 4],
+          ["CHEM 1210", 5],
+          ["ANIMSCI 2200.01", 3],
+          ["ANIMSCI 2200.02", 1]
+        ],
+        [
+          ["ANIMSCI 2200.03", 2],
+          ["ANIMSCI 2000", 2],
+          ["BIOLOGY 1113.01", 4],
+          ["CHEM 1220", 5],
+          ["ENGLISH 1110.01", 3]
+        ],
+        [
+          ["BIOLOGY 1114.01", 4],
+          ["ANIMSCI 2260", 3],
+          ["ANIMSCI 3140", 3],
+          ["ARTEDUC 1600", 3],
+          ["AEDECON 2001", 3]
+        ],
+        [
+          ["MICRBIO 4000.01", 4],
+          ["ANIMSCI 3150", 3],
+          ["ANIMSCI 3130", 3],
+          ["ANIMSCI 3180", 2],
+          ["HISTORY 2003", 3]
+        ],
+        [
+          ["CHEM 2510", 4],
+          ["ANIMSCI 3170", 2],
+          ["ANIMSCI 3430", 0.5],
+          ["ANIMSCI 3440", 0.5],
+          ["ESHESA 2577", 3],
+          ["AGRCOMM 3130", 3],
+          ["ANIMSCI 3500", 2]
+        ],
+        [
+          ["BIOCHEM 4511", 4],
+          ["ANIMSCI 3270", 2],
+          ["ANIMSCI 3160", 3],
+          ["ANIMSCI 2367", 3],
+          ["ENR 2400", 3]
+        ],
+        [
+          ["ANIMSCI 4007", 4],
+          ["FAES 3191", 0],
+          ["ANIMSCI 3191", 2],
+          ["ANIMSCI 5031", 3],
+          ["PHILOS 2390", 3],
+          ["HISTORY 2702", 3]
+        ],
+        [
+          ["ANIMSCI 4002.01", 3],
+          ["ANIMSCI 4002.02", 1],
+          ["ANIMSCI 5033", 3],
+          ["ANIMSCI 3600", 3],
+          ["PHILOS 2342", 3],
+          ["GENED 4001", 1]
+        ]
+      ]
+    },
+    {
+      "id": 210,
+      "code": "BIOCHEM-BS",
+      "title": "Biochemistry",
+      "college": "Arts and Sciences",
+      "version": 34626,
+      "versionLabel": "AU2022",
+      "track": "Biochemistry BS with chemistry courses for majors",
+      "trackZh": "生物化学理学士，采用化学专业课序列",
+      "assumptions": "Columbus, AU26 entry with no prior credit. Assumes enrollment in Biochemistry, high school chemistry, calculus and writing placement and eligibility for introductory Spanish. CHEM 1612 and 1622 accompany the recommended majors sequence. MOLGEN 4606 brings the major to 39 hours. BIOCHEM 5615 and 5722 use projected spring offerings, and 5721 follows both physics courses in autumn. HISTORY 2003 meets civics. MICRBIO 4000.01 is an elective. Future sections and the major plan require confirmation.",
+      "assumptionsZh": "哥伦布校区 2026 年秋季零学分起读，假设已入读生物化学专业，学过高中化学、达到微积分与写作要求并可从西班牙语 1101 起修。CHEM 1612 和 1622 与院系推荐的专业版普通化学同修。选 MOLGEN 4606 后专业课共 39 学分。BIOCHEM 5615 和 5722 按春季安排，5721 在两门物理结束后的秋季修读。HISTORY 2003 满足公民素养，MICRBIO 4000.01 作自由选修。后续开课和专业方案须复核。",
+      "sources": [
+        "https://chemistry.osu.edu/undergrad/biochem/requirements",
+        "https://chemistry.osu.edu/sites/default/files/2022-09/bs_in_biochemistry_sample_curriculum_new_ge_pdf.pdf",
+        "https://artsandsciences.osu.edu/sites/default/files/2025-08/BS_%28new%29_GE_AU25_2nd_printing.pdf"
+      ],
+      "terms": [
+        [
+          ["ARTSSCI 1100.10", 1],
+          ["MATH 1151", 5],
+          ["CHEM 1610", 5],
+          ["CHEM 1612", 1],
+          ["ENGLISH 1110.01", 3]
+        ],
+        [
+          ["MATH 1152", 5],
+          ["CHEM 1620", 5],
+          ["CHEM 1622", 1],
+          ["BIOLOGY 1113.01", 4],
+          ["GENED 1201", 1]
+        ],
+        [
+          ["MATH 2153", 4],
+          ["CHEM 2610", 4],
+          ["CHEM 2540", 2],
+          ["BIOLOGY 1114.01", 4]
+        ],
+        [
+          ["CHEM 2620", 4],
+          ["CHEM 2550", 2],
+          ["BIOCHEM 5613", 3],
+          ["SPANISH 1101", 4],
+          ["PSYCH 1100", 3]
+        ],
+        [
+          ["PHYSICS 1250", 5],
+          ["BIOCHEM 5614", 3],
+          ["SPANISH 1102", 4],
+          ["MUSIC 2252", 3]
+        ],
+        [
+          ["PHYSICS 1251", 5],
+          ["BIOCHEM 5615", 3],
+          ["BIOCHEM 5621", 4],
+          ["SPANISH 1103", 4]
+        ],
+        [
+          ["BIOCHEM 5721", 3],
+          ["MOLGEN 4606", 4],
+          ["GEOG 2400.02", 4],
+          ["HISTORY 2003", 3]
+        ],
+        [
+          ["BIOCHEM 5722", 3],
+          ["GENED 4001", 1],
+          ["MICRBIO 4000.01", 4],
+          ["COMPSTD 4645", 4],
+          ["WGSST 1110", 3]
+        ]
+      ]
+    },
+    {
+      "id": 226,
+      "code": "BIOLOGY-BS",
+      "title": "Biology",
+      "college": "Arts and Sciences",
+      "version": 34940,
+      "versionLabel": "AU2024",
+      "track": "Pre-Health Professions",
+      "trackZh": "健康专业预备方向",
+      "assumptions": "Columbus, AU26 entry with no prior credit. Assumes high school chemistry, calculus and writing placement, beginning Spanish eligibility and departmental approval of the Biology major. The Columbus core pairs BIOLOGY 3501.05 with 4901. The 32 major hours include laboratory work in MOLGEN 4501, EEOB 2511 and 3410, and MICRBIO 4000.01. HISTORY 2003 meets civics. ENGLISH 3307 is an elective. Verify future sections and separate professional school prerequisites.",
+      "assumptionsZh": "哥伦布校区 2026 年秋季零学分起读，假设学过高中化学、达到微积分与写作要求、可从西班牙语 1101 起修，并获生物系审核通过。哥伦布校区核心课采用 BIOLOGY 3501.05 与 4901 的组合。32 学分专业课含 MOLGEN 4501、EEOB 2511 和 3410、MICRBIO 4000.01 实验课程。HISTORY 2003 满足公民素养，ENGLISH 3307 作自由选修。未来开课及各专业院校入学先修须另行核对。",
+      "sources": [
+        "https://clse.osu.edu/students/requirements/prehealth",
+        "https://clse.osu.edu/students/requirements/bs-ba-compare",
+        "https://artsandsciences.osu.edu/sites/default/files/2025-08/BS_%28new%29_GE_AU25_2nd_printing.pdf"
+      ],
+      "terms": [
+        [
+          ["ARTSSCI 1100.07", 1],
+          ["GENED 1201", 1],
+          ["CHEM 1210", 5],
+          ["BIOLOGY 1113.01", 4],
+          ["MATH 1151", 5]
+        ],
+        [
+          ["CHEM 1220", 5],
+          ["BIOLOGY 1114.01", 4],
+          ["ENGLISH 1110.01", 3],
+          ["PSYCH 1100", 3]
+        ],
+        [
+          ["CHEM 2510", 4],
+          ["CHEM 2540", 2],
+          ["BIOLOGY 3501.05", 3],
+          ["STAT 2480.01", 3],
+          ["WGSST 1110", 3]
+        ],
+        [
+          ["CHEM 2520", 4],
+          ["CHEM 2550", 2],
+          ["MOLGEN 4500.01", 3],
+          ["MOLGEN 4501", 1],
+          ["SPANISH 1101", 4]
+        ],
+        [
+          ["PHYSICS 1200", 5],
+          ["BIOCHEM 4511", 4],
+          ["SPANISH 1102", 4],
+          ["HISTORY 2003", 3]
+        ],
+        [
+          ["PHYSICS 1201", 5],
+          ["SPANISH 1103", 4],
+          ["EEOB 2511", 4],
+          ["MUSIC 2252", 3]
+        ],
+        [
+          ["EEOB 3310.01", 4],
+          ["EEOB 2520", 3],
+          ["GEOG 2400.02", 4],
+          ["COMPSTD 4645", 4]
+        ],
+        [
+          ["MICRBIO 4000.01", 4],
+          ["EEOB 3410", 4],
+          ["BIOLOGY 4901", 2],
+          ["GENED 4001", 1],
+          ["ENGLISH 3307", 3]
+        ]
+      ]
+    },
+    {
+      "id": 288,
+      "code": "CHEMENG-BS",
+      "title": "Chemical Engineering",
+      "college": "Engineering",
+      "version": 34222,
+      "versionLabel": "AU2026",
+      "track": "Standard Chemical Engineering with bioprocess electives",
+      "trackZh": "标准化学工程，选修生物过程工程",
+      "assumptions": "Columbus, AU26 entry with no prior credit. Assumes calculus and writing placement, high school chemistry and timely CBE enrollment. The standard 126-hour path uses CBE 5779 for statistics, 5765 and 5766 for departmental electives, 5715 and 5730 for industry and 5738 for the remaining three hours. This does not claim the optional biomolecular focus. HISTORY 2003 covers civics. CBE 4764 embeds Reflection and allows concurrent 4624 and 4755. Later offerings are projections.",
+      "assumptionsZh": "哥伦布校区 2026 年秋季零学分起读，假设达到微积分和写作要求，学过高中化学并及时进入化工专业。按标准 126 学分路径，CBE 5779 用于统计，5765 和 5766 用于院系选修，5715 和 5730 用于行业选修，5738 补足另外 3 学分。此安排不主张取得正式生物分子方向资格。HISTORY 2003 满足公民素养。CBE 4764 含通识反思，可与 4624、4755 同修。后续开课按同季推测。",
+      "sources": [
+        "https://cbe.osu.edu/curriculum-students-starting-math-1151",
+        "https://cbe.osu.edu/approved-technical-electives",
+        "https://www.advising.engineering.osu.edu/current-students/curriculum/general-education"
+      ],
+      "terms": [
+        [
+          ["ENGR 1100.15", 1],
+          ["ENGR 1181.01", 2],
+          ["CHEM 1210", 5],
+          ["MATH 1151", 5],
+          ["CBE 2100", 1],
+          ["GENED 1201", 1]
+        ],
+        [
+          ["MATH 1172", 5],
+          ["CHEM 1220", 5],
+          ["ENGR 1182.01", 2],
+          ["ENGR 1221", 2],
+          ["ENGLISH 1110.01", 3]
+        ],
+        [
+          ["MATH 2173", 3],
+          ["CHEM 2510", 4],
+          ["PHYSICS 1250", 5],
+          ["CBE 2200", 3]
+        ],
+        [
+          ["CBE 2345", 3],
+          ["CBE 3508", 3],
+          ["CHEM 2540", 2],
+          ["HISTORY 2003", 3],
+          ["PSYCH 1100", 3]
+        ],
+        [
+          ["CBE 2420", 3],
+          ["CBE 2523", 3],
+          ["CBE 3509", 3],
+          ["CBE 5779", 3],
+          ["PHILOS 2332.02", 4]
+        ],
+        [
+          ["CBE 3421", 3],
+          ["CBE 3610", 3],
+          ["CBE 3730", 1],
+          ["CBE 5765", 3],
+          ["CBE 5738", 3],
+          ["WGSST 1110", 3]
+        ],
+        [
+          ["CBE 3422", 3],
+          ["CBE 3731", 1],
+          ["CBE 4760", 3],
+          ["CBE 5766", 3],
+          ["CBE 5715", 3],
+          ["ARTEDUC 1600", 3]
+        ],
+        [
+          ["CBE 3732", 2],
+          ["CBE 4624", 3],
+          ["CBE 4755", 2],
+          ["CBE 4764", 3],
+          ["CBE 5730", 3],
+          ["ENR 2501", 4]
+        ]
+      ]
+    },
+    {
+      "id": 341,
+      "code": "COMM-BA",
+      "title": "Communication",
+      "college": "Arts and Sciences",
+      "version": 34994,
+      "versionLabel": "AU2022",
+      "track": "Strategic Communication · public campaigns and social media",
+      "trackZh": "战略传播 · 公共传播策划与社交媒体",
+      "assumptions": "Columbus, AU26–SP30. This non-honors example assumes no prior credit, qualifying placements and grades, and timely approvals. Terms after SP27 use same-season estimates. Assume Spanish level 9 and competitive admission after SP27 with at least C− in COMM 1100 and 1101. COMM 1100 covers social science. Pair HISTORY 2003 with PHILOS 1100 in historical and cultural studies. The 35-credit specialization uses 3333, 3800, 2110 and focus electives 3332, 3558, 4558. Use GERMAN 3456 for Citizenship and COMM 2331 + LING 3603 for Lived Environments.",
+      "assumptionsZh": "Columbus 校区 2026 秋至 2030 春普通项目示例，假设无转入学分，分班、成绩和审批均符合要求。2027 春后按同季开课推估。假设西班牙语分班为 9，COMM 1100 和 1101 至少取得 C−，2027 春后通过竞争性选拔。1100 满足社会科学基础。HISTORY 2003 和 PHILOS 1100 对应同一历史文化类别。35 学分方向选 3333、3800、2110 和方向选修 3332、3558、4558。公民主题选 GERMAN 3456，生活环境主题选 COMM 2331 + LING 3603。",
+      "sources": [
+        "https://comm.osu.edu/undergraduate/communication/scm",
+        "https://comm.osu.edu/sites/default/files/2024-05/SCM%20Major%20Curriculum%20Sheet.pdf",
+        "https://comm.osu.edu/undergraduate/pre-major/declaring",
+        "https://artsandsciences.osu.edu/sites/default/files/2026-08/BA_%28new%29_GE_AU26.pdf",
+        "https://degreeplanner.osu.edu/app/program/info?id=341"
+      ],
+      "terms": [
+        [
+          ["ARTSSCI 1100.14", 1],
+          ["GENED 1201", 1],
+          ["ENGLISH 1110.01", 3],
+          ["COMM 1100", 3],
+          ["SPANISH 1101", 4],
+          ["HISTORY 2003", 3]
+        ],
+        [
+          ["COMM 1101", 3],
+          ["STAT 1450.01", 3],
+          ["SPANISH 1102", 4],
+          ["ANTHROP 2200", 4]
+        ],
+        [
+          ["COMM 2321", 3],
+          ["COMM 2331", 3],
+          ["SPANISH 1103", 4],
+          ["SOCIOL 1101", 3],
+          ["HISTART 2002", 3]
+        ],
+        [
+          ["COMM 3163", 4],
+          ["COMM 2110", 3],
+          ["PSYCH 1100", 3],
+          ["PHILOS 1100", 3],
+          ["WGSST 1110", 3]
+        ],
+        [
+          ["COMM 3334", 3],
+          ["COMM 3332", 3],
+          ["COMM 3558", 3],
+          ["PSYCH 3325", 3],
+          ["ENGLISH 3304", 3]
+        ],
+        [
+          ["COMM 3333", 3],
+          ["COMM 3800", 3],
+          ["GERMAN 3456", 4],
+          ["LING 3603", 3],
+          ["ENGLISH 2268", 3]
+        ],
+        [
+          ["COMM 4558", 3],
+          ["LING 3605", 3],
+          ["SOCIOL 3302", 3],
+          ["ENGLISH 3305", 3],
+          ["POLITSC 3115", 3]
+        ],
+        [
+          ["COMM 4337", 4],
+          ["PSYCH 3375", 3],
+          ["LING 3802", 3],
+          ["ENGLISH 4150", 3],
+          ["GENED 4001", 1]
+        ]
+      ]
+    },
+    {
+      "id": 375,
+      "code": "CPTRINF-BS",
+      "title": "Computer & Information Science",
+      "college": "Arts and Sciences",
+      "version": 34868,
+      "versionLabel": "AU2024",
+      "track": "Database Systems and Data Analytics",
+      "trackZh": "数据库系统与数据分析",
+      "assumptions": "Columbus, AU26 entry without prior credit. Assumes calculus and writing placement, eligibility for introductory Java, eligibility for beginning Spanish and timely program enrollment. PHYSICS 1251 supplies five additional science hours. CSE 4256, 4471, 5242, 5243, 5544 and 3231 provide 16 technical hours. HISTORY 2003 also meets civics and PHILOS 2338 combines computing ethics with Citizenship. The BS CIS sheet and degree rules place GE Reflection in CSE 5915. Verify future terms against each new schedule.",
+      "assumptionsZh": "哥伦布校区 2026 年秋季零学分起读，假设达到微积分、写作和 Java 入门要求，可从西班牙语 1101 起修并及时进入专业。PHYSICS 1251 满足额外 5 学分科学要求。CSE 4256、4471、5242、5243、5544 和 3231 共 16 学分技术选修。HISTORY 2003 同时满足公民素养，PHILOS 2338 兼顾计算伦理与公民主题。按 CIS 理学士课程表和学位规则，CSE 5915 包含通识反思。后续学期须复核实际课表。",
+      "sources": [
+        "https://cse.osu.edu/prospective-students/undergrad/majors/bs-cis-program-information",
+        "https://cse.osu.edu/bscse-and-bscis-specializations",
+        "https://cse.osu.edu/sites/default/files/2023-03/BSCIS_Curriculum_Sheet-New-GE-and-sample-schedule-IND-FINAL.pdf",
+        "https://artsandsciences.osu.edu/sites/default/files/2025-08/BS_%28new%29_GE_AU25_2nd_printing.pdf"
+      ],
+      "terms": [
+        [
+          ["ARTSSCI 1100.01", 1],
+          ["MATH 1151", 5],
+          ["CSE 1223", 3],
+          ["ENGLISH 1110.01", 3],
+          ["SPANISH 1101", 4]
+        ],
+        [
+          ["CSE 2221", 4],
+          ["MATH 1152", 5],
+          ["ECE 2060", 3],
+          ["SPANISH 1102", 4]
+        ],
+        [
+          ["CSE 2231", 4],
+          ["CSE 2321", 3],
+          ["STAT 3470.01", 3],
+          ["SPANISH 1103", 4],
+          ["GENED 1201", 1]
+        ],
+        [
+          ["CSE 2331", 3],
+          ["CSE 2421", 4],
+          ["PSYCH 1100", 3],
+          ["PHYSICS 1250", 5],
+          ["CSE 4256", 1]
+        ],
+        [
+          ["CSE 3901", 4],
+          ["CSE 2431", 3],
+          ["PHYSICS 1251", 5],
+          ["HISTORY 2003", 3]
+        ],
+        [
+          ["CSE 3241", 3],
+          ["CSE 3421", 3],
+          ["CSE 3541", 3],
+          ["MATH 3345", 3],
+          ["PHILOS 2338", 4]
+        ],
+        [
+          ["CSE 3341", 3],
+          ["CSE 5242", 3],
+          ["CSE 5243", 3],
+          ["WGSST 1110", 3],
+          ["ENR 2501", 4]
+        ],
+        [
+          ["CSE 5915", 4],
+          ["CSE 5544", 3],
+          ["CSE 3231", 3],
+          ["CSE 4471", 3],
+          ["MUSIC 2252", 3]
+        ]
+      ]
+    },
+    {
+      "id": 403,
+      "code": "CSENG-BS",
+      "title": "Computer Science & Engineering",
+      "college": "Engineering",
+      "version": 34253,
+      "versionLabel": "AU2024",
+      "track": "Artificial Intelligence",
+      "trackZh": "人工智能",
+      "assumptions": "Columbus, AU26 entry without prior credit. Assumes calculus and writing placement, eligibility for introductory Java, high school chemistry, timely major status and permission for restricted sections. The current department page and AU24 degree rules require ECE 2360. ANTHROP 2200 and CHEM 1250 supply eight science hours. CSE 4251, 4256, 4471, 5243, 5523, 5525 and 5526 provide 17 technical hours outside the core. HISTORY 2003 covers civics and history. PHILOS 2338 covers computing ethics and Citizenship. CSE 5914 embeds GE Reflection. Later terms project Columbus seasonal offerings.",
+      "assumptionsZh": "哥伦布校区 2026 年秋季零学分起读，假设达到微积分和写作安置要求，可修 Java 入门课，学过高中化学并及时取得专业和选课资格。按院系现行说明及 AU24 版学位要求选 ECE 2360。ANTHROP 2200 与 CHEM 1250 共 8 学分科学选修。CSE 4251、4256、4471、5243、5523、5525 和 5526 共 17 学分技术选修，独立于核心课。HISTORY 2003 同时满足公民素养与历史基础，PHILOS 2338 兼顾计算伦理与公民主题，CSE 5914 内含通识反思。未来学期按本校区同季开课推测。",
+      "sources": [
+        "https://cse.osu.edu/prospective-students/undergrad/majors/bs-cse-program-information",
+        "https://cse.osu.edu/bscse-and-bscis-specializations",
+        "https://cse.osu.edu/sites/default/files/2023-03/CSE-Curriculum-Sheet-New-GE-IND-sample-schedule-with-GE-FINAL-1.pdf",
+        "https://www.advising.engineering.osu.edu/current-students/curriculum/general-education"
+      ],
+      "terms": [
+        [
+          ["ENGR 1100.15", 1],
+          ["ENGR 1181.01", 2],
+          ["MATH 1151", 5],
+          ["PHYSICS 1250", 5],
+          ["CSE 1223", 3]
+        ],
+        [
+          ["ENGR 1182.01", 2],
+          ["MATH 1172", 5],
+          ["CSE 2221", 4],
+          ["CHEM 1250", 4],
+          ["GENED 1201", 1]
+        ],
+        [
+          ["CSE 2231", 4],
+          ["CSE 2321", 3],
+          ["STAT 3470.01", 3],
+          ["MATH 2568", 3],
+          ["SOCIOL 1101", 3]
+        ],
+        [
+          ["CSE 2331", 3],
+          ["CSE 2421", 4],
+          ["ECE 2060", 3],
+          ["ENGLISH 1110.01", 3],
+          ["WGSST 1110", 3]
+        ],
+        [
+          ["CSE 3901", 4],
+          ["CSE 2431", 3],
+          ["CSE 3521", 3],
+          ["ECE 2360", 3],
+          ["HISTORY 2003", 3]
+        ],
+        [
+          ["CSE 3241", 3],
+          ["ENR 2501", 4],
+          ["MATH 3345", 3],
+          ["ANTHROP 2200", 4],
+          ["CSE 4251", 1],
+          ["CSE 4256", 1]
+        ],
+        [
+          ["CSE 3341", 3],
+          ["CSE 5243", 3],
+          ["CSE 5523", 3],
+          ["CSE 4471", 3],
+          ["PHILOS 2338", 4]
+        ],
+        [
+          ["CSE 5914", 4],
+          ["CSE 5525", 3],
+          ["CSE 5526", 3],
+          ["CSE 3421", 3],
+          ["MUSIC 2252", 3]
+        ]
+      ]
+    },
+    {
+      "id": 382,
+      "code": "CRIMINO-BA",
+      "title": "Criminology & Criminal Justice",
+      "college": "Arts and Sciences",
+      "version": 34496,
+      "versionLabel": "AU2022",
+      "track": "Criminology and Criminal Justice Studies · law and community corrections",
+      "trackZh": "犯罪学与刑事司法研究 · 法律与社区矫正",
+      "assumptions": "Columbus, AU26–SP30. This non-honors example assumes no prior credit, qualifying placements and grades, and timely approvals. Terms after SP27 use same-season estimates. Start Spanish at level 9. Declare with a sociology advisor after 1101. The 2210 elective meets the level prerequisite for 3488. Use MATH 1116 and LING 3601 for GE, keeping 3549 and 2309 in the major. Pair HISTORY 2003 with PHILOS 1300. With departmental approval, 4629 supplies experiential learning and a four-credit theme. Use 3302 for technology. Four distinct upper electives are 4507, 4509, 4511 and 4611. Use SOCIOL 3306 + WGSST 3303 for Citizenship and SOCIOL 4629 for Health and Well-being.",
+      "assumptionsZh": "Columbus 校区 2026 秋至 2030 春普通项目示例，假设无转入学分，分班、成绩和审批均符合要求。2027 春后按同季开课推估。西班牙语按 9 级起修。1101 后由社会学系顾问办理专业申报。选修 2210 满足 3488 的先修课程级别要求。MATH 1116 和 LING 3601 作通识，3549、2309 仅作专业课。HISTORY 2003 与 PHILOS 1300 分列历史文化类别。假设系里批准 4629 作为实践学习兼健康主题，3302 完成技术要求。四门高阶选修为 4507、4509、4511、4611。公民主题选 SOCIOL 3306 + WGSST 3303，健康与福祉主题选 SOCIOL 4629。",
+      "sources": [
+        "https://sociology.osu.edu/undergraduate-program/curriculum-majors-minors-and-certificates",
+        "https://sociology.osu.edu/media/4191",
+        "https://sociology.osu.edu/sites/default/files/2023-09/criminology_and_criminal_justice_studies_major_au22_and_beyond_92623.pdf",
+        "https://artsandsciences.osu.edu/sites/default/files/2026-08/BA_%28new%29_GE_AU26.pdf",
+        "https://degreeplanner.osu.edu/app/program/info?id=382"
+      ],
+      "terms": [
+        [
+          ["ARTSSCI 1100.14", 1],
+          ["GENED 1201", 1],
+          ["ENGLISH 1110.01", 3],
+          ["SOCIOL 1101", 3],
+          ["SPANISH 1101", 4],
+          ["PHILOS 1300", 3]
+        ],
+        [
+          ["SOCIOL 2210", 3],
+          ["MATH 1116", 3],
+          ["SPANISH 1102", 4],
+          ["ANTHROP 2200", 4]
+        ],
+        [
+          ["SOCIOL 3410", 3],
+          ["SOCIOL 2309", 3],
+          ["SPANISH 1103", 4],
+          ["HISTORY 2003", 3],
+          ["PSYCH 1100", 3]
+        ],
+        [
+          ["SOCIOL 3549", 3],
+          ["SOCIOL 3488", 3],
+          ["LING 3601", 3],
+          ["HISTART 2002", 3],
+          ["COMM 2110", 3]
+        ],
+        [
+          ["SOCIOL 3487", 3],
+          ["SOCIOL 3302", 3],
+          ["SOCIOL 3306", 3],
+          ["WGSST 3303", 3],
+          ["PSYCH 3551", 3]
+        ],
+        [
+          ["SOCIOL 4507", 3],
+          ["SOCIOL 4629", 4],
+          ["POLITSC 4130", 3],
+          ["COMM 3402", 3],
+          ["PSYCH 3325", 3]
+        ],
+        [
+          ["SOCIOL 4509", 3],
+          ["SOCIOL 4511", 3],
+          ["POLITSC 4135", 3],
+          ["ENGLISH 3304", 3],
+          ["COMM 3330", 3]
+        ],
+        [
+          ["SOCIOL 4611", 3],
+          ["POLITSC 4136", 3],
+          ["PSYCH 3375", 3],
+          ["POLITSC 4127", 3],
+          ["ENGLISH 3305", 3],
+          ["GENED 4001", 1]
+        ]
+      ]
+    },
+    {
+      "id": 484,
+      "code": "ECON-BS",
+      "title": "Economics",
+      "college": "Arts and Sciences",
+      "version": 34554,
+      "versionLabel": "AU2026",
+      "track": "Economics BS · empirical public and industrial economics",
+      "trackZh": "经济学理学士 · 公共经济学与产业经济学实证分析",
+      "assumptions": "Columbus, AU26–SP30. This non-honors example assumes no prior credit, qualifying placements and grades, and timely approvals. Terms after SP27 use same-season estimates. Assume placement into MATH 1151 and beginning French. Use ECON 2001.01 as the social science foundation and prerequisite. The 33-credit major uses calculus-based .02 theory, 2367.02 for writing, 4410, 4300 and 4310 as electives, and 5700 and 5910 as advanced electives covering technology. Further math and programming support empirical work. Use GEOG 2400.02 for Citizenship and SOCIOL 3460 + HISTORY 3706 for Sustainability.",
+      "assumptionsZh": "Columbus 校区 2026 秋至 2030 春普通项目示例，假设无转入学分，分班、成绩和审批均符合要求。2027 春后按同季开课推估。假设可直接修 MATH 1151 和初级法语。ECON 2001.01 兼作社会科学基础与先修。33 学分专业课采用微积分版 .02 中级理论，以 2367.02 完成写作，4410、4300、4310 作选修，5700、5910 作高阶选修并覆盖技术要求。额外数学和编程课支持实证分析。公民主题选 GEOG 2400.02，可持续发展主题选 SOCIOL 3460 + HISTORY 3706。",
+      "sources": [
+        "https://economics.osu.edu/undergraduate-programs/degree-options/economics-major-and-minor-requirements",
+        "https://economics.osu.edu/majors-and-minors",
+        "https://artsandsciences.osu.edu/sites/default/files/2026-08/BS_%28new%29_GE_AU26.pdf",
+        "https://degreeplanner.osu.edu/app/program/info?id=484"
+      ],
+      "terms": [
+        [
+          ["ARTSSCI 1100.15", 1],
+          ["GENED 1201", 1],
+          ["ENGLISH 1110.01", 3],
+          ["MATH 1151", 5],
+          ["ECON 2001.01", 3],
+          ["HISTORY 2003", 3]
+        ],
+        [
+          ["ECON 2002.01", 3],
+          ["STAT 2450.01", 3],
+          ["MATH 1152", 5],
+          ["FRENCH 1101.01", 4]
+        ],
+        [
+          ["ECON 4001.02", 3],
+          ["MATH 2153", 4],
+          ["FRENCH 1102.01", 4],
+          ["WGSST 1110", 3]
+        ],
+        [
+          ["ECON 4002.02", 3],
+          ["ECON 2367.02", 3],
+          ["FRENCH 1103.01", 4],
+          ["MATH 2568", 3],
+          ["MUSIC 2252", 3]
+        ],
+        [
+          ["ECON 5410", 3],
+          ["CSE 1224", 3],
+          ["GEOG 2400.02", 4],
+          ["BIOLOGY 1101", 4]
+        ],
+        [
+          ["ECON 5420", 3],
+          ["ECON 4300", 3],
+          ["SOCIOL 3460", 3],
+          ["ECON 4410", 3],
+          ["HISTORY 3706", 3]
+        ],
+        [
+          ["ECON 5700", 3],
+          ["POLITSC 3115", 3],
+          ["ENGLISH 3305", 3],
+          ["SOCIOL 3302", 3],
+          ["POLITSC 3280", 3]
+        ],
+        [
+          ["ECON 5910", 3],
+          ["ECON 4310", 3],
+          ["POLITSC 4127", 3],
+          ["ENGLISH 3304", 3],
+          ["SOCIOL 3306", 3],
+          ["GENED 4001", 1]
+        ]
+      ]
+    },
+    {
+      "id": 474,
+      "code": "ECENG-BS",
+      "title": "Electrical and Computer Eng",
+      "college": "Engineering",
+      "version": 34262,
+      "versionLabel": "AU2025",
+      "track": "Electrical Engineering, Energy and Power Systems",
+      "trackZh": "电气工程，能源与电力系统方向",
+      "assumptions": "Columbus, AU26 entry with no prior credit. Assumes calculus and writing placement, high school chemistry and timely EE enrollment. The first three engineering hours split into Survey and Fundamentals I. ECE 2050 accompanies MATH 2174 to meet the catalog prerequisite. PHILOS 1332 covers ethics and history. POLITSC 1166 covers civics and social science. The 27 elective hours include power, controls, computer systems, signal processing and three labs. ECE 4905 embeds Reflection. Future offerings are seasonal projections.",
+      "assumptionsZh": "哥伦布校区 2026 年秋季零学分起读，假设达到微积分与写作要求，学过高中化学并及时进入电气工程方向。首学期工程课的 3 学分拆为入学导论和工程基础一。按目录将 ECE 2050 与 MATH 2174 同修。PHILOS 1332 兼顾伦理与历史基础，POLITSC 1166 兼顾公民素养与社会科学。27 学分选修覆盖电力、控制、计算机系统和信号处理，含三门实验。ECE 4905 包含通识反思。未来学期按同季推测。",
+      "sources": [
+        "https://www.advising.engineering.osu.edu/media/document/2026-05-27/2026-2027-ee-bingo-sheet-5-18-26.pdf",
+        "https://www.advising.engineering.osu.edu/current-students/curriculum/general-education"
+      ],
+      "terms": [
+        [
+          ["ENGR 1100.15", 1],
+          ["ENGR 1181.01", 2],
+          ["MATH 1151", 5],
+          ["PHYSICS 1250", 5],
+          ["CSE 1222", 3]
+        ],
+        [
+          ["ENGR 1182.01", 2],
+          ["MATH 1172", 5],
+          ["ECE 2060", 3],
+          ["ENGLISH 1110.01", 3],
+          ["GENED 1201", 1],
+          ["PHILOS 1332", 3]
+        ],
+        [
+          ["PHYSICS 1251", 5],
+          ["MATH 2173", 3],
+          ["ECE 2020", 3],
+          ["ECE 2560", 2],
+          ["POLITSC 1166", 3]
+        ],
+        [
+          ["MATH 2174", 3],
+          ["ECE 2050", 3],
+          ["ECE 3020", 3],
+          ["CHEM 1250", 4],
+          ["STAT 3470.01", 3]
+        ],
+        [
+          ["ECE 3010", 3],
+          ["ECE 3027", 1],
+          ["ECE 3040", 3],
+          ["ECE 3050", 3],
+          ["ISE 2040.01", 2],
+          ["ENGR 2301", 4]
+        ],
+        [
+          ["ECE 3030", 3],
+          ["ECE 3551", 3],
+          ["ECE 3561", 3],
+          ["ECE 3047", 1],
+          ["WGSST 1110", 3],
+          ["MUSIC 2252", 3]
+        ],
+        [
+          ["ECE 3906", 4],
+          ["ECE 5042", 3],
+          ["ECE 5025", 3],
+          ["ECE 5551", 3],
+          ["ECE 5127", 1],
+          ["ECE 3567", 1]
+        ],
+        [
+          ["ECE 4905", 3],
+          ["ECE 5041", 3],
+          ["ECE 5554", 3],
+          ["ECE 5200", 3],
+          ["ENR 2501", 4]
+        ]
+      ]
+    },
+    {
+      "id": 534,
+      "code": "ENGLISH-BA",
+      "title": "English",
+      "college": "Arts and Sciences",
+      "version": 35018,
+      "versionLabel": "AU2026",
+      "track": "Literature, Film, Folklore and Popular Culture Studies · print and screen",
+      "trackZh": "文学、电影、民俗与流行文化研究 · 文字与影像",
+      "assumptions": "Columbus, AU26–SP30. This non-honors example assumes no prior credit, qualifying placements and grades, and timely approvals. Terms after SP27 use same-season estimates. Begin French at 1101.01. Use HISTART 2002 for arts and PHILOS 1100 alongside HISTORY 2003. Declare before 3398 and earn at least C. The 12 distinct major courses include nine at 3000+, with 2201 and 2291 as surveys, 4520.01 and 4551 for advanced periods, 4582 for diversity, 3662 outside literature and 2269 for technology. The two surveys jointly supply the six lower-level credits used for advanced study. Use LING 4602 for Citizenship and LING 3603 + WGSST 3101 for Lived Environments.",
+      "assumptionsZh": "Columbus 校区 2026 秋至 2030 春普通项目示例，假设无转入学分，分班、成绩和审批均符合要求。2027 春后按同季开课推估。法语从 1101.01 起修。艺术基础用 HISTART 2002，历史文化类别分列 PHILOS 1100 和 HISTORY 2003。3398 前申报专业且该课至少为 C。12 门专业课含 9 门 3000 级以上课程，2201、2291 作概论，4520.01、4551 覆盖高阶时期，4582 满足多样性要求，3662 为方向外课程，2269 满足技术要求。两门概论合计 6 学分，供进阶先修使用。公民主题选 LING 4602，生活环境主题选 LING 3603 + WGSST 3101。",
+      "sources": [
+        "https://english.osu.edu/english-major-au-23/literature-film-folklore-and-popular-culture-studies-specialization",
+        "https://english.osu.edu/english-major-au-23",
+        "https://artsandsciences.osu.edu/sites/default/files/2026-08/BA_%28new%29_GE_AU26.pdf",
+        "https://degreeplanner.osu.edu/app/program/info?id=534"
+      ],
+      "terms": [
+        [
+          ["ARTSSCI 1100.06", 1],
+          ["GENED 1201", 1],
+          ["ENGLISH 1110.01", 3],
+          ["FRENCH 1101.01", 4],
+          ["PSYCH 1100", 3],
+          ["HISTORY 2003", 3]
+        ],
+        [
+          ["ENGLISH 2201", 3],
+          ["MATH 1116", 3],
+          ["FRENCH 1102.01", 4],
+          ["ANTHROP 2200", 4]
+        ],
+        [
+          ["ENGLISH 2291", 3],
+          ["ENGLISH 3398", 3],
+          ["FRENCH 1103.01", 4],
+          ["HISTART 2002", 3],
+          ["LING 2000", 3]
+        ],
+        [
+          ["ENGLISH 2269", 3],
+          ["ENGLISH 3662", 3],
+          ["PHILOS 1100", 3],
+          ["LING 3601", 3],
+          ["COMM 2110", 3]
+        ],
+        [
+          ["ENGLISH 3331", 3],
+          ["ENGLISH 3378", 3],
+          ["LING 4602", 4],
+          ["COMM 3440", 3],
+          ["LING 3901", 3]
+        ],
+        [
+          ["ENGLISH 4520.01", 3],
+          ["ENGLISH 4569", 3],
+          ["LING 3603", 3],
+          ["WGSST 3101", 3],
+          ["HISTORY 3260", 3]
+        ],
+        [
+          ["ENGLISH 4582", 3],
+          ["ENGLISH 4578", 3],
+          ["COMM 3558", 3],
+          ["PSYCH 3312", 3],
+          ["SOCIOL 3380", 3]
+        ],
+        [
+          ["ENGLISH 4551", 3],
+          ["LING 3802", 3],
+          ["COMM 3554", 3],
+          ["PSYCH 3371", 3],
+          ["COMPSTD 3607", 3],
+          ["GENED 4001", 1]
+        ]
+      ]
+    },
+    {
+      "id": 581,
+      "code": "ENVSCI-BS",
+      "title": "Environmental Science",
+      "college": "Environment & Natural Resource",
+      "version": 31596,
+      "versionLabel": "AU2023",
+      "track": "Environmental Science, Water Science specialization",
+      "trackZh": "环境科学，水科学方向",
+      "assumptions": "Columbus, AU26 to SP30, no prior credit or honors. Entry placement, required grades, approvals and admission are assumed. Offerings after SP27 are seasonal estimates. HISTORY 2003 covers historical studies and civic literacy with a passing final. Assume math placement L and high-school chemistry. Confirm PHYSICS 1200 eligibility with the higher placement or completed calculus. Follow the SENR sequence through CHEM 2310 and EEOB 3410. Reserve autumn for ENR 4345 and 5250.01, spring for 5273 and 4285. ENR 5250.01, GEOG 5210, ENR 4342 and EARTHSC 4450 provide 12 water-management hours alongside 14 required hours, so no directed elective is needed. GEOG 2400.02 covers citizenship. Pair ENR 3200 with COMM 2596 for sustainability, counting only one major course toward that theme.",
+      "assumptionsZh": "哥伦布校区，2026 年秋季入学，2030 年春季毕业，无既有学分，非荣誉项目。假定分级、成绩、专业录取与审批均达标。2027 年春季之后按同季开课记录估计。HISTORY 2003 兼顾历史与文化研究和公民素养，须通过期末考试。假定数学分级 L 且具备高中化学背景。需确认 PHYSICS 1200 接受较高数学分级或已修微积分。按学院建议衔接 CHEM 2310 与 EEOB 3410。秋季安排 ENR 4345 和 5250.01，春季安排 5273 和 4285。ENR 5250.01、GEOG 5210、ENR 4342、EARTHSC 4450 提供 12 学分水资源管理课，与 14 学分方向必修合计 26 学分，无需额外定向选修。GEOG 2400.02 满足公民主题，ENR 3200 与 COMM 2596 组成可持续发展主题，该主题仅重叠一门专业课。",
+      "sources": [
+        "https://senr.osu.edu/environmental-science-degree-planning-tools",
+        "https://senr.osu.edu/sites/default/files/2026-08/ENVSCI_SU24%20with%20semesters.pdf",
+        "https://senr.osu.edu/sites/default/files/2026-11/ENVSCI_Math%20and%20Natural%20Science%20Progression.pdf",
+        "https://senr.osu.edu/sites/default/files/2026-09/EnvSci_WTR%20Curriculum%20Map.pdf",
+        "https://www.ugeducation.osu.edu/academics/degree-components"
+      ],
+      "terms": [
+        [
+          ["ENR 1100", 1],
+          ["GENED 1201", 1],
+          ["ENR 2100", 3],
+          ["MATH 1151", 5],
+          ["CHEM 1210", 5]
+        ],
+        [
+          ["ENR 2300", 3],
+          ["CHEM 1220", 5],
+          ["ENGLISH 1110.01", 3],
+          ["BIOLOGY 1113.01", 4]
+        ],
+        [
+          ["CHEM 2310", 4],
+          ["BIOLOGY 1114.01", 4],
+          ["ENR 3280", 2],
+          ["ENR 3300", 3],
+          ["HISTORY 2003", 3]
+        ],
+        [
+          ["EEOB 3410", 4],
+          ["ENR 2000", 3],
+          ["ENR 2367", 3],
+          ["ENR 3000", 3],
+          ["ENR 3001", 1]
+        ],
+        [
+          ["ENR 4345", 4],
+          ["ENR 3700", 3],
+          ["ENR 5250.01", 3],
+          ["ENR 3500", 3],
+          ["ESHESA 2577", 3]
+        ],
+        [
+          ["ENR 5273", 3],
+          ["ENR 4285", 3],
+          ["ENR 3200", 3],
+          ["EARTHSC 1121", 3],
+          ["EARTHSC 1200", 1],
+          ["COMM 2596", 3]
+        ],
+        [
+          ["ENR 5280", 4],
+          ["GEOG 5210", 3],
+          ["PHYSICS 1200", 5],
+          ["ARTEDUC 1600", 3]
+        ],
+        [
+          ["ENR 4900.01", 3],
+          ["ENR 4342", 3],
+          ["EARTHSC 4450", 3],
+          ["GEOG 2400.02", 4],
+          ["GENED 4001", 1]
+        ]
+      ]
+    },
+    {
+      "id": 641,
+      "code": "FINANCE-BS",
+      "title": "Finance",
+      "college": "Business",
+      "version": 26941,
+      "versionLabel": "AU2024",
+      "track": "Finance with a corporate finance and investments focus",
+      "trackZh": "金融学，侧重公司金融与投资",
+      "assumptions": "Columbus, AU26 to SP30, no prior credit or honors. Entry placement, required grades, approvals and admission are assumed. Offerings after SP27 are seasonal estimates. HISTORY 2003 covers historical studies and civic literacy with a passing final. Use the Fisher core for entrants through SP27, with direct specialization admission. Earn C or higher in first-year writing and calculus and at least C− in BUSFIN 3220. BUSFIN 4219 is the advanced course. Use 4265, 4225 and 4255 for nine finance elective hours. Upper-level ECON and COMM courses are open electives. CSCFFS 3000 is the four-credit citizenship course. PHILOS 2342 and HISTORY 3706 form the sustainability theme.",
+      "assumptionsZh": "哥伦布校区，2026 年秋季入学，2030 年春季毕业，无既有学分，非荣誉项目。假定分级、成绩、专业录取与审批均达标。2027 年春季之后按同季开课记录估计。HISTORY 2003 兼顾历史与文化研究和公民素养，须通过期末考试。按 2027 年春季及以前入学的 Fisher 核心课要求，假定入学时已录取至该方向。初级写作和微积分至少 C，BUSFIN 3220 至少 C−。进阶课选 BUSFIN 4219，方向选修 9 学分选 BUSFIN 4265、4225、4255。高年级经济学与传播学课程作自由选修。CSCFFS 3000 为 4 学分公民主题课，PHILOS 2342 与 HISTORY 3706 组成可持续发展主题。",
+      "sources": [
+        "https://fisher.osu.edu/undergraduate/academics/specializations/finance",
+        "https://fisher.osu.edu/undergraduate/academics/curriculum-requirements",
+        "https://fisher.osu.edu/academic-departments/department-finance/programs",
+        "https://www.ugeducation.osu.edu/academics/degree-components"
+      ],
+      "terms": [
+        [
+          ["BUSADM 1100", 1],
+          ["GENED 1201", 1],
+          ["MATH 1131", 5],
+          ["ENGLISH 1110.01", 3],
+          ["ECON 2001.01", 3],
+          ["CSE 2111", 3]
+        ],
+        [
+          ["STAT 1430.01", 4],
+          ["ECON 2002.01", 3],
+          ["ACCTMIS 2200", 3],
+          ["BUSMHR 2292", 3],
+          ["HISTORY 2003", 3]
+        ],
+        [
+          ["ACCTMIS 2300", 3],
+          ["BUSOBA 2320", 3],
+          ["BUSOBA 2321", 1.5],
+          ["BUSML 3380", 1.5],
+          ["BUSML 3250", 3],
+          ["ENGLISH 3304", 3]
+        ],
+        [
+          ["BUSFIN 3220", 3],
+          ["BUSFIN 3500", 1.5],
+          ["BUSMHR 2000", 1.5],
+          ["BUSOBA 3230", 3],
+          ["ANTHROP 2200", 4],
+          ["ESHESA 2577", 3]
+        ],
+        [
+          ["BUSFIN 4211", 3],
+          ["BUSFIN 4221", 3],
+          ["BUSFIN 4201", 1.5],
+          ["BUSFIN 4250", 1.5],
+          ["BUSMHR 3200", 3],
+          ["ARTEDUC 1600", 3]
+        ],
+        [
+          ["BUSFIN 4219", 3],
+          ["BUSFIN 4265", 3],
+          ["ECON 4200", 3],
+          ["ECON 4002.01", 3],
+          ["PHILOS 2342", 3]
+        ],
+        [
+          ["BUSFIN 4225", 3],
+          ["HISTORY 3706", 3],
+          ["ECON 4300", 3],
+          ["COMM 3331", 3],
+          ["COMM 3332", 3]
+        ],
+        [
+          ["BUSFIN 4255", 3],
+          ["BUSMHR 4490", 3],
+          ["GENED 4001", 1],
+          ["CSCFFS 3000", 4],
+          ["ECON 4560", 3]
+        ]
+      ]
+    },
+    {
+      "id": 867,
+      "code": "HSPROG-BS",
+      "title": "Health Sciences",
+      "college": "Health & Rehabilitation Sci",
+      "version": 35269,
+      "versionLabel": "AU2025",
+      "track": "On-campus Health Sciences with a Sociology minor",
+      "trackZh": "校内健康科学，辅修社会学",
+      "assumptions": "Columbus, AU26 to SP30, no prior credit or honors. Entry placement, required grades, approvals and admission are assumed. Offerings after SP27 are seasonal estimates. HISTORY 2003 covers historical studies and civic literacy with a passing final. Apply for junior-year entry with at least 2.50 cumulative GPA and C− or higher in the six prerequisites. BIOLOGY 1101, CHEM 1110 and MICRBIO 4000.01 are the three sciences. The 121 listed hours include HTHRHSC 1100.01, excluded from the 120-hour degree minimum. HTHRHSC 4001 fulfills the GE reflection. Declare Sociology with 3487, 3488, 2202, 3306 and 3630 after 1101. Its 15 hours are separate from the major. Use HTHRHSC 4320 for the patient elective, 4950 for science, and 4570 and 4900 for six more hours. GEOG 2400.02 and COMPSTD 4645 cover both themes.",
+      "assumptionsZh": "哥伦布校区，2026 年秋季入学，2030 年春季毕业，无既有学分，非荣誉项目。假定分级、成绩、专业录取与审批均达标。2027 年春季之后按同季开课记录估计。HISTORY 2003 兼顾历史与文化研究和公民素养，须通过期末考试。按大三秋季进入正式专业安排，申请时累计 GPA 至少 2.50，六项先修至少 C−。三门科学课为 BIOLOGY 1101、CHEM 1110、MICRBIO 4000.01。表内 121 学分含 HTHRHSC 1100.01，该课不计入毕业要求的 120 学分。HTHRHSC 4001 满足通识反思要求。完成 SOCIOL 1101 后申报社会学辅修，选 3487、3488、2202、3306、3630，15 学分均独立于主修。患者类选 HTHRHSC 4320，科学类选 4950，另选 4570 和 4900。两门主题课为 GEOG 2400.02 与 COMPSTD 4645。",
+      "sources": [
+        "https://u.osu.edu/hrssso/health-sciences-on-campus-gen/",
+        "https://hrs.osu.edu/academics/undergraduate-programs/health-sciences/traditional-program-admissions",
+        "https://hrs.osu.edu/academics/undergraduate-programs/health-sciences/curriculum",
+        "https://hrs.osu.edu/-/media/files/hrs/academics/undergraduate-programs/health-sciences/curriculum/hs-major-elective-sheet-ada.docx?sc_lang=en&hash=754E0581BDC455992CCB711C2286D104",
+        "https://artsandsciences.osu.edu/sites/default/files/2024-01/minor-sociology.pdf",
+        "https://www.ugeducation.osu.edu/academics/degree-components"
+      ],
+      "terms": [
+        [
+          ["HTHRHSC 1100.01", 1],
+          ["GENED 1201", 1],
+          ["BIOLOGY 1101", 4],
+          ["PSYCH 1100", 3],
+          ["MATH 1148", 4],
+          ["ARTEDUC 1600", 3]
+        ],
+        [
+          ["ENGLISH 1110.01", 3],
+          ["CHEM 1110", 5],
+          ["MICRBIO 4000.01", 4],
+          ["SOCIOL 1101", 3]
+        ],
+        [
+          ["ANATOMY 2300", 4],
+          ["HTHRHSC 2500", 3],
+          ["GEOG 2400.02", 4],
+          ["SOCIOL 2202", 3]
+        ],
+        [
+          ["EEOB 2520", 3],
+          ["STAT 1450.01", 3],
+          ["HISTORY 2003", 3],
+          ["COMPSTD 4645", 4],
+          ["SOCIOL 3487", 3]
+        ],
+        [
+          ["HTHRHSC 3000", 1],
+          ["HTHRHSC 3400", 3],
+          ["HTHRHSC 5300", 3],
+          ["HTHRHSC 5500", 4],
+          ["HTHRHSC 4570", 3]
+        ],
+        [
+          ["HTHRHSC 3500", 3],
+          ["HTHRHSC 5370", 3],
+          ["HTHRHSC 4900", 3],
+          ["SOCIOL 3488", 3],
+          ["ESHESA 2577", 3]
+        ],
+        [
+          ["HTHRHSC 4000", 3],
+          ["HTHRHSC 4400", 3],
+          ["HTHRHSC 4320", 3],
+          ["PUBHEPI 2410", 3],
+          ["SOCIOL 3306", 3]
+        ],
+        [
+          ["HTHRHSC 4001", 1],
+          ["HTHRHSC 4300", 3],
+          ["HTHRHSC 4370", 3],
+          ["HTHRHSC 5900", 3],
+          ["HTHRHSC 4950", 3],
+          ["SOCIOL 3630", 3]
+        ]
+      ]
+    },
+    {
+      "id": 817,
+      "code": "HISTORY-BA",
+      "title": "History",
+      "college": "Arts and Sciences",
+      "version": 34409,
+      "versionLabel": "AU2022",
+      "track": "North American history · constitutional and social change",
+      "trackZh": "北美史 · 宪政与社会变迁",
+      "assumptions": "Columbus, AU26–SP30. This non-honors example assumes no prior credit, qualifying placements and grades, and timely approvals. Terms after SP27 use same-season estimates. Assume Spanish level 9 and advisor approval. HISTORY 2003 and PHILOS 1300 are outside the major. Finish 2800 with C or better and a 3000-level history course ahead of the senior seminars 4015 and 4085. Courses 3005, 3006, 3002 and 3083 provide the North America concentration. Use 2202 and 3100 before 1750, 3404 and 3100 beyond North America and Europe, and 3376 for transregional history. Use HISTORY 3002 + SOCIOL 3306 for Citizenship and HISTORY 3376 + LING 3902 for Migration, Mobility and Immobility.",
+      "assumptionsZh": "Columbus 校区 2026 秋至 2030 春普通项目示例，假设无转入学分，分班、成绩和审批均符合要求。2027 春后按同季开课推估。西班牙语按 9 级起修，方案需顾问批准。HISTORY 2003、PHILOS 1300 均在专业外。2800 至少获 C 并修完一门 3000 级历史课后，再上大四研讨课 4015 和 4085。3005、3006、3002、3083 构成北美方向。2202、3100 覆盖 1750 年前，3404、3100 覆盖欧美以外地区，3376 覆盖跨区域史。公民主题选 HISTORY 3002 + SOCIOL 3306，迁移、流动与停滞主题选 HISTORY 3376 + LING 3902。",
+      "sources": [
+        "https://history.osu.edu/undergrad/major/resources/2026-2027-undergraduate-student-handbook",
+        "https://history.osu.edu/course-information/course-descriptions/autumn-2026-undergraduate-course-descriptions",
+        "https://history.osu.edu/spring-2027-undergraduate-course-descriptions",
+        "https://history.osu.edu/undergrad/major",
+        "https://artsandsciences.osu.edu/sites/default/files/2026-08/BA_%28new%29_GE_AU26.pdf",
+        "https://degreeplanner.osu.edu/app/program/info?id=817"
+      ],
+      "terms": [
+        [
+          ["ARTSSCI 1100.06", 1],
+          ["GENED 1201", 1],
+          ["ENGLISH 1110.01", 3],
+          ["SPANISH 1101", 4],
+          ["POLITSC 1100", 3],
+          ["HISTORY 2202", 3]
+        ],
+        [
+          ["HISTORY 2800", 3],
+          ["SPANISH 1102", 4],
+          ["ANTHROP 2200", 4],
+          ["MATH 1116", 3]
+        ],
+        [
+          ["HISTORY 3005", 3],
+          ["HISTORY 2003", 3],
+          ["PHILOS 1300", 3],
+          ["HISTART 2002", 3],
+          ["SPANISH 1103", 4]
+        ],
+        [
+          ["HISTORY 3404", 3],
+          ["HISTORY 3006", 3],
+          ["WGSST 1110", 3],
+          ["LING 2000", 3],
+          ["COMM 2110", 3]
+        ],
+        [
+          ["HISTORY 3100", 3],
+          ["HISTORY 3002", 3],
+          ["SOCIOL 3306", 3],
+          ["ENGLISH 3304", 3],
+          ["POLITSC 3115", 3]
+        ],
+        [
+          ["HISTORY 3376", 3],
+          ["LING 3902", 3],
+          ["ENGLISH 2269", 3],
+          ["POLITSC 4136", 3],
+          ["SPANISH 2202", 3]
+        ],
+        [
+          ["HISTORY 4015", 3],
+          ["HISTORY 3083", 3],
+          ["POLITSC 4135", 3],
+          ["SOCIOL 3380", 3],
+          ["SPANISH 3401", 3]
+        ],
+        [
+          ["HISTORY 4085", 3],
+          ["SOCIOL 4509", 3],
+          ["ENGLISH 3305", 3],
+          ["POLITSC 4143", 3],
+          ["SPANISH 3403", 3],
+          ["GENED 4001", 1]
+        ]
+      ]
+    },
+    {
+      "id": 869,
+      "code": "HUMDFS-BS",
+      "title": "Human Dvlpmt & Family Science",
+      "college": "Education and Human Ecology",
+      "version": 30705,
+      "versionLabel": "AU2025",
+      "track": "Human Development and Family Science · child and adolescent development",
+      "trackZh": "人类发展与家庭科学 · 儿童与青少年发展",
+      "assumptions": "Columbus, AU26–SP30. This non-honors example assumes no prior credit, qualifying placements and grades, and timely approvals. Terms after SP27 use same-season estimates. Use PSYCH 1100, SOCIOL 1102 and STAT 1450.01 for support and the corresponding foundations. Select 2410 for the core, 4370 and 5350 for Group A, and 2350, 2420, 2189 and 3800 for Group B. Assume GPA of at least 2.5 and instructor permission for field work. Beginning Spanish is elective, with placement level 9. Use SOCIOL 3306 + WGSST 3303 for Citizenship and SOCWORK 2110 + COMM 4736 for Health and Well-being.",
+      "assumptionsZh": "Columbus 校区 2026 秋至 2030 春普通项目示例，假设无转入学分，分班、成绩和审批均符合要求。2027 春后按同季开课推估。以 PSYCH 1100、SOCIOL 1102、STAT 1450.01 同时满足支持课程和相应基础。核心选 2410，A 组选 4370、5350，B 组选 2350、2420、2189、3800。假设绩点至少为 2.5 并取得实习任课教师许可。西班牙语按分班 9 级作为自由选修。公民主题选 SOCIOL 3306 + WGSST 3303，健康与福祉主题选 SOCWORK 2110 + COMM 4736。",
+      "sources": [
+        "https://ehe.osu.edu/academics/curriculum/human-development-and-family-science-bs",
+        "https://ehe.osu.edu/hdfs-course-offerings",
+        "https://www.ugeducation.osu.edu/academics/degree-components",
+        "https://degreeplanner.osu.edu/app/program/info?id=869"
+      ],
+      "terms": [
+        [
+          ["EHE 1100", 1],
+          ["GENED 1201", 1],
+          ["ENGLISH 1110.01", 3],
+          ["HDFS 2101", 3],
+          ["PSYCH 1100", 3],
+          ["BIOLOGY 1101", 4]
+        ],
+        [
+          ["HDFS 2200", 3],
+          ["HDFS 2400", 3],
+          ["SOCIOL 1102", 3],
+          ["STAT 1450.01", 3],
+          ["HISTORY 2003", 3]
+        ],
+        [
+          ["HDFS 2210", 3],
+          ["HDFS 2410", 3],
+          ["HDFS 2350", 3],
+          ["SPANISH 1101", 4],
+          ["MUSIC 2252", 3]
+        ],
+        [
+          ["HDFS 2367", 3],
+          ["HDFS 2900", 3],
+          ["HDFS 2420", 3],
+          ["SPANISH 1102", 4],
+          ["SOCIOL 2320", 3]
+        ],
+        [
+          ["HDFS 3200", 3],
+          ["HDFS 3440", 3],
+          ["SPANISH 1103", 4],
+          ["SOCIOL 3306", 3],
+          ["PSYCH 3550", 3]
+        ],
+        [
+          ["HDFS 4370", 3],
+          ["SOCIOL 3430", 3],
+          ["PSYCH 3551", 3],
+          ["WGSST 3303", 3],
+          ["COMM 3620", 3]
+        ],
+        [
+          ["HDFS 2189", 4],
+          ["SOCWORK 2110", 3],
+          ["LING 3606", 3],
+          ["COMM 3330", 3],
+          ["SOCIOL 3380", 3]
+        ],
+        [
+          ["HDFS 5350", 3],
+          ["COMM 4736", 3],
+          ["SOCWORK 5014", 3],
+          ["ENGLISH 3304", 3],
+          ["GENED 4001", 1],
+          ["HDFS 3800", 1]
+        ]
+      ]
+    },
+    {
+      "id": 913,
+      "code": "INDENG-BS",
+      "title": "Industrial and Systems Eng",
+      "college": "Engineering",
+      "version": 34292,
+      "versionLabel": "AU2023",
+      "track": "Management Systems and Operations Research",
+      "trackZh": "管理系统与运筹学",
+      "assumptions": "Columbus, AU26 entry with no prior credit. Assumes calculus and writing placement, high school chemistry and timely ISE status. Cross-checked the AU23 degree rules against the 2026–27 sheet. CSE 2112 precedes ISE 3200. ISE 4230, 5410 and 5830 provide depth, 5350 and 5800 add six connected skills hours. ECON 2001.01 fills the free elective. PHILOS 1332 and ENGR 2301 overlap GE. POLITSC 1166 covers civics. ISE 4900 embeds Reflection. Future courses follow seasonal patterns.",
+      "assumptionsZh": "哥伦布校区 2026 年秋季零学分起读，假设达到微积分和写作要求，学过高中化学并及时进入工业工程专业。将 AU23 版规则与 2026–27 学年院系表交叉核对。CSE 2112 先于 ISE 3200。ISE 4230、5410、5830 对应方向深入课，5350、5800 提供 6 学分相关技能课。ECON 2001.01 作自由选修。PHILOS 1332 和 ENGR 2301 同时满足通识要求。POLITSC 1166 满足公民素养，ISE 4900 含通识反思。未来开课按同季推测。",
+      "sources": [
+        "https://ise.osu.edu/media/document/2026-05-22/ise-bingo-sheet-2026-2027.pdf",
+        "https://ise.osu.edu/management-systems-operations-research",
+        "https://ise.osu.edu/2026-2027-undergraduate-course-offerings",
+        "https://www.advising.engineering.osu.edu/current-students/curriculum/general-education"
+      ],
+      "terms": [
+        [
+          ["ENGR 1100.15", 1],
+          ["ENGR 1181.01", 2],
+          ["MATH 1151", 5],
+          ["PHYSICS 1250", 5],
+          ["ENGLISH 1110.01", 3]
+        ],
+        [
+          ["MATH 1172", 5],
+          ["PHYSICS 1251", 5],
+          ["ENGR 1182.01", 2],
+          ["CSE 1224", 3],
+          ["GENED 1201", 1]
+        ],
+        [
+          ["MATH 2568", 3],
+          ["STAT 3470.01", 3],
+          ["MECHENG 2040", 4],
+          ["ISE 2500", 3],
+          ["CSE 2112", 3]
+        ],
+        [
+          ["MATH 2415", 3],
+          ["ISE 2400", 2],
+          ["ISE 2040.01", 2],
+          ["ISE 3200", 3],
+          ["WGSST 1110", 3],
+          ["ECON 2001.01", 3]
+        ],
+        [
+          ["ISE 3210", 3],
+          ["ISE 3800", 3],
+          ["ISE 3600", 3],
+          ["ISE 3700", 3],
+          ["ENGR 2301", 4]
+        ],
+        [
+          ["POLITSC 1166", 3],
+          ["CHEM 1250", 4],
+          ["ISE 4120", 3],
+          ["ISE 3400", 4],
+          ["PHILOS 1332", 3]
+        ],
+        [
+          ["ISE 4100", 4],
+          ["ISE 4230", 3],
+          ["ISE 5410", 3],
+          ["ISE 5830", 3],
+          ["THEATRE 2100", 3]
+        ],
+        [
+          ["ISE 4900", 4],
+          ["ISE 5350", 3],
+          ["ISE 5800", 3],
+          ["ENR 2501", 4]
+        ]
+      ]
+    },
+    {
+      "id": 918,
+      "code": "INFOSYS-BS",
+      "title": "Information Systems",
+      "college": "Business",
+      "version": 30392,
+      "versionLabel": "AU2022",
+      "track": "Information Systems with decision support and IT management electives",
+      "trackZh": "信息系统，侧重决策支持与信息技术管理",
+      "assumptions": "Columbus, AU26 to SP30, no prior credit or honors. Entry placement, required grades, approvals and admission are assumed. Offerings after SP27 are seasonal estimates. HISTORY 2003 covers historical studies and civic literacy with a passing final. Use the Fisher core for entrants through SP27, with direct specialization admission. Use MATH 1151 with level L placement and a C or higher in calculus and writing. Retain both CSE 2111 and Java. Reserve spring for the two-credit MATH 2366 and autumn for ACCTMIS 4650 after CSE 3232. Senior-level ACCTMIS 4670 supplies the other three elective hours. PHILOS 2338 covers citizenship. HISTORY 2701 and CYBRSEC 2111 cover lived environments.",
+      "assumptionsZh": "哥伦布校区，2026 年秋季入学，2030 年春季毕业，无既有学分，非荣誉项目。假定分级、成绩、专业录取与审批均达标。2027 年春季之后按同季开课记录估计。HISTORY 2003 兼顾历史与文化研究和公民素养，须通过期末考试。按 2027 年春季及以前入学的 Fisher 核心课要求，假定入学时已录取至该方向。按数学分级 L 修 MATH 1151，微积分与写作至少 C。保留 CSE 2111 和 Java 课。春季修 2 学分 MATH 2366，完成 CSE 3232 后在秋季修 ACCTMIS 4650，另 3 学分方向选修为大四的 ACCTMIS 4670。PHILOS 2338 满足公民主题，HISTORY 2701 与 CYBRSEC 2111 满足生活环境主题。",
+      "sources": [
+        "https://fisher.osu.edu/undergraduate/academics/specializations/information-systems",
+        "https://fisher.osu.edu/undergraduate/academics/curriculum-requirements",
+        "https://www.ugeducation.osu.edu/academics/degree-components"
+      ],
+      "terms": [
+        [
+          ["BUSADM 1100", 1],
+          ["GENED 1201", 1],
+          ["MATH 1151", 5],
+          ["ENGLISH 1110.01", 3],
+          ["ECON 2001.01", 3],
+          ["CSE 2111", 3]
+        ],
+        [
+          ["STAT 1430.01", 4],
+          ["ECON 2002.01", 3],
+          ["ACCTMIS 2200", 3],
+          ["BUSMHR 2292", 3],
+          ["CSE 1223", 3]
+        ],
+        [
+          ["CSE 2123", 3],
+          ["ACCTMIS 2300", 3],
+          ["BUSOBA 2320", 3],
+          ["BUSOBA 2321", 1.5],
+          ["BUSML 3380", 1.5],
+          ["HISTORY 2003", 3]
+        ],
+        [
+          ["MATH 2366", 2],
+          ["BUSFIN 3220", 3],
+          ["BUSFIN 3500", 1.5],
+          ["BUSMHR 2000", 1.5],
+          ["ENGLISH 3305", 3],
+          ["ANTHROP 2200", 4]
+        ],
+        [
+          ["CSE 3241", 3],
+          ["ACCTMIS 3620", 3],
+          ["BUSML 3250", 3],
+          ["BUSOBA 3230", 3],
+          ["ARTEDUC 1600", 3]
+        ],
+        [
+          ["CSE 3232", 3],
+          ["ACCTMIS 4630", 3],
+          ["BUSMHR 3200", 3],
+          ["ESHESA 2577", 3],
+          ["HISTORY 2701", 3]
+        ],
+        [
+          ["ACCTMIS 4650", 3],
+          ["CYBRSEC 2111", 3],
+          ["COMM 2540", 3],
+          ["COMM 3325", 3],
+          ["SOCIOL 3302", 3]
+        ],
+        [
+          ["ACCTMIS 4670", 3],
+          ["BUSMHR 4490", 3],
+          ["GENED 4001", 1],
+          ["PHILOS 2338", 4],
+          ["ECON 4001.01", 3]
+        ]
+      ]
+    },
+    {
+      "id": 936,
+      "code": "INTSTD-BA",
+      "title": "International Studies",
+      "college": "Arts and Sciences",
+      "version": 33560,
+      "versionLabel": "AU2023",
+      "track": "International Relations and Diplomacy with World Economy and Business",
+      "trackZh": "国际关系与外交主方向，世界经济与商业第二方向",
+      "assumptions": "Columbus, AU26–SP30. This non-honors example assumes no prior credit, qualifying placements and grades, and timely approvals. Terms after SP27 use same-season estimates. French through 2101.01 is outside the 33 major hours. The primary five are 2800, 3703 (technology), GEOG 3600 and POLITSC 4300 and 4331. The secondary three are 4532, 4535 and 4560. Use HISTORY 2003 plus PHILOS 1300. Obtain major approval. The spring 4852 model uses 3850 as listed for SP27 and by the department. Recheck before moving to autumn, as AU26 also listed COMPSTD 3360 or instructor permission. Use INTSTDS 2800 + SOCIOL 3306 for Citizenship and LING 3603 + WGSST 3101 for Lived Environments.",
+      "assumptionsZh": "Columbus 校区 2026 秋至 2030 春普通项目示例，假设无转入学分，分班、成绩和审批均符合要求。2027 春后按同季开课推估。法语修到 2101.01，另计于 33 学分专业课之外。主方向为 2800、3703（技术）、GEOG 3600 和 POLITSC 4300、4331，第二方向为 4532、4535、4560。HISTORY 2003 与 PHILOS 1300 分列历史文化类别。须经院系审批。春季 4852 按 2027 春目录和院系页采用 3850 先修。若改至秋季须重查，2026 秋另列 COMPSTD 3360 或教师许可。公民主题选 INTSTDS 2800 + SOCIOL 3306，生活环境主题选 LING 3603 + WGSST 3101。",
+      "sources": [
+        "https://internationalstudies.osu.edu/academics/majors/international-relations-diplomacy",
+        "https://internationalstudies.osu.edu/academics/majors/world-economy-and-business",
+        "https://internationalstudies.osu.edu/sites/default/files/2023-04/ird-ba_au23.pdf",
+        "https://internationalstudies.osu.edu/courses/intstds-4852",
+        "https://artsandsciences.osu.edu/sites/default/files/2026-08/BA_%28new%29_GE_AU26.pdf",
+        "https://degreeplanner.osu.edu/app/program/info?id=936"
+      ],
+      "terms": [
+        [
+          ["ARTSSCI 1100.15", 1],
+          ["GENED 1201", 1],
+          ["ENGLISH 1110.01", 3],
+          ["FRENCH 1101.01", 4],
+          ["POLITSC 1300", 3],
+          ["ECON 2001.01", 3]
+        ],
+        [
+          ["FRENCH 1102.01", 4],
+          ["ECON 2002.01", 3],
+          ["MATH 1130", 4],
+          ["ANTHROP 2200", 4]
+        ],
+        [
+          ["FRENCH 1103.01", 4],
+          ["INTSTDS 3850", 3],
+          ["PHILOS 1300", 3],
+          ["INTSTDS 2800", 3],
+          ["WGSST 1110", 3]
+        ],
+        [
+          ["HISTORY 2003", 3],
+          ["INTSTDS 3400", 3],
+          ["FRENCH 2101.01", 3],
+          ["GEOG 3600", 3],
+          ["COMM 2110", 3]
+        ],
+        [
+          ["INTSTDS 3703", 3],
+          ["INTSTDS 4532", 3],
+          ["FRENCH 3101", 3],
+          ["POLITSC 4300", 3],
+          ["SOCIOL 3306", 3]
+        ],
+        [
+          ["INTSTDS 4535", 3],
+          ["HISTART 2002", 3],
+          ["HISTORY 3706", 3],
+          ["COMM 3330", 3],
+          ["LING 3603", 3]
+        ],
+        [
+          ["INTSTDS 4560", 3],
+          ["POLITSC 4331", 3],
+          ["FRENCH 3103", 3],
+          ["WGSST 3101", 3],
+          ["ENGLISH 3304", 3]
+        ],
+        [
+          ["INTSTDS 4852", 3],
+          ["POLITSC 3380", 3],
+          ["SOCIOL 3200.01", 3],
+          ["GEOG 3701", 3],
+          ["COMPSTD 3302", 3],
+          ["GENED 4001", 1]
+        ]
+      ]
+    },
+    {
+      "id": 1030,
+      "code": "LOGMGMT-BS",
+      "title": "Logistics Management",
+      "college": "Business",
+      "version": 35393,
+      "versionLabel": "AU2022",
+      "track": "Logistics Management with supply chain analytics and GIS electives",
+      "trackZh": "物流管理，侧重供应链分析与地理信息系统",
+      "assumptions": "Columbus, AU26 to SP30, no prior credit or honors. Entry placement, required grades, approvals and admission are assumed. Offerings after SP27 are seasonal estimates. HISTORY 2003 covers historical studies and civic literacy with a passing final. Use the Fisher core for entrants through SP27, with direct specialization admission. Earn C or higher in writing and calculus and at least C− in BUSML 3380. Use BUSML 4381 for the former 5381. Seek instructor approval for 4383 and confirm Fisher's 2292 against the older 2291 reference. BUSML 4384, 4388 and 5389 provide six elective hours. Geography electives add spatial analysis. GEOG 2400.02 covers citizenship. PHILOS 2342 and HISTORY 3706 cover sustainability.",
+      "assumptionsZh": "哥伦布校区，2026 年秋季入学，2030 年春季毕业，无既有学分，非荣誉项目。假定分级、成绩、专业录取与审批均达标。2027 年春季之后按同季开课记录估计。HISTORY 2003 兼顾历史与文化研究和公民素养，须通过期末考试。按 2027 年春季及以前入学的 Fisher 核心课要求，假定入学时已录取至该方向。写作与微积分至少 C，BUSML 3380 至少 C−。按现行课号修 BUSML 4381（原 5381）。选 4383 须获教师许可，并核对学院所列 2292 与目录旧号 2291。BUSML 4384、4388、5389 合计 6 学分方向选修。地理课程补充空间分析。GEOG 2400.02 满足公民主题，PHILOS 2342 与 HISTORY 3706 满足可持续发展主题。",
+      "sources": [
+        "https://fisher.osu.edu/undergraduate/academics/specializations/logistics-management",
+        "https://fisher.osu.edu/undergraduate/academics/curriculum-requirements",
+        "https://www.ugeducation.osu.edu/academics/degree-components"
+      ],
+      "terms": [
+        [
+          ["BUSADM 1100", 1],
+          ["GENED 1201", 1],
+          ["MATH 1131", 5],
+          ["ENGLISH 1110.01", 3],
+          ["ECON 2001.01", 3],
+          ["CSE 2111", 3]
+        ],
+        [
+          ["STAT 1430.01", 4],
+          ["ECON 2002.01", 3],
+          ["ACCTMIS 2200", 3],
+          ["BUSMHR 2292", 3],
+          ["HISTORY 2003", 3]
+        ],
+        [
+          ["ACCTMIS 2300", 3],
+          ["BUSOBA 2320", 3],
+          ["BUSOBA 2321", 1.5],
+          ["BUSML 3380", 1.5],
+          ["BUSML 3250", 3],
+          ["ENGLISH 3304", 3]
+        ],
+        [
+          ["BUSFIN 3220", 3],
+          ["BUSFIN 3500", 1.5],
+          ["BUSMHR 2000", 1.5],
+          ["BUSOBA 3230", 3],
+          ["ANTHROP 2200", 4],
+          ["ESHESA 2577", 3]
+        ],
+        [
+          ["BUSML 4380", 1.5],
+          ["BUSML 4381", 3],
+          ["BUSML 4383", 1.5],
+          ["BUSMHR 3200", 3],
+          ["GEOG 2200", 3],
+          ["ARTEDUC 1600", 3]
+        ],
+        [
+          ["BUSML 4382", 3],
+          ["BUSML 4384", 1.5],
+          ["BUSML 4388", 1.5],
+          ["GEOG 5210", 3],
+          ["ECON 4560", 3],
+          ["PHILOS 2342", 3]
+        ],
+        [
+          ["BUSML 5389", 3],
+          ["GEOG 5212", 3],
+          ["GEOG 4103", 3],
+          ["COMM 3330", 3],
+          ["HISTORY 3706", 3]
+        ],
+        [
+          ["BUSMHR 4490", 3],
+          ["GENED 4001", 1],
+          ["GEOG 2400.02", 4],
+          ["GEOG 5501", 3],
+          ["COMM 3332", 3]
+        ]
+      ]
+    },
+    {
+      "id": 1040,
+      "code": "MARKETG-BS",
+      "title": "Marketing",
+      "college": "Business",
+      "version": 30379,
+      "versionLabel": "AU2022",
+      "track": "Marketing with digital and brand management electives",
+      "trackZh": "市场营销，侧重数字营销与品牌管理",
+      "assumptions": "Columbus, AU26 to SP30, no prior credit or honors. Entry placement, required grades, approvals and admission are assumed. Offerings after SP27 are seasonal estimates. HISTORY 2003 covers historical studies and civic literacy with a passing final. Use the Fisher core for entrants through SP27, with direct specialization admission. Earn C or higher in writing and calculus and at least C− in BUSML 3250. Take 4201 and 4202 before both strategy and projects. BUSML 4232 and the spring offering of 4256 provide six marketing elective hours. BUSML 4240 is an additional product elective. GEOG 2400.02 covers citizenship. COMM 2331 and LING 3603 cover lived environments.",
+      "assumptionsZh": "哥伦布校区，2026 年秋季入学，2030 年春季毕业，无既有学分，非荣誉项目。假定分级、成绩、专业录取与审批均达标。2027 年春季之后按同季开课记录估计。HISTORY 2003 兼顾历史与文化研究和公民素养，须通过期末考试。按 2027 年春季及以前入学的 Fisher 核心课要求，假定入学时已录取至该方向。写作与微积分至少 C，BUSML 3250 至少 C−。先完成 BUSML 4201 和 4202，再修策略与项目课。BUSML 4232 与春季开设的 4256 满足 6 学分方向选修，另选 4240 学习新产品管理。GEOG 2400.02 满足公民主题，COMM 2331 与 LING 3603 满足生活环境主题。",
+      "sources": [
+        "https://fisher.osu.edu/undergraduate/academics/specializations/marketing",
+        "https://fisher.osu.edu/undergraduate/academics/curriculum-requirements",
+        "https://www.ugeducation.osu.edu/academics/degree-components"
+      ],
+      "terms": [
+        [
+          ["BUSADM 1100", 1],
+          ["GENED 1201", 1],
+          ["MATH 1131", 5],
+          ["ENGLISH 1110.01", 3],
+          ["ECON 2001.01", 3],
+          ["CSE 2111", 3]
+        ],
+        [
+          ["STAT 1430.01", 4],
+          ["ECON 2002.01", 3],
+          ["ACCTMIS 2200", 3],
+          ["BUSMHR 2292", 3],
+          ["HISTORY 2003", 3]
+        ],
+        [
+          ["ACCTMIS 2300", 3],
+          ["BUSOBA 2320", 3],
+          ["BUSOBA 2321", 1.5],
+          ["BUSML 3380", 1.5],
+          ["BUSML 3250", 3],
+          ["PSYCH 1100", 3]
+        ],
+        [
+          ["BUSFIN 3220", 3],
+          ["BUSFIN 3500", 1.5],
+          ["BUSMHR 2000", 1.5],
+          ["BUSOBA 3230", 3],
+          ["ANTHROP 2200", 4],
+          ["ENGLISH 3304", 3]
+        ],
+        [
+          ["BUSML 4201", 3],
+          ["BUSML 4202", 3],
+          ["BUSMHR 3200", 3],
+          ["ESHESA 2577", 3],
+          ["COMM 2331", 3]
+        ],
+        [
+          ["BUSML 4203", 1.5],
+          ["BUSML 4232", 3],
+          ["BUSML 4240", 1.5],
+          ["PSYCH 3325", 3],
+          ["ARTEDUC 1600", 3],
+          ["COMM 3444", 3]
+        ],
+        [
+          ["BUSML 4204", 3],
+          ["COMM 3404", 3],
+          ["COMM 2540", 3],
+          ["COMM 2850", 3],
+          ["LING 3603", 3]
+        ],
+        [
+          ["BUSML 4256", 3],
+          ["BUSMHR 4490", 3],
+          ["GENED 4001", 1],
+          ["GEOG 2400.02", 4],
+          ["COMM 3333", 3]
+        ]
+      ]
+    },
+    {
+      "id": 1047,
+      "code": "MATH-BS",
+      "title": "Mathematics",
+      "college": "Arts and Sciences",
+      "version": 33766,
+      "versionLabel": "AU2022",
+      "track": "Theoretical Mathematics",
+      "trackZh": "理论数学",
+      "assumptions": "Columbus, AU26 entry without prior credit. Assumes Math major status, calculus and writing placement and eligibility for beginning Spanish. The 39-hour major includes STAT 4201 and 4202 as advised by the department. MATH 4556 and 4573 are the two math electives. The Python sequence, second physics course, technical writing and economics beyond the social science foundation are free electives. HISTORY 2003 meets civics. Future terms assume recurring seasonal offerings.",
+      "assumptionsZh": "哥伦布校区 2026 年秋季零学分起读，假设已进入数学专业、达到微积分与写作要求并可从西班牙语 1101 起修。39 学分专业课包括院系要求的 STAT 4201、4202 统计序列。数学选修为 MATH 4556 和 4573。Python 序列、第二门物理、技术写作及社会科学基础之外的经济学课作自由选修。HISTORY 2003 满足公民素养。后续开课按同季推测。",
+      "sources": [
+        "https://math.osu.edu/undergrad/current-majors/requirements/theoretical",
+        "https://math.osu.edu/sites/default/files/2021-02/Math%20Theoretical%20Track%20Requirements%20and%20Sample%20Schedule.pdf",
+        "https://artsandsciences.osu.edu/sites/default/files/2025-08/BS_%28new%29_GE_AU25_2nd_printing.pdf"
+      ],
+      "terms": [
+        [
+          ["ARTSSCI 1100.10", 1],
+          ["GENED 1201", 1],
+          ["MATH 1295", 1],
+          ["MATH 1151", 5],
+          ["PHYSICS 1250", 5],
+          ["ENGLISH 1110.01", 3]
+        ],
+        [
+          ["MATH 1152", 5],
+          ["PHYSICS 1251", 5],
+          ["ECON 2001.01", 3],
+          ["CSE 1224", 3]
+        ],
+        [
+          ["MATH 2153", 4],
+          ["SPANISH 1101", 4],
+          ["ECON 2002.01", 3],
+          ["CSE 2124", 3]
+        ],
+        [
+          ["MATH 2568", 3],
+          ["MATH 3345", 3],
+          ["SPANISH 1102", 4],
+          ["WGSST 1110", 3],
+          ["ECON 4001.02", 3]
+        ],
+        [
+          ["MATH 4547", 3],
+          ["MATH 2255", 3],
+          ["STAT 4201", 4],
+          ["SPANISH 1103", 4]
+        ],
+        [
+          ["MATH 4548", 3],
+          ["STAT 4202", 4],
+          ["ECON 4002.02", 3],
+          ["HISTORY 2003", 3],
+          ["MUSIC 2252", 3]
+        ],
+        [
+          ["MATH 4580", 3],
+          ["MATH 4556", 3],
+          ["ECON 5410", 3],
+          ["GEOG 2400.02", 4],
+          ["ENGLISH 3305", 3]
+        ],
+        [
+          ["MATH 4581", 3],
+          ["MATH 4573", 3],
+          ["ECON 5420", 3],
+          ["ENR 2501", 4],
+          ["GENED 4001", 1]
+        ]
+      ]
+    },
+    {
+      "id": 1085,
+      "code": "MECHENG-BS",
+      "title": "Mechanical Engineering",
+      "college": "Engineering",
+      "version": 34313,
+      "versionLabel": "AU2026",
+      "track": "Standard technical electives in dynamics and control",
+      "trackZh": "标准技术选修，侧重动力学与控制",
+      "assumptions": "Columbus, AU26 entry with no prior credit. Assumes engineering enrollment, calculus and writing placement, high school chemistry and access to Statics in spring after the listed prerequisites. STAT 3450.01 precedes measurements. MECHENG 5240 and 5339 cover design and computation. MECHENG 5372 and 5463 complete the 12 technical hours. The general capstone starts alongside heat transfer and incorporates GE Reflection. HISTORY 2003 covers civics. The 130-hour target follows the department’s eight-term path. Future sections may change.",
+      "assumptionsZh": "哥伦布校区 2026 年秋季零学分起读，假设已入读工程专业，达到微积分和写作要求，学过高中化学并可在完成先修后的首个春季选静力学。STAT 3450.01 排在测量课之前。MECHENG 5240 与 5339 分属设计和计算类，另选 5372 与 5463，技术选修合计 12 学分。通用毕业设计与传热学同时开始，含通识反思。HISTORY 2003 满足公民素养。按院系八学期路径设定 130 学分目标，未来开课待确认。",
+      "sources": [
+        "https://mae.osu.edu/me-students-starting-math-1151",
+        "https://mae.osu.edu/undergraduate-mechanical-engineering/mechanical-engineering-technical-electives",
+        "https://mae.osu.edu/undergraduate-mechanical-engineering/mechanical-engineering-capstone",
+        "https://www.advising.engineering.osu.edu/current-students/curriculum/general-education"
+      ],
+      "terms": [
+        [
+          ["ENGR 1100.15", 1],
+          ["ENGR 1181.01", 2],
+          ["MATH 1151", 5],
+          ["PHYSICS 1250", 5],
+          ["WGSST 1110", 3]
+        ],
+        [
+          ["ENGR 1182.01", 2],
+          ["MATH 1172", 5],
+          ["CHEM 1250", 4],
+          ["MECHENG 2010", 2],
+          ["ENGLISH 1110.01", 3],
+          ["GENED 1201", 1]
+        ],
+        [
+          ["MATH 2173", 3],
+          ["PHYSICS 1251", 5],
+          ["MATSCEN 2010", 3],
+          ["STAT 3450.01", 2],
+          ["HISTORY 2003", 3]
+        ],
+        [
+          ["MATH 2174", 3],
+          ["MECHENG 2020", 3],
+          ["MECHENG 2030", 3],
+          ["MECHENG 2850.01", 3],
+          ["MECHENG 2900", 3],
+          ["ISE 2040.01", 2]
+        ],
+        [
+          ["ECE 2300", 3],
+          ["MECHENG 3260", 3],
+          ["MECHENG 3501", 3],
+          ["MECHENG 3670", 2],
+          ["MECHENG 3751", 2],
+          ["ARTEDUC 1600", 3]
+        ],
+        [
+          ["MECHENG 3360", 3],
+          ["MECHENG 3503", 3],
+          ["MECHENG 3671", 3],
+          ["MECHENG 3870", 3],
+          ["PHILOS 2332.02", 4]
+        ],
+        [
+          ["MECHENG 4901.01", 2.5],
+          ["MECHENG 4510", 3],
+          ["MECHENG 4870", 2],
+          ["MECHENG 5240", 3],
+          ["MECHENG 5339", 3],
+          ["PSYCH 1100", 3]
+        ],
+        [
+          ["MECHENG 4901.02", 2.5],
+          ["ISE 4500", 3],
+          ["MECHENG 5372", 3],
+          ["MECHENG 5463", 3],
+          ["ENR 2501", 4]
+        ]
+      ]
+    },
+    {
+      "id": 1181,
+      "code": "NEURO-BS",
+      "title": "Neuroscience",
+      "college": "Arts and Sciences",
+      "version": 35401,
+      "versionLabel": "AU2023",
+      "track": "Systems and Behavioral Neuroscience",
+      "trackZh": "系统与行为神经科学",
+      "assumptions": "Columbus, AU26 entry without prior credit. Assumes high school chemistry, calculus and writing placement, beginning Spanish eligibility and pre-major enrollment. By SP27, assume at least 24 hours including 12 graded at OSU, GPA 3.0 or better, and B or better in NRO 1100, PSYCH 3313 and NEUROSC 3000. NRO 1100 is separate from the college survey and 33 major hours. NEUROSC 3010 provides breadth. The four specialization classes are NEUROSC 4100 and PSYCH 4501, 4644 and 5898. HISTORY 2003 meets civics. Future seats and professional school eligibility require separate checks.",
+      "assumptionsZh": "哥伦布校区 2026 年秋季零学分进入预专业，假设学过高中化学，达到微积分和写作要求，可从西班牙语 1101 起修。假设 2027 年春季末已修足 24 学分，其中至少 12 学分有 OSU 等级成绩，总绩点至少 3.0，NRO 1100、PSYCH 3313 和 NEUROSC 3000 均达 B。NRO 1100 独立于学院导论及 33 学分专业课。NEUROSC 3010 为拓展课，NEUROSC 4100 和 PSYCH 4501、4644、5898 为四门方向课。HISTORY 2003 满足公民素养。后续选课名额和专业院校入学要求须另行确认。",
+      "sources": [
+        "https://neurosciencemajor.osu.edu/neuroscience-major-requirements",
+        "https://neurosciencemajor.osu.edu/sample-4-year-plan-pre-medicine-majors",
+        "https://artsandsciences.osu.edu/sites/default/files/2025-08/BS_%28new%29_GE_AU25_2nd_printing.pdf"
+      ],
+      "terms": [
+        [
+          ["ARTSSCI 1100.01", 1],
+          ["NRO 1100", 1],
+          ["GENED 1201", 1],
+          ["CHEM 1210", 5],
+          ["BIOLOGY 1113.01", 4],
+          ["PSYCH 1100", 3]
+        ],
+        [
+          ["PSYCH 3313", 3],
+          ["NEUROSC 3000", 3],
+          ["CHEM 1220", 5],
+          ["ENGLISH 1110.01", 3]
+        ],
+        [
+          ["MATH 1151", 5],
+          ["CHEM 2510", 4],
+          ["BIOLOGY 1114.01", 4],
+          ["PSYCH 3513", 3]
+        ],
+        [
+          ["CHEM 2520", 4],
+          ["CHEM 2540", 2],
+          ["NEUROSC 3050", 3],
+          ["PSYCH 2220", 3],
+          ["MUSIC 2252", 3]
+        ],
+        [
+          ["PHYSICS 1200", 5],
+          ["CHEM 2550", 2],
+          ["SPANISH 1101", 4],
+          ["NEUROSC 4100", 3]
+        ],
+        [
+          ["PHYSICS 1201", 5],
+          ["SPANISH 1102", 4],
+          ["PSYCH 4501", 3],
+          ["BIOCHEM 4511", 4]
+        ],
+        [
+          ["SPANISH 1103", 4],
+          ["NEUROSC 3010", 3],
+          ["PSYCH 4644", 3],
+          ["HISTORY 2003", 3],
+          ["WGSST 1110", 3]
+        ],
+        [
+          ["PSYCH 5898", 3],
+          ["GENED 4001", 1],
+          ["ENGLISH 3307", 3],
+          ["GEOG 2400.02", 4],
+          ["COMPSTD 4645", 4]
+        ]
+      ]
+    },
+    {
+      "id": 1212,
+      "code": "NURSING-BS",
+      "title": "Nursing",
+      "college": "Nursing",
+      "version": 34708,
+      "versionLabel": "AU2026",
+      "track": "Traditional BSN via pre-nursing with primary care electives",
+      "trackZh": "传统护理学学士，预护理入学，侧重初级保健",
+      "assumptions": "Columbus, AU26 to SP30, no prior credit or honors. Entry placement, required grades, approvals and admission are assumed. Offerings after SP27 are seasonal estimates. HISTORY 2003 covers historical studies and civic literacy with a passing final. Assume pre-nursing enrollment, application by February 1, 2027, and successful second-year admission. By May 18, complete 30 hours, seven prerequisites with C+ or better and a 3.2 cumulative GPA. Maintain C+ or better in nursing and support courses and obtain clinical clearance and placements. NURSING 1100 satisfies MINDSTRONG under the sample plan. Use MICRBIO 4010 and HUMNNTR 2200 before junior nursing, and NRSADVN 3114 and 3117 as six nursing elective hours. GEOG 2400.02 and HISTORY 3708 are the four-credit themes. Keep the clinical sequence fixed.",
+      "assumptionsZh": "哥伦布校区，2026 年秋季入学，2030 年春季毕业，无既有学分，非荣誉项目。假定分级、成绩、专业录取与审批均达标。2027 年春季之后按同季开课记录估计。HISTORY 2003 兼顾历史与文化研究和公民素养，须通过期末考试。假定以预护理身份入学，在 2027 年 2 月 1 日前申请并获准大二进入正式专业。5 月 18 日前完成 30 学分，七门先修至少 C+，累计 GPA 至少 3.2。护理及支持课程须保持 C+ 或以上，并满足临床资格且获得实习安排。按院系样表，NURSING 1100 已满足 MINDSTRONG。大三护理课前完成 MICRBIO 4010 和 HUMNNTR 2200。NRSADVN 3114 与 3117 共 6 学分，作为护理专业选修。GEOG 2400.02 和 HISTORY 3708 分别完成两个 4 学分主题。临床课程按固定顺序修读。",
+      "sources": [
+        "https://nursing.osu.edu/degrees-programs/bachelor-science-nursing",
+        "https://nursing.osu.edu/degrees-programs/second-year-enrollment",
+        "https://nursing.osu.edu/sites/default/files/attachments/Student%20Affairs/CNUR_SA_CurriculumUpdates_6071901_BSN-022025_R1-2.pdf",
+        "https://www.ugeducation.osu.edu/academics/degree-components"
+      ],
+      "terms": [
+        [
+          ["NURSING 1100", 1],
+          ["GENED 1201", 1],
+          ["CHEM 1110", 5],
+          ["BIOLOGY 1101", 4],
+          ["PSYCH 1100", 3]
+        ],
+        [
+          ["ENGLISH 1110.01", 3],
+          ["EEOB 2520", 3],
+          ["ANATOMY 2300", 4],
+          ["SOCIOL 1101", 3],
+          ["HISTORY 2003", 3]
+        ],
+        [
+          ["NURSING 2271", 4],
+          ["NURSING 2451", 3],
+          ["NURSING 2200", 2],
+          ["NURSING 2500", 1],
+          ["MICRBIO 4010", 3],
+          ["STAT 1350.01", 3]
+        ],
+        [
+          ["NURSING 2272", 4],
+          ["NURSING 2452", 3],
+          ["NURSING 2201", 2],
+          ["NURSING 2782", 2],
+          ["HUMNNTR 2200", 2],
+          ["ARTEDUC 1600", 3]
+        ],
+        [
+          ["NURSING 3271", 4],
+          ["NURSING 3460", 1],
+          ["NURSING 3280", 4],
+          ["NRSADVN 3114", 3],
+          ["GEOG 2400.02", 4]
+        ],
+        [
+          ["NURSING 3272", 4],
+          ["NURSING 3260", 4],
+          ["NURSING 3780", 2],
+          ["NURSING 3240", 3],
+          ["ESHESA 2577", 3]
+        ],
+        [
+          ["NURSING 4241", 4],
+          ["NURSING 4341", 4],
+          ["NURSING 4401", 2],
+          ["NURSING 4310", 1],
+          ["NRSADVN 3117", 3]
+        ],
+        [
+          ["NURSING 4402", 2],
+          ["NURSING 4520", 1],
+          ["NURSING 4590", 6],
+          ["GENED 4001", 1],
+          ["HISTORY 3708", 4]
+        ]
+      ]
+    },
+    {
+      "id": 1316,
+      "code": "POLSCI-BA",
+      "title": "Political Science",
+      "college": "Arts and Sciences",
+      "version": 35251,
+      "versionLabel": "AU2025",
+      "track": "American Politics · institutions and public opinion",
+      "trackZh": "美国政治 · 政治制度与公共舆论",
+      "assumptions": "Columbus, AU26–SP30. This non-honors example assumes no prior credit, qualifying placements and grades, and timely approvals. Terms after SP27 use same-season estimates. The available planner version is AU25. Follow the AU26 department sheet with 1100 as introductory social science and 2150, 3115, 4120, 4127 and 4160 for the U.S. focus. Use 2400, 3290, 4300 for the other fields and 3780, 3115, 3549 for data, writing and technology. Begin French at 1101.01 and place into MATH 1148. HISTORY 2003 and PHILOS 1100 are distinct F4 courses. Use POLITSC 2150 + SOCIOL 3306 for Citizenship and HISTORY 3706 + SOCIOL 3460 for Sustainability.",
+      "assumptionsZh": "Columbus 校区 2026 秋至 2030 春普通项目示例，假设无转入学分，分班、成绩和审批均符合要求。2027 春后按同季开课推估。规划器可见版本为 2025 秋。按 2026 秋院系表，1100 作社会科学导论，2150、3115、4120、4127、4160 构成美国政治侧重。2400、3290、4300 覆盖其余领域，3780、3115、3549 分别对应数据、写作和技术。法语从 1101.01 起修，数学分班达 1148，HISTORY 2003 和 PHILOS 1100 分列历史文化类别。公民主题选 POLITSC 2150 + SOCIOL 3306，可持续发展主题选 HISTORY 3706 + SOCIOL 3460。",
+      "sources": [
+        "https://polisci.osu.edu/sites/default/files/2026-07/PoliSci%20BA%20Major%20Requirements.pdf",
+        "https://polisci.osu.edu/undergraduate/prospective-students/first-year",
+        "https://artsandsciences.osu.edu/sites/default/files/2026-08/BA_%28new%29_GE_AU26.pdf",
+        "https://degreeplanner.osu.edu/app/program/info?id=1316"
+      ],
+      "terms": [
+        [
+          ["ARTSSCI 1100.15", 1],
+          ["GENED 1201", 1],
+          ["ENGLISH 1110.01", 3],
+          ["POLITSC 1100", 3],
+          ["FRENCH 1101.01", 4],
+          ["HISTORY 2003", 3]
+        ],
+        [
+          ["POLITSC 1300", 3],
+          ["ANTHROP 2200", 4],
+          ["FRENCH 1102.01", 4],
+          ["MATH 1148", 4]
+        ],
+        [
+          ["POLITSC 2400", 3],
+          ["POLITSC 3780", 3],
+          ["FRENCH 1103.01", 4],
+          ["PHILOS 1100", 3],
+          ["MUSIC 2252", 3]
+        ],
+        [
+          ["POLITSC 2150", 3],
+          ["POLITSC 3549", 3],
+          ["SOCIOL 3306", 3],
+          ["WGSST 1110", 3],
+          ["ECON 2001.01", 3]
+        ],
+        [
+          ["POLITSC 3290", 3],
+          ["POLITSC 3115", 3],
+          ["GEOG 3600", 3],
+          ["COMM 2110", 3],
+          ["HISTORY 3706", 3]
+        ],
+        [
+          ["POLITSC 4127", 3],
+          ["PSYCH 1100", 3],
+          ["SOCIOL 3460", 3],
+          ["ECON 2002.01", 3],
+          ["COMM 3440", 3]
+        ],
+        [
+          ["POLITSC 4300", 3],
+          ["POLITSC 4120", 3],
+          ["ENGLISH 3305", 3],
+          ["SOCIOL 3380", 3],
+          ["SOCIOL 3302", 3]
+        ],
+        [
+          ["POLITSC 4160", 3],
+          ["POLITSC 3912", 3],
+          ["ENGLISH 3304", 3],
+          ["SOCIOL 4509", 3],
+          ["PSYCH 3325", 3],
+          ["GENED 4001", 1]
+        ]
+      ]
+    },
+    {
+      "id": 1348,
+      "code": "PSYCH-BS",
+      "title": "Psychology",
+      "college": "Arts and Sciences",
+      "version": 35255,
+      "versionLabel": "AU2026",
+      "track": "BS in Psychology · cognitive and clinical research electives",
+      "trackZh": "心理学理学士 · 认知与临床研究选修",
+      "assumptions": "Columbus, AU26–SP30. This non-honors example assumes no prior credit, qualifying placements and grades, and timely approvals. Terms after SP27 use same-season estimates. Begin French at 1101.01 and calculus at MATH 1151. PSYCH 1100 supplies the social science foundation. Earn B or better in 2220 for 3321. Complete methods and relevant core prerequisites before advanced work, with advisor review. Use 4510 for lab and writing, 4532 and 4511 for advanced work, and 3340, 3513 and 4531 as electives. Use SOCIOL 3306 + LING 3605 for Citizenship and ANTHROP 3302 + COMM 4736 for Health and Well-being.",
+      "assumptionsZh": "Columbus 校区 2026 秋至 2030 春普通项目示例，假设无转入学分，分班、成绩和审批均符合要求。2027 春后按同季开课推估。从法语 1101.01 和微积分 MATH 1151 起修，PSYCH 1100 满足社会科学基础。2220 至少获 B 后修 3321。进阶前先完成研究方法及相关核心课，并由顾问复核。4510 对应实验和写作，4532 和 4511 作进阶课，3340、3513、4531 作选修。公民主题选 SOCIOL 3306 + LING 3605，健康与福祉主题选 ANTHROP 3302 + COMM 4736。",
+      "sources": [
+        "https://psychology.osu.edu/undergraduate/degree-options/bachelor-science",
+        "https://artsandsciences.osu.edu/sites/default/files/2026-08/BS_%28new%29_GE_AU26.pdf",
+        "https://degreeplanner.osu.edu/app/program/info?id=1348"
+      ],
+      "terms": [
+        [
+          ["ARTSSCI 1100.15", 1],
+          ["GENED 1201", 1],
+          ["ENGLISH 1110.01", 3],
+          ["MATH 1151", 5],
+          ["PSYCH 1100", 3],
+          ["HISTORY 2003", 3]
+        ],
+        [
+          ["FRENCH 1101.01", 4],
+          ["BIOLOGY 1101", 4],
+          ["PSYCH 2220", 3],
+          ["WGSST 1110", 3]
+        ],
+        [
+          ["FRENCH 1102.01", 4],
+          ["PSYCH 2300", 3],
+          ["PSYCH 3313", 3],
+          ["MUSIC 2252", 3],
+          ["SOCIOL 1101", 3]
+        ],
+        [
+          ["FRENCH 1103.01", 4],
+          ["PSYCH 3321", 3],
+          ["PSYCH 3312", 3],
+          ["LING 2000", 3],
+          ["SOCIOL 3306", 3]
+        ],
+        [
+          ["PSYCH 3331", 3],
+          ["PSYCH 3325", 3],
+          ["LING 3605", 3],
+          ["ANTHROP 3302", 3],
+          ["COMM 3620", 3]
+        ],
+        [
+          ["PSYCH 4510", 3],
+          ["PSYCH 3340", 3],
+          ["COMM 4736", 3],
+          ["PHILOS 2465", 3],
+          ["SOCIOL 3630", 3]
+        ],
+        [
+          ["PSYCH 4511", 3],
+          ["PSYCH 3513", 3],
+          ["COMM 3330", 3],
+          ["SOCIOL 4506", 3],
+          ["LING 3601", 3]
+        ],
+        [
+          ["PSYCH 4532", 3],
+          ["PSYCH 4531", 3],
+          ["SOCIOL 3680", 3],
+          ["SOCIOL 3380", 3],
+          ["LING 3603", 3],
+          ["GENED 4001", 1]
+        ]
+      ]
+    },
+    {
+      "id": 1484,
+      "code": "SOCWORK-BS",
+      "title": "Social Work",
+      "college": "Social Work",
+      "version": 32489,
+      "versionLabel": "AU2024",
+      "track": "BSSW · concurrent practicum with child and family electives",
+      "trackZh": "社会工作学士 · 双学期同步实习与儿童家庭方向选修",
+      "assumptions": "Columbus, AU26–SP30. This non-honors example assumes no prior credit, qualifying placements and grades, and timely approvals. Terms after SP27 use same-season estimates. The AU26 concurrent plan guides course order for the AU24 program version. Complete pre-major work and declaration before year three. The 13 elective credits are 5007, 5008, 5011, 5012 and 5517. Assume an approved practicum with five SOCWORK 4189 hours per senior term, each paired with its one-hour seminar. Field placement and professional eligibility require separate approval. Use SOCIOL 3306 + WGSST 3303 for Citizenship and ANTHROP 3302 + COMM 4736 for Health and Well-being.",
+      "assumptionsZh": "Columbus 校区 2026 秋至 2030 春普通项目示例，假设无转入学分，分班、成绩和审批均符合要求。2027 春后按同季开课推估。以 2026 秋同步实习表核对 2024 秋规划器版本。大三前完成先修和专业申报。5007、5008、5011、5012、5517 合计 13 学分选修。假设实习获批，大四每学期安排 5 学分 SOCWORK 4189，同修 1 学分实习研讨。实习安排和职业资格另需确认。公民主题选 SOCIOL 3306 + WGSST 3303，健康与福祉主题选 ANTHROP 3302 + COMM 4736。",
+      "sources": [
+        "https://csw.osu.edu/wp-content/uploads/documents/BSSW-Degree-Plan_Concurrent-Field-Placement_GEN_AU26.pdf",
+        "https://csw.osu.edu/academics/bachelors/curriculum/",
+        "https://csw.osu.edu/academics/bachelors/admissions/",
+        "https://www.ugeducation.osu.edu/academics/degree-components",
+        "https://degreeplanner.osu.edu/app/program/info?id=1484"
+      ],
+      "terms": [
+        [
+          ["SOCWORK 1100", 1],
+          ["SOCWORK 1130", 3],
+          ["ENGLISH 1110.01", 3],
+          ["SOCIOL 1101", 3],
+          ["BIOLOGY 1101", 4],
+          ["GENED 1201", 1]
+        ],
+        [
+          ["SOCWORK 1140", 3],
+          ["SOCWORK 1120", 3],
+          ["PSYCH 1100", 3],
+          ["SOCWORK 3301", 3],
+          ["COMM 2110", 3]
+        ],
+        [
+          ["STAT 1450.01", 3],
+          ["SOCIOL 3306", 3],
+          ["WGSST 3303", 3],
+          ["MUSIC 2252", 3],
+          ["PSYCH 3550", 3]
+        ],
+        [
+          ["ANTHROP 3302", 3],
+          ["COMM 4736", 3],
+          ["PHILOS 1100", 3],
+          ["HISTORY 2003", 3],
+          ["PSYCH 3551", 3]
+        ],
+        [
+          ["SOCWORK 3101", 3],
+          ["SOCWORK 3401", 3],
+          ["SOCWORK 3501", 3],
+          ["SOCWORK 3600", 3],
+          ["SOCWORK 5007", 3]
+        ],
+        [
+          ["SOCWORK 3201", 3],
+          ["SOCWORK 3402", 3],
+          ["SOCWORK 3502", 4],
+          ["SOCWORK 3503", 3],
+          ["SOCWORK 5008", 3]
+        ],
+        [
+          ["SOCWORK 4501", 3],
+          ["SOCWORK 4502", 3],
+          ["SOCWORK 5011", 2],
+          ["SOCWORK 4188.01", 1],
+          ["SOCWORK 4189", 5, "reserved"]
+        ],
+        [
+          ["SOCWORK 4503", 3],
+          ["SOCWORK 5012", 2],
+          ["SOCWORK 5517", 3],
+          ["SOCWORK 4188.02", 1],
+          ["SOCWORK 4189", 5, "reserved"],
+          ["GENED 4001", 1]
+        ]
+      ]
+    },
+    {
+      "id": 1523,
+      "code": "SPRTIND-BS",
+      "title": "Sport Industry",
+      "college": "Education and Human Ecology",
+      "version": 30724,
+      "versionLabel": "AU2022",
+      "track": "Sport Industry with a Business minor and a sport internship",
+      "trackZh": "体育产业，辅修商科并安排体育行业实习",
+      "assumptions": "Columbus, AU26 to SP30, no prior credit or honors. Entry placement, required grades, approvals and admission are assumed. Offerings after SP27 are seasonal estimates. HISTORY 2003 covers historical studies and civic literacy with a passing final. Assume admission after 12 Ohio State credits with at least a 2.75 GPA. KNSISM 2211 is the supporting course. Group A uses 3550, 4113 and 4191. Group B uses COMM 3415 and ECON 4830 and 4831. Open electives include the optional 15-credit Fisher Business minor, with ACCTMIS 2000 before BUSFIN 3120. Secure approved placements for KNSISM 3189 (180 hours) and 4191 (360 hours) during their respective terms. The final term is lighter to accommodate this work. COMM 2850 and PHILOS 2390 cover citizenship. KNHES 2995 covers health and well-being.",
+      "assumptionsZh": "哥伦布校区，2026 年秋季入学，2030 年春季毕业，无既有学分，非荣誉项目。假定分级、成绩、专业录取与审批均达标。2027 年春季之后按同季开课记录估计。HISTORY 2003 兼顾历史与文化研究和公民素养，须通过期末考试。假定在俄州立修满 12 学分且 GPA 至少 2.75 后获专业录取。支撑课选 KNSISM 2211，A 组选 3550、4113、4191，B 组选 COMM 3415、ECON 4830 和 4831。自由选修中安排可选的 Fisher 商科辅修 15 学分，先修 ACCTMIS 2000 再修 BUSFIN 3120。须提前落实获批岗位，分别在 KNSISM 3189 和 4191 当学期完成 180 和 360 小时实践，所以最后一学期适当减负。COMM 2850 和 PHILOS 2390 满足公民主题，KNHES 2995 满足健康与福祉主题。",
+      "sources": [
+        "https://ehe.osu.edu/academics/curriculum/sport-industry-bs",
+        "https://u.osu.edu/ehearg/files/2026/09/GEN-Sport-Industry-Sample-Plan.pdf",
+        "https://ehe.osu.edu/career-development/internships/internship-courses-prerequisites",
+        "https://fisher.osu.edu/undergraduate/academics/minors/business",
+        "https://www.ugeducation.osu.edu/academics/degree-components"
+      ],
+      "terms": [
+        [
+          ["EHE 1100", 1],
+          ["GENED 1201", 1],
+          ["ENGLISH 1110.01", 3],
+          ["MATH 1148", 4],
+          ["KNSISM 2211", 3],
+          ["ECON 2001.01", 3]
+        ],
+        [
+          ["ARTEDUC 1600", 3],
+          ["COMM 3415", 3],
+          ["HUMNNTR 2410", 4],
+          ["ACCTMIS 2000", 3],
+          ["COMM 2850", 3]
+        ],
+        [
+          ["KNSISM 3208", 3],
+          ["BUSFIN 3120", 3],
+          ["HISTORY 2003", 3],
+          ["STAT 1450.01", 3],
+          ["PHILOS 2390", 3]
+        ],
+        [
+          ["KNSISM 4245", 3],
+          ["ESHESA 2577", 3],
+          ["BUSML 3150", 3],
+          ["BUSMHR 3100", 3],
+          ["KNHES 2995", 4]
+        ],
+        [
+          ["KNSISM 4411", 3],
+          ["KNSISM 3550", 3],
+          ["ECON 4830", 3],
+          ["BUSOBA 3130", 3],
+          ["CSE 2111", 3]
+        ],
+        [
+          ["KNSISM 4509", 3],
+          ["KNSISM 4113", 3],
+          ["ECON 4831", 3],
+          ["ECON 2002.01", 3],
+          ["COMM 3414", 3]
+        ],
+        [
+          ["KNSISM 4607", 3],
+          ["KNSISM 3189", 3],
+          ["COMM 3444", 3],
+          ["COMM 3333", 3],
+          ["ECON 4001.01", 3]
+        ],
+        [
+          ["KNSISM 4900", 3],
+          ["KNSISM 4191", 6],
+          ["GENED 4001", 1],
+          ["COMM 3330", 3]
+        ]
+      ]
+    }
+  ]
+}
