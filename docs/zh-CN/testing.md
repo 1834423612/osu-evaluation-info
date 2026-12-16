@@ -34,6 +34,72 @@ node tests/ui-review/course-lists.mjs http://127.0.0.1:3218
 
 ## 规划、课程发现与发布回归
 
+### 按专业排课与四年方案比较
+
+离线组覆盖版本、分校开课、转校、导入证据、分支配额与重复计入、专业和学院规则、先修顺序、负担偏好、本地草稿和多端同时修改目标。还检查公开示例的来源以及混用不同目录批次的拒绝路径。无需账号、网络或生产数据库。
+
+```sh
+node --test \
+  tests/planning/campus-feasibility.test.mjs \
+  tests/planning/degree-checklist.test.mjs \
+  tests/planning/degree-college.test.mjs \
+  tests/planning/degree-targets.test.mjs \
+  tests/planning/format-version.test.mjs \
+  tests/planning/guided-accounting.test.mjs \
+  tests/planning/guided-branches.test.mjs \
+  tests/planning/guided-budget.test.mjs \
+  tests/planning/guided-campus-boundaries.test.mjs \
+  tests/planning/guided-catalog-boundaries.test.mjs \
+  tests/planning/guided-college.test.mjs \
+  tests/planning/guided-continuity.test.mjs \
+  tests/planning/guided-degree.test.mjs \
+  tests/planning/guided-distribution.test.mjs \
+  tests/planning/guided-draft.test.mjs \
+  tests/planning/guided-evidence-boundaries.test.mjs \
+  tests/planning/guided-evidence.test.mjs \
+  tests/planning/guided-impact.test.mjs \
+  tests/planning/guided-mix.test.mjs \
+  tests/planning/guided-overlap.test.mjs \
+  tests/planning/guided-pathways.test.mjs \
+  tests/planning/guided-practicum.test.mjs \
+  tests/planning/guided-preferences.test.mjs \
+  tests/planning/guided-recheck.test.mjs \
+  tests/planning/guided-replay-boundaries.test.mjs \
+  tests/planning/guided-scope.test.mjs \
+  tests/planning/guided-seasonal.test.mjs \
+  tests/planning/guided-sequence-catalog.test.mjs \
+  tests/planning/guided-sequence.test.mjs \
+  tests/planning/mixed-campus.test.mjs \
+  tests/planning/preserve-draft.test.mjs \
+  tests/planning/reference-evidence.test.mjs \
+  tests/planning/regional-programs.test.mjs \
+  tests/planning/sample-numbers.test.mjs \
+  tests/planning/simulated-examples.test.mjs \
+  tests/planning/study-catalog.test.mjs \
+  tests/planning/study-comparison-report.test.mjs \
+  tests/planning/study-comparison.test.mjs \
+  tests/planning/study-examples.test.mjs \
+  tests/planning/study-mix.test.mjs \
+  tests/planning/study-pace.test.mjs \
+  tests/planning/study-relevance.test.mjs \
+  tests/planning/study-route-edits.test.mjs \
+  tests/planning/study-settings.test.mjs \
+  tests/planning/sync-study-goals.test.mjs
+```
+
+设置 `STUDY_REPORT_BROWSER=1`，用 Playwright 和 Chromium 检查中英双语离线报告和窄屏渲染。公开输入、六种情景、报告复核和保存后重算见[四年方案比较](planning/benchmark.md)。
+
+下列流程使用后文的 release02 隔离开发服务。将 `BASE_URL` 设为本机回环地址，必要时用 `PLAYWRIGHT_MODULE` 指定本地 Playwright 模块。可将 `PLANNING_REFERENCE_OUTPUT` 和 `PLANNING_TEST_OUTPUT` 分别设为仓库外截图目录。测试在临时浏览器环境操作本地方案，部分使用模拟目录，不写入学生云端备份。
+
+```sh
+node tests/planning/regional.browser.mjs
+node tests/planning/requirement-tree.browser.mjs
+node tests/planning/simulated-examples.browser.mjs
+node tests/planning/study-settings.browser.mjs
+```
+
+分校测试检查开课缺口、计划转校、保留单课校区和键盘导航。设置测试检查日期分离和关联值清除。课程树和示例测试检查状态、分级、筛选、键盘操作与加载失败恢复。
+
 ### 离线检查
 
 使用 Node 24 并安装项目依赖。以下测试使用合成记录、模拟服务和临时内存 PostgreSQL（PGlite），无需启动应用、提供个人学业报告、服务密钥或真实账号。默认的 `pnpm test` 也会发现下文的可选测试，记录覆盖范围前请核对跳过数量。

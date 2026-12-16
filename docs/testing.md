@@ -34,6 +34,72 @@ Integration tests check components together, including SQL, transactions and rec
 
 ## Planning, discovery and publishing regressions
 
+### Guided plans and four-year comparisons
+
+The offline group exercises versions, regional availability, campus changes, imported evidence, branch quotas and overlap, major and college rules, prerequisite order, workload preferences, local drafts and concurrent goal edits. It also checks public example provenance and rejects mixed catalog revisions. No account, network or production database is needed.
+
+```sh
+node --test \
+  tests/planning/campus-feasibility.test.mjs \
+  tests/planning/degree-checklist.test.mjs \
+  tests/planning/degree-college.test.mjs \
+  tests/planning/degree-targets.test.mjs \
+  tests/planning/format-version.test.mjs \
+  tests/planning/guided-accounting.test.mjs \
+  tests/planning/guided-branches.test.mjs \
+  tests/planning/guided-budget.test.mjs \
+  tests/planning/guided-campus-boundaries.test.mjs \
+  tests/planning/guided-catalog-boundaries.test.mjs \
+  tests/planning/guided-college.test.mjs \
+  tests/planning/guided-continuity.test.mjs \
+  tests/planning/guided-degree.test.mjs \
+  tests/planning/guided-distribution.test.mjs \
+  tests/planning/guided-draft.test.mjs \
+  tests/planning/guided-evidence-boundaries.test.mjs \
+  tests/planning/guided-evidence.test.mjs \
+  tests/planning/guided-impact.test.mjs \
+  tests/planning/guided-mix.test.mjs \
+  tests/planning/guided-overlap.test.mjs \
+  tests/planning/guided-pathways.test.mjs \
+  tests/planning/guided-practicum.test.mjs \
+  tests/planning/guided-preferences.test.mjs \
+  tests/planning/guided-recheck.test.mjs \
+  tests/planning/guided-replay-boundaries.test.mjs \
+  tests/planning/guided-scope.test.mjs \
+  tests/planning/guided-seasonal.test.mjs \
+  tests/planning/guided-sequence-catalog.test.mjs \
+  tests/planning/guided-sequence.test.mjs \
+  tests/planning/mixed-campus.test.mjs \
+  tests/planning/preserve-draft.test.mjs \
+  tests/planning/reference-evidence.test.mjs \
+  tests/planning/regional-programs.test.mjs \
+  tests/planning/sample-numbers.test.mjs \
+  tests/planning/simulated-examples.test.mjs \
+  tests/planning/study-catalog.test.mjs \
+  tests/planning/study-comparison-report.test.mjs \
+  tests/planning/study-comparison.test.mjs \
+  tests/planning/study-examples.test.mjs \
+  tests/planning/study-mix.test.mjs \
+  tests/planning/study-pace.test.mjs \
+  tests/planning/study-relevance.test.mjs \
+  tests/planning/study-route-edits.test.mjs \
+  tests/planning/study-settings.test.mjs \
+  tests/planning/sync-study-goals.test.mjs
+```
+
+Set `STUDY_REPORT_BROWSER=1` to include the bilingual offline report and narrow-screen rendering checks with Playwright and Chromium. See [Four-year comparison](planning/benchmark.md) for public inputs, six runs, report verification and the save/reopen test.
+
+Use the isolated release02 dev server below for these browser flows. Set `BASE_URL` to its loopback origin and `PLAYWRIGHT_MODULE` to the installed Playwright module if needed. Set `PLANNING_REFERENCE_OUTPUT` and `PLANNING_TEST_OUTPUT` to separate output directories outside the repository for optional captures. Tests exercise local plans in temporary browser profiles, with catalog fixtures where indicated. They do not write a student's cloud backup.
+
+```sh
+node tests/planning/regional.browser.mjs
+node tests/planning/requirement-tree.browser.mjs
+node tests/planning/simulated-examples.browser.mjs
+node tests/planning/study-settings.browser.mjs
+```
+
+Regional tests check missing offerings, a planned campus change, retained location choices and keyboard navigation. Settings tests cover separate dates and clearing dependent values. Tree and example tests cover status, nesting, filtering, keyboard operation and loading failures.
+
 ### Offline checks
 
 Use Node 24 with project dependencies. These suites use synthetic records, mocked providers and disposable in-memory PostgreSQL (PGlite). They need no running app, personal report, provider key or real account. The default `pnpm test` also discovers the optional tests below. Check the skipped count before recording coverage.
