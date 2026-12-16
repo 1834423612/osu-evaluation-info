@@ -63,6 +63,18 @@ Eight subsequent Release records were reconstructed on November 26, 2026. Code d
 | [v1.21.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.21.0) | 2026-12-12 | `v1.21.0` | Isolated development database and mobile testing |
 | [v1.21.1](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.21.1) | 2026-12-12 | `v1.21.1` | Recovering missing RMP campus profiles |
 | [v2.0.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.0.0) | 2026-12-13 | `v2.0.0` | From course discovery to semester plans |
+| [v3.0.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v3.0.0) | 2026-12-15 | `v3.0.0` | Plan your degree across campuses |
+
+## v3.0.0 — Plan your degree across campuses
+
+Choose **Plan by major**, **Check progress** or **Find GE courses**. Set your entry term separately from the first term to plan. Compare staying at a regional campus, moving to Columbus and taking individual classes elsewhere. See where required classes are missing, which terms are projections and which conditions need approval.
+
+- Review Survey, GE, Ohio civic literacy and degree credits alongside the selected program version. Confirmed work and unchosen alternatives stay distinct.
+- Adjust workload by course or subject and by how demanding you find math, programming, labs, reading, writing and studio work. Review suggestions before saving. Forecasts can be kept as unlinked drafts in a separate plan.
+- Compare 30 AI-designed undergraduate examples with departmental documents. The examples use the December 12 planning edition `20261212-r02` and the December 14, 2026 catalog snapshot. Recheck credits in the selected term and campus. No sample certifies graduation or counts as attendance.
+- **Upgrade**. Export a private backup before switching. Reload open tabs and update all writing clients together. Format 5 reads formats 1–4 including independent plans. Send `X-Waho-Planning-Format: 5` on backup writes and clears. A stale writer receives `409 planning_upgrade_required`. Existing installations with release02 need no SQL migration. Preserve format 5 backups and block older writers during any rollback. Do not downgrade saved records.
+
+[Planning guide](planning/guide.md) · [Comparison method](planning/benchmark.md) · [v2.0.0 → v3.0.0](https://github.com/1834423612/osu-evaluation-info/compare/v2.0.0...v3.0.0)
 
 ## v2.0.0 — From course discovery to semester plans
 
