@@ -17,6 +17,11 @@ import {
 } from "../../src/lib/planning/model.ts";
 import { projectReference } from "../../src/lib/planning/reference-plan.ts";
 import { createScenario } from "../../src/lib/planning/scenarios.ts";
+import {
+  initialStudy,
+  savedStudyGoal,
+  studyRequest,
+} from "../../src/lib/planning/study-settings.ts";
 import { fixture } from "./reference-fixtures.mjs";
 
 function sample() {
@@ -178,4 +183,37 @@ test("legacy browser, conflict, cloud and JSON backups upgrade nested plans with
   assert.equal(serializePlan(cloud.plan), serializePlan(workspace));
   assert.equal(JSON.stringify(previous), raw);
   assert.doesNotMatch(serializePlan(cloud.plan), /PRIVATE|gentle|sensitive/);
+});
+
+test("old sub-credit targets prompt a correction while retaining dates and campuses", () => {
+  const { workspace, tree } = sample();
+  const live = workspace.programs[0].studyGoal;
+  live.target = 0.5;
+  assert.equal(planUploadSchema.safeParse(workspace).success, false);
+  workspace.schemaVersion = 4;
+  workspace.scenarios[0].plan.schemaVersion = 4;
+  workspace.scenarios[0].plan.programs[0].studyGoal.target = 0.75;
+  const upgraded = planSchema.parse(workspace);
+  const roundTrip = planUploadSchema.parse(JSON.parse(serializePlan(upgraded)));
+  const prefs = { pace: {}, interests: [], sensitive: [], heavyLimit: 20 };
+  for (const [plan, target] of [
+    [roundTrip, "0.5"],
+    [roundTrip.scenarios[0].plan, "0.75"],
+  ]) {
+    const form = initialStudy(plan, new Date(2026, 11, 15), tree);
+    assert.equal(form.target, target);
+    assert.equal(form.campus, "MNS");
+    assert.equal(form.entry, "1268");
+    assert.equal(form.move, "1278");
+    assert.equal(studyRequest(tree, form, prefs, 0), null);
+    const valid = studyRequest(tree, { ...form, target: "121" }, prefs, 0);
+    assert.equal(valid.options.degree.target, 121);
+    const corrected = savedStudyGoal({
+      tree,
+      options: valid.options,
+      catalog: { campus: "MNS" },
+    });
+    assert.equal(corrected.target, 121);
+    assert.equal(corrected.legacyTarget, undefined);
+  }
 });

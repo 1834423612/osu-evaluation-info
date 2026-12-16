@@ -7,7 +7,12 @@ import {
   GitCompareArrows,
 } from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
-import { text, type Locale } from "@/lib/i18n";
+import {
+  text,
+  type Locale,
+  localizedCampus,
+  localizedTermCode,
+} from "@/lib/i18n";
 import { syncItemTitle, syncItemContext } from "@/lib/sync/items";
 import {
   favoriteConflictDetails,
@@ -17,6 +22,32 @@ import type { SyncConflict } from "@/lib/sync/model";
 const fields: Record<string, [string, string]> = {
   plan: ["Plan", "规划"],
   planning: ["Planning", "学业规划"],
+  primaryGoal: ["Active plan", "主方案"],
+  studyGoal: ["Degree goal", "毕业目标"],
+  placement: ["Course location", "课程安排"],
+  draftCampus: ["Proposed campus", "草稿校区"],
+  catalogPlacement: ["Confirmed placement", "已确认安排"],
+  studySuggestion: ["Draft course", "课程草稿"],
+  homeCampus: ["Home campus", "主修校区"],
+  move: ["Start at Columbus", "转入 Columbus"],
+  campusApproved: ["Campus change approved", "转校已批准"],
+  admission: ["Admission", "专业录取"],
+  regional: ["Additional campuses", "允许跨校"],
+  regionalFrom: ["Cross-campus start", "跨校起始学期"],
+  graduation: ["Graduation", "毕业学期"],
+  education: ["General education", "通识版本"],
+  tracks: ["Specialization", "培养方向"],
+  theme: ["Theme", "主题"],
+  summer: ["Summer", "夏季排课"],
+  language: ["Language", "语言"],
+  honors: ["Honors", "荣誉课程"],
+  limit: ["Credits per term", "学期学分上限"],
+  target: ["Credit target", "目标学分"],
+  forecast: ["Forecast", "开课预测"],
+  civicExempt: ["Civic exemption", "公民素养豁免"],
+  complete: ["Plan to graduation", "排至毕业"],
+  connection: ["Connections course", "衔接课程"],
+  recentEarthScience: ["Recent earth science credit", "近期地球科学学分"],
   favorites: ["Favorites", "收藏"],
   appliedVersion: ["Program version", "培养方案版本"],
   programs: ["Programs", "专业"],
@@ -112,7 +143,9 @@ const fields: Record<string, [string, string]> = {
 };
 function fieldLabel(path: string[], locale: Locale) {
   return path
-    .map((key) => (fields[key] ? text(locale, ...fields[key]) : key))
+    .map((key) =>
+      Object.hasOwn(fields, key) ? text(locale, ...fields[key]) : key,
+    )
     .join(" · ");
 }
 function valueLabel(value: unknown, locale: Locale, saved: boolean): string {
@@ -156,6 +189,39 @@ export function Difference({
   function display(value: unknown) {
     const field = difference.path.at(-1);
     if (
+      (field === "studyGoal" || field === "primaryGoal") &&
+      value &&
+      typeof value === "object"
+    ) {
+      const other = (
+        value === difference.local ? difference.cloud : difference.local
+      ) as Record<string, unknown> | undefined;
+      return Object.entries(value)
+        .filter(
+          ([key, v]) =>
+            ["campus", "move", "campusApproved"].includes(key) ||
+            JSON.stringify(v) !== JSON.stringify(other?.[key]),
+        )
+        .map(([key, v]) => {
+          const name =
+            key === "entry"
+              ? text(locale, "Entry term", "入学学期")
+              : fieldLabel([key], locale);
+          const caption =
+            key === "campus" && typeof v === "string"
+              ? localizedCampus(v, locale)
+              : key === "regional" && Array.isArray(v) && v.length
+                ? v.map((c) => localizedCampus(c, locale)).join(", ")
+                : key === "move" && v === ""
+                  ? text(locale, "No change", "不转校")
+                  : typeof v === "string" && /^1\d{2}[248]$/.test(v)
+                    ? localizedTermCode(v, locale)
+                    : valueLabel(v, locale, false);
+          return name + " · " + caption;
+        })
+        .join("\n");
+    }
+    if (
       typeof value === "string" &&
       ["checkedAt", "savedAt", "modifiedAt", "updatedAt", "createdAt"].includes(
         field ?? "",
@@ -194,6 +260,24 @@ export function Difference({
       >
         {label}
       </p>
+      {difference.path.at(-1) === "primaryGoal" && (
+        <p className="mb-2 text-meta text-muted-foreground">
+          {text(
+            locale,
+            "Choose the plan to open. The other stays available as a separate plan.",
+            "选择要打开的主方案。另一份将保留为独立方案。",
+          )}
+        </p>
+      )}
+      {difference.path.at(-1) === "studyGoal" && (
+        <p className="mb-2 text-meta text-muted-foreground">
+          {text(
+            locale,
+            "All goal settings, including the move date and approval, stay together.",
+            "整套毕业目标会一起保留，包括转校日期与批准状态。",
+          )}
+        </p>
+      )}
       <dl className="grid min-w-0 grid-cols-2 divide-x divide-border overflow-hidden rounded-md border border-border bg-[#eff4fb] [&>div:first-child]:bg-[#edf7f3]">
         {(["local", "cloud"] as const).map((side) => (
           <div key={side} className="min-w-0 px-2 py-2 sm:px-3">

@@ -9,6 +9,17 @@ type Options = {
   extract: (file: Input) => Promise<Plan>;
   progress?: (completed: number, total: number) => void;
 };
+/** A board can have settings and independent plans before its first report.
+ * Keep the report's academic metadata and IDs intact. */
+function firstReport(existing: Plan, incoming: Plan) {
+  const { schedule, hiddenPrograms } = mergeSnapshots(incoming, existing);
+  return planSchema.parse({
+    ...incoming,
+    schedule,
+    hiddenPrograms,
+    scenarios: [...(existing.scenarios ?? []), ...(incoming.scenarios ?? [])],
+  });
+}
 /** Stage locally, then commit once. Cancellation never leaves a half-imported workspace. */
 export async function importPlanningFiles(
   files: readonly Input[],
@@ -40,12 +51,12 @@ export async function importPlanningFiles(
         empty++;
       else {
         incoming.reviewed = false;
-        plan =
-          plan.documents.length || plan.semesters.length
-            ? /\.json$/i.test(file.name)
-              ? mergeSnapshots(plan, incoming)
-              : replaceImportedReports(plan, incoming)
-            : incoming;
+        if (!plan.documents.length && !plan.semesters.length)
+          plan = options.replace ? incoming : firstReport(plan, incoming);
+        else
+          plan = /\.json$/i.test(file.name)
+            ? mergeSnapshots(plan, incoming)
+            : replaceImportedReports(plan, incoming);
         imported++;
       }
     } catch {

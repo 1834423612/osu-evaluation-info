@@ -207,6 +207,16 @@ export const courseSchema = z
         kind: z.enum(["season", "choice", "elective"]),
         term: z.string().regex(/^(?:Autumn|Spring|Summer)20\d{2}$/),
         observedTerm: z.string().regex(/^1\d{2}[248]$/),
+        // Advisory context only. Eligibility is recomputed on every read.
+        intent: z
+          .object({
+            programId: z.number().int().positive(),
+            versionId: z.number().int().positive(),
+            treeId: z.string().regex(/^\d+\.[0-9a-f]{20}$/),
+            edition: z.string().regex(/^\d{8}-r\d{2}$/),
+            path: branchPath,
+          })
+          .optional(),
       })
       .optional(),
     // A copied draft can retain the requested campus, never another

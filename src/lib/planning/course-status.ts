@@ -14,7 +14,9 @@ export function setCourseUserStatus(
       courses: s.courses.map((c) => {
         if (c.id !== id) return c;
         const next = { ...c, userStatus };
-        if (userStatus) delete next.studySuggestion;
+        // A drop only masks the draft. Clearing it must restore the same
+        // forecast and requirement intent, even after the catalog publishes.
+        if (userStatus === "registered") delete next.studySuggestion;
         return next;
       }),
     })),

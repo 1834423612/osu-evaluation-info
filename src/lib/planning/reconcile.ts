@@ -1,15 +1,12 @@
 import { emptyPlan, planSchema, type Plan } from "./model.ts";
 import { mergeSnapshots } from "./snapshots.ts";
-const same = (a: unknown, b: unknown) =>
-  JSON.stringify(a) === JSON.stringify(b);
-function identity(value: unknown, field: string) {
-  if (!value || typeof value !== "object") return JSON.stringify(value);
-  const row = value as Record<string, unknown>;
-  if (field === "semesters")
-    return JSON.stringify([row.documentId, row.term, row.creditOrigin]);
-  if (field === "allocations") return `${row.courseId}|${row.requirementId}`;
-  return String(row.id ?? row.courseId ?? JSON.stringify(value));
-}
+import { createScenario } from "./scenarios.ts";
+import {
+  indivisible,
+  sameValue as same,
+  sharedReferences,
+  syncRows,
+} from "./sync-rows.ts";
 function merge(
   base: unknown,
   local: unknown,
@@ -18,27 +15,10 @@ function merge(
 ): unknown {
   if (same(local, base)) return remote;
   if (same(remote, base) || same(local, remote)) return local;
+  if (indivisible(field)) return local;
   if (Array.isArray(local) && Array.isArray(remote)) {
-    const index = (values: unknown[]) => {
-      const result = new Map<string, unknown>();
-      for (const value of values) {
-        const key = identity(value, field);
-        const previous = result.get(key);
-        if (field === "semesters" && previous) {
-          const before = previous as Plan["semesters"][number];
-          const current = value as Plan["semesters"][number];
-          result.set(key, {
-            ...current,
-            courses: [...before.courses, ...current.courses],
-          });
-        } else result.set(key, value);
-      }
-      return result;
-    };
-    const before = index(Array.isArray(base) ? base : []),
-      left = index(local),
-      right = index(remote);
-    return [...new Set([...left.keys(), ...right.keys()])].flatMap((key) => {
+    const { before, left, right, keys } = syncRows(field, base, local, remote);
+    return keys.flatMap((key) => {
       const value = merge(
         before.get(key),
         left.get(key),
@@ -77,6 +57,67 @@ function merge(
   // The local edit being submitted wins a concurrent edit to the same scalar.
   return local;
 }
+// Independent devices can generate the same reference ids. A second copy
+// in the same board would make links and the editable degree goal ambiguous.
+// Keep the selected plan active and the other as an independently editable
+// scenario. Personal calendars belong to the account, not to a scenario.
+function firstWorkspace(local: Plan, remote: Plan) {
+  const scenarios = [...(local.scenarios ?? [])];
+  const used = new Map(scenarios.map((s) => [s.id, s]));
+  let count = 1;
+  function spare() {
+    while (used.has("sync-" + count)) count++;
+    return "sync-" + count++;
+  }
+  for (const scenario of remote.scenarios ?? []) {
+    const other = used.get(scenario.id);
+    if (other && same(scenario, other)) continue;
+    const row = other ? { ...scenario, id: spare() } : scenario;
+    used.set(row.id, row);
+    scenarios.push(row);
+  }
+  const common = sharedReferences(local, remote);
+  if (!common.length)
+    return planSchema.parse({ ...mergeSnapshots(local, remote), scenarios });
+  const independent = (p: Plan) => {
+    const plan = { ...p, schedule: { ...p.schedule } };
+    delete plan.scenarios;
+    delete plan.schedule.calendars;
+    delete plan.schedule.officialCalendarPresentation;
+    return plan;
+  };
+  const active = {
+    ...local,
+    scenarios,
+    schedule: {
+      ...local.schedule,
+      calendars: [
+        ...new Map(
+          [
+            ...(remote.schedule.calendars ?? []),
+            ...(local.schedule.calendars ?? []),
+          ].map((c) => [c.id, c]),
+        ).values(),
+      ],
+      officialCalendarPresentation:
+        local.schedule.officialCalendarPresentation ??
+        remote.schedule.officialCalendarPresentation,
+    },
+  };
+  if (same(independent(local), independent(remote)))
+    return planSchema.parse(active);
+  const { cloud } = common[0];
+  const title = [
+    cloud.code ?? cloud.title,
+    cloud.reference?.label,
+    cloud.studyGoal?.campus,
+    "Ⅱ",
+  ]
+    .filter(Boolean)
+    .join(" · ")
+    .slice(0, 60);
+  return createScenario(active, title, spare(), remote);
+}
 export function reconcilePlans(
   base: Plan | null,
   local: Plan | null,
@@ -84,22 +125,14 @@ export function reconcilePlans(
 ): Plan | null {
   // Before the first shared version, imported IDs belong to separate devices.
   // Preserve both reports by remapping identities instead of combining their fields.
-  const firstMerge =
+  if (
     !base &&
     local?.documents.length &&
     remote?.documents.length &&
-    !same(local, remote);
-  const value = firstMerge
-    ? {
-        ...mergeSnapshots(local!, remote!),
-        scenarios: merge(
-          undefined,
-          local?.scenarios,
-          remote?.scenarios,
-          "scenarios",
-        ) as Plan["scenarios"],
-      }
-    : (merge(base, local, remote) as Plan | null);
+    !same(local, remote)
+  )
+    return firstWorkspace(local, remote);
+  const value = merge(base, local, remote) as Plan | null;
   if (!value) return null;
   const result = { ...emptyPlan(), ...value };
   result.scenarios = result.scenarios?.map((scenario) => ({

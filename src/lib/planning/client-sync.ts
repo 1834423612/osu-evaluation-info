@@ -190,13 +190,11 @@ function pendingPlanConflict(
   version: number,
   features: SyncFeatures,
 ) {
-  const paths = state.base
-    ? planConflicts(
-        state.base,
-        projectSyncPlan(state.plan, state.base, features),
-        projectSyncPlan(remote, state.base, features),
-      )
-    : [];
+  const paths = planConflicts(
+    state.base,
+    projectSyncPlan(state.plan, state.base, features),
+    projectSyncPlan(remote, state.base, features),
+  );
   return paths.length
     ? { remote, version, paths: [...new Set(paths)] }
     : undefined;
@@ -266,9 +264,7 @@ async function synchronizePlanning(
     const local = planningState(account);
     const transfer = projectSyncPlan(local.plan, local.base, features);
     const received = projectSyncPlan(remotePlan, local.base, features);
-    const paths = local.base
-      ? planConflicts(local.base, transfer, received)
-      : [];
+    const paths = planConflicts(local.base, transfer, received);
     if (paths.length) {
       blocked = true;
       const next: PlanningState = {

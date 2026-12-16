@@ -1,3 +1,9 @@
+import {
+  indivisible,
+  sameValue as same,
+  sharedReferences,
+  syncRows,
+} from "./sync-rows.ts";
 import { emptyPlan, type Plan } from "./model.ts";
 import type { SyncDifference } from "../sync/differences.ts";
 import type { SyncFeatures } from "../sync/features.ts";
@@ -22,8 +28,6 @@ export function projectSyncPlan(
   else delete result.schedule.officialCalendarPresentation;
   return result;
 }
-const same = (a: unknown, b: unknown) =>
-  JSON.stringify(a) === JSON.stringify(b);
 export type PlanConflictDifference = SyncDifference & { fieldPath: string };
 function planRowLabel(value: unknown, key: string) {
   if (!value || typeof value !== "object") return key;
@@ -44,49 +48,58 @@ export function planConflictDifferences(
   recordKeys: string[] = [],
 ): PlanConflictDifference[] {
   if (same(local, base) || same(remote, base) || same(local, remote)) return [];
-  if (Array.isArray(local) && Array.isArray(remote)) {
-    const keyed = (values: unknown[]) => {
-      const result = new Map<string, unknown>();
-      for (const v of values) {
-        if (!v || typeof v !== "object") {
-          result.set(JSON.stringify(v), v);
-          continue;
-        }
-        const row = v as Record<string, unknown>;
-        const key = path.endsWith("semesters")
-          ? JSON.stringify([row.documentId, row.term, row.creditOrigin])
-          : path.endsWith("allocations")
-            ? `${row.courseId}|${row.requirementId}`
-            : String(row.id ?? row.courseId ?? JSON.stringify(v));
-        const previous = result.get(key) as Record<string, unknown> | undefined;
-        result.set(
-          key,
-          path.endsWith("semesters") && previous
-            ? {
-                ...row,
-                courses: [
-                  ...(previous.courses as unknown[]),
-                  ...(row.courses as unknown[]),
-                ],
-              }
-            : v,
-        );
-      }
-      return result;
-    };
-    const left = keyed(local),
-      right = keyed(remote),
-      before = keyed(Array.isArray(base) ? base : []);
-    return [...new Set([...left.keys(), ...right.keys()])].flatMap((key) =>
-      planConflictDifferences(
-        before.get(key),
-        left.get(key),
-        right.get(key),
-        path + "[]",
-        [...location, planRowLabel(left.get(key) ?? right.get(key), key)],
-        [...recordKeys, key],
-      ),
+  if (!base && path === "plan")
+    return sharedReferences(
+      local as Plan | null,
+      remote as Plan | null,
+    ).flatMap(({ key, device, cloud }) =>
+      same(device.studyGoal, cloud.studyGoal)
+        ? []
+        : [
+            {
+              fieldPath: "plan.programs[].studyGoal",
+              path: ["plan", device.title ?? key, "primaryGoal"],
+              recordKeys: [key],
+              local: device.studyGoal,
+              cloud: cloud.studyGoal,
+            },
+          ],
     );
+  const field = path.split(".").at(-1)!;
+  if (indivisible(field))
+    return [
+      { fieldPath: path, path: location, recordKeys, local, cloud: remote },
+    ];
+  if (Array.isArray(local) && Array.isArray(remote)) {
+    const { before, left, right, keys, moves } = syncRows(
+      field,
+      base,
+      local,
+      remote,
+    );
+    const changes = [...moves].map(([id, pair]) => ({
+      fieldPath: path + "[].courses[].placement",
+      path: [
+        ...location,
+        planRowLabel((pair.local ?? pair.cloud)?.course, id),
+        "placement",
+      ],
+      recordKeys: [...recordKeys, id],
+      ...pair,
+    }));
+    return [
+      ...changes,
+      ...keys.flatMap((key) =>
+        planConflictDifferences(
+          before.get(key),
+          left.get(key),
+          right.get(key),
+          path + "[]",
+          [...location, planRowLabel(left.get(key) ?? right.get(key), key)],
+          [...recordKeys, key],
+        ),
+      ),
+    ];
   }
   if (
     local &&
@@ -143,7 +156,6 @@ export function domainConflictDifferences(
   remote: Plan | null,
   feature: "planning" | "calendars",
 ) {
-  if (!base) return [];
   const mask = planDomainFeatures(feature);
   return planConflictDifferences(
     base,
