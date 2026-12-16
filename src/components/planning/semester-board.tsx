@@ -339,6 +339,17 @@ function CourseCard({
           )}
         </div>
       </div>
+      {c.status === "planned" &&
+        !c.userStatus &&
+        c.studySuggestion?.term === row.term && (
+          <span className="mt-1 inline-flex rounded-md bg-[#eef3fb] px-1.5 py-0.5 text-meta font-medium text-[#315984]">
+            {c.studySuggestion.kind === "season"
+              ? t("Forecast · check when published", "预估 · 开课后核对")
+              : c.studySuggestion.kind === "elective"
+                ? t("Suggested elective", "选修建议")
+                : t("Check eligibility", "适用条件待确认")}
+          </span>
+        )}
       {c.kind !== "placeholder" && (
         <p className="ui-components-planning-semester-board-courseTitle filter-match-count m-[4px_0_8px] mb-0 text-meta wrap-anywhere text-muted-foreground">
           {secondary && (

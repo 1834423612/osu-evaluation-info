@@ -1,4 +1,5 @@
 "use client";
+import { progressProgram } from "@/lib/planning/programs";
 import { courseCampus } from "@/lib/planning/schedule";
 import { PlannerArtwork } from "./planner-paper";
 import {
@@ -13,6 +14,7 @@ import { ChoiceSelect } from "@/components/ui/choice-select";
 import { Button } from "@/components/ui/button";
 import {
   type CSSProperties,
+  useMemo,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -86,9 +88,12 @@ import {
 import { semesterCatalogCode } from "@/lib/planning/simulation";
 import type { ProgramChoice } from "./reference-browser";
 import { ImportGuide } from "./import-guide";
-const SemesterBoard = dynamic(() =>
-  import("./semester-board").then((m) => m.SemesterBoard),
+// The board depends on browser storage and the current personal scenario.
+const SemesterBoard = dynamic(
+  () => import("./semester-board").then((m) => m.SemesterBoard),
+  { ssr: false },
 );
+import { ProgressNavigation } from "./progress-navigation";
 const RequirementMap = dynamic(() =>
   import("./requirement-map").then((m) => m.RequirementMap),
 );
@@ -139,7 +144,10 @@ function PlanningWorkspaceBody({
   )
     ? selectedPlan
     : null;
-  const plan = scenarioPlan(workspace.plan, activePlan);
+  const plan = useMemo(
+    () => scenarioPlan(workspace.plan, activePlan),
+    [workspace.plan, activePlan],
+  );
   const saved =
     workspace.saved === JSON.stringify(workspace.plan)
       ? JSON.stringify(plan)
@@ -158,22 +166,28 @@ function PlanningWorkspaceBody({
   >(null);
   const [choice, choose] = useState<ProgramChoice | null>(null);
   const [exampleProgram, setExampleProgram] = useState<number>();
-  const [jump, setJump] = useState(false);
+  const [jump, setJump] = useState(true);
+  const [progressId, focusProgram] = useState<string>();
   const [arrival, setArrival] = useState<string | null>(null);
   const mine = referenceMode
     ? referenceMode === "mine"
     : plan.requirements.length > 0;
+  const shown = useMemo(
+    () =>
+      tab === "map" && mine ? progressProgram(plan, progressId) : undefined,
+    [tab, mine, plan, progressId],
+  );
   const savedReference = plan.programs.find(
     (p) => p.reference && !plan.hiddenPrograms?.includes(p.code ?? ""),
   )?.reference;
   const [removeSource, setRemoveSource] = useState<string | null>(null);
-  function openPrograms(balance = false) {
-    if (savedReference)
-      choose({
-        id: savedReference.programId,
-        version: savedReference.versionId,
-      });
+  function openPrograms(balance = false, program?: Plan["programs"][number]) {
+    const selected =
+      program?.reference ?? (!program ? savedReference : undefined);
+    if (selected)
+      choose({ id: selected.programId, version: selected.versionId });
     else choose(null);
+    if (program) focusProgram(program.id);
     setJump(balance);
     setReferenceMode("catalog");
     setTab("map");
@@ -212,6 +226,7 @@ function PlanningWorkspaceBody({
     if (parameters.get("tool") === "requirements")
       queueMicrotask(() => {
         setReferenceMode("catalog");
+        setJump(false);
         setTab("map");
       });
     if (id && workspace.plan.scenarios?.some((s) => s.id === id))
@@ -637,7 +652,8 @@ function PlanningWorkspaceBody({
                 choose(null);
                 setExampleProgram(undefined);
                 setRemoveSource(null);
-                setJump(false);
+                setJump(true);
+                focusProgram(undefined);
                 selectPlan(id);
                 setTarget(undefined);
                 setEducationTarget(undefined);
@@ -994,39 +1010,29 @@ function PlanningWorkspaceBody({
             />
           )}
           {tab === "map" && (
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-              <div
-                role="group"
-                aria-label={t("Requirement views", "要求视图")}
-                className="inline-flex max-w-full min-w-0 gap-1 rounded-lg border border-border bg-[var(--subtle-surface)] p-1 max-sm:w-full max-sm:[&>button]:h-auto max-sm:[&>button]:min-h-11 max-sm:[&>button]:min-w-0 max-sm:[&>button]:flex-1 max-sm:[&>button]:px-1 max-sm:[&>button]:text-meta max-sm:[&>button]:leading-tight max-sm:[&>button]:whitespace-normal"
-              >
-                <Button
-                  variant={mine || education ? "ghost" : "outline"}
-                  aria-pressed={!mine && !education}
-                  onClick={() => {
-                    setJump(false);
-                    setReferenceMode("catalog");
-                  }}
-                >
-                  {t("Program library", "专业资料库")}
-                </Button>
-                <Button
-                  variant={education ? "outline" : "ghost"}
-                  aria-pressed={education}
-                  onClick={() => setReferenceMode("education")}
-                >
-                  {t("GE courses", "通识课程")}
-                </Button>
-                <Button
-                  variant={mine ? "outline" : "ghost"}
-                  aria-pressed={mine}
-                  onClick={() => setReferenceMode("mine")}
-                >
-                  {t("My progress", "我的进度")}
-                </Button>
-              </div>
-              {mine && targetControl}
-            </div>
+            <ProgressNavigation
+              locale={locale}
+              view={mine ? "mine" : education ? "education" : "catalog"}
+              change={(view) => {
+                if (view === "catalog" && (mine || education)) {
+                  openPrograms(true, shown);
+                } else setReferenceMode(view);
+              }}
+            >
+              {mine && (
+                <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+                  <Button
+                    variant="outline"
+                    className="min-h-11"
+                    onClick={() => openPrograms(true, shown)}
+                  >
+                    <Iconify iconify="lucide:calendar-days" size={16} />
+                    {t("Plan remaining courses", "排剩下的课")}
+                  </Button>
+                  {targetControl}
+                </div>
+              )}
+            </ProgressNavigation>
           )}
           {education && (
             <EducationBrowser
@@ -1046,22 +1052,54 @@ function PlanningWorkspaceBody({
             <ReferenceBrowser
               key={activePlan ?? "personal"}
               selection={choice}
+              initialQuery={
+                jump && !choice
+                  ? (plan.programs.find((p) => p.id === progressId)?.code ?? "")
+                  : ""
+              }
               choose={choose}
               locale={locale}
               plan={plan}
-              backToReports={() => setReferenceMode("mine")}
+              backToReports={() => {
+                focusProgram(
+                  plan.programs.find(
+                    (p) =>
+                      p.reference &&
+                      p.reference.programId === choice?.id &&
+                      (!choice?.version ||
+                        p.reference?.versionId === choice.version),
+                  )?.id,
+                );
+                setReferenceMode("mine");
+              }}
               jumpToBuilder={jump}
               examples={(program) => {
                 setExampleProgram(program);
                 setTab("official");
               }}
               attach={(p) => {
+                focusProgram(
+                  p.programs.find(
+                    (a) => !plan.programs.some((b) => b.id === a.id),
+                  )?.id,
+                );
                 update(() => p);
                 setReferenceMode("mine");
                 setMessage(
                   t(
                     "Program requirements added. Your course history is unchanged.",
                     "已加入专业要求，原有课程记录不变。",
+                  ),
+                );
+              }}
+              updateGoal={(next) => {
+                guard.current.invalidate();
+                setBusy(false);
+                setPlan(next);
+                setMessage(
+                  t(
+                    "Goal saved to this plan. Courses and links are unchanged.",
+                    "目标已更新，现有课程与关联保持不变。",
                   ),
                 );
               }}
@@ -1072,6 +1110,15 @@ function PlanningWorkspaceBody({
                   workspace.setPlan(next);
                   selectPlan(id);
                 } else update(() => p);
+                focusProgram(
+                  p.programs.find(
+                    (a) =>
+                      a.reference &&
+                      a.reference.programId === choice?.id &&
+                      (!choice?.version ||
+                        a.reference.versionId === choice.version),
+                  )?.id,
+                );
                 const before = new Set(rows.map((r) => r.course.id));
                 const destination = boardCourses(p)
                   .filter(
@@ -1098,7 +1145,10 @@ function PlanningWorkspaceBody({
           )}
           {tab === "map" && mine && (
             <RequirementMap
+              key={activePlan ?? "primary"}
               plan={plan}
+              initialProgram={shown?.id}
+              onProgram={focusProgram}
               locale={locale}
               addCourse={addCourse}
               targetLabel={destinationLabel(progressTarget, progressCampus)}
@@ -1159,6 +1209,13 @@ function PlanningWorkspaceBody({
                       semesterLabel(r.term, locale),
                     ]),
                 ),
+              }}
+              onPlanProgram={(id) => {
+                setExampleProgram(id);
+                choose(choice?.id === id ? choice : { id, version: 0 });
+                setJump(true);
+                setReferenceMode("catalog");
+                setTab("map");
               }}
               onProgram={(id, version) => {
                 setExampleProgram(id);

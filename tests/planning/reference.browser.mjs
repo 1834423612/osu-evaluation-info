@@ -95,7 +95,7 @@ try {
           query.get("term") === "1272"
         ) {
           if (width === 320) return route.fulfill({ status: 503, json: {} });
-          const entries = await reader.offerings(918, 30392, "COL");
+          const entries = await reader.workload("COL", "1272", "UGRD");
           const item = entries.offerings.find(
             (c) =>
               c.term === query.get("term") &&
@@ -260,9 +260,15 @@ try {
     await rules.fill("");
     await button(programs, /Examples · 3|示例 · 3/).click();
     const samples = page.locator('[data-analytics-area="planning_examples"]');
+    await button(samples, /View 3 read-only sources|查看 3 份只读资料/).click();
     const example = button(samples, /pre-conversion sample/);
     await example.click();
-    await samples.getByText(/Read-only source|仅供查阅/).waitFor();
+    await samples
+      .getByText(
+        /Read-only source|仅供查阅|Archive · read only|历史资料 · 只读/i,
+      )
+      .first()
+      .waitFor();
     assert.equal(await button(samples, /Add to plan|添加到规划/).count(), 0);
     await capture(
       "example",
@@ -273,8 +279,23 @@ try {
       t("View program requirements", "查看专业要求"),
     ).click();
     await balance.click();
+    await programs
+      .locator("summary")
+      .filter({ hasText: /Credits and exceptions|学分与特殊情况/ })
+      .click();
     await programs.locator('input[max="999"]').fill("36");
-    await programs.getByPlaceholder("MATH 1151, STAT, CSE").fill("MATH, STAT");
+    await programs
+      .locator("summary")
+      .filter({ hasText: /Workload and interests|偏科、学习负担/ })
+      .click();
+    await programs.getByPlaceholder("MATH 1151, STAT").fill("MATH, STAT");
+    await programs.locator('input[max="30"]').fill("15");
+    await programs
+      .getByRole("radiogroup", {
+        name: /Challenging course limit per term|每学期吃力课程上限/,
+      })
+      .getByRole("radio", { name: "1", exact: true })
+      .click();
     const run = button(programs, t("Preview schedule", "生成排课预览"));
     await capture("preferences", run);
     if (pool && width === 1440) {
@@ -293,7 +314,7 @@ try {
     if (!pool) {
       await programs
         .getByText(
-          /in published terms|门可加入草案|No verified catalog publication|当前没有可核验/,
+          /ready to add|门可直接加入|No verified catalog publication|当前没有可核验/,
         )
         .first()
         .waitFor({ timeout: 30000 });

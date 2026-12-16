@@ -15,6 +15,7 @@ import {
 } from "@/lib/planning/reference-model";
 import type { Plan } from "@/lib/planning/model";
 import { projectReference, sameReference } from "@/lib/planning/reference-plan";
+import { suggestedVersion } from "@/lib/planning/study-settings";
 import { ReferenceRules } from "./reference-rules";
 import dynamic from "next/dynamic";
 const StudyBuilder = dynamic(
@@ -26,9 +27,11 @@ type Props = {
   locale: Locale;
   plan: Plan;
   selection: ProgramChoice | null;
+  initialQuery?: string;
   choose: (c: ProgramChoice | null) => void;
   examples: (programId: number) => void;
   attach: (p: Plan) => void;
+  updateGoal: (p: Plan) => void;
   save: (p: Plan, copy: boolean, title: string) => void;
   jumpToBuilder: boolean;
   backToReports: () => void;
@@ -75,7 +78,7 @@ export function ReferenceBrowser(props: Props) {
   const { data: index, retry } = useResource<ReferenceIndex>(
     referenceUrl({ view: "index" }),
   );
-  const [q, setQ] = useState("");
+  const [q, setQ] = useState(props.initialQuery ?? "");
   const query = useDeferredValue(normalizeLocalSearchText(q));
   const [category, changeCategory] = useState("");
   const [college, changeCollege] = useState("");
@@ -133,13 +136,7 @@ export function ReferenceBrowser(props: Props) {
     [index, q, query, category, college, inPlan, available, tracked],
   );
   function select(p: RefProgram) {
-    const selected = plan.programs.find(
-      (program) => program.reference?.programId === p.id,
-    )?.reference;
-    const version =
-      p.versions.find((v) => v.id === selected?.versionId) ??
-      p.versions.find((v) => !!v.treeId) ??
-      p.versions[0];
+    const version = suggestedVersion(p, plan.programs);
     lastSelection.current = p.id;
     choose({ id: p.id, version: version.id });
     requestAnimationFrame(() => head.current?.focus());
@@ -175,6 +172,8 @@ export function ReferenceBrowser(props: Props) {
               <Iconify iconify="lucide:arrow-left" size={17} />
               {t("All programs", "全部项目")}
             </button>
+          ) : props.jumpToBuilder ? (
+            t("Choose a program to plan your terms", "选好专业，开始排课")
           ) : (
             t("Program requirements", "专业与项目要求")
           )}
@@ -196,12 +195,11 @@ export function ReferenceBrowser(props: Props) {
       ) : selection ? (
         program ? (
           <ProgramDetail
-            key={program.id}
+            key={program.id + ":" + props.jumpToBuilder}
             {...props}
             program={program}
             version={
-              selection.version ||
-              (program.versions.find((v) => v.treeId) ?? program.versions[0]).id
+              selection.version || suggestedVersion(program, plan.programs).id
             }
             back={back}
           />
@@ -235,7 +233,7 @@ export function ReferenceBrowser(props: Props) {
                     changeLimit(24);
                   }}
                   placeholder="Information Systems, INFOSYS-BS, AU2022"
-                  className="h-11 w-full min-w-0 ps-10 text-control text-foreground"
+                  className="h-11 w-full min-w-0 ps-10 text-control text-foreground max-sm:ps-10"
                 />
               </span>
             </label>
@@ -452,6 +450,7 @@ function ProgramDetail(
   const [tool, setTool] = useState<"rules" | "balance">(
     props.jumpToBuilder ? "balance" : "rules",
   );
+  const [openedBuilder, setOpenedBuilder] = useState(!!props.jumpToBuilder);
   const [error, showError] = useState(false);
   const ref =
     data &&
@@ -490,6 +489,7 @@ function ProgramDetail(
             onValueChange={(id) => {
               showError(false);
               setTool("rules");
+              setOpenedBuilder(false);
               props.choose({ id: p.id, version: Number(id) });
             }}
           >
@@ -504,8 +504,10 @@ function ProgramDetail(
           </ChoiceSelect>
           {v && (
             <span className="text-muted-foreground">
-              #{v.id} · {v.nodeCount} {t("nodes", "个节点")} · {v.ruleCount}{" "}
-              {t("rules", "条规则")}
+              {t(
+                "Use the version shown in your BDP audit.",
+                "请与 BDP 的审核版本保持一致。",
+              )}
             </span>
           )}
         </label>
@@ -519,12 +521,15 @@ function ProgramDetail(
               onClick={() => setTool("rules")}
             >
               <Iconify iconify="lucide:git-branch" size={16} />
-              {t("Requirements", "规则树")}
+              {t("Requirements", "专业要求")}
             </Button>
             <Button
               variant={balance ? "secondary" : "outline"}
               aria-pressed={balance}
-              onClick={() => setTool("balance")}
+              onClick={() => {
+                setOpenedBuilder(true);
+                setTool("balance");
+              }}
             >
               <Iconify iconify="lucide:calendar-days" size={16} />
               {t("Balance semesters", "多学期排课")}
@@ -640,15 +645,19 @@ function ProgramDetail(
                   )}
                 </p>
               )}
-              {balance ? (
-                <StudyBuilder
-                  key={v.id}
-                  tree={ref}
-                  plan={plan}
-                  locale={locale}
-                  save={props.save}
-                />
-              ) : (
+              {enabled && openedBuilder && (
+                <div hidden={!balance}>
+                  <StudyBuilder
+                    key={v.id}
+                    tree={ref}
+                    plan={plan}
+                    locale={locale}
+                    save={props.save}
+                    updateGoal={props.updateGoal}
+                  />
+                </div>
+              )}
+              {!balance && (
                 <ReferenceRules key={v.id} tree={ref} locale={locale} />
               )}
             </>

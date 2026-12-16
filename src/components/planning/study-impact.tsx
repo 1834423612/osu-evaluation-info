@@ -1,0 +1,339 @@
+"use client";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { text, type Locale, localizedCampus } from "@/lib/i18n";
+import { Button } from "@/components/ui/button";
+import { Iconify } from "@/components/ui/icons";
+import { semesterLabel } from "@/lib/planning/workspace";
+import {
+  comparisonRequest,
+  courseChanges,
+  workloadSummary,
+} from "@/lib/planning/study-impact";
+import {
+  periodLabel,
+  type Proposal,
+  type StudyInput,
+  type StudyPlan,
+} from "@/lib/planning/reference-solver";
+import { runStudyWorker } from "./study-worker-client";
+
+type Props = {
+  input: StudyInput;
+  preview: StudyPlan;
+  locale: Locale;
+  jump: (term: string) => void;
+  active: boolean;
+  onUncap: (next: StudyPlan, input: StudyInput) => void;
+};
+export function StudyImpact({
+  input,
+  preview,
+  locale,
+  jump,
+  active,
+  onUncap,
+}: Props) {
+  const id = useId();
+  const t = (en: string, zh: string) => text(locale, en, zh);
+  const request = useMemo(() => comparisonRequest(input), [input]);
+  const [other, setOther] = useState<StudyPlan | null>(null);
+  const [state, setState] = useState<"closed" | "pending" | "open" | "failed">(
+    "closed",
+  );
+  const controller = useRef<AbortController | null>(null);
+  useEffect(() => () => controller.current?.abort(), []);
+  const info = useMemo(
+    () =>
+      !other || other.blockedByExisting
+        ? null
+        : {
+            a: workloadSummary(input, preview, preview),
+            b: workloadSummary(input, preview, other),
+            changes: courseChanges(preview, other),
+          },
+    [input, preview, other],
+  );
+  if (!request || preview.blockedByExisting || !preview.terms.length)
+    return null;
+  const hard = request.mode === "uncapped";
+  const name = hard
+    ? t("Without cap", "取消上限")
+    : t("Typical pace", "常规安排");
+  const title = hard
+    ? t("Compare without the cap", "不设门数上限会怎样？")
+    : t("Compare a typical pace", "对比常规安排");
+  const term = (code: string) => semesterLabel(periodLabel(code), locale);
+  const when = (p?: Proposal, showCampus?: boolean) =>
+    p
+      ? term(p.term) +
+        (p.campus && showCampus
+          ? " · " + localizedCampus(p.campus.toLowerCase(), locale)
+          : "")
+      : "—";
+  async function toggle() {
+    if (active || !request) return;
+    if (state === "pending" || state === "open") {
+      controller.current?.abort();
+      setState("closed");
+      return;
+    }
+    if (other) {
+      setState("open");
+      return;
+    }
+    const c = new AbortController();
+    controller.current = c;
+    setState("pending");
+    try {
+      const result = await runStudyWorker(request.input, c.signal);
+      if (c.signal.aborted) return;
+      setOther(result);
+      setState("open");
+    } catch {
+      if (!c.signal.aborted) setState("failed");
+    }
+  }
+  const rows: [string, number, number][] = [];
+  if (info && other) {
+    rows.push(
+      [
+        t("Terms with 2+ challenges", "≥ 2 门吃力课的学期数"),
+        info.a.stacked,
+        info.b.stacked,
+      ],
+      [t("Most in a term", "单学期最多（门）"), info.a.peak, info.b.peak],
+      [
+        t("New suggestions", "新建议课程"),
+        preview.picks.length,
+        other.picks.length,
+      ],
+      [t("Outstanding gaps", "排课缺口"), info.a.unplaced, info.b.unplaced],
+    );
+    if (preview.budget && other.budget)
+      rows.push([
+        t("Projected credits", "预计学分"),
+        preview.budget.projected,
+        other.budget.projected,
+      ]);
+  }
+  const open = state === "open";
+  return (
+    <section
+      className="min-w-0 rounded-lg border border-[#cadaec] bg-[#f5f9fe] px-3 text-control text-[#244464]"
+      data-study-comparison=""
+    >
+      <button
+        type="button"
+        aria-controls={id}
+        aria-expanded={open}
+        onClick={toggle}
+        disabled={active}
+        className="flex min-h-12 w-full items-center gap-2 rounded-md py-2 text-left font-medium hover:text-[#102d53] focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-60"
+      >
+        <Iconify iconify="lucide:git-compare-arrows" size={18} />
+        <span className="grow">
+          {state === "pending"
+            ? t("Cancel comparison", "取消对比")
+            : state === "failed"
+              ? t("Retry comparison", "重新对比")
+              : title}
+        </span>
+        <Iconify
+          iconify={open ? "lucide:chevron-up" : "lucide:chevron-down"}
+          size={16}
+        />
+      </button>
+      <div role="status" className="text-meta">
+        {state === "pending" ? (
+          <span className="block pb-3">
+            {t("Replanning on this device…", "正在本机重新安排…")}
+          </span>
+        ) : state === "failed" ? (
+          <span className="block pb-3">
+            {t(
+              "Comparison failed. Your preview is unchanged.",
+              "未能生成对比，已保留原预览。",
+            )}
+          </span>
+        ) : open ? (
+          <span className="sr-only">{t("Comparison ready", "已生成对比")}</span>
+        ) : null}
+      </div>
+      <div hidden={!open} id={id}>
+        {open &&
+          other &&
+          (other.blockedByExisting || !info ? (
+            <p className="m-0 pb-3">
+              {t(
+                "Existing courses conflict with the alternative. Your preview is unchanged.",
+                "另一方案与已排课程冲突，已保留原预览。",
+              )}
+            </p>
+          ) : (
+            <div className="grid min-w-0 gap-3 pb-3">
+              <p className="m-0 text-meta">
+                {hard
+                  ? t(
+                      "Only the limit on challenging courses changes. We still try to spread them out.",
+                      "仅放宽每学期吃力课的门数上限，仍会尽量错开。",
+                    )
+                  : t(
+                      "Try the same degree and interests without adjusting for strengths or difficulties.",
+                      "保留专业和选课兴趣，看看不按偏科情况调整时会怎样。",
+                    )}{" "}
+                {t(
+                  "Both columns use your definition of challenging and include existing courses.",
+                  "两栏都按你标出的吃力课统计，含已安排的课程。",
+                )}
+              </p>
+              <table className="w-full table-fixed text-left text-meta tabular-nums">
+                <caption className="sr-only">{title}</caption>
+                <thead>
+                  <tr className="border-b border-[#cad9e8]">
+                    <th scope="col" className="w-[46%] py-1.5 font-medium">
+                      {t("Workload", "负担与进度")}
+                    </th>
+                    <th scope="col" className="text-right font-medium">
+                      {t("Current", "当前")}
+                    </th>
+                    <th scope="col" className="text-right font-medium">
+                      {name}
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map(([label, a, b]) => (
+                    <tr key={label} className="border-b border-[#e0e9f1]">
+                      <th scope="row" className="py-1.5 font-normal">
+                        {label}
+                      </th>
+                      <td className="text-right">{a}</td>
+                      <td className="text-right">
+                        {a !== b ? <strong>{b}</strong> : b}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <p className="m-0 text-meta">
+                {t(
+                  "Gaps exclude manual checks and field placements. This comparison does not change your plan.",
+                  "缺口不含人工核对项和实习安排。对比不会修改课表。",
+                )}
+              </p>
+              {!!(info.a.stacked || info.b.stacked) && (
+                <div className="grid gap-2 @min-[580px]/ref:grid-cols-2">
+                  {[info.a, info.b].map((summary, i) => (
+                    <div key={i} className="min-w-0 text-meta">
+                      <span className="font-medium">
+                        {i ? name : t("Current", "当前")} ·{" "}
+                        {t("2+ challenges", "同一学期的吃力课")}
+                      </span>
+                      {summary.stacked === 0 ? (
+                        <p className="m-0">{t("None", "无")}</p>
+                      ) : (
+                        <ul className="m-0 list-none p-0">
+                          {summary.terms
+                            .filter((s) => s.count > 1)
+                            .map((s) => (
+                              <li
+                                key={s.term}
+                                className="py-1 [overflow-wrap:anywhere]"
+                              >
+                                {i ? (
+                                  <span>{term(s.term)}</span>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    className="rounded text-left font-medium underline underline-offset-2 hover:text-[#142e55] focus-visible:outline-2 focus-visible:outline-ring"
+                                    onClick={() => jump(s.term)}
+                                  >
+                                    {term(s.term)}
+                                  </button>
+                                )}
+                                {" · "}
+                                {[
+                                  ...s.names,
+                                  ...(s.locked
+                                    ? [
+                                        t(
+                                          s.locked + " existing",
+                                          "已排 " + s.locked + " 门",
+                                        ),
+                                      ]
+                                    : []),
+                                ].join(", ")}
+                              </li>
+                            ))}
+                        </ul>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+              {info.changes.length ? (
+                <details className="min-w-0 border-t border-[#cad9e8]">
+                  <summary className="cursor-pointer py-2 font-medium">
+                    {t("Changed courses", "有变化的课程")} ·{" "}
+                    {info.changes.length}
+                  </summary>
+                  <ol
+                    tabIndex={0}
+                    aria-label={t(
+                      "Current to comparison",
+                      "从当前预览到对比方案",
+                    )}
+                    className="m-0 max-h-72 list-none divide-y divide-[#dee8f3] overflow-y-auto p-0 text-meta focus-visible:outline-2 focus-visible:outline-ring"
+                  >
+                    {info.changes.map(({ code, before, after }) => {
+                      const different = before?.campus !== after?.campus;
+                      return (
+                        <li
+                          key={code}
+                          className="flex flex-wrap justify-between gap-x-3 gap-y-0.5 py-2 pr-2"
+                        >
+                          <span className="font-medium">{code}</span>
+                          <span>
+                            {before
+                              ? when(before, different)
+                              : t("New", "新增")}{" "}
+                            →{" "}
+                            {after
+                              ? when(after, different)
+                              : t("Not suggested", "不再建议")}
+                          </span>
+                        </li>
+                      );
+                    })}
+                  </ol>
+                </details>
+              ) : (
+                <p className="m-0 text-meta">
+                  {t(
+                    "Same courses and terms in both previews.",
+                    "两种安排的课程和学期相同。",
+                  )}
+                </p>
+              )}
+              {hard && info.changes.length > 0 && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    type="button"
+                    disabled={active}
+                    variant="outline"
+                    className="h-auto min-h-11 bg-card whitespace-normal"
+                    onClick={() => onUncap(other, request.input)}
+                  >
+                    {t("Use preview without the cap", "取消门数上限，切换预览")}
+                  </Button>
+                  <span className="text-meta">
+                    {t("Review before saving.", "切换后请重新确认再保存。")}
+                  </span>
+                </div>
+              )}
+            </div>
+          ))}
+      </div>
+    </section>
+  );
+}

@@ -2,34 +2,27 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { text, type Locale } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
-import { SearchField } from "@/components/ui/search-field";
-import { ChoiceSelect } from "@/components/ui/choice-select";
-import { CampusSelect } from "@/components/ui/campus-select";
+import { StudySettings } from "./study-settings";
+import { initialPace, parsePace } from "./study-pace";
+import {
+  initialStudy,
+  studyRequest,
+  editedStudyGoal,
+} from "@/lib/planning/study-settings";
+import { loadStudyCatalog } from "@/lib/planning/study-catalog";
 import { Iconify } from "@/components/ui/icons";
 import type { Plan } from "@/lib/planning/model";
 import { browserUuid } from "@/lib/uuid";
-import {
-  nextSemester,
-  semesterCampus,
-  semesterLabel,
-} from "@/lib/planning/workspace";
-import { semesterCatalogCode } from "@/lib/planning/simulation";
-import { extendWorkload } from "@/lib/planning/reference-workload";
-import {
-  referenceUrl,
-  referenceCareerKey,
-  type RefTree,
-  type ProgramCatalog,
-  type Campus,
-} from "@/lib/planning/reference-model";
+import { semesterLabel } from "@/lib/planning/workspace";
+import type { RefTree } from "@/lib/planning/reference-model";
 import {
   applyReferenceSchedule,
-  planningHorizon,
+  readyProposal,
   periodLabel,
-  type StudyOptions,
   type StudyPlan,
   type StudyInput,
 } from "@/lib/planning/reference-solver";
+import { runStudyWorker } from "./study-worker-client";
 import { StudyPreview } from "./study-preview";
 import { recordedHours } from "@/lib/planning/reference-profile";
 
@@ -37,100 +30,18 @@ type Props = {
   locale: Locale;
   plan: Plan;
   tree: RefTree;
+  updateGoal: (p: Plan) => void;
   save: (p: Plan, copy: boolean, title: string) => void;
 };
 type Job = { id: string; input: StudyInput; preview: StudyPlan };
-function catalogUrl(tree: RefTree, campus: Campus) {
-  return referenceUrl({
-    view: "catalog",
-    program: tree.program.id,
-    version: tree.version.id,
-    campus,
-  });
-}
-async function readCatalog(
-  tree: RefTree,
-  campus: Campus,
-  plan: Plan,
-  signal: AbortSignal,
-): Promise<ProgramCatalog> {
-  const response = await fetch(catalogUrl(tree, campus), {
-    signal,
-    credentials: "omit",
-    cache: "no-store",
-  });
-  if (!response.ok) throw Error("catalog");
-  const data: ProgramCatalog = await response.json();
-  if (
-    data.programId !== tree.program.id ||
-    data.versionId !== tree.version.id ||
-    data.edition !== tree.edition ||
-    data.campus !== campus ||
-    data.status !== "published" ||
-    !data.terms.length ||
-    !data.publication
-  )
-    throw Error("catalog");
-  return extendWorkload(
-    data,
-    referenceCareerKey(tree.program) ?? "",
-    plan,
-    signal,
-  );
-}
-function work(input: StudyInput, signal: AbortSignal): Promise<StudyPlan> {
-  return new Promise((resolve, reject) => {
-    const worker = new Worker(new URL("./study.worker.ts", import.meta.url), {
-      type: "module",
-    });
-    function clean() {
-      clearTimeout(timer);
-      signal.removeEventListener("abort", stop);
-      worker.terminate();
-    }
-    function stop() {
-      clean();
-      reject(Error("aborted"));
-    }
-    const timer = setTimeout(() => {
-      clean();
-      reject(Error("timeout"));
-    }, 45000);
-    if (signal.aborted) return stop();
-    signal.addEventListener("abort", stop, { once: true });
-    worker.onmessage = (e) => {
-      clean();
-      if (e.data?.ok) resolve(e.data.result);
-      else reject(Error("invalid"));
-    };
-    worker.onerror = () => {
-      clean();
-      reject(Error("worker"));
-    };
-    try {
-      worker.postMessage(input);
-    } catch {
-      clean();
-      reject(Error("worker"));
-    }
-  });
-}
-export function StudyBuilder({ locale, plan, tree, save }: Props) {
+export function StudyBuilder({ locale, plan, tree, save, updateGoal }: Props) {
   const t = (en: string, zh: string) => text(locale, en, zh);
-  const [first] = useState(() => semesterCatalogCode(nextSemester()));
-  const [campus, setCampus] = useState<Campus>(() =>
-    semesterCampus(plan, nextSemester()),
-  );
-  const [start, setStart] = useState(first);
-  const [count, setCount] = useState(8);
-  const [limit, setLimit] = useState("15");
-  const [earned, setEarned] = useState("");
+  const [form, setForm] = useState(() => initialStudy(plan, new Date(), tree));
+  const [pace, setPace] = useState(initialPace);
+  const { start, campus } = form;
   const recorded = recordedHours(plan, start);
-  const [focus, setFocus] = useState("");
-  const [heavy, setHeavy] = useState(1);
-  const [summer, setSummer] = useState(false);
-  const [forecast, setForecast] = useState(true);
-  const [honors, setHonors] = useState(false);
+  const request = studyRequest(tree, form, parsePace(pace), recorded);
+  const [drafts, setDrafts] = useState(false);
   const [job, setJob] = useState<Job | null>(null);
   const [status, setStatus] = useState<
     "idle" | "loading" | "solving" | "saving"
@@ -141,63 +52,51 @@ export function StudyBuilder({ locale, plan, tree, save }: Props) {
   const [copy, setCopy] = useState(true);
   const [selectedLinks, setSelectedLinks] = useState<string[]>([]);
   const [acknowledge, setAcknowledge] = useState(false);
-  const record = JSON.stringify(plan);
-  const sensitive = Array.from(
-    new Set(
-      focus
-        .toUpperCase()
-        .split(/[,，、;；\n]+/)
-        .map((x) =>
-          x
-            .trim()
-            .replace(/\s+/g, " ")
-            .replace(/^([A-Z&]+)(\d)/, "$1 $2"),
-        )
-        .filter(Boolean),
-    ),
-  );
-  const valid =
-    sensitive.length <= 40 &&
-    sensitive.every((code) =>
-      /^[A-Z][A-Z& ]{1,11}(?: \d{4}(?:\.\d{1,2})?[A-Z]?)?$/.test(code),
-    );
-  const cap = Number(limit);
-  const priorCredits = earned === "" ? recorded : Number(earned);
-  const options: StudyOptions = {
-    start,
-    count,
-    summer,
-    forecast,
-    limit: cap,
-    heavyLimit: sensitive.length ? heavy : 20,
-    sensitive,
-    honors,
-    priorCredits,
-  };
-  const id = JSON.stringify([tree.version.treeId, campus, options, record]);
+  const id = JSON.stringify([tree.version.treeId, campus, request, plan]);
   const current = job?.id === id ? job : null;
   const period = (v: string) => semesterLabel(periodLabel(v), locale);
   const active = status !== "idle";
-  const validCampus =
-    !tree.program.campuses.length || tree.program.campuses.includes(campus);
-  const ok =
-    validCampus &&
-    valid &&
-    cap >= 1 &&
-    cap <= 30 &&
-    Number.isInteger(cap * 2) &&
-    priorCredits >= 0 &&
-    priorCredits <= 999;
   const preview = current?.preview;
-  const n = preview?.blockedByExisting
-    ? 0
-    : (preview?.picks.filter((p) => p.credits !== null).length ?? 0);
+  const readyPicks = preview && !preview.blockedByExisting ? preview.picks : [];
+  const exact = readyPicks.filter(readyProposal).length;
+  const tentative =
+    current?.input.options.degree || current?.input.options.campusPlan
+      ? readyPicks.length - exact
+      : 0;
+  const n = exact + (drafts ? tentative : 0);
   const matches =
     preview && !preview.blockedByExisting
       ? preview.matches.filter((m) => !m.linked)
       : [];
   const links = matches.filter((m) => selectedLinks.includes(m.courseId));
   const canSave = n > 0 || links.length > 0;
+  const updatedGoal =
+    request && editedStudyGoal(plan, tree, request.options, campus);
+  const goalControl = updatedGoal && (
+    <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
+      <p className="m-0 max-w-prose flex-[1_1_18rem] text-meta text-muted-foreground">
+        {t(
+          "Save dates, campus route and degree settings without changing courses. Workload preferences, interests and manually entered prior credits stay in this preview.",
+          "只更新起止学期、校区路线和学位设置，保留所有课程。偏科、兴趣和手填的已修学分只用于当次预览。",
+        )}
+      </p>
+      <Button
+        type="button"
+        className="min-h-11 w-full @min-[600px]/ref:w-auto"
+        variant="outline"
+        disabled={active}
+        onClick={() => {
+          setJob(null);
+          setFailure("");
+          setAcknowledge(false);
+          updateGoal(updatedGoal);
+        }}
+      >
+        <Iconify iconify="lucide:save" size={16} />
+        {t("Save goal only", "仅保存目标")}
+      </Button>
+    </div>
+  );
   const nodeTitle = new Map(tree.nodes.map((node) => [node.path, node.title]));
   const review = useRef<HTMLDivElement>(null);
   useLayoutEffect(
@@ -218,27 +117,36 @@ export function StudyBuilder({ locale, plan, tree, save }: Props) {
     controller.current = null;
     setStatus("idle");
   }
+  function showPreview() {
+    requestAnimationFrame(() => {
+      if (!head.current?.getClientRects().length) return;
+      head.current.focus({ preventScroll: true });
+      head.current?.scrollIntoView({ block: "start" });
+    });
+  }
   async function generate() {
-    if (active || !ok) return;
+    if (active || !request) return;
     const c = begin();
     setStatus("loading");
     setJob(null);
     setSelectedLinks([]);
+    setDrafts(false);
+    setCopy(true);
     setAcknowledge(false);
     try {
-      const catalog = await readCatalog(
+      const fresh = await loadStudyCatalog(
         tree,
         campus,
-        plan,
-        AbortSignal.any([c.signal, AbortSignal.timeout(25000)]),
+        request.compare,
+        AbortSignal.any([c.signal, AbortSignal.timeout(45000)]),
       );
       if (c.signal.aborted) return;
       setStatus("solving");
-      const input = { tree, plan, catalog, options };
-      const preview = await work(input, c.signal);
+      const input = { tree, plan, ...fresh, options: request.options };
+      const preview = await runStudyWorker(input, c.signal);
       if (c.signal.aborted) return;
       setJob({ id, input, preview });
-      requestAnimationFrame(() => head.current?.focus());
+      showPreview();
     } catch (e) {
       if (!c.signal.aborted)
         setFailure(e instanceof Error ? e.message : "unavailable");
@@ -246,23 +154,53 @@ export function StudyBuilder({ locale, plan, tree, save }: Props) {
       if (controller.current === c) setStatus("idle");
     }
   }
+  function switchPreview(next: Job["preview"], input: StudyInput) {
+    if (active || !current || !request || next.blockedByExisting) return;
+    const trial = { ...pace, maxHeavy: 20 };
+    const fresh = studyRequest(tree, form, parsePace(trial), recorded);
+    if (
+      !fresh ||
+      JSON.stringify(fresh.options) !== JSON.stringify(input.options)
+    )
+      return;
+    setSelectedLinks([]);
+    setDrafts(false);
+    setCopy(true);
+    setAcknowledge(false);
+    setFailure("");
+    setPace(trial);
+    setJob({
+      id: JSON.stringify([tree.version.treeId, campus, fresh, plan]),
+      input,
+      preview: next,
+    });
+    showPreview();
+  }
   async function accept() {
-    if (!current || !canSave || active || !acknowledge) return;
+    if (
+      !request ||
+      !current ||
+      !canSave ||
+      active ||
+      !acknowledge ||
+      (drafts && !copy)
+    )
+      return;
     const c = begin();
     setStatus("saving");
     try {
-      const catalog = await readCatalog(
+      const fresh = await loadStudyCatalog(
         tree,
         campus,
-        plan,
-        AbortSignal.any([c.signal, AbortSignal.timeout(25000)]),
+        request.compare,
+        AbortSignal.any([c.signal, AbortSignal.timeout(45000)]),
       );
       if (c.signal.aborted) return;
       const next = applyReferenceSchedule(
-        { ...current.input, catalog, plan },
+        { ...current.input, ...fresh, plan },
         current.preview,
         browserUuid,
-        { acknowledge, links },
+        { acknowledge, links, drafts },
       );
       save(
         next,
@@ -273,7 +211,7 @@ export function StudyBuilder({ locale, plan, tree, save }: Props) {
       if (!c.signal.aborted) {
         setFailure(e instanceof Error ? e.message : "stale_preview");
         setAcknowledge(false);
-        requestAnimationFrame(() => head.current?.focus());
+        showPreview();
       }
     } finally {
       if (controller.current === c) setStatus("idle");
@@ -285,14 +223,10 @@ export function StudyBuilder({ locale, plan, tree, save }: Props) {
       : status === "saving"
         ? t("Rechecking before adding…", "加入前正在复核…")
         : t("Balancing terms on this device…", "正在本机计算学期负荷…");
-  const control =
-    "h-11 w-full min-w-0 justify-between text-control font-normal text-foreground";
-  const field =
-    "grid min-w-0 content-start gap-1 text-meta font-medium text-muted-foreground";
   return (
     <div
       data-telemetry-private=""
-      className="rr-block grid min-w-0 items-start gap-5 @min-[980px]/ref:grid-cols-[minmax(17rem,0.85fr)_minmax(0,2fr)]"
+      className="rr-block grid min-w-0 items-start gap-5"
     >
       <form
         onSubmit={(e) => {
@@ -301,210 +235,36 @@ export function StudyBuilder({ locale, plan, tree, save }: Props) {
         }}
         className="min-w-0 rounded-lg border border-border bg-card p-3 @min-[540px]/ref:p-4"
       >
-        <h3 className="mt-0 mb-3 text-card-title font-semibold">
-          {t("Study preferences", "排课偏好")}
-        </h3>
-        <fieldset
-          className="m-0 grid min-w-0 grid-cols-2 gap-x-3 gap-y-3 border-0 p-0"
-          disabled={active}
-        >
-          <label className={field + " col-span-2"}>
-            {t("Campus", "校区")}
-            <CampusSelect
-              className={control}
-              locale={locale}
-              aria-label={t("Campus", "校区")}
-              value={campus}
-              disabled={active}
-              onValueChange={(v) => setCampus(v as Campus)}
-            />
-          </label>
-          {!validCampus && (
-            <p
-              className="col-span-2 m-0 text-meta leading-relaxed text-warning"
-              role="status"
-            >
+        <fieldset className="m-0 grid min-w-0 border-0 p-0" disabled={active}>
+          <StudySettings
+            locale={locale}
+            plan={plan}
+            tree={tree}
+            value={form}
+            onChange={setForm}
+            pace={pace}
+            onPace={setPace}
+            recorded={recorded}
+            active={active}
+            invalid={!request}
+          />
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+            <span className="text-meta text-muted-foreground">
               {t(
-                "This program lists these campuses. Choose one to continue.",
-                "此项目列有以下校区，请选择其中一个继续。",
-              )}{" "}
-              {tree.program.campuses.join(" · ")}
-            </p>
-          )}
-          <label className={field + " col-span-2"}>
-            {t("First term", "开始学期")}
-            <ChoiceSelect
-              className={control}
-              aria-label={t("First term", "开始学期")}
-              value={start}
-              disabled={active}
-              onValueChange={setStart}
-            >
-              {planningHorizon(first, 9, true).map((v) => (
-                <option key={v} value={v}>
-                  {period(v)}
-                </option>
-              ))}
-            </ChoiceSelect>
-          </label>
-          <label className={field}>
-            {t("Terms", "学期数")}
-            <ChoiceSelect
-              className={control}
-              aria-label={t("Terms", "学期数")}
-              value={String(count)}
-              disabled={active}
-              onValueChange={(v) => setCount(+v)}
-            >
-              {Array.from({ length: 12 }, (_, i) => (
-                <option key={i} value={String(i + 1)}>
-                  {i + 1}
-                </option>
-              ))}
-            </ChoiceSelect>
-          </label>
-          <label className={field}>
-            {t("Credit cap", "每学期上限")}
-            <input
-              className="h-11 min-w-0 rounded-md border border-border bg-background px-3 text-control text-foreground"
-              type="number"
-              value={limit}
-              onChange={(e) => setLimit(e.target.value)}
-              min="1"
-              max="30"
-              step="0.5"
-              required
-            />
-          </label>
-          {tree.program.career === "UGRD" && (
-            <div className="col-span-2 grid min-w-0 gap-1.5">
-              <label className={field}>
-                {t(
-                  "Total credits earned before this term",
-                  "开始前已获得的总学分",
-                )}
-                <input
-                  type="number"
-                  min="0"
-                  step="any"
-                  max="999"
-                  value={earned}
-                  placeholder={String(recorded)}
-                  onChange={(e) => setEarned(e.target.value)}
-                  className="h-11 min-w-0 rounded-md border border-border bg-background px-3 text-control text-foreground"
-                />
-              </label>
-              <p className="m-0 text-meta leading-relaxed text-muted-foreground">
-                {t(
-                  "Leave blank to use " +
-                    recorded +
-                    " from completed courses. Enter the full total to override it for this preview.",
-                  "留空按已修记录估算 " +
-                    recorded +
-                    " 学分。填写总数仅替换本次预览的起点。",
-                )}
-              </p>
-            </div>
-          )}
-          <div className="col-span-2 grid gap-2 border-t border-border pt-3">
-            <label className={field}>
-              {t(
-                "Subjects or courses you find difficult",
-                "觉得吃力的科目或课程",
+                "Preview privately on this device. Save only what you choose.",
+                "本机预览，不改动现有方案。查看后再决定是否保存。",
               )}
-              <SearchField
-                appearance="field"
-                placeholder="MATH 1151, STAT, CSE"
-                value={focus}
-                onValueChange={setFocus}
-                className={control}
-              />
-            </label>
-            <p className="m-0 text-meta text-muted-foreground">
-              {valid
-                ? t(
-                    "Separate codes with commas. Related prerequisites affect the workload estimate.",
-                    "用逗号分隔，相关先修课会影响负荷估计。",
-                  )
-                : t(
-                    "Use codes such as MATH, CSE 1223.",
-                    "请填写课程代码，如 MATH、CSE 1223。",
-                  )}
-            </p>
-            <div className="flex flex-wrap gap-1.5">
-              {["MATH", "STAT", "CSE", "BUSOBA"].map((s) => (
-                <button
-                  key={s}
-                  type="button"
-                  aria-pressed={sensitive.includes(s)}
-                  className="min-h-9 rounded-md border border-border px-2 text-meta hover:bg-muted aria-pressed:border-[#43816e] aria-pressed:bg-[#e0f0e9] aria-pressed:text-[#185540]"
-                  onClick={() =>
-                    setFocus(
-                      (sensitive.includes(s)
-                        ? sensitive.filter((v) => v !== s)
-                        : [...sensitive, s]
-                      ).join(", "),
-                    )
-                  }
-                >
-                  {s}
-                </button>
-              ))}
-            </div>
-            {!!sensitive.length && (
-              <label className={field}>
-                {t("Maximum listed courses per term", "每学期最多安排上述课程")}
-                <ChoiceSelect
-                  aria-label={t("Strenuous course cap", "吃力课程上限")}
-                  value={String(heavy)}
-                  onValueChange={(v) => setHeavy(+v)}
-                  className={control}
-                  disabled={active}
-                >
-                  {[1, 2, 3, 4, 20].map((v) => (
-                    <option key={v} value={String(v)}>
-                      {v === 20 ? t("Balance only", "仅均衡负荷") : v}
-                    </option>
-                  ))}
-                </ChoiceSelect>
-              </label>
-            )}
+            </span>
+            <Button
+              disabled={!request || active}
+              className="min-h-11 w-full @min-[600px]/ref:w-auto"
+              type="submit"
+            >
+              <Iconify iconify="lucide:calendar-days" size={17} />
+              {t("Preview schedule", "生成排课预览")}
+            </Button>
           </div>
-          <div className="col-span-2 grid gap-1 border-t border-border pt-2 text-control">
-            {(
-              [
-                [summer, setSummer, t("Include summer terms", "包含暑期")],
-                [
-                  forecast,
-                  setForecast,
-                  t("Preview unpublished terms", "预估未发布学期"),
-                ],
-                [
-                  honors,
-                  setHonors,
-                  t("Include Honors options", "包含荣誉课程选项"),
-                ],
-              ] as const
-            ).map(([value, change, label]) => (
-              <label key={label} className="flex min-h-9 items-center gap-2">
-                <input
-                  type="checkbox"
-                  className="size-4 shrink-0 accent-primary"
-                  checked={value}
-                  onChange={(e) => change(e.target.checked)}
-                />
-                {label}
-              </label>
-            ))}
-          </div>
-          <Button
-            disabled={!ok || active}
-            className="col-span-2 min-h-11 w-full"
-            type="submit"
-          >
-            <Iconify iconify="lucide:calendar-days" size={17} />
-            {t("Preview schedule", "生成排课预览")}
-          </Button>
+          {!current && goalControl && <div className="mt-3">{goalControl}</div>}
         </fieldset>
         {active && (
           <div className="flex flex-wrap items-center justify-between gap-2 pt-2 text-meta">
@@ -516,37 +276,38 @@ export function StudyBuilder({ locale, plan, tree, save }: Props) {
         )}
       </form>
       <section className="grid min-w-0 gap-3" aria-busy={active}>
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-          <h3
-            className="m-0 scroll-mt-[calc(var(--app-header-height)+6rem)] text-card-title font-semibold tracking-tight outline-none"
-            tabIndex={-1}
-            ref={head}
-          >
-            {period(start)} –{" "}
-            {period(planningHorizon(start, count, summer).at(-1)!)}
-          </h3>
-          {(n > 0 || matches.length > 0) && (
-            <Button
-              type="button"
-              variant="link"
-              className="px-0"
-              disabled={active}
-              onClick={() => {
-                review.current?.focus({ preventScroll: true });
-                review.current?.scrollIntoView({ block: "center" });
-              }}
+        {(current || failure) && (
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+            <h3
+              className="m-0 scroll-mt-[calc(var(--app-header-height)+6rem)] text-card-title font-semibold tracking-tight outline-none"
+              tabIndex={-1}
+              ref={head}
             >
-              {t("Review and add", "复核后加入")}
-              <Iconify iconify="lucide:arrow-down" size={16} />
-            </Button>
-          )}
-        </div>
+              {period(start)} – {period(form.graduation)}
+            </h3>
+            {(n > 0 || tentative > 0 || matches.length > 0) && (
+              <Button
+                type="button"
+                variant="link"
+                className="px-0"
+                disabled={active}
+                onClick={() => {
+                  review.current?.focus({ preventScroll: true });
+                  review.current?.scrollIntoView({ block: "center" });
+                }}
+              >
+                {t("Review and add", "复核后加入")}
+                <Iconify iconify="lucide:arrow-down" size={16} />
+              </Button>
+            )}
+          </div>
+        )}
         {failure && (
           <p
             role="alert"
             className="m-0 rounded-md border-l-2 border-amber-600 bg-card p-3 text-control"
           >
-            {failure === "catalog"
+            {failure === "catalog" && !current
               ? t(
                   "No verified catalog publication is available. Retry later or inspect the rules.",
                   "当前没有可核验的完整目录批次。请稍后重试，或先查阅规则。",
@@ -570,50 +331,9 @@ export function StudyBuilder({ locale, plan, tree, save }: Props) {
             )}
           </p>
         )}
-        {!current || !preview ? (
-          <div className="divide-y divide-border rounded-lg border border-border bg-card px-4">
-            {[
-              [
-                t("Keep your current courses", "保留已有课程"),
-                t(
-                  "Uses the active plan. Completed work is kept. Registered and planned courses stay in place.",
-                  "按当前方案计算，保留已修记录和已安排的课程。",
-                ),
-              ],
-              [
-                t("Check prerequisites first", "先看先修顺序"),
-                t(
-                  "Accounts for prerequisites, concurrent enrollment, exclusions and load caps. Permission, grades and residency need review.",
-                  "检查先修、同修、互斥和负荷上限。许可、成绩和校内修读要求另行核对。",
-                ),
-              ],
-              [
-                t("Only published terms can be added", "只写入已发布学期"),
-                t(
-                  "Future previews reserve workload from the latest corresponding season. They do not contribute confirmed credits.",
-                  "预测用最新同季开课情况估算负荷，不计入确定学分。",
-                ),
-              ],
-              [
-                t("Scope", "计算范围"),
-                t(
-                  "This version of one program. Other programs and university-wide requirements must be checked separately. The calculation runs on this device.",
-                  "只计算所选项目的当前版本。其他项目和全校要求需另行核对，计算在本机完成。",
-                ),
-              ],
-            ].map(([heading, body]) => (
-              <div key={heading} className="grid gap-1 py-4">
-                <strong className="text-control font-semibold">
-                  {heading}
-                </strong>
-                <p className="m-0 text-control leading-relaxed text-muted-foreground">
-                  {body}
-                </p>
-              </div>
-            ))}
-          </div>
-        ) : (
+        {current && preview && (
           <>
+            {goalControl}
             {preview.blockedByExisting && (
               <p
                 role="alert"
@@ -629,8 +349,10 @@ export function StudyBuilder({ locale, plan, tree, save }: Props) {
               locale={locale}
               input={current.input}
               preview={preview}
+              active={active}
+              onUncap={switchPreview}
             />
-            {(n > 0 || matches.length > 0) && (
+            {(n > 0 || tentative > 0 || matches.length > 0) && (
               <div
                 ref={review}
                 tabIndex={-1}
@@ -661,6 +383,7 @@ export function StudyBuilder({ locale, plan, tree, save }: Props) {
                           <input
                             type="checkbox"
                             className="mt-1 size-4 shrink-0 accent-primary"
+                            disabled={active}
                             checked={selectedLinks.includes(match.courseId)}
                             onChange={(e) => {
                               setSelectedLinks(
@@ -696,13 +419,55 @@ export function StudyBuilder({ locale, plan, tree, save }: Props) {
                     </div>
                   </fieldset>
                 )}
+                {current.input.options.degree && (
+                  <p className="m-0 text-meta text-muted-foreground">
+                    {t(
+                      "The plan remembers your dates, campus route and degree options. Difficulty and interests stay in this preview.",
+                      "方案会记住起止学期、校区和学位选项。偏科与兴趣只用于当次预览。",
+                    )}
+                  </p>
+                )}
+                {tentative > 0 && (
+                  <label className="flex items-start gap-2 rounded-md bg-[var(--subtle-surface)] p-3">
+                    <input
+                      type="checkbox"
+                      className="mt-1 size-4 shrink-0 accent-primary"
+                      checked={drafts}
+                      disabled={active}
+                      onChange={(e) => {
+                        setDrafts(e.target.checked);
+                        setAcknowledge(false);
+                        if (e.target.checked) setCopy(true);
+                      }}
+                    />
+                    <span className="grid gap-1">
+                      <strong className="font-medium">
+                        {t(
+                          "Include " +
+                            tentative +
+                            " tentative courses in a separate plan",
+                          "另存方案时一并保留 " + tentative + " 门待确认课程",
+                        )}
+                      </strong>
+                      <span className="text-meta text-muted-foreground">
+                        {t(
+                          "Forecasts and conditional choices stay unlinked and carry no confirmed credit. Check the new catalog when it’s published.",
+                          "预测与有条件的课程仅作草稿，不关联专业要求，不写入确定学分。开课信息公布后请再确认。",
+                        )}
+                      </span>
+                    </span>
+                  </label>
+                )}
                 <label className="flex items-start gap-2">
                   <input
                     type="checkbox"
                     className="mt-0.5 size-4 shrink-0 accent-primary"
                     checked={copy}
-                    disabled={active}
-                    onChange={(e) => setCopy(e.target.checked)}
+                    disabled={active || drafts}
+                    onChange={(e) => {
+                      setCopy(e.target.checked);
+                      setAcknowledge(false);
+                    }}
                   />
                   {t(
                     "Save as a separate plan and keep the original",
@@ -714,7 +479,7 @@ export function StudyBuilder({ locale, plan, tree, save }: Props) {
                     type="checkbox"
                     className="mt-0.5 size-4 shrink-0 accent-primary"
                     checked={acknowledge}
-                    disabled={active}
+                    disabled={active || !canSave}
                     onChange={(e) => setAcknowledge(e.target.checked)}
                   />
                   {t(
@@ -727,29 +492,41 @@ export function StudyBuilder({ locale, plan, tree, save }: Props) {
                   className="h-auto min-h-11 w-full whitespace-normal"
                   onClick={() => void accept()}
                 >
-                  {n > 0
-                    ? copy
+                  {!canSave
+                    ? tentative
                       ? t(
-                          "Create plan with " +
-                            n +
-                            (n === 1
-                              ? " proposed course"
-                              : " proposed courses"),
-                          "新建方案并加入 " + n + " 门课",
+                          "Select “Include " +
+                            tentative +
+                            " tentative courses” first",
+                          "请先勾选保留 " + tentative + " 门待确认课程",
                         )
                       : t(
-                          "Add " +
-                            n +
-                            (n === 1 ? " course" : " courses") +
-                            " to current plan",
-                          "向当前方案加入 " + n + " 门课",
+                          "Select an existing course to link",
+                          "请先勾选要关联的已有课程",
                         )
-                    : copy
-                      ? t(
-                          "Create plan with selected links",
-                          "新建方案并关联所选课程",
-                        )
-                      : t("Link selected courses", "关联所选课程")}
+                    : n > 0
+                      ? copy
+                        ? t(
+                            "Create plan with " +
+                              n +
+                              (n === 1
+                                ? " proposed course"
+                                : " proposed courses"),
+                            "新建方案并加入 " + n + " 门课",
+                          )
+                        : t(
+                            "Add " +
+                              n +
+                              (n === 1 ? " course" : " courses") +
+                              " to current plan",
+                            "向当前方案加入 " + n + " 门课",
+                          )
+                      : copy
+                        ? t(
+                            "Create plan with selected links",
+                            "新建方案并关联所选课程",
+                          )
+                        : t("Link selected courses", "关联所选课程")}
                   {n > 0 && links.length > 0
                     ? t(
                         " · link " + links.length,
