@@ -46,3 +46,25 @@ test("fallback is labelled, cancellation is respected and a pinned page cannot c
   );
   assert.equal(live, 1);
 });
+
+test("an advanced search after a live lookup returns to the index and never leaks clauses to live pagination", async () => {
+  const search = createIndexedCatalogSearch(
+    async (input) => {
+      const url = new URL(input, "https://test.invalid");
+      assert.equal(url.pathname, "/api/catalog/search");
+      assert.equal(url.searchParams.get("q"), 'prereq:"PSYCH 1100"');
+      assert.notEqual(url.searchParams.get("searchMode"), "live");
+      return Response.json({
+        courses: [],
+        sourceMode: "index",
+        searchInfo: { engine: "bm25" },
+      });
+    },
+    async () => assert.fail("advanced clauses cannot reach a keyword fallback"),
+  );
+  const query =
+    "/api/catalog?" +
+    new URLSearchParams({ q: 'prereq:"PSYCH 1100"', searchMode: "live" });
+  assert.equal((await search(query)).sourceMode, "index");
+  await assert.rejects(search(query + "&cursor=livePage"), /page/i);
+});

@@ -14,7 +14,7 @@ import { CourseFieldCombobox } from "./course-field-combobox";
 import {
   parseCourseQuery,
   removeCourseQueryFilter,
-  formatCourseQuery,
+  editCourseQueryFields,
   type CourseQueryField,
   type CourseQuery,
 } from "@/lib/catalog/course-query";
@@ -25,8 +25,8 @@ const fields = [
     "Prerequisite",
     "先修课程",
     "MATH 1151",
-    "Find courses that mention this in their catalog prerequisite text.",
-    "查找课程目录中将这门课列入先修要求的课程。",
+    "Search prerequisite text including alternatives. A course may have other requirements.",
+    "查找先修要求中列有这门课的课程，包括多选一的情况。选课前请核对完整条件。",
   ],
   [
     "instructor",
@@ -92,15 +92,7 @@ function AdvancedFields({
   );
   function editedQuery(skip?: CourseQueryField) {
     if (!parsed) return null;
-    const filters = [...parsed.filters];
-    for (const [field] of fields) {
-      const index = filters.findIndex((filter) => filter.field === field);
-      const value = field === skip ? "" : draft[field].trim();
-      if (index >= 0)
-        filters.splice(index, 1, ...(value ? [{ field, value }] : []));
-      else if (value) filters.push({ field, value });
-    }
-    return formatCourseQuery({ text: parsed.text, filters });
+    return editCourseQueryFields(parsed, draft, skip);
   }
   function suggestionScope(field: CourseQueryField) {
     try {

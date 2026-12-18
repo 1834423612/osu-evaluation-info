@@ -39,6 +39,7 @@ import { scrollPageToTop } from "@/lib/layout/scroll-to-top";
 import { AppFooter } from "@/components/layout/app-footer";
 import { BrandMascot } from "@/components/brand/brand-mascot";
 import { SceneMascot } from "@/components/brand/scene-mascot";
+import { hasCourseFields } from "@/lib/catalog/course-query";
 import { parseExactCourseQuery } from "@/lib/catalog/exact-search";
 import { activeCatalogFilters } from "@/lib/catalog/active-filters";
 import { FilterPanel } from "./filter-panel";
@@ -260,6 +261,8 @@ export function CourseExplorer() {
   }, [selectedTerm]);
   function applySearch(params: URLSearchParams, keyword: string) {
     const q = keyword.trim();
+    if (hasCourseFields(q) && params.get("searchMode") === "live")
+      params.delete("searchMode");
     if (q) params.set("q", q);
     else params.delete("q");
     if (!q && params.get("sort") === "relevance") params.delete("sort");

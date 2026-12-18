@@ -9,7 +9,10 @@ import {
   prose,
   terms,
   tokenize,
-  typoBudget,
+  splitCourseCode,
+  joinedWords,
+  splitWord,
+  spellingBudget,
 } from "./analyzer.ts";
 import { SubjectResolver } from "./subjects.ts";
 import type {
@@ -130,32 +133,12 @@ export class CourseSearchEngine {
     const displays = new Map(
       tokenize(query).map((word) => [processTerm(word), word]),
     );
-    const input = terms(query).slice(0, 12),
-      joined: string[] = [];
-    for (let i = 0; i < input.length; i++) {
-      const pair = input[i] + (input[i + 1] ?? "");
-      if (
-        !this.vocabulary.has(input[i]) &&
-        input[i + 1] &&
-        this.vocabulary.has(pair)
-      ) {
-        joined.push(pair);
-        i++;
-      } else joined.push(input[i]);
-    }
+    const joined = joinedWords(terms(query).slice(0, 12), this.vocabulary);
     return joined.map((source) => {
       const options: Option[] = [{ words: [source], cost: 0 }];
-      if (!this.vocabulary.has(source) && source.length >= 6) {
-        for (let i = 3; i <= source.length - 3; i++) {
-          const left = source.slice(0, i),
-            right = source.slice(i);
-          if (this.vocabulary.has(left) && this.vocabulary.has(right))
-            options.push({ words: [left, right], cost: 1 });
-        }
-      }
-      const budget =
-        typoBudget(source) ||
-        (source.length === 3 && joined.length >= 2 ? 1 : 0);
+      for (const words of splitWord(source, this.vocabulary))
+        options.push({ words, cost: 1 });
+      const budget = spellingBudget(source, joined.length);
       if (budget) {
         const corrections = [...this.vocabulary.fuzzyGet(source, 2)]
           .map(([word, [frequency]]) => ({
@@ -394,15 +377,7 @@ export class CourseSearchEngine {
     kind: "course" | "number" | "subject" | "keyword";
   } {
     const query = value.normalize("NFKC").trim().slice(0, 200);
-    const codeQuery = query.replace(/[_:/#-]+/g, " ");
-    const code = /^([\p{L} &.']*?)\s*(\d{1,6}(?:\.\d+)?[a-z]{0,2})$/iu.exec(
-      codeQuery,
-    );
-    const reverse =
-      /^(\d{1,6}(?:\.\d+)?[a-z]{0,2})\s+([\p{L} &.']+)$/iu.exec(codeQuery) ??
-      /^(\d{1,6}(?:\.\d+)?)([\p{L}&.']+)$/iu.exec(codeQuery);
-    const subjectInput = code?.[1] ?? reverse?.[2] ?? query;
-    const number = fold(code?.[2] ?? reverse?.[1] ?? "");
+    const { subjectInput, number } = splitCourseCode(query);
     const subjects = this.subjects.resolve(subjectInput);
     const exactTitle = this.exactTitles.has(terms(query).join(" "));
     const codeIntent = Boolean(

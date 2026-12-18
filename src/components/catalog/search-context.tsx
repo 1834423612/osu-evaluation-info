@@ -1,4 +1,5 @@
 "use client";
+import { hasCourseFields } from "@/lib/catalog/course-query";
 import { Iconify } from "@/components/ui/icons";
 import type { CatalogResponse } from "@/lib/catalog/types";
 import { text, type Locale } from "@/lib/i18n";
@@ -19,6 +20,7 @@ export function SearchContext({
 }) {
   const info = result.searchInfo;
   if (!info?.query) return null;
+  const advanced = hasCourseFields(info.query);
   const subjects = info.suggestions.filter((item) => item.kind === "subject");
   const courses = info.suggestions.filter((item) => item.kind === "course");
   const numbers = info.suggestions.filter((item) => item.kind === "number");
@@ -29,11 +31,17 @@ export function SearchContext({
     },
     {
       choices: courses,
-      label: text(
-        locale,
-        "Similar available courses — choose to search",
-        "相近的已开课程，可点击重新查询",
-      ),
+      label: advanced
+        ? text(
+            locale,
+            "Try a similar search with these filters",
+            "保留其他筛选，试试相近的查询",
+          )
+        : text(
+            locale,
+            "Similar available courses — choose to search",
+            "相近的已开课程，可点击重新查询",
+          ),
     },
     {
       choices: numbers,
@@ -64,13 +72,15 @@ export function SearchContext({
           )}
         </strong>
         <span>
-          {info.kind === "subject"
-            ? text(locale, "Subject", "学科")
-            : info.kind === "course"
-              ? text(locale, "Course code", "课程代码")
-              : info.kind === "number"
-                ? text(locale, "Course number", "课程编号")
-                : text(locale, "Keywords", "关键词")}
+          {advanced
+            ? text(locale, "Advanced search", "高级搜索")
+            : info.kind === "subject"
+              ? text(locale, "Subject", "学科")
+              : info.kind === "course"
+                ? text(locale, "Course code", "课程代码")
+                : info.kind === "number"
+                  ? text(locale, "Course number", "课程编号")
+                  : text(locale, "Keywords", "关键词")}
         </span>
       </div>
       {info.conflict || info.fallbackReason || info.relaxed ? (
@@ -90,7 +100,7 @@ export function SearchContext({
               : text(locale, "Partial keyword matches", "部分关键词匹配")}
         </p>
       ) : null}
-      {onSwitchMode ? (
+      {onSwitchMode && !advanced ? (
         <button
           type="button"
           className="mt-2 text-meta text-primary underline [text-underline-offset:3px]"

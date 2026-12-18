@@ -1,12 +1,13 @@
 import {
   parseCourseQuery,
-  prerequisiteText,
   type CourseQueryField,
 } from "../catalog/course-query.ts";
 import type { CatalogSearch } from "../catalog/types";
 import type { CatalogCorpus } from "./catalog-source";
+import { splitCourseCode } from "./analyzer.ts";
+import { courseFieldIndex, resolveSubject } from "./field-index.ts";
 import { fieldTextScore } from "./field-match.ts";
-import { courseSearchScope, searchSignature } from "./results.ts";
+import { courseSearchScope, searchSignature } from "./scope.ts";
 import { createSearchResultCache } from "./result-cache.ts";
 
 export type FieldOption = { value: string; label: string };
@@ -18,12 +19,16 @@ export function collectFieldValues(
   field: CourseQueryField,
 ): FieldOption[] {
   const query = parseCourseQuery(input.q ?? "");
-  const { allowed, sectionsFor } = courseSearchScope(corpus, input, query);
+  const {
+    allowed,
+    sectionsFor,
+    ids: candidates,
+  } = courseSearchScope(corpus, input, query);
   const ids = query.text
     ? corpus.engine
         .search(query.text, (doc) => allowed(doc.id))
         .hits.map((hit) => hit.id)
-    : corpus.courses.keys();
+    : candidates;
   const values = new Map<string, FieldOption>();
   function add(value: string, label = value) {
     value = value.trim();
@@ -53,15 +58,17 @@ export function collectFieldValues(
           for (const person of section.instructors) add(person.name);
         break;
       case "prereq": {
-        const wording = prerequisiteText(course.description);
+        const reference = courseFieldIndex(corpus).prerequisite(id);
+        if (!reference) break;
+        for (const code of reference.codes) add(code);
+        const { wording } = reference;
         for (const phrase of wording.split(/[,;]|\.(?=\s|$)|\b(?:and|or)\b/i)) {
           const part = phrase.trim();
-          if (part) add(part);
-          // A longer clause can contain an explicit course reference inside its prose.
-          for (const code of part.matchAll(
-            /\b[\p{L}][\p{L}&-]*\s+\d{3,5}(?:\.\d{1,3})?[a-z]{0,2}\b/giu,
-          ))
-            add(code[0]);
+          if (
+            part &&
+            !/^(?:[a-z&-]+\s*)?\d{3,5}(?:\.\d{1,3})?[a-z]{0,2}$/i.test(part)
+          )
+            add(part);
         }
         break;
       }
@@ -74,13 +81,36 @@ export function suggestFieldValues(
   options: FieldOption[],
   field: CourseQueryField,
   input: string,
+  corpus?: CatalogCorpus,
 ) {
   if (input.trim().length < 2 || input.length > 160) return [];
-  const score = fieldTextScore(input, {
-    instructor: field === "instructor",
-    suggestNumbers: field === "number" || field === "prereq",
-  });
+  const { subjectInput, number } = splitCourseCode(input);
+  const resolver =
+    corpus &&
+    (field === "prereq"
+      ? courseFieldIndex(corpus).prerequisiteSubjects()
+      : field === "subject"
+        ? corpus.engine.subjects
+        : null);
+  const matched =
+    resolver && subjectInput ? resolveSubject(resolver, subjectInput) : null;
+  const resolved = matched?.size === 1 ? [...matched.keys()][0] : null;
+  const score = fieldTextScore(
+    resolved ? [resolved, number].join(" ").trim() : input,
+    {
+      instructor: field === "instructor",
+      suggestNumbers: field === "number" || field === "prereq",
+    },
+  );
   const ranked = options.flatMap((option) => {
+    if (
+      field === "prereq" &&
+      number &&
+      subjectInput &&
+      matched?.size &&
+      !matched.has(option.value.split(" ")[0])
+    )
+      return [];
     const cost = Math.min(
       score(option.value),
       option.value === option.label ? Infinity : score(option.label),
@@ -124,6 +154,6 @@ export function createFieldSuggestionSearch() {
     const options = await vocabularies.get(key, async () =>
       collectFieldValues(corpus, input, field),
     );
-    return suggestFieldValues(options, field, prefix);
+    return suggestFieldValues(options, field, prefix, corpus);
   };
 }

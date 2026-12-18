@@ -51,6 +51,44 @@ const corpus = buildCatalogCorpus(
     terms: [],
   },
 );
+const psych = { subject: "PSYCH", catalog_number: "2300", campus_code: "COL" };
+const psychology = buildCatalogCorpus(
+  [
+    {
+      ...psych,
+      data: {
+        subject: "PSYCH",
+        subjectDesc: "Psychology",
+        catalogNumber: "2300",
+        campusCode: "COL",
+        courseId: "2",
+        offeringNumber: "1",
+        title: "Psychology of Development",
+        description: "Prereq: 1100 or 1100H.",
+      },
+    },
+  ],
+  [
+    {
+      ...psych,
+      data: {
+        classNumber: "1112",
+        termCode: "1272",
+        courseId: "2",
+        courseOfferingNumber: 1,
+        section: "001",
+        meetings: [],
+        attributes: [],
+      },
+    },
+  ],
+  {
+    term: corpus.term,
+    run: corpus.run,
+    snapshotAt: corpus.snapshotAt,
+    terms: [],
+  },
+);
 const { chromium } = await import(
   process.env.PLAYWRIGHT_MODULE ?? "playwright"
 );
@@ -68,6 +106,7 @@ try {
     ["en", 1440],
     ["en", 320],
     ["zh", 390],
+    ["zh", 1440],
   ]) {
     const zh = locale === "zh";
     const context = await browser.newContext({
@@ -124,7 +163,13 @@ try {
         return route.fulfill({
           json: {
             suggestions: suggestFieldValues(
-              collectFieldValues(corpus, scope, field),
+              collectFieldValues(
+                url.searchParams.get("prefix") === "PSYHC1100"
+                  ? psychology
+                  : corpus,
+                scope,
+                field,
+              ),
               field,
               url.searchParams.get("prefix"),
             ),
@@ -150,6 +195,13 @@ try {
       )
         return route.fulfill({
           json: searchCorpus(corpus, parseCatalogSearch(url.searchParams)),
+        });
+      if (
+        url.pathname === "/api/catalog/search" &&
+        url.searchParams.get("q") === 'prereq:"PSYCH 1100"'
+      )
+        return route.fulfill({
+          json: searchCorpus(psychology, parseCatalogSearch(url.searchParams)),
         });
       if (url.pathname === "/api/catalog/search")
         return route.fulfill({
@@ -524,6 +576,45 @@ try {
     assert.equal(new URL(page.url()).searchParams.get("term"), "1272");
     assert.equal(new URL(page.url()).searchParams.get("campus"), "col");
     await profiles.waitFor({ state: "detached" });
+    // A previous lookup must not narrow either autocomplete or submission.
+    await primary.fill("PSYCH 1110");
+    await shortcuts
+      .getByRole("button", {
+        name: zh ? "先修课程" : "Prerequisite",
+        exact: true,
+      })
+      .click();
+    const required = builder.locator('input[name="prereq"]');
+    const request = page.waitForRequest(
+      (r) =>
+        r.url().includes("search/suggestions?") &&
+        new URL(r.url()).searchParams.get("prefix") === "PSYHC1100",
+    );
+    await required.fill("PSYHC1100");
+    assert.equal(new URL((await request).url()).searchParams.get("q"), "");
+    await controls
+      .getByRole("option", { name: "PSYCH 1100", exact: true })
+      .click();
+    await controls
+      .getByRole("button", {
+        name: zh ? "应用筛选" : "Apply filters",
+        exact: true,
+      })
+      .click();
+    await page.waitForURL(
+      (url) => url.searchParams.get("q") === 'prereq:"PSYCH 1100"',
+    );
+    assert.equal(await primary.inputValue(), 'prereq:"PSYCH 1100"');
+    await page.getByText("1100 or 1100H.", { exact: true }).first().waitFor();
+    assert.equal(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth,
+      ),
+      true,
+    );
+    await page.screenshot({
+      path: output + "/prereq-" + locale + "-" + width + ".png",
+    });
     assert.deepEqual(errors, []);
     await context.close();
   }

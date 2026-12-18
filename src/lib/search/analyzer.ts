@@ -13,6 +13,23 @@ export function fold(value: string) {
     .replace(/<[^>]*>/g, " ")
     .replace(/[’']/g, "");
 }
+/** Shared catalog query intent. Keep the subject apart from the complete number. */
+export function splitCourseCode(value: string) {
+  const normalized = value
+    .normalize("NFKC")
+    .trim()
+    .replace(/[_:/#-]+/g, " ");
+  const forward = /^([\p{L} &.']*?)\s*(\d{1,6}(?:\.\d+)?[a-z]{0,2})$/iu.exec(
+    normalized,
+  );
+  const reverse =
+    /^(\d{1,6}(?:\.\d+)?[a-z]{0,2})\s+([\p{L} &.']+)$/iu.exec(normalized) ??
+    /^(\d{1,6}(?:\.\d+)?)([\p{L}&.']+)$/iu.exec(normalized);
+  return {
+    subjectInput: (forward?.[1] ?? reverse?.[2] ?? value).trim(),
+    number: fold(forward?.[2] ?? reverse?.[1] ?? ""),
+  };
+}
 export function tokenize(value: string) {
   return fold(value).match(/[\p{L}]+|\d+(?:\.\d+)?[a-z]{0,2}/gu) ?? [];
 }
@@ -40,6 +57,42 @@ export function typoBudget(value: string) {
       : value.length >= 4
         ? 1
         : 0;
+}
+/** Apply the same edit limits and vocabulary-based word boundaries to every search surface. */
+export function spellingBudget(word: string, count: number) {
+  return (
+    typoBudget(word) ||
+    (word.length === 3 && count > 1 && !/^\d/.test(word) ? 1 : 0)
+  );
+}
+export function joinedWords(
+  input: string[],
+  vocabulary: { has(word: string): boolean },
+) {
+  const output: string[] = [];
+  for (let i = 0; i < input.length; i++) {
+    const pair = input[i] + (input[i + 1] ?? "");
+    if (!vocabulary.has(input[i]) && input[i + 1] && vocabulary.has(pair)) {
+      output.push(pair);
+      i++;
+    } else output.push(input[i]);
+  }
+  return output;
+}
+export function splitWord(
+  source: string,
+  vocabulary: { has(word: string): boolean },
+) {
+  const pairs: string[][] = [];
+  if (source.length >= 6 && !vocabulary.has(source)) {
+    for (let i = 3; i <= source.length - 3; i++) {
+      const left = source.slice(0, i),
+        right = source.slice(i);
+      if (vocabulary.has(left) && vocabulary.has(right))
+        pairs.push([left, right]);
+    }
+  }
+  return pairs;
 }
 export function prose(value: string) {
   return value

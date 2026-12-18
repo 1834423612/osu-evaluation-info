@@ -10,10 +10,12 @@ export function SearchMatch({
   if (
     !evidence ||
     (evidence.mode === "exact" &&
+      !evidence.fields.includes("prereq") &&
       !evidence.fields.includes("description") &&
       !evidence.instructorNames?.length)
   )
     return null;
+  const prerequisite = evidence.fields.includes("prereq");
   const description =
     evidence.fields.includes("description") &&
     !evidence.fields.includes("title");
@@ -23,17 +25,19 @@ export function SearchMatch({
       data-search-match={evidence.mode}
     >
       <span className="shrink-0 font-semibold">
-        {evidence.instructorNames?.length
-          ? evidence.mode === "fuzzy"
-            ? text(locale, "Similar instructor name", "相近的教师姓名")
-            : text(locale, "Matching instructor", "匹配的授课教师")
-          : evidence.mode === "relaxed"
-            ? text(locale, "Partial match", "部分关键词匹配")
-            : evidence.mode === "fuzzy"
-              ? text(locale, "Close match", "相近匹配")
-              : description
-                ? text(locale, "Description match", "介绍片段匹配")
-                : text(locale, "Prefix match", "前缀匹配")}
+        {prerequisite
+          ? text(locale, "Listed in prerequisites", "先修要求")
+          : evidence.instructorNames?.length
+            ? evidence.mode === "fuzzy"
+              ? text(locale, "Similar instructor name", "相近的教师姓名")
+              : text(locale, "Matching instructor", "匹配的授课教师")
+            : evidence.mode === "relaxed"
+              ? text(locale, "Partial match", "部分关键词匹配")
+              : evidence.mode === "fuzzy"
+                ? text(locale, "Close match", "相近匹配")
+                : description
+                  ? text(locale, "Description match", "介绍片段匹配")
+                  : text(locale, "Prefix match", "前缀匹配")}
       </span>
       {evidence.instructorNames?.length ? (
         <span>{evidence.instructorNames.join(" · ")}</span>
@@ -46,7 +50,9 @@ export function SearchMatch({
             .join(" · ")}
         </span>
       ) : null}
-      {description && evidence.snippet ? <p>{evidence.snippet}</p> : null}
+      {(prerequisite || description) && evidence.snippet ? (
+        <p>{evidence.snippet}</p>
+      ) : null}
     </div>
   );
 }

@@ -174,3 +174,134 @@ test("full-width prerequisite codes must name the same contiguous published refe
     );
   }
 });
+
+test("prerequisite codes inherit a subject only inside a course list and preserve the exact suffix", () => {
+  function matches(description, value = "PSYCH 1100", subject = "PSYCH") {
+    return matchesCourseQuery(
+      {
+        ...course,
+        subject,
+        subjectName: subject === "PSYCH" ? "Psychology" : subject,
+        description,
+      },
+      parseCourseQuery('prereq:"' + value + '"'),
+    );
+  }
+  for (const value of [
+    "PSYCH 1100",
+    "psych1100",
+    "Psychology 1100",
+    "1100 PSYCH",
+    "PSYHC1100",
+    "ＰＳＹＣＨ １１００",
+  ]) {
+    assert.ok(
+      matches("Prereq: Honors standing, and 1100, 1100H or 1100E.", value),
+      value,
+    );
+  }
+  assert.ok(
+    matches("Prereq: Psych 1000 (100), 1100 or 1100H.", "psych1100", "LING"),
+  );
+  assert.ok(matches("Prereq: Math 1151. Prereq or concur: 1100."));
+  assert.ok(
+    matches(
+      "Prereq: PSYCH1100 or permission of instructor.",
+      "PSYCH 1100",
+      "LING",
+    ),
+  );
+  assert.ok(matches("Prereq: 1100.01H or 1100.02.", "psych1100.01H"));
+  for (const negative of [
+    "Prereq: 1100H or 1100.01, 1100.02, or 1100.xx.",
+    "Prereq: Math 1000 or 1100.",
+    "Prereq: PSYCH placement or STAT 1100.",
+    "Prereq: Anthro 1100.",
+    "Prereq: 2220. Not open to students with credit for 1100.",
+    "Prereq: 2220. Co-req: 1100.",
+    "Prereq: 2220. Concur: 1100.",
+    "Uses 1100. No prerequisites.",
+  ])
+    assert.equal(matches(negative), false, negative);
+  assert.ok(matches("Prereq: psychology 1100.", "PSYCH 1100", "LING"));
+  assert.ok(matches("Prereq: psych 1100.", "Psychology 1100", "LING"));
+  assert.equal(matches("Prereq: 1100.", "psych1110"), false);
+  assert.equal(matches("Prereq: 1100.", "PSYCH 1100", "MATH"), false);
+});
+
+test("prerequisites keep list context through wildcard variants and stop at a separate enrollment restriction", () => {
+  function accepts(subject, description, code) {
+    return matchesCourseQuery(
+      { ...course, subject, description },
+      parseCourseQuery('prereq:"' + code + '"'),
+    );
+  }
+  const mixed = "Prereq: Math 1152, 1161.xx, 1172, 1181, or equiv.";
+  assert.equal(accepts("STAT", mixed, "MATH 1172"), true);
+  assert.equal(accepts("STAT", mixed, "STAT 1172"), false);
+  assert.equal(accepts("STAT", mixed, "MATH 1161"), false);
+  assert.equal(
+    accepts(
+      "PSYCH",
+      "Prereq: one of the following: 2367.02, 3331, or 3331H.",
+      "PSYCH 3331",
+    ),
+    true,
+  );
+  assert.equal(
+    accepts(
+      "ASTRON",
+      "Prereq: GE foundation natural sci course, and Math 1050 or above.",
+      "MATH 1050",
+    ),
+    true,
+  );
+  assert.equal(
+    accepts(
+      "CSE",
+      "Prereq: 2221. Concur (for students with credit for 2221): 2231.",
+      "CSE 2231",
+    ),
+    false,
+  );
+  assert.equal(
+    accepts(
+      "FILMSTD",
+      "Prereq: 2220. Not available to students with credit for 5194.",
+      "FILMSTD 5194",
+    ),
+    false,
+  );
+  assert.equal(
+    accepts(
+      "LING",
+      "Prereq: 3 credit hours in Linguistics, and 2000.",
+      "LING 2000",
+    ),
+    true,
+  );
+  assert.equal(
+    accepts("CSE", "Prereq: CSE 2221. GE foundation: MATH 1151.", "MATH 1151"),
+    false,
+  );
+});
+
+test("a new prerequisite heading resumes retrieval after a concurrent-only requirement", () => {
+  const sample = {
+    ...course,
+    subject: "SOCWORK",
+    description:
+      "Prereq: 3501 and 3502. Concur: 4188.01, 4188.02 or 4188.03. Prereq or concur: 4501 or 4502.",
+  };
+  for (const [no, expected] of [
+    ["3501", true],
+    ["4188.01", false],
+    ["4501", true],
+    ["4502", true],
+  ])
+    assert.equal(
+      matchesCourseQuery(sample, parseCourseQuery("prereq:SOCWORK" + no)),
+      expected,
+      no,
+    );
+});

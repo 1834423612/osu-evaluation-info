@@ -52,3 +52,37 @@ test("a visual edit cannot silently broaden malformed or oversized syntax", () =
     /long/i,
   );
 });
+
+test("starting a prerequisite search replaces an old standalone code in both the scope and submission", () => {
+  for (const text of [
+    "PSYCH 1110",
+    "PSYCH1100",
+    "1100 PSYCH",
+    "ＰＳＹＣＨ－１１００",
+  ]) {
+    assert.equal(
+      query.setCourseQueryFilter(text, "prereq", "PSYCH 1100"),
+      'prereq:"PSYCH 1100"',
+    );
+    const previous = query.parseCourseQuery(text + " subject:LING");
+    const fields = { prereq: "PSYCH 1100" };
+    assert.equal(
+      query.editCourseQueryFields(previous, fields, "prereq"),
+      "subject:LING",
+    );
+    assert.equal(
+      query.editCourseQueryFields(previous, fields),
+      'subject:LING prereq:"PSYCH 1100"',
+    );
+    assert.equal(previous.text, text);
+  }
+  const manual = 'PSYCH 3310 prereq:"PSYCH 1100"';
+  assert.equal(
+    query.setCourseQueryFilter(manual, "instructor", "Sam"),
+    manual + " instructor:Sam",
+  );
+  assert.equal(
+    query.setCourseQueryFilter("child development", "prereq", "PSYCH1100"),
+    "child development prereq:PSYCH1100",
+  );
+});

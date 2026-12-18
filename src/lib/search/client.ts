@@ -14,10 +14,11 @@ export function createIndexedCatalogSearch(
       cursor = url.searchParams.get("cursor");
     const advanced =
       parseCourseQuery(url.searchParams.get("q") ?? "").filters.length > 0;
-    if (advanced && url.searchParams.get("searchMode") === "live")
-      throw new Error(
-        "Field filters require indexed catalog search. Switch to catalog search.",
-      );
+    if (advanced) {
+      if (cursor && !cursor.startsWith("s:")) throw new InvalidSearchPage();
+      if (url.searchParams.get("searchMode") === "live")
+        url.searchParams.delete("searchMode");
+    }
     if (
       !url.searchParams.get("q")?.trim() ||
       url.searchParams.get("searchMode") === "live" ||

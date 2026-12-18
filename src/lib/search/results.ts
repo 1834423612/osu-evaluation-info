@@ -1,42 +1,22 @@
 import {
   parseCourseQuery,
-  courseQueryScore,
+  formatCourseQuery,
   type CourseQuery,
 } from "../catalog/course-query.ts";
+import { courseFieldIndex } from "./field-index.ts";
 import { fieldMatchMode, fieldTextScore } from "./field-match.ts";
-import { createHash } from "node:crypto";
+
 import { isDevSandbox } from "../development/sandbox.ts";
 import { CatalogInputError } from "../catalog/official-client.ts";
 import type { CatalogResponse, CatalogSearch } from "../catalog/types";
 import type { CatalogCorpus } from "./catalog-source";
-import { matchingSections, activeSectionFilters } from "./filters.ts";
+
 import type { SearchEvidence, SearchHit } from "./types";
 
-export const SEARCH_VERSION = "bm25-3";
-export function searchSignature(input: CatalogSearch) {
-  const query = (input.q ?? "").trim();
-  const hasFields = /\b(?:prereq|title|instructor|subject|number):/i.test(
-    query,
-  );
-  return createHash("sha256")
-    .update(
-      JSON.stringify([
-        hasFields ? SEARCH_VERSION + ":fields-3" : SEARCH_VERSION,
-        // Field clauses preserve literal identifiers; the keyword engine folds Unicode width.
-        hasFields ? query : input.q?.normalize("NFKC").trim().slice(0, 200),
-        input.term ?? "",
-        input.campus?.toUpperCase() ?? "COL",
-        input.subject?.toUpperCase() ?? "",
-        input.sort ?? "relevance",
-        input.limit ?? 12,
-        Object.entries(input.filters ?? {})
-          .filter(([, value]) => value)
-          .sort(),
-      ]),
-    )
-    .digest("hex")
-    .slice(0, 24);
-}
+import { courseSearchScope, searchSignature, SEARCH_VERSION } from "./scope.ts";
+import { collectFieldValues, suggestFieldValues } from "./field-suggestions.ts";
+import { splitCourseCode } from "./analyzer.ts";
+export { courseSearchScope, searchSignature, SEARCH_VERSION };
 export function readSearchCursor(
   input: CatalogSearch,
 ): { run: string; term: string; offset: number; signature: string } | null {
@@ -63,72 +43,43 @@ export function readSearchCursor(
     );
   }
 }
-export function courseSearchScope(
+
+// Numbers identify courses. Offer a correction inside its original clause, never
+// silently apply a different prerequisite. Limit retries to one field per query.
+function fieldAlternatives(
   corpus: CatalogCorpus,
   input: CatalogSearch,
   query: CourseQuery,
 ) {
-  const metadataQuery = courseQueryScore(
-    {
-      ...query,
-      filters: query.filters.filter((f) => f.field !== "instructor"),
-    },
-    corpus.engine.subjects.subjects,
+  const index = query.filters.findIndex(
+    ({ field, value }) =>
+      field === "number" ||
+      (field === "prereq" && !!splitCourseCode(value).number),
   );
-  const instructorFilters = query.filters.filter(
-    (f) => f.field === "instructor",
-  );
-  const instructorQuery = courseQueryScore({
-    ...query,
-    filters: instructorFilters,
-  });
-  const campus = (input.campus ?? "col").toUpperCase(),
-    subject = input.subject?.toUpperCase();
-  const facets = activeSectionFilters(input.filters);
-  const scope = new Map<
-    string,
-    { sections: ReturnType<typeof matchingSections>; instructorCost: number }
-  >();
-  function sectionsFor(id: string) {
-    const course = corpus.courses.get(id)!;
-    if (!facets.length && !instructorFilters.length) return course.sections;
-    const cached = scope.get(id);
-    if (cached) return cached.sections;
-    let sections = matchingSections(
-      corpus,
-      course,
-      facets,
-      input.filters?.["class-attribute"],
-    );
-    let instructorCost = 0;
-    if (instructorFilters.length) {
-      instructorCost = Infinity;
-      sections = sections.filter((section) => {
-        const cost = instructorQuery({ ...course, sections: [section] });
-        instructorCost = Math.min(instructorCost, cost);
-        return Number.isFinite(cost);
-      });
-    }
-    scope.set(id, { sections, instructorCost });
-    return sections;
-  }
-  function matchCost(id: string) {
-    const course = corpus.courses.get(id)!;
-    if (
-      (campus !== "ALL" && campus !== course.campusCode) ||
-      (subject && subject !== course.subject)
-    )
-      return Infinity;
-    const metadataCost = metadataQuery(course);
-    if (!Number.isFinite(metadataCost) || !sectionsFor(id).length)
-      return Infinity;
-    return Math.max(metadataCost, scope.get(id)?.instructorCost ?? 0);
-  }
-  return {
-    allowed: (id: string) => Number.isFinite(matchCost(id)),
-    sectionsFor,
-    matchCost,
-  };
+  if (index === -1) return [];
+  const { field, value } = query.filters[index];
+  const remaining = query.filters.filter((_, i) => i !== index);
+  const q = safeSuggestion({ text: query.text, filters: remaining });
+  if (q === null) return [];
+  const values = collectFieldValues(corpus, { ...input, q }, field);
+  return suggestFieldValues(values, field, value, corpus)
+    .flatMap((option) => {
+      const filters = query.filters.map((clause, i) =>
+        i === index ? { field, value: option.value } : clause,
+      );
+      const next = safeSuggestion({ text: query.text, filters });
+      return next && option.value !== value
+        ? [{ kind: "course" as const, query: next, label: next }]
+        : [];
+    })
+    .slice(0, 5);
+}
+function safeSuggestion(query: CourseQuery) {
+  try {
+    return formatCourseQuery(query);
+  } catch {
+    return null;
+  } // A suggestion may exceed the user's 200-character budget.
 }
 
 export function searchCorpus(
@@ -144,6 +95,8 @@ export function searchCorpus(
   const {
     allowed,
     sectionsFor: scopedSections,
+    ids,
+    describe,
     matchCost,
   } = courseSearchScope(corpus, input, query);
   const found =
@@ -153,7 +106,7 @@ export function searchCorpus(
           kind: "keyword" as const,
           subjects: [],
           alternatives: [],
-          hits: [...corpus.courses.keys()]
+          hits: [...ids]
             .flatMap<SearchHit>((id) => {
               const cost = matchCost(id);
               if (!Number.isFinite(cost)) return [];
@@ -228,7 +181,35 @@ export function searchCorpus(
     });
   const offset = cursor?.offset ?? 0,
     limit = Math.max(1, Math.min(24, input.limit ?? 12));
-  const courses = found.hits.slice(offset, offset + limit).map((hit) => ({
+  const pageHits = found.hits.slice(offset, offset + limit);
+  if (query.filters.length) {
+    const index = courseFieldIndex(corpus);
+
+    for (const hit of pageHits) {
+      const evidence = hit.evidence;
+      const corrections: SearchEvidence["corrections"] = [];
+      const cost = describe(hit.id, sectionsFor(hit.id), corrections);
+      const mode = fieldMatchMode(cost);
+      if (
+        evidence.mode === "exact" ||
+        (mode === "fuzzy" && evidence.mode === "prefix")
+      )
+        evidence.mode = mode;
+      evidence.fields = [
+        ...new Set([...evidence.fields, ...query.filters.map((f) => f.field)]),
+      ];
+      for (const change of corrections)
+        if (
+          !evidence.corrections.some(
+            (c) => c.from === change.from && c.to === change.to,
+          )
+        )
+          evidence.corrections.push(change);
+      if (evidence.fields.includes("prereq"))
+        evidence.snippet = index.prerequisite(hit.id)?.wording ?? "";
+    }
+  }
+  const courses = pageHits.map((hit) => ({
     ...corpus.courses.get(hit.id)!,
     sections: sectionsFor(hit.id).slice(0, 24),
     sectionsPartial:
@@ -263,6 +244,7 @@ export function searchCorpus(
   );
   const subjectChoices =
     nearSubjects.length > 1 || !courses.length ? nearSubjects : [];
+  const keywordNumber = splitCourseCode(query.text).number;
   const courseChoices = [
     ...new Map(
       found.alternatives.map((hit) => {
@@ -270,7 +252,11 @@ export function searchCorpus(
         return [
           `${doc.subject} ${doc.catalogNumber}`,
           {
-            query: `${doc.subject} ${doc.catalogNumber}`,
+            query:
+              safeSuggestion({
+                ...query,
+                text: `${doc.subject} ${doc.catalogNumber}`,
+              }) ?? "",
             label: `${doc.subject} ${doc.catalogNumber} · ${doc.title}`,
             kind: "course" as const,
           },
@@ -306,14 +292,22 @@ export function searchCorpus(
       relaxed: courses.some((course) => course.searchMatch.mode === "relaxed"),
       indexCourses: corpus.courses.size,
       suggestions: [
-        ...subjectChoices.slice(0, 5).map((item) => ({
-          query: (input.q ?? "").match(/\d{1,6}(?:\.\d+)?[a-z]{0,2}/i)?.[0]
-            ? `${item.code} ${(input.q ?? "").match(/\d{1,6}(?:\.\d+)?[a-z]{0,2}/i)![0]}`
-            : item.code,
-          label: `${item.code} · ${item.label}`,
-          kind: "subject" as const,
-        })),
-        ...courseChoices,
+        ...subjectChoices
+          .slice(0, 5)
+          .map((item) => ({
+            query:
+              safeSuggestion({
+                ...query,
+                text: [item.code, keywordNumber].filter(Boolean).join(" "),
+              }) ?? "",
+            label: item.code + " · " + item.label,
+            kind: "subject" as const,
+          }))
+          .filter((choice) => choice.query),
+        ...courseChoices.filter((choice) => choice.query),
+        ...(!found.hits.length && query.filters.length
+          ? fieldAlternatives(corpus, input, query)
+          : []),
       ],
     },
   };

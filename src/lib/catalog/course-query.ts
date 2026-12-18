@@ -1,12 +1,8 @@
-import { fieldTextScore } from "../search/field-match.ts";
-import { prerequisiteHeading } from "./prerequisite-heading.ts";
+import { splitCourseCode } from "../search/analyzer.ts";
+import { CourseFieldIndex } from "../search/field-index.ts";
+import { SubjectResolver } from "../search/subjects.ts";
 import type { CatalogCourse } from "./types";
-const plainText = (value: string) =>
-  value
-    .replace(/<[^>]*>/g, " ")
-    .replace(/&nbsp;|&#160;/gi, " ")
-    .replace(/&amp;/gi, "&")
-    .replace(/\s+/g, " ");
+export { prerequisiteText } from "../search/prerequisites.ts";
 export type CourseQueryField =
   "prereq" | "title" | "instructor" | "subject" | "number";
 export type CourseQuery = {
@@ -14,6 +10,9 @@ export type CourseQuery = {
   filters: { field: CourseQueryField; value: string }[];
 };
 export class CourseQueryError extends Error {}
+export function hasCourseFields(query: string) {
+  return /\b(?:prereq|title|instructor|subject|number):/i.test(query);
+}
 export function isCourseQueryField(value: string): value is CourseQueryField {
   return ["prereq", "title", "instructor", "subject", "number"].includes(value);
 }
@@ -24,7 +23,7 @@ export function parseCourseQuery(input: string): CourseQuery {
   const filters: CourseQuery["filters"] = [];
   const text = input
     .replace(
-      /\b([a-z][a-z-]*):(?:"([^"\n]*)"|([^\s"]+))/gi,
+      /\b([a-z][a-z-]*):(?:"([^"\n]*)"|((?<=prereq:)[a-z][a-z&-]*[ \t]+\d{3,5}(?:\.\d{1,3})?[a-z]{0,2}(?=\s|$)|[^\s"]+))/gi,
       (
         _all,
         key: string,
@@ -70,17 +69,38 @@ export function formatCourseQuery(query: CourseQuery): string {
   parseCourseQuery(result);
   return result;
 }
+/** Preview and submit the very same query. Manual compound queries retain their text. */
+export function editCourseQueryFields(
+  query: CourseQuery,
+  draft: Partial<Record<CourseQueryField, string>>,
+  skip?: CourseQueryField,
+) {
+  const filters = [...query.filters];
+  const prior = filters.find((f) => f.field === "prereq")?.value;
+  const replacing = draft.prereq?.trim() && draft.prereq.trim() !== prior;
+  const { subjectInput, number } = splitCourseCode(query.text);
+  const standalone =
+    /^[a-z][a-z&]{0,19}$/i.test(subjectInput) &&
+    /^\d{3,5}(?:\.\d{1,3})?[a-z]{0,2}$/i.test(number);
+  for (const field of Object.keys(draft) as CourseQueryField[]) {
+    const index = filters.findIndex((filter) => filter.field === field);
+    const value = skip === field ? "" : draft[field]?.trim();
+    if (index < 0) {
+      if (value) filters.push({ field, value });
+    } else filters.splice(index, 1, ...(value ? [{ field, value }] : []));
+  }
+  return formatCourseQuery({
+    text: replacing && standalone ? "" : query.text,
+    filters,
+  });
+}
+
 export function setCourseQueryFilter(
   input: string,
   field: CourseQueryField,
   value: string,
-): string {
-  const query = parseCourseQuery(input),
-    index = query.filters.findIndex((filter) => filter.field === field),
-    replacement = value.trim() ? [{ field, value: value.trim() }] : [];
-  if (index < 0) query.filters.push(...replacement);
-  else query.filters.splice(index, 1, ...replacement);
-  return formatCourseQuery(query);
+) {
+  return editCourseQueryFields(parseCourseQuery(input), { [field]: value });
 }
 export function removeCourseQueryFilter(input: string, index: number): string {
   const query = parseCourseQuery(input);
@@ -89,104 +109,14 @@ export function removeCourseQueryFilter(input: string, index: number): string {
   query.filters.splice(index, 1);
   return formatCourseQuery(query);
 }
-const normalize = (value: string) =>
-  plainText(value)
-    .normalize("NFKC")
-    .normalize("NFKD")
-    .replace(/\p{M}/gu, "")
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}.]+/gu, " ")
-    .trim();
-/** Preserve decimal suffixes and word boundaries: 1151.01 never matches 1151.02. */
-function contains(haystack: string, needle: string) {
-  const wanted = normalize(needle),
-    value = normalize(haystack);
-  if (!wanted) return false;
-  const start = value.indexOf(wanted);
-  if (start < 0) return false;
-  let at = start;
-  while (at >= 0) {
-    const before = value[at - 1],
-      after = value[at + wanted.length];
-    if (
-      (!before || before === " ") &&
-      (!after ||
-        after === " " ||
-        (after === "." && !/\d/.test(value[at + wanted.length + 1] ?? "")))
-    )
-      return true;
-    at = value.indexOf(wanted, at + 1);
-  }
-  return false;
-}
-export function prerequisiteText(description: string) {
-  const value = plainText(description);
-  const heading = prerequisiteHeading(value);
-  if (!heading) return "";
-  return value
-    .slice(heading.end)
-    .split(
-      /\b(?:co[ -]?req(?:uisites?)?|not open|repeatable|cross[- ]listed|GE foundation|GE theme|credit hours)\b/i,
-    )[0];
-}
-/** Compile field clauses once per request before traversing courses and sections. */
-export function courseQueryScore(
-  query: CourseQuery,
-  subjects: readonly { code: string }[] = [],
-) {
-  const scorers = query.filters.map(({ field, value }) => {
-    const normalized = normalize(value);
-    const score = fieldTextScore(value, { instructor: field === "instructor" });
-    if (field === "subject") {
-      const exactCode = subjects.find(
-        (subject) => normalize(subject.code) === normalized,
-      );
-      if (exactCode)
-        return (course: CatalogCourse) =>
-          course.subject === exactCode.code ? 0 : Infinity;
-      return (course: CatalogCourse) => {
-        const name = course.subjectName ?? "";
-        if (
-          normalize(course.subject) === normalized ||
-          normalize(name) === normalized
-        )
-          return 0;
-        return normalized.length >= 3 ? score(name) : Infinity;
-      };
-    }
-    if (field === "number")
-      return (course: CatalogCourse) =>
-        course.catalogNumber.toLowerCase() === value.toLowerCase()
-          ? 0
-          : Infinity;
-    if (field === "instructor")
-      return (course: CatalogCourse) => {
-        let best = Infinity;
-        for (const section of course.sections)
-          for (const person of section.instructors)
-            best = Math.min(best, score(person.name));
-        return best;
-      };
-    if (field === "prereq")
-      return (course: CatalogCourse) => {
-        const wording = prerequisiteText(course.description);
-        // Explicit identifiers must occur together and retain the full decimal/suffix.
-        if (/\d/.test(normalized))
-          return contains(wording, value) ? 0 : Infinity;
-        return score(wording);
-      };
-    return (course: CatalogCourse) => score(course.title);
-  });
-  return (course: CatalogCourse) => {
-    let worst = 0;
-    for (const score of scorers) {
-      worst = Math.max(worst, score(course));
-      if (!Number.isFinite(worst)) break;
-    }
-    return worst;
-  };
-}
-
+/** Single-course consumers use exactly the same field semantics as a restored catalog. */
 export function matchesCourseQuery(course: CatalogCourse, query: CourseQuery) {
-  return Number.isFinite(courseQueryScore(query)(course));
+  const subjects = new SubjectResolver([
+    {
+      subject: course.subject,
+      subjectName: course.subjectName ?? course.subject,
+    },
+  ]);
+  const index = new CourseFieldIndex(new Map([[course.id, course]]), subjects);
+  return Number.isFinite(index.compile(query.filters).score(course));
 }

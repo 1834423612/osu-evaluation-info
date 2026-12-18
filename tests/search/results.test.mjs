@@ -492,3 +492,154 @@ test("a plain instructor name returns only sections with one matching person in 
     4,
   );
 });
+
+function psychologyCatalog() {
+  const definitions = [
+    ["PSYCH", "2300", "COL", "Prereq: 1100 or 1100H."],
+    ["PSYCH", "3310", "MNS", "Prereq: 1100 (100), or 1100H (100H)."],
+    ["LING", "3701", "COL", "Prereq: 2000 or Psych 1100 (100), or 1100H."],
+    ["EARTHSC", "2200", "COL", "Prereq: 1100."],
+    [
+      "PSYCH",
+      "1100H",
+      "COL",
+      "Prereq: Honors standing. Not open to students with credit for 1100.",
+    ],
+    ["PSYCH", "3400", "COL", "Prereq: 1100.02."],
+    ["LING", "2300", "MNS", "Prereq: PSYCH 1100H."],
+    ["PSYCH", "1100", "MNS", "Introduction to psychology."],
+  ];
+  const { courses, sections } = rows(definitions.length);
+  for (const [
+    i,
+    [subject, number, campus, description],
+  ] of definitions.entries()) {
+    const identity = { subject, catalog_number: number, campus_code: campus };
+    Object.assign(courses[i], identity);
+    Object.assign(courses[i].data, {
+      subject,
+      subjectDesc: subject === "PSYCH" ? "Psychology" : subject,
+      catalogNumber: number,
+      campusCode: campus,
+      description,
+    });
+    for (const section of sections.slice(i * 2, i * 2 + 2)) {
+      Object.assign(section, identity);
+      section.data.meetings = [
+        { instructors: [{ displayName: "Morgan Riverstone" }] },
+      ];
+    }
+  }
+  return buildCatalogCorpus(courses, sections, snapshot);
+}
+
+test("scoped prerequisite lookup survives prepared restoration and shares corrections with suggestions", async () => {
+  const { decodePreparedCorpus, encodePreparedCorpus } =
+    await import("../../src/lib/search/prepared-corpus.ts");
+  const source = psychologyCatalog();
+  const { payload, digest } = encodePreparedCorpus(source);
+  const restored = decodePreparedCorpus(payload, digest, snapshot);
+  for (const corpus of [source, restored]) {
+    const search = (q, campus = "mns") =>
+      searchCorpus(corpus, { q, campus, filters: { component: "lec" } });
+    const codes = (q, campus) =>
+      search(q, campus)
+        .courses.map((c) => c.subject + " " + c.catalogNumber)
+        .sort();
+    for (const q of [
+      'prereq:"PSYCH 1100"',
+      "prereq:psych1100",
+      'prereq:"Psychology 1100"',
+      "prereq:PSYHC1100",
+      'prereq:"1100 psyhc"',
+      "prereq:PSYCH 1100",
+    ]) {
+      assert.deepEqual(codes(q), ["PSYCH 3310"], q);
+      assert.deepEqual(codes(q, "col"), ["LING 3701", "PSYCH 2300"], q);
+      assert.equal(search(q, "all").matchedSections, 3);
+    }
+    const match = search("prereq:psyhc1100").courses[0].searchMatch;
+    assert.equal(match.mode, "fuzzy");
+    assert.ok(match.corrections.some((c) => c.to === "PSYCH"));
+    assert.match(match.snippet, /1100 \(100\)/);
+    assert.deepEqual(codes('prereq:"PSYCH 1100" subject:EARTHSC', "col"), []);
+    assert.deepEqual(codes("prereq:psych1100.02", "col"), ["PSYCH 3400"]);
+    assert.deepEqual(codes("prereq:psych1100.01", "col"), []);
+    assert.deepEqual(codes("prereq:psych1110", "col"), []);
+    const mixed = search("laboratry subject:PSYHC prereq:PSYHC1100", "col");
+    assert.equal(mixed.totalCourses, 1);
+    assert.ok(mixed.searchInfo.corrections.some((c) => c.to === "PSYCH"));
+    assert.ok(mixed.courses[0].searchMatch.fields.includes("prereq"));
+    const suggest = suggestions.createFieldSuggestionSearch();
+    for (const input of [
+      "psyhc1100",
+      "Psychology 1100",
+      "1100 psych",
+      "psych1110",
+    ]) {
+      const options = await suggest(
+        corpus,
+        { campus: "mns", q: "subject:PSYCH" },
+        "prereq",
+        input,
+      );
+      assert.equal(options[0]?.value, "PSYCH 1100", input);
+      assert.equal(
+        search('prereq:"' + options[0].value + '" subject:PSYCH').totalCourses,
+        1,
+      );
+    }
+    assert.deepEqual(
+      await suggest(
+        corpus,
+        { campus: "mns", q: "subject:LING" },
+        "prereq",
+        "math 1100",
+      ),
+      [],
+    );
+  }
+});
+
+test("field search recovers spacing, abbreviation and typos without crossing fields or replacing selected filters", () => {
+  const corpus = psychologyCatalog();
+  const search = (q) => searchCorpus(corpus, { q, campus: "col" });
+  for (const q of [
+    "title:laboratorymethods",
+    'title:"labora tory"',
+    "instructor:morganriverstone",
+    'instructor:"moran riverstnoe"',
+    'title:"methdos lab"',
+  ]) {
+    assert.equal(search(q).totalCourses, 5, q);
+  }
+  assert.equal(search("title:LaboratoryMorgan").totalCourses, 0);
+  assert.equal(search("subject:PSYHC").totalCourses, 3);
+  assert.equal(search("subject:PSYHC").searchInfo.corrections[0].to, "PSYCH");
+  assert.equal(search("title:Morgan").totalCourses, 0);
+  for (const [input, corrected] of [
+    ["number:2030 subject:PSYCH", "number:2300 subject:PSYCH"],
+    ["prereq:psych1110 subject:PSYCH", 'prereq:"PSYCH 1100" subject:PSYCH'],
+  ]) {
+    const result = search(input);
+    assert.equal(result.totalCourses, 0);
+    assert.ok(
+      result.searchInfo.suggestions.some((s) => s.query === corrected),
+      input,
+    );
+  }
+  const mixed = search('PSYCH 2300 prereq:"PSYCH 1100"');
+  for (const s of mixed.searchInfo.suggestions)
+    assert.match(s.query, /prereq:"PSYCH 1100"/);
+});
+
+test("a single-word title in the vocabulary does not hide other titles with the same words separated", () => {
+  const source = rows(2);
+  source.courses[0].data.title = "Healthcare";
+  source.courses[1].data.title = "Health Care";
+  const corpus = buildCatalogCorpus(source.courses, source.sections, snapshot);
+  assert.deepEqual(
+    searchCorpus(corpus, { q: "title:healthcare" }).courses.map((c) => c.title),
+    ["Healthcare", "Health Care"],
+  );
+});
