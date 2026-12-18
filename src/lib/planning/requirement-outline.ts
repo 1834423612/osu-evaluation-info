@@ -110,6 +110,16 @@ function reviewReason(
 ) {
   const t = (en: string, zh: string) => plannerText(locale, en, zh);
   switch (issue) {
+    case "belowGrade":
+      return t(
+        "The recorded grade is below the minimum. The course can still earn credit.",
+        "记录的成绩低于本项最低要求，课程学分仍可计入总学分。",
+      );
+    case "unverifiedGrade":
+      return t(
+        "A non-letter pass alone cannot confirm this minimum grade.",
+        "仅凭通过标记无法确认达到最低成绩，请核对学校审核结果。",
+      );
     case "attempt":
       return t(
         "Course records disagree. Check the term, status, credits and source.",
@@ -376,6 +386,8 @@ export function auditProgramView(
     let status: Status;
     if (record?.report) {
       status = record.report.status;
+    } else if (record?.issue === "belowGrade") {
+      status = "remaining";
     } else if (record?.kind === "unlinked" || record?.kind === "conflict") {
       status = "unknown";
     } else if (rule.reportedStatus && !rule.referenceRule) {

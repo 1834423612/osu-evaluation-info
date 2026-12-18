@@ -3,6 +3,7 @@ import {
   allocationEvidence,
   disputedAttempts,
 } from "./academic-evidence.ts";
+import { resultPlan } from "./course-results.ts";
 import { areaTitles } from "./degree-attributes.ts";
 import { collegeSurveys } from "./degree-branches.ts";
 import {
@@ -179,7 +180,7 @@ export function academicFacts(
   // The board can coalesce a second import or a retake. An audit still
   // describes its own observation, never the board's preferred status.
   const visible = new Set(rows.map((row) => row.course.id));
-  for (const semester of plan.semesters)
+  for (const semester of resultPlan(plan).semesters)
     for (const course of semester.courses) {
       if (!course.id || visible.has(course.id) || !assigned.has(course.id))
         continue;

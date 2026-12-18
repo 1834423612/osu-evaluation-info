@@ -1,4 +1,5 @@
 import { planSchema, type Plan } from "./model.ts";
+import { resultPlan } from "./course-results.ts";
 import { requirementCoverage } from "./groups.ts";
 import { requirementProgress } from "./snapshots.ts";
 import { addPlanningCourse, semesterCampus } from "./workspace.ts";
@@ -177,7 +178,7 @@ export function recommendCourses(plan: Plan, options: RecommendationOptions) {
       ? sequenceHints(options.example, source.tree)
       : null;
   const observations = new Map<string, Plan["semesters"][number]["courses"]>();
-  for (const s of plan.semesters)
+  for (const s of resultPlan(plan).semesters)
     for (const c of s.courses)
       if (
         c.kind === "course" &&
@@ -648,16 +649,17 @@ export function applyRecommendationBundle(
     catalogTerm: null,
   };
   const courses = [];
+  // Read the effective outcomes but preserve source registrations and
+  // personal results separately in the saved plan.
+  const attempts = resultPlan(plan).semesters.flatMap((s) => s.courses);
   for (const c of items) {
-    const existing = next.semesters
-      .flatMap((s) => s.courses)
-      .filter(
-        (x) =>
-          x.kind === "course" &&
-          x.evidenceRole === "observation" &&
-          x.subject === c.subject &&
-          x.number === c.number,
-      );
+    const existing = attempts.filter(
+      (x) =>
+        x.kind === "course" &&
+        x.evidenceRole === "observation" &&
+        x.subject === c.subject &&
+        x.number === c.number,
+    );
     if (
       existing.some(
         (x) => x.status === "completed" || x.status === "in-progress",

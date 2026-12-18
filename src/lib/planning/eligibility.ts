@@ -6,6 +6,7 @@ import {
 } from "./course-catalog.ts";
 import { termOrder } from "./schedule.ts";
 import { academicRows } from "./academic-evidence.ts";
+import { effectiveGrade, meetsMinimum } from "./final-grades.ts";
 
 export type Eligibility = "eligible" | "conditional" | "blocked" | "unknown";
 const creditThreshold =
@@ -78,17 +79,53 @@ export function courseEligibility(
     2,
   );
   const clause = prior.split(/\b(?:not open|repeatability)\b/i)[0];
-  const extra =
+  const outside =
     corequisite !== undefined ||
-    hasRegistrationRestriction(
-      description.slice(0, description.indexOf(text)),
-    ) ||
-    requiresOtherEvidence(clause);
+    hasRegistrationRestriction(description.slice(0, description.indexOf(text)));
+  const extra = outside || requiresOtherEvidence(clause);
   const references = prerequisiteReferences(clause, subject, subjects);
   if (!references.length)
     return !extra && /\b(?:none|no prerequisites)\b/i.test(clause)
       ? "eligible"
       : "unknown";
+  // Only bind a grade when it belongs unambiguously to this one course.
+  // Mixed alternatives, consent, placement, etc. retain the review path.
+  if (!outside && references.length === 1) {
+    const reference = references[0];
+    const normalized = clause.replace(/[−–‐‑]/g, "-").trim();
+    const after =
+      /^prereq(?:uisite)?s?\s*[:.]\s*(?:([a-z&]+)\s+)?\d{4}(?:\.\d{1,2})?[a-z]?\s+with\s+(?:a\s+)?(?:minimum\s+)?(?:grade\s+of\s+)?([a-d][+-]?)\s*(?:or\s+(?:better|higher|above))?\.?$/i.exec(
+        normalized,
+      );
+    const before =
+      /^prereq(?:uisite)?s?\s*[:.]\s*(?:a\s+)?(?:minimum\s+)?grade\s+of\s+([a-d][+-]?)(?:\s+or\s+(?:better|higher|above))?\s+in\s+(?:([a-z&]+)\s+)?\d{4}(?:\.\d{1,2})?[a-z]?\.?$/i.exec(
+        normalized,
+      );
+    const floor = after?.[2] ?? before?.[1];
+    if (floor) {
+      // Navigation tolerates unknown prefixes by defaulting to the host
+      // subject. That fallback cannot establish an academic requirement.
+      const prefix = after?.[1] ?? before?.[2];
+      if (prefix && prefix.toUpperCase() !== reference.subject)
+        return "unknown";
+      const grades = observations
+        .filter(
+          ({ course, term }) =>
+            course.status === "completed" &&
+            course.subject === reference.subject &&
+            course.number === reference.number &&
+            term !== "credit" &&
+            term !== "unassigned" &&
+            termOrder(term, target) < 0,
+        )
+        .map(({ course }) => meetsMinimum(effectiveGrade(course), floor));
+      if (grades.length && grades.every((met) => met === true))
+        return "eligible";
+      if (grades.length && grades.every((met) => met === false))
+        return "blocked";
+      if (grades.length) return "unknown";
+    }
+  }
   const states = references.map((reference) => {
     const evidence = observations.filter(({ course }) =>
       matchesPrerequisite(reference, course, clause),

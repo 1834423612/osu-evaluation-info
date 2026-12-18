@@ -12,6 +12,7 @@ import {
   type RefTree,
 } from "./reference-model.ts";
 import { ruleRoutes, type Estimate } from "./reference-needs.ts";
+import { effectiveGrade } from "./final-grades.ts";
 import { scale, units } from "./reference-optimizer.ts";
 import { minimums } from "./reference-plan.ts";
 import type { StudyInput, StudyPlan } from "./reference-solver.ts";
@@ -136,7 +137,7 @@ function selection(
   };
 }
 
-type Progress = Map<string, number>;
+type Progress = Map<string, Pick<Estimate, "hours" | "grade">>;
 
 function studentEvidence(
   input: StudyInput,
@@ -251,7 +252,10 @@ function studentEvidence(
       uncertain = true;
     const posted = status !== "planned";
     if (posted && (!term || term <= end) && !ambiguous && !attempt?.disputed)
-      progress.set(code, supported ?? 0);
+      progress.set(code, {
+        hours: supported ?? 0,
+        grade: status === "completed" ? effectiveGrade(course) : undefined,
+      });
     if (status === "completed") {
       if (term && periods.includes(term)) {
         const campus =
@@ -532,9 +536,15 @@ function assess(
   const codes = [...new Set(tree.nodes.flatMap((n) => n.options))];
   const fixed = new Map<string, Estimate>();
   for (const code of codes) {
-    const hours = progress.get(code);
-    if (hours !== undefined)
-      fixed.set(code, { code, hours, fixed: true, rank: 0, available: true });
+    const attempt = progress.get(code);
+    if (attempt)
+      fixed.set(code, {
+        code,
+        ...attempt,
+        fixed: true,
+        rank: 0,
+        available: true,
+      });
   }
   const run = (estimates: Map<string, Estimate>) =>
     ruleRoutes(tree, estimates, 4, undefined, !!input.options.degree);

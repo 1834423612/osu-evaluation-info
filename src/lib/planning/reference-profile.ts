@@ -77,6 +77,9 @@ import {
   type Load,
 } from "./reference-optimizer.ts";
 import type { Estimate, StudyIssue } from "./reference-needs.ts";
+import { effectiveGrade } from "./final-grades.ts";
+import { resultPlan } from "./course-results.ts";
+import { gradeIssue } from "./reference-grades.ts";
 
 export type StudyOptions = {
   start: string;
@@ -115,6 +118,7 @@ function asPredicate(
   text: string,
   owner: string,
   eligible: Set<string>,
+  estimates: ReadonlyMap<string, Estimate>,
   goal?: DegreeGoal,
 ): Predicate {
   const review: Predicate = {
@@ -137,10 +141,14 @@ function asPredicate(
           : 1,
   };
   const descend = (node: Requisite) =>
-    asPredicate(node, order, text, owner, eligible, goal);
+    asPredicate(node, order, text, owner, eligible, estimates, goal);
   if (!value) return review;
   if ((value.op === "course" || value.op === "pattern") && value.code) {
     const code = value.code;
+    const required = (candidate: string): Predicate =>
+      gradeIssue(estimates.get(candidate)?.grade, value.grade)
+        ? { op: "false" }
+        : { op: "course", code: candidate, order };
     // The collector incorrectly carried the hosting department across a
     // semicolon for this exact clause. Retain the literal and require review
     // when using the department specified before the first catalog number.
@@ -155,7 +163,7 @@ function asPredicate(
     )
       return {
         op: "all",
-        args: [{ op: "course", code: "ECON 2002.01", order }, review],
+        args: [required("ECON 2002.01"), review],
       };
     // Explicit ".xx" is a course family. Bare 1430 in the two Fisher
     // prerequisites can be previewed against the active BDP options, but
@@ -176,7 +184,7 @@ function asPredicate(
           args: [
             {
               op: "any",
-              args: codes.map((code) => ({ op: "course", code, order })),
+              args: codes.map(required),
             },
             review,
           ],
@@ -193,13 +201,13 @@ function asPredicate(
       if (variants.length) {
         const match: Predicate = {
           op: "any",
-          args: variants.map((c) => ({ op: "course", code: c, order })),
+          args: variants.map(required),
         };
         return stat || intro ? { op: "all", args: [match, review] } : match;
       }
-      return pattern ? { op: "false" } : { op: "course", code, order };
+      return pattern ? { op: "false" } : required(code);
     }
-    return { op: "course", code, order };
+    return required(code);
   }
   if ((value.op === "all" || value.op === "any") && value.args?.length) {
     return { op: value.op, args: value.args.map(descend) };
@@ -213,6 +221,22 @@ function asPredicate(
       value.op === "or_equivalent"
     )
       return primary;
+    if (value.op === "minimum_grade" && value.grade) {
+      const minimum = value.grade;
+      // A failed alternative must stay false inside its OR, not veto
+      // another valid course or turn an entire prerequisite into review.
+      const restrict = (condition: Predicate): Predicate => {
+        if (condition.op === "all" || condition.op === "any")
+          return { ...condition, args: condition.args.map(restrict) };
+        if (
+          condition.op === "course" &&
+          gradeIssue(estimates.get(condition.code)?.grade, minimum)
+        )
+          return { op: "false" };
+        return condition;
+      };
+      return { op: "all", args: [restrict(primary), review] };
+    }
     if (value.op === "minimum_grade" || value.op === "linked_clause")
       return { op: "all", args: [primary, review] };
   }
@@ -263,13 +287,14 @@ function standingFloor(expression: Requisite | null, text: string): number {
 // Duplicate observations cannot establish extra credit, and an unknown amount
 // establishes no minimum. A confirmed total can still replace this lower bound.
 function standingEvidence(plan: Plan, before: string) {
+  const { semesters } = resultPlan(plan);
   const earned = new Map<string, number>();
   const dated = new Map<string, number>();
   const latest = new Map<string, string>();
   // If the same non-repeat appears completed on two different dates,
   // never unlock class standing before both reports support it. Leave a
   // separately identified retake or external award independent.
-  for (const semester of plan.semesters) {
+  for (const semester of semesters) {
     if (
       semester.creditOrigin === "transfer" ||
       semester.creditOrigin === "exam"
@@ -284,7 +309,7 @@ function standingEvidence(plan: Plan, before: string) {
       if ((latest.get(key) ?? "") < date) latest.set(key, date);
     }
   }
-  for (const semester of plan.semesters)
+  for (const semester of semesters)
     for (const course of semester.courses) {
       const status = academicStatus(course, semester);
       if (status !== "completed" && status !== "in-progress") continue;
@@ -473,7 +498,7 @@ export function prepareStudy(input: StudyInput) {
   );
   // Board rows exclude unselected alternatives. Preserve that choice when
   // suggesting new courses as addPlanningCourse would otherwise select one.
-  for (const s of plan.semesters)
+  for (const s of resultPlan(plan).semesters)
     for (const c of s.courses) {
       if (
         c.status !== "planned" ||
@@ -919,6 +944,7 @@ export function prepareStudy(input: StudyInput) {
       observationsByCode.set(code, row);
       estimates.set(code, {
         code,
+        grade: completed ? effectiveGrade(course) : undefined,
         hours: hours ?? 0,
         fixed: true,
         rank: 0,
@@ -1047,6 +1073,7 @@ export function prepareStudy(input: StudyInput) {
             rule.text,
             code,
             eligible,
+            estimates,
             options.degree,
           ),
         );
@@ -1065,6 +1092,7 @@ export function prepareStudy(input: StudyInput) {
             rule.text,
             code,
             eligible,
+            estimates,
             options.degree,
           );
         const clause = options.degree

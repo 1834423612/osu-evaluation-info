@@ -1,4 +1,6 @@
 import type { RefNode, RefTree } from "./reference-model.ts";
+import type { ReportedGrade } from "./final-grades.ts";
+import { gradeIssue } from "./reference-grades.ts";
 import { minimums } from "./reference-plan.ts";
 import { units } from "./reference-optimizer.ts";
 export type StudyIssue = {
@@ -39,6 +41,7 @@ export type StudyIssue = {
 };
 export type Estimate = {
   code: string;
+  grade?: ReportedGrade;
   hours: number;
   amounts?: number[];
   fixed: boolean;
@@ -97,6 +100,25 @@ export function ruleRoutes(
   guided = false,
   poolRisk?: (route: Route) => number,
 ) {
+  const nodes = new Map(tree.nodes.map((n) => [n.path, n]));
+  // Evaluate a posted attempt in the context of this specific path. A C-
+  // can still contribute to an unrelated branch with no grade floor.
+  function unmetGrade(code: string, path: string) {
+    const grade = estimates.get(code)?.grade;
+    if (!grade) return;
+    for (let at = path; at; at = at.split(".").slice(0, -1).join(".")) {
+      const constraint = nodes
+        .get(at)
+        ?.rules.find(
+          (r) => r.kind === "mingrade" && gradeIssue(grade, r.grade),
+        );
+      if (constraint?.grade) return constraint.grade;
+    }
+  }
+  if (pinned.size)
+    pinned = new Map(
+      [...pinned].filter(([code, path]) => !unmetGrade(code, path)),
+    );
   // Reserve the full assigned subtree before selecting anything. Even when a
   // k-of-n parent follows another child, the pinned credit still counts
   // against its exact limits. Add these needs to the final route only once.
@@ -233,7 +255,6 @@ export function ruleRoutes(
   // The bounded frontier can keep twelve good variants that all reuse
   // a core seat. Try a disjoint choice from that exact pool at the same
   // credit value before reporting a duplicate. Pinned work stays put.
-  const nodes = new Map(tree.nodes.map((n) => [n.path, n]));
   const alternatives = new Map<string, Estimate[]>();
   function replaceDuplicate(a: Route, b: Route) {
     if (!guided || !b.needs.length) return null;
@@ -638,11 +659,17 @@ export function ruleRoutes(
       .flatMap((child) => build(child, banned)[0].checks)
       .concat(metChildren.flatMap((r) => r.checks));
     if (manual) checks.push(check("condition", limits.grade ?? undefined));
+    let floor: string | undefined;
     for (const code of options) {
       const assigned = pinned.get(code);
       if (assigned && !mayShare(assigned, n.path)) continue;
       const entry = estimates.get(code);
       if (!entry?.available) continue;
+      const blocked = unmetGrade(code, n.path);
+      if (blocked) {
+        floor = blocked;
+        continue;
+      }
       // One course, one choice. A change in fixed units between terms can
       // satisfy a different parent threshold. Keep its variants together so
       // the same code can never supply two distinct courses.
@@ -669,7 +696,11 @@ export function ruleRoutes(
       return [
         {
           ...blank(),
-          gaps: [check(options.length ? "unavailable" : "manual")],
+          gaps: [
+            floor
+              ? check("condition", floor)
+              : check(options.length ? "unavailable" : "manual"),
+          ],
           checks,
         },
       ];

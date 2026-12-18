@@ -143,6 +143,43 @@ test("course records alone never establish grade, consent or program restriction
   assert.equal(check("Prereq: CSE 1223."), "conditional");
 });
 
+test("only a simple, dated prerequisite and an explicitly known grade can resolve a grade floor", () => {
+  let i = 0;
+  const plan = addPlanningCourse(
+    emptyPlan(),
+    { subject: "CSE", number: "1223" },
+    "Autumn2026",
+    () => "grade-" + ++i,
+  );
+  const row = plan.semesters[0].courses[0];
+  row.status = "completed";
+  const check = (clause) =>
+    courseEligibility(plan, "Spring2027", "Prereq: " + clause, "CSE", [
+      { code: "CSE", title: "Computer Science and Engineering" },
+    ]);
+  row.bdpGrade = "C-";
+  assert.equal(check("CSE 1223 with a grade of C or better."), "blocked");
+  assert.equal(check("CSE 1223 with a C− or better."), "eligible");
+  assert.equal(check("Minimum grade of C in CSE 1223."), "blocked");
+  assert.equal(check("UNKNOWN 1223 with a C− or better."), "unknown");
+  assert.equal(
+    check("CSE 1223 with a C or better, or permission of instructor."),
+    "unknown",
+  );
+  row.bdpGrade = "PA";
+  assert.equal(check("CSE 1223 with a grade of C or better."), "unknown");
+  row.bdpGrade = "A";
+  assert.equal(
+    courseEligibility(
+      plan,
+      "Autumn2026",
+      "Prereq: minimum grade of C in CSE 1223.",
+      "CSE",
+      [],
+    ),
+    "blocked",
+  );
+});
 test("unknown placement and equivalent routes keep a missing course from becoming a hard block", () => {
   const plan = emptyPlan();
   const check = (clause) =>

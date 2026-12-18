@@ -26,6 +26,35 @@ const options = {
   quantitativeSubjects: ["MATH"],
   maxQuantitative: 1,
 };
+test("a manually failed registration can be recommended again without moving the original attempt", () => {
+  const plan = fixture();
+  plan.semesters[0].term = "Autumn2026";
+  const row = plan.semesters[0].courses[0];
+  row.status = "in-progress";
+  row.personalResult = {
+    term: "Autumn2026",
+    grade: "E",
+    campus: "COL",
+    hours: 5,
+  };
+  const before = structuredClone(plan);
+  assert.ok(
+    recommendCourses(plan, options).candidates.some(
+      (c) => c.key === "MATH 1151",
+    ),
+  );
+  let n = 0;
+  const next = applyRecommendationBundle(
+    plan,
+    [{ subject: "MATH", number: "1151", credits: 5 }],
+    "Spring2027",
+    () => "attempt-" + ++n,
+  );
+  assert.deepEqual(plan, before);
+  assert.deepEqual(next.semesters[0].courses[0], row);
+  assert.equal(next.semesters.at(-1).courses[0].repeated, true);
+  assert.equal(next.semesters.at(-1).courses[0].personalResult, undefined);
+});
 test("recommended retakes preserve all unsuccessful historical attempts", () => {
   for (const status of ["withdrawn", "dropped", "failed"]) {
     const plan = fixture();

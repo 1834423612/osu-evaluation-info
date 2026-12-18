@@ -28,6 +28,7 @@ let seq = 0;
 const id = () => "row-" + ++seq;
 const courseCode = (number) => ({ subject: "CSE", number });
 const make = (f) => projectReference(f.plan, f.tree);
+const gradeFloor = rule("mingrade", null, "grade", { grade: "C" });
 const use = (p, r, number, credits = 3) =>
   assignRequirement(
     p,
@@ -39,6 +40,148 @@ const use = (p, r, number, credits = 3) =>
     "COL",
   );
 
+test("a grade floor inherited from a parent controls both linked coverage and automatic choices, not earned hours", () => {
+  for (const [grade, applies] of [
+    ["C-", false],
+    ["PA", false],
+    ["C", true],
+    [undefined, true],
+  ]) {
+    const f = fixture({
+      children: [A],
+      rules: [rule("anyxof", 1), gradeFloor],
+    });
+    const initial = make(f);
+    const plan = use(initial, initial.requirements[1], "1223");
+    Object.assign(plan.semesters[0].courses[0], {
+      status: "completed",
+      bdpGrade: grade,
+    });
+    for (const rule of plan.requirements) {
+      assert.equal(
+        requirementCoverage(plan, rule.id).fulfilled,
+        applies,
+        grade,
+      );
+      assert.equal(
+        requirementCoverage(plan, rule.id).credits,
+        applies ? 3 : 0,
+        grade,
+      );
+    }
+    const pinned = solveReference({ ...f, plan });
+    assert.equal(
+      pinned.matched.some((m) => m.code === A),
+      applies,
+      grade,
+    );
+    assert.equal(pinned.gaps.length > 0, !applies, grade);
+    const unlinked = solveReference(
+      record(f, A, "completed", "Autumn2026", 3, { bdpGrade: grade }),
+    );
+    assert.equal(unlinked.priorCredits, 3, grade);
+    assert.equal(
+      unlinked.matched.some((m) => m.code === A),
+      applies,
+      grade,
+    );
+  }
+});
+test("a low grade blocks only the affected route, not a valid alternative or an unrelated course", () => {
+  const f = fixture({
+    children: [
+      {
+        options: [A, B],
+        rules: [rule("xfromcourseset", 1, "courses"), gradeFloor],
+      },
+      C,
+    ],
+  });
+  const solution = solveReference(
+    record(f, A, "completed", "Autumn2026", 3, { bdpGrade: "D" }),
+  );
+  assert.deepEqual(solution.picks.map((p) => p.code).sort(), [B, C]);
+  assert.equal(solution.gaps.length, 0);
+});
+test("minimum grades on structured prerequisites respect alternatives and prevent a known insufficient result from unlocking a course", () => {
+  for (const [grade, allowed] of [
+    ["D", false],
+    ["C-", false],
+    ["PA", false],
+    ["C", true],
+    [undefined, true],
+  ]) {
+    const f = fixture(B, {
+      [B]: {
+        rules: [
+          clause({
+            op: "minimum_grade",
+            grade: "C",
+            arg: { op: "any", args: [course(A), course(X)] },
+          }),
+        ],
+      },
+    });
+    const p = record(f, A, "completed", "Autumn2026", 3, { bdpGrade: grade });
+    assert.equal(
+      solveReference(p).picks.some((row) => row.code === B),
+      allowed,
+      grade,
+    );
+    assert.equal(
+      solveReference(
+        record(p, X, "completed", "Autumn2026", 3, { bdpGrade: "B" }),
+      ).picks.some((row) => row.code === B),
+      true,
+      grade,
+    );
+  }
+});
+test("a grade attached directly to a prerequisite family applies to the specific variant", () => {
+  const micro = "ECON 2001.01";
+  const f = fixture(
+    { children: [micro, B] },
+    {
+      [B]: {
+        rules: [clause({ op: "pattern", code: "ECON 2001.XX", grade: "C" })],
+      },
+    },
+  );
+  const p = record(f, micro, "completed", "Autumn2026", 3, { bdpGrade: "D" });
+  assert.equal(
+    solveReference(p).picks.some((row) => row.code === B),
+    false,
+  );
+});
+test("linking a manually completed observation verifies effective status but keeps the original registration", () => {
+  const personalResult = {
+    term: "Autumn2026",
+    grade: "B",
+    campus: "COL",
+    hours: 3,
+  };
+  const f = record(
+    fixture({ children: [A, B] }),
+    A,
+    "in-progress",
+    "Autumn2026",
+    3,
+    { personalResult },
+  );
+  const preview = solveReference(f);
+  assert.equal(preview.priorCredits, 3);
+  assert.equal(preview.matches[0].status, "completed");
+  const applied = applyReferenceSchedule(f, preview, id, {
+    acknowledge: true,
+    links: preview.matches,
+  });
+  assert.equal(applied.semesters[0].courses[0].status, "in-progress");
+  assert.deepEqual(
+    applied.semesters[0].courses[0].personalResult,
+    personalResult,
+  );
+  assert.equal(applied.allocations.length, 2);
+});
 test("reference groups need distinct children, courses and credits together, always estimates", () => {
   const f = fixture({
     children: [A, B, C],

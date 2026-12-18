@@ -1,4 +1,6 @@
 import type { Plan, PlanCourse } from "./model.ts";
+import { effectiveGrade } from "./final-grades.ts";
+import { gradeIssue } from "./reference-grades.ts";
 import { allocationEvidence } from "./academic-evidence.ts";
 import { assignmentCareer, referenceEdition } from "./reference-model.ts";
 import { placedCatalogEvidence } from "./schedule.ts";
@@ -133,7 +135,8 @@ export function referenceCoverages(plan: Plan, programId: string) {
     if (!ref) continue;
     const pool = new Map<string, Assigned>();
     const group = children.get(rule.id) ?? [];
-    const disabled = !valid || !referenceBranch(byId, rule).length;
+    const path = referenceBranch(byId, rule);
+    const disabled = !valid || !path.length;
     let pending = false;
     if (!disabled)
       for (const id of assigned.get(rule.id) ?? []) {
@@ -144,6 +147,13 @@ export function referenceCoverages(plan: Plan, programId: string) {
           course.evidenceRole !== "observation" ||
           !["planned", "in-progress", "completed"].includes(course.status) ||
           !referenceOption(rule, course)
+        )
+          continue;
+        if (
+          course.status === "completed" &&
+          path.some((r) =>
+            gradeIssue(effectiveGrade(course), r.referenceRule?.grade),
+          )
         )
           continue;
         const estimate = estimates.get(id);

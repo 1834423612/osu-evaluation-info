@@ -59,6 +59,22 @@ function view(plan, locale = "en") {
 }
 const grade = rule("mingrade", null, "grade", { grade: "C" });
 
+test("the private requirement view identifies an insufficient grade without labelling the earned course a failure", () => {
+  const f = record(fixture({}), code, "completed", "Autumn2026");
+  const plan = reference(f.plan, { rules: [grade] });
+  const attempt = plan.semesters[0].courses[0];
+  attempt.bdpGrade = "D";
+  const [, parent, choice] = view(plan);
+  assert.equal(choice.status, "remaining");
+  assert.equal(parent.status, "remaining");
+  assert.match(choice.evidence.join(" "), /below the minimum/i);
+  assert.equal(attempt.status, "completed");
+  attempt.bdpGrade = "PA";
+  const pending = view(plan, "zh")[2];
+  assert.equal(pending.status, "unknown");
+  assert.match(pending.evidence.join(" "), /无法确认/);
+});
+
 test("a matching private report explains a transfer in the same reference version without assigning credits", () => {
   const plan = reference(report(), { rules: [grade] });
   const snapshot = structuredClone(plan);
@@ -242,6 +258,7 @@ test("private status requires confirmation on the same exact option, including f
   const plan = report();
   const attempt = plan.semesters[1].courses[0];
   delete plan.semesters[1].creditOrigin;
+  delete attempt.bdpGrade;
   attempt.status = "in-progress";
   plan.requirements[1].reportedStatus = "in-progress";
   plan.requirements[2].reportedStatus = "in-progress";

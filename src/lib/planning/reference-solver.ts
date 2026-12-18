@@ -919,6 +919,7 @@ export function applyReferenceSchedule(
     plan.semesters.flatMap((s) => s.courses.map((c) => c.id)),
   );
   const confirmed: { courseId: string; requirementId: string }[] = [];
+  const observations = links.length ? allocationEvidence(plan) : undefined;
   for (const link of links) {
     const rule = plan.requirements.find(
       (r) => r.programId === program.id && r.referenceRule?.path === link.path,
@@ -930,7 +931,7 @@ export function applyReferenceSchedule(
       !rule ||
       !record ||
       !referenceOption(rule, record) ||
-      record.status !== link.status
+      observations?.get(link.courseId)?.status !== link.status
     )
       throw Error("invalid_match");
     if (link.status === "planned") {

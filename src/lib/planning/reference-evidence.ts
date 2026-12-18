@@ -1,4 +1,7 @@
 import type { Plan, PlanCourse } from "./model.ts";
+import { effectiveGrade } from "./final-grades.ts";
+import { resultPlan } from "./course-results.ts";
+import { gradeIssue } from "./reference-grades.ts";
 import type { BoardCourse } from "./workspace.ts";
 import { allocationEvidence } from "./academic-evidence.ts";
 import { scheduledTerm } from "./schedule.ts";
@@ -20,7 +23,13 @@ type Report = {
 
 export type ReferenceRecord = {
   kind: "report" | "unlinked" | "linked" | "conflict";
-  issue?: "attempt" | "assignment" | "report" | "limit" | "placement";
+  issue?:
+    | "attempt"
+    | "assignment"
+    | "report"
+    | "limit"
+    | "placement"
+    | NonNullable<ReturnType<typeof gradeIssue>>;
   codes: string[];
   single: boolean;
   grade?: string;
@@ -50,7 +59,7 @@ function conflictingAttempts(plan: Plan, attempts: Map<string, PlanCourse>) {
     string,
     { status: string; credits: number | null; term?: string; origin?: string }
   >();
-  for (const semester of plan.semesters)
+  for (const semester of resultPlan(plan).semesters)
     for (const c of semester.courses) {
       if (!c.id || !attempts.has(c.id)) continue;
       const code = key(c);
@@ -196,9 +205,24 @@ export function referenceEvidence(
       kind: linked ? "linked" : "unlinked",
     };
     records.set(rule.id, entry);
+    // Only flag an entire choice when every observed option is ineligible.
+    // A lower grade on one unrelated alternative must not invalidate another.
+    const blocked = entry.codes.map((code) => {
+      const course = roster.get(code)!.course;
+      if (course.status !== "completed") return;
+      for (const branch of path) {
+        const grade = branch.referenceRule?.grade;
+        if (!grade) continue;
+        const issue = gradeIssue(effectiveGrade(course), grade);
+        if (issue) return { issue, grade } as const;
+      }
+    });
     if (entry.codes.some((code) => conflicts.has(code)))
       entry.issue = "attempt";
-    else if (
+    else if (blocked[0] && blocked.every((item) => !!item)) {
+      entry.grade = blocked[0].grade;
+      entry.issue = blocked[0].issue;
+    } else if (
       entry.codes.some((code) =>
         [...(occupied.get(code) ?? [])].some((id) => id !== rule.id),
       )
