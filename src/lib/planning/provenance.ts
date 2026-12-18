@@ -1,3 +1,4 @@
+import { reportCourses } from "./report-grades.ts";
 import { auditRequirement } from "./programs.ts";
 import { academicTitle } from "./academic-text.ts";
 import type { Plan, PlanCourse } from "./model.ts";
@@ -157,7 +158,12 @@ export function addProvenance(
       program.remainingCredits = Number(remaining[1]);
       continue;
     }
-    if (plan.source === "expanded-audit" && headingFonts.size && program) {
+    if (
+      !observed &&
+      plan.source === "expanded-audit" &&
+      headingFonts.size &&
+      program
+    ) {
       const headingCells = (cells ?? []).filter(
         (c) =>
           c.font &&
@@ -250,6 +256,9 @@ export function addProvenance(
     const dashes = line.match(/^([–—-]{2,})\s*(.+)/);
     if (
       standard &&
+      // A bare enrollment row belongs to the preceding rule. A standard
+      // "(through ...)" wrapper prints both the rule and its observation.
+      (!observed || /\((?:through|Courses:|Milestones:)/i.test(line)) &&
       (dashes ||
         /\((?:Courses|Milestones):\s*\(/i.test(line) ||
         /^(?:[A-Z][A-Z&]+ \d{4}|.+\(through )/.test(line)) &&
@@ -266,11 +275,7 @@ export function addProvenance(
       );
       // Progress totals can count branches. Only an explicit minimum is a rule.
       const minimumCourses = countClause ? Number(countClause[1]) : null;
-      const codes = [
-        ...line.matchAll(
-          /\b([A-Z][A-Z&]{1,11})\s+(\d{4}(?:\.\d{1,2})?[A-Z]?)\b/g,
-        ),
-      ].filter((m) => !["AU", "SP", "SU"].includes(m[1]));
+      const codes = reportCourses(line);
       requirement = {
         id: `requirement-${plan.requirements.length + 1}`,
         documentId,
@@ -308,6 +313,7 @@ export function addProvenance(
       stack.push({ id: requirement.id, x: depth });
     }
     if (
+      !observed &&
       plan.source === "expanded-audit" &&
       !/^(?:Take |Fulfill |Course with|Courses:|Courses Progress|Applied Version|Catalog Term)|\bHOURS\b|\bCURRENTLY TAKING\b|\bTAKEN IN\b|\bTRANSFERRED\b|\bPLANNED FOR\b|\bhidden unless taken\b|^\d+\s*$/.test(
         line,
@@ -321,6 +327,7 @@ export function addProvenance(
     // Text-only fallback retains numeric clauses with unresolved hierarchy.
     // Geometry-backed report headings above establish hierarchy automatically.
     if (
+      !observed &&
       plan.source === "expanded-audit" &&
       !headingFonts.size &&
       !/\b(?:not|except|unless)\b/i.test(line)
@@ -367,10 +374,7 @@ export function addProvenance(
         line,
       )
     ) {
-      for (const m of line.matchAll(
-        /\b([A-Z][A-Z&]{1,11})\s+(\d{4}(?:\.\d{1,2})?[A-Z]?)\b/g,
-      )) {
-        if (["AU", "SP", "SU"].includes(m[1])) continue;
+      for (const m of reportCourses(line)) {
         const observation =
           observed?.subject === m[1] && observed.number === m[2];
         const evidenceRole = observation ? "observation" : "option";

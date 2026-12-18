@@ -1,5 +1,5 @@
 import { browserUuid } from "../uuid.ts";
-import { planSchema, type Plan } from "./model.ts";
+import { planSchema, type Plan, type PlanCourse } from "./model.ts";
 import {
   mergeSnapshots,
   removeSnapshot,
@@ -80,6 +80,26 @@ function identityKeys(plan: Plan) {
         ? [
             {
               id: c.id,
+              course: c,
+              campus: s.campus,
+              term: (s.term ?? c.term)?.replaceAll(" ", ""),
+              // Unlike stable IDs, a private note can outlive a change from
+              // registered to completed. Only consider the same dated attempt.
+              attempt:
+                c.kind === "course" &&
+                c.evidenceRole === "observation" &&
+                c.subject &&
+                c.number &&
+                (s.term || c.term) &&
+                s.creditOrigin !== "transfer" &&
+                s.creditOrigin !== "exam"
+                  ? JSON.stringify([
+                      documents.get(c.documentId ?? s.documentId ?? ""),
+                      c.subject,
+                      c.number,
+                      (s.term ?? c.term)?.replaceAll(" ", ""),
+                    ])
+                  : undefined,
               key: JSON.stringify([
                 documents.get(c.documentId ?? s.documentId ?? ""),
                 c.kind,
@@ -108,6 +128,115 @@ function identityKeys(plan: Plan) {
       key: JSON.stringify([documents.get(p.documentId), programIdentity(p)]),
     })),
   };
+}
+type CourseIdentity = ReturnType<typeof identityKeys>["courses"][number];
+function retainResults(
+  old: CourseIdentity[],
+  fresh: CourseIdentity[],
+  kept: Set<string>,
+  stable: Map<string, string>,
+) {
+  const notes = old.filter((r) => r.course.personalResult && !kept.has(r.id));
+  if (!notes.length) return [];
+  const attempts = (rows: CourseIdentity[]) =>
+    rows.flatMap((row) =>
+      row.attempt ? [{ id: row.id, key: row.attempt }] : [],
+    );
+  const changed = remap(attempts(old), attempts(fresh), kept);
+  const byId = new Map(fresh.map((r) => [r.id, r]));
+  const conflicts = (a?: string, b?: string) => !!(a && b && a !== b);
+  const detached: PlanCourse[] = [];
+  for (const row of notes) {
+    const previous = row.course,
+      note = previous.personalResult!;
+    const exact = stable.get(row.id);
+    const match = byId.get(exact ?? changed.get(row.id) ?? "");
+    // The original placement is retained only for an unchanged planned row.
+    // Do not transport a note onto a different campus, section or retake.
+    if (
+      match &&
+      !match.course.personalResult &&
+      (exact ||
+        (row.attempt &&
+          row.attempt === match.attempt &&
+          match.term === note.term &&
+          !conflicts(row.campus, match.campus) &&
+          !conflicts(note.campus, match.campus) &&
+          !conflicts(previous.section, match.course.section) &&
+          !conflicts(previous.session, match.course.session)))
+    )
+      match.course.personalResult = note;
+    else detached.push(previous);
+  }
+  return detached;
+}
+
+// Preserve a missing or ambiguous note as local data. Discard the superseded
+// report's grade, credits, allocations, title and page reference.
+function keepLocalResults(plan: Plan, detached: PlanCourse[]) {
+  if (!detached.length) return;
+  let doc = plan.documents.find(
+    (d) =>
+      d.source === "manual" &&
+      !plan.programs.some((p) => p.documentId === d.id && p.reference),
+  );
+  if (!doc) {
+    doc = {
+      id: browserUuid(),
+      source: "manual",
+      auditMode: "unknown",
+      pdfOrigin: "export",
+      catalogTerm: null,
+    };
+    plan.documents.push(doc);
+  }
+  for (const {
+    personalResult,
+    subject,
+    number,
+    section,
+    session,
+  } of detached) {
+    if (!personalResult || !subject || !number) continue;
+    const { term, campus } = personalResult;
+    let bucket = plan.semesters.find(
+      (s) =>
+        s.documentId === doc.id &&
+        s.term === term &&
+        s.campus === campus &&
+        s.courses.length < 100,
+    );
+    if (!bucket) {
+      bucket = {
+        documentId: doc.id,
+        term,
+        campus,
+        reportedCredits: null,
+        courses: [],
+      };
+      plan.semesters.push(bucket);
+    }
+    bucket.courses.push({
+      id: browserUuid(),
+      documentId: doc.id,
+      // Retain the attempt identifiers to avoid collapsing a different
+      // section in a later report into this local row.
+      ...(section && { section }),
+      ...(session && { session }),
+      subject,
+      number,
+      kind: "course",
+      evidenceRole: "observation",
+      status: "planned",
+      credits: null,
+      page: null,
+      personalResult,
+      repeated:
+        plan.semesters.some((s) =>
+          s.courses.some((c) => c.subject === subject && c.number === number),
+        ) || undefined,
+    });
+  }
 }
 // Keep unique, still-current identities stable across reimports. A concurrent
 // client may have edited the previous row while this report was being read.
@@ -192,6 +321,12 @@ export function replaceImportedReports(current: Plan, incoming: Plan) {
   const keptCourses = new Set(kept.courses.map((c) => c.id));
   const keptRules = new Set(kept.requirements.map((r) => r.id));
   const courseMap = remap(old.courses, fresh.courses, keptCourses);
+  const detached = retainResults(
+    old.courses,
+    fresh.courses,
+    keptCourses,
+    courseMap,
+  );
   const ruleMap = remap(old.requirements, fresh.requirements, keptRules);
   const original = new Map(
     current.semesters.flatMap((s) => s.courses.map((c) => [c.id, c] as const)),
@@ -290,5 +425,6 @@ export function replaceImportedReports(current: Plan, incoming: Plan) {
       new Set(retained.programs.map((p) => p.id)),
     ),
   );
+  keepLocalResults(next, detached);
   return planSchema.parse(pruneAllocations(next));
 }

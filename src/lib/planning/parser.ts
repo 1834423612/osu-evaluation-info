@@ -1,6 +1,12 @@
 import { emptyPlan, planSchema, type Plan, type PlanCourse } from "./model.ts";
 import { academicTitle } from "./academic-text.ts";
 import { reportRows } from "./pdf-rows.ts";
+import { gradeOutcome } from "./final-grades.ts";
+import {
+  gradeRequirement,
+  reportCourses,
+  reportGrade,
+} from "./report-grades.ts";
 import { addProvenance } from "./provenance.ts";
 export type PdfLine = {
   text: string;
@@ -53,7 +59,7 @@ function importedStatus(
   gradeContext: boolean,
   studentPlan: boolean,
 ): PlanCourse["status"] {
-  if (ambiguous) return "unknown";
+  if (ambiguous || gradeRequirement(line)) return "unknown";
   if (/\bwithdrawn\b|\bgrade\s*:?\s*W\b|\sW\s*$/i.test(line))
     return "withdrawn";
   if (/\bdropped\b/i.test(line)) return "dropped";
@@ -108,6 +114,7 @@ export function parsePlanLines(
     catalogs = new Set<string>();
   const modes = new Set<string>();
   let creditColumn: number | null = null;
+  let gradeColumn: { x: number; page: number } | undefined;
   const campuses: Record<
     string,
     NonNullable<Plan["semesters"][number]["campus"]>
@@ -119,6 +126,7 @@ export function parsePlanLines(
     Newark: "NWK",
     Wooster: "WST",
   };
+  const conflictingGrades = new WeakSet<PlanCourse>();
   const conflictingCredits = new WeakSet<PlanCourse>();
   const conflictingStatuses = new WeakSet<PlanCourse>();
   // Attach provenance to the exact parsed row. A code can also appear as
@@ -147,8 +155,14 @@ export function parsePlanLines(
     const column = cells?.find((c) =>
       /^(?:credits?|hours?)$/i.test(c.text.trim()),
     );
-    if (column) {
-      creditColumn = column.x;
+    const gradeHeader =
+      cells?.find((c) =>
+        /^(?:final\s+)?(?:grade|gr\.?)$/i.test(c.text.trim()),
+      ) ??
+      (column && cells?.find((c) => /^status$/i.test(c.text.trim())));
+    if ((column || gradeHeader) && !reportCourses(line).length) {
+      creditColumn = column?.x ?? null;
+      gradeColumn = gradeHeader && { x: gradeHeader.x, page };
       continue;
     }
     if (
@@ -164,6 +178,7 @@ export function parsePlanLines(
       };
       plan.semesters.push(semester);
       creditColumn = null;
+      gradeColumn = undefined;
       continue;
     }
     if (
@@ -185,6 +200,7 @@ export function parsePlanLines(
       };
       plan.semesters.push(semester);
       creditColumn = null;
+      gradeColumn = undefined;
       continue;
     }
     const campus = line.match(
@@ -198,11 +214,7 @@ export function parsePlanLines(
     // Audits repeat courses in requirement nodes. Keep candidates unassigned; never sum them.
     const throughIndex = line.search(/\bthrough\s+(?=[A-Z][A-Z&]+\s+\d{4})/);
     const courseText = throughIndex >= 0 ? line.slice(throughIndex) : line;
-    const matches = [
-      ...courseText.matchAll(
-        /\b([A-Z][A-Z&]{1,11})\s+(\d{4}(?:\.\d{1,2})?[A-Z]?)\b/g,
-      ),
-    ].filter((m) => !["AU", "SP", "SU"].includes(m[1]));
+    const matches = reportCourses(courseText);
     if (!matches.length && !/\bplaceholder\b/i.test(line)) continue;
     const ambiguous =
       matches.length > 1 ||
@@ -242,12 +254,36 @@ export function parsePlanLines(
     const creditBucket = ["transfer", "exam"].includes(
       semester.creditOrigin ?? "",
     );
-    const status = importedStatus(
-      line,
+    const reported = importedStatus(
+      courseText,
       ambiguous,
       creditBucket || !!observedTerm,
       source === "student-plan",
     );
+    const gradeCells =
+      gradeColumn?.page === page
+        ? cells?.filter((c) => Math.abs(c.x - gradeColumn!.x) < 18)
+        : undefined;
+    const printed =
+      !ambiguous && matches.length
+        ? reportGrade(
+            courseText,
+            reported,
+            gradeCells?.length === 1 ? gradeCells[0].text : undefined,
+            !!(observedTerm || semester.term),
+            creditBucket,
+          )
+        : undefined;
+    const bdpGrade = printed === "F" ? undefined : printed;
+    const outcome =
+      printed === "F" ? "failed" : bdpGrade && gradeOutcome(bdpGrade);
+    const status = !outcome
+      ? reported
+      : outcome === "earned"
+        ? "completed"
+        : outcome === "audit" || outcome === "pending"
+          ? "unknown"
+          : outcome;
     const candidates = matches.length
       ? matches.map((m) => ({ subject: m[1], number: m[2] }))
       : [{ subject: null, number: null }];
@@ -262,7 +298,7 @@ export function parsePlanLines(
         .slice(titleStart)
         .replace(/^\s*Placeholder:\s*/i, "")
         .split(
-          /\s+\(?\d+(?:\.\d+)?\s*(?:hours?|credits?)\b|\s+(?:CURRENTLY TAKING|TAKEN IN|TRANSFERRED|PLANNED FOR)\b|\(through|\(Courses:/i,
+          /\s+\(?\d+(?:\.\d+)?\s*(?:h(?:ours?)?|credits?)\b|\s+(?:CURRENTLY TAKING|TAKEN IN|TRANSFERRED|PLANNED FOR)\b|\(through|\(Courses:/i,
         )[0]
         .replace(/\s+\([A-Z0-9]{4}\).*$/, "")
         .replace(
@@ -273,7 +309,19 @@ export function parsePlanLines(
         .trim();
       const course: PlanCourse = {
         ...candidate,
-        title: academicTitle(titleText),
+        title: academicTitle(
+          printed
+            ? titleText
+                .replace(
+                  /\s+(?:Autumn|Spring|Summer)\s*['\u2019]?(?:\d{2}|20\d{2})\b.*$/i,
+                  "",
+                )
+                .replace(
+                  /\s+(?:(?:\d{1,2}(?:\.\d+)?\s+)?(?:grade\s*:?\s*|completed\s+)|\d{1,2}(?:\.\d+)?\s+)[A-Z]{1,3}(?:\s*[-+\u2212\u2013\u2010\u2011])?\s*$/i,
+                  "",
+                )
+            : titleText,
+        ),
         term: observedTerm,
         section:
           source === "student-plan"
@@ -287,6 +335,7 @@ export function parsePlanLines(
             ? "unknown"
             : "option"
           : source === "student-plan" ||
+              bdpGrade ||
               status !== "unknown" ||
               /\bthrough\b/i.test(line)
             ? "observation"
@@ -298,6 +347,7 @@ export function parsePlanLines(
               ? Number(credit[1])
               : null,
         status,
+        ...(bdpGrade && { bdpGrade }),
         repeated: /\b(?:retake|repeat(?:ed)?)\b/i.test(line) || undefined,
         page,
       };
@@ -306,6 +356,8 @@ export function parsePlanLines(
           c.subject === course.subject &&
           c.number === course.number &&
           c.kind === course.kind &&
+          (source !== "student-plan" ||
+            (c.section === course.section && c.session === course.session)) &&
           (c.evidenceRole !== "observation" ||
             course.evidenceRole !== "observation" ||
             (c.term ?? null) === (course.term ?? null)) &&
@@ -322,11 +374,15 @@ export function parsePlanLines(
         !ambiguous &&
         status === "completed" &&
         course.kind === "course" &&
-        /\b(?:TRANSFERRED\b|K[ABCD]\s*\)*$|EM\s*\)*$)/i.test(courseText)
+        (bdpGrade === "EM" ||
+          bdpGrade?.startsWith("K") ||
+          /\b(?:TRANSFERRED\b|K[ABCD]\s*\)*$|EM\s*\)*$)/i.test(courseText))
       ) {
         awardOrigins.set(
           existing ?? course,
-          /\bEM\s*\)*$/i.test(courseText) ? "exam" : "transfer",
+          bdpGrade === "EM" || /\bEM\s*\)*$/i.test(courseText)
+            ? "exam"
+            : "transfer",
         );
       }
       if (!existing) {
@@ -348,15 +404,28 @@ export function parsePlanLines(
           existing.credits = null;
         } else if (!conflictingCredits.has(existing))
           existing.credits ??= course.credits;
-        if (existing.status === "unknown" && !conflictingStatuses.has(existing))
-          existing.status = course.status;
-        else if (
-          course.status !== "unknown" &&
-          course.status !== existing.status
+        if (conflictingStatuses.has(existing)) continue;
+        // An explicit pending mark is evidence too. A later repeated line
+        // cannot resolve conflicting outcomes in the same report.
+        if (
+          (existing.status !== "unknown" || existing.bdpGrade) &&
+          (course.status !== "unknown" || course.bdpGrade) &&
+          existing.status !== course.status
         ) {
           conflictingStatuses.add(existing);
+          delete existing.bdpGrade;
           existing.status = "unknown";
+          continue;
         }
+        if (existing.status === "unknown") existing.status = course.status;
+        if (
+          existing.bdpGrade &&
+          course.bdpGrade &&
+          existing.bdpGrade !== course.bdpGrade
+        )
+          conflictingGrades.add(existing);
+        if (conflictingGrades.has(existing)) delete existing.bdpGrade;
+        else if (course.bdpGrade) existing.bdpGrade = course.bdpGrade;
       }
     }
   }

@@ -295,3 +295,157 @@ test("repeated attempts with different report terms stay attached to their own r
     assert.equal(row.term, ["Autumn2025", "Autumn2026"][index]);
   }
 });
+
+test("a refreshed attempt keeps the private result separately as the BDP status changes", () => {
+  const result = { term: "Spring2027", campus: "COL", grade: "A-", hours: 3 };
+  const p = student(
+    "Spring 2027",
+    "Columbus",
+    a + " 3h In progress",
+    b + " 3h Planned",
+  );
+  courseRows(p)[0].personalResult = result;
+  const completed = student(
+    "Spring 2027",
+    "Columbus",
+    b + " 3h Planned",
+    a + " (0010) 3h Completed B+",
+  );
+  const n = replaceImportedReports(p, completed);
+  const stored = courseRows(n).find((c) => c.number === "1223");
+  assert.deepEqual(stored.personalResult, result);
+  assert.equal(stored.status, "completed");
+  assert.equal(stored.bdpGrade, "B+");
+  assert.notEqual(stored.id, courseRows(p)[0].id);
+  assert.equal(
+    courseRows(n).find((c) => c.number === "2123").personalResult,
+    undefined,
+  );
+  const failed = student("Spring 2027", "Columbus", a + " 3h Grade: E");
+  const updated = replaceImportedReports(n, failed);
+  assert.equal(courseRows(updated).length, 1);
+  assert.deepEqual(courseRows(updated)[0].personalResult, result);
+  assert.equal(courseRows(updated)[0].status, "failed");
+  assert.equal(courseRows(updated)[0].bdpGrade, "E");
+  const same = replaceImportedReports(updated, failed);
+  assert.deepEqual(courseRows(same)[0].personalResult, result);
+  assert.equal(courseRows(same)[0].id, courseRows(updated)[0].id);
+});
+
+test("a missing or ambiguous attempt preserves the note locally without attaching it to a different BDP attempt", () => {
+  const p = student("Spring 2027", "Columbus", a + " (0010) 3h Completed A");
+  const result = { term: "Spring2027", campus: "COL", grade: "A-", hours: 3 };
+  courseRows(p)[0].personalResult = result;
+  for (const fresh of [
+    student("Spring 2027", "Columbus", b + " 3h In progress"),
+    student("Spring 2027", "Columbus", a + " (0020) 3h Completed B"),
+    student("Spring 2027", "Mansfield", a + " 3h Completed B"),
+    student("Summer 2027", "Columbus", a + " 3h Completed B"),
+    student(
+      "Spring 2027",
+      "Columbus",
+      a + " 3h Completed B",
+      "Spring 2027",
+      "Columbus",
+      a + " 3h Completed C",
+    ),
+  ]) {
+    const n = replaceImportedReports(p, fresh);
+    const again = replaceImportedReports(n, fresh);
+    for (const plan of [n, again]) {
+      const retained = courseRows(plan).filter((c) => c.personalResult);
+      assert.equal(retained.length, 1);
+      const [manual] = retained;
+      assert.equal(
+        plan.documents.find((doc) => doc.id === manual.documentId).source,
+        "manual",
+      );
+      assert.equal(manual.status, "planned");
+      assert.equal(manual.bdpGrade, undefined);
+      assert.equal(manual.credits, null);
+      assert.equal(manual.page, null);
+      assert.deepEqual(manual.personalResult, result);
+      assert.equal(manual.number, "1223");
+    }
+  }
+});
+
+test("refreshing a planned row preserves a result at the user's placement, never shifts it onto another term", () => {
+  const p = seed(a);
+  const id = courseRows(p)[0].id;
+  const moved = placeCourse(p, id, "Autumn2027");
+  const note = { term: "Autumn2027", grade: "B" };
+  courseRows(moved)[0].personalResult = note;
+  const unchanged = replaceImportedReports(moved, imported(a));
+  assert.deepEqual(courseRows(unchanged)[0].personalResult, note);
+  assert.equal(boardCourses(unchanged)[0].term, "Autumn2027");
+  const fresh = student("Spring 2027", a + " 3h Completed A");
+  const updated = replaceImportedReports(unchanged, fresh);
+  const rows = courseRows(updated);
+  assert.equal(rows.find((c) => c.bdpGrade === "A").personalResult, undefined);
+  assert.deepEqual(rows.find((c) => c.personalResult)?.personalResult, note);
+  assert.equal(updated.schedule.placements.length, 0);
+});
+
+test("a repeated attempt's note stays with its report term when the rows are reordered", () => {
+  const p = student(
+    "Spring 2027",
+    a + " 3h Completed E",
+    "Autumn 2027",
+    a + " Repeat 3h Registered",
+  );
+  courseRows(p)[1].personalResult = { term: "Autumn2027", grade: "B" };
+  const n = replaceImportedReports(
+    p,
+    student(
+      "Autumn 2027",
+      a + " Repeat 3h Completed B+",
+      "Spring 2027",
+      a + " 3h Completed E",
+    ),
+  );
+  assert.deepEqual(
+    courseRows(n).map((c) => [c.bdpGrade, c.personalResult?.grade]),
+    [
+      ["B+", "B"],
+      ["E", undefined],
+    ],
+  );
+});
+
+test("a grade never follows the first of two same-term sections just because it appears first", () => {
+  const previous = student("Spring 2027", a + " 3h Registered");
+  courseRows(previous)[0].personalResult = { term: "Spring2027", grade: "A-" };
+  const incoming = student(
+    "Spring 2027",
+    a + " (0010) 3h Completed A",
+    a + " (0020) 3h Completed B",
+  );
+  const refreshed = replaceImportedReports(previous, incoming);
+  assert.deepEqual(
+    courseRows(refreshed)
+      .filter((c) => c.section)
+      .map((c) => [c.section, c.bdpGrade, c.personalResult]),
+    [
+      ["0010", "A", undefined],
+      ["0020", "B", undefined],
+    ],
+  );
+  assert.equal(courseRows(refreshed).find((c) => c.personalResult)?.page, null);
+});
+
+test("a detached note retains only enough attempt identity to prevent the next report merging unrelated sections", () => {
+  const p = student("Spring 2027", a + " (0010) Session 1 3h Registered");
+  courseRows(p)[0].personalResult = { term: "Spring2027", grade: "A-" };
+  const n = replaceImportedReports(
+    p,
+    student("Spring 2027", a + " (0020) Session 2 3h Completed B+"),
+  );
+  const manual = courseRows(n).find((c) => c.personalResult);
+  assert.deepEqual([manual.section, manual.session], ["0010", "1"]);
+  assert.equal(
+    boardCourses(n).find((r) => r.course.section === "0020")?.course
+      .personalResult,
+    undefined,
+  );
+});

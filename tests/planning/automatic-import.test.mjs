@@ -93,10 +93,11 @@ test("wrapped standard audit rows distinguish requirement alternatives from cred
   ).plan;
   assert.equal(plan.programs[0].code, "SYNTHETIC-BA");
   assert.equal(plan.requirements[1].title, "Writing");
-  assert.equal(
-    plan.semesters[0].courses.find((c) => c.subject === "ENGLISH").status,
-    "completed",
-  );
+  const award = plan.semesters.find((s) => s.creditOrigin === "transfer");
+  const writing = award.courses.find((c) => c.subject === "ENGLISH");
+  assert.equal(award.term, null);
+  assert.equal(writing.status, "completed");
+  assert.equal(writing.bdpGrade, "KA");
   assert.equal(
     plan.semesters[0].courses.find((c) => c.subject === "CSE").credits,
     4,
