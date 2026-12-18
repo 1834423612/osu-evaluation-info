@@ -7,6 +7,7 @@ import { CampusLabel } from "@/components/ui/campus-label";
 import { PlanningAssistantFrame } from "./planning-assistant-frame";
 import { cn } from "@/lib/utils";
 import { SearchField } from "@/components/ui/search-field";
+import { createLocalTextIndex } from "@/lib/search/local-text";
 import { useActionNotice } from "@/hooks/use-action-notice";
 import { trackUmamiEvent } from "@/components/analytics/umami-analytics";
 import { Button } from "@/components/ui/button";
@@ -14,6 +15,7 @@ import { ChoiceSelect } from "@/components/ui/choice-select";
 import {
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
@@ -552,7 +554,15 @@ export function SemesterBoard({
     });
     return () => cancelAnimationFrame(frame);
   }, [arrival, onArrive]);
-  const all = boardCourses(plan);
+  const all = useMemo(() => boardCourses(plan), [plan]);
+  const plannedIndex = useMemo(
+    () =>
+      createLocalTextIndex(all, ({ course }) => [
+        [course.subject, course.number].join(" "),
+        course.title ?? "",
+      ]),
+    [all],
+  );
   const retained = selected?.requirementId
     ? plannedPlacement(plan, selected.code)
     : selected &&
@@ -599,15 +609,11 @@ export function SemesterBoard({
     useSensor(KeyboardSensor),
   );
   const [message, setMessage] = useActionNotice();
-  const query = filter.trim().toLowerCase().replace(/\s+/g, "");
-  const rows = query
-    ? all.filter(({ course }) =>
-        `${course.subject ?? ""} ${course.number ?? ""} ${course.title ?? ""}`
-          .toLowerCase()
-          .replace(/\s+/g, "")
-          .includes(query),
-      )
-    : all;
+  const query = filter.trim();
+  const rows = useMemo(
+    () => (query ? plannedIndex.filter(query) : all),
+    [all, plannedIndex, query],
+  );
   const startYear = Math.min(
     new Date().getFullYear(),
     ...all

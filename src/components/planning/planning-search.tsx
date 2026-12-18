@@ -1,5 +1,6 @@
 "use client";
 import { Button } from "@/components/ui/button";
+import { SearchMatch } from "@/components/catalog/search-match";
 import { SearchContext } from "@/components/catalog/search-context";
 import { useEffect, useRef, useState } from "react";
 import { Iconify } from "@/components/ui/icons";
@@ -212,48 +213,50 @@ function ScopedPlanningSearch({
         </Button>
       )}
       {results.map((c) => (
-        <article
-          key={c.id}
-          className="flex min-w-0 items-center justify-between gap-2 border-b border-border py-2"
-        >
-          <button
-            className="grid min-h-10 min-w-0 flex-1 gap-0.5 rounded-md px-1 py-1 text-left wrap-anywhere hover:bg-muted"
-            onClick={() =>
-              inspect({ subject: c.subject, number: c.catalogNumber })
-            }
-          >
-            <strong className="inline-flex items-center gap-[5px] text-control">
-              {c.subject} {c.catalogNumber}{" "}
-              <Iconify iconify="lucide:info" size={12} aria-hidden="true" />
-            </strong>
-            <span className="text-meta leading-[1.45] text-muted-foreground">
-              {c.title}
-            </span>
-
-            <span className="text-meta text-muted-foreground">
-              {creditLabel({ min: c.creditsMin, max: c.creditsMax })}{" "}
-              {t("credits", "学分")}
-            </span>
-          </button>
-          <button
-            data-analytics-action="planning_course_add"
-            disabled={unavailable.includes(`${c.subject} ${c.catalogNumber}`)}
-            aria-label={`${t("Add", "添加")} ${c.subject} ${c.catalogNumber}`}
-            onClick={() => add({ subject: c.subject, number: c.catalogNumber })}
-            className="inline-flex min-h-9 shrink-0 items-center justify-center gap-1 rounded-md border border-border px-2 text-meta text-primary hover:bg-accent disabled:bg-success-soft disabled:text-success"
-          >
-            <Iconify
-              iconify={
-                unavailable.includes(c.subject + " " + c.catalogNumber)
-                  ? "lucide:check"
-                  : "lucide:plus"
+        <article key={c.id} className="min-w-0 border-b border-border py-2">
+          <div className="flex min-w-0 items-center justify-between gap-2">
+            <button
+              className="grid min-h-10 min-w-0 flex-1 gap-0.5 rounded-md px-1 py-1 text-left wrap-anywhere hover:bg-muted"
+              onClick={() =>
+                inspect({ subject: c.subject, number: c.catalogNumber })
               }
-              size={15}
-            />
-            {unavailable.includes(`${c.subject} ${c.catalogNumber}`)
-              ? t("On record", "已有修读记录")
-              : t("Add", "添加")}
-          </button>
+            >
+              <strong className="inline-flex items-center gap-[5px] text-control">
+                {c.subject} {c.catalogNumber}{" "}
+                <Iconify iconify="lucide:info" size={12} aria-hidden="true" />
+              </strong>
+              <span className="text-meta leading-[1.45] text-muted-foreground">
+                {c.title}
+              </span>
+
+              <span className="text-meta text-muted-foreground">
+                {creditLabel({ min: c.creditsMin, max: c.creditsMax })}{" "}
+                {t("credits", "学分")}
+              </span>
+            </button>
+            <button
+              data-analytics-action="planning_course_add"
+              disabled={unavailable.includes(`${c.subject} ${c.catalogNumber}`)}
+              aria-label={`${t("Add", "添加")} ${c.subject} ${c.catalogNumber}`}
+              onClick={() =>
+                add({ subject: c.subject, number: c.catalogNumber })
+              }
+              className="inline-flex min-h-9 shrink-0 items-center justify-center gap-1 rounded-md border border-border px-2 text-meta text-primary hover:bg-accent disabled:bg-success-soft disabled:text-success"
+            >
+              <Iconify
+                iconify={
+                  unavailable.includes(c.subject + " " + c.catalogNumber)
+                    ? "lucide:check"
+                    : "lucide:plus"
+                }
+                size={15}
+              />
+              {unavailable.includes(`${c.subject} ${c.catalogNumber}`)
+                ? t("On record", "已有修读记录")
+                : t("Add", "添加")}
+            </button>
+          </div>
+          <SearchMatch evidence={c.searchMatch} locale={locale} />
         </article>
       ))}
       {result?.hasMore && result.nextCursor && (

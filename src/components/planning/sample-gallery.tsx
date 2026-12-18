@@ -10,6 +10,7 @@ import {
 } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { SearchField } from "@/components/ui/search-field";
+import { createLocalTextIndex } from "@/lib/search/local-text";
 import { ChoiceSelect } from "@/components/ui/choice-select";
 import { Button } from "@/components/ui/button";
 import { Iconify } from "@/components/ui/icons";
@@ -325,27 +326,33 @@ function GalleryView({
       .filter((p) => ids.has(p.id) || String(p.id) === program)
       .sort((a, b) => a.title.localeCompare(b.title));
   }, [gallery, program]);
+  const sampleIndex = useMemo(
+    () =>
+      createLocalTextIndex(gallery?.samples ?? [], (sample) => [
+        sample.title,
+        sample.focus ?? "",
+        sample.year ?? "",
+        sample.geSystem ?? "",
+        sample.version ?? "",
+        sample.campus ?? "",
+        ...sample.programIds.flatMap((id) => {
+          const p = directory.get(id);
+          return p
+            ? [p.title, p.code, p.degree ?? "", p.college, p.fullName ?? ""]
+            : [];
+        }),
+      ]),
+    [gallery, directory],
+  );
   const matches = useMemo(() => {
-    const terms = query.toLowerCase().trim().split(/\s+/);
-    return (gallery?.samples ?? [])
+    return sampleIndex
+      .filter(query)
       .filter((s) => {
         if (program && !s.programIds.includes(Number(program))) return false;
-        const paths = s.programIds.map((id) => directory.get(id));
-        if (college && !paths.some((p) => p?.college === college)) return false;
-        const content = [
-          s.title,
-          s.focus,
-          s.year,
-          s.geSystem,
-          s.version,
-          s.campus,
-          ...paths.flatMap((p) =>
-            p ? [p.title, p.code, p.degree, p.college, p.fullName] : [],
-          ),
-        ]
-          .join(" ")
-          .toLowerCase();
-        return terms.every((term) => content.includes(term));
+        return (
+          !college ||
+          s.programIds.some((id) => directory.get(id)?.college === college)
+        );
       })
       .sort(
         (a, b) =>
@@ -354,7 +361,7 @@ function GalleryView({
           String(b.year ?? "").localeCompare(String(a.year ?? "")) ||
           a.id.localeCompare(b.id),
       );
-  }, [gallery, directory, program, college, query]);
+  }, [sampleIndex, directory, program, college, query]);
   const visible = useMemo(
     () =>
       matches.filter((s) => {

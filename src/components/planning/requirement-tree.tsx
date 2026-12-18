@@ -16,7 +16,10 @@ import {
 import { ChoiceSelect } from "@/components/ui/choice-select";
 
 import { inStudyTrack } from "@/lib/planning/requirement-outline";
-import { normalizeLocalSearchText } from "@/lib/search/local-text";
+import {
+  createLocalTextMatcher,
+  normalizeLocalSearchText,
+} from "@/lib/search/local-text";
 import type {
   AuditMode,
   CourseRef,
@@ -129,8 +132,9 @@ function boardLabel(course: CourseOption, zh: boolean) {
 
 type RuleFilter = "all" | "unfinished" | Status;
 
-function normalizeSearch(value: string) {
-  return normalizeLocalSearchText(value).replace(/\s/g, "");
+type MatchText = ((value: string) => boolean) | null;
+function optionText(course: CourseOption) {
+  return [course.subject, course.number, course.title].join(" ");
 }
 
 /** Build the imported parent relationships once. Preserve report order and expose orphaned rows. */
@@ -182,7 +186,7 @@ function walkBranches(forest: TreeBranch[]) {
 function pruneForest(
   forest: TreeBranch[],
   ordered: TreeBranch[],
-  query: string,
+  match: MatchText,
   filter: RuleFilter,
 ) {
   const visible = new Map<string, TreeBranch>();
@@ -191,10 +195,10 @@ function pruneForest(
   // A search for a folder keeps its contents browsable. Do not count inherited matches.
   const insideMatchedGroup = new Set<string>();
   const matchingGroups = new Set<string>();
-  if (query) {
+  if (match) {
     for (const { rule, children } of ordered) {
       if (!children.length) continue;
-      const groupHit = normalizeSearch(rule.title).includes(query);
+      const groupHit = match(rule.title);
       if (groupHit) matchingGroups.add(rule.id);
       if (groupHit || insideMatchedGroup.has(rule.id)) {
         for (const child of children) insideMatchedGroup.add(child.rule.id);
@@ -207,14 +211,8 @@ function pruneForest(
     const retained = children
       .map((branch) => visible.get(branch.rule.id))
       .filter((child): child is TreeBranch => Boolean(child));
-    const titleHit = normalizeSearch(rule.title).includes(query);
-    const courseHit =
-      Boolean(query) &&
-      rule.courses.some((c) =>
-        normalizeSearch(c.subject + c.number + " " + (c.title ?? "")).includes(
-          query,
-        ),
-      );
+    const titleHit = !match || match(rule.title);
+    const courseHit = match && rule.courses.some((c) => match(optionText(c)));
     // A status refers to an individual requirement. Preserve its full ancestry in the result.
     const acceptsState =
       filter === "all" ||
@@ -287,14 +285,27 @@ export function ProgramTree({
   const [searchOverrides, setSearchOverrides] = useState<Map<string, boolean>>(
     () => new Map(),
   );
-  const term = normalizeSearch(query.trim());
+  const term = normalizeLocalSearchText(query);
+  const subjects = useMemo(
+    () =>
+      new Set(
+        program.rules.flatMap((rule) =>
+          rule.courses.map((course) => course.subject.toUpperCase()),
+        ),
+      ),
+    [program.rules],
+  );
+  const match = useMemo(
+    () => (term ? createLocalTextMatcher(term, subjects) : null),
+    [term, subjects],
+  );
   const filtering =
     Boolean(term) || (filter !== "all" && filter !== "unfinished");
   const forest = useMemo(() => buildForest(program.rules), [program.rules]);
   const ordered = useMemo(() => walkBranches(forest), [forest]);
   const { nodes, direct, autoOpen } = useMemo(
-    () => pruneForest(forest, ordered, term, filter),
-    [forest, ordered, term, filter],
+    () => pruneForest(forest, ordered, match, filter),
+    [forest, ordered, match, filter],
   );
   const available = useMemo(() => walkBranches(nodes), [nodes]);
   const defaults = useMemo(() => initialBranches(nodes), [nodes]);
@@ -462,7 +473,7 @@ export function ProgramTree({
               toggle={toggle}
               matchingIds={filtering ? direct : null}
               filtering={filtering}
-              query={term}
+              match={match}
             />
           </div>
         ) : (
@@ -516,7 +527,7 @@ type RuleForestProps = {
   toggle: (id: string) => void;
   matchingIds: Set<string> | null;
   filtering: boolean;
-  query: string;
+  match: MatchText;
 };
 
 const statusTone = cva("", {
@@ -679,25 +690,21 @@ function MatchedCourseActions({
   rule,
   view,
   others,
-  query,
+  match,
 }: {
   rule: RuleView;
   view: ExplorerProps;
   others: CourseOption[];
-  query: string;
+  match: MatchText;
 }) {
   const zh = view.locale === "zh";
   const id = useId();
   const [open, setOpen] = useState(false);
   const grade = rule.record?.grade;
   const targeted = Boolean(
-    query &&
-    others.some((c) =>
-      normalizeSearch(c.subject + c.number + " " + (c.title ?? "")).includes(
-        query,
-      ),
-    ) &&
-    !rule.record?.codes.some((code) => normalizeSearch(code).includes(query)),
+    match &&
+    others.some((c) => match(optionText(c))) &&
+    !rule.record?.codes.some(match),
   );
   const expanded = open || targeted;
   return (
@@ -763,7 +770,7 @@ function RuleForest({
   toggle,
   matchingIds,
   filtering,
-  query,
+  match,
 }: RuleForestProps) {
   const zh = view.locale === "zh";
   const counts = useMemo(() => {
@@ -1013,7 +1020,7 @@ function RuleForest({
                   rule={rule}
                   view={view}
                   others={others}
-                  query={query}
+                  match={match}
                 />
               </OutlineItem>
             )}

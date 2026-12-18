@@ -78,6 +78,19 @@ test("first-year, official threshold, no evidence, and free-text exploration sta
   assert(!pick({ score: "none" }).includes("1116"));
   assert.deepEqual(pick({ query: "math1152 Calculus" }), ["1152"]);
 });
+test("discovery corrects local typos while preserving course numbers, order and eligibility", () => {
+  assert.deepEqual(pick({ query: "calclus" }), pick({ query: "calculus" }));
+  assert.deepEqual(pick({ query: "MTAH1152" }), ["1152"]);
+  assert.deepEqual(pick({ query: "1152 MTAH" }), ["1152"]);
+  assert.deepEqual(pick({ query: "MTAH 1152H" }), []);
+  assert.deepEqual(pick({ query: "MATH 1152.01" }), []);
+  assert.deepEqual(pick({ query: "MATH 1151" }), []);
+  assert.deepEqual(pick({ query: "MTAH 3345", hideTaken: false }), []);
+  assert.deepEqual(pick({ query: "calclus", subject: "PSYCH" }), []);
+  const index = fixtureIndex();
+  index.candidates[1].course.title = "Practicum 2";
+  assert.deepEqual(pick({ query: "Practicum 2" }, null, index), ["1152"]);
+});
 test("verified GE categories are matched exactly, without inventing course options", () => {
   const plan = fixturePlan(),
     index = fixtureIndex();

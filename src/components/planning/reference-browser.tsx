@@ -5,7 +5,10 @@ import { Button } from "@/components/ui/button";
 import { ChoiceSelect } from "@/components/ui/choice-select";
 import { SearchField } from "@/components/ui/search-field";
 import { Iconify } from "@/components/ui/icons";
-import { normalizeLocalSearchText } from "@/lib/search/local-text";
+import {
+  createLocalTextIndex,
+  normalizeLocalSearchText,
+} from "@/lib/search/local-text";
 import {
   referenceEdition,
   referenceUrl,
@@ -79,7 +82,8 @@ export function ReferenceBrowser(props: Props) {
     referenceUrl({ view: "index" }),
   );
   const [q, setQ] = useState(props.initialQuery ?? "");
-  const query = useDeferredValue(normalizeLocalSearchText(q));
+  const deferred = useDeferredValue(q.trim());
+  const query = normalizeLocalSearchText(deferred);
   const [category, changeCategory] = useState("");
   const [college, changeCollege] = useState("");
   const [limit, changeLimit] = useState(24);
@@ -96,44 +100,43 @@ export function ReferenceBrowser(props: Props) {
       ),
     [plan.programs],
   );
+  const programs = useMemo(
+    () =>
+      createLocalTextIndex(index?.programs ?? [], (p) => [
+        p.title,
+        p.fullName,
+        p.code,
+        String(p.id),
+        p.category,
+        p.categoryZh,
+        p.degree ?? "",
+        p.college,
+        p.career,
+        ...p.campuses,
+        ...p.versions.map((v) => v.label),
+      ]),
+    [index],
+  );
   const rows = useMemo(
     () =>
-      index?.programs
+      programs
+        .filter(query)
         .filter(
           (p) =>
             (!inPlan || tracked.has(p.id)) &&
             (!available || !p.hold) &&
             (!category || p.category === category) &&
-            (!college || p.college === college) &&
-            query
-              .split(/\s+/)
-              .every((k) =>
-                normalizeLocalSearchText(
-                  [
-                    p.fullName,
-                    p.title,
-                    p.code,
-                    p.id,
-                    p.category,
-                    p.categoryZh,
-                    p.degree,
-                    p.college,
-                    p.career,
-                    p.campuses.join(" "),
-                    p.versions.map((v) => v.label).join(" "),
-                  ].join(" "),
-                ).includes(k),
-              ),
+            (!college || p.college === college),
         )
         .sort(
           (a, b) =>
             Number(tracked.has(b.id)) - Number(tracked.has(a.id)) ||
-            Number(b.code === q.trim().toUpperCase()) -
-              Number(a.code === q.trim().toUpperCase()) ||
+            Number(b.code === deferred.toUpperCase()) -
+              Number(a.code === deferred.toUpperCase()) ||
             Number(normalizeLocalSearchText(b.title) === query) -
               Number(normalizeLocalSearchText(a.title) === query),
-        ) ?? [],
-    [index, q, query, category, college, inPlan, available, tracked],
+        ),
+    [programs, deferred, query, category, college, inPlan, available, tracked],
   );
   function select(p: RefProgram) {
     const version = suggestedVersion(p, plan.programs);

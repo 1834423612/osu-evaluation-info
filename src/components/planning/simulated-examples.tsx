@@ -1,5 +1,6 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { createLocalTextIndex } from "@/lib/search/local-text";
 import { Button } from "@/components/ui/button";
 import { ChoiceSelect } from "@/components/ui/choice-select";
 import { Iconify } from "@/components/ui/icons";
@@ -92,6 +93,17 @@ function Library({
   const [college, setCollege] = useState("");
   const title = useRef<HTMLHeadingElement>(null);
   const previous = useRef(selection);
+  const programs = useMemo(
+    () =>
+      createLocalTextIndex(data.programs, (p) => [
+        p.title,
+        p.college,
+        p.code,
+        p.track,
+        p.trackZh,
+      ]),
+    [data.programs],
+  );
   const active = data.programs.find((p) => p.id === selection);
   const current =
     active && data.edition === edition ? directory.get(active.id) : undefined;
@@ -267,14 +279,9 @@ function Library({
       </article>
     );
   }
-  const terms = query.toLowerCase().trim().split(/\s+/);
-  const matched = data.programs.filter((p) => {
-    if (college && college !== p.college) return false;
-    const content = [p.title, p.college, p.code, p.track, p.trackZh]
-      .join(" ")
-      .toLowerCase();
-    return terms.every((term) => content.includes(term));
-  });
+  const matched = programs
+    .filter(query)
+    .filter((p) => !college || college === p.college);
   return (
     <div className="grid min-w-0 gap-2">
       <p className="m-0 text-control leading-relaxed">

@@ -3,7 +3,10 @@ import { useMemo, useState } from "react";
 import { text, type Locale } from "@/lib/i18n";
 import { minimums } from "@/lib/planning/reference-plan";
 import type { RefNode, RefTree } from "@/lib/planning/reference-model";
-import { normalizeLocalSearchText } from "@/lib/search/local-text";
+import {
+  createLocalTextIndex,
+  normalizeLocalSearchText,
+} from "@/lib/search/local-text";
 import {
   branchTitle,
   OutlineBranch,
@@ -80,43 +83,46 @@ export function ReferenceRules({
   );
   const index = useMemo(() => {
     const byParent = new Map<string | null, RefNode[]>();
-    const fields = new Map<string, string>();
-    const brief = new Map<string, string>();
+    const brief = new Map<RefNode, string[]>();
     for (const node of tree.nodes) {
       if (!byParent.has(node.parent)) byParent.set(node.parent, []);
       byParent.get(node.parent)!.push(node);
-      const listed = normalizeLocalSearchText(
-        [
-          node.title,
-          summary(node, locale),
-          ...node.options,
-          ...node.unresolved,
-          ...node.excluded,
-        ].join(" "),
-      );
-      brief.set(node.path, listed);
-      fields.set(
-        node.path,
-        listed +
-          " " +
-          normalizeLocalSearchText(node.rules.map((r) => r.wording).join(" ")),
-      );
+      brief.set(node, [
+        node.title,
+        summary(node, locale),
+        ...node.options,
+        ...node.unresolved,
+        ...node.excluded,
+      ]);
     }
-    return { byParent, fields, brief };
+    return {
+      byParent,
+      brief: createLocalTextIndex(tree.nodes, (n) => brief.get(n)!),
+      fields: createLocalTextIndex(tree.nodes, (n) => [
+        ...brief.get(n)!,
+        ...n.rules.map((r) => r.wording),
+      ]),
+    };
   }, [tree, locale]);
-  const words = normalizeLocalSearchText(q).split(" ").filter(Boolean);
-  const filtered = review || words.length > 0;
-  const matches = new Set(
-    tree.nodes
-      .filter(
-        (node) =>
-          (!review ||
-            node.check ||
-            minimums(node).review ||
-            !!node.unresolved.length) &&
-          words.every((word) => index.fields.get(node.path)?.includes(word)),
-      )
-      .map((n) => n.path),
+  const query = normalizeLocalSearchText(q);
+  const filtered = review || Boolean(query);
+  const { matches, brief } = useMemo(
+    () => ({
+      matches: new Set(
+        index.fields
+          .filter(query)
+          .filter(
+            (node) =>
+              !review ||
+              node.check ||
+              minimums(node).review ||
+              !!node.unresolved.length,
+          )
+          .map((n) => n.path),
+      ),
+      brief: query ? new Set(index.brief.filter(query)) : null,
+    }),
+    [index, query, review],
   );
   const show = new Set(matches);
   for (const n of [...tree.nodes].reverse())
@@ -150,9 +156,7 @@ export function ReferenceRules({
       n.excluded.length ||
       notes.length,
     );
-    const sourceMatch =
-      matches.has(n.path) &&
-      words.some((word) => !index.brief.get(n.path)?.includes(word));
+    const sourceMatch = !!brief && matches.has(n.path) && !brief.has(n);
     const canExpand = hasSource || hasDetails || visible.length > 0;
     const isOpen = filtered
       ? (overrides.get(n.path) ?? (visible.length > 0 || matches.has(n.path)))
@@ -192,7 +196,7 @@ export function ReferenceRules({
             </>
           )
         }
-        match={words.length > 0 && matches.has(n.path)}
+        match={Boolean(query) && matches.has(n.path)}
         expanded={canExpand ? isOpen : undefined}
         onToggle={canExpand ? toggle : undefined}
         evidence={

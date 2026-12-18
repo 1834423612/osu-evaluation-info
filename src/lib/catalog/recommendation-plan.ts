@@ -20,6 +20,10 @@ import {
 } from "../planning/eligibility.ts";
 import { prerequisiteHeading } from "./prerequisite-heading.ts";
 import {
+  createLocalTextIndex,
+  isLocalCourseCodeQuery,
+} from "../search/local-text.ts";
+import {
   expand,
   order,
   priors,
@@ -242,6 +246,36 @@ function ratingFilter(c: Candidate, score: Options["score"]) {
     return !!c.rating && c.rating.confidence !== "limited";
   return !!c.rating && c.rating.score >= Number(score);
 }
+
+// Keep only public catalog text, scoped to the immutable term/campus response.
+// A course code in a description can refer to a prerequisite of this course.
+type CandidateIndex = ReturnType<typeof createLocalTextIndex<Candidate>>;
+const candidateIndexes = new WeakMap<
+  Index,
+  {
+    subjects: ReadonlySet<string>;
+    code?: CandidateIndex;
+    text?: CandidateIndex;
+  }
+>();
+function searchCandidates(index: Index, query: string) {
+  if (!query.trim()) return index.candidates;
+  const indexes = candidateIndexes.get(index) ?? {
+    subjects: new Set(index.subjects.map(({ code }) => code.toUpperCase())),
+  };
+  const scope = isLocalCourseCodeQuery(query, indexes.subjects)
+    ? "code"
+    : "text";
+  indexes[scope] ??= createLocalTextIndex(index.candidates, ({ course }) => {
+    const code = course.subject + course.catalogNumber;
+    return scope === "code"
+      ? [code]
+      : [code, course.title, ...course.attributes, course.description];
+  });
+  candidateIndexes.set(index, indexes);
+  return indexes[scope].filter(query);
+}
+
 export function recommend(
   index: Index,
   kind: PopularKind,
@@ -249,8 +283,7 @@ export function recommend(
   matches: Map<Candidate, Match>,
 ) {
   const baseline = priors(index.candidates);
-  const terms = options.query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  const candidates = index.candidates.filter((c) => {
+  const candidates = searchCandidates(index, options.query).filter((c) => {
     const evidence = matches.get(c)!;
     if ((options.hideTaken && evidence.taken) || evidence.status === "blocked")
       return false;
@@ -260,16 +293,7 @@ export function recommend(
     if (options.score === "none" && index.missing.length) return false;
     if (options.score === "unrated" && index.missing.includes("SSLE / SEI"))
       return false;
-    if (!ratingFilter(c, options.score)) return false;
-    if (terms.length) {
-      const { subject, catalogNumber, title, attributes, description } =
-        c.course;
-      const body = [subject + catalogNumber, title, ...attributes, description]
-        .join(" ")
-        .toLowerCase();
-      if (!terms.every((t) => body.includes(t))) return false;
-    }
-    return true;
+    return ratingFilter(c, options.score);
   });
   const rows = expand(
     index,

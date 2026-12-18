@@ -3,6 +3,7 @@ import { SearchField } from "@/components/ui/search-field";
 import { useEffect, useRef, useState } from "react";
 import { Iconify } from "@/components/ui/icons";
 import subjectVocabulary from "../../../data/planning/subjects.json";
+import { createLocalTextIndex } from "@/lib/search/local-text";
 import { sampleReferenceReader } from "@/lib/planning/public-samples";
 import type { CatalogCourse } from "@/lib/catalog/types";
 import { readRequirementCourses } from "@/lib/planning/requirement-catalog";
@@ -11,6 +12,10 @@ import { fetchCatalogResource } from "@/lib/catalog/browser-transport";
 import { text, type Locale } from "@/lib/i18n";
 import { usePlanningCatalog } from "./course-catalog";
 const subjectReference = sampleReferenceReader(subjectVocabulary.subjects);
+const subjectIndex = createLocalTextIndex(subjectVocabulary.subjects, (row) => [
+  row.code,
+  row.title,
+]);
 export function RequirementChoices({
   title,
   locale,
@@ -174,12 +179,8 @@ export function RequirementChoices({
                 onChange={(event) => setSubjectQuery(event.target.value)}
               />
               <div className="flex flex-wrap gap-[5px]">
-                {subjectVocabulary.subjects
-                  .filter((row) =>
-                    `${row.code} ${row.title}`
-                      .toLowerCase()
-                      .includes(subjectQuery.trim().toLowerCase()),
-                  )
+                {subjectIndex
+                  .filter(subjectQuery)
                   .slice(0, 12)
                   .map((row) => (
                     <button

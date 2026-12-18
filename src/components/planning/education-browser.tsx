@@ -1,5 +1,7 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { createLocalTextIndex } from "@/lib/search/local-text";
+import { splitCourseCode } from "@/lib/search/analyzer";
 import { Button } from "@/components/ui/button";
 import { ChoiceSelect } from "@/components/ui/choice-select";
 import { CampusSelect } from "@/components/ui/campus-select";
@@ -92,10 +94,21 @@ export function EducationBrowser({ locale, plan, onCourse }: Props) {
         })
       : "";
   const { result, failed, retry } = useEducation<EducationResults>(url);
-  const rows = result?.rows ?? [];
-  const roles = Array.from(new Set(rows.map((r) => r.role)));
-  const normalize = (s: string) =>
-    s.normalize("NFKC").toLowerCase().replace(/\s/g, "");
+  const { roles, codes, descriptions } = useMemo(() => {
+    const rows = result?.rows ?? [];
+    return {
+      roles: Array.from(new Set(rows.map((r) => r.role))),
+      // A full course code must refer to the row itself, even when the
+      // description or paired lab lists another course with a similar code.
+      codes: createLocalTextIndex(rows, (r) => [r.code ?? ""]),
+      descriptions: createLocalTextIndex(rows, (r) => [
+        r.title ?? "",
+        r.code ?? "",
+        r.line ?? "",
+        r.partner ?? "",
+      ]),
+    };
+  }, [result]);
   const planned = new Set(
     plan.semesters.flatMap((s) =>
       s.courses
@@ -110,9 +123,12 @@ export function EducationBrowser({ locale, plan, onCourse }: Props) {
         .map((c) => c.subject + " " + c.number),
     ),
   );
-  const needle = normalize(query);
-  const exactCode = /^[a-z&]+\d{4}(?:\.\d{1,2})?[a-z]?$/.test(needle);
-  const shown = rows
+  const { subjectInput, number } = splitCourseCode(query);
+  const exactCode =
+    /^[a-z&]+$/i.test(subjectInput) &&
+    /^\d{4}(?:\.\d{1,2})?[a-z]?$/i.test(number);
+  const shown = (exactCode ? codes : descriptions)
+    .filter(query)
     .filter(
       (r) =>
         (!role || role === r.role) &&
@@ -120,12 +136,7 @@ export function EducationBrowser({ locale, plan, onCourse }: Props) {
           (filter === "active" && r.state === "published") ||
           (filter === "tag" && r.tag === true) ||
           (filter === "plan" && !!r.code && planned.has(r.code)) ||
-          (filter === "pair" && r.partner)) &&
-        (exactCode
-          ? normalize(r.code ?? "") === needle
-          : [r.code, r.title, r.line, r.partner].some(
-              (s) => s && normalize(s).includes(needle),
-            ) || !needle),
+          (filter === "pair" && r.partner)),
     )
     .sort(
       (a, b) =>
