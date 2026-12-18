@@ -64,6 +64,17 @@ Eight subsequent Release records were reconstructed on November 26, 2026. Code d
 | [v1.21.1](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.21.1) | 2026-12-12 | `v1.21.1` | Recovering missing RMP campus profiles |
 | [v2.0.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.0.0) | 2026-12-13 | `v2.0.0` | From course discovery to semester plans |
 | [v3.0.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v3.0.0) | 2026-12-15 | `v3.0.0` | Plan your degree across campuses |
+| [v3.1.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v3.1.0) | 2026-12-17 | `v3.1.0` | Search courses by prerequisite |
+
+## v3.1.0 — Search courses by prerequisite
+
+Select **Prerequisite** and enter `PSYCH 1100` to find courses that list it in the selected term and campus. A previous standalone course code drops out of both the suggestions and the submitted search. Review the published requirement on each result, including alternatives and permission options.
+
+- Course search, semester planning and the course list picker share the same field suggestions and spelling corrections. Course numbers and suffixes stay distinct.
+- Look up a misspelled instructor, find saved courses by a compact or reversed code and use the same matching rules when filtering local planning materials.
+- Existing installations can keep their current published indexes and saved data. No migration or catalog republish is required.
+
+[v3.0.0 → v3.1.0](https://github.com/1834423612/osu-evaluation-info/compare/v3.0.0...v3.1.0)
 
 ## v3.0.0 — Plan your degree across campuses
 
