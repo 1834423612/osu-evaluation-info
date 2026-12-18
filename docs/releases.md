@@ -65,6 +65,17 @@ Eight subsequent Release records were reconstructed on November 26, 2026. Code d
 | [v2.0.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.0.0) | 2026-12-13 | `v2.0.0` | From course discovery to semester plans |
 | [v3.0.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v3.0.0) | 2026-12-15 | `v3.0.0` | Plan your degree across campuses |
 | [v3.1.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v3.1.0) | 2026-12-17 | `v3.1.0` | Search courses by prerequisite |
+| [v4.0.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v4.0.0) | 2026-12-17 | `v4.0.0` | Schedule conflicts and semester results |
+
+## v4.0.0 — Schedule conflicts and semester results
+
+See which meetings overlap and which sections have no seats. The timetable and section list distinguish time conflicts, full sections, waitlists and unverified availability. Selecting an overlap takes you to the affected sections.
+
+- Mark individual courses or a semester complete. Review exceptions before applying, enter optional OSU final grades and undo manual entries. Credit, course completion and grade requirements are checked separately.
+- A new BDP report can confirm an attempt without duplicating it. Review conflicting notes beside the reported result. Grades stay in the private workspace, including backups and account sync. Shared plans and reusable templates exclude them.
+- **Upgrade**. Export a private backup and refresh all tabs. Format 6 reads versions 1 through 5 including independent plans. Writers must send `X-Waho-Planning-Format: 6` when replacing or clearing a workspace. Older writers receive `409 planning_upgrade_required`. Existing installations need no SQL migration. During rollback keep format 6 records intact and suspend older writes until a compatible writer is available.
+
+[Planning guide](planning/guide.md) · [v3.1.0 → v4.0.0](https://github.com/1834423612/osu-evaluation-info/compare/v3.1.0...v4.0.0)
 
 ## v3.1.0 — Search courses by prerequisite
 
