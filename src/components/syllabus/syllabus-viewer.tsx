@@ -1,6 +1,7 @@
 "use client";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { SearchField } from "@/components/ui/search-field";
+import { createLocalTextIndex } from "@/lib/search/local-text";
 import { ChoiceSelect } from "@/components/ui/choice-select";
 import {
   forwardRef,
@@ -89,16 +90,17 @@ export const SyllabusViewer = forwardRef<
   const pending = useRef<string | null>(null),
     animation = useRef<number | null>(null);
   const outlineId = useId();
-  const visible = useMemo(
+  const sectionIndex = useMemo(
     () =>
-      sections.filter(
-        (section) =>
-          !query.trim() ||
-          `${section.title}\n${section.text}`
-            .toLowerCase()
-            .includes(query.trim().toLowerCase()),
-      ),
-    [sections, query],
+      createLocalTextIndex(sections, (section) => [
+        section.title,
+        section.text,
+      ]),
+    [sections],
+  );
+  const visible = useMemo(
+    () => sectionIndex.filter(query),
+    [sectionIndex, query],
   );
   const components = useMemo(
     () =>

@@ -326,9 +326,13 @@ async function setup(width = 1440, seed = false, locale = "zh") {
     },
   };
 }
+async function openSyllabusTab(page) {
+  await page.getByRole("button", { name: course.title, exact: true }).click();
+  await page.getByRole("tab", { name: "教学大纲", exact: true }).click();
+}
 async function openCourse(page) {
   await page.goto(`${base}/saved`, { waitUntil: "networkidle" });
-  await page.getByRole("button", { name: "教学大纲", exact: true }).click();
+  await openSyllabusTab(page);
   await page
     .getByRole("radio", { name: "阅读大纲 #15115", exact: true })
     .waitFor();
@@ -492,7 +496,10 @@ try {
         const url = new URL(response.url());
         return url.pathname === "/api/syllabus/revisions" && url.searchParams.get("code") === secondEntry.code;
       });
-      await revisionPage.locator('[data-syllabus-card="example124"]').getByRole("radio").click();
+      await revisionPage
+        .locator('[data-syllabus-card="example124"]')
+        .getByRole("radio")
+        .press("Space");
       await nextHistory;
       const recovered = revisionPage.waitForResponse((response) => {
         const url = new URL(response.url());
@@ -518,6 +525,14 @@ try {
   const desktop = await setup();
   const { page } = desktop;
   await openCourse(page);
+  const findSection = page.getByRole("searchbox", { name: "在大纲中查找" });
+  await findSection.fill("schdule");
+  const headings = page.locator("[data-syllabus-viewer] ol button[title]");
+  assert.equal(await headings.count(), 1);
+  assert.match(await headings.first().getAttribute("title"), /Schedule/);
+  await findSection.fill("Chapter 9");
+  assert.equal(await headings.count(), 1);
+  await findSection.fill("");
   await page.locator('[data-syllabus-card="example123"] time').waitFor();
   assert.match(
     await page.locator('[data-syllabus-card="example123"] time').innerText(),
@@ -624,12 +639,15 @@ try {
     await first.locator('[data-syllabus-teacher="Miranda Holmes"]').innerText(),
     /已收藏教师/,
   );
+  // Finish the teacher's modal folder choice before interacting with the syllabus.
+  await page.getByRole("button", { name: "暂不分类", exact: true }).click();
   await first
     .getByRole("button", { name: "收藏大纲 #15115", exact: true })
     .click();
   await first
     .getByRole("button", { name: "取消收藏大纲 #15115", exact: true })
     .waitFor();
+  await page.getByRole("button", { name: "暂不分类", exact: true }).click();
   assert.equal((await savedData(page)).length, 1);
   const tabs = page.getByRole("tablist", { name: "大纲重点", exact: true });
   assert(
@@ -934,7 +952,7 @@ try {
         .getByRole("button", { name: "关闭", exact: true })
         .click();
       await page.getByRole("tab", { name: /^课程/ }).click();
-      await page.getByRole("button", { name: "教学大纲", exact: true }).click();
+      await openSyllabusTab(page);
       const outer = page.locator(".course-detail-drawer [data-scroll-panel]");
       const iframe = page.locator("[data-syllabus-viewer] iframe");
       await iframe.scrollIntoViewIfNeeded();
@@ -1069,9 +1087,7 @@ try {
         })
       : route.fallback(),
   );
-  await empty.page
-    .getByRole("button", { name: "教学大纲", exact: true })
-    .click();
+  await openSyllabusTab(empty.page);
   await empty.page
     .locator("[data-syllabus-reader] [data-empty-result] img")
     .waitFor();
@@ -1128,7 +1144,11 @@ try {
     });
   });
   const prefPage = preferences.page;
-  await prefPage.goto(`${base}/saved`, { waitUntil: "networkidle" });
+  // The catalog card owns the description and word cloud. Saved rows open a drawer.
+  await prefPage.route("**/api/catalog/search**", (route) =>
+    route.fulfill({ json: catalog }),
+  );
+  await prefPage.goto(`${base}/?term=1268&campus=col`, { waitUntil: "networkidle" });
   await prefPage.getByText("课程描述译文", { exact: true }).waitFor();
   const cloud = prefPage.locator("[data-rmp-cloud]").first();
   await cloud.locator('[data-cloud-word][data-original="Caring"]').waitFor();
