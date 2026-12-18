@@ -1,4 +1,5 @@
 import { planSchema, type Plan, type PlanCourse } from "./model.ts";
+import { hasGroupResult, resultPlan } from "./course-results.ts";
 import { allocationEvidence } from "./academic-evidence.ts";
 import { planningPrograms, programKey, requirementCodes } from "./programs.ts";
 import { requirementSearch } from "./requirement-search.ts";
@@ -379,9 +380,41 @@ export function unlinkReference(
   });
 }
 
+export function toggleAlternative(
+  plan: Plan,
+  groupId: string,
+  courseId: string,
+) {
+  const group = plan.schedule.groups?.find(
+    (g) => g.id === groupId && g.kind === "alternatives",
+  );
+  if (
+    !group ||
+    !group.courseIds.includes(courseId) ||
+    hasGroupResult(plan, group)
+  )
+    return plan;
+  return {
+    ...plan,
+    schedule: {
+      ...plan.schedule,
+      groups: plan.schedule.groups?.map((g) =>
+        g === group
+          ? {
+              ...g,
+              selectedCourseId:
+                g.selectedCourseId === courseId ? null : courseId,
+            }
+          : g,
+      ),
+    },
+  };
+}
+
 export function removeCourseGroup(plan: Plan, groupId: string): Plan {
   const group = plan.schedule.groups?.find((g) => g.id === groupId);
   if (!group) return plan;
+  if (hasGroupResult(plan, group)) throw Error("group_result");
   const ref =
     group.requirementId &&
     plan.requirements.some(
@@ -411,8 +444,8 @@ export function createAlternativeGroup(
   id: () => string,
 ) {
   const eligible = new Set(
-    plan.semesters
-      .flatMap((s) => s.courses)
+    resultPlan(plan)
+      .semesters.flatMap((s) => s.courses)
       .filter((c) => c.id && c.kind === "course" && c.status === "planned")
       .map((c) => c.id),
   );
@@ -446,6 +479,7 @@ export function createAlternativeGroup(
 export function moveCourseGroup(plan: Plan, id: string, term: string | null) {
   const group = plan.schedule.groups?.find((g) => g.id === id);
   if (!group) return plan;
+  if (hasGroupResult(plan, group)) throw Error("group_result");
   let next = plan;
   for (const courseId of group.courseIds) {
     const course = next.semesters
@@ -475,8 +509,9 @@ export function editAlternativeGroup(
     (item) => item.id === groupId && item.kind === "alternatives",
   );
   if (!group) throw Error("Missing alternative group");
-  const course = plan.semesters
-    .flatMap((semester) => semester.courses)
+  if (hasGroupResult(plan, group)) throw Error("group_result");
+  const course = resultPlan(plan)
+    .semesters.flatMap((semester) => semester.courses)
     .find((item) => item.id === courseId);
   if (
     include &&

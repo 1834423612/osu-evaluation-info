@@ -1,0 +1,207 @@
+import type { Plan, PlanCourse } from "./model.ts";
+import { gradeOutcome } from "./final-grades.ts";
+import { courseCampus } from "./schedule.ts";
+
+type Semester = Plan["semesters"][number];
+type Attempt = {
+  c: PlanCourse;
+  s: Semester;
+  term: string;
+  campus?: Semester["campus"];
+};
+export type ResultInfo = {
+  recorded?: PlanCourse["status"];
+  owner?: string;
+  conflict?: boolean;
+  partition?: string;
+};
+const projected = new WeakSet<Plan>();
+const code = (c: PlanCourse) => c.subject + " " + c.number;
+
+function reported(c: PlanCourse): PlanCourse["status"] | undefined {
+  if (c.bdpGrade) {
+    switch (gradeOutcome(c.bdpGrade)) {
+      case "earned":
+        return "completed";
+      case "withdrawn":
+        return "withdrawn";
+      case "failed":
+        return "failed";
+      case "audit":
+      case "pending":
+        return "unknown";
+    }
+  }
+  if (["completed", "dropped", "withdrawn", "failed"].includes(c.status))
+    return c.status;
+}
+function distinct(items: (string | undefined)[]) {
+  return new Set(items.filter(Boolean)).size > 1;
+}
+
+// A read-only view. Never attach an inferred outcome to the private source or
+// rewrite a PDF's placement. A dated attempt is the boundary for comparison.
+export function projectResults(plan: Plan) {
+  const info = new Map<PlanCourse, ResultInfo>();
+  const scoped = new Set<string>();
+  for (const s of plan.semesters)
+    for (const c of s.courses)
+      if (c.personalResult || c.bdpGrade) scoped.add(code(c));
+  if (!scoped.size || projected.has(plan)) return { view: plan, info, scoped };
+  const placements = new Map(
+    plan.schedule.placements.map((p) => [p.courseId, p.term]),
+  );
+  const omitted = new Set<string>();
+  for (const group of plan.schedule.groups ?? []) {
+    if (group.kind !== "alternatives") continue;
+    for (const id of group.courseIds) {
+      if (id !== group.selectedCourseId) omitted.add(id);
+      else placements.set(id, group.term);
+    }
+  }
+  const buckets = new Map<string, Attempt[]>();
+  for (const s of plan.semesters) {
+    if (s.creditOrigin === "transfer" || s.creditOrigin === "exam") continue;
+    for (const c of s.courses) {
+      if (
+        !scoped.has(code(c)) ||
+        c.kind !== "course" ||
+        c.evidenceRole !== "observation" ||
+        !c.subject ||
+        !c.number ||
+        c.studySuggestion ||
+        c.userStatus === "withdrawn-w" ||
+        c.userStatus === "dropped-no-w" ||
+        (c.status === "planned" && c.id && omitted.has(c.id))
+      )
+        continue;
+      const draft = c.status === "planned";
+      const term = (
+        draft && c.id && placements.has(c.id)
+          ? placements.get(c.id)
+          : (s.term ?? c.term)
+      )?.replaceAll(" ", "");
+      if (!term) continue;
+      const key = code(c) + "|" + term;
+      const rows = buckets.get(key) ?? [];
+      rows.push({
+        c,
+        s,
+        term,
+        campus:
+          c.personalResult?.campus ??
+          (draft ? courseCampus(plan, c, term) : s.campus),
+      });
+      buckets.set(key, rows);
+    }
+  }
+  const replacement = new Map<PlanCourse, Attempt>();
+  function resolve(rows: Attempt[], partition?: string) {
+    const manual = rows.find(({ c, term }) => c.personalResult?.term === term);
+    const note = manual?.c.personalResult;
+    const reports = rows.filter(({ c }) => reported(c) !== undefined);
+    if (!manual && !reports.some((x) => x.c.bdpGrade)) {
+      for (const row of rows) {
+        if (partition) info.set(row.c, { partition });
+      }
+      return;
+    }
+    // Explicit final evidence outranks a private estimate. Two contradictory
+    // final reports require review, never a choice by import order.
+    const final = reports.find((x) => x.c.bdpGrade) ?? reports[0];
+    const disagreement =
+      distinct(reports.map((x) => reported(x.c))) ||
+      distinct(reports.map((x) => x.c.bdpGrade));
+    const recorded = disagreement ? "unknown" : final && reported(final.c);
+    const bdpGrade = disagreement ? undefined : final?.c.bdpGrade;
+    const requested =
+      note?.grade && gradeOutcome(note.grade) === "failed"
+        ? "failed"
+        : "completed";
+    const status = recorded ?? requested;
+    const conflict =
+      disagreement ||
+      (!!note &&
+        ((recorded !== undefined && recorded !== requested) ||
+          (!!note.grade && !!bdpGrade && bdpGrade !== note.grade)));
+    for (const { s, c, term, campus } of rows) {
+      // Do not use an estimate that predates a move. Conflicting posted
+      // amounts must still reach the lower-bound and dispute checks.
+      const moved =
+        c.status === "planned" &&
+        (s.term ?? c.term)?.replaceAll(" ", "") !== term;
+      const credits = disagreement
+        ? null
+        : reported(c) && c.credits !== null
+          ? c.credits
+          : (final?.c.credits ?? note?.hours ?? (moved ? null : c.credits));
+      const course = {
+        ...c,
+        status,
+        credits,
+        term,
+        personalResult: note,
+        bdpGrade,
+      };
+      info.set(course, { recorded, owner: manual?.c.id, conflict, partition });
+      replacement.set(c, {
+        c: course,
+        s,
+        term,
+        campus: final?.s.campus ?? note?.campus ?? campus,
+      });
+    }
+  }
+  for (const rows of buckets.values()) {
+    if (
+      rows.length > 1 &&
+      (distinct(rows.map((r) => r.campus)) ||
+        distinct(rows.map((r) => r.c.section)) ||
+        distinct(rows.map((r) => r.c.session)) ||
+        rows.filter((r) => r.c.personalResult).length > 1)
+    ) {
+      // Keep section identities visible to the board even when it normally
+      // folds repeated audit rows into one course.
+      const parts = new Map<string, Attempt[]>();
+      const duplicateNotes = rows.filter((r) => r.c.personalResult).length > 1;
+      for (const row of rows) {
+        const key = JSON.stringify([
+          row.campus,
+          row.c.section,
+          row.c.session,
+          duplicateNotes ? row.c.id : undefined,
+        ]);
+        const part = parts.get(key) ?? [];
+        part.push(row);
+        parts.set(key, part);
+      }
+      for (const [key, part] of parts) resolve(part, key);
+    } else resolve(rows);
+  }
+  if (!replacement.size) return { view: plan, info, scoped };
+  const semesters = plan.semesters.flatMap((s) => {
+    if (!s.courses.some((c) => replacement.has(c))) return [s];
+    return s.courses.map((c) => {
+      const item = replacement.get(c);
+      return item
+        ? { ...s, term: item.term, campus: item.campus, courses: [item.c] }
+        : { ...s, courses: [c] };
+    });
+  });
+  const view = { ...plan, semesters };
+  projected.add(view);
+  return { view, info, scoped };
+}
+
+export const resultPlan = (plan: Plan) => projectResults(plan).view;
+
+export function hasGroupResult(plan: Plan, group: { courseIds: string[] }) {
+  return resultPlan(plan).semesters.some((s) =>
+    s.courses.some(
+      (c) =>
+        !!c.id &&
+        group.courseIds.includes(c.id) &&
+        !!(c.personalResult || c.bdpGrade),
+    ),
+  );
+}

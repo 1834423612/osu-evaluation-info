@@ -33,6 +33,12 @@ import {
   closestCenter,
 } from "@dnd-kit/core";
 import { LayoutGroup, motion, useReducedMotion } from "motion/react";
+import { CourseResult, SemesterResults } from "./course-results";
+import {
+  fillResultHours,
+  setCourseResults,
+  type ResultChange,
+} from "@/lib/planning/record-results";
 import { CourseStatus } from "./course-status";
 import { CatalogTermSelect } from "./catalog-term";
 import dynamic from "next/dynamic";
@@ -125,7 +131,12 @@ function boardCredits(
   const { course, term } = row;
   if (
     course.kind !== "course" ||
-    course.status !== "planned" ||
+    (course.status !== "planned" &&
+      !(
+        course.personalResult &&
+        !row.result?.recorded &&
+        course.credits === null
+      )) ||
     term === "credit"
   )
     return planningCredits(course);
@@ -172,6 +183,7 @@ function CourseCard({
   loaded,
   remove,
   choose,
+  applyResults,
   annotate,
   compact = false,
   secondary = false,
@@ -188,6 +200,7 @@ function CourseCard({
   secondary?: boolean;
   remove: (id: string) => void;
   choose: (row: BoardCourse) => void;
+  applyResults?: (edits: ResultChange[]) => void;
   annotate: (
     id: string,
     status: "registered" | "dropped-no-w" | "withdrawn-w" | undefined,
@@ -235,6 +248,9 @@ function CourseCard({
     .join("\n");
   const locked =
     ["withdrawn", "dropped", "failed"].includes(c.status) ||
+    !!c.personalResult ||
+    !!c.bdpGrade ||
+    !!row.result?.conflict ||
     row.protectedRecord ||
     c.status === "completed" ||
     c.status === "in-progress" ||
@@ -306,13 +322,25 @@ function CourseCard({
               credits.source === "catalog"
                 ? t("Catalog credits", "目录学分")
                 : credits.source === "record"
-                  ? t("Imported record", "导入记录")
+                  ? c.personalResult && !row.result?.recorded
+                    ? t("Personal result", "手动结课记录")
+                    : t("Imported record", "导入记录")
                   : t("Credits unconfirmed", "学分待核验")
             }
           >
-            {creditLabel(credits.range) ||
-              (lookup.status === "loading" ? "…" : "—")}
-            {credits.range ? " " + t("cr", "学分") : ""}
+            {c.status === "failed" ||
+            c.userStatus === "withdrawn-w" ||
+            c.userStatus === "dropped-no-w" ||
+            c.status === "withdrawn" ||
+            c.status === "dropped" ? (
+              t("No credit", "不计学分")
+            ) : (
+              <>
+                {creditLabel(credits.range) ||
+                  (lookup.status === "loading" ? "…" : "—")}
+                {credits.range ? " " + t("cr", "学分") : ""}
+              </>
+            )}
           </span>
           {!locked && c.id && !compact && (
             <PlanAction
@@ -420,14 +448,19 @@ function CourseCard({
         )}
       >
         <CourseStatus
+          manual={!!c.personalResult && !row.result?.recorded}
           status={c.kind === "placeholder" ? "placeholder" : c.status}
           locale={locale}
         />
         {c.repeated && <CourseStatus status="repeated" locale={locale} />}
-        {c.userStatus ? (
+        {c.userStatus && !c.personalResult && !c.bdpGrade ? (
           <CourseStatus status={c.userStatus} locale={locale} manual />
         ) : null}
-        {c.id && c.kind === "course" ? (
+        {c.id &&
+        c.kind === "course" &&
+        !c.personalResult &&
+        !c.bdpGrade &&
+        !row.result?.conflict ? (
           <ChoiceSelect
             className="w-fit max-w-full flex-none cursor-pointer border-transparent bg-transparent px-1 py-0.5 text-meta font-medium text-muted-foreground hover:bg-muted"
             aria-label={`${t("Set personal status", "设置手动状态")} ${c.subject} ${c.number}`}
@@ -456,6 +489,9 @@ function CourseCard({
             </option>
           </ChoiceSelect>
         ) : null}
+        {!compact && applyResults && (
+          <CourseResult row={row} locale={locale} apply={applyResults} />
+        )}
         {row.protectedRecord && c.status === "planned" && (
           <span>{t("Recorded in another source", "其他来源已有修读记录")}</span>
         )}
@@ -577,30 +613,73 @@ export function SemesterBoard({
   const inspectionCampus = retained
     ? courseCampus(plan, retained.course, inspectionTerm)
     : semesterCampus(plan, inspectionTerm);
-  const levels = new Map<string, RequirementLink[]>();
-  const programs = new Map(plan.programs.map((p) => [p.id, p]));
-  const requirements = new Map(plan.requirements.map((r) => [r.id, r]));
-  for (const [id, courses] of confirmedPaths(plan, requirements)) {
-    const r = requirements.get(id);
-    const program = r && programs.get(r.programId);
-    if (
-      !r?.referenceRule ||
-      !program?.reference ||
-      program.documentId !== r.documentId
-    )
-      continue;
-    const link = {
-      id,
-      career: assignmentCareer(program),
-      campuses: program.reference.campuses,
-      title: r.title || r.referenceRule.path,
-      program: [program.code || program.title, program.reference.label].join(
-        " · ",
-      ),
-    };
-    for (const cid of courses)
-      levels.set(cid, [...(levels.get(cid) ?? []), link]);
-  }
+  const levels = useMemo(() => {
+    const levels = new Map<string, RequirementLink[]>();
+    const programs = new Map(plan.programs.map((p) => [p.id, p]));
+    const requirements = new Map(plan.requirements.map((r) => [r.id, r]));
+    for (const [id, courses] of confirmedPaths(plan, requirements)) {
+      const r = requirements.get(id);
+      const program = r && programs.get(r.programId);
+      if (
+        !r?.referenceRule ||
+        !program?.reference ||
+        program.documentId !== r.documentId
+      )
+        continue;
+      const link = {
+        id,
+        career: assignmentCareer(program),
+        campuses: program.reference.campuses,
+        title: r.title || r.referenceRule.path,
+        program: [program.code || program.title, program.reference.label].join(
+          " · ",
+        ),
+      };
+      for (const cid of courses)
+        levels.set(cid, [...(levels.get(cid) ?? []), link]);
+    }
+    return levels;
+  }, [plan]);
+  useEffect(() => {
+    const fills = new Map<
+      string,
+      { term: string; campus: string; hours: number }
+    >();
+    for (const row of all) {
+      const { course: c, term, result } = row;
+      const note = c.personalResult;
+      if (
+        !note?.campus ||
+        !result?.owner ||
+        result.recorded ||
+        note.hours !== undefined ||
+        note.term !== term ||
+        c.credits !== null ||
+        c.status !== "completed"
+      )
+        continue;
+      const campus = note.campus;
+      const detail =
+        details[
+          catalogKey({
+            subject: c.subject!,
+            number: c.number!,
+            term: boardTerm(term),
+            campus,
+          })
+        ];
+      if (!detail) continue;
+      const { range, source } = boardCredits(
+        row,
+        campus,
+        levels.get(result.owner),
+        detail,
+      );
+      if (source === "catalog" && range && range.min === range.max)
+        fills.set(result.owner, { term, campus, hours: range.min });
+    }
+    if (fills.size) update((p) => fillResultHours(p, fills));
+  }, [all, details, levels, update]);
   const ceiling = 18;
   const reducedMotion = useReducedMotion();
   const [dragged, setDragged] = useState<string | null>(null);
@@ -710,12 +789,23 @@ export function SemesterBoard({
           ? `${code.subject} ${code.number} · ${t("Assigned to requirement", "已关联要求")}`
           : `${code.subject} ${code.number} · ${semesterLabel(targetTerm, locale)} · ${t("Added", "已加入")}`,
       );
-    } catch {
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : "";
       setMessage(
-        t(
-          "This course already has completed/in-progress credit, or the plan is at capacity. Check its source record.",
-          "这门课程已有完成／进行中记录，或规划已达容量上限。请核对来源记录。",
-        ),
+        reason === "group_result"
+          ? t(
+              "This group has a finished course. Undo its completion before changing the selection.",
+              "备选组已有结课记录，如需改选请先撤销结课。",
+            )
+          : reason === "result_attempt_exists"
+            ? t(
+                "This course has a result for this semester. Choose another semester for a retake.",
+                "这门课在该学期已有成绩记录。重修请选择其他学期。",
+              )
+            : t(
+                "This course already has completed/in-progress credit, or the plan is at capacity. Check its source record.",
+                "这门课程已有完成／进行中记录，或规划已达容量上限。请核对来源记录。",
+              ),
       );
     }
   }
@@ -1277,39 +1367,51 @@ export function SemesterBoard({
                     >
                       {yearTerms.map((term) => {
                         const group = rows.filter((r) => r.term === term);
+                        const termRows = all.filter((r) => r.term === term);
+                        const knownHours = new Map<string, number>();
+                        function applyResults(edits: ResultChange[]) {
+                          const changes = edits.map((e) => ({
+                            ...e,
+                            hours: knownHours.get(e.id),
+                          }));
+                          update((p) => setCourseResults(p, term, changes));
+                        }
                         const ranges = new Map<string, Set<string>>();
-                        all
-                          .filter((r) => r.term === term)
-                          .forEach((r, index) => {
-                            if (
-                              ["withdrawn", "dropped", "failed"].includes(
-                                r.course.status,
-                              )
+                        termRows.forEach((r, index) => {
+                          if (
+                            r.course.userStatus === "withdrawn-w" ||
+                            r.course.userStatus === "dropped-no-w" ||
+                            (r.course.bdpGrade &&
+                              r.course.status === "unknown") ||
+                            ["withdrawn", "dropped", "failed"].includes(
+                              r.course.status,
                             )
-                              return;
-                            const code =
-                              r.course.subject && r.course.number
-                                ? `${r.course.subject} ${r.course.number}`
-                                : `placeholder-${index}`;
-                            const campus = courseCampus(plan, r.course, term);
-                            const range = boardCredits(
-                              r,
-                              campus,
-                              levels.get(r.course.id ?? ""),
-                              details[
-                                catalogKey({
-                                  subject: r.course.subject ?? "",
-                                  number: r.course.number ?? "",
-                                  term: boardTerm(term),
-                                  campus,
-                                })
-                              ],
-                            ).range;
-                            const values =
-                              ranges.get(code) ?? new Set<string>();
-                            values.add(JSON.stringify(range));
-                            ranges.set(code, values);
-                          });
+                          )
+                            return;
+                          const code =
+                            r.course.subject && r.course.number
+                              ? `${r.course.subject} ${r.course.number}`
+                              : `placeholder-${index}`;
+                          const campus = courseCampus(plan, r.course, term);
+                          const range = boardCredits(
+                            r,
+                            campus,
+                            levels.get(r.course.id ?? ""),
+                            details[
+                              catalogKey({
+                                subject: r.course.subject ?? "",
+                                number: r.course.number ?? "",
+                                term: boardTerm(term),
+                                campus,
+                              })
+                            ],
+                          ).range;
+                          if (range && range.min === range.max && r.course.id)
+                            knownHours.set(r.course.id, range.min);
+                          const values = ranges.get(code) ?? new Set<string>();
+                          values.add(JSON.stringify(range));
+                          ranges.set(code, values);
+                        });
                         let min = 0,
                           max = 0,
                           pending = 0;
@@ -1411,43 +1513,51 @@ export function SemesterBoard({
                             </div>
 
                             {term !== "unassigned" && (
-                              <div className="flex w-fit max-w-full items-center gap-2 pt-1.5">
-                                <CampusSelect
-                                  locale={locale}
-                                  className="h-8 border-transparent bg-transparent px-1 text-meta hover:bg-card"
-                                  aria-label={`${semesterLabel(term, locale)} ${t("campus", "校区")}`}
-                                  value={semesterCampus(plan, term)}
-                                  onValueChange={(campus) =>
-                                    update((p) =>
-                                      setSemesterCampus(
-                                        p,
-                                        term,
-                                        parseCampus(campus),
-                                      ),
-                                    )
-                                  }
-                                />
-                                {term.startsWith("Summer") &&
-                                  !all.some((r) => r.term === term) && (
-                                    <button
-                                      className="inline-flex min-h-8 cursor-pointer items-center justify-center gap-1.5 rounded-[6px] border border-border bg-transparent p-[6px_9px] text-meta text-foreground transition-colors [border:1px_solid_var(--line)] [transition:background-color_0.16s,_box-shadow_0.16s] hover:bg-[var(--subtle-surface)] hover:[background:var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-default disabled:opacity-[0.55] [@media_(prefers-reduced-motion:_reduce)]:[transition:none]"
-                                      aria-label={t(
-                                        "Remove empty summer",
-                                        "收起空夏季",
-                                      )}
-                                      onClick={() => {
-                                        update((p) =>
-                                          removeEmptySemester(p, term),
-                                        );
-                                        if (targetTerm === term)
-                                          setTargetTerm(
-                                            `Spring${term.slice(-4)}`,
+                              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pt-1.5 pb-1">
+                                <div className="flex w-fit max-w-full items-center gap-2">
+                                  <CampusSelect
+                                    locale={locale}
+                                    className="h-8 border-transparent bg-transparent px-1 text-meta hover:bg-card"
+                                    aria-label={`${semesterLabel(term, locale)} ${t("campus", "校区")}`}
+                                    value={semesterCampus(plan, term)}
+                                    onValueChange={(campus) =>
+                                      update((p) =>
+                                        setSemesterCampus(
+                                          p,
+                                          term,
+                                          parseCampus(campus),
+                                        ),
+                                      )
+                                    }
+                                  />
+                                  {term.startsWith("Summer") &&
+                                    !all.some((r) => r.term === term) && (
+                                      <button
+                                        className="inline-flex min-h-8 cursor-pointer items-center justify-center gap-1.5 rounded-[6px] border border-border bg-transparent p-[6px_9px] text-meta text-foreground transition-colors [border:1px_solid_var(--line)] [transition:background-color_0.16s,_box-shadow_0.16s] hover:bg-[var(--subtle-surface)] hover:[background:var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-default disabled:opacity-[0.55] [@media_(prefers-reduced-motion:_reduce)]:[transition:none]"
+                                        aria-label={t(
+                                          "Remove empty summer",
+                                          "收起空夏季",
+                                        )}
+                                        onClick={() => {
+                                          update((p) =>
+                                            removeEmptySemester(p, term),
                                           );
-                                      }}
-                                    >
-                                      <Iconify iconify="lucide:x" size={14} />
-                                    </button>
-                                  )}
+                                          if (targetTerm === term)
+                                            setTargetTerm(
+                                              `Spring${term.slice(-4)}`,
+                                            );
+                                        }}
+                                      >
+                                        <Iconify iconify="lucide:x" size={14} />
+                                      </button>
+                                    )}
+                                </div>
+                                <SemesterResults
+                                  rows={termRows}
+                                  locale={locale}
+                                  term={term}
+                                  apply={applyResults}
+                                />
                               </div>
                             )}
                             <div>
@@ -1482,6 +1592,7 @@ export function SemesterBoard({
                                       loaded={loaded}
                                       remove={remove}
                                       choose={choose}
+                                      applyResults={applyResults}
                                       annotate={(id, status) =>
                                         update((p) =>
                                           setCourseUserStatus(p, id, status),

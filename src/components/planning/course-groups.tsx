@@ -7,11 +7,13 @@ import {
   actionableRequirements,
   requirementCoverage,
   createAlternativeGroup,
+  toggleAlternative,
   moveCourseGroup,
   removeCourseGroup,
   editAlternativeGroup,
 } from "@/lib/planning/groups";
 import { planningPrograms } from "@/lib/planning/programs";
+import { hasGroupResult, resultPlan } from "@/lib/planning/course-results";
 import { boardCourses, semesterLabel } from "@/lib/planning/workspace";
 import { browserUuid } from "@/lib/uuid";
 import { text, type Locale } from "@/lib/i18n";
@@ -118,7 +120,8 @@ export function SemesterGroups({
   const t = (en: string, zh: string) => text(locale, en, zh);
   const [selected, setSelected] = useState<string[]>([]),
     [error, setError] = useState("");
-  const courses = plan.semesters.flatMap((s) => s.courses);
+  const projection = resultPlan(plan);
+  const courses = projection.semesters.flatMap((s) => s.courses);
   const groups = plan.schedule.groups ?? [];
   const used = new Set(groups.flatMap((g) => g.courseIds));
   const placed = new Set(
@@ -132,6 +135,8 @@ export function SemesterGroups({
       placed.has(c.id) &&
       c.kind === "course" &&
       c.status === "planned" &&
+      c.userStatus !== "withdrawn-w" &&
+      c.userStatus !== "dropped-no-w" &&
       !used.has(c.id),
   );
   const candidates = [
@@ -145,6 +150,7 @@ export function SemesterGroups({
       {groups
         .filter((g) => (g.term?.replace(/ /g, "") ?? "unassigned") === term)
         .map((g) => {
+          const locked = hasGroupResult(projection, g);
           const coverage = g.requirementId
             ? requirementCoverage(plan, g.requirementId)
             : null;
@@ -177,6 +183,7 @@ export function SemesterGroups({
                       size="icon-sm"
                       onClick={open}
                       className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                      disabled={locked}
                       aria-label={t("Remove group", "移除分组")}
                     >
                       <Iconify iconify="lucide:x" size={15} />
@@ -209,23 +216,10 @@ export function SemesterGroups({
                         variant="ghost"
                         size="sm"
                         className="h-8 min-w-0 shrink gap-1 rounded-e-none px-2 text-meta hover:bg-muted aria-pressed:bg-success-soft aria-pressed:text-success"
+                        disabled={locked}
                         aria-pressed={g.selectedCourseId === id}
                         onClick={() =>
-                          update((p) => ({
-                            ...p,
-                            schedule: {
-                              ...p.schedule,
-                              groups: p.schedule.groups?.map((row) =>
-                                row.id === g.id
-                                  ? {
-                                      ...row,
-                                      selectedCourseId:
-                                        row.selectedCourseId === id ? null : id,
-                                    }
-                                  : row,
-                              ),
-                            },
-                          }))
+                          update((p) => toggleAlternative(p, g.id, id))
                         }
                       >
                         {g.selectedCourseId === id && (
@@ -237,6 +231,7 @@ export function SemesterGroups({
                         variant="ghost"
                         size="icon-sm"
                         className="h-auto rounded-s-none border-s border-[#b8acd0] text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                        disabled={locked}
                         title={t("Move out of group", "移出备选组")}
                         aria-label={`${t("Move out of group", "移出备选组")} ${c.subject} ${c.number}`}
                         onClick={() =>
@@ -258,7 +253,7 @@ export function SemesterGroups({
                   );
                 })}
               </div>
-              {g.kind === "alternatives" && (
+              {!locked && g.kind === "alternatives" && (
                 <ChoiceSelect
                   className="inline-flex min-h-7 cursor-pointer items-center gap-[5px] self-start rounded-[5px] p-[5px_7px] text-meta [background:var(--subtle-surface)] [border:1px_solid_var(--line)] hover:[background:color-mix(in_srgb,_var(--primary)_12%,_var(--surface))]"
                   aria-label={t("Add alternative course", "添加备选课程")}
@@ -299,6 +294,7 @@ export function SemesterGroups({
               )}
               <ChoiceSelect
                 className="inline-flex min-h-7 cursor-pointer items-center gap-[5px] self-start rounded-[5px] p-[5px_7px] text-meta [background:var(--subtle-surface)] [border:1px_solid_var(--line)] hover:[background:color-mix(in_srgb,_var(--primary)_12%,_var(--surface))]"
+                disabled={locked}
                 aria-label={t("Move group to semester", "移动分组学期")}
                 value={term}
                 onValueChange={(value) =>

@@ -1,3 +1,4 @@
+import { hasGroupResult, projectResults } from "./course-results.ts";
 import { planSchema, type Plan, type PlanCourse } from "./model.ts";
 import {
   courseCampus,
@@ -38,22 +39,34 @@ export function nextSemester(date = new Date()) {
 }
 
 export function boardCourses(plan: Plan) {
+  const { view, info, scoped } = projectResults(plan);
   const documents = new Map(plan.documents.map((d) => [d.id, d]));
-  const rows = plan.semesters.flatMap((semester) =>
+  const rows = view.semesters.flatMap((semester) =>
     semester.courses
       .filter((course) => course.evidenceRole !== "option")
       .map((course) => ({
         course,
+        ...(info.has(course) && { result: info.get(course) }),
         semester,
         source: documents.get(course.documentId ?? semester.documentId ?? ""),
         term: ["transfer", "exam"].includes(semester.creditOrigin ?? "")
           ? "credit"
-          : ((course.id
-              ? scheduledTerm(plan, course.id, semester.term)
+          : ((course.id && course.status === "planned"
+              ? scheduledTerm(
+                  plan,
+                  course.id,
+                  semester.term ?? course.term ?? null,
+                )
               : (semester.term ?? course.term ?? null)
             )?.replace(/ /g, "") ?? "unassigned"),
       })),
   );
+  const identity = (row: (typeof rows)[number]) => {
+    const value = row.course.subject + " " + row.course.number;
+    return scoped.has(value)
+      ? value + "|" + row.term + "|" + (info.get(row.course)?.partition ?? "")
+      : value;
+  };
   // Audits repeat transcript facts under requirements. The semester document supplies placement.
   const placedCodes = new Set(
     rows
@@ -62,7 +75,7 @@ export function boardCourses(plan: Plan) {
           r.source?.source === "student-plan" || r.source?.source === "manual",
       )
       .filter((r) => r.course.subject && r.course.number)
-      .map((r) => `${r.course.subject} ${r.course.number}`),
+      .map(identity),
   );
   const protectedCodes = new Set(
     rows
@@ -73,7 +86,7 @@ export function boardCourses(plan: Plan) {
           r.course.status === "in-progress" ||
           r.term === "credit",
       )
-      .map((r) => `${r.course.subject} ${r.course.number}`),
+      .map(identity),
   );
   const resolved = new Map<string, PlanCourse["status"]>();
   const rank = {
@@ -86,7 +99,7 @@ export function boardCourses(plan: Plan) {
     completed: 3,
   };
   for (const row of rows) {
-    const key = `${row.course.subject} ${row.course.number}`;
+    const key = identity(row);
     const status = row.course.status;
     if (
       row.course.subject &&
@@ -122,14 +135,14 @@ export function boardCourses(plan: Plan) {
       (r) =>
         r.source?.source === "student-plan" ||
         r.source?.source === "manual" ||
-        ((!placedCodes.has(`${r.course.subject} ${r.course.number}`) ||
+        ((!placedCodes.has(identity(r)) ||
           ["withdrawn", "dropped", "failed"].includes(r.course.status)) &&
           r.course.kind === "course"),
     )
     .filter((r) => {
       // Each placeholder is a separate requirement slot, including legacy rows without IDs.
       if (r.course.kind === "placeholder") return true;
-      const key = `${r.course.subject} ${r.course.number}${["withdrawn", "dropped", "failed"].includes(r.course.status) ? "|" + r.term + "|" + r.course.status : r.course.repeated ? "|" + r.term + "|repeat" : ""}`;
+      const key = `${identity(r)}${["withdrawn", "dropped", "failed"].includes(r.course.status) ? "|" + r.term + "|" + r.course.status : !r.result && r.course.repeated ? "|" + r.term + "|repeat" : ""}`;
       if (seen.has(key)) return false;
       seen.add(key);
       return true;
@@ -138,14 +151,13 @@ export function boardCourses(plan: Plan) {
       ...row,
       course: {
         ...row.course,
-        status: ["withdrawn", "dropped", "failed"].includes(row.course.status)
-          ? row.course.status
-          : (resolved.get(`${row.course.subject} ${row.course.number}`) ??
-            row.course.status),
+        status:
+          row.result ||
+          ["withdrawn", "dropped", "failed"].includes(row.course.status)
+            ? row.course.status
+            : (resolved.get(identity(row)) ?? row.course.status),
       },
-      protectedRecord: protectedCodes.has(
-        `${row.course.subject} ${row.course.number}`,
-      ),
+      protectedRecord: protectedCodes.has(identity(row)),
     }));
 }
 
@@ -182,6 +194,18 @@ export function addPlanningCourse(
   id: () => string,
   { keepPlannedPlacement = false }: { keepPlannedPlacement?: boolean } = {},
 ) {
+  const attempts = boardCourses(plan);
+  if (
+    term &&
+    attempts.some(
+      ({ course, term: at }) =>
+        at === term.replaceAll(" ", "") &&
+        course.number === code.number &&
+        course.subject === code.subject &&
+        (course.personalResult || course.bdpGrade),
+    )
+  )
+    throw Error("result_attempt_exists");
   const visible = keepPlannedPlacement && plannedPlacement(plan, code);
   const existing =
     visible ||
@@ -235,6 +259,15 @@ export function addPlanningCourse(
       };
     }
     if (visible) return plan;
+    if (
+      plan.schedule.groups?.some(
+        (g) =>
+          g.kind === "alternatives" &&
+          g.courseIds.includes(courseId) &&
+          hasGroupResult(plan, g),
+      )
+    )
+      throw Error("group_result");
     const next = placeCourse(plan, courseId, term);
     next.schedule.groups = next.schedule.groups?.map((g) =>
       g.kind === "alternatives" && g.courseIds.includes(courseId)
@@ -264,7 +297,7 @@ export function addPlanningCourse(
     credits: null,
     status: "planned",
     repeated:
-      boardCourses(plan).some(
+      attempts.some(
         (r) =>
           r.course.subject === code.subject &&
           r.course.number === code.number &&

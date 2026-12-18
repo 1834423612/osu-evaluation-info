@@ -35,10 +35,12 @@ export function courseCampus(
   plan: Plan,
   course: Pick<
     PlanCourse,
-    "catalogPlacement" | "draftCampus" | "status" | "kind"
+    "catalogPlacement" | "draftCampus" | "status" | "kind" | "personalResult"
   >,
   term: string,
 ): Campus {
+  if (course.personalResult?.term === term && course.personalResult.campus)
+    return course.personalResult.campus;
   const home = semesterCampus(plan, term);
   const placement = course.catalogPlacement ?? course.draftCampus;
   return course.status === "planned" &&
@@ -225,6 +227,7 @@ export function placeCourse(
   if (
     protectedRecord ||
     !course ||
+    course.personalResult ||
     course.evidenceRole === "option" ||
     ["withdrawn", "dropped", "failed"].includes(course.status) ||
     course.status === "completed" ||

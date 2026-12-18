@@ -1250,8 +1250,8 @@ function PlanningWorkspaceBody({
                   </h2>
                   <p>
                     {t(
-                      "Reports are read locally. Names, student identifiers, email addresses and raw PDFs are removed from the saved plan. Signed-in accounts sync structured plans automatically. Reusable program requirements are archived without student records.",
-                      "报告在本地读取，保存时移除姓名、学号、邮箱和原始 PDF。登录后自动同步结构化规划，并自动归档去除个人修读记录的通用专业要求。",
+                      "PDFs are read on this device. Private backups and account sync include recognized grades and your grade notes. Names, student IDs, emails and raw PDFs are excluded. Shared plans and program templates omit grades.",
+                      "PDF 在本地读取。私密备份和账号同步包含识别出的成绩和你的成绩备注，不保存姓名、学号、邮箱或原始 PDF。分享规划和通用模板不含成绩。",
                     )}
                   </p>
                 </div>

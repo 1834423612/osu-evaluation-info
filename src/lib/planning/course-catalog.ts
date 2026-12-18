@@ -132,6 +132,8 @@ export function semesterCourseLookups(plan: Plan, term: string) {
   for (const row of boardCourses(plan)) {
     if (
       row.term !== term ||
+      row.course.userStatus === "withdrawn-w" ||
+      row.course.userStatus === "dropped-no-w" ||
       ["withdrawn", "dropped", "failed"].includes(row.course.status)
     )
       continue;

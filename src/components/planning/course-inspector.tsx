@@ -19,6 +19,7 @@ import { CourseSaveButton } from "@/components/saved/course-save-button";
 import { usePreferences } from "@/hooks/use-preferences";
 import { CourseDetailTabs } from "./course-detail-tabs";
 import { CourseStatus } from "./course-status";
+import { resultPlan } from "@/lib/planning/course-results";
 import { boardCourses } from "@/lib/planning/workspace";
 import { usePlanningCourse } from "./course-catalog";
 import { text, type Locale } from "@/lib/i18n";
@@ -81,8 +82,8 @@ export function CourseInspector({
     code.subject,
     subjectVocabulary.subjects,
   );
-  const observations = plan.semesters
-    .flatMap((s) => s.courses)
+  const observations = resultPlan(plan)
+    .semesters.flatMap((s) => s.courses)
     .filter(
       (c) =>
         c.subject === code.subject &&

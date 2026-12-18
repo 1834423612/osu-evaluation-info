@@ -1,3 +1,4 @@
+import { resultPlan } from "./course-results.ts";
 import type { Plan, PlanCourse } from "./model.ts";
 import { recordedSemesterCampus, termOrder } from "./schedule.ts";
 import type { BoardCourse } from "./workspace.ts";
@@ -48,6 +49,7 @@ export function activeObservation(course: PlanCourse, semester: Semester) {
 /** Match allocation ids to their own observations, including duplicates across
  * reports. Only the selected course in an alternatives group is scheduled. */
 export function allocationEvidence(plan: Plan) {
+  plan = resultPlan(plan);
   const unselected = new Set(
     (plan.schedule.groups ?? []).flatMap((g) =>
       g.kind === "alternatives"
@@ -71,6 +73,7 @@ export function allocationEvidence(plan: Plan) {
 // The board chooses one observation for display. Keep the lower bound from
 // all reports of that dated attempt, without mixing statuses or retakes.
 export function postedAttempts(plan: Plan) {
+  plan = resultPlan(plan);
   const attempts = new Map<
     string,
     {
@@ -135,6 +138,7 @@ export function academicRows(
   conflicts?: Set<string>,
   purpose: "progress" | "workload" = "progress",
 ): BoardCourse[] {
+  plan = resultPlan(plan);
   const sources = new Map(plan.documents.map((d) => [d.id, d]));
   const placements = new Map(
     plan.schedule.placements.map((p) => [p.courseId, p.term]),
