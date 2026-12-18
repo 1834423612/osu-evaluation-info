@@ -91,7 +91,10 @@ unless the user sets another boundary. Before publishing, run `pnpm test`,
 `pnpm lint`, `pnpm typecheck`, `pnpm build` and relevant integration and browser
 checks. Report any omitted external checks. Required failures block release.
 
-Choose SemVer from documented compatibility. Align the package and both histories,
+Historical tags can carry superseded numbers. Bump PATCH for fixes and MINOR
+for compatible features. Reserve MAJOR for a documented break in the public
+product contract. Version private backups and write guards independently.
+Align the package and both histories,
 document migrations, publish the exact verified main commit and preserve existing
 tags. Use the version tag as the GitHub Release name and an H1 feature title with
 bilingual notes in the body. Verify the remote tag, body, Latest status and actual

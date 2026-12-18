@@ -6,7 +6,7 @@ English · [简体中文](zh-CN/releases.md)
 
 ## Version rules
 
-Use `vMAJOR.MINOR.PATCH` tags following [Semantic Versioning](https://semver.org/). Compatible feature milestones increase MINOR and reset PATCH to zero; compatible corrections increase PATCH. An incompatible change to documented HTTP contracts or saved-data/import-export formats requires a MAJOR release and upgrade instructions. Internal refactoring, commit counts and dates do not determine version numbers. Required database migrations must be documented even for compatible product upgrades.
+Use `vMAJOR.MINOR.PATCH` for the product, with three unpadded numbers. Apply [Semantic Versioning](https://semver.org/) to the public product contract. A major release requires a breaking change that users or external integrations must act on, such as losing support for existing backups without an automatic migration. Compatible capabilities increment the minor number and reset the patch number. Restoring intended behavior increments the patch number. Keep private schema, file and writer versions separate. Document stale-client checks, rollout order and any migrations regardless of product version.
 
 ## Display and publication
 
@@ -26,6 +26,8 @@ Documentation or Release-display-only edits can update the relevant text without
 The existing `v1.0.0` and `v1.1.5` tags and release records are retained. Missing labels `v1.1.0`–`v1.1.4` are not evidence of published releases. Subsequent milestones follow main-branch integration order, including merged feature branches. Historical commits retain their original package metadata.
 
 Eight subsequent Release records were reconstructed on November 26, 2026. Code dates below use `America/New_York`; GitHub publication timestamps record the actual time the records were created. These entries summarize source changes, without claiming that every historical checkout was retested or deployed on its code date. The build SHA and build time identify each deployment.
+
+The 2.x correction keeps the original commit, code date and archived package metadata of each release. The earlier signed tags remain as historical references. Product releases now use `v2.1.0` for cross-campus planning (formerly `v3.0.0`), `v2.1.1` for the prerequisite search fix (formerly `v3.1.0`) and `v2.2.0` for schedule and grade features (formerly `v4.0.0`). Use the [latest release](https://github.com/1834423612/osu-evaluation-info/releases/latest) for the current version. Sorting all historical tags numerically will also include superseded labels.
 
 ## Timeline
 
@@ -63,11 +65,22 @@ Eight subsequent Release records were reconstructed on November 26, 2026. Code d
 | [v1.21.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.21.0) | 2026-12-12 | `v1.21.0` | Isolated development database and mobile testing |
 | [v1.21.1](https://github.com/1834423612/osu-evaluation-info/releases/tag/v1.21.1) | 2026-12-12 | `v1.21.1` | Recovering missing RMP campus profiles |
 | [v2.0.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.0.0) | 2026-12-13 | `v2.0.0` | From course discovery to semester plans |
-| [v3.0.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v3.0.0) | 2026-12-15 | `v3.0.0` | Plan your degree across campuses |
-| [v3.1.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v3.1.0) | 2026-12-17 | `v3.1.0` | Search courses by prerequisite |
-| [v4.0.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v4.0.0) | 2026-12-17 | `v4.0.0` | Schedule conflicts and semester results |
+| [v2.1.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.1.0) | 2026-12-15 | `v2.1.0` | Plan your degree across campuses |
+| [v2.1.1](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.1.1) | 2026-12-17 | `v2.1.1` | Search courses by prerequisite |
+| [v2.2.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.2.0) | 2026-12-17 | `v2.2.0` | Schedule conflicts and semester results |
+| [v2.3.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.3.0) | 2026-12-18 | `v2.3.0` | Guided BDP exports and report management |
 
-## v4.0.0 — Schedule conflicts and semester results
+## v2.3.0 — Guided BDP exports and report management
+
+In **Semester planning → Reports**, select Student Plan, Official or Planned to follow a bilingual walkthrough. Follow the cursor and click indicators. Pause, change playback speed, drag the segmented timeline or step through the controls. Check Version while Standard is selected, before switching to Expanded. The illustrations use examples only.
+
+- Import multiple PDFs together or update one report. Review source details on demand, with personal courses and library references separated from PDFs.
+- Confirm the scope before removing a source or clearing the active plan. Private grade notes survive removal of a PDF. Other plans and shared calendars survive a reset of the active plan.
+- This release continues the 2.x product line. Workspace format 6 and its write protection remain in effect. No data migration or reimport is necessary.
+
+[Planning guide](planning/guide.md) · [v2.2.0 → v2.3.0](https://github.com/1834423612/osu-evaluation-info/compare/v2.2.0...v2.3.0)
+
+## v2.2.0 — Schedule conflicts and semester results
 
 See which meetings overlap and which sections have no seats. The timetable and section list distinguish time conflicts, full sections, waitlists and unverified availability. Selecting an overlap takes you to the affected sections.
 
@@ -75,9 +88,9 @@ See which meetings overlap and which sections have no seats. The timetable and s
 - A new BDP report can confirm an attempt without duplicating it. Review conflicting notes beside the reported result. Grades stay in the private workspace, including backups and account sync. Shared plans and reusable templates exclude them.
 - **Upgrade**. Export a private backup and refresh all tabs. Format 6 reads versions 1 through 5 including independent plans. Writers must send `X-Waho-Planning-Format: 6` when replacing or clearing a workspace. Older writers receive `409 planning_upgrade_required`. Existing installations need no SQL migration. During rollback keep format 6 records intact and suspend older writes until a compatible writer is available.
 
-[Planning guide](planning/guide.md) · [v3.1.0 → v4.0.0](https://github.com/1834423612/osu-evaluation-info/compare/v3.1.0...v4.0.0)
+[Planning guide](planning/guide.md) · [v2.1.1 → v2.2.0](https://github.com/1834423612/osu-evaluation-info/compare/v2.1.1...v2.2.0)
 
-## v3.1.0 — Search courses by prerequisite
+## v2.1.1 — Search courses by prerequisite
 
 Select **Prerequisite** and enter `PSYCH 1100` to find courses that list it in the selected term and campus. A previous standalone course code drops out of both the suggestions and the submitted search. Review the published requirement on each result, including alternatives and permission options.
 
@@ -85,9 +98,9 @@ Select **Prerequisite** and enter `PSYCH 1100` to find courses that list it in t
 - Look up a misspelled instructor, find saved courses by a compact or reversed code and use the same matching rules when filtering local planning materials.
 - Existing installations can keep their current published indexes and saved data. No migration or catalog republish is required.
 
-[v3.0.0 → v3.1.0](https://github.com/1834423612/osu-evaluation-info/compare/v3.0.0...v3.1.0)
+[v2.1.0 → v2.1.1](https://github.com/1834423612/osu-evaluation-info/compare/v2.1.0...v2.1.1)
 
-## v3.0.0 — Plan your degree across campuses
+## v2.1.0 — Plan your degree across campuses
 
 Choose **Plan by major**, **Check progress** or **Find GE courses**. Set your entry term separately from the first term to plan. Compare staying at a regional campus, moving to Columbus and taking individual classes elsewhere. See where required classes are missing, which terms are projections and which conditions need approval.
 
@@ -96,7 +109,7 @@ Choose **Plan by major**, **Check progress** or **Find GE courses**. Set your en
 - Compare 30 AI-designed undergraduate examples with departmental documents. The examples use the December 12 planning edition `20261212-r02` and the December 14, 2026 catalog snapshot. Recheck credits in the selected term and campus. No sample certifies graduation or counts as attendance.
 - **Upgrade**. Export a private backup before switching. Reload open tabs and update all writing clients together. Format 5 reads formats 1–4 including independent plans. Send `X-Waho-Planning-Format: 5` on backup writes and clears. A stale writer receives `409 planning_upgrade_required`. Existing installations with release02 need no SQL migration. Preserve format 5 backups and block older writers during any rollback. Do not downgrade saved records.
 
-[Planning guide](planning/guide.md) · [Comparison method](planning/benchmark.md) · [v2.0.0 → v3.0.0](https://github.com/1834423612/osu-evaluation-info/compare/v2.0.0...v3.0.0)
+[Planning guide](planning/guide.md) · [Comparison method](planning/benchmark.md) · [v2.0.0 → v2.1.0](https://github.com/1834423612/osu-evaluation-info/compare/v2.0.0...v2.1.0)
 
 ## v2.0.0 — From course discovery to semester plans
 
