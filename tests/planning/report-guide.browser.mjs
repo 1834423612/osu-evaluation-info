@@ -119,7 +119,24 @@ function syntheticPlan() {
 }
 const plan = syntheticPlan();
 const privateValues =
-  /Private specimen|\bUEN\b|B\+|personalResult|bdpGrade|fixture-(?:official|manual|student|planned)/i;
+  /Private specimen|\bUEN\b|(?:^|[^\w+$/-]|%22|%27|%3d|%20)B(?:\+|%2b)(?![\w+$/-])|personalResult|bdpGrade|fixture-(?:official|manual|student|planned)/i;
+
+// Match grade values, including form encoding. A short sequence inside
+// an opaque string is not a grade. Never exempt a host or allow a POST.
+for (const value of [
+  '{"grade":"B+"}',
+  "grade=B%2B&other=1",
+  "%22B%2B%22",
+  "B+",
+  "成绩 B+",
+  "personalResult",
+  "bdpGrade",
+  "Private specimen",
+  "fixture-official",
+]) {
+  assert.match(value, privateValues);
+}
+assert.doesNotMatch("sample7b+token64", privateValues);
 
 async function isolate(context, locale, errors) {
   await context.addInitScript(
