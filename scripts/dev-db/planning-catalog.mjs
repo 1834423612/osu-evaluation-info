@@ -42,7 +42,7 @@ order by o.term_code, d.code collate "C",o.course_id
     term.push(item);
   }
   console.log(
-    "[dev] release02 · 135 checked Columbus records and 75 checked campus records across 1268 and 1272 · synthetic meetings, seats and student histories",
+    "[dev] release02 · 135 checked Columbus records and 91 checked campus records across 1268 and 1272 · synthetic meetings, seats and student histories",
   );
   return terms;
 }

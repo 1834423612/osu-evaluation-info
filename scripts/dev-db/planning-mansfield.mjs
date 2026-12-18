@@ -1,11 +1,14 @@
 import { validateSandbox } from "./environment.mjs";
 
 // Supplement the existing Columbus batch. Checked against the 2026-12-14
-// complete publication. All 75 identities (term, campus, course, offering)
+// complete publication and 16 additional search examples checked on 2026-12-17.
+// All 91 identities (term, campus, course, offering)
 // have exact descriptions, titles, career, min/max units and GE/Civic tags.
 // No other terms, retired definitions, sections or student data are imported.
 const digest =
-  "2b9824a0228da58ccfe70bea61f5671fdaec94e8bd8bd33445c711d9efc5bfb1";
+  "19fc3db5cb2ef9bab13fd68ca59696637335437beccceb67cf338a5c083f6066";
+const psychology = ["PSYCH 2300", "PSYCH 3310", "PSYCH 3313", "PSYCH 3325"];
+const searchExamples = [...psychology, "LING 3701", "PSYCH 1100H"];
 const common = [
   "GENED 1201",
   "CIVICLL 2110",
@@ -52,16 +55,45 @@ WITH selected AS (
   SELECT jsonb_agg(to_jsonb(q) ORDER BY q.term_code,q.campus_code COLLATE "C",q.code COLLATE "C",q.course_id,q.offering_number) items FROM matched q
 )
 SELECT items,encode(sha256(convert_to(items::text,'UTF8')),'hex') digest FROM evidence`,
-    [mansfield, columbus],
+    [
+      [...mansfield, ...psychology],
+      [...columbus, ...searchExamples],
+    ],
   );
-  if (batch?.digest !== digest || batch.items.length !== 75)
+  if (batch?.digest !== digest || batch.items.length !== 91)
     throw Error("Unverified development campus batch");
-  return batch.items;
+  // Append search examples to preserve earlier synthetic class identifiers.
+  return batch.items.sort(
+    (a, b) =>
+      Number(searchExamples.includes(a.code)) -
+      Number(searchExamples.includes(b.code)),
+  );
 }
 
 // The small synthetic edition has its own course ids and descriptions. Mirror
 // the observed seasons so the same exercise can run without a local archive.
 const courses = [
+  ["PSYCH 2300", "Research Methods in Psychology", 3, "Prereq: 1100 or 1100H."],
+  ["PSYCH 3310", "Sensation and Perception", 3, "Prereq: 1100 or 1100H."],
+  [
+    "PSYCH 3313",
+    "Introduction to Behavioral Neuroscience",
+    3,
+    "Prereq: 1100 or 1100H.",
+  ],
+  [
+    "PSYCH 3325",
+    "Introduction to Social Psychology",
+    3,
+    "Prereq: 1100 or 1100H.",
+  ],
+  ["LING 3701", "Language and the Mind", 3, "Prereq: 2000 or Psych 1100."],
+  [
+    "PSYCH 1100H",
+    "Introduction to Psychology",
+    3,
+    "Prereq: Honors standing. Not open to students with credit for 1100.",
+  ],
   ["EXP 1100.01", "University Exploration Survey", 1],
   ["EXP 1100.02", "University Exploration Survey - Transfer", 1],
   ["GENED 1201", "GE Launch Seminar", 1],
@@ -133,6 +165,10 @@ export function syntheticCampusRows(offerings, term, departments) {
     ...regional
       .filter((code) => !(term === "1268" ? spring : autumn).has(code))
       .map((code) => ["MNS", index.get(code)]),
+    ...searchExamples.map((code) => ["COL", index.get(code)]),
+    ...(term === "1268" ? psychology.slice(2) : psychology.slice(0, 2)).map(
+      (code) => ["MNS", index.get(code)],
+    ),
   ];
 }
 

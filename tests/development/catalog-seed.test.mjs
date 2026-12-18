@@ -127,6 +127,23 @@ test("local catalog seeds real publications, filters, course changes, seats and 
         ]);
         continue;
       }
+      const byPrerequisite = (campus) =>
+        searchCorpus(corpus, { term: code, q: 'prereq:"PSYCH 1100"', campus })
+          .courses.map((c) => c.subject + " " + c.catalogNumber)
+          .sort();
+      assert.deepEqual(
+        byPrerequisite("mns"),
+        code === "1268"
+          ? ["PSYCH 3313", "PSYCH 3325"]
+          : ["PSYCH 2300", "PSYCH 3310"],
+      );
+      assert.deepEqual(byPrerequisite("col"), [
+        "LING 3701",
+        "PSYCH 2300",
+        "PSYCH 3310",
+        "PSYCH 3313",
+        "PSYCH 3325",
+      ]);
       const classes = exercise.labels.map((label) => {
         const course = regional.find(
           (c) => c.subject + " " + c.catalogNumber === label,
