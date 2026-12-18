@@ -12,6 +12,10 @@ import {
   rmpAdminSQL,
 } from "../../src/lib/rmp/admin-namespace.ts";
 import { writeCourseDecision } from "../../src/lib/rmp/admin-store.ts";
+import {
+  searchLibraryPage,
+  searchPublicNames,
+} from "../../src/lib/rmp/library-search.ts";
 test("library course search retains profile-only mappings and applies campus-scoped manual decisions", async (t) => {
   const db = new PGlite();
   t.after(() => db.close());
@@ -164,4 +168,83 @@ test("library course search retains profile-only mappings and applies campus-sco
     { code: "OTHER COURSE", count: 1, quality: null, difficulty: null },
   ]);
   assert.deepEqual(roster[1].courses, []);
+  await db.exec(`INSERT INTO osu_rmp.professor(legacy_id,first_name,last_name,num_ratings)
+    SELECT i,'Alex','Riverstone',i FROM generate_series(10,36) i;
+    INSERT INTO osu_rmp.professor_school SELECT i,1 FROM generate_series(10,36) i;
+    INSERT INTO osu_rmp.professor(legacy_id,first_name,last_name,course_codes)
+    VALUES (4,'Juan','Fielx','[{"courseName":"MATH 1151H"}]'),(5,'Kim','Fielding','[{"courseName":"MATH 1151.01"}]');
+    INSERT INTO osu_rmp.professor_school VALUES (4,1),(5,1);
+    INSERT INTO osu_rmp.professor_identity_map VALUES (4,'juan.4','candidate');`);
+  const page = (text, campus = "COL", identity = "all", offset = 0) =>
+    searchLibraryPage(query, { query: text, campus, identity, offset });
+  const library = async (...args) => (await page(...args)).profiles;
+  const home = (text, campus = "COL", identity = "all") =>
+    searchPublicNames(query, { query: text, campus, identity, offset: 0 });
+  const ids = (rows) => rows.map((row) => row.id);
+  assert.deepEqual(ids(await home("Sam Fielx")), ["1"]);
+  assert.deepEqual(ids(await library("Sam Fielx")), ["1"]);
+  assert.deepEqual(ids(await library("Sam Fielx", "COL", "unverified")), []);
+  assert.deepEqual(ids(await library("Fielx Sam", "MNS", "verified")), ["1"]);
+  assert.deepEqual(ids(await home("Sam Fieldwrok", "MNS")), []);
+  assert.deepEqual(ids(await library("MTAH 1151")), ["1"]);
+  assert.deepEqual(ids(await library("1151 MATH")), ["1"]);
+  assert.deepEqual(
+    ids(await library("Sam 1151")),
+    ["1"],
+    "ordinary mixed name and number queries keep both terms",
+  );
+  assert.deepEqual(
+    ids(await library("MATH 1131")),
+    [],
+    "manual rejection survives correction",
+  );
+  assert.deepEqual(ids(await library("MATH 1151.02")), []);
+  assert.deepEqual(ids(await home("MTAH 1151")), []);
+  assert.deepEqual(
+    ids(await home("Fielx")),
+    ["4"],
+    "exact results suppress fuzzy alternatives",
+  );
+  assert.deepEqual(ids(await home("Fielx", "COL", "verified")), ["1"]);
+  assert.deepEqual(ids(await home("Sam Fielx", "COL", "unverified")), []);
+  assert.deepEqual(
+    ids(await library("Sam Techer")),
+    [],
+    "never combine two people's tokens",
+  );
+  assert.deepEqual(ids(await library("MATH 1151.01")), ["5"]);
+  assert.deepEqual(ids(await library("MATH 1151H")), ["4"]);
+  const first = await page("Alex Riverstne");
+  assert.equal(first.total, 27);
+  assert.equal(first.profiles.length, 24);
+  assert.equal(first.nextOffset, 24);
+  const last = await page("Alex Riverstne", "COL", "all", first.nextOffset);
+  assert.deepEqual(ids(last.profiles), ["12", "11", "10"]);
+  assert.equal(last.nextOffset, null);
+  assert.deepEqual(await page("Fielx", "COL", "all", 1), {
+    profiles: [],
+    total: 1,
+    nextOffset: null,
+  });
+  const preview = await home("Alex Riverstne");
+  assert.deepEqual(ids(preview), ["36", "35", "34", "33"]);
+  assert.deepEqual(Object.keys(preview[0]).sort(), [
+    "department",
+    "id",
+    "name",
+    "username",
+  ]);
+  await db.exec(
+    "UPDATE osu_rmp.professor_identity_map SET state='candidate' WHERE professor_id=1",
+  );
+  assert.deepEqual(ids(await home("Sam Fielx", "COL", "verified")), []);
+  assert.equal((await home("Sam Fielx"))[0].username, null);
+  await db.exec(
+    "UPDATE osu_rmp.professor SET last_name='Reed' WHERE legacy_id=1",
+  );
+  assert.deepEqual(
+    ids(await home("Sam Fielx")),
+    [],
+    "cached names cannot match a renamed profile",
+  );
 });

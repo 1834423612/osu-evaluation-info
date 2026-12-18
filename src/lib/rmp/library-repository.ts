@@ -1,14 +1,8 @@
 import "server-only";
-import { rmpServingSQL } from "./admin-namespace";
-import { getDatabasePool } from "@/lib/db";
+import { getDatabasePool, queryDatabase } from "@/lib/db";
+import { rmpProfessorId, type RmpLibraryInput } from "./library-input";
+import { searchLibraryPage } from "./library-search";
 import {
-  RMP_LIBRARY_PAGE_SIZE,
-  rmpProfessorId,
-  rmpSearchTokens,
-  type RmpLibraryInput,
-} from "./library-input";
-import {
-  LIBRARY_SEARCH_SQL,
   LIBRARY_PROFILE_FIELDS,
   LIBRARY_PROFILE_JOINS,
   LIBRARY_COURSES_SQL,
@@ -23,25 +17,7 @@ import type {
 export async function searchRmpLibrary(
   input: RmpLibraryInput,
 ): Promise<RmpLibraryResult> {
-  const result = await getDatabasePool().query<RmpProfile & { total: number }>(
-    rmpServingSQL(LIBRARY_SEARCH_SQL),
-    [
-      input.campus,
-      input.identity,
-      rmpSearchTokens(input.query),
-      RMP_LIBRARY_PAGE_SIZE,
-      input.offset,
-    ],
-  );
-  const total = result.rows[0]?.total ?? 0;
-  return {
-    profiles: result.rows,
-    total,
-    nextOffset:
-      input.offset + result.rows.length < total
-        ? input.offset + result.rows.length
-        : null,
-  };
+  return searchLibraryPage(queryDatabase, input);
 }
 function validateProfileFilter(id: string, course: string | null) {
   rmpProfessorId(id);

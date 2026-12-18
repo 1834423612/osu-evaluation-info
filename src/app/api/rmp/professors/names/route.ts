@@ -1,23 +1,15 @@
-import { getDatabasePool } from "@/lib/db";
-import { parseRmpLibraryInput, rmpNameTokens } from "@/lib/rmp/library-input";
-import { LIBRARY_NAME_SEARCH_SQL } from "@/lib/rmp/library-queries";
+import { queryDatabase } from "@/lib/db";
+import { parseRmpLibraryInput } from "@/lib/rmp/library-input";
+import { searchPublicNames } from "@/lib/rmp/library-search";
 
 export const runtime = "nodejs";
 
 export async function GET(request: Request) {
   try {
-    const { query, campus } = parseRmpLibraryInput(
-      new URL(request.url).searchParams,
+    const profiles = await searchPublicNames(
+      queryDatabase,
+      parseRmpLibraryInput(new URL(request.url).searchParams),
     );
-    const tokens = rmpNameTokens(query);
-    const profiles = tokens.length
-      ? (
-          await getDatabasePool().query(LIBRARY_NAME_SEARCH_SQL, [
-            campus,
-            tokens,
-          ])
-        ).rows
-      : [];
     return Response.json(
       { profiles },
       {
