@@ -57,6 +57,45 @@ test("recommended reports keep explicit view separate from PDF layout", () => {
   assert.equal(importCoverage(plan).outlineOnly, true);
 });
 
+test("personal work and plan headers cannot satisfy the Planned audit slot", () => {
+  for (const source of ["manual", "student-plan", "standard-audit"]) {
+    const plan = emptyPlan();
+    plan.documents.push({ id: "one", source, auditMode: "planned" });
+    plan.programs.push({ id: "p", documentId: "one" });
+    plan.requirements.push({ programId: "p", title: "Unmatched Courses" });
+    assert.equal(importCoverage(plan).planned, false);
+    plan.requirements.push({ programId: "p", title: "Major Core" });
+    assert.equal(importCoverage(plan).planned, source === "standard-audit");
+  }
+});
+
+test("Expanded only covers outlines for the same view and program version", () => {
+  const plan = emptyPlan();
+  plan.documents = [
+    { id: "outline", source: "standard-audit", auditMode: "official" },
+    { id: "full", source: "expanded-audit", auditMode: "official" },
+  ];
+  assert.equal(importCoverage(plan).outlineOnly, false);
+  plan.documents[1].auditMode = "planned";
+  assert.equal(importCoverage(plan).outlineOnly, true);
+  plan.documents[1].auditMode = "official";
+  plan.programs = plan.documents.map((d) => ({
+    id: d.id,
+    documentId: d.id,
+    code: "EXAMPLE-BS",
+    appliedVersion: "AU2026",
+  }));
+  plan.requirements.push({ programId: "outline", title: "Required courses" });
+  assert.equal(importCoverage(plan).outlineOnly, true);
+  plan.requirements.push({ programId: "full", title: "Required courses" });
+  assert.equal(importCoverage(plan).outlineOnly, false);
+  plan.programs[1].appliedVersion = "AU2022";
+  assert.equal(importCoverage(plan).outlineOnly, true);
+  plan.programs[1].appliedVersion = "AU2026";
+  plan.programs[1].code = "OTHER-BA";
+  assert.equal(importCoverage(plan).outlineOnly, true);
+});
+
 test("not-declared and Planned-only headers retain academic codes without inferring enrollment", () => {
   const { plan } = parsePlanLines(
     [

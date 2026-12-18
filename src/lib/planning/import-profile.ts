@@ -14,30 +14,62 @@ export function importProfile(profile: ImportProfile) {
   } as const;
 }
 
+type Document = Plan["documents"][number];
+
+/** A saved view label cannot turn local work or a semester plan into an audit. */
+export function reportKind(document: Document) {
+  if (document.source === "manual") return "manual";
+  if (document.source === "student-plan") return "student";
+  return document.auditMode === "unknown" ? "other" : document.auditMode;
+}
+
 /** Report scope and program declaration are independent facts. */
 export function importCoverage(plan: Plan) {
-  const has = (source: Plan["source"], mode?: Plan["auditMode"]) =>
-    plan.documents.some(
-      (d) => d.source === source && (!mode || d.auditMode === mode),
+  const detailed = new Set(
+    plan.requirements
+      .filter((r) => !/^unmatched courses$/i.test(r.title ?? ""))
+      .map((r) => r.programId),
+  );
+  const programs = (doc: Document) =>
+    plan.programs.filter((p) => p.documentId === doc.id && !p.reference);
+  const outlineOnly = plan.documents.some((outline) => {
+    if (
+      outline.source !== "standard-audit" &&
+      outline.source !== "compact-audit"
+    )
+      return false;
+    const expanded = plan.documents.filter(
+      (d) =>
+        d.source === "expanded-audit" &&
+        d.auditMode === outline.auditMode &&
+        d.auditMode !== "unknown" &&
+        d.catalogTerm === outline.catalogTerm,
     );
-  return {
-    student: has("student-plan"),
-    official: has("expanded-audit", "official"),
-    planned: plan.programs.some(
+    if (!expanded.length) return true;
+    const full = expanded.flatMap(programs);
+    return programs(outline).some(
       (p) =>
-        plan.documents.some(
-          (d) => d.id === p.documentId && d.auditMode === "planned",
-        ) &&
-        plan.requirements.some(
-          (r) =>
-            r.programId === p.id && !/^unmatched courses$/i.test(r.title ?? ""),
+        !full.some(
+          (q) =>
+            !!(p.code ?? p.title) &&
+            (p.code ?? p.title) === (q.code ?? q.title) &&
+            p.appliedVersion === q.appliedVersion &&
+            p.catalogTerm === q.catalogTerm &&
+            (!detailed.has(p.id) || detailed.has(q.id)),
         ),
+    );
+  });
+  return {
+    student: plan.documents.some((d) => reportKind(d) === "student"),
+    official: plan.documents.some(
+      (d) => d.source === "expanded-audit" && reportKind(d) === "official",
     ),
-    outlineOnly: plan.documents.some((d) =>
-      ["standard-audit", "compact-audit"].includes(d.source),
+    planned: plan.documents.some(
+      (d) =>
+        reportKind(d) === "planned" &&
+        programs(d).some((p) => detailed.has(p.id)),
     ),
-    unlabelled: plan.documents.some(
-      (d) => d.source.includes("audit") && d.auditMode === "unknown",
-    ),
+    outlineOnly,
+    unlabelled: plan.documents.some((d) => reportKind(d) === "other"),
   };
 }

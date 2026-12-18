@@ -173,7 +173,7 @@ function retainResults(
 
 // Preserve a missing or ambiguous note as local data. Discard the superseded
 // report's grade, credits, allocations, title and page reference.
-function keepLocalResults(plan: Plan, detached: PlanCourse[]) {
+export function keepLocalResults(plan: Plan, detached: PlanCourse[]) {
   if (!detached.length) return;
   let doc = plan.documents.find(
     (d) =>
