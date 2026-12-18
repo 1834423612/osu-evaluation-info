@@ -215,6 +215,7 @@ node tests/planning/board-assignment.browser.mjs
 node tests/planning/sample-gallery.browser.mjs
 node tests/planning/search.browser.mjs
 node tests/planning/workspace.browser.mjs
+node tests/planning/course-results.browser.mjs
 node tests/planning/simulation.browser.mjs
 ```
 
@@ -387,6 +388,7 @@ RMP_RESEARCH_DATABASE_TEST=1 python3 -m unittest tests.test_identity_research_db
 | 大纲           | `SYLLABUS_TEST_BASE_URL`、`SYLLABUS_TEST_OUTPUT`                           | 体验使用夹具，真实布局读取保存正文，字体直连官方 CDN    |
 | 搜索           | `SEARCH_TEST_BASE_URL`、`SEARCH_TEST_OUTPUT`                               | 精确直连／索引回退使用确定性响应                        |
 | 日历工作区     | `CALENDAR_TEST_BASE_URL`、`CALENDAR_SCREENSHOT_DIR`、`CALENDAR_TEST_WIDTH` | 隔离的合成日历，全部 API 请求使用模拟响应               |
+| 结课与成绩 | `PLANNING_TEST_BASE_URL`、`PLANNING_SCREENSHOT_DIR` | 合成学期、模拟全部 API、仅写浏览器测试存储与截图 |
 | 模拟排课       | `PLANNING_TEST_BASE_URL`、`PLANNING_SCREENSHOT_DIR`                        | 合成可选班次，全部 API 请求使用模拟响应                 |
 | 独立规划工作区 | `PLANNING_TEST_BASE_URL`、`PLANNING_WORKSPACES_SCREENSHOT_DIR`             | 独立方案、收藏及公开方案转存，全部 API 请求使用模拟响应 |
 
@@ -441,21 +443,24 @@ Windows 测试进程无法解析 Linux 包链接时，`FONT_TEST_DOCUMENT_FILE` 
 | [tests/planning/sharing.test.mjs](../../tests/planning/sharing.test.mjs)                         | 集成   | 内存 PGlite 验证能力链接权限、账号间重试隔离、快照和期限冲突、所有者撤销、过期、容量与规划快照脱敏                                                 |
 | [tests/planning/favorites.test.mjs](../../tests/planning/favorites.test.mjs)                     | 单元   | 混合收藏导入课程、避免重复移动及保留历史课程事实                                                                                                   |
 | [tests/planning/favorites-export.test.mjs](../../tests/planning/favorites-export.test.mjs)       | 单元   | 收藏与分类的原子转存、容量校验及本地存储失败回滚                                                                                                   |
+| [tests/planning/course-results.test.mjs](../../tests/planning/course-results.test.mjs) | 单元 | 按次修读成绩、整学期结课、重复报告、重修、校区与先修学分边界。使用内存数据，不写入数据库。 |
+| [tests/planning/course-results.browser.mjs](../../tests/planning/course-results.browser.mjs) | 浏览器 | 中英文四种宽度。检查整学期和单课结课、迟到的学分响应、成绩冲突、撤销、重载与隐私。 |
 | [tests/planning/course-status.test.mjs](../../tests/planning/course-status.test.mjs)             | 单元   | 个人注册标注独立保存、原状态保留及刷新报告后保留标注                                                                                               |
 | [tests/user-data/share-groups.test.mjs](../../tests/user-data/share-groups.test.mjs)             | 单元   | 课程／学期／校区分组、教师身份隔离及旧版父课程上下文的保守恢复                                                                                     |
 | [tests/catalog/workflow-diagnostics.test.mjs](../../tests/catalog/workflow-diagnostics.test.mjs) | 单元   | 可定位的工作流注解与摘要、覆盖率差异表、日志上限及凭据／命令注入保护                                                                               |
 | [tests/calendar/workspace.browser.mjs](../../tests/calendar/workspace.browser.mjs)               | 浏览器 | 重新进入和延迟订阅刷新时的日历选中状态、受限滚动、不同来源的周预览、预览下方的个人日历操作、方向键导航、手机详情、多次提醒及模拟登录分享／撤销时序 |
-| [tests/planning/simulation.browser.mjs](../../tests/planning/simulation.browser.mjs)             | 浏览器 | 主按钮悬停对比度、关闭按钮焦点方向键、实时余位／候补、自动／固定方案与响应式保存 覆盖会议详情开关、外部控件焦点和 Escape。                         |
+| [tests/planning/simulation.browser.mjs](../../tests/planning/simulation.browser.mjs)             | 浏览器 | 精准课次冲突与满班并列提示、主按钮悬停对比度、关闭按钮焦点方向键、实时余位／候补、自动／固定方案与响应式保存 覆盖会议详情开关、外部控件焦点和 Escape。                         |
 | [tests/planning/workspaces.browser.mjs](../../tests/planning/workspaces.browser.mjs)             | 浏览器 | 检查方案隔离、导入导出、分享重试与复制权限，以及桌面和手机的备选课边框、选择与移除操作和紧凑培养要求。                                             |
 
-上述七个 `.test.mjs` 文件通过 `pnpm test` 运行，也可用 `node --test <脚本>` 单独执行。它们使用受控本地输入，不请求网络服务。分享集成测试在内存 PGlite 数据库中执行迁移与权限、过期、容量检查，不需要外部数据库或启用开关。工作流诊断测试创建并删除临时日志和摘要文件；其他单元测试使用内存存储，不做持久写入。
+上述八个 `.test.mjs` 文件通过 `pnpm test` 运行，也可用 `node --test <脚本>` 单独执行。它们使用受控本地输入，不请求网络服务。分享集成测试在内存 PGlite 数据库中执行迁移与权限、过期、容量检查，不需要外部数据库或启用开关。工作流诊断测试创建并删除临时日志和摘要文件；其他单元测试使用内存存储，不做持久写入。
 
-三个浏览器脚本需要已启动的本地应用，以及上文的 Playwright／Chromium 配置。它们使用独立浏览器上下文，全部 API 请求均为模拟响应，只写入合成浏览器存储和截图产物，不写生产数据或请求外部来源。地址与输出变量见上表；workspaces 使用的输出变量与模拟排课不同。
+四个浏览器脚本需要已启动的本地应用，以及上文的 Playwright／Chromium 配置。它们使用独立浏览器上下文，全部 API 请求均为模拟响应，只写入合成浏览器存储和截图产物，不写生产数据或请求外部来源。地址与输出变量见上表；workspaces 使用的输出变量与模拟排课不同。
 
 只检查某个日历布局时，可将 `CALENDAR_TEST_WIDTH` 设为 `320`、`375`、`376`、`380`、`384`、`389`、`390`、`768` 或 `1440`。完整验收时不设置此变量，以执行九个尺寸；检查实际事件位置和时长、时间标签可读性，以及窄屏断点附近课程代码的完整字符边界。模拟登录的分享生命周期仍会执行。
 
 ```sh
 node tests/calendar/workspace.browser.mjs
+node tests/planning/course-results.browser.mjs
 node tests/planning/simulation.browser.mjs
 node tests/planning/workspaces.browser.mjs
 ```
