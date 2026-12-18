@@ -7,131 +7,111 @@ import {
   planningState,
   type PlanningState,
 } from "@/lib/planning/client-sync";
-import { SYNC_EVENT, readSyncState } from "@/lib/sync/client";
-import { syncFeatures } from "@/lib/sync/features";
-import {
-  projectSyncPlan,
-  domainConflictDifferences,
-} from "@/lib/planning/sync-selection";
+import { SYNC_EVENT } from "@/lib/sync/client";
 import { text, type Locale } from "@/lib/i18n";
+
 export function CloudBackup({
   account,
   locale,
+  expanded = true,
 }: {
   account: string | null;
   locale: Locale;
+  expanded?: boolean;
 }) {
   const t = (en: string, zh: string) => text(locale, en, zh);
-  const [state, setState] = useState<PlanningState | null>(null);
-  const [enabled, setEnabled] = useState(true);
+  const [details, setDetails] = useState<Pick<
+    PlanningState,
+    "templateStatus" | "syncedAt"
+  > | null>(null);
   useEffect(() => {
+    if (!expanded || !account) return;
     let active = true;
     const read = () => {
+      if (!active) return;
       try {
-        setState(planningState(account));
+        const { templateStatus, syncedAt } = planningState(account);
+        setDetails({ templateStatus, syncedAt });
       } catch {
-        setState(null);
+        setDetails(null);
       }
-      if (account)
-        void readSyncState(account)
-          .then((value) => {
-            if (active)
-              setEnabled(value.enabled && syncFeatures(value).planning);
-          })
-          .catch(() => {});
     };
     queueMicrotask(read);
-    window.addEventListener(PLANNING_EVENT, read);
-    window.addEventListener(SYNC_EVENT, read);
-    window.addEventListener("storage", read);
+    const events = [PLANNING_EVENT, SYNC_EVENT, "storage"];
+    for (const event of events) window.addEventListener(event, read);
     return () => {
       active = false;
-      window.removeEventListener(PLANNING_EVENT, read);
-      window.removeEventListener(SYNC_EVENT, read);
-      window.removeEventListener("storage", read);
+      for (const event of events) window.removeEventListener(event, read);
     };
-  }, [account]);
-  const pending =
-    state &&
-    JSON.stringify(
-      projectSyncPlan(state.plan, state.base, {
-        favorites: true,
-        planning: true,
-        calendars: false,
-      }),
-    ) !== JSON.stringify(state.base);
+  }, [account, expanded]);
+  const archive = details?.templateStatus;
   return (
-    <section
-      className="my-3 rounded-xl border border-border bg-card p-3 sm:p-4 [&_a]:text-meta [&_a]:text-primary [&_h2]:m-[0_0_8px] [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-section-title [&_p]:text-meta [&_p]:leading-[1.7] [&_p]:text-muted-foreground [&_small]:text-meta [&_small]:text-muted-foreground"
+    <div
+      className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 border-t border-border px-3 py-3 text-meta leading-relaxed text-muted-foreground empty:hidden sm:px-4"
       data-analytics-area="planning_sync"
     >
-      <h2>
-        <Iconify iconify="lucide:cloud" size={18} className="text-success" />
-        {t("Account sync", "账号同步")}
-      </h2>
-      <p role="status">
-        {!account
-          ? t(
-              "Sign in with a verified account to sync your plan and favorites automatically.",
-              "登录已验证的账号后，自动同步规划与收藏。",
-            )
-          : !enabled
-            ? t(
-                "Plan sync is paused on this device.",
-                "此设备的规划同步已暂停。",
-              )
-            : state?.problem === "unavailable" ||
-                (state?.conflict &&
-                  domainConflictDifferences(
-                    state.base,
-                    state.plan,
-                    state.conflict.remote,
-                    "planning",
-                  ).length)
+      {/* The page header already shows normal sync status. A conflict must
+          remain actionable here even when the source list is collapsed. */}
+      <FeatureSyncStatus
+        feature="planning"
+        locale={locale}
+        conflictsOnly={!expanded}
+      />
+      {expanded && (
+        <>
+          <p role="status" className="min-w-0 flex-1 basis-44 wrap-anywhere">
+            {!account
               ? t(
-                  "Sync needs attention. Open plan sync to review or retry.",
-                  "同步需要处理，请打开规划同步以核对或重试。",
+                  "Sign in with a verified account to sync plans and favorites.",
+                  "登录已验证的账号后可同步规划与收藏。",
                 )
-              : pending || !state?.syncedAt
-                ? t(
-                    "Saved on this device. Waiting to sync changes…",
-                    "已保存在此设备，正在等待同步变更…",
+              : details?.syncedAt
+                ? t("Last synced ", "上次同步 ") +
+                  new Date(details.syncedAt).toLocaleString(
+                    locale === "zh" ? "zh-CN" : "en-US",
                   )
                 : t(
-                    "Plan changes sync automatically across your devices.",
-                    "规划变更已自动同步，可在其他设备继续使用。",
+                    "Manage automatic plan sync on this device.",
+                    "管理此设备的规划自动同步。",
                   )}
-      </p>
-      {state?.syncedAt && (
-        <small>
-          {t("Last synced", "上次同步")}{" "}
-          {new Date(state.syncedAt).toLocaleString(
-            locale === "zh" ? "zh-CN" : "en-US",
-          )}
-        </small>
+          </p>
+          <div className="grid basis-full grid-cols-[auto_minmax(0,1fr)] items-start gap-x-2 gap-y-1">
+            <Iconify
+              iconify="lucide:shield-check"
+              size={16}
+              aria-hidden="true"
+              className="mt-0.5"
+            />
+            <p>
+              {t(
+                "Private backups include all plans. Backups and account sync include imported grades and grade notes. Names, student IDs, emails and original PDFs are excluded.",
+                "私密备份包含所有方案。备份和账号同步包含识别出的成绩与成绩备注，不保存姓名、学号、邮箱或原始 PDF。",
+              )}
+            </p>
+            <p className="col-start-2">
+              {t(
+                "Shared plans omit grades. Automatic program archives exclude personal course records, grades and schedules.",
+                "分享规划不含成绩。自动归档的通用专业要求不含个人修读记录、成绩或学期安排。",
+              )}
+              {account && archive && (
+                <span className="ms-1 font-medium text-foreground">
+                  {archive === "saved"
+                    ? t("Program requirements archived.", "专业要求已归档。")
+                    : archive === "account-required"
+                      ? t(
+                          "Verify your school email in Account to complete archiving.",
+                          "请在账户中验证学校邮箱以完成归档。",
+                        )
+                      : t(
+                          "Archiving will retry automatically.",
+                          "归档稍后自动重试。",
+                        )}
+                </span>
+              )}
+            </p>
+          </div>
+        </>
       )}
-      <div className="mt-2 flex flex-wrap items-center gap-2">
-        <FeatureSyncStatus feature="planning" locale={locale} />
-      </div>
-      <div className="mt-3 flex items-start gap-2.5 pt-3 text-muted-foreground [border-top:1px_solid_var(--line)] [&_p]:m-0 [&_svg]:mt-0.5 [&_svg]:shrink-0">
-        <Iconify iconify="lucide:shield-check" size={17} />
-        <p>
-          {state?.templateStatus === "saved"
-            ? t(
-                "De-identified program requirements archived automatically.",
-                "去个人化的专业要求已自动归档。",
-              )
-            : state?.templateStatus === "account-required"
-              ? t(
-                  "Verify your institutional email in Account to complete automatic template archiving.",
-                  "在账户中验证学校邮箱后，即可完成通用专业要求自动归档。",
-                )
-              : t(
-                  "Imported program requirements are queued for automatic archiving. Templates exclude personal course attempts, grades and semester plans.",
-                  "导入的专业要求将自动整理归档。通用模板会移除个人修读记录、成绩和学期安排。",
-                )}
-        </p>
-      </div>
-    </section>
+    </div>
   );
 }

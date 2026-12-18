@@ -36,7 +36,7 @@ import { AppFooter } from "@/components/layout/app-footer";
 import { usePreferences } from "@/hooks/use-preferences";
 import { useDraftGuard } from "@/components/forms/draft-guard";
 import { text } from "@/lib/i18n";
-import { emptyPlan, serializePlan, type Plan } from "@/lib/planning/model";
+import { serializePlan, type Plan } from "@/lib/planning/model";
 import { extractPlan } from "@/lib/planning/pdf";
 import { periodLabel } from "@/lib/planning/reference-profile";
 import {
@@ -53,7 +53,11 @@ import {
   fixedCatalogCredits,
 } from "@/lib/planning/course-catalog";
 import { assignRequirement } from "@/lib/planning/groups";
-import { pruneAllocations, removeSnapshot } from "@/lib/planning/snapshots";
+import { pruneAllocations } from "@/lib/planning/snapshots";
+import {
+  clearActivePlan,
+  removeReportSource,
+} from "@/lib/planning/report-sources";
 import { importPlanningFiles } from "@/lib/planning/batch-import";
 import { readPlanBackup } from "@/lib/planning/backup";
 import { ImportGuard } from "@/lib/planning/import-guard";
@@ -76,7 +80,6 @@ import {
   subscribePlanningScope,
 } from "@/lib/planning/client-sync";
 import { usePlanningWorkspace } from "./use-planning-workspace";
-import { CloudBackup } from "./cloud-backup";
 import { PlanLibrary } from "./plan-library";
 import { PlanningToolbar } from "./planning-toolbar";
 import { PlanningExchange } from "./planning-exchange";
@@ -180,7 +183,6 @@ function PlanningWorkspaceBody({
   const savedReference = plan.programs.find(
     (p) => p.reference && !plan.hiddenPrograms?.includes(p.code ?? ""),
   )?.reference;
-  const [removeSource, setRemoveSource] = useState<string | null>(null);
   function openPrograms(balance = false, program?: Plan["programs"][number]) {
     const selected =
       program?.reference ?? (!program ? savedReference : undefined);
@@ -193,7 +195,6 @@ function PlanningWorkspaceBody({
     setTab("map");
   }
   const catalog = usePlanningCatalog();
-  const [confirmClear, setConfirmClear] = useState(false);
   const [busy, setBusy] = useState(false),
     [message, setMessage] = useActionNotice();
   const [progress, setProgress] = useState("");
@@ -331,6 +332,43 @@ function PlanningWorkspaceBody({
         setProgress("");
       }
       if (fileInput.current) fileInput.current.value = "";
+    }
+  }
+  function removeFromActivePlan(expected: Plan, id: string | null) {
+    // Re-import can reuse a document ID. A dialog refers to one exact
+    // scenario revision, including grades and links at the time it opened.
+    const changed = t(
+      "Your plan changed. Review the sources again.",
+      "规划已更新，请重新核对来源。",
+    );
+    if (busy || !ready || JSON.stringify(expected) !== fingerprint) {
+      setMessage(changed);
+      return;
+    }
+    cancelAssignments();
+    try {
+      update((current) => {
+        if (JSON.stringify(current) !== fingerprint)
+          throw Error("stale_report");
+        if (id === null) return clearActivePlan(current);
+        const next = removeReportSource(current, id);
+        if (next === current) throw Error("report_preserved");
+        return next;
+      });
+      setMessage(
+        id === null
+          ? t("Current plan cleared.", "已清空当前方案。")
+          : t("Source removed.", "已移除来源。"),
+      );
+    } catch (error) {
+      setMessage(
+        error instanceof Error && error.message === "stale_report"
+          ? changed
+          : t(
+              "This source could not be removed safely. Check linked courses first.",
+              "暂时无法安全移除此来源，请先核对关联的课程。",
+            ),
+      );
     }
   }
   function exportBackup() {
@@ -651,7 +689,6 @@ function PlanningWorkspaceBody({
                 setReferenceMode(null);
                 choose(null);
                 setExampleProgram(undefined);
-                setRemoveSource(null);
                 setJump(true);
                 focusProgram(undefined);
                 selectPlan(id);
@@ -1233,123 +1270,25 @@ function PlanningWorkspaceBody({
             />
           )}
           {tab === "import" && (
-            <div className="m-auto max-w-280">
-              <ImportGuide
-                plan={plan}
-                locale={locale}
-                choose={(value) => {
-                  profile.current = value;
-                  fileInput.current?.click();
-                }}
-              />
-              <div className="m-[24px_0] flex items-start gap-3 p-[18px_0] [border-block:1px_solid_var(--line)] [&_h2]:m-[0_0_7px] [&_h2]:text-section-title [&_p]:m-0 [&_p]:text-meta [&_p]:leading-[1.7] [&_p]:text-muted-foreground [&_svg]:[flex:none] [&_svg]:text-muted-foreground">
-                <Iconify iconify="lucide:shield-check" size={22} />
-                <div>
-                  <h2>
-                    {t("Import, then start planning", "导入后，直接开始规划")}
-                  </h2>
-                  <p>
-                    {t(
-                      "PDFs are read on this device. Private backups and account sync include recognized grades and your grade notes. Names, student IDs, emails and raw PDFs are excluded. Shared plans and program templates omit grades.",
-                      "PDF 在本地读取。私密备份和账号同步包含识别出的成绩和你的成绩备注，不保存姓名、学号、邮箱或原始 PDF。分享规划和通用模板不含成绩。",
-                    )}
-                  </p>
-                </div>
-              </div>
-              <CloudBackup account={account} locale={locale} />
-              <div className="m-[20px_0] grid gap-2 [&_article]:flex [&_article]:items-center [&_article]:gap-3 [&_article]:p-3 [&_article]:[border-bottom:1px_solid_var(--line)] [&_article_>_svg]:[color:#267063] [&_article_div]:min-w-0 [&_article_div]:[flex:1] [&_span]:text-meta [&_span]:text-muted-foreground [&_strong]:block [&_strong]:text-control">
-                {plan.documents.map((document, i) => (
-                  <article key={document.id}>
-                    <Iconify iconify="lucide:check" size={18} />
-                    <div>
-                      <strong>
-                        {plan.programs.some(
-                          (p) => p.documentId === document.id && p.reference,
-                        )
-                          ? plan.programs
-                              .filter(
-                                (p) =>
-                                  p.documentId === document.id && p.reference,
-                              )
-                              .map(
-                                (p) =>
-                                  "BDP · " +
-                                  p.code +
-                                  " · " +
-                                  p.reference!.label,
-                              )
-                              .join(" / ")
-                          : document.source +
-                            " · " +
-                            (document.auditMode === "unknown"
-                              ? t("Plan", "计划")
-                              : document.auditMode)}
-                      </strong>
-                      <span>
-                        {t("Report", "报告")} {i + 1} ·{" "}
-                        {plan.semesters
-                          .filter((s) => s.documentId === document.id)
-                          .reduce((n, s) => n + s.courses.length, 0)}{" "}
-                        {t("academic entries", "项学业记录")}
-                      </span>
-                    </div>
-                    <Button
-                      variant="outline"
-                      onClick={() => setRemoveSource(document.id)}
-                    >
-                      {t("Remove", "移除")}
-                    </Button>
-                  </article>
-                ))}
-              </div>
-              {!!plan.documents.length && (
-                <Button variant="outline" onClick={() => setConfirmClear(true)}>
-                  {account
-                    ? t("Clear account plan", "清除账号规划")
-                    : t("Clear local plan", "清除本地规划")}
-                </Button>
-              )}
-            </div>
+            <ImportGuide
+              key={activePlan ?? "personal"}
+              plan={plan}
+              account={account}
+              disabled={!ready || busy}
+              title={
+                workspace.plan.scenarios?.find((s) => s.id === activePlan)
+                  ?.title ?? t("My academic plan", "我的学业规划")
+              }
+              locale={locale}
+              backup={exportBackup}
+              onRemove={removeFromActivePlan}
+              choose={(value) => {
+                profile.current = value;
+                fileInput.current?.click();
+              }}
+            />
           )}
         </PlanningShell>
-        <PlanningDialog
-          open={!!removeSource}
-          onOpenChange={(v) => {
-            if (!v) setRemoveSource(null);
-          }}
-          title={t("Remove this source?", "移除此来源？")}
-          description={
-            plan.programs.some(
-              (p) => p.documentId === removeSource && p.reference,
-            )
-              ? t(
-                  "The reference and its links are removed. Courses in your plan stay where they are.",
-                  "将移除项目规则和对应关联，已排入的课程将保留。",
-                )
-              : t(
-                  "Removes this report’s courses and associated links from this plan.",
-                  "将从本方案中移除此报告的课程及关联。",
-                )
-          }
-          closeLabel={t("Close", "关闭")}
-          guard={false}
-        >
-          <div className="flex flex-wrap justify-end gap-2">
-            <Button variant="outline" onClick={() => setRemoveSource(null)}>
-              {t("Cancel", "取消")}
-            </Button>
-            <Button
-              variant="destructive"
-              onClick={() => {
-                if (removeSource)
-                  update((p) => removeSnapshot(p, removeSource));
-                setRemoveSource(null);
-              }}
-            >
-              {t("Remove source", "移除来源")}
-            </Button>
-          </div>
-        </PlanningDialog>
         <PlanningDialog
           open={backup !== null}
           onOpenChange={(open) => {
@@ -1389,37 +1328,6 @@ function PlanningWorkspaceBody({
               {t("Restore this backup", "恢复此备份")}
             </Button>
           </div>
-        </PlanningDialog>
-        <PlanningDialog
-          open={confirmClear}
-          onOpenChange={setConfirmClear}
-          title={
-            account
-              ? t("Clear account plan?", "清除账号规划？")
-              : t("Clear local plan?", "清除本地规划？")
-          }
-          description={t(
-            account
-              ? "This deletion syncs to your other devices. Export a backup first if needed."
-              : "Export a backup first if you want to keep this plan.",
-            account
-              ? "删除将同步到其他设备，如需保留请先导出备份。"
-              : "如需保留，请先导出备份。",
-          )}
-          closeLabel={t("Cancel", "取消")}
-          guard={false}
-        >
-          <Button
-            variant="destructive"
-            onClick={() => {
-              guard.current.invalidate();
-              setBusy(false);
-              setPlan(emptyPlan());
-              setConfirmClear(false);
-            }}
-          >
-            {t("Clear plan", "清除规划")}
-          </Button>
         </PlanningDialog>
         <AppFooter />
       </div>
