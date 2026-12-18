@@ -133,6 +133,9 @@ try {
     const findProbe = p.getByRole("searchbox", {
       name: locale === "zh" ? "查找检测项" : "Find a probe",
     });
+    await findProbe.fill("Loclae");
+    await p.locator('[data-probe="tz"]').waitFor();
+    assert.equal(await p.locator('[data-probe="geoloc"]').count(), 0);
     await findProbe.fill(locale === "zh" ? "语言与地区" : "Locale");
     await p.locator('[data-probe="tz"]').waitFor();
     assert.equal(await p.locator('[data-probe="geoloc"]').count(), 0);

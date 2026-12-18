@@ -1,6 +1,7 @@
 "use client";
 import * as React from "react";
-import { Input } from "@/components/ui/input";
+import { SearchField } from "@/components/ui/search-field";
+import { createLocalTextIndex } from "@/lib/search/local-text";
 import { Iconify } from "@/components/ui/icons";
 import { PageHeader } from "@/components/ui/page-header";
 import {
@@ -86,12 +87,9 @@ export type SSLERemoteList = {
 function matchesRosterQuery(
   row: SSLEClassRow,
   query: SSLEListQuery,
-  text: string,
   lifecycle: SSLELifecycleInput,
   now: Date,
 ) {
-  if (query.search && !text.includes(query.search.trim().toLocaleLowerCase()))
-    return false;
   if (query.campus !== "all" && row.course.campusCode !== query.campus)
     return false;
   if (query.status === "all") return true;
@@ -150,32 +148,33 @@ export function SSLEPage({
     if (remote) remote.onQueryChange(next);
     else setLocalQuery(next);
   };
-  const rowIndex = React.useMemo(
-    () =>
-      remote
-        ? []
-        : buildSSLEClassRows(
-            courses.filter(
-              (course) => course.termCode === lifecycle.cycle.termCode,
-            ),
-          ).map((original) => {
-            const row =
-              dataStatus === "stale"
-                ? {
-                    ...original,
-                    section: {
-                      ...original.section,
-                      evidence: "stale" as const,
-                    },
-                  }
-                : original;
-            return {
-              row,
-              text: `${row.course.subject} ${row.course.catalogNumber} ${row.course.title} ${row.section.classNumber} ${row.section.instructors.join(" ")}`.toLocaleLowerCase(),
-            };
-          }),
-    [courses, remote, lifecycle.cycle.termCode, dataStatus],
-  );
+  const rowIndex = React.useMemo(() => {
+    const rows = remote
+      ? []
+      : buildSSLEClassRows(
+          courses.filter(
+            (course) => course.termCode === lifecycle.cycle.termCode,
+          ),
+        ).map((original) => {
+          const row =
+            dataStatus === "stale"
+              ? {
+                  ...original,
+                  section: {
+                    ...original.section,
+                    evidence: "stale" as const,
+                  },
+                }
+              : original;
+          return row;
+        });
+    return createLocalTextIndex(rows, ({ course, section }) => [
+      course.subject + " " + course.catalogNumber,
+      course.title,
+      section.classNumber,
+      ...section.instructors,
+    ]);
+  }, [courses, remote, lifecycle.cycle.termCode, dataStatus]);
   const campusOptions = React.useMemo(
     () =>
       remote?.campusOptions ?? [
@@ -195,10 +194,8 @@ export function SSLEPage({
       remote
         ? []
         : rowIndex
-            .filter((item) =>
-              matchesRosterQuery(item.row, query, item.text, lifecycle, now),
-            )
-            .map((item) => item.row)
+            .filter(query.search)
+            .filter((row) => matchesRosterQuery(row, query, lifecycle, now))
             .sort((a, b) =>
               query.sort === "deadline"
                 ? (a.section.window?.closes.date ?? "9999").localeCompare(
@@ -448,10 +445,11 @@ export function SSLEPage({
               size={16}
               className="absolute top-1/2 left-2.5 -translate-y-1/2 text-muted-foreground"
             />
-            <Input
+            <SearchField
+              appearance="field"
               aria-label={en ? "Search participating classes" : "搜索参与名单"}
               value={query.search}
-              onChange={(e) => changeQuery({ search: e.target.value })}
+              onValueChange={(search) => changeQuery({ search })}
               placeholder={en ? "Course, class, prof." : "课程、班次或教师"}
               className="min-h-11 border-muted-foreground/60 bg-card pl-9 text-control placeholder:text-control max-sm:pl-8 pointer-coarse:text-base"
             />

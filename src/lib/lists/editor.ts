@@ -1,3 +1,4 @@
+import { createLocalTextMatcher } from "../search/local-text.ts";
 import type { SavedCollection } from "../saved/collection-schema";
 import type { SavedSection } from "@/hooks/use-preferences";
 import type { CatalogCourse } from "@/lib/catalog/types";
@@ -198,14 +199,21 @@ export function filterGroups(
   query: string,
   order: ReadingOrder,
 ) {
-  const normalize = (s: string) =>
-    s.normalize("NFKC").toLowerCase().replace(/\s/g, "");
-  const needle = normalize(query);
+  const matches = query.trim()
+    ? createLocalTextMatcher(
+        query,
+        new Set(
+          groups.flatMap((group) =>
+            group.items.map((item) => item.subject.toUpperCase()),
+          ),
+        ),
+      )
+    : null;
   return groups.flatMap((group) => {
     const items = group.items.filter(
       (i) =>
-        !needle ||
-        normalize(
+        !matches ||
+        matches(
           [
             group.title,
             i.subject,
@@ -215,9 +223,9 @@ export function filterGroups(
             i.classNumber,
             i.note,
           ].join(" "),
-        ).includes(needle),
+        ),
     );
-    if (needle && !items.length) return [];
+    if (matches && !items.length) return [];
     if (order === "rated")
       items.sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
     if (order === "code")

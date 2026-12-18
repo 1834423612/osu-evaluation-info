@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Dialog } from "radix-ui";
 import { Iconify } from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
@@ -7,6 +7,7 @@ import { usePreferences } from "@/hooks/use-preferences";
 import { useDraftGuard } from "@/components/forms/draft-guard";
 import { browserUuid } from "@/lib/uuid";
 import { savedScope } from "@/lib/saved/scope";
+import { createLocalTextIndex } from "@/lib/search/local-text";
 import { readCollections, editCollections } from "@/lib/saved/collections";
 import { notifySaveFailure } from "@/lib/saved/capacity";
 import {
@@ -137,12 +138,11 @@ export function SaveCollectionPicker() {
       window.removeEventListener("storage", refresh);
     };
   }, [item, busy, dirty, locale, nested]);
-  const visible = groups.filter((group) =>
-    [group.name, ...group.tags]
-      .join(" ")
-      .toLowerCase()
-      .includes(filter.trim().toLowerCase()),
+  const folderIndex = useMemo(
+    () => createLocalTextIndex(groups, (group) => [group.name, ...group.tags]),
+    [groups],
   );
+  const visible = folderIndex.filter(filter);
   async function save() {
     if (!item || busy) return;
     if (!dirty) {

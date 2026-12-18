@@ -6,7 +6,7 @@ import { useDraftGuard } from "@/components/forms/draft-guard";
 import { authClient } from "@/lib/auth/client";
 import { authenticatedAccount, savedScope } from "@/lib/saved/scope";
 import { SelectionCheckbox } from "@/components/saved/selection-checkbox";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { editCollections, mergeImportedFolders } from "@/lib/saved/collections";
 import { CollectionIcon } from "@/components/saved/collection-icon";
 import { browserUuid } from "@/lib/uuid";
@@ -33,6 +33,7 @@ import {
 import { importLocalItems, readLocalItems } from "@/lib/saved/local";
 import { withSavedMutation } from "@/lib/saved/mutations";
 import { groupSharedItems } from "@/lib/saved/share-groups";
+import { createLocalTextIndex } from "@/lib/search/local-text";
 import { courseAcademicCareerLabel } from "@/lib/catalog/presentation";
 export function CollectionImport({
   snapshot,
@@ -181,15 +182,18 @@ export function CollectionImport({
           snapshot.collections?.find((collection) => collection.id === folder)
             ?.members,
         );
-  const needle = query.trim().toLocaleLowerCase();
-  const scoped = snapshot.items.filter(
-    (item) =>
-      (!folderKeys || folderKeys.has(itemKey(item))) &&
-      (!needle ||
-        `${itemTitle(item)} ${itemContext(item)} ${itemKindName(item.kind, locale)}`
-          .toLocaleLowerCase()
-          .includes(needle)),
+  const itemIndex = useMemo(
+    () =>
+      createLocalTextIndex(snapshot.items, (item) => [
+        itemTitle(item),
+        itemContext(item),
+        itemKindName(item.kind, locale),
+      ]),
+    [snapshot.items, locale],
   );
+  const scoped = itemIndex
+    .filter(query)
+    .filter((item) => !folderKeys || folderKeys.has(itemKey(item)));
   const filtered =
     kind === "all" ? scoped : scoped.filter((item) => item.kind === kind);
   const outsideView =

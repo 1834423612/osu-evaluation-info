@@ -374,7 +374,7 @@ try {
       }
       await page.goto(origin + "/ssle");
       const classes = page.locator("[data-ssle-workspace]");
-      const search = classes.getByRole("textbox");
+      const search = classes.getByRole("searchbox");
       await classes.locator("[data-ssle-row]").waitFor();
       await search.fill("unlisted");
       await classes
@@ -382,6 +382,10 @@ try {
           locale === "en" ? "No matching classes" : "没有符合条件的班次",
         )
         .waitFor();
+      await search.fill("Exampel");
+      await classes.locator("[data-ssle-row]").waitFor();
+      await search.fill(course.catalogNumber+" "+course.subject);
+      await classes.locator("[data-ssle-row]").waitFor();
       await search.fill(course.sections[0].classNumber);
       await classes.locator("[data-ssle-row] button").click();
       await classes.getByText("Taylor Example · Morgan Example").waitFor();

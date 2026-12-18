@@ -1,4 +1,5 @@
 "use client";
+import { createLocalTextMatcher } from "@/lib/search/local-text";
 import { AdminSearch } from "./admin-tools";
 import { useState } from "react";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
@@ -19,6 +20,7 @@ export function ReportDetail({
   locale: Locale;
 }) {
   const [query, setQuery] = useState("");
+  const matches = createLocalTextMatcher(query);
   const report = detail as {
     id?: string;
     payload?: {
@@ -75,14 +77,13 @@ export function ReportDetail({
           },
         ].map((section) => {
           const filtered = section.rows.filter((row) =>
-            [
-              row.id,
-              registry.find((x) => x.id === row.id)?.label[locale],
-              row.source,
-            ]
-              .join(" ")
-              .toLowerCase()
-              .includes(query.trim().toLowerCase()),
+            matches(
+              [
+                row.id,
+                registry.find((x) => x.id === row.id)?.label[locale],
+                row.source,
+              ].join(" "),
+            ),
           );
           return (
             <section key={section.title} className="my-4">

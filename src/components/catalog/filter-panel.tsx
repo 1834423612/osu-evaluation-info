@@ -2,7 +2,8 @@
 import { CampusIcon, CampusOptionText } from "@/components/ui/campus-label";
 import { cn } from "@/lib/utils";
 import { SearchField } from "@/components/ui/search-field";
-import { useId, useRef, useState, useLayoutEffect } from "react";
+import { useId, useMemo, useRef, useState, useLayoutEffect } from "react";
+import { createLocalTextIndex } from "@/lib/search/local-text";
 import { Iconify } from "@/components/ui/icons";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { CatalogFacet } from "@/lib/catalog/types";
@@ -106,19 +107,19 @@ function FilterFacet({
     facet.slug === "subject" ||
     facet.slug === "gen-categories" ||
     items.length > 8;
-  const orderedItems = searchable
-    ? items.toSorted(
-        (a, b) => b.count - a.count || a.label.localeCompare(b.label),
-      )
-    : items;
-  const normalizedSearch = search.trim().toLocaleLowerCase();
-  const matchingItems = normalizedSearch
-    ? orderedItems.filter(
-        (item) =>
-          item.label.toLocaleLowerCase().includes(normalizedSearch) ||
-          item.value.toLocaleLowerCase().includes(normalizedSearch),
-      )
-    : orderedItems;
+  const options = useMemo(
+    () =>
+      createLocalTextIndex(
+        searchable
+          ? items.toSorted(
+              (a, b) => b.count - a.count || a.label.localeCompare(b.label),
+            )
+          : items,
+        (item) => [item.label, item.value],
+      ),
+    [items, searchable],
+  );
+  const matchingItems = options.filter(search);
   const allValue = facet.slug === "campus" ? "all" : "";
   return (
     <fieldset
@@ -165,7 +166,7 @@ function FilterFacet({
               `搜索${label}…`,
             )}
           />
-          {normalizedSearch ? (
+          {search.trim() ? (
             <span
               className="shrink-0 text-meta tabular-nums"
               aria-live="polite"

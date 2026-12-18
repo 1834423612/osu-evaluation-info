@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  filterGroups,
   savedCandidates,
   itemLink,
   inlineMarks,
@@ -156,8 +157,65 @@ test("unresolved conflicts block submission, unchanged fields default to incomin
   });
 });
 
+test("a complete course code in a list cannot broaden to a nearby subject", () => {
+  const groups = [
+    {
+      id: "x",
+      title: "Subjects",
+      items: ["ART", "ARTEDUC", "BIOLOGY", "UROLOGY"].map((subject) => ({
+        id: subject,
+        subject,
+        catalogNumber: "1100",
+        title: "Foundations",
+        campus: "COL",
+        term: "1272",
+      })),
+    },
+  ];
+  for (const subject of ["ART", "BIOLOGY"]) {
+    const found = filterGroups(groups, subject + " 1100", "author");
+    assert.deepEqual(
+      found[0].items.map((i) => i.subject),
+      [subject],
+    );
+  }
+});
+
+test("list search corrects words and compact subjects without changing course numbers or reading order", () => {
+  const course = {
+    id: "a",
+    subject: "PSYCH",
+    catalogNumber: "1100.01",
+    campus: "COL",
+    title: "Introduction to Psychology",
+    classNumber: "52134",
+    term: "1272",
+    score: 3,
+    note: "Behavioral science",
+  };
+  const groups = [
+    {
+      id: "core",
+      title: "Core",
+      items: [
+        course,
+        { ...course, id: "b", catalogNumber: "1100.02", score: 5 },
+      ],
+    },
+  ];
+  const ids = (query, order = "author") =>
+    filterGroups(groups, query, order).flatMap((group) =>
+      group.items.map((item) => item.id),
+    );
+  assert.deepEqual(ids("PSYHC1100.01"), ["a"]);
+  assert.deepEqual(ids("PSYCH 1100.03"), []);
+  assert.deepEqual(ids("psycholgy", "rated"), ["b", "a"]);
+  assert.deepEqual(ids("behavorial core"), ["a", "b"]);
+  assert.deepEqual(ids("ＰＳＹＣＨ１１００．０２"), ["b"]);
+});
+
 test("term browsing keeps original sections anchored and course moves preserve annotations", async () => {
-  const { semesterCode, itemLink, moveCourse, filterGroups } =
+  const { semesterCode, itemLink, moveCourse } =
     await import("../../src/lib/lists/editor.ts");
   assert.equal(semesterCode("Autumn 2026"), "1268");
   assert.equal(semesterCode("2027 春季"), "1272");

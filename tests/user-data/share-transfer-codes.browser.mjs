@@ -206,6 +206,9 @@ try {
         const search = page.getByRole("searchbox", {
           name: /Search shared contents|搜索分享内容/,
         });
+        await search.fill("Calclus");
+        await page.locator("li[data-kind=course]").waitFor();
+        assert.equal(await page.locator("li[data-kind=instructor]").count(), 0);
         await search.fill("12345");
         await page.getByText(/outside this view|当前列表外/).waitFor();
         await page

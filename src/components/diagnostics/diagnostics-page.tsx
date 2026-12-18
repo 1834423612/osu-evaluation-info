@@ -7,6 +7,7 @@ import { AppShell } from "@/components/layout/app-shell";
 
 import { useAdminAccess } from "@/hooks/use-admin-access";
 import { ProbeMonitor } from "./probe-monitor";
+import { createLocalTextIndex } from "@/lib/search/local-text";
 import { SearchField } from "@/components/ui/search-field";
 import { browserUuid } from "@/lib/uuid";
 import { useEffect, useRef, useState } from "react";
@@ -39,6 +40,15 @@ const groups: Record<string, string> = {
   Browser: "浏览器",
   Fingerprints: "指纹",
 };
+// Index only static labels. Private readings and selected values stay outside search.
+const probeIndex = createLocalTextIndex(registry, (row) => [
+  row.id,
+  row.label.zh,
+  row.label.en,
+  row.group,
+  groups[row.group] ?? "",
+  row.method ?? "",
+]);
 const groupIcons: Record<string, string> = {
   Network: "lucide:globe",
   "Network exits": "lucide:arrow-right-left",
@@ -183,16 +193,7 @@ export function DiagnosticsPage() {
     }
   }
   const needle = query.trim().toLowerCase();
-  const visible = registry.filter((row) =>
-    [
-      row.id,
-      row.label.zh,
-      row.label.en,
-      row.group,
-      groups[row.group],
-      row.method,
-    ].some((value) => value?.toLowerCase().includes(needle)),
-  );
+  const visible = probeIndex.filter(needle);
   const eligible = visible.filter(
     (row) =>
       results[row.id]?.status === "available" && allowBulkSelection(row.id),

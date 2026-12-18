@@ -1,3 +1,4 @@
+import { createLocalTextIndex } from "../search/local-text.ts";
 import { collectionIcons } from "./collection-icons.ts";
 
 export const collectionIconCategories = [
@@ -89,16 +90,17 @@ export const collectionIconCatalog = collectionIcons.map((icon) => ({
   category: metadata.get(icon.id)?.category ?? "organize",
 }));
 
+const iconIndex = createLocalTextIndex(collectionIconCatalog, (icon) => [
+  icon.id,
+  icon.label,
+  icon.zh,
+  icon.keywords ?? "",
+]);
+
 export function findCollectionIcons(query: string, category = "all") {
-  const terms = query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
-  return collectionIconCatalog.filter((icon) => {
-    const haystack =
-      `${icon.id} ${icon.label} ${icon.zh} ${icon.keywords ?? ""}`.toLocaleLowerCase();
-    return (
-      (category === "all" || icon.category === category) &&
-      terms.every((term) => haystack.includes(term))
-    );
-  });
+  return iconIndex
+    .filter(query)
+    .filter((icon) => category === "all" || icon.category === category);
 }
 
 // Lucide paths require these presentation attributes. Without them, open paths

@@ -52,6 +52,12 @@ test("local search accepts Chinese, English, category aliases and whitespace", (
   assert.ok(
     findCollectionIcons("", "tech").every((icon) => icon.category === "tech"),
   );
+  assert.ok(
+    findCollectionIcons("calnedar", "organize").some(
+      (icon) => icon.id === "lucide:calendar",
+    ),
+  );
+  assert.equal(findCollectionIcons("calnedar", "tech").length, 0);
   assert.equal(findCollectionIcons("not-an-icon-123").length, 0);
   assert.equal(findCollectionIcons("   ").length, collectionIcons.length);
 });

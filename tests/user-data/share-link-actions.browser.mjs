@@ -301,7 +301,11 @@ try {
   const search = dialog.getByRole("searchbox", {
     name: "Search sharing contents",
   });
-  await search.fill("Calculus");
+  await search.fill("!");
+  assert(
+    await dialog.getByRole("button", { name: "Select matches" }).isDisabled(),
+  );
+  await search.fill("Calclus");
   await dialog.getByRole("button", { name: "Select matches" }).click();
   await dialog.getByRole("button", { name: "Clear search" }).click();
   const wholeFolder = dialog.getByRole("checkbox", { name: /^Share all of/ });

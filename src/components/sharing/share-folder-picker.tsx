@@ -1,7 +1,7 @@
 "use client";
 import { SavedItemContext } from "@/components/saved/saved-item-context";
 import { SearchField } from "@/components/ui/search-field";
-import { useId, useRef, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 import { Iconify } from "@/components/ui/icons";
 import { CollectionIcon } from "@/components/saved/collection-icon";
 import { SelectionCheckbox } from "@/components/saved/selection-checkbox";
@@ -13,7 +13,11 @@ import {
   itemKindName,
 } from "@/lib/saved/exchange";
 import { text, type Locale } from "@/lib/i18n";
+import { createLocalTextIndex } from "@/lib/search/local-text";
 import type { ShareGroup, ShareSelection } from "@/lib/saved/share-selection";
+function folderName(group: ShareGroup, locale: Locale) {
+  return group.collection?.name ?? text(locale, "Unfiled items", "未分类收藏");
+}
 export function ShareFolderPicker({
   groups,
   selection,
@@ -33,23 +37,38 @@ export function ShareFolderPicker({
   const field = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
   const [expanded, setExpanded] = useState(new Set(activeId ? [activeId] : []));
-  const needle = query.trim().toLocaleLowerCase();
-  const name = (group: ShareGroup) =>
-    group.collection?.name ?? text(locale, "Unfiled items", "未分类收藏");
-  const matches = (group: ShareGroup) =>
-    group.items.filter(
-      (item) =>
-        !needle ||
-        `${name(group)} ${group.collection?.tags.join(" ") ?? ""} ${itemTitle(item)} ${itemContext(item)} ${itemKindName(item.kind, locale)}`
-          .toLocaleLowerCase()
-          .includes(needle),
-    );
-  const visible = groups.filter((group) => matches(group).length);
+  const needle = query.trim();
+  const name = (group: ShareGroup) => folderName(group, locale);
+  const folderIndex = useMemo(
+    () =>
+      createLocalTextIndex(
+        groups.flatMap((group) => group.items.map((item) => ({ group, item }))),
+        ({ group, item }) => [
+          folderName(group, locale),
+          ...(group.collection?.tags ?? []),
+          itemTitle(item),
+          itemContext(item),
+          itemKindName(item.kind, locale),
+        ],
+      ),
+    [groups, locale],
+  );
+  // Match each folder membership separately. Another folder's tags must never
+  // cause the same item to be shared from an unrelated folder.
+  const visible = useMemo(() => {
+    const matches = new Map<ShareGroup, ShareGroup["items"]>();
+    for (const { group, item } of folderIndex.filter(needle)) {
+      const items = matches.get(group) ?? [];
+      items.push(item);
+      matches.set(group, items);
+    }
+    return [...matches];
+  }, [folderIndex, needle]);
   function selectVisible() {
     const next = { ...selection };
-    for (const group of visible)
+    for (const [group, items] of visible)
       next[group.id] = [
-        ...new Set([...(next[group.id] ?? []), ...matches(group).map(itemKey)]),
+        ...new Set([...(next[group.id] ?? []), ...items.map(itemKey)]),
       ];
     onChange(next);
   }
@@ -116,7 +135,7 @@ export function ShareFolderPicker({
         ) : null}
       </div>
       <div className="mt-2 grid max-h-[min(55dvh,620px)] gap-2 overflow-y-auto overscroll-contain py-1 pr-1 max-[760px]:max-h-[40dvh]">
-        {visible.map((group) => {
+        {visible.map(([group, items]) => {
           const picked = new Set(selection[group.id] ?? []),
             keys = group.items.map(itemKey);
           const count = keys.filter((key) => picked.has(key)).length;
@@ -130,7 +149,7 @@ export function ShareFolderPicker({
             >
               <div className="flex items-center gap-2.5 px-3 py-2 [&_>_label]:m-0 [&_>_label]:w-4.5 [&_>_label]:[flex:0_0_18px] [&_>_label]:gap-0 [&_>_label]:[font-size:0]">
                 <SelectionCheckbox
-                  keys={needle ? matches(group).map(itemKey) : keys}
+                  keys={needle ? items.map(itemKey) : keys}
                   selected={picked}
                   onChange={(next) =>
                     onChange({ ...selection, [group.id]: [...next] })
@@ -206,7 +225,7 @@ export function ShareFolderPicker({
                   className="ml-5 divide-y divide-border border-t border-border px-2"
                   id={id}
                 >
-                  {matches(group).map((item) => {
+                  {items.map((item) => {
                     const key = itemKey(item);
                     return (
                       <li key={key}>

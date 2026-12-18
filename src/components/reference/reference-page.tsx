@@ -8,6 +8,7 @@ import { Iconify } from "@/components/ui/icons";
 import { AppHeader } from "@/components/layout/app-header";
 import { AppFooter } from "@/components/layout/app-footer";
 import { usePreferences } from "@/hooks/use-preferences";
+import { createLocalTextIndex } from "@/lib/search/local-text";
 import { reference as en } from "@/content/reference/en";
 import { reference as zh } from "@/content/reference/zh";
 import type { ReferenceTopic } from "@/content/reference/types";
@@ -41,16 +42,18 @@ function sectionText(topic: ReferenceTopic, index: number) {
 
 // The source questions and translations share the same identifiers and order.
 const topics = new Map(en.topics.map((topic) => [topic.id, topic]));
-const index = zh.topics.flatMap((topic) =>
+const sections = zh.topics.flatMap((topic) =>
   topic.sections.map((source, section) => ({
     entries: source.entries,
     id: topic.id,
     section,
-    content: normalize(
-      `${sectionText(topic, section)} ${sectionText(topics.get(topic.id)!, section)}`,
-    ),
+    content: [
+      sectionText(topic, section),
+      sectionText(topics.get(topic.id)!, section),
+    ],
   })),
 );
+const index = createLocalTextIndex(sections, (row) => row.content);
 
 export function ReferencePage() {
   const { locale } = usePreferences();
@@ -66,7 +69,7 @@ export function ReferencePage() {
   const searching = words.length > 0;
   const matches = searching
     ? index
-        .filter((row) => words.every((word) => row.content.includes(word)))
+        .filter(draft)
         .map((row) => {
           const entry = row.entries?.find(
             ({ code }) => code && normalize(code) === words.join(" "),

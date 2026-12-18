@@ -75,6 +75,8 @@ try {
         await page.locator("#components--1--LEC code").textContent(),
         "LEC",
       );
+      await search.fill("distnace learning");
+      await page.locator('a[href="#instruction-modes--1"]').waitFor();
       await search.fill(locale === "zh" ? "distance learning" : "混合");
       await page.locator('a[href="#instruction-modes--1"]').click();
       await page
