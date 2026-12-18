@@ -17,7 +17,18 @@ import {
   CircleHelp,
 } from "@/components/ui/icons";
 import type { CatalogCourse } from "@/lib/catalog/types";
-import type { SimulationChoice } from "@/lib/planning/simulation";
+import {
+  conflictsForMeeting,
+  type SimulationChoice,
+  type SimulationConflict,
+} from "@/lib/planning/simulation";
+import {
+  conflictLabel,
+  ConflictLine,
+  SeatBadge,
+  simulationTime as timeLabel,
+  type ReviewSection,
+} from "./simulation-status";
 import {
   timetableMeetings,
   timetableFrame,
@@ -34,8 +45,7 @@ import {
   simulationAvailabilityLabel,
   simulationAvailabilityName,
 } from "@/lib/planning/simulation-availability";
-const timeLabel = (minute: number) =>
-  `${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`;
+
 const deliveryIcons = {
   online: MonitorPlay,
   "in-person": MapPin,
@@ -44,14 +54,16 @@ const deliveryIcons = {
 export function SimulationTimetable({
   choices,
   courses,
-  conflicted,
+  conflicts,
+  review,
   locale,
   academic = [],
   warnings = [],
 }: {
   choices: SimulationChoice[];
   courses: CatalogCourse[];
-  conflicted: Set<string>;
+  conflicts: SimulationConflict[];
+  review: ReviewSection;
   locale: Locale;
   academic?: AcademicDay[];
   warnings?: string[];
@@ -103,16 +115,16 @@ export function SimulationTimetable({
   const sectionFor = (meeting: { key: string; classNumber: string }) =>
     sections.get(`${meeting.key}|${meeting.classNumber}`)!;
   const meetings = timetableMeetings(choices);
+  const dateForDay = (day: number) =>
+    new Date(Date.parse(week + "T12:00:00Z") + day * 86400000)
+      .toISOString()
+      .slice(0, 10);
   const events = timetableLanes(
     meetings.flatMap((meeting) =>
       meeting.slots
         .filter((slot) => {
           if (!week) return true;
-          const date = new Date(
-            Date.parse(week + "T12:00:00Z") + slot.day * 86400000,
-          )
-            .toISOString()
-            .slice(0, 10);
+          const date = dateForDay(slot.day);
           return (
             (!meeting.startDate || date >= meeting.startDate) &&
             (!meeting.endDate || date <= meeting.endDate) &&
@@ -149,7 +161,7 @@ export function SimulationTimetable({
       data-time-start={frame.start}
       data-time-end={frame.end}
     >
-      <div className="course-credits preview-summary-label helper-text flex min-h-[27px] shrink-0 items-center justify-between gap-2 text-meta text-muted-foreground max-[600px]:min-h-7.5 max-[600px]:flex-wrap max-[600px]:gap-[0_8px] max-[600px]:text-meta">
+      <div className="mb-1 flex min-h-8 shrink-0 flex-wrap items-center justify-between gap-x-2 text-meta text-muted-foreground">
         <span>
           {timeLabel(frame.start)}–{timeLabel(frame.end)} · {t("ET", "美东")}
         </span>
@@ -158,7 +170,7 @@ export function SimulationTimetable({
             <button
               type="button"
               data-simulation-details-trigger
-              className="group inline-flex min-h-8 min-w-0 cursor-pointer items-center gap-1 rounded-md border-0 bg-muted/50 px-1.5 py-1 text-meta whitespace-nowrap text-muted-foreground hover:text-foreground"
+              className="group inline-flex min-h-8 min-w-0 cursor-pointer items-center gap-1 rounded-md px-1 py-1 text-meta font-medium text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary"
               aria-label={t("Teaching week details", "教学周与时间详情")}
             >
               <Iconify
@@ -184,7 +196,7 @@ export function SimulationTimetable({
 
                 aria-label={t("Teaching week details", "教学周与时间详情")}
                 data-telemetry-private
-                className="rr-block z-[8505] max-h-[min(420px,_var(--radix-popover-content-available-height))] w-[min(650px,_calc(100vw_-_32px))] [scrollbar-width:thin] overflow-auto [overscroll-behavior:contain] rounded-[10px] bg-card p-3 text-meta text-foreground [box-shadow:0_8px_22px_rgb(20_16_21_/_12%)] [border:1px_solid_var(--line)]"
+                className="rr-block z-[8505] max-h-[min(500px,_var(--radix-popover-content-available-height))] w-[min(640px,_calc(100vw_-_32px))] [scrollbar-width:thin] overflow-auto overscroll-contain rounded-xl border border-border bg-card p-4 text-meta text-foreground shadow-lg"
               >
                 <header className="mb-2 flex items-center justify-between gap-2 text-control">
                   <strong>
@@ -280,7 +292,7 @@ export function SimulationTimetable({
                       return (
                         <div
                           key={meeting.id}
-                          className="flex flex-wrap items-center gap-[6px_12px] p-[8px_0] text-meta [border-top:1px_solid_var(--line)] [&[data-availability='full']]:[border-left-width:4px] [&[data-availability='full']]:[border:1px_solid_#b23b31] [&[data-availability='waitlist']]:[border-left-width:4px] [&[data-availability='waitlist']]:[border:1px_solid_#b23b31]"
+                          className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-border py-2 text-meta"
                           data-availability={simulationAvailability(
                             sectionFor(meeting),
                           )}
@@ -302,17 +314,11 @@ export function SimulationTimetable({
                               ? t("Self-paced online", "线上自主学习")
                               : t("Time TBA", "时间待公布")}
                           </span>
-                          <span
-                            className="course-credits preview-summary-label helper-text text-meta text-muted-foreground [&[data-availability='full']]:[color:#a4352a] [&[data-availability='unknown']]:[color:#966817] [&[data-availability='waitlist']]:[color:#a4352a]"
-                            data-availability={simulationAvailability(
-                              sectionFor(meeting),
-                            )}
-                          >
-                            {simulationAvailabilityLabel(
-                              sectionFor(meeting),
-                              locale,
-                            )}
-                          </span>
+                          <SeatBadge
+                            section={sectionFor(meeting)}
+                            locale={locale}
+                            variant="detail"
+                          />
                         </div>
                       );
                     })}
@@ -324,10 +330,22 @@ export function SimulationTimetable({
         </Popover.Root>
       </div>
       <div
-        className="grid min-h-0 min-w-0 [flex:1] grid-cols-[39px_repeat(var(--day-count),_minmax(0,_1fr))] grid-rows-[23px_minmax(0,_1fr)] max-[600px]:min-h-[calc(21px_+_var(--time-hours)*42px)] max-[600px]:grid-rows-[21px_minmax(0,_1fr)]"
+        className="grid min-h-0 min-w-0 flex-1 grid-cols-[42px_repeat(var(--day-count),_minmax(0,_1fr))] grid-rows-[26px_minmax(0,_1fr)] max-[600px]:min-h-[calc(26px_+_var(--time-hours)*44px)] max-[600px]:[grid-template-columns:var(--simulation-columns)]"
         style={
           {
             "--day-count": frame.days,
+            // Give adjacent collision lanes room to retain both their course numbers and status indicators on phones.
+            "--simulation-columns":
+              "42px " +
+              Array.from({ length: frame.days }, (_, day) => {
+                const size = Math.max(
+                  1,
+                  ...events
+                    .filter((event) => event.day === day)
+                    .map((event) => event.lanes),
+                );
+                return "minmax(0," + size + "fr)";
+              }).join(" "),
             "--time-hours": duration / 60,
           } as CSSProperties
         }
@@ -336,7 +354,7 @@ export function SimulationTimetable({
         <div aria-hidden="true" />
         {days.slice(0, frame.days).map((day) => (
           <strong
-            className="filter-match-count flex items-center justify-center text-meta font-medium text-muted-foreground [border-bottom:1px_solid_var(--line)] max-[600px]:text-meta"
+            className="flex items-center justify-center border-b border-border bg-muted/60 text-meta font-semibold text-foreground"
             key={day}
           >
             {day}
@@ -381,13 +399,41 @@ export function SimulationTimetable({
                   sectionFor(event),
                   locale,
                 );
-                const label = `${enrollment} · ${event.key} · ${day} ${timeLabel(event.start)}–${timeLabel(event.end)} · ${deliveryLabel(event.delivery)} · ${courseTitle(event.key) ?? ""} · ${event.location ?? ""} · ${event.section} ${event.session} ${event.sessionDates}`;
+                const clashes = conflictsForMeeting(
+                  conflicts,
+                  event,
+                  week ? dateForDay(event.day) : undefined,
+                );
+                const issue = clashes.length > 0;
+                const label = [
+                  `${enrollment} · ${event.key} · ${day} ${timeLabel(event.start)}–${timeLabel(event.end)} · ${deliveryLabel(event.delivery)} · ${courseTitle(event.key) ?? ""} · ${event.location ?? ""} · ${event.section} ${event.session} ${event.sessionDates}`,
+                  ...clashes.map(
+                    (conflict) =>
+                      conflictLabel(conflict, locale) +
+                      " · " +
+                      conflict.meetings
+                        .map((m) => m.key + " " + m.section)
+                        .join(" / "),
+                  ),
+                ].join(" · ");
                 return (
                   <Popover.Root key={event.id}>
                     <Popover.Trigger asChild>
                       <button
                         type="button"
-                        className="absolute block min-h-0.5 min-w-0 overflow-hidden rounded-[4px] p-[2px_3px] text-left leading-[1.1] text-foreground [background:color-mix(in_srgb,_var(--course-color)_16%,_var(--surface))] [border:1px_solid_var(--course-color)] [container:simulation-event_/_size] hover:[background:color-mix(in_srgb,_var(--course-color)_26%,_var(--surface))] data-[state=open]:z-[2] data-[state=open]:[outline:2px_solid_var(--primary)] data-[state=open]:outline-offset-[1px] max-[600px]:p-0 [&[data-availability='full']]:[border-top-width:4px] [&[data-availability='full']]:[background:color-mix(in_srgb,_#b23b31_8%,_var(--surface))] [&[data-availability='full']]:[border:2px_solid_#b23b31] [&[data-availability='unknown']]:[border-top:3px_solid_#a47320] [&[data-availability='waitlist']]:[border-top-width:4px] [&[data-availability='waitlist']]:[background:color-mix(in_srgb,_#b23b31_8%,_var(--surface))] [&[data-availability='waitlist']]:[border:2px_solid_#b23b31] [&[data-conflict='true']]:[border-color:#a4352a] [&[data-conflict='true']]:[background:color-mix(in_srgb,_#a4352a_12%,_var(--surface))] [&[data-delivery='online']]:[border-style:dashed]"
+                        className={cn(
+                          "absolute block min-h-0.5 min-w-0 cursor-pointer overflow-hidden rounded-md border p-0.5 text-left text-foreground [container:simulation-event_/_size] hover:z-[1] hover:outline hover:outline-current focus-visible:z-[2] focus-visible:outline-2 focus-visible:outline-primary data-[state=open]:z-[2] data-[state=open]:outline-2 data-[state=open]:outline-primary max-[600px]:p-0",
+                          event.delivery === "online" && "border-dashed",
+                          issue
+                            ? "border-destructive bg-[#ffe9e6] [background-image:repeating-linear-gradient(-45deg,transparent_0_4px,rgb(180_35_60_/_0.09)_4px_6px)] text-[#922538]"
+                            : state === "full"
+                              ? "border-[#bf7624] bg-[#ffedce] text-[#81440a]"
+                              : state === "waitlist"
+                                ? "border-[#8064b0] bg-[#eeeafa] text-[#59388d]"
+                                : state === "unknown"
+                                  ? "border-dashed border-[#62758d] bg-[#e9eff5] text-[#425670]"
+                                  : "border-[var(--course-color)] [background:color-mix(in_srgb,_var(--course-color)_15%,_var(--surface))]",
+                        )}
                         style={{
                           ...courseStyle(event.key),
                           top: `${((event.start - frame.start) / duration) * 100}%`,
@@ -398,52 +444,90 @@ export function SimulationTimetable({
                         data-simulation-event
                         data-delivery={event.delivery}
                         data-availability={state}
-                        data-conflict={conflicted.has(event.key)}
+                        data-conflict={issue}
                         data-short={event.end - event.start < 60}
                         data-narrow={event.lanes > 1}
                         aria-label={label}
                         title={label}
                       >
-                        <div className="flex min-w-0 flex-col [@container_simulation-event_(min-width:_112px)_and_(min-height:_20px)_and_(max-height:_40px)]:flex-row [@container_simulation-event_(min-width:_112px)_and_(min-height:_20px)_and_(max-height:_40px)]:items-center [@container_simulation-event_(min-width:_112px)_and_(min-height:_20px)_and_(max-height:_40px)]:justify-between [@container_simulation-event_(min-width:_112px)_and_(min-height:_20px)_and_(max-height:_40px)]:gap-1">
-                          <strong className="block min-w-0 overflow-hidden text-meta leading-normal font-semibold text-ellipsis whitespace-nowrap max-[600px]:text-center max-[600px]:text-meta max-[600px]:leading-tight max-[600px]:wrap-anywhere max-[600px]:whitespace-normal max-[600px]:[@container_simulation-event_(max-height:_27px)]:text-chart-code max-[600px]:[@container_simulation-event_(max-width:_38px)]:text-chart-code">
-                            <span className="hidden max-[600px]:inline [@container_simulation-event_(min-width:_144px)_and_(min-height:_20px)]:inline [@container_simulation-event_(min-width:_64px)_and_(min-height:_40px)]:inline">
-                              {event.key.slice(0, split)}{" "}
+                        {issue || state !== "open" ? (
+                          <div className="flex min-w-0 flex-wrap items-center justify-center gap-x-0.5 gap-y-0.5 [@container_simulation-event_(min-width:_55px)]:justify-start">
+                            <span className="flex max-w-full flex-wrap items-center justify-center gap-px [@container_simulation-event_(max-width:_34px)]:[&_svg]:size-2.5 [@container_simulation-event_(max-width:_85px)]:[&_svg]:size-3">
+                              {issue && (
+                                <span
+                                  data-event-conflict
+                                  aria-hidden="true"
+                                  className="inline-flex shrink-0 items-center justify-center rounded-sm bg-destructive p-px text-white"
+                                >
+                                  <Iconify
+                                    iconify="lucide:alert-triangle"
+                                    size={13}
+                                  />
+                                </span>
+                              )}
+                              {state !== "open" && (
+                                <SeatBadge
+                                  section={sectionFor(event)}
+                                  locale={locale}
+                                  variant="icon"
+                                />
+                              )}
                             </span>
-                            <span>{event.key.slice(split + 1)}</span>
-                          </strong>
-                          <span
-                            data-simulation-event-time
-                            className="hidden shrink-0 text-meta leading-normal whitespace-nowrap tabular-nums [@container_simulation-event_(min-width:_112px)_and_(min-height:_20px)]:flex [@container_simulation-event_(min-width:_112px)_and_(min-height:_20px)]:flex-row [@container_simulation-event_(min-width:_40px)_and_(min-height:_64px)]:flex [@container_simulation-event_(min-width:_40px)_and_(min-height:_64px)]:flex-col [@container_simulation-event_(min-width:_64px)_and_(min-height:_40px)]:flex [@container_simulation-event_(min-width:_64px)_and_(min-height:_40px)]:flex-row"
-                          >
-                            <span>{timeLabel(event.start)}</span>
-                            <span className="hidden [@container_simulation-event_(min-width:_112px)_and_(min-height:_20px)]:inline [@container_simulation-event_(min-width:_64px)_and_(min-height:_40px)]:inline">
-                              –
-                            </span>
-                            <span>{timeLabel(event.end)}</span>
-                          </span>
-                        </div>
-                        {state !== "open" && (
-                          <span className="hidden overflow-hidden text-meta font-semibold text-ellipsis whitespace-nowrap [@container_simulation-event_(min-height:_88px)]:mt-0.5 [@container_simulation-event_(min-height:_88px)]:block [@container_simulation-event_(min-height:_88px)]:text-meta [@container_simulation-event_(min-height:_88px)]:[color:#a4352a]">
-                            {simulationAvailabilityName(
-                              sectionFor(event),
-                              locale,
+                            <strong className="min-w-0 truncate text-meta leading-tight font-semibold tabular-nums [@container_simulation-event_(max-width:_70px)]:text-chart-code">
+                              <span className="hidden [@container_simulation-event_(min-width:_98px)]:inline">
+                                {event.key.slice(0, split)}{" "}
+                              </span>
+                              {event.key.slice(split + 1)}
+                            </strong>
+                            {state !== "open" && (
+                              <span className="hidden truncate text-meta leading-tight font-semibold [@container_simulation-event_(min-width:_124px)]:inline">
+                                {simulationAvailabilityName(
+                                  sectionFor(event),
+                                  locale,
+                                )}
+                              </span>
                             )}
-                          </span>
+                            <span className="hidden text-meta leading-tight tabular-nums [@container_simulation-event_(min-width:_90px)_and_(min-height:_40px)]:block">
+                              {timeLabel(event.start)}–{timeLabel(event.end)}
+                            </span>
+                          </div>
+                        ) : (
+                          <>
+                            <div className="flex min-w-0 flex-col [@container_simulation-event_(min-width:_115px)_and_(min-height:_15px)_and_(max-height:_40px)]:flex-row [@container_simulation-event_(min-width:_115px)_and_(min-height:_15px)_and_(max-height:_40px)]:items-center [@container_simulation-event_(min-width:_115px)_and_(min-height:_15px)_and_(max-height:_40px)]:justify-between [@container_simulation-event_(min-width:_115px)_and_(min-height:_15px)_and_(max-height:_40px)]:gap-1">
+                              <strong className="block min-w-0 overflow-hidden text-meta leading-tight font-semibold text-ellipsis whitespace-nowrap max-[600px]:text-center max-[600px]:text-meta max-[600px]:leading-tight max-[600px]:wrap-anywhere max-[600px]:whitespace-normal max-[600px]:[@container_simulation-event_(max-height:_27px)]:text-chart-code max-[600px]:[@container_simulation-event_(max-width:_38px)]:text-chart-code">
+                                <span className="hidden max-[600px]:inline [@container_simulation-event_(min-width:_144px)_and_(min-height:_20px)]:inline [@container_simulation-event_(min-width:_64px)_and_(min-height:_40px)]:inline">
+                                  {event.key.slice(0, split)}{" "}
+                                </span>
+                                <span>{event.key.slice(split + 1)}</span>
+                              </strong>
+                              <span
+                                data-simulation-event-time
+                                className="hidden shrink-0 text-meta leading-tight whitespace-nowrap tabular-nums [@container_simulation-event_(min-width:_115px)_and_(min-height:_15px)]:flex [@container_simulation-event_(min-width:_115px)_and_(min-height:_15px)]:flex-row [@container_simulation-event_(min-width:_40px)_and_(min-height:_64px)]:flex [@container_simulation-event_(min-width:_40px)_and_(min-height:_64px)]:flex-col [@container_simulation-event_(min-width:_64px)_and_(min-height:_40px)]:flex [@container_simulation-event_(min-width:_64px)_and_(min-height:_40px)]:flex-row"
+                              >
+                                <span>{timeLabel(event.start)}</span>
+                                <span className="hidden [@container_simulation-event_(min-width:_115px)_and_(min-height:_15px)]:inline [@container_simulation-event_(min-width:_64px)_and_(min-height:_40px)]:inline">
+                                  –
+                                </span>
+                                <span>{timeLabel(event.end)}</span>
+                              </span>
+                            </div>
+
+                            <span className="hidden [@container_simulation-event_(min-width:_94px)_and_(min-height:_128px)]:mt-1 [@container_simulation-event_(min-width:_94px)_and_(min-height:_128px)]:[display:-webkit-box] [@container_simulation-event_(min-width:_94px)_and_(min-height:_128px)]:overflow-hidden [@container_simulation-event_(min-width:_94px)_and_(min-height:_128px)]:text-meta [@container_simulation-event_(min-width:_94px)_and_(min-height:_128px)]:leading-normal [@container_simulation-event_(min-width:_94px)_and_(min-height:_128px)]:whitespace-normal [@container_simulation-event_(min-width:_94px)_and_(min-height:_128px)]:[-webkit-box-orient:vertical] [@container_simulation-event_(min-width:_94px)_and_(min-height:_128px)]:[-webkit-line-clamp:2] [@container_simulation-event_(min-width:_94px)_and_(min-height:_64px)]:mt-0.5 [@container_simulation-event_(min-width:_94px)_and_(min-height:_64px)]:block [@container_simulation-event_(min-width:_94px)_and_(min-height:_64px)]:overflow-hidden [@container_simulation-event_(min-width:_94px)_and_(min-height:_64px)]:text-meta [@container_simulation-event_(min-width:_94px)_and_(min-height:_64px)]:text-ellipsis [@container_simulation-event_(min-width:_94px)_and_(min-height:_64px)]:whitespace-nowrap">
+                              {courseTitle(event.key)}
+                            </span>
+                            <span className="hidden [@container_simulation-event_(min-width:_94px)_and_(min-height:_128px)]:mt-[3px] [@container_simulation-event_(min-width:_94px)_and_(min-height:_128px)]:block [@container_simulation-event_(min-width:_94px)_and_(min-height:_128px)]:overflow-hidden [@container_simulation-event_(min-width:_94px)_and_(min-height:_128px)]:text-meta [@container_simulation-event_(min-width:_94px)_and_(min-height:_128px)]:text-ellipsis [@container_simulation-event_(min-width:_94px)_and_(min-height:_128px)]:whitespace-nowrap">
+                              {event.location || deliveryLabel(event.delivery)}
+                            </span>
+                            <span className="hidden [@container_simulation-event_(min-width:_110px)_and_(min-height:_160px)]:mt-[3px] [@container_simulation-event_(min-width:_110px)_and_(min-height:_160px)]:block [@container_simulation-event_(min-width:_110px)_and_(min-height:_160px)]:text-meta">
+                              {event.component} · {event.section}
+                            </span>
+                            <Icon
+                              size={10}
+                              className="absolute right-[3px] bottom-0.5 [color:var(--course-color)] max-[600px]:hidden [@container_simulation-event_(max-height:_40px)]:hidden"
+                              aria-hidden="true"
+                            />
+                          </>
                         )}
-                        <span className="hidden [@container_simulation-event_(min-width:_94px)_and_(min-height:_128px)]:mt-1 [@container_simulation-event_(min-width:_94px)_and_(min-height:_128px)]:[display:-webkit-box] [@container_simulation-event_(min-width:_94px)_and_(min-height:_128px)]:overflow-hidden [@container_simulation-event_(min-width:_94px)_and_(min-height:_128px)]:text-meta [@container_simulation-event_(min-width:_94px)_and_(min-height:_128px)]:leading-normal [@container_simulation-event_(min-width:_94px)_and_(min-height:_128px)]:whitespace-normal [@container_simulation-event_(min-width:_94px)_and_(min-height:_128px)]:[-webkit-box-orient:vertical] [@container_simulation-event_(min-width:_94px)_and_(min-height:_128px)]:[-webkit-line-clamp:2] [@container_simulation-event_(min-width:_94px)_and_(min-height:_64px)]:mt-0.5 [@container_simulation-event_(min-width:_94px)_and_(min-height:_64px)]:block [@container_simulation-event_(min-width:_94px)_and_(min-height:_64px)]:overflow-hidden [@container_simulation-event_(min-width:_94px)_and_(min-height:_64px)]:text-meta [@container_simulation-event_(min-width:_94px)_and_(min-height:_64px)]:text-ellipsis [@container_simulation-event_(min-width:_94px)_and_(min-height:_64px)]:whitespace-nowrap">
-                          {courseTitle(event.key)}
-                        </span>
-                        <span className="hidden [@container_simulation-event_(min-width:_94px)_and_(min-height:_128px)]:mt-[3px] [@container_simulation-event_(min-width:_94px)_and_(min-height:_128px)]:block [@container_simulation-event_(min-width:_94px)_and_(min-height:_128px)]:overflow-hidden [@container_simulation-event_(min-width:_94px)_and_(min-height:_128px)]:text-meta [@container_simulation-event_(min-width:_94px)_and_(min-height:_128px)]:text-ellipsis [@container_simulation-event_(min-width:_94px)_and_(min-height:_128px)]:whitespace-nowrap">
-                          {event.location || deliveryLabel(event.delivery)}
-                        </span>
-                        <span className="hidden [@container_simulation-event_(min-width:_110px)_and_(min-height:_160px)]:mt-[3px] [@container_simulation-event_(min-width:_110px)_and_(min-height:_160px)]:block [@container_simulation-event_(min-width:_110px)_and_(min-height:_160px)]:text-meta">
-                          {event.component} · {event.section}
-                        </span>
-                        <Icon
-                          size={10}
-                          className="absolute right-[3px] bottom-0.5 [color:var(--course-color)] max-[600px]:hidden [@container_simulation-event_(max-height:_40px)]:hidden"
-                          aria-hidden="true"
-                        />
                       </button>
                     </Popover.Trigger>
                     <Popover.Portal>
@@ -454,7 +538,7 @@ export function SimulationTimetable({
                           sideOffset={5}
                           collisionPadding={10}
                           data-telemetry-private
-                          className="rr-block z-[8505] grid max-h-[min(350px,var(--radix-popover-content-available-height))] w-[min(340px,calc(100vw-24px))] gap-1.5 overflow-auto overscroll-contain rounded-xl border border-s-4 border-border border-s-[var(--course-color)] bg-card py-3 ps-3 pe-11 text-meta wrap-anywhere text-foreground shadow-lg [&>span]:flex [&>span]:items-center [&>span]:gap-1"
+                          className="rr-block z-[8505] grid max-h-[min(440px,var(--radix-popover-content-available-height))] w-[min(350px,calc(100vw-24px))] gap-2 overflow-auto overscroll-contain rounded-xl border border-border bg-card p-4 text-meta wrap-anywhere text-foreground shadow-lg [&>span]:flex [&>span]:items-center [&>span]:gap-1.5"
                           style={courseStyle(event.key)}
                           aria-label={t(
                             "Selected class details",
@@ -472,18 +556,32 @@ export function SimulationTimetable({
                           >
                             <Iconify iconify="lucide:x" size={14} />
                           </Popover.Close>
-                          <strong className="text-card-title font-semibold">
+                          <strong className="flex items-center gap-2 pe-7 text-card-title font-semibold">
+                            <i
+                              className="size-2.5 shrink-0 rounded-sm bg-[var(--course-color)]"
+                              aria-hidden="true"
+                            />
                             {event.key} · {t("Section", "班次")} {event.section}
                           </strong>
                           <p className="border-b border-border pb-2 text-control text-muted-foreground">
                             {courseTitle(event.key)}
                           </p>
-                          <span
-                            className="course-credits preview-summary-label helper-text text-meta text-muted-foreground [&[data-availability='full']]:[color:#a4352a] [&[data-availability='unknown']]:[color:#966817] [&[data-availability='waitlist']]:[color:#a4352a]"
-                            data-availability={state}
-                          >
-                            {enrollment}
-                          </span>
+                          {issue && (
+                            <div className="divide-y divide-destructive/15 rounded-md bg-[#fff2ef] px-2 py-1">
+                              {clashes.map((conflict, i) => (
+                                <ConflictLine
+                                  key={i}
+                                  conflict={conflict}
+                                  locale={locale}
+                                />
+                              ))}
+                            </div>
+                          )}
+                          <SeatBadge
+                            section={sectionFor(event)}
+                            locale={locale}
+                            variant="detail"
+                          />
                           <span>
                             <Iconify iconify="lucide:clock3" size={13} />
                             {day} {timeLabel(event.start)}–
@@ -500,19 +598,10 @@ export function SimulationTimetable({
                               : event.location ||
                                 t("Location TBA", "地点待公布")}
                           </span>
-                          <small>
+                          <small className="border-t border-border pt-2 text-meta leading-relaxed text-muted-foreground">
                             {event.component} · {event.session} ·{" "}
                             {event.sessionDates}
                           </small>
-                          {conflicted.has(event.key) && (
-                            <span className="[color:#a4352a]">
-                              <Iconify
-                                iconify="lucide:alert-triangle"
-                                size={13}
-                              />
-                              {t("Conflict", "冲突")}
-                            </span>
-                          )}
                         </Popover.Content>
                       </PlanningSurface>
                     </Popover.Portal>
@@ -523,21 +612,36 @@ export function SimulationTimetable({
         ))}
       </div>
       <div
-        className="course-credits preview-summary-label helper-text flex min-h-[25px] shrink-0 [scrollbar-width:thin] flex-wrap items-center gap-x-3 gap-y-1 py-1.5 text-meta text-muted-foreground"
+        className="mt-2 flex max-h-24 shrink-0 [scrollbar-width:thin] flex-wrap items-center gap-x-3 gap-y-1 overflow-auto overscroll-contain text-meta text-foreground max-[600px]:grid max-[600px]:max-h-none max-[600px]:grid-cols-[repeat(auto-fit,minmax(min(100%,145px),1fr))] max-[600px]:overflow-visible"
         aria-label={t("Course colors", "课程颜色")}
       >
         {choices.map((choice) => {
-          const states = [
-            ...new Set(choice.sections.map(simulationAvailability)),
-          ];
-          const state =
-            states.find((value) => value === "full" || value === "waitlist") ??
-            states.find((value) => value === "unknown") ??
-            "open";
+          const affected = conflicts.filter((item) =>
+            item.meetings.some((m) => m.key === choice.key),
+          );
+          const states = new Map(
+            choice.sections.map((s) => [
+              simulationAvailabilityName(s, locale),
+              s,
+            ]),
+          );
+          const primary =
+            choice.sections.find((s) =>
+              affected.some((conflict) =>
+                conflict.meetings.some(
+                  (m) =>
+                    m.key === choice.key && m.classNumber === s.classNumber,
+                ),
+              ),
+            ) ??
+            choice.sections.find((s) => simulationAvailability(s) !== "open") ??
+            choice.sections[0];
+          if (!primary) return null;
+          const state = simulationAvailability(primary);
           return (
             <span
               key={choice.key}
-              className="inline-flex max-w-full items-baseline gap-1"
+              className="inline-flex min-w-0 flex-wrap items-center gap-1"
               style={courseStyle(choice.key)}
               data-availability={state}
               title={choice.sections
@@ -547,18 +651,30 @@ export function SimulationTimetable({
                 )
                 .join(" · ")}
             >
-              <i
-                aria-hidden="true"
-                className="size-2 shrink-0 self-center rounded-full bg-[var(--course-color)]"
-              />
-              {choice.key} ·{" "}
-              {[
-                ...new Set(
-                  choice.sections.map((section) =>
-                    simulationAvailabilityName(section, locale),
-                  ),
-                ),
-              ].join(" / ")}
+              <button
+                type="button"
+                className="inline-flex min-h-7 cursor-pointer items-center gap-1.5 rounded-sm text-left font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-primary"
+                aria-label={t("Change section for ", "调整班次 ") + choice.key}
+                onClick={() => review(choice.key, primary.classNumber)}
+              >
+                <i
+                  aria-hidden="true"
+                  className="size-2 shrink-0 rounded-sm bg-[var(--course-color)]"
+                />
+                {choice.key}
+                {affected.length > 0 && (
+                  <Iconify
+                    iconify="lucide:alert-triangle"
+                    size={14}
+                    className="text-destructive"
+                  />
+                )}
+              </button>
+              {[...states].map(([name, section]) =>
+                simulationAvailability(section) !== "open" ? (
+                  <SeatBadge key={name} section={section} locale={locale} />
+                ) : null,
+              )}
             </span>
           );
         })}

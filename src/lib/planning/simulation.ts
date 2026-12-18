@@ -59,6 +59,8 @@ export function meetingSlots(meetings: CatalogMeeting[]): Slot[] {
   });
 }
 function overlap(a: Slot, b: Slot, buffer: number) {
+  if (a.day !== b.day || a.start >= b.end + buffer || b.start >= a.end + buffer)
+    return false;
   const from = [a.from, b.from]
     .filter((v): v is string => Boolean(v))
     .sort()
@@ -75,11 +77,7 @@ function overlap(a: Slot, b: Slot, buffer: number) {
       return false;
   }
   return (
-    a.day === b.day &&
-    !(a.to && b.from && a.to < b.from) &&
-    !(b.to && a.from && b.to < a.from) &&
-    a.start < b.end + buffer &&
-    b.start < a.end + buffer
+    !(a.to && b.from && a.to < b.from) && !(b.to && a.from && b.to < a.from)
   );
 }
 function slots(choice: SimulationChoice) {
@@ -93,16 +91,83 @@ export function sectionGroups(course: CatalogCourse) {
   }
   return [...groups].map(([component, sections]) => ({ component, sections }));
 }
+type ConflictMeeting = Slot & {
+  key: string;
+  classNumber: string;
+  section: string;
+};
+
+export type SimulationConflict = {
+  left: string;
+  right: string;
+  day: number;
+  reason: "overlap" | "blocked" | "buffer";
+  /** Exact shared minutes, or the available gap when the required buffer is missing. */
+  start: number;
+  end: number;
+  requiredMinutes: number;
+  meetings: ConflictMeeting[];
+};
+
+function conflict(
+  a: ConflictMeeting,
+  b: Slot | ConflictMeeting,
+  buffer: number,
+): SimulationConflict {
+  const start = Math.max(a.start, b.start);
+  const end = Math.min(a.end, b.end);
+  const reason = !("key" in b)
+    ? "blocked"
+    : start >= end
+      ? "buffer"
+      : "overlap";
+  return {
+    left: a.key,
+    right: "key" in b ? b.key : "blocked",
+    day: a.day,
+    reason,
+    start: Math.min(start, end),
+    end: Math.max(start, end),
+    requiredMinutes: reason === "buffer" ? buffer : 0,
+    meetings: "key" in b ? [a, b] : [a],
+  };
+}
+
+/** Only mark the actual session. Sibling labs and other weekdays can be valid. */
+export function conflictsForMeeting(
+  conflicts: SimulationConflict[],
+  event: Pick<ConflictMeeting, "key" | "classNumber" | "day" | "start" | "end">,
+  date?: string,
+) {
+  return conflicts.filter(
+    (item) =>
+      item.day === event.day &&
+      item.meetings.some(
+        (slot) =>
+          slot.key === event.key &&
+          slot.classNumber === event.classNumber &&
+          slot.start === event.start &&
+          slot.end === event.end,
+      ) &&
+      (!date ||
+        item.meetings.every(
+          (slot) =>
+            (!slot.from || date >= slot.from) && (!slot.to || date <= slot.to),
+        )),
+  );
+}
+
 export function simulationDiagnostics(
   choices: SimulationChoice[],
   preferences: SimulationPreferences,
 ) {
-  const conflicts: { left: string; right: string; day: number }[] = [];
+  const conflicts: SimulationConflict[] = [];
+  const previous: ConflictMeeting[] = [];
   const blocked = preferences.blocked.flatMap((b) =>
     b.days.map((day) => ({ ...b, day, from: null, to: null })),
   );
   const unknown: string[] = [];
-  for (const [index, choice] of choices.entries()) {
+  for (const choice of choices) {
     if (
       choice.sections.some(
         (s) =>
@@ -115,22 +180,25 @@ export function simulationDiagnostics(
       )
     )
       unknown.push(choice.key);
-    const own = slots(choice);
-    for (let a = 0; a < own.length; a++)
-      for (let b = a + 1; b < own.length; b++)
-        if (overlap(own[a], own[b], 0))
-          conflicts.push({
-            left: choice.key,
-            right: choice.key,
-            day: own[a].day,
-          });
-    for (const slot of own) {
-      if (blocked.some((b) => overlap(slot, b, 0)))
-        conflicts.push({ left: choice.key, right: "blocked", day: slot.day });
-      for (const other of choices.slice(0, index))
-        if (slots(other).some((s) => overlap(slot, s, preferences.buffer)))
-          conflicts.push({ left: choice.key, right: other.key, day: slot.day });
+    const own = choice.sections.flatMap(({ meetings, classNumber, section }) =>
+      meetingSlots(meetings).map((slot) => ({
+        ...slot,
+        key: choice.key,
+        classNumber,
+        section,
+      })),
+    );
+    for (let i = 0; i < own.length; i++) {
+      const slot = own[i];
+      for (let j = 0; j < i; j++)
+        if (overlap(slot, own[j], 0)) conflicts.push(conflict(own[j], slot, 0));
+      for (const avoid of blocked)
+        if (overlap(slot, avoid, 0)) conflicts.push(conflict(slot, avoid, 0));
+      for (const other of previous)
+        if (overlap(slot, other, preferences.buffer))
+          conflicts.push(conflict(slot, other, preferences.buffer));
     }
+    previous.push(...own);
   }
   return { conflicts, unknown: [...new Set(unknown)] };
 }

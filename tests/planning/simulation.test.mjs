@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   simulateSchedule,
   simulationDiagnostics,
+  conflictsForMeeting,
   semesterCatalogCode,
   sessionSectionsForTerm,
 } from "../../src/lib/planning/simulation.ts";
@@ -74,6 +75,75 @@ test("fixed conflicting classes remain fixed and identify both courses", () => {
   );
   assert.equal(result.choices[1].sections[0].classNumber, "b");
   assert.equal(result.conflicts.length, 1);
+});
+test("diagnostics identify exact sections, overlap, blocked time and insufficient travel separately", () => {
+  const { conflicts } = simulationDiagnostics(
+    [
+      {
+        key: "CSE 1111",
+        sections: [
+          section("001", "09:00", "10:00"),
+          { ...section("002", "14:00", "14:50"), component: "Laboratory" },
+        ],
+      },
+      { key: "CSE 2222", sections: [section("003", "09:40", "10:30")] },
+      { key: "CSE 3333", sections: [section("004", "10:35", "11:30")] },
+    ],
+    { ...preferences, blocked: [{ days: [0], start: 550, end: 560 }] },
+  );
+  assert.deepEqual(
+    conflicts.map(({ reason, start, end }) => [reason, start, end]),
+    [
+      ["blocked", 550, 560],
+      ["overlap", 580, 600],
+      ["buffer", 630, 635],
+    ],
+  );
+  assert.deepEqual(
+    conflicts[1].meetings.map((meeting) => meeting.classNumber),
+    ["003", "001"],
+  );
+  assert.equal(conflicts[2].requiredMinutes, 10);
+  assert.equal(conflicts[0].meetings.length, 1);
+  assert.equal(conflicts[0].right, "blocked");
+});
+test("a lecture and its own lab remain separately identifiable on a conflicting weekday", () => {
+  const lecture = section("01", "08:30", "09:20");
+  lecture.meetings[0].days = [0, 2];
+  const lab = {
+    ...section("02", "09:10", "09:50", 2),
+    component: "Laboratory",
+  };
+  const { conflicts } = simulationDiagnostics(
+    [{ key: "CSE 1111", sections: [lecture, lab] }],
+    preferences,
+  );
+  assert.equal(conflicts.length, 1);
+  assert.equal(conflicts[0].day, 2);
+  assert.deepEqual(
+    conflicts[0].meetings.map(({ classNumber }) => classNumber),
+    ["01", "02"],
+  );
+  const meeting = conflicts[0].meetings[0];
+  assert.deepEqual(conflictsForMeeting(conflicts, { ...meeting, day: 0 }), []);
+  assert.equal(conflictsForMeeting(conflicts, meeting).length, 1);
+});
+test("a second-session conflict does not mark the first teaching weeks", () => {
+  const { conflicts } = simulationDiagnostics(
+    [
+      { key: "MATH 1111", sections: [section("001", "09:00", "10:00")] },
+      {
+        key: "CSE 1111",
+        sections: [
+          section("002", "09:30", "11:00", 0, { startDate: "2027-03-01" }),
+        ],
+      },
+    ],
+    preferences,
+  );
+  const event = conflicts[0].meetings[1];
+  assert.equal(conflictsForMeeting(conflicts, event, "2027-03-08").length, 1);
+  assert.equal(conflictsForMeeting(conflicts, event, "2027-02-15").length, 0);
 });
 test("simulation exposes ranked, distinct compatible timetables without fixing automatic sections", () => {
   const result = simulateSchedule(

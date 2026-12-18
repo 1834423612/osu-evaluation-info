@@ -1081,6 +1081,69 @@ try {
       mainCandidate,
       "saved-preview arrow keys cannot also move the underlying main simulation",
     );
+    // The fixed Monday section is full AND conflicts with a blocked day.
+    // Its Wednesday meeting still has the seat warning, but no time conflict.
+    availabilityRound = 1;
+    await settings
+      .getByRole("button", { name: /Time preferences|时间偏好/ })
+      .click();
+    await settings
+      .getByRole("button", { name: t("Block day", "避开全天"), exact: true })
+      .click();
+    await run.click();
+    const issue = dialog
+      .locator('[data-conflict-kind="blocked"]')
+      .filter({ hasText: "CSE 1111" })
+      .first();
+    await issue.waitFor();
+    assert.match(await issue.innerText(), /09:00–10:00/);
+    if (width <= 600) {
+      // Re-running from a scrolled settings pane should not hide the first conflict.
+      await page.waitForFunction(
+        (row) => {
+          const rect = row.getBoundingClientRect();
+          return row.contains(
+            document.elementFromPoint(rect.left + 4, rect.top + 4),
+          );
+        },
+        await issue.elementHandle(),
+        { timeout: 3000 },
+      );
+    }
+    const fullMeetings = frame.locator(
+      '[data-simulation-event][data-availability="full"]',
+    );
+    assert.equal(await fullMeetings.count(), 2);
+    const collision = fullMeetings.locator("[data-event-conflict]").first();
+    assert.equal(
+      await fullMeetings.locator("[data-event-conflict]").count(),
+      1,
+    );
+    await collision.waitFor();
+    const simultaneous = fullMeetings.and(
+      frame.locator('[data-conflict="true"]'),
+    );
+    assert.match(
+      await simultaneous.getAttribute("aria-label"),
+      /Blocked time|避开时段/i,
+    );
+    assert.match(await simultaneous.getAttribute("aria-label"), /Full|已满/);
+    assert.ok(await save.isDisabled());
+    await page.screenshot({
+      path: resolve(out, `simultaneous-${width}-${locale}.png`),
+    });
+    await simultaneous.press("Enter");
+    await classDetails.waitFor();
+    assert.match(await classDetails.innerText(), /Blocked time|避开时段/i);
+    assert.match(await classDetails.innerText(), /Full|已满/);
+    await dismissClass.press("Escape");
+    await issue.getByRole("button", { name: /CSE 1111/ }).click();
+    await page.waitForFunction(
+      (node) => node === document.activeElement,
+      await settings
+        .getByRole("combobox", { name: "CSE 1111 Lecture" })
+        .elementHandle(),
+    );
     assert.deepEqual(errors, []);
     await context.close();
     console.log(

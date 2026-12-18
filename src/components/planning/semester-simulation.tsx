@@ -49,9 +49,14 @@ import {
   simulationAvailabilityLabel,
   type SimulationFetchProgress,
 } from "@/lib/planning/simulation-availability";
+import {
+  simulationTime as timeLabel,
+  conflictLabel,
+  ScheduleSummary,
+  SeatBadge,
+  ScheduleNavigation,
+} from "./simulation-status";
 type Result = ReturnType<typeof simulateSchedule>;
-const timeLabel = (minute: number) =>
-  `${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`;
 const times = Array.from({ length: 97 }, (_, i) => i * 15);
 type NavigationEvent = Pick<
   ReactKeyboardEvent,
@@ -104,6 +109,7 @@ export function SemesterSimulation({
     failed: string[];
   } | null>(null);
   const [view, setView] = useState("settings");
+  const [showPreferences, setShowPreferences] = useState(false);
   const [replaceId, setReplaceId] = useState("");
   const [saving, setSaving] = useState(false);
   const writing = useRef(false);
@@ -183,6 +189,12 @@ export function SemesterSimulation({
     fingerprint: string;
     value: Result;
   } | null>(null);
+  useEffect(() => {
+    // On phones both views share a scroll pane. A rerun from the bottom
+    // of settings must reveal the new conflict summary above the grid.
+    if (result && window.matchMedia("(max-width: 600px)").matches)
+      root.current?.scrollIntoView({ block: "start", behavior: "instant" });
+  }, [result]);
   const [optionIndex, setOptionIndex] = useState(0);
   const worker = useRef<Worker | null>(null);
   const request = useRef<AbortController | null>(null);
@@ -431,25 +443,29 @@ export function SemesterSimulation({
         : alreadyBlocked(Number(start), Number(end))
           ? t("This time is already blocked.", "这个时段已在避开范围内。")
           : "";
-  function reviewConflict() {
+  function reviewSection(key: string, classNumber: string) {
     setView("settings");
     requestAnimationFrame(() => {
-      const target =
-        root.current?.querySelector<HTMLElement>(
-          'article[data-conflict="true"] [role="combobox"]',
-        ) ??
-        root.current?.querySelector<HTMLElement>(
-          '[role="radiogroup"] [aria-checked="true"]',
-        );
-      target?.focus({ preventScroll: true });
-      target?.scrollIntoView({ block: "center", behavior: "instant" });
+      const rows = root.current?.querySelectorAll<HTMLElement>(
+        "[data-simulation-sections]",
+      );
+      const row = Array.from(rows ?? []).find(
+        (node) =>
+          node.dataset.course === key &&
+          node.dataset.simulationSections?.split(" ").includes(classNumber),
+      );
+      const control = row?.querySelector<HTMLElement>('[role="combobox"]');
+      control?.focus({ preventScroll: true });
+      row?.scrollIntoView({ block: "center", behavior: "instant" });
     });
   }
   const notices = output
     ? [
         ...output.conflicts.map(
           (conflict) =>
-            `${days[conflict.day]} · ${conflict.left} ↔ ${conflict.right === "blocked" ? t("Blocked time", "避开时段") : conflict.right}`,
+            conflictLabel(conflict, locale) +
+            " · " +
+            conflict.meetings.map((m) => m.key + " " + m.section).join(" ↔ "),
         ),
         ...(output.unknown.length
           ? [`${t("Time TBA", "时间待公布")} · ${output.unknown.join(" · ")}`]
@@ -459,11 +475,20 @@ export function SemesterSimulation({
               `${t("Selected sections missing", "所选班次缺失")} · ${output.unavailable.join(" · ")}`,
             ]
           : []),
-        ...(output.restricted.length
-          ? [
-              `${t("Closed or waitlisted", "已满或候补班次")} · ${output.restricted.join(" · ")}`,
-            ]
-          : []),
+        ...output.choices.flatMap(({ key, sections }) =>
+          sections
+            .filter((section) =>
+              ["full", "waitlist"].includes(simulationAvailability(section)),
+            )
+            .map(
+              (section) =>
+                key +
+                " · " +
+                section.section +
+                " · " +
+                simulationAvailabilityLabel(section, locale),
+            ),
+        ),
         ...(unknownSeats.length
           ? [`${t("Seats unknown", "余位未知")} · ${unknownSeats.join(" · ")}`]
           : []),
@@ -584,7 +609,7 @@ export function SemesterSimulation({
       data-analytics-area="planning_simulation"
       ref={root}
     >
-      <header className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-border pb-3 leading-5">
+      <header className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-border pb-2.5 text-control leading-5">
         <strong className="inline-flex items-center gap-1.5">
           <Iconify iconify="lucide:calendar-clock" size={17} />
           {semesterLabel(term, locale)}
@@ -597,12 +622,12 @@ export function SemesterSimulation({
       {!output && (
         <section
           aria-label={t("Weekly timetable", "每周时间表")}
-          className="flex min-w-0 items-start gap-3 rounded-xl border border-[#bfddd5] bg-success-soft p-3 sm:p-4"
+          className="flex min-w-0 items-start gap-2.5 py-1"
         >
           <Iconify
             iconify="lucide:calendar-days"
             size={20}
-            className="mt-0.5 shrink-0 text-muted-foreground"
+            className="mt-0.5 shrink-0 text-primary"
           />
           <div className="min-w-0">
             <h3 className="m-0 text-card-title font-semibold">
@@ -620,12 +645,17 @@ export function SemesterSimulation({
                   )}
             </p>
             {codes.length > 0 && (
-              <ul className="mt-2 flex flex-wrap gap-1.5">
+              <ul className="mt-2.5 flex flex-wrap gap-2">
                 {codes.map((code, index) => (
                   <li
                     key={code}
-                    className="text-meta font-medium after:ms-1.5 after:text-muted-foreground after:content-['·'] last:after:content-none"
+                    className="flex items-center gap-1.5 rounded-md border border-border bg-card px-2 py-1 text-meta font-semibold"
                   >
+                    <i
+                      aria-hidden="true"
+                      className="size-2.5 shrink-0 rounded-sm"
+                      style={{ backgroundColor: colors[code] }}
+                    />
                     {code}
                     {queries[index].campus !== campus &&
                       " · " + queries[index].campus}
@@ -650,9 +680,11 @@ export function SemesterSimulation({
             value="settings"
             aria-label={t("Sections & preferences", "班次与偏好")}
           >
+            <Iconify iconify="lucide:sliders-horizontal" size={15} />
             {t("Sections", "班次偏好")}
           </ToggleGroupItem>
           <ToggleGroupItem value="result">
+            <Iconify iconify="lucide:calendar-days" size={15} />
             {t("Timetable", "时间表")}
           </ToggleGroupItem>
         </ToggleGroup>
@@ -661,172 +693,220 @@ export function SemesterSimulation({
         className={cn(
           "grid min-h-0 min-w-0",
           output &&
-            "grid-cols-[minmax(250px,300px)_minmax(0,1fr)] gap-5 max-[850px]:grid-cols-1 max-[850px]:gap-0",
+            "grid-cols-[minmax(270px,312px)_minmax(0,1fr)] gap-4 max-[850px]:grid-cols-1 max-[850px]:gap-0",
         )}
       >
         <section
           className={cn(
-            "grid min-h-0 min-w-0 content-start items-start gap-3 [&_[data-choice-select]]:cursor-pointer [&_[data-choice-select]]:border-0 [&_[data-choice-select]]:bg-transparent [&_[data-choice-select]]:px-1 [&_[data-choice-select]]:text-meta [&_[data-choice-select]]:font-semibold [&_[data-choice-select]]:text-primary [&_[data-choice-select]:hover]:bg-muted max-[850px]:[&[data-mobile-hidden='true']]:hidden",
+            "grid min-h-0 min-w-0 content-start items-start gap-3 [&_[data-choice-select]]:cursor-pointer [&_[data-choice-select]]:text-meta [&_[data-choice-select]]:hover:bg-muted max-[850px]:[&[data-mobile-hidden='true']]:hidden",
             output
-              ? "[scrollbar-width:thin] [scrollbar-color:var(--line)_transparent] overflow-y-auto overscroll-contain pr-2 max-[600px]:overflow-visible max-[600px]:pr-0 min-[521px]:max-[850px]:grid-cols-2"
+              ? "[scrollbar-width:thin] [scrollbar-color:var(--line)_transparent] overflow-y-auto overscroll-contain pr-2 max-[600px]:overflow-visible max-[600px]:pr-0 min-[660px]:max-[850px]:grid-cols-2"
               : "min-[600px]:grid-cols-2",
           )}
           data-mobile-hidden={Boolean(output) && view !== "settings"}
           aria-label={t("Simulation settings", "模拟排课设置")}
         >
-          <div className="grid min-w-0 content-start gap-2 border-b border-border pb-3">
-            <h3 className="flex items-center gap-1.5 text-card-title font-semibold">
-              <Iconify iconify="lucide:clock3" size={15} />
-              {t("Between classes", "课间安排")}
-            </h3>
-            <label className="flex min-h-11 w-full items-center justify-between gap-3 text-control">
-              {t("Keep classes close together", "尽量连排，减少空档")}
-              <Switch
-                checked={preferences.compact}
-                onCheckedChange={(compact) =>
-                  preference({ ...preferences, compact })
+          {output && (
+            <button
+              type="button"
+              className="col-span-full flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-border px-2.5 text-left text-meta hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary"
+              aria-expanded={showPreferences}
+              onClick={() => setShowPreferences(!showPreferences)}
+            >
+              <Iconify iconify="lucide:sliders-horizontal" size={15} />
+              <strong>{t("Time preferences", "时间偏好")}</strong>
+              <span className="ml-auto text-muted-foreground">
+                {preferences.buffer} {t("min buffer", "分钟间隔")}
+                {preferences.blocked.length
+                  ? " · " +
+                    preferences.blocked.length +
+                    " " +
+                    t("blocked", "个避开时段")
+                  : ""}
+              </span>
+              <Iconify
+                iconify={
+                  showPreferences ? "lucide:chevron-up" : "lucide:chevron-down"
                 }
+                size={14}
               />
-            </label>
-            <label className="flex w-full items-center justify-between gap-2 text-meta">
-              {t("Travel buffer", "课间缓冲")}
-              <ChoiceSelect
-                className="w-auto min-w-22 shrink-0 text-meta"
-                value={preferences.buffer}
-                onValueChange={(v) =>
-                  preference({ ...preferences, buffer: Number(v) })
-                }
-              >
-                {[0, 5, 10, 15, 20, 30, 60].map((n) => (
-                  <option key={n} value={n}>
-                    {n} min
-                  </option>
-                ))}
-              </ChoiceSelect>
-            </label>
-          </div>
-          <section className="min-w-0 border-b border-border pb-3">
-            <h3 className="m-0 flex items-center gap-1.5 text-card-title font-semibold">
-              <Iconify iconify="lucide:sliders-horizontal" size={14} />
-              {t("Avoid days or times", "避开指定日期与时段")} ·{" "}
-              {preferences.blocked.length}
-            </h3>
-            <div className="mt-3 grid grid-cols-[repeat(2,_minmax(0,_1fr))] items-center gap-1.5">
-              <RadioGroup.Root
-                value={day}
-                onValueChange={setDay}
-                orientation="horizontal"
-                className="col-span-full grid grid-cols-7 gap-0.5 rounded-lg bg-muted p-0.5"
-                aria-label={t("Day to avoid", "避开星期")}
-              >
-                {days.map((label, i) => (
-                  <RadioGroup.Item
-                    type="button"
-                    key={label}
-                    value={String(i)}
-                    className="min-h-10 min-w-0 cursor-pointer rounded-md text-meta text-muted-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary data-[state=checked]:bg-card data-[state=checked]:font-semibold data-[state=checked]:text-primary data-[state=checked]:shadow-sm"
-                  >
-                    {label}
-                  </RadioGroup.Item>
-                ))}
-              </RadioGroup.Root>
-              <label className="flex min-w-0 flex-wrap items-center gap-1 text-meta text-muted-foreground">
-                {t("From", "从")}
-                <ChoiceSelect
-                  className="text-meta"
-                  aria-label={t("Start time", "开始时间")}
-                  value={start}
-                  onValueChange={setStart}
-                >
-                  {times.slice(0, -1).map((n) => (
-                    <option key={n} value={n}>
-                      {timeLabel(n)}
-                    </option>
-                  ))}
-                </ChoiceSelect>
-              </label>
-              <label className="flex min-w-0 flex-wrap items-center gap-1 text-meta text-muted-foreground">
-                {t("To", "至")}
-                <ChoiceSelect
-                  className="text-meta"
-                  aria-label={t("End time", "结束时间")}
-                  value={end}
-                  onValueChange={setEnd}
-                >
-                  {times.slice(1).map((n) => (
-                    <option key={n} value={n}>
-                      {timeLabel(n)}
-                    </option>
-                  ))}
-                </ChoiceSelect>
-              </label>
-              <button
-                className="inline-flex min-h-9 cursor-pointer items-center justify-center gap-1 text-meta font-semibold text-primary hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-default disabled:opacity-50"
-                disabled={!!blockMessage}
-                onClick={() =>
-                  preference({
-                    ...preferences,
-                    blocked: [
-                      ...preferences.blocked,
-                      {
-                        days: [Number(day)],
-                        start: Number(start),
-                        end: Number(end),
-                      },
-                    ],
-                  })
-                }
-              >
-                <Iconify iconify="lucide:plus" size={14} />
-                {t("Block time", "避开时段")}
-              </button>
-              <button
-                className="inline-flex min-h-9 cursor-pointer items-center justify-center gap-1 border-l border-border text-meta font-semibold text-primary hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-default disabled:opacity-50"
-                disabled={
-                  preferences.blocked.length >= 30 || alreadyBlocked(0, 1440)
-                }
-                onClick={() =>
-                  preference({
-                    ...preferences,
-                    blocked: [
-                      ...preferences.blocked,
-                      { days: [Number(day)], start: 0, end: 1440 },
-                    ],
-                  })
-                }
-              >
-                <Iconify iconify="lucide:plus" size={14} />
-                {t("Block day", "避开全天")}
-              </button>
-            </div>
-            {blockMessage && (
-              <p
-                role="status"
-                className="mt-1 rounded-md bg-[#fff5db] px-2 py-1 text-meta text-[#774b12]"
-              >
-                {blockMessage}
-              </p>
+            </button>
+          )}
+          <div
+            className={cn(
+              "col-span-full grid min-w-0 gap-4 rounded-xl border border-border bg-background/65 p-3 sm:p-4",
+              output
+                ? "min-[660px]:max-[850px]:grid-cols-2"
+                : "min-[660px]:grid-cols-2 min-[660px]:gap-6",
+              output && !showPreferences && "hidden",
             )}
-            <div className="m-[8px_0_0] flex flex-wrap items-center gap-[5px] [&:empty]:hidden">
-              {preferences.blocked.map((b, i) => (
-                <button
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-[7px] border border-border bg-card px-2.5 py-[7px] text-meta text-foreground hover:bg-[var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-default disabled:opacity-50"
-                  key={i}
+          >
+            <div className="grid min-w-0 content-start gap-2">
+              <h3 className="flex items-center gap-1.5 text-card-title font-semibold">
+                <Iconify iconify="lucide:clock3" size={15} />
+                {t("Between classes", "课间安排")}
+              </h3>
+              <label className="flex min-h-10 w-full items-center justify-between gap-3 text-control">
+                {t("Keep classes close together", "尽量连排，减少空档")}
+                <Switch
+                  checked={preferences.compact}
+                  onCheckedChange={(compact) =>
+                    preference({ ...preferences, compact })
+                  }
+                />
+              </label>
+              <label className="flex min-h-10 w-full items-center justify-between gap-2 text-control">
+                {t("Travel buffer", "课间缓冲")}
+                <ChoiceSelect
+                  className="w-fit min-w-0 shrink-0 bg-card text-meta"
+                  value={preferences.buffer}
+                  onValueChange={(v) =>
+                    preference({ ...preferences, buffer: Number(v) })
+                  }
+                >
+                  {[0, 5, 10, 15, 20, 30, 60].map((n) => (
+                    <option key={n} value={n}>
+                      {n} {t("min", "分钟")}
+                    </option>
+                  ))}
+                </ChoiceSelect>
+              </label>
+              <p className="text-meta leading-relaxed text-muted-foreground">
+                {t(
+                  "Leave enough time to walk between classes. Shorter gaps will be flagged.",
+                  "预留换教室的步行时间。课间间隔不足会标为冲突。",
+                )}
+              </p>
+            </div>
+            <section className="min-w-0">
+              <h3 className="m-0 flex items-center gap-1.5 text-card-title font-semibold">
+                <Iconify iconify="lucide:sliders-horizontal" size={14} />
+                {t("Avoid days or times", "避开指定日期与时段")} ·{" "}
+                {preferences.blocked.length}
+              </h3>
+              <div className="mt-3 grid grid-cols-[repeat(2,_minmax(0,_1fr))] items-center gap-1.5">
+                <RadioGroup.Root
+                  value={day}
+                  onValueChange={setDay}
+                  orientation="horizontal"
+                  className="col-span-full grid grid-cols-7 gap-0.5 rounded-lg border border-border bg-card p-0.5"
+                  aria-label={t("Day to avoid", "避开星期")}
+                >
+                  {days.map((label, i) => (
+                    <RadioGroup.Item
+                      type="button"
+                      key={label}
+                      value={String(i)}
+                      className="min-h-9 min-w-0 cursor-pointer rounded-md text-meta font-medium text-muted-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary data-[state=checked]:bg-accent data-[state=checked]:font-semibold data-[state=checked]:text-primary"
+                    >
+                      {label}
+                    </RadioGroup.Item>
+                  ))}
+                </RadioGroup.Root>
+                <label className="flex min-w-0 flex-wrap items-center gap-1 text-meta text-muted-foreground">
+                  {t("From", "从")}
+                  <ChoiceSelect
+                    className="text-meta"
+                    aria-label={t("Start time", "开始时间")}
+                    value={start}
+                    onValueChange={setStart}
+                  >
+                    {times.slice(0, -1).map((n) => (
+                      <option key={n} value={n}>
+                        {timeLabel(n)}
+                      </option>
+                    ))}
+                  </ChoiceSelect>
+                </label>
+                <label className="flex min-w-0 flex-wrap items-center gap-1 text-meta text-muted-foreground">
+                  {t("To", "至")}
+                  <ChoiceSelect
+                    className="text-meta"
+                    aria-label={t("End time", "结束时间")}
+                    value={end}
+                    onValueChange={setEnd}
+                  >
+                    {times.slice(1).map((n) => (
+                      <option key={n} value={n}>
+                        {timeLabel(n)}
+                      </option>
+                    ))}
+                  </ChoiceSelect>
+                </label>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="min-h-9 min-w-0 gap-1 px-1 text-meta"
+                  disabled={!!blockMessage}
                   onClick={() =>
                     preference({
                       ...preferences,
-                      blocked: preferences.blocked.filter((_, j) => j !== i),
+                      blocked: [
+                        ...preferences.blocked,
+                        {
+                          days: [Number(day)],
+                          start: Number(start),
+                          end: Number(end),
+                        },
+                      ],
                     })
                   }
-                  aria-label={`${t("Remove", "移除")} ${b.days.map((d) => days[d]).join("/")} ${timeLabel(b.start)}–${timeLabel(b.end)}`}
                 >
-                  {b.days.map((d) => days[d]).join("/")} {timeLabel(b.start)}–
-                  {timeLabel(b.end)}
-                  <Iconify iconify="lucide:x" size={12} />
-                </button>
-              ))}
-            </div>
-          </section>
+                  <Iconify iconify="lucide:plus" size={14} />
+                  {t("Block time", "避开时段")}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="min-h-9 min-w-0 gap-1 px-1 text-meta"
+                  disabled={
+                    preferences.blocked.length >= 30 || alreadyBlocked(0, 1440)
+                  }
+                  onClick={() =>
+                    preference({
+                      ...preferences,
+                      blocked: [
+                        ...preferences.blocked,
+                        { days: [Number(day)], start: 0, end: 1440 },
+                      ],
+                    })
+                  }
+                >
+                  <Iconify iconify="lucide:calendar-days" size={14} />
+                  {t("Block day", "避开全天")}
+                </Button>
+              </div>
+              {blockMessage && (
+                <p
+                  role="status"
+                  className="mt-1 rounded-md bg-[#fff5db] px-2 py-1 text-meta text-[#774b12]"
+                >
+                  {blockMessage}
+                </p>
+              )}
+              <div className="m-[8px_0_0] flex flex-wrap items-center gap-[5px] [&:empty]:hidden">
+                {preferences.blocked.map((b, i) => (
+                  <button
+                    className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-md border border-border bg-card px-2 text-meta font-medium tabular-nums hover:border-destructive/50 hover:text-destructive focus-visible:outline-2 focus-visible:outline-primary"
+                    key={i}
+                    onClick={() =>
+                      preference({
+                        ...preferences,
+                        blocked: preferences.blocked.filter((_, j) => j !== i),
+                      })
+                    }
+                    aria-label={`${t("Remove", "移除")} ${b.days.map((d) => days[d]).join("/")} ${timeLabel(b.start)}–${timeLabel(b.end)}`}
+                  >
+                    {b.days.map((d) => days[d]).join("/")} {timeLabel(b.start)}–
+                    {timeLabel(b.end)}
+                    <Iconify iconify="lucide:x" size={12} />
+                  </button>
+                ))}
+              </div>
+            </section>
+          </div>
           <button
             type="button"
             className={cn(
@@ -906,27 +986,68 @@ export function SemesterSimulation({
               · {loaded.failed.join(" · ")}
             </p>
           )}
+          {loaded?.scope === scope && loaded.courses.length > 0 && (
+            <h3 className="col-span-full flex flex-wrap items-center justify-between gap-1 text-card-title font-semibold">
+              {t("Choose sections", "班次选择")}
+              <span className="text-meta font-normal text-muted-foreground">
+                {Object.values(fixed).flat().length} {t("pinned", "个已固定")}
+              </span>
+            </h3>
+          )}
           {loaded?.scope === scope &&
             loaded.courses.map((c) => {
               const key = `${c.subject} ${c.catalogNumber}`;
+              const conflicts =
+                output?.conflicts.filter(
+                  (item) => item.left === key || item.right === key,
+                ) ?? [];
+              const selected =
+                output?.choices.find((choice) => choice.key === key)
+                  ?.sections ?? [];
               return (
                 <article
                   key={key}
-                  className="min-w-0 rounded-lg border border-border bg-card p-2.5 data-[conflict=true]:border-[#e9b3ac] data-[conflict=true]:bg-[#fff0ee] data-[conflict=true]:text-[#a4352a] max-[850px]:m-0 [&[data-uncertain='true']]:border-dashed [&[data-uncertain='true']]:border-[#bd8a28] [&[data-uncertain='true']]:[background:color-mix(in_srgb,_#e9b949_7%,_var(--surface))]"
+                  className="min-w-0 rounded-xl border border-border bg-card p-3 focus-within:border-primary data-[conflict=true]:border-destructive/35 data-[uncertain=true]:border-dashed"
                   style={{ "--course-color": colors[key] } as CSSProperties}
                   data-conflict={conflicted.has(key)}
                   data-uncertain={
                     output?.unknown.includes(key) || !c.sections.length
                   }
                 >
-                  <strong className="grid grid-cols-[9px_minmax(0,_1fr)] items-center gap-1 gap-x-[7px] text-meta before:inline-block before:size-[9px] before:shrink-0 before:rounded-full before:bg-[var(--course-color,var(--primary))] before:content-['']">
-                    {key}
-                    {c.campusCode.toUpperCase() !== campus &&
-                      " · " + c.campusCode}
-                    <span className="col-[2] text-meta leading-[1.45] font-normal text-muted-foreground">
-                      {c.title}
-                    </span>
-                  </strong>
+                  <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                    <i
+                      aria-hidden="true"
+                      className="size-2.5 shrink-0 rounded-sm bg-[var(--course-color)]"
+                    />
+                    <strong className="mr-auto text-control font-semibold">
+                      {key}
+                      {c.campusCode.toUpperCase() !== campus &&
+                        " · " + c.campusCode}
+                    </strong>
+                    {conflicts.length > 0 && (
+                      <span className="inline-flex items-center gap-1 text-meta font-semibold text-destructive">
+                        <Iconify iconify="lucide:alert-triangle" size={14} />
+                        {t("Conflict", "冲突")}
+                      </span>
+                    )}
+                  </div>
+                  <p className="mt-1 text-meta leading-snug text-muted-foreground">
+                    {c.title}
+                  </p>
+                  {conflicts.length > 0 && (
+                    <div className="mt-2 space-y-1 rounded-md bg-[#fff2ef] p-2 text-meta leading-snug text-destructive">
+                      {conflicts.map((item, i) => (
+                        <p key={i}>
+                          {conflictLabel(item, locale)}
+                          {item.meetings
+                            .filter(
+                              (m) => m.key !== key || item.left === item.right,
+                            )
+                            .map((m) => " · " + m.key + " " + m.section)}
+                        </p>
+                      ))}
+                    </div>
+                  )}
                   {!!fixed[key]?.length && (
                     <button
                       type="button"
@@ -950,75 +1071,118 @@ export function SemesterSimulation({
                       {t("Use automatic sections", "全部自动选择")}
                     </button>
                   )}
-                  {sectionGroups(c).map((group) => (
-                    <label
-                      className="mt-2.5 grid grid-cols-[1fr] items-center gap-1 text-meta"
-                      key={group.component}
-                    >
-                      {group.component}
-                      <ChoiceSelect
-                        className="min-w-0 focus-visible:outline-2 focus-visible:outline-primary"
-                        aria-label={`${key} ${group.component}`}
-                        value={
-                          (fixed[key] ?? []).find((id) =>
-                            group.sections.some((s) => s.classNumber === id),
-                          ) ?? ""
-                        }
-                        onValueChange={(value) =>
-                          choose(key, group.component, value)
-                        }
+                  {sectionGroups(c).map((group) => {
+                    const pinned = group.sections.filter((s) =>
+                      fixed[key]?.includes(s.classNumber),
+                    );
+                    const current = pinned.length
+                      ? pinned
+                      : selected.filter((s) =>
+                          group.sections.some(
+                            (x) => x.classNumber === s.classNumber,
+                          ),
+                        );
+                    return (
+                      <div
+                        key={group.component}
+                        data-course={key}
+                        data-simulation-sections={group.sections
+                          .map((s) => s.classNumber)
+                          .join(" ")}
+                        className="mt-2.5 grid min-w-0 gap-1.5 border-t border-border/70 pt-2 text-meta"
                       >
-                        <option value="">
-                          {t(
-                            "Automatic · compare all times",
-                            "自动选择 · 比较全部时间",
-                          )}
-                        </option>
-                        {group.sections.map((s) => (
-                          <option key={s.classNumber} value={s.classNumber}>
-                            {s.section} ·{" "}
-                            {s.meetings
-                              .map(
-                                (m) =>
-                                  `${m.days.map((d) => days[d]).join("/")} ${m.startTime && m.endTime ? `${m.startTime}–${m.endTime}` : /distance learning|^DL$/i.test(s.instructionMode) ? t("Self-paced online", "线上自主学习") : t("Time TBA", "时间待定")} · ${{ online: t("Online", "线上"), "in-person": t("In person", "线下"), unknown: t("Mode TBA", "方式待定") }[meetingDelivery(m, s.instructionMode)]} · ${s.session}`,
-                              )
-                              .join(" · ") ||
-                              (/distance learning|^DL$/i.test(s.instructionMode)
-                                ? t("Self-paced online", "线上自主学习")
-                                : t("Time TBA", "时间待定"))}
-                            {" · "}
-                            {simulationAvailabilityLabel(s, locale)}
+                        <div className="flex min-w-0 flex-wrap items-center justify-between gap-1">
+                          <span className="font-medium text-foreground">
+                            {group.component}
+                          </span>
+                          {current.map((section) => (
+                            <SeatBadge
+                              key={section.classNumber}
+                              variant="count"
+                              section={section}
+                              locale={locale}
+                            />
+                          ))}
+                        </div>
+                        <ChoiceSelect
+                          className="min-h-9 w-full min-w-0 bg-card focus-visible:outline-2 focus-visible:outline-primary"
+                          aria-label={`${key} ${group.component}`}
+                          value={
+                            (fixed[key] ?? []).find((id) =>
+                              group.sections.some((s) => s.classNumber === id),
+                            ) ?? ""
+                          }
+                          onValueChange={(value) =>
+                            choose(key, group.component, value)
+                          }
+                        >
+                          <option value="">
+                            {t(
+                              "Automatic · compare all times",
+                              "自动选择 · 比较全部时间",
+                            )}
                           </option>
-                        ))}
-                      </ChoiceSelect>
-                      <small className="filter-match-count text-meta text-muted-foreground">
-                        {(() => {
-                          const pinned = group.sections.filter((section) =>
-                            (fixed[key] ?? []).includes(section.classNumber),
-                          );
-                          const current =
-                            output?.choices
-                              .find((choice) => choice.key === key)
-                              ?.sections.filter((section) =>
-                                group.sections.some(
-                                  (candidate) =>
-                                    candidate.classNumber ===
-                                    section.classNumber,
-                                ),
-                              ) ?? [];
-                          const selected = pinned.length ? pinned : current;
-                          return selected.length
-                            ? selected
+                          {group.sections.map((s) => (
+                            <option key={s.classNumber} value={s.classNumber}>
+                              {s.section} ·{" "}
+                              {s.meetings
                                 .map(
-                                  (section) =>
-                                    `${pinned.length ? t("Pinned", "已固定") : t("Current", "当前方案")} · ${section.section} · ${simulationAvailabilityLabel(section, locale)}`,
+                                  (m) =>
+                                    `${m.days.map((d) => days[d]).join("/")} ${m.startTime && m.endTime ? `${m.startTime}–${m.endTime}` : /distance learning|^DL$/i.test(s.instructionMode) ? t("Self-paced online", "线上自主学习") : t("Time TBA", "时间待定")} · ${{ online: t("Online", "线上"), "in-person": t("In person", "线下"), unknown: t("Mode TBA", "方式待定") }[meetingDelivery(m, s.instructionMode)]} · ${s.session}`,
                                 )
-                                .join(" · ")
-                            : t("Any available section", "比较所有可用班次");
-                        })()}
-                      </small>
-                    </label>
-                  ))}
+                                .join(" · ") ||
+                                (/distance learning|^DL$/i.test(
+                                  s.instructionMode,
+                                )
+                                  ? t("Self-paced online", "线上自主学习")
+                                  : t("Time TBA", "时间待定"))}
+                              {" · "}
+                              {simulationAvailabilityLabel(s, locale)}
+                            </option>
+                          ))}
+                        </ChoiceSelect>
+                        {current.map((section) => (
+                          <div
+                            key={section.classNumber}
+                            className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1 text-meta leading-snug text-muted-foreground"
+                          >
+                            <span className="font-medium text-foreground">
+                              {pinned.length
+                                ? t("Pinned", "固定")
+                                : t("Current", "当前")}{" "}
+                              · {section.section}
+                            </span>
+                            <span className="tabular-nums">
+                              {section.meetings
+                                .map((m) =>
+                                  m.startTime && m.endTime
+                                    ? m.days.map((d) => days[d]).join("/") +
+                                      " " +
+                                      m.startTime +
+                                      "–" +
+                                      m.endTime
+                                    : "",
+                                )
+                                .filter(Boolean)
+                                .join(" · ") ||
+                                (/distance learning|^DL$/i.test(
+                                  section.instructionMode,
+                                )
+                                  ? t("Self-paced online", "线上自主学习")
+                                  : t("Time TBA", "时间待公布"))}
+                            </span>
+                            {["full", "waitlist"].includes(
+                              simulationAvailability(section),
+                            ) && (
+                              <span className="basis-full">
+                                {simulationAvailabilityLabel(section, locale)}
+                              </span>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    );
+                  })}
                 </article>
               );
             })}
@@ -1030,11 +1194,18 @@ export function SemesterSimulation({
               <div className="grid grid-cols-[repeat(auto-fit,_minmax(min(100%,_180px),_1fr))] gap-2.5">
                 {savedGroups.map((calendar) => (
                   <button
-                    className="grid cursor-pointer gap-[7px] rounded-[9px] border border-border bg-card p-2.5 text-left text-control text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                    className="grid min-w-0 cursor-pointer gap-2 rounded-xl border border-border bg-card p-3 text-left text-control text-foreground hover:border-primary/50 hover:bg-muted/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                     key={calendar.id}
                     onClick={() => setPreview(calendar)}
                   >
-                    <strong className="text-meta">{calendar.title}</strong>
+                    <strong className="flex items-center justify-between gap-1 text-meta wrap-anywhere">
+                      {calendar.title}
+                      <Iconify
+                        iconify="lucide:chevron-right"
+                        size={15}
+                        className="shrink-0"
+                      />
+                    </strong>
                     <CalendarPreview events={calendar.events} locale={locale} />
                     <small className="text-meta text-muted-foreground">
                       {calendar.fingerprint !== semesterFingerprint(plan, term)
@@ -1052,127 +1223,41 @@ export function SemesterSimulation({
         </section>
         {output && (
           <section
-            className="flex min-h-0 min-w-0 flex-col overflow-hidden border-l border-border pl-5 max-[850px]:border-0 max-[850px]:p-0 max-[600px]:overflow-visible max-[850px]:[&[data-mobile-hidden='true']]:hidden"
+            className="flex min-h-0 min-w-0 flex-col overflow-hidden border-l border-border pl-4 max-[850px]:border-0 max-[850px]:p-0 max-[600px]:overflow-visible max-[850px]:[&[data-mobile-hidden='true']]:hidden"
             data-mobile-hidden={view !== "result"}
             aria-label={t("Weekly timetable", "每周时间表")}
           >
             <div className="flex min-h-0 flex-1 flex-col overflow-hidden max-[600px]:overflow-visible">
-              <nav
-                ref={navigation}
-                tabIndex={0}
-                className="mb-2 flex shrink-0 items-center gap-1.5 rounded-lg bg-muted/55 px-2 py-1 max-[600px]:mb-1 max-[600px]:text-meta [&:focus-visible]:[outline:2px_solid_var(--primary)] [&:focus-visible]:outline-offset-[-2px]"
-                aria-label={t("Timetable alternatives", "可选时间表")}
-              >
-                <div className="mr-auto grid gap-[3px]">
-                  <strong aria-live="polite">
-                    {t("Schedule", "方案")} {activeIndex + 1} /{" "}
-                    {Math.max(1, output.alternatives.length)}
-                  </strong>
-                  <small className="text-meta text-muted-foreground max-[600px]:hidden">
-                    {t("← → Compare schedules", "← → 切换对比方案")}
-                  </small>
-                </div>
-                <button
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-[7px] border border-border bg-card px-2.5 py-[7px] text-control text-foreground hover:bg-[var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-default disabled:opacity-50"
-                  type="button"
-                  aria-label={t("Previous timetable", "上一种时间表")}
-                  disabled={activeIndex === 0}
-                  onClick={() => {
-                    navigation.current?.focus({ preventScroll: true });
-                    setSaveNotice("");
-                    setOptionIndex(activeIndex - 1);
-                  }}
-                >
-                  <Iconify iconify="lucide:chevron-left" size={16} />
-                </button>
-                <button
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-[7px] border border-border bg-card px-2.5 py-[7px] text-control text-foreground hover:bg-[var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-default disabled:opacity-50"
-                  type="button"
-                  aria-label={t("Next timetable", "下一种时间表")}
-                  disabled={activeIndex + 1 >= output.alternatives.length}
-                  onClick={() => {
-                    navigation.current?.focus({ preventScroll: true });
-                    setSaveNotice("");
-                    setOptionIndex(activeIndex + 1);
-                  }}
-                >
-                  <Iconify iconify="lucide:chevron-right" size={16} />
-                </button>
-              </nav>
-              <div
-                className="m-[0_0_6px] flex shrink-0 items-center gap-2 rounded-[8px] p-[8px_10px] text-meta [color:#176647] [background:#e8f5ee] data-[conflict=true]:border-[#e9b3ac] data-[conflict=true]:bg-[#fff0ee] data-[conflict=true]:text-[#a4352a] max-[600px]:gap-[5px] max-[600px]:p-[6px_8px] max-[600px]:text-meta [&[data-incomplete='true']:not([data-conflict='true'])]:[color:#8a5b13] [&[data-incomplete='true']:not([data-conflict='true'])]:[background:#fff5dc] [&[data-incomplete='true']:not([data-conflict='true'])]:[border:1px_solid_#e4c67f]"
-                data-incomplete={Boolean(
-                  output.unknown.length ||
-                  output.unavailable.length ||
-                  output.incomplete.length ||
-                  output.restricted.length ||
-                  loaded?.failed.length ||
-                  unknownSeats.length,
-                )}
-                data-conflict={output.conflicts.length > 0}
-                role="status"
-              >
-                {output.conflicts.length ||
-                output.unknown.length ||
-                output.incomplete.length ||
-                output.restricted.length ||
-                output.unavailable.length ||
-                loaded?.failed.length ||
-                unknownSeats.length ? (
-                  <Iconify
-                    className="shrink-0 max-[600px]:size-3.5"
-                    iconify="lucide:alert-triangle"
-                    size={18}
-                  />
-                ) : (
-                  <Iconify
-                    className="shrink-0 max-[600px]:size-3.5"
-                    iconify="lucide:check-circle2"
-                    size={18}
-                  />
-                )}
-                <strong>
-                  {output.conflicts.length
-                    ? t("Schedule conflicts found", "发现时间冲突")
-                    : output.unknown.length ||
-                        loaded?.failed.length ||
-                        output.unavailable.length ||
-                        output.incomplete.length ||
-                        output.restricted.length ||
-                        unknownSeats.length
-                      ? t(
-                          "No known conflicts · review details",
-                          "已知时间无冲突 · 详情需核对",
-                        )
-                      : t("No meeting-time conflicts", "上课时间无冲突")}
-                </strong>
-                {output.conflicts.length > 0 && (
-                  <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1">
-                    {" "}
-                    <div className="max-h-20 min-w-0 overflow-auto overscroll-contain text-meta wrap-anywhere">
-                      {[
-                        ...new Set(notices.slice(0, output.conflicts.length)),
-                      ].map((line) => (
-                        <p key={line}>{line}</p>
-                      ))}
-                    </div>
-                    <Button
-                      size="sm"
-                      type="button"
-                      variant="outline"
-                      className="ms-auto"
-                      onClick={reviewConflict}
-                    >
-                      {t("Review", "调整班次")}
-                    </Button>
-                  </div>
-                )}
-              </div>
+              <ScheduleNavigation
+                navigation={navigation}
+                index={activeIndex}
+                count={output.alternatives.length}
+                select={(index) => {
+                  setSaveNotice("");
+                  setOptionIndex(index);
+                }}
+                locale={locale}
+              />
+              <ScheduleSummary
+                choices={output.choices}
+                conflicts={output.conflicts}
+                incomplete={
+                  !!(
+                    output.unknown.length ||
+                    output.incomplete.length ||
+                    output.unavailable.length ||
+                    loaded?.failed.length
+                  )
+                }
+                locale={locale}
+                review={reviewSection}
+              />
               <SimulationTimetable
                 academic={academicDays}
                 choices={output.choices}
                 courses={loaded?.courses ?? []}
-                conflicted={conflicted}
+                conflicts={output.conflicts}
+                review={reviewSection}
                 locale={locale}
                 warnings={notices}
               />
@@ -1180,7 +1265,10 @@ export function SemesterSimulation({
             <div className="mt-2 flex shrink-0 flex-wrap items-center gap-2 border-t border-border pt-2">
               {(saveBlock || saveNotice) && (
                 <p
-                  className="basis-full text-meta wrap-anywhere text-foreground"
+                  className={cn(
+                    "basis-full text-meta font-medium wrap-anywhere",
+                    saveBlock ? "text-destructive" : "text-foreground",
+                  )}
                   role="status"
                 >
                   {saveBlock || saveNotice}
@@ -1247,49 +1335,14 @@ export function SemesterSimulation({
       >
         {preview && (
           <div className="flex h-[min(620px,_calc(100dvh_-_240px))] min-h-0 flex-col gap-2 max-[600px]:h-[calc(92dvh_-_220px)] max-[600px]:min-h-57.5">
-            <nav
-              className="mb-2 flex shrink-0 items-center gap-1.5 rounded-[6px] max-[600px]:mb-1 max-[600px]:text-meta [&:focus-visible]:[outline:2px_solid_var(--primary)] [&:focus-visible]:outline-offset-[-2px]"
-              ref={previewNavigation}
-              tabIndex={0}
-              aria-label={t("Saved schedule alternatives", "已保存课表切换")}
-            >
-              <div className="mr-auto grid gap-[3px]">
-                <strong aria-live="polite">
-                  {t("Saved schedule", "已保存课表")} {previewIndex + 1} /{" "}
-                  {savedGroups.length}
-                </strong>
-                <small className="text-meta text-muted-foreground max-[600px]:hidden">
-                  {t(
-                    "Same time scale for every group",
-                    "所有课表采用相同时间标尺",
-                  )}
-                </small>
-              </div>
-              <button
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-[7px] border border-border bg-card px-2.5 py-[7px] text-control text-foreground hover:bg-[var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-default disabled:opacity-50"
-                type="button"
-                aria-label={t("Previous saved schedule", "上一组已保存课表")}
-                disabled={previewIndex <= 0}
-                onClick={() => {
-                  previewNavigation.current?.focus({ preventScroll: true });
-                  setPreview(savedGroups[previewIndex - 1]);
-                }}
-              >
-                <Iconify iconify="lucide:chevron-left" size={16} />
-              </button>
-              <button
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-[7px] border border-border bg-card px-2.5 py-[7px] text-control text-foreground hover:bg-[var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-default disabled:opacity-50"
-                type="button"
-                aria-label={t("Next saved schedule", "下一组已保存课表")}
-                disabled={previewIndex + 1 >= savedGroups.length}
-                onClick={() => {
-                  previewNavigation.current?.focus({ preventScroll: true });
-                  setPreview(savedGroups[previewIndex + 1]);
-                }}
-              >
-                <Iconify iconify="lucide:chevron-right" size={16} />
-              </button>
-            </nav>
+            <ScheduleNavigation
+              navigation={previewNavigation}
+              saved
+              count={savedGroups.length}
+              index={previewIndex}
+              select={(index) => setPreview(savedGroups[index])}
+              locale={locale}
+            />
             <div className="min-h-0 [flex:1] overflow-hidden">
               <CalendarWeek
                 fit
