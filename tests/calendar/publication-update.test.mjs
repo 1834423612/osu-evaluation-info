@@ -411,7 +411,7 @@ test("non-publication conflicts, authentication changes and network failures nev
     for (const status of [401, 403, 409, 428, 429, 500, 503, 0]) {
       let attempts = 0;
       global.fetch = async (_url, init) => {
-        assert.equal(init.headers["X-Waho-Planning-Format"], "5");
+        assert.equal(init.headers["X-Waho-Planning-Format"], "6");
         attempts++;
         if (!status) throw Error("offline");
         return Response.json({ error: "another_error" }, { status });

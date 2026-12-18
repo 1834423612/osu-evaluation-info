@@ -1,3 +1,4 @@
+import { finalGrades, reportedGrades } from "./final-grades.ts";
 import { z } from "zod";
 import { academicTitle } from "./academic-text.ts";
 import {
@@ -253,6 +254,16 @@ export const courseSchema = z
       "dropped",
       "failed",
     ]),
+    // The original report and a private annotation are independent evidence.
+    bdpGrade: z.enum(reportedGrades).optional(),
+    personalResult: z
+      .object({
+        term: z.string().regex(/^(?:Autumn|Spring|Summer)20\d{2}$/),
+        campus: z.enum(["COL", "MNS", "LMA", "MRN", "NWK", "WST"]).optional(),
+        hours: z.number().min(0).max(99).optional(),
+        grade: z.enum(finalGrades).optional(),
+      })
+      .optional(),
     userStatus: z
       .enum(["registered", "dropped-no-w", "withdrawn-w"])
       .optional(),
@@ -260,9 +271,9 @@ export const courseSchema = z
     page: z.number().int().min(1).max(200).nullable(),
   })
   .strip();
-// v4 readers drop study goals, forecasts and secondary campus choices.
+// v5 readers strip private results and reported marks on save.
 // Stored plans and both write handshakes must advance together.
-export const PLAN_SCHEMA_VERSION = 5;
+export const PLAN_SCHEMA_VERSION = 6;
 export const planFormatHeaders = {
   "X-Waho-Planning-Format": String(PLAN_SCHEMA_VERSION),
 } as const;
@@ -529,7 +540,8 @@ function migrateVersion(value: unknown) {
     (value.schemaVersion === 1 ||
       value.schemaVersion === 2 ||
       value.schemaVersion === 3 ||
-      value.schemaVersion === 4)
+      value.schemaVersion === 4 ||
+      value.schemaVersion === 5)
   )
     return {
       ...value,

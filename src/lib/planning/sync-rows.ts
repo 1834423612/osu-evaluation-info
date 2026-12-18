@@ -13,6 +13,7 @@ export const sameValue = (a: unknown, b: unknown) =>
 // These fields describe one decision or one piece of evidence. For example,
 // an approval on a later route cannot certify an earlier move on another device.
 export const indivisible = (key: string) =>
+  key === "personalResult" ||
   key === "studyGoal" ||
   key === "catalogPlacement" ||
   key === "draftCampus" ||

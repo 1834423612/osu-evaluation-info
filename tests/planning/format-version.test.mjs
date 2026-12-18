@@ -98,11 +98,11 @@ function sample() {
   return { tree, workspace: createScenario(plan, "Alternate", "alt", plan) };
 }
 
-test("a v4 caller cannot clear or replace a v5 workspace even with the latest revision", () => {
+test("an older caller cannot clear or replace a v6 workspace even with the latest revision", () => {
   const { workspace } = sample();
-  assert.deepEqual(planFormatHeaders, { "X-Waho-Planning-Format": "5" });
+  assert.deepEqual(planFormatHeaders, { "X-Waho-Planning-Format": "6" });
   requireCurrentPlanWriter(new Headers(planFormatHeaders));
-  for (const version of ["4", "3", "", "6"]) {
+  for (const version of ["5", "4", "3", "", "7"]) {
     const old = new Headers();
     if (version) old.set("X-Waho-Planning-Format", version);
     assert.throws(() => requireCurrentPlanWriter(old), {
@@ -113,7 +113,7 @@ test("a v4 caller cannot clear or replace a v5 workspace even with the latest re
   for (const key of ["main", "scenario"]) {
     const stale = structuredClone(workspace);
     const target = key === "main" ? stale : stale.scenarios[0].plan;
-    target.schemaVersion = 4;
+    target.schemaVersion = 5;
     delete target.programs[0].studyGoal;
     delete target.semesters[0].courses[0].studySuggestion;
     assert.equal(planUploadSchema.safeParse(stale).success, false);
@@ -169,8 +169,8 @@ test("legacy browser, conflict, cloud and JSON backups upgrade nested plans with
   }
   const file = { size: Buffer.byteLength(raw), text: async () => raw };
   const imported = await readPlanBackup(file, new AbortController().signal);
-  assert.equal(imported.schemaVersion, 5);
-  assert.equal(imported.scenarios[0].plan.schemaVersion, 5);
+  assert.equal(imported.schemaVersion, 6);
+  assert.equal(imported.scenarios[0].plan.schemaVersion, 6);
   assert.deepEqual(imported, workspace);
   const db = {
     query: async () => ({
@@ -215,5 +215,32 @@ test("old sub-credit targets prompt a correction while retaining dates and campu
     });
     assert.equal(corrected.target, 121);
     assert.equal(corrected.legacyTarget, undefined);
+  }
+});
+
+test("private semester results survive scenarios and reject unsupported marks", () => {
+  const { workspace } = sample();
+  const c = workspace.scenarios[0].plan.semesters[0].courses.at(-1);
+  c.personalResult = {
+    term: "Autumn2027",
+    grade: "B+",
+    campus: "MNS",
+    hours: 3,
+  };
+  c.bdpGrade = "A-";
+  assert.deepEqual(planUploadSchema.parse(workspace), workspace);
+  for (const grade of [
+    "A+",
+    "D-",
+    "F",
+    "P",
+    "I",
+    "K",
+    "EM",
+    "NG",
+    "private text",
+  ]) {
+    c.personalResult.grade = grade;
+    assert.equal(planSchema.safeParse(workspace).success, false, grade);
   }
 });
