@@ -1,4 +1,5 @@
 import "server-only";
+import { createLocalTextIndex } from "../search/local-text";
 import { getDatabasePool } from "@/lib/db";
 import { createSearchResultCache } from "@/lib/search/result-cache";
 import {
@@ -48,7 +49,7 @@ export async function catalogChanges(filters: ChangeFilters) {
             "SELECT coalesce(max(id),0)::text id FROM osu_catalog.course_changes",
           )
         ).rows[0].id;
-      const values = [
+      const values: (string | string[] | null)[] = [
         term,
         filters.campus,
         filters.q,
@@ -58,12 +59,36 @@ export async function catalogChanges(filters: ChangeFilters) {
         cursor?.time ?? null,
         cursor?.id ?? null,
       ];
-      const where = `${acceptedCatalogRunSql("e.run_id")} AND e.term_code=$1 AND ($2='ALL' OR e.campus_code=$2) AND ($3='' OR strpos(lower(e.subject||e.catalog_number||' '||e.subject||' '||e.catalog_number||' '||e.title),lower($3))>0) AND e.observed_at>=$4::timestamptz AND e.id<=$5::bigint`;
+      const scope = `${acceptedCatalogRunSql("e.run_id")} AND e.term_code=$1 AND ($2='ALL' OR e.campus_code=$2) AND e.observed_at>=$4::timestamptz AND e.id<=$5::bigint`;
+      const label = "e.subject||' '||e.catalog_number||' '||e.title";
+      let where = `${scope} AND ($3='' OR strpos(lower(e.subject||e.catalog_number||' '||${label}),lower($3))>0)`;
       const counts = { added: 0, restored: 0, changed: 0, removed: 0 };
-      const totals = await connection.query<{ kind: ChangeKind; n: number }>(
-        `SELECT e.kind,count(*)::int n FROM osu_catalog.course_changes e WHERE ${where} GROUP BY e.kind`,
-        values.slice(0, 5),
-      );
+      const countMatches = () =>
+        connection.query<{ kind: ChangeKind; n: number }>(
+          `SELECT e.kind,count(*)::int n FROM osu_catalog.course_changes e WHERE ${where} GROUP BY e.kind`,
+          values.slice(0, 5),
+        );
+      let totals = await countMatches();
+      // Removed offerings are absent from the current course index. Reuse the
+      // matcher on distinct labels within this cursor's accepted events only.
+      if (
+        !totals.rowCount &&
+        /\p{L}{3}/u.test(filters.q) &&
+        !/\d/.test(filters.q)
+      ) {
+        const { rows } = await connection.query<{ label: string }>(
+          `SELECT DISTINCT ${label} AS label FROM osu_catalog.course_changes e WHERE ${scope} AND length($3::text)>0 ORDER BY label LIMIT 50000`,
+          values.slice(0, 5),
+        );
+        const names = createLocalTextIndex(rows, (r) => [r.label]).filter(
+          filters.q,
+        );
+        if (names.length) {
+          values[2] = names.map((r) => r.label);
+          where = `${scope} AND (${label})=ANY($3::text[])`;
+          totals = await countMatches();
+        }
+      }
       for (const row of totals.rows) counts[row.kind] = row.n;
       const rows = (
         await connection.query<CatalogChange>(

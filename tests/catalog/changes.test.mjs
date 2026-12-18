@@ -22,6 +22,15 @@ test("update filters bound campus, term, period, text and duplicate parameters",
     ).q,
     "MATH 1151",
   );
+  for (const [q, expected] of [
+    ["PSYHC1100", "PSYCH 1100"],
+    ["1100 psych", "PSYCH 1100"],
+    ["MTAH １１５１.０１", "MATH 1151.01"],
+    ["Psychology 1100H", "PSYCH 1100H"],
+    ["Unknown text", "Unknown text"],
+    ["Fall 2026", "Fall 2026"],
+  ])
+    assert.equal(parseChangeFilters(new URLSearchParams({ q })).q, expected);
   for (const value of [
     "term=bad",
     "campus=whatever",

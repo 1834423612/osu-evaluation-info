@@ -1,3 +1,4 @@
+import { canonicalCourseKeyword } from "../search/catalog-keywords.ts";
 export const CHANGE_KINDS = [
   "added",
   "restored",
@@ -33,7 +34,7 @@ export function parseChangeFilters(params: URLSearchParams): ChangeFilters {
     (cursor && cursor.length > 800)
   )
     throw new ChangeInputError("Invalid update filters");
-  return { term, campus, kind, q, days, cursor };
+  return { term, campus, kind, q: canonicalCourseKeyword(q), days, cursor };
 }
 export function changeSignature(f: ChangeFilters) {
   return JSON.stringify([f.term ?? "", f.campus, f.kind, f.q, f.days]);
