@@ -23,15 +23,17 @@
 - 更新 BDP PDF 时，按完整课号和实际修读学期匹配，同时核对已知校区、学段和班次。匹配到的 BDP 最终结果优先，个人备注不一致时保留提示。单独导入较旧的注册记录不会抹掉手动结课。若新版报告里找不到唯一匹配，备注留在私密规划中，请核对后再采纳。
 - 时间表参考 [Google 日历](https://support.google.com/calendar/answer/6294878?hl=en)和 [Outlook](https://support.microsoft.com/en-us/outlook/training/schedule-with-outlook-on-the-web)的忙闲对照方式。班次旁的图标与短标签参考 [Fluent 2 状态指引](https://fluent2.microsoft.design/components/web/react/core/badge/usage)。
 
-## 通常准备两份报告
+## 从 Buckeye Degree Planner 导出报告
 
-1. **Student Plan**：在 BDP 的 **Plan your Path** 中打印／导出计划，提供课程、学期位置、转学分及考试学分。
-2. **Official · Expanded**：在 **Track Progress** 选择 Official，打开审核打印菜单，选择 Expanded（Beta），勾选 **Include all constraints**，包含所需项目，再将预览打印为 PDF，关闭浏览器页眉页脚。
-3. 规划尚未申报的专业或未来课程要求时，增加 **Planned · Expanded**。先切换视图及目标计划，再导出。Expanded 不可用时，Standard 可提供概览；通常不需要 Compact 或重复打印件。
+在**学期规划 → 导入与报告**选一份报告，可以播放、暂停、拖动进度条或逐步查看。演示只用虚构示例，不连接个人账号。另开标签页进入 [BDP](https://degreeplanner.osu.edu/app/home) 操作。以下入口已于 2026 年 12 月 17 日核对。账号使用方法见 [OSU 学生指南](https://registrar.osu.edu/buckeye-degree-planner/student-guide/)。
 
-2026-11-16 对提供的 11 份 PDF 进行了比较。其中两份 Expanded 都是 Official 审核，标注“Only available in Planned View”的目标专业需要另一份报告。对于这组附件，有用的临时组合是 Student Plan + Official Expanded + Planned Standard；目标专业的完整条件更适合使用 Planned Expanded。
+1. **Student Plan** 提供课程、学期安排、转学分和考试学分。在 **Plan your Path** 点击打印机旁的 **Download Plan** 下载箭头。保留 **Standard**，取消勾选个人资料、活动和笔记。需要导入成绩时保留 Include Grades，再点 **Create plan report**。
+2. **Official** 提供已申报专业的毕业要求。在 **Track Progress** 选择 **Official**，核对专业后点打印机 **Print Audit Report**。在格式仍为 **Standard** 时，先将 **Version** 选为 **Official**。打印窗口可能默认选中 Planned。再切到 **Expanded (beta)**，此时版本选项会隐藏。勾选 **Include all constraints** 并点 **Create audit report**。
+3. **Planned** 用于补充目标专业或未来课程。沿用审核路径，页面和打印窗口都选 **Planned**。若没有 Expanded，保留 **Standard**，在 **Include Programs** 勾选项目，可先获取概览。保存前核对报告的视图和专业，特别留意标有“Only available in Planned View”的项目。
 
-主导入按钮可以一次选择多个文件。PDF 类型和 Official／Planned 视图依据正文识别，文件名和所点击的上传卡片不会覆盖正文证据。三张文件卡片分别包含下载位置与打印说明。未标明视图但包含明确未申报专业完整要求的审核会识别为 Planned，其余无法确定的视图单独保留。申报状态、报告视图、Applied Version 和 Catalog Term 分别存储。
+保存文字可选中的 PDF。如出现打印窗口，请关闭页眉和页脚。可以批量导入或单独更新。类型与视图以正文为准，文件名和上传入口不会覆盖识别结果。未标明视图且含明确未申报专业完整要求的审核按 Planned 处理，其他未知视图单独保留。申报状态、报告视图、Applied Version 和 Catalog Term 分开保存。
+
+展开**来源与备份**查看报告、参考项目和手动记录。移除前请核对影响范围。移除报告时会保留手动结课和个人成绩备注，来源混杂时会阻止误删。清空本方案会保留其他独立方案及共享日历。需要留档时请先导出私密备份。
 
 每批最多 12 个文件、60 MB。单份文本 PDF 最多 20 MB、100 页、30,000 行，处理时限 60 秒；JSON 备份最多 4 MB。不支持加密 PDF 或扫描件。单个文件失败会报告，不丢弃其他成功解析的文件；取消操作或迟到的结果不会覆盖较新的编辑。
 

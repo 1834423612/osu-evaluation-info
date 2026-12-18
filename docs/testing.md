@@ -216,6 +216,7 @@ node tests/planning/sample-gallery.browser.mjs
 node tests/planning/search.browser.mjs
 node tests/planning/workspace.browser.mjs
 node tests/planning/course-results.browser.mjs
+node tests/planning/report-guide.browser.mjs
 node tests/planning/simulation.browser.mjs
 ```
 
@@ -447,6 +448,10 @@ Each row identifies the script's primary check. Open the file for fixtures, exac
 | [tests/planning/favorites-export.test.mjs](../tests/planning/favorites-export.test.mjs)       | Unit        | Atomic favorite/folder export, capacity validation and rollback on local storage failure                                                                                                                                                                                       |
 | [tests/planning/course-results.test.mjs](../tests/planning/course-results.test.mjs) | Unit | Per-attempt results, term completion, reimports, repeats, campuses and credit boundaries. In-memory fixtures only. |
 | [tests/planning/course-results.browser.mjs](../tests/planning/course-results.browser.mjs) | Browser | Four bilingual viewports for single and bulk completion, delayed catalog credits, grade conflict handling, undo, reload and privacy. |
+| [tests/planning/export-steps.test.mjs](../tests/planning/export-steps.test.mjs) | Unit | Student Plan and both audit paths, including format choices and the order of version selection. |
+| [tests/planning/export-timeline.test.mjs](../tests/planning/export-timeline.test.mjs) | Unit | Checks chapter boundaries, timed field changes, scrubbing and exact pointer landings. |
+| [tests/planning/report-sources.test.mjs](../tests/planning/report-sources.test.mjs) | Unit | Report grouping, targeted removal, retained grade notes, calendar and plan isolation, and ambiguous source protection. |
+| [tests/planning/report-guide.browser.mjs](../tests/planning/report-guide.browser.mjs) | Browser | Synthetic English and Chinese reports at 320, 390, 768 and 1440 px. Checks playback, reduced motion, file pickers, confirmation and reload. Uses `PLANNING_TEST_BASE_URL` and `PLANNING_SCREENSHOT_DIR`. |
 | [tests/planning/course-status.test.mjs](../tests/planning/course-status.test.mjs)             | Unit        | Separate personal enrollment labels, preserved source statuses and labels retained across report refresh                                                                                                                                                                       |
 | [tests/user-data/share-groups.test.mjs](../tests/user-data/share-groups.test.mjs)             | Unit        | Course/term/campus grouping, isolated teacher identities and conservative recovery of legacy parent context                                                                                                                                                                    |
 | [tests/catalog/workflow-diagnostics.test.mjs](../tests/catalog/workflow-diagnostics.test.mjs) | Unit        | Actionable workflow annotations/summaries, coverage tables, bounded output and credential/command-injection protection                                                                                                                                                         |
@@ -454,15 +459,16 @@ Each row identifies the script's primary check. Open the file for fixtures, exac
 | [tests/planning/simulation.browser.mjs](../tests/planning/simulation.browser.mjs)             | Browser     | Per-meeting conflicts with simultaneous seat warnings, primary-action hover contrast, initial Close-focus arrows, fresh seat/waitlist reads, automatic/fixed alternatives and fitted responsive saving Includes event toggling, outside focus and Escape.                                                                             |
 | [tests/planning/workspaces.browser.mjs](../tests/planning/workspaces.browser.mjs)             | Browser     | Plan isolation, import/export, share retries and copy permissions, bordered alternative-course selection/removal and compact pending requirements at desktop and phone widths.                                                                                                 |
 
-The eight `.test.mjs` files above run through `pnpm test` or individually with `node --test <script>`. They use controlled local inputs and no network service. The sharing integration test runs migrations and permission/expiry/quota checks in an in-memory PGlite database; it needs no external database or opt-in flag. The workflow diagnostic test creates and removes temporary log/summary files. The other unit tests use in-memory storage without persistent writes.
+The `.test.mjs` files above run through `pnpm test` or individually with `node --test <script>`. They use controlled local inputs and no network service. The sharing integration test runs migrations and permission/expiry/quota checks in an in-memory PGlite database; it needs no external database or opt-in flag. The workflow diagnostic test creates and removes temporary log/summary files. The other unit tests use in-memory storage without persistent writes.
 
 For a focused calendar layout check, set `CALENDAR_TEST_WIDTH` to `320`, `375`, `376`, `380`, `384`, `389`, `390`, `768` or `1440`. Leave it unset for all nine viewports. Checks include physical event positions and durations, readable time labels and complete course-code glyph bounds near narrow-screen breakpoints. The mocked authenticated sharing lifecycle still runs.
 
-The four browser scripts require a running local app and the shared Playwright/Chromium configuration described above. They use separate browser contexts and mock every API request; they write synthetic browser storage and screenshot artifacts, without production writes or external-source requests. Configure their base URL and output variables from the table above; the workspaces output variable differs from the simulation output variable.
+These browser scripts require a running local app and the shared Playwright/Chromium configuration described above. They use separate browser contexts and mock every API request; they write synthetic browser storage and screenshot artifacts, without production writes or external-source requests. Configure their base URL and output variables from the table above; the workspaces output variable differs from the simulation output variable.
 
 ```sh
 node tests/calendar/workspace.browser.mjs
 node tests/planning/course-results.browser.mjs
+node tests/planning/report-guide.browser.mjs
 node tests/planning/simulation.browser.mjs
 node tests/planning/workspaces.browser.mjs
 ```
