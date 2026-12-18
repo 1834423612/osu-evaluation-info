@@ -2,6 +2,13 @@
 
 [English](../testing.md) · 简体中文
 
+## 先修课反查和拼写纠错回归
+
+- 运行 `node --test tests/search/*.test.mjs` 检查编辑器范围、字段候选、纠错和排除条件。默认使用本地样例。可选 PostgreSQL 检查需要独立测试库。课单和教师库合成测试使用 PGlite。
+- 在本机应用上运行 `SEARCH_TEST_BASE_URL=http://127.0.0.1:3000 node tests/search/query-builder.browser.mjs`。检查旧课号、键盘选取、模拟候选服务故障、手动输入和命中原文。开发沙盒禁用外部路由，模拟官方查询的 `tests/search/live-routing.browser.mjs` 需使用非沙盒构建。对已发布索引的 `tests/search/search.browser.mjs` 使用 `GUIDE_TEST_BASE_URL`，会读取真实目录。浏览器测试需要 Playwright，会写入截图。
+- 仅在开发沙盒运行 `DEV_TEST_LOOPBACK_ONLY=1 node tests/development/sandbox.browser.mjs`，它使用样例账号登录并打开课单选课器。先修课测试不发布课单。Columbus 和 Mansfield 的样例都包含 PSYCH 1100 反查数据，样例规模小于完整目录。
+- 在已发布目录中分别固定学期和校区，遍历 `prereq:"PSYCH 1100"` 与 `prereq:PSYHC1100` 的全部分页，复查先修原文中的同系简写和跨系清单。按课号去重并比对集合。目录更新可能改变命中总数。
+
 ## 数据库连接与浏览器备用服务
 
 启用 `CATALOG_DATABASE_TEST=1` 或 `CATALOG_LIVE_TEST=1` 前，在进程中提供本机临时库的 `DATABASE_URL`，远程临时库则单独设置 `CATALOG_TEST_DATABASE_URL`。目录集成测试不再加载应用的环境文件。测试会建表、写入并清理随机模式，进程异常退出仍可能留下测试对象。

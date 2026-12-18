@@ -2,6 +2,13 @@
 
 English · [简体中文](zh-CN/testing.md)
 
+## Prerequisite lookup and spelling regression
+
+- Run `node --test tests/search/*.test.mjs` for editor scope, scoped field candidates, corrections and exclusion cases. The normal suite uses local fixtures. Optional PostgreSQL checks need an isolated test database. The synthetic list and RMP tests use PGlite.
+- Run `SEARCH_TEST_BASE_URL=http://127.0.0.1:3000 node tests/search/query-builder.browser.mjs` against the local app. This exercises the previous course code, keyboard selection, a simulated suggestion outage, manual input and the displayed evidence. The mocked official routing check in `tests/search/live-routing.browser.mjs` needs a non-sandbox build because the dev sandbox suppresses external routing. The real published-index check in `tests/search/search.browser.mjs` takes `GUIDE_TEST_BASE_URL` and reads the catalog. Browser checks use Playwright and write screenshots.
+- Run `DEV_TEST_LOOPBACK_ONLY=1 node tests/development/sandbox.browser.mjs` only against the dev sandbox. It signs in with a sample account and opens the course list picker. Its prerequisite check creates no shared list. The fixture includes scoped PSYCH 1100 examples for both Columbus and Mansfield. Do not assume the small fixture has full catalog counts.
+- On a published catalog, compare all pages of `prereq:"PSYCH 1100"` and `prereq:PSYHC1100` for one term and campus at a time. Inspect the published clauses, including local numbers and cross-department lists. Check for duplicates and compare sets of course codes. The total can change between publications.
+
 ## Database connections and browser fallback
 
 For `CATALOG_DATABASE_TEST=1` or `CATALOG_LIVE_TEST=1`, pass a disposable local `DATABASE_URL` in the process or use an explicit `CATALOG_TEST_DATABASE_URL` for a remote test cluster. Catalog integration tests no longer load the application environment files. They create, populate and clean up random schemas. An interrupted process can leave test objects behind.
