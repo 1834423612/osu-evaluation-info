@@ -157,6 +157,36 @@ test("real migration, private forks, stale reviews, follow/withdraw and shared d
     browseLists(db, null, { scope: "public", q: "CSE 2221", kind, offset: 0 });
   assert.equal((await find("semester")).lists[0].id, id);
   assert.equal((await find("recommendation")).lists.length, 0);
+  for (const q of [
+    "CSE2221",
+    "2221 CSE",
+    "compter science 2221",
+    "sofwtare",
+    "proejct studio",
+  ]) {
+    const related = await browseLists(db, null, {
+      scope: "public",
+      q,
+      kind: "semester",
+      offset: 0,
+    });
+    assert.deepEqual(
+      related.lists.map((list) => list.id),
+      [id],
+      q,
+    );
+    assert.deepEqual(
+      (
+        await browseLists(db, null, {
+          scope: "public",
+          q,
+          kind: "recommendation",
+          offset: 0,
+        })
+      ).lists,
+      [],
+    );
+  }
   const byTerm = (term) =>
     browseLists(db, null, {
       scope: "public",

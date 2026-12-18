@@ -1,3 +1,5 @@
+import { canonicalCourseKeyword } from "../search/catalog-keywords.ts";
+import { createLocalTextIndex } from "../search/local-text.ts";
 import { randomUUID } from "node:crypto";
 import type { z } from "zod";
 import { UserDataError } from "../user-data/http.ts";
@@ -48,13 +50,16 @@ const stale = () => new UserDataError("conflict", 409);
 const lineage = (row: Row) =>
   row.parent_id || row.fork_mode ? ("fork" as const) : ("original" as const);
 const trashLifetime = 30 * 86400000;
+function sources(trash: boolean) {
+  return `FROM ${table("course_list")} l JOIN ${table("list_snapshot")} s ON s.digest=l.head
+ ${trash ? `JOIN ${table("list_trash")} d ON d.list_id=l.id` : ""}`;
+}
 function select(trash = false) {
   return `SELECT l.*,s.metadata,s.item_count,
  ${trash ? "d.deleted_at, d.visibility prior_visibility," : ""}
  (SELECT count(*)::int FROM ${table("list_follow")} f WHERE f.list_id=l.id) followers,
  EXISTS(SELECT FROM ${table("list_follow")} f WHERE f.list_id=l.id AND f.account_id=$1) following
- FROM ${table("course_list")} l JOIN ${table("list_snapshot")} s ON s.digest=l.head
- ${trash ? `JOIN ${table("list_trash")} d ON d.list_id=l.id` : ""}`;
+  ${sources(trash)}`;
 }
 function summary(r: View, user: string | null): ListSummary {
   const { title, major, year, term, career, session, cover } = r.metadata;
@@ -130,24 +135,48 @@ export async function browseLists(
       : scope === "following"
         ? `(l.visibility='public' OR l.owner_id IS NULL) AND EXISTS(SELECT FROM ${table("list_follow")} f WHERE f.list_id=l.id AND f.account_id=$1)`
         : "l.visibility='public' AND l.parent_id IS NULL AND l.fork_mode IS NULL";
-  const result = await db.query<View>(
-    `${select(trash)} WHERE ${filter} AND ($5::text[] IS NULL OR lower(regexp_replace(s.metadata->>'term', '[[:space:]]+', ' ', 'g'))=ANY($5)) AND ($4='all' OR (s.metadata->>'term'='')=($4='recommendation')) AND ($2='' OR
- strpos(lower(concat_ws(' ',s.metadata->>'title',s.metadata->>'major',s.metadata->>'career',
- s.metadata->>'year',s.metadata->>'term',s.metadata->>'session',s.metadata->>'tags',l.author)),lower($2))>0 OR
- EXISTS(SELECT 1 FROM ${table("list_entry")} e JOIN ${table("list_blob")} b ON b.digest=e.course
-      WHERE e.snapshot=l.head AND (
-        strpos(lower(concat_ws(' ',b.value->>'subject',b.value->>'catalogNumber',b.value->>'title')),lower($2))>0 OR
-        strpos(lower(replace(concat(b.value->>'subject', b.value->>'catalogNumber'), ' ', '')), lower($6))>0)))
- ORDER BY ${trash ? "d.deleted_at" : "l.updated_at"} DESC,l.id LIMIT 25 OFFSET $3`,
-    [
-      user,
-      q,
-      offset,
-      kind,
-      term ? termLabels(term) : null,
-      q.normalize("NFKC").replace(/\s/g, ""),
-    ],
+  const terms = term ? termLabels(term) : null;
+  const where = `${filter} AND ($2::text[] IS NULL OR lower(regexp_replace(s.metadata->>'term', '[[:space:]]+', ' ', 'g'))=ANY($2)) AND ($3='all' OR (s.metadata->>'term'='')=($3='recommendation'))`;
+  const order = `ORDER BY ${trash ? "d.deleted_at" : "l.updated_at"} DESC,l.id`;
+  const metadata = `concat_ws(' ',s.metadata->>'title',s.metadata->>'major',s.metadata->>'career',s.metadata->>'year',s.metadata->>'term',s.metadata->>'session',s.metadata->>'tags',l.author)`;
+  const course = `concat_ws(' ',b.value->>'subject',b.value->>'catalogNumber',b.value->>'title')`;
+  const entries = `${table("list_entry")} e JOIN ${table("list_blob")} b ON b.digest=e.course`;
+  const scopeParams = [user, terms, kind];
+  const compact = canonicalCourseKeyword(q)
+    .normalize("NFKC")
+    .replace(/\s/g, "");
+  let result = await db.query<View>(
+    `${select(trash)} WHERE ${where} AND ($4='' OR strpos(lower(${metadata}),lower($4))>0 OR
+    EXISTS(SELECT 1 FROM ${entries} WHERE e.snapshot=l.head AND (
+        strpos(lower(${course}),lower($4))>0 OR
+        strpos(lower(replace(concat(b.value->>'subject', b.value->>'catalogNumber'), ' ', '')), lower($5))>0)))
+    ${order} LIMIT 25 OFFSET $6`,
+    [...scopeParams, q, compact, offset],
   );
+  // On a text miss, inspect only visible labels, never notes or drafts. Do not
+  // cache permission-scoped data. Recheck the same scope and head when reading.
+  if (!result.rows.length && /\p{L}{3}/u.test(q) && !/\d/.test(q)) {
+    const { rows } = await db.query<{
+      key: string;
+      label: string;
+      courses: string[];
+    }>(
+      `SELECT l.id::text||':'||l.head key,${metadata} AS label,
+      ARRAY(SELECT ${course} FROM ${entries} WHERE e.snapshot=l.head ORDER BY e.position LIMIT 100) courses
+      ${sources(trash)} WHERE ${where} AND ($1::text IS NOT NULL OR l.visibility='public')
+      ${order} LIMIT 512`,
+      scopeParams,
+    );
+    const matches = createLocalTextIndex(rows, (r) => [
+      r.label,
+      ...r.courses,
+    ]).filter(q);
+    if (matches.length)
+      result = await db.query<View>(
+        `${select(trash)} WHERE ${where} AND (l.id::text||':'||l.head)=ANY($4::text[]) ${order} LIMIT 25 OFFSET $5`,
+        [...scopeParams, matches.map((r) => r.key), offset],
+      );
+  }
   return {
     lists: result.rows.slice(0, 24).map((r) => summary(r, user)),
     more: result.rows.length > 24,

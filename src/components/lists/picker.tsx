@@ -1,4 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { createLocalTextIndex } from "@/lib/search/local-text";
+import { CourseSearchBox } from "@/components/catalog/course-search-box";
+import { SearchContext } from "@/components/catalog/search-context";
+import { SearchMatch } from "@/components/catalog/search-match";
 import { CollectionIcon } from "@/components/saved/collection-icon";
 import { readCollections } from "@/lib/saved/collections";
 import { PREFERENCES_EVENT } from "@/lib/preferences/locale";
@@ -15,7 +19,11 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useCourseDetails } from "@/hooks/use-course-details";
 import { usePreferences } from "@/hooks/use-preferences";
 import { searchCatalogWithRelated } from "@/lib/catalog/search-client";
-import type { CatalogCourse, CatalogTerm } from "@/lib/catalog/types";
+import type {
+  CatalogCourse,
+  CatalogResponse,
+  CatalogTerm,
+} from "@/lib/catalog/types";
 import { localizedTerm, text, type Locale } from "@/lib/i18n";
 import {
   candidateKey,
@@ -105,6 +113,7 @@ function Result({
         </div>
         <AddItem row={row} {...selection} />
       </div>
+      <SearchMatch evidence={course.searchMatch} locale={locale} />
       {(course.sectionsPartial || sections.length > 0) && (
         <Button
           type="button"
@@ -197,32 +206,36 @@ export function CoursePicker({
   const [term, setTerm] = useState(initialTerm);
   const [campus, setCampus] = useState("col");
   const [terms, setTerms] = useState<CatalogTerm[]>([]);
-  const [courses, setCourses] = useState<CatalogCourse[]>();
+  const [response, setResponse] = useState<CatalogResponse>();
+  const courses = response?.courses;
+  const next = response?.nextCursor;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
-  const [next, setNext] = useState<string | null>(null);
   const request = useRef<AbortController | null>(null);
   useEffect(() => () => request.current?.abort(), []);
   function clear() {
     request.current?.abort();
     setBusy(false);
-    setCourses(undefined);
+    setResponse(undefined);
     setError(false);
-    setNext(null);
   }
-  async function search(cursor?: string) {
-    if (!query.trim()) return;
+  function submit(value: string) {
+    setQuery(value);
+    void search(undefined, value);
+  }
+  async function search(cursor?: string, value = query) {
+    if (!value.trim()) {
+      clear();
+      return;
+    }
     request.current?.abort();
     const controller = new AbortController();
     request.current = controller;
     setBusy(true);
     setError(false);
-    if (!cursor) {
-      setCourses(undefined);
-      setNext(null);
-    }
+    if (!cursor) setResponse(undefined);
     const params = new URLSearchParams({
-      q: query.trim(),
+      q: value.trim(),
       campus,
       searchMode: "index",
       ...(term ? { term } : {}),
@@ -236,17 +249,19 @@ export function CoursePicker({
         ]),
       });
       if (controller.signal.aborted) return;
-      setCourses((old) =>
-        Array.from(
-          new Map(
-            [...(cursor ? (old ?? []) : []), ...result.courses].map((c) => [
-              c.id,
-              c,
-            ]),
-          ).values(),
-        ),
+      setResponse((old) =>
+        !old || !cursor
+          ? result
+          : {
+              ...result,
+              searchInfo: old.searchInfo,
+              courses: Array.from(
+                new Map(
+                  [...old.courses, ...result.courses].map((c) => [c.id, c]),
+                ).values(),
+              ),
+            },
       );
-      setNext(result.nextCursor);
       if (result.terms?.length) setTerms(result.terms);
     } catch {
       if (!controller.signal.aborted) setError(true);
@@ -261,7 +276,10 @@ export function CoursePicker({
     existing: new Set(group.items.map(candidateKey)),
   };
   const t = (en: string, zh: string) => text(locale, en, zh);
-  const sources = favoriteSources(saved, savedSections, folders ?? []);
+  const sources = useMemo(
+    () => favoriteSources(saved, savedSections, folders ?? []),
+    [saved, savedSections, folders],
+  );
   const folderLabel = (id: string, name: string) =>
     id === "all"
       ? t("All saved items", "全部收藏")
@@ -269,17 +287,20 @@ export function CoursePicker({
         ? t("Unfiled", "未归类")
         : name;
   const selected = sources.find((option) => option.id === folder);
-  const local = (selected?.rows ?? []).filter(
+  const savedIndex = useMemo(
+    () =>
+      source === "saved" && selected
+        ? createLocalTextIndex(selected.rows, (row) => [
+            row.subject + " " + row.catalogNumber,
+            row.title,
+            itemContext(row, locale),
+          ])
+        : null,
+    [source, selected, locale],
+  );
+  const local = (savedIndex?.filter(query) ?? []).filter(
     (row) =>
-      (kind === "all" || (row.classNumber ? "section" : "course") === kind) &&
-      [
-        row.subject + " " + row.catalogNumber,
-        row.title,
-        itemContext(row, locale),
-      ]
-        .join(" ")
-        .toLowerCase()
-        .includes(query.trim().toLowerCase()),
+      kind === "all" || (row.classNumber ? "section" : "course") === kind,
   );
   const addable = local.filter(
     (row) => !selection.existing.has(candidateKey(row)),
@@ -392,38 +413,44 @@ export function CoursePicker({
           </ToggleGroup>
         </div>
       )}
-      <form
-        className="mt-3 flex items-center gap-2 rounded-lg border border-[#bcb3a7] bg-white py-1 pr-1 pl-3 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15"
-        data-draft-ignore
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (source === "search") void search();
-        }}
-      >
-        <Iconify
-          iconify="lucide:search"
-          className="shrink-0 text-muted-foreground"
-        />
-        <SearchField
-          className="h-11 min-w-0 flex-1 bg-transparent text-body focus-visible:outline-none sm:text-course-title"
-          value={query}
-          onValueChange={(value) => {
-            clear();
-            setQuery(value);
-          }}
-          placeholder={text(locale, "Course code or topic", "课程代码或主题")}
-          aria-label={text(locale, "Course code or topic", "课程代码或主题")}
-        />
-        {source === "search" && (
-          <Button
-            type="submit"
-            className="min-h-11 bg-[#22212a] px-5 text-white hover:bg-primary max-sm:text-[0.9375rem]"
-            disabled={busy || !query.trim()}
-          >
-            {text(locale, "Search", "搜索")}
-          </Button>
-        )}
-      </form>
+      {source === "search" ? (
+        <div className="mt-3" data-draft-ignore>
+          <CourseSearchBox
+            locale={locale}
+            label={t("Course code or topic", "课程代码或主题")}
+            query={query}
+            scope={new URLSearchParams({
+              campus,
+              ...(term ? { term } : {}),
+            }).toString()}
+            onChange={(value) => {
+              clear();
+              setQuery(value);
+            }}
+            onSearch={submit}
+          />
+        </div>
+      ) : (
+        <div
+          className="mt-3 flex items-center gap-2 rounded-lg border border-[#bcb3a7] bg-white py-1 pr-1 pl-3 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15"
+          data-draft-ignore
+        >
+          <Iconify
+            iconify="lucide:search"
+            className="shrink-0 text-muted-foreground"
+          />
+          <SearchField
+            className="h-11 min-w-0 flex-1 bg-transparent text-body focus-visible:outline-none sm:text-course-title"
+            value={query}
+            onValueChange={(value) => {
+              clear();
+              setQuery(value);
+            }}
+            placeholder={text(locale, "Course code or topic", "课程代码或主题")}
+            aria-label={text(locale, "Course code or topic", "课程代码或主题")}
+          />
+        </div>
+      )}
       {source === "search" && (
         <div className="mt-1 flex flex-wrap gap-x-5 gap-y-1">
           <CampusSelect
@@ -531,6 +558,15 @@ export function CoursePicker({
                 )}
               </StateNotice>
             )}
+            {response?.searchInfo &&
+              (response.searchInfo.suggestions.length > 0 ||
+                response.searchInfo.fallbackReason) && (
+                <SearchContext
+                  result={response}
+                  locale={locale}
+                  onChoose={submit}
+                />
+              )}
             {courses?.length === 0 && (
               <StateNotice>
                 {text(locale, "No courses match.", "未找到匹配的课程。")}

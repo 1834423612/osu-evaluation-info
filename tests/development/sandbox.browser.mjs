@@ -227,6 +227,20 @@ try {
     scope.getByRole("button", { name }).first();
   await action(/Add courses|添加课程/).click();
   const picker = page.getByRole("dialog").first();
+  const initialCode = picker.getByRole("searchbox", {
+    name: /Course code or topic|课程代码或主题/,
+  });
+  await initialCode.fill("MATH 1150");
+  const prereq = picker.getByRole("button", {
+    name: /^(Prerequisite|先修课程)$/,
+  });
+  assert.equal(await prereq.count(), 1);
+  await prereq.click();
+  await picker.locator('input[name="prereq"]').fill("MTAH1151");
+  await picker.getByRole("option", { name: "MATH 1151", exact: true }).click();
+  await action(/^(Apply filters|应用筛选)$/, picker).click();
+  await picker.locator("[data-search-match]").first().waitFor();
+  assert.equal(await initialCode.inputValue(), 'prereq:"MATH 1151"');
   await picker.getByText(/^(Saved items|我的收藏)$/).click();
   const folder = picker.getByLabel(/^(Saved folder|收藏夹)$/);
   await folder.click();
