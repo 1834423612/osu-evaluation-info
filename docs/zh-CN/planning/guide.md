@@ -4,6 +4,15 @@
 
 从**个人工具 → 学期规划**打开 `/planning`。可以从有版本的专业、空白方案或两份个人报告开始，修改自动保存在本机。[资料库指南](reference.md)说明专业及版本覆盖、学分来源、官方示例和需人工复核的情况。比较不同排法时，可另存独立方案保留原计划。
 
+## 从公开课单开始
+
+打开 `/lists?pathways=all#pathways` 的**专业课单**，按专业、课号或情景查找。2026 年 12 月 21 日收录 30 个 Columbus 本科专业的 189 份 AI 编排示例，按 2026 秋季入学至 2030 春季规划。专业选取参考 [IPEDS 学位授予量与原始样例](benchmark.md)，每个专业列出对应版本、方向、院系依据及需复核的条件。录取、分级、成绩、实习、重叠计入和个人 BDP 仍须确认。Fisher 的 [2027 秋季新要求](https://fisher.osu.edu/undergraduate/academics/curriculum-requirements)另行适用。
+
+- 例子 `/lists/pathways/FINANCE-BS?variant=math` 在微积分前加大学代数，并顺延统计课。负荷图给出与基准的差额。减负可能意味着暑期加课，短学期未必更容易。2027 春季之后的 OSU 课按同季记录推算，只有目录证据的课另有标记。SSLE、SEI 与学生自报的 RMP 难度分列，不能推断得分或通过率。
+- 在通识课旁展开备选，逐项比较相同学分、同季并保留所需属性的课程。换课后核对互斥、先修和实际班次。下载 JSON 会保留选课结果和基准审核记录，换课不会自动重新认证。保存到独立方案只添加一份草稿，保留其他计划。外修和实习预留项不产生学分。
+- 在**暑期外修**中选择学校或**仅看当期纯线上**。后者排除草案、跨学期、须到校和监考地点待核的班次。按学校查询则包含这些记录。2027 暑期 Lakeland 仍为预览，CSU 指 Cleveland State University，Tri-C 的异步班仍需复核考试方式。班次信息可能变化，不提供实时余位。
+- 先查 [Fisher 课程对照](https://fisher.osu.edu/undergraduate/advising/business-course-transfer-credit)和[注册处流程](https://registrar.osu.edu/student-hub/transfer-credit/transfer-course-equivalency-information/)，再由本学院确认校区、精确课号、驻校学分和抵免用途。例如 `STAT 1430` 不带后缀，须核对能否计为 `STAT 1430.01`。修数学课前可申请[数学系预评估](https://math.osu.edu/undergrad/transfer-credit/pre-eval)。图中外修按 OSU 目标课学分列入待审，外校实际学分可能不同。Fisher 要求修完校外先修课并出示最终成绩证明后才可注册或候补后续课。务必预留成绩单处理时间并核对 BDP。
+
 ## 安排学期课程
 
 在每个学期顶部选择校区。滚动较长的课程列表时，模拟排课、导入、转存、分享和添加课程按钮会停在视口底部，到达本学期末尾后随学期移出。

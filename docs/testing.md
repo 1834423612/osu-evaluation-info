@@ -41,6 +41,31 @@ Integration tests check components together, including SQL, transactions and rec
 
 ## Planning, discovery and publishing regressions
 
+### Public major pathways
+
+```sh
+node --test tests/lists/pathways.test.mjs tests/planning/check-gallery-paths.test.mjs tests/planning/study-examples.test.mjs
+node tests/lists/pathways.browser.mjs "$origin"
+```
+
+Offline tests cover campus and semester evidence, credits, prerequisite order, tracks, alternatives, pending transfers and independent drafts. The browser command needs a local development `origin` and Chromium. Set `PLAYWRIGHT_MODULE` to the Playwright module or `PLAYWRIGHT_CHROMIUM_EXECUTABLE` to a browser binary if needed. It isolates list and account APIs, reads the shipped examples and writes only temporary browser state and a JSON download. Set `LIST_SCREENSHOTS` to a directory outside the checkout for screenshots. It covers English and Chinese on phone and desktop, filtering, back navigation, downloads, concurrent tabs and retry after storage failure.
+
+Follow the [benchmark instructions](planning/benchmark.md) for a trusted `SNAPSHOT` containing 30 trees, 30 Columbus catalogs, three term workloads and `SHA256SUMS` from one publication. These are operator refresh steps. The first two Node commands generate the corpus and a checksummed report offline. Exit 1 indicates scheduling contradictions and 2 invalid input or snapshot. Review placement, approvals, BDP gaps, host sections and proctoring before publishing.
+
+```sh
+set -e
+(cd "$SNAPSHOT" && sha256sum -c --quiet SHA256SUMS)
+out=$(mktemp -d)
+node scripts/planning/gallery-export.mjs --snapshot-dir "$SNAPSHOT" --output "$out/paths.json"
+node scripts/planning/check-gallery-paths.mjs "$out/paths.json" --snapshot-dir "$SNAPSHOT" --json > "$out/audit.json"
+node --env-file=.env.local scripts/planning/gallery-evidence.mjs "$out/paths.json" "$out/stats.json"
+node scripts/planning/gallery-publish.mjs "$SNAPSHOT" "$out/paths.json" "$out/audit.json" "$out/stats.json"
+```
+
+The evidence step needs authorized PostgreSQL access. It reads public courses, syllabus matches, evaluation summaries, verified RMP aggregates and department examples in a read-only transaction. Intermediate files go to a temporary directory. The last step checks the corpus digest, designs, versions and hours and replaces `data/planning/pathway-index.json` and `data/planning/pathway-details.json`. Recheck host listings and transfer guides manually and update `src/lib/lists/pathway-transfer.ts` as needed. Routine tests and builds skip refresh.
+
+Run `node --test tests/calendar/ssle-roster-*.test.mjs` for empty rosters, stale calendars, active survey errors and PGlite archive preservation. The default fixtures work offline. See the [sync guide](catalog/scheduled-sync.md) for live previews and write effects.
+
 ### Guided plans and four-year comparisons
 
 The offline group exercises versions, regional availability, campus changes, imported evidence, branch quotas and overlap, major and college rules, prerequisite order, workload preferences, local drafts and concurrent goal edits. It also checks public example provenance and rejects mixed catalog revisions. No account, network or production database is needed.

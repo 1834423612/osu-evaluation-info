@@ -41,6 +41,31 @@ node tests/ui-review/course-lists.mjs http://127.0.0.1:3218
 
 ## 规划、课程发现与发布回归
 
+### 公开专业课单
+
+```sh
+node --test tests/lists/pathways.test.mjs tests/planning/check-gallery-paths.test.mjs tests/planning/study-examples.test.mjs
+node tests/lists/pathways.browser.mjs "$origin"
+```
+
+离线测试覆盖校区和学期、学分、先修、方向分支、主选和备选、外修待审和独立方案。浏览器命令使用本地开发站 `origin` 与 Chromium，可用 `PLAYWRIGHT_MODULE` 指定 Playwright 模块，用 `PLAYWRIGHT_CHROMIUM_EXECUTABLE` 选择浏览器。列表与账户接口隔离，读取随站发布的课单，只写临时浏览器存储和 JSON 下载。可将 `LIST_SCREENSHOTS` 设为仓库外的目录保存截图。覆盖手机和桌面、中英文、筛选回退、下载、跨标签页冲突与写入失败重试。
+
+按[基准复验说明](planning/benchmark.md)准备可信的 `SNAPSHOT`，含同一版 30 棵树、30 份 Columbus 目录、三学期工作量及 `SHA256SUMS`。以下是维护者刷新步骤。前两条 Node 命令离线生成语料及带校验值的审核报告。退出码 1 表示安排矛盾，2 表示输入或快照无效。核对分级、审批、BDP 缺口、班次与监考政策后再发布。
+
+```sh
+set -e
+(cd "$SNAPSHOT" && sha256sum -c --quiet SHA256SUMS)
+out=$(mktemp -d)
+node scripts/planning/gallery-export.mjs --snapshot-dir "$SNAPSHOT" --output "$out/paths.json"
+node scripts/planning/check-gallery-paths.mjs "$out/paths.json" --snapshot-dir "$SNAPSHOT" --json > "$out/audit.json"
+node --env-file=.env.local scripts/planning/gallery-evidence.mjs "$out/paths.json" "$out/stats.json"
+node scripts/planning/gallery-publish.mjs "$SNAPSHOT" "$out/paths.json" "$out/audit.json" "$out/stats.json"
+```
+
+证据步骤依赖已授权的 PostgreSQL 连接，只读查询公开课程、教学大纲匹配、评教统计、已核对的 RMP 汇总与院系样例。工作文件写入临时目录。最后一步核对语料摘要、规则、版本和课时，覆盖 `data/planning/pathway-index.json` 与 `data/planning/pathway-details.json`。人工复查外校班次和对照表，按需更新 `src/lib/lists/pathway-transfer.ts`。普通测试和构建不执行刷新。
+
+运行 `node --test tests/calendar/ssle-roster-*.test.mjs` 检查空名单、日历过期、活动期错误及 PGlite 归档保护。测试默认离线，真实官网预览和写入影响见[同步说明](catalog/scheduled-sync.md)。
+
 ### 按专业排课与四年方案比较
 
 离线组覆盖版本、分校开课、转校、导入证据、分支配额与重复计入、专业和学院规则、先修顺序、负担偏好、本地草稿和多端同时修改目标。还检查公开示例的来源以及混用不同目录批次的拒绝路径。无需账号、网络或生产数据库。

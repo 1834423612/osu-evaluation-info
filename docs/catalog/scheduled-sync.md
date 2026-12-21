@@ -78,6 +78,10 @@ WHERE c.term = 'Autumn 2026' AND r.campus = 'COL' AND r.class_number = '39002'
 ORDER BY r.ordinal;
 ```
 
+If all three discovery attempts show only the campus and department placeholders, disabled submission and no table, the sync checks the official calendar for the current Eastern semester. With complete dates and outside each term’s first opening through last closing, it returns `roster-not-published` with an Actions warning and keeps the previous batch. An empty form in an active period, stale dates, partial rosters and changed markup still fail. The Registrar showed this unpublished state on December 21, 2026.
+
+With an authenticated GitHub CLI and Actions permission, run `gh workflow run ssle-roster.yml --ref master` to check the current main branch. This starts a read-only Registrar check without a database secret. Scheduled runs continue to use `--apply`.
+
 ## Syllabus refresh
 
 Every run starts from the first index page and fetches every listed document, including recent checks, unchanged index entries and previously inaccessible documents. Each item gets 120 seconds by default. Anonymous requests remain spaced by 350 ms. An incomplete term index still allows checking known documents from its last published inventory. Failed items are identified in the log and retain their readable versions. Only conclusive network checks advance the verification timestamp.
