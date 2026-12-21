@@ -69,6 +69,17 @@ The 2.x correction keeps the original commit, code date and archived package met
 | [v2.1.1](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.1.1) | 2026-12-17 | `v2.1.1` | Search courses by prerequisite |
 | [v2.2.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.2.0) | 2026-12-17 | `v2.2.0` | Schedule conflicts and semester results |
 | [v2.3.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.3.0) | 2026-12-18 | `v2.3.0` | Guided BDP exports and report management |
+| [v2.4.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.4.0) | 2026-12-21 | `v2.4.0` | Major pathways, summer transfer and SSLE roster sync |
+
+## v2.4.0 — Major pathways, summer transfer and SSLE roster sync
+
+Search **Major pathways** in public lists by major, scenario, course number or host section. Compare BDP and GE matches across 189 examples for 30 majors, including 40 summer transfer plans. Switch alternatives, download JSON or save an independent draft.
+
+- Uses the December 21, 2026 catalog, reference edition `20261212-r02` and host listings checked that day. Future OSU terms after Spring 2027 use same-season estimates. Transfer credit needs approval. Reservations award no credit.
+- Keep the last complete SSLE roster when the Registrar confirms no publication outside survey windows. Actions now supports a manual read-only check.
+- No migration is required. Existing plans, backups and publishing permissions are unchanged.
+
+[Planning guide](planning/guide.md) · [Sync guide](catalog/scheduled-sync.md) · [v2.3.0 → v2.4.0](https://github.com/1834423612/osu-evaluation-info/compare/v2.3.0...v2.4.0)
 
 ## v2.3.0 — Guided BDP exports and report management
 

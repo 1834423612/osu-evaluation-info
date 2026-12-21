@@ -69,6 +69,17 @@ GitHub Release 名称与标签完全相同，例如 `v1.7.1`。数字部分不�
 | [v2.1.1](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.1.1) | 2026-12-17 | `v2.1.1` | 按先修课反查课程 |
 | [v2.2.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.2.0) | 2026-12-17 | `v2.2.0` | 模拟排课冲突与学期成绩 |
 | [v2.3.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.3.0) | 2026-12-18 | `v2.3.0` | BDP 导出演示与报告管理 |
+| [v2.4.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.4.0) | 2026-12-21 | `v2.4.0` | 专业课单、暑期外修与 SSLE 名单同步 |
+
+## v2.4.0 — 专业课单、暑期外修与 SSLE 名单同步
+
+在**公开课单 → 专业课单**按专业、情景、课号和外校班次搜索。189 份示例覆盖 30 个专业，含 40 份暑期外修方案。对照 BDP 与通识要求，切换备选、下载 JSON 或保存独立草稿。
+
+- 采用 2026 年 12 月 21 日目录、`20261212-r02` 专业资料和当日核对的外校班次。2027 春季之后的 OSU 开课按同季推算。抵免须获批，预留项不计为已修。
+- 在调查期外确认官方未发布 SSLE 名单时保留完整归档。新增 Actions 手动只读核验。
+- 无需迁移。现有个人方案、备份和发布权限不变。
+
+[学期规划指南](planning/guide.md) · [同步说明](catalog/scheduled-sync.md) · [v2.3.0 → v2.4.0](https://github.com/1834423612/osu-evaluation-info/compare/v2.3.0...v2.4.0)
 
 ## v2.3.0 — BDP 导出演示与报告管理
 
