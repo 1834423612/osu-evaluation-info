@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 import { fetchSsleRoster } from "../../scripts/calendar/ssle-roster-source.mjs";
 
 const official = "https://registrar-apps.osu.edu/ssle/onlinesslelist2.asp";
@@ -75,6 +77,18 @@ const calendarDays = [
   { date: "2026-11-28", ssle: { term: "Autumn 2026", action: "opens" } },
   { date: "2026-12-10", ssle: { term: "Autumn 2026", action: "closes" } },
 ];
+// The Registrar's discovery response on 2026-12-21, after autumn surveys closed.
+const unpublished = `
+  <form action="onlinesslelist2.asp" method="post">
+    <SELECT id="Campus" NAME="Campus">
+      <OPTION VALUE='' Selected='Selected'>Choose a Campus....</OPTION>
+    </SELECT>
+    <SELECT id="Dept" NAME="Dept" disabled="true">
+      <OPTION VALUE='' Selected='Selected'>Choose a Dept....</OPTION>
+    </SELECT>
+    <input id="ViewSEIs" type="submit" value="View Activation Dates" disabled="true"/>
+    <input id="ClearSelections" type="submit" value="Clear Selections"/>
+  </form>`;
 function simulate(change = (_key, html) => html) {
   const requests = [];
   return {
@@ -98,6 +112,200 @@ function simulate(change = (_key, html) => html) {
     },
   };
 }
+test("recognizes a placeholder-only discovery form after the Eastern closing day without inventing a snapshot", async () => {
+  const { requests, fetchImpl } = simulate(() => unpublished);
+  const result = await fetchSsleRoster({
+    calendarDays: [
+      ...calendarDays,
+      { date: "2027-04-19", ssle: { term: "Spring 2027", action: "opens" } },
+      { date: "2027-04-26", ssle: { term: "Spring 2027", action: "closes" } },
+    ],
+    fetchImpl,
+    now: new Date("2026-12-11T05:00:00Z"),
+  });
+  assert.deepEqual(result, {
+    changed: false,
+    skipped: true,
+    reason: "roster-not-published",
+    sourceUrl: official,
+  });
+  assert.deepEqual(requests, ["/", "/", "/"]);
+});
+test("an empty form cannot mask an active survey or incomplete calendar", async () => {
+  const { fetchImpl } = simulate(() => unpublished);
+  await Promise.all([
+    assert.rejects(
+      fetchSsleRoster({
+        calendarDays,
+        fetchImpl,
+        now: new Date("2026-12-11T04:59:59Z"),
+      }),
+      /Autumn 2026/,
+    ),
+    assert.rejects(
+      fetchSsleRoster({
+        calendarDays: [
+          ...calendarDays,
+          {
+            date: "2026-10-07",
+            ssle: { term: "Autumn 2026", session: "Short", action: "opens" },
+          },
+          {
+            date: "2026-10-12",
+            ssle: { term: "Autumn 2026", session: "Short", action: "closes" },
+          },
+        ],
+        fetchImpl,
+        now: new Date("2026-10-20T12:00:00Z"),
+      }),
+      /Autumn 2026/,
+    ),
+    assert.rejects(
+      fetchSsleRoster({ calendarDays: [], fetchImpl }),
+      /calendar/i,
+    ),
+    assert.rejects(
+      fetchSsleRoster({ calendarDays: [calendarDays[0]], fetchImpl }),
+      /calendar/i,
+    ),
+  ]);
+});
+test("an empty roster requires a matching semester and valid survey dates at Eastern semester boundaries", async () => {
+  const { fetchImpl } = simulate(() => unpublished);
+  const autumn2025 = [
+    { date: "2025-11-28", ssle: { term: "Autumn 2025", action: "opens" } },
+    { date: "2025-12-10", ssle: { term: "Autumn 2025", action: "closes" } },
+  ];
+  const spring = [
+    { date: "2026-04-15", ssle: { term: "Spring 2026", action: "opens" } },
+    { date: "2026-04-25", ssle: { term: "Spring 2026", action: "closes" } },
+  ];
+  const summer = [
+    { date: "2026-07-22", ssle: { term: "Summer 2026", action: "opens" } },
+    { date: "2026-08-02", ssle: { term: "Summer 2026", action: "closes" } },
+  ];
+  const fetchEmpty = (date, days) =>
+    fetchSsleRoster({ fetchImpl, calendarDays: days, now: new Date(date) });
+  await Promise.all([
+    assert.rejects(
+      fetchEmpty("2026-12-02T17:00:00Z", autumn2025),
+      /calendar.*Autumn 2026/i,
+    ),
+    assert.rejects(
+      fetchEmpty("2026-12-02T17:00:00Z", [
+        { date: "2026-04-15", ssle: { term: "Autumn 2026", action: "opens" } },
+        { date: "2026-04-25", ssle: { term: "Autumn 2026", action: "closes" } },
+      ]),
+      /calendar.*Autumn 2026/i,
+    ),
+    assert.rejects(
+      fetchEmpty("2026-07-25T17:00:00Z", [...spring, ...calendarDays]),
+      /calendar.*Summer 2026/i,
+    ),
+    assert.rejects(
+      fetchEmpty("2027-01-01T05:00:00Z", [
+        ...calendarDays,
+        {
+          date: "2027-01-05",
+          ssle: { term: "Autumn 2026", action: "reports" },
+        },
+      ]),
+      /calendar.*Spring 2027/i,
+    ),
+    assert.rejects(
+      fetchEmpty("2026-09-01T04:00:00Z", summer),
+      /calendar.*Autumn 2026/i,
+    ),
+    ...[
+      ["2026-05-01T03:59:59Z", spring],
+      ["2026-05-01T04:00:00Z", summer],
+      ["2026-09-01T03:59:59Z", summer],
+      ["2026-09-01T04:00:00Z", calendarDays],
+      ["2027-01-01T04:59:59Z", calendarDays],
+    ].map(async ([date, days]) => {
+      assert.equal((await fetchEmpty(date, days)).skipped, true, date);
+    }),
+  ]);
+});
+test("rejects partial or malformed selectors, unexpected results and a roster withdrawn mid-fetch", async () => {
+  const now = new Date("2026-12-21T14:00:00Z");
+  const pages = [
+    unpublished.replace(
+      "</SELECT>",
+      '<option value="COL">COL</option></SELECT>',
+    ),
+    unpublished.replace("Choose a Dept....", "Service unavailable"),
+    unpublished.replace(' disabled="true"/>', "/>"),
+    unpublished.replace("</form>", "<table></table></form>"),
+    unpublished.replace("</form>", '<select name="Term"></select></form>'),
+    unpublished.replace("</form>", ""),
+    unpublished.replace("</SELECT>", ""),
+    unpublished.replace('NAME="Dept"', 'NAME="Other"'),
+  ];
+  await Promise.all(
+    pages.map((html) =>
+      assert.rejects(
+        fetchSsleRoster({
+          fetchImpl: async () => new Response(html),
+          calendarDays,
+          now,
+        }),
+      ),
+    ),
+  );
+  const { fetchImpl } = simulate((key, html) =>
+    key === "COL/ART" ? unpublished : html,
+  );
+  await assert.rejects(
+    fetchSsleRoster({ fetchImpl, calendarDays, now }),
+    /COL\/ART/,
+  );
+});
+test("a transient empty discovery page still recovers the current roster on retry", async () => {
+  let first = true;
+  const { fetchImpl } = simulate((_key, html) => {
+    if (!first) return html;
+    first = false;
+    return unpublished;
+  });
+  const result = await fetchSsleRoster({ fetchImpl, calendarDays });
+  assert.equal(result.term, "Autumn 2026");
+  assert.equal(result.rows.length, 4);
+});
+function previewWithAutumnCalendar(year) {
+  const fixture = `
+    import { mock } from "node:test";
+    mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-12-21T15:00:00Z") });
+    const html = ${JSON.stringify(unpublished)};
+    globalThis.fetch = async (url) => new Response(
+      url === ${JSON.stringify(official)} ? html :
+      url.endsWith("ssle-dates-autumn/") ?
+        '<h2>Important SSLE dates: Autumn ${year}</h2><table><tr><th>Term and Session</th><th>Survey Opens</th><th>Survey Closes</th></tr><tr><td>Full Term</td><td>November 28</td><td>December 10</td></tr></table>' :
+        '<a href="ssle-dates-autumn/">Autumn</a>'
+    );`;
+  const script = fileURLToPath(
+    new URL("../../scripts/calendar/sync-ssle-roster.mjs", import.meta.url),
+  );
+  return spawnSync(
+    process.execPath,
+    ["--import", "data:text/javascript," + encodeURIComponent(fixture), script],
+    { env: { GITHUB_ACTIONS: "true" }, encoding: "utf8", timeout: 10000 },
+  );
+}
+test("a read-only Actions preview fails when the published term page is stale", () => {
+  const result = previewWithAutumnCalendar(2025);
+  assert.equal(result.status, 1, result.stderr);
+  assert.match(result.stderr, /calendar.*Autumn 2026/i);
+  assert.doesNotMatch(result.stderr, /::warning::/);
+});
+test("a read-only Actions preview reports an unpublished roster without database configuration", () => {
+  const result = previewWithAutumnCalendar(2026);
+  assert.equal(result.status, 0, result.stderr);
+  const summary = JSON.parse(result.stdout);
+  assert.equal(summary.apply, false);
+  assert.equal(summary.reason, "roster-not-published");
+  assert.match(result.stderr, /::warning::/);
+});
 test("visits every discovered partition, retains co-teachers and verifies explicit empty results", async () => {
   const { requests, fetchImpl } = simulate();
   const snapshot = await fetchSsleRoster({ calendarDays, fetchImpl });

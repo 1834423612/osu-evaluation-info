@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { PGlite } from "@electric-sql/pglite";
+import { noPublishedSsleRoster } from "../../scripts/calendar/ssle-roster-source.mjs";
 import {
   applySsleRoster,
   prepareSsleRoster,
@@ -47,6 +48,31 @@ test("only complete official campus and department partitions enter a release", 
     { rows: [row, row, { ...row, accurateAsOf: "2026-12-02" }] },
   ])
     assert.throws(() => prepareSsleRoster({ ...snapshot, ...bad }));
+});
+test("an unpublished roster neither initializes the archive nor changes an existing publication", async () => {
+  const db = new PGlite();
+  const skip = () =>
+    applySsleRoster(db, schema, async () => noPublishedSsleRoster);
+  try {
+    assert.equal((await skip()).skipped, true);
+    assert.equal(
+      (await db.query("SELECT to_regnamespace($1) AS name", [schema])).rows[0]
+        .name,
+      null,
+    );
+    const saved = await applySsleRoster(db, schema, async () => snapshot);
+    assert.equal((await skip()).changed, false);
+    assert.deepEqual(
+      (
+        await db.query(
+          `SELECT snapshot_id FROM ${schema}.ssle_roster_publication`,
+        )
+      ).rows,
+      [{ snapshot_id: saved.snapshotId }],
+    );
+  } finally {
+    await db.close();
+  }
 });
 test("atomic releases retain team teachers, duplicate public rows, previous terms and revision history", async () => {
   const db = new PGlite();

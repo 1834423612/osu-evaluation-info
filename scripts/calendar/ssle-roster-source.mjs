@@ -1,8 +1,21 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { parseDocument, DomUtils } from "htmlparser2";
+import { newYorkDate } from "../../src/lib/calendar/dates.ts";
+import { buildSSLEWindows } from "../../src/lib/calendar/ssle-lifecycle.ts";
 import { fetchSsleDates } from "./ssle-source.mjs";
 
 const sourceUrl = "https://registrar-apps.osu.edu/ssle/onlinesslelist2.asp";
+const surveyDateRanges = {
+  Spring: ["01-01", "05-31"],
+  Summer: ["05-01", "08-31"],
+  Autumn: ["08-01", "12-31"],
+};
+export const noPublishedSsleRoster = Object.freeze({
+  changed: false,
+  skipped: true,
+  reason: "roster-not-published",
+  sourceUrl,
+});
 const headers = [
   "Date SSLEs Activated",
   "Last Name",
@@ -27,7 +40,7 @@ const text = (node) => DomUtils.innerText(node).replace(/\s+/g, " ").trim();
 const same = (a, b) =>
   a.length === b.length && a.every((value, i) => value === b[i]);
 
-function readSelect(form, name) {
+function readSelect(form, name, html) {
   const matches = elements("select", form).filter(
     (node) => node.attribs.name?.toLowerCase() === name.toLowerCase(),
   );
@@ -51,11 +64,24 @@ function readSelect(form, name) {
       throw Error("Unexpected SSLE " + name + " option: " + value);
     values.push(value);
   }
-  if (!values.length) throw Error("Empty SSLE selector: " + name);
+  if (!values.length) {
+    const select = matches[0];
+    if (
+      options.length === 1 &&
+      text(selected[0]) === "Choose a " + name + "...." &&
+      (name !== "Dept" || Object.hasOwn(select.attribs, "disabled")) &&
+      html
+        .slice(select.startIndex, select.endIndex + 1)
+        .toLowerCase()
+        .endsWith("</select>")
+    )
+      return null;
+    throw Error("Empty SSLE selector: " + name);
+  }
   return { values: values.sort(), selected: selected[0].attribs.value };
 }
 
-function readForm(html) {
+function readForm(html, { discovery = false } = {}) {
   const doc = parseDocument(html, {
     withEndIndices: true,
     withStartIndices: true,
@@ -75,8 +101,27 @@ function readForm(html) {
   )
     throw Error("Missing or incomplete Registrar SSLE form");
   const form = forms[0];
-  const campus = readSelect(form, "Campus"),
-    dept = readSelect(form, "Dept");
+  const campus = readSelect(form, "Campus", html),
+    dept = readSelect(form, "Dept", html);
+  if (!campus || !dept) {
+    // Between terms the Registrar leaves both placeholders and disables submission.
+    // This is never valid for a partition once collection has started.
+    const submit = elements("input", form).filter(
+      (node) => node.attribs.id === "ViewSEIs",
+    );
+    if (
+      discovery &&
+      !campus &&
+      !dept &&
+      elements("select", form).length === 2 &&
+      !elements("table", form).length &&
+      submit.length === 1 &&
+      submit[0].attribs.type === "submit" &&
+      Object.hasOwn(submit[0].attribs, "disabled")
+    )
+      return null;
+    throw Error("Unexpected empty SSLE roster selectors");
+  }
   if (!campus.values.includes("COL") || campus.values.length < 2)
     throw Error("Incomplete campus options");
   return {
@@ -195,14 +240,16 @@ async function requestPage(fetchImpl, partition, parse) {
         signal: AbortSignal.timeout(20000),
       });
       if (!response.ok) throw Error("HTTP " + response.status);
-      return parse(await response.text());
+      const result = parse(await response.text());
+      // Retry an empty discovery form too, in case the nightly update is in flight.
+      if (result !== null || attempt === 3) return result;
     } catch (error) {
       if (attempt === 3)
         throw Error("Registrar SSLE roster " + label + ": " + error.message, {
           cause: error,
         });
-      await delay(attempt * 250);
     }
+    await delay(attempt * 250);
   }
 }
 
@@ -225,11 +272,7 @@ function identifyTerm(rows, calendarDays) {
   if (!match) throw Error("Unexpected SSLE term: " + term);
   // The form says “This Term” without printing a term code. Exact published opening dates
   // identify the term. Also reject other semesters' dates among variable course activations.
-  const [start, end] = {
-    Spring: ["01-01", "05-31"],
-    Summer: ["05-01", "08-31"],
-    Autumn: ["08-01", "12-31"],
-  }[match[1]];
+  const [start, end] = surveyDateRanges[match[1]];
   const published = new Set(
     calendarDays
       .filter((day) => day.ssle?.term === term)
@@ -248,8 +291,44 @@ function identifyTerm(rows, calendarDays) {
 export async function fetchSsleRoster({
   fetchImpl = fetch,
   calendarDays,
+  now = new Date(),
 } = {}) {
-  const inventory = await requestPage(fetchImpl, null, readForm);
+  const inventory = await requestPage(fetchImpl, null, (html) =>
+    readForm(html, { discovery: true }),
+  );
+  if (inventory === null) {
+    const days = calendarDays ?? (await fetchSsleDates({ fetchImpl }));
+    const windows = buildSSLEWindows(days);
+    const boundaries = days.filter(
+      (day) => day.ssle && day.ssle.action !== "reports",
+    );
+    if (!windows.length || windows.length * 2 !== boundaries.length)
+      throw Error("Incomplete SSLE calendar for an empty roster");
+    const today = newYorkDate(now);
+    // The hub can still link to last year's dates or only the next semester.
+    // Use the planner's semester boundaries in Eastern time, independent of the runner.
+    const [year, month] = today.split("-").map(Number);
+    const season = month <= 4 ? "Spring" : month <= 8 ? "Summer" : "Autumn";
+    const expected = season + " " + year;
+    const [start, end] = surveyDateRanges[season];
+    const current = windows.filter((window) => window.term === expected);
+    if (
+      !current.length ||
+      current.some(
+        ({ opens, closes }) =>
+          opens.date < year + "-" + start || closes.date > year + "-" + end,
+      )
+    )
+      throw Error("SSLE calendar lacks valid survey dates for " + expected);
+    // Keep the entire term under observation, including any gaps between sessions.
+    for (const { term, opens } of windows)
+      if (
+        opens.date <= today &&
+        windows.some((w) => w.term === term && today <= w.closes.date)
+      )
+        throw Error("Empty SSLE roster during the survey period for " + term);
+    return noPublishedSsleRoster;
+  }
   if (inventory.selectedCampus || inventory.selectedDept)
     throw Error("SSLE discovery form unexpectedly has a selection");
   const { campuses, departments } = inventory;
