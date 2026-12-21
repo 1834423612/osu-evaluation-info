@@ -22,7 +22,7 @@ import {
   solverSummary,
 } from "./check-study-solver.mjs";
 
-const horizon = planningHorizon("1268", 8, false);
+const benchmarkHorizon = planningHorizon("1268", 8, false);
 const relation = {
   prerequisite: (taken, owner) => taken < owner,
   concurrent: (taken, owner) => taken === owner,
@@ -280,7 +280,13 @@ function entryCode(value) {
 export function checkExample(
   example,
   catalog,
-  { limit = 18, solver = false, field = [] } = {},
+  {
+    limit = 18,
+    solver = false,
+    field = [],
+    horizon = benchmarkHorizon,
+    external,
+  } = {},
 ) {
   const findings = [],
     entries = [];
@@ -302,8 +308,16 @@ export function checkExample(
     pairs(example.edges) &&
     Array.isArray(terms) &&
     Array.isArray(units) &&
-    terms.length === 8 &&
-    units.length === 8 &&
+    Array.isArray(horizon) &&
+    horizon.length > 0 &&
+    horizon.every(
+      (term, i) =>
+        typeof term === "string" &&
+        /^1\d{2}[248]$/.test(term) &&
+        (!i || term > horizon[i - 1]),
+    ) &&
+    terms.length === horizon.length &&
+    units.length === horizon.length &&
     terms.every(
       (list, i) =>
         Array.isArray(list) &&
@@ -331,7 +345,8 @@ export function checkExample(
     const term = horizon[i],
       load = report.loads[i] + (field[i]?.hours ?? 0);
     if (load > limit) emit("error", "overload", { term }, load + " > " + limit);
-    if (load < 12) emit("review", "low_load", { term }, load + " < 12");
+    if (load < 12 && !term.endsWith("4"))
+      emit("review", "low_load", { term }, load + " < 12");
     const projected = term > published[0];
     const observed = observation(term, published);
     list.forEach((value, j) => {
@@ -339,7 +354,19 @@ export function checkExample(
       if (!parsed)
         return emit("error", "course_code", { term, code: String(value) });
       const hours = units[i][j];
-      const e = { ...parsed, term, observed, at: i + 1, usable: false };
+      // An approved external equivalent can use the OSU fallback for target
+      // credit and rules. This does not create an OSU offering in that season.
+      const evidence =
+        external?.target === parsed.code && external.term === term
+          ? external.referenceTerm
+          : observed;
+      const e = {
+        ...parsed,
+        term,
+        observed: evidence,
+        at: i + 1,
+        usable: false,
+      };
       const { code, placeholder, stated } = e;
       if (placeholder) {
         emit("review", "placeholder", e, value);
@@ -359,13 +386,13 @@ export function checkExample(
         emit("error", "duplicate", e);
       else if (previous.length) emit(solver ? "error" : "review", "repeat", e);
       entries.push(e);
-      if (!observed)
+      if (!evidence)
         return emit(
           "review",
           projected ? "forecast_unavailable" : "unpublished_term",
           e,
         );
-      const row = byTerm.get(observed + "|" + code);
+      const row = byTerm.get(evidence + "|" + code);
       if (row === undefined || row?.status === "inactive") {
         emit(
           !solver && (projected || placeholder) ? "review" : "error",
@@ -424,7 +451,7 @@ export function checkExample(
     if (
       !Number.isInteger(due) ||
       due < 1 ||
-      due > 8 ||
+      due > horizon.length ||
       !when.has(code) ||
       when.get(code) > due
     )
@@ -442,7 +469,7 @@ export function checkExample(
   return report;
 }
 
-async function frozen(dir) {
+export async function frozen(dir) {
   const sums = new Map(),
     cache = new Map();
   let manifest;
@@ -594,7 +621,7 @@ export async function checkExamples(
           program,
           tree,
           catalog,
-          horizon,
+          horizon: benchmarkHorizon,
           target: target.hours,
           checkExample,
         })

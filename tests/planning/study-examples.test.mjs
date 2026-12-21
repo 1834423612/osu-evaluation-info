@@ -430,6 +430,51 @@ test("inconsistent manual labels, limits and totals are audited independently of
   );
 });
 
+test("a custom horizon audits summer against summer without weakening the eight-term benchmark", () => {
+  const codes = ["1268", "1272", "1274"];
+  const ex = {
+    ...hand([]),
+    terms: [[early], [other], [late]],
+    units: [[3], [3], [3]],
+    milestones: [[late, 3]],
+  };
+  const catalog = {
+    terms: ["1264", ...terms],
+    offerings: [
+      row(early, "1268"),
+      row(other, "1272"),
+      row(late, "1264", [clause(course(early))]),
+    ],
+  };
+  assert(has(checkExample(ex, catalog).findings, "structure", "error"));
+  const audit = () => checkExample(ex, catalog, { horizon: codes });
+  assert.deepEqual(audit().loads, [3, 3, 3]);
+  assert.deepEqual(
+    audit().findings.map((f) => f.term),
+    ["1268", "1272"],
+  );
+  for (const horizon of [
+    ["1268", "1272", "1272"],
+    ["1268", "1272", "1273"],
+    ["1268", "1272", "1264"],
+    ["1268", "1272", 1274],
+  ]) {
+    assert(
+      has(
+        checkExample(ex, catalog, { horizon }).findings,
+        "structure",
+        "error",
+      ),
+    );
+  }
+  ex.milestones[0][1] = 4;
+  assert(has(audit().findings, "milestone", "error"));
+  catalog.offerings[2].rules = [clause(course("MATH 1152"))];
+  const problem = audit().findings.find((f) => f.kind === "prerequisite");
+  assert.equal(problem.term, "1274");
+  assert.equal(problem.observed, "1264");
+});
+
 test("duplicated benchmark labels are flagged before they can add weight to one course or pair", () => {
   const ex = hand([[early], [late]]);
   ex.milestones = [
