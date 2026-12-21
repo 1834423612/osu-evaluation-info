@@ -87,10 +87,20 @@ export async function savePlanningLocal(
   base: Plan | null,
   plan: Plan | null,
 ) {
+  return updatePlanningLocal(account, (current) =>
+    reconcilePlans(base, plan, current),
+  );
+}
+
+// Append a draft only after acquiring the same lock as backup and sync writes.
+export async function updatePlanningLocal(
+  account: string | null,
+  update: (current: Plan | null) => Plan | null,
+) {
   const result = await withSavedMutation(() => {
     if (account) assertAuthenticatedAccount(account);
     const current = planningState(account);
-    const next = { ...current, plan: reconcilePlans(base, plan, current.plan) };
+    const next = { ...current, plan: update(current.plan) };
     commit(account, next);
     return next.plan;
   });

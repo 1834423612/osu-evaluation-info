@@ -23,6 +23,7 @@ import { ListEditor } from "./editor";
 import { ListLink, listHref, Problem } from "./shared";
 import { defaultByline, useListRead } from "./client";
 import { ListView } from "./detail";
+import { PathwayShelf } from "./pathway-shelf";
 import { TrashResults } from "./trash";
 
 function Library({
@@ -111,6 +112,44 @@ function Library({
         />
       </div>
     );
+  const typeFilters = (
+    <>
+      <ChoiceSelect
+        aria-label={t("List type", "课单类型")}
+        value={kind}
+        onValueChange={(v) => {
+          setKind(v);
+          setTerm("");
+          setOffset(0);
+        }}
+        className="min-h-10 border-none bg-transparent px-0 font-semibold"
+      >
+        <option value="all">{t("All types", "全部类型")}</option>
+        <option value="recommendation">
+          {t("Any-term picks", "不限学期推荐")}
+        </option>
+        <option value="semester">{t("Semester lists", "学期课单")}</option>
+      </ChoiceSelect>
+      {kind === "semester" && (
+        <ChoiceSelect
+          aria-label={t("Semester", "学期")}
+          value={term}
+          onValueChange={(v) => {
+            setTerm(v);
+            setOffset(0);
+          }}
+          className="min-h-10 border-none bg-transparent text-control"
+        >
+          <option value="">{t("All semesters", "所有学期")}</option>
+          {suggestions("term", "", locale).map((option) => (
+            <option key={option.value} value={semesterCode(option.value)}>
+              {option.value}
+            </option>
+          ))}
+        </ChoiceSelect>
+      )}
+    </>
+  );
   return (
     <>
       <div className="relative isolate -mx-4 overflow-hidden bg-[#282233] px-4 text-[#fffbef] sm:-mx-6 sm:px-6 xl:-mx-8 xl:px-8 2xl:-mx-10 2xl:px-10">
@@ -166,12 +205,14 @@ function Library({
         </div>
       </div>
       <div className="mx-auto max-w-[1168px] pt-4 sm:pt-6">
-        <div className="mb-6 flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-[#d7d1ca] md:flex-nowrap lg:gap-x-4">
+        <div
+          className={`flex flex-wrap items-center gap-x-2 gap-y-1 lg:gap-x-4 ${scope === "public" ? "mb-5" : "mb-6 border-b border-[#d7d1ca] md:flex-nowrap"}`}
+        >
           <ToggleGroup
             type="single"
             spacing={2}
             value={scope}
-            className="-mb-px self-end max-md:order-last max-md:flex max-md:w-full max-md:justify-between max-md:gap-0 md:gap-3 lg:gap-5"
+            className={`-mb-px self-end max-md:flex max-md:w-full max-md:justify-between max-md:gap-0 md:gap-3 lg:gap-5 ${scope === "public" ? "basis-full rounded-none border-b border-[#d7d1ca]" : "max-md:order-last"}`}
             aria-label={t("Browse lists", "浏览课单")}
             onValueChange={(next) => {
               if (next) {
@@ -209,6 +250,17 @@ function Library({
               </ToggleGroupItem>
             ))}
           </ToggleGroup>
+          {scope === "public" && (
+            <>
+              <PathwayShelf locale={locale} />
+              <div className="flex min-w-0 flex-wrap items-center gap-x-3 text-control max-md:basis-full md:mb-2">
+                <h2 className="text-section-title font-semibold">
+                  {t("Community lists", "社区课单")}
+                </h2>
+                {typeFilters}
+              </div>
+            </>
+          )}
           <form
             className="ml-auto flex min-w-0 flex-1 items-center rounded-full bg-[#ece9e6] focus-within:ring-2 focus-within:ring-primary md:mb-2 md:max-w-[22rem]"
             onSubmit={(event) => {
@@ -268,42 +320,11 @@ function Library({
             </Button>
           )}
         </div>
-        <div className="-mt-3 mb-5 flex flex-wrap items-center gap-2 text-control">
-          <ChoiceSelect
-            aria-label={t("List type", "课单类型")}
-            value={kind}
-            onValueChange={(v) => {
-              setKind(v);
-              setTerm("");
-              setOffset(0);
-            }}
-            className="min-h-10 border-none bg-transparent px-0 font-semibold"
-          >
-            <option value="all">{t("All types", "全部类型")}</option>
-            <option value="recommendation">
-              {t("Any-term picks", "不限学期推荐")}
-            </option>
-            <option value="semester">{t("Semester lists", "学期课单")}</option>
-          </ChoiceSelect>
-          {kind === "semester" && (
-            <ChoiceSelect
-              aria-label={t("Semester", "学期")}
-              value={term}
-              onValueChange={(v) => {
-                setTerm(v);
-                setOffset(0);
-              }}
-              className="min-h-10 border-none bg-transparent text-control"
-            >
-              <option value="">{t("All semesters", "所有学期")}</option>
-              {suggestions("term", "", locale).map((option) => (
-                <option key={option.value} value={semesterCode(option.value)}>
-                  {option.value}
-                </option>
-              ))}
-            </ChoiceSelect>
-          )}
-        </div>
+        {scope !== "public" && (
+          <div className="-mt-3 mb-5 flex flex-wrap items-center gap-2 text-control">
+            {typeFilters}
+          </div>
+        )}
         {scope === "public" &&
           data &&
           (keyword || data.lists.some((row) => row.tags?.length)) && (
@@ -423,7 +444,7 @@ function Library({
                   ? t("No saved lists yet", "还没有收藏课单")
                   : scope === "mine"
                     ? t("Create your first list", "创建你的第一份课单")
-                    : t("No public lists yet", "暂时还没有公开课单")}
+                    : t("No community lists yet", "暂时还没有社区课单")}
             </h2>
             <p className="text-control text-muted-foreground">
               {keyword || kind !== "all"
