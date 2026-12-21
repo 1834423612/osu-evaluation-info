@@ -1,0 +1,88 @@
+import type { Pathway, Variant, PathwayTerm } from "./pathway-schedule.ts";
+import {
+  transferGuide,
+  transferOptions,
+  transferSources,
+} from "./pathway-transfer.ts";
+
+// Same format for single-plan downloads and the offline collection. The audit
+// always describes the published version, even after the reader changes a GE.
+export function pathwayDocument(
+  data: Pathway,
+  variant: Variant,
+  terms: PathwayTerm[],
+  title: string,
+) {
+  const items = terms.flatMap((t) => t.items);
+  const selected = items.filter((i) => !i.reserved);
+  const {
+    code,
+    id,
+    version,
+    versionLabel,
+    meta,
+    minimum,
+    titleZh,
+    track,
+    trackZh,
+    sources,
+    sample,
+    assumptions,
+    assumptionsZh,
+    edges,
+    treeId,
+  } = data;
+  const transfer = variant.transfer;
+  return {
+    format: "waho-pathway-1",
+    campus: "COL",
+    title,
+    code,
+    id,
+    version,
+    versionLabel,
+    treeId,
+    meta,
+    program: data.title,
+    programZh: titleZh,
+    track,
+    trackZh,
+    minimum,
+    loadHours: terms.reduce((n, t) => n + t.load, 0),
+    reviewRequired: true,
+    sources,
+    sample,
+    assumptions,
+    assumptionsZh,
+    edges,
+    referenceVariant: variant,
+    selection: Object.fromEntries(
+      selected
+        .filter((i) => i.original !== i.code)
+        .map((i) => [i.original, i.code]),
+    ),
+    manualTransferReview: transfer
+      ? {
+          sources: transferSources,
+          choices: transferOptions(transfer.target, transfer.term),
+        }
+      : undefined,
+    transferLookup: {
+      source: transferSources.equivalencies,
+      requiresApproval: true,
+      guides: Object.fromEntries(
+        selected.flatMap(({ code }) => {
+          const guide = transferGuide(code);
+          return guide.length ? [[code, guide]] : [];
+        }),
+      ),
+    },
+    courseEvidence: Object.fromEntries(
+      selected.map(({ code }) => {
+        const { metrics, peer } = data.catalog[code];
+        return [code, { metrics, peer }];
+      }),
+    ),
+    terms,
+  };
+}
