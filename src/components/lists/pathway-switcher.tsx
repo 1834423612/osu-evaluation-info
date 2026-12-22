@@ -24,7 +24,7 @@ type Props = {
   data: Pathway;
   locale: Locale;
   variant: Variant;
-  compare?: Variant;
+  pair: [string, string] | null;
   onChoose: (v: Variant) => void;
 };
 
@@ -34,9 +34,12 @@ function hint(
   base: PathwayTerm[],
   terms: PathwayTerm[],
 ) {
-  if (v.transfer)
-    return text(locale, "Transfer · ", "外修 · ") + v.transfer.target;
+  if (v.transfer) return v.transfer.target;
   const totals = summaryOf(terms);
+  if (v.theme === "custom")
+    return (
+      totals.hours + text(locale, " cr · peak ", " 学分 · 最高 ") + totals.peak
+    );
   if (!totals.summerCount) return text(locale, "No summers", "暑期留空");
   const added = totals.hours - summaryOf(base).hours;
   if (added > 0)
@@ -60,14 +63,14 @@ function hint(
   );
 }
 
-function AllOptions({ data, variant, compare, locale, onChoose }: Props) {
+function AllOptions({ data, variant, pair, locale, onChoose }: Props) {
   const t = (en: string, zh: string) => text(locale, en, zh);
-  const current = compare ?? variant;
+  const chosen = (v: Variant) => (pair ? pair.includes(v.id) : v === variant);
   const base = materialize(data, "standard");
   return (
     <Sheet>
       <SheetTrigger asChild>
-        <button className="inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1 rounded-md px-1 text-meta font-medium text-[#5942ac] hover:bg-violet-50">
+        <button className="inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1 rounded-md px-1 text-meta font-medium text-primary hover:bg-violet-50">
           <Iconify size={15} iconify="lucide:layout-grid" />
           {t("All", "全部")} {data.variants.length}
         </button>
@@ -75,8 +78,8 @@ function AllOptions({ data, variant, compare, locale, onChoose }: Props) {
       <SheetContent className="w-full max-w-xl gap-0 bg-white">
         <SheetHeader className="max-[600px]:pt-0">
           <SheetTitle className="text-section-title">
-            {compare
-              ? t("Compare with", "选择对比方案")
+            {pair
+              ? t("Pick two", "选择两个版本")
               : t("Choose a pathway", "选择课单版本")}
           </SheetTitle>
           <SheetDescription>
@@ -97,15 +100,15 @@ function AllOptions({ data, variant, compare, locale, onChoose }: Props) {
                 </h3>
                 <div className="grid gap-2">
                   {list.map((v) => {
-                    const pinned = !!compare && v === variant;
+                    const pinned = pair?.includes(v.id);
                     const schedule = materialize(data, v.id);
                     const total = summaryOf(schedule);
                     const title = t(v.title, v.titleZh);
                     return (
                       <SheetClose asChild key={v.id}>
                         <button
-                          aria-pressed={current === v}
-                          disabled={pinned}
+                          aria-pressed={chosen(v)}
+
                           onClick={() => onChoose(v)}
                           className="flex min-h-16 w-full cursor-pointer items-center gap-3 rounded-xl border border-slate-200 px-3 py-2 text-left hover:border-indigo-300 disabled:cursor-default disabled:bg-emerald-50 aria-pressed:border-[#7460c9] aria-pressed:bg-[#f6f4ff]"
                         >
@@ -116,7 +119,9 @@ function AllOptions({ data, variant, compare, locale, onChoose }: Props) {
                             </strong>
                             <span className="text-meta text-slate-600">
                               {pinned
-                                ? t("Current", "当前课单")
+                                ? (pair?.[0] === v.id ? "A" : "B") +
+                                  " · " +
+                                  t("Remove", "移除")
                                 : hint(locale, v, base, schedule)}
                               {total.summerCount > 0 &&
                                 " · " +
@@ -129,7 +134,7 @@ function AllOptions({ data, variant, compare, locale, onChoose }: Props) {
                                   )}
                             </span>
                           </span>
-                          {v === current && (
+                          {chosen(v) && (
                             <Iconify
                               iconify="lucide:circle-check"
                               size={18}
@@ -156,13 +161,13 @@ export function PathwaySwitcher({
   data,
   locale,
   variant,
-  compare,
+  pair,
   onChoose,
 }: Props) {
   const t = (en: string, zh: string) => text(locale, en, zh);
   const track = useRef<HTMLDivElement>(null);
   const [ends, setEnds] = useState({ start: true, end: false });
-  const active = compare ?? variant;
+  const activeId = pair ? pair[1] || pair[0] : variant.id;
   const base = materialize(data, "standard");
   useEffect(() => {
     const node = track.current;
@@ -186,14 +191,14 @@ export function PathwaySwitcher({
   useEffect(() => {
     const node = track.current;
     const item = node?.querySelector<HTMLButtonElement>(
-      'button[aria-pressed="true"]',
+      `button[data-variant="${CSS.escape(activeId)}"]`,
     );
     if (!item || !node) return;
     const a = node.getBoundingClientRect(),
       b = item.getBoundingClientRect();
     if (b.right > a.right || b.left < a.left)
       node.scrollLeft += b.left - a.left - (a.width - b.width) / 2;
-  }, [active.id]);
+  }, [activeId]);
   function step(dir: number) {
     const node = track.current;
     if (node)
@@ -208,14 +213,12 @@ export function PathwaySwitcher({
     <section aria-labelledby="versions-heading" className="min-w-0">
       <div className="flex min-h-11 items-center gap-2">
         <h2 id="versions-heading" className="text-card-title font-semibold">
-          {compare
-            ? t("Compare with", "选择对比方案")
-            : t("Pathways", "课单版本")}
+          {pair ? t("Pick two", "选择两个版本") : t("Pathways", "课单版本")}
         </h2>
         <AllOptions
           data={data}
           variant={variant}
-          compare={compare}
+          pair={pair}
           locale={locale}
           onChoose={onChoose}
         />
@@ -248,6 +251,19 @@ export function PathwaySwitcher({
           ))}
         </div>
       </div>
+      {pair && (
+        <p className="pb-1 text-meta text-muted-foreground">
+          {pair.every(Boolean)
+            ? t(
+                "Choose another card to replace B, or tap a selection to remove it.",
+                "再选一张可更换 B，点击已选卡片可移除。",
+              )
+            : t(
+                "Choose two cards here or use the selectors above.",
+                "点下方卡片或使用顶部选择框，选满两项后点对比。",
+              )}
+        </p>
+      )}
       <div
         ref={track}
         role="group"
@@ -277,8 +293,8 @@ export function PathwaySwitcher({
         }}
       >
         {data.variants.map((v) => {
-          const selected = v.id === active.id,
-            pinned = !!compare && v.id === variant.id;
+          const selected = pair ? pair.includes(v.id) : v.id === variant.id;
+          const slot = pair?.[0] === v.id ? "A" : "B";
           const label = optionLabel(v, locale);
           const detail = hint(locale, v, base, materialize(data, v.id));
           const title = t(v.title, v.titleZh);
@@ -287,33 +303,77 @@ export function PathwaySwitcher({
               key={v.id}
               data-variant={v.id}
               type="button"
-              aria-label={title + " · " + detail}
+              aria-label={
+                (pair
+                  ? selected
+                    ? slot + " · " + t("Remove ", "移除 ")
+                    : t("Add to comparison ", "加入对比 ")
+                  : "") +
+                title +
+                " · " +
+                detail
+              }
               title={title}
               aria-pressed={selected}
-              disabled={pinned}
+
               onClick={() => onChoose(v)}
               className={
-                "relative flex min-h-[84px] w-[9.8rem] shrink-0 snap-start items-center gap-2 rounded-xl border px-2.5 py-3 text-left outline-offset-2 motion-safe:transition-colors sm:w-[12.2rem] sm:gap-3 sm:px-3 " +
+                "relative flex min-h-[58px] w-[9.5rem] shrink-0 snap-start items-center gap-2 rounded-[10px] border px-2.5 py-1.5 text-left outline-offset-2 motion-safe:transition-colors sm:w-[11rem] sm:px-3 " +
                 (selected
-                  ? "border-[#6654c5] bg-[#f1efff] text-[#382987] ring-1 ring-[#6654c5]"
-                  : pinned
-                    ? "border-[#81b2a9] bg-[#e5f8f3] text-[#0e665c]"
-                    : "cursor-pointer border-[#dedfe8] bg-white hover:border-[#9894c8] hover:bg-[#fafaff]")
+                  ? pair
+                    ? slot === "A"
+                      ? "border-teal-700 bg-teal-50 text-teal-900 ring-1 ring-teal-700"
+                      : "border-violet-700 bg-violet-50 text-violet-900 ring-1 ring-violet-700"
+                    : "border-primary bg-[#fff4f2] text-primary"
+                  : "cursor-pointer border-[#dedad6] bg-white hover:border-primary hover:bg-[#fffaf6]")
               }
             >
-              <OptionMark size={32} theme={v.theme} />
+              <OptionMark size={28} theme={v.theme} />
               <span className="grid min-w-0 gap-1">
-                <span className="pr-1 text-control leading-tight font-semibold text-balance">
+                <span className="line-clamp-2 pr-3 text-meta leading-tight font-semibold wrap-anywhere">
                   {label}
                 </span>
                 <span className="text-meta leading-tight text-[#605d75] tabular-nums">
-                  {pinned ? t("Current", "当前课单") : detail}
+                  {detail}
                 </span>
+                {pair && (
+                  <span className="inline-flex items-center gap-1 text-meta font-semibold">
+                    {selected ? (
+                      <>
+                        <Iconify iconify="lucide:check" size={13} />
+                        {t("Selected", "已加入")}
+                      </>
+                    ) : pair.every(Boolean) ? (
+                      t("Replace B", "替换 B")
+                    ) : (
+                      t("Add to compare", "加入对比")
+                    )}
+                  </span>
+                )}
               </span>
-              {selected && (
-                <span className="absolute top-1.5 right-1.5 grid size-4 place-items-center rounded-full bg-[#5d4ac4] text-white">
-                  <Iconify size={12} iconify="lucide:check" strokeWidth={3} />
+              {pair ? (
+                <span
+                  className={
+                    "absolute -top-0.5 -right-0.5 inline-grid size-5 place-items-center rounded-full text-meta font-bold " +
+                    (selected
+                      ? slot === "A"
+                        ? "bg-teal-700 text-white"
+                        : "bg-violet-700 text-white"
+                      : "border border-[#b7b0a9] bg-white text-primary")
+                  }
+                >
+                  {selected ? (
+                    slot
+                  ) : (
+                    <Iconify iconify="lucide:plus" size={14} />
+                  )}
                 </span>
+              ) : (
+                selected && (
+                  <span className="absolute top-1.5 right-1.5 grid size-4 place-items-center rounded-full bg-primary text-white">
+                    <Iconify size={12} iconify="lucide:check" strokeWidth={3} />
+                  </span>
+                )
               )}
             </button>
           );

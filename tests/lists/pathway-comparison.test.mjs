@@ -1,13 +1,16 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { readPathway, materialize } from "../../src/lib/lists/pathways.ts";
+import {
+  readPathway,
+  materialize,
+} from "../../scripts/planning/pathway-fixture.mjs";
 import {
   compareSchedules,
   groupYears,
   mapSwaps,
   summaryOf,
 } from "../../src/lib/lists/pathway-comparison.ts";
-import { pathwayIndex } from "../../src/lib/lists/pathway-index.ts";
+import { pathwayIndex } from "../../scripts/planning/pathway-fixture.mjs";
 const finance = readPathway("FINANCE-BS");
 const base = materialize(finance, "standard");
 

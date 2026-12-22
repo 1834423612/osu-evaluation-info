@@ -26,6 +26,7 @@ import { HostGuide } from "./pathway-evidence";
 import { PathwayPanel } from "./pathway-panel";
 
 type Props = {
+  period: string;
   item: PathwayItem;
   locale: Locale;
   data: Pathway;
@@ -33,9 +34,9 @@ type Props = {
   choose: (original: string, code: string) => void;
 };
 
-function Alternatives({ item, locale, data, choose }: Props) {
+function Alternatives({ period, item, locale, data, choose }: Props) {
   const t = (en: string, zh: string) => text(locale, en, zh);
-  const { code, original, options, observed } = item;
+  const { code, original, options } = item;
   return (
     <Sheet>
       <SheetTrigger asChild>
@@ -53,15 +54,20 @@ function Alternatives({ item, locale, data, choose }: Props) {
             {t("Alternatives for " + original, original + " 的备选课")}
           </SheetTitle>
           <SheetDescription>
-            {t(
-              "Same season, credits and GE area. Check exclusions and seats before switching.",
-              "同季、同学分、相同通识类别。切换前请核对互斥规则与余位。",
-            )}
+            {data.authorPlan
+              ? t(
+                  "Author suggestions. Confirm credit and eligibility.",
+                  "作者提供的备选，请核对学分和资格。",
+                )
+              : t(
+                  "Same season, credits and GE area. Check exclusions and seats before switching.",
+                  "同季、同学分、相同通识类别。切换前请核对互斥规则与余位。",
+                )}
           </SheetDescription>
         </SheetHeader>
         <div className="grid min-h-0 gap-2 overflow-y-auto overscroll-contain px-4 pt-1 pb-6">
           {[original, ...options].map((c, i) => {
-            const record = data.catalog[c].seasons[observed[3]];
+            const record = data.catalog[c].seasons[period[3]];
             return (
               <SheetClose key={c} asChild>
                 <button
@@ -93,7 +99,7 @@ function Alternatives({ item, locale, data, choose }: Props) {
   );
 }
 
-function CourseRecord({ item, locale, data }: Props) {
+function CourseRecord({ period, item, locale, data }: Props) {
   const t = (en: string, zh: string) => text(locale, en, zh);
   const { observed, code, classes, distance, syllabi } = item;
   const { metrics, peer } = data.catalog[code];
@@ -103,7 +109,11 @@ function CourseRecord({ item, locale, data }: Props) {
     <div className="grid gap-5">
       <div>
         <h3 className="font-semibold">
-          Columbus · {semesterLabel(periodLabel(observed), locale)}
+          {observed
+            ? data.meta.campusName +
+              " · " +
+              semesterLabel(periodLabel(observed), locale)
+            : t("No matched offering", "暂无匹配开课记录")}
         </h3>
         {classes !== undefined ? (
           <dl className="my-3 grid grid-cols-3 divide-x divide-blue-100 rounded-xl bg-blue-50 py-4 text-center text-blue-950">
@@ -135,10 +145,19 @@ function CourseRecord({ item, locale, data }: Props) {
               pathname: "/",
               query: {
                 q: code,
-                campus: "col",
-                term: observed,
-                course: [observed, subject, number, "COL"].join("-"),
-                detailTab: "sections",
+                campus: (data.target?.campus ?? data.meta.campus).toLowerCase(),
+                ...(data.target?.shifted || !observed
+                  ? { term: period }
+                  : {
+                      term: observed,
+                      course: [
+                        observed,
+                        subject,
+                        number,
+                        data.meta.campus,
+                      ].join("-"),
+                      detailTab: "sections",
+                    }),
               },
             }}
           >
@@ -200,13 +219,18 @@ function CourseRecord({ item, locale, data }: Props) {
 function CourseConditions({ data, item, variant, locale }: Props) {
   const t = (en: string, zh: string) => text(locale, en, zh);
   const { code, original } = item;
-  const next = data.edges.filter(([a]) => a === original).map(([, b]) => b);
+  const next = (variant.followUps ?? data.edges)
+    .filter(([a]) => a === original)
+    .map(([, b]) => b);
   const applicable = variant.degree.filter((d) => d.codes.includes(original));
   return (
     <div className="grid gap-4">
       {variant.requirements[code] && (
         <div className="rounded-xl bg-blue-50 p-3 text-blue-950">
-          <h3 className="mb-1 font-semibold">BDP · {data.versionLabel}</h3>
+          <h3 className="mb-1 font-semibold">
+            {data.authorPlan ? t("Author", "作者") : "BDP"} ·{" "}
+            {data.versionLabel}
+          </h3>
           {variant.requirements[code]}
         </div>
       )}
@@ -290,12 +314,19 @@ function Inspector({
           label: t("Classes & ratings", "开课与评教"),
           body: <CourseRecord {...props} />,
         },
-        ...(!item.transfer && transferGuide(item.code).length
+        ...(!item.transfer &&
+        transferGuide(props.data.transfers, item.code).length
           ? [
               {
                 id: "host",
                 label: t("Transfer", "外校对应"),
-                body: <HostGuide code={item.code} locale={locale} />,
+                body: (
+                  <HostGuide
+                    transfers={props.data.transfers}
+                    code={item.code}
+                    locale={locale}
+                  />
+                ),
               },
             ]
           : []),

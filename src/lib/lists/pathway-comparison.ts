@@ -1,3 +1,4 @@
+import { campusOptions } from "../i18n.ts";
 import type { Pathway, PathwayTerm } from "./pathway-schedule.ts";
 
 // Academic years start in autumn. A summer completes the preceding academic year.
@@ -19,12 +20,20 @@ export function groupYears<T extends { key: string }>(terms: T[]) {
 export function mapSwaps(data: Pathway, id: string, swaps: string[]) {
   const variant = data.variants.find((v) => v.id === id);
   const choices: Record<string, string> = {};
-  for (const [code, term] of Object.entries({
-    ...data.base,
-    ...variant?.changes,
-  })) {
-    const options = data.options[term.slice(-1) + "|" + code];
-    const selected = options?.find((c) => swaps.includes(c));
+  for (const [code, term] of Object.entries(
+    variant?.schedule ?? {
+      ...data.base,
+      ...variant?.changes,
+    },
+  )) {
+    const options =
+      variant?.courseOptions?.[code] ??
+      data.options[term.slice(-1) + "|" + code];
+    const selected = options?.find(
+      (c) =>
+        (swaps.includes(c) || swaps.includes(code + "|" + c)) &&
+        !Object.values(choices).includes(c),
+    );
     if (selected) choices[code] = selected;
   }
   return choices;
@@ -76,3 +85,57 @@ export function compareSchedules(before: PathwayTerm[], after: PathwayTerm[]) {
   return { terms, changes };
 }
 export type Comparison = ReturnType<typeof compareSchedules>;
+
+export function entryOf(data: Pathway) {
+  return academicYear(Object.values(data.base).sort()[0]);
+}
+export const entryYears = Array.from({ length: 15 }, (_, i) => 2020 + i);
+// Only move the planning slots. A record from a previous season or campus
+// remains evidence of that offering, even in a downloaded or copied plan.
+export function projectPathway(
+  data: Pathway,
+  requestedCampus: string | null,
+  requestedYear: string | null,
+) {
+  const campus =
+    campusOptions
+      .find((c) => c.value === requestedCampus?.toLowerCase())
+      ?.value.toUpperCase() ??
+    data.target?.campus ??
+    data.meta.campus;
+  const origin = entryOf(data);
+  const entry = entryYears.includes(Number(requestedYear))
+    ? Number(requestedYear)
+    : origin;
+  const delta = (entry - origin) * 10;
+  const shift = (key: string) => String(Number(key) + delta);
+  const move = (slots: Record<string, string>) =>
+    Object.fromEntries(
+      Object.entries(slots).map(([code, key]) => [code, shift(key)]),
+    );
+  const target = {
+    entry,
+    campus,
+    shifted: !!delta || campus !== data.meta.campus,
+  };
+  if (!delta) return { ...data, target };
+  return {
+    ...data,
+    target,
+    base: move(data.base),
+    variants: data.variants.map((v) => ({
+      ...v,
+      schedule: v.schedule ? move(v.schedule) : undefined,
+      changes: move(v.changes),
+      transfer: v.transfer
+        ? {
+            ...v.transfer,
+            term: shift(v.transfer.term),
+            fallback: shift(v.transfer.fallback),
+          }
+        : undefined,
+      estimatedHours: v.estimatedHours + v.publishedHours,
+      publishedHours: 0,
+    })),
+  };
+}

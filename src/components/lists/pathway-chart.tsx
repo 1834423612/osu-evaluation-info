@@ -13,7 +13,9 @@ export function yearName(index: number, locale: Locale) {
   return text(
     locale,
     "Year " + (index + 1),
-    "大" + ["一", "二", "三", "四"][index],
+    index < 4
+      ? "大" + ["一", "二", "三", "四"][index]
+      : "第" + (index + 1) + "年",
   );
 }
 
@@ -32,11 +34,81 @@ export function LoadChart({
     18,
     ...rows.map((r) => Math.max(r.current?.load ?? 0, r.candidate?.load ?? 0)),
   );
+  if (comparing)
+    return (
+      <div
+        data-chart="semester-load"
+        className="mt-2 grid gap-x-3 gap-y-4 text-meta tabular-nums @min-[308px]/load:grid-cols-2 @min-[540px]/load:gap-x-5"
+      >
+        {years.map(({ year, terms }, i) => (
+          <section key={year} className="space-y-1">
+            <h3 className="border-b border-[#e9e4df] pb-1 font-medium">
+              {yearName(i, locale)}{" "}
+              <span className="ml-1 text-muted-foreground">
+                {year}–{year + 1}
+              </span>
+            </h3>
+            {terms.map(({ key, current, candidate, delta }) => (
+              <a
+                key={key}
+                href={current ? "#term-" + key : "#plan-differences"}
+                className="grid grid-cols-[1.25rem_1fr_auto] items-center gap-x-1 rounded-md py-1 hover:bg-stone-50 @min-[540px]/load:grid-cols-[2rem_1fr_auto]"
+              >
+                <span className="row-span-2">{seasonLabel(key, locale)}</span>
+                {[current, candidate].map((term, j) => (
+                  <span
+                    key={j}
+                    className="grid grid-cols-[0.65rem_1fr_auto] items-center gap-1 @min-[540px]/load:grid-cols-[1rem_1fr_2rem]"
+                  >
+                    <span
+                      className={
+                        j
+                          ? "font-medium text-[#6443b4]"
+                          : "font-medium text-teal-800"
+                      }
+                    >
+                      {j ? "B" : "A"}
+                    </span>
+                    <span className="h-2 rounded-sm bg-stone-100">
+                      <span
+                        style={{
+                          width: (100 * (term?.load ?? 0)) / limit + "%",
+                        }}
+                        className={
+                          "block h-full rounded-sm motion-safe:transition-[width] " +
+                          (j ? "bg-[#8366d6]" : "bg-[#159780]")
+                        }
+                      />
+                    </span>
+                    <b className="text-right font-semibold">
+                      {term?.load ?? "–"}
+                    </b>
+                  </span>
+                ))}
+                <span
+                  className={
+                    "col-start-3 row-span-2 row-start-1 min-w-6 rounded-md px-1 py-1 text-center font-semibold @min-[540px]/load:min-w-9 " +
+                    (delta === 0
+                      ? "text-muted-foreground"
+                      : delta > 0
+                        ? "bg-orange-50 text-orange-900"
+                        : "bg-emerald-50 text-emerald-800")
+                  }
+                >
+                  {delta === 0 ? "=" : delta > 0 ? "+" + delta : delta}
+                </span>
+              </a>
+            ))}
+          </section>
+        ))}
+      </div>
+    );
   const height = (n: number) => (100 * n) / limit + "%";
   return (
     <div
       data-chart="semester-load"
       className="relative mt-7 min-w-0 text-meta tabular-nums sm:mt-8 sm:pl-7"
+      style={rows.length > 10 ? { minWidth: rows.length * 34 } : undefined}
     >
       <div
         aria-hidden="true"
@@ -65,22 +137,14 @@ export function LoadChart({
             style={{ flex: terms.length }}
           >
             <div className="flex">
-              {terms.map(({ key, current, candidate, delta }) => {
+              {terms.map(({ key, current, candidate }) => {
                 const first = current?.load ?? 0;
-                const second = candidate?.load ?? 0;
                 const label = semesterLabel(
                   (current ?? candidate)!.term,
                   locale,
                 );
                 const credits = t(" credits", " 学分");
-                const description =
-                  label +
-                  " · " +
-                  first +
-                  credits +
-                  (comparing ? " → " + second + credits : "");
-                const value = comparing ? second : first;
-                const showBoth = comparing && first !== second;
+                const description = label + " · " + first + credits;
                 return (
                   <a
                     key={key}
@@ -93,55 +157,22 @@ export function LoadChart({
                       <b
                         className="absolute left-1/2 -translate-x-1/2 pb-0.5 font-semibold tracking-tight whitespace-nowrap sm:text-control"
                         style={{
-                          bottom: height(
-                            comparing ? Math.max(first, second) : first,
-                          ),
+                          bottom: height(first),
                         }}
                       >
-                        {showBoth && (
-                          <span className="hidden text-[#087565] @min-[720px]/load:inline">
-                            {first || "–"}
-                            <span className="text-slate-400">→</span>
-                          </span>
-                        )}
-                        <span
-                          className={showBoth ? "text-[#6145bd]" : undefined}
-                        >
-                          {value || "–"}
-                        </span>
+                        {first || "–"}
                       </b>
                       <span
                         className={
                           "rounded-t-[5px] group-hover:brightness-90 motion-safe:transition-[height] motion-safe:duration-300 " +
-                          (comparing
-                            ? "w-[32%] max-w-6 bg-[#13a28d]"
-                            : "w-[60%] max-w-11 " + paint(key))
+                          ("w-[60%] max-w-11 " + paint(key))
                         }
                         style={{ height: height(first) }}
                       />
-                      {comparing && (
-                        <span
-                          className="w-[32%] max-w-6 rounded-t-[5px] bg-[#7961d6] group-hover:brightness-90 motion-safe:transition-[height] motion-safe:duration-300"
-                          style={{ height: height(second) }}
-                        />
-                      )}
                     </span>
                     <span className="text-slate-600">
                       {seasonLabel(key, locale)}
                     </span>
-                    {comparing && (
-                      <span
-                        className={
-                          delta === 0
-                            ? "text-slate-400"
-                            : delta > 0
-                              ? "font-semibold text-orange-800"
-                              : "font-semibold text-emerald-700"
-                        }
-                      >
-                        {delta === 0 ? "·" : delta > 0 ? "+" + delta : delta}
-                      </span>
-                    )}
                   </a>
                 );
               })}

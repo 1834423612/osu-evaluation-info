@@ -102,20 +102,22 @@ export function Requirements(props: Props) {
             BDP {data.versionLabel}
           </h2>
           <p className="text-meta text-slate-600">
-            {data.college === "Business"
-              ? t(
-                  "Autumn 2026 entry · Fisher core changes in Autumn 2027",
-                  "2026 秋季入学 · Fisher 将于 2027 秋季调整核心课",
-                )
-              : data.state !== "tree_observed"
+            {data.authorPlan
+              ? t("Author notes · verify in BDP", "作者标注 · 请到 BDP 核对")
+              : data.college === "Business"
                 ? t(
-                    "Conditional tree · confirm your track",
-                    "条件专业树 · 请核对适用方向",
+                    "Fisher · Earlier core shown",
+                    "Fisher · 展示调整前的核心课",
                   )
-                : t(
-                    "Example only · advisor review required",
-                    "样例匹配 · 须由顾问确认",
-                  )}
+                : data.state !== "tree_observed"
+                  ? t(
+                      "Conditional tree · confirm your track",
+                      "条件专业树 · 请核对适用方向",
+                    )
+                  : t(
+                      "Example only · advisor review required",
+                      "样例匹配 · 须由顾问确认",
+                    )}
             {Object.keys(choices).length > 0 &&
               t(" · Recheck swaps", " · 换课后须复核")}
           </p>
@@ -162,7 +164,9 @@ export function Requirements(props: Props) {
           className="col-span-2 h-auto min-h-11 min-w-0 whitespace-normal text-blue-800 hover:bg-blue-50 hover:text-blue-900 max-sm:h-auto lg:col-span-1"
         >
           <Iconify iconify="lucide:book-open" />
-          {t("Baseline & sources", "排课假设与官方来源")}
+          {data.authorPlan
+            ? t("Notes & sources", "说明与来源")
+            : t("Baseline & sources", "排课假设与官方来源")}
           <Iconify iconify="lucide:chevron-right" />
         </Button>
       </PathwayPanel>
@@ -218,13 +222,22 @@ function ProgramChecks({ data, variant, locale }: Props) {
           role="note"
           className="grid gap-2 rounded-lg bg-orange-50 p-3 text-orange-950"
         >
-          {data.state !== "tree_observed" && (
+          {data.authorPlan ? (
             <p>
               {t(
-                "This tree has conditions or projections. Confirm your track and requirements in BDP.",
-                "该专业树有条件分支或推算规则。请到 BDP 核对方向和适用要求。",
+                "Author suggestions. Check your official audit.",
+                "作者提供的建议，请按个人学位审核确认。",
               )}
             </p>
+          ) : (
+            data.state !== "tree_observed" && (
+              <p>
+                {t(
+                  "This tree has conditions or projections. Confirm your track and requirements in BDP.",
+                  "该专业树有条件分支或推算规则。请到 BDP 核对方向和适用要求。",
+                )}
+              </p>
+            )
           )}
           {gaps.length > 0 && (
             <>
@@ -301,8 +314,8 @@ function Baseline({ data, locale }: Pick<Props, "data" | "locale">) {
       {data.college === "Business" && (
         <p className="mt-3 rounded-lg bg-orange-50 p-3 text-orange-950">
           {t(
-            "This example is for Autumn 2026 entrants. Fisher changes its core in Autumn 2027.",
-            "此例适用于 2026 秋季入学。Fisher 自 2027 秋季起更改核心要求。",
+            "This reference predates the Autumn 2027 curriculum. Check your BSBA start term.",
+            "此处参考 2027 秋调整前的要求，请按进入 BSBA 的学期核对。",
           )}
         </p>
       )}
@@ -339,12 +352,14 @@ function Sources({ data, locale }: Pick<Props, "data" | "locale">) {
   return (
     <>
       <dl className="grid gap-2 pb-4 text-meta tabular-nums">
-        {details.map(([label, value]) => (
-          <div className="flex flex-wrap justify-between gap-x-3" key={label}>
-            <dt className="text-slate-600">{label}</dt>
-            <dd>{value}</dd>
-          </div>
-        ))}
+        {(data.authorPlan && !data.id ? details.slice(1) : details).map(
+          ([label, value]) => (
+            <div className="flex flex-wrap justify-between gap-x-3" key={label}>
+              <dt className="text-slate-600">{label}</dt>
+              <dd>{value}</dd>
+            </div>
+          ),
+        )}
       </dl>
       <ul className="divide-y divide-slate-200 border-y border-slate-200">
         {data.sample && (
@@ -358,8 +373,9 @@ function Sources({ data, locale }: Pick<Props, "data" | "locale">) {
           .filter((url) => url !== data.sample?.url)
           .map((url) => {
             const u = new URL(url);
-            const name =
-              u.hostname === "degreeplanner.osu.edu"
+            const name = data.authorPlan
+              ? t("Author link", "作者链接")
+              : u.hostname === "degreeplanner.osu.edu"
                 ? t("BDP program tree", "BDP 专业树")
                 : decodeURIComponent(
                     u.pathname.split("/").filter(Boolean).at(-1) ?? "",
@@ -383,18 +399,22 @@ function Sources({ data, locale }: Pick<Props, "data" | "locale">) {
           </EvidenceLink>
         </li>
       </ul>
-      <h3 className="mt-5 font-semibold">
-        {t("How majors were selected", "专业选取依据")}
-      </h3>
-      <p className="mt-1 text-slate-600">
-        {t(
-          "We used IPEDS 2023–24 bachelor’s degree counts to estimate popularity. One CIP can cover several majors.",
-          "选取专业时参考 IPEDS 2023–24 学年学士学位授予数。一个 CIP 可能涵盖多个专业，不能视为专业排名。",
-        )}
-      </p>
-      <EvidenceLink href="https://nces.ed.gov/ipeds/datacenter/data/C2024_A.zip">
-        CIP {data.cip} · {data.awards} {t("degrees", "个学位")} (ZIP)
-      </EvidenceLink>
+      {!data.authorPlan && (
+        <>
+          <h3 className="mt-5 font-semibold">
+            {t("How majors were selected", "专业选取依据")}
+          </h3>
+          <p className="mt-1 text-slate-600">
+            {t(
+              "We used IPEDS 2023–24 bachelor’s degree counts to estimate popularity. One CIP can cover several majors.",
+              "选取专业时参考 IPEDS 2023–24 学年学士学位授予数。一个 CIP 可能涵盖多个专业，不能视为专业排名。",
+            )}
+          </p>
+          <EvidenceLink href="https://nces.ed.gov/ipeds/datacenter/data/C2024_A.zip">
+            CIP {data.cip} · {data.awards} {t("degrees", "个学位")} (ZIP)
+          </EvidenceLink>
+        </>
+      )}
     </>
   );
 }

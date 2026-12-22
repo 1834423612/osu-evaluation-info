@@ -1,9 +1,5 @@
 import type { Pathway, Variant, PathwayTerm } from "./pathway-schedule.ts";
-import {
-  transferGuide,
-  transferOptions,
-  transferSources,
-} from "./pathway-transfer.ts";
+import { transferGuide, transferOptions } from "./pathway-transfer.ts";
 
 // Same format for single-plan downloads and the offline collection. The audit
 // always describes the published version, even after the reader changes a GE.
@@ -35,7 +31,9 @@ export function pathwayDocument(
   const transfer = variant.transfer;
   return {
     format: "waho-pathway-1",
-    campus: "COL",
+    campus: data.target?.campus ?? meta.campus,
+    target: data.target,
+    authorPlan: data.authorPlan,
     title,
     code,
     id,
@@ -63,16 +61,20 @@ export function pathwayDocument(
     ),
     manualTransferReview: transfer
       ? {
-          sources: transferSources,
-          choices: transferOptions(transfer.target, transfer.term),
+          sources: data.transfers.sources,
+          choices: transferOptions(
+            data.transfers,
+            transfer.target,
+            transfer.term,
+          ),
         }
       : undefined,
     transferLookup: {
-      source: transferSources.equivalencies,
+      source: data.transfers.sources.equivalencies,
       requiresApproval: true,
       guides: Object.fromEntries(
         selected.flatMap(({ code }) => {
-          const guide = transferGuide(code);
+          const guide = transferGuide(data.transfers, code);
           return guide.length ? [[code, guide]] : [];
         }),
       ),

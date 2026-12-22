@@ -1,6 +1,8 @@
 "use client";
+import { Input } from "@/components/ui/input";
 
 import { useRef, useState, useSyncExternalStore } from "react";
+import { WorkspaceDialog } from "@/components/ui/workspace-dialog";
 import { Button } from "@/components/ui/button";
 import { Iconify } from "@/components/ui/icons";
 import { authClient } from "@/lib/auth/client";
@@ -41,6 +43,7 @@ export function PathwayActions(props: Props) {
       key={JSON.stringify([
         account,
         props.variant.id,
+        props.data.target,
         props.terms.flatMap((t) => t.items.map((i) => i.code)),
       ])}
     />
@@ -65,6 +68,8 @@ function Actions({
     data.title + " · " + variant.title,
     data.titleZh + " · " + variant.titleZh,
   );
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState(title.slice(0, 60));
   async function save() {
     if (
       lock.current ||
@@ -79,12 +84,17 @@ function Actions({
     setError(false);
     try {
       const key = browserUuid();
-      const share = toPlanShare(terms, title);
+      const share = toPlanShare(
+        terms,
+        draft.trim() || title,
+        data.target?.campus,
+      );
       await updatePlanningLocal(account, (current) => {
         if (account !== planningScope()) throw Error("account_changed");
         return copyPlanShare(current ?? emptyPlan(), share, key, browserUuid);
       });
       setSaved(key);
+      setOpen(false);
     } catch {
       setError(true);
     } finally {
@@ -109,7 +119,7 @@ function Actions({
     <div className="col-start-2 row-start-1 pt-1 sm:row-start-2 sm:pt-0">
       <div className="flex flex-wrap justify-end gap-1.5">
         {saved ? (
-          <Button asChild className="min-h-11">
+          <Button asChild size="sm" className="h-9 px-3 text-meta">
             <a
               href={"/planning?plan=" + saved}
               aria-label={t("Open saved plan", "打开已存方案")}
@@ -123,10 +133,11 @@ function Actions({
           </Button>
         ) : (
           <Button
-            onClick={() => void save()}
+            onClick={() => setOpen(true)}
             aria-label={t("Save as independent plan", "存为独立方案")}
             aria-describedby="pathway-save-status"
-            className="min-h-11"
+            size="sm"
+            className="h-9 px-3 text-meta"
             disabled={
               isPending || busy || (session?.user.id ?? null) !== account
             }
@@ -147,7 +158,8 @@ function Actions({
         <Button
           onClick={download}
           variant="outline"
-          className="min-h-11 min-w-11"
+          size="sm"
+          className="h-9 min-w-9 px-2.5 text-meta"
           title={t("Download JSON", "下载 JSON")}
         >
           <Iconify iconify="lucide:download" />
@@ -176,17 +188,65 @@ function Actions({
                 "仅保存草稿，不计已修学分或注册班次。",
               )}
       </p>
-      {error && (
-        <p
-          role="alert"
-          className="mt-2 max-w-40 text-control text-destructive sm:max-w-72"
+      <WorkspaceDialog
+        open={open}
+        onOpenChange={(v) => {
+          if (!busy) setOpen(v);
+        }}
+        detectFormChanges={false}
+        className="max-w-md"
+        title={t("Save as independent plan", "存为独立方案")}
+        description={t(
+          "Creates a new draft. Your other plans and grades stay unchanged.",
+          "创建新草稿，保留已有规划和成绩。",
+        )}
+        closeLabel={t("Close", "关闭")}
+      >
+        <form
+          data-telemetry-private
+          onSubmit={(e) => {
+            e.preventDefault();
+            void save();
+          }}
+          className="grid gap-4 p-4"
         >
-          {t(
-            "Could not save. Check storage and the independent plan limit, then retry.",
-            "未能保存，请检查本地存储及独立方案数量上限后重试。",
+          <label className="grid gap-2 text-control font-medium">
+            {t("Plan name", "方案名称")}
+            <Input
+              className="h-11 w-full rounded-lg border bg-white px-3 text-body"
+              value={draft}
+              maxLength={60}
+              placeholder={title.slice(0, 60)}
+              onFocus={(e) => e.target.select()}
+              onChange={(e) => setDraft(e.target.value)}
+            />
+          </label>
+          <div className="flex justify-end gap-2">
+            <Button
+              variant="ghost"
+              type="button"
+              disabled={busy}
+              onClick={() => setOpen(false)}
+            >
+              {t("Cancel", "取消")}
+            </Button>
+            <Button type="submit" disabled={busy}>
+              {busy ? t("Saving…", "保存中…") : t("Save plan", "保存方案")}
+            </Button>
+          </div>
+          {error && (
+            <p
+              role="alert"
+              className="mt-2 max-w-40 text-control text-destructive sm:max-w-72"
+            >
+              {t(
+                "Could not save. Check storage and the independent plan limit, then retry.",
+                "未能保存，请检查本地存储及独立方案数量上限后重试。",
+              )}
+            </p>
           )}
-        </p>
-      )}
+        </form>
+      </WorkspaceDialog>
     </div>
   );
 }

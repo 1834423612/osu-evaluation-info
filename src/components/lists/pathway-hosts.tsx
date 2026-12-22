@@ -8,7 +8,7 @@ import { semesterLabel } from "@/lib/planning/workspace";
 import {
   transferGuide,
   transferOptions,
-  transferSources,
+  type TransferEvidence,
 } from "@/lib/lists/pathway-transfer";
 import type { Pathway, Variant } from "@/lib/lists/pathway-schedule";
 import { EvidenceLink, PathwayPanel } from "./pathway-panel";
@@ -16,8 +16,16 @@ import { EvidenceLink, PathwayPanel } from "./pathway-panel";
 type Props = { data: Pathway; variant: Variant; locale: Locale };
 type HostSection = ReturnType<typeof transferOptions>[number];
 
-export function HostGuide({ code, locale }: { code: string; locale: Locale }) {
-  const guide = transferGuide(code);
+export function HostGuide({
+  code,
+  locale,
+  transfers,
+}: {
+  code: string;
+  locale: Locale;
+  transfers: TransferEvidence;
+}) {
+  const guide = transferGuide(transfers, code);
   if (!guide.length) return null;
   const t = (en: string, zh: string) => text(locale, en, zh);
   return (
@@ -64,16 +72,16 @@ export function HostGuide({ code, locale }: { code: string; locale: Locale }) {
         ))}
       </ul>
       <div className="flex flex-wrap gap-x-5">
-        <EvidenceLink href={transferSources.equivalencies}>
+        <EvidenceLink href={transfers.sources.equivalencies}>
           {t("Fisher guide", "Fisher 对照表")}
         </EvidenceLink>
         {code.startsWith("MATH ") && (
-          <EvidenceLink href="https://math.osu.edu/undergrad/transfer-credit/pre-eval">
+          <EvidenceLink href={transfers.sources.math}>
             {t("Request a math pre-evaluation", "数学系预评估流程")}
           </EvidenceLink>
         )}
         {code === "ENGLISH 1110.01" && (
-          <EvidenceLink href="https://english.osu.edu/writing-programs/wil-e-curriculum">
+          <EvidenceLink href={transfers.sources.writing}>
             {t(
               "Check placement and first-year writing support",
               "核对写作分级和大一写作辅导",
@@ -95,8 +103,8 @@ export function TransferChoices({
   if (!variant.transfer) return null;
   const t = (en: string, zh: string) => text(locale, en, zh);
   const { target, fallback, successors } = variant.transfer;
-  const term = variant.changes[target];
-  const choices = transferOptions(target, term);
+  const term = variant.transfer.term;
+  const choices = transferOptions(data.transfers, target, term);
   const filtered = online
     ? choices.filter((c) => c.sameTerm && c.mode === "online")
     : choices;
@@ -104,7 +112,7 @@ export function TransferChoices({
   return (
     <section
       id="transfer"
-      className="min-w-0 scroll-mt-28 rounded-xl border border-slate-200 bg-white px-4 py-4 text-control wrap-anywhere text-foreground sm:px-6"
+      className="min-w-0 scroll-mt-[calc(var(--app-header-height)+var(--comparison-height)-5rem)] rounded-xl border border-slate-200 bg-white px-4 py-4 text-control wrap-anywhere text-foreground sm:px-6"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
@@ -188,7 +196,13 @@ export function TransferChoices({
             {
               id: "schools",
               label: t("Find courses", "外校查询"),
-              body: <HostGuide code={target} locale={locale} />,
+              body: (
+                <HostGuide
+                  transfers={data.transfers}
+                  code={target}
+                  locale={locale}
+                />
+              ),
             },
           ]}
         >
@@ -312,6 +326,7 @@ function SectionRow({
 }
 
 function TransferSteps({ data, locale }: Pick<Props, "data" | "locale">) {
+  const transferSources = data.transfers.sources;
   const t = (en: string, zh: string) => text(locale, en, zh);
   const fisher = data.college === "Business";
   const steps = [

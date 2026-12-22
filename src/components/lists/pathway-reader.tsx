@@ -1,5 +1,8 @@
 "use client";
 
+import { ComparisonTray, type Pair } from "./pathway-tray";
+import { startTransition, useOptimistic, useState } from "react";
+import { EntryControls, ContextNotice } from "./pathway-context";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { AppHeader } from "@/components/layout/app-header";
@@ -11,7 +14,7 @@ import { Iconify } from "@/components/ui/icons";
 import { usePreferences } from "@/hooks/use-preferences";
 import { text } from "@/lib/i18n";
 import { materialize, type Pathway } from "@/lib/lists/pathway-schedule";
-import { mapSwaps } from "@/lib/lists/pathway-comparison";
+import { projectPathway, mapSwaps } from "@/lib/lists/pathway-comparison";
 import { PathwayCover } from "./pathway-shelf";
 import { PathwayActions } from "./pathway-actions";
 import { Requirements, TransferChoices } from "./pathway-evidence";
@@ -20,9 +23,57 @@ import { PathwaySwitcher } from "./pathway-switcher";
 import { PathwayTerms } from "./pathway-terms";
 
 export function PathwayReader({ data }: { data: Pathway }) {
+  return (
+    <>
+      <AppHeader active="lists" />
+      <AppShell
+        className="rr-block max-w-none bg-background pt-4 sm:pt-6"
+        data-telemetry-private
+      >
+        <PathwayBody data={data} />
+      </AppShell>
+      <AppFooter />
+    </>
+  );
+}
+export function PathwayBody({
+  data: source,
+  embedded = false,
+  preview = false,
+}: {
+  data: Pathway;
+  embedded?: boolean;
+  preview?: boolean;
+}) {
   const { locale } = usePreferences();
   const t = (en: string, zh: string) => text(locale, en, zh);
-  const search = useSearchParams();
+  const url = useSearchParams();
+  const [state, setState] = useState("");
+  const [draftPair, stage] = useState<Pair | null>(null);
+  // History changes update the address before Next publishes the new search
+  // params. Keep the next click in sync with the plan the reader just chose.
+  const [query, show] = useOptimistic(embedded ? state : url.toString());
+  const search = new URLSearchParams(query);
+  const data = projectPathway(
+    source,
+    search.get("campus"),
+    search.get("entry"),
+  );
+  function apply(params: URLSearchParams) {
+    if (embedded) setState(params.toString());
+    else
+      startTransition(() => {
+        show(params.toString());
+        window.history.replaceState(null, "", "?" + params);
+      });
+  }
+  function context(key: string, value: string) {
+    const params = new URLSearchParams(
+      embedded ? state : window.location.search,
+    );
+    params.set(key, value);
+    apply(params);
+  }
   const selected = data.variants.find(
     (v) => v.id === (search.get("variant") ?? "standard"),
   );
@@ -30,6 +81,8 @@ export function PathwayReader({ data }: { data: Pathway }) {
   const compare = data.variants.find(
     (v) => v.id === search.get("compare") && v !== variant,
   );
+  const pair: Pair | null =
+    draftPair ?? (compare ? [variant.id, compare.id] : null);
   const back = new URLSearchParams();
   for (const k of ["pathways", "major", "q", "theme", "host"]) {
     const value = search.get(k);
@@ -46,139 +99,193 @@ export function PathwayReader({ data }: { data: Pathway }) {
     const params = new URLSearchParams(back);
     params.set("variant", id);
     if (other && other !== id) params.set("compare", other);
-    for (const c of Object.values(next)) params.append("swap", c);
-    window.history.replaceState(null, "", "?" + params);
+    for (const [code, c] of Object.entries(next))
+      params.append("swap", embedded ? code + "|" + c : c);
+    const activeSearch = embedded
+      ? search
+      : new URLSearchParams(window.location.search);
+    for (const k of ["campus", "entry"])
+      if (activeSearch.get(k)) params.set(k, activeSearch.get(k)!);
+    apply(params);
   }
-  function toggle() {
-    const candidate =
-      variant.id === "standard"
-        ? (data.variants.find((v) => v.id === "light") ?? data.variants[1])
-        : data.variants[0];
-    change(variant.id, compare ? undefined : candidate?.id, choices);
+  // The root already reserves 6rem via scroll-pt-24. Anchor margins
+  // add only the remaining sticky controls and the breathing room.
+  function jump(id: string) {
+    requestAnimationFrame(() =>
+      document.getElementById(id)?.scrollIntoView({
+        block: "start",
+        behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
+          ? "instant"
+          : "smooth",
+      }),
+    );
   }
-
+  function updatePair(next: Pair) {
+    stage(next);
+    if (compare) change(variant.id, undefined, choices);
+  }
+  function chooseVersion(id: string) {
+    if (!pair) {
+      if (id !== variant.id)
+        change(id, undefined, mapSwaps(data, id, search.getAll("swap")));
+      return;
+    }
+    if (pair[0] === id) updatePair(["", pair[1]]);
+    else if (pair[1] === id) updatePair([pair[0], ""]);
+    else if (!pair[0]) updatePair([id, pair[1]]);
+    else updatePair([pair[0], id]);
+  }
+  function start() {
+    if (!pair?.[0] || !pair[1] || pair[0] === pair[1]) return;
+    stage(null);
+    change(pair[0], pair[1], pair[0] === variant.id ? choices : {});
+    jump("overview");
+  }
+  function close() {
+    stage(null);
+    if (compare) change(variant.id, undefined, choices);
+  }
   return (
-    <>
-      <AppHeader active="lists" />
-      <AppShell
-        className="rr-block max-w-none bg-[#f6f8fc] pt-0 sm:pt-0"
-        data-telemetry-private
-      >
-        <div className="mx-auto grid max-w-[1168px] min-w-0 grid-cols-1 gap-5 sm:gap-6">
-          <div className="grid grid-cols-[1fr_auto] items-center gap-x-2 gap-y-2 sm:gap-x-5 sm:gap-y-0">
-            <Link
-              prefetch={false}
-              className="inline-flex min-h-11 w-fit items-center gap-1.5 text-meta font-medium text-slate-600 hover:text-primary hover:underline sm:col-span-2"
-              href={{
-                pathname: "/lists",
-                query: Object.fromEntries(back),
-                hash: "pathways",
-              }}
-            >
-              <Iconify iconify="lucide:arrow-left" size={16} />
-              {t("All pathways", "全部专业课单")}
-            </Link>
-            <div className="col-span-2 row-start-2 flex min-w-0 items-center gap-3 sm:col-span-1 sm:gap-4">
-              <div className="shrink-0">
-                <PathwayCover code={data.code} size={54} />
-              </div>
-              <div className="min-w-0">
-                <PageHeader
-                  title={t(data.title, data.titleZh)}
-                  className="mb-0! [&_h1]:text-balance"
-                />
-                <p className="mt-1 text-meta text-slate-600">
-                  {data.code} · Columbus ·{" "}
-                  {t("Autumn 2026 entry", "2026 秋入学")}
-                </p>
-                <p className="mt-0.5 text-meta text-slate-600">
-                  {t(data.track, data.trackZh)}
-                </p>
-              </div>
-            </div>
-            <PathwayActions {...props} terms={terms} comparing={!!compare} />
-            {!selected && (
-              <p
-                role="alert"
-                className="col-span-2 mt-2 text-control text-warning"
-              >
-                {t(
-                  "Unknown version. Showing the four-year plan.",
-                  "未找到该版本，当前展示四年基准课单。",
-                )}
-              </p>
-            )}
-          </div>
-          <div
-            id="overview"
-            className="min-w-0 scroll-mt-[calc(var(--app-header-height)+1rem)] rounded-2xl border border-[#e2e6ee] bg-white px-3 pt-2 pb-3 shadow-[0_3px_12px_#19346106] sm:px-6 sm:pt-4 sm:pb-5"
-          >
-            <PathwayOverview
-              {...props}
-              terms={terms}
-              compare={compare}
-              onToggle={toggle}
-              onAdopt={() => {
-                if (compare) change(compare.id, undefined, {});
-              }}
-            >
-              <PathwaySwitcher
-                {...props}
-                compare={compare}
-                onChoose={(v) => {
-                  if (compare) change(variant.id, v.id, choices);
-                  else if (v.id !== variant.id)
-                    change(
-                      v.id,
-                      undefined,
-                      mapSwaps(data, v.id, Object.values(choices)),
-                    );
-                }}
-              />
-            </PathwayOverview>
-            {Object.keys(choices).length > 0 && (
-              <div className="mt-2 flex flex-wrap items-center gap-x-3 rounded-lg bg-emerald-50 px-3 text-meta text-emerald-900">
-                <span>
-                  {Object.entries(choices)
-                    .map(([a, b]) => a + " → " + b)
-                    .join(" · ")}
-                </span>
-                <Button
-                  className="ml-auto min-h-11 px-0 text-emerald-900"
-                  variant="link"
-                  onClick={() => change(variant.id, compare?.id, {})}
-                >
-                  <Iconify iconify="lucide:rotate-ccw" />
-                  {t("Reset swaps", "还原换课")}
-                </Button>
-              </div>
-            )}
-          </div>
-          <Requirements {...props} choices={choices} />
-          <TransferChoices
-            {...props}
-            key={variant.id}
-            onlineOnly={back.get("host") === "online"}
-          />
-          <PathwayTerms
-            {...props}
-            terms={terms}
-            choose={(original, code) => {
-              const next = { ...choices };
-              if (original === code) delete next[original];
-              else next[original] = code;
-              change(variant.id, compare?.id, next);
+    <div
+      data-telemetry-private
+      className={
+        "mx-auto grid w-full max-w-[1168px] min-w-0 grid-cols-1 gap-5 sm:gap-6 " +
+        (pair
+          ? "[--comparison-height:6rem] sm:[--comparison-height:4.25rem]"
+          : "[--comparison-height:0rem]")
+      }
+    >
+      {pair && (
+        <ComparisonTray
+          locale={locale}
+          variants={data.variants}
+          pair={pair}
+          active={!!compare}
+          update={updatePair}
+          compare={start}
+          close={close}
+        />
+      )}
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-3 sm:gap-x-5">
+        {!embedded && (
+          <Link
+            prefetch={false}
+            className="inline-flex min-h-11 w-fit items-center gap-1.5 text-meta font-medium text-slate-600 hover:text-primary hover:underline sm:col-span-2"
+            href={{
+              pathname: "/lists",
+              query: Object.fromEntries(back),
+              hash: "pathways",
             }}
-          />
-          <p className="text-meta text-slate-600">
+          >
+            <Iconify iconify="lucide:arrow-left" size={16} />
+            {t("All pathways", "全部专业课单")}
+          </Link>
+        )}
+        <div className="col-span-2 row-start-2 flex min-w-0 items-center gap-3 sm:col-span-1 sm:gap-4">
+          <div className="shrink-0 max-sm:[&_svg]:size-14">
+            <PathwayCover code={data.code} size={78} />
+          </div>
+          <div className="min-w-0">
+            {embedded ? (
+              <h2 className="text-section-title font-semibold wrap-anywhere">
+                {t(data.title, data.titleZh)}
+              </h2>
+            ) : (
+              <PageHeader
+                title={t(data.title, data.titleZh)}
+                className="mb-0! [&_h1]:text-balance"
+              />
+            )}
+            <p className="mt-0.5 text-meta wrap-anywhere text-muted-foreground">
+              {data.code} · {t(data.track, data.trackZh)}
+            </p>
+            <EntryControls data={data} locale={locale} onChange={context} />
+          </div>
+        </div>
+        {!preview && (
+          <PathwayActions {...props} terms={terms} comparing={!!compare} />
+        )}
+        {!selected && (
+          <p role="alert" className="col-span-2 mt-2 text-control text-warning">
             {t(
+              "Unknown version. Showing the four-year plan.",
+              "未找到该版本，当前展示四年基准课单。",
+            )}
+          </p>
+        )}
+      </div>
+      <ContextNotice data={data} locale={locale} />
+      <div
+        id="overview"
+        className="min-w-0 scroll-mt-[calc(var(--app-header-height)+var(--comparison-height)-5rem)] rounded-2xl border border-[#e3ddd5] bg-white px-3 pt-2 pb-3 shadow-[0_2px_7px_#3e302207] sm:px-6 sm:pt-4 sm:pb-5"
+      >
+        <PathwayOverview
+          {...props}
+          terms={terms}
+          compare={compare}
+          picking={!!pair}
+          onToggle={() => {
+            stage(["", ""]);
+            jump("overview");
+          }}
+          onAdopt={() => {
+            stage(null);
+            if (compare) change(compare.id, undefined, {});
+          }}
+        >
+          <PathwaySwitcher
+            {...props}
+            pair={pair}
+            onChoose={(v) => chooseVersion(v.id)}
+          />
+        </PathwayOverview>
+        {Object.keys(choices).length > 0 && (
+          <div className="mt-2 flex flex-wrap items-center gap-x-3 rounded-lg bg-emerald-50 px-3 text-meta text-emerald-900">
+            <span>
+              {Object.entries(choices)
+                .map(([a, b]) => a + " → " + b)
+                .join(" · ")}
+            </span>
+            <Button
+              className="ml-auto min-h-11 px-0 text-emerald-900"
+              variant="link"
+              onClick={() => change(variant.id, compare?.id, {})}
+            >
+              <Iconify iconify="lucide:rotate-ccw" />
+              {t("Reset swaps", "还原换课")}
+            </Button>
+          </div>
+        )}
+      </div>
+      <Requirements {...props} choices={choices} />
+      <TransferChoices
+        {...props}
+        key={variant.id}
+        onlineOnly={back.get("host") === "online"}
+      />
+      <PathwayTerms
+        {...props}
+        terms={terms}
+        choose={(original, code) => {
+          const next = Object.fromEntries(
+            Object.entries(choices).filter(([, current]) => current !== code),
+          );
+          if (original === code) delete next[original];
+          else next[original] = code;
+          change(variant.id, compare?.id, next);
+        }}
+      />
+      <p className="text-meta text-slate-600">
+        {data.authorPlan
+          ? t(
+              "Author example. Confirm requirements with an advisor.",
+              "作者编排示例，实际要求请与顾问核对。",
+            )
+          : t(
               "AI-designed example. OSU has not approved this plan. Check your BDP and ask your advisor before registering.",
               "AI 编排示例，未经 OSU 审定。选课前请核对个人 BDP 并咨询顾问。",
             )}
-          </p>
-        </div>
-      </AppShell>
-      <AppFooter />
-    </>
+      </p>
+    </div>
   );
 }

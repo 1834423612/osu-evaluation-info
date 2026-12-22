@@ -1,11 +1,14 @@
 import assert from "node:assert/strict";
 import { mkdirSync, readFileSync } from "node:fs";
 import { PLAN_STORAGE_KEY } from "../../src/lib/planning/model.ts";
-import { readPathway, materialize } from "../../src/lib/lists/pathways.ts";
+import {
+  readPathway,
+  materialize,
+} from "../../scripts/planning/pathway-fixture.mjs";
 import { compareSchedules } from "../../src/lib/lists/pathway-comparison.ts";
 import { isolate } from "../ui-review/fixtures.mjs";
 import { localOrigin } from "../ui-review/routes.mjs";
-import pathways from "../../data/planning/pathway-index.json" with { type: "json" };
+import { pathwayIndex as pathways } from "../../scripts/planning/pathway-fixture.mjs";
 
 const published = pathways.find((p) => p.code === "FINANCE-BS").variants;
 const transfers = published.filter((v) => v.theme === "transfer");
@@ -92,6 +95,13 @@ async function checkAllPathways(page) {
     await page.goto(
       origin + "/lists/pathways/" + item.code + "?variant=standard",
     );
+    // Wait for the shared selector to mount its value before using the rail
+    // on a cold navigation. Its label can wrap the header on small devices.
+    await page
+      .getByLabel("Entry year")
+      .getByText(/Autumn 2026/)
+      .first()
+      .waitFor();
     for (const { id } of item.variants) {
       const selector = 'button[data-variant="' + id + '"]';
       if (id !== "standard") await page.locator(selector).click();
@@ -100,6 +110,14 @@ async function checkAllPathways(page) {
     }
     await page
       .getByRole("button", { name: "Compare plans", exact: true })
+      .click();
+    await page
+      .locator('button[data-variant="' + item.variants.at(-1).id + '"]')
+      .click();
+    await page.locator('button[data-variant="standard"]').click();
+    await page
+      .locator("[data-comparison-tray]")
+      .getByRole("button", { name: "Compare", exact: true })
       .click();
     await page.locator("#plan-differences").waitFor();
     const current = materialize(data, item.variants.at(-1).id);
@@ -153,17 +171,36 @@ async function checkDetails({ page, t, shot, signed, width }) {
   await dialog.waitFor({ state: "hidden" });
   const compare = button(t("Compare plans", "对比方案"));
   await compare.click();
-  await page.waitForURL(
-    (url) => url.searchParams.get("compare") === "standard",
+  const tray = main.locator("[data-comparison-tray]");
+  const run = tray.getByRole("button", {
+    name: t("Compare", "对比"),
+    exact: true,
+  });
+  await run.waitFor();
+  assert.ok(await run.isDisabled());
+  assert.equal(
+    await main.locator("[data-variant][aria-pressed=true]").count(),
+    0,
   );
-  await main.locator('button[data-variant="transfer"]:disabled').waitFor();
-  assert.ok(await version.isDisabled());
+  assert.equal(new URL(page.url()).searchParams.has("compare"), false);
+  await shot("empty-tray");
+  await version.click();
+  assert.ok(await run.isDisabled());
+  await shot("one-selected");
+  await tray.getByLabel(t("Remove plan A", "移除方案 A")).click();
+  assert.equal(
+    await main.locator("[data-variant][aria-pressed=true]").count(),
+    0,
+  );
+  await version.click();
   await pick("standard").focus();
   await page.keyboard.press("ArrowRight");
   assert.ok(
     await pick("math").evaluate((node) => node === document.activeElement),
   );
   await page.keyboard.press("Enter");
+  assert.ok(await run.isEnabled());
+  await run.click();
   await page.waitForURL(
     (url) =>
       url.searchParams.get("compare") === "math" &&
@@ -177,6 +214,7 @@ async function checkDetails({ page, t, shot, signed, width }) {
       url.searchParams.get("variant") === "math" &&
       !url.searchParams.has("compare"),
   );
+  await tray.waitFor({ state: "hidden" });
   await version.click();
   await page.waitForURL(
     (url) => url.searchParams.get("variant") === "transfer",
@@ -237,9 +275,18 @@ async function checkDetails({ page, t, shot, signed, width }) {
   await dialog.waitFor({ state: "hidden" });
   assert.ok(await alternatives.evaluate((el) => el === document.activeElement));
   await compare.click();
+  await tray.getByLabel(t("Select plan A", "选择方案 A")).click();
+  await page.locator('[role=option][data-choice-value="transfer"]').click();
+  await tray.getByLabel(t("Select plan B", "选择方案 B")).click();
+  await page.locator('[role=option][data-choice-value="standard"]').click();
+  await main.locator("#term-1278").scrollIntoViewIfNeeded();
+  const top = await tray.evaluate((node) => node.getBoundingClientRect().top);
+  assert.ok(top >= 0 && top < 160);
+  await run.click();
   await page.waitForURL(
     (url) => url.searchParams.get("compare") === "standard",
   );
+  await main.locator("#plan-differences").waitFor();
   assert.match(
     await main.locator("#plan-differences").innerText(),
     /CIVICLL 2120/,
@@ -278,6 +325,11 @@ async function checkDetails({ page, t, shot, signed, width }) {
   };
   const before = await stored();
   const save = button(t("Save as independent plan", "存为独立方案"));
+  await save.click();
+  const submit = dialog.getByRole("button", {
+    name: t("Save plan", "保存方案"),
+  });
+  await dialog.getByRole("textbox").fill("My draft");
   if (width === 320) {
     // Fail only the first draft commit. An error must not acknowledge or
     // overwrite the existing plan, and another attempt must remain possible.
@@ -291,8 +343,8 @@ async function checkDetails({ page, t, shot, signed, width }) {
         return original.call(this, name, value);
       };
     }, key);
-    await save.click();
-    await main
+    await submit.click();
+    await dialog
       .getByRole("alert")
       .filter({ hasText: /Could not save/ })
       .waitFor();
@@ -303,7 +355,7 @@ async function checkDetails({ page, t, shot, signed, width }) {
     // store. Interleave the clear immediately before the real lock request,
     // without sleeping or replacing the transaction or its success callback.
     assert.ok(before.semesters.length && before.schedule.calendars.length);
-    await save.evaluate((button, key) => {
+    await submit.evaluate((button, key) => {
       button.addEventListener(
         "click",
         () => {
@@ -324,7 +376,7 @@ async function checkDetails({ page, t, shot, signed, width }) {
       );
     }, key);
   }
-  await save.click();
+  await submit.click();
   const saved = main.getByRole("link", {
     name: t("Open saved plan", "打开已存方案"),
   });
@@ -344,6 +396,7 @@ async function checkDetails({ page, t, shot, signed, width }) {
     new URL(await saved.getAttribute("href"), origin).searchParams.get("plan"),
     draft.id,
   );
+  assert.equal(draft.title, "My draft");
   const rows = draft.plan.semesters.flatMap((term) => term.courses);
   assert.ok(rows.every((c) => c.status === "planned" && c.credits === null));
   assert.ok(rows.some((c) => c.subject === "CIVICLL" && c.number === "2120"));
@@ -354,6 +407,56 @@ async function checkDetails({ page, t, shot, signed, width }) {
   );
   assert.ok(!rows.some((c) => c.subject === "ACCTMIS" && c.number === "2300"));
   await shot("saved");
+  const originalURL = page.url();
+  await button(t("Compare with my plan", "与我的规划对比")).click();
+  await dialog.getByLabel(t("Personal plan", "选择个人规划")).click();
+  await page
+    .locator('[role=option][data-choice-value="' + draft.id + '"]')
+    .click();
+  await dialog
+    .getByText(/CIVICLL 2120/)
+    .first()
+    .waitFor();
+  assert.equal(page.url(), originalURL);
+  await shot("my-plan");
+  await page.keyboard.press("Escape");
+  await dialog.waitFor({ state: "hidden" });
+  await button(t("Course key", "课程图例"))
+    .or(button(t("Key", "图例")))
+    .first()
+    .click();
+  await dialog.getByText("GE · F2", { exact: true }).waitFor();
+  await page.keyboard.press("Escape");
+  await dialog.waitFor({ state: "hidden" });
+  await main.getByLabel(t("Entry year", "入学年份")).click();
+  await page
+    .locator('[role=option][data-choice-value="' + "2027" + '"]')
+    .click();
+  await main.getByLabel(t("Planning campus", "规划校区")).click();
+  await page
+    .locator('[role=option][data-choice-value="' + "MNS" + '"]')
+    .click();
+  await page.waitForURL(
+    (url) =>
+      url.searchParams.get("entry") === "2027" &&
+      url.searchParams.get("campus") === "MNS",
+  );
+  await main.locator("#term-1268").waitFor({ state: "detached" });
+  await main.locator("#term-1278").waitFor();
+  assert.equal(await main.locator("#term-1268").count(), 0);
+  await main
+    .getByText(/Check if a campus change is needed|确认是否需转校区/)
+    .waitFor();
+  await main.getByText(/Course list pending|新课表待公布/i).waitFor();
+  await shot("project");
+  await save.click();
+  await submit.click();
+  await saved.waitFor();
+  const shifted = (await stored()).scenarios.at(-1).plan;
+  assert.ok(
+    shifted.semesters.some((s) => s.term?.replaceAll(" ", "") === "Autumn2027"),
+  );
+  assert.ok(JSON.stringify(shifted.schedule).includes("MNS"));
   await main
     .getByRole("link", { name: t("All pathways", "全部专业课单") })
     .click();
@@ -383,6 +486,7 @@ try {
       locale,
       new Set(),
     );
+    await context.route(origin + "/api/pathways*", (r) => r.continue());
     let offline = false;
     const errors = [];
     await context.route(origin + "/api/lists*", async (route) => {
@@ -430,6 +534,7 @@ try {
 
     await page.goto(origin + "/lists");
     await communityList.waitFor();
+    await links.first().waitFor();
     const initial = await links.count();
     assert.ok(initial > 0 && initial < 30, "Show a compact major preview");
     const bounds = await communityList.boundingBox();

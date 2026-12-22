@@ -10,6 +10,7 @@ import type {
   Variant,
 } from "@/lib/lists/pathway-schedule";
 import { yearName } from "./pathway-chart";
+import { Legend } from "./pathway-context";
 import { PathwayCourse } from "./pathway-course";
 
 type Props = {
@@ -29,7 +30,7 @@ function Semester({ term, props }: { term: PathwayTerm; props: Props }) {
     <section
       id={"term-" + term.key}
       tabIndex={-1}
-      className="min-w-0 scroll-mt-[calc(var(--app-header-height)+4.5rem)] overflow-hidden rounded-2xl border border-[#e0e5ed] bg-white target:ring-2 target:ring-indigo-300 focus:outline-none"
+      className="min-w-0 scroll-mt-[calc(var(--app-header-height)+var(--comparison-height)-1.5rem)] overflow-hidden rounded-2xl border border-[#e0e5ed] bg-white target:ring-2 target:ring-[#e7bd82] focus:outline-none"
     >
       <header
         className={
@@ -60,9 +61,13 @@ function Semester({ term, props }: { term: PathwayTerm; props: Props }) {
               ·{" "}
               {external
                 ? t("Transfer pending", "外修待审")
-                : term.key > "1272"
-                  ? t("Projected", "推算开课")
-                  : t("Published", "已发布")}
+                : props.data.authorPlan
+                  ? t("Author plan", "作者排课")
+                  : props.data.target?.shifted
+                    ? t("Check offerings", "待核对开课")
+                    : term.key > "1272"
+                      ? t("Projected", "推算开课")
+                      : t("Published", "已发布")}
             </p>
           </div>
         </div>
@@ -75,7 +80,12 @@ function Semester({ term, props }: { term: PathwayTerm; props: Props }) {
       </header>
       <ul className="divide-y divide-slate-100">
         {term.items.map((item) => (
-          <PathwayCourse {...props} key={item.original} item={item} />
+          <PathwayCourse
+            period={term.key}
+            {...props}
+            key={item.original}
+            item={item}
+          />
         ))}
       </ul>
     </section>
@@ -122,36 +132,70 @@ export function PathwayTerms(props: Props) {
       window.removeEventListener("scroll", update);
       cancelAnimationFrame(frame);
     };
-  }, [props.variant.id]);
+  }, [props.variant.id, props.data.target?.entry]);
   return (
     <article className="min-w-0" ref={ref}>
       <nav
-        className="sticky top-[var(--app-header-height)] z-10 mb-3 flex items-center gap-2 bg-[#f6f8fc]/95 py-1 backdrop-blur-sm"
+        className="sticky top-[calc(var(--app-header-height)+var(--comparison-height))] z-10 mb-3 flex items-center gap-1 border-b border-[#dfd7cf] bg-background/95 backdrop-blur-sm"
         aria-label={t("Academic years", "学年导航")}
       >
         <h2 className="mr-3 hidden text-section-title font-semibold md:block">
           {t("Courses by term", "学期课表")}
         </h2>
-        <div className="flex min-w-0 flex-1 rounded-xl border border-[#dee3ed] bg-white p-0.5 sm:flex-initial">
-          {years.map(({ year }, i) => (
+        <div
+          className="flex min-w-0 flex-1 [scrollbar-width:none] overflow-x-auto sm:flex-initial"
+          onKeyDown={(event) => {
+            const tabs = Array.from(event.currentTarget.querySelectorAll("a"));
+            const i = tabs.indexOf(event.target as HTMLAnchorElement);
+            if (i < 0) return;
+            const k = event.key;
+            const next =
+              k === "ArrowRight"
+                ? i + 1
+                : k === "ArrowLeft"
+                  ? i - 1
+                  : k === "Home"
+                    ? 0
+                    : k === "End"
+                      ? tabs.length - 1
+                      : null;
+            if (next !== null) {
+              event.preventDefault();
+              tabs[(next + tabs.length) % tabs.length].focus();
+            }
+          }}
+        >
+          {years.map(({ year, terms: slots }, i) => (
             <a
               key={year}
               href={"#year-" + year}
               aria-current={active === i ? "location" : undefined}
-              className="inline-flex min-h-11 min-w-0 flex-1 items-center justify-center rounded-[9px] text-meta font-medium text-slate-600 hover:bg-slate-50 aria-[current]:bg-[#ece9ff] aria-[current]:text-[#483397] sm:min-w-20 sm:text-control"
+              className="inline-flex min-h-12 min-w-12 flex-1 flex-col items-center justify-center gap-0.5 border-b-[3px] border-transparent text-meta leading-tight font-medium whitespace-nowrap text-muted-foreground hover:text-primary aria-[current]:border-primary aria-[current]:font-semibold aria-[current]:text-primary sm:min-w-24 sm:flex-row sm:gap-2 sm:px-3 sm:text-control"
             >
               {yearName(i, locale)}
+              <span className="text-meta font-normal tabular-nums max-[400px]:hidden">
+                {year}–{String(year + 1).slice(-2)}
+              </span>
+              <span className="sr-only">
+                {slots.reduce((sum, s) => sum + s.load, 0)}{" "}
+                {t("credits", "学分")}
+              </span>
             </a>
           ))}
         </div>
-        <a
-          href="#overview"
-          className="ml-auto inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-lg text-control font-medium text-slate-700 hover:bg-white"
-          aria-label={t("Back to semester load", "回到学期负荷")}
-        >
-          <Iconify iconify="lucide:arrow-up" size={16} />
-          <span className="hidden sm:inline">{t("Overview", "回到总览")}</span>
-        </a>
+        <div className="ml-auto flex items-center">
+          <Legend variant={props.variant} locale={locale} />
+          <a
+            href="#overview"
+            className="ml-auto inline-flex min-h-11 min-w-9 items-center justify-center gap-1 rounded-lg text-control font-medium text-slate-700 hover:bg-white"
+            aria-label={t("Back to semester load", "回到学期负荷")}
+          >
+            <Iconify iconify="lucide:arrow-up" size={16} />
+            <span className="hidden sm:inline">
+              {t("Overview", "回到总览")}
+            </span>
+          </a>
+        </div>
       </nav>
       {years.map(({ year, terms }, i) => (
         <section
@@ -160,7 +204,7 @@ export function PathwayTerms(props: Props) {
           key={year}
           tabIndex={-1}
           aria-label={yearName(i, locale)}
-          className="mb-6 scroll-mt-[calc(var(--app-header-height)+4.5rem)] focus:outline-none"
+          className="mb-6 scroll-mt-[calc(var(--app-header-height)+var(--comparison-height)-1.5rem)] focus:outline-none"
         >
           <div className="mb-2.5 flex items-center gap-2 text-meta text-slate-600">
             <h2 className="text-card-title font-semibold text-slate-900">
