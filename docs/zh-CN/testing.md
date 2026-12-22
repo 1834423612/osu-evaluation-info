@@ -2,6 +2,23 @@
 
 [English](../testing.md) · 简体中文
 
+## 学年管理与整学期课表预览
+
+使用 Node 24、Playwright 和已有专业课单数据的隔离本地应用。单元测试覆盖学分来源、移除学年、重复报告、混合分区和拼课总分。浏览器测试使用临时上下文、模拟账号和本地目录读取，覆盖跨页过期响应、重新聚焦与真实课单更新、移除学年后重载、班次校正、导出预览和手机 SSLE 提醒切换。可选截图目录变量包括 SSLE_OUTPUT、YEAR_SCREENSHOTS、GPA_SCREENSHOTS、LIST_SCREENSHOTS 和 TIMETABLE_SCREENSHOTS。
+
+```sh
+node --test tests/gpa/credit-origin.test.mjs tests/planning/year-management.test.mjs tests/planning/course-results.test.mjs tests/lists/sections.test.mjs tests/lists/pathway-bundles.test.mjs
+origin=http://127.0.0.1:3000
+node tests/planning/tabs.browser.mjs "$origin"
+node tests/planning/year-management.browser.mjs "$origin"
+node tests/lists/focus.browser.mjs "$origin"
+node tests/lists/pathway-bundles.browser.mjs "$origin"
+node tests/lists/review.browser.mjs "$origin"
+node tests/gpa/calculator.browser.mjs "$origin"
+node tests/calendar/timetable.browser.mjs "$origin"
+node tests/calendar/ssle-banner.browser.mjs "$origin"
+```
+
 ## 先修课反查和拼写纠错回归
 
 - 运行 `node --test tests/search/*.test.mjs` 检查编辑器范围、字段候选、纠错和排除条件。默认使用本地样例。可选 PostgreSQL 检查需要独立测试库。课单和教师库合成测试使用 PGlite。

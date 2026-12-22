@@ -2,6 +2,23 @@
 
 English · [简体中文](zh-CN/testing.md)
 
+## Stable semester planning and class schedule previews
+
+Use Node 24 and Playwright with an isolated local app and the published example dataset. Unit tests cover award origin, year removal, duplicate audits, mixed sections and bundle credit totals. Browser tests use disposable contexts, synthetic accounts and local catalog reads. They exercise stale replies across tabs, focus and real list changes, reloading a removed year, section correction, export previews and mobile SSLE boundaries. Optional screenshot directories are SSLE_OUTPUT, YEAR_SCREENSHOTS, GPA_SCREENSHOTS, LIST_SCREENSHOTS and TIMETABLE_SCREENSHOTS.
+
+```sh
+node --test tests/gpa/credit-origin.test.mjs tests/planning/year-management.test.mjs tests/planning/course-results.test.mjs tests/lists/sections.test.mjs tests/lists/pathway-bundles.test.mjs
+origin=http://127.0.0.1:3000
+node tests/planning/tabs.browser.mjs "$origin"
+node tests/planning/year-management.browser.mjs "$origin"
+node tests/lists/focus.browser.mjs "$origin"
+node tests/lists/pathway-bundles.browser.mjs "$origin"
+node tests/lists/review.browser.mjs "$origin"
+node tests/gpa/calculator.browser.mjs "$origin"
+node tests/calendar/timetable.browser.mjs "$origin"
+node tests/calendar/ssle-banner.browser.mjs "$origin"
+```
+
 ## Prerequisite lookup and spelling regression
 
 - Run `node --test tests/search/*.test.mjs` for editor scope, scoped field candidates, corrections and exclusion cases. The normal suite uses local fixtures. Optional PostgreSQL checks need an isolated test database. The synthetic list and RMP tests use PGlite.
