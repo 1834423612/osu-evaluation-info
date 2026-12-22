@@ -71,6 +71,15 @@ The 2.x correction keeps the original commit, code date and archived package met
 | [v2.3.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.3.0) | 2026-12-18 | `v2.3.0` | Guided BDP exports and report management |
 | [v2.4.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.4.0) | 2026-12-21 | `v2.4.0` | Major pathways, summer transfer and SSLE roster sync |
 | [v2.5.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.5.0) | 2026-12-21 | `v2.5.0` | Four-year plan comparison and semester browsing |
+| [v2.6.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.6.0) | 2026-12-22 | `v2.6.0` | Build and compare semester plans |
+
+## v2.6.0 — Build and compare semester plans
+
+- Compare two explicitly selected versions or check a local plan by term. Choose a campus and entry year, read the course key and rename an independent copy. Authors can add semester plans to existing lists or start from a template.
+- Course search and semester planning share a detail drawer. Duplicate undated audit observations and repeated section times no longer create extra items or conflicts in unambiguous cases. Feedback and development controls dock after dragging. Selection and confirmation use shared components.
+- Publish the December 21 baseline to PostgreSQL before enabling the reader. The [operator guide](testing.md) covers verification, backup and rollback. Private drafts and existing lists remain available. A previous client can drop new study fields or hidden-item preferences when saving. Fisher's Autumn 2027 course list was still pending on December 22.
+
+[v2.5.0 → v2.6.0](https://github.com/1834423612/osu-evaluation-info/compare/v2.5.0...v2.6.0)
 
 ## v2.5.0 — Four-year plan comparison and semester browsing
 
