@@ -842,7 +842,7 @@ const appearance = `
   padding: 3px;
   scrollbar-gutter: stable;
 }
-.dw-syllabus-radio:has(input:enabled)::after {content:"";position:absolute;inset:0;border-radius:inherit;z-index:1;cursor:pointer}
+.dw-syllabus-radio:has([role=radio]:enabled)::after {content:"";position:absolute;inset:0;border-radius:inherit;z-index:1;cursor:pointer}
 .dw-syllabus-choice :is(button,a) {position:relative;z-index:2}
 .dw-syllabus-choice-top {
   display: flex;
