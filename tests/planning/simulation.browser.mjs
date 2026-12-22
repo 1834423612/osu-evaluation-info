@@ -61,10 +61,20 @@ const timed = (id, start, end, days = [0, 2]) => ({
     },
   ],
 });
+const thursday = timed("thursday", "08:00", "09:00", [3]);
+// Three identical evening rows from the same class, as in OSU class 3862.
+for (let i = 0; i < 3; i++)
+  thursday.meetings.push({
+    ...thursday.meetings[0],
+    days: [2],
+    startTime: "7:15 pm",
+    endTime: "9:00 pm",
+    location: null,
+  });
 const catalog = [
-  ["5555", [timed("thursday", "08:00", "09:00", [3])]],
+  ["5555", [thursday]],
   ["6666", [timed("friday", "08:00", "09:00", [4])]],
-  ["7777", [timed("midday", "12:00", "13:00", [3])]],
+  ["7777", [timed("midday", "12:00", "12:35", [3])]],
   ["1111", [timed("fixed", "09:00", "10:00")]],
   ["2222", [timed("near", "10:10", "11:00"), timed("late", "12:00", "13:00")]],
   [
@@ -363,7 +373,37 @@ try {
     const weekday = settings.getByRole("radiogroup", {
       name: t("Day to avoid", "避开星期"),
     });
+    assert.equal(
+      await settings
+        .locator(
+          'select:visible, input[type="time"]:visible, input[type="checkbox"]:visible',
+        )
+        .count(),
+      0,
+      "preferences use the site controls",
+    );
+    for (const name of [
+      t("Start time", "开始时间"),
+      t("End time", "结束时间"),
+    ]) {
+      const trigger = settings.getByRole("combobox", { name, exact: true });
+      assert.equal(await trigger.evaluate((node) => node.tagName), "BUTTON");
+    }
     const monday = weekday.getByRole("radio", { name: t("Mon", "周一") });
+    const applied = settings.getByRole("group", {
+      name: t("Blocked times", "已避开时段"),
+    });
+    const editing = settings.getByRole("status", {
+      name: t("Time being edited", "当前编辑时段"),
+    });
+    assert.match(
+      await applied.innerText(),
+      /No times blocked|尚未避开任何时段/,
+    );
+    assert.match(
+      await editing.innerText(),
+      /Mon.*12:00–13:00|周一.*12:00–13:00/,
+    );
     // Roving focus moves on the next task. Keep the navigation key held
     // until Radix transfers focus and selects the next day.
     await monday.focus();
@@ -376,6 +416,8 @@ try {
         await weekday
           .getByRole("radio", { name, checked: true })
           .waitFor({ timeout: 3000 });
+        assert.ok((await editing.innerText()).includes(name));
+        assert.equal(await applied.getByRole("button").count(), 0);
       } finally {
         await page.keyboard.up(key);
       }
@@ -388,6 +430,23 @@ try {
       exact: true,
     });
     await block.click();
+    assert.match(
+      await applied.innerText(),
+      /Mon.*12:00–13:00|周一.*12:00–13:00/,
+    );
+    await weekday.getByRole("radio", { name: t("Tue", "周二") }).click();
+    assert.match(
+      await editing.innerText(),
+      /Tue.*12:00–13:00|周二.*12:00–13:00/,
+    );
+    assert.match(
+      await applied.innerText(),
+      /Mon.*12:00–13:00|周一.*12:00–13:00/,
+    );
+    await page.screenshot({
+      path: resolve(out, `blocked-${width}-${locale}.png`),
+    });
+    await monday.click();
     await settings
       .getByText(t("This time is already blocked.", "这个时段已在避开范围内。"))
       .waitFor();
@@ -562,6 +621,38 @@ try {
       "first simulation refreshes every section including fixed and asynchronous courses",
     );
     const frame = dialog.locator("[data-simulation-timetable]");
+    assert.equal(
+      await frame
+        .getByRole("button", { name: /CSE 5555.*19:15–21:00/ })
+        .count(),
+      1,
+    );
+    const agendaButton = frame.getByRole("button", {
+      name: t("Agenda", "日程列表"),
+      exact: true,
+    });
+    await agendaButton.click();
+    const agenda = frame.getByRole("region", {
+      name: t("Class agenda", "课程日程列表"),
+    });
+    const short = agenda.getByRole("button", { name: /CSE 7777.*12:00–12:35/ });
+    assert.match(await short.innerText(), /12:00–12:35/);
+    assert.match(
+      await short.innerText(),
+      /Course 7777 with a long, readable title/,
+    );
+    await short.click();
+    const more = page.getByRole("dialog", {
+      name: t("Selected class details", "所选课程详情"),
+      exact: true,
+    });
+    assert.match(await more.innerText(), /12:00–12:35/);
+    await page.keyboard.press("Escape");
+    await more.waitFor({ state: "hidden" });
+    await page.screenshot({
+      path: resolve(out, `agenda-${width}-${locale}.png`),
+    });
+    await agendaButton.click();
     const initialFrame = await frame.evaluate((element) => [
       element.dataset.timeStart,
       element.dataset.timeEnd,
@@ -833,6 +924,7 @@ try {
         fitted.parentScroll <= 1,
       `whole timetable must fit at ${width}px: ${JSON.stringify(fitted)}`,
     );
+    await checkEventLabels(grid);
     if (width === 1440) {
       const detail = await frame
         .locator('button[data-availability="open"]')
@@ -893,6 +985,13 @@ try {
     const stored = await page.evaluate(
       (key) => JSON.parse(localStorage.getItem(key)),
       PLAN_STORAGE_KEY,
+    );
+    assert.equal(
+      stored.schedule.calendars[0].events.filter(
+        (event) =>
+          event.title === "CSE 5555" && easternMinutes(event.start) === 1155,
+      ).length,
+      15,
     );
     assert.ok(
       stored.schedule.calendars[0].events.some(
@@ -1047,6 +1146,11 @@ try {
       .getByText(t("Saved schedule 1 / 2", "已保存课表 1 / 2"), { exact: true })
       .waitFor();
     const savedDialog = page.getByRole("dialog").filter({ has: savedOptions });
+    // Drawer focus moves after mount. Arrow keys belong to the focused dialog.
+    await page.waitForFunction(
+      (node) => node.contains(document.activeElement),
+      await savedDialog.elementHandle(),
+    );
     const savedWeek = savedDialog.locator('[data-fit="true"]');
     const savedScale = await savedWeek.evaluate((element) =>
       element.style.getPropertyValue("--hour-count"),
@@ -1129,6 +1233,7 @@ try {
     );
     assert.match(await simultaneous.getAttribute("aria-label"), /Full|已满/);
     assert.ok(await save.isDisabled());
+    await checkEventLabels(grid);
     await page.screenshot({
       path: resolve(out, `simultaneous-${width}-${locale}.png`),
     });
@@ -1152,4 +1257,48 @@ try {
   }
 } finally {
   await browser.close();
+}
+
+async function checkEventLabels(grid) {
+  const failures = await grid
+    .locator("[data-simulation-event]")
+    .evaluateAll((buttons) => {
+      const errors = [];
+      for (const button of buttons) {
+        const box = button.getBoundingClientRect();
+        if (!box.width || !box.height) continue;
+        if (box.width >= 100 && box.height >= 11 && !button.innerText.trim())
+          errors.push(["missing label", box.width, box.height]);
+        const walker = document.createTreeWalker(button, NodeFilter.SHOW_TEXT);
+        const range = document.createRange();
+        while (walker.nextNode()) {
+          const node = walker.currentNode;
+          if (!node.textContent.trim()) continue;
+          range.selectNodeContents(node);
+          for (const text of range.getClientRects()) {
+            if (
+              text.width &&
+              text.height &&
+              (text.left < box.left - 1 ||
+                text.right > box.right + 1 ||
+                text.top < box.top - 1 ||
+                text.bottom > box.bottom + 1)
+            )
+              errors.push([
+                node.textContent,
+                box.width,
+                box.height,
+                text.width,
+                text.height,
+              ]);
+          }
+        }
+      }
+      return errors;
+    });
+  assert.deepEqual(
+    failures,
+    [],
+    "short and narrow event labels must stay inside their period",
+  );
 }

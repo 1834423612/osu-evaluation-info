@@ -1,7 +1,7 @@
 "use client";
 import { PlanAction } from "./plan-action";
 import { Button } from "@/components/ui/button";
-import { RadioGroup } from "radix-ui";
+import { SimulationBlocks } from "./simulation-blocks";
 import { CampusLabel } from "@/components/ui/campus-label";
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -50,14 +50,12 @@ import {
   type SimulationFetchProgress,
 } from "@/lib/planning/simulation-availability";
 import {
-  simulationTime as timeLabel,
   conflictLabel,
   ScheduleSummary,
   SeatBadge,
   ScheduleNavigation,
 } from "./simulation-status";
 type Result = ReturnType<typeof simulateSchedule>;
-const times = Array.from({ length: 97 }, (_, i) => i * 15);
 type NavigationEvent = Pick<
   ReactKeyboardEvent,
   "altKey" | "ctrlKey" | "metaKey" | "shiftKey" | "defaultPrevented" | "key"
@@ -198,9 +196,6 @@ export function SemesterSimulation({
   const [optionIndex, setOptionIndex] = useState(0);
   const worker = useRef<Worker | null>(null);
   const request = useRef<AbortController | null>(null);
-  const [day, setDay] = useState("0"),
-    [start, setStart] = useState("720"),
-    [end, setEnd] = useState("780");
   const preferences =
     plan.schedule.simulationPreferences?.[term] ?? defaultSimulationPreferences;
   // A row's imported section is evidence, not an explicit simulation constraint.
@@ -231,10 +226,10 @@ export function SemesterSimulation({
       event.preventDefault();
       event.stopPropagation();
       setSaveNotice("");
-      setOptionIndex(
+      setOptionIndex((current) =>
         Math.max(
           0,
-          Math.min(simulation.alternatives.length - 1, activeIndex + step),
+          Math.min(simulation.alternatives.length - 1, current + step),
         ),
       );
       navigation.current?.focus({ preventScroll: true });
@@ -242,7 +237,7 @@ export function SemesterSimulation({
     // The dialog's default Close focus is a sibling of this component, not its descendant.
     window.addEventListener("keydown", navigate, true);
     return () => window.removeEventListener("keydown", navigate, true);
-  }, [preview, simulation, activeIndex]);
+  }, [preview, simulation]);
   useEffect(
     () => () => {
       request.current?.abort();
@@ -425,24 +420,6 @@ export function SemesterSimulation({
         ),
       )
       .map((choice) => choice.key) ?? [];
-  const alreadyBlocked = (from: number, to: number) =>
-    preferences.blocked.some(
-      (b) => b.days.includes(Number(day)) && b.start <= from && b.end >= to,
-    );
-  const blockMessage =
-    preferences.blocked.length >= 30
-      ? t(
-          "Remove a time before adding more. The limit is 30.",
-          "已达 30 条上限，请先移除一个时段。",
-        )
-      : Number(end) <= Number(start)
-        ? t(
-            "End time must be later than start time.",
-            "结束时间应晚于开始时间。",
-          )
-        : alreadyBlocked(Number(start), Number(end))
-          ? t("This time is already blocked.", "这个时段已在避开范围内。")
-          : "";
   function reviewSection(key: string, classNumber: string) {
     setView("settings");
     requestAnimationFrame(() => {
@@ -778,134 +755,12 @@ export function SemesterSimulation({
                 )}
               </p>
             </div>
-            <section className="min-w-0">
-              <h3 className="m-0 flex items-center gap-1.5 text-card-title font-semibold">
-                <Iconify iconify="lucide:sliders-horizontal" size={14} />
-                {t("Avoid days or times", "避开指定日期与时段")} ·{" "}
-                {preferences.blocked.length}
-              </h3>
-              <div className="mt-3 grid grid-cols-[repeat(2,_minmax(0,_1fr))] items-center gap-1.5">
-                <RadioGroup.Root
-                  value={day}
-                  onValueChange={setDay}
-                  orientation="horizontal"
-                  className="col-span-full grid grid-cols-7 gap-0.5 rounded-lg border border-border bg-card p-0.5"
-                  aria-label={t("Day to avoid", "避开星期")}
-                >
-                  {days.map((label, i) => (
-                    <RadioGroup.Item
-                      type="button"
-                      key={label}
-                      value={String(i)}
-                      className="min-h-9 min-w-0 cursor-pointer rounded-md text-meta font-medium text-muted-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary data-[state=checked]:bg-accent data-[state=checked]:font-semibold data-[state=checked]:text-primary"
-                    >
-                      {label}
-                    </RadioGroup.Item>
-                  ))}
-                </RadioGroup.Root>
-                <label className="flex min-w-0 flex-wrap items-center gap-1 text-meta text-muted-foreground">
-                  {t("From", "从")}
-                  <ChoiceSelect
-                    className="text-meta"
-                    aria-label={t("Start time", "开始时间")}
-                    value={start}
-                    onValueChange={setStart}
-                  >
-                    {times.slice(0, -1).map((n) => (
-                      <option key={n} value={n}>
-                        {timeLabel(n)}
-                      </option>
-                    ))}
-                  </ChoiceSelect>
-                </label>
-                <label className="flex min-w-0 flex-wrap items-center gap-1 text-meta text-muted-foreground">
-                  {t("To", "至")}
-                  <ChoiceSelect
-                    className="text-meta"
-                    aria-label={t("End time", "结束时间")}
-                    value={end}
-                    onValueChange={setEnd}
-                  >
-                    {times.slice(1).map((n) => (
-                      <option key={n} value={n}>
-                        {timeLabel(n)}
-                      </option>
-                    ))}
-                  </ChoiceSelect>
-                </label>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="min-h-9 min-w-0 gap-1 px-1 text-meta"
-                  disabled={!!blockMessage}
-                  onClick={() =>
-                    preference({
-                      ...preferences,
-                      blocked: [
-                        ...preferences.blocked,
-                        {
-                          days: [Number(day)],
-                          start: Number(start),
-                          end: Number(end),
-                        },
-                      ],
-                    })
-                  }
-                >
-                  <Iconify iconify="lucide:plus" size={14} />
-                  {t("Block time", "避开时段")}
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="min-h-9 min-w-0 gap-1 px-1 text-meta"
-                  disabled={
-                    preferences.blocked.length >= 30 || alreadyBlocked(0, 1440)
-                  }
-                  onClick={() =>
-                    preference({
-                      ...preferences,
-                      blocked: [
-                        ...preferences.blocked,
-                        { days: [Number(day)], start: 0, end: 1440 },
-                      ],
-                    })
-                  }
-                >
-                  <Iconify iconify="lucide:calendar-days" size={14} />
-                  {t("Block day", "避开全天")}
-                </Button>
-              </div>
-              {blockMessage && (
-                <p
-                  role="status"
-                  className="mt-1 rounded-md bg-[#fff5db] px-2 py-1 text-meta text-[#774b12]"
-                >
-                  {blockMessage}
-                </p>
-              )}
-              <div className="m-[8px_0_0] flex flex-wrap items-center gap-[5px] [&:empty]:hidden">
-                {preferences.blocked.map((b, i) => (
-                  <button
-                    className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-md border border-border bg-card px-2 text-meta font-medium tabular-nums hover:border-destructive/50 hover:text-destructive focus-visible:outline-2 focus-visible:outline-primary"
-                    key={i}
-                    onClick={() =>
-                      preference({
-                        ...preferences,
-                        blocked: preferences.blocked.filter((_, j) => j !== i),
-                      })
-                    }
-                    aria-label={`${t("Remove", "移除")} ${b.days.map((d) => days[d]).join("/")} ${timeLabel(b.start)}–${timeLabel(b.end)}`}
-                  >
-                    {b.days.map((d) => days[d]).join("/")} {timeLabel(b.start)}–
-                    {timeLabel(b.end)}
-                    <Iconify iconify="lucide:x" size={12} />
-                  </button>
-                ))}
-              </div>
-            </section>
+            <SimulationBlocks
+              blocked={preferences.blocked}
+              days={days}
+              locale={locale}
+              onChange={(blocked) => preference({ ...preferences, blocked })}
+            />
           </div>
           <button
             type="button"

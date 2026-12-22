@@ -3,7 +3,11 @@ export { newYorkTime } from "./dates.ts";
 import type { Plan } from "../planning/model.ts";
 import { boardCourses, semesterCampus } from "../planning/workspace.ts";
 import { courseCampus } from "../planning/schedule.ts";
-import { meetingSlots, type SimulationChoice } from "../planning/simulation.ts";
+import {
+  meetingSlots,
+  simulationMeetings,
+  type SimulationChoice,
+} from "../planning/simulation.ts";
 import { isNoClassDate, type AcademicDay } from "./academic.ts";
 import {
   calendarSchema,
@@ -81,7 +85,9 @@ export function calendarFromSimulation(
         /distance learning|^DL$/i.test(section.instructionMode)
       )
         flexible.push(choice.key + suffix);
-      for (const [index, meeting] of section.meetings.entries()) {
+      for (const [index, meeting] of simulationMeetings(
+        section.meetings,
+      ).entries()) {
         const slots = meetingSlots([meeting]);
         const start = meeting.startDate?.slice(0, 10),
           end = meeting.endDate?.slice(0, 10);

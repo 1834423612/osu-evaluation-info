@@ -42,6 +42,34 @@ export function sessionSectionsForTerm(
       !section || item.section === section || item.classNumber === section,
   );
 }
+/** OSU can publish the same period under multiple meeting numbers within
+ * one class. Keep distinct dates, rooms and any remaining days intact.
+ * Never change the original catalog rows or combine different classes. */
+export function simulationMeetings(meetings: CatalogMeeting[]) {
+  if (meetings.length < 2) return meetings;
+  const seen = new Set<string>();
+  return meetings.flatMap((meeting) => {
+    if (!meeting.days.length || !meeting.startTime || !meeting.endTime)
+      return [meeting];
+    const period = JSON.stringify([
+      meeting.startTime,
+      meeting.endTime,
+      meeting.startDate,
+      meeting.endDate,
+      meeting.location?.trim() || null,
+    ]);
+    const days = meeting.days.filter((day) => {
+      const key = period + day;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+    if (!days.length) return [];
+    return [
+      days.length === meeting.days.length ? meeting : { ...meeting, days },
+    ];
+  });
+}
 export function meetingSlots(meetings: CatalogMeeting[]): Slot[] {
   return meetings.flatMap((m) => {
     const start = minuteOfDay(m.startTime),
@@ -87,7 +115,13 @@ export function sectionGroups(course: CatalogCourse) {
   const groups = new Map<string, CatalogSection[]>();
   for (const section of course.sections) {
     const component = section.component || "Class";
-    groups.set(component, [...(groups.get(component) ?? []), section]);
+    groups.set(component, [
+      ...(groups.get(component) ?? []),
+      {
+        ...section,
+        meetings: simulationMeetings(section.meetings),
+      },
+    ]);
   }
   return [...groups].map(([component, sections]) => ({ component, sections }));
 }
@@ -136,7 +170,11 @@ function conflict(
 /** Only mark the actual session. Sibling labs and other weekdays can be valid. */
 export function conflictsForMeeting(
   conflicts: SimulationConflict[],
-  event: Pick<ConflictMeeting, "key" | "classNumber" | "day" | "start" | "end">,
+  event: Pick<
+    ConflictMeeting,
+    "key" | "classNumber" | "day" | "start" | "end"
+  > &
+    Partial<Pick<ConflictMeeting, "from" | "to">>,
   date?: string,
 ) {
   return conflicts.filter(
@@ -146,6 +184,8 @@ export function conflictsForMeeting(
         (slot) =>
           slot.key === event.key &&
           slot.classNumber === event.classNumber &&
+          (event.from === undefined || slot.from === event.from) &&
+          (event.to === undefined || slot.to === event.to) &&
           slot.start === event.start &&
           slot.end === event.end,
       ) &&
@@ -181,7 +221,7 @@ export function simulationDiagnostics(
     )
       unknown.push(choice.key);
     const own = choice.sections.flatMap(({ meetings, classNumber, section }) =>
-      meetingSlots(meetings).map((slot) => ({
+      meetingSlots(simulationMeetings(meetings)).map((slot) => ({
         ...slot,
         key: choice.key,
         classNumber,

@@ -4,7 +4,11 @@ import type {
   CatalogSection,
 } from "../catalog/types";
 import { isOnlineMeeting } from "../catalog/presentation.ts";
-import { meetingSlots, type SimulationChoice } from "./simulation.ts";
+import {
+  meetingSlots,
+  simulationMeetings,
+  type SimulationChoice,
+} from "./simulation.ts";
 
 export type MeetingDelivery = "online" | "in-person" | "unknown";
 
@@ -77,7 +81,7 @@ export function timetableMeetings(choices: SimulationChoice[]) {
   return choices.flatMap((choice) =>
     choice.sections.flatMap((section: CatalogSection) => {
       const meetings: (CatalogMeeting | undefined)[] = section.meetings.length
-        ? section.meetings
+        ? simulationMeetings(section.meetings)
         : [undefined];
       return meetings.map((meeting, index) => ({
         id: `${choice.key}|${section.classNumber}|${index}`,
@@ -88,14 +92,14 @@ export function timetableMeetings(choices: SimulationChoice[]) {
         startDate: meeting?.startDate?.slice(0, 10) ?? null,
         endDate: meeting?.endDate?.slice(0, 10) ?? null,
         session: section.session,
-        sessionDates: section.meetings
-          .map((m) =>
-            [m.startDate?.slice(0, 10), m.endDate?.slice(0, 10)]
-              .filter(Boolean)
-              .join(" – "),
-          )
+        sessionDates: [
+          ...new Set([
+            meeting?.startDate?.slice(0, 10),
+            meeting?.endDate?.slice(0, 10),
+          ]),
+        ]
           .filter(Boolean)
-          .join(" · "),
+          .join(" – "),
         selfPaced:
           /^(?:Distance Learning|DL)$/i.test(section.instructionMode) &&
           !section.meetings.some((m) => meetingSlots([m]).length),

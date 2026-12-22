@@ -9,6 +9,8 @@ import {
 } from "../../src/lib/planning/simulation.ts";
 import { emptyPlan, planSchema } from "../../src/lib/planning/model.ts";
 import { mergeSnapshots } from "../../src/lib/planning/snapshots.ts";
+import { timetableMeetings } from "../../src/lib/planning/timetable.ts";
+import { calendarFromSimulation } from "../../src/lib/calendar/schedules.ts";
 const preferences = { compact: true, buffer: 10, blocked: [] };
 const section = (id, start, end, day = 0, dates = {}) => ({
   classNumber: id,
@@ -27,6 +29,145 @@ test("semester codes use OSU Spring, Summer and Autumn identifiers", () => {
   assert.equal(semesterCatalogCode("Autumn2026"), "1268");
   assert.equal(semesterCatalogCode("Summer2027"), "1274");
   assert.throws(() => semesterCatalogCode("unassigned"));
+});
+
+// Spring 2027 Columbus class 3862 has four upstream meeting numbers. Rows
+// 3, 4 and 5 describe the same Wednesday evening, with no room supplied.
+function accounting() {
+  const dates = { startDate: "2027-01-11", endDate: "2027-04-26" };
+  const lecture = section("3862", "8:00 am", "8:55 am", 2, {
+    ...dates,
+    location: "Schoenbaum Hall 105",
+  });
+  lecture.section = "0100";
+  lecture.session = "Regular Academic Term";
+  lecture.instructionMode = "Hybrid Delivery";
+  for (let i = 0; i < 3; i++)
+    lecture.meetings.push({
+      ...dates,
+      days: [2],
+      startTime: "7:15 pm",
+      endTime: "9:00 pm",
+      location: null,
+    });
+  return { key: "ACCTMIS 2200", sections: [lecture] };
+}
+
+test("duplicate Wednesday rows in a single OSU class do not block automatic or pinned schedules", () => {
+  const choice = accounting();
+  const original = structuredClone(choice);
+  assert.deepEqual(simulationDiagnostics([choice], preferences).conflicts, []);
+  for (const fixed of [{}, { [choice.key]: ["3862"] }]) {
+    const result = simulateSchedule(
+      [
+        {
+          subject: "ACCTMIS",
+          catalogNumber: "2200",
+          sections: choice.sections,
+        },
+      ],
+      fixed,
+      preferences,
+    );
+    assert.equal(result.alternatives.length, 1);
+    assert.equal(result.conflicts.length, 0);
+    assert.equal(result.choices[0].sections[0].meetings.length, 2);
+  }
+  assert.deepEqual(choice, original);
+});
+
+test("a repeated meeting still conflicts once with a blocked time and with another course", () => {
+  const evening = section("1234", "20:00", "21:30", 2);
+  const { conflicts } = simulationDiagnostics(
+    [accounting(), { key: "CSE 1223", sections: [evening] }],
+    { ...preferences, blocked: [{ days: [2], start: 1155, end: 1170 }] },
+  );
+  assert.deepEqual(
+    conflicts.map((c) => [c.reason, c.start, c.end]),
+    [
+      ["blocked", 1155, 1170],
+      ["overlap", 1200, 1260],
+    ],
+  );
+});
+
+test("each unique class period appears once on the grid and once per occurrence in the saved calendar", () => {
+  const choices = [accounting()];
+  const rows = timetableMeetings(choices);
+  assert.deepEqual(
+    rows.map((r) => [r.slots[0].start, r.slots[0].end, r.location]),
+    [
+      [480, 535, "Schoenbaum Hall 105"],
+      [1155, 1260, null],
+    ],
+  );
+  assert.equal(rows[1].sessionDates, "2027-01-11 – 2027-04-26");
+  const calendar = calendarFromSimulation(
+    emptyPlan(),
+    "Spring2027",
+    choices,
+    [],
+    "accounting",
+  );
+  assert.equal(calendar.events.length, 30);
+  assert.equal(new Set(calendar.events.map((e) => e.start)).size, 30);
+});
+
+test("different Wednesday dates in the same class keep independent details and conflict markers", () => {
+  const choice = accounting();
+  const evening = choice.sections[0].meetings[1];
+  const dated = (date) => ({ ...evening, startDate: date, endDate: date });
+  choice.sections[0].meetings = [dated("2027-01-13"), dated("2027-01-20")];
+  const other = {
+    key: "CSE 1223",
+    sections: [section("1234", "20:00", "21:30", 2, dated("2027-01-20"))],
+  };
+  const { conflicts } = simulationDiagnostics([choice, other], preferences);
+  assert.equal(conflicts.length, 1);
+  const rows = timetableMeetings([choice]);
+  assert.equal(rows.length, 2);
+  const matching = (i, date) =>
+    conflictsForMeeting(conflicts, { ...rows[i], ...rows[i].slots[0] }, date)
+      .length;
+  assert.equal(matching(0), 0);
+  assert.equal(matching(1), 1);
+  assert.equal(matching(0, "2027-01-13"), 0);
+  assert.equal(matching(1, "2027-01-20"), 1);
+  assert.equal(rows[0].sessionDates, "2027-01-13");
+});
+
+test("coincident rows keep distinct locations and real overlaps, even in one class", () => {
+  const choice = accounting();
+  const first = choice.sections[0].meetings[0];
+  choice.sections[0].meetings = [first, { ...first, location: "Other Hall" }];
+  assert.equal(
+    simulationDiagnostics([choice], preferences).conflicts.length,
+    1,
+  );
+  assert.equal(timetableMeetings([choice]).length, 2);
+  choice.sections[0].meetings = [first, { ...first, startTime: "8:10 am" }];
+  assert.equal(
+    simulationDiagnostics([choice], preferences).conflicts.length,
+    1,
+  );
+});
+
+test("multi-day rows deduplicate only their shared day", () => {
+  const choice = accounting();
+  const first = choice.sections[0].meetings[0];
+  choice.sections[0].meetings = [
+    { ...first, days: [0, 2] },
+    { ...first, days: [2, 4] },
+  ];
+  const rows = timetableMeetings([choice]);
+  assert.deepEqual(
+    rows.flatMap((r) => r.slots.map((s) => s.day)),
+    [0, 2, 4],
+  );
+  assert.equal(
+    simulationDiagnostics([choice], preferences).conflicts.length,
+    0,
+  );
 });
 test("cached course details do not treat credit or unassigned planner buckets as semesters", () => {
   const cached = {
