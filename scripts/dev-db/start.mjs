@@ -41,6 +41,8 @@ export function fingerprint(release) {
     const path = "data/planning/pathway-" + artifact + ".json";
     hash.update(path + "\0").update(readFileSync(path));
   }
+  const substitutions = "data/planning/pathway-substitutions.jsonl";
+  hash.update(substitutions + "\0").update(readFileSync(substitutions));
   if (release) hash.update("\0reference:" + release);
   return hash.digest("hex").slice(0, 16);
 }

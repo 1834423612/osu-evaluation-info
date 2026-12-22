@@ -94,11 +94,12 @@ export const scenarios = [
   },
   {
     seed: "pathways",
-    routes: "pathways",
+    routes: "pathways pathways/options",
     minimum: {
       "osu_planning_dev.pathway_current": 1,
       "osu_planning_dev.pathway_program": 30,
       "osu_planning_dev.pathway_course": 635,
+      "osu_planning_dev.pathway_substitution": 1,
     },
   },
   {

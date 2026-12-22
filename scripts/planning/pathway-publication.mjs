@@ -11,6 +11,7 @@ const table = () => ({
   current: planningTable("pathway_current"),
   programs: planningTable("pathway_program"),
   courses: planningTable("pathway_course"),
+  substitutions: planningTable("pathway_substitution"),
 });
 
 export async function pathwayStatus(db) {
@@ -54,6 +55,22 @@ async function verify(db, release) {
     programs: majors.rows,
     courses: records.rows,
   };
+  // A 2.6 release has no substitution row, and its original digest must
+  // continue to verify even on a database predating the additive table.
+  const { substitutions } = table();
+  const {
+    rows: [{ installed }],
+  } = await db.query("SELECT to_regclass($1) IS NOT NULL AS installed", [
+    substitutions,
+  ]);
+  if (installed) {
+    const {
+      rows: [snapshot],
+    } = await db.query(`SELECT data FROM ${substitutions} WHERE release=$1`, [
+      release,
+    ]);
+    if (snapshot) payload.substitutions = snapshot.data;
+  }
   if (
     row.programs !== majors.rows.length ||
     row.courses !== records.rows.length ||
@@ -89,6 +106,11 @@ async function insert(db, release, payload) {
     FROM json_to_recordset($2::json) AS rows(code text,evidence json,guides json,sections json)`,
     [release, JSON.stringify(payload.courses)],
   );
+  if (payload.substitutions)
+    await db.query(
+      `INSERT INTO ${table().substitutions} (release,data) VALUES ($1,$2)`,
+      [release, JSON.stringify(payload.substitutions)],
+    );
 }
 
 async function switchRelease(db, release, expected, payload) {

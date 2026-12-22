@@ -7,7 +7,6 @@ import { planningSchema } from "../../src/lib/planning/namespace.ts";
 import {
   activatePathways,
   pathwayStatus,
-  preparePathways,
   publishPathways,
 } from "./pathway-publication.mjs";
 
@@ -46,7 +45,9 @@ if (
 if (!write && values.apply) throw Error("Read-only action");
 const publication =
   action === "plan" || action === "publish"
-    ? preparePathways((await import("./pathway-fixture.mjs")).pathwaySource)
+    ? (await import("./substitution-publication.mjs")).prepareSubstitutions(
+        (await import("./pathway-fixture.mjs")).pathwaySource,
+      )
     : undefined;
 if (action === "plan") {
   const {
@@ -60,6 +61,10 @@ if (action === "plan") {
       format,
       meta,
       programs: programs.length,
+      substitutionCourses: Object.keys(
+        publication.payload.substitutions.catalog,
+      ).length,
+      surveys: publication.payload.substitutions.surveys.length,
       variants: programs.reduce((n, p) => n + p.program.variants.length, 0),
       catalog: courses.filter((c) => c.evidence).length,
       guideLookups: courses.filter((c) => c.guides.length).length,

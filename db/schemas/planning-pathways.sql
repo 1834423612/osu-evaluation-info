@@ -30,6 +30,11 @@ CREATE TABLE IF NOT EXISTS osu_planning.pathway_course (
   PRIMARY KEY (release, code),
   CHECK (evidence IS NOT NULL OR json_array_length(guides) > 0)
 );
+-- Optional on releases published before substitutions were introduced.
+CREATE TABLE IF NOT EXISTS osu_planning.pathway_substitution (
+  release text PRIMARY KEY REFERENCES osu_planning.pathway_release(id),
+  data json NOT NULL CHECK (json_typeof(data) = 'object')
+);
 CREATE TABLE IF NOT EXISTS osu_planning.pathway_current (
   singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton),
   release text NOT NULL REFERENCES osu_planning.pathway_release(id)

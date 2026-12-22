@@ -18,6 +18,7 @@ export function planningTable(
     | "pathway_release"
     | "pathway_program"
     | "pathway_course"
+    | "pathway_substitution"
     | "pathway_current"
     | "academic_calendar"
     | "ssle_roster_current"
