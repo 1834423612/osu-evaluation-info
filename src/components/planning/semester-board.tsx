@@ -44,7 +44,9 @@ import { CourseStatus } from "./course-status";
 import { CatalogTermSelect } from "./catalog-term";
 import dynamic from "next/dynamic";
 import { Iconify, Search, GitBranch } from "@/components/ui/icons";
-import type { Plan } from "@/lib/planning/model";
+import { academicYear, type Plan } from "@/lib/planning/model";
+import { addAcademicYear, boardTerms } from "@/lib/planning/year-management";
+import { RemoveYear, RemovedYears } from "./year-management";
 import { setCourseUserStatus } from "@/lib/planning/course-status";
 import {
   catalogKey,
@@ -73,7 +75,6 @@ import {
 import {
   courseCampus,
   placeCourse,
-  termOrder,
   setSemesterCampus,
 } from "@/lib/planning/schedule";
 import {
@@ -647,7 +648,9 @@ export function SemesterBoard({
   const [details, setDetails] = useState<Record<string, PlanningCourseDetail>>(
     {},
   );
-  const [targetTerm, setTargetTerm] = useState(() => arrival ?? nextSemester());
+  const [requestedTerm, setTargetTerm] = useState(
+    () => arrival ?? nextSemester(),
+  );
   // Wait for the lazy board and its responsive order before moving focus. A
   // proposal can end several screens below the first newly scheduled course.
   useEffect(() => {
@@ -687,13 +690,27 @@ export function SemesterBoard({
       target?.focus({ preventScroll: true });
     });
   }
+  const terms = useMemo(() => boardTerms(plan, all), [plan, all]);
+  const targetTerm = plan.schedule.removedYears?.[academicYear(requestedTerm)]
+    ? (terms.find((term) => term === nextSemester()) ??
+      terms.find((term) => term === currentSemester()) ??
+      terms[0] ??
+      nextSemester())
+    : requestedTerm;
+  const boardRows = useMemo(
+    () =>
+      plan.schedule.removedYears
+        ? all.filter((r) => !plan.schedule.removedYears?.[academicYear(r.term)])
+        : all,
+    [all, plan.schedule.removedYears],
+  );
   const plannedIndex = useMemo(
     () =>
-      createLocalTextIndex(all, ({ course }) => [
+      createLocalTextIndex(boardRows, ({ course }) => [
         [course.subject, course.number].join(" "),
         course.title ?? "",
       ]),
-    [all],
+    [boardRows],
   );
   const retained = selected?.requirementId
     ? plannedPlacement(plan, selected.code)
@@ -786,36 +803,10 @@ export function SemesterBoard({
   const [message, setMessage] = useActionNotice();
   const query = filter.trim();
   const rows = useMemo(
-    () => (query ? plannedIndex.filter(query) : all),
-    [all, plannedIndex, query],
+    () => (query ? plannedIndex.filter(query) : boardRows),
+    [boardRows, plannedIndex, query],
   );
-  const startYear = Math.min(
-    new Date().getFullYear(),
-    ...all
-      .filter((r) => !["credit", "unassigned"].includes(r.term))
-      .map(
-        (r) =>
-          Number(r.term.slice(-4)) -
-          Number(r.term.startsWith("Spring") || r.term.startsWith("Summer")),
-      ),
-  );
-  const defaultTerms = Array.from({ length: 4 }, (_, i) => [
-    `Autumn${startYear + i}`,
-    `Spring${startYear + i + 1}`,
-  ]).flat();
-  const terms = [
-    ...new Set([
-      ...defaultTerms,
-      currentSemester(),
-      ...plan.schedule.terms,
-      ...(plan.schedule.groups ?? []).flatMap((g) =>
-        g.term ? [g.term.replace(/ /g, "")] : [],
-      ),
-      ...all
-        .filter((r) => !["credit", "unassigned"].includes(r.term))
-        .map((r) => r.term),
-    ]),
-  ].sort(termOrder);
+
   const loaded = useCallback(
     (key: string, detail: PlanningCourseDetail) =>
       setDetails((current) =>
@@ -954,26 +945,13 @@ export function SemesterBoard({
     setPanel("search");
     revealAssistant();
   }
-  const academicYears = [
-    ...new Set(
-      terms.map(
-        (term) =>
-          Number(term.slice(-4)) -
-          Number(term.startsWith("Spring") || term.startsWith("Summer")),
-      ),
-    ),
-  ].sort();
+  const academicYears = [...new Set(terms.map(academicYear))].sort();
   const currentTerm = currentSemester();
   const courseCount = (count: number) =>
     t(`${count} ${count === 1 ? "course" : "courses"}`, `${count} 门课程`);
   const yearGroups = academicYears.map((year) => ({
     year,
-    terms: terms.filter(
-      (term) =>
-        Number(term.slice(-4)) -
-          Number(term.startsWith("Spring") || term.startsWith("Summer")) ===
-        year,
-    ),
+    terms: terms.filter((term) => academicYear(term) === year),
   }));
   if (narrow) {
     yearGroups.sort(
@@ -1364,8 +1342,8 @@ export function SemesterBoard({
                   className="mb-2 flex items-center justify-between gap-2 text-meta text-muted-foreground"
                 >
                   {t(
-                    `${rows.length} of ${all.length} entries match. Credits include all courses.`,
-                    `匹配 ${rows.length}/${all.length} 项，学分按完整学期计算。`,
+                    `${rows.length} of ${boardRows.length} entries match. Credits include all courses.`,
+                    `匹配 ${rows.length}/${boardRows.length} 项，学分按完整学期计算。`,
                   )}
                   <Button
                     size="sm"
@@ -1435,10 +1413,27 @@ export function SemesterBoard({
                     ))}
                   </ChoiceSelect>
                 )}
+                <RemovedYears
+                  plan={plan}
+                  locale={locale}
+                  update={update}
+                  onRestore={(year) => {
+                    setFoldedYears((years) =>
+                      years.filter((value) => value !== year),
+                    );
+                    requestAnimationFrame(() => {
+                      const header = document.querySelector<HTMLElement>(
+                        `[aria-controls="planning-year-${year}"]`,
+                      );
+                      header?.focus({ preventScroll: true });
+                      header?.scrollIntoView({ block: "center" });
+                    });
+                  }}
+                />
                 {yearGroups.map(({ year, terms: yearTerms }) => (
                   <section className="grid min-w-0 gap-2" key={year}>
                     {year > 0 && (
-                      <header className="flex items-center gap-3 after:h-px after:flex-1 after:bg-border">
+                      <header className="flex items-center gap-2">
                         <h3 className="min-w-0">
                           <Button
                             variant="ghost"
@@ -1471,6 +1466,13 @@ export function SemesterBoard({
                               .length,
                           )}
                         </span>
+                        <span aria-hidden className="h-px flex-1 bg-border" />
+                        <RemoveYear
+                          plan={plan}
+                          year={year}
+                          locale={locale}
+                          update={update}
+                        />
                       </header>
                     )}
                     <div
@@ -1843,7 +1845,9 @@ export function SemesterBoard({
                       {!!year && !yearTerms.includes(`Summer${year + 1}`) && (
                         <button
                           className="ui-components-planning-semester-board-summer col-span-full inline-flex min-h-9 w-fit cursor-pointer items-center gap-1 rounded-lg px-1.5 text-meta font-medium text-slate-600 hover:bg-sky-50 hover:text-sky-800 disabled:cursor-default disabled:opacity-55"
-                          disabled={terms.length >= 24}
+                          disabled={
+                            plan.schedule.terms.length >= 24 || year >= 2099
+                          }
                           onClick={() => {
                             const term = `Summer${year + 1}`;
                             update((p) => ({
@@ -1874,23 +1878,14 @@ export function SemesterBoard({
               </div>
               <button
                 className="my-4 inline-flex min-h-10 cursor-pointer items-center justify-center rounded-xl border border-slate-200 bg-white px-3 text-control font-medium hover:bg-slate-50 disabled:cursor-default disabled:opacity-55"
-                disabled={terms.length >= 22}
+                disabled={
+                  plan.schedule.terms.length > 22 ||
+                  (academicYears.at(-1) ?? 0) >= 2099
+                }
                 onClick={() => {
-                  const year = academicYears.at(-1)! + 1;
-                  update((p) => ({
-                    ...p,
-                    schedule: {
-                      ...p.schedule,
-                      terms: [
-                        ...new Set([
-                          ...p.schedule.terms,
-                          ...terms,
-                          `Autumn${year}`,
-                          `Spring${year + 1}`,
-                        ]),
-                      ],
-                    },
-                  }));
+                  const year =
+                    (academicYears.at(-1) ?? academicYear(currentTerm) - 1) + 1;
+                  update((p) => addAcademicYear(p, year));
                 }}
               >
                 {t("+ Add academic year", "+ 添加学年")}

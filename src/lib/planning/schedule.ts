@@ -1,4 +1,20 @@
-import { planSchema, type Plan, type PlanCourse } from "./model.ts";
+import {
+  academicYear,
+  planSchema,
+  type Plan,
+  type PlanCourse,
+} from "./model.ts";
+
+/** An explicit placement should never disappear into a removed year. */
+export function revealYear(schedule: Plan["schedule"], year: number) {
+  if (!schedule.removedYears?.[year]) return schedule;
+  const next = { ...schedule, removedYears: { ...schedule.removedYears } };
+  delete next.removedYears[year];
+  if (Object.keys(next.removedYears).length) return next;
+  const visible = { ...schedule };
+  delete visible.removedYears;
+  return visible;
+}
 export function termOrder(a: string, b: string) {
   const seasons: Record<string, number> = { Spring: 0, Summer: 1, Autumn: 2 };
   const value = (s: string) =>
@@ -260,7 +276,9 @@ export function placeCourse(
     ...updated,
     reviewed: false,
     schedule: {
-      ...updated.schedule,
+      ...(term
+        ? revealYear(updated.schedule, academicYear(term))
+        : updated.schedule),
       terms: [
         ...new Set([...plan.schedule.terms, ...(term ? [term] : [])]),
       ].sort(termOrder),

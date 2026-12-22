@@ -98,11 +98,11 @@ function sample() {
   return { tree, workspace: createScenario(plan, "Alternate", "alt", plan) };
 }
 
-test("an older caller cannot clear or replace a v6 workspace even with the latest revision", () => {
+test("an older caller cannot clear or replace a v7 workspace even with the latest revision", () => {
   const { workspace } = sample();
-  assert.deepEqual(planFormatHeaders, { "X-Waho-Planning-Format": "6" });
+  assert.deepEqual(planFormatHeaders, { "X-Waho-Planning-Format": "7" });
   requireCurrentPlanWriter(new Headers(planFormatHeaders));
-  for (const version of ["5", "4", "3", "", "7"]) {
+  for (const version of ["6", "5", "4", "3", "", "8"]) {
     const old = new Headers();
     if (version) old.set("X-Waho-Planning-Format", version);
     assert.throws(() => requireCurrentPlanWriter(old), {
@@ -113,7 +113,7 @@ test("an older caller cannot clear or replace a v6 workspace even with the lates
   for (const key of ["main", "scenario"]) {
     const stale = structuredClone(workspace);
     const target = key === "main" ? stale : stale.scenarios[0].plan;
-    target.schemaVersion = 5;
+    target.schemaVersion = 6;
     delete target.programs[0].studyGoal;
     delete target.semesters[0].courses[0].studySuggestion;
     assert.equal(planUploadSchema.safeParse(stale).success, false);
@@ -169,8 +169,8 @@ test("legacy browser, conflict, cloud and JSON backups upgrade nested plans with
   }
   const file = { size: Buffer.byteLength(raw), text: async () => raw };
   const imported = await readPlanBackup(file, new AbortController().signal);
-  assert.equal(imported.schemaVersion, 6);
-  assert.equal(imported.scenarios[0].plan.schemaVersion, 6);
+  assert.equal(imported.schemaVersion, 7);
+  assert.equal(imported.scenarios[0].plan.schemaVersion, 7);
   assert.deepEqual(imported, workspace);
   const db = {
     query: async () => ({

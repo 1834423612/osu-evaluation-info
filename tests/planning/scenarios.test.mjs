@@ -186,9 +186,9 @@ test("first device merge preserves independent plans on both sides, and public c
 
 test("older backups remain readable while outdated writers cannot strip new workspace fields", async () => {
   const { planUploadSchema } = await import("../../src/lib/planning/model.ts");
-  for (const schemaVersion of [1, 2, 3, 4, 5]) {
+  for (const schemaVersion of [1, 2, 3, 4, 5, 6]) {
     const old = { ...emptyPlan(), schemaVersion };
-    assert.equal(planSchema.parse(old).schemaVersion, 6);
+    assert.equal(planSchema.parse(old).schemaVersion, 7);
     assert.equal(planUploadSchema.safeParse(old).success, false);
     const mixed = {
       ...emptyPlan(),
@@ -196,11 +196,11 @@ test("older backups remain readable while outdated writers cannot strip new work
     };
     assert.equal(planUploadSchema.safeParse(mixed).success, false);
     const upgraded = planSchema.parse(mixed);
-    assert.equal(upgraded.scenarios[0].plan.schemaVersion, 6);
+    assert.equal(upgraded.scenarios[0].plan.schemaVersion, 7);
     assert.equal(planUploadSchema.safeParse(upgraded).success, true);
   }
   assert.equal(
-    planSchema.safeParse({ ...emptyPlan(), schemaVersion: 7 }).success,
+    planSchema.safeParse({ ...emptyPlan(), schemaVersion: 8 }).success,
     false,
   );
   assert.equal(planUploadSchema.safeParse(emptyPlan()).success, true);

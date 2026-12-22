@@ -271,9 +271,12 @@ export const courseSchema = z
     page: z.number().int().min(1).max(200).nullable(),
   })
   .strip();
-// v5 readers strip private results and reported marks on save.
+export function academicYear(term: string) {
+  return Number(term.slice(-4)) - Number(!term.startsWith("Autumn"));
+}
+// v6 readers strip removed academic years on save.
 // Stored plans and both write handshakes must advance together.
-export const PLAN_SCHEMA_VERSION = 6;
+export const PLAN_SCHEMA_VERSION = 7;
 export const planFormatHeaders = {
   "X-Waho-Planning-Format": String(PLAN_SCHEMA_VERSION),
 } as const;
@@ -307,6 +310,22 @@ const planObject = z
           .optional(),
         // A reversible display preference only. The imported courses stay intact.
         hiddenUnassignedIds: z.array(reference).max(1000).optional(),
+        // A removed year may contain generated terms, so an empty array is meaningful.
+        removedYears: z
+          .record(
+            z.string().regex(/^(?:1999|20\d{2})$/),
+            z
+              .array(z.string().regex(/^(?:Autumn|Spring|Summer)20\d{2}$/))
+              .max(3),
+          )
+          .refine((years) =>
+            Object.entries(years).every(
+              ([year, terms]) =>
+                new Set(terms).size === terms.length &&
+                terms.every((t) => academicYear(t) === Number(year)),
+            ),
+          )
+          .optional(),
         sectionChoices: z
           .record(
             z.string().regex(/^(?:Autumn|Spring|Summer)20\d{2}$/),
@@ -543,7 +562,8 @@ function migrateVersion(value: unknown) {
       value.schemaVersion === 2 ||
       value.schemaVersion === 3 ||
       value.schemaVersion === 4 ||
-      value.schemaVersion === 5)
+      value.schemaVersion === 5 ||
+      value.schemaVersion === 6)
   )
     return {
       ...value,

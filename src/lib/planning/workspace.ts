@@ -1,10 +1,16 @@
 import { hasGroupResult, projectResults } from "./course-results.ts";
 import { creditAuditCopies } from "./credit-origin.ts";
-import { planSchema, type Plan, type PlanCourse } from "./model.ts";
+import {
+  academicYear,
+  planSchema,
+  type Plan,
+  type PlanCourse,
+} from "./model.ts";
 import {
   courseCampus,
   scheduledTerm,
   placeCourse,
+  revealYear,
   termOrder,
   semesterCampus,
 } from "./schedule.ts";
@@ -495,7 +501,7 @@ export function addPlanningCourse(
             },
           ],
     schedule: {
-      ...plan.schedule,
+      ...(term ? revealYear(plan.schedule, academicYear(term)) : plan.schedule),
       terms: [
         ...new Set([...plan.schedule.terms, ...(term ? [term] : [])]),
       ].sort(termOrder),

@@ -64,6 +64,12 @@ export function mergeSnapshots(current: Plan, incoming: Plan): Plan {
           ...(right.schedule.hiddenUnassignedIds ?? []).map(id),
         ],
       }),
+      ...((left.schedule.removedYears || right.schedule.removedYears) && {
+        removedYears: {
+          ...right.schedule.removedYears,
+          ...left.schedule.removedYears,
+        },
+      }),
       sectionChoices: {
         ...right.schedule.sectionChoices,
         ...left.schedule.sectionChoices,
