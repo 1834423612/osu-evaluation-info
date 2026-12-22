@@ -75,6 +75,16 @@ The 2.x correction keeps the original commit, code date and archived package met
 | [v2.7.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.7.0) | 2026-12-22 | `v2.7.0` | Course alternatives, personal gaps and faster list creation |
 | [v2.8.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.8.0) | 2026-12-22 | `v2.8.0` | Class schedules, GPA and navigation |
 | [v2.9.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.9.0)   | 2026-12-22 | `v2.9.0`      | Stable semester planning and class schedule previews        |
+| [v2.10.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.10.0) | 2026-12-22 | `v2.10.0` | Flexible course lists and schedules linked to your plan |
+
+## v2.10.0 — Flexible course lists and schedules linked to your plan
+
+- Choose a compact list of recommendations or a semester plan. Fill requirements from a major, add selected versions, move an entire semester and preview the same workload chart that readers see. Reference replacements require confirmation. Personal notes and ratings stay attached.
+- Switch the class schedule between your main plan and separate drafts. See the source of credits. Review selected sections in semester planning and start simulations with those sections fixed. Confirm before writing back changes.
+- Checked on December 22, 2026 against the existing 30 programs and 189 sample versions. These examples do not establish degree eligibility. See the [test guide](testing.md).
+- No database migration or backup conversion. Existing drafts without credit evidence use matching catalog records when available. Import a fresh copy to include estimates from the source list. Refresh open tabs before editing new fields.
+
+[v2.9.0 → v2.10.0](https://github.com/1834423612/osu-evaluation-info/compare/v2.9.0...v2.10.0)
 
 ## v2.9.0 — Stable semester planning and class schedule previews
 
