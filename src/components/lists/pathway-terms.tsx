@@ -14,6 +14,7 @@ import { Legend } from "./pathway-context";
 import { PathwayCourse } from "./pathway-course";
 
 type Props = {
+  annotations?: import("@/lib/lists/model").StudyCourse[];
   locale: Locale;
   data: Pathway;
   variant: Variant;
@@ -89,6 +90,7 @@ function Semester({ term, props }: { term: PathwayTerm; props: Props }) {
         {term.items.map((item) => (
           <PathwayCourse
             period={term.key}
+            annotation={props.annotations?.find((c) => c.code === item.code)}
             {...props}
             key={item.original + (item.secondary ? "|" + item.code : "")}
             item={item}
@@ -110,13 +112,19 @@ export function PathwayTerms(props: Props) {
     if (!el) return;
     const nav = el.querySelector("nav")!;
     const groups = Array.from(el.querySelectorAll("[data-academic-year]"));
+    const container = el
+      .closest("[data-pathway-preview]")
+      ?.closest(".overflow-y-auto");
+    const scroller = container ?? window;
     let frame = 0;
     const measure = () => {
       frame = 0;
       const edge = nav.getBoundingClientRect().bottom + 32;
-      const last =
-        window.scrollY + window.innerHeight >=
-        document.documentElement.scrollHeight - 2;
+      const last = container
+        ? container.scrollTop + container.clientHeight >=
+          container.scrollHeight - 2
+        : window.scrollY + window.innerHeight >=
+          document.documentElement.scrollHeight - 2;
       setActive(
         last
           ? groups.length - 1
@@ -132,11 +140,11 @@ export function PathwayTerms(props: Props) {
     }
     const observer = new ResizeObserver(update);
     observer.observe(el);
-    window.addEventListener("scroll", update, { passive: true });
+    scroller.addEventListener("scroll", update, { passive: true });
     update();
     return () => {
       observer.disconnect();
-      window.removeEventListener("scroll", update);
+      scroller.removeEventListener("scroll", update);
       cancelAnimationFrame(frame);
     };
   }, [props.variant.id, props.data.target?.entry]);

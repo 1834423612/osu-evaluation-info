@@ -201,7 +201,10 @@ export function audience(row: ListSummary, locale: Locale) {
           : row.year),
       row.term
         ? localizedTerm(row.term, locale)
-        : text(locale, "Any term", "不限学期"),
+        : "content" in row &&
+            (row as import("@/lib/lists/model").ListDetail).content?.study
+          ? text(locale, "Semester plan", "分学期编排")
+          : text(locale, "Any term", "不限学期"),
       row.session,
     ]
       .filter(Boolean)

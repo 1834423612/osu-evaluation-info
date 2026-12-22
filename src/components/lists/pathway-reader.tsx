@@ -1,5 +1,6 @@
 "use client";
 
+import type { Study } from "@/lib/lists/model";
 import { ComparisonTray, type Pair } from "./pathway-tray";
 import { startTransition, useOptimistic, useState } from "react";
 import { EntryControls, ContextNotice } from "./pathway-context";
@@ -52,11 +53,15 @@ export function PathwayBody({
   embedded = false,
   initialVariant,
   preview = false,
+  authorStudy,
+  onVariant,
 }: {
   data: Pathway;
   embedded?: boolean;
   initialVariant?: string;
   preview?: boolean;
+  authorStudy?: Study;
+  onVariant?: (index: number) => void;
 }) {
   const { locale } = usePreferences();
   const t = (en: string, zh: string) => text(locale, en, zh);
@@ -91,23 +96,27 @@ export function PathwayBody({
     params.set(key, value);
     apply(params);
   }
+  const subtitle = [
+    projected.code === "PLAN" ? "" : projected.code,
+    t(projected.track, projected.trackZh),
+  ]
+    .filter(Boolean)
+    .join(" · ");
   const selected = projected.variants.find(
     (v) => v.id === (search.get("variant") ?? "standard"),
   );
   const variant = selected ?? projected.variants[0];
   const options = useCourseOptions(projected, variant);
   const swaps = search.getAll("swap");
-  const custom =
-    !projected.authorPlan &&
-    swaps.some((s) => {
-      const [code, key] = s.split("|");
-      const row = options.rows?.[code];
-      return (
-        row?.bundle &&
-        key?.includes(" + ") &&
-        !row.options.some((o) => selectionKey(o.codes) === key)
-      );
-    });
+  const custom = swaps.some((s) => {
+    const [code, key] = s.split("|");
+    const row = options.rows?.[code];
+    return (
+      row?.bundle &&
+      key?.includes(" + ") &&
+      !row.options.some((o) => selectionKey(o.codes) === key)
+    );
+  });
   const directory = useBundleCatalog(projected.release, custom);
   const data = options.rows
     ? bindSelections(projected, variant, options.rows, directory.catalog, swaps)
@@ -145,6 +154,8 @@ export function PathwayBody({
   ) {
     const params = new URLSearchParams(back);
     params.set("variant", id);
+    const index = projected.variants.findIndex((v) => v.id === id);
+    if (index >= 0) onVariant?.(index);
     if (other && other !== id) params.set("compare", other);
     for (const [code, c] of Object.entries(next)) {
       const legacy = Object.entries(data.options).some(
@@ -198,6 +209,7 @@ export function PathwayBody({
   return (
     <div
       data-telemetry-private
+      data-pathway-preview={preview || undefined}
       className={
         "mx-auto grid w-full max-w-[1168px] min-w-0 grid-cols-1 gap-5 sm:gap-6 " +
         (pair
@@ -246,9 +258,11 @@ export function PathwayBody({
                 className="mb-0! [&_h1]:text-balance"
               />
             )}
-            <p className="mt-0.5 text-meta wrap-anywhere text-muted-foreground">
-              {data.code} · {t(data.track, data.trackZh)}
-            </p>
+            {subtitle && (
+              <p className="mt-0.5 text-meta wrap-anywhere text-muted-foreground">
+                {subtitle}
+              </p>
+            )}
             <EntryControls data={data} locale={locale} onChange={context} />
           </div>
         </div>
@@ -378,6 +392,9 @@ export function PathwayBody({
         onlineOnly={back.get("host") === "online"}
       />
       <PathwayTerms
+        annotations={
+          authorStudy?.versions[projected.variants.indexOf(variant)]?.courses
+        }
         {...props}
         terms={terms}
         choose={(original, code) => {

@@ -1,3 +1,5 @@
+import { planFirst } from "@/lib/lists/studio";
+import { studySchema } from "@/lib/lists/model";
 import { useState } from "react";
 import { StudyReader } from "./study-reader";
 import { ReadingGroup } from "./reading-group";
@@ -30,7 +32,12 @@ export function SectionReader({
 }) {
   const t = (a: string, b: string) => text(locale, a, b);
   const [selected, select] = useState(initial);
-  const [tools, setTools] = useState(false);
+  const [tools, setTools] = useState(
+    () =>
+      !!content.study &&
+      studySchema.safeParse(content.study).success &&
+      planFirst(content.study),
+  );
   const [targetTerm, setTargetTerm] = useState("");
   const [order, setOrder] = useState<ReadingOrder>("author");
   const [query, setQuery] = useState("");
@@ -68,10 +75,10 @@ export function SectionReader({
                 iconify={tools ? "lucide:list" : "lucide:git-compare-arrows"}
               />
               {tools
-                ? t("Back to sections", "返回分区")
+                ? t("Sections & notes", "分区与批注")
                 : row
                   ? t("Compare & save", "对比与另存")
-                  : t("Plan tools", "方案工具")}
+                  : t("Plan view", "专业课单视图")}
             </Button>
           </div>
           {!tools && study.versions.length > 1 && (
@@ -104,13 +111,29 @@ export function SectionReader({
         </div>
       )}
       {tools && study ? (
-        <StudyReader
-          study={study}
-          title={content.title}
-          locale={locale}
-          initialVariant={selected ? "version-" + (selected + 1) : "standard"}
-          preview={!row}
-        />
+        <>
+          <StudyReader
+            study={study}
+            title={content.title}
+            locale={locale}
+            initialVariant={selected ? "version-" + (selected + 1) : "standard"}
+            preview={!row}
+            onVariant={select}
+          />
+          {content.groups
+            .filter((g) => g.items.length)
+            .map((group, groupIndex) => (
+              <ReadingGroup
+                key={group.id}
+                group={group}
+                groupIndex={groupIndex}
+                row={row}
+                locale={locale}
+                targetTerm=""
+                showNotes
+              />
+            ))}
+        </>
       ) : (
         <>
           {row && sections.length > 0 && (

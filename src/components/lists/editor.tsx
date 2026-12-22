@@ -1,5 +1,6 @@
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { requestConfirmation } from "@/components/ui/confirmation";
+import { blankPlan, termTotals } from "@/lib/lists/studio";
 import { courseKey } from "@/lib/lists/sections";
 import { StudyEditor, type SemesterTargets } from "./study-editor";
 import { studySchema } from "@/lib/lists/model";
@@ -304,6 +305,11 @@ export function ListEditor({
   const update = (partial: Partial<typeof content>) =>
     setForm({ ...form, content: { ...content, ...partial } });
   function updateStudy(patch: Partial<typeof content>) {
+    if (patch.study && !content.study) {
+      setSemester(false);
+      lastTerm.current = { term: content.term, session: content.session };
+      setError("");
+    }
     setForm((current) => {
       const { groups: currentGroups } = current.content;
       const emptyStarter =
@@ -319,12 +325,21 @@ export function ListEditor({
           ...current.content,
           ...patch,
           ...(emptyStarter && { groups: [] }),
+          ...(!current.content.study &&
+            patch.study &&
+            !currentGroups.some((g) => g.items.length) && {
+              term: "",
+              session: "",
+            }),
         },
       };
     });
   }
   const changeGroup = (value: ListGroup) =>
     update({ groups: groups.map((g) => (g.id === value.id ? value : g)) });
+  const terms = content.study
+    ? termTotals(content.study.versions[0].courses)
+    : [];
   const publishing = visibility === "public";
   const tags = content.tags ?? [];
   const extra = draft.trim();
@@ -340,7 +355,7 @@ export function ListEditor({
       document.getElementById("study-invalid")?.focus();
       return;
     }
-    if (semester && !content.term.trim()) {
+    if (!content.study && semester && !content.term.trim()) {
       report("term_required");
       return;
     }
@@ -702,66 +717,123 @@ export function ListEditor({
                 </StateNotice>
               )}
               <div className="mb-3 border-b border-[#d8d3cb] pb-2">
-                <ToggleGroup
-                  type="single"
-                  aria-label={t("List type", "课单类型")}
-                  value={semester ? "semester" : "general"}
-                  onValueChange={(value) => {
-                    if (!value) return;
-                    setSemester(value === "semester");
-                    if (value === "general") {
-                      lastTerm.current = {
-                        term: content.term,
-                        session: content.session,
-                      };
-                      update({ term: "", session: "" });
-                    } else update(lastTerm.current);
-                  }}
-                  className="flex w-full rounded-lg bg-[#eeeae3] p-1 [&>button]:min-h-11 [&>button]:flex-1 [&>button]:rounded-md [&>button]:text-control [&>button[data-state=on]]:bg-white [&>button[data-state=on]]:text-[#302637] [&>button[data-state=on]]:shadow-xs"
-                >
-                  <ToggleGroupItem value="general">
-                    <Iconify
-                      iconify="lucide:book-open"
-                      className="max-[380px]:hidden"
-                    />
-                    {t("Any term", "不限学期推荐")}
-                  </ToggleGroupItem>
-                  <ToggleGroupItem value="semester">
+                {content.study ? (
+                  <div className="flex flex-wrap items-center gap-2 py-1">
                     <Iconify
                       iconify="lucide:calendar-days"
-                      className="max-[380px]:hidden"
+                      size={18}
+                      className="text-teal-800"
                     />
-                    {t("Semester list", "学期课单")}
-                  </ToggleGroupItem>
-                </ToggleGroup>
-                {semester ? (
-                  <div className="grid gap-x-4 sm:grid-cols-2">
-                    {audienceFields
-                      .filter(([key]) => key === "term" || key === "session")
-                      .map(([key, label, hint, icon]) => (
-                        <SuggestionField
-                          key={key}
-                          field={key}
-                          label={label}
-                          hint={
-                            key === "term"
-                              ? t("Choose a semester", "选择学期")
-                              : hint
-                          }
-                          icon={icon}
-                          locale={locale}
-                          value={content[key]}
-                          change={(value) => update({ [key]: value })}
-                        />
-                      ))}
+                    <strong className="text-control">
+                      {t("By semester", "分学期编排")}
+                    </strong>
+                    <span className="text-meta text-muted-foreground">
+                      {terms.length > 0
+                        ? [
+                            terms[0],
+                            ...(terms.length > 1 ? [terms.at(-1)!] : []),
+                          ]
+                            .map((x) => localizedTermCode(x.term, locale))
+                            .join(" – ")
+                        : t(
+                            "Choose your first term below",
+                            "从下方选一个学期开始",
+                          )}
+                    </span>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="ml-auto"
+                      onClick={() =>
+                        document
+                          .querySelector("[data-study-editor]")
+                          ?.scrollIntoView({ block: "start" })
+                      }
+                    >
+                      {t("Go to plan", "前往编排")}{" "}
+                      <Iconify iconify="lucide:arrow-down" />
+                    </Button>
                   </div>
                 ) : (
-                  <p className="mt-2 text-meta text-muted-foreground">
-                    {t(
-                      "Readers choose a semester to look up courses. Section numbers stay tied to their original term.",
-                      "读者可切换学期查课，班号保留原学期。",
+                  <>
+                    <ToggleGroup
+                      type="single"
+                      aria-label={t("List type", "课单类型")}
+                      value={semester ? "semester" : "general"}
+                      onValueChange={(value) => {
+                        if (!value) return;
+                        if (value === "plan") {
+                          updateStudy(blankPlan(content, locale));
+                          requestAnimationFrame(() =>
+                            document
+                              .querySelector("[data-study-editor]")
+                              ?.scrollIntoView({ block: "start" }),
+                          );
+                          return;
+                        }
+                        setSemester(value === "semester");
+                        if (value === "general") {
+                          lastTerm.current = {
+                            term: content.term,
+                            session: content.session,
+                          };
+                          update({ term: "", session: "" });
+                        } else update(lastTerm.current);
+                      }}
+                      className="grid! w-full grid-cols-3 rounded-xl bg-[#eeeae3] p-1 max-sm:[&_svg]:hidden [&>button]:min-h-11 [&>button]:min-w-0 [&>button]:flex-1 [&>button]:rounded-lg [&>button]:px-1! [&>button]:text-control [&>button]:leading-tight [&>button]:whitespace-normal max-sm:[&>button]:text-meta [&>button[data-state=on]]:bg-white [&>button[data-state=on]]:text-[#302637] [&>button[data-state=on]]:shadow-xs"
+                    >
+                      <ToggleGroupItem value="general">
+                        <Iconify
+                          iconify="lucide:book-open"
+                          className="max-[380px]:hidden"
+                        />
+                        {t("Any term", "不限学期")}
+                      </ToggleGroupItem>
+                      <ToggleGroupItem value="semester">
+                        <Iconify
+                          iconify="lucide:calendar-days"
+                          className="max-[380px]:hidden"
+                        />
+                        {t("Single term", "单学期")}
+                      </ToggleGroupItem>
+                      <ToggleGroupItem value="plan">
+                        <Iconify iconify="lucide:calendar-days" />
+                        {t("Multi-term", "分学期编排")}
+                      </ToggleGroupItem>
+                    </ToggleGroup>
+                    {semester ? (
+                      <div className="grid gap-x-4 sm:grid-cols-2">
+                        {audienceFields
+                          .filter(
+                            ([key]) => key === "term" || key === "session",
+                          )
+                          .map(([key, label, hint, icon]) => (
+                            <SuggestionField
+                              key={key}
+                              field={key}
+                              label={label}
+                              hint={
+                                key === "term"
+                                  ? t("Choose a semester", "选择学期")
+                                  : hint
+                              }
+                              icon={icon}
+                              locale={locale}
+                              value={content[key]}
+                              change={(value) => update({ [key]: value })}
+                            />
+                          ))}
+                      </div>
+                    ) : (
+                      <p className="mt-2 text-meta text-muted-foreground">
+                        {t(
+                          "For a four-year plan, choose Multi-term.",
+                          "要排四年课表，请选「分学期编排」。",
+                        )}
+                      </p>
                     )}
-                  </p>
+                  </>
                 )}
               </div>
               <DescriptionField

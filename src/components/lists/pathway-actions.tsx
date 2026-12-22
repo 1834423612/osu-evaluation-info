@@ -65,10 +65,12 @@ function Actions({
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState("");
   const [error, setError] = useState(false);
-  const title = t(
-    data.title + " · " + variant.title,
-    data.titleZh + " · " + variant.titleZh,
-  );
+  const base = t(data.title, data.titleZh).trim();
+  const name = t(variant.title, variant.titleZh).trim();
+  const title =
+    !name || base === name || base.endsWith(" · " + name)
+      ? base
+      : base + " · " + name;
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(title.slice(0, 60));
   async function save() {

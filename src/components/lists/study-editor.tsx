@@ -9,11 +9,14 @@ import {
   type Study,
   type ListItem,
 } from "@/lib/lists/model";
+import { blankPlan, nextRegularTerm, planFirst } from "@/lib/lists/studio";
+import { completeStudy } from "@/lib/lists/study-completion";
 import { studyFrom } from "@/lib/lists/study";
 import type { PathwaySummary } from "@/lib/lists/pathway-index";
 import type { Pathway } from "@/lib/lists/pathway-schedule";
 import { studyTerms } from "./study-course-editor";
 import { StudyCourses, initialTerm } from "./study-courses";
+import { AddVersions } from "./study-versions";
 import { StudySettings } from "./study-settings";
 
 export type SemesterTargets = {
@@ -97,6 +100,7 @@ export function StudyEditor({
       });
     return () => controller.abort();
   }, [code, reference?.code]);
+  const index = data ? Math.min(selected, data.versions.length - 1) : 0;
   async function request() {
     loading(true);
     report(false);
@@ -109,18 +113,29 @@ export function StudyEditor({
         setPrograms(list.programs);
         return;
       }
-      const source = await readProgram(program);
+      const source =
+        program === reference?.code ? reference : await readProgram(program);
       const current = latest.current;
       if (current.study !== data) return;
-      const study = data
-        ? {
-            ...data,
-            program: source.code,
-            versionLabel: source.versionLabel,
-            minimum: data.minimum || source.minimum,
-            track: data.track || t(source.track, source.trackZh),
-            sources: data.sources.length ? data.sources : source.sources,
-          }
+      const bound = data && {
+        ...data,
+        program: source.code,
+        versionLabel: source.versionLabel,
+      };
+      const basis = data?.versions[index]?.basis;
+      const study = bound
+        ? (completeStudy({
+            study: bound,
+            versionIndex: index,
+            program: source,
+            previousProgram: reference,
+            variantId:
+              basis?.program === source.code &&
+              source.variants.some((v) => v.id === basis?.variant)
+                ? basis.variant
+                : "standard",
+            locale,
+          })?.study ?? bound)
         : studySchema.parse(studyFrom(source, locale));
       remember(source);
       update({
@@ -128,7 +143,11 @@ export function StudyEditor({
         ...(!current.title.trim() && {
           title: t(source.title, source.titleZh),
         }),
-        ...(!current.major && { major: t(source.title, source.titleZh) }),
+        ...((!current.major ||
+          (reference &&
+            current.major === t(reference.title, reference.titleZh))) && {
+          major: t(source.title, source.titleZh),
+        }),
       });
       if (!data) {
         select(0);
@@ -141,30 +160,7 @@ export function StudyEditor({
     }
   }
   function create() {
-    const study: Study = {
-      program: "",
-      minimum: 0,
-      versionLabel: "",
-      campus: "COL",
-      track: "",
-      sources: [],
-      assumptions: "",
-      versions: [
-        {
-          name: t("Main plan", "主方案"),
-          note: "",
-          checks: [],
-          gaps: [],
-          courses: [],
-        },
-      ],
-    };
-    update({
-      study,
-      ...(!content.title.trim() && {
-        title: t("My semester plan", "我的学期规划"),
-      }),
-    });
+    update(blankPlan(content, locale));
     select(0);
     activate(initialTerm(content.term));
     setView("courses");
@@ -234,7 +230,7 @@ export function StudyEditor({
       <Button
         type="button"
         variant="outline"
-        className="min-h-11 rounded-lg max-sm:text-[0.9375rem]"
+        className="min-h-11 rounded-lg border-teal-200 bg-teal-50 text-teal-900 hover:bg-teal-100 max-sm:text-[0.9375rem]"
         disabled={busy || full}
         onClick={addSemester}
       >
@@ -257,7 +253,6 @@ export function StudyEditor({
       </section>
     );
   const versions = data.versions,
-    index = Math.min(selected, versions.length - 1),
     version = versions[index];
   const periods = new Set(version.courses.map((c) => c.period));
   const first = [...periods].sort().at(0) ?? initialTerm(content.term);
@@ -266,8 +261,7 @@ export function StudyEditor({
   function addSemester() {
     const last = [...periods].sort().at(-1) ?? active;
     const next = periods.has(active)
-      ? (studyTerms.find((k) => k > last) ??
-        studyTerms.find((k) => !periods.has(k)))
+      ? (nextRegularTerm(last, studyTerms) ?? studyTerms.find((k) => k > last))
       : active;
     if (next) activate(next);
   }
@@ -299,14 +293,53 @@ export function StudyEditor({
     <section
       data-list-editor=""
       data-study-editor=""
-      className="mt-3 grid min-w-0 grid-cols-1 gap-4 text-control"
+      className="mt-3 grid min-w-0 scroll-mt-[calc(var(--app-header-height)+5rem)] grid-cols-1 gap-2.5 text-control"
     >
       <h2 className="sr-only">{t("Course groups", "课程分区")}</h2>
-      {review(index, active)}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        {view === "courses" &&
-          toolbar(addSemester, termCount >= 24 || count >= 100)}
-        {view === "courses" && (
+      <div className="grid min-w-0 grid-cols-1 items-center gap-x-4 gap-y-1 border-y border-[#dedbd5] py-1 md:grid-cols-[minmax(0,1fr)_auto]">
+        {review(index, active)}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <label className="flex flex-1 items-center justify-between gap-2 text-meta font-medium text-muted-foreground">
+            {t("Reader layout", "读者版式")}
+            <ChoiceSelect
+              aria-label={t("Reader layout", "读者版式")}
+              value={data.presentation ?? "auto"}
+              onValueChange={(value) =>
+                edit({
+                  presentation:
+                    value === "auto"
+                      ? undefined
+                      : value === "plan"
+                        ? "plan"
+                        : "sections",
+                })
+              }
+              className="min-h-10 max-w-full rounded-xl bg-white text-control font-medium text-[#43374d]"
+            >
+              <option value="auto">
+                {t("Auto", "自动")} ·{" "}
+                {planFirst({ ...data, presentation: undefined })
+                  ? t("Plan", "专业课表")
+                  : t("Sections", "分区推荐")}
+              </option>
+              <option value="plan">
+                {t("Plan & credits", "专业课表与学分")}
+              </option>
+              <option value="sections">
+                {t("Notes & ratings", "分区推荐与评分")}
+              </option>
+            </ChoiceSelect>
+          </label>
+        </div>
+      </div>
+      {view === "courses" && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {toolbar(
+            addSemester,
+            termCount >= 24 ||
+              count >= 100 ||
+              (periods.has(active) && periods.has(studyTerms.at(-1)!)),
+          )}
           <label className="inline-flex min-w-0 items-center gap-1.5 text-meta text-slate-600">
             <Iconify
               iconify="lucide:map-pin"
@@ -334,21 +367,32 @@ export function StudyEditor({
               ))}
             </ChoiceSelect>
           </label>
-        )}
-      </div>
-      {(count > 0 || data.program) && (
-        <div className="flex flex-wrap items-center justify-between gap-2 text-meta text-slate-600">
-          {data.program && (
-            <span>
-              {data.program} {data.versionLabel}
-            </span>
-          )}
+        </div>
+      )}
+      {view === "courses" && (
+        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-meta text-slate-600">
+          <button
+            type="button"
+            className="inline-flex min-h-10 min-w-0 items-center gap-1 rounded-lg bg-[#ecf6f3] px-2 text-left font-medium wrap-anywhere text-teal-900 hover:bg-[#ddf2ed] [&_svg]:shrink-0"
+            onClick={() => setView("settings")}
+          >
+            <Iconify iconify="lucide:graduation-cap" size={17} />
+            {data.program
+              ? [data.program, data.versionLabel].filter(Boolean).join(" · ")
+              : t("Fill from a major", "从专业补全要求")}
+            <Iconify iconify="lucide:chevron-right" size={15} />
+          </button>
           {count > 0 && (
-            <span className="text-meta text-slate-600 tabular-nums">
+            <span className="max-w-full text-meta text-slate-600 tabular-nums sm:ml-auto">
               {termCount} {t(termCount === 1 ? "term" : "terms", "个学期")} ·{" "}
               {count} {t(count === 1 ? "course" : "courses", "门课")} ·{" "}
               <strong className="text-teal-800">
-                {total} {t("credits", "学分")}
+                {total}
+                {data.minimum > 0 ? " / " + data.minimum : ""}{" "}
+                {t(
+                  data.minimum > 0 ? "target credits" : "credits",
+                  data.minimum > 0 ? "目标学分" : "学分",
+                )}
               </strong>
             </span>
           )}
@@ -404,6 +448,42 @@ export function StudyEditor({
           <Iconify iconify="lucide:trash2" />
         </Button>
       </div>
+      {reference && reference.code === code && (
+        <div className="flex flex-wrap items-center justify-between gap-x-2 empty:hidden">
+          <AddVersions
+            data={data}
+            program={reference}
+            locale={locale}
+            apply={(added) => {
+              // When starting from a blank plan, keep any authored text and
+              // fill its first version instead of leaving an unsavable stub.
+              if (!version.courses.length && added[0].basis) {
+                const seeded = {
+                  ...data,
+                  versions: versions.map((v, i) =>
+                    i === index ? { ...v, courses: added[0].courses } : v,
+                  ),
+                };
+                const filled =
+                  completeStudy({
+                    study: seeded,
+                    program: reference,
+                    versionIndex: index,
+                    variantId: added[0].basis.variant,
+                    locale,
+                  })?.study ?? seeded;
+                edit({
+                  ...filled,
+                  versions: [...filled.versions, ...added.slice(1)],
+                });
+              } else edit({ versions: [...versions, ...added] });
+              select(index);
+              setConfirm(false);
+              setView("courses");
+            }}
+          />
+        </div>
+      )}
       {confirm && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-rose-50 p-2">
           <span>
@@ -437,13 +517,13 @@ export function StudyEditor({
           </Button>
         </div>
       )}
-      <div className="flex min-w-0 gap-2 overflow-x-auto border-b border-slate-200 sm:gap-5">
+      <div className="flex min-w-0 gap-1 rounded-xl bg-[#f1edf3] p-1">
         {(["courses", "rules", "settings"] as const).map((tab, i) => (
           <button
             key={tab}
             type="button"
             aria-pressed={view === tab}
-            className="min-h-11 flex-1 border-b-2 border-transparent px-0.5 text-meta leading-tight font-medium text-slate-600 hover:text-teal-700 aria-pressed:border-teal-700 aria-pressed:text-teal-800 sm:flex-none sm:text-control"
+            className="min-h-10 flex-1 rounded-lg px-1 text-meta leading-tight font-medium text-[#65596e] hover:text-[#352941] aria-pressed:bg-white aria-pressed:font-semibold aria-pressed:text-[#352941] aria-pressed:shadow-xs sm:text-control"
             onClick={() => setView(tab)}
           >
             {
@@ -463,7 +543,7 @@ export function StudyEditor({
             key={index}
             version={version}
             study={data}
-            reference={reference}
+            reference={reference?.code === code ? reference : undefined}
             selected={index}
             period={active}
             source={source}
@@ -493,6 +573,7 @@ export function StudyEditor({
           data={data}
           change={change}
           edit={edit}
+          reference={reference?.code === code ? reference : undefined}
           programChoice={chooseProgram}
         />
       )}

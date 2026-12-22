@@ -179,15 +179,19 @@ try {
         exact: true,
       });
       assert.equal(await author.inputValue(), "Alex Morgan");
-      await page
-        .getByText(t("Semester list", "学期课单"), { exact: true })
-        .click();
+      await page.getByText(t("Single term", "单学期"), { exact: true }).click();
       await page
         .getByRole("combobox", { name: t("Semester", "学期"), exact: true })
         .fill("Autumn 2026");
       await shot("editor");
       await page.goto(origin + "/lists?create=1");
-      await button(t("Add semester", "添加学期")).press("Enter");
+      await page.getByText(t("Single term", "单学期"), { exact: true }).click();
+      await page
+        .getByRole("radio", {
+          name: t("Multi-term", "分学期编排"),
+          exact: true,
+        })
+        .press("Enter");
       assert.equal(
         await page
           .getByLabel(t("List title", "课单标题"), { exact: true })
@@ -334,6 +338,20 @@ try {
         el.scrollIntoView({ block: "center", behavior: "instant" }),
       );
       await shot("study-blank");
+      const layout = studio.getByLabel(t("Reader layout", "读者版式"), {
+        exact: true,
+      });
+      await layout.click();
+      await page.locator('[role=option][data-choice-value="sections"]').click();
+      await button(t("Preview", "预览")).click();
+      await page
+        .getByRole("dialog")
+        .locator('[data-list-section="1268"]')
+        .waitFor();
+      await page.keyboard.press("Escape");
+      await page.getByRole("dialog").waitFor({ state: "hidden" });
+      await layout.click();
+      await page.locator('[role=option][data-choice-value="plan"]').click();
       const visibleSections = async (root) =>
         root
           .locator("[data-list-section]")
@@ -345,12 +363,44 @@ try {
           .getAttribute("data-list-section"),
         "1272",
       );
+      const shift = async (to) => {
+        await button(t("Move semester", "整学期改期")).click();
+        const dialog = page.getByRole("dialog");
+        await dialog.getByRole("combobox").click();
+        await page
+          .locator('[role=option][data-choice-value="' + to + '"]')
+          .click();
+        await dialog
+          .getByRole("button", { name: /Move 1 courses?|移动 1 门课/ })
+          .click();
+        await dialog.waitFor({ state: "hidden" });
+        assert.deepEqual(await visibleSections(studio), ["1268", to]);
+      };
+      await shift("1274");
+      await shift("1272");
+      await button(t("Add semester", "添加学期")).click();
+      assert.equal(
+        await studio
+          .locator("[data-active-semester]")
+          .getAttribute("data-list-section"),
+        "1278",
+      );
+      await studio.locator("[data-study-rail] button").first().click();
+      await button(t("Edit MATH 1151", "编辑 MATH 1151")).click();
       await studio
         .getByLabel("MATH 1151 " + t("Note", "批注"), { exact: true })
         .fill("Start here");
       await button(t("Preview", "预览")).click();
       const plannedPreview = page.getByRole("dialog");
+      await plannedPreview
+        .locator("[data-pathway-preview] #overview")
+        .waitFor();
       await plannedPreview.getByText("Start here").waitFor();
+      assert.ok(!(await plannedPreview.innerText()).includes("PLAN ·"));
+      await shot("semester-preview");
+      await plannedPreview
+        .getByRole("button", { name: t("Sections & notes", "分区与批注") })
+        .click();
       assert.deepEqual(await visibleSections(plannedPreview), ["1268", "1272"]);
       assert.equal(
         await plannedPreview.getByText("MATH 1151", { exact: true }).count(),
@@ -374,6 +424,7 @@ try {
         me,
         new URL(page.url()).pathname.split("/").at(-1),
       );
+      assert.equal(storedStudy.content.study.presentation, "plan");
       const savedCourses = storedStudy.content.study.versions[0].courses;
       assert.deepEqual(
         savedCourses.map((c) => [c.code, c.hours, c.period]),
@@ -386,12 +437,15 @@ try {
       assert.deepEqual(savedCourses[0].areas, ["F2"]);
       assert.doesNotMatch(JSON.stringify(savedCourses), /Pearson|SSLE|3\.7/);
       assert.equal(savedCourses[0].note, "Start here");
+      await page.locator("[data-study-tools] #overview").waitFor();
+      await button(t("Sections & notes", "分区与批注")).click();
       assert.deepEqual(await visibleSections(page), ["1268", "1272"]);
 
       // A pre-existing mixed list stays readable and editable without copying
       // the scheduled rows into the regular groups or dropping annotations.
       const mixed = content("Carry me");
       mixed.study = structuredClone(storedStudy.content.study);
+      delete mixed.study.presentation;
       mixed.study.versions[0].courses = [savedCourses[1]];
       const mixedRow = await as(me, {
         ...base,
@@ -531,6 +585,18 @@ try {
       const n = await page.getByRole("option").count();
       await page.keyboard.press("Escape");
       assert.ok(n > 1);
+      assert.equal((await visibleSections(studio)).length, 1);
+      await button(t("Show all semesters", "展开全部学期")).click();
+      assert.equal((await visibleSections(studio)).length, 8);
+      await button(t("Focus on one term", "只看当前学期")).click();
+      await button(t("Shared settings", "共用信息")).click();
+      await studio.getByText(/41 matched|匹配 41 门/).waitFor();
+      await studio.locator("[data-study-completion]").scrollIntoViewIfNeeded();
+      await shot("study-complete");
+      await button(t("Use reference values", "按参考版本校准")).click();
+      await button(t("Confirm replacement", "确认校准")).click();
+      await button(t("Undo changes", "撤销补全")).click();
+      await button(t("Schedule", "课程安排")).click();
       await button(t("Duplicate", "复制版本")).click();
       await button(t("Version & checks", "版本与要求")).click();
       await page
@@ -543,6 +609,12 @@ try {
       await page.locator("[data-study-reader]").waitFor();
       await page.reload();
       const authored = page.locator("[data-study-reader]");
+      await authored.locator("[data-study-tools] #overview").waitFor();
+      await authored
+        .locator("[data-study-tools] #overview")
+        .scrollIntoViewIfNeeded();
+      await shot("study-overview");
+      await button(t("Sections & notes", "分区与批注")).click();
       await authored.waitFor();
       assert.equal(
         await authored
@@ -569,7 +641,7 @@ try {
         .getByRole("heading", { name: "My study variant" })
         .waitFor();
       assert.equal(await authored.locator("[data-list-section]").count(), 0);
-      await button(t("Back to sections", "返回分区")).click();
+      await button(t("Sections & notes", "分区与批注")).click();
       await authored
         .getByRole("heading", { name: "My study variant" })
         .waitFor();

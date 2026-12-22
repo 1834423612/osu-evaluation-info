@@ -65,12 +65,14 @@ export function StudyReader({
   locale,
   initialVariant,
   preview = false,
+  onVariant,
 }: {
   study: Study;
   title: string;
   locale: Locale;
   initialVariant?: string;
   preview?: boolean;
+  onVariant?: (index: number) => void;
 }) {
   const t = (a: string, b: string) => text(locale, a, b);
   const [result, show] = useState<Pathway | "error" | "invalid">();
@@ -116,6 +118,8 @@ export function StudyReader({
         embedded
         initialVariant={initialVariant}
         preview={preview}
+        onVariant={onVariant}
+        authorStudy={study}
       />
     </div>
   );

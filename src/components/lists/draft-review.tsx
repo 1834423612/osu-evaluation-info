@@ -47,7 +47,9 @@ function ReaderPreview({
     /^\d+$/.test(year) ? t("Year " + year, "第 " + year + " 年") : year,
     term.trim()
       ? localizedTerm(term.trim(), locale)
-      : t("Any term", "不限学期"),
+      : content.study
+        ? t("Semester plan", "分学期编排")
+        : t("Any term", "不限学期"),
     session,
   ]
     .filter(Boolean)
@@ -64,54 +66,68 @@ function ReaderPreview({
         "预览不会保存或发布改动。",
       )}
       closeLabel={t("Close", "关闭")}
-      className="sm:max-w-4xl"
+      className={
+        content.study
+          ? "[--app-header-height:0px] max-sm:[&_[data-study-reader]]:-mx-1"
+          : "sm:max-w-4xl"
+      }
     >
       <div className="space-y-5">
-        <div
-          className="grid grid-cols-[24%_minmax(0,1fr)] items-center gap-3 rounded-lg bg-[#282233] p-3 text-[#fff8ec] sm:grid-cols-[8rem_minmax(0,1fr)] sm:gap-6 sm:p-6"
-          style={{
-            backgroundColor:
-              cover.kind === "icon"
-                ? `color-mix(in srgb, ${cover.background} 24%, #201b2b)`
-                : undefined,
-          }}
-        >
-          <Cover value={cover} size={128} fluid />
-          <div className="min-w-0 space-y-2 wrap-anywhere">
-            <h2 className="text-section-title font-bold sm:text-page-title">
-              {title.trim() || t("Untitled list", "未命名课单")}
-            </h2>
-            <p className="text-meta text-[#f1e3d7] sm:text-control">
-              {context}
-            </p>
-            {!!tags?.length && (
-              <p className="text-meta text-[#ffdfa2]">
-                {tags.map((tag) => "#" + tag).join("  ")}
+        {content.study ? (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-[#dedbd5] pb-2 text-meta text-muted-foreground">
+            <Iconify iconify="lucide:book-marked" />
+            {context}
+            <span className="ml-auto">
+              {author} · {access}
+            </span>
+          </div>
+        ) : (
+          <div
+            className="grid grid-cols-[24%_minmax(0,1fr)] items-center gap-3 rounded-lg bg-[#282233] p-3 text-[#fff8ec] sm:grid-cols-[8rem_minmax(0,1fr)] sm:gap-6 sm:p-6"
+            style={{
+              backgroundColor:
+                cover.kind === "icon"
+                  ? `color-mix(in srgb, ${cover.background} 24%, #201b2b)`
+                  : undefined,
+            }}
+          >
+            <Cover value={cover} size={128} fluid />
+            <div className="min-w-0 space-y-2 wrap-anywhere">
+              <h2 className="text-section-title font-bold sm:text-page-title">
+                {title.trim() || t("Untitled list", "未命名课单")}
+              </h2>
+              <p className="text-meta text-[#f1e3d7] sm:text-control">
+                {context}
               </p>
-            )}
-            <div className="flex flex-wrap gap-x-4 gap-y-1 text-control">
-              <span className="inline-flex min-w-0 items-center gap-1">
-                <Iconify
-                  iconify="lucide:user-round"
-                  size={15}
-                  className="shrink-0"
-                />
-                {author.trim() || t("Anonymous", "匿名")}
-              </span>
-              <span className="inline-flex items-center gap-1">
-                <Iconify
-                  iconify={
-                    visibility === "private"
-                      ? "lucide:lock-keyhole"
-                      : "lucide:globe2"
-                  }
-                  size={15}
-                />
-                {access}
-              </span>
+              {!!tags?.length && (
+                <p className="text-meta text-[#ffdfa2]">
+                  {tags.map((tag) => "#" + tag).join("  ")}
+                </p>
+              )}
+              <div className="flex flex-wrap gap-x-4 gap-y-1 text-control">
+                <span className="inline-flex min-w-0 items-center gap-1">
+                  <Iconify
+                    iconify="lucide:user-round"
+                    size={15}
+                    className="shrink-0"
+                  />
+                  {author.trim() || t("Anonymous", "匿名")}
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <Iconify
+                    iconify={
+                      visibility === "private"
+                        ? "lucide:lock-keyhole"
+                        : "lucide:globe2"
+                    }
+                    size={15}
+                  />
+                  {access}
+                </span>
+              </div>
             </div>
           </div>
-        </div>
+        )}
         {description.trim() && <RichText value={description.trim()} />}
         <SectionReader initial={selected} content={content} locale={locale} />
       </div>
@@ -143,7 +159,7 @@ export function DraftReview({
     term,
   );
   return (
-    <div className="mt-3 border-y border-[#dedbd5]">
+    <div className={study ? "min-w-0" : "mt-3 border-y border-[#dedbd5]"}>
       <div className="flex flex-wrap items-center justify-between gap-x-2">
         <Button
           type="button"

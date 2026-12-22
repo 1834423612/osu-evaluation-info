@@ -105,6 +105,16 @@ export function CourseFacts({
           {!!planned.areas.length && (
             <span>GE · {planned.areas.join(" / ")}</span>
           )}
+          {planned.requirement && (
+            <span className="rounded bg-indigo-50 px-1.5 text-indigo-800">
+              BDP
+            </span>
+          )}
+          {!!planned.options.length && (
+            <span>
+              {planned.options.length} {text(locale, "alternatives", "门备选")}
+            </span>
+          )}
           {item.transfer && <span>{text(locale, "Transfer", "外修")}</span>}
           {planned.review && (
             <span className="text-amber-800">
@@ -119,7 +129,7 @@ export function CourseFacts({
           {localizedTermCode(item.term, locale)}
         </span>
       )}
-      {item.campus && (
+      {item.campus && (!inSection || !item.planned || original) && (
         <span className="inline-flex min-w-0 items-center gap-1">
           <Iconify iconify="lucide:map-pin" className="shrink-0" size={15} />
           {localizedCampus(item.campus, locale)}

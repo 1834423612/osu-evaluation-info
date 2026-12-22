@@ -19,6 +19,7 @@ import { HostGuide } from "./pathway-evidence";
 import { PathwayPanel } from "./pathway-panel";
 
 type Props = {
+  annotation?: import("@/lib/lists/model").StudyCourse;
   period: string;
   item: PathwayItem;
   terms: PathwayTerm[];
@@ -355,6 +356,17 @@ export function PathwayCourse(props: Props) {
           />
         </button>
       </Inspector>
+      {(props.annotation?.note || props.annotation?.score) && (
+        <p className="mx-2 mb-2 rounded-lg bg-[#fff5de] px-2 py-1.5 text-meta wrap-anywhere whitespace-pre-wrap text-[#62421b]">
+          {props.annotation.score && (
+            <strong className="mr-2 inline-flex items-center gap-1">
+              <Iconify iconify="lucide:star" size={14} />
+              {props.annotation.score} / 5
+            </strong>
+          )}
+          {props.annotation.note}
+        </p>
+      )}
       {(item.transfer ||
         original !== code ||
         !item.classes ||

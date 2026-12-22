@@ -24,6 +24,8 @@ import { semesterCatalogCode } from "@/lib/planning/simulation";
 import { Button } from "@/components/ui/button";
 import { Iconify } from "@/components/ui/icons";
 import { SeasonMark } from "@/components/planning/semester-visuals";
+import { SemesterRail, RescheduleSemester } from "./study-timeline";
+import { nextRegularTerm } from "@/lib/lists/studio";
 import { StudyFinder } from "./study-finder";
 import {
   StudyCourseEditor,
@@ -73,13 +75,16 @@ export function StudyCourses({
   const t = (en: string, zh: string) => text(locale, en, zh);
   const { courses } = version;
   const [focused, focus] = useState<number | null>(null);
+  const [single, setSingle] = useState<boolean>();
   const [notice, announce] = useState("");
   const sections = semesterSections(study, selected, locale, period);
+  const oneAtATime = single ?? sections.length > 2;
   const when = studyTerms.indexOf(period);
   const full = courses.length >= 100 || sections.length > 24;
+  const following = nextRegularTerm(period, studyTerms);
   const groupFull = groups.reduce((n, g) => n + g.items.length, 0) >= 300;
   function move(term: string) {
-    if (term === period) return;
+    if (!term) return;
     focus(null);
     announce("");
     activate(term);
@@ -139,8 +144,39 @@ export function StudyCourses({
   }
   return (
     <>
+      {sections.length > 1 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 text-meta">
+          <span className="font-medium text-muted-foreground">
+            {t("Credits by semester", "各学期学分")}
+          </span>
+          <button
+            type="button"
+            aria-pressed={!oneAtATime}
+            className="inline-flex min-h-10 items-center gap-1 font-medium text-teal-800 hover:underline"
+            onClick={() => {
+              setSingle(!oneAtATime);
+              focus(null);
+            }}
+          >
+            <Iconify
+              iconify={oneAtATime ? "lucide:list" : "lucide:calendar-days"}
+              size={16}
+            />
+            {oneAtATime
+              ? t("Show all semesters", "展开全部学期")
+              : t("Focus on one term", "只看当前学期")}
+          </button>
+        </div>
+      )}
+      <SemesterRail
+        courses={courses}
+        period={period}
+        locale={locale}
+        move={move}
+      />
       {sections.map(({ id, period: term, title, items }, groupIndex) => {
         const active = term === period;
+        if (oneAtATime && !active) return null;
         const total = +items
           .reduce((sum, c) => sum + (c.planned?.hours || 0), 0)
           .toFixed(2);
@@ -151,7 +187,7 @@ export function StudyCourses({
             id={id}
             data-list-section={term}
             data-active-semester={active || undefined}
-            className="@container/entries min-w-0 scroll-mt-36"
+            className="@container/entries min-w-0 scroll-mt-[calc(var(--app-header-height)+5rem)]"
             aria-label={title}
           >
             <SectionHeader index={groupIndex}>
@@ -197,14 +233,33 @@ export function StudyCourses({
                 </h3>
               )}
               <span
-                className="mr-2 hidden shrink-0 text-meta text-muted-foreground tabular-nums @sm/entries:block"
+                className={
+                  "mr-2 shrink-0 text-meta text-muted-foreground tabular-nums " +
+                  (active ? "hidden @sm/entries:block" : "")
+                }
                 data-study-hours={active ? term : undefined}
               >
                 {total} {t("credits", "学分")}
               </span>
             </SectionHeader>
             {active && (
-              <div className="min-w-0 pt-3">
+              <div className="min-w-0 pt-1">
+                <div className="flex flex-wrap items-center justify-between gap-x-2 text-meta text-muted-foreground">
+                  <span className="flex min-h-10 items-center gap-1">
+                    <Iconify iconify="lucide:search" size={15} />
+                    {t("Adding to ", "添加至 ")}
+                    <strong className="text-teal-800">{title}</strong>
+                  </span>
+                  {!!items.length && (
+                    <RescheduleSemester
+                      change={change}
+                      courses={courses}
+                      period={term}
+                      locale={locale}
+                      move={move}
+                    />
+                  )}
+                </div>
                 <div className="mb-2 flex items-center justify-between px-1 text-meta text-muted-foreground tabular-nums @sm/entries:hidden">
                   <span>
                     {items.length}{" "}
@@ -253,7 +308,7 @@ export function StudyCourses({
                     }
                   />
                 )}
-                <span className="sr-only" role="status">
+                <span className="block text-meta text-teal-800" role="status">
                   {notice}
                 </span>
               </div>
@@ -273,7 +328,10 @@ export function StudyCourses({
                     index={position}
                     locale={locale}
                     showAnnotation={
-                      !study.program || expanded || !!item.note || !!item.score
+                      study.presentation === "sections" ||
+                      expanded ||
+                      !!item.note ||
+                      !!item.score
                     }
                     change={(patch) =>
                       change({
@@ -286,6 +344,7 @@ export function StudyCourses({
                       expanded && (
                         <StudyCourseEditor
                           course={course}
+                          reference={reference}
                           index={i}
                           locale={locale}
                           version={version}
@@ -367,6 +426,26 @@ export function StudyCourses({
                 );
               })}
             </ol>
+            {active &&
+              items.length > 0 &&
+              following &&
+              (!full || sections.some((s) => s.period === following)) &&
+              (sections.length < 24 ||
+                sections.some((s) => s.period === following)) && (
+                <div className="flex justify-end border-b border-dashed border-zinc-300 py-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    className="min-h-11 text-teal-900"
+                    onClick={() => move(following)}
+                  >
+                    {t("Continue to ", "继续编排 ")}
+                    {semesterLabel(periodLabel(following), locale)}
+                    <Iconify iconify="lucide:arrow-right" />
+                  </Button>
+                </div>
+              )}
             {!active && (
               <div className="border-b border-dashed border-zinc-300 py-2">
                 <Button
