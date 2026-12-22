@@ -2,7 +2,11 @@ import { areas } from "@/components/planning/degree-checklist";
 import { Button } from "@/components/ui/button";
 import { Iconify } from "@/components/ui/icons";
 import { text, type Locale } from "@/lib/i18n";
-import type { Pathway, Variant } from "@/lib/lists/pathway-schedule";
+import {
+  surveyPair,
+  type Pathway,
+  type Variant,
+} from "@/lib/lists/pathway-schedule";
 import { EvidenceLink, PathwayPanel } from "./pathway-panel";
 
 type Props = {
@@ -174,7 +178,8 @@ export function Requirements(props: Props) {
   );
 }
 
-function DegreeMatches({ variant, locale, choices }: Props) {
+function DegreeMatches({ data, variant, locale, choices }: Props) {
+  const pair = surveyPair(data, variant);
   const t = (en: string, zh: string) => text(locale, en, zh);
   return (
     <>
@@ -198,7 +203,10 @@ function DegreeMatches({ variant, locale, choices }: Props) {
                 " · " + t(...areas[d.tag])}
             </dt>
             <dd className="font-semibold">
-              {d.codes.map((c) => choices[c] ?? c).join(" + ")}
+              {d.codes
+                .filter((c) => c !== pair[1] || !choices[pair[0]])
+                .map((c) => choices[c] ?? c)
+                .join(" + ")}
               {d.state === "review" && (
                 <span className="block text-meta font-medium text-orange-800">
                   {t("Confirm with advisor", "请顾问确认")}

@@ -63,7 +63,14 @@ function Semester({ term, props }: { term: PathwayTerm; props: Props }) {
                 ? t("Transfer pending", "外修待审")
                 : props.data.authorPlan
                   ? t("Author plan", "作者排课")
-                  : props.data.target?.shifted
+                  : props.data.target?.shifted ||
+                      term.items.some(
+                        (i) =>
+                          i.replacement &&
+                          (i.observed !== term.key ||
+                            i.evidenceCampus !== props.data.target?.campus ||
+                            !i.classes),
+                      )
                     ? t("Check offerings", "待核对开课")
                     : term.key > "1272"
                       ? t("Projected", "推算开课")
@@ -83,7 +90,7 @@ function Semester({ term, props }: { term: PathwayTerm; props: Props }) {
           <PathwayCourse
             period={term.key}
             {...props}
-            key={item.original}
+            key={item.original + (item.secondary ? "|" + item.code : "")}
             item={item}
           />
         ))}

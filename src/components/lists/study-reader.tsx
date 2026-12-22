@@ -45,16 +45,19 @@ async function load(study: Study, title: string, signal: AbortSignal) {
     Object.assign(guides, b.transfers.guides);
     Object.assign(sections, b.transfers.sections);
   }
-  return authorPathway(
-    title,
-    study,
-    {
-      meta: first.meta,
-      transfers: { sources: first.transfers.sources, guides, sections },
-      catalog,
-    },
-    ref?.program,
-  );
+  return {
+    release,
+    ...authorPathway(
+      title,
+      study,
+      {
+        meta: first.meta,
+        transfers: { sources: first.transfers.sources, guides, sections },
+        catalog,
+      },
+      ref?.program,
+    ),
+  };
 }
 export function StudyReader({
   study,

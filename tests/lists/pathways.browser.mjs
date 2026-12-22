@@ -81,6 +81,88 @@ async function checkChart(page, terms, context) {
   );
 }
 
+async function checkSubstitutions(page, t, shot) {
+  await page.goto(origin + "/lists/pathways/INFOSYS-BS?variant=standard");
+  const main = page.getByRole("main");
+  const swap = (code) =>
+    main.getByRole("button", {
+      name: t("Alternatives for " + code, code + " 的备选课"),
+      exact: true,
+    });
+  const dialog = page.getByRole("dialog");
+  const search = dialog.getByLabel(t("Find an alternative", "搜索备选课"));
+  const math = swap("MATH 1151");
+  await math.click();
+  const calculus = dialog
+    .locator('[data-option-kind="official"]')
+    .filter({ hasText: "MATH 1131" });
+  assert.match(await calculus.innerText(), /Min\. C|最低 C/);
+  await calculus.click();
+  await dialog.waitFor({ state: "hidden" });
+  await swap("BUSADM 1100").click();
+  await search.fill("exp1100");
+  const survey = dialog
+    .locator("button[data-option-size]")
+    .filter({ hasText: "EXP 1100.02" });
+  await survey.first().waitFor();
+  await shot("survey");
+  await survey.first().click();
+  await dialog.waitFor({ state: "hidden" });
+  const natural = swap("ANTHROP 2200");
+  await natural.click();
+  await dialog
+    .getByRole("button", { name: t("Bundles", "拼好课"), exact: true })
+    .click();
+  if (await search.count()) await search.fill("Earthsc 1108");
+  const pair = dialog
+    .locator('button[data-option-size="2"]')
+    .filter({ hasText: "EARTHSC 1108" })
+    .filter({ hasText: "EARTHSC 1200" })
+    .first();
+  await pair.waitFor();
+  await shot("bundle");
+  await pair.click();
+  await page.waitForURL((url) => url.searchParams.getAll("swap").length === 3);
+  await page.reload();
+  const semesters = page.locator('[id^="term-"] > ul');
+  for (const code of [
+    "EXP 1100.02",
+    "MATH 1131",
+    "EARTHSC 1108",
+    "EARTHSC 1200",
+  ])
+    await semesters
+      .getByRole("button", { name: new RegExp(code) })
+      .first()
+      .waitFor();
+  const pending = page.waitForEvent("download");
+  await main
+    .getByRole("button", { name: t("Download JSON", "下载 JSON") })
+    .click();
+  const payload = JSON.parse(
+    readFileSync(await (await pending).path(), "utf8"),
+  );
+  assert.equal(
+    payload.selection["ANTHROP 2200"],
+    "EARTHSC 1108 + EARTHSC 1200",
+  );
+  assert.equal(
+    payload.replacementEvidence["MATH 1151"].choice.minimumGrade,
+    "C",
+  );
+  await natural.focus();
+  await page.keyboard.press("Enter");
+  await dialog
+    .getByRole("button", { name: /ANTHROP 2200/ })
+    .first()
+    .click();
+  await page.waitForURL((url) => url.searchParams.getAll("swap").length === 2);
+  assert.equal(
+    await semesters.getByRole("button", { name: /EARTHSC 1200/ }).count(),
+    0,
+  );
+}
+
 async function checkAllPathways(page) {
   await page.goto(
     origin + "/lists/pathways/FINANCE-BS?variant=work&compare=math",
@@ -229,7 +311,7 @@ async function checkDetails({ page, t, shot, signed, width }) {
   await shot("courses");
   await main
     .locator("#term-1268")
-    .getByRole("button", { name: /MATH 1131/ })
+    .getByRole("button", { name: /^MATH 1131 BDP/ })
     .click();
   await dialog
     .getByRole("tab", { name: t("Classes & ratings", "开课与评教") })
@@ -487,6 +569,7 @@ try {
       new Set(),
     );
     await context.route(origin + "/api/pathways*", (r) => r.continue());
+    await context.route(origin + "/api/pathways/**", (r) => r.continue());
     let offline = false;
     const errors = [];
     await context.route(origin + "/api/lists*", async (route) => {
@@ -760,6 +843,8 @@ try {
         .getByRole("link", { name: t("My account", "我的账号") })
         .waitFor();
     assert.equal(await shelf.count(), 0);
+    if (width === 390 || (width === 1280 && locale === "en"))
+      await checkSubstitutions(page, t, shot);
     if (width === 320 && process.env.LIST_ALL_PATHWAYS === "1")
       await checkAllPathways(page);
     assert.deepEqual(errors, []);

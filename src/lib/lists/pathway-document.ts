@@ -1,4 +1,9 @@
-import type { Pathway, Variant, PathwayTerm } from "./pathway-schedule.ts";
+import {
+  selectionKey,
+  type Pathway,
+  type Variant,
+  type PathwayTerm,
+} from "./pathway-schedule.ts";
 import { transferGuide, transferOptions } from "./pathway-transfer.ts";
 
 // Same format for single-plan downloads and the offline collection. The audit
@@ -57,7 +62,32 @@ export function pathwayDocument(
     selection: Object.fromEntries(
       selected
         .filter((i) => i.original !== i.code)
-        .map((i) => [i.original, i.code]),
+        .map((i) => [
+          i.original,
+          selectionKey(
+            selected
+              .filter((j) => j.original === i.original)
+              .map((j) => j.code),
+          ),
+        ]),
+    ),
+    replacementEvidence: Object.fromEntries(
+      selected.flatMap((i) => {
+        const pool = data.substitutions?.results[i.original];
+        if (!i.replacement || !pool) return [];
+        const key = selectionKey(
+          selected.filter((j) => j.original === i.original).map((j) => j.code),
+        );
+        return [
+          [
+            i.original,
+            {
+              sources: pool.sources,
+              choice: pool.options.find((o) => selectionKey(o.codes) === key),
+            },
+          ],
+        ];
+      }),
     ),
     manualTransferReview: transfer
       ? {
@@ -80,8 +110,10 @@ export function pathwayDocument(
       ),
     },
     courseEvidence: Object.fromEntries(
-      selected.map(({ code }) => {
-        const { metrics, peer } = data.catalog[code];
+      selected.map(({ code, original }) => {
+        const { metrics, peer } =
+          data.substitutions?.results[original]?.catalog[code] ??
+          data.catalog[code];
         return [code, { metrics, peer }];
       }),
     ),

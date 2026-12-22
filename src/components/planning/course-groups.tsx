@@ -184,6 +184,8 @@ export function SemesterGroups({
       {groups
         .filter((g) => (g.term?.replace(/ /g, "") ?? "unassigned") === term)
         .map((g) => {
+          const survey =
+            g.kind === "alternatives" && g.title === "University Survey";
           const locked = hasGroupResult(projection, g);
           const coverage = g.requirementId
             ? requirementCoverage(plan, g.requirementId)
@@ -197,9 +199,13 @@ export function SemesterGroups({
             >
               <header className="flex items-center gap-2">
                 <strong className="min-w-0 flex-1 wrap-anywhere">
-                  {g.kind === "alternatives"
-                    ? t("Choose one alternative", "备选课程 · 多选一")
-                    : g.title}
+                  {survey
+                    ? g.selectedCourseId
+                      ? t("Survey · filled", "Survey · 已安排")
+                      : t("Survey · choose a course", "Survey · 待安排")
+                    : g.kind === "alternatives"
+                      ? t("Choose one alternative", "备选课程 · 多选一")
+                      : g.title}
                 </strong>
                 <PlanAction
                   locale={locale}
@@ -226,6 +232,14 @@ export function SemesterGroups({
                   confirm={() => update((p) => removeCourseGroup(p, g.id))}
                 />
               </header>
+              {survey && (
+                <p className="text-meta text-muted-foreground">
+                  {t(
+                    "Any selected course fills this draft slot. Confirm eligibility with your college.",
+                    "选择任意课程即可填入规划，是否认可请向学院核实。",
+                  )}
+                </p>
+              )}
               {coverage && (
                 <small className="flex items-center gap-1.5 text-meta text-slate-600 tabular-nums">
                   {coverage.minimumCourses > 0 &&
@@ -295,7 +309,13 @@ export function SemesterGroups({
                   onValueChange={(courseId) => {
                     if (courseId)
                       update((p) =>
-                        editAlternativeGroup(p, g.id, courseId, true),
+                        survey
+                          ? toggleAlternative(
+                              editAlternativeGroup(p, g.id, courseId, true),
+                              g.id,
+                              courseId,
+                            )
+                          : editAlternativeGroup(p, g.id, courseId, true),
                       );
                   }}
                 >

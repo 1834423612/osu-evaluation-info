@@ -9,14 +9,13 @@ import { authClient } from "@/lib/auth/client";
 import { browserUuid } from "@/lib/uuid";
 import { text, type Locale } from "@/lib/i18n";
 import { emptyPlan } from "@/lib/planning/model";
-import { copyPlanShare } from "@/lib/planning/share-snapshot";
+import { copyPathway } from "@/lib/lists/course-selections";
 import {
   planningScope,
   subscribePlanningScope,
   updatePlanningLocal,
 } from "@/lib/planning/client-sync";
 import {
-  toPlanShare,
   type PathwayTerm,
   type Pathway,
   type Variant,
@@ -29,6 +28,7 @@ type Props = {
   terms: PathwayTerm[];
   locale: Locale;
   comparing: boolean;
+  blocked: boolean;
 };
 export function PathwayActions(props: Props) {
   const account = useSyncExternalStore(
@@ -57,6 +57,7 @@ function Actions({
   locale,
   account,
   comparing,
+  blocked,
 }: Props & { account: string | null }) {
   const t = (en: string, zh: string) => text(locale, en, zh);
   const lock = useRef(false);
@@ -72,6 +73,7 @@ function Actions({
   const [draft, setDraft] = useState(title.slice(0, 60));
   async function save() {
     if (
+      blocked ||
       lock.current ||
       isPending ||
       saved ||
@@ -84,14 +86,16 @@ function Actions({
     setError(false);
     try {
       const key = browserUuid();
-      const share = toPlanShare(
-        terms,
-        draft.trim() || title,
-        data.target?.campus,
-      );
       await updatePlanningLocal(account, (current) => {
         if (account !== planningScope()) throw Error("account_changed");
-        return copyPlanShare(current ?? emptyPlan(), share, key, browserUuid);
+        return copyPathway(
+          current ?? emptyPlan(),
+          terms,
+          draft.trim() || title,
+          data.target?.campus,
+          key,
+          browserUuid,
+        );
       });
       setSaved(key);
       setOpen(false);
@@ -139,7 +143,10 @@ function Actions({
             size="sm"
             className="h-9 px-3 text-meta"
             disabled={
-              isPending || busy || (session?.user.id ?? null) !== account
+              blocked ||
+              isPending ||
+              busy ||
+              (session?.user.id ?? null) !== account
             }
           >
             <Iconify iconify="lucide:copy" />
@@ -156,6 +163,7 @@ function Actions({
           </Button>
         )}
         <Button
+          disabled={blocked}
           onClick={download}
           variant="outline"
           size="sm"

@@ -2,15 +2,7 @@ import { type ReactElement } from "react";
 import Link from "next/link";
 import { Iconify } from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
-import {
-  Sheet,
-  SheetHeader,
-  SheetTitle,
-  SheetContent,
-  SheetTrigger,
-  SheetDescription,
-  SheetClose,
-} from "@/components/ui/sheet";
+import { Alternatives } from "./pathway-options";
 import { areas } from "@/components/planning/degree-checklist";
 import { SubjectMark } from "@/components/planning/semester-visuals";
 import { text, type Locale } from "@/lib/i18n";
@@ -20,6 +12,7 @@ import { transferGuide } from "@/lib/lists/pathway-transfer";
 import type {
   Pathway,
   PathwayItem,
+  PathwayTerm,
   Variant,
 } from "@/lib/lists/pathway-schedule";
 import { HostGuide } from "./pathway-evidence";
@@ -28,81 +21,19 @@ import { PathwayPanel } from "./pathway-panel";
 type Props = {
   period: string;
   item: PathwayItem;
+  terms: PathwayTerm[];
   locale: Locale;
   data: Pathway;
   variant: Variant;
   choose: (original: string, code: string) => void;
 };
 
-function Alternatives({ period, item, locale, data, choose }: Props) {
-  const t = (en: string, zh: string) => text(locale, en, zh);
-  const { code, original, options } = item;
-  return (
-    <Sheet>
-      <SheetTrigger asChild>
-        <button
-          className="inline-flex min-h-11 cursor-pointer items-center gap-1 rounded-xl px-2 text-meta font-medium text-[#5641b0] hover:bg-violet-50 focus-visible:outline-2"
-          aria-label={t("Alternatives for " + original, original + " 的备选课")}
-        >
-          <Iconify iconify="lucide:arrow-left-right" size={15} />
-          {t("Swap", "备选")} {options.length}
-        </button>
-      </SheetTrigger>
-      <SheetContent className="w-full max-w-lg gap-0 bg-white">
-        <SheetHeader className="max-[600px]:pt-0">
-          <SheetTitle className="text-section-title">
-            {t("Alternatives for " + original, original + " 的备选课")}
-          </SheetTitle>
-          <SheetDescription>
-            {data.authorPlan
-              ? t(
-                  "Author suggestions. Confirm credit and eligibility.",
-                  "作者提供的备选，请核对学分和资格。",
-                )
-              : t(
-                  "Same season, credits and GE area. Check exclusions and seats before switching.",
-                  "同季、同学分、相同通识类别。切换前请核对互斥规则与余位。",
-                )}
-          </SheetDescription>
-        </SheetHeader>
-        <div className="grid min-h-0 gap-2 overflow-y-auto overscroll-contain px-4 pt-1 pb-6">
-          {[original, ...options].map((c, i) => {
-            const record = data.catalog[c].seasons[period[3]];
-            return (
-              <SheetClose key={c} asChild>
-                <button
-                  type="button"
-                  aria-pressed={c === code}
-                  onClick={() => choose(original, c)}
-                  className="flex min-h-16 cursor-pointer items-center gap-3 rounded-xl border border-slate-200 p-3 text-left hover:border-indigo-300 aria-pressed:border-[#715bc4] aria-pressed:bg-[#f4f2ff]"
-                >
-                  <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-[#eae6ff] font-semibold text-[#5241a6]">
-                    {String.fromCharCode(65 + i)}
-                  </span>
-                  <span className="grid gap-0.5 text-control">
-                    <strong>{c}</strong>
-                    <span className="text-slate-600">{record.title}</span>
-                  </span>
-                  {c === code && (
-                    <Iconify
-                      iconify="lucide:check"
-                      className="ml-auto shrink-0 text-[#5340b3]"
-                    />
-                  )}
-                </button>
-              </SheetClose>
-            );
-          })}
-        </div>
-      </SheetContent>
-    </Sheet>
-  );
-}
-
 function CourseRecord({ period, item, locale, data }: Props) {
   const t = (en: string, zh: string) => text(locale, en, zh);
   const { observed, code, classes, distance, syllabi } = item;
-  const { metrics, peer } = data.catalog[code];
+  const { metrics, peer } =
+    data.substitutions?.results[item.original]?.catalog[code] ??
+    data.catalog[code];
   const subject = code.slice(0, code.lastIndexOf(" ")),
     number = code.slice(code.lastIndexOf(" ") + 1);
   return (
@@ -110,7 +41,7 @@ function CourseRecord({ period, item, locale, data }: Props) {
       <div>
         <h3 className="font-semibold">
           {observed
-            ? data.meta.campusName +
+            ? (item.evidenceCampus || data.meta.campusName) +
               " · " +
               semesterLabel(periodLabel(observed), locale)
             : t("No matched offering", "暂无匹配开课记录")}
@@ -146,7 +77,7 @@ function CourseRecord({ period, item, locale, data }: Props) {
               query: {
                 q: code,
                 campus: (data.target?.campus ?? data.meta.campus).toLowerCase(),
-                ...(data.target?.shifted || !observed
+                ...(data.target?.shifted || !observed || item.replacement
                   ? { term: period }
                   : {
                       term: observed,
@@ -225,13 +156,13 @@ function CourseConditions({ data, item, variant, locale }: Props) {
   const applicable = variant.degree.filter((d) => d.codes.includes(original));
   return (
     <div className="grid gap-4">
-      {variant.requirements[code] && (
+      {(variant.requirements[code] || variant.requirements[original]) && (
         <div className="rounded-xl bg-blue-50 p-3 text-blue-950">
           <h3 className="mb-1 font-semibold">
             {data.authorPlan ? t("Author", "作者") : "BDP"} ·{" "}
             {data.versionLabel}
           </h3>
-          {variant.requirements[code]}
+          {variant.requirements[code] ?? variant.requirements[original]}
         </div>
       )}
       {applicable.length > 0 && (
@@ -348,7 +279,7 @@ export function PathwayCourse(props: Props) {
       : area.tag === "CIV"
         ? t("Civic", "公民")
         : "GE · " + area.tag
-    : variant.requirements[code]
+    : variant.requirements[code] || variant.requirements[original]
       ? "BDP"
       : null;
   const hours = (
@@ -414,7 +345,8 @@ export function PathwayCourse(props: Props) {
         !item.classes ||
         check ||
         moved ||
-        item.options.length > 0) && (
+        item.options.length > 0 ||
+        !!props.data.substitutions?.results[original]?.options.length) && (
         <div className="-mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 pr-1 pl-12 text-meta sm:pl-[54px]">
           {item.transfer && (
             <a
@@ -427,7 +359,9 @@ export function PathwayCourse(props: Props) {
           )}
           {original !== code && (
             <span className="text-emerald-800">
-              {t("Replaces", "替代")} {original}
+              {item.group ? t("Bundle for", "组合替代") : t("Replaces", "替代")}{" "}
+              {original}{" "}
+              {item.replacement === "planning" && t(" · check", " · 待确认")}
             </span>
           )}
           {!item.classes && !item.transfer && (
@@ -448,7 +382,7 @@ export function PathwayCourse(props: Props) {
                 : t("Added", "新增")}
             </span>
           )}
-          {item.options.length > 0 && <Alternatives {...props} />}
+          <Alternatives {...props} />
         </div>
       )}
     </li>

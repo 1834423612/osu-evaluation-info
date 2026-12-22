@@ -14,7 +14,13 @@ import { Iconify } from "@/components/ui/icons";
 import { usePreferences } from "@/hooks/use-preferences";
 import { text } from "@/lib/i18n";
 import { materialize, type Pathway } from "@/lib/lists/pathway-schedule";
-import { projectPathway, mapSwaps } from "@/lib/lists/pathway-comparison";
+import { useCourseOptions } from "./use-course-options";
+import {
+  bindSelections,
+  readSelections,
+  summarizeSelection,
+} from "@/lib/lists/course-selections";
+import { projectPathway } from "@/lib/lists/pathway-comparison";
 import { PathwayCover } from "./pathway-shelf";
 import { PathwayActions } from "./pathway-actions";
 import { Requirements, TransferChoices } from "./pathway-evidence";
@@ -54,7 +60,7 @@ export function PathwayBody({
   // params. Keep the next click in sync with the plan the reader just chose.
   const [query, show] = useOptimistic(embedded ? state : url.toString());
   const search = new URLSearchParams(query);
-  const data = projectPathway(
+  const projected = projectPathway(
     source,
     search.get("campus"),
     search.get("entry"),
@@ -74,10 +80,14 @@ export function PathwayBody({
     params.set(key, value);
     apply(params);
   }
-  const selected = data.variants.find(
+  const selected = projected.variants.find(
     (v) => v.id === (search.get("variant") ?? "standard"),
   );
-  const variant = selected ?? data.variants[0];
+  const variant = selected ?? projected.variants[0];
+  const options = useCourseOptions(projected, variant);
+  const data = options.rows
+    ? bindSelections(projected, variant, options.rows)
+    : projected;
   const compare = data.variants.find(
     (v) => v.id === search.get("compare") && v !== variant,
   );
@@ -88,9 +98,22 @@ export function PathwayBody({
     const value = search.get(k);
     if (value) back.set(k, value);
   }
-  const choices = mapSwaps(data, variant.id, search.getAll("swap"));
+  const swaps = search.getAll("swap");
+  const choices = readSelections(data, variant.id, swaps);
+  const missing = Object.keys(choices).length < swaps.length;
+  const pending = missing && options.loading;
   const terms = materialize(data, variant.id, choices);
-  const props = { data, locale, variant };
+  const props = {
+    data,
+    locale,
+    variant: Object.keys(choices).length
+      ? summarizeSelection(
+          variant,
+          terms,
+          projected.target.shifted || data.authorPlan,
+        )
+      : variant,
+  };
   function change(
     id: string,
     other: string | undefined,
@@ -99,8 +122,12 @@ export function PathwayBody({
     const params = new URLSearchParams(back);
     params.set("variant", id);
     if (other && other !== id) params.set("compare", other);
-    for (const [code, c] of Object.entries(next))
-      params.append("swap", embedded ? code + "|" + c : c);
+    for (const [code, c] of Object.entries(next)) {
+      const legacy = Object.entries(data.options).some(
+        ([key, opts]) => key.slice(2) === code && opts.includes(c),
+      );
+      params.append("swap", !embedded && legacy ? c : code + "|" + c);
+    }
     const activeSearch = embedded
       ? search
       : new URLSearchParams(window.location.search);
@@ -126,8 +153,7 @@ export function PathwayBody({
   }
   function chooseVersion(id: string) {
     if (!pair) {
-      if (id !== variant.id)
-        change(id, undefined, mapSwaps(data, id, search.getAll("swap")));
+      if (id !== variant.id) change(id, undefined, choices);
       return;
     }
     if (pair[0] === id) updatePair(["", pair[1]]);
@@ -185,7 +211,7 @@ export function PathwayBody({
           <div className="shrink-0 max-sm:[&_svg]:size-14">
             <PathwayCover code={data.code} size={78} />
           </div>
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             {embedded ? (
               <h2 className="text-section-title font-semibold wrap-anywhere">
                 {t(data.title, data.titleZh)}
@@ -203,7 +229,12 @@ export function PathwayBody({
           </div>
         </div>
         {!preview && (
-          <PathwayActions {...props} terms={terms} comparing={!!compare} />
+          <PathwayActions
+            {...props}
+            terms={terms}
+            comparing={!!compare}
+            blocked={missing}
+          />
         )}
         {!selected && (
           <p role="alert" className="col-span-2 mt-2 text-control text-warning">
@@ -257,6 +288,39 @@ export function PathwayBody({
           </div>
         )}
       </div>
+      {(options.failed || missing) && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center gap-2 rounded-xl bg-amber-50 px-4 py-2 text-meta text-amber-950"
+        >
+          <Iconify iconify="lucide:info" size={16} />
+          {pending
+            ? t("Checking your replacements…", "正在核对已选替换课…")
+            : options.failed
+              ? t(
+                  "More alternatives could not be loaded.",
+                  "未能获取更多备选课。",
+                )
+              : t(
+                  "A swap does not apply here. Review the current courses before saving.",
+                  "部分换课不适用，请核对当前课单后再保存。",
+                )}
+          {options.failed && (
+            <Button variant="link" onClick={options.refresh}>
+              {t("Retry", "重试")}
+            </Button>
+          )}
+          {missing && !pending && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => change(variant.id, compare?.id, choices)}
+            >
+              {t("Keep displayed courses", "采用当前显示的课单")}
+            </Button>
+          )}
+        </div>
+      )}
       <Requirements {...props} choices={choices} />
       <TransferChoices
         {...props}
@@ -267,9 +331,7 @@ export function PathwayBody({
         {...props}
         terms={terms}
         choose={(original, code) => {
-          const next = Object.fromEntries(
-            Object.entries(choices).filter(([, current]) => current !== code),
-          );
+          const next = { ...choices };
           if (original === code) delete next[original];
           else next[original] = code;
           change(variant.id, compare?.id, next);
