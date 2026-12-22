@@ -94,11 +94,11 @@ export function SSLECountdownDisplay({
         className="inline-flex flex-wrap items-baseline gap-x-1 gap-y-0.5 leading-none tabular-nums sm:gap-1.5"
       >
         {scopedLabel && (
-          <span className="text-[0.6875rem] font-semibold sm:text-meta">
+          <span className="text-[0.8125rem] font-semibold sm:text-meta">
             {scopedLabel}
           </span>
         )}
-        <strong className="text-[1.125rem] leading-none font-semibold sm:text-card-title">
+        <strong className="text-[1.0625rem] leading-none font-semibold sm:text-card-title">
           {countdown.calendarDays === 0
             ? en
               ? "Today"
@@ -112,7 +112,7 @@ export function SSLECountdownDisplay({
                 : `${countdown.calendarDays} 天`}
         </strong>
         {!scopedLabel && countdown.calendarDays! > 0 && (
-          <span className="text-[0.6875rem] sm:text-meta">
+          <span className="text-[0.8125rem] sm:text-meta">
             {en ? "until " : "后"}
             {targetLabel}
           </span>
@@ -131,7 +131,7 @@ export function SSLECountdownDisplay({
       }
       className="inline-flex flex-wrap items-baseline gap-x-1 gap-y-0.5 leading-none tabular-nums sm:gap-1.5"
     >
-      <span className="text-[0.6875rem] sm:text-meta">
+      <span className="text-[0.8125rem] sm:text-meta">
         {scopedLabel ??
           (en
             ? `${targetLabel === "opens" ? "Opens" : targetLabel === "closes" ? "Closes" : "Reports"} in`
@@ -139,15 +139,15 @@ export function SSLECountdownDisplay({
       </span>
       {Boolean(countdown.days) && (
         <>
-          <strong className="text-[1.125rem] leading-none font-semibold sm:text-card-title">
+          <strong className="text-[1.0625rem] leading-none font-semibold sm:text-card-title">
             {countdown.days}
           </strong>
-          <span className="text-[0.6875rem] sm:text-meta">
+          <span className="text-[0.8125rem] sm:text-meta">
             {en ? "d" : "天"}
           </span>
         </>
       )}
-      <strong className="text-[1.125rem] leading-none font-semibold tracking-tight sm:text-card-title">
+      <strong className="text-[1.0625rem] leading-none font-semibold tracking-tight sm:text-card-title">
         {pad(countdown.hours)}
         <span className="opacity-80 sm:mx-0.5">:</span>
         {pad(countdown.minutes)}
@@ -269,11 +269,17 @@ export function SSLEGlobalBanner({
     : notice.target
       ? `${notice.phase === "before-open" ? (en ? "Opens" : "开放") : separateDeadlines ? (en ? "First deadline" : "最早截止") : ["open", "closing"].includes(notice.phase) ? (en ? "Closes" : "截止") : en ? "Official reports" : "官方报告"} ${formatSurveyMoment(notice.target, en)}`
       : notice.description;
+  const release = notice.phase === "release-day";
+  const simple = release || updating;
+  const detail =
+    release && notice.target
+      ? (en ? "Today · " : "今天 · ") + formatSurveyMoment(notice.target, en)
+      : subline;
   const action = (
     <SSLEAction
       asChild
       variant="ghost"
-      className="h-auto min-h-9 shrink-0 gap-1 rounded-none px-1 text-control font-semibold text-inherit underline decoration-current/40 underline-offset-4 hover:bg-transparent hover:text-inherit hover:decoration-current max-sm:min-h-8 max-sm:text-meta max-sm:[&_svg]:size-3.5"
+      className="h-9 min-h-9 shrink-0 gap-1 rounded-lg border border-current/25 bg-current/5 px-2.5 text-meta font-semibold text-inherit hover:bg-current/10 hover:text-inherit max-sm:px-2 max-sm:text-[0.8125rem] max-sm:[&_svg]:size-3.5"
     >
       <a
         href={target}
@@ -288,7 +294,16 @@ export function SSLEGlobalBanner({
             : undefined
         }
       >
-        {actionText}
+        {simple ? (
+          <>
+            <span className="sm:hidden" aria-hidden>
+              {updating ? (en ? "Ratings" : "新评价") : en ? "Dates" : "日程"}
+            </span>
+            <span className="max-sm:sr-only">{actionText}</span>
+          </>
+        ) : (
+          actionText
+        )}
         <Iconify
           icon={
             notice.action === "survey"
@@ -305,77 +320,70 @@ export function SSLEGlobalBanner({
       data-ssle-global-banner
       data-phase={notice.phase}
       aria-label={en ? "SSLE announcement" : "SSLE 重要日程"}
-      className={cn("relative px-4 py-1 sm:px-6", style)}
+      className={cn("relative px-3 py-2 sm:px-6", style)}
     >
-      <div className="mx-auto grid max-w-[1416px] grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 sm:flex sm:gap-4">
-        <div className="col-start-1 row-start-1 flex min-w-0 items-center gap-2 sm:flex-1 sm:gap-3">
-          <Iconify
-            icon={surveyPhaseIcon(notice.phase)}
-            size={22}
-            className="size-5 shrink-0 sm:size-[22px]"
-          />
-          <div className="min-w-0 py-0.5 lg:flex lg:flex-wrap lg:items-baseline lg:gap-x-3">
-            <p className="m-0 text-meta leading-tight font-semibold sm:text-control">
+      <div
+        className={cn(
+          "mx-auto grid max-w-[1416px] items-center gap-x-2 gap-y-1.5 md:flex md:gap-4",
+          simple
+            ? "grid-cols-[minmax(0,1fr)_auto_auto]"
+            : "grid-cols-[minmax(0,1fr)_auto]",
+        )}
+      >
+        <div className="col-start-1 row-start-1 flex min-w-0 items-center gap-2.5 md:flex-1">
+          <span className="grid size-8 shrink-0 place-items-center rounded-full bg-current/10 max-[360px]:hidden">
+            <Iconify icon={surveyPhaseIcon(notice.phase)} size={18} />
+          </span>
+          <div className="min-w-0 lg:flex lg:flex-wrap lg:items-baseline lg:gap-x-3">
+            <p className="m-0 text-control leading-snug font-semibold text-balance">
               {title}
             </p>
-            <p className="m-0 mt-0.5 text-[0.75rem] leading-tight sm:text-meta lg:mt-0 lg:border-l lg:border-current/30 lg:pl-3">
-              {subline}
+            <p className="m-0 mt-0.5 text-[0.8125rem] leading-snug text-pretty tabular-nums lg:mt-0 lg:border-l lg:border-current/30 lg:pl-3">
+              {detail}
             </p>
           </div>
-          {nextOpening ? action : null}
+        </div>
+        {!simple && (
+          <div className="col-start-1 row-start-2 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-[0.8125rem] min-[361px]:pl-[42px] md:max-w-[44%] md:pl-0">
+            {nextOpening && next ? (
+              <span className="inline-flex flex-wrap items-center gap-1 font-medium">
+                <Iconify icon="lucide:calendar-clock" size={14} />
+                {formatSurveyMoment(next.window.opens, en)}
+              </span>
+            ) : null}
+            <SSLECountdownDisplay
+              sessionLabel={
+                nextOpening && next
+                  ? sessionName(next.window.session)
+                  : undefined
+              }
+              notice={clockNotice}
+              frozen={frozen}
+              now={now}
+              onBoundary={onBoundary}
+            />
+          </div>
+        )}
+        <div
+          className={cn(
+            "col-start-2 flex justify-end",
+            simple ? "row-start-1" : "row-start-2",
+          )}
+        >
+          {action}
         </div>
         {onDismiss && (
           <SSLEIconButton
             label={en ? "Dismiss this SSLE notice" : "关闭本次 SSLE 提醒"}
             onClick={() => onDismiss(notice.dismissKey)}
-            className="col-start-2 row-start-1 -mr-1 size-9! justify-self-end bg-transparent text-inherit hover:bg-current/10 sm:order-last"
+            className={cn(
+              "row-start-1 -mr-1 size-9! justify-self-end rounded-full bg-transparent text-inherit hover:bg-current/10",
+              simple ? "col-start-3" : "col-start-2",
+            )}
           >
-            <Iconify icon="lucide:x" size={16} />
+            <Iconify icon="lucide:x" size={17} />
           </SSLEIconButton>
         )}
-        <div
-          className={cn(
-            "col-span-2 row-start-2 flex min-w-0 items-center justify-between gap-2",
-            nextOpening
-              ? "border-t border-current/20 py-1 sm:ml-auto sm:border-t-0 sm:border-l sm:pl-3"
-              : "pl-7 sm:contents",
-          )}
-        >
-          <div
-            className={cn(
-              "min-w-0",
-              nextOpening
-                ? "flex w-full flex-wrap items-center justify-between gap-x-3 gap-y-1"
-                : "sm:mx-2",
-            )}
-          >
-            {nextOpening && next ? (
-              <span className="inline-flex items-center gap-1 text-[0.6875rem] font-medium text-muted-foreground sm:text-meta">
-                <Iconify icon="lucide:calendar-clock" size={14} />
-                {formatSurveyMoment(next.window.opens, en)}
-              </span>
-            ) : null}
-            {updating ? (
-              <span className="inline-flex items-center gap-1 text-meta font-medium sm:text-control">
-                <Iconify icon="lucide:check" size={17} />
-                {en ? "New ratings available" : "新评价数据已上线"}
-              </span>
-            ) : (
-              <SSLECountdownDisplay
-                sessionLabel={
-                  nextOpening && next
-                    ? sessionName(next.window.session)
-                    : undefined
-                }
-                notice={clockNotice}
-                frozen={frozen}
-                now={now}
-                onBoundary={onBoundary}
-              />
-            )}
-          </div>
-          {!nextOpening && action}
-        </div>
       </div>
     </aside>
   );
