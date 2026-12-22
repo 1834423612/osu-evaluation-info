@@ -1,53 +1,95 @@
+import { useEffect, useRef, useState } from "react";
 import { ChoiceSelect } from "@/components/ui/choice-select";
-import { Input, Textarea } from "@/components/ui/input";
-import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Iconify } from "@/components/ui/icons";
 import { campusOptions, text, type Locale } from "@/lib/i18n";
 import { studySchema, type ListContent, type Study } from "@/lib/lists/model";
 import { studyFrom } from "@/lib/lists/study";
 import type { PathwaySummary } from "@/lib/lists/pathway-index";
+import type { Pathway } from "@/lib/lists/pathway-schedule";
 import { StudyCourses } from "./study-courses";
+import { StudySettings } from "./study-settings";
+
 type Props = {
   content: ListContent;
   update: (value: Partial<ListContent>) => void;
   locale: Locale;
 };
-const inputStyle =
-  "mt-1 block w-full min-w-0 rounded-lg border border-[#ded7ce] bg-white px-2.5 py-2 text-control font-normal text-foreground focus-visible:outline-primary";
-const lines = (s: string) => s.split("\n");
+async function readProgram(
+  code: string,
+  signal?: AbortSignal,
+): Promise<Pathway> {
+  const response = await fetch(
+    "/api/pathways?major=" + encodeURIComponent(code),
+    { signal },
+  );
+  if (!response.ok) throw Error("unavailable");
+  const { program } = await response.json();
+  if (program?.code !== code) throw Error("unknown_program");
+  return program;
+}
 export function StudyEditor({ content, update, locale }: Props) {
-  const t = (a: string, b: string) => text(locale, a, b);
-  const [programs, setPrograms] = useState<PathwaySummary[]>();
-  const [program, setProgram] = useState("");
-  const [busy, loading] = useState(false);
-  const [error, report] = useState(false);
+  const t = (en: string, zh: string) => text(locale, en, zh);
+  const data = content.study;
   const [view, setView] = useState<"courses" | "settings" | "rules">("courses");
   const [selected, select] = useState(0);
   const [confirm, setConfirm] = useState(false);
-  const data = content.study;
-  async function request(importing = false) {
+  const [programs, setPrograms] = useState<PathwaySummary[]>();
+  const [program, setProgram] = useState("");
+  const [reference, remember] = useState<Pathway>();
+  const [busy, loading] = useState(false);
+  const [error, report] = useState(false);
+  const latest = useRef(content);
+  useEffect(() => {
+    latest.current = content;
+  }, [content]);
+  const code = data?.program;
+  useEffect(() => {
+    if (!code || reference?.code === code) return;
+    const controller = new AbortController();
+    readProgram(code, controller.signal)
+      .then((result) => {
+        if (!controller.signal.aborted) remember(result);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) report(true);
+      });
+    return () => controller.abort();
+  }, [code, reference?.code]);
+  async function request() {
     loading(true);
     report(false);
     try {
-      const r = await fetch(
-        "/api/pathways" +
-          (importing ? "?major=" + encodeURIComponent(program) : ""),
-      );
-      if (!r.ok) throw Error("offline");
-      const result = await r.json();
-      if (!importing) setPrograms(result.programs);
-      else {
-        const study = studySchema.parse(studyFrom(result.program, locale));
-        update({
-          study,
-          ...(!content.title.trim() && {
-            title: t(result.program.title, result.program.titleZh),
-          }),
-          ...(!content.major && {
-            major: t(result.program.title, result.program.titleZh),
-          }),
-        });
+      if (!programs) {
+        const response = await fetch("/api/pathways");
+        if (!response.ok) throw Error("unavailable");
+        const list = await response.json();
+        if (!list.programs?.length) throw Error("empty");
+        setPrograms(list.programs);
+        return;
+      }
+      const source = await readProgram(program);
+      const current = latest.current;
+      if (current.study !== data) return;
+      const study = data
+        ? {
+            ...data,
+            program: source.code,
+            versionLabel: source.versionLabel,
+            minimum: data.minimum || source.minimum,
+            track: data.track || t(source.track, source.trackZh),
+            sources: data.sources.length ? data.sources : source.sources,
+          }
+        : studySchema.parse(studyFrom(source, locale));
+      remember(source);
+      update({
+        study,
+        ...(!current.title.trim() && {
+          title: t(source.title, source.titleZh),
+        }),
+        ...(!current.major && { major: t(source.title, source.titleZh) }),
+      });
+      if (!data) {
         select(0);
         setView("courses");
       }
@@ -76,86 +118,110 @@ export function StudyEditor({ content, update, locale }: Props) {
         },
       ],
     };
-    update({ study });
+    update({
+      study,
+      ...(!content.title.trim() && {
+        title: t("My semester plan", "我的学期规划"),
+      }),
+    });
     select(0);
     setView("courses");
   }
+
   const heading = (
-    <h2 className="inline-flex items-center gap-2 text-card-title font-semibold">
-      <Iconify iconify="lucide:calendar-days" />
+    <h2 className="flex items-center gap-2 text-card-title font-semibold text-slate-900">
+      <Iconify
+        iconify="lucide:calendar-days"
+        className="text-teal-700"
+        size={19}
+      />
       {t("Semester plans", "分学期编排")}
     </h2>
   );
-  const failure = error && (
-    <p role="alert" className="text-destructive">
-      {t(
-        "Could not load. Retry or start blank.",
-        "加载失败，请重试或从空白开始。",
+  const chooseProgram = (
+    <>
+      {programs ? (
+        <div className="flex w-full min-w-0 flex-wrap items-center gap-2">
+          <ChoiceSelect
+            aria-label={t("Major template", "专业模板")}
+            className="min-h-11 min-w-32 flex-1 rounded-xl border-slate-200 bg-white"
+            disabled={busy}
+            value={program}
+            onValueChange={setProgram}
+          >
+            <option value="">{t("Select major", "选择专业")}</option>
+            {programs.map((p) => (
+              <option key={p.code} value={p.code}>
+                {t(p.title, p.titleZh)} · {p.variants.length}
+              </option>
+            ))}
+          </ChoiceSelect>
+          <Button
+            type="button"
+            size="sm"
+            className="min-h-11 bg-teal-800 text-white hover:bg-teal-900"
+            disabled={busy || !program}
+            onClick={() => void request()}
+          >
+            {busy
+              ? t("Loading…", "载入中…")
+              : data
+                ? t("Use program", "使用专业")
+                : t("Import versions", "导入版本")}
+          </Button>
+        </div>
+      ) : (
+        <button
+          type="button"
+          disabled={busy}
+          className="flex min-h-11 items-center gap-2 rounded-lg px-2 text-left font-medium text-teal-800 hover:bg-teal-100 disabled:opacity-50"
+          onClick={() => void request()}
+        >
+          <Iconify iconify="lucide:library-big" size={17} />
+          {busy
+            ? t("Loading…", "载入中…")
+            : data
+              ? t("Select program", "选择专业")
+              : t("Use a major template", "使用专业模板")}
+          <Iconify iconify="lucide:chevron-right" size={16} />
+        </button>
       )}
-    </p>
+      {error && (
+        <p role="alert" className="text-meta text-amber-900">
+          {t(
+            "Program data is unavailable. You can still search for courses.",
+            "专业资料暂不可用，仍可直接搜索课程。",
+          )}
+        </p>
+      )}
+    </>
   );
   if (!data)
     return (
-      <section className="my-4 grid gap-2 rounded-xl border border-[#ded7ce] bg-[#fcfaf6] p-3 text-control sm:p-4">
+      <section
+        data-study-entry=""
+        className="my-5 grid min-w-0 grid-cols-1 gap-2 rounded-2xl border border-teal-100 bg-gradient-to-br from-teal-50 via-white to-sky-50 p-4 text-control sm:p-5"
+      >
         {heading}
-        <p className="text-meta text-muted-foreground">
+        <p className="text-control text-slate-600">
           {t(
-            "Add a credit chart, alternatives and versions to compare.",
-            "按学期看学分、设备选课、比较多个版本。",
+            "Choose a semester, then search by course number, title or instructor.",
+            "选好学期，输入课号、课程名或教师即可添加。",
           )}
         </p>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-2">
           <Button
-            size="sm"
             type="button"
-            variant="outline"
+            size="sm"
             disabled={busy}
+            className="min-h-11 rounded-lg bg-teal-800 px-3 text-white hover:bg-teal-900"
             onClick={create}
           >
             <Iconify iconify="lucide:plus" />
             {t("Blank plan", "空白方案")}
           </Button>
-          {!programs ? (
-            <Button
-              variant="ghost"
-              size="sm"
-              type="button"
-              disabled={busy}
-              onClick={() => void request()}
-            >
-              {t("Use a major template", "使用专业模板")}
-              <Iconify iconify="lucide:chevron-right" />
-            </Button>
-          ) : (
-            <>
-              <ChoiceSelect
-                aria-label={t("Major template", "专业模板")}
-                className="min-h-10 min-w-0 flex-1 rounded-lg border bg-white px-2"
-                disabled={busy}
-                value={program}
-                onValueChange={(value) => setProgram(value)}
-              >
-                <option value="">{t("Select major", "选择专业")}</option>
-                {programs.map((p) => (
-                  <option key={p.code} value={p.code}>
-                    {t(p.title, p.titleZh)} · {p.variants.length}
-                  </option>
-                ))}
-              </ChoiceSelect>
-              <Button
-                size="sm"
-                type="button"
-                disabled={busy || !program}
-                onClick={() => void request(true)}
-              >
-                {busy
-                  ? t("Loading…", "载入中…")
-                  : t("Import versions", "导入版本")}
-              </Button>
-            </>
-          )}
+          {chooseProgram}
         </div>
-        {failure}
       </section>
     );
   const versions = data.versions,
@@ -170,17 +236,70 @@ export function StudyEditor({ content, update, locale }: Props) {
   const validation = studySchema.safeParse(data);
   const issue = validation.error?.issues[0].path ?? [];
   const issueAt = typeof issue[1] === "number" ? issue[1] : 0;
+
+  const count = version.courses.length;
+  const termCount = new Set(version.courses.map((c) => c.period)).size;
+  const total = +version.courses
+    .reduce((sum, c) => sum + (Number.isFinite(c.hours) ? c.hours : 0), 0)
+    .toFixed(2);
   return (
-    <section className="my-4 grid min-w-0 grid-cols-1 gap-3 rounded-xl border border-[#ddd6cd] bg-white px-3 py-4 text-control sm:px-4">
+    <section
+      data-study-editor=""
+      className="my-5 grid min-w-0 grid-cols-1 gap-3 rounded-2xl border border-slate-200 bg-gradient-to-b from-[#eff8f7] to-slate-50 p-3 text-control sm:p-5"
+    >
       <div className="flex flex-wrap items-center justify-between gap-2">
         {heading}
-        <span className="text-meta text-muted-foreground">
-          {data.program} · {versions.length} {t("versions", "个版本")}
-        </span>
+        {view === "courses" && (
+          <label className="inline-flex min-w-0 items-center gap-1.5 text-meta text-slate-600">
+            <Iconify
+              iconify="lucide:map-pin"
+              size={15}
+              className="max-[360px]:hidden"
+            />
+            <ChoiceSelect
+              className="min-h-9 rounded-lg border-slate-200 bg-white"
+              aria-label={t("Planning campus", "编排校区")}
+              value={data.campus}
+              onValueChange={(v) =>
+                edit({
+                  campus: v as Study["campus"],
+                  versions: versions.map((a) => ({
+                    ...a,
+                    courses: a.courses.map((c) => ({ ...c, review: true })),
+                  })),
+                })
+              }
+            >
+              {campusOptions.map((c) => (
+                <option key={c.value} value={c.value.toUpperCase()}>
+                  {c[locale]}
+                </option>
+              ))}
+            </ChoiceSelect>
+          </label>
+        )}
       </div>
-      <div className="flex flex-wrap items-center gap-2">
+      {(count > 0 || data.program) && (
+        <div className="flex flex-wrap items-center justify-between gap-2 text-meta text-slate-600">
+          {data.program && (
+            <span>
+              {data.program} {data.versionLabel}
+            </span>
+          )}
+          {count > 0 && (
+            <span className="text-meta text-slate-600 tabular-nums">
+              {termCount} {t(termCount === 1 ? "term" : "terms", "个学期")} ·{" "}
+              {count} {t(count === 1 ? "course" : "courses", "门课")} ·{" "}
+              <strong className="text-teal-800">
+                {total} {t("credits", "学分")}
+              </strong>
+            </span>
+          )}
+        </div>
+      )}
+      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-1.5">
         <ChoiceSelect
-          className="h-10 min-w-0 flex-1 rounded-lg border bg-[#fcfaf7] px-2"
+          className="min-h-10 w-full min-w-0 rounded-lg border-slate-200 bg-white px-2 text-slate-800"
           aria-label={t("Edit version", "编辑版本")}
           value={index}
           onValueChange={(value) => {
@@ -214,7 +333,9 @@ export function StudyEditor({ content, update, locale }: Props) {
           }}
         >
           <Iconify iconify="lucide:copy" />
-          {t("Duplicate", "复制版本")}
+          <span className="max-[360px]:sr-only">
+            {t("Duplicate", "复制版本")}
+          </span>
         </Button>
         <Button
           type="button"
@@ -223,7 +344,7 @@ export function StudyEditor({ content, update, locale }: Props) {
           variant="ghost"
           onClick={() => setConfirm(!confirm)}
         >
-          <Iconify iconify="lucide:x" />
+          <Iconify iconify="lucide:trash2" />
         </Button>
       </div>
       {confirm && (
@@ -259,13 +380,13 @@ export function StudyEditor({ content, update, locale }: Props) {
           </Button>
         </div>
       )}
-      <div className="flex gap-4 border-b">
+      <div className="flex min-w-0 gap-2 overflow-x-auto border-b border-slate-200 sm:gap-5">
         {(["courses", "rules", "settings"] as const).map((tab, i) => (
           <button
             key={tab}
             type="button"
             aria-pressed={view === tab}
-            className="min-h-10 border-b-2 border-transparent text-meta font-medium text-muted-foreground aria-pressed:border-primary aria-pressed:text-primary"
+            className="min-h-11 flex-1 border-b-2 border-transparent px-0.5 text-meta leading-tight font-medium text-slate-600 hover:text-teal-700 aria-pressed:border-teal-700 aria-pressed:text-teal-800 sm:flex-none sm:text-control"
             onClick={() => setView(tab)}
           >
             {
@@ -278,147 +399,61 @@ export function StudyEditor({ content, update, locale }: Props) {
           </button>
         ))}
       </div>
-      {view === "courses" && (
-        <StudyCourses
-          key={index}
-          version={version}
-          locale={locale}
-          groups={content.groups}
-          change={change}
-        />
-      )}
-      {view === "rules" && (
-        <>
-          <label>
-            {t("Version name", "版本名称")}
-            <Input
-              className={inputStyle}
-              maxLength={100}
-              value={version.name}
-              onChange={(e) => change({ name: e.target.value })}
-            />
-          </label>
-          <label>
-            {t("Who this helps and why", "适合谁，如何安排")}
-            <Textarea
-              className={inputStyle}
-              value={version.note}
-              maxLength={1600}
-              onChange={(e) => change({ note: e.target.value })}
-            />
-          </label>
-          {(["checks", "gaps"] as const).map((k) => (
-            <label key={k}>
-              {k === "checks"
-                ? t("Program checks · one per line", "专业核对 · 每行一条")
-                : t("Open questions · one per line", "待确认要求 · 每行一条")}
-              <Textarea
-                className={inputStyle}
-                rows={4}
-                value={version[k].join("\n")}
-                onChange={(e) => change({ [k]: lines(e.target.value) })}
-              />
-            </label>
-          ))}
-        </>
-      )}
-      {view === "settings" && (
-        <>
-          <div className="grid grid-cols-2 gap-3">
-            <label>
-              {t("Campus", "校区")}
-              <ChoiceSelect
-                value={data.campus}
-                className="mt-1 w-full bg-white"
-                onValueChange={(value) =>
-                  edit({ campus: value as Study["campus"] })
-                }
-              >
-                {campusOptions.map((c) => (
-                  <option value={c.value.toUpperCase()} key={c.value}>
-                    {c[locale]}
-                  </option>
-                ))}
-              </ChoiceSelect>
-            </label>
-            <label>
-              {t("Degree minimum", "学分目标")}
-              <Input
-                className={inputStyle}
-                inputMode="decimal"
-                type="text"
 
-                defaultValue={data.minimum || ""}
-                placeholder={t("Optional", "选填")}
-                onChange={(e) => edit({ minimum: Number(e.target.value) })}
-              />
-            </label>
-          </div>
-          <label>
-            {t("Track", "专业方向")}
-            <Input
-              className={inputStyle}
-              maxLength={280}
-              value={data.track}
-              onChange={(e) => edit({ track: e.target.value })}
-            />
-          </label>
-          <label>
-            {t("BDP edition", "BDP 版本")}
-            <Input
-              className={inputStyle}
-              maxLength={60}
-              placeholder="AU2024"
-              value={data.versionLabel}
-              onChange={(e) => edit({ versionLabel: e.target.value })}
-            />
-          </label>
-          <label>
-            {t("Assumptions", "编排前提")}
-            <Textarea
-              className={inputStyle}
-              value={data.assumptions}
-              maxLength={4000}
-              onChange={(e) => edit({ assumptions: e.target.value })}
-            />
-          </label>
-          <label>
-            {t(
-              "Source links · one HTTPS address per line",
-              "依据链接 · 每行一条 HTTPS 地址",
-            )}
-            <Textarea
-              className={inputStyle}
-              rows={4}
-              value={data.sources.join("\n")}
-              onChange={(e) =>
-                edit({ sources: e.target.value ? lines(e.target.value) : [] })
-              }
-            />
-          </label>
+      {view === "courses" ? (
+        <>
+          <StudyCourses
+            key={index}
+            version={version}
+            study={data}
+            reference={reference}
+            term={content.term}
+            locale={locale}
+            groups={content.groups}
+            change={change}
+          />
         </>
+      ) : (
+        <StudySettings
+          locale={locale}
+          view={view}
+          version={version}
+          data={data}
+          change={change}
+          edit={edit}
+          programChoice={chooseProgram}
+        />
       )}
       {!validation.success && (
         <p
           tabIndex={-1}
           id="study-invalid"
-          className="scroll-mt-40 rounded-lg bg-orange-50 p-2 text-meta text-orange-900"
+          className={
+            count === 0
+              ? "sr-only focus:not-sr-only focus:scroll-mt-48"
+              : "scroll-mt-48 rounded-lg bg-orange-50 p-2 text-meta text-orange-900"
+          }
         >
           {issue[0] === "sources"
-            ? t("Check each HTTPS source address.", "请检查每行 HTTPS 链接。")
-            : issue[0] === "versions"
-              ? versions[issueAt]?.name +
+            ? t(
+                "Check the HTTPS links in Shared settings.",
+                "请检查共用信息里的 HTTPS 依据链接。",
+              )
+            : issue[0] === "versions" && versions[issueAt]
+              ? versions[issueAt].name +
                 " · " +
-                (typeof issue[3] === "number"
-                  ? t("Row ", "第 ") + (issue[3] + 1) + t(" · ", " 行 · ")
-                  : "") +
-                t(
-                  "Check version name, course numbers, credit hours and duplicates. Include at least one course.",
-                  "请检查版本名、课号、学分及重复选项，至少安排一门课。",
-                )
+                (!versions[issueAt].courses.length
+                  ? t("Add a course to save this plan.", "请先添加一门课程。")
+                  : (typeof issue[3] === "number"
+                      ? t("Row ", "第 ") + (issue[3] + 1) + t(" · ", " 行 · ")
+                      : "") +
+                    t(
+                      "Check the course number, title, credits and duplicate choices.",
+                      "请核对课号、名称、学分和重复选项。",
+                    ))
               : t(
-                  "Check shared fields or reduce to 300 distinct courses.",
-                  "请核对共用信息，课程总数不超过 300 门。",
+                  "Check shared settings and the 300-course limit.",
+                  "请核对共用信息与 300 门课程上限。",
                 )}
         </p>
       )}

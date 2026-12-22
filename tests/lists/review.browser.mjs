@@ -55,6 +55,7 @@ try {
     });
     await isolate(context, origin, "account", locale, new Set());
     await context.route(origin + "/api/pathways*", (r) => r.continue());
+    await context.route(origin + "/api/pathways/**", (r) => r.continue());
     const group = randomUUID(),
       item = randomUUID();
     const content = (note) => ({
@@ -176,6 +177,190 @@ try {
         .getByRole("combobox", { name: t("Semester", "学期"), exact: true })
         .fill("Autumn 2026");
       await shot("editor");
+      await page.goto(origin + "/lists?create=1");
+      await button(t("Blank plan", "空白方案")).press("Enter");
+      assert.equal(
+        await page
+          .getByLabel(t("List title", "课单标题"), { exact: true })
+          .inputValue(),
+        t("My semester plan", "我的学期规划"),
+      );
+      await button(t("Remove version", "删除版本")).locator("svg").waitFor();
+      const studio = page.locator("[data-study-editor]");
+      const term = studio.getByLabel(t("Editing term", "编排学期"), {
+        exact: true,
+      });
+      await term.click();
+      await page.locator('[role="option"][data-choice-value="1268"]').click();
+      const field = studio.getByRole("searchbox");
+      const find = (value) => field.fill(value);
+      const choice = (code) =>
+        studio.locator('[data-study-hit="' + code + '"]');
+      const add = (code) => button(t("Add ", "添加 ") + code);
+      const title = "Calculus with Applications to Business and Life Sciences";
+      let offline = true;
+      await context.route(origin + "/api/catalog/search?*", async (route) => {
+        if (offline)
+          return route.fulfill({ status: 503, json: { error: "offline" } });
+        const params = new URL(route.request().url()).searchParams;
+        const q = params.get("q");
+        const next = q === "River Pearson";
+        const course = {
+          id: "find-" + (next ? "2" : "1"),
+          subject: next ? "STAT" : "MATH",
+          catalogNumber: next ? "4193" : "1151",
+          title: next ? "Individual Studies" : title,
+          campusCode: "col",
+          termCode: params.get("term") || "1268",
+          creditsMin: next ? 1 : 5,
+          creditsMax: next ? 4 : 5,
+          attributes: next
+            ? []
+            : ["GEN Foundation: Mathematical and Quantitative Reasoning"],
+          sections: [{ instructors: [{ name: "River Pearson", email: null }] }],
+        };
+        return route.fulfill({
+          json: {
+            sourceMode: "index",
+            courses: ["MATH 1151", "Calculus", "River Pearson"].includes(q)
+              ? [course]
+              : [],
+          },
+        });
+      });
+      await context.route(origin + "/api/evaluations", async (route) => {
+        const { courses } = route.request().postDataJSON();
+        return route.fulfill({
+          json: {
+            summaries: Object.fromEntries(
+              courses.map((c) => [
+                c.id,
+                {
+                  status: "available",
+                  metrics: [
+                    {
+                      instrument: "SSLE",
+                      score: 4.1,
+                      responseCount: 30,
+                      lastTerm: "1258",
+                    },
+                    {
+                      instrument: "SEI",
+                      score: 3.8,
+                      responseCount: 120,
+                      lastTerm: "1248",
+                    },
+                  ],
+                },
+              ]),
+            ),
+          },
+        });
+      });
+      await context.route(origin + "/api/rmp/summaries", async (route) => {
+        const { courses } = route.request().postDataJSON();
+        return route.fulfill({
+          json: {
+            summaries: Object.fromEntries(
+              courses.map((c) => [
+                c.id,
+                {
+                  status: "available",
+                  identityBasis: "verified",
+                  difficulty: 3.7,
+                  tags: [],
+                },
+              ]),
+            ),
+          },
+        });
+      });
+      await find("Calculus");
+      await studio.getByRole("button", { name: t("Retry", "重试") }).waitFor();
+      offline = false;
+      await studio.getByRole("button", { name: t("Retry", "重试") }).click();
+      await choice("MATH 1151").getByText(title, { exact: true }).waitFor();
+      await find("math1151");
+      await field.press("Enter");
+      const calc = choice("MATH 1151");
+      await calc.getByText(/RMP .*3\.7/).waitFor();
+      assert.match(await calc.innerText(), /GE · F2/);
+      assert.match(await calc.innerText(), /SSLE 4\.1/);
+      assert.match(await calc.innerText(), /SEI 3\.8/);
+      await studio.evaluate((el) =>
+        el.scrollIntoView({ block: "center", behavior: "instant" }),
+      );
+      await shot("study-search");
+      await field.press("ArrowDown");
+      assert.ok(
+        await add("MATH 1151").evaluate((el) => document.activeElement === el),
+      );
+      await page.keyboard.press("Enter");
+      assert.ok(await field.evaluate((el) => document.activeElement === el));
+      assert.match(
+        await studio.locator("[data-study-hours]").innerText(),
+        /^5 /,
+      );
+      await find("math1151");
+      await calc.waitFor();
+      assert.equal(await add("MATH 1151").count(), 0);
+      await field.press("Escape");
+      assert.equal(await field.inputValue(), "");
+      await button(t("Next semester", "下一学期")).click();
+      await find("River Pearson");
+      await choice("STAT 4193").getByText("River Pearson").waitFor();
+      const variable = studio.getByLabel(
+        t("STAT 4193 credits", "STAT 4193 学分"),
+      );
+      assert.ok(await add("STAT 4193").isDisabled());
+      await variable.fill("6");
+      assert.ok(await add("STAT 4193").isDisabled());
+      await variable.fill("2");
+      await add("STAT 4193").click();
+      await studio
+        .locator("[data-edit-study]")
+        .getByText("STAT 4193", { exact: true })
+        .waitFor();
+      await studio.evaluate((el) =>
+        el.scrollIntoView({ block: "center", behavior: "instant" }),
+      );
+      await shot("study-blank");
+      const selectedTerm = studio
+        .getByRole("group", {
+          name: t("Scheduled terms", "已有学期"),
+          exact: true,
+        })
+        .getByRole("button", { pressed: true });
+      assert.ok(
+        await selectedTerm.evaluate((el) => {
+          const term = el.getBoundingClientRect();
+          const lane = el.parentElement.getBoundingClientRect();
+          return term.left >= lane.left - 1 && term.right <= lane.right + 1;
+        }),
+      );
+      await button(t("Save list", "保存课单")).click();
+      await page.locator("[data-study-reader]").waitFor();
+      await page.reload();
+      await page.locator("[data-study-reader]").waitFor();
+      const storedStudy = await readList(
+        db,
+        me,
+        new URL(page.url()).pathname.split("/").at(-1),
+      );
+      const savedCourses = storedStudy.content.study.versions[0].courses;
+      assert.deepEqual(
+        savedCourses.map((c) => [c.code, c.hours, c.period]),
+        [
+          ["MATH 1151", 5, "1268"],
+          ["STAT 4193", 2, "1272"],
+        ],
+      );
+      assert.equal(savedCourses[0].title, title);
+      assert.deepEqual(savedCourses[0].areas, ["F2"]);
+      assert.doesNotMatch(JSON.stringify(savedCourses), /Pearson|SSLE|3\.7/);
+      await context.unroute(origin + "/api/catalog/search?*");
+      await context.unroute(origin + "/api/evaluations");
+      await context.unroute(origin + "/api/rmp/summaries");
       await page.goto(origin + "/lists?create=1");
       await page.getByRole("button", { name: /Change cover|更换封面/ }).click();
       const color = page.getByRole("textbox", {

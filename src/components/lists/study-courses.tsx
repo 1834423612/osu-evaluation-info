@@ -1,359 +1,294 @@
-import { ChoiceSelect } from "@/components/ui/choice-select";
-import { Switch } from "@/components/ui/switch";
-import { Input } from "@/components/ui/input";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Study, StudyCourse, ListGroup } from "@/lib/lists/model";
+import type { Pathway } from "@/lib/lists/pathway-schedule";
 import { text, type Locale } from "@/lib/i18n";
-import { semesterLabel } from "@/lib/planning/workspace";
+import { currentSemester, semesterLabel } from "@/lib/planning/workspace";
 import { periodLabel } from "@/lib/planning/degree-policy";
-import { entryYears } from "@/lib/lists/pathway-comparison";
-import { areas } from "@/components/planning/degree-checklist";
+import { semesterCatalogCode } from "@/lib/planning/simulation";
 import { Button } from "@/components/ui/button";
 import { Iconify } from "@/components/ui/icons";
+import {
+  SeasonMark,
+  SubjectMark,
+} from "@/components/planning/semester-visuals";
+import { StudyFinder } from "./study-finder";
+import {
+  StudyCourseEditor,
+  TermChoice,
+  studyTerms,
+} from "./study-course-editor";
+
 type Version = Study["versions"][number];
-const terms = entryYears.flatMap((y) =>
-  [2, 4, 8].map((n) => String((y - 1900) * 10 + n)),
-);
-const control =
-  "block w-full min-w-0 rounded-lg border border-[#ded7ce] bg-white px-2 py-2 text-control text-foreground";
-const parseCodes = (value: string) =>
-  value
-    ? value
-        .toUpperCase()
-        .split(/[,，]/)
-        .map((s) => s.trimStart())
-    : [];
+function initialTerm(term: string) {
+  const clean = term.trim().replaceAll(" ", "");
+  const match = /^(20\d{2})年?(春季?|夏季?|秋季?)$/.exec(clean);
+  const code = match
+    ? "1" +
+      match[1].slice(2) +
+      { 春: 2, 夏: 4, 秋: 8 }[match[2][0] as "春" | "夏" | "秋"]
+    : /^(Autumn|Spring|Summer)20\d{2}$/.test(clean)
+      ? semesterCatalogCode(clean)
+      : clean;
+  return studyTerms.includes(code)
+    ? code
+    : semesterCatalogCode(currentSemester());
+}
+
 export function StudyCourses({
   version,
   locale,
   groups,
   change,
+  study,
+  reference,
+  term,
 }: {
   version: Version;
   locale: Locale;
   groups: ListGroup[];
-  change: (v: Partial<Version>) => void;
+  change: (patch: Partial<Version>) => void;
+  study: Study;
+  reference?: Pathway;
+  term: string;
 }) {
-  const t = (a: string, b: string) => text(locale, a, b);
-  const { courses, transfer } = version;
-  const [focused, focus] = useState<number | null>(courses.length ? 0 : null);
-  const [period, select] = useState(courses[0]?.period ?? "1268");
+  const t = (en: string, zh: string) => text(locale, en, zh);
+  const { courses } = version;
+  const [focused, focus] = useState<number | null>(null);
+  const [period, select] = useState(
+    () => courses[0]?.period ?? initialTerm(term),
+  );
+  const [notice, announce] = useState("");
+  const section = useRef<HTMLDivElement>(null);
   const rows = courses
     .map((c, i) => ({ c, i }))
     .filter(({ c }) => c.period === period);
-  const selected = rows.find(({ i }) => i === focused);
-  const available = groups
-    .flatMap((g) => g.items)
-    .filter(
-      (i) => !courses.some((c) => c.code === i.subject + " " + i.catalogNumber),
-    );
-  const name = (value: string) => semesterLabel(periodLabel(value), locale);
-  function move(k: string) {
-    select(k);
+  const periods = [...new Set(courses.map((c) => c.period))].sort();
+  const activeTerm = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const node = activeTerm.current;
+    const lane = node?.parentElement;
+    if (!node || !lane) return;
+    const term = node.getBoundingClientRect();
+    const viewport = lane.getBoundingClientRect();
+    // Keep the selected semester in view without scrolling the entire editor.
+    if (term.left < viewport.left) lane.scrollLeft += term.left - viewport.left;
+    else if (term.right > viewport.right)
+      lane.scrollLeft += term.right - viewport.right;
+  }, [period, periods.length]);
+  const label = (code: string) => semesterLabel(periodLabel(code), locale);
+  const hours = (value: string) =>
+    +courses
+      .filter((c) => c.period === value)
+      .reduce((sum, c) => sum + (Number.isFinite(c.hours) ? c.hours : 0), 0)
+      .toFixed(2);
+  const when = studyTerms.indexOf(period);
+  const full = courses.length >= 100 || (!rows.length && periods.length >= 24);
+  function move(to: string) {
     focus(null);
+    announce("");
+    select(to);
   }
-  function add(code = "", title = "") {
-    change({
-      courses: [
-        ...courses,
-        {
-          code,
-          title,
-          period,
-          hours: 0,
-          areas: [],
-          requirement: "",
-          next: [],
-          options: [],
-          review: false,
-        },
-      ],
-    });
-    focus(courses.length);
-  }
-  const when = (
-    value: string,
-    onChange: (k: string) => void,
-    label: string,
-  ) => (
-    <ChoiceSelect
-      aria-label={label}
-      value={value}
-      className="w-full bg-white"
-      onValueChange={(value) => onChange(value)}
-    >
-      {[...new Set([...terms, value])].sort().map((k) => (
-        <option key={k} value={k}>
-          {name(k)}
-        </option>
-      ))}
-    </ChoiceSelect>
-  );
-  function edit(c: StudyCourse, i: number) {
-    const external = !!transfer && transfer.code === c.code;
-    function patch(v: Partial<StudyCourse>) {
-      change({
-        courses: courses.map((a, j) => (i === j ? { ...a, ...v } : a)),
-        ...(external &&
-          v.code !== undefined && {
-            transfer: { code: v.code, fallback: transfer!.fallback },
-          }),
-      });
-    }
-    return (
-      <div className="grid grid-cols-1 gap-2 rounded-lg bg-[#faf7f2] p-3 text-meta text-muted-foreground">
-        <div className="grid grid-cols-[minmax(0,1fr)_5rem] gap-2">
-          <label>
-            {t("Course number", "课程代码")}
-            <Input
-              className={control}
-              value={c.code}
-              placeholder="MATH 1151"
-              maxLength={c.code.startsWith("@") ? 120 : 24}
-              onChange={(e) => patch({ code: e.target.value.toUpperCase() })}
-            />
-          </label>
-          <label>
-            {t("Credits", "学分")}
-            <Input
-              className={control}
-              inputMode="decimal"
-              type="text"
-
-              key={i}
-              defaultValue={c.hours || ""}
-              placeholder="0"
-              onChange={(e) =>
-                patch({ hours: Number(e.target.value.replace(",", ".")) })
-              }
-            />
-          </label>
-        </div>
-        <label>
-          {t("Course title", "课程名称")}
-          <Input
-            className={control}
-            maxLength={300}
-            value={c.title}
-            onChange={(e) => patch({ title: e.target.value })}
-          />
-        </label>
-        <label>
-          {t("Move to", "移动至")}
-          {when(
-            period,
-            (k) => {
-              patch({ period: k });
-              select(k);
-            },
-            t("Move to", "移动至"),
-          )}
-        </label>
-        <div className="flex flex-wrap items-center gap-1">
-          {c.areas.map((a) => (
-            <button
-              className="inline-flex h-8 items-center gap-1 rounded bg-emerald-100 px-2 font-medium text-emerald-900"
-              type="button"
-              key={a}
-              onClick={() => patch({ areas: c.areas.filter((k) => k !== a) })}
-            >
-              {a} <Iconify size={14} iconify="lucide:x" />
-            </button>
-          ))}
-          <ChoiceSelect
-            aria-label={t("GE area", "通识类别")}
-            className="min-w-28 flex-1 bg-white"
-            value=""
-            onValueChange={(value) => patch({ areas: [...c.areas, value] })}
-          >
-            <option value="" disabled>
-              {t("Add a GE area", "标注通识类别")}
-            </option>
-            {Object.keys(areas)
-              .filter(
-                (a) =>
-                  /^(survey|CIV|S[12]|F[1-8]|T[1-9])$/.test(a) &&
-                  !c.areas.includes(a),
-              )
-              .map((a) => (
-                <option value={a} key={a}>
-                  {a} · {t(...areas[a])}
-                </option>
-              ))}
-          </ChoiceSelect>
-        </div>
-        <label>
-          {t("BDP requirement or note", "BDP 要求或备注")}
-          <Input
-            className={control}
-            value={c.requirement}
-            maxLength={900}
-            onChange={(e) => patch({ requirement: e.target.value })}
-          />
-        </label>
-        {!external && (
-          <label>
-            {t("Alternatives · comma-separated", "备选课程 · 逗号分隔")}
-            <Input
-              className={control}
-              value={c.options.join(", ")}
-              placeholder="MATH 1151, MATH 1161"
-              onChange={(e) => patch({ options: parseCodes(e.target.value) })}
-            />
-          </label>
-        )}
-        <label>
-          {t("Next courses · comma-separated", "后续课程 · 逗号分隔")}
-          <Input
-            className={control}
-            value={c.next.join(", ")}
-            onChange={(e) => patch({ next: parseCodes(e.target.value) })}
-          />
-        </label>
-        <div className="flex flex-wrap gap-3 text-control text-foreground">
-          <label className="inline-flex min-h-9 items-center gap-1">
-            <Switch
-              checked={c.review}
-              onCheckedChange={(checked) => patch({ review: checked })}
-            />
-            {t("Needs review", "待复核")}
-          </label>
-          {!c.code.startsWith("@") && (
-            <label className="inline-flex min-h-9 items-center gap-1">
-              <Switch
-                checked={external}
-                disabled={
-                  !c.code || (!!transfer && !external) || !!c.options.length
-                }
-                onCheckedChange={(checked) =>
-                  change({
-                    transfer: checked
-                      ? { code: c.code, fallback: c.period }
-                      : undefined,
-                  })
-                }
-              />
-              {t("Transfer target", "外修目标")}
-              {!!c.options.length &&
-                t(" · remove alternatives first", " · 需先移除备选")}
-            </label>
-          )}
-        </div>
-        {external && (
-          <label>
-            {t("OSU fallback term", "校内备选学期")}
-            {when(
-              transfer.fallback,
-              (k) =>
-                change({
-                  transfer: { ...transfer, code: c.code, fallback: k },
-                }),
-              t("Fallback term", "备选学期"),
-            )}
-          </label>
-        )}
-        <div className="flex justify-between gap-2">
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              change({
-                courses: courses.filter((_, j) => i !== j),
-                ...(external && { transfer: undefined }),
-              });
-              focus(null);
-            }}
-          >
-            {t("Remove", "移除课程")}
-          </Button>
-          <Button type="button" size="sm" onClick={() => focus(null)}>
-            {t("Done", "完成")}
-          </Button>
-        </div>
-      </div>
+  function add(course: StudyCourse, manual = false) {
+    if (full) return;
+    change({ courses: [...courses, course] });
+    focus(manual ? courses.length : null);
+    announce(
+      manual ? "" : course.code + t(" added to ", " 已加入 ") + label(period),
     );
+  }
+  function close() {
+    const row = focused;
+    focus(null);
+    requestAnimationFrame(() => {
+      const root = section.current;
+      (
+        root?.querySelector<HTMLButtonElement>(
+          '[data-edit-study="' + row + '"]',
+        ) ?? root?.querySelector<HTMLInputElement>('input[type="search"]')
+      )?.focus({ preventScroll: true });
+    });
   }
   return (
-    <>
-      <div className="flex gap-1.5 overflow-x-auto pb-1">
-        {[...new Set([period, ...courses.map((c) => c.period)])]
-          .sort()
-          .map((k) => (
+    <div
+      ref={section}
+      className="grid min-w-0 grid-cols-1 gap-3"
+      data-study-schedule=""
+    >
+      {periods.length > 0 && (
+        <div
+          className="flex min-w-0 gap-2 overflow-x-auto pb-1"
+          role="group"
+          aria-label={t("Scheduled terms", "已有学期")}
+        >
+          {periods.map((k) => (
             <button
               type="button"
               key={k}
+              ref={period === k ? activeTerm : undefined}
               aria-pressed={period === k}
-              className="grid shrink-0 gap-1 rounded-lg border bg-white px-3 py-2 text-left text-meta aria-pressed:border-[#282233] aria-pressed:bg-[#282233] aria-pressed:text-white"
               onClick={() => move(k)}
+              className="flex min-h-14 shrink-0 items-center gap-2 rounded-xl border border-slate-200 bg-white px-2.5 text-left text-meta hover:border-teal-500 aria-pressed:border-teal-700 aria-pressed:bg-teal-50 aria-pressed:text-teal-950 max-[360px]:gap-1.5 max-[360px]:px-1.5"
             >
-              {name(k)}
-              <b>
-                {courses
-                  .filter((c) => c.period === k)
-                  .reduce((s, c) => s + c.hours, 0)}{" "}
-                {t("credits", "学分")}
-              </b>
+              <SeasonMark term={k} size={30} />
+              <span className="grid font-medium">
+                {label(k)}
+                <span className="font-normal text-slate-600 tabular-nums">
+                  {hours(k)} {t("credits", "学分")}
+                </span>
+              </span>
             </button>
           ))}
-      </div>
-      <div className="flex items-center gap-2">
-        <div className="min-w-0 flex-1">
-          {when(period, move, t("Editing term", "编排学期"))}
         </div>
-        <Button
-          variant="outline"
-          size="sm"
-          type="button"
-          disabled={courses.length >= 100}
-          onClick={() => add()}
-        >
-          <Iconify iconify="lucide:plus" />
-          {t("Course", "添加课程")}
-        </Button>
-      </div>
-      {!!available.length && (
-        <ChoiceSelect
-          className="w-full bg-white"
-          value=""
-          aria-label={t("Add from list", "从课单添加")}
-          onValueChange={(value) => {
-            const a = available[Number(value)];
-            add(a.subject + " " + a.catalogNumber, a.title);
-          }}
-          disabled={courses.length >= 100}
-        >
-          <option value="" disabled>
-            {t("Add from a course group", "从课程分区添加到本学期")}
-          </option>
-          {available.map((c, i) => (
-            <option key={c.id} value={i}>
-              {c.subject} {c.catalogNumber} · {c.title}
-            </option>
-          ))}
-        </ChoiceSelect>
       )}
-      <div className="grid min-w-0 grid-cols-1 divide-y">
-        {rows.map(({ c, i }) => (
-          <button
-            type="button"
-            className="flex min-h-11 min-w-0 items-center gap-2 px-1 text-left hover:bg-stone-50 aria-pressed:text-primary"
-            key={i}
-            aria-pressed={i === focused}
-            onClick={() => focus(i)}
-          >
-            <strong className="max-w-[56%] truncate">
-              {c.code.startsWith("@")
-                ? t("Reserved", "预留")
-                : c.code || t("New", "新课程")}
+      <div className="grid min-w-0 grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-white p-2.5 sm:p-4">
+        <div className="grid gap-2 sm:flex sm:flex-wrap sm:items-center sm:justify-between">
+          <div className="flex min-w-0 items-center gap-1">
+            <Button
+              type="button"
+              size="icon-sm"
+              className="min-h-10"
+              variant="ghost"
+              aria-label={t("Previous semester", "上一学期")}
+              disabled={when <= 0}
+              onClick={() => move(studyTerms[when - 1])}
+            >
+              <Iconify iconify="lucide:chevron-left" />
+            </Button>
+            <span className="flex min-w-0 flex-1 items-center gap-1">
+              <span className="hidden sm:inline-flex">
+                <SeasonMark term={period} size={36} />
+              </span>
+              <TermChoice
+                value={period}
+                label={t("Editing term", "编排学期")}
+                locale={locale}
+                onChange={move}
+              />
+            </span>
+            <Button
+              type="button"
+              size="icon-sm"
+              className="min-h-10"
+              variant="ghost"
+              aria-label={t("Next semester", "下一学期")}
+              disabled={when >= studyTerms.length - 1}
+              onClick={() => move(studyTerms[when + 1])}
+            >
+              <Iconify iconify="lucide:chevron-right" />
+            </Button>
+          </div>
+          <p className="flex min-w-0 items-center justify-between gap-3 px-1 text-meta text-muted-foreground tabular-nums">
+            <span>
+              {rows.length}{" "}
+              {t(rows.length === 1 ? "course" : "courses", "门课")}
+            </span>
+            <strong
+              className="text-control text-teal-900"
+              data-study-hours={period}
+            >
+              {hours(period)} {t("credits", "学分")}
             </strong>
-            <span className="min-w-0 flex-1 truncate text-meta">{c.title}</span>
-            <span>{c.hours}</span>
-            <Iconify iconify="lucide:pencil" size={14} />
-          </button>
-        ))}
+          </p>
+        </div>
+        {full ? (
+          <p role="status">
+            {t(
+              "This version is full. Remove a course or use an existing term.",
+              "这个版本已达上限，请移除课程或使用已有学期。",
+            )}
+          </p>
+        ) : (
+          <StudyFinder
+            key={period + study.campus}
+            period={period}
+            locale={locale}
+            study={study}
+            version={version}
+            groups={groups}
+            reference={reference}
+            add={add}
+            manual={(code, title) =>
+              add(
+                {
+                  code,
+                  title,
+                  period,
+                  hours: 0,
+                  areas: [],
+                  requirement: "",
+                  next: [],
+                  options: [],
+                  review: true,
+                },
+                true,
+              )
+            }
+          />
+        )}
+        <span className="sr-only" role="status">
+          {notice}
+        </span>
+        {!!rows.length && (
+          <ul className="min-w-0 divide-y divide-slate-100 border-t border-slate-100">
+            {rows.map(({ c, i }) => (
+              <li key={i} className="grid min-w-0 grid-cols-1">
+                <button
+                  type="button"
+                  data-edit-study={i}
+                  aria-expanded={focused === i}
+                  onClick={() => focus(focused === i ? null : i)}
+                  className="group/row flex min-w-0 items-center gap-2 rounded-lg px-1 py-3 text-left hover:bg-slate-50 aria-expanded:bg-teal-50"
+                >
+                  <span className="hidden sm:inline-flex">
+                    <SubjectMark subject={c.code.split(" ")[0]} size={32} />
+                  </span>
+                  <span className="grid min-w-0 flex-1 gap-0.5">
+                    <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <strong className="text-control font-semibold text-slate-900">
+                        {c.code.startsWith("@")
+                          ? t("Reserved", "预留")
+                          : c.code || t("New course", "新课程")}
+                      </strong>
+                      {c.areas.length > 0 && (
+                        <span className="text-meta font-medium text-teal-800">
+                          {c.areas.join(" / ")}
+                        </span>
+                      )}
+                      {c.review && (
+                        <span className="text-meta text-amber-800">
+                          {t("Needs review", "待复核")}
+                        </span>
+                      )}
+                    </span>
+                    <span className="text-meta leading-snug wrap-anywhere text-slate-600">
+                      {c.title}
+                    </span>
+                  </span>
+                  <span className="text-control font-semibold text-slate-800 tabular-nums">
+                    {Number.isFinite(c.hours) ? c.hours : "—"}
+                  </span>
+                  <Iconify
+                    iconify="lucide:pencil"
+                    size={14}
+                    className="shrink-0 text-slate-500 group-hover/row:text-teal-800"
+                  />
+                </button>
+                {focused === i && (
+                  <StudyCourseEditor
+                    course={c}
+                    index={i}
+                    locale={locale}
+                    version={version}
+                    change={change}
+                    close={close}
+                    move={move}
+                  />
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
-      {selected && edit(selected.c, selected.i)}
-    </>
+    </div>
   );
 }

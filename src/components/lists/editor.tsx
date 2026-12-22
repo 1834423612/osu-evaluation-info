@@ -438,6 +438,26 @@ export function ListEditor({
   const total = groups.reduce((n, g) => n + g.items.length, 0);
   const update = (partial: Partial<typeof content>) =>
     setForm({ ...form, content: { ...content, ...partial } });
+  function updateStudy(patch: Partial<typeof content>) {
+    setForm((current) => {
+      const { groups: currentGroups } = current.content;
+      const emptyStarter =
+        !row &&
+        !current.content.study &&
+        patch.study &&
+        currentGroups.length === 1 &&
+        currentGroups[0].items.length === 0 &&
+        currentGroups[0].title === t("Courses", "课程");
+      return {
+        ...current,
+        content: {
+          ...current.content,
+          ...patch,
+          ...(emptyStarter && { groups: [] }),
+        },
+      };
+    });
+  }
   const changeGroup = (value: ListGroup) =>
     update({ groups: groups.map((g) => (g.id === value.id ? value : g)) });
   const publishing = visibility === "public";
@@ -909,7 +929,11 @@ export function ListEditor({
                   />
                 </label>
               )}
-              <StudyEditor locale={locale} content={content} update={update} />
+              <StudyEditor
+                locale={locale}
+                content={content}
+                update={updateStudy}
+              />
               <DraftReview
                 form={submission}
                 locale={locale}
