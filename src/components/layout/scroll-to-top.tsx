@@ -1,7 +1,12 @@
 "use client";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { createTextRunReader } from "@/lib/layout/visible-text";
+import {
+  floatingSurfaces,
+  floatingViewport,
+  pinnedSurface,
+  visibleSurface,
+} from "@/lib/layout/floating-surfaces";
 import { Iconify } from "@/components/ui/icons";
 import { type Locale, text } from "@/lib/i18n";
 import {
@@ -10,8 +15,6 @@ import {
   scrollPageToTop,
   type FloatingRect,
 } from "@/lib/layout/scroll-to-top";
-const OBSTACLES =
-  '.app-header, .site-footer a, .footer-disclaimer, .course-pagination, [data-floating-obstacle], [data-translation-guide-target], [data-translation-guide] [role="region"], .action-toast, [data-language-notice], [data-debug-tools], [data-translation-popover][role="menu"], [data-radix-popper-content-wrapper]';
 export function ScrollToTop({ locale }: { locale: Locale }) {
   const [placement, setPlacement] = useState<{
     x: number;
@@ -23,48 +26,30 @@ export function ScrollToTop({ locale }: { locale: Locale }) {
       motionUntil = 0;
     let targets = new Set<Element>();
     const resize = new ResizeObserver(() => schedule());
-    function visible(element: Element) {
-      const style = getComputedStyle(element);
-      return (
-        element.getClientRects().length > 0 &&
-        style.visibility !== "hidden" &&
-        style.display !== "none" &&
-        Number(style.opacity) > 0
-      );
-    }
     function schedule() {
       if (!frame) frame = requestAnimationFrame(measure);
     }
     function measure() {
       frame = 0;
       const viewport = window.visualViewport;
-      const bounds = {
-        left: viewport?.offsetLeft ?? 0,
-        top: viewport?.offsetTop ?? 0,
-        width: viewport?.width ?? innerWidth,
-        height: viewport?.height ?? innerHeight,
-      };
+      const bounds = floatingViewport();
       const metrics = cornerControlMetrics(bounds, viewport?.scale);
       const modal =
         getComputedStyle(document.body).pointerEvents === "none" ||
         [
           ...document.querySelectorAll(
-            '[role="dialog"][aria-modal="true"], [data-translation-download], [data-slot="drawer-content"][data-state="open"], [data-slot="sheet-content"][data-state="open"]',
+            '[role="dialog"][aria-modal="true"], [role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"], dialog[open], [data-feedback-editor], [data-debug-tools][data-expanded], [data-translation-download], [data-slot="drawer-content"][data-state="open"], [data-slot="sheet-content"][data-state="open"]',
           ),
-        ].some(visible);
+        ].some(visibleSurface);
       let next: {
         x: number;
         y: number;
       } | null = null;
       if (window.scrollY > metrics.scrollThreshold && !modal) {
-        const elements = new Set<Element>(
-          [...document.querySelectorAll(OBSTACLES)].filter(visible),
-        );
+        const elements = new Set<Element>(floatingSurfaces());
         const obstacles: FloatingRect[] = [...elements].map((element) =>
           element.getBoundingClientRect(),
         );
-        const textRuns = createTextRunReader();
-        const measured = new Set<DOMRect>();
         // Probe the prospective button and its alternatives to discover third-party fixed widgets.
         for (let pass = 0; pass < 8; pass++) {
           next = placeCornerControl(
@@ -92,45 +77,16 @@ export function ScrollToTop({ locale }: { locale: Locale }) {
               next.y + dy * metrics.inverseScale,
             )) {
               if (hit.closest("[data-scroll-top]")) continue;
-              const interactive = hit.closest(
-                'button, a, input, select, textarea, summary, [role="button"], [role="tab"]',
-              );
-              if (
-                interactive &&
-                !elements.has(interactive) &&
-                visible(interactive)
-              ) {
-                elements.add(interactive);
-                obstacles.push(interactive.getBoundingClientRect());
-                discovered = true;
-              }
-              if (!interactive && !elements.has(hit)) {
-                for (const line of textRuns(hit)) {
-                  if (
-                    measured.has(line) ||
-                    line.left >= next.x + metrics.size ||
-                    line.right <= next.x ||
-                    line.top >= next.y + metrics.size ||
-                    line.bottom <= next.y
-                  )
-                    continue;
-                  measured.add(line);
-                  obstacles.push(line);
-                  discovered = true;
-                }
-              }
               let element: Element | null = hit;
               while (
                 element &&
                 element !== document.body &&
                 element !== document.documentElement
               ) {
-                const style = getComputedStyle(element);
                 if (
-                  (style.position === "fixed" || style.position === "sticky") &&
-                  style.pointerEvents !== "none" &&
                   !elements.has(element) &&
-                  visible(element)
+                  pinnedSurface(element) &&
+                  getComputedStyle(element).pointerEvents !== "none"
                 ) {
                   elements.add(element);
                   obstacles.push(element.getBoundingClientRect());

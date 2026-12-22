@@ -119,50 +119,57 @@ try {
         const top = page.locator("[data-scroll-top]");
         await top.waitFor();
         await page.waitForTimeout(450);
-        const coversNames = await top.evaluate((el) => {
-          const rect = el.getBoundingClientRect();
-          const names = document
-            .querySelector("#long-instructor-test p")
-            .getBoundingClientRect();
-          return (
-            names.right > rect.left &&
-            names.left < rect.right &&
-            names.top < rect.bottom &&
-            names.bottom > rect.top
-          );
-        });
-        assert.equal(
-          coversNames,
-          false,
-          "the return-to-top button covers instructor names",
+        const corner = { x: width - 58, y: height - 58, width: 42, height: 42 };
+        assert.deepEqual(
+          await top.boundingBox(),
+          corner,
+          "ordinary text cannot move back to top",
         );
-        // A tiny nested score at the right end of the line can fall
-        // between the corner probes, even with the rest of the row in view.
+        const stable = await bubble.boundingBox();
         await page.evaluate(() => {
           const row = document.querySelector("#long-instructor-test p");
+          row.dataset.floatingObstacle = "";
           row.style.cssText =
-            "position:absolute;bottom:16px;right:16px;width:80px;height:42px;" +
-            "display:flex;align-items:center;justify-content:flex-end;padding-right:5px;font-size:14px;line-height:18px;margin:0";
-          const score = document.createElement("span");
-          score.textContent = "4";
-          row.replaceChildren(score);
+            "position:absolute;right:0;bottom:0;height:380px;width:100%";
+          row.innerHTML =
+            "<button style='position:absolute;bottom:24px;right:20px'>4</button>";
         });
-        await page.waitForTimeout(450);
-        assert.equal(
-          await top.evaluate((button) => {
-            const a = button.getBoundingClientRect();
-            const b = document
-              .querySelector("#long-instructor-test p span")
-              .getBoundingClientRect();
-            return (
-              b.right > a.left &&
-              b.left < a.right &&
-              b.bottom > a.top &&
-              b.top < a.bottom
-            );
-          }),
-          false,
-          "the return-to-top button covers a nested course score",
+        for (const offset of [-120, 48, 72]) {
+          await page.evaluate(
+            (y) => window.scrollBy({ top: y, behavior: "instant" }),
+            offset,
+          );
+          await page.waitForTimeout(210);
+          assert.deepEqual(
+            await top.boundingBox(),
+            corner,
+            "a scrolling card cannot move back to top",
+          );
+          assert.deepEqual(
+            await bubble.boundingBox(),
+            stable,
+            "a scrolling card cannot move feedback",
+          );
+        }
+        await page.evaluate(() => {
+          const bar = document.createElement("div");
+          bar.id = "fixed-widget";
+          bar.style.cssText =
+            "position:fixed;bottom:0;right:0;height:78px;width:140px;z-index:140";
+          document.body.append(bar);
+        });
+        await page.waitForFunction(
+          () =>
+            document.querySelector("[data-scroll-top]")?.getBoundingClientRect()
+              .bottom <=
+            innerHeight - 90,
+        );
+        await page.locator("#fixed-widget").evaluate((el) => el.remove());
+        await page.waitForFunction(
+          () =>
+            document.querySelector("[data-scroll-top]")?.getBoundingClientRect()
+              .bottom ===
+            innerHeight - 16,
         );
         await top.tap();
         await page.waitForFunction(() => window.scrollY < 2);
@@ -257,6 +264,8 @@ try {
         await drawer.waitFor({ state: "hidden", timeout: 3000 });
       }
     }
+    if (width === 390 || width === 1366)
+      await dragLaunchers(page, width, height);
     assert.deepEqual(errors, []);
     console.log(width, locale, "floating controls and bookmarks passed");
     await context.close();
@@ -360,4 +369,108 @@ try {
   await context.close();
 } finally {
   await browser.close();
+}
+
+async function dragLaunchers(page, width, height) {
+  const dev = page.locator("[data-debug-tools] button").first();
+  const feedback = page.locator("[data-feedback-launcher]");
+  const touch = width < 640 ? await page.context().newCDPSession(page) : null;
+  const send = (type, x, y) =>
+    touch.send("Input.dispatchTouchEvent", {
+      type,
+      touchPoints: x === undefined ? [] : [{ x, y }],
+    });
+  const targets = [feedback];
+  if (await dev.isVisible()) targets.push(dev);
+  const center = (box) => [box.x + box.width / 2, box.y + box.height / 2];
+  for (const item of targets) {
+    await item.click({ trial: true, timeout: 3500 });
+    const before = await item.boundingBox();
+    const x = width * (item === dev ? 0.65 : 0.35),
+      y = height * 0.5;
+    if (touch) {
+      await send("touchStart", ...center(before));
+      await send("touchMove", x, y);
+      assert.notDeepEqual(
+        await item.boundingBox(),
+        before,
+        "touch drag leaves the edge",
+      );
+      await send("touchCancel");
+      assert.deepEqual(
+        await item.boundingBox(),
+        before,
+        "pointercancel restores the previous position",
+      );
+    }
+    await page.mouse.move(...center(before));
+    await page.mouse.down();
+    await page.mouse.move(x, y, { steps: 5 });
+    await page.keyboard.press("Escape");
+    await page.mouse.up();
+    assert.deepEqual(
+      await item.boundingBox(),
+      before,
+      "Escape cancels the drag",
+    );
+    await item.focus();
+    await page.keyboard.press(
+      before.x < width / 2 ? "ArrowRight" : "ArrowLeft",
+    );
+    assert.notDeepEqual(
+      await item.boundingBox(),
+      before,
+      "keyboard repositioning",
+    );
+    await page.keyboard.press("Escape");
+    assert.deepEqual(
+      await item.boundingBox(),
+      before,
+      "cancel keyboard repositioning",
+    );
+    if (touch) {
+      await send("touchStart", ...center(before));
+      await send("touchMove", x, y);
+      await send("touchEnd");
+    } else {
+      await page.mouse.move(...center(before));
+      await page.mouse.down();
+      await page.mouse.move(x, y, { steps: 5 });
+      await page.mouse.up();
+    }
+    const moved = await item.boundingBox();
+    assert(
+      Math.abs(center(moved)[0] - x) < 3 && Math.abs(center(moved)[1] - y) < 3,
+      "drag follows the pointer",
+    );
+    assert.equal(
+      await page
+        .locator("[data-feedback-editor],[data-debug-tools][data-expanded]")
+        .count(),
+      0,
+    );
+    await page.waitForTimeout(1800);
+    assert.deepEqual(
+      await item.boundingBox(),
+      moved,
+      "do not dock while recently moved",
+    );
+    await page.waitForTimeout(1120);
+    const docked = await item.boundingBox();
+    assert(
+      item === dev ? width - docked.x - docked.width <= 12 : docked.x <= 12,
+      "snap to nearest side",
+    );
+    await item.focus();
+    await page.keyboard.press("Enter");
+    const panel = page.locator(
+      item === dev
+        ? "[data-debug-tools][data-expanded]"
+        : "[data-feedback-editor]",
+    );
+    await panel.waitFor({ timeout: 3500 });
+    await page.keyboard.press("Escape");
+    await panel.waitFor({ state: "hidden", timeout: 3500 });
+  }
+  await touch?.detach();
 }

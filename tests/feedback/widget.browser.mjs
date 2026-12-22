@@ -105,7 +105,7 @@ try {
     await preview.click();
     const editor = page.locator("[data-feedback-editor]");
     await editor.waitFor();
-    const attach = editor.locator("input[type=checkbox]");
+    const attach = editor.getByRole("checkbox");
     const attachmentState = editor.locator("[data-feedback-attachment]");
     assert.equal(
       await attachmentState.getAttribute("data-attached", { timeout: 3500 }),
@@ -197,15 +197,12 @@ try {
       .getByRole("radio", { name: zh ? "功能建议" : "Feature request" })
       .click();
     await editor.locator("textarea").first().fill("New feature");
-    await editor.locator("input[type=checkbox]").waitFor();
+    await attach.waitFor();
     await editor.locator("details summary").click();
     await editor.locator("details pre").waitFor();
     assert.equal(await attachmentState.getAttribute("data-attached"), "false");
     await editor.locator("details summary").click();
-    assert.equal(
-      await editor.locator("input[type=checkbox]").isChecked(),
-      false,
-    );
+    assert.equal(await attach.isChecked(), false);
     await send.click();
     await page.locator("[data-feedback-receipt]").waitFor();
     await page.evaluate((blocked) => {

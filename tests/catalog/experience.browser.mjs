@@ -1709,7 +1709,7 @@ try {
     }
     await page.getByRole("button", { name: "解锁", exact: true }).waitFor();
     assert.equal(
-      await page.locator('[data-debug-tools] input[type="checkbox"]').count(),
+      await page.locator("[data-debug-tools]").getByRole("checkbox").count(),
       0,
     );
     await page

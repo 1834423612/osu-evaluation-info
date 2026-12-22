@@ -1,11 +1,17 @@
 "use client";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   showAttachedPopover,
   hideAttachedPopover,
 } from "@/components/ui/attached-popover";
+import {
+  useFloatingLauncher,
+  useLauncherHost,
+} from "@/components/layout/use-floating-launcher";
 import { ChoiceSelect } from "@/components/ui/choice-select";
 import {
   useCallback,
+  useLayoutEffect,
   useEffect,
   useRef,
   useState,
@@ -56,7 +62,7 @@ export function DebugTools() {
   const { locale, setLocale } = usePreferences();
   const [key, setKey] = useState("");
   const [error, setError] = useState("");
-  const [portalTarget, setPortalTarget] = useState<Element | null>(null);
+  const { dialog, host: portalTarget } = useLauncherHost();
   const [dock, setDock] = useState<{
     top: number;
     side: "left" | "right";
@@ -65,12 +71,11 @@ export function DebugTools() {
     top: 180,
     side: "right",
   });
-  const launchRef = useRef<HTMLButtonElement>(null);
   const toolsRef = useRef<HTMLElement | null>(null);
   const collapse = useCallback(() => {
     if (debugTools.getSnapshot().expanded) debugTools.toggle();
     requestAnimationFrame(() =>
-      (launchRef.current ?? toolsRef.current?.querySelector("button"))?.focus({
+      toolsRef.current?.querySelector("button")?.focus({
         preventScroll: true,
       }),
     );
@@ -115,42 +120,32 @@ export function DebugTools() {
       );
     }
   }, []);
-  useEffect(() => {
-    // Keep the tools inside the active modal's focus scope and outside page stacking contexts.
-    const selectHost = () =>
-      setPortalTarget(
-        document.fullscreenElement ??
-          [
-            ...document.querySelectorAll('[role="dialog"][data-state="open"]'),
-          ].at(-1) ??
-          document.body,
-      );
-    selectHost();
-    const observer = new MutationObserver(selectHost);
-    observer.observe(document.body, {
-      childList: true,
-      subtree: true,
-      attributes: true,
-      attributeFilter: ["data-state"],
-    });
-    document.addEventListener("fullscreenchange", selectHost);
-    return () => {
-      observer.disconnect();
-      document.removeEventListener("fullscreenchange", selectHost);
-    };
-  }, []);
-  useEffect(() => {
+  const preview = isLivePreview();
+  const sandbox =
+    preview ||
+    (!!portalTarget &&
+      isDevSandbox() &&
+      localDevHost(location.hostname, process.env.NEXT_PUBLIC_WAHO_DEV_NAMES));
+  const shown = state.visible || sandbox;
+  const nested = !!dialog;
+  const docked = nested && !state.expanded;
+  const practice = state.expanded ? transferPractice(locale) : null;
+  useLayoutEffect(() => {
     const node = toolsRef.current;
-    if (!state.visible) return;
+    if (!shown) return;
     showAttachedPopover(node);
     return () => hideAttachedPopover(node);
-  }, [state.visible, state.expanded, portalTarget]);
+  }, [shown, portalTarget]);
+  useFloatingLauncher(
+    toolsRef,
+    "dev",
+    shown && !nested && !state.expanded ? portalTarget : null,
+  );
   // A dialog can cover both the site navigation and the usual bottom
   // corner. Keep the compact trigger away from its headings and actions.
   useEffect(() => {
     const host = portalTarget;
-    if (!host || host === document.body || state.expanded || !state.visible)
-      return;
+    if (!host || !docked || !shown) return;
     let frame = 0;
     const place = () => {
       frame = 0;
@@ -217,7 +212,7 @@ export function DebugTools() {
       host.removeEventListener("transitionend", schedule);
       window.removeEventListener("resize", schedule);
     };
-  }, [portalTarget, state.expanded, state.visible]);
+  }, [portalTarget, docked, shown]);
   useEffect(() => {
     debugTools.initialize();
     const gesture = createLogoClickController({
@@ -424,60 +419,14 @@ export function DebugTools() {
     },
   ];
   if (!portalTarget) return null;
-  const preview = isLivePreview();
-  const practice = state.expanded ? transferPractice(locale) : null;
-  const sandbox =
-    preview ||
-    (isDevSandbox() &&
-      localDevHost(location.hostname, process.env.NEXT_PUBLIC_WAHO_DEV_NAMES));
-  // In ordinary development the toolbar belongs to the navigation. Inside a
-  // dialog or fullscreen element the portal must remain in its focus scope.
-  const inHeader = sandbox && portalTarget === document.body;
-  const docked = portalTarget !== document.body && !state.expanded;
   const label = preview
     ? text(locale, "LIVE · Read only", "线上 · 只读")
     : text(locale, "DEV · Local", "DEV · 本地");
   return (
     <>
-      {inHeader && (
-        <span
-          className="inline-flex h-11 shrink-0 items-center"
-          data-debug-tools={!state.expanded ? "" : undefined}
-        >
-          <button
-            type="button"
-            ref={launchRef}
-            title={label}
-            aria-label={preview || state.expanded ? label : "DEV"}
-            aria-expanded={state.expanded}
-            onClick={() => {
-              if (state.expanded) {
-                collapse();
-                return;
-              }
-              debugTools.open();
-              requestAnimationFrame(() =>
-                toolsRef.current
-                  ?.querySelector("button")
-                  ?.focus({ preventScroll: true }),
-              );
-            }}
-            className={`group inline-flex h-11 min-w-11 items-center justify-center gap-1 text-meta font-bold tracking-wide ${preview ? "text-[#ffbb99]" : "text-[#a5e6cd]"}`}
-          >
-            <span className="inline-flex items-center gap-1 border-b border-dashed border-current/60 py-0.5 group-hover:border-current">
-              <Iconify
-                iconify="lucide:wrench"
-                size={14}
-                className="max-xl:hidden"
-              />
-              {preview ? "LIVE" : "DEV"}
-            </span>
-          </button>
-        </span>
-      )}
       {createPortal(
         <>
-          {state.visible && (!inHeader || state.expanded) ? (
+          {shown ? (
             <aside
               ref={toolsRef}
               popover="manual"
@@ -491,22 +440,42 @@ export function DebugTools() {
                     }
                   : undefined
               }
-              className="pointer-events-auto fixed top-auto right-[max(12px,env(safe-area-inset-right))] bottom-[calc(env(safe-area-inset-bottom)_+_12px)] left-auto z-[150] m-0 max-w-[calc(100vw_-_24px)] overflow-visible border-0 bg-transparent p-0 text-foreground [&_:is(button,input,select,summary,[data-choice-select]):focus-visible]:outline-2 [&_:is(button,input,select,summary,[data-choice-select]):focus-visible]:outline-offset-1 [&_:is(button,input,select,summary,[data-choice-select]):focus-visible]:outline-ring max-md:[body:has(main_:is(input,textarea):focus)_&:not([data-expanded])]:invisible"
+              className="group pointer-events-auto fixed top-auto right-[max(12px,env(safe-area-inset-right))] bottom-[calc(env(safe-area-inset-bottom)_+_12px)] left-auto z-[150] m-0 max-w-[calc(100vw_-_24px)] overflow-visible border-0 bg-transparent p-0 text-foreground transition-none [&_:is(button,input,select,summary,[data-choice-select]):focus-visible]:outline-2 [&_:is(button,input,select,summary,[data-choice-select]):focus-visible]:outline-offset-1 [&_:is(button,input,select,summary,[data-choice-select]):focus-visible]:outline-ring max-md:[body:has(main_:is(input,textarea):focus)_&:not([data-expanded])]:invisible"
               data-debug-tools
               data-expanded={state.expanded || undefined}
               aria-label={text(locale, "Developer tools", "调试工具")}
             >
               <div
-                className={`flex min-w-0 items-center bg-[#2d273b] text-white shadow-lg ${state.expanded ? "rounded-t-xl p-1" : docked ? (dock.side === "right" ? "rounded-l-lg" : "rounded-r-lg") : "rounded-lg"}`}
+                className={`flex min-w-0 items-center bg-[#2d273b] text-white shadow-lg ${state.expanded ? "rounded-t-xl p-1" : docked ? (dock.side === "right" ? "rounded-l-lg" : "rounded-r-lg") : "rounded-lg group-data-[floating-side=left]:rounded-l-none group-data-[floating-side=right]:rounded-r-none"}`}
               >
                 <button
                   type="button"
-                  className={`inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-md text-meta font-bold hover:bg-white/10 focus-visible:outline-[#ffe5ad]! ${docked ? "w-9" : "px-2.5"} ${preview ? "text-[#ffcf95]" : "text-[#a6ebd2]"}`}
+                  className={`inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-md text-meta font-bold hover:bg-white/10 focus-visible:outline-[#ffe5ad]! ${docked ? "w-9" : state.expanded ? "px-2.5" : "cursor-grab touch-none px-2 select-none active:cursor-grabbing sm:px-2.5"} ${preview ? "text-[#ffcf95]" : "text-[#a6ebd2]"}`}
                   style={docked ? { height: dock.height } : undefined}
                   onClick={
-                    state.expanded ? collapse : () => debugTools.toggle()
+                    state.expanded
+                      ? collapse
+                      : (event) => {
+                          event.currentTarget.focus({ preventScroll: true });
+                          debugTools.open();
+                        }
                   }
                   aria-expanded={state.expanded}
+                  data-vaul-no-drag
+                  aria-description={
+                    state.expanded || nested
+                      ? undefined
+                      : text(
+                          locale,
+                          "Drag or use arrow keys to move. Escape cancels.",
+                          "拖动或按方向键移动，按 Esc 取消。",
+                        )
+                  }
+                  aria-keyshortcuts={
+                    state.expanded || nested
+                      ? undefined
+                      : "ArrowUp ArrowDown ArrowLeft ArrowRight Escape"
+                  }
                   aria-label={preview ? label : "DEV"}
                   title={
                     state.expanded
@@ -514,7 +483,13 @@ export function DebugTools() {
                       : label
                   }
                 >
-                  <Iconify iconify="lucide:wrench" size={16} />
+                  <Iconify
+                    iconify="lucide:wrench"
+                    size={16}
+                    className={
+                      docked || state.expanded ? undefined : "max-sm:hidden"
+                    }
+                  />
                   {!docked && (preview ? "LIVE" : "DEV")}
                 </button>
                 {state.expanded && (
@@ -537,7 +512,7 @@ export function DebugTools() {
                     </span>
                   </>
                 )}
-                {!docked && (
+                {(state.expanded || (!docked && !sandbox)) && (
                   <button
                     type="button"
                     className="inline-flex size-11 shrink-0 items-center justify-center rounded-md text-white hover:bg-white/15 focus-visible:outline-[#ffe5ad]!"
@@ -704,14 +679,10 @@ export function DebugTools() {
                           {switches.map((item) => (
                             <label key={item.key}>
                               <span>{zh ? item.zh : item.en}</span>
-                              <input
-                                type="checkbox"
+                              <Checkbox
                                 checked={Boolean(state.flags[item.key])}
-                                onChange={(event) =>
-                                  debugTools.setFlag(
-                                    item.key,
-                                    event.target.checked,
-                                  )
+                                onCheckedChange={(nextChecked) =>
+                                  debugTools.setFlag(item.key, nextChecked)
                                 }
                               />
                             </label>
@@ -856,14 +827,10 @@ export function DebugTools() {
                             {group.items.map((item) => (
                               <label key={item.key}>
                                 <span>{item.label}</span>
-                                <input
-                                  type="checkbox"
+                                <Checkbox
                                   checked={Boolean(state.flags[item.key])}
-                                  onChange={(event) =>
-                                    debugTools.setFlag(
-                                      item.key,
-                                      event.target.checked,
-                                    )
+                                  onCheckedChange={(nextChecked) =>
+                                    debugTools.setFlag(item.key, nextChecked)
                                   }
                                 />
                               </label>
