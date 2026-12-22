@@ -127,7 +127,10 @@ try {
   const month = workspace.locator("[data-ssle-calendar]");
   await month.waitFor();
   const sessions = month.getByRole("combobox");
-  if (await sessions.count()) await sessions.selectOption({ index: 1 });
+  if (await sessions.count()) {
+    await sessions.click();
+    await page.getByRole("option").nth(1).click();
+  }
   await page.screenshot({ path: join(output, "calendar.png") });
   const entry = month.locator('[role="group"] button[tabindex="0"]');
   assert.equal(await entry.count(), 1);
@@ -147,12 +150,14 @@ try {
   await workspace.getByRole("button", { name: "收起月历" }).click();
   const filter = workspace.getByRole("button", { name: /^筛选/ });
   await filter.click();
-  await workspace.getByLabel("筛选 SSLE 状态").selectOption("open");
+  await workspace.getByLabel("筛选 SSLE 状态").click();
+  await page.locator('[data-choice-value="open"]').click();
   await filter.click();
   assert.equal(await filter.getAttribute("aria-expanded"), "false");
   assert.match(await filter.innerText(), /1/);
   await workspace.getByRole("button", { name: "清除筛选" }).click();
-  await workspace.getByLabel("每页班次数").selectOption("25");
+  await workspace.getByLabel("每页班次数").click();
+  await page.locator('[data-choice-value="25"]').click();
   if (classes > 25)
     await workspace.getByLabel("下一页", { exact: true }).click();
   const field = workspace.getByLabel("搜索参与名单");
@@ -173,10 +178,29 @@ try {
     if ((await toggle.getAttribute("aria-expanded")) !== "true")
       await toggle.click();
     const panel = dev.locator("[data-ssle-preview]");
+    const previewDate = async (value) => {
+      const group = panel.getByRole("group", { name: "自选日期（美东中午）" });
+      for (const [i, part] of value.split("-").entries()) {
+        const field = group.getByRole("combobox", {
+          name: ["年", "月", "日"][i],
+          exact: true,
+        });
+        if ((await field.innerText()).trim() === part) continue;
+        await field.click();
+        await dev.getByRole("option", { name: part, exact: true }).click();
+      }
+      await page.waitForFunction(
+        (stamp) =>
+          JSON.parse(sessionStorage.getItem("ssle:dev-preview"))?.stamp ===
+          stamp,
+        Date.parse(newYorkTime(value, 720)),
+      );
+    };
     await panel.locator("summary").click();
-    await panel
-      .getByLabel("预览阶段")
-      .selectOption({ label: "评价已更新（模拟一门课程）" });
+    await panel.getByLabel("预览阶段").click();
+    await page
+      .getByRole("option", { name: "评价已更新（模拟一门课程）" })
+      .click();
     await page
       .locator('[data-ssle-global-banner][data-phase="updated"]')
       .waitFor();
@@ -188,7 +212,7 @@ try {
     const date = new Date(Date.parse(full.opens.date) + 86400000)
       .toISOString()
       .slice(0, 10);
-    await panel.locator('input[type="date"]').fill(date);
+    await previewDate(date);
     await page
       .locator('[data-ssle-global-banner][data-phase="open"]')
       .waitFor();
@@ -282,13 +306,16 @@ try {
         );
         assert(await banner.evaluate((el) => el.scrollWidth <= el.clientWidth));
       }
-      await panel.locator('input[type="date"]').fill(second.opens.date);
+      await previewDate(second.opens.date);
       await banner
         .getByText("全部参与课程 SSLE 已开放", { exact: true })
         .waitFor();
       assert.doesNotMatch(await banner.innerText(), /7 周时段 2|全学期/);
     }
-    await panel.getByLabel("预览阶段").selectOption({ label: "报告即将发布" });
+    await panel.getByLabel("预览阶段").click();
+    await page
+      .getByRole("option", { name: "报告即将发布", exact: true })
+      .click();
     const flag = page
       .locator('.course-card > [data-ribbon-shape="flag"]')
       .first();

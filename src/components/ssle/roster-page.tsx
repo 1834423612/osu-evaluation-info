@@ -430,8 +430,8 @@ export function SSLEPage({
             className="col-start-2 row-start-1"
             label={en ? "Roster order" : "名单排序"}
             value={query.sort}
-            onChange={(e) =>
-              changeQuery({ sort: e.target.value as SSLEListQuery["sort"] })
+            onValueChange={(value) =>
+              changeQuery({ sort: value as SSLEListQuery["sort"] })
             }
           >
             <option value="course">{en ? "Course code" : "按课号"}</option>
@@ -478,9 +478,9 @@ export function SSLEPage({
               <span>{en ? "Campus" : "校区"}</span>
               <SSLESelect
                 label={en ? "Filter campus" : "筛选校区"}
-                className="[&>select]:w-full sm:[&>select]:w-auto"
+                className="w-full sm:w-auto"
                 value={query.campus}
-                onChange={(e) => changeQuery({ campus: e.target.value })}
+                onValueChange={(value) => changeQuery({ campus: value })}
               >
                 <option value="all">{en ? "All campuses" : "全部校区"}</option>
                 {campusOptions.map((campus) => (
@@ -494,11 +494,11 @@ export function SSLEPage({
               <span>{en ? "Survey status" : "问卷状态"}</span>
               <SSLESelect
                 label={en ? "Filter SSLE status" : "筛选 SSLE 状态"}
-                className="[&>select]:w-full sm:[&>select]:w-auto"
+                className="w-full sm:w-auto"
                 value={query.status}
-                onChange={(e) =>
+                onValueChange={(value) =>
                   changeQuery({
-                    status: e.target.value as SSLEListQuery["status"],
+                    status: value as SSLEListQuery["status"],
                   })
                 }
               >
@@ -567,8 +567,8 @@ export function SSLEPage({
               label={en ? "Classes per page" : "每页班次数"}
               value={query.pageSize}
               disabled={!countAvailable}
-              onChange={(e) =>
-                changeQuery({ pageSize: Number(e.target.value) })
+              onValueChange={(value) =>
+                changeQuery({ pageSize: Number(value) })
               }
             >
               {[15, 25, 50].map((size) => (

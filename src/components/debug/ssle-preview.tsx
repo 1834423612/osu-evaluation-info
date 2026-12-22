@@ -1,5 +1,6 @@
 "use client";
 
+import { ChoiceSelect } from "@/components/ui/choice-select";
 import { useState } from "react";
 import {
   SSLEDirectoryProvider,
@@ -16,7 +17,6 @@ import {
 } from "@/lib/calendar/ssle-lifecycle";
 import { ssleSessionLabel } from "@/lib/calendar/ssle";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 
 export function SSLEPreviewSection() {
   const { enabled, preview } = usePreviewClock();
@@ -51,6 +51,39 @@ function PreviewFields({ onTerm }: { onTerm: (term: string) => void }) {
     c.sections.some((s) => s.evidence === "verified"),
   )?.id;
   if (!now) return null;
+  const [year, month, day] = newYorkDate(now).split("-").map(Number);
+  const daysIn = (y: number, m: number) =>
+    new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const updateDate = (y: number, m: number, d: number) => {
+    const date = new Date(Date.UTC(y, m - 1, Math.min(d, daysIn(y, m))))
+      .toISOString()
+      .slice(0, 10);
+    setPreview({ stamp: Date.parse(newYorkTime(date, 720)) });
+  };
+  // ChoiceSelect portals into the DEV panel, which sits in the browser's top layer.
+  const fields = [
+    {
+      label: en ? "Year" : "年",
+      value: year,
+      start: Math.min(2020, year),
+      end: Math.max(2100, year),
+      change: (y: number) => updateDate(y, month, day),
+    },
+    {
+      label: en ? "Month" : "月",
+      value: month,
+      start: 1,
+      end: 12,
+      change: (m: number) => updateDate(year, m, day),
+    },
+    {
+      label: en ? "Day" : "日",
+      value: day,
+      start: 1,
+      end: daysIn(year, month),
+      change: (d: number) => updateDate(year, month, d),
+    },
+  ];
   const presets: { label: string; value: NonNullable<typeof preview> }[] = [];
   function add(
     label: string,
@@ -119,25 +152,27 @@ function PreviewFields({ onTerm }: { onTerm: (term: string) => void }) {
     <div className="mt-2 mb-3 grid min-w-0 gap-3 text-control text-foreground">
       <label className="grid min-w-0 gap-1.5">
         {en ? "Survey term" : "调查学期"}
-        <select
-          className="h-11 max-w-full min-w-0 cursor-pointer rounded-md border border-input bg-white px-2 text-base focus-visible:outline-2 focus-visible:outline-primary sm:text-control"
+        <ChoiceSelect
+          aria-label={en ? "Survey term" : "调查学期"}
+          className="h-11 w-full max-w-full min-w-0 cursor-pointer justify-between rounded-md border border-input bg-white px-2 text-base focus-visible:outline-2 focus-visible:outline-primary sm:text-control"
           value={term}
-          onChange={(e) => onTerm(e.target.value)}
+          onValueChange={onTerm}
         >
           {terms.map((t) => (
             <option key={t} value={t}>
               {ssleTermLabel(t, locale)}
             </option>
           ))}
-        </select>
+        </ChoiceSelect>
       </label>
       <label className="grid min-w-0 gap-1.5">
         {en ? "Preview phase" : "预览阶段"}
-        <select
-          className="h-11 max-w-full min-w-0 cursor-pointer rounded-md border border-input bg-white px-2 text-base focus-visible:outline-2 focus-visible:outline-primary sm:text-control"
+        <ChoiceSelect
+          className="h-11 w-full max-w-full min-w-0 cursor-pointer justify-between rounded-md border border-input bg-white px-2 text-base focus-visible:outline-2 focus-visible:outline-primary sm:text-control"
+          aria-label={en ? "Preview phase" : "预览阶段"}
           value={index < 0 ? (preview ? "date" : "live") : String(index)}
-          onChange={(event) =>
-            setPreview(presets[Number(event.target.value)]?.value ?? null)
+          onValueChange={(value) =>
+            setPreview(presets[Number(value)]?.value ?? null)
           }
         >
           <option value="live">{en ? "Live time" : "真实时间"}</option>
@@ -149,20 +184,33 @@ function PreviewFields({ onTerm }: { onTerm: (term: string) => void }) {
               {label}
             </option>
           ))}
-        </select>
+        </ChoiceSelect>
       </label>
-      <label className="grid min-w-0 gap-1.5">
-        {en ? "Date (noon Eastern)" : "自选日期（美东中午）"}
-        <Input
-          type="date"
-          value={newYorkDate(now)}
-          onChange={(event) => {
-            const date = event.target.value;
-            if (/^\d{4}-\d{2}-\d{2}$/.test(date))
-              setPreview({ stamp: Date.parse(newYorkTime(date, 720)) });
-          }}
-        />
-      </label>
+      <fieldset className="min-w-0">
+        <legend>{en ? "Date (noon Eastern)" : "自选日期（美东中午）"}</legend>
+        <div className="mt-1.5 grid grid-cols-[1.3fr_1fr_1fr] gap-2">
+          {fields.map(({ label, value, start, end, change }) => (
+            <label
+              key={label}
+              className="grid min-w-0 gap-1 text-meta text-muted-foreground"
+            >
+              {label}
+              <ChoiceSelect
+                aria-label={label}
+                value={value}
+                className="min-h-11 w-full justify-between gap-1 px-2 text-control tabular-nums"
+                onValueChange={(next) => change(Number(next))}
+              >
+                {Array.from({ length: end - start + 1 }, (_, i) => (
+                  <option key={i + start} value={i + start}>
+                    {String(i + start).padStart(2, "0")}
+                  </option>
+                ))}
+              </ChoiceSelect>
+            </label>
+          ))}
+        </div>
+      </fieldset>
       <Button
         type="button"
         size="sm"

@@ -1,4 +1,5 @@
 "use client";
+import { ChoiceSelect } from "@/components/ui/choice-select";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Iconify } from "@/components/ui/icons";
@@ -162,10 +163,10 @@ export function SSLECalendar({
               <span className="sr-only">
                 {en ? "Survey session" : "月历中的 SSLE 开放时段"}
               </span>
-              <select
+              <ChoiceSelect
                 aria-label={en ? "Survey session" : "月历中的 SSLE 开放时段"}
                 value={chosenWindow?.id ?? ""}
-                onChange={(event) => chooseWindow(event.target.value)}
+                onValueChange={chooseWindow}
                 className="min-h-10 max-w-full cursor-pointer border-b border-muted-foreground/60 bg-transparent px-1 text-control font-semibold text-primary pointer-coarse:min-h-11"
               >
                 {windows.map((window) => (
@@ -173,7 +174,7 @@ export function SSLECalendar({
                     {calendarSession(window.session, en)}
                   </option>
                 ))}
-              </select>
+              </ChoiceSelect>
             </label>
           )}
         </div>

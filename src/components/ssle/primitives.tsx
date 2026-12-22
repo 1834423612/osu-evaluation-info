@@ -1,4 +1,5 @@
 "use client";
+import { ChoiceSelect } from "@/components/ui/choice-select";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Iconify } from "@/components/ui/icons";
@@ -61,27 +62,18 @@ export function SSLESelect({
   className,
   children,
   ...props
-}: React.ComponentProps<"select"> & { label: string }) {
+}: React.ComponentProps<typeof ChoiceSelect> & { label: string }) {
   return (
-    <label
-      className={cn("relative inline-flex min-w-0 items-center", className)}
+    <ChoiceSelect
+      {...props}
+      aria-label={label}
+      className={cn(
+        "max-w-full min-w-0 cursor-pointer rounded-none border-0 border-b border-muted-foreground/60 bg-transparent px-1 py-1 text-control font-semibold text-foreground hover:border-primary hover:bg-card focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring pointer-coarse:text-base pointer-coarse:data-[size=default]:min-h-11",
+        className,
+      )}
     >
-      <span className="sr-only">{label}</span>
-      <select
-        {...props}
-        className={cn(
-          "min-h-10 max-w-full min-w-0 cursor-pointer appearance-none rounded-none border-0 border-b border-muted-foreground/60 bg-transparent py-1 pr-7 pl-1 text-control font-semibold text-foreground hover:border-primary hover:bg-card focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring pointer-coarse:min-h-11 pointer-coarse:text-base",
-          props.disabled && "opacity-50",
-        )}
-      >
-        {children}
-      </select>
-      <Iconify
-        icon="lucide:chevron-down"
-        size={14}
-        className="pointer-events-none absolute right-2"
-      />
-    </label>
+      {children}
+    </ChoiceSelect>
   );
 }
 export function surveyToneClass(phase: SSLELifecyclePhase) {
