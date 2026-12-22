@@ -70,6 +70,17 @@ The 2.x correction keeps the original commit, code date and archived package met
 | [v2.2.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.2.0) | 2026-12-17 | `v2.2.0` | Schedule conflicts and semester results |
 | [v2.3.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.3.0) | 2026-12-18 | `v2.3.0` | Guided BDP exports and report management |
 | [v2.4.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.4.0) | 2026-12-21 | `v2.4.0` | Major pathways, summer transfer and SSLE roster sync |
+| [v2.5.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.5.0) | 2026-12-21 | `v2.5.0` | Four-year plan comparison and semester browsing |
+
+## v2.5.0 — Four-year plan comparison and semester browsing
+
+Public pathways now open on a four-year credit chart. Compare two versions term by term to see transfers, summer classes, swaps and schedule changes.
+
+- Jump from a bar to its semester. Review degree areas, original sources, sections and evaluations separately. Check same-season choices before swapping.
+- Personal plans, shared plans and community lists use consistent semester and subject marks. Editing and sharing keep their existing behavior.
+- The December 21, 2026 collection still covers 189 examples across 30 majors. Terms after Spring 2027 use same-season projections. Transfer credit requires approval. No data migration is needed.
+
+[Planning guide](planning/guide.md) · [v2.4.0 → v2.5.0](https://github.com/1834423612/osu-evaluation-info/compare/v2.4.0...v2.5.0)
 
 ## v2.4.0 — Major pathways, summer transfer and SSLE roster sync
 
