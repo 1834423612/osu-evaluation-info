@@ -121,7 +121,7 @@ try {
       await page.locator('[data-reference-content="sei"]').waitFor();
       await page
         .getByRole("button", {
-          name: locale === "zh" ? "课程说明与数据方法" : "Guides and data",
+          name: locale === "zh" ? "帮助与说明" : "Help and guides",
           exact: true,
         })
         .click();

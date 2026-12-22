@@ -900,7 +900,7 @@ try {
       .getByText("来源版本更新", { exact: true })
       .waitFor();
     assert(syllabusHasUpdate((await savedData(page))[0]));
-    const updateDot = page.locator('[data-nav-group="personal"]').getByRole("status", {
+    const updateDot = page.locator('[data-nav-group="saved"]').getByRole("status", {
       name: "1 份大纲有更新",
     });
     const dot = await updateDot.boundingBox();

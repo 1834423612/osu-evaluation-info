@@ -44,6 +44,10 @@ export type MascotExpression =
   "thinking" | keyof typeof brand.assets.expressions;
 
 export function localizedDocumentTitle(locale: "en" | "zh", pathname: string) {
+  if (pathname === "/timetable" || pathname.startsWith("/timetable/"))
+    return `${locale === "zh" ? "我的课程表" : "Class schedule"} · ${brand.names[locale]}`;
+  if (pathname === "/gpa")
+    return `${locale === "zh" ? "GPA 计算器" : "GPA calculator"} · ${brand.names[locale]}`;
   if (pathname === "/ssle")
     return `${locale === "zh" ? "SSLE 日程与班次" : "SSLE dates & classes"} · ${brand.names[locale]}`;
   if (pathname === "/calendar")

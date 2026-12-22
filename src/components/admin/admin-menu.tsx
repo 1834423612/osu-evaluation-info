@@ -46,8 +46,9 @@ export function AdminMenu({ locale }: { locale: Locale }) {
           variant="ghost"
           size="sm"
           aria-current={pathname.startsWith("/admin/") ? "true" : undefined}
-          className="aria-[current=true]:bg-accent aria-[current=true]:text-primary"
+          className="min-h-11 min-w-11 aria-[current=true]:bg-accent aria-[current=true]:text-primary max-[360px]:min-w-9 max-xl:px-0"
           aria-label={text(locale, "Administration", "管理后台")}
+          data-admin-nav=""
         >
           <Iconify iconify="lucide:shield-check" size={18} />
           <span className="max-xl:sr-only">
@@ -61,7 +62,7 @@ export function AdminMenu({ locale }: { locale: Locale }) {
           align="end"
           sideOffset={8}
           collisionPadding={12}
-          className="surface-panel z-[150] w-64 rounded-xl border border-border bg-card p-1.5 shadow-popover"
+          className="surface-panel z-[150] max-h-[var(--radix-dropdown-menu-content-available-height)] w-64 max-w-[calc(100vw-24px)] overflow-y-auto overscroll-contain rounded-xl border border-border bg-card p-1.5 shadow-popover"
         >
           {links.map((item) => (
             <DropdownMenu.Item asChild key={item.href}>

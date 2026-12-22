@@ -2,6 +2,7 @@
 
 import { bindUmamiVisitor } from "@/lib/telemetry/client";
 import { useEffect, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
 import { Analytics } from "@vercel/analytics/next";
 import {
   ANALYTICS_EVENT,
@@ -9,6 +10,7 @@ import {
   analyticsPath,
   analyticsUrl,
   parseAnalyticsPreference,
+  privateStudentTool,
   safeSearchTerm,
 } from "@/lib/analytics/privacy";
 import Script from "next/script";
@@ -37,7 +39,12 @@ const pendingEvents: PendingEvent[] = [];
 const reportedErrors = new WeakSet<object>();
 const subscribeClient = () => () => {};
 export function analyticsEnabled() {
-  if (typeof window === "undefined" || debugFlag("skipAnalytics")) return false;
+  if (
+    typeof window === "undefined" ||
+    privateStudentTool(window.location.pathname) ||
+    debugFlag("skipAnalytics")
+  )
+    return false;
   if (
     navigator.doNotTrack === "1" ||
     (navigator as Navigator & { globalPrivacyControl?: boolean })
@@ -281,7 +288,7 @@ export function UmamiAnalytics({
     () => null,
   );
   const settings = parseAnalyticsPreference(preference);
-  const disabled = useSyncExternalStore(
+  const skip = useSyncExternalStore(
     (callback) => {
       window.addEventListener(DEBUG_EVENT, callback);
       return () => window.removeEventListener(DEBUG_EVENT, callback);
@@ -289,6 +296,7 @@ export function UmamiAnalytics({
     () => debugFlag("skipAnalytics"),
     () => false,
   );
+  const disabled = privateStudentTool(usePathname()) || skip;
   useEffect(() => {
     if (!websiteId || !trackerUrl || disabled || !settings.enabled) return;
     document.addEventListener("click", onClick, true);

@@ -7,6 +7,7 @@ import { debugFlag } from "../debug/flags.ts";
 import {
   ANALYTICS_KEY,
   parseAnalyticsPreference,
+  privateStudentTool,
 } from "../analytics/privacy.ts";
 import { productEventSchema, type ProductEvent } from "./protocol.ts";
 let timer: ReturnType<typeof setTimeout> | undefined,
@@ -45,6 +46,7 @@ export function recordPageView(path: string) {
 export function telemetryAllowed() {
   if (
     typeof window === "undefined" ||
+    privateStudentTool(location.pathname) ||
     /^\/(?:planning|lists|feedback|admin)(?:\/|$)/.test(location.pathname) ||
     debugFlag("skipAnalytics") ||
     debugFlag("factory") ||

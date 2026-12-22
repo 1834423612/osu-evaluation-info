@@ -8,6 +8,8 @@ export const routes = [
   ["planning", "/planning"],
   ["planning-share", "/planning/share/" + id + key, "Autumn study plan"],
   ["calendar", "/calendar"],
+  ["timetable", "/timetable"],
+  ["gpa", "/gpa"],
   ["calendar-shared", "/calendar/shared?id=" + id + key, "Study group"],
   ["popular", "/popular", "Calculus I"],
   ["updates", "/updates", "Calculus I"],

@@ -8,9 +8,13 @@ export function analyticsUrl(value: string) {
     return "/";
   }
 }
+export function privateStudentTool(pathname: string) {
+  return /^\/(?:gpa|timetable)(?:\/|$)/.test(pathname);
+}
 export function analyticsPath(path: string) {
   return path
     .split(/[?#]/)[0]
+    .replace(/^\/(gpa|timetable)(?:\/.*)?$/, "/$1")
     .replace(/^\/planning\/share\/[^/]+/, "/planning/share/[id]")
     .replace(/^\/(share|transfer|lists)\/[^/]+/, "/$1/[id]");
 }
@@ -89,6 +93,8 @@ export function analyticsBeforeSend(
   type: string,
   payload: Record<string, unknown>,
 ) {
+  // Keep this guard self-contained for the beforeInteractive bootstrap.
+  if (/^\/(?:gpa|timetable)(?:\/|$)/.test(location.pathname)) return false;
   const planning = /^\/(?:planning|calendar|lists|feedback)(?:\/|$)/.test(
     location.pathname,
   );
@@ -156,8 +162,11 @@ export function analyticsBeforeSend(
         try {
           const u = new URL(v, location.origin);
           u.pathname = u.pathname
+            .replace(/^\/(gpa|timetable)(?:\/.*)?$/, "/$1")
             .replace(/^\/planning\/share\/[^/]+/, "/planning/share/[id]")
             .replace(/^\/(share|transfer|lists)\/[^/]+/, "/$1/[id]");
+          if (/^\/(?:gpa|timetable)$/.test(u.pathname))
+            return u.origin + u.pathname;
           const params = new URLSearchParams();
           for (const [k, x] of u.searchParams)
             if (/^utm_(source|medium|campaign|term|content)$/i.test(k))
@@ -172,6 +181,7 @@ export function analyticsBeforeSend(
       if (key === "path")
         return v
           .split(/[?#]/)[0]
+          .replace(/^\/(gpa|timetable)(?:\/.*)?$/, "/$1")
           .replace(/^\/planning\/share\/[^/]+/, "/planning/share/[id]")
           .replace(/^\/(share|transfer|lists)\/[^/]+/, "/$1/[id]");
       return v

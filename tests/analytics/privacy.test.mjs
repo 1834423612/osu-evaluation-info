@@ -4,6 +4,7 @@ import vm from "node:vm";
 import { readFile } from "node:fs/promises";
 import {
   analyticsAssetUrl,
+  privateStudentTool,
   analyticsPath,
   analyticsBeforeSend,
   captureLinkCapability,
@@ -57,7 +58,7 @@ test("serialized bootstrap removes secrets from errors, URLs, hashes and nested 
   assert.equal(value.filename, "https://site.example/app.js");
   assert.ok(!JSON.stringify(value).includes("secret"));
 });
-test("all application routes allow collection while explicit opt-outs and DNT cancel it", () => {
+test("ordinary routes allow collection while explicit opt-outs and DNT cancel it", () => {
   for (const path of [
     "/saved",
     "/account",
@@ -231,7 +232,43 @@ test("page paths and payload URLs redact capability resource identifiers", () =>
   assert.equal(event.data.path, "/share/[id]");
 });
 
-test("root collectors cover every route and planning portals retain replay masking", async () => {
+test("new student tools exclude telemetry at their own routes and redact private links on exit", () => {
+  for (const fragment of [
+    "#id=private-id&key=private-key",
+    "#week=private-week",
+  ]) {
+    const address = "/timetable/share" + fragment;
+    assert.equal(analyticsPath(address), "/timetable");
+    assert.equal(
+      send({ referrer: address }, { path: "/", type: "event" }).referrer,
+      "https://site.example/timetable",
+    );
+  }
+  for (const path of [
+    "/gpa",
+    "/gpa/",
+    "/timetable",
+    "/timetable/share/private-id",
+  ]) {
+    assert.equal(privateStudentTool(path), true);
+    for (const type of ["event", "error", "performance"])
+      assert.equal(
+        send({ url: path, data: { grade: "A" } }, { path, type }),
+        false,
+      );
+  }
+  assert.notEqual(send({}, { path: "/gpas" }), false);
+  const shared = "/timetable/share/private-id?section=hidden#private";
+  assert.equal(analyticsPath(shared), "/timetable");
+  const event = send(
+    { referrer: shared, data: { path: shared } },
+    { path: "/saved", type: "event" },
+  );
+  assert.equal(event.referrer, "https://site.example/timetable");
+  assert.equal(event.data.path, "/timetable");
+});
+
+test("root collectors honor student tool exclusions and planning portals retain replay masking", async () => {
   const read = (path) =>
     readFile(new URL("../../src/" + path, import.meta.url), "utf8");
   assert.match(await read("app/layout.tsx"), /<UmamiAnalytics/);

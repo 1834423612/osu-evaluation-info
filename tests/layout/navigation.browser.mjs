@@ -1,9 +1,13 @@
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
+import { isolate } from "../ui-review/fixtures.mjs";
+import { localOrigin } from "../ui-review/routes.mjs";
 const { chromium } = await import(
   process.env.PLAYWRIGHT_MODULE ?? "playwright"
 );
-const base = process.env.NAV_TEST_BASE_URL ?? "http://localhost:3000";
+const base = localOrigin(
+  process.env.NAV_TEST_BASE_URL ?? "http://localhost:3000",
+);
 const output = process.env.NAV_TEST_OUTPUT ?? "/tmp/osu-navigation";
 await mkdir(output, { recursive: true });
 const browser = await chromium.launch({
@@ -17,6 +21,9 @@ const destinations = [
   "/rmp",
   "/updates",
   "/popular",
+  "/ssle",
+  "/timetable",
+  "/gpa",
   "/planning",
   "/calendar",
   "/saved",
@@ -46,13 +53,27 @@ async function auditDestinations(page, header, locale, width) {
     );
   }
   const slogan = header.locator(".brand-school");
-  assert(await slogan.isVisible(), `${locale}/${width}: brand slogan is visible`);
+  assert(
+    await slogan.isVisible(),
+    `${locale}/${width}: brand slogan is visible`,
+  );
   const [title, tagline, actions] = await Promise.all([
-    header.locator(".brand [lang]").boundingBox(), slogan.boundingBox(),
+    header.locator(".brand [lang]").boundingBox(),
+    slogan.boundingBox(),
     header.locator(".header-actions").boundingBox(),
   ]);
-  assert(tagline.y >= title.y + title.height - 1 && tagline.y <= title.y + title.height + 3);
-  assert(tagline.x + tagline.width <= actions.x + 1, "brand and actions do not overlap");
+  assert(
+    tagline.y >= title.y + title.height - 1 &&
+      tagline.y <= title.y + title.height + 3,
+  );
+  assert(
+    tagline.x + tagline.width <= actions.x + 1,
+    "brand and actions do not overlap",
+  );
+  assert(
+    tagline.height <= 17,
+    `${locale}/${width}: brand slogan stays on one line`,
+  );
   const locations = new Map();
   const record = (href, location) => {
     const route = new URL(href, base).pathname;
@@ -62,13 +83,23 @@ async function auditDestinations(page, header, locale, width) {
     );
     locations.set(route, location);
   };
-  for (const link of await header.locator("nav.main-nav a[href]:visible").all()) {
+  for (const link of await header
+    .locator("nav.main-nav a[href]:visible")
+    .all()) {
     record(await link.getAttribute("href"), "primary navigation");
     assert.equal(await link.getAttribute("aria-haspopup"), null);
-    assert.equal(await link.locator('svg[aria-hidden="true"]:visible').count(), 1);
+    assert.equal(
+      await link.locator('svg[aria-hidden="true"]:visible').count(),
+      1,
+    );
   }
-  for (const group of ["explore", "saved", "personal", "guides"]) {
+  for (const group of ["explore", "study", "saved", "personal", "guides"]) {
     const trigger = header.locator(`[data-nav-group="${group}"]`);
+    assert(await trigger.isVisible(), group + " trigger visible");
+    assert(
+      await trigger.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+      group + " label fits",
+    );
     if (group === "personal")
       assert.equal(
         await trigger.locator(":scope > span:empty:not([role=status])").count(),
@@ -85,7 +116,9 @@ async function auditDestinations(page, header, locale, width) {
     assert.equal(await trigger.getAttribute("aria-expanded"), "true");
     if (group !== "guides") {
       await page.waitForFunction((group) => {
-        const chevron = document.querySelector(`header [data-nav-group="${group}"] svg:last-child`);
+        const chevron = document.querySelector(
+          `header [data-nav-group="${group}"] svg:last-child`,
+        );
         return chevron && getComputedStyle(chevron).rotate === "180deg";
       }, group);
     }
@@ -94,6 +127,14 @@ async function auditDestinations(page, header, locale, width) {
       .evaluateAll((nodes) => nodes.map((node) => node.getAttribute("href"))))
       record(href, group);
     await page.keyboard.press("End");
+    await page.waitForFunction(() => {
+      const node = document.activeElement;
+      const menu = node?.closest("[role=menu]");
+      const last = menu?.querySelectorAll("[role=menuitem]");
+      if (!last?.length || node !== last[last.length - 1]) return false;
+      const b = node.getBoundingClientRect();
+      return b.top >= 0 && b.bottom <= innerHeight;
+    });
     assert(
       await menu.evaluate(
         (node) =>
@@ -120,6 +161,74 @@ async function auditDestinations(page, header, locale, width) {
     [...destinations].sort(),
     `${locale}/${width}: every header destination remains available exactly once`,
   );
+}
+
+async function openStudyTool(page, path) {
+  const trigger = page.locator('[data-nav-group="study"]');
+  await trigger.press("ArrowDown");
+  const link = page.locator('[role=menuitem][href="' + path + '"]');
+  await link.waitFor();
+  const [document] = await Promise.all([
+    page.waitForResponse(
+      (response) =>
+        response.request().resourceType() === "document" &&
+        new URL(response.url()).pathname === path,
+    ),
+    link.press("Enter"),
+  ]);
+  await page.waitForURL(base + path, { waitUntil: "domcontentloaded" });
+  return document;
+}
+
+async function checkAdministrator(locale) {
+  const context = await browser.newContext({
+    viewport: { width: 320, height: 710 },
+    reducedMotion: "reduce",
+  });
+  await isolate(context, base, "admin-users", locale, new Set());
+  active = await context.newPage();
+  const header = active.locator("header.app-header");
+  await active.goto(base + "/reference");
+  const admin = header.getByRole("button", {
+    name: locale === "zh" ? "管理后台" : "Administration",
+  });
+  await admin.waitFor();
+  for (const [width, height] of [
+    [320, 710],
+    [640, 300],
+    [1024, 768],
+    [1280, 720],
+  ]) {
+    await active.setViewportSize({ width, height });
+    await auditDestinations(active, header, locale, width);
+    await admin.press("ArrowDown");
+    const menu = active.getByRole("menu");
+    await menu.waitFor();
+    assert.deepEqual(
+      await menu
+        .locator("a[href]")
+        .evaluateAll((links) => links.map((link) => link.getAttribute("href"))),
+      [
+        "/admin/feedback",
+        "/admin/community",
+        "/admin/rmp",
+        "/admin/users",
+        "/admin/statistics",
+      ],
+    );
+    await active.keyboard.press("End");
+    await active.waitForFunction(() => {
+      const el = document.activeElement;
+      return (
+        el?.getAttribute("href") === "/admin/statistics" &&
+        el.getBoundingClientRect().bottom <= innerHeight
+      );
+    });
+    await active.keyboard.press("Escape");
+    await menu.waitFor({ state: "hidden" });
+    await admin.locator(":scope:focus").waitFor();
+  }
+  await context.close();
 }
 
 async function assertCurrentDestination(page, header, path, group, width) {
@@ -169,14 +278,21 @@ try {
       // locale is already correct. Observe that write before activating menus.
       await context.addInitScript(() => {
         const observer = new MutationObserver((records) => {
-          if (records.some((record) => record.target === document.documentElement)) {
+          if (
+            records.some((record) => record.target === document.documentElement)
+          ) {
             document.documentElement.dataset.navTestHydrated = "true";
             observer.disconnect();
           }
         });
-        observer.observe(document, { subtree: true, attributes: true, attributeFilter: ["lang"] });
+        observer.observe(document, {
+          subtree: true,
+          attributes: true,
+          attributeFilter: ["lang"],
+        });
       });
       const page = await context.newPage();
+      page.setDefaultTimeout(15000);
       active = page;
       const errors = [];
       page.on("pageerror", (e) => errors.push(e.message));
@@ -214,9 +330,12 @@ try {
         ["/popular", "explore", "popular"],
         ["/rmp/1117448", "explore", "rmp"],
         ["/saved", "saved", "saved"],
-        ["/lists", "saved", "lists"],
-        ["/planning", "personal", "planning"],
-        ["/calendar", "personal", "calendar"],
+        ["/lists", "explore", "lists"],
+        ["/ssle", "explore", "ssle"],
+        ["/timetable", "study", "timetable"],
+        ["/gpa", "study", "gpa"],
+        ["/planning", "study", "planning"],
+        ["/calendar", "study", "calendar"],
         ["/account", "personal", "account"],
         ["/history", "personal", "history"],
         ["/share", "saved", "share"],
@@ -227,15 +346,39 @@ try {
         ["/diagnostics", "guides", "diagnostics"],
       ]) {
         console.log(`Checking navigation ${locale}/${width}${path}`);
-        await page.goto(base + path, { waitUntil: "networkidle" });
+        const response = ["/timetable", "/gpa"].includes(path)
+          ? await openStudyTool(page, path)
+          : await page.goto(base + path, { waitUntil: "domcontentloaded" });
+        assert(response?.ok(), path + " document status " + response?.status());
         await page.waitForFunction(
           (locale) =>
             document.documentElement.dataset.navTestHydrated === "true" &&
             document.documentElement.lang ===
-            (locale === "zh" ? "zh-CN" : "en"),
+              (locale === "zh" ? "zh-CN" : "en"),
           locale,
         );
         const header = page.locator("header.app-header");
+        assert.equal(await header.locator("[data-admin-nav]").count(), 0);
+        if (path === "/timetable" || path === "/gpa") {
+          assert.equal(
+            await page
+              .locator("script#umami-tracker, script#umami-recorder")
+              .count(),
+            0,
+          );
+          const expected =
+            path === "/gpa"
+              ? locale === "zh"
+                ? "GPA 计算器"
+                : "GPA calculator"
+              : locale === "zh"
+                ? "我的课程表"
+                : "Class schedule";
+          await page.waitForFunction(
+            (title) => document.title.startsWith(title),
+            expected,
+          );
+        }
         if (path === "/reference" && (width === 390 || width === 1440)) {
           await page.evaluate(() => window.scrollTo(0, 400));
           const trigger = header.locator('[data-nav-group="explore"]');
@@ -243,7 +386,11 @@ try {
           assert(initial > 0, "scrolled fixture");
           for (const close of ["trigger", "outside", "keyboard"]) {
             const triggerBox = await trigger.boundingBox();
-            const tap = () => page.mouse.click(triggerBox.x + triggerBox.width / 2, triggerBox.y + triggerBox.height / 2);
+            const tap = () =>
+              page.mouse.click(
+                triggerBox.x + triggerBox.width / 2,
+                triggerBox.y + triggerBox.height / 2,
+              );
             await tap();
             const menu = page.getByRole("menu");
             await menu.waitFor();
@@ -251,8 +398,14 @@ try {
             else if (close === "outside") await page.mouse.click(8, 600);
             else await page.keyboard.press("Escape");
             await menu.waitFor({ state: "hidden" });
-            await page.waitForFunction(() => document.activeElement?.matches('[data-nav-group="explore"]'));
-            assert.equal(await page.evaluate(() => scrollY), initial, `navigation close with ${close} preserves scroll`);
+            await page.waitForFunction(() =>
+              document.activeElement?.matches('[data-nav-group="explore"]'),
+            );
+            assert.equal(
+              await page.evaluate(() => scrollY),
+              initial,
+              `navigation close with ${close} preserves scroll`,
+            );
           }
         }
         if (path === "/") {
@@ -310,7 +463,11 @@ try {
           );
           const b = await menu.boundingBox();
           assert(b.x >= 0 && b.x + b.width <= width + 1);
-          if (path === "/rmp" || path === "/methodology")
+          if (
+            path === "/rmp" ||
+            path === "/methodology" ||
+            path === "/timetable"
+          )
             await page.screenshot({
               path: `${output}/${selected}-${locale}-${width}.png`,
             });
@@ -368,8 +525,9 @@ try {
       assert.deepEqual(errors, []);
       await context.close();
     }
+  for (const locale of ["en", "zh"]) await checkAdministrator(locale);
   console.log(
-    "Navigation: 17 routes, bilingual 320/360/390/768/1440px and 639/640/1023/1024/1279/1280 boundaries, unique primary/menu destinations, responsive current routes, keyboard menus, focus restoration, bounded popovers and custom-select form submission passed",
+    "Navigation: 20 routes, bilingual 320/360/390/768/1440px and 639/640/1023/1024/1279/1280 boundaries, unique primary/menu destinations, responsive current routes, keyboard menus, focus restoration, bounded popovers and custom-select form submission passed",
   );
 } catch (error) {
   await active?.screenshot({ path: `${output}/failure.png` }).catch(() => {});
