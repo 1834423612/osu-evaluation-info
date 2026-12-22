@@ -1,6 +1,7 @@
 "use client";
 import { PlanAction } from "./plan-action";
 import { SemesterHeading, SemesterLine } from "./semester-lines";
+import { displayGpa, type GpaTerm } from "@/lib/gpa/calculation";
 import { assignmentCareer } from "@/lib/planning/reference-model";
 import { CampusSelect } from "@/components/ui/campus-select";
 import { CampusLabel } from "@/components/ui/campus-label";
@@ -597,6 +598,7 @@ function CourseCard({
   );
 }
 export function SemesterBoard({
+  gpaTerms,
   arrival,
   onArrive,
   assignmentSignal,
@@ -608,6 +610,7 @@ export function SemesterBoard({
   onCatalogTermChange,
   onTermActions,
 }: {
+  gpaTerms: GpaTerm[];
   plan: Plan;
   locale: Locale;
   assignmentSignal: () => AbortSignal;
@@ -1543,6 +1546,9 @@ export function SemesterBoard({
                             max += range.max;
                           } else pending++;
                         }
+                        const gpa = gpaTerms.find(
+                          (entry) => entry.term === term,
+                        )?.summary.gpa;
                         const original = plan.semesters.find(
                           (s) =>
                             s.term?.replace(/ /g, "") === term &&
@@ -1570,6 +1576,19 @@ export function SemesterBoard({
                                 <>
                                   {" "}
                                   {courseCount(group.length)}
+                                  {gpa != null && (
+                                    <strong
+                                      data-telemetry-private
+                                      data-semester-gpa
+                                      title={t(
+                                        "Semester GPA · based on recorded grades",
+                                        "学期 GPA · 根据已有成绩估算",
+                                      )}
+                                      className="rr-block font-semibold whitespace-nowrap text-teal-800 tabular-nums"
+                                    >
+                                      GPA {displayGpa(gpa)}
+                                    </strong>
+                                  )}
                                   {term === currentTerm && (
                                     <strong className="font-medium text-teal-700">
                                       {t("Current semester", "本学期")}

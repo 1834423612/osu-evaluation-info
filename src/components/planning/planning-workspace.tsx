@@ -1,5 +1,6 @@
 "use client";
 import { progressProgram } from "@/lib/planning/programs";
+import { calculateGpa, displayGpa } from "@/lib/gpa/calculation";
 import { courseCampus } from "@/lib/planning/schedule";
 import { PlannerArtwork } from "./planner-paper";
 import {
@@ -151,6 +152,7 @@ function PlanningWorkspaceBody({
     () => scenarioPlan(workspace.plan, activePlan),
     [workspace.plan, activePlan],
   );
+  const grades = useMemo(() => calculateGpa(plan), [plan]);
   const saved =
     workspace.saved === JSON.stringify(workspace.plan)
       ? JSON.stringify(plan)
@@ -835,6 +837,30 @@ function PlanningWorkspaceBody({
                   · {savedReference.label}
                 </span>
               )}
+              <Button
+                asChild
+                variant="ghost"
+                className="text-teal-800 tabular-nums hover:bg-teal-50 hover:text-teal-950"
+              >
+                <a
+                  href={activePlan ? "/gpa#plan=" + activePlan : "/gpa"}
+                  className="rr-block"
+                  data-telemetry-private
+                  data-planning-gpa
+                  title={t(
+                    "GPA calculator · based on recorded grades",
+                    "GPA 计算器 · 根据已有成绩估算",
+                  )}
+                >
+                  <Iconify iconify="lucide:calculator" size={16} />
+                  {grades.total.gpa === null
+                    ? t("GPA calculator", "GPA 计算器")
+                    : t("Cumulative GPA", "累计 GPA") +
+                      " " +
+                      displayGpa(grades.total.gpa)}
+                  <Iconify iconify="lucide:arrow-up-right" size={14} />
+                </a>
+              </Button>
               <Button variant="ghost" onClick={() => openPrograms()}>
                 <Iconify iconify="lucide:git-branch" size={16} />
                 {t("Browse requirements", "查找专业要求")}
@@ -1021,6 +1047,7 @@ function PlanningWorkspaceBody({
           )}
           {tab === "board" && (
             <SemesterBoard
+              gpaTerms={grades.terms}
               arrival={arrival}
               onArrive={setArrival}
               assignmentSignal={assignmentSignal}
