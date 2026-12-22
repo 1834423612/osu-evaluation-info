@@ -195,6 +195,13 @@ export function boardCourses(plan: Plan) {
       .filter((r) => r.course.subject && r.course.number)
       .map(identity),
   );
+  // A draft cannot be moved or allocated over an imported credit, even
+  // when the award is pending and its display row has a separate identity.
+  const creditCodes = new Set(
+    rows
+      .filter((r) => r.term === "credit" && r.course.kind === "course")
+      .map((r) => r.course.subject + " " + r.course.number),
+  );
   const protectedCodes = new Set(
     rows
       .filter((r) => r.course.subject && r.course.number)
@@ -282,7 +289,10 @@ export function boardCourses(plan: Plan) {
             ? row.course.status
             : (resolved.get(identity(row)) ?? row.course.status),
       },
-      protectedRecord: protectedCodes.has(identity(row)),
+      protectedRecord:
+        protectedCodes.has(identity(row)) ||
+        (row.course.status === "planned" &&
+          creditCodes.has(row.course.subject + " " + row.course.number)),
     }));
 }
 

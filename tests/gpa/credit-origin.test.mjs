@@ -6,7 +6,11 @@ import {
 } from "../../src/lib/gpa/calculation.ts";
 import { emptyPlan, planSchema } from "../../src/lib/planning/model.ts";
 import { parsePlanLines } from "../../src/lib/planning/parser.ts";
-import { boardCourses } from "../../src/lib/planning/workspace.ts";
+import {
+  addPlanningCourse,
+  boardCourses,
+  plannedPlacement,
+} from "../../src/lib/planning/workspace.ts";
 import { mergeSnapshots } from "../../src/lib/planning/snapshots.ts";
 import {
   canAnnotate,
@@ -15,6 +19,33 @@ import {
 } from "../../src/lib/planning/record-results.ts";
 
 const au = "Autumn2026";
+test("a planned duplicate cannot be allocated or moved past an unresolved transfer or exam record", () => {
+  const code = { subject: "MATH", number: "1151" };
+  let seq = 0;
+  const id = () => "draft-" + ++seq;
+  for (const origin of ["exam", "transfer"]) {
+    const draft = addPlanningCourse(emptyPlan(), code, au, id);
+    const award = student(
+      origin === "exam" ? "Test Credits" : "Transfer Credits",
+      "MATH 1151 Calculus 5h Completed",
+    );
+    award.semesters[0].courses[0].status = "unknown";
+    for (const plan of [
+      mergeSnapshots(draft, award),
+      mergeSnapshots(award, draft),
+    ]) {
+      assert.equal(plannedPlacement(plan, code)?.protectedRecord, true);
+      assert.throws(
+        () =>
+          addPlanningCourse(plan, code, "Spring2027", id, {
+            keepPlannedPlacement: true,
+          }),
+        /already completed or in progress/,
+      );
+      assert.equal(calculateGpa(plan).total.earned, 0);
+    }
+  }
+});
 test("an undated standard-audit echo of EARTHSC 1121 stays in transfer credit only", () => {
   const credit = student(
     "Transfer Credits",
