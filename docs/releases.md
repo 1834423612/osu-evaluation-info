@@ -80,7 +80,7 @@ The 2.x correction keeps the original commit, code date and archived package met
 
 - **Planning**. Remove a year from the board, preview affected terms and restore it later. Matching audit copies keep the same hidden status after reordering. Tabs no longer trigger one another's background sync.
 - **GPA**. Transfer and exam awards have their own group. The calculator separates OSU hours from earned credit and shows two course-specific rounding examples.
-- **Class schedule**. Confirm ambiguous sections in your main plan. Preview a week or the whole term before downloading PNG or Letter PDF.
+- **Class schedule**. Confirm ambiguous sections in your main plan. Match colors across the weekly grid, online classes and term roster. Zoom in on mobile and opt into room and section details before downloading PNG or Letter PDF.
 - **Course lists**. Arrange terms and custom sections together. Build two- or three-course alternatives and see any extra hours. Returning to an open tab keeps the list in place. SSLE reminders use a compact mobile layout.
 - **Upgrade**. Save open edits and refresh all tabs. Format 7 reads versions 1–6. The backup and development writers require format 7 even for clears. No SQL migration is needed. Keep format 7 data and pause outdated writers during rollback. See [verification](testing.md).
 
