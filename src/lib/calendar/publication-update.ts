@@ -1,5 +1,7 @@
 import type { PoolClient } from "pg";
 import { isDeepStrictEqual } from "node:util";
+import { planSchema, type Plan } from "../planning/model.ts";
+import { timetableSelection } from "./timetable.ts";
 import { planningTable } from "../planning/namespace.ts";
 import { userDataTable as table } from "../user-data/namespace.ts";
 import type { PublicationRecorder } from "../user-data/publication.ts";
@@ -79,7 +81,12 @@ export function visibleCalendar(
   };
 }
 
-type ActiveLink = { id: string; calendar_ids: string[]; categories: string[] };
+type ActiveLink = {
+  id: string;
+  calendar_ids: string[];
+  categories: string[];
+  timetable_term?: string;
+};
 
 export async function auditCalendarUpdates(
   db: PoolClient,
@@ -88,18 +95,37 @@ export async function auditCalendarUpdates(
   calendars: UserCalendar[],
   afterPresentation: OfficialCalendarPresentation | undefined,
   audit: PublicationRecorder,
+  afterPlan?: Plan | null,
 ) {
   // publishCalendar takes this lock before checking ownership or issuing a token.
   // Row locks additionally serialize revocation and expiry renewal.
   await db.query("SELECT pg_advisory_xact_lock(hashtext($1))", [
     "calendar-publish:" + owner,
   ]);
-  const { rows: links } = await db.query<ActiveLink>(
-    `SELECT id,calendar_ids,categories FROM ${table("calendar_link")}
+  const { rows: active } = await db.query<ActiveLink>(
+    `SELECT id,calendar_ids,categories,author->>'timetableTerm' AS timetable_term FROM ${table("calendar_link")}
      WHERE owner_id=$1 AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at>now())
      ORDER BY id FOR UPDATE`,
     [owner],
   );
+  const timetables = active.filter((l) => l.timetable_term);
+  if (timetables.length && afterPlan !== undefined) {
+    const {
+      rows: [row],
+    } = await db.query(
+      `SELECT plan FROM ${table("planning_backup")} WHERE account_id=$1`,
+      [owner],
+    );
+    const before = row?.plan ? planSchema.parse(row.plan) : null;
+    for (const target of timetables) {
+      const term = target.timetable_term!;
+      if (
+        timetableSelection(before, term) !== timetableSelection(afterPlan, term)
+      )
+        await audit(db, "calendar.update", target.id);
+    }
+  }
+  const links = active.filter((l) => !l.timetable_term);
   if (!links.length) return;
   const old = (
     await db.query(`SELECT data FROM ${table("calendar")} WHERE owner_id=$1`, [

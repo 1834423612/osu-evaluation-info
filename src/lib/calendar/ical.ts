@@ -194,6 +194,7 @@ export function exportCalendar(
   title: string,
   events: CalendarEvent[],
   calendarId: string,
+  subscription = false,
 ) {
   const lines = [
     "BEGIN:VCALENDAR",
@@ -201,6 +202,9 @@ export function exportCalendar(
     "PRODID:-//WahO//Calendar//EN",
     "CALSCALE:GREGORIAN",
     "METHOD:PUBLISH",
+    ...(subscription
+      ? ["REFRESH-INTERVAL;VALUE=DURATION:PT1H", "X-PUBLISHED-TTL:PT1H"]
+      : []),
     `X-WR-CALNAME:${escape(title)}`,
   ];
   for (const event of events) {

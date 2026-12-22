@@ -99,6 +99,7 @@ export async function writePlanningBackup(
       calendars,
       plan?.schedule.officialCalendarPresentation,
       audit,
+      plan,
     );
     if (Number(current.version) === base) {
       await db.query(

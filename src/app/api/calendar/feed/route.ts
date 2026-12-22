@@ -25,6 +25,7 @@ export async function GET(request: Request) {
           ).values(),
         ],
         result.id,
+        "timetable" in result,
       ),
       {
         headers: {

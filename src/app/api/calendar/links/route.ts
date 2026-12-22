@@ -26,7 +26,14 @@ async function user(request: Request) {
 }
 export async function GET(request: Request) {
   return userRoute(async () =>
-    userJson({ links: await calendarLinks((await user(request)).id) }),
+    userJson({
+      links: await calendarLinks(
+        (await user(request)).id,
+        new URL(request.url).searchParams.get("scope") === "timetable"
+          ? "timetable"
+          : "calendar",
+      ),
+    }),
   );
 }
 export async function POST(request: Request) {

@@ -21,7 +21,16 @@ import {
   selectionIncludesAcademic,
 } from "./academic.ts";
 import { refreshStoredFeeds } from "./refresh.ts";
-export const calendarLinkInput = z.object({
+import { planSchema } from "../planning/model.ts";
+import {
+  publicTimetable,
+  registeredCourses,
+  resolveTimetable,
+  semesterPattern,
+  timetableCalendar,
+  type TimetableLookup,
+} from "./timetable.ts";
+const calendarInput = z.strictObject({
   calendarIds: z.array(z.string().min(1).max(100)).min(1).max(30),
   categories: z
     .array(z.enum(["class", "assignment", "exam", "holiday", "event"]))
@@ -37,13 +46,24 @@ export const calendarLinkInput = z.object({
     ])
     .default(604800),
 });
+const timetableInput = z.strictObject({
+  timetableTerm: z.string().regex(semesterPattern),
+  planningVersion: z.int().nonnegative(),
+  includeLocations: z.boolean().default(false),
+  expiresIn: calendarInput.shape.expiresIn,
+});
+export const calendarLinkInput = z.union([calendarInput, timetableInput]);
 type LinkRow = {
   id: string;
   owner_id: string;
   seed: string;
   calendar_ids: string[];
   categories: string[];
-  author: { nickname?: string };
+  author: {
+    nickname?: string;
+    timetableTerm?: string;
+    includeLocations?: boolean;
+  };
   expires_at: string | null;
 };
 const token = (row: LinkRow) =>
@@ -53,20 +73,27 @@ const token = (row: LinkRow) =>
   ).toString("base64url");
 const intentProof = (row: LinkRow) =>
   privateDigest(row.id + ":" + row.seed, "calendar-intent");
-export async function calendarLinks(owner: string) {
+export async function calendarLinks(
+  owner: string,
+  scope: "calendar" | "timetable" = "calendar",
+) {
   const result = await getDatabasePool().query(
     `SELECT * FROM ${table("calendar_link")} WHERE owner_id=$1 AND revoked_at IS NULL ORDER BY created_at DESC`,
     [owner],
   );
-  return result.rows.map((row: LinkRow) => ({
-    id: row.id,
-    calendarIds: row.calendar_ids,
-    categories: row.categories,
-    author: row.author,
-    expiresAt: row.expires_at,
-    token: token(row),
-    intentProof: intentProof(row),
-  }));
+  return result.rows
+    .filter(
+      (row: LinkRow) => !!row.author.timetableTerm === (scope === "timetable"),
+    )
+    .map((row: LinkRow) => ({
+      id: row.id,
+      calendarIds: row.calendar_ids,
+      categories: row.categories,
+      author: row.author,
+      expiresAt: row.expires_at,
+      token: token(row),
+      intentProof: intentProof(row),
+    }));
 }
 export async function publishCalendar(
   owner: string,
@@ -74,15 +101,33 @@ export async function publishCalendar(
   audit: PublicationRecorder = requireRecorder,
 ) {
   await checkBudget("calendar-publish", owner, 3600, 30);
-  const ids = [...new Set(input.calendarIds)].sort();
+  const timetable = "timetableTerm" in input;
+  // A timetable grant contains no private calendar id, even on older readers.
+  const ids = timetable ? [] : [...new Set(input.calendarIds)].sort();
   const privateIds = ids.filter((id) => !isOfficialCalendar(id));
-  const key = privateDigest(JSON.stringify(ids), "calendar-selection");
+  const key = privateDigest(
+    timetable ? "timetable:" + input.timetableTerm : JSON.stringify(ids),
+    "calendar-selection",
+  );
   const db = await getDatabasePool().connect();
   try {
     await db.query("BEGIN");
     await db.query("SELECT pg_advisory_xact_lock(hashtext($1))", [
       "calendar-publish:" + owner,
     ]);
+    if (timetable) {
+      const {
+        rows: [snapshot],
+      } = await db.query(
+        `SELECT plan FROM ${table("planning_backup")} WHERE account_id=$1 AND version=$2`,
+        [owner, input.planningVersion],
+      );
+      const seats =
+        snapshot?.plan &&
+        registeredCourses(planSchema.parse(snapshot.plan), input.timetableTerm);
+      if (!seats?.length || seats.length > 40)
+        throw new UserDataError("calendar_not_synced", 409);
+    }
     if (privateIds.length) {
       const owned = await db.query(
         `SELECT id FROM ${table("calendar")} WHERE owner_id=$1 AND id=ANY($2::text[])`,
@@ -98,14 +143,28 @@ export async function publishCalendar(
     if (Number(capacity.rows[0].n) >= 50)
       throw new UserDataError("calendar_link_capacity", 409);
     const result = await db.query(
-      `INSERT INTO ${table("calendar_link")}(id,owner_id,selection_key,calendar_ids,categories,author,seed,expires_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT(owner_id,selection_key) DO UPDATE SET categories=excluded.categories,author=excluded.author,expires_at=excluded.expires_at,seed=CASE WHEN ${table("calendar_link")}.revoked_at IS NULL AND (${table("calendar_link")}.expires_at IS NULL OR ${table("calendar_link")}.expires_at>now()) THEN ${table("calendar_link")}.seed ELSE excluded.seed END,revoked_at=NULL RETURNING *`,
+      `INSERT INTO ${table("calendar_link")}(id,owner_id,selection_key,calendar_ids,categories,author,seed,expires_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8)
+        ON CONFLICT(owner_id,selection_key) DO UPDATE SET categories=excluded.categories,author=excluded.author,expires_at=excluded.expires_at,
+        seed=CASE WHEN ${table("calendar_link")}.revoked_at IS NULL
+          AND (${table("calendar_link")}.expires_at IS NULL OR ${table("calendar_link")}.expires_at>now())
+          AND (${table("calendar_link")}.author->'includeLocations') IS NOT DISTINCT FROM (excluded.author->'includeLocations')
+          THEN ${table("calendar_link")}.seed ELSE excluded.seed END,revoked_at=NULL RETURNING *`,
       [
         randomUUID(),
         owner,
         key,
         JSON.stringify(ids),
-        JSON.stringify(input.categories),
-        JSON.stringify(input.nickname ? { nickname: input.nickname } : {}),
+        JSON.stringify(timetable ? ["class"] : input.categories),
+        JSON.stringify(
+          timetable
+            ? {
+                timetableTerm: input.timetableTerm,
+                includeLocations: input.includeLocations,
+              }
+            : input.nickname
+              ? { nickname: input.nickname }
+              : {},
+        ),
         randomUUID(),
         input.expiresIn ? new Date(Date.now() + input.expiresIn * 1000) : null,
       ],
@@ -126,7 +185,65 @@ export async function publishCalendar(
     db.release();
   }
 }
-export async function publicCalendar(id: string, provided: string) {
+const roster: TimetableLookup = async (input) => {
+  const { getCatalogCourseMirror } = await import("../catalog/mirror.ts");
+  const result = await getCatalogCourseMirror(input);
+  if (!result) throw new UserDataError("unavailable", 503);
+  return result.course;
+};
+
+async function readTimetable(row: LinkRow, lookup: TimetableLookup) {
+  const term = row.author.timetableTerm;
+  if (
+    !term ||
+    !semesterPattern.test(term) ||
+    row.calendar_ids.length ||
+    row.categories.join() !== "class"
+  )
+    throw new UserDataError("unavailable", 404);
+  const db = getDatabasePool();
+  const {
+    rows: [snapshot],
+  } = await db.query(
+    `SELECT version,plan FROM ${table("planning_backup")} WHERE account_id=$1`,
+    [row.owner_id],
+  );
+  if (!snapshot) throw new UserDataError("unavailable", 404);
+  const { rows: academic } = await db.query(
+    `SELECT data FROM ${planningTable("academic_calendar")} WHERE (data->>'noClasses')='true' OR data->>'kind' IN ('term','holiday') ORDER BY data->>'date'`,
+  );
+  const days = academic.map((r) => academicDaySchema.parse(r.data));
+  const data = await resolveTimetable(
+    snapshot.plan ? planSchema.parse(snapshot.plan) : null,
+    term,
+    days,
+    lookup,
+  );
+  const timetable = publicTimetable(data, row.author.includeLocations === true);
+  // A revocation, new privacy setting or synced schedule while resolving
+  // sections invalidates this read. No stale grant may publish that snapshot.
+  const {
+    rows: [active],
+  } = await db.query(
+    `SELECT l.expires_at FROM ${table("calendar_link")} l JOIN ${table("planning_backup")} p ON p.account_id=l.owner_id
+    WHERE l.id=$1 AND l.seed=$2 AND p.version=$3 AND l.revoked_at IS NULL AND (l.expires_at IS NULL OR l.expires_at>now())`,
+    [row.id, row.seed, snapshot.version],
+  );
+  if (!active) throw new UserDataError("unavailable", 404);
+  return {
+    id: row.id,
+    intentProof: intentProof(row),
+    author: {},
+    expiresAt: active.expires_at,
+    timetable,
+    calendars: [timetableCalendar(timetable)],
+  };
+}
+export async function publicCalendar(
+  id: string,
+  provided: string,
+  lookup: TimetableLookup = roster,
+) {
   if (!z.uuid().safeParse(id).success || !/^[A-Za-z0-9_-]{43}$/.test(provided))
     throw new UserDataError("unavailable", 404);
   const row = (
@@ -140,6 +257,7 @@ export async function publicCalendar(id: string, provided: string) {
   ).rows[0] as (LinkRow & { presentation: unknown }) | undefined;
   if (!row || !timingSafeEqual(Buffer.from(token(row)), Buffer.from(provided)))
     throw new UserDataError("unavailable", 404);
+  if (row.author.timetableTerm) return readTimetable(row, lookup);
   const presentation = officialCalendarPresentationSchema.parse(
     row.presentation ?? DEFAULT_OFFICIAL_CALENDAR_PRESENTATION,
   );
