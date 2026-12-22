@@ -22,7 +22,7 @@ export function ExportDialog({
   onClose,
 }: View & { onClose: () => void }) {
   const t = (en: string, zh: string) => text(locale, en, zh);
-  const [range, setRange] = useState("week");
+  const [range, setRange] = useState(busyOnly ? "week" : "term");
   const [privacy, setPrivacy] = useState(busyOnly ? "busy" : "courses");
   const wholeTerm = range === "term";
   const isBusy = privacy === "busy";
@@ -42,7 +42,7 @@ export function ExportDialog({
       }
       closeLabel={t("Close", "关闭")}
       detectFormChanges={false}
-      className="w-[min(780px,calc(100vw-32px))]"
+      className="w-[min(980px,calc(100vw-32px))]"
     >
       <div className="grid min-w-0 gap-3" data-telemetry-private>
         {!busyOnly && (
@@ -69,9 +69,14 @@ export function ExportDialog({
               onValueChange={setPrivacy}
               className="max-sm:w-full"
             >
-              <option value="courses">
-                {t("Schedule with courses", "课表与课程列表")}
-              </option>
+              <option value="courses">{t("Courses", "课程表")}</option>
+              {table.courses.some((c) =>
+                c.sections.some((s) => s.classNumber || s.location),
+              ) && (
+                <option value="details">
+                  {t("Include rooms & section details", "含教室及班次详情")}
+                </option>
+              )}
               <option value="busy">{t("Busy times only", "仅忙碌时段")}</option>
             </ChoiceSelect>
           </div>
@@ -83,6 +88,7 @@ export function ExportDialog({
           locale={locale}
           busyOnly={isBusy}
           wholeTerm={wholeTerm}
+          details={privacy === "details"}
         />
       </div>
     </WorkspaceDialog>
@@ -95,12 +101,14 @@ function Preview({
   locale,
   busyOnly,
   wholeTerm,
-}: View & { wholeTerm: boolean }) {
+  details,
+}: View & { wholeTerm: boolean; details: boolean }) {
   const t = (en: string, zh: string) => text(locale, en, zh);
   const [preview, show] = useState<Awaited<
     ReturnType<typeof renderSchedule>
   > | null>();
   const [page, choose] = useState(0);
+  const [zoomed, zoom] = useState(false);
   const [saving, save] = useState(false);
   const [retry, again] = useState(0);
   // Re-render only when the user's schedule, range or redaction changes.
@@ -116,6 +124,7 @@ function Preview({
               locale,
               busyOnly,
               wholeTerm,
+              details,
             })
           : null,
       )
@@ -130,7 +139,7 @@ function Preview({
     return () => {
       active = false;
     };
-  }, [table, wholeTerm, busyOnly, locale, retry, monday]);
+  }, [table, wholeTerm, busyOnly, locale, retry, monday, details]);
   async function download(format: "pdf" | "png") {
     if (!preview || saving) return;
     save(true);
@@ -168,7 +177,7 @@ function Preview({
   return (
     <>
       <div
-        className="overflow-hidden rounded-xl border border-border bg-white"
+        className="max-h-[57dvh] overflow-auto overscroll-contain rounded-xl border border-border bg-white"
         data-vaul-no-drag
       >
         <Image
@@ -181,7 +190,11 @@ function Preview({
           }
           width={2200}
           height={1700}
-          className="mx-auto h-auto max-h-[50dvh] w-auto max-w-full object-contain select-auto [-webkit-touch-callout:default]"
+          className={
+            zoomed
+              ? "h-auto w-[1100px] max-w-none select-auto [-webkit-touch-callout:default]"
+              : "mx-auto h-auto max-h-[57dvh] w-auto max-w-full object-contain select-auto [-webkit-touch-callout:default]"
+          }
         />
       </div>
       {count > 1 && (
@@ -205,26 +218,18 @@ function Preview({
           </Button>
         </div>
       )}
-      <div className="text-meta leading-relaxed text-muted-foreground">
-        {wholeTerm && (
-          <p>
-            {busyOnly
-              ? t(
-                  "Combined across all weeks. Your availability can vary by week.",
-                  "合并各周的忙碌时段，实际空闲时间会因周次而异。",
-                )
-              : t(
-                  "Week numbers match the schedule. Check each week for holidays and shorter sessions.",
-                  "周次与课程表一致，停课日及短学期请按周核对。",
-                )}
-          </p>
-        )}
-        <p>
-          {t(
-            "On mobile, press and hold the image to save it. Rooms, instructors and grades are hidden.",
-            "手机可长按图片保存。已隐藏教室、教师和成绩。",
-          )}
-        </p>
+      <div className="flex items-center justify-between gap-2 sm:hidden">
+        <span className="text-meta text-muted-foreground">
+          {t("Press and hold to save", "长按图片保存")}
+        </span>
+        <Button
+          size="sm"
+          variant="ghost"
+          aria-pressed={zoomed}
+          onClick={() => zoom(!zoomed)}
+        >
+          {zoomed ? t("Fit page", "适应屏幕") : t("Zoom in", "放大预览")}
+        </Button>
       </div>
       <div className="grid grid-cols-2 gap-2">
         <Button

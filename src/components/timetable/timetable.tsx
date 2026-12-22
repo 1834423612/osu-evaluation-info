@@ -47,7 +47,13 @@ import { text, type Locale } from "@/lib/i18n";
 import { notify } from "@/lib/notify";
 import { ExportDialog } from "./export-dialog";
 import { SectionPicker, type PickSections } from "./section-picker";
-import { WeeklySchedule, TermRoster } from "./weekly-schedule";
+import { WeeklySchedule } from "./weekly-schedule";
+import {
+  TermRoster,
+  TermTotals,
+  Untimed,
+  untimedCourses,
+} from "./semester-summary";
 
 function frame(children: React.ReactNode) {
   return (
@@ -120,7 +126,7 @@ function PrivateSchedule({ account }: { account: string | null }) {
   const select = term ? (
     <ChoiceSelect
       aria-label={t("Semester", "学期")}
-      className="max-w-full rounded-xl bg-white text-card-title font-semibold"
+      className="max-w-full rounded-xl bg-white text-control font-semibold sm:text-card-title"
       value={term}
       onValueChange={pick}
     >
@@ -188,7 +194,17 @@ function PrivateSchedule({ account }: { account: string | null }) {
           }}
         />
       )}
-      <Heading locale={locale} action={select} />
+      <Heading
+        locale={locale}
+        action={
+          <>
+            {current?.table && (
+              <TermTotals table={current.table} locale={locale} />
+            )}
+            {select}
+          </>
+        }
+      />
       {ready && account && !term && (
         <div className="flex justify-end">
           <Button variant="outline" size="sm" onClick={() => showManage(true)}>
@@ -278,7 +294,21 @@ export function SharedTimetable() {
   const current = hash && result?.hash === hash ? result : undefined;
   return frame(
     <>
-      <Heading locale={locale} shared busyOnly={busyOnly} />
+      <Heading
+        locale={locale}
+        shared
+        busyOnly={busyOnly}
+        action={
+          !busyOnly && current && current.table ? (
+            <>
+              <TermTotals table={current.table} locale={locale} />
+              <span className="text-control font-semibold">
+                {semesterLabel(current.table.term, locale)}
+              </span>
+            </>
+          ) : undefined
+        }
+      />
       {!current ? (
         <Loading locale={locale} />
       ) : current.table ? (
@@ -360,7 +390,7 @@ function Heading({
 }) {
   return (
     <PageHeader
-      className="mb-3 gap-2 sm:mb-5 max-[400px]:[&_h1]:text-section-title max-[400px]:[&_h1_svg]:h-8"
+      className="mb-2 gap-2 border-b-[3px] border-primary pb-2.5 sm:mb-3 max-[400px]:[&_h1]:text-section-title max-[400px]:[&_h1_svg]:h-8"
       title={
         <span className="flex items-center gap-2.5 [&_svg]:h-10 sm:[&_svg]:h-14">
           <CalendarArtwork />
@@ -371,7 +401,13 @@ function Heading({
               : text(locale, "Class schedule", "我的课程表")}
         </span>
       }
-      actions={action}
+      actions={
+        action && (
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 sm:gap-x-4">
+            {action}
+          </div>
+        )
+      }
     />
   );
 }
@@ -423,14 +459,14 @@ function ScheduleBody({
     t("Week " + (i + 1), "第 " + (i + 1) + " 周") +
     " · " +
     weekRange(value, locale);
-  const pending = table.courses.filter(
-    (c) => c.unresolved && canPick?.(c.code, c.campus),
-  );
+  const groups = untimedCourses(table);
+  const sidebar =
+    !busyOnly && (groups.online.length > 0 || groups.pending.length > 0);
   const icon = (name: string) => (
     <Iconify iconify={"lucide:" + name} size={16} />
   );
   return (
-    <div className="grid min-w-0 gap-3 sm:gap-4">
+    <div className="grid min-w-0 gap-3">
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2">
         {busyOnly ? (
           <span className="text-control font-semibold">
@@ -477,11 +513,6 @@ function ScheduleBody({
               >
                 {t("Today", "本周")}
               </Button>
-            )}
-            {!privateView && (
-              <span className="ml-2 text-meta text-muted-foreground">
-                {semesterLabel(table.term, locale)}
-              </span>
             )}
           </div>
         )}
@@ -541,65 +572,25 @@ function ScheduleBody({
           )}
         </p>
       )}
-      {hasUnknown && (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-[#fff2da] px-3 py-2 text-meta text-amber-950">
-          {icon("calendar-clock")}
-          {t(
-            "Some sections need confirmation. Their times may be missing.",
-            "有班次待核对，时间可能不完整。",
-          )}
-          {privateView &&
-            (pending.length && pickSections ? (
-              <div className="flex flex-wrap items-center gap-1.5">
-                {pending.map((c) => (
-                  <Button
-                    key={c.campus + c.code}
-                    size="sm"
-                    variant="outline"
-                    className="rounded-lg border-amber-300 bg-white/80 text-meta text-amber-950"
-                    onClick={() => pickSections(c.code, c.campus)}
-                  >
-                    {c.code} · {t("Pick section", "选班次")}
-                    {icon("chevron-right")}
-                  </Button>
-                ))}
-              </div>
-            ) : (
-              <a
-                href="/planning"
-                className="font-semibold underline underline-offset-2"
-              >
-                {t("Check your plan", "核对主规划")}
-              </a>
-            ))}
-        </div>
-      )}
       <div
         className={
-          busyOnly
-            ? "grid"
-            : "grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(260px,24%)]"
+          sidebar
+            ? "grid min-w-0 items-start gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(244px,23%)]"
+            : "grid min-w-0"
         }
       >
         <WeeklySchedule {...{ table, week, locale, busyOnly }} />
-        {!busyOnly && (
-          <TermRoster
-            {...{ table, week, locale, busyOnly, canPick, pickSections }}
-          />
+        {sidebar && (
+          <Untimed {...{ table, groups, locale, pickSections, canPick }} />
         )}
       </div>
+      {!busyOnly && (
+        <TermRoster {...{ table, week, locale, pickSections, canPick }} />
+      )}
       {privateView && (
-        <div className="flex flex-wrap items-center justify-between gap-2 text-meta text-muted-foreground">
-          <span>
-            {t(
-              "Based on your main plan and OSU section records. Confirm registration in Buckeye Link.",
-              "根据主规划与 OSU 班次生成，注册状态以 Buckeye Link 为准。",
-            )}
-          </span>
-          <div className="flex gap-4 font-medium text-primary">
-            <a href="/planning">{t("Semester plan", "学期规划")}</a>
-            <a href="/calendar">{t("My calendars", "我的日程")}</a>
-          </div>
+        <div className="flex flex-wrap justify-end gap-4 text-meta font-medium text-primary">
+          <a href="/planning">{t("Semester plan", "学期规划")}</a>
+          <a href="/calendar">{t("My calendars", "我的日程")}</a>
         </div>
       )}
       {dialog === "share" && persist && (

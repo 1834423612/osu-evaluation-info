@@ -265,6 +265,15 @@ try {
     await grid.locator('[data-meeting="MATH 1151"]').first().waitFor();
     await p.reload();
     await grid.locator('[data-meeting="MATH 1151"]').first().waitFor();
+    await main.locator("[data-term-roster]").waitFor();
+    assert.equal(await main.locator("[data-term-course]").count(), 7);
+    assert.match(await main.locator("[data-term-totals]").innerText(), /19/);
+    assert.match(
+      await main.locator("[data-term-course='MATH 1151']").innerText(),
+      /10235/,
+    );
+    await main.locator("[data-untimed=online]").waitFor();
+    await main.locator("[data-untimed=pending]").waitFor();
     await shot("week");
     assert.equal(await grid.locator("[data-meeting]").count(), 10);
     await main
@@ -305,6 +314,9 @@ try {
     await button(t("Export", "导出")).click();
     const image = dialog.locator("img");
     await image.waitFor();
+    const initialTerm = await image.getAttribute("src");
+    await dialog.getByRole("radio", { name: t("This week", "本周") }).click();
+    await image.waitFor();
     const single = await image.getAttribute("src");
     assert.ok(single.startsWith("data:image/png"));
     await shot("export-week");
@@ -312,9 +324,35 @@ try {
       .getByRole("radio", { name: t("Whole semester", "整个学期") })
       .click();
     await image.waitFor();
+    assert.equal(await image.getAttribute("src"), initialTerm);
+    await dialog.getByRole("combobox").click();
+    await p
+      .getByRole("option", {
+        name: t("Include rooms & section details", "含教室及班次详情"),
+      })
+      .click();
+    await image.waitFor();
     const full = await image.getAttribute("src");
+    assert.notEqual(full, initialTerm);
+    assert.doesNotMatch(
+      await dialog.innerText(),
+      /Week numbers match|非每周上课|周次与课程表/,
+    );
     assert.notEqual(single, full);
     await shot("export-term");
+    if (width < 600) {
+      await dialog
+        .getByRole("button", { name: t("Zoom in", "放大预览") })
+        .click();
+      assert.ok(
+        await image.evaluate(
+          (el) => el.parentElement.scrollWidth > el.parentElement.clientWidth,
+        ),
+      );
+      await dialog
+        .getByRole("button", { name: t("Fit page", "适应屏幕") })
+        .click();
+    }
     if (width === 390 || width === 1366)
       for (const format of ["png", "pdf"]) {
         const pending = p.waitForEvent("download", { timeout: 45000 });

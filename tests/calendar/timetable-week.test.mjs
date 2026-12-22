@@ -1,4 +1,5 @@
 import test from "node:test";
+import { sheetLayout } from "../../src/lib/timetable/sheet.ts";
 import assert from "node:assert/strict";
 import {
   busyFragment,
@@ -118,6 +119,77 @@ test("only time ranges survive a manager link and adjacent busy sessions are mer
     "1.2026-02-30.0-20-40",
   ])
     assert.throws(() => readBusy(part));
+});
+test("Letter schedule keeps fewer columns until the student opts into rooms and class numbers", () => {
+  const section = {
+    code: "ART 2555",
+    campus: "MNS",
+    online: false,
+    session: "Regular Academic Term",
+    mode: "Hybrid",
+    location: "Ovalwood 056",
+    section: "0010",
+    classNumber: "24517",
+    instructors: ["Private teacher"],
+  };
+  const course = {
+    ...section,
+    credits: 3,
+    title: "Photo 1",
+    sections: [section],
+  };
+  const online = {
+    ...section,
+    code: "EXP 1100.02",
+    classNumber: "30005",
+    online: true,
+    mode: "Distance Learning",
+    location: "",
+  };
+  const table = {
+    ...base,
+    term: "Autumn2026",
+    courses: [
+      course,
+      { ...online, title: "Exploration", credits: 1, sections: [online] },
+    ],
+    unscheduled: [online],
+    meetings: [
+      { ...section, date: "2026-10-28", start: 575, end: 740 },
+      {
+        ...section,
+        date: "2026-11-04",
+        start: 575,
+        end: 740,
+        location: "Studio 242",
+      },
+    ],
+  };
+  const sheet = (details, busyOnly = false) =>
+    sheetLayout({
+      table,
+      week: exportWeek(table, weekOf(table.start), true, busyOnly),
+      locale: "en",
+      busyOnly,
+      wholeTerm: true,
+      details,
+    });
+  const plain = sheet(false);
+  assert.equal(plain.credits, 4);
+  assert.equal(plain.rows.length, 2);
+  assert.deepEqual(
+    plain.sidebar.map((x) => x.course.code),
+    [online.code],
+  );
+  assert.doesNotMatch(
+    JSON.stringify(plain),
+    /Ovalwood|Studio 242|24517|30005|Private teacher/,
+  );
+  const detail = sheet(true);
+  assert.match(JSON.stringify(detail.rows), /24517.*Ovalwood 056.*Studio 242/);
+  assert.doesNotMatch(JSON.stringify(detail.rows), /Private teacher/);
+  const busy = sheet(true, true);
+  assert.deepEqual([busy.rows, busy.sidebar, busy.credits], [[], [], null]);
 });
 test("official no-class ranges suppress even overlapping blocks on screen and in exports", () => {
   const w = timetableWeek(

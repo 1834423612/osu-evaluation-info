@@ -105,7 +105,17 @@ export function termPattern(table: Timetable) {
     )
       continue;
     const day = dayIndex(m.date);
-    const key = [m.code, m.campus, day, m.start, m.end, m.online].join("|");
+    const key = JSON.stringify([
+      m.code,
+      m.campus,
+      day,
+      m.start,
+      m.end,
+      m.online,
+      m.location,
+      m.classNumber,
+      m.section,
+    ]);
     let block = grouped.get(key);
     if (!block) {
       block = {

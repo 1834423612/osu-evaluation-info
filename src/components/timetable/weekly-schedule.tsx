@@ -4,11 +4,7 @@ import { WorkspaceDialog } from "@/components/ui/workspace-dialog";
 import { Button } from "@/components/ui/button";
 import { text, type Locale } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import type {
-  Timetable,
-  TimetableCourse,
-  TimetableSection,
-} from "@/lib/calendar/timetable";
+import type { Timetable, TimetableSection } from "@/lib/calendar/timetable";
 import {
   courseInk,
   clockTime,
@@ -45,7 +41,7 @@ export function WeeklySchedule(props: View) {
   const getLabel = (m: Block) => m.code || t("Busy", "忙碌");
   const min = week.start,
     end = week.end;
-  const scale = (end - min > 780 ? 60 : 76) / 60;
+  const scale = (end - min > 780 ? 47 : 60) / 60;
   const rows = (end - min) / 60;
   const dayList = week.dates.slice(0, week.days);
   const onlyOnline = table.unscheduled.length > 0 && !table.meetings.length;
@@ -57,9 +53,9 @@ export function WeeklySchedule(props: View) {
   return (
     <section
       aria-label={t("Weekly schedule", "每周课表")}
-      className="min-w-0 self-start overflow-hidden rounded-2xl border border-border bg-white shadow-[0_2px_6px_#40332507]"
+      className="min-w-0 self-start overflow-hidden rounded-xl border border-slate-200 bg-white"
     >
-      <div className="flex flex-wrap items-center justify-between gap-1 border-b border-border px-3 py-2 sm:px-4">
+      <div className="flex flex-wrap items-center justify-between gap-1 border-b border-slate-200 bg-[#f5f7f8] px-3 py-1">
         <div
           className="flex flex-wrap items-baseline gap-x-1.5 text-meta text-muted-foreground"
           aria-live="polite"
@@ -78,7 +74,7 @@ export function WeeklySchedule(props: View) {
         <div
           role="group"
           aria-label={t("Layout", "显示方式")}
-          className="flex rounded-lg bg-[#f4f1ec] p-0.5"
+          className="flex rounded-lg bg-slate-200/70 p-0.5"
         >
           {options.map(({ value, label, icon }) => (
             <Button
@@ -112,17 +108,6 @@ export function WeeklySchedule(props: View) {
           <h2 className="font-semibold">
             {t("No timed classes this week", "本周没有定时课程")}
           </h2>
-          <p className="text-control text-muted-foreground">
-            {onlyOnline
-              ? t(
-                  "See online and unassigned sections in the course list.",
-                  "线上和时间待定的班次已单独列出。",
-                )
-              : t(
-                  "Check the next week or the term roster.",
-                  "可切换其他周或查看学期课程。",
-                )}
-          </p>
         </div>
       ) : list ? (
         <div data-week-list className="grid divide-y divide-border">
@@ -177,7 +162,7 @@ export function WeeklySchedule(props: View) {
         <div className="relative">
           <div
             data-week-grid
-            className="grid min-w-0 grid-cols-[2.35rem_minmax(0,1fr)] overflow-x-auto overscroll-x-contain pb-3 sm:grid-cols-[3.5rem_minmax(0,1fr)]"
+            className="grid min-w-0 grid-cols-[2.35rem_minmax(0,1fr)] overflow-x-auto overscroll-x-contain sm:grid-cols-[3.5rem_minmax(0,1fr)]"
             style={{
               gridTemplateColumns:
                 "clamp(35px,5vw,56px) repeat(" +
@@ -194,7 +179,7 @@ export function WeeklySchedule(props: View) {
               <div
                 key={date}
                 className={cn(
-                  "flex min-h-14 flex-col items-center justify-center gap-0.5 border-b border-slate-200 px-0.5 text-meta font-medium text-muted-foreground sm:flex-row sm:gap-2",
+                  "flex min-h-12 flex-col items-center justify-center border-r border-b border-slate-200 bg-[#fbfcfc] px-0.5 text-meta font-semibold text-slate-700 sm:min-h-10 sm:flex-row sm:gap-1",
                   date === today && "bg-rose-50 text-primary",
                 )}
               >
@@ -228,7 +213,8 @@ export function WeeklySchedule(props: View) {
                 key={date}
                 data-day={date}
                 className={cn(
-                  "relative border-r border-slate-100 last:border-r-0",
+                  "relative border-r border-slate-200 last:border-r-0",
+                  d % 2 === 1 && "bg-[#fcfdfd]",
                   date === today && "bg-[#fffaf8]",
                   week.closed[d] && "bg-[#f7f5f1]",
                 )}
@@ -237,11 +223,9 @@ export function WeeklySchedule(props: View) {
                 {Array.from({ length: rows }, (_, i) => (
                   <div
                     key={i}
-                    className="border-b border-slate-100"
+                    className="border-b border-[#e9edf0]"
                     style={{ height: 60 * scale }}
-                  >
-                    <div className="h-1/2 border-b border-dashed border-slate-100" />
-                  </div>
+                  ></div>
                 ))}
                 {week.closed[d] && (
                   <span className="absolute inset-x-1 top-2 text-center text-meta font-medium text-stone-600">
@@ -274,17 +258,17 @@ export function WeeklySchedule(props: View) {
                           height: Math.max(4, h - 2),
                         }}
                         className={cn(
-                          "@container absolute flex cursor-pointer flex-col justify-center gap-0.5 overflow-hidden rounded-md border-l-[3px] px-0.5 text-left outline-offset-1 transition-[filter] hover:brightness-95 focus-visible:z-20 focus-visible:outline-2 sm:px-1.5 lg:rounded-lg lg:px-2",
+                          "@container absolute flex cursor-pointer flex-col justify-center gap-0.5 overflow-hidden rounded-md border-l-[3px] px-0.5 text-left outline-offset-1 transition-[filter] hover:brightness-95 focus-visible:z-20 focus-visible:outline-2 sm:px-1.5 lg:px-2",
                           tight && "sm:px-1 lg:px-1",
                         )}
                       >
                         {m.code && h >= 50 && (
-                          <span className="w-full truncate text-center text-[0.6875rem] leading-tight font-semibold tracking-tight @min-[94px]:hidden">
+                          <span className="w-full truncate text-center text-[0.625rem] leading-tight font-semibold tracking-tight @min-[52px]:text-[0.6875rem] @min-[94px]:hidden">
                             {m.code.split(" ")[0]}
                           </span>
                         )}
                         {h >= 17 && (
-                          <span className="block w-full truncate text-center text-[0.6875rem] leading-tight font-bold tracking-tight @min-[56px]:text-meta @min-[94px]:text-left @min-[94px]:text-control">
+                          <span className="block w-full truncate text-center text-[0.6875rem] leading-tight font-bold tracking-tight @min-[56px]:text-meta @min-[94px]:text-left @min-[94px]:text-[0.875rem]">
                             <span className="@min-[94px]:hidden">
                               {m.code?.split(" ").at(-1) || t("Busy", "忙")}
                             </span>
@@ -294,7 +278,7 @@ export function WeeklySchedule(props: View) {
                           </span>
                         )}
                         {h >= 37 && (
-                          <span className="block w-full truncate text-center text-[0.6875rem] leading-tight tabular-nums @min-[94px]:text-left @min-[94px]:text-meta">
+                          <span className="block w-full truncate text-center text-[0.6875rem] leading-tight tabular-nums @min-[94px]:text-left @min-[94px]:text-[0.75rem]">
                             <span className="@min-[94px]:hidden">
                               {clockTime(m.start)}
                             </span>
@@ -303,8 +287,8 @@ export function WeeklySchedule(props: View) {
                             </span>
                           </span>
                         )}
-                        {where && h >= 58 && (
-                          <span className="hidden w-full truncate text-meta leading-tight @min-[94px]:block">
+                        {where && h >= 54 && (
+                          <span className="hidden w-full truncate text-[0.75rem] leading-tight @min-[94px]:block">
                             {where}
                           </span>
                         )}
@@ -337,9 +321,16 @@ export function WeeklySchedule(props: View) {
       >
         {detail && (
           <div className="space-y-3 text-control">
-            <h3 className="text-card-title font-semibold">
-              {courseTitle(table, detail)}
-            </h3>
+            {!busyOnly && (
+              <h3
+                className="border-l-[3px] pl-2 text-card-title font-semibold"
+                style={{
+                  borderColor: courseInk(table, detail.code, detail.campus)[0],
+                }}
+              >
+                {courseTitle(table, detail)}
+              </h3>
+            )}
             {[
               meetingPlace(detail, t),
               [
@@ -370,157 +361,5 @@ export function WeeklySchedule(props: View) {
         )}
       </WorkspaceDialog>
     </section>
-  );
-}
-
-export function TermRoster({
-  table,
-  locale,
-  week,
-  pickSections,
-  canPick,
-}: View & {
-  pickSections?: (code: string, campus: string) => void;
-  canPick?: (code: string, campus: string) => boolean;
-}) {
-  const t = (a: string, b: string) => text(locale, a, b);
-  const key = (r: TimetableSection | TimetableCourse) =>
-    r.code + "|" + r.campus;
-  const asyncOnline = table.unscheduled.filter((s) => s.online);
-  const tba = table.unscheduled.filter((s) => !s.online);
-  const missing = table.courses.filter(
-    (c) => c.unresolved && !tba.some((s) => key(s) === key(c)),
-  );
-  const arranged = new Set(table.meetings.map(key));
-  const timed = table.courses.filter((c) => arranged.has(key(c)));
-  const creditTotal = table.courses.reduce((n, c) => n + (c.credits ?? 0), 0);
-  const known = table.courses.every((c) => c.credits !== null);
-  const sections = [
-    {
-      title: t("With meeting times", "定时上课"),
-      rows: timed,
-      icon: "lucide:clock3",
-    },
-    {
-      title: t("Online · no fixed time", "线上 · 无固定时间"),
-      rows: asyncOnline,
-      icon: "lucide:laptop-minimal",
-    },
-    {
-      title: t("Time to confirm", "时间待确认"),
-      rows: [
-        ...tba,
-        ...missing,
-        ...table.courses.filter(
-          (c) =>
-            !c.unresolved &&
-            !arranged.has(key(c)) &&
-            !table.unscheduled.some((s) => key(s) === key(c)),
-        ),
-      ],
-      icon: "lucide:calendar-clock",
-    },
-  ];
-  return (
-    <aside className="grid min-w-0 content-start gap-3 rounded-2xl border border-border bg-white p-4 shadow-[0_2px_6px_#40332507] sm:p-5">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-2">
-        <h2 className="text-card-title font-semibold">
-          {t("Term courses", "学期课程")} · {table.courses.length}
-        </h2>
-        {creditTotal > 0 && (
-          <span className="text-meta text-muted-foreground">
-            {creditTotal}{" "}
-            {known ? t("credits", "学分") : t("known credits", "已知学分")}
-          </span>
-        )}
-      </div>
-      {sections
-        .filter((s) => s.rows.length)
-        .map((s) => (
-          <section
-            key={s.title}
-            className="min-w-0 border-t border-border pt-3"
-          >
-            <h3 className="mb-2 flex items-center gap-2 text-meta font-semibold text-muted-foreground">
-              <Iconify iconify={s.icon} size={15} />
-              {s.title}
-            </h3>
-            <ul className="grid min-w-0 gap-2 sm:grid-cols-2 lg:grid-cols-1">
-              {s.rows.map((row, idx) => {
-                const course = table.courses.find((c) => key(c) === key(row));
-                const pieces = "sections" in row ? row.sections : [row];
-                const piecesLabels = [
-                  ...new Set(
-                    pieces
-                      .map((p) =>
-                        [
-                          p.component,
-                          p.section,
-                          p.online ? t("Online", "线上") : "",
-                        ]
-                          .filter(Boolean)
-                          .join(" "),
-                      )
-                      .filter(Boolean),
-                  ),
-                ];
-                const times = week.meetings.filter((m) => key(m) === key(row));
-                const ink = courseInk(table, row.code, row.campus);
-                return (
-                  <li
-                    key={idx}
-                    className="relative grid min-w-0 gap-0.5 pr-1 pl-3 text-meta"
-                  >
-                    <span
-                      className="absolute inset-y-1 left-0 w-1 rounded-full"
-                      style={{ backgroundColor: ink[0] }}
-                    />
-                    <div className="flex flex-wrap items-baseline justify-between gap-x-2">
-                      <strong
-                        className="text-control font-semibold"
-                        style={{ color: ink[1] }}
-                      >
-                        {row.code}
-                      </strong>
-                      <span className="text-muted-foreground">
-                        {row.campus}
-                      </span>
-                    </div>
-                    <span className="leading-snug wrap-anywhere text-slate-700">
-                      {course?.title}
-                    </span>
-                    {!!piecesLabels.length && (
-                      <span className="leading-snug wrap-anywhere text-muted-foreground">
-                        {piecesLabels.join(" · ")}
-                      </span>
-                    )}
-                    {pickSections && canPick?.(row.code, row.campus) && (
-                      <Button
-                        variant="link"
-                        size="sm"
-                        className="h-auto w-fit justify-start p-0 text-meta"
-                        aria-label={
-                          row.code + " · " + t("Select section", "选择班次")
-                        }
-                        onClick={() => pickSections(row.code, row.campus)}
-                      >
-                        {course?.unresolved
-                          ? t("Choose section", "补选班次")
-                          : t("Change section", "更换班次")}
-                        <Iconify iconify="lucide:chevron-right" size={14} />
-                      </Button>
-                    )}
-                    {s.rows === timed && !times.length && (
-                      <span className="text-amber-800">
-                        {t("No meeting this week", "本周无课")}
-                      </span>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
-        ))}
-    </aside>
   );
 }
