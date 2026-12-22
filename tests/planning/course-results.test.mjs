@@ -213,6 +213,53 @@ test("BDP replaces no personal notes, final evidence wins, stale registrations a
   );
 });
 
+test("hidden Session 2 observations and restore survive a different import order", () => {
+  let { plan } = duplicatePlan();
+  const ids = [];
+  for (const semester of plan.semesters.slice(1)) {
+    const row = semester.courses[0];
+    ids.push(row.id);
+    for (let i = 0; i < 2; i++)
+      plan = report(plan, row, "in-progress", undefined, null);
+  }
+  // Earlier clients only recorded the visible id of each registration.
+  for (const c of plan.semesters[0].courses) delete c.session;
+  plan.semesters[1].courses[0].userStatus = "registered";
+  plan.schedule.hiddenUnassignedIds = ids;
+  const inspect = (p) => unassignedVisibility(p, boardCourses(p));
+  for (const semesters of [plan.semesters, plan.semesters.toReversed()]) {
+    const p = { ...plan, semesters };
+    const { visible, hidden } = inspect(p);
+    assert.deepEqual(
+      visible.map((r) => r.term),
+      [term, term],
+    );
+    assert.equal(hidden.length, 2);
+    const restored = setUnassignedHidden(p, hidden[0].course.id, false);
+    const reverse = { ...restored, semesters: restored.semesters.toReversed() };
+    assert.equal(inspect(reverse).hidden.length, 1);
+    assert.equal(inspect(reverse).visible.length, 3);
+    assert.deepEqual(restored.semesters, p.semesters);
+    const again = setUnassignedHidden(reverse, hidden[0].course.id, true);
+    assert.equal(inspect(again).hidden.length, 2);
+  }
+  for (const patch of [
+    { section: "0023" },
+    { session: "1" },
+    { credits: 3 },
+    { repeated: true },
+    { bdpGrade: "B" },
+  ]) {
+    const variant = structuredClone(plan);
+    Object.assign(variant.semesters.at(-1).courses[0], patch);
+    assert.equal(
+      inspect(variant).visible.filter((r) => r.term === "unassigned").length,
+      1,
+      JSON.stringify(patch),
+    );
+  }
+});
+
 test("multiple sections stay distinct and contradictory final reports never earn credit by import order", () => {
   const { plan, a } = setup();
   a.section = "0001";

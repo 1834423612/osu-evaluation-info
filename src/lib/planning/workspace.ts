@@ -39,7 +39,56 @@ export function nextSemester(date = new Date()) {
       : `Spring${year + 1}`;
 }
 
+// Separate audits can describe the same undated registration with different
+// ids. Only equivalent observations share a board preference. Never identify
+// attempts across terms, grades, repeats, campuses or different sections.
+function auditCopies(plan: Plan) {
+  const sources = new Set(
+    plan.documents.filter((d) => d.source.endsWith("-audit")).map((d) => d.id),
+  );
+  const sets = new Map<string, string[]>();
+  const copies = new Map<string, string[]>();
+  for (const semester of plan.semesters) {
+    if (
+      semester.term ||
+      (semester.creditOrigin && semester.creditOrigin !== "institutional")
+    )
+      continue;
+    for (const c of semester.courses) {
+      if (
+        !c.id ||
+        !c.subject ||
+        !c.number ||
+        c.term ||
+        c.kind !== "course" ||
+        !sources.has(c.documentId ?? semester.documentId ?? "") ||
+        c.evidenceRole !== "observation" ||
+        c.status !== "in-progress" ||
+        c.repeated ||
+        c.personalResult ||
+        c.bdpGrade ||
+        (c.userStatus && c.userStatus !== "registered")
+      )
+        continue;
+      const key = JSON.stringify([
+        c.subject,
+        c.number,
+        c.credits,
+        semester.campus,
+        c.section,
+        c.session,
+      ]);
+      const group = sets.get(key) ?? [];
+      group.push(c.id);
+      sets.set(key, group);
+      copies.set(c.id, group);
+    }
+  }
+  return copies;
+}
+
 export function boardCourses(plan: Plan) {
+  const copies = auditCopies(plan);
   const { view, info, scoped } = projectResults(plan);
   const echoes = creditAuditCopies(view);
   const documents = new Map(plan.documents.map((d) => [d.id, d]));
@@ -206,7 +255,13 @@ export function boardCourses(plan: Plan) {
     .filter((r) => {
       // Each placeholder is a separate requirement slot, including legacy rows without IDs.
       if (r.course.kind === "placeholder") return true;
-      const key = `${identity(r)}${["withdrawn", "dropped", "failed"].includes(r.course.status) ? "|" + r.term + "|" + r.course.status : !r.result && r.course.repeated ? "|" + r.term + "|repeat" : ""}`;
+      const group =
+        r.term === "unassigned" && r.course.id
+          ? copies.get(r.course.id)
+          : undefined;
+      const key = group
+        ? "audit:" + group[0]
+        : `${identity(r)}${["withdrawn", "dropped", "failed"].includes(r.course.status) ? "|" + r.term + "|" + r.course.status : !r.result && r.course.repeated ? "|" + r.term + "|repeat" : ""}`;
       if (seen.has(key)) return false;
       seen.add(key);
       return true;
@@ -241,22 +296,30 @@ export function canHideUnassigned(row: BoardCourse) {
 
 export function unassignedVisibility(plan: Plan, rows: BoardCourse[]) {
   const ids = new Set(plan.schedule.hiddenUnassignedIds);
-  const hidden = rows.filter(
-    (r) => canHideUnassigned(r) && ids.has(r.course.id!),
-  );
-  const visible = hidden.length
-    ? rows.filter((r) => !canHideUnassigned(r) || !ids.has(r.course.id!))
-    : rows;
-  return { visible, hidden };
+  if (!ids.size) return { visible: rows, hidden: [] as BoardCourse[] };
+  const copies = auditCopies(plan);
+  const hidden = rows.filter((r) => {
+    const id = r.course.id;
+    return (
+      id &&
+      canHideUnassigned(r) &&
+      (ids.has(id) || copies.get(id)?.some((other) => ids.has(other)))
+    );
+  });
+  const excluded = new Set(hidden);
+  return { visible: rows.filter((r) => !excluded.has(r)), hidden };
 }
 
 export function setUnassignedHidden(plan: Plan, id: string, hide: boolean) {
   const rows = boardCourses(plan).filter(canHideUnassigned);
-  if (!rows.some((r) => r.course.id === id)) return plan;
+  const related = new Set(auditCopies(plan).get(id) ?? [id]);
+  if (!rows.some((r) => related.has(r.course.id!))) return plan;
   const ids = new Set(plan.schedule.hiddenUnassignedIds);
-  const hiddenUnassignedIds = rows.flatMap(({ course }) =>
-    (course.id === id ? hide : ids.has(course.id!)) ? [course.id!] : [],
-  );
+  for (const other of related) {
+    if (hide) ids.add(other);
+    else ids.delete(other);
+  }
+  const hiddenUnassignedIds = [...ids];
   const schedule = { ...plan.schedule };
   if (hiddenUnassignedIds.length)
     schedule.hiddenUnassignedIds = hiddenUnassignedIds;
