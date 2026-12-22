@@ -68,6 +68,7 @@ const summary = {
 const parent = {
   ...summary,
   id: sourceId,
+  version: 3,
   title: "Original list",
   owned: false,
   visibility: "public",
@@ -170,13 +171,27 @@ try {
     await context.route("**/api/catalog/search?*", (route) =>
       route.fulfill({
         json: {
-          courses: [course],
-          sourceMode: "index",
-          searchInfo: { engine: "fixture" },
-          terms: [{ code: "1268", label: "Autumn 2026" }],
+          ...fixtureResponse(new URL(route.request().url()), "account").json,
+          searchInfo: {
+            engine: "fixture",
+            query: "Calculus",
+            kind: "keyword",
+            complete: true,
+            suggestions: [],
+          },
         },
       }),
     );
+    await context.route("**/api/share-actions", (route) => {
+      const request = route.request();
+      assert.equal(request.method(), "POST");
+      assert.deepEqual(request.postDataJSON(), {
+        resource: "list",
+        id,
+        channel: "show-link",
+      });
+      return route.fulfill({ json: { ok: publicList && access && !switched } });
+    });
     await context.route("**/api/lists*", (route) => {
       const req = route.request();
       if (req.method() === "GET" && (!access || switched))
@@ -460,18 +475,28 @@ try {
       .waitFor();
     assert.equal(await page.locator('main img[src="bad"]').count(), 0);
     await checkLayout();
-    await button(t("Details", "详情")).first().click();
-    await page
+    const openCourse = button(t("Details", "详情")).first();
+    await openCourse.click({ position: { x: 20, y: 24 } });
+    const coursePanel = page.getByRole("dialog", {
+      name: "MATH 1151",
+      exact: true,
+    });
+    await coursePanel
       .getByText("Read the chapter before class.", { exact: true })
       .waitFor();
+    assert.equal(await coursePanel.locator("[data-community]").count(), 0);
     assert.ok(
       (
-        await page
-          .locator('main a[href*="focusSection"]')
-          .first()
+        await coursePanel
+          .getByRole("link", { name: t("View section", "查看班次") })
           .getAttribute("href")
       ).includes("12345"),
     );
+    await coursePanel
+      .getByRole("button", { name: t("Close", "关闭"), exact: true })
+      .click();
+    await coursePanel.waitFor({ state: "hidden" });
+    assert.ok(await openCourse.evaluate((e) => document.activeElement === e));
     if (shortPhone) await page.setViewportSize({ width, height: 660 });
     await button(t("Review updates", "查看更新")).click();
     const apply = button(t("Merge changes", "合并改动"));

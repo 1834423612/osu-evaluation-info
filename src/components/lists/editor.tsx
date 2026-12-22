@@ -17,7 +17,8 @@ import { SuggestionField, TopicField } from "./suggestions";
 import { normalized } from "@/lib/lists/suggestions";
 import { CoursePicker } from "./picker";
 import { failure, postList, type ListFields } from "./client";
-import { Cover, Problem, itemContext } from "./shared";
+import { Cover, Problem } from "./shared";
+import { CourseHeading, GroupNumber } from "./course-heading";
 
 function initial(
   row: ListDetail | undefined,
@@ -69,7 +70,7 @@ function Order({
   remove: () => void;
 }) {
   return (
-    <span className="-mr-2 flex shrink-0 items-center text-muted-foreground [&_button]:size-10 max-sm:[&_button]:size-11 [&_svg]:size-[18px]!">
+    <span className="flex shrink-0 items-center text-muted-foreground [&_button]:size-11 [&_svg]:size-[18px]!">
       {count > 1 &&
         ([-1, 1] as const).map((direction) => {
           const label =
@@ -123,7 +124,7 @@ function Rating({
 }) {
   const [over, setOver] = useState(0);
   return (
-    <div className="flex min-w-0 items-center gap-2 max-sm:w-full">
+    <div className="flex min-w-0 items-center justify-between gap-2 max-sm:w-full">
       <ToggleGroup
         type="single"
         aria-label={name + " " + text(locale, "Your rating", "你的评分")}
@@ -211,16 +212,11 @@ function GroupEditor({
     });
   return (
     <section
-      className="mt-5 scroll-mt-44"
+      className="@container/entries mt-6 min-w-0 scroll-mt-44"
       aria-label={group.title || t("Untitled group", "未命名分区")}
     >
-      <div className="flex min-w-0 items-center gap-2">
-        <span
-          className="grid h-11 w-9 shrink-0 place-content-center rounded-t-sm bg-[#483753] pb-1 text-card-title font-bold tracking-wide text-[#fff0cd] tabular-nums [clip-path:polygon(0_0,100%_0,100%_100%,50%_87%,0_100%)]"
-          aria-hidden
-        >
-          {String(index + 1).padStart(2, "0")}
-        </span>
+      <div className="flex min-h-14 min-w-0 items-center gap-1 rounded-xl bg-[#f1edf3] pl-2 @lg/entries:gap-2 @lg/entries:pr-1 @lg/entries:pl-4">
+        <GroupNumber index={index} />
         <textarea
           rows={1}
           id={"list-group-" + group.id}
@@ -230,7 +226,7 @@ function GroupEditor({
           }}
           aria-label={t("Group ", "分区 ") + (index + 1)}
           placeholder={t("Group name", "分区名称")}
-          className="[field-sizing:content] max-h-44 min-h-11 min-w-0 flex-1 resize-none scroll-mt-44 border-b border-dashed border-[#cdbfb5] bg-transparent px-1 py-2 text-card-title font-semibold placeholder:font-normal hover:border-[#77686e] focus:border-solid focus:border-primary focus:outline-none sm:text-course-title"
+          className="my-1.5 [field-sizing:content] max-h-44 min-h-11 min-w-0 flex-1 resize-none scroll-mt-44 rounded-t-md border-b border-dashed border-[#a497af] bg-transparent px-1 py-2 text-card-title font-semibold text-[#3d3047] placeholder:font-normal hover:border-[#77686e] focus:border-solid focus:border-primary focus:bg-white focus:outline-none @lg/entries:text-course-title"
           required
           maxLength={100}
           value={group.title}
@@ -240,7 +236,7 @@ function GroupEditor({
         />
         <label
           htmlFor={"list-group-" + group.id}
-          className="grid size-11 shrink-0 cursor-pointer place-content-center text-muted-foreground hover:text-primary"
+          className="hidden size-11 shrink-0 cursor-pointer place-content-center text-muted-foreground hover:text-primary @sm/entries:grid"
         >
           <span className="sr-only">{t("Rename group", "修改分区名称")}</span>
           <Iconify iconify="lucide:pencil" size={15} />
@@ -265,111 +261,94 @@ function GroupEditor({
           }}
         />
       </div>
-      <ol className="divide-y divide-[#dedbd5]">
+      <ol className="divide-y divide-[#e5dfd8] @lg/entries:px-1">
         {group.items.map((item, i) => {
           const code = item.subject + " " + item.catalogNumber;
           return (
-            <li key={item.id} className="py-4 sm:grid sm:grid-cols-[2rem_1fr]">
-              <span
-                aria-hidden
-                className="hidden text-control leading-6 text-muted-foreground tabular-nums sm:block"
-              >
-                {String(i + 1).padStart(2, "0")}
-              </span>
-              <div className="min-w-0">
-                <div className="flex items-start gap-2">
-                  <div className="min-w-0 flex-1 wrap-anywhere">
-                    <strong className="text-card-title font-semibold">
-                      {code}
-                    </strong>
-                    <span className="block text-control lg:ml-3 lg:inline">
-                      {item.title}
-                    </span>
-                    <p className="mt-1 text-control text-muted-foreground">
-                      {itemContext(item, locale)}
-                    </p>
-                    {groups.length > 1 && (
-                      <ChoiceSelect
-                        className="min-h-10 max-w-full border-none bg-transparent px-0 text-meta text-primary"
-                        value=""
-                        onValueChange={(target) => transfer(item.id, target)}
-                        aria-label={t(
-                          "Move " + code + " to group",
-                          "移动 " + code + " 至分区",
-                        )}
-                      >
-                        <option disabled value="">
-                          {t("Move to…", "移至分区…")}
-                        </option>
-                        {groups.map(
-                          (g, n) =>
-                            g.id !== group.id && (
-                              <option key={g.id} value={g.id}>
-                                {n +
-                                  1 +
-                                  " · " +
-                                  (g.title || t("Untitled", "未命名"))}
-                              </option>
-                            ),
-                        )}
-                      </ChoiceSelect>
+            <li
+              key={item.id}
+              className="grid min-w-0 items-start gap-x-3 gap-y-2 py-5 @xl/entries:grid-cols-[minmax(0,1fr)_auto]"
+            >
+              <CourseHeading item={item} index={i} locale={locale} />
+              <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-2 @xl/entries:justify-end">
+                {groups.length > 1 && (
+                  <ChoiceSelect
+                    className="min-h-11! max-w-full border-transparent bg-transparent px-1! text-meta text-primary hover:bg-accent"
+                    value=""
+                    onValueChange={(target) => transfer(item.id, target)}
+                    aria-label={t(
+                      "Move " + code + " to group",
+                      "移动 " + code + " 至分区",
                     )}
-                  </div>
-                  <Order
-                    locale={locale}
-                    index={i}
-                    count={group.items.length}
-                    name={code}
-                    move={(dir) =>
-                      change({ ...group, items: reorder(group.items, i, dir) })
-                    }
-                    remove={() => {
-                      if (
-                        !item.note ||
-                        window.confirm(
-                          t(
-                            "Remove this course and note?",
-                            "移除这门课及其批注？",
-                          ),
-                        )
+                  >
+                    <option disabled value="">
+                      {t("Move to…", "移至分区…")}
+                    </option>
+                    {groups.map(
+                      (g, n) =>
+                        g.id !== group.id && (
+                          <option key={g.id} value={g.id}>
+                            {n +
+                              1 +
+                              " · " +
+                              (g.title || t("Untitled", "未命名"))}
+                          </option>
+                        ),
+                    )}
+                  </ChoiceSelect>
+                )}
+                <Order
+                  locale={locale}
+                  index={i}
+                  count={group.items.length}
+                  name={code}
+                  move={(dir) =>
+                    change({ ...group, items: reorder(group.items, i, dir) })
+                  }
+                  remove={() => {
+                    if (
+                      !item.note ||
+                      window.confirm(
+                        t(
+                          "Remove this course and note?",
+                          "移除这门课及其批注？",
+                        ),
                       )
-                        change({
-                          ...group,
-                          items: group.items.filter(
-                            (row) => row.id !== item.id,
-                          ),
-                        });
-                    }}
+                    )
+                      change({
+                        ...group,
+                        items: group.items.filter((row) => row.id !== item.id),
+                      });
+                  }}
+                />
+              </div>
+              <div className="col-span-full flex min-w-0 flex-wrap items-start gap-x-4 gap-y-1 @xl/entries:mt-1 @xl/entries:ml-21">
+                <label className="flex min-w-0 flex-1 basis-52 cursor-text items-start gap-2 rounded-xl border border-[#e5d4b4] bg-[#fffaef] px-3 focus-within:border-primary focus-within:bg-white focus-within:ring-1 focus-within:ring-primary hover:border-[#ad733d]">
+                  <Iconify
+                    className="mt-3 shrink-0 text-muted-foreground"
+                    iconify="lucide:pencil"
+                    size={15}
                   />
-                </div>
-                <div className="mt-1.5 flex flex-wrap items-start gap-x-4 gap-y-1">
-                  <label className="flex min-w-0 flex-1 basis-52 items-start gap-2 border-l-2 border-[#dcb77a] bg-[#fbf4e7] px-3 focus-within:border-primary focus-within:bg-[#fff0e3] hover:border-[#ad733d]">
-                    <Iconify
-                      className="mt-3 shrink-0 text-muted-foreground"
-                      iconify="lucide:pencil"
-                      size={15}
-                    />
-                    <textarea
-                      className="[field-sizing:content] max-h-48 min-h-11 w-full min-w-0 bg-transparent py-2 text-control focus-visible:outline-none max-sm:text-body"
-                      rows={1}
-                      maxLength={1000}
-                      id={"list-note-" + item.id}
-                      value={item.note}
-                      placeholder={t(
-                        "Recommendation or caution",
-                        "推荐理由或避雷提醒",
-                      )}
-                      aria-label={code + " " + t("Note", "批注")}
-                      onChange={(e) => patch(item.id, { note: e.target.value })}
-                    />
-                  </label>
-                  <Rating
-                    locale={locale}
-                    name={code}
-                    value={item.score}
-                    change={(score) => patch(item.id, { score })}
+                  <textarea
+                    className="[field-sizing:content] max-h-48 min-h-11 w-full min-w-0 resize-y scroll-mt-44 bg-transparent py-2.5 text-control placeholder:text-muted-foreground focus-visible:outline-none max-sm:text-body"
+                    rows={1}
+                    maxLength={1000}
+                    id={"list-note-" + item.id}
+                    value={item.note}
+                    placeholder={t(
+                      "Recommendation or caution",
+                      "推荐理由或避雷提醒",
+                    )}
+                    aria-label={code + " " + t("Note", "批注")}
+                    onChange={(e) => patch(item.id, { note: e.target.value })}
                   />
-                </div>
+                </label>
+                <Rating
+                  locale={locale}
+                  name={code}
+                  value={item.score}
+                  change={(score) => patch(item.id, { score })}
+                />
               </div>
             </li>
           );

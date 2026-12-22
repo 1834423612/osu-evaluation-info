@@ -239,12 +239,38 @@ try {
         .getByRole("option", { name: /Spring|春季/ })
         .first()
         .click();
-      await button(t("Details", "详情")).first().click();
-      const url = await page
-        .getByRole("link", { name: t("Search selected term", "查询所选学期") })
-        .getAttribute("href");
+      const details = button(t("Details", "详情")).first();
+      await details.press("Enter");
+      const coursePanel = page.getByRole("dialog", {
+        name: "MATH 1151",
+        exact: true,
+      });
+      await coursePanel.getByText("Read chapter 1", { exact: true }).waitFor();
+      await coursePanel.getByText("Calculus I", { exact: true }).waitFor();
+      const catalogLink = coursePanel.getByRole("link", {
+        name: t("Search selected term", "查询所选学期"),
+      });
+      const url = await catalogLink.getAttribute("href");
       assert.ok(!url.includes("focusSection") && url.includes("term="));
       await shot("detail");
+      const discuss = coursePanel.getByRole("button", {
+        name: /Community discussion · MATH 1151|站内讨论 · MATH 1151/,
+      });
+      await discuss.press("Enter");
+      const discussion = page.getByRole("dialog", {
+        name: t("Community discussion", "站内讨论"),
+        exact: true,
+      });
+      await discussion.waitFor();
+      await shot("course-discussion");
+      await page.keyboard.press("Escape");
+      await discussion.waitFor({ state: "hidden" });
+      await coursePanel.waitFor();
+      assert.ok(await discuss.evaluate((e) => document.activeElement === e));
+      await catalogLink.press("Escape");
+      await coursePanel.waitFor({ state: "hidden" });
+      assert.ok(await details.evaluate((e) => document.activeElement === e));
+      await page.getByText("Read chapter 1", { exact: true }).waitFor();
       const original = await as("other", { action: "create", ...base });
       const branch = await as(me, {
         action: "fork",
@@ -306,6 +332,11 @@ try {
       assert.equal(privateCopy.author, null);
       const checkContent = content("Initial note");
       checkContent.term = "Spring 2027";
+      checkContent.description = [
+        checkContent.description,
+        ...Array.from({ length: 6 }, (_, i) => "- Reading week " + (i + 1)),
+        "Final week",
+      ].join("\n");
       const first = checkContent.groups[0].items[0];
       checkContent.groups[0].items.push(
         { ...first, id: randomUUID(), note: "", term: "1268" },
@@ -325,6 +356,15 @@ try {
         visibility: "private",
       });
       await page.goto(origin + "/lists/" + draftList.id);
+      const fullDescription = button(t("Full description", "完整简介"));
+      await fullDescription.press("Enter");
+      const introduction = page.getByRole("dialog");
+      await introduction.getByText("Final week", { exact: true }).waitFor();
+      await page.keyboard.press("Escape");
+      await introduction.waitFor({ state: "hidden" });
+      assert.ok(
+        await fullDescription.evaluate((e) => document.activeElement === e),
+      );
       await page.evaluate(() =>
         Object.defineProperty(navigator, "clipboard", {
           configurable: true,
@@ -361,6 +401,7 @@ try {
       await page.keyboard.press("Escape");
       await manual.waitFor({ state: "hidden" });
       await search.fill("");
+      await shot("courses");
       await button(t("Edit list", "编辑课单")).click();
 
       const reviewButton = button(t("Preview", "预览"));
@@ -388,6 +429,7 @@ try {
       await page.getByRole("button", { name: /Repeated|已重复/ }).click();
       assert.ok(await note.evaluate((e) => document.activeElement === e));
       await note.fill("New comment only in draft");
+      await shot("edit-courses");
       const versionField = page.getByPlaceholder(
         t("Optional summary for your history", "选填，记录本次改动"),
       );

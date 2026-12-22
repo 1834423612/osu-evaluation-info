@@ -1,9 +1,10 @@
 import { ReadingGroup } from "./reading-group";
 import { PublicationNotice } from "@/components/user-data/publication-notice";
-import { useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Community } from "@/components/community/community";
+import { SeasonMark } from "@/components/planning/semester-visuals";
 import { FeedbackButton } from "@/components/feedback/feedback";
 import {
   ShareLinkField,
@@ -126,6 +127,68 @@ function ShareList({
         )}
       </div>
     </WorkspaceDialog>
+  );
+}
+
+function ListIntroduction({
+  row,
+  locale,
+}: {
+  row: ListDetail;
+  locale: Locale;
+}) {
+  const [open, setOpen] = useState(false);
+  const [clipped, setClipped] = useState(false);
+  const preview = useRef<HTMLDivElement>(null);
+  const title = text(locale, "About this list", "课单简介");
+  useEffect(() => {
+    const element = preview.current;
+    if (!element) return;
+    const observer = new ResizeObserver(() =>
+      setClipped(element.scrollHeight > element.clientHeight + 1),
+    );
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [row.content.description]);
+  return (
+    <div className="min-w-0">
+      <h2 className="mb-2 flex min-h-7 items-center gap-2 text-card-title font-bold">
+        <Iconify
+          iconify="lucide:align-left"
+          className="text-primary"
+          size={18}
+        />
+        {title}
+      </h2>
+      <div className="line-clamp-4" ref={preview}>
+        <RichText value={row.content.description} />
+      </div>
+      {clipped && (
+        <Button
+          type="button"
+          size="sm"
+          variant="link"
+          className="min-h-11 px-0!"
+          aria-haspopup="dialog"
+          onClick={() => setOpen(true)}
+        >
+          {text(locale, "Full description", "完整简介")}
+          <Iconify iconify="lucide:chevron-right" />
+        </Button>
+      )}
+      {open && (
+        <WorkspaceDialog
+          open
+          onOpenChange={setOpen}
+          title={title}
+          description={row.title}
+          closeLabel={text(locale, "Close", "关闭")}
+          detectFormChanges={false}
+        >
+          <RichText value={row.content.description} />
+        </WorkspaceDialog>
+      )}
+    </div>
   );
 }
 
@@ -584,17 +647,7 @@ export function ListView({
           {hasSidebar && (
             <div className="contents lg:col-start-2 lg:row-start-1 lg:block lg:divide-y lg:divide-[#ded7ce] lg:self-start lg:border-l lg:border-[#ded7ce] lg:pl-7 lg:[&>*+*]:mt-5 lg:[&>*:not(:last-child)]:pb-5">
               {row.content.description && (
-                <div className="min-w-0">
-                  <h2 className="mb-3 flex min-h-7 items-center gap-2 text-card-title font-bold">
-                    <Iconify
-                      iconify="lucide:align-left"
-                      className="text-primary"
-                      size={18}
-                    />
-                    {t("About this list", "课单简介")}
-                  </h2>
-                  <RichText value={row.content.description} />
-                </div>
+                <ListIntroduction row={row} locale={locale} />
               )}
               {row.parent && (
                 <section className="grid min-w-0 gap-2.5 max-lg:border-t max-lg:border-dashed max-lg:border-[#d7cabc] max-lg:pt-4">
@@ -692,47 +745,27 @@ export function ListView({
               )}
             </div>
           )}
-          <div className="min-w-0 space-y-6 lg:col-start-1 lg:row-start-1">
+          <div className="@container/browse min-w-0 space-y-5 lg:col-start-1 lg:row-start-1">
             {row.itemCount > 0 && (
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-[#d7cabc] pb-2 text-control">
-                <div className="flex min-w-0 flex-1 basis-48 items-center gap-2 rounded-md bg-[#eeeae3] px-3 focus-within:ring-2 focus-within:ring-primary">
-                  <Iconify iconify="lucide:search" size={16} />
+              <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 text-control @2xl/browse:grid-cols-[minmax(0,1fr)_auto_auto] @2xl/browse:gap-x-3">
+                <label className="flex min-w-0 cursor-text items-center gap-2 rounded-xl border border-[#dcd6cf] bg-white px-3 focus-within:border-primary focus-within:ring-1 focus-within:ring-primary">
+                  <Iconify
+                    iconify="lucide:search"
+                    size={17}
+                    className="shrink-0 text-muted-foreground"
+                  />
                   <SearchField
                     aria-label={t("Search this list", "课单内搜索")}
                     value={query}
                     onValueChange={setQuery}
-                    className="min-h-11 w-full min-w-0 bg-transparent outline-none!"
-                    placeholder={t("Course or note", "课程或批注")}
+                    className="min-h-11 w-full min-w-0 bg-transparent outline-none! placeholder:text-muted-foreground"
+                    placeholder={t("Search list", "课单内搜索")}
                   />
-                </div>
-                <ChoiceSelect
-                  value={targetTerm}
-                  onValueChange={setTargetTerm}
-                  aria-label={t("Catalog semester", "查课学期")}
-                  className="min-h-11 max-w-full border-none bg-transparent px-0 text-control"
-                >
-                  <option value="">{t("Original terms", "原始学期")}</option>
-                  {terms.map((term) => (
-                    <option key={term.value} value={semesterCode(term.value)}>
-                      {term.value}
-                    </option>
-                  ))}
-                </ChoiceSelect>
-                <ChoiceSelect
-                  aria-label={t("Sort courses", "课程排序")}
-                  value={order}
-                  onValueChange={(v) => setOrder(v as ReadingOrder)}
-                  className="min-h-11 max-w-full border-none bg-transparent px-0 text-control"
-                >
-                  <option value="author">
-                    {t("Original order", "原始排序")}
-                  </option>
-                  <option value="rated">{t("Top rated", "评分优先")}</option>
-                  <option value="code">{t("Course code", "课程代码")}</option>
-                </ChoiceSelect>
+                </label>
                 <Button
+                  size="sm"
                   variant="ghost"
-                  className="min-h-11 px-1! text-control"
+                  className="min-h-11 rounded-lg text-muted-foreground aria-pressed:bg-[#fff0cc] aria-pressed:text-[#674517]"
                   aria-pressed={showNotes}
                   onClick={() => setShowNotes(!showNotes)}
                 >
@@ -741,8 +774,38 @@ export function ListView({
                     ? t("Hide notes", "隐藏批注")
                     : t("Show notes", "显示批注")}
                 </Button>
+                <div className="col-span-full flex min-w-0 flex-wrap items-center justify-between gap-x-1 @2xl/browse:col-span-1 @2xl/browse:gap-x-2">
+                  <ChoiceSelect
+                    value={targetTerm}
+                    onValueChange={setTargetTerm}
+                    aria-label={t("Catalog semester", "查课学期")}
+                    optionIcon={(value) => (
+                      <SeasonMark term={value} size={24} />
+                    )}
+                    className="min-h-11! max-w-full border-transparent bg-transparent px-1! text-control hover:bg-muted"
+                  >
+                    <option value="">{t("Original terms", "原始学期")}</option>
+                    {terms.map((term) => (
+                      <option key={term.value} value={semesterCode(term.value)}>
+                        {term.value}
+                      </option>
+                    ))}
+                  </ChoiceSelect>
+                  <ChoiceSelect
+                    aria-label={t("Sort courses", "课程排序")}
+                    value={order}
+                    onValueChange={(v) => setOrder(v as ReadingOrder)}
+                    className="min-h-11! max-w-full border-transparent bg-transparent px-1! text-control hover:bg-muted"
+                  >
+                    <option value="author">
+                      {t("Original order", "原始排序")}
+                    </option>
+                    <option value="rated">{t("Top rated", "评分优先")}</option>
+                    <option value="code">{t("Course code", "课程代码")}</option>
+                  </ChoiceSelect>
+                </div>
                 {!!targetTerm && (
-                  <p className="basis-full text-meta text-muted-foreground">
+                  <p className="col-span-full text-meta text-muted-foreground">
                     {t(
                       "Course links search this semester. Original sections may not be offered.",
                       "课程链接将查询所选学期。原班次当期不一定开设。",
