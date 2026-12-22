@@ -21,6 +21,7 @@ type Props = {
   variant: Variant;
   terms: PathwayTerm[];
   compare?: Variant;
+  compareTerms?: PathwayTerm[];
   onToggle: () => void;
   onAdopt: () => void;
   picking: boolean;
@@ -32,6 +33,7 @@ export function PathwayOverview({
   variant,
   terms,
   compare,
+  compareTerms,
   onToggle,
   onAdopt,
   picking,
@@ -39,7 +41,9 @@ export function PathwayOverview({
 }: Props) {
   const t = (en: string, zh: string) => text(locale, en, zh);
   const baseline = materialize(data, "standard");
-  const target = compare ? materialize(data, compare.id) : terms;
+  const target = compare
+    ? (compareTerms ?? materialize(data, compare.id))
+    : terms;
   const difference = compareSchedules(compare ? terms : baseline, target);
   const stats = summaryOf(terms),
     other = summaryOf(target);
@@ -51,9 +55,10 @@ export function PathwayOverview({
     "courses changed",
     "门课有变动",
   );
-  const from =
-    compare || data.authorPlan
-      ? optionLabel(variant, locale)
+  const from = compare
+    ? optionLabel(variant, locale)
+    : data.authorPlan
+      ? optionLabel(data.variants[0], locale)
       : t("Four-year plan", "四年基准");
   const to = optionLabel(compare ?? variant, locale);
   const name = t(variant.title, variant.titleZh);
@@ -121,6 +126,7 @@ export function PathwayOverview({
                       key: current.key,
                       current,
                       candidate: undefined,
+                      countDelta: 0,
                       delta: 0,
                     }))
               }
@@ -134,9 +140,26 @@ export function PathwayOverview({
         >
           {compare ? (
             <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)_minmax(0,1.15fr)] items-center gap-x-2 gap-y-1 text-meta wrap-anywhere tabular-nums lg:gap-y-3">
-              <span className="text-slate-600">{t("Credits", "学分")}</span>
+              <span className="text-slate-600">{t("Plan", "课单")}</span>
               <strong className="text-center text-[#087565]">A · {from}</strong>
               <strong className="text-center text-[#6145bd]">B · {to}</strong>
+              <span className="text-slate-600">{t("Courses", "课程数")}</span>
+              {[terms, target].map((list, i) => (
+                <span
+                  key={i}
+                  className={
+                    i
+                      ? "text-center text-control font-semibold text-[#6145bd]"
+                      : "text-center text-control font-medium"
+                  }
+                >
+                  {list.reduce(
+                    (n, term) =>
+                      n + term.items.filter((item) => !item.reserved).length,
+                    0,
+                  )}
+                </span>
+              ))}
               {rows.map(([k, a, b]) => (
                 <div className="contents" key={k}>
                   <span className="text-slate-600">{k}</span>
@@ -170,10 +193,14 @@ export function PathwayOverview({
                 {variant.id !== "standard" || n > 0 ? (
                   <PathwayPanel
                     title={name}
-                    description={t(
-                      "Compared with the four-year plan",
-                      "与四年基准课单相比",
-                    )}
+                    description={
+                      data.authorPlan
+                        ? t("Compared with ", "对比 ") + from
+                        : t(
+                            "Compared with the four-year plan",
+                            "与四年基准课单相比",
+                          )
+                    }
                     initial={n ? "changes" : "notes"}
                     panels={[
                       ...(n
@@ -184,7 +211,7 @@ export function PathwayOverview({
                               body: (
                                 <Changes
                                   locale={locale}
-                                  changes={difference.changes}
+                                  comparison={difference}
                                   a={from}
                                   b={to}
                                 />
@@ -291,12 +318,7 @@ export function PathwayOverview({
               </Button>
             </PathwayPanel>
           </div>
-          <Changes
-            locale={locale}
-            changes={difference.changes}
-            a={t("Current", "当前") + " · " + from}
-            b={t("Alternative", "对比") + " · " + to}
-          />
+          <Changes locale={locale} comparison={difference} a={from} b={to} />
           <p className="mt-2 text-meta text-slate-600">
             {t(
               "Course details below follow the current plan. Using the other plan resets swaps.",

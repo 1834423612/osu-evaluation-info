@@ -49,17 +49,46 @@ export function summaryOf(terms: PathwayTerm[]) {
     summerCourses: summers.reduce((n, t) => n + t.items.length, 0),
   };
 }
-type Position = { code: string; key: string; transfer: boolean };
+type Position = {
+  code: string;
+  original: string;
+  title: string;
+  key: string;
+  credits: number;
+  transfer: boolean;
+  reserved: boolean;
+};
 function placements(terms: PathwayTerm[]) {
-  const byOriginal = new Map<string, Position>();
-  for (const { key, items } of terms)
-    for (const { code, original, transfer } of items)
-      byOriginal.set(original, { code, key, transfer });
-  return byOriginal;
+  return terms.flatMap(({ key, items }) =>
+    items.map(
+      ({ code, original, credits, transfer, reserved, title }): Position => ({
+        code,
+        original,
+        credits,
+        transfer,
+        reserved,
+        title,
+        key,
+      }),
+    ),
+  );
 }
+function change(from: Position | undefined, to: Position | undefined) {
+  return {
+    original: (from ?? to)!.original,
+    from,
+    to,
+    moved: !!from && !!to && from.key !== to.key,
+    swapped: !!from && !!to && from.code !== to.code,
+    creditChanged: !!from && !!to && from.credits !== to.credits,
+    sourceChanged:
+      !!from &&
+      !!to &&
+      (from.transfer !== to.transfer || from.reserved !== to.reserved),
+  };
+}
+
 export function compareSchedules(before: PathwayTerm[], after: PathwayTerm[]) {
-  const a = placements(before),
-    b = placements(after);
   const keys = new Set([...before, ...after].map((t) => t.key));
   const terms = [...keys].sort().map((key) => {
     const current = before.find((t) => t.key === key);
@@ -69,19 +98,60 @@ export function compareSchedules(before: PathwayTerm[], after: PathwayTerm[]) {
       current,
       candidate,
       delta: (candidate?.load ?? 0) - (current?.load ?? 0),
+      countDelta: (candidate?.items.length ?? 0) - (current?.items.length ?? 0),
     };
   });
-  const changes = [];
-  for (const original of new Set([...a.keys(), ...b.keys()])) {
-    const from = a.get(original),
-      to = b.get(original);
-    if (
-      from?.key !== to?.key ||
-      from?.code !== to?.code ||
-      from?.transfer !== to?.transfer
-    )
-      changes.push({ original, from, to });
+
+  // Match occurrences, not just the original slot. A replacement may expand
+  // into several courses and repeatable classes may occupy different terms.
+  const left = placements(before),
+    right = new Set(placements(after));
+  const pairs = new Map<Position, Position>();
+  function pair(matches: (a: Position, b: Position) => boolean) {
+    for (const a of left) {
+      if (pairs.has(a)) continue;
+      for (const b of right) {
+        if (!matches(a, b)) continue;
+        pairs.set(a, b);
+        right.delete(b);
+        break;
+      }
+    }
   }
+  pair(
+    (a, b) =>
+      a.code === b.code &&
+      a.key === b.key &&
+      a.credits === b.credits &&
+      a.transfer === b.transfer &&
+      a.reserved === b.reserved,
+  );
+  pair((a, b) => a.code === b.code && a.key === b.key);
+  pair((a, b) => a.code === b.code);
+  // A swap is well-defined only if a single unmatched course remains on each side.
+  const unique = (items: Position[]) => {
+    const seen = new Map<string, number>();
+    for (const item of items)
+      seen.set(item.original, (seen.get(item.original) ?? 0) + 1);
+    return seen;
+  };
+  const aCount = unique(left.filter((a) => !pairs.has(a))),
+    bCount = unique([...right]);
+  pair(
+    (a, b) =>
+      a.original === b.original &&
+      aCount.get(a.original) === 1 &&
+      bCount.get(b.original) === 1,
+  );
+  const changes = [
+    ...left
+      .map((a) => change(a, pairs.get(a)))
+      .filter(
+        (c) =>
+          !c.to || c.moved || c.swapped || c.creditChanged || c.sourceChanged,
+      ),
+    ...[...right].map((b) => change(undefined, b)),
+  ];
   return { terms, changes };
 }
 export type Comparison = ReturnType<typeof compareSchedules>;
