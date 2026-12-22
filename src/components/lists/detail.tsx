@@ -1,12 +1,10 @@
 import { requestConfirmation } from "@/components/ui/confirmation";
-import { StudyReader } from "./study-reader";
-import { ReadingGroup } from "./reading-group";
+import { SectionReader } from "./section-reader";
 import { PublicationNotice } from "@/components/user-data/publication-notice";
 import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Community } from "@/components/community/community";
-import { SeasonMark } from "@/components/planning/semester-visuals";
 import { FeedbackButton } from "@/components/feedback/feedback";
 import {
   ShareLinkField,
@@ -19,14 +17,6 @@ import { PageHeader, SectionHeading } from "@/components/ui/page-header";
 import { StateNotice } from "@/components/ui/workspace-panel";
 import { WorkspaceDialog } from "@/components/ui/workspace-dialog";
 import { text, type Locale } from "@/lib/i18n";
-import { ChoiceSelect } from "@/components/ui/choice-select";
-import { SearchField } from "@/components/ui/search-field";
-import { suggestions } from "@/lib/lists/suggestions";
-import {
-  semesterCode,
-  filterGroups,
-  type ReadingOrder,
-} from "@/lib/lists/editor";
 import type { ListDetail, ListSummary, ListMutation } from "@/lib/lists/model";
 import { notify } from "@/lib/notify";
 import { sharingDate } from "@/lib/saved/share-links";
@@ -209,10 +199,6 @@ export function ListView({
 }) {
   const router = useRouter();
   const t = (en: string, zh: string) => text(locale, en, zh);
-  const [targetTerm, setTargetTerm] = useState("");
-  const [order, setOrder] = useState<ReadingOrder>("author");
-  const [query, setQuery] = useState("");
-  const [showNotes, setShowNotes] = useState(false);
   const [editing, setEditing] = useState<ListDetail>();
   const [compare, setCompare] = useState<ListSummary>();
   const [history, setHistory] = useState(false);
@@ -381,8 +367,6 @@ export function ListView({
       </div>
     );
   const target = { kind: "list" as const, id: row.id, label: row.title };
-  const groups = filterGroups(row.content.groups, query, order);
-  const terms = suggestions("term", "", locale);
   const { version } = row;
   const visible = row.visibility === "public";
   const hasSidebar = Boolean(row.content.description || row.parent || visible);
@@ -639,14 +623,6 @@ export function ListView({
             </ul>
           </section>
         )}
-        {row.content.study && (
-          <StudyReader
-            key={row.id + "-" + row.version}
-            study={row.content.study}
-            title={row.content.title}
-            locale={locale}
-          />
-        )}
         <div
           className={
             hasSidebar
@@ -755,95 +731,12 @@ export function ListView({
               )}
             </div>
           )}
-          <div className="@container/browse min-w-0 space-y-5 lg:col-start-1 lg:row-start-1">
-            {row.itemCount > 0 && (
-              <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 text-control @2xl/browse:grid-cols-[minmax(0,1fr)_auto_auto] @2xl/browse:gap-x-3">
-                <label className="flex min-w-0 cursor-text items-center gap-2 rounded-xl border border-[#dcd6cf] bg-white px-3 focus-within:border-primary focus-within:ring-1 focus-within:ring-primary">
-                  <Iconify
-                    iconify="lucide:search"
-                    size={17}
-                    className="shrink-0 text-muted-foreground"
-                  />
-                  <SearchField
-                    aria-label={t("Search this list", "课单内搜索")}
-                    value={query}
-                    onValueChange={setQuery}
-                    className="min-h-11 w-full min-w-0 bg-transparent outline-none! placeholder:text-muted-foreground"
-                    placeholder={t("Search list", "课单内搜索")}
-                  />
-                </label>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  className="min-h-11 rounded-lg text-muted-foreground aria-pressed:bg-[#fff0cc] aria-pressed:text-[#674517]"
-                  aria-pressed={showNotes}
-                  onClick={() => setShowNotes(!showNotes)}
-                >
-                  <Iconify iconify="lucide:pencil" />
-                  {showNotes
-                    ? t("Hide notes", "隐藏批注")
-                    : t("Show notes", "显示批注")}
-                </Button>
-                <div className="col-span-full flex min-w-0 flex-wrap items-center justify-between gap-x-1 @2xl/browse:col-span-1 @2xl/browse:gap-x-2">
-                  <ChoiceSelect
-                    value={targetTerm}
-                    onValueChange={setTargetTerm}
-                    aria-label={t("Catalog semester", "查课学期")}
-                    optionIcon={(value) => (
-                      <SeasonMark term={value} size={24} />
-                    )}
-                    className="min-h-11! max-w-full border-transparent bg-transparent px-1! text-control hover:bg-muted"
-                  >
-                    <option value="">{t("Original terms", "原始学期")}</option>
-                    {terms.map((term) => (
-                      <option key={term.value} value={semesterCode(term.value)}>
-                        {term.value}
-                      </option>
-                    ))}
-                  </ChoiceSelect>
-                  <ChoiceSelect
-                    aria-label={t("Sort courses", "课程排序")}
-                    value={order}
-                    onValueChange={(v) => setOrder(v as ReadingOrder)}
-                    className="min-h-11! max-w-full border-transparent bg-transparent px-1! text-control hover:bg-muted"
-                  >
-                    <option value="author">
-                      {t("Original order", "原始排序")}
-                    </option>
-                    <option value="rated">{t("Top rated", "评分优先")}</option>
-                    <option value="code">{t("Course code", "课程代码")}</option>
-                  </ChoiceSelect>
-                </div>
-                {!!targetTerm && (
-                  <p className="col-span-full text-meta text-muted-foreground">
-                    {t(
-                      "Course links search this semester. Original sections may not be offered.",
-                      "课程链接将查询所选学期。原班次当期不一定开设。",
-                    )}
-                  </p>
-                )}
-              </div>
-            )}
-            {query.trim() && !groups.length && (
-              <StateNotice>
-                {t("No matching courses or notes.", "没有匹配的课程或批注。")}
-              </StateNotice>
-            )}
-            {groups.map((group, groupIndex) => (
-              <ReadingGroup
-                key={group.id}
-                group={group}
-                groupIndex={groupIndex}
-                row={row}
-                locale={locale}
-                targetTerm={targetTerm}
-                showNotes={showNotes}
-              />
-            ))}
-            {!row.content.study && !row.content.groups.length && (
-              <StateNotice>{t("No groups yet.", "暂无分区。")}</StateNotice>
-            )}
-          </div>
+          <SectionReader
+            key={row.id + "-" + row.version}
+            row={row}
+            content={row.content}
+            locale={locale}
+          />
         </div>
         {!!row.children.length && (
           <section className="mt-8 border-t border-[#d7cabc] pt-5">

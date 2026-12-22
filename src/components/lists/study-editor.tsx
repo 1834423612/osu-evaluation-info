@@ -1,16 +1,30 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChoiceSelect } from "@/components/ui/choice-select";
 import { Button } from "@/components/ui/button";
 import { Iconify } from "@/components/ui/icons";
 import { campusOptions, text, type Locale } from "@/lib/i18n";
-import { studySchema, type ListContent, type Study } from "@/lib/lists/model";
+import {
+  studySchema,
+  type ListContent,
+  type Study,
+  type ListItem,
+} from "@/lib/lists/model";
 import { studyFrom } from "@/lib/lists/study";
 import type { PathwaySummary } from "@/lib/lists/pathway-index";
 import type { Pathway } from "@/lib/lists/pathway-schedule";
-import { StudyCourses } from "./study-courses";
+import { studyTerms } from "./study-course-editor";
+import { StudyCourses, initialTerm } from "./study-courses";
 import { StudySettings } from "./study-settings";
 
+export type SemesterTargets = {
+  periods: string[];
+  used: Set<string>;
+  prepare: (term: string, source: ListItem) => void;
+};
 type Props = {
+  children: (offset: number, targets?: SemesterTargets) => ReactNode;
+  review: (selected: number, period?: string) => ReactNode;
+  addGroup: ReactNode;
   content: ListContent;
   update: (value: Partial<ListContent>) => void;
   locale: Locale;
@@ -28,11 +42,38 @@ async function readProgram(
   if (program?.code !== code) throw Error("unknown_program");
   return program;
 }
-export function StudyEditor({ content, update, locale }: Props) {
+export function StudyEditor({
+  content,
+  update,
+  locale,
+  children,
+  addGroup,
+  review,
+}: Props) {
   const t = (en: string, zh: string) => text(locale, en, zh);
   const data = content.study;
   const [view, setView] = useState<"courses" | "settings" | "rules">("courses");
-  const [selected, select] = useState(0);
+  const [selected, setSelected] = useState(0);
+  const [period, pick] = useState("");
+  const [source, setSource] = useState<{ key: number; item?: ListItem }>({
+    key: 0,
+  });
+  function select(index: number) {
+    setSelected(index);
+    pick("");
+    setSource({ key: 0 });
+  }
+  function activate(term: string, item?: ListItem) {
+    setSource((s) => ({ key: s.key + 1, item }));
+    pick(term);
+    requestAnimationFrame(() => {
+      const section = document.getElementById("semester-" + term);
+      section?.scrollIntoView({ block: "start" });
+      section
+        ?.querySelector<HTMLInputElement>('input[type="search"]')
+        ?.focus({ preventScroll: true });
+    });
+  }
   const [confirm, setConfirm] = useState(false);
   const [programs, setPrograms] = useState<PathwaySummary[]>();
   const [program, setProgram] = useState("");
@@ -125,19 +166,10 @@ export function StudyEditor({ content, update, locale }: Props) {
       }),
     });
     select(0);
+    activate(initialTerm(content.term));
     setView("courses");
   }
 
-  const heading = (
-    <h2 className="flex items-center gap-2 text-card-title font-semibold text-slate-900">
-      <Iconify
-        iconify="lucide:calendar-days"
-        className="text-teal-700"
-        size={19}
-      />
-      {t("Semester plans", "分学期编排")}
-    </h2>
-  );
   const chooseProgram = (
     <>
       {programs ? (
@@ -196,59 +228,84 @@ export function StudyEditor({ content, update, locale }: Props) {
       )}
     </>
   );
+  const toolbar = (addSemester: () => void, full = false) => (
+    <div className="flex min-w-0 flex-wrap items-center gap-2">
+      {addGroup}
+      <Button
+        type="button"
+        variant="outline"
+        className="min-h-11 rounded-lg max-sm:text-[0.9375rem]"
+        disabled={busy || full}
+        onClick={addSemester}
+      >
+        <Iconify iconify="lucide:calendar-days" />
+        {t("Add semester", "添加学期")}
+      </Button>
+      {!data && chooseProgram}
+    </div>
+  );
   if (!data)
     return (
       <section
-        data-study-entry=""
-        className="my-5 grid min-w-0 grid-cols-1 gap-2 rounded-2xl border border-teal-100 bg-gradient-to-br from-teal-50 via-white to-sky-50 p-4 text-control sm:p-5"
+        data-list-editor=""
+        className="mt-3 grid min-w-0 grid-cols-1 gap-4 text-control"
       >
-        {heading}
-        <p className="text-control text-slate-600">
-          {t(
-            "Choose a semester, then search by course number, title or instructor.",
-            "选好学期，输入课号、课程名或教师即可添加。",
-          )}
-        </p>
-        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-2">
-          <Button
-            type="button"
-            size="sm"
-            disabled={busy}
-            className="min-h-11 rounded-lg bg-teal-800 px-3 text-white hover:bg-teal-900"
-            onClick={create}
-          >
-            <Iconify iconify="lucide:plus" />
-            {t("Blank plan", "空白方案")}
-          </Button>
-          {chooseProgram}
-        </div>
+        <h2 className="sr-only">{t("Course groups", "课程分区")}</h2>
+        {review(0)}
+        {toolbar(create)}
+        {children(0)}
       </section>
     );
   const versions = data.versions,
     index = Math.min(selected, versions.length - 1),
     version = versions[index];
+  const periods = new Set(version.courses.map((c) => c.period));
+  const first = [...periods].sort().at(0) ?? initialTerm(content.term);
+  const active = period || first;
+  const offset = periods.size + Number(!periods.has(active));
+  function addSemester() {
+    const last = [...periods].sort().at(-1) ?? active;
+    const next = periods.has(active)
+      ? (studyTerms.find((k) => k > last) ??
+        studyTerms.find((k) => !periods.has(k)))
+      : active;
+    if (next) activate(next);
+  }
   const edit = (patch: Partial<Study>) =>
     update({ study: { ...data, ...patch } });
-  const change = (patch: Partial<typeof version>) =>
-    edit({
-      versions: versions.map((v, i) => (i === index ? { ...v, ...patch } : v)),
+  const change = (
+    patch: Partial<typeof version>,
+    groups?: ListContent["groups"],
+  ) =>
+    update({
+      study: {
+        ...data,
+        versions: versions.map((v, i) =>
+          i === index ? { ...v, ...patch } : v,
+        ),
+      },
+      ...(groups && { groups }),
     });
   const validation = studySchema.safeParse(data);
   const issue = validation.error?.issues[0].path ?? [];
   const issueAt = typeof issue[1] === "number" ? issue[1] : 0;
 
   const count = version.courses.length;
-  const termCount = new Set(version.courses.map((c) => c.period)).size;
+  const termCount = periods.size;
   const total = +version.courses
     .reduce((sum, c) => sum + (Number.isFinite(c.hours) ? c.hours : 0), 0)
     .toFixed(2);
   return (
     <section
+      data-list-editor=""
       data-study-editor=""
-      className="my-5 grid min-w-0 grid-cols-1 gap-3 rounded-2xl border border-slate-200 bg-gradient-to-b from-[#eff8f7] to-slate-50 p-3 text-control sm:p-5"
+      className="mt-3 grid min-w-0 grid-cols-1 gap-4 text-control"
     >
+      <h2 className="sr-only">{t("Course groups", "课程分区")}</h2>
+      {review(index, active)}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        {heading}
+        {view === "courses" &&
+          toolbar(addSemester, termCount >= 24 || count >= 100)}
         {view === "courses" && (
           <label className="inline-flex min-w-0 items-center gap-1.5 text-meta text-slate-600">
             <Iconify
@@ -407,11 +464,26 @@ export function StudyEditor({ content, update, locale }: Props) {
             version={version}
             study={data}
             reference={reference}
-            term={content.term}
+            selected={index}
+            period={active}
+            source={source}
+            activate={activate}
             locale={locale}
             groups={content.groups}
             change={change}
           />
+          {children(
+            offset,
+            count < 100
+              ? {
+                  periods: [...new Set([...periods, active])].sort(),
+                  used: new Set(
+                    version.courses.flatMap((c) => [c.code, ...c.options]),
+                  ),
+                  prepare: activate,
+                }
+              : undefined,
+          )}
         </>
       ) : (
         <StudySettings

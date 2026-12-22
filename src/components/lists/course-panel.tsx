@@ -18,7 +18,8 @@ import {
 } from "@/components/ui/sheet";
 import { localizedTermCode, text, type Locale } from "@/lib/i18n";
 import { itemLink } from "@/lib/lists/editor";
-import type { ListDetail, ListItem } from "@/lib/lists/model";
+import type { SectionItem } from "@/lib/lists/sections";
+import type { ListDetail } from "@/lib/lists/model";
 import { CourseFacts } from "./course-heading";
 
 export function CoursePanel({
@@ -29,7 +30,7 @@ export function CoursePanel({
   onClosed,
 }: {
   row: ListDetail;
-  item: ListItem;
+  item: SectionItem;
   targetTerm: string;
   locale: Locale;
   onClosed: () => void;
@@ -37,6 +38,7 @@ export function CoursePanel({
   const close = useRef<HTMLButtonElement>(null);
   const layer = useDialogLayer(8400);
   const switched = !!targetTerm && targetTerm !== item.term;
+  const planned = item.planned ?? item.placement;
   const code = item.subject + " " + item.catalogNumber;
   const t = (en: string, zh: string) => text(locale, en, zh);
   return (
@@ -79,6 +81,25 @@ export function CoursePanel({
           </SheetDescription>
           <CourseFacts item={item} locale={locale} original={switched} />
         </div>
+        {planned && (
+          <dl className="grid gap-2 text-control wrap-anywhere">
+            {[
+              [t("Requirements", "修读要求"), planned.requirement],
+              [t("Alternatives", "备选课程"), planned.options.join(", ")],
+              [t("Follow-up courses", "后续课程"), planned.next.join(", ")],
+            ].map(
+              ([label, value]) =>
+                value && (
+                  <div key={label}>
+                    <dt className="font-medium">{label}</dt>
+                    <dd className="whitespace-pre-wrap text-muted-foreground">
+                      {value}
+                    </dd>
+                  </div>
+                ),
+            )}
+          </dl>
+        )}
         {item.score && (
           <p className="flex items-center gap-2 text-control font-medium">
             {t("Creator rating", "作者评分")}
@@ -103,7 +124,7 @@ export function CoursePanel({
             </p>
           </section>
         )}
-        {row.visibility === "public" && (
+        {!item.planned && row.visibility === "public" && (
           <DialogContentLayer.Provider value={layer.content}>
             <Community
               target={{
@@ -115,24 +136,26 @@ export function CoursePanel({
           </DialogContentLayer.Provider>
         )}
       </div>
-      <SheetFooter className="shrink-0 gap-2 border-t border-border pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-6">
-        {switched && (
-          <p className="text-meta text-muted-foreground">
-            {t("Catalog semester", "查课学期")} ·{" "}
-            {localizedTermCode(targetTerm, locale)}
-          </p>
-        )}
-        <Button asChild className="min-h-11 w-full rounded-xl">
-          <Link href={itemLink(item, targetTerm)} prefetch={false}>
-            {switched
-              ? t("Search selected term", "查询所选学期")
-              : item.classNumber
-                ? t("View section", "查看班次")
-                : t("View course", "查看课程")}
-            <Iconify iconify="lucide:arrow-up-right" />
-          </Link>
-        </Button>
-      </SheetFooter>
+      {!item.planned?.code.startsWith("@") && (
+        <SheetFooter className="shrink-0 gap-2 border-t border-border pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-6">
+          {switched && (
+            <p className="text-meta text-muted-foreground">
+              {t("Catalog semester", "查课学期")} ·{" "}
+              {localizedTermCode(targetTerm, locale)}
+            </p>
+          )}
+          <Button asChild className="min-h-11 w-full rounded-xl">
+            <Link href={itemLink(item, targetTerm)} prefetch={false}>
+              {switched
+                ? t("Search selected term", "查询所选学期")
+                : item.classNumber
+                  ? t("View section", "查看班次")
+                  : t("View course", "查看课程")}
+              <Iconify iconify="lucide:arrow-up-right" />
+            </Link>
+          </Button>
+        </SheetFooter>
+      )}
     </SheetContent>
   );
 }

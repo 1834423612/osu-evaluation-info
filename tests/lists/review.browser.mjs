@@ -178,7 +178,7 @@ try {
         .fill("Autumn 2026");
       await shot("editor");
       await page.goto(origin + "/lists?create=1");
-      await button(t("Blank plan", "空白方案")).press("Enter");
+      await button(t("Add semester", "添加学期")).press("Enter");
       assert.equal(
         await page
           .getByLabel(t("List title", "课单标题"), { exact: true })
@@ -318,26 +318,44 @@ try {
       await variable.fill("2");
       await add("STAT 4193").click();
       await studio
-        .locator("[data-edit-study]")
+        .locator('[data-list-section="1272"]')
         .getByText("STAT 4193", { exact: true })
         .waitFor();
       await studio.evaluate((el) =>
         el.scrollIntoView({ block: "center", behavior: "instant" }),
       );
       await shot("study-blank");
-      const selectedTerm = studio
-        .getByRole("group", {
-          name: t("Scheduled terms", "已有学期"),
-          exact: true,
-        })
-        .getByRole("button", { pressed: true });
-      assert.ok(
-        await selectedTerm.evaluate((el) => {
-          const term = el.getBoundingClientRect();
-          const lane = el.parentElement.getBoundingClientRect();
-          return term.left >= lane.left - 1 && term.right <= lane.right + 1;
-        }),
+      const visibleSections = async (root) =>
+        root
+          .locator("[data-list-section]")
+          .evaluateAll((nodes) => nodes.map((el) => el.dataset.listSection));
+      assert.deepEqual(await visibleSections(studio), ["1268", "1272"]);
+      assert.equal(
+        await studio
+          .locator("[data-active-semester]")
+          .getAttribute("data-list-section"),
+        "1272",
       );
+      await studio
+        .getByLabel("MATH 1151 " + t("Note", "批注"), { exact: true })
+        .fill("Start here");
+      await button(t("Preview", "预览")).click();
+      const plannedPreview = page.getByRole("dialog");
+      await plannedPreview.getByText("Start here").waitFor();
+      assert.deepEqual(await visibleSections(plannedPreview), ["1268", "1272"]);
+      assert.equal(
+        await plannedPreview.getByText("MATH 1151", { exact: true }).count(),
+        1,
+      );
+      assert.equal(
+        await plannedPreview
+          .getByText(/No groups yet|暂无分区|No courses yet|暂无课程/)
+          .count(),
+        0,
+      );
+      await shot("study-preview");
+      await page.keyboard.press("Escape");
+      await plannedPreview.waitFor({ state: "hidden" });
       await button(t("Save list", "保存课单")).click();
       await page.locator("[data-study-reader]").waitFor();
       await page.reload();
@@ -358,6 +376,124 @@ try {
       assert.equal(savedCourses[0].title, title);
       assert.deepEqual(savedCourses[0].areas, ["F2"]);
       assert.doesNotMatch(JSON.stringify(savedCourses), /Pearson|SSLE|3\.7/);
+      assert.equal(savedCourses[0].note, "Start here");
+      assert.deepEqual(await visibleSections(page), ["1268", "1272"]);
+
+      // A pre-existing mixed list stays readable and editable without copying
+      // the scheduled rows into the regular groups or dropping annotations.
+      const mixed = content("Carry me");
+      mixed.study = structuredClone(storedStudy.content.study);
+      mixed.study.versions[0].courses = [savedCourses[1]];
+      const mixedRow = await as(me, {
+        ...base,
+        action: "create",
+        content: mixed,
+      });
+      await page.goto(origin + "/lists/" + mixedRow.id);
+      const published = page.locator("[data-study-reader]");
+      await published.waitFor();
+      assert.equal((await readList(db, me, mixedRow.id)).itemCount, 2);
+      assert.deepEqual(await visibleSections(published), ["1272", "custom"]);
+      await button(t("Show notes", "显示批注")).click();
+      await published.getByText("Carry me").waitFor();
+      const filter = published.getByLabel(t("Search this list", "课单内搜索"), {
+        exact: true,
+      });
+      await filter.fill("4193");
+      assert.deepEqual(await visibleSections(published), ["1272"]);
+      await filter.fill("");
+      await published
+        .locator('[data-list-section="1272"]')
+        .getByRole("button", { name: t("Details", "详情") })
+        .click();
+      await page
+        .getByRole("dialog")
+        .getByText("Individual Studies", { exact: true })
+        .waitFor();
+      await page.keyboard.press("Escape");
+      await page.getByRole("dialog").waitFor({ state: "hidden" });
+      await published.evaluate((el) =>
+        el.scrollIntoView({ block: "center", behavior: "instant" }),
+      );
+      await shot("study-mixed-reader");
+      await button(t("Edit list", "编辑课单")).click();
+      await studio.waitFor();
+      assert.deepEqual(await visibleSections(studio), ["1272", "custom"]);
+      const moveCourse = studio.getByLabel(t("Move from group", "从分区移入"), {
+        exact: true,
+      });
+      await moveCourse.click();
+      await page
+        .locator('[role="option"][data-choice-value="' + item + '"]')
+        .click();
+      await choice("MATH 1151").waitFor();
+      assert.equal(
+        await studio.locator('[data-list-section="custom"] li').count(),
+        1,
+      );
+      await field.press("Escape");
+      assert.equal(
+        await studio.locator('[data-list-section="custom"] li').count(),
+        1,
+      );
+      await studio
+        .locator('[data-list-section="custom"]')
+        .getByLabel(t("Move MATH 1151 to group", "移动 MATH 1151 至分区"), {
+          exact: true,
+        })
+        .click();
+      await page.locator('[role="option"][data-choice-value="1272"]').click();
+      await add("MATH 1151").click();
+      const scheduled = studio.locator('[data-list-section="1272"]');
+      const carried = scheduled.getByLabel("MATH 1151 " + t("Note", "批注"), {
+        exact: true,
+      });
+      assert.equal(await carried.inputValue(), "Carry me");
+      assert.equal(
+        await studio.locator('[data-list-section="custom"] li').count(),
+        0,
+      );
+      await scheduled.evaluate((el) =>
+        el.scrollIntoView({ block: "center", behavior: "instant" }),
+      );
+      await shot("study-mixed-editor");
+      await button(t("Publish list", "发布课单")).click();
+      await published
+        .locator('[data-list-section="1272"]')
+        .getByText("MATH 1151", { exact: true })
+        .waitFor();
+      assert.deepEqual(await visibleSections(published), ["1272"]);
+      const persisted = await readList(db, me, mixedRow.id);
+      assert.equal(persisted.content.groups[0].items.length, 0);
+      const moved = persisted.content.study.versions[0].courses[1];
+      assert.equal(moved.note, "Carry me");
+      assert.equal(moved.score, 4);
+      assert.equal(moved.origin.classNumber, "12345");
+      await page.reload();
+      await button(t("Edit list", "编辑课单")).click();
+      await studio
+        .getByLabel(t("Move MATH 1151 to group", "移动 MATH 1151 至分区"), {
+          exact: true,
+        })
+        .click();
+      await page
+        .locator('[role="option"][data-choice-value="' + group + '"]')
+        .click();
+      await studio
+        .locator('[data-list-section="custom"]')
+        .getByLabel("MATH 1151 " + t("Note", "批注"), { exact: true })
+        .waitFor();
+      await button(t("Publish list", "发布课单")).click();
+      await published
+        .locator('[data-list-section="custom"]')
+        .getByText("MATH 1151", { exact: true })
+        .waitFor();
+      assert.deepEqual(await visibleSections(published), ["1272", "custom"]);
+      const restored = (await readList(db, me, mixedRow.id)).content.groups[0]
+        .items[0];
+      const { placement, ...entry } = restored;
+      assert.deepEqual(entry, mixed.groups[0].items[0]);
+      assert.equal(placement.hours, 5);
       await context.unroute(origin + "/api/catalog/search?*");
       await context.unroute(origin + "/api/evaluations");
       await context.unroute(origin + "/api/rmp/summaries");
@@ -418,6 +554,17 @@ try {
         .waitFor();
       assert.ok(!page.url().includes("variant="));
       await shot("study-reader");
+      await button(t("Compare & save", "对比与另存")).click();
+      await authored
+        .locator("[data-study-tools]")
+        .getByRole("heading", { name: "My study variant" })
+        .waitFor();
+      assert.equal(await authored.locator("[data-list-section]").count(), 0);
+      await button(t("Back to sections", "返回分区")).click();
+      await authored
+        .getByRole("heading", { name: "My study variant" })
+        .waitFor();
+      assert.ok((await authored.locator("[data-list-section]").count()) > 1);
       await page.goto(origin + "/lists/" + id);
       const review = button(t("Review proposal", "查看提议"));
       await review.waitFor();
@@ -694,13 +841,14 @@ try {
       for (const label of [
         "Calculus I",
         "River",
-        "Later",
         "1152",
         t("Only me", "仅自己"),
         t("Spring 2027", "2027 春季"),
       ])
         assert.ok(previewText.includes(label), label + " " + previewText);
       assert.ok(!previewText.includes("Private version message"));
+      assert.ok(!previewText.includes("Later"));
+      assert.deepEqual(await visibleSections(preview), ["custom"]);
       assert.equal(await preview.getByRole("link").count(), 0);
       await shot("reader-preview");
       await page.keyboard.press("Escape");
@@ -714,6 +862,11 @@ try {
         (await readList(db, me, draftList.id)).content.groups[0].items[1].note,
         "New comment only in draft",
       );
+      assert.equal(
+        (await readList(db, me, draftList.id)).content.groups[1].title,
+        "Later",
+      );
+      assert.deepEqual(await visibleSections(page), ["custom"]);
       assert.deepEqual(errors, []);
       console.log("List collaboration passed", locale, width);
     } catch (err) {

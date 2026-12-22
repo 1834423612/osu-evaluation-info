@@ -5,17 +5,23 @@ import { Iconify } from "@/components/ui/icons";
 import { WorkspaceDialog } from "@/components/ui/workspace-dialog";
 import { text, type Locale } from "@/lib/i18n";
 import { courseCodes } from "@/lib/lists/draft-review";
-import type { ListDetail, ListGroup, ListItem } from "@/lib/lists/model";
+import type { ListDetail } from "@/lib/lists/model";
+import type { ListSection, SectionItem } from "@/lib/lists/sections";
+import { SeasonMark } from "@/components/planning/semester-visuals";
 import { notify } from "@/lib/notify";
 import { copyLink } from "@/lib/saved/share-links";
 import { CourseHeading, GroupNumber } from "./course-heading";
 import { CoursePanel } from "./course-panel";
 
-function CopyCodes({ group, locale }: { group: ListGroup; locale: Locale }) {
+function CopyCodes({ group, locale }: { group: ListSection; locale: Locale }) {
   const [manual, setManual] = useState("");
+  const items = group.items.filter(
+    (item) => !item.planned?.code.startsWith("@"),
+  );
+  if (!items.length) return null;
   const label = text(locale, "Copy codes", "复制课号");
   async function copy() {
-    const codes = courseCodes(group.items);
+    const codes = courseCodes(items);
     if (await copyLink(codes))
       notify(text(locale, "Course codes copied", "已复制课程代码"));
     else setManual(codes);
@@ -69,7 +75,7 @@ function Item({
   row,
   locale,
 }: {
-  item: ListItem;
+  item: SectionItem;
   targetTerm: string;
   showNotes: boolean;
   index: number;
@@ -175,7 +181,7 @@ export function ReadingGroup({
   targetTerm = "",
   showNotes = true,
 }: {
-  group: ListGroup;
+  group: ListSection;
   groupIndex: number;
   locale: Locale;
   row?: ListDetail;
@@ -183,10 +189,22 @@ export function ReadingGroup({
   showNotes?: boolean;
 }) {
   const t = (en: string, zh: string) => text(locale, en, zh);
+  if (!group.items.length) return null;
+  const hours = +group.items
+    .reduce((n, c) => n + (c.planned?.hours || 0), 0)
+    .toFixed(2);
   return (
-    <section className="@container/entries min-w-0">
+    <section
+      data-list-section={group.period ?? "custom"}
+      className="@container/entries min-w-0"
+    >
       <div className="flex min-h-14 items-center gap-2 rounded-xl bg-[#f1edf3] pr-1 pl-3 @lg/entries:gap-3 @lg/entries:px-4">
         <GroupNumber index={groupIndex} />
+        {group.period && (
+          <span className="hidden @sm/entries:block">
+            <SeasonMark term={group.period} size={32} />
+          </span>
+        )}
         <h2 className="min-w-0 flex-1 py-2 text-card-title font-bold wrap-anywhere text-[#3d3047] @lg/entries:text-section-title">
           <span className="sr-only">
             {t("Group ", "分区 ")}
@@ -195,8 +213,19 @@ export function ReadingGroup({
           {group.title.trim() || t("Untitled group", "未命名分区")}
         </h2>
         <span className="shrink-0 text-meta text-muted-foreground tabular-nums last:mr-3">
-          {group.items.length}{" "}
-          {t(group.items.length === 1 ? "item" : "items", "项")}
+          {group.period ? (
+            <>
+              {hours}{" "}
+              <span className="hidden @xs/entries:inline">
+                {t("credits", "学分")}
+              </span>
+              <span className="@xs/entries:hidden">{t("cr", "学分")}</span>
+            </>
+          ) : (
+            group.items.length +
+            " " +
+            t(group.items.length === 1 ? "item" : "items", "项")
+          )}
         </span>
         {row && group.items.length > 0 && (
           <CopyCodes group={group} locale={locale} />
@@ -215,11 +244,6 @@ export function ReadingGroup({
           />
         ))}
       </ol>
-      {!group.items.length && (
-        <p className="mt-3 text-control text-muted-foreground">
-          {t("No courses yet.", "暂无课程。")}
-        </p>
-      )}
     </section>
   );
 }

@@ -1,4 +1,5 @@
 import { semesterCode } from "./editor.ts";
+import type { ListSection } from "./sections.ts";
 import type { ListGroup, ListItem } from "./model";
 
 type Issue = "empty" | "repeat" | "term" | "note";
@@ -18,14 +19,14 @@ const courseCode = (item: ListItem) =>
 
 // Group headings and notes have stable anchors even when courses move.
 export function draftChecks(
-  groups: ListGroup[],
+  groups: ListSection[],
   semester: string,
 ): DraftCheck[] {
   const seen = new Map<string, Position>();
   const checks: DraftCheck[] = [];
   const term = semesterCode(semester.trim());
   groups.forEach((group, g) => {
-    if (!group.items.length)
+    if (!group.period && !group.items.length)
       checks.push({
         group,
         position: [g + 1, 0],
@@ -46,6 +47,9 @@ export function draftChecks(
       const issues: Issue[] = [];
       if (first) issues.push("repeat");
       else seen.set(key, position);
+      // Keep scheduled offerings in the identity map, without asking authors
+      // to annotate an entire template or move it to a single semester.
+      if (group.period) return;
       if (term && original && term !== original) issues.push("term");
       if (!item.note.trim()) issues.push("note");
       if (issues.length)

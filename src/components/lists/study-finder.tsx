@@ -22,7 +22,13 @@ import {
   type CourseRecords,
   type StudyHit,
 } from "@/lib/lists/course-finder";
-import type { Study, StudyCourse, ListGroup } from "@/lib/lists/model";
+import type {
+  Study,
+  StudyCourse,
+  ListGroup,
+  ListItem,
+} from "@/lib/lists/model";
+import { courseKey } from "@/lib/lists/sections";
 import type { Pathway } from "@/lib/lists/pathway-schedule";
 
 type Props = {
@@ -32,8 +38,9 @@ type Props = {
   version: Study["versions"][number];
   reference?: Pathway;
   groups: ListGroup[];
-  add: (course: StudyCourse) => void;
-  manual: (code: string, title: string) => void;
+  initialSource?: ListItem;
+  add: (course: StudyCourse, source?: ListItem) => void;
+  manual: (code: string, title: string, source?: ListItem) => void;
 };
 type SearchResults = Awaited<ReturnType<typeof findStudyCourses>>;
 
@@ -283,9 +290,11 @@ function Result({
 export function StudyFinder(props: Props) {
   const { locale, study, version, period, manual, add, groups } = props;
   const t = (a: string, b: string) => text(locale, a, b);
-  const [raw, write] = useState("");
+  const [raw, write] = useState(
+    props.initialSource ? courseKey(props.initialSource) : "",
+  );
   const [retry, again] = useState(0);
-  const [pendingGroup, pick] = useState("");
+  const [pendingGroup, pick] = useState(props.initialSource?.id ?? "");
   const field = useRef<HTMLInputElement>(null);
   const query = courseQuery(raw);
   const result = useResults(study.campus, period, query, retry);
@@ -294,7 +303,8 @@ export function StudyFinder(props: Props) {
     .filter(
       (item) =>
         !version.courses.some(
-          (c) => c.code === item.subject + " " + item.catalogNumber,
+          (c) =>
+            c.code === courseKey(item) || c.options.includes(courseKey(item)),
         ),
     );
   const chosen = available.find((item) => item.id === pendingGroup);
@@ -370,7 +380,7 @@ export function StudyFinder(props: Props) {
                     {...props}
                     hit={hit}
                     add={(course) => {
-                      add(course);
+                      add(course, chosen);
                       reset();
                     }}
                   />
@@ -414,10 +424,18 @@ export function StudyFinder(props: Props) {
         </div>
       )}
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        {chosen && (
+          <p className="basis-full text-meta text-muted-foreground">
+            {t(
+              "Adding the matching course moves it here with its note and rating.",
+              "添加同一门课后，原分区中的课程、批注和评分会一起移到这里。",
+            )}
+          </p>
+        )}
         {!!available.length && (
           <ChoiceSelect
             className="min-w-32 flex-1 rounded-lg border border-slate-200 bg-white"
-            aria-label={t("Add from list", "从课单添加")}
+            aria-label={t("Move from group", "从分区移入")}
             value={pendingGroup}
             onValueChange={(id) => {
               const item = available.find((c) => c.id === id);
@@ -428,7 +446,7 @@ export function StudyFinder(props: Props) {
             }}
           >
             <option value="" disabled>
-              {t("From course groups", "从课程分区选课")}
+              {t("Move from group", "从分区移入")}
             </option>
             {available.map((item) => (
               <option value={item.id} key={item.id}>
@@ -441,7 +459,7 @@ export function StudyFinder(props: Props) {
           type="button"
           className="ml-auto inline-flex min-h-9 items-center gap-1 text-meta font-medium text-slate-600 hover:text-primary hover:underline"
           onClick={() => {
-            manual(structuredCode(query) ?? "", chosen?.title ?? "");
+            manual(structuredCode(query) ?? "", chosen?.title ?? "", chosen);
             write("");
             pick("");
           }}

@@ -44,6 +44,20 @@ const studyCourse = z.strictObject({
   options: z.array(studyCode).max(12),
   next: z.array(studyCode).max(20),
   review: z.boolean(),
+  note: field(1000).optional(),
+  score: z.int().min(1).max(5).nullable().optional(),
+  origin: z
+    .strictObject({
+      id: z.uuid().toLowerCase(),
+      code: studyCode,
+      subject: field(24).min(1),
+      catalogNumber: field(24).min(1),
+      title: field(300).min(1),
+      term: field(24),
+      campus: field(16),
+      classNumber: field(24),
+    })
+    .optional(),
 });
 const studyVersion = z
   .strictObject({
@@ -124,6 +138,19 @@ const item = z.strictObject({
   classNumber: field(24),
   note: field(1000),
   score: z.int().min(1).max(5).nullable(),
+  placement: studyCourse
+    .pick({
+      code: true,
+      title: true,
+      hours: true,
+      areas: true,
+      period: true,
+      requirement: true,
+      options: true,
+      next: true,
+      review: true,
+    })
+    .optional(),
 });
 const group = z.strictObject({
   id: uuid,

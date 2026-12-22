@@ -246,22 +246,7 @@ export function StudyCourseEditor({
           )}
         </label>
       )}
-      <div className="flex justify-between gap-2 border-t pt-2">
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          className="text-primary"
-          onClick={() => {
-            change({
-              courses: courses.filter((_, j) => i !== j),
-              ...(external && { transfer: undefined }),
-            });
-            close();
-          }}
-        >
-          {t("Remove", "移除课程")}
-        </Button>
+      <div className="flex justify-end gap-2 border-t pt-2">
         <Button type="button" size="sm" onClick={() => close()}>
           {t("Done", "完成")}
         </Button>

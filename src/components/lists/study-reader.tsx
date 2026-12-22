@@ -63,11 +63,13 @@ export function StudyReader({
   study,
   title,
   locale,
+  initialVariant,
   preview = false,
 }: {
   study: Study;
   title: string;
   locale: Locale;
+  initialVariant?: string;
   preview?: boolean;
 }) {
   const t = (a: string, b: string) => text(locale, a, b);
@@ -108,8 +110,13 @@ export function StudyReader({
   if (!result)
     return <p role="status">{t("Loading plan…", "正在载入课单…")}</p>;
   return (
-    <div className="mb-6 min-w-0" data-study-reader>
-      <PathwayBody data={result} embedded preview={preview} />
+    <div className="mb-6 min-w-0" data-study-tools>
+      <PathwayBody
+        data={result}
+        embedded
+        initialVariant={initialVariant}
+        preview={preview}
+      />
     </div>
   );
 }

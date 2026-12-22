@@ -10,7 +10,7 @@ import {
   text,
   type Locale,
 } from "@/lib/i18n";
-import type { ListItem } from "@/lib/lists/model";
+import type { SectionItem } from "@/lib/lists/sections";
 
 export function GroupNumber({ index }: { index: number }) {
   return (
@@ -34,7 +34,7 @@ export function CourseHeading({
   headingId,
   children,
 }: {
-  item: ListItem;
+  item: SectionItem;
   index: number;
   locale: Locale;
   original?: boolean;
@@ -57,7 +57,9 @@ export function CourseHeading({
         id={headingId}
         className="col-start-2 text-card-title font-bold wrap-anywhere @lg/entries:text-course-title"
       >
-        {item.subject} {item.catalogNumber}
+        {item.planned && !item.planned.code.startsWith("@")
+          ? item.planned.code || text(locale, "New course", "新课程")
+          : item.subject + " " + item.catalogNumber}
       </h3>
       {children && (
         <div className="col-start-3 row-start-1 flex items-center gap-2 @lg/entries:row-span-2 @lg/entries:gap-3">
@@ -69,7 +71,7 @@ export function CourseHeading({
       >
         {item.title}
       </p>
-      <CourseFacts item={item} locale={locale} original={original} />
+      <CourseFacts item={item} locale={locale} original={original} inSection />
     </div>
   );
 }
@@ -78,12 +80,15 @@ export function CourseFacts({
   item,
   locale,
   original,
+  inSection = false,
 }: {
-  item: ListItem;
+  item: SectionItem;
   locale: Locale;
   original: boolean;
+  inSection?: boolean;
 }) {
-  if (!item.term && !item.campus && !item.classNumber) return null;
+  const planned = item.planned ?? item.placement;
+  if (!planned && !item.term && !item.campus && !item.classNumber) return null;
   return (
     <div className="col-span-full mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-meta wrap-anywhere text-muted-foreground tabular-nums @lg/entries:col-start-2">
       {original && (
@@ -91,7 +96,24 @@ export function CourseFacts({
           {text(locale, "Original", "原记录")}
         </span>
       )}
-      {item.term && (
+      {planned && (
+        <>
+          <strong className="text-teal-800">
+            {Number.isFinite(planned.hours) ? planned.hours : "—"}{" "}
+            {text(locale, "credits", "学分")}
+          </strong>
+          {!!planned.areas.length && (
+            <span>GE · {planned.areas.join(" / ")}</span>
+          )}
+          {item.transfer && <span>{text(locale, "Transfer", "外修")}</span>}
+          {planned.review && (
+            <span className="text-amber-800">
+              {text(locale, "Needs review", "待复核")}
+            </span>
+          )}
+        </>
+      )}
+      {item.term && (!inSection || !item.planned || original) && (
         <span className="inline-flex min-w-0 items-center gap-1.5">
           <SeasonMark term={item.term} size={22} />
           {localizedTermCode(item.term, locale)}

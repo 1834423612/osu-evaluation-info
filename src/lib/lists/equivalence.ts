@@ -69,6 +69,7 @@ function contentKey(content: ListContent) {
           item.campus,
           item.term,
           item.classNumber,
+          item.placement ?? null,
         ]),
         JSON.stringify([item.note, item.score]),
       ]),

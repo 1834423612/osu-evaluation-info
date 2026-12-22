@@ -1,5 +1,7 @@
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { requestConfirmation } from "@/components/ui/confirmation";
-import { StudyEditor } from "./study-editor";
+import { courseKey } from "@/lib/lists/sections";
+import { StudyEditor, type SemesterTargets } from "./study-editor";
 import { studySchema } from "@/lib/lists/model";
 import { DraftReview } from "./draft-review";
 import { PublicationNotice } from "@/components/user-data/publication-notice";
@@ -7,11 +9,10 @@ import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Iconify } from "@/components/ui/icons";
 import { ChoiceSelect } from "@/components/ui/choice-select";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { PageHeader } from "@/components/ui/page-header";
 import { StateNotice } from "@/components/ui/workspace-panel";
 import { useDraftGuard, confirmDiscard } from "@/components/forms/draft-guard";
-import { text, type Locale } from "@/lib/i18n";
+import { text, type Locale, localizedTermCode } from "@/lib/i18n";
 import { reorder, semesterCode, moveCourse } from "@/lib/lists/editor";
 import type { ListDetail, ListGroup, ListItem } from "@/lib/lists/model";
 import { browserUuid } from "@/lib/uuid";
@@ -21,7 +22,7 @@ import { normalized } from "@/lib/lists/suggestions";
 import { CoursePicker } from "./picker";
 import { failure, postList, type ListFields } from "./client";
 import { Cover, Problem } from "./shared";
-import { CourseHeading, GroupNumber } from "./course-heading";
+import { Order, SectionHeader, SectionRow } from "./section-row";
 
 function initial(
   row: ListDetail | undefined,
@@ -57,130 +58,9 @@ function initial(
   };
 }
 
-function Order({
-  index,
-  count,
-  locale,
-  name,
-  move,
-  remove,
-}: {
-  index: number;
-  count: number;
-  locale: Locale;
-  name: string;
-  move: (direction: -1 | 1) => void;
-  remove: () => void;
-}) {
-  return (
-    <span className="flex shrink-0 items-center text-muted-foreground [&_button]:size-11 [&_svg]:size-[18px]!">
-      {count > 1 &&
-        ([-1, 1] as const).map((direction) => {
-          const label =
-            direction < 0
-              ? text(locale, "Move up", "上移")
-              : text(locale, "Move down", "下移");
-          return (
-            <Button
-              key={direction}
-              type="button"
-              variant="ghost"
-              size="icon-lg"
-              disabled={index + direction < 0 || index + direction >= count}
-              onClick={() => move(direction)}
-              title={label}
-              aria-label={label + " " + name}
-            >
-              <Iconify
-                iconify={
-                  direction < 0 ? "lucide:chevron-up" : "lucide:chevron-down"
-                }
-              />
-            </Button>
-          );
-        })}
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon-lg"
-        className="hover:text-primary"
-        aria-label={text(locale, "Remove ", "移除 ") + name}
-        title={text(locale, "Remove", "移除")}
-        onClick={remove}
-      >
-        <Iconify iconify="lucide:trash2" />
-      </Button>
-    </span>
-  );
-}
-
-function Rating({
-  value,
-  locale,
-  name,
-  change,
-}: {
-  value: number | null;
-  locale: Locale;
-  name: string;
-  change: (score: number | null) => void;
-}) {
-  const [over, setOver] = useState(0);
-  return (
-    <div className="flex min-w-0 items-center justify-between gap-2 max-sm:w-full">
-      <ToggleGroup
-        type="single"
-        aria-label={name + " " + text(locale, "Your rating", "你的评分")}
-        value={value?.toString() || ""}
-        onValueChange={(next) => {
-          setOver(0);
-          change(next ? Number(next) : null);
-        }}
-        spacing={1}
-        onPointerLeave={() => setOver(0)}
-        className="min-w-0 flex-nowrap gap-0"
-      >
-        {[1, 2, 3, 4, 5].map((score) => {
-          const fill = score <= (over || value || 0);
-          const label = score + " / 5";
-          return (
-            <ToggleGroupItem
-              key={score}
-              value={String(score)}
-              aria-label={label}
-              title={
-                value === score
-                  ? text(locale, "Clear rating", "清除评分")
-                  : label
-              }
-              onPointerEnter={(event) => {
-                if (event.pointerType === "mouse") setOver(score);
-              }}
-              className="min-h-10 w-10 min-w-0 px-0 hover:bg-transparent data-[state=on]:bg-transparent max-[360px]:w-9 max-sm:min-h-11"
-            >
-              <Iconify
-                iconify="lucide:star"
-                className={
-                  fill
-                    ? "size-[21px] text-[#9c5b06] [&_path]:fill-[#f5bb4c]"
-                    : "size-[21px] text-zinc-500"
-                }
-              />
-            </ToggleGroupItem>
-          );
-        })}
-      </ToggleGroup>
-      <span
-        className="min-w-[4rem] text-right text-control whitespace-nowrap text-muted-foreground tabular-nums"
-        aria-live="polite"
-      >
-        {value ? value + " / 5" : text(locale, "Unrated", "未评分")}
-      </span>
-    </div>
-  );
-}
-
 function GroupEditor({
+  offset,
+  targets,
   groups,
   transfer,
   group,
@@ -193,6 +73,8 @@ function GroupEditor({
   open,
   full,
 }: {
+  offset: number;
+  targets?: SemesterTargets;
   group: ListGroup;
   groups: ListGroup[];
   transfer: (id: string, to: string) => void;
@@ -215,11 +97,11 @@ function GroupEditor({
     });
   return (
     <section
-      className="@container/entries mt-6 min-w-0 scroll-mt-44"
+      className="@container/entries min-w-0 scroll-mt-44"
+      data-list-section="custom"
       aria-label={group.title || t("Untitled group", "未命名分区")}
     >
-      <div className="flex min-h-14 min-w-0 items-center gap-1 rounded-xl bg-[#f1edf3] pl-2 @lg/entries:gap-2 @lg/entries:pr-1 @lg/entries:pl-4">
-        <GroupNumber index={index} />
+      <SectionHeader index={offset + index}>
         <textarea
           rows={1}
           id={"list-group-" + group.id}
@@ -227,7 +109,7 @@ function GroupEditor({
             if (group.title === t("Courses", "课程") && !group.items.length)
               e.currentTarget.select();
           }}
-          aria-label={t("Group ", "分区 ") + (index + 1)}
+          aria-label={t("Group ", "分区 ") + (offset + index + 1)}
           placeholder={t("Group name", "分区名称")}
           className="my-1.5 [field-sizing:content] max-h-44 min-h-11 min-w-0 flex-1 resize-none scroll-mt-44 rounded-t-md border-b border-dashed border-[#a497af] bg-transparent px-1 py-2 text-card-title font-semibold text-[#3d3047] placeholder:font-normal hover:border-[#77686e] focus:border-solid focus:border-primary focus:bg-white focus:outline-none @lg/entries:text-course-title"
           required
@@ -263,97 +145,80 @@ function GroupEditor({
               remove();
           }}
         />
-      </div>
+      </SectionHeader>
       <ol className="divide-y divide-[#e5dfd8] @lg/entries:px-1">
         {group.items.map((item, i) => {
           const code = item.subject + " " + item.catalogNumber;
+          const periods =
+            targets && !targets.used.has(courseKey(item))
+              ? targets.periods
+              : [];
           return (
-            <li
+            <SectionRow
               key={item.id}
-              className="grid min-w-0 items-start gap-x-3 gap-y-2 py-5 @xl/entries:grid-cols-[minmax(0,1fr)_auto]"
+              item={item}
+              index={i}
+              locale={locale}
+              change={(v) => patch(item.id, v)}
             >
-              <CourseHeading item={item} index={i} locale={locale} />
-              <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-2 @xl/entries:justify-end">
-                {groups.length > 1 && (
-                  <ChoiceSelect
-                    className="min-h-11! max-w-full border-transparent bg-transparent px-1! text-meta text-primary hover:bg-accent"
-                    value=""
-                    onValueChange={(target) => transfer(item.id, target)}
-                    aria-label={t(
-                      "Move " + code + " to group",
-                      "移动 " + code + " 至分区",
-                    )}
-                  >
-                    <option disabled value="">
-                      {t("Move to…", "移至分区…")}
-                    </option>
-                    {groups.map(
-                      (g, n) =>
-                        g.id !== group.id && (
-                          <option key={g.id} value={g.id}>
-                            {n +
-                              1 +
-                              " · " +
-                              (g.title || t("Untitled", "未命名"))}
-                          </option>
-                        ),
-                    )}
-                  </ChoiceSelect>
-                )}
-                <Order
-                  locale={locale}
-                  index={i}
-                  count={group.items.length}
-                  name={code}
-                  move={(dir) =>
-                    change({ ...group, items: reorder(group.items, i, dir) })
+              {(groups.length > 1 || periods.length > 0) && (
+                <ChoiceSelect
+                  className="min-h-11! max-w-full border-transparent bg-transparent px-1! text-meta text-primary hover:bg-accent"
+                  value=""
+                  onValueChange={(target) =>
+                    periods.includes(target)
+                      ? targets?.prepare(target, item)
+                      : transfer(item.id, target)
                   }
-                  remove={async () => {
-                    if (
-                      !item.note ||
-                      (await requestConfirmation(
-                        t(
-                          "Remove this course and note?",
-                          "移除这门课及其批注？",
-                        ),
-                      ))
-                    )
-                      change({
-                        ...group,
-                        items: group.items.filter((row) => row.id !== item.id),
-                      });
-                  }}
-                />
-              </div>
-              <div className="col-span-full flex min-w-0 flex-wrap items-start gap-x-4 gap-y-1 @xl/entries:mt-1 @xl/entries:ml-21">
-                <label className="flex min-w-0 flex-1 basis-52 cursor-text items-start gap-2 rounded-xl border border-[#e5d4b4] bg-[#fffaef] px-3 focus-within:border-primary focus-within:bg-white focus-within:ring-1 focus-within:ring-primary hover:border-[#ad733d]">
-                  <Iconify
-                    className="mt-3 shrink-0 text-muted-foreground"
-                    iconify="lucide:pencil"
-                    size={15}
-                  />
-                  <textarea
-                    className="[field-sizing:content] max-h-48 min-h-11 w-full min-w-0 resize-y scroll-mt-44 bg-transparent py-2.5 text-control placeholder:text-muted-foreground focus-visible:outline-none max-sm:text-body"
-                    rows={1}
-                    maxLength={1000}
-                    id={"list-note-" + item.id}
-                    value={item.note}
-                    placeholder={t(
-                      "Recommendation or caution",
-                      "推荐理由或避雷提醒",
-                    )}
-                    aria-label={code + " " + t("Note", "批注")}
-                    onChange={(e) => patch(item.id, { note: e.target.value })}
-                  />
-                </label>
-                <Rating
-                  locale={locale}
-                  name={code}
-                  value={item.score}
-                  change={(score) => patch(item.id, { score })}
-                />
-              </div>
-            </li>
+                  aria-label={t(
+                    "Move " + code + " to group",
+                    "移动 " + code + " 至分区",
+                  )}
+                >
+                  <option disabled value="">
+                    {t("Move to…", "移至分区…")}
+                  </option>
+                  {periods.map((term) => (
+                    <option key={term} value={term}>
+                      {localizedTermCode(term, locale)}
+                    </option>
+                  ))}
+                  {groups.map(
+                    (g, n) =>
+                      g.id !== group.id && (
+                        <option key={g.id} value={g.id}>
+                          {offset +
+                            n +
+                            1 +
+                            " · " +
+                            (g.title || t("Untitled", "未命名"))}
+                        </option>
+                      ),
+                  )}
+                </ChoiceSelect>
+              )}
+              <Order
+                locale={locale}
+                index={i}
+                count={group.items.length}
+                name={code}
+                move={(dir) =>
+                  change({ ...group, items: reorder(group.items, i, dir) })
+                }
+                remove={async () => {
+                  if (
+                    !item.note ||
+                    (await requestConfirmation(
+                      t("Remove this course and note?", "移除这门课及其批注？"),
+                    ))
+                  )
+                    change({
+                      ...group,
+                      items: group.items.filter((row) => row.id !== item.id),
+                    });
+                }}
+              />
+            </SectionRow>
           );
         })}
       </ol>
@@ -933,65 +798,82 @@ export function ListEditor({
                 locale={locale}
                 content={content}
                 update={updateStudy}
-              />
-              <DraftReview
-                form={submission}
-                locale={locale}
-                byLink={
-                  !!forkMode && (!row?.parent || forkMode === "contribution")
+                review={(selected, period) => (
+                  <DraftReview
+                    selected={selected}
+                    period={period}
+                    form={submission}
+                    locale={locale}
+                    byLink={
+                      !!forkMode &&
+                      (!row?.parent || forkMode === "contribution")
+                    }
+                  />
+                )}
+                addGroup={
+                  <Button
+                    type="button"
+                    disabled={groups.length >= 30}
+                    variant="outline"
+                    className="min-h-11 rounded-lg max-sm:text-[0.9375rem] [&_svg]:size-[19px]!"
+                    onClick={() => {
+                      const id = browserUuid();
+                      update({
+                        groups: [...groups, { id, title: "", items: [] }],
+                      });
+                      requestAnimationFrame(() =>
+                        document.getElementById("list-group-" + id)?.focus(),
+                      );
+                    }}
+                  >
+                    <Iconify iconify="lucide:folder-plus" />
+                    {t("Add group", "新增分区")}
+                  </Button>
                 }
-              />
-              <h2 className="sr-only">{t("Course groups", "课程分区")}</h2>
-              {groups.map((group, index) => (
-                <GroupEditor
-                  key={group.id}
-                  group={group}
-                  groups={groups}
-                  transfer={(id, to) =>
-                    update({ groups: moveCourse(groups, id, to) })
-                  }
-                  index={index}
-                  count={groups.length}
-                  move={(dir) =>
-                    update({ groups: reorder(groups, index, dir) })
-                  }
-                  remove={() =>
-                    update({ groups: groups.filter((g) => g.id !== group.id) })
-                  }
-                  locale={locale}
-                  change={changeGroup}
-                  full={total >= 300}
-                  open={() => setPicker(group.id)}
-                />
-              ))}
-              <div className="mt-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 max-sm:pr-5">
-                <Button
-                  type="button"
-                  disabled={groups.length >= 30}
-                  variant="ghost"
-                  className="min-h-11 px-0! max-sm:text-[0.9375rem] [&_svg]:size-[19px]!"
-                  onClick={() => {
-                    const id = browserUuid();
-                    update({
-                      groups: [...groups, { id, title: "", items: [] }],
-                    });
-                    requestAnimationFrame(() =>
-                      document.getElementById("list-group-" + id)?.focus(),
-                    );
-                  }}
-                >
-                  <Iconify iconify="lucide:folder-plus" />
-                  {t("Add group", "新增分区")}
-                </Button>
-                <span className="flex items-center gap-x-3 text-control text-muted-foreground tabular-nums max-sm:text-[0.875rem]">
-                  <span>
-                    {groups.length}/30 {t("groups", "分区")}
-                  </span>
-                  <span className="border-l border-[#cbc5ba] pl-3">
-                    {total}/300 {t("items", "项")}
-                  </span>
-                </span>
-              </div>
+              >
+                {(offset, targets) => (
+                  <>
+                    {groups.map((group, index) => (
+                      <GroupEditor
+                        targets={targets}
+                        offset={offset}
+                        key={group.id}
+                        group={group}
+                        groups={groups}
+                        transfer={(id, to) =>
+                          update({ groups: moveCourse(groups, id, to) })
+                        }
+                        index={index}
+                        count={groups.length}
+                        move={(dir) =>
+                          update({ groups: reorder(groups, index, dir) })
+                        }
+                        remove={() =>
+                          update({
+                            groups: groups.filter((g) => g.id !== group.id),
+                          })
+                        }
+                        locale={locale}
+                        change={changeGroup}
+                        full={total >= 300}
+                        open={() => setPicker(group.id)}
+                      />
+                    ))}
+                    {!!groups.length && (
+                      <div className="flex justify-end">
+                        <span className="flex items-center gap-x-3 text-control text-muted-foreground tabular-nums max-sm:text-[0.875rem]">
+                          <span>
+                            {groups.length}/30 {t("groups", "分区")}
+                          </span>
+                          <span className="border-l border-[#cbc5ba] pl-3">
+                            {total}/300 {t("items", "项")}
+                          </span>
+                        </span>
+                      </div>
+                    )}
+                  </>
+                )}
+              </StudyEditor>
             </div>
           </div>
         </fieldset>

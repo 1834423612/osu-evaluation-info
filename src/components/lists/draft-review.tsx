@@ -1,20 +1,22 @@
-import { StudyReader } from "./study-reader";
+import { SectionReader } from "./section-reader";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Iconify } from "@/components/ui/icons";
 import { WorkspaceDialog } from "@/components/ui/workspace-dialog";
 import { localizedTerm, text, type Locale } from "@/lib/i18n";
+import { semesterSections } from "@/lib/lists/sections";
 import { draftChecks } from "@/lib/lists/draft-review";
 import type { ListFields } from "./client";
 import { Cover, RichText, itemContext } from "./shared";
-import { ReadingGroup } from "./reading-group";
 
 function ReaderPreview({
+  selected,
   form,
   locale,
   byLink,
   close,
 }: {
+  selected: number;
   form: ListFields;
   locale: Locale;
   byLink: boolean;
@@ -32,7 +34,6 @@ function ReaderPreview({
     career,
     cover,
     tags,
-    groups,
   } = content;
   const access =
     visibility === "private"
@@ -66,14 +67,6 @@ function ReaderPreview({
       className="sm:max-w-4xl"
     >
       <div className="space-y-5">
-        {content.study && (
-          <StudyReader
-            study={content.study}
-            title={content.title}
-            locale={locale}
-            preview
-          />
-        )}
         <div
           className="grid grid-cols-[24%_minmax(0,1fr)] items-center gap-3 rounded-lg bg-[#282233] p-3 text-[#fff8ec] sm:grid-cols-[8rem_minmax(0,1fr)] sm:gap-6 sm:p-6"
           style={{
@@ -120,33 +113,35 @@ function ReaderPreview({
           </div>
         </div>
         {description.trim() && <RichText value={description.trim()} />}
-        {groups.map((group, groupIndex) => (
-          <ReadingGroup
-            key={group.id}
-            group={group}
-            groupIndex={groupIndex}
-            locale={locale}
-          />
-        ))}
-        {!groups.length && <p>{t("No groups yet.", "暂无分区。")}</p>}
+        <SectionReader initial={selected} content={content} locale={locale} />
       </div>
     </WorkspaceDialog>
   );
 }
 
 export function DraftReview({
+  selected,
+  period,
   form,
   locale,
   byLink,
 }: {
+  selected: number;
   form: ListFields;
   locale: Locale;
   byLink: boolean;
+  period?: string;
 }) {
   const t = (en: string, zh: string) => text(locale, en, zh);
   const [preview, setPreview] = useState(false);
   const [checking, setChecking] = useState(false);
-  const checks = draftChecks(form.content.groups, form.content.term);
+  const { study, groups, term } = form.content;
+  const checks = draftChecks(
+    study
+      ? [...semesterSections(study, selected, locale, period), ...groups]
+      : groups,
+    term,
+  );
   return (
     <div className="mt-3 border-y border-[#dedbd5]">
       <div className="flex flex-wrap items-center justify-between gap-x-2">
@@ -263,6 +258,7 @@ export function DraftReview({
       </div>
       {preview && (
         <ReaderPreview
+          selected={selected}
           form={form}
           locale={locale}
           byLink={byLink}
