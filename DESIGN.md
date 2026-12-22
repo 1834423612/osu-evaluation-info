@@ -84,11 +84,11 @@ Use the system stack defined by `--font-sans`: `-apple-system`, `BlinkMacSystemF
 | Interface copy | `text-control` | 14/22 px on desktop, 15/24 on phones | List content and short paragraphs |
 | Actions and fields | `text-control` | 14/22 px on desktop. On phones, actions use 13/18 px and editable text uses 14/20 px | Single-line actions, menus, selectors and text fields. Heading triggers inherit their heading type. |
 | Metadata | `text-meta` | 13/18 px | Dates, counts and secondary facts |
-| Constrained simulation codes | `text-chart-code` | 8 px | Very narrow or short simulation cells, paired with the full course legend |
+| Simulation event labels | Measured per event | 7–13 px | Week grid only, with full details in the agenda |
 
 Use the shared scale rather than arbitrary sizes to compress a crowded screen. Keep numerical comparisons aligned with tabular figures. Let bilingual labels wrap before shrinking text.
 
-The constrained chart roles are limited to spatial data labels. Week views also provide a readable 13 px course legend and full accessible event names and details. Do not use these small roles for controls, reading text or the only presentation of an event's identity.
+Fit the course code and time first. Add title and location only when they fit. Keep the event’s full accessible name and a readable agenda even when no label fits. Reserve this size range for spatial labels.
 
 ## Layout
 
@@ -121,11 +121,15 @@ Check the relevant product or design-system guidance in [interaction patterns](d
 - Search has its own visible input surface and a magnifier. Let the whole surface focus the input. Keep scope, filters and clear actions distinguishable. Label text outside the field must remain meaningful after typing.
 - Ordinary text fields use a visible boundary and a clear focus indicator. For editorial titles and names use an edit glyph, baseline and insertion caret. A placeholder alone cannot identify a filled field. Show the disclosure control on a populated choice. Make mobile text entry at least 16 px when possible.
 - Use aligned rows and restrained separators for comparisons. Reserve an illustration for a page’s subject, a cover or an empty state. Keep the course code, professor strip, seat cells, seven-day schedule and individual term charts in the course workflow.
-- Use touch targets of 44 px where space permits. Keep active controls visible past sticky headers, action rows and floating tools. Use a separate scrolling region for long decisions on short screens. A dialog must return focus to its opener.
+- Aim for 44 px touch targets. Keep keyboard focus clear of sticky headers and action bars. Scroll long decisions inside the dialog and return focus on dismissal.
+- Keep Back to top stable as text, cards and the footer scroll by. Only visible fixed tools and currently pinned sticky controls can displace it. Preserve zoom and the user’s chosen launcher position.
+- Use shared choices, checkboxes, switches and confirmation dialogs. Provide a visible focus ring and a name for each control, including icon buttons.
 
 ### Lists, discussions and feedback
 
-- Public pathways use a pale canvas and white semester panels. Lead with four-year load, key differences and plan choice. Pair orange, mint and blue with icons and season names. Use teal and purple for the two plans in a comparison. Keep terms aligned across summer additions.
+- Public pathways lead with four-year load, key differences and plan choice. Pair orange, mint and blue with season names and icons on white semester panels. Keep a key for degree requirements (BDP), general education (GE) and credit status within reach.
+- Choose two plans from the cards or the comparison bar below the header navigation. Start at 0/2 and show results only after Compare. Align A (teal) and B (purple) by calendar term, leaving space for added summers. Keep personal comparisons private.
+- In the semester editor, separate course placement, version checks and shared settings. Start blank or from a major template. Reuse the reader for previews and identify author examples.
 - Never put course requirements, offerings or sources in a long accordion under a course row anywhere on the site. Keep short states and clear actions visible. Use a focus-managed side sheet or mobile bottom sheet with tabs for details. Return focus on dismissal.
 
 Keep shared navigation, system fonts, keyboard controls and focus rings. These three workspaces use their own palettes and layouts. Keep the artwork outside the reading order. Use motion only for a change of state and honor reduced motion.
@@ -134,7 +138,7 @@ Keep shared navigation, system fonts, keyboard controls and focus rings. These t
 - Show covers by default and align author and count columns in the desktop list view. Tint the detail masthead with the chosen cover color. Distinguish section numbers from item numbers, align ratings with course actions and show full notes in the course sheet. Use the full reading width when the sidebar has no content. Pair cover and audience settings with inline course titles, notes and ratings in the editor. Compare versions side by side or stacked on phones, with an explicit choice for each conflict.
 - In the editor, place the title beside the cover with an inline byline and a compact visibility control. Keep formatting with the introduction. Offer suggestions before custom labels and retain full folder names and counts at 320 px. Keep a term optional for recommendations. Label dated sections explicitly. Show a separate publish or contribution action after forking. Give each conflict a stable location, the source value, both edits and a recoverable decision. Keep the list visible across version comparison.
 - Discussions use lined paper and three intent marks. These marks describe the comment. A speech bubble opens the thread. A pencil sends feedback to the site team. Use teal and berry arrows with a selected state for voting. Place RMP totals on their own read-only text line. Reserve the WahO! source label for views where the two counters could be confused. Put a course-wide or single-term choice above the comment field and keep the label visible on the resulting comment.
-- Feedback uses navy (`#10274d`), blue actions and cyan selection marks. Provide a separate label and icon for each topic. Keep the draggable launcher clear of the review inboxes. On narrow list pages it docks on the right until moved. Review queues pair a compact index with a reading pane and expose the selected report or comment on phones.
+- Feedback uses navy (`#10274d`), blue actions and cyan selection marks. Label each topic with text and an icon. Let people move the launcher by dragging or arrow keys and cancel with Escape. Hide it in review inboxes. Pair a compact queue with a reading pane and open selected items on phones.
 
 ## Do's and Don'ts
 
@@ -178,7 +182,7 @@ Keep the calendar's selection tint close to the source color. Open details and e
 | --- | --- | --- | --- |
 | Content tabs | `ui/tabs.tsx` | Course and planner details, RMP faculty periods, saved, syllabus, popular and admin reports | shadcn New York Radix Tabs. Course tabs center as a group, source choices have a sample line, and the course dialog retains swipe navigation. |
 | Single and multiple choices | `ui/toggle-group.tsx`, `ui/toggle.tsx` | RMP library and admin, section filters, sign-in, collection icons, sharing, planner tools, history and syllabus | Controlled single values and multi-select sets. Single-choice category strips scroll horizontally with their labels and counts on one line. Multiple-choice filters can wrap. Receiver filters use the spaced outline variant. |
-| Settings | `ui/switch.tsx`, `ui/radio-group.tsx` | All-day events, simulation preferences, calendar icon and color | Shared focus, disabled and keyboard behavior. Colors have a name and selection mark. |
+| Choices and confirmations | `ui/choice-select.tsx`, `ui/checkbox.tsx`, `ui/switch.tsx`, `ui/radio-group.tsx`, `ui/confirmation.tsx` | Planner, course sections, surveys, saved items, calendar and admin | Share keyboard, focus and disabled states. Mark partial selection explicitly. Name each color and mark the selected one. |
 | Week strip | `catalog/meeting-strip.tsx`, `catalog/sections-panel.tsx` | Course summaries, course and planner section details | Seven adjoining read-only cells with 12px localized labels and full weekday names for screen readers. English and Chinese use widths appropriate to their labels. Interactive filters keep their own touch targets. |
 | Translation model choice | `translation/translate-text.tsx` | Header, course and feedback translation | A Radix submenu holds the model choices on desktop and touch devices. Keyboard entry focuses the current model; Escape returns to the parent menu. Bilibili keeps its brand mark and color. |
 
@@ -186,8 +190,12 @@ Week and month calendars anchor events to the dates they cover. Selecting a day 
 
 Course descriptions place translation actions on the next line. The Bilibili source badge shows the API name, with the actual model available in its tooltip. Escaped line endings become paragraph breaks in translated prose. Original and translated previews share the same line limit. The title has a visible detail affordance and the card surface opens the same detail view. Source summaries keep their sample sizes next to their scores. The feedback key distinguishes praise, caution, mixed and descriptive tag mentions. Expanded schedules show six arrangements per page, with direct range selection. Disclosure icons sit beside their current value. The footer’s update popover pairs the timestamp with a daisyUI badge for the short build identifier. Closing a sticky navigation menu restores focus at the current scroll position.
 
-The semester simulation keeps the term, campus and course count on one aligned row. Before generation, the weekly timetable prompt sits beside the preferences and courses in the same workspace. After generation, narrow screens can switch between settings and the timetable. Alternative courses use bordered, tinted pills with distinct selection and removal targets. Pending degree requirements use a compact disclosure and adjacent actions. The planning workspace uses shared hover, keyboard-focus and disabled states.
-
 The header stacks its name and slogan at every width. The slogan scales down beside mobile actions. Course updates use two short filters per row on phones. Each shared Select fits its value, with the indicator beside it. Campus menus place All campuses first wherever it is a valid choice. Each row pairs its icon with the official English name. The Chinese interface adds a muted 12px translation below it. The closed trigger shows one localized line. Each filter category has a visible boundary in both the desktop rail and the phone Sheet. The term icon appears in the trigger and its choices. History groups activity by date and aligns selection, time, icon, title, context and removal in columns. Long titles keep their accessible name. Recent searches and history show the term, campus, filters and sort. Long rows can scroll horizontally. Favorite conflicts show the field and both versions together.
 
 A generated share URL appears in a selectable field, accompanied by a copy confirmation when the clipboard write succeeds. Phones with native sharing also offer a system share action. Update notices remain reachable when a dialog is open. The calendar source list pairs real week previews with source actions, placing the actions below the preview on phones. The semester board and account sections use the available page width.
+
+### Semester planning and simulation
+
+- Search and planning share [CourseDetailDrawer](src/components/catalog/course-detail-drawer.tsx) and [CourseDetailWorkspace](src/components/catalog/course-detail-workspace.tsx). Keep code, credits, course ID and compact actions at the top. Contain long section tables within the panel. Planning adds the selected-term action.
+- Keep session labels intact, align credits to the right and group final grade with its action. Keep optional notes secondary. Preserve repeated attempts, imported evidence and conflicting records. Allow hidden unassigned records to be restored.
+- Put term, campus and course count together. Let people block time by weekday, lock classes and review conflicts. On phones, switch between settings and results. Pair the Eastern time grid with an agenda, week details and a separate list of self-paced and time-pending classes. Offer an explicit choice to save a new schedule or replace an existing one.

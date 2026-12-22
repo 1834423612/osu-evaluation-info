@@ -44,14 +44,30 @@ node tests/ui-review/course-lists.mjs http://127.0.0.1:3218
 ### 公开专业课单
 
 ```sh
+node --test tests/lists/pathway-publication.test.mjs tests/lists/study.test.mjs
+node tests/lists/review.browser.mjs "$origin"
 node --test tests/lists/pathways.test.mjs tests/lists/pathway-comparison.test.mjs tests/lists/semester-layout.test.mjs tests/planning/check-gallery-paths.test.mjs tests/planning/study-examples.test.mjs
 node tests/lists/pathways.browser.mjs "$origin"
 LIST_ALL_PATHWAYS=1 node tests/lists/pathways.browser.mjs "$origin"
 ```
 
+使用 `pnpm dev:db` 播种的隔离数据库。发布测试在 PGlite 验证导入、回读、重复发布、版本切换和损坏数据拒绝。自建课单测试往返检查 30 个专业、189 个方案及 1,197 次备选替换。浏览器检查空选、手动对比、对照私人规划、切换校区与年份、改名、模板创建和刷新。 `tests/lists/review.browser.mjs` 在 PGlite 写入合成课单并读取本地公开证据。
+
+部署使用目标环境的 PostgreSQL 凭据、准确的 `PLANNING_SCHEMA` 和 `NODE_ENV=production`。plan 离线生成摘要，status 只读查询。核对目标摘要及当前活动版本，首次填 `none`，备份路径须为新的私有文件。backup 调用 pg_dump 并验证归档。publish 增量创建四张表，完整回读核对后才切换。保留各版本，不自动删除。activate 核对保留版本并要求当前摘要。首次发布没有前一版时可切回原应用。回退须保留作者快照，避免不支持学期字段的旧客户端覆盖编辑。
+
+```sh
+node scripts/planning/pathway-database.mjs plan
+node scripts/planning/pathway-database.mjs status
+node scripts/planning/database.mjs backup "$BACKUP" --apply
+node scripts/planning/pathway-database.mjs publish --schema "$PLANNING_SCHEMA" --expected-current "$PREVIOUS" --expected-sha256 "$TARGET" --apply
+node scripts/planning/pathway-database.mjs status
+```
+
+仅回退到已有版本时运行 `node scripts/planning/pathway-database.mjs activate --schema "$PLANNING_SCHEMA" --expected-current "$TARGET" --expected-sha256 "$PREVIOUS" --apply`。
+
 课单比较按实际学期配对检查所有同专业组合。学期布局测试禁止在课程列表中重新引入长文折叠栏。常规浏览器测试覆盖中英文手机和桌面、键盘选择、对比与采用、学期跳转、课程面板、换课和独立保存。可选的 `LIST_ALL_PATHWAYS=1` 在同一浏览器环境额外以 320 px 宽度逐一打开所有专业与课单版本，按生成数据核对柱图学分、跳转锚点、条目数和比较行数。
 
-离线测试覆盖校区和学期、学分、先修、方向分支、主选和备选、外修待审和独立方案。浏览器命令使用本地开发站 `origin` 与 Chromium，可用 `PLAYWRIGHT_MODULE` 指定 Playwright 模块，用 `PLAYWRIGHT_CHROMIUM_EXECUTABLE` 选择浏览器。列表与账户接口隔离，读取随站发布的课单，只写临时浏览器存储和 JSON 下载。可将 `LIST_SCREENSHOTS` 设为仓库外的目录保存截图。覆盖手机和桌面、中英文、筛选回退、下载、跨标签页冲突与写入失败重试。
+离线测试覆盖校区和学期、学分、先修、方向分支、主选和备选、外修待审和独立方案。浏览器命令使用本地开发站 `origin` 与 Chromium，可用 `PLAYWRIGHT_MODULE` 指定 Playwright 模块，用 `PLAYWRIGHT_CHROMIUM_EXECUTABLE` 选择浏览器。列表与账户接口隔离，读取开发库中的发布版本，只写临时浏览器存储和 JSON 下载。可将 `LIST_SCREENSHOTS` 设为仓库外的目录保存截图。覆盖手机和桌面、中英文、筛选回退、下载、跨标签页冲突与写入失败重试。
 
 按[基准复验说明](planning/benchmark.md)准备可信的 `SNAPSHOT`，含同一版 30 棵树、30 份 Columbus 目录、三学期工作量及 `SHA256SUMS`。以下是维护者刷新步骤。前两条 Node 命令离线生成语料及带校验值的审核报告。退出码 1 表示安排矛盾，2 表示输入或快照无效。核对分级、审批、BDP 缺口、班次与监考政策后再发布。
 
@@ -65,7 +81,7 @@ node --env-file=.env.local scripts/planning/gallery-evidence.mjs "$out/paths.jso
 node scripts/planning/gallery-publish.mjs "$SNAPSHOT" "$out/paths.json" "$out/audit.json" "$out/stats.json"
 ```
 
-证据步骤依赖已授权的 PostgreSQL 连接，只读查询公开课程、教学大纲匹配、评教统计、已核对的 RMP 汇总与院系样例。工作文件写入临时目录。最后一步核对语料摘要、规则、版本和课时，覆盖 `data/planning/pathway-index.json` 与 `data/planning/pathway-details.json`。人工复查外校班次和对照表，按需更新 `src/lib/lists/pathway-transfer.ts`。普通测试和构建不执行刷新。
+证据步骤依赖已授权的 PostgreSQL 连接，只读查询公开课程、教学大纲匹配、评教统计、已核对的 RMP 汇总与院系样例。工作文件写入临时目录。最后一步核对语料摘要、规则、版本和课时，覆盖 `data/planning/pathway-index.json` 与 `data/planning/pathway-details.json`。人工复查外校班次和对照表，按需更新 `data/planning/pathway-transfers.json`。普通测试和构建不执行刷新。
 
 运行 `node --test tests/calendar/ssle-roster-*.test.mjs` 检查空名单、日历过期、活动期错误及 PGlite 归档保护。测试默认离线，真实官网预览和写入影响见[同步说明](catalog/scheduled-sync.md)。
 

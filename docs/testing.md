@@ -44,14 +44,30 @@ Integration tests check components together, including SQL, transactions and rec
 ### Public major pathways
 
 ```sh
+node --test tests/lists/pathway-publication.test.mjs tests/lists/study.test.mjs
+node tests/lists/review.browser.mjs "$origin"
 node --test tests/lists/pathways.test.mjs tests/lists/pathway-comparison.test.mjs tests/lists/semester-layout.test.mjs tests/planning/check-gallery-paths.test.mjs tests/planning/study-examples.test.mjs
 node tests/lists/pathways.browser.mjs "$origin"
 LIST_ALL_PATHWAYS=1 node tests/lists/pathways.browser.mjs "$origin"
 ```
 
+Use the isolated local database seeded by `pnpm dev:db`. The publication tests use PGlite to check insert, readback, duplicate publication, activation and damaged data. The study tests round-trip 30 programs, 189 variants and 1,197 alternative selections through the author schema. Browser tests exercise empty selection, explicit comparison, private plan matching, campus and year changes, renaming, creating from a template and reloading. `tests/lists/review.browser.mjs` saves synthetic lists in PGlite and reads local public evidence.
+
+For deployment, use the deployment's PostgreSQL credentials and exact `PLANNING_SCHEMA`. Run the following with `NODE_ENV=production`. The plan is offline. Status reads the database. Review the release digest and previous active ID, use `none` for a first publication and a fresh private backup path. Backup uses pg_dump and verifies the archive. Publish adds four tables and switches the pointer only after verifying every record. Releases remain available without automatic deletion. Activate rechecks a retained release and requires the current digest. Before the first switch back, use the previous application if there is no earlier database release. Preserve author snapshots when rolling back and suspend edits by clients without study support.
+
+```sh
+node scripts/planning/pathway-database.mjs plan
+node scripts/planning/pathway-database.mjs status
+node scripts/planning/database.mjs backup "$BACKUP" --apply
+node scripts/planning/pathway-database.mjs publish --schema "$PLANNING_SCHEMA" --expected-current "$PREVIOUS" --expected-sha256 "$TARGET" --apply
+node scripts/planning/pathway-database.mjs status
+```
+
+Only for rollback to a retained release, run `node scripts/planning/pathway-database.mjs activate --schema "$PLANNING_SCHEMA" --expected-current "$TARGET" --expected-sha256 "$PREVIOUS" --apply`.
+
 Pair every version within each major by term and check the semester components for a return of inline course evidence accordions. The browser checks cover Chinese and English, phones and desktops, keyboard selection, comparing and applying plans, semester links, course sheets, swaps and independent drafts. The optional `LIST_ALL_PATHWAYS=1` pass also visits every published major and variant at 320 px and checks bar values, anchors, item counts and comparison rows against the generated schedules.
 
-Offline tests cover campus and semester evidence, credits, prerequisite order, tracks, alternatives, pending transfers and independent drafts. The browser command needs a local development `origin` and Chromium. Set `PLAYWRIGHT_MODULE` to the Playwright module or `PLAYWRIGHT_CHROMIUM_EXECUTABLE` to a browser binary if needed. It isolates list and account APIs, reads the shipped examples and writes only temporary browser state and a JSON download. Set `LIST_SCREENSHOTS` to a directory outside the checkout for screenshots. It covers English and Chinese on phone and desktop, filtering, back navigation, downloads, concurrent tabs and retry after storage failure.
+Offline tests cover campus and semester evidence, credits, prerequisite order, tracks, alternatives, pending transfers and independent drafts. The browser command needs a local development `origin` and Chromium. Set `PLAYWRIGHT_MODULE` to the Playwright module or `PLAYWRIGHT_CHROMIUM_EXECUTABLE` to a browser binary if needed. It isolates list and account APIs, reads the isolated database release and writes only temporary browser state and a JSON download. Set `LIST_SCREENSHOTS` to a directory outside the checkout for screenshots. It covers English and Chinese on phone and desktop, filtering, back navigation, downloads, concurrent tabs and retry after storage failure.
 
 Follow the [benchmark instructions](planning/benchmark.md) for a trusted `SNAPSHOT` containing 30 trees, 30 Columbus catalogs, three term workloads and `SHA256SUMS` from one publication. These are operator refresh steps. The first two Node commands generate the corpus and a checksummed report offline. Exit 1 indicates scheduling contradictions and 2 invalid input or snapshot. Review placement, approvals, BDP gaps, host sections and proctoring before publishing.
 
@@ -65,7 +81,7 @@ node --env-file=.env.local scripts/planning/gallery-evidence.mjs "$out/paths.jso
 node scripts/planning/gallery-publish.mjs "$SNAPSHOT" "$out/paths.json" "$out/audit.json" "$out/stats.json"
 ```
 
-The evidence step needs authorized PostgreSQL access. It reads public courses, syllabus matches, evaluation summaries, verified RMP aggregates and department examples in a read-only transaction. Intermediate files go to a temporary directory. The last step checks the corpus digest, designs, versions and hours and replaces `data/planning/pathway-index.json` and `data/planning/pathway-details.json`. Recheck host listings and transfer guides manually and update `src/lib/lists/pathway-transfer.ts` as needed. Routine tests and builds skip refresh.
+The evidence step needs authorized PostgreSQL access. It reads public courses, syllabus matches, evaluation summaries, verified RMP aggregates and department examples in a read-only transaction. Intermediate files go to a temporary directory. The last step checks the corpus digest, designs, versions and hours and replaces `data/planning/pathway-index.json` and `data/planning/pathway-details.json`. Recheck host listings and transfer guides manually and update `data/planning/pathway-transfers.json` as needed. Routine tests and builds skip refresh.
 
 Run `node --test tests/calendar/ssle-roster-*.test.mjs` for empty rosters, stale calendars, active survey errors and PGlite archive preservation. The default fixtures work offline. See the [sync guide](catalog/scheduled-sync.md) for live previews and write effects.
 
