@@ -1,5 +1,17 @@
 "use client";
 import { PlanAction } from "./plan-action";
+import { SimulationSectionSync } from "./simulation-section-sync";
+import { timetableSelection } from "@/lib/calendar/timetable";
+import {
+  applySectionChanges,
+  previewSectionChanges,
+  sectionRoster,
+  simulationSections,
+  timetableUrl,
+  type SectionPlan,
+  type SectionChoices,
+  type SectionChanges,
+} from "@/lib/planning/section-links";
 import { Button } from "@/components/ui/button";
 import { SimulationBlocks } from "./simulation-blocks";
 import { CampusLabel } from "@/components/ui/campus-label";
@@ -56,6 +68,7 @@ import {
   ScheduleNavigation,
 } from "./simulation-status";
 type Result = ReturnType<typeof simulateSchedule>;
+const noTrial: SectionChoices = {};
 type NavigationEvent = Pick<
   ReactKeyboardEvent,
   "altKey" | "ctrlKey" | "metaKey" | "shiftKey" | "defaultPrevented" | "key"
@@ -81,6 +94,8 @@ function navigationStep(event: NavigationEvent) {
   return event.key === "ArrowLeft" ? -1 : event.key === "ArrowRight" ? 1 : 0;
 }
 export function SemesterSimulation({
+  source,
+  onTrial,
   plan,
   term,
   locale,
@@ -88,6 +103,8 @@ export function SemesterSimulation({
   persist,
 }: {
   plan: Plan;
+  source?: SectionPlan;
+  onTrial: (dirty: boolean) => void;
   term: string;
   locale: Locale;
   update: (fn: (p: Plan) => Plan) => void;
@@ -96,7 +113,10 @@ export function SemesterSimulation({
   const t = (en: string, zh: string) => text(locale, en, zh);
   const context = usePlanningCatalog();
   const campus = semesterCampus(plan, term);
-  const queries = semesterCourseLookups(plan, term);
+  const queries = useMemo(
+    () => semesterCourseLookups(plan, term),
+    [plan, term],
+  );
   const codes = queries.map((q) => `${q.subject} ${q.number}`);
   const campuses = [...new Set([campus, ...queries.map((q) => q.campus)])];
   const scope = JSON.stringify([term, campus, queries]);
@@ -198,16 +218,53 @@ export function SemesterSimulation({
   const request = useRef<AbortController | null>(null);
   const preferences =
     plan.schedule.simulationPreferences?.[term] ?? defaultSimulationPreferences;
-  // A row's imported section is evidence, not an explicit simulation constraint.
-  const fixed = { ...plan.schedule.sectionChoices?.[term] };
-  const fingerprint = JSON.stringify([scope, preferences, fixed]);
+  const roster = useMemo(() => sectionRoster(plan, term), [plan, term]);
+  const hasDrafts = [...roster.values()].some(
+    (seat) => seat && !seat.registered,
+  );
+  const href = timetableUrl(term, source, hasDrafts);
+  // Trials must never write through to a registered timetable as the student
+  // compares candidates. A concurrent edit invalidates both trial and result.
+  const selection = useMemo(
+    () => timetableSelection(plan, term, true),
+    [plan, term],
+  );
+  const [experiment, setExperiment] = useState<{
+    selection: string;
+    changes: SectionChoices;
+  } | null>(null);
+  const trial =
+    experiment?.selection === selection ? experiment.changes : noTrial;
+  const dirty = !!Object.keys(trial).length;
+  useEffect(() => onTrial(dirty), [onTrial, dirty]);
+  const { fixed, locked, blocked } = useMemo(
+    () =>
+      simulationSections(
+        plan,
+        term,
+        loaded?.scope === scope ? loaded.courses : [],
+        trial,
+      ),
+    [plan, term, loaded, scope, trial],
+  );
+  const fingerprint = JSON.stringify([
+    scope,
+    preferences,
+    selection,
+    plan.schedule.sectionChoices?.[term],
+    trial,
+  ]);
   const simulation = result?.fingerprint === fingerprint ? result.value : null;
   const activeIndex = simulation
     ? Math.min(optionIndex, Math.max(0, simulation.alternatives.length - 1))
     : 0;
-  const output = simulation
-    ? { ...simulation, ...simulation.alternatives[activeIndex] }
-    : null;
+  const output = useMemo(
+    () =>
+      simulation
+        ? { ...simulation, ...simulation.alternatives[activeIndex] }
+        : null,
+    [simulation, activeIndex],
+  );
   useEffect(() => {
     if (preview || !simulation || simulation.alternatives.length < 2) return;
     const navigate = (event: KeyboardEvent) => {
@@ -257,6 +314,18 @@ export function SemesterSimulation({
       },
     }));
   }
+  function trySections(key: string, numbers: string[]) {
+    const changes = { ...trial };
+    const saved = plan.schedule.sectionChoices?.[term]?.[key] ?? [];
+    if (
+      numbers.length === saved.length &&
+      numbers.every((n) => saved.includes(n))
+    )
+      delete changes[key];
+    else changes[key] = numbers;
+    setExperiment({ selection, changes });
+    setSaveNotice("");
+  }
   function choose(key: string, component: string, value: string) {
     const course = loaded?.courses.find(
       (c) => `${c.subject} ${c.catalogNumber}` === key,
@@ -265,24 +334,16 @@ export function SemesterSimulation({
       ? (sectionGroups(course).find((group) => group.component === component)
           ?.sections ?? [])
       : [];
-    update((p) => ({
-      ...p,
-      schedule: {
-        ...p.schedule,
-        sectionChoices: {
-          ...p.schedule.sectionChoices,
-          [term]: {
-            ...p.schedule.sectionChoices?.[term],
-            [key]: [
-              ...(p.schedule.sectionChoices?.[term]?.[key] ?? []).filter(
-                (id) => !group.some((s) => s.classNumber === id),
-              ),
-              ...(value ? [value] : []),
-            ],
-          },
-        },
-      },
-    }));
+    const before =
+      trial[key] ?? plan.schedule.sectionChoices?.[term]?.[key] ?? [];
+    trySections(key, [
+      ...before.filter(
+        (id) =>
+          course?.sections.some((s) => s.classNumber === id) &&
+          !group.some((s) => s.classNumber === id),
+      ),
+      ...(value ? [value] : []),
+    ]);
   }
   async function run() {
     request.current?.abort();
@@ -360,8 +421,8 @@ export function SemesterSimulation({
     if (controller.signal.aborted) return;
     setLoaded(data);
     setPhase("simulation");
-    const selected = fixed;
-    const runFingerprint = JSON.stringify([scope, preferences, selected]);
+    const selected = simulationSections(plan, term, data.courses, trial);
+    const runFingerprint = fingerprint;
     try {
       const active = new Worker(
         new URL("../../lib/planning/simulation.worker.ts", import.meta.url),
@@ -389,8 +450,12 @@ export function SemesterSimulation({
         setMessage(t("Could not simulate. Try again.", "模拟失败，请重试。"));
       };
       active.postMessage({
-        courses: data.courses,
-        fixed: selected,
+        courses: data.courses.map((c) =>
+          selected.blocked.has(c.subject + " " + c.catalogNumber)
+            ? { ...c, sections: [] }
+            : c,
+        ),
+        fixed: selected.fixed,
         preferences,
       });
     } catch {
@@ -504,6 +569,77 @@ export function SemesterSimulation({
           : replaceId && !replaceGroup
             ? t("Choose a new destination.", "请重新选择保存位置。")
             : "";
+  const review = useMemo(() => {
+    if (
+      !output ||
+      !roster.size ||
+      !loaded ||
+      output.conflicts.length ||
+      output.unavailable.length ||
+      loaded.failed.length ||
+      !output.choices.length
+    )
+      return null;
+    try {
+      return previewSectionChanges(plan, term, loaded.courses, output.choices);
+    } catch {
+      return null;
+    }
+  }, [plan, term, loaded, output, roster.size]);
+  async function applyToTimetable(pending: SectionChanges) {
+    if (!output || !simulation || writing.current) return;
+    writing.current = true;
+    setSaving(true);
+    setSaveNotice("");
+    try {
+      const updated = applySectionChanges(plan, pending);
+      update((p) => {
+        if (p === plan) return updated;
+        if (semesterFingerprint(p, term) !== semesterFingerprint(plan, term))
+          throw Error("Schedule changed");
+        return applySectionChanges(p, pending);
+      });
+      setExperiment(null);
+      setOptionIndex(0);
+      setResult({
+        fingerprint: JSON.stringify([
+          scope,
+          preferences,
+          timetableSelection(updated, term, true),
+          updated.schedule.sectionChoices?.[term],
+          {},
+        ]),
+        value: {
+          ...output,
+          alternatives: [simulation.alternatives[activeIndex]],
+        },
+      });
+      if (await persist())
+        setSaveNotice(
+          t(
+            "Timetable updated. Registration status is unchanged.",
+            "课表已更新，注册状态不变。",
+          ),
+        );
+      else
+        setSaveNotice(
+          t(
+            "Changes are not saved. Export a backup before leaving.",
+            "修改尚未保存，离开前请导出备份。",
+          ),
+        );
+    } catch {
+      setSaveNotice(
+        t(
+          "The plan changed. Check the current sections and run again.",
+          "规划有变，请核对最新班次后重新模拟。",
+        ),
+      );
+    } finally {
+      writing.current = false;
+      setSaving(false);
+    }
+  }
   async function saveSchedule() {
     if (!output || writing.current || saveBlock) return;
     writing.current = true;
@@ -512,7 +648,10 @@ export function SemesterSimulation({
     try {
       const id = replaceId || browserUuid();
       update((p) => {
-        if (semesterFingerprint(p, term) !== semesterFingerprint(plan, term))
+        if (
+          semesterFingerprint(p, term) !== semesterFingerprint(plan, term) ||
+          timetableSelection(p, term, true) !== selection
+        )
           throw Error("placement_changed");
         const previous = p.schedule.calendars?.find(
           (calendar) => calendar.id === id,
@@ -528,7 +667,7 @@ export function SemesterSimulation({
           ...generated,
           title:
             previous?.title ??
-            `${semesterLabel(term, locale)} · ${output.choices.length}${t(" courses", " 门课程")} · ${t("Simulation", "模拟课表")}`,
+            `${semesterLabel(term, locale)} · ${output.choices.length}${t(output.choices.length === 1 ? " course" : " courses", " 门课程")} · ${t("Simulation", "模拟课表")}`,
           description: previous?.description || generated.description,
           icon: previous?.icon ?? generated.icon,
           color: previous?.color ?? generated.color,
@@ -592,8 +731,26 @@ export function SemesterSimulation({
           {semesterLabel(term, locale)}
         </strong>
         <CampusLabel value={campuses} locale={locale} />
+        {!!roster.size && (
+          <a
+            className="inline-flex min-h-8 min-w-0 items-center gap-1 text-meta font-medium text-sky-800 hover:underline"
+            href={href}
+          >
+            <Iconify iconify="lucide:calendar-days" size={14} />
+            <span className="min-w-0 wrap-anywhere">
+              {source?.title ?? t("My academic plan", "我的学业规划")}
+            </span>
+            <span className="shrink-0 whitespace-nowrap">
+              ·{" "}
+              {hasDrafts
+                ? t("Preview timetable", "课表预排")
+                : t("Timetable", "课表")}
+            </span>
+          </a>
+        )}
         <span className="ms-auto text-meta text-muted-foreground">
-          {codes.length} {t("courses", "门课程")}
+          {codes.length}{" "}
+          {t(codes.length === 1 ? "course" : "courses", "门课程")}
         </span>
       </header>
       {!output && (
@@ -626,7 +783,7 @@ export function SemesterSimulation({
                 {codes.map((code, index) => (
                   <li
                     key={code}
-                    className="flex items-center gap-1.5 rounded-md border border-border bg-card px-2 py-1 text-meta font-semibold"
+                    className="flex max-w-full flex-wrap items-center gap-1.5 rounded-md border border-border bg-card px-2 py-1 text-meta font-semibold"
                   >
                     <i
                       aria-hidden="true"
@@ -636,6 +793,26 @@ export function SemesterSimulation({
                     {code}
                     {queries[index].campus !== campus &&
                       " · " + queries[index].campus}
+                    {roster.get(code)?.sections.map((n) => (
+                      <span key={n} className="font-medium text-emerald-800">
+                        {t("Record", "原记录")} · {n}
+                      </span>
+                    ))}
+                    {(
+                      trial[code] ??
+                      plan.schedule.sectionChoices?.[term]?.[code] ??
+                      []
+                    ).map((n) => (
+                      <span
+                        key={n}
+                        className="font-medium wrap-anywhere text-sky-800"
+                      >
+                        {trial[code]
+                          ? t("Trial", "试排")
+                          : t("Timetable", "课表")}{" "}
+                        · #{n}
+                      </span>
+                    ))}
                   </li>
                 ))}
               </ul>
@@ -683,6 +860,28 @@ export function SemesterSimulation({
           data-mobile-hidden={Boolean(output) && view !== "settings"}
           aria-label={t("Simulation settings", "模拟排课设置")}
         >
+          {dirty && (
+            <div
+              className="col-span-full flex flex-wrap items-center justify-between gap-x-2 rounded-lg bg-sky-50 px-2.5 py-1.5 text-meta text-sky-900"
+              data-trial-sections
+            >
+              <span>
+                {t(
+                  "Trial only. Your timetable is unchanged.",
+                  "仅本次试排，尚未更改课表。",
+                )}
+              </span>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="px-1 text-meta font-medium text-sky-900"
+                onClick={() => setExperiment(null)}
+              >
+                {t("Reset trial", "还原课表班次")}
+              </Button>
+            </div>
+          )}
           {output && (
             <button
               type="button"
@@ -903,30 +1102,28 @@ export function SemesterSimulation({
                       ))}
                     </div>
                   )}
-                  {!!fixed[key]?.length && (
+                  {blocked.has(key) && (
+                    <p role="status" className="mt-1 text-meta text-amber-800">
+                      {t(
+                        "Section missing or ambiguous. Review this course in the timetable.",
+                        "班次缺失或不唯一，请在课表中核对。",
+                      )}
+                    </p>
+                  )}
+                  {!!(trial[key] ?? plan.schedule.sectionChoices?.[term]?.[key])
+                    ?.length && (
                     <button
                       type="button"
                       className="ui-components-planning-semester-simulation-release mt-2 inline-flex cursor-pointer items-center gap-1.5 rounded-[7px] border border-border bg-card px-2 py-[5px] text-meta text-primary hover:bg-[var(--subtle-surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-default disabled:opacity-50"
-                      onClick={() =>
-                        update((p) => ({
-                          ...p,
-                          schedule: {
-                            ...p.schedule,
-                            sectionChoices: {
-                              ...p.schedule.sectionChoices,
-                              [term]: {
-                                ...p.schedule.sectionChoices?.[term],
-                                [key]: [],
-                              },
-                            },
-                          },
-                        }))
-                      }
+                      onClick={() => trySections(key, [])}
                     >
                       {t("Use automatic sections", "全部自动选择")}
                     </button>
                   )}
                   {sectionGroups(c).map((group) => {
+                    const recorded = group.sections.some((s) =>
+                      locked[key]?.includes(s.classNumber),
+                    );
                     const pinned = group.sections.filter((s) =>
                       fixed[key]?.includes(s.classNumber),
                     );
@@ -950,6 +1147,15 @@ export function SemesterSimulation({
                           <span className="font-medium text-foreground">
                             {group.component}
                           </span>
+                          {!!pinned.length && (
+                            <span className="font-medium text-sky-800">
+                              {recorded
+                                ? t("From record", "导入锁定")
+                                : trial[key]
+                                  ? t("Trial", "试排")
+                                  : t("Timetable", "课表已选")}
+                            </span>
+                          )}
                           {current.map((section) => (
                             <SeatBadge
                               key={section.classNumber}
@@ -962,6 +1168,7 @@ export function SemesterSimulation({
                         <ChoiceSelect
                           className="min-h-9 w-full min-w-0 bg-card focus-visible:outline-2 focus-visible:outline-primary"
                           aria-label={`${key} ${group.component}`}
+                          disabled={recorded || busy}
                           value={
                             (fixed[key] ?? []).find((id) =>
                               group.sections.some((s) => s.classNumber === id),
@@ -1005,7 +1212,7 @@ export function SemesterSimulation({
                               {pinned.length
                                 ? t("Pinned", "固定")
                                 : t("Current", "当前")}{" "}
-                              · {section.section}
+                              · {section.section} · #{section.classNumber}
                             </span>
                             <span className="tabular-nums">
                               {section.meetings
@@ -1148,6 +1355,16 @@ export function SemesterSimulation({
                   </option>
                 ))}
               </ChoiceSelect>
+              {review && (
+                <SimulationSectionSync
+                  key={fingerprint + activeIndex}
+                  review={review}
+                  source={source}
+                  locale={locale}
+                  disabled={saving}
+                  onConfirm={(pending) => void applyToTimetable(pending)}
+                />
+              )}
               {replaceGroup ? (
                 <PlanAction
                   locale={locale}

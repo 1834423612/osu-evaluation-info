@@ -221,6 +221,13 @@ function PlanningWorkspaceBody({
     selectedFromLink.current = true;
     const parameters = new URLSearchParams(location.search);
     const id = parameters.get("plan");
+    const semester = parameters.get("term");
+    if (
+      semester &&
+      /^(Autumn|Spring|Summer)20\d{2}$/.test(semester) &&
+      (!id || workspace.plan.scenarios?.some((s) => s.id === id))
+    )
+      queueMicrotask(() => setArrival(semester));
     if (parameters.get("tool") === "education")
       queueMicrotask(() => {
         setReferenceMode("education");
@@ -1047,6 +1054,10 @@ function PlanningWorkspaceBody({
           )}
           {tab === "board" && (
             <SemesterBoard
+              key={activePlan ?? ""}
+              source={workspace.plan.scenarios?.find(
+                (s) => s.id === activePlan,
+              )}
               gpaTerms={grades.terms}
               arrival={arrival}
               onArrive={setArrival}

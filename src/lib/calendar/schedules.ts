@@ -2,7 +2,7 @@ import { newYorkTime } from "./dates.ts";
 export { newYorkTime } from "./dates.ts";
 import type { Plan } from "../planning/model.ts";
 import { boardCourses, semesterCampus } from "../planning/workspace.ts";
-import { courseCampus } from "../planning/schedule.ts";
+import { academicCampus, courseCampus } from "../planning/schedule.ts";
 import {
   meetingSlots,
   simulationMeetings,
@@ -21,8 +21,11 @@ export function semesterFingerprint(plan: Plan, term: string) {
     home,
     boardCourses(plan)
       .filter((r) => r.term === term)
-      .map(({ course }) => {
-        const campus = courseCampus(plan, course, term);
+      .map(({ course, semester }) => {
+        const campus =
+          course.status === "in-progress"
+            ? academicCampus(plan, course, term, semester)
+            : courseCampus(plan, course, term);
         // Preserve saved fingerprints for plans that only use their home campus.
         return [
           course.id,
@@ -53,9 +56,11 @@ export function calendarFromSimulation(
           r.term === term &&
           !["withdrawn", "dropped", "failed"].includes(r.course.status),
       )
-      .map(({ course }) => [
+      .map(({ course, semester }) => [
         `${course.subject} ${course.number}`,
-        courseCampus(plan, course, term),
+        course.status === "in-progress"
+          ? academicCampus(plan, course, term, semester)
+          : courseCampus(plan, course, term),
       ]),
   );
   const dates = choices

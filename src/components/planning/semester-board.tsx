@@ -47,9 +47,17 @@ import { Iconify, Search, GitBranch } from "@/components/ui/icons";
 import { academicYear, type Plan } from "@/lib/planning/model";
 import { addAcademicYear, boardTerms } from "@/lib/planning/year-management";
 import { RemoveYear, RemovedYears } from "./year-management";
+import {
+  sectionRosters,
+  timetableUrl,
+  sectionOptions,
+  type SectionPlan,
+} from "@/lib/planning/section-links";
+import { TimetableSection, type SectionLink } from "./timetable-section";
 import { setCourseUserStatus } from "@/lib/planning/course-status";
 import {
   catalogKey,
+  pathwayReference,
   planningCredits,
   creditLabel,
   fixedCatalogCredits,
@@ -158,6 +166,12 @@ function boardCredits(
       matchesOffering({ ...query, ...level }, detail.course),
     );
   // The credit estimate from a different placement must not follow a moved course.
+  const hours = !exact ? pathwayReference(course, term, campus) : null;
+  if (hours !== null)
+    return {
+      range: { min: hours, max: hours },
+      source: "reference" as const,
+    };
   return planningCredits(
     { ...course, credits: null },
     exact ? detail : undefined,
@@ -168,7 +182,8 @@ function SemesterCourse({
   ...props
 }: React.ComponentProps<typeof CourseCard> & { plan: Plan }) {
   const { row } = props;
-  const campus = courseCampus(plan, row.course, row.term);
+  const campus =
+    props.sectionLink?.seat.campus ?? courseCampus(plan, row.course, row.term);
   if (campus === semesterCampus(plan, row.term))
     return <CourseCard {...props} />;
   return (
@@ -178,6 +193,7 @@ function SemesterCourse({
   );
 }
 function CourseCard({
+  sectionLink,
   levels,
   reviewLink,
   row,
@@ -195,6 +211,7 @@ function CourseCard({
   secondary = false,
 }: {
   row: BoardCourse;
+  sectionLink?: SectionLink;
   levels?: RequirementLink[];
   reviewLink?: ReviewLink;
   locale: Locale;
@@ -230,11 +247,11 @@ function CourseCard({
     if (lookup.detail) loaded(key, lookup.detail);
   }, [lookup.detail, key, loaded]);
   const credits = boardCredits(row, context.campus, levels, lookup.detail);
-  const sessionSections = sessionSectionsForTerm(
-    lookup.detail?.course,
-    row.term,
-    c.section,
-  );
+  const options =
+    sectionLink && sectionOptions(sectionLink.seat, lookup.detail?.course);
+  const sessionSections = options?.selected.size
+    ? [...options.selected]
+    : sessionSectionsForTerm(lookup.detail?.course, row.term, c.section);
   const sessionNames = [
     ...new Set(
       sessionSections.map((section) => section.session).filter(Boolean),
@@ -347,11 +364,13 @@ function CourseCard({
             title={
               credits.source === "catalog"
                 ? t("Catalog credits", "目录学分")
-                : credits.source === "record"
-                  ? c.personalResult && !row.result?.recorded
-                    ? t("Personal result", "手动结课记录")
-                    : t("Imported record", "导入记录")
-                  : t("Credits unconfirmed", "学分待核验")
+                : credits.source === "reference"
+                  ? t("Plan estimate", "规划参考")
+                  : credits.source === "record"
+                    ? c.personalResult && !row.result?.recorded
+                      ? t("Personal result", "手动结课记录")
+                      : t("Imported record", "导入记录")
+                    : t("Credits unconfirmed", "学分待核验")
             }
           >
             {c.status === "failed" ||
@@ -378,12 +397,18 @@ function CourseCard({
               : t("Open course details", "查看课程详情")))
         }
         meta={
-          (secondary || c.section || sessionLabel) && (
+          (secondary ||
+            (!sectionLink && c.section) ||
+            sessionLabel ||
+            credits.source === "reference") && (
             <>
+              {credits.source === "reference" && (
+                <span>{t("Plan estimate", "规划参考")}</span>
+              )}
               {secondary && (
                 <CampusLabel value={context.campus} locale={locale} />
               )}
-              {c.section && (
+              {!sectionLink && c.section && (
                 <span className="whitespace-nowrap">
                   {t("Section", "班次")} {c.section}
                 </span>
@@ -400,6 +425,14 @@ function CourseCard({
           )
         }
       />
+      {!compact && sectionLink && (
+        <TimetableSection
+          link={sectionLink}
+          options={options ?? null}
+          locale={locale}
+          loading={lookup.status === "loading"}
+        />
+      )}
       {c.status === "planned" &&
         !c.userStatus &&
         c.studySuggestion?.term === row.term && (
@@ -599,6 +632,7 @@ function CourseCard({
   );
 }
 export function SemesterBoard({
+  source,
   gpaTerms,
   arrival,
   onArrive,
@@ -612,6 +646,7 @@ export function SemesterBoard({
   onTermActions,
 }: {
   gpaTerms: GpaTerm[];
+  source?: SectionPlan;
   plan: Plan;
   locale: Locale;
   assignmentSignal: () => AbortSignal;
@@ -627,6 +662,7 @@ export function SemesterBoard({
   const context = usePlanningCatalog();
   const narrow = useSyncExternalStore(subscribeNarrow, isNarrow, () => false);
   const [simulationTerm, setSimulationTerm] = useState<string | null>(null);
+  const [trial, setTrial] = useState(false);
   const [drawer, setDrawer] = useState(false);
   const [panel, setPanel] = useState<"requirements" | "search" | "suggestions">(
     "requirements",
@@ -691,6 +727,19 @@ export function SemesterBoard({
     });
   }
   const terms = useMemo(() => boardTerms(plan, all), [plan, all]);
+  const seatsByTerm = useMemo(() => sectionRosters(plan), [plan]);
+  function sectionLink(row: BoardCourse): SectionLink | undefined {
+    if (
+      row.course.kind !== "course" ||
+      !["planned", "in-progress"].includes(row.course.status) ||
+      (row.course.userStatus && row.course.userStatus !== "registered")
+    )
+      return;
+    const seat = seatsByTerm
+      .get(row.term)
+      ?.get(row.course.subject + " " + row.course.number);
+    if (seat) return { seat, source, plan, update };
+  }
   const targetTerm = plan.schedule.removedYears?.[academicYear(requestedTerm)]
     ? (terms.find((term) => term === nextSemester()) ??
       terms.find((term) => term === currentSemester()) ??
@@ -1488,6 +1537,7 @@ export function SemesterBoard({
                       {yearTerms.map((term) => {
                         const group = rows.filter((r) => r.term === term);
                         const termRows = all.filter((r) => r.term === term);
+                        const seats = seatsByTerm.get(term);
                         const knownHours = new Map<string, number>();
                         function applyResults(edits: ResultChange[]) {
                           const changes = edits.map((e) => ({
@@ -1512,8 +1562,10 @@ export function SemesterBoard({
                             r.course.subject && r.course.number
                               ? `${r.course.subject} ${r.course.number}`
                               : `placeholder-${index}`;
-                          const campus = courseCampus(plan, r.course, term);
-                          const range = boardCredits(
+                          const campus =
+                            sectionLink(r)?.seat.campus ??
+                            courseCampus(plan, r.course, term);
+                          const { range, source } = boardCredits(
                             r,
                             campus,
                             levels.get(r.course.id ?? ""),
@@ -1525,8 +1577,14 @@ export function SemesterBoard({
                                 campus,
                               })
                             ],
-                          ).range;
-                          if (range && range.min === range.max && r.course.id)
+                          );
+                          // Result entry may only reuse confirmed hours.
+                          if (
+                            source !== "reference" &&
+                            range &&
+                            range.min === range.max &&
+                            r.course.id
+                          )
                             knownHours.set(r.course.id, range.min);
                           const values = ranges.get(code) ?? new Set<string>();
                           values.add(JSON.stringify(range));
@@ -1674,6 +1732,25 @@ export function SemesterBoard({
                                       </button>
                                     )}
                                 </div>
+                                {!!seats?.size && (
+                                  <a
+                                    href={timetableUrl(
+                                      term,
+                                      source,
+                                      [...seats.values()].some(
+                                        (s) => !!s && !s.registered,
+                                      ),
+                                    )}
+                                    data-term-timetable={term}
+                                    className="inline-flex min-h-9 items-center gap-1 rounded-lg px-1 text-meta font-medium text-sky-800 hover:bg-sky-50 focus-visible:outline-2 focus-visible:outline-primary"
+                                  >
+                                    <Iconify
+                                      iconify="lucide:calendar-days"
+                                      size={14}
+                                    />
+                                    {t("Timetable", "课表")}
+                                  </a>
+                                )}
                                 <SemesterResults
                                   rows={termRows}
                                   locale={locale}
@@ -1699,6 +1776,7 @@ export function SemesterBoard({
                                   {group.map((row, i) => (
                                     <SemesterCourse
                                       key={row.course.id ?? i}
+                                      sectionLink={sectionLink(row)}
                                       plan={plan}
                                       row={row}
                                       levels={levels.get(row.course.id ?? "")}
@@ -1956,11 +2034,16 @@ export function SemesterBoard({
             </div>
             <PlanningDialog
               closeOnly
-              guard={false}
+              guard={trial}
+              dirty={trial}
+              detectFormChanges={false}
               wide
               open={simulationTerm !== null}
               onOpenChange={(open) => {
-                if (!open) setSimulationTerm(null);
+                if (!open) {
+                  setTrial(false);
+                  setSimulationTerm(null);
+                }
               }}
               title={t("Schedule simulation", "模拟排课")}
               description={t(
@@ -1972,6 +2055,8 @@ export function SemesterBoard({
               {simulationTerm && (
                 <SemesterSimulation
                   key={simulationTerm}
+                  source={source}
+                  onTrial={setTrial}
                   plan={plan}
                   term={simulationTerm}
                   locale={locale}
