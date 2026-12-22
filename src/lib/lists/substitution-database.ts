@@ -45,6 +45,42 @@ async function load(db: Database, release: string) {
     metrics: publicMetrics.parse(row?.metrics),
   };
 }
+async function snapshotFor(
+  db: Database,
+  release: string,
+  publication: unknown,
+) {
+  let snapshot = cache.get(db);
+  if (snapshot?.release !== release) {
+    const data = load(db, release);
+    snapshot = { release, data };
+    cache.set(db, snapshot);
+    data.catch(() => {
+      if (cache.get(db)?.data === data) cache.delete(db);
+    });
+  }
+  const { data, metrics } = await snapshot.data;
+  if (publication !== data.publication)
+    throw Error("Incompatible pathway release");
+  return { data, metrics };
+}
+
+// Load the shared observations only for an open builder or a restored custom
+// swap. A cached, rolled-back publication cannot become an accidental archive.
+export async function readBundleCatalog(db: Database, release: string) {
+  const {
+    rows: [row],
+  } = await db.query(
+    `SELECT r.meta->>'publication' AS publication
+ FROM ${planningTable("pathway_current")} a JOIN ${planningTable("pathway_release")} r ON r.id=a.release AND r.format=1
+ WHERE a.release=$1`,
+    [release],
+  );
+  if (!row) return null;
+  const { data, metrics } = await snapshotFor(db, release, row.publication);
+  return { release, courses: data.catalog, metrics };
+}
+
 export async function readSubstitutions(
   db: Database,
   query: SubstitutionQuery,
@@ -60,18 +96,7 @@ export async function readSubstitutions(
   if (typeof row?.release !== "string") throw Error("No published pathways");
   if (!row.program) return null;
   const release = row.release;
-  let snapshot = cache.get(db);
-  if (snapshot?.release !== release) {
-    const data = load(db, release);
-    snapshot = { release, data };
-    cache.set(db, snapshot);
-    data.catch(() => {
-      if (cache.get(db)?.data === data) cache.delete(db);
-    });
-  }
-  const { data, metrics } = await snapshot.data;
-  if (row.publication !== data.publication)
-    throw Error("Incompatible pathway release");
+  const { data, metrics } = await snapshotFor(db, release, row.publication);
   const batch = optionsForVariant(
     release,
     programEvidence.parse(row.program),

@@ -9,7 +9,10 @@ import {
   activatePathways,
   pathwayStatus,
 } from "../../scripts/planning/pathway-publication.mjs";
-import { readSubstitutions } from "../../src/lib/lists/substitution-database.ts";
+import {
+  readBundleCatalog,
+  readSubstitutions,
+} from "../../src/lib/lists/substitution-database.ts";
 import { substitutionQuery } from "../../src/lib/lists/substitution-schema.ts";
 import { planningTable } from "../../src/lib/planning/namespace.ts";
 
@@ -34,6 +37,12 @@ test("Options use the active immutable database publication and roll back to 2.6
     const row = await read({ course: "MATH 1151" });
     assert.equal(row.release, next.release);
     const calculus = row.catalog["MATH 1131"];
+    const catalog = await readBundleCatalog(db, next.release);
+    assert.equal(catalog.release, next.release);
+    assert.deepEqual(catalog.courses, next.payload.substitutions.catalog);
+    assert.deepEqual(catalog.metrics["MATH 1131"].metrics, calculus.metrics);
+    assert.equal(await readBundleCatalog(db, old.release), null);
+    assert.ok(Buffer.byteLength(JSON.stringify(catalog)) < 2_000_000);
     assert(calculus.metrics.some((m) => m.instrument === "SSLE"));
     assert.deepEqual(
       calculus.metrics,
@@ -49,6 +58,7 @@ test("Options use the active immutable database publication and roll back to 2.6
     assert.equal(await read({ variant: "unknown" }), null);
     assert.equal(await read({ course: "MATH 9999" }), null);
     await activatePathways(db, old.release, next.release);
+    assert.equal(await readBundleCatalog(db, next.release), null);
     await assert.rejects(read());
     await activatePathways(db, next.release, old.release);
     assert.equal((await read()).release, next.release);

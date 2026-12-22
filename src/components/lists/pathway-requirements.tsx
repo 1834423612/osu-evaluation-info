@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Iconify } from "@/components/ui/icons";
 import { text, type Locale } from "@/lib/i18n";
 import {
+  selectionKey,
   surveyPair,
   type Pathway,
   type Variant,
@@ -181,6 +182,10 @@ export function Requirements(props: Props) {
 function DegreeMatches({ data, variant, locale, choices }: Props) {
   const pair = surveyPair(data, variant);
   const t = (en: string, zh: string) => text(locale, en, zh);
+  const planningOnly = (code: string) =>
+    data.substitutions?.results[code]?.options.some(
+      (o) => o.planningOnly && selectionKey(o.codes) === choices[code],
+    );
   return (
     <>
       <p className="text-slate-600">
@@ -205,8 +210,16 @@ function DegreeMatches({ data, variant, locale, choices }: Props) {
             <dd className="font-semibold">
               {d.codes
                 .filter((c) => c !== pair[1] || !choices[pair[0]])
-                .map((c) => choices[c] ?? c)
+                .map((c) => (planningOnly(c) ? c : (choices[c] ?? c)))
                 .join(" + ")}
+              {d.codes.some(planningOnly) && (
+                <span className="block text-meta font-medium text-orange-800">
+                  {t(
+                    "Original requirement shown. Your custom bundle is for planning only.",
+                    "此处保留原要求，自选组合仅用于规划。",
+                  )}
+                </span>
+              )}
               {d.state === "review" && (
                 <span className="block text-meta font-medium text-orange-800">
                   {t("Confirm with advisor", "请顾问确认")}

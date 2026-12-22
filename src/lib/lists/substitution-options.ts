@@ -1,4 +1,8 @@
 import type { Pathway } from "./pathway-schedule.ts";
+import {
+  bestObservation as best,
+  courseEvidenceFor,
+} from "./pathway-bundles.ts";
 import type {
   SubstitutionBatch,
   SubstitutionResult,
@@ -54,15 +58,6 @@ const geName: Record<string, [string, string]> = {
   F7: ["Race, Ethnicity and Gender Diversity", "种族、族裔与性别多样性"],
 };
 
-function best(rows: Observation[], term: string, campus: string) {
-  const score = (o: Observation) =>
-    (o.campus === campus ? 16 : 0) +
-    (o.observed === term ? 8 : 0) +
-    (o.observed.at(-1) === term.at(-1) ? 4 : 0) +
-    (o.campus === "COL" ? 2 : 0) +
-    (o.classes ? 1 : 0);
-  return rows.reduce((a, b) => (score(a) > score(b) ? a : b));
-}
 function indexCourses(data: SubstitutionData, campus: string, term: string) {
   const byCode: Record<string, Observation> = {},
     byTag: Record<string, string[]> = {},
@@ -231,26 +226,25 @@ export function optionsForVariant(
         referenceCampuses: observations.map((o) => o.campus),
         ...(minimumGrade && { minimumGrade }),
       });
-      for (const code of codes) {
-        const { observed, title, rules, tags, credits, classes, distance } =
-          byCode[code];
-        row.catalog[code] = {
-          seasons: {
-            [observed.slice(-1)]: {
-              observed,
-              title,
-              rules,
-              tags,
-              credits,
-              ...(classes && { classes, distance }),
-            },
-          },
-          metrics: [],
-          ...(byCode[code].campus === "COL" && metrics[code]),
-        };
-      }
+      for (const code of codes)
+        row.catalog[code] = courseEvidenceFor(byCode[code], metrics[code]);
       return true;
     };
+    // Personal combinations are resolved on demand, separate from the
+    // published list. Keep the actual requirement behind each credit pool.
+    if (!isSurvey && row.requiredCredits >= 2) {
+      const pools = groups.filter((g) => g.cumulative);
+      const lab =
+        tag === "F5" ||
+        pools.some((g) => data.pairs.F5?.some(([, c]) => g.codes.includes(c)));
+      row.bundle = {
+        kind: lab ? "lab" : ge && tag.startsWith("T") ? "theme" : "other",
+        pools: pools.map(({ codes, grade }) => ({
+          codes,
+          ...(grade && { grade }),
+        })),
+      };
+    }
     if (isSurvey) {
       for (const code of data.surveys) {
         const direct = groups.some((g) => g.official && g.codes.includes(code));
@@ -427,6 +421,7 @@ export function optionsForVariant(
               byCode[c].credits === 3 &&
               byCode[c].classes,
           );
+          if (row.bundle) row.bundle.themeChoices = three;
           const used = new Set<string>();
           for (const a of three) {
             if (used.has(a)) continue;
@@ -484,6 +479,8 @@ export function optionsForVariant(
           row.category = "ge";
       }
     }
+    if (!row.options.length && !ge && !row.bundle?.pools.length)
+      delete row.bundle;
     row.options.sort(
       (a, b) =>
         Number(b.observed) - Number(a.observed) ||

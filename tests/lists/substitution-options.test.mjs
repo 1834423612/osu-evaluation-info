@@ -49,6 +49,16 @@ test("All published versions expose cross-college surveys and keep combinations 
         assert(!row.options.some((o) => o.codes.includes("BUSADM 1200")));
       }
       for (const row of Object.values(data.results)) {
+        if (
+          row.category !== "survey" &&
+          row.requiredCredits >= 2 &&
+          row.options.length
+        )
+          assert.ok(
+            row.bundle,
+            p.code + " " + row.course + " lacks custom bundles",
+          );
+        if (row.category === "survey") assert.equal(row.bundle, undefined);
         for (const option of row.options) {
           if (option.codes.includes(row.course)) {
             assert.equal(p.code, "ANIMSC-BS");

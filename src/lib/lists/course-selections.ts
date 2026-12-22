@@ -1,22 +1,30 @@
 import type { Pathway, PathwayTerm, Variant } from "./pathway-schedule.ts";
 import { bestOffering, selectionKey, surveyPair } from "./pathway-schedule.ts";
-import type { SubstitutionResult } from "./substitution-types.ts";
+import type {
+  SubstitutionResult,
+  BundleCatalog,
+} from "./substitution-types.ts";
+import { resolveBundle } from "./pathway-bundles.ts";
 import { mapSwaps } from "./pathway-comparison.ts";
 import { copyPlanShare } from "../planning/share-snapshot.ts";
 import { planSchema, type Plan } from "../planning/model.ts";
 import { toPlanShare } from "./pathway-schedule.ts";
 
-// Only the public snapshot can add evidence. Never take credits, membership or
-// a bundle's constituents from a browser query or an author's free text.
+// Links carry course codes only. Resolve each member against the published
+// release before allowing any credits or classifications into the schedule.
 export function bindSelections(
   data: Pathway,
   variant: Variant,
   results: Record<string, SubstitutionResult>,
+  catalog?: BundleCatalog,
+  swaps: string[] = [],
 ): Pathway {
   const assigned = variant.schedule ?? { ...data.base, ...variant.changes };
+  const occupied = new Set(Object.keys(assigned));
   const pair = surveyPair(data, variant);
   const usable: Record<string, SubstitutionResult> = {};
-  for (const [original, row] of Object.entries(results)) {
+  for (const [original, source] of Object.entries(results)) {
+    let row = source;
     if (
       !Object.hasOwn(assigned, original) ||
       original === pair[1] ||
@@ -27,6 +35,23 @@ export function bindSelections(
       (data.release && row.release !== data.release)
     )
       continue;
+    if (row.bundle && data.authorPlan) row = { ...row, bundle: undefined };
+    if (row.bundle && catalog) {
+      const value = swaps.find(
+        (s) =>
+          s.startsWith(original + "|") && s.includes(" + ") && s.length < 160,
+      );
+      const key = value?.slice(original.length + 1);
+      if (key && !row.options.some((o) => selectionKey(o.codes) === key)) {
+        const custom = resolveBundle(catalog, row, key.split(" + "), occupied);
+        if (custom)
+          row = {
+            ...row,
+            catalog: { ...row.catalog, ...custom.catalog },
+            options: [custom.choice, ...row.options],
+          };
+      }
+    }
     const options = row.options.filter((o) => {
       if (
         !o.codes.length ||

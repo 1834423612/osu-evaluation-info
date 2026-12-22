@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Iconify } from "@/components/ui/icons";
 import {
   Sheet,
@@ -23,6 +23,7 @@ import {
   type PathwayTerm,
 } from "@/lib/lists/pathway-schedule";
 import { shortTerm } from "./pathway-option";
+import { BundleBuilder } from "./pathway-bundle-builder";
 
 type Props = {
   data: Pathway;
@@ -42,12 +43,15 @@ export function Alternatives(props: Props) {
   const [mode, filter] = useState("all");
   const [limit, more] = useState(20);
   const [open, setOpen] = useState(false);
+  const [building, setBuilding] = useState(false);
+  const builder = useRef<HTMLButtonElement>(null);
+  const canBuild = !!pool?.bundle && !!data.release && !data.authorPlan;
   const candidates = pool?.options ?? [];
   const count = new Set([
     ...options,
     ...candidates.map((o) => selectionKey(o.codes)),
   ]).size;
-  if (!count || item.transfer || item.secondary) return null;
+  if ((!count && !canBuild) || item.transfer || item.secondary) return null;
   const hasBundles = candidates.some((o) => o.codes.length > 1);
   const hasOfficial = candidates.some((o) => o.status === "official");
   const survey = item.survey;
@@ -71,6 +75,28 @@ export function Alternatives(props: Props) {
         .filter((i) => i.original !== original && !pair.includes(i.code))
         .map((i) => i.code),
     );
+    if (building && canBuild && pool) {
+      const assigned = props.variant.schedule ?? {
+        ...data.base,
+        ...props.variant.changes,
+      };
+      const initial = all
+        .filter((i) => i.group === original)
+        .map((i) => i.code);
+      return (
+        <BundleBuilder
+          slot={pool}
+          locale={locale}
+          initial={initial}
+          occupied={new Set([...occupied, ...Object.keys(assigned)])}
+          choose={choose}
+          back={() => {
+            setBuilding(false);
+            requestAnimationFrame(() => builder.current?.focus());
+          }}
+        />
+      );
+    }
     const rows = new Map(candidates.map((o) => [selectionKey(o.codes), o]));
     const keys = [...new Set([original, ...options, ...rows.keys()])];
     const needle = query.toLowerCase().replaceAll(/\s+/g, "");
@@ -129,10 +155,10 @@ export function Alternatives(props: Props) {
                   "Pick a Survey for this plan. Check college and student restrictions.",
                   "选择一门 Survey 即可填入规划，选课前核对学院和身份限制。",
                 )
-              : hasBundles
+              : hasBundles && canBuild
                 ? t(
-                    "Each bundle fills one slot. Check the listed requirements before registering.",
-                    "一组课程共同填一项，按下方规则搭配。",
+                    "Use a listed bundle or build your own. Verify degree requirements.",
+                    "可用下方组合或自选拼课，毕业认定须核实。",
                   )
                 : data.authorPlan
                   ? t(
@@ -144,6 +170,23 @@ export function Alternatives(props: Props) {
                       "课号可替换，选课前请核对先修和限制。",
                     )}
           </SheetDescription>
+          {canBuild && pool && (
+            <button
+              ref={builder}
+              type="button"
+              className="mt-1 inline-flex min-h-11 w-full flex-wrap items-center gap-x-2 rounded-xl bg-violet-50 px-3 py-2 text-left text-control font-semibold text-[#584193] hover:bg-violet-100"
+              onClick={() => setBuilding(true)}
+            >
+              <Iconify iconify="lucide:layers" size={17} />
+              {t("Build a bundle", "自选拼好课")}
+              <span className="ml-auto text-meta font-medium tabular-nums">
+                {pool.requiredCredits === 4
+                  ? "2 + 2 · 3 + 2"
+                  : t("2–3 courses", "2–3 门")}
+              </span>
+              <Iconify iconify="lucide:chevron-right" size={16} />
+            </button>
+          )}
           {count > 6 && (
             <SearchField
               appearance="field"
@@ -218,7 +261,9 @@ export function Alternatives(props: Props) {
                       {key === original
                         ? t("Original", "原方案")
                         : records.length > 1
-                          ? t("Bundle", "拼好课")
+                          ? option?.status === "official"
+                            ? t("Listed bundle", "拼好课 · 规则允许")
+                            : t("Bundle", "拼好课")
                           : option?.status === "official"
                             ? t("Listed alternative", "规则允许")
                             : survey
@@ -227,7 +272,9 @@ export function Alternatives(props: Props) {
                     </strong>
                     {option?.status === "planning" && (
                       <span className="text-amber-900">
-                        {t("Check eligibility", "待确认")}
+                        {option.planningOnly
+                          ? t("Planning only", "仅规划")
+                          : t("Check eligibility", "待核实")}
                       </span>
                     )}
                     {option?.minimumGrade && (
@@ -313,6 +360,7 @@ export function Alternatives(props: Props) {
       onOpenChange={(value) => {
         setOpen(value);
         if (!value) {
+          setBuilding(false);
           search("");
           filter("all");
           more(20);
@@ -339,14 +387,14 @@ export function Alternatives(props: Props) {
             </span>
           ) : survey ? (
             t("Change Survey", "换 Survey")
-          ) : hasBundles ? (
+          ) : hasBundles || canBuild ? (
             t("Swap or bundle", "换课 / 拼好课")
           ) : hasOfficial ? (
             t("Alternatives", "可替换")
           ) : (
             t("Swap", "备选")
           )}{" "}
-          {!direct && (
+          {!direct && count > 0 && (
             <span className="rounded-md bg-violet-50 px-1.5 tabular-nums">
               {count}
             </span>

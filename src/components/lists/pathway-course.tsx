@@ -153,18 +153,31 @@ function CourseConditions({ data, item, variant, locale }: Props) {
   const next = (variant.followUps ?? data.edges)
     .filter(([a]) => a === original)
     .map(([, b]) => b);
-  const applicable = variant.degree.filter((d) => d.codes.includes(original));
+  const applicable = item.planningOnly
+    ? []
+    : variant.degree.filter((d) => d.codes.includes(original));
   return (
     <div className="grid gap-4">
-      {(variant.requirements[code] || variant.requirements[original]) && (
-        <div className="rounded-xl bg-blue-50 p-3 text-blue-950">
-          <h3 className="mb-1 font-semibold">
-            {data.authorPlan ? t("Author", "作者") : "BDP"} ·{" "}
-            {data.versionLabel}
-          </h3>
-          {variant.requirements[code] ?? variant.requirements[original]}
-        </div>
+      {item.planningOnly && (
+        <p className="rounded-xl bg-amber-50 p-3 text-control text-amber-950">
+          {t(
+            "Planning only. This bundle changes your workload. Ask your college whether it can replace " +
+              original +
+              ".",
+            "仅用于规划课单负荷。能否替代 " + original + " 须向学院核实。",
+          )}
+        </p>
       )}
+      {!item.planningOnly &&
+        (variant.requirements[code] || variant.requirements[original]) && (
+          <div className="rounded-xl bg-blue-50 p-3 text-blue-950">
+            <h3 className="mb-1 font-semibold">
+              {data.authorPlan ? t("Author", "作者") : "BDP"} ·{" "}
+              {data.versionLabel}
+            </h3>
+            {variant.requirements[code] ?? variant.requirements[original]}
+          </div>
+        )}
       {applicable.length > 0 && (
         <div className="rounded-xl bg-emerald-50 p-3 text-emerald-950">
           <h3 className="mb-1 font-semibold">
@@ -199,7 +212,7 @@ function CourseConditions({ data, item, variant, locale }: Props) {
           </p>
         )}
       </div>
-      {next.length > 0 && (
+      {next.length > 0 && !item.planningOnly && (
         <div>
           <h3 className="mb-2 font-semibold">
             {t("Next in this plan", "本课单的后续课")}
@@ -273,15 +286,17 @@ export function PathwayCourse(props: Props) {
   const t = (en: string, zh: string) => text(locale, en, zh);
   const { code, original, title, credits } = item;
   const area = variant.degree.find((d) => d.codes.includes(original));
-  const tag = area
-    ? area.key === "survey"
-      ? t("Survey", "入学")
-      : area.tag === "CIV"
-        ? t("Civic", "公民")
-        : "GE · " + area.tag
-    : variant.requirements[code] || variant.requirements[original]
-      ? "BDP"
-      : null;
+  const tag = item.planningOnly
+    ? null
+    : area
+      ? area.key === "survey"
+        ? t("Survey", "入学")
+        : area.tag === "CIV"
+          ? t("Civic", "公民")
+          : "GE · " + area.tag
+      : variant.requirements[code] || variant.requirements[original]
+        ? "BDP"
+        : null;
   const hours = (
     <span className="ml-auto shrink-0 text-meta font-medium text-slate-600 tabular-nums">
       {credits} {t("cr", "学分")}
@@ -346,6 +361,7 @@ export function PathwayCourse(props: Props) {
         check ||
         moved ||
         item.options.length > 0 ||
+        !!props.data.substitutions?.results[original]?.bundle ||
         !!props.data.substitutions?.results[original]?.options.length) && (
         <div className="-mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 pr-1 pl-12 text-meta sm:pl-[54px]">
           {item.transfer && (
@@ -358,10 +374,18 @@ export function PathwayCourse(props: Props) {
             </a>
           )}
           {original !== code && (
-            <span className="text-emerald-800">
+            <span
+              className={
+                item.replacement === "planning"
+                  ? "text-amber-900"
+                  : "text-emerald-800"
+              }
+            >
               {item.group ? t("Bundle for", "组合替代") : t("Replaces", "替代")}{" "}
-              {original}{" "}
-              {item.replacement === "planning" && t(" · check", " · 待确认")}
+              {original}
+              {item.planningOnly
+                ? t(" · Planning only", " · 仅规划")
+                : item.replacement === "planning" && t(" · check", " · 待核实")}
             </span>
           )}
           {!item.classes && !item.transfer && (

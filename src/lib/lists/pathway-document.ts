@@ -78,12 +78,21 @@ export function pathwayDocument(
         const key = selectionKey(
           selected.filter((j) => j.original === i.original).map((j) => j.code),
         );
+        const choice = pool.options.find((o) => selectionKey(o.codes) === key);
         return [
           [
             i.original,
             {
               sources: pool.sources,
-              choice: pool.options.find((o) => selectionKey(o.codes) === key),
+              choice,
+              ...(choice &&
+                choice.codes.length > 1 && {
+                  requiredCredits: pool.requiredCredits,
+                  extraCredits: Math.max(
+                    0,
+                    choice.credits - pool.requiredCredits,
+                  ),
+                }),
             },
           ],
         ];

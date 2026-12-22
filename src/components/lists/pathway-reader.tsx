@@ -13,8 +13,13 @@ import { Button } from "@/components/ui/button";
 import { Iconify } from "@/components/ui/icons";
 import { usePreferences } from "@/hooks/use-preferences";
 import { text } from "@/lib/i18n";
-import { materialize, type Pathway } from "@/lib/lists/pathway-schedule";
+import {
+  materialize,
+  selectionKey,
+  type Pathway,
+} from "@/lib/lists/pathway-schedule";
 import { useCourseOptions } from "./use-course-options";
+import { useBundleCatalog } from "./use-bundle-catalog";
 import {
   bindSelections,
   readSelections,
@@ -45,16 +50,22 @@ export function PathwayReader({ data }: { data: Pathway }) {
 export function PathwayBody({
   data: source,
   embedded = false,
+  initialVariant,
   preview = false,
 }: {
   data: Pathway;
   embedded?: boolean;
+  initialVariant?: string;
   preview?: boolean;
 }) {
   const { locale } = usePreferences();
   const t = (en: string, zh: string) => text(locale, en, zh);
   const url = useSearchParams();
-  const [state, setState] = useState("");
+  const [state, setState] = useState(() =>
+    embedded && initialVariant
+      ? new URLSearchParams({ variant: initialVariant }).toString()
+      : "",
+  );
   const [draftPair, stage] = useState<Pair | null>(null);
   // History changes update the address before Next publishes the new search
   // params. Keep the next click in sync with the plan the reader just chose.
@@ -85,8 +96,21 @@ export function PathwayBody({
   );
   const variant = selected ?? projected.variants[0];
   const options = useCourseOptions(projected, variant);
+  const swaps = search.getAll("swap");
+  const custom =
+    !projected.authorPlan &&
+    swaps.some((s) => {
+      const [code, key] = s.split("|");
+      const row = options.rows?.[code];
+      return (
+        row?.bundle &&
+        key?.includes(" + ") &&
+        !row.options.some((o) => selectionKey(o.codes) === key)
+      );
+    });
+  const directory = useBundleCatalog(projected.release, custom);
   const data = options.rows
-    ? bindSelections(projected, variant, options.rows)
+    ? bindSelections(projected, variant, options.rows, directory.catalog, swaps)
     : projected;
   const compare = data.variants.find(
     (v) => v.id === search.get("compare") && v !== variant,
@@ -98,10 +122,10 @@ export function PathwayBody({
     const value = search.get(k);
     if (value) back.set(k, value);
   }
-  const swaps = search.getAll("swap");
   const choices = readSelections(data, variant.id, swaps);
   const missing = Object.keys(choices).length < swaps.length;
-  const pending = missing && options.loading;
+  const pending = missing && (options.loading || directory.loading);
+  const failed = options.failed || directory.failed;
   const terms = materialize(data, variant.id, choices);
   const props = {
     data,
@@ -274,7 +298,30 @@ export function PathwayBody({
           <div className="mt-2 flex flex-wrap items-center gap-x-3 rounded-lg bg-emerald-50 px-3 text-meta text-emerald-900">
             <span>
               {Object.entries(choices)
-                .map(([a, b]) => a + " → " + b)
+                .map(([a, b]) => {
+                  const pool = data.substitutions?.results[a];
+                  const opt = pool?.options.find(
+                    (o) => selectionKey(o.codes) === b,
+                  );
+                  const delta =
+                    pool && opt ? opt.credits - pool.requiredCredits : 0;
+                  return (
+                    a +
+                    " → " +
+                    b +
+                    (opt && opt.codes.length > 1
+                      ? " · " +
+                        opt.credits +
+                        t(" cr", " 学分") +
+                        (delta > 0 ? " (+" + delta + ")" : "") +
+                        (opt.planningOnly
+                          ? t(" · Planning only", " · 仅规划")
+                          : opt.status === "planning"
+                            ? t(" · Verify", " · 待核实")
+                            : "")
+                      : "")
+                  );
+                })
                 .join(" · ")}
             </span>
             <Button
@@ -288,7 +335,7 @@ export function PathwayBody({
           </div>
         )}
       </div>
-      {(options.failed || missing) && (
+      {(failed || missing) && (
         <div
           role="status"
           className="flex flex-wrap items-center gap-2 rounded-xl bg-amber-50 px-4 py-2 text-meta text-amber-950"
@@ -296,7 +343,7 @@ export function PathwayBody({
           <Iconify iconify="lucide:info" size={16} />
           {pending
             ? t("Checking your replacements…", "正在核对已选替换课…")
-            : options.failed
+            : failed
               ? t(
                   "More alternatives could not be loaded.",
                   "未能获取更多备选课。",
@@ -305,8 +352,11 @@ export function PathwayBody({
                   "A swap does not apply here. Review the current courses before saving.",
                   "部分换课不适用，请核对当前课单后再保存。",
                 )}
-          {options.failed && (
-            <Button variant="link" onClick={options.refresh}>
+          {failed && (
+            <Button
+              variant="link"
+              onClick={directory.failed ? directory.retry : options.refresh}
+            >
               {t("Retry", "重试")}
             </Button>
           )}

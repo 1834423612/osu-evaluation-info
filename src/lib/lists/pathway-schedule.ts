@@ -114,6 +114,7 @@ export type PathwayItem = Offering & {
   group?: string;
   secondary?: boolean;
   replacement?: "official" | "planning";
+  planningOnly?: true;
   survey?: boolean;
   evidenceCampus?: string;
   options: string[];
@@ -208,7 +209,9 @@ export function materialize(
         .map((o) => o.codes),
       planning: [
         ...(original === pair[0] ? [pair] : []),
-        ...extra.filter((o) => o.status === "planning").map((o) => o.codes),
+        ...extra
+          .filter((o) => o.status === "planning" && !o.planningOnly)
+          .map((o) => o.codes),
       ],
     };
     const list = semesters.get(key) ?? [];
@@ -259,6 +262,7 @@ export function materialize(
         ...(codes.length > 1 && { group: original, secondary: index > 0 }),
         ...(group && {
           replacement: group.status,
+          ...(group.planningOnly && { planningOnly: true as const }),
           evidenceCampus: group.referenceCampuses[index],
         }),
       });
