@@ -73,6 +73,16 @@ The 2.x correction keeps the original commit, code date and archived package met
 | [v2.5.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.5.0) | 2026-12-21 | `v2.5.0` | Four-year plan comparison and semester browsing |
 | [v2.6.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.6.0) | 2026-12-22 | `v2.6.0` | Build and compare semester plans |
 | [v2.7.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.7.0) | 2026-12-22 | `v2.7.0` | Course alternatives, personal gaps and faster list creation |
+| [v2.8.0](https://github.com/1834423612/osu-evaluation-info/releases/tag/v2.8.0) | 2026-12-22 | `v2.8.0` | Class schedules, GPA and navigation |
+
+## v2.8.0 — Class schedules, GPA and navigation
+
+- Open **Study** for a weekly class schedule, your calendars, semester planning and the GPA calculator. The header adapts to smaller screens. Enabled syllabus choices respond across the whole card.
+- Export a week as US Letter PDF or PNG, send busy times only, or create a revocable term link and subscription from your synced plan. No-class dates follow the published academic calendar.
+- See term and cumulative GPA, test grades and estimate progress toward a target using Ohio State rules reviewed December 22, 2026. Verify repeats and adjustments against your transcript.
+- Existing calendar grants and planning data work without a schema migration. [Verification guide](testing.md).
+
+[v2.7.0 → v2.8.0](https://github.com/1834423612/osu-evaluation-info/compare/v2.7.0...v2.8.0)
 
 ## v2.7.0 — Course alternatives, personal gaps and faster list creation
 
