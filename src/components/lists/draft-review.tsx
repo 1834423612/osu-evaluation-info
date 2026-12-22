@@ -1,3 +1,4 @@
+import { StudyReader } from "./study-reader";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Iconify } from "@/components/ui/icons";
@@ -65,6 +66,14 @@ function ReaderPreview({
       className="sm:max-w-4xl"
     >
       <div className="space-y-5">
+        {content.study && (
+          <StudyReader
+            study={content.study}
+            title={content.title}
+            locale={locale}
+            preview
+          />
+        )}
         <div
           className="grid grid-cols-[24%_minmax(0,1fr)] items-center gap-3 rounded-lg bg-[#282233] p-3 text-[#fff8ec] sm:grid-cols-[8rem_minmax(0,1fr)] sm:gap-6 sm:p-6"
           style={{

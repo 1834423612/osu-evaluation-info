@@ -410,6 +410,7 @@ try {
   await review.getByText("Base note").waitFor();
   await owner.shot("restore");
   await owner.button("Restore v1").click();
+  await owner.page.locator("[data-confirm-accept]").click();
   await review.waitFor({ state: "hidden" });
   const restored = await publicRoot();
   assert.equal(restored.version, 4);

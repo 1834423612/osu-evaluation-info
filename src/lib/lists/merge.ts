@@ -12,6 +12,25 @@ function equal(a: unknown, b: unknown) {
 }
 function describe(value: unknown): string {
   if (value === undefined || value === null) return "—";
+  if (
+    typeof value === "object" &&
+    "versions" in value &&
+    Array.isArray(value.versions)
+  )
+    return value.versions
+      .map(
+        (v) =>
+          v.name +
+          " (" +
+          v.courses.length +
+          " / " +
+          v.courses.reduce(
+            (n: number, c: { hours: number }) => n + c.hours,
+            0,
+          ) +
+          " cr)",
+      )
+      .join(" · ");
   if (Array.isArray(value)) return value.map(describe).join(" → ");
   if (typeof value === "object")
     return Object.entries(value)
@@ -292,6 +311,9 @@ export function mergeContent(
   );
   if (tags.length) content.tags = tags;
   else delete content.tags;
+  const study = choose("study", base.study, ours.study, theirs.study);
+  if (study) content.study = study;
+  else delete content.study;
   content.cover = choose("cover", base.cover, ours.cover, theirs.cover);
   // Only couple the whole layout when a group itself was added/deleted
   // or one side removed an item the other side moved. Ordinary moves

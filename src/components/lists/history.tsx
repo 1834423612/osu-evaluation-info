@@ -1,3 +1,4 @@
+import { requestConfirmation } from "@/components/ui/confirmation";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Iconify } from "@/components/ui/icons";
@@ -59,7 +60,7 @@ export function History({
   async function restore() {
     if (!revision || against || busy || !diff.data) return;
     if (
-      !window.confirm(
+      !(await requestConfirmation(
         t(
           "Restore v" +
             revision +
@@ -72,7 +73,7 @@ export function History({
             (row.visibility === "public" ? "公开" : "私有") +
             "版本？署名和可见范围保持不变。",
         ),
-      )
+      ))
     )
       return;
     setBusy(true);

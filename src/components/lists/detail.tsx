@@ -1,3 +1,5 @@
+import { requestConfirmation } from "@/components/ui/confirmation";
+import { StudyReader } from "./study-reader";
 import { ReadingGroup } from "./reading-group";
 import { PublicationNotice } from "@/components/user-data/publication-notice";
 import { useEffect, useRef, useState, useTransition } from "react";
@@ -249,34 +251,34 @@ export function ListView({
     }
     if (
       input.action === "detach" &&
-      !window.confirm(
+      !(await requestConfirmation(
         t(
           "Disconnect from the original and make this list private? This ends sync and open proposals, and removes followers. Your courses and history stay here.",
           "确定脱离原课单并转为私有？同步和待审核提议会结束，收藏者将失去访问权。课程与历史记录保留。",
         ),
-      )
+      ))
     )
       return;
     if (
       input.action === "decline" &&
-      !window.confirm(
+      !(await requestConfirmation(
         t(
           "Decline this proposal? The public copy will remain available.",
           "拒绝改进提议？公开的副本仍然可见。",
         ),
-      )
+      ))
     )
       return;
     if (
       input.action === "follow" &&
       !input.follow &&
       row.archived &&
-      !window.confirm(
+      !(await requestConfirmation(
         t(
           "Remove this archived list? You will lose access.",
           "移除归档课单后将无法再次查看，确认移除？",
         ),
-      )
+      ))
     )
       return;
     inFlight.current = true;
@@ -637,6 +639,14 @@ export function ListView({
             </ul>
           </section>
         )}
+        {row.content.study && (
+          <StudyReader
+            key={row.id + "-" + row.version}
+            study={row.content.study}
+            title={row.content.title}
+            locale={locale}
+          />
+        )}
         <div
           className={
             hasSidebar
@@ -830,7 +840,7 @@ export function ListView({
                 showNotes={showNotes}
               />
             ))}
-            {!row.content.groups.length && (
+            {!row.content.study && !row.content.groups.length && (
               <StateNotice>{t("No groups yet.", "暂无分区。")}</StateNotice>
             )}
           </div>

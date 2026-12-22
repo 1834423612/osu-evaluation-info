@@ -43,6 +43,7 @@ export function snapshotKey(
     term,
     session,
     tags ?? [],
+    metadata.study ?? null,
     cover.kind === "url"
       ? [cover.kind, cover.url]
       : [

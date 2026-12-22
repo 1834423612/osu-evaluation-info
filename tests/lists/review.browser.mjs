@@ -54,6 +54,7 @@ try {
       reducedMotion: "reduce",
     });
     await isolate(context, origin, "account", locale, new Set());
+    await context.route(origin + "/api/pathways*", (r) => r.continue());
     const group = randomUUID(),
       item = randomUUID();
     const content = (note) => ({
@@ -175,6 +176,63 @@ try {
         .getByRole("combobox", { name: t("Semester", "学期"), exact: true })
         .fill("Autumn 2026");
       await shot("editor");
+      await page.goto(origin + "/lists?create=1");
+      await page.getByRole("button", { name: /Change cover|更换封面/ }).click();
+      const color = page.getByRole("textbox", {
+        name: /^Icon color|^图标颜色/,
+      });
+      const applyCover = button(t("Use cover", "使用封面"));
+      await color.fill("#fea");
+      assert.ok(await applyCover.isDisabled());
+      await color.fill("#feaa13");
+      assert.ok(await applyCover.isEnabled());
+      await applyCover.click();
+      await button(t("Use a major template", "使用专业模板")).click();
+      await page
+        .getByLabel(t("Major template", "专业模板"), { exact: true })
+        .click();
+      await page.locator('[role=option][data-choice-value="PSYCH-BS"]').click();
+      await button(t("Import versions", "导入版本")).click();
+      const versions = page.getByLabel(t("Edit version", "编辑版本"), {
+        exact: true,
+      });
+      await versions.waitFor();
+      await versions.click();
+      const n = await page.getByRole("option").count();
+      await page.keyboard.press("Escape");
+      assert.ok(n > 1);
+      await button(t("Duplicate", "复制版本")).click();
+      await button(t("Version & checks", "版本与要求")).click();
+      await page
+        .getByLabel(t("Version name", "版本名称"), { exact: true })
+        .fill("My study variant");
+      await button(t("Schedule", "课程安排")).click();
+      await versions.scrollIntoViewIfNeeded();
+      await shot("study-editor");
+      await button(t("Save list", "保存课单")).click();
+      await page.locator("[data-study-reader]").waitFor();
+      await page.reload();
+      const authored = page.locator("[data-study-reader]");
+      await authored.waitFor();
+      assert.equal(
+        await authored
+          .locator(
+            "[role=group][aria-labelledby=versions-heading] button[data-variant]",
+          )
+          .count(),
+        n + 1,
+      );
+      await authored
+        .locator(
+          "[role=group][aria-labelledby=versions-heading] button[data-variant]",
+        )
+        .last()
+        .click();
+      await authored
+        .getByRole("heading", { name: "My study variant" })
+        .waitFor();
+      assert.ok(!page.url().includes("variant="));
+      await shot("study-reader");
       await page.goto(origin + "/lists/" + id);
       const review = button(t("Review proposal", "查看提议"));
       await review.waitFor();
@@ -225,6 +283,7 @@ try {
       await page.getByRole("dialog").getByText("Read chapter 1").waitFor();
       await shot("restore");
       await restore.click();
+      await page.locator("[data-confirm-accept]").click();
       await page.getByRole("dialog").waitFor({ state: "hidden" });
       assert.equal(
         (await readList(db, me, id)).content.groups[0].items[0].note,
@@ -300,6 +359,7 @@ try {
       await button(t("Withdraw proposal", "撤回提议")).click();
       await button(t("Propose changes", "提交改进")).waitFor();
       await button(t("Detach as private list", "脱离并转为私有")).click();
+      await page.locator("[data-confirm-accept]").click();
       await button(t("Detach as private list", "脱离并转为私有")).waitFor({
         state: "hidden",
       });

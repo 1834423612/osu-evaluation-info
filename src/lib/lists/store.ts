@@ -76,7 +76,10 @@ function summary(r: View, user: string | null): ListSummary {
     author: r.author,
     version: r.version,
     updatedAt: new Date(r.updated_at).toISOString(),
-    itemCount: r.item_count,
+    itemCount: Math.max(
+      r.item_count,
+      r.metadata.study?.versions?.[0]?.courses?.length ?? 0,
+    ),
     followers: r.followers,
     following: r.following,
     visibility: r.visibility,

@@ -1,3 +1,6 @@
+import { requestConfirmation } from "@/components/ui/confirmation";
+import { StudyEditor } from "./study-editor";
+import { studySchema } from "@/lib/lists/model";
 import { DraftReview } from "./draft-review";
 import { PublicationNotice } from "@/components/user-data/publication-notice";
 import { useRef, useState } from "react";
@@ -247,15 +250,15 @@ function GroupEditor({
           count={count}
           name={group.title}
           move={move}
-          remove={() => {
+          remove={async () => {
             if (
               !group.items.length ||
-              window.confirm(
+              (await requestConfirmation(
                 t(
                   "Remove this group and its courses?",
                   "移除此分区及其中的课程？",
                 ),
-              )
+              ))
             )
               remove();
           }}
@@ -305,15 +308,15 @@ function GroupEditor({
                   move={(dir) =>
                     change({ ...group, items: reorder(group.items, i, dir) })
                   }
-                  remove={() => {
+                  remove={async () => {
                     if (
                       !item.note ||
-                      window.confirm(
+                      (await requestConfirmation(
                         t(
                           "Remove this course and note?",
                           "移除这门课及其批注？",
                         ),
-                      )
+                      ))
                     )
                       change({
                         ...group,
@@ -448,6 +451,10 @@ export function ListEditor({
       : form;
   async function save(asCopy = false) {
     if (busy) return;
+    if (content.study && !studySchema.safeParse(content.study).success) {
+      document.getElementById("study-invalid")?.focus();
+      return;
+    }
     if (semester && !content.term.trim()) {
       report("term_required");
       return;
@@ -460,12 +467,12 @@ export function ListEditor({
       !asCopy &&
       row?.visibility === "public" &&
       !publishing &&
-      !window.confirm(
+      !(await requestConfirmation(
         t(
           "Make this list private? Readers will lose their saved links.",
           "设为私有？其他读者将无法再通过收藏查看。",
         ),
-      )
+      ))
     )
       return;
     setBusy(true);
@@ -538,8 +545,8 @@ export function ListEditor({
                 <Button
                   type="button"
                   variant="ghost"
-                  onClick={() => {
-                    if (!dirty || confirmDiscard()) cancel();
+                  onClick={async () => {
+                    if (!dirty || (await confirmDiscard())) cancel();
                   }}
                 >
                   {t("Cancel", "取消")}
@@ -902,6 +909,7 @@ export function ListEditor({
                   />
                 </label>
               )}
+              <StudyEditor locale={locale} content={content} update={update} />
               <DraftReview
                 form={submission}
                 locale={locale}
