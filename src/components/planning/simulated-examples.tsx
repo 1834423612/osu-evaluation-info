@@ -4,6 +4,8 @@ import { createLocalTextIndex } from "@/lib/search/local-text";
 import { Button } from "@/components/ui/button";
 import { ChoiceSelect } from "@/components/ui/choice-select";
 import { Iconify } from "@/components/ui/icons";
+import { PlanningEvidence } from "./planning-evidence";
+import { SeasonMark, SubjectMark } from "./semester-visuals";
 import { SearchField } from "@/components/ui/search-field";
 import { StateNotice } from "@/components/ui/workspace-panel";
 import { localizedTermCode, text, type Locale } from "@/lib/i18n";
@@ -162,19 +164,16 @@ function Library({
             "此 AI 示例与规划器独立，不授予学分，也不代表已经满足毕业要求。实习和实践只作预留。开始规划时仅使用专业要求，不会导入此课表。",
           )}
         </div>
-        <details className="group/evidence min-w-0 border-y border-border text-control">
-          <summary className="flex min-h-11 cursor-pointer list-none flex-wrap items-center gap-x-2 gap-y-1 rounded-sm py-2 font-medium hover:text-primary focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
-            <Iconify
-              iconify="lucide:chevron-down"
-              size={15}
-              className="shrink-0 -rotate-90 group-open/evidence:rotate-0"
-            />
-            {t("Assumptions and OSU sources", "路径假设与 OSU 来源")}
-            <span className="ms-auto text-meta font-normal text-muted-foreground">
+        <PlanningEvidence
+          title={t("Assumptions and OSU sources", "路径假设与 OSU 来源")}
+          description={active.title + " · " + active.versionLabel}
+          summary={
+            <>
               {t("Credit reference", "学分参考日期")}{" "}
               {data.publishedAt.slice(0, 10)} UTC
-            </span>
-          </summary>
+            </>
+          }
+        >
           <p className="mt-0 mb-2 leading-relaxed wrap-anywhere">
             {lang ? active.assumptionsZh : active.assumptions}
           </p>
@@ -209,8 +208,8 @@ function Library({
               </li>
             ))}
           </ul>
-        </details>
-        <ol className="m-0 grid min-w-0 list-none gap-x-7 gap-y-4 p-0 @min-[36rem]/gallery:grid-cols-2">
+        </PlanningEvidence>
+        <ol className="m-0 grid min-w-0 list-none items-start gap-4 p-0 @min-[36rem]/gallery:grid-cols-2">
           {rows.map((items, i) => {
             const term = simulationTerms[i];
             const seasonal = i >= 2;
@@ -219,17 +218,18 @@ function Library({
                 key={term}
                 data-simulation-term={term}
                 data-seasonal={seasonal}
-                className="min-w-0"
+                className="min-w-0 rounded-2xl border border-slate-200 bg-white px-3 py-2 shadow-xs"
               >
-                <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                  <h4 className="m-0 text-card-title font-semibold">
+                <div className="flex items-center gap-2.5 pt-1">
+                  <SeasonMark term={term} />
+                  <h4 className="min-w-0 flex-1 text-card-title font-semibold text-slate-900">
                     {localizedTermCode(term, locale)}
                   </h4>
-                  <span className="text-control font-medium tabular-nums">
+                  <span className="shrink-0 text-control font-semibold tabular-nums">
                     {credits(items)} {t("credits", "学分")}
                   </span>
                 </div>
-                <p className="mt-1 mb-2 text-meta text-muted-foreground">
+                <p className="mt-1 mb-2 text-meta text-slate-600">
                   {seasonal
                     ? t("Seasonal estimate from ", "同季预测，参考 ") +
                       localizedTermCode(simulationTerms[i % 2], locale)
@@ -238,21 +238,22 @@ function Library({
                         "在已收录学期范围内",
                       )}
                 </p>
-                <dl className="m-0 divide-y divide-border border-t border-border text-control">
+                <dl className="m-0 divide-y divide-slate-200 border-t border-slate-200 text-control">
                   {items.map(([code, hours, reserved], n) => (
                     <div
                       key={n}
-                      className="flex min-h-9 items-center justify-between gap-2 py-1.5"
+                      className="flex min-h-11 items-center justify-between gap-2 py-2"
                     >
-                      <dt className="min-w-0 wrap-anywhere">
-                        {code}
+                      <dt className="flex min-w-0 items-center gap-2.5 font-semibold wrap-anywhere text-slate-900">
+                        <SubjectMark subject={code.split(" ")[0]} size={30} />
+                        <span>{code}</span>
                         {reserved && (
-                          <span className="ms-2 text-meta text-amber-900">
+                          <span className="text-meta font-normal text-amber-900">
                             {t("Reserved practicum", "实践预留")}
                           </span>
                         )}
                       </dt>
-                      <dd className="m-0 shrink-0 tabular-nums">
+                      <dd className="shrink-0 text-meta font-medium text-slate-700 tabular-nums">
                         {hours}
                         <span className="sr-only">
                           {" "}

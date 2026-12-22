@@ -302,6 +302,23 @@ async function run(browser, width, locale, withSelection) {
     });
     await limits.getByRole("radio", { name: "1", exact: true }).click();
     await generate();
+    const courseEvidence = page.locator("[data-course-evidence]").first();
+    assert.ok((await courseEvidence.count()) > 0);
+    await courseEvidence.press("Enter");
+    const evidencePanel = page.getByRole("dialog", {
+      name: /Course conditions|课程条件/,
+    });
+    await evidencePanel.getByText(/Catalog basis|目录依据/).waitFor();
+    const rules = (await evidencePanel.innerText())
+      .split("\n")
+      .filter((line) => line.startsWith("Prereq:"));
+    assert.equal(new Set(rules).size, rules.length);
+    await capture("course-evidence", evidencePanel);
+    await page.keyboard.press("Escape");
+    await evidencePanel.waitFor({ state: "hidden" });
+    assert.ok(
+      await courseEvidence.evaluate((el) => document.activeElement === el),
+    );
     assert.equal(await ack.isChecked(), false);
     assert.equal(await include.isChecked(), false);
     await review

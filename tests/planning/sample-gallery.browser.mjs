@@ -422,7 +422,23 @@ try {
     await add.waitFor();
     assert.equal(await add.count(), 1);
     assert.equal((await add.innerText()).trim(), "MATH 1151");
+    assert.equal(
+      await gallery.getByText("Page 2, row 1", { exact: true }).isVisible(),
+      true,
+    );
+    const sourceLabel = t("Source status and version", "来源状态与版本");
+    const source = button(sourceLabel);
+    await source.press("Enter");
+    const sheet = p.getByRole("dialog", { name: sourceLabel });
+    await sheet.getByText(t("Edition", "数据版本"), { exact: true }).waitFor();
+    await p.keyboard.press("Escape");
+    await sheet.waitFor({ state: "hidden" });
+    assert.ok(await source.evaluate((el) => el === document.activeElement));
     await check("periods");
+    await add.evaluate((element) =>
+      element.scrollIntoView({ block: "center" }),
+    );
+    await p.screenshot({ path: dir + "/period-rows-" + width + ".png" });
     await gallery
       .getByRole("combobox", { name: t("Linked program", "关联专业") })
       .click();

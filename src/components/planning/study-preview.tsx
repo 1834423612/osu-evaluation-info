@@ -1,5 +1,7 @@
 "use client";
 import { useId, useMemo } from "react";
+import { PlanningEvidence } from "./planning-evidence";
+import { SeasonMark, SubjectMark } from "./semester-visuals";
 import { StudyImpact } from "./study-impact";
 import { StudyOverview } from "./study-overview";
 import { DegreeChecklist, areas } from "./degree-checklist";
@@ -105,46 +107,64 @@ function Issues({
   heading: string;
 }) {
   if (!items.length) return null;
-  return (
-    <details
-      open={open}
-      className="min-w-0 rounded-md border border-border bg-card px-3"
+  const list = (
+    <ul
+      className={
+        open
+          ? "grid max-h-80 divide-y divide-slate-200 overflow-auto text-control"
+          : "grid divide-y divide-slate-200 text-control"
+      }
     >
-      <summary className="cursor-pointer py-3 text-control font-medium">
+      {items.map((i, k) => (
+        <li key={k} className="grid gap-0.5 py-2 wrap-anywhere">
+          <strong className="font-medium">{i.title}</strong>
+          <span className="text-meta text-muted-foreground">
+            {issueText(i, locale)}
+            {!!i.options?.length && (
+              <span className="block">
+                {text(locale, "Other options to check", "待查备选课")} ·{" "}
+                {i.options.join(", ")}
+              </span>
+            )}
+            {!!i.distribution?.codes.length && (
+              <span className="block">
+                {text(locale, "Counts here", "计入此项")} ·{" "}
+                {i.distribution.codes.join(", ")}
+              </span>
+            )}
+            {i.detail &&
+              " · " +
+                (i.detail === "catalog-match"
+                  ? text(
+                      locale,
+                      "Suggested from the published catalog",
+                      "从已发布目录中推测的选项",
+                    )
+                  : i.detail)}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+  return open ? (
+    <section className="min-w-0 rounded-xl border border-slate-200 bg-white px-3">
+      <h4 className="py-3 text-control font-medium">
         {heading} · {items.length}
-      </summary>
-      <ul className="m-0 grid max-h-80 list-none divide-y divide-border overflow-auto p-0 text-control">
-        {items.map((i, k) => (
-          <li key={k} className="grid gap-0.5 py-2 wrap-anywhere">
-            <strong className="font-medium">{i.title}</strong>
-            <span className="text-meta text-muted-foreground">
-              {issueText(i, locale)}
-              {!!i.options?.length && (
-                <span className="block">
-                  {text(locale, "Other options to check", "待查备选课")} ·{" "}
-                  {i.options.join(", ")}
-                </span>
-              )}
-              {!!i.distribution?.codes.length && (
-                <span className="block">
-                  {text(locale, "Counts here", "计入此项")} ·{" "}
-                  {i.distribution.codes.join(", ")}
-                </span>
-              )}
-              {i.detail &&
-                " · " +
-                  (i.detail === "catalog-match"
-                    ? text(
-                        locale,
-                        "Suggested from the published catalog",
-                        "从已发布目录中推测的选项",
-                      )
-                    : i.detail)}
-            </span>
-          </li>
-        ))}
-      </ul>
-    </details>
+      </h4>
+      {list}
+    </section>
+  ) : (
+    <PlanningEvidence
+      title={heading}
+      description={text(
+        locale,
+        "Review these items before saving.",
+        "保存前请核对这些项目。",
+      )}
+      summary={items.length}
+    >
+      {list}
+    </PlanningEvidence>
   );
 }
 
@@ -432,12 +452,15 @@ export function StudyPreview({
         heading={t("Conditions and existing plans", "规则条件及已有安排")}
       />
       {!!limits.length && (
-        <details className="rounded-md border border-border bg-card px-3 text-control">
-          <summary className="cursor-pointer py-3 font-medium text-amber-800">
-            {t("Course conditions to review", "需核对课程条件")} ·{" "}
-            {limits.length}
-          </summary>
-          <ul className="m-0 grid max-h-72 list-none divide-y divide-border overflow-auto p-0">
+        <PlanningEvidence
+          title={t("Course conditions to review", "需核对课程条件")}
+          description={t(
+            "Check the catalog and program requirements before enrolling.",
+            "选课前请核对课程目录与专业要求。",
+          )}
+          summary={limits.length}
+        >
+          <ul className="grid divide-y divide-slate-200">
             {limits.map((p) => (
               <li className="grid gap-1 py-2 wrap-anywhere" key={p.code}>
                 <strong className="font-semibold">{p.code}</strong>
@@ -449,7 +472,7 @@ export function StudyPreview({
               </li>
             ))}
           </ul>
-        </details>
+        </PlanningEvidence>
       )}
       {preview.terms.length > 0 && (
         <div
@@ -564,7 +587,7 @@ export function StudyPreview({
               </span>
             </div>
           </div>
-          <div className="grid min-w-0 grid-cols-1 gap-px overflow-hidden bg-border @min-[790px]/ref:grid-cols-2 @min-[790px]/ref:[&>section:last-child:nth-child(odd)]:col-span-2">
+          <div className="grid min-w-0 grid-cols-1 items-start gap-3 bg-slate-50 p-2 @min-[790px]/ref:grid-cols-2 @min-[790px]/ref:[&>section:last-child:nth-child(odd)]:col-span-2">
             {preview.terms.map((row) => {
               const workload = row.load + (row.reservedHours ?? 0);
               const items = preview.picks.filter((p) => p.term === row.term);
@@ -589,11 +612,12 @@ export function StudyPreview({
                   key={row.term}
                   id={id + row.term}
                   tabIndex={-1}
-                  className="@container/term grid min-w-0 scroll-mt-[calc(var(--app-header-height)+6rem)] content-start gap-2 bg-card px-3 py-3 focus:bg-[var(--subtle-surface)] focus:outline-2 focus:-outline-offset-2 focus:outline-ring"
+                  className="@container/term grid min-w-0 scroll-mt-[calc(var(--app-header-height)+6rem)] content-start gap-2 rounded-2xl border border-slate-200 bg-white px-3 py-3 shadow-xs focus:outline-2 focus:-outline-offset-2 focus:outline-ring"
                   aria-label={term(row.term)}
                 >
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                    <h4 className="m-0 mr-auto flex flex-wrap items-center gap-2 text-control font-semibold">
+                    <h4 className="mr-auto flex flex-wrap items-center gap-2 text-card-title font-semibold text-slate-900">
+                      <SeasonMark term={row.term} />
                       {term(row.term)}
                       <span className="text-meta font-normal text-muted-foreground">
                         {localizedCampus(home, locale)}
@@ -696,7 +720,7 @@ export function StudyPreview({
                       </ul>
                     </div>
                   )}
-                  <div className="grid min-w-0 items-start gap-x-4 gap-y-0.5 @min-[760px]/term:grid-cols-2">
+                  <div className="grid min-w-0 items-start gap-x-4 @min-[760px]/term:grid-cols-2">
                     {items.map((p) => {
                       const at = p.campus ?? home;
                       const course = courses.get(
@@ -709,43 +733,79 @@ export function StudyPreview({
                         !p.path.startsWith("degree/prepare/") &&
                         affinity.topic(course?.title ?? "");
                       return (
-                        <details
-                          className="group min-w-0 rounded-md open:bg-[var(--subtle-surface)]"
+                        <PlanningEvidence
                           key={p.code}
+                          title={
+                            p.code + " · " + t("Course conditions", "课程条件")
+                          }
+                          description={[
+                            term(row.term),
+                            localizedCampus(at, locale),
+                            course?.title,
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
+                          trigger={
+                            <button
+                              type="button"
+                              data-course-evidence
+                              className="grid min-h-12 min-w-0 cursor-pointer grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-2.5 rounded-lg border-b border-slate-100 px-1 py-2.5 text-left text-control hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-primary"
+                            >
+                              <SubjectMark
+                                subject={p.code.split(" ")[0]}
+                                size={32}
+                              />
+                              <span className="min-w-0">
+                                <span className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 leading-snug">
+                                  <strong className="font-semibold wrap-anywhere text-slate-900">
+                                    {p.code}
+                                  </strong>
+                                  {at !== home && (
+                                    <span className="text-meta font-medium text-primary">
+                                      {localizedCampus(at, locale)}
+                                    </span>
+                                  )}
+                                  {p.heavy && (
+                                    <span className="text-meta text-amber-800">
+                                      {t("Demanding", "吃力")}
+                                    </span>
+                                  )}
+                                  {(p.review.length > 0 || p.conditional) && (
+                                    <span className="text-meta text-muted-foreground">
+                                      {t("Review", "待核")}
+                                    </span>
+                                  )}
+                                </span>
+                                {course?.title && (
+                                  <span className="mt-0.5 block text-meta leading-snug wrap-anywhere text-slate-600">
+                                    {course.title}
+                                  </span>
+                                )}
+                              </span>
+                              <span className="flex items-center gap-1 text-meta font-medium text-slate-700 tabular-nums">
+                                {p.credits === null
+                                  ? t("Est. ", "约 ") +
+                                    creditLabel(p.estimatedHours ?? 0)
+                                  : creditLabel(p.credits)}
+
+                                <Iconify
+                                  iconify="lucide:chevron-right"
+                                  size={14}
+                                  aria-hidden
+                                />
+                              </span>
+                            </button>
+                          }
                         >
-                          <summary className="flex min-h-11 cursor-pointer list-none flex-wrap items-center gap-x-2 gap-y-0.5 rounded-md px-1 py-2 text-control hover:bg-muted [&::-webkit-details-marker]:hidden">
-                            <Iconify
-                              iconify="lucide:chevron-right"
-                              size={14}
-                              className="shrink-0 group-open:rotate-90"
-                            />
-                            <span className="font-medium">{p.code}</span>
-                            {at !== home && (
-                              <span className="text-meta font-medium text-primary">
-                                {localizedCampus(at, locale)}
-                              </span>
-                            )}
-                            {p.heavy && (
-                              <span className="text-meta text-amber-800">
-                                {t("Demanding", "吃力")}
-                              </span>
-                            )}
-                            {(p.review.length > 0 || p.conditional) && (
-                              <span className="text-meta text-muted-foreground">
-                                {t("Review", "待核")}
-                              </span>
-                            )}
-                            <span className="ml-auto text-meta tabular-nums">
-                              {p.credits === null
-                                ? t("Est. ", "约 ") +
-                                  creditLabel(p.estimatedHours ?? 0)
-                                : creditLabel(p.credits)}
-                            </span>
-                            <span className="basis-full pl-[22px] text-meta wrap-anywhere text-muted-foreground">
-                              {course?.title}
-                            </span>
-                          </summary>
-                          <div className="grid min-w-0 gap-1 px-3 pt-1 pb-3 text-meta leading-relaxed wrap-anywhere">
+                          <div className="grid min-w-0 gap-3 text-control leading-relaxed wrap-anywhere">
+                            {p.review.map((note, index) => (
+                              <p
+                                key={index}
+                                className="rounded-lg bg-amber-50 p-2 text-amber-900"
+                              >
+                                {note}
+                              </p>
+                            ))}
                             {!!p.demands?.length && (
                               <strong className="font-medium text-amber-800">
                                 {p.demands.map((d) => demands[d]).join(" · ")}
@@ -818,13 +878,15 @@ export function StudyPreview({
                               {term(p.observedTerm)} ·{" "}
                               {localizedCampus(at, locale)}
                             </span>
-                            {course?.rules.map((r, i) => (
-                              <span key={i} className="text-muted-foreground">
-                                {r.text}
-                              </span>
-                            ))}
+                            {course?.rules
+                              .filter((rule) => !p.review.includes(rule.text))
+                              .map((r, i) => (
+                                <span key={i} className="text-muted-foreground">
+                                  {r.text}
+                                </span>
+                              ))}
                           </div>
-                        </details>
+                        </PlanningEvidence>
                       );
                     })}
                   </div>
@@ -842,11 +904,11 @@ export function StudyPreview({
         </div>
       )}
       {!!preview.matched.length && (
-        <details className="text-control">
-          <summary className="cursor-pointer py-2">
-            {t("Matches in this plan", "当前方案匹配项")} ·{" "}
-            {preview.matched.length}
-          </summary>
+        <PlanningEvidence
+          title={t("Matches in this plan", "当前方案匹配项")}
+          description={t("Suggested courses", "建议课程")}
+          summary={preview.matched.length}
+        >
           <p className="text-meta wrap-anywhere text-muted-foreground">
             {preview.matched.map((n) => n.code).join(", ")}
           </p>
@@ -856,7 +918,7 @@ export function StudyPreview({
               "匹配仅表示可能适用。方案进度只计入已确认的关联。",
             )}
           </p>
-        </details>
+        </PlanningEvidence>
       )}
       <p className="m-0 text-meta leading-relaxed text-muted-foreground">
         {t(

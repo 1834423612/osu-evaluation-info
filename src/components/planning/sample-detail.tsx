@@ -1,6 +1,7 @@
 import { Button } from "@/components/ui/button";
 import { Iconify } from "@/components/ui/icons";
-import { TermRibbon } from "./planner-paper";
+import { SeasonMark, SubjectMark } from "./semester-visuals";
+import { PlanningEvidence } from "./planning-evidence";
 import { text, type Locale } from "@/lib/i18n";
 import type {
   SampleDetail,
@@ -253,10 +254,10 @@ export function SampleTimeline({
           <div className="my-2 border-t pt-3">{destination.control}</div>
         )}
         {!archive && (
-          <details className="border-t border-border text-meta text-muted-foreground">
-            <summary className="cursor-pointer py-2 font-medium">
-              {t("Source status and version", "来源状态与版本")}
-            </summary>
+          <PlanningEvidence
+            title={t("Source status and version", "来源状态与版本")}
+            description={sampleLabel(s, locale)}
+          >
             <dl className="m-0 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 pb-2 wrap-anywhere">
               {[
                 [t("Edition", "数据版本"), detail.edition],
@@ -273,7 +274,7 @@ export function SampleTimeline({
                 </div>
               ))}
             </dl>
-          </details>
+          </PlanningEvidence>
         )}
       </div>
       {!years.length && (
@@ -297,21 +298,37 @@ export function SampleTimeline({
               .map((period) => (
                 <section
                   key={period.order}
-                  className="min-w-0 border-t-2 border-border bg-card px-3 pb-1 sm:px-4"
+                  className="min-w-0 rounded-2xl border border-slate-200 bg-white px-3 pb-1 shadow-xs sm:px-4"
                 >
-                  <h5 className="m-0 flex min-h-12 items-center justify-between gap-3 text-body font-semibold wrap-anywhere">
+                  <h5 className="flex min-h-16 items-center gap-2.5 border-b border-slate-200 py-2.5 text-card-title font-semibold wrap-anywhere text-slate-900">
+                    <SeasonMark term={period.season ?? ""} />
                     {period.label}
-                    {period.season && <TermRibbon term={period.season} />}
                   </h5>
-                  <ol className="m-0 list-none divide-y divide-border p-0">
+                  <ol className="m-0 list-none divide-y divide-slate-200 p-0">
                     {period.items.map((item) => (
                       <li
                         key={item.order}
-                        className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2 text-control wrap-anywhere"
+                        className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 py-3 text-control wrap-anywhere"
                       >
-                        <span className="min-w-0 leading-relaxed">
-                          {item.label}
-                        </span>
+                        <div className="flex min-w-0 flex-1 basis-44 items-start gap-2.5">
+                          <SubjectMark
+                            subject={item.courses[0]?.code?.split(" ")[0] ?? ""}
+                            size={32}
+                          />
+                          <div className="min-w-0">
+                            <span className="leading-snug font-medium text-slate-900">
+                              {item.label}
+                            </span>
+                            {item.locator && (
+                              <p className="mt-0.5 text-meta leading-snug text-slate-600">
+                                <span className="sr-only">
+                                  {t("Source location", "原文位置")}
+                                </span>
+                                <span>{item.locator}</span>
+                              </p>
+                            )}
+                          </div>
+                        </div>
                         {item.numbers?.map((n) => (
                           <NumberComparison
                             key={n.printed}
@@ -336,7 +353,7 @@ export function SampleTimeline({
                               <Button
                                 key={i}
                                 variant="outline"
-                                className="h-auto min-h-11 max-w-full flex-wrap font-mono whitespace-normal text-primary"
+                                className="h-auto min-h-11 max-w-full flex-wrap rounded-lg border-slate-200 bg-white font-semibold whitespace-normal text-primary max-sm:h-auto"
                                 aria-label={
                                   t("Add to plan", "添加到规划") +
                                   " " +
@@ -381,23 +398,6 @@ export function SampleTimeline({
                       </li>
                     ))}
                   </ol>
-                  {period.items.some((item) => item.locator) && (
-                    <details className="border-t border-border text-meta text-muted-foreground">
-                      <summary className="flex min-h-11 cursor-pointer items-center gap-2">
-                        <Iconify iconify="lucide:file-search" size={15} />
-                        {t("Source locations", "原文位置")}
-                      </summary>
-                      <ol className="mt-0 grid gap-1 pl-4 wrap-anywhere">
-                        {period.items
-                          .filter((item) => item.locator)
-                          .map((item) => (
-                            <li key={item.order}>
-                              {item.label} · {item.locator}
-                            </li>
-                          ))}
-                      </ol>
-                    </details>
-                  )}
                 </section>
               ))}
           </div>

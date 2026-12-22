@@ -1,10 +1,13 @@
 // Local, anonymous regression. Only the Information Systems details are opened.
 import assert from "node:assert/strict";
+import { mkdir } from "node:fs/promises";
 import { localOrigin } from "../ui-review/routes.mjs";
 import { PLAN_STORAGE_KEY } from "../../src/lib/planning/model.ts";
 const { chromium } = await import(
   process.env.PLAYWRIGHT_MODULE ?? "playwright"
 );
+const output = process.env.PLANNING_SAMPLE_OUTPUT;
+if (output) await mkdir(output, { recursive: true });
 const root = localOrigin(process.env.BASE_URL ?? "http://127.0.0.1:3000");
 const browser = await chromium.launch({
   executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE,
@@ -146,19 +149,35 @@ try {
         .count(),
       0,
     );
+    const label = t("Assumptions and OSU sources", "路径假设与 OSU 来源");
+    const source = detail.getByRole("button", { name: label });
+    assert.equal(await detail.locator("details").count(), 0);
+    await source.press("Space");
+    const panel = page.getByRole("dialog", { name: label });
+    await panel.waitFor();
     assert.ok(
-      (await detail.locator('a[href^="https://fisher.osu.edu/"]').count()) > 0,
+      (await panel.locator('a[href^="https://fisher.osu.edu/"]').count()) > 0,
     );
-    await detail.locator("summary").first().focus();
-    await page.keyboard.press("Space");
-    assert.ok(
-      await detail
-        .locator("details")
-        .first()
-        .evaluate((el) => el.open),
-    );
+    assert.match(await panel.innerText(), /AU2022/);
+    assert.match(await panel.innerText(), /MATH 1151/);
+    if (output)
+      await page.screenshot({
+        path: output + "/simulation-evidence-" + width + "-" + locale + ".png",
+      });
+    await page.keyboard.press("Escape");
+    await panel.waitFor({ state: "hidden" });
+    assert.ok(await source.evaluate((el) => document.activeElement === el));
     assert.match(await detail.innerText(), /AU2022/);
     assert.match(await detail.innerText(), /2026-12-14/);
+    if (output) {
+      await detail
+        .locator("[data-simulation-term]")
+        .first()
+        .evaluate((term) => term.scrollIntoView({ block: "center" }));
+      await page.screenshot({
+        path: output + "/simulation-terms-" + width + "-" + locale + ".png",
+      });
+    }
     assert.match(await detail.innerText(), /Columbus|哥伦布/);
     assert.match(await detail.innerText(), /read.only|只读/i);
     assert.equal(await savedCount(), 0);
