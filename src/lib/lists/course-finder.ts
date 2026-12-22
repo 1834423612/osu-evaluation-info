@@ -1,5 +1,6 @@
 import type { CatalogCourse, CatalogResponse } from "../catalog/types.ts";
 import { areaTitles } from "../planning/degree-attributes.ts";
+import { matchingVariant } from "./study.ts";
 import type { Study, StudyCourse } from "./model.ts";
 import type { Pathway, CourseEvidence } from "./pathway-schedule.ts";
 
@@ -241,6 +242,7 @@ export function studySelection(
   period: string,
   study: Study,
   reference?: Pathway,
+  version?: Study["versions"][number],
 ): StudyCourse {
   const ref =
     reference &&
@@ -249,7 +251,22 @@ export function studySelection(
     reference.meta.campus === study.campus
       ? reference
       : undefined;
-  const base = ref?.variants[0];
+  const bound = version ? matchingVariant(study, version, ref) : undefined;
+  const base = bound ?? ref?.variants[0];
+  const planned =
+    bound &&
+    ref &&
+    (bound.schedule?.[hit.code] ??
+      bound.changes[hit.code] ??
+      ref.base[hit.code]) === period;
+  const transfer =
+    planned && bound.transfer?.target === hit.code ? bound.transfer : undefined;
+  const options =
+    planned && !transfer
+      ? (bound.courseOptions?.[hit.code] ??
+        ref.options[period.slice(-1) + "|" + hit.code] ??
+        [])
+      : [];
   const areas =
     base?.degree
       .filter(
@@ -263,19 +280,27 @@ export function studySelection(
     title: hit.title,
     hours,
     period,
-    areas: [...new Set([...hit.areas, ...areas])].slice(0, 12),
+    areas: [...new Set(planned ? areas : [...hit.areas, ...areas])].slice(
+      0,
+      12,
+    ),
     requirement: base?.requirements[hit.code]?.slice(0, 900) ?? "",
-    options: [],
-    next: [
-      ...new Set(
-        ref?.edges
-          .filter(
-            ([from, to]) => from === hit.code && structuredCode(to) === to,
-          )
-          .map(([, to]) => to) ?? [],
-      ),
-    ].slice(0, 20),
+    options: options.filter(
+      (code) => !version?.courses.some((c) => c.code === code),
+    ),
+    next:
+      transfer?.successors ??
+      [
+        ...new Set(
+          ref?.edges
+            .filter(
+              ([from, to]) => from === hit.code && structuredCode(to) === to,
+            )
+            .map(([, to]) => to) ?? [],
+        ),
+      ].slice(0, 20),
     review:
+      (planned && bound.review.includes(hit.code)) ||
       hit.source === "archive" ||
       hit.observed !== period ||
       hit.campus !== study.campus,

@@ -35,7 +35,22 @@ export function bindSelections(
       (data.release && row.release !== data.release)
     )
       continue;
-    if (row.bundle && data.authorPlan) row = { ...row, bundle: undefined };
+    if (data.authorPlan) {
+      const slots = original === pair[0] ? pair : [original];
+      if (
+        !data.release ||
+        !variant.referenceVariant ||
+        row.variant !== variant.referenceVariant ||
+        row.term !== assigned[original] ||
+        row.campus !== data.target?.campus ||
+        row.campus !== data.meta.campus ||
+        !slots.every((code) => variant.referenceSlots?.includes(code)) ||
+        !(row.requiredCredits > 0) ||
+        row.requiredCredits !==
+          slots.reduce((n, code) => n + (variant.plannedHours?.[code] ?? 0), 0)
+      )
+        continue;
+    }
     if (row.bundle && catalog) {
       const value = swaps.find(
         (s) =>
@@ -56,6 +71,9 @@ export function bindSelections(
       if (
         !o.codes.length ||
         o.codes.length > 3 ||
+        (data.authorPlan &&
+          o.codes.length > 1 &&
+          o.credits < row.requiredCredits) ||
         new Set(o.codes).size !== o.codes.length
       )
         return false;

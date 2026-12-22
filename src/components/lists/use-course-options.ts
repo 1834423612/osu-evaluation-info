@@ -1,9 +1,16 @@
 "use client";
 import { useEffect, useState } from "react";
 import type { Pathway, Variant } from "@/lib/lists/pathway-schedule";
-import type { SubstitutionResult } from "@/lib/lists/substitution-types";
+import {
+  createOptionsLoader,
+  type OptionBatch,
+} from "@/lib/lists/course-options-client";
 
-type Batch = { results: Record<string, SubstitutionResult>; release: string };
+const load = createOptionsLoader(async (query) => {
+  const r = await fetch("/api/pathways/options?" + query);
+  if (!r.ok) throw Error("Options unavailable");
+  return r.json();
+});
 export function useCourseOptions(data: Pathway, variant: Variant) {
   const { entry, campus } = data.target!;
   const query =
@@ -11,34 +18,36 @@ export function useCourseOptions(data: Pathway, variant: Variant) {
       ? ""
       : new URLSearchParams({
           major: data.code,
-          variant: data.authorPlan ? "standard" : variant.id,
+          variant: data.authorPlan
+            ? (variant.referenceVariant ?? "standard")
+            : variant.id,
           campus,
           entry: String(entry),
         }).toString();
-  const [loaded, set] = useState<{ query: string; data?: Batch }>();
+  const [loaded, set] = useState<{
+    query: string;
+    data?: OptionBatch;
+    release?: string;
+  }>();
   const [attempt, retry] = useState(0);
   const release = data.release;
   useEffect(() => {
     if (!query) return;
-    const controller = new AbortController();
-    void fetch("/api/pathways/options?" + query, { signal: controller.signal })
-      .then(async (r) => {
-        if (!r.ok) throw Error();
-        const batch: Batch = await r.json();
-        if ((release && batch.release !== release) || !batch.results)
-          throw Error();
-        if (!controller.signal.aborted) set({ query, data: batch });
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) set({ query });
-      });
-    return () => controller.abort();
+    let active = true;
+    load(query, release).then(
+      (data) => {
+        if (active) set({ query, release, data });
+      },
+      () => {
+        if (active) set({ query, release });
+      },
+    );
+    return () => {
+      active = false;
+    };
   }, [query, attempt, release]);
   const current =
-    loaded?.query === query &&
-    (!release || !loaded.data || loaded.data.release === release)
-      ? loaded
-      : undefined;
+    loaded?.query === query && loaded.release === release ? loaded : undefined;
   return {
     rows: current?.data?.results,
     loading: !!query && !current,

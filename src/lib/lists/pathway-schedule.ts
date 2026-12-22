@@ -26,6 +26,11 @@ export type CourseEvidence = {
 };
 export type Variant = {
   id: string;
+  /** Assigned only after checking an author reference against the published program. */
+  referenceVariant?: string;
+  /** Recomputed from the published version, never supplied by author JSON. */
+  referenceSlots?: string[];
+  referenceSurvey?: boolean;
   theme: string;
   title: string;
   titleZh: string;
@@ -146,7 +151,8 @@ export function bestOffering(
 // can be unrelated even when the author gave them the same area.
 export function surveyPair(data: Pathway, variant: Variant): string[] {
   const codes = variant.degree.find((d) => d.key === "survey")?.codes;
-  if (data.authorPlan || codes?.length !== 2) return [];
+  if ((data.authorPlan && !variant.referenceSurvey) || codes?.length !== 2)
+    return [];
   const assigned = variant.schedule ?? { ...data.base, ...variant.changes };
   const term = assigned[codes[0]];
   return term &&

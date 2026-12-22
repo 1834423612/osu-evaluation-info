@@ -170,7 +170,14 @@ function Result({
   const when = (value: string) => semesterLabel(periodLabel(value), locale);
   const creditRange =
     hit.min === hit.max ? String(hit.min) : hit.min + "–" + hit.max;
-  const course = studySelection(hit, hours ?? 0, period, study, reference);
+  const course = studySelection(
+    hit,
+    hours ?? 0,
+    period,
+    study,
+    reference,
+    version,
+  );
   const historical = hit.observed !== period || hit.source === "archive";
   return (
     <li
@@ -343,6 +350,24 @@ export function StudyFinder(props: Props) {
             if (e.key === "Enter") {
               e.preventDefault();
               if (result?.unavailable) again((n) => n + 1);
+              else {
+                const exact = result?.items.find(
+                  (hit) => hit.code === structuredCode(query),
+                );
+                if (exact) {
+                  const row = Array.from(
+                    e.currentTarget
+                      .closest("[data-study-search]")
+                      ?.querySelectorAll<HTMLElement>("[data-study-hit]") ?? [],
+                  ).find((el) => el.dataset.studyHit === exact.code);
+                  const variable = row?.querySelector("input");
+                  if (variable) variable.focus();
+                  else
+                    row
+                      ?.querySelector<HTMLButtonElement>("button:enabled")
+                      ?.click();
+                }
+              }
             }
             if (e.key === "Escape" && raw) {
               e.preventDefault();

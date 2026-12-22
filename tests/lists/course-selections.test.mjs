@@ -12,6 +12,9 @@ import {
 import { pathwayDocument } from "../../src/lib/lists/pathway-document.ts";
 import { emptyPlan } from "../../src/lib/planning/model.ts";
 import { boardCourses } from "../../src/lib/planning/workspace.ts";
+import { studySchema } from "../../src/lib/lists/model.ts";
+import { studyFrom, authorPathway } from "../../src/lib/lists/study.ts";
+import { completeStudy } from "../../src/lib/lists/study-completion.ts";
 
 const plan = { ...readPathway("INFOSYS-BS"), release: "r1" };
 const variant = plan.variants.find((v) => v.id === "standard");
@@ -172,11 +175,146 @@ test("duplicate course allocations are rejected and author plans do not inherit 
     ]),
     { [math]: "MATH 1131" },
   );
-  const author = bindSelections({ ...plan, authorPlan: true }, variant, rows);
+  const unbound = bindSelections({ ...plan, authorPlan: true }, variant, rows);
+  assert.deepEqual(unbound.substitutions.results, {});
+  const linked = authorPlan(studyFrom(plan, "en"), plan);
+  const author = bindSelections(linked, linked.variants[0], rows);
   assert.equal(
     author.substitutions.results[math].options[0].status,
     "planning",
   );
+});
+
+function authorPlan(study, program) {
+  const { meta, catalog, transfers } = program;
+  return authorPathway(
+    program.title,
+    studySchema.parse(JSON.parse(JSON.stringify(study))),
+    { meta, catalog, transfers },
+    program,
+  );
+}
+
+test("a calibrated 41-course Psychology plan restores published choices and custom bundles after saving", async () => {
+  const { prepareSubstitutions } =
+    await import("../../scripts/planning/substitution-publication.mjs");
+  const { pathwaySource } =
+    await import("../../scripts/planning/pathway-fixture.mjs");
+  const { optionsForVariant } =
+    await import("../../src/lib/lists/substitution-options.ts");
+  const { payload, release } = prepareSubstitutions(pathwaySource);
+  const psych = { ...readPathway("PSYCH-BS"), release };
+  const draft = studyFrom(psych, "en");
+  const [version] = draft.versions;
+  draft.versions = [version];
+  delete version.basis;
+  for (const c of version.courses)
+    Object.assign(c, { areas: [], next: [], options: [], requirement: "" });
+  const { study, matched } = completeStudy({
+    study: draft,
+    program: psych,
+    versionIndex: 0,
+    variantId: "standard",
+    locale: "en",
+    replace: true,
+  });
+  assert.equal(matched, 41);
+  const { results } = optionsForVariant(release, psych, payload.substitutions, {
+    major: psych.code,
+    variant: "standard",
+    campus: "COL",
+    entry: 2026,
+  });
+  const catalog = {
+    release,
+    courses: payload.substitutions.catalog,
+    metrics: {},
+  };
+  const original = "BIOLOGY 1101",
+    key = "ANIMSCI 2000 + ENR 3280";
+  const swaps = [original + "|" + key];
+  function restore(saved, rows = results, source = catalog) {
+    const author = authorPlan(saved, psych);
+    return bindSelections(author, author.variants[0], rows, source, swaps);
+  }
+  const bound = restore(study);
+  const builders = (slots) =>
+    Object.keys(slots).filter((code) => slots[code].bundle);
+  assert.ok(builders(results).includes(original));
+  assert.deepEqual(builders(bound.substitutions.results), builders(results));
+  const selected = readSelections(bound, "standard", swaps);
+  assert.deepEqual(selected, { [original]: key });
+  const items = materialize(bound, "standard", selected)
+    .flatMap((t) => t.items)
+    .filter((i) => i.original === original);
+  assert.deepEqual(
+    items.map((i) => i.code),
+    key.split(" + "),
+  );
+  assert.equal(
+    items.reduce((n, i) => n + i.credits, 0),
+    4,
+  );
+  assert.ok(items.every((i) => i.planningOnly && i.replacement === "planning"));
+  assert.deepEqual(
+    readSelections(
+      restore(study, results, { ...catalog, release: "stale" }),
+      "standard",
+      swaps,
+    ),
+    {},
+  );
+
+  for (const bad of [
+    { major: "INFOSYS-BS" },
+    { variant: "wrong" },
+    { release: "other" },
+    { term: "1298" },
+    { campus: "WST" },
+    { requiredCredits: 3 },
+  ]) {
+    const loaded = restore(study, {
+      [original]: { ...results[original], ...bad },
+    });
+    assert.equal(loaded.substitutions.results[original], undefined);
+  }
+  for (const change of [
+    (v) => {
+      delete v.basis;
+    },
+    (v) => {
+      v.basis.publication = "stale";
+    },
+    (v, c) => {
+      c.period = "1298";
+    },
+    (v, c) => {
+      c.hours = 3;
+    },
+    (v, c) => {
+      c.areas = [];
+    },
+    (v, c) => {
+      c.requirement = "Custom";
+    },
+    (v, c) => {
+      c.next = ["PSYCH 3340"];
+    },
+    (v) => {
+      v.courses.find((c) => c.code === "PSYCH 1100").next.push(original);
+    },
+  ]) {
+    const altered = structuredClone(study),
+      v = altered.versions[0];
+    change(
+      v,
+      v.courses.find((c) => c.code === original),
+    );
+    assert.equal(restore(altered).substitutions.results[original], undefined);
+  }
+  const partial = structuredClone(study);
+  partial.versions[0].courses.find((c) => c.code === original).hours = 3;
+  assert.ok(restore(partial).substitutions.results["PSYCH 3340"].bundle);
 });
 
 test("a Survey replaces both CFAES halves in one operation, preserving the original plan when reset", async () => {

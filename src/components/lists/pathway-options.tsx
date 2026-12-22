@@ -45,7 +45,8 @@ export function Alternatives(props: Props) {
   const [open, setOpen] = useState(false);
   const [building, setBuilding] = useState(false);
   const builder = useRef<HTMLButtonElement>(null);
-  const canBuild = !!pool?.bundle && !!data.release && !data.authorPlan;
+  const canBuild =
+    !!pool?.bundle && !!data.release && pool.release === data.release;
   const candidates = pool?.options ?? [];
   const count = new Set([
     ...options,
@@ -155,20 +156,25 @@ export function Alternatives(props: Props) {
                   "Pick a Survey for this plan. Check college and student restrictions.",
                   "选择一门 Survey 即可填入规划，选课前核对学院和身份限制。",
                 )
-              : hasBundles && canBuild
+              : data.authorPlan && pool
                 ? t(
-                    "Use a listed bundle or build your own. Verify degree requirements.",
-                    "可用下方组合或自选拼课，毕业认定须核实。",
+                    "Planning suggestions from the linked sample. Check credits, prerequisites and eligibility with your college.",
+                    "备选来自绑定的专业参考版，仅用于规划。请向学院核实学分、先修和适用条件。",
                   )
-                : data.authorPlan
+                : hasBundles && canBuild
                   ? t(
-                      "Author suggestions. Verify with your college.",
-                      "作者提供的备选，请向学院核实。",
+                      "Use a listed bundle or build your own. Verify degree requirements.",
+                      "可用下方组合或自选拼课，毕业认定须核实。",
                     )
-                  : t(
-                      "Check eligibility, prerequisites and restrictions.",
-                      "课号可替换，选课前请核对先修和限制。",
-                    )}
+                  : data.authorPlan
+                    ? t(
+                        "Author suggestions. Verify with your college.",
+                        "作者提供的备选，请向学院核实。",
+                      )
+                    : t(
+                        "Check eligibility, prerequisites and restrictions.",
+                        "课号可替换，选课前请核对先修和限制。",
+                      )}
           </SheetDescription>
           {canBuild && pool && (
             <button

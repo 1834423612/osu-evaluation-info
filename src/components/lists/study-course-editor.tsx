@@ -1,7 +1,9 @@
 import { ChoiceSelect } from "@/components/ui/choice-select";
 import { Switch } from "@/components/ui/switch";
-import { Input } from "@/components/ui/input";
-import { useRef, useEffect } from "react";
+import { Input, Textarea } from "@/components/ui/input";
+import { useRef, useEffect, useState } from "react";
+import { reservedCode } from "@/lib/lists/study-completion";
+import type { Pathway } from "@/lib/lists/pathway-schedule";
 import { courseQuery } from "@/lib/lists/course-finder";
 import type { Study, StudyCourse } from "@/lib/lists/model";
 import { text, type Locale } from "@/lib/i18n";
@@ -50,6 +52,90 @@ const parseCodes = (value: string) =>
         .split(/[,，]/)
         .map((s) => s.trimStart())
     : [];
+function normalizedCodes(value: string) {
+  return [...new Set(parseCodes(value).map(courseQuery).filter(Boolean))];
+}
+
+function Requirement({
+  course,
+  reference,
+  variant,
+  locale,
+  change,
+}: {
+  course: StudyCourse;
+  reference?: Pathway;
+  variant?: string;
+  locale: Locale;
+  change: (value: string) => void;
+}) {
+  const t = (a: string, b: string) => text(locale, a, b);
+  const [editing, setEditing] = useState(false);
+  const available = new Map<string, string>();
+  const priority =
+    reference?.variants.find((v) => v.id === variant) ?? reference?.variants[0];
+  for (const v of reference?.variants ?? []) {
+    const match = v.requirements[course.code];
+    if (match) available.set(match, course.code);
+  }
+  for (const [code, value] of Object.entries(priority?.requirements ?? {}))
+    if (value && !available.has(value)) available.set(value, code);
+  const options = Array.from(available);
+  const label = t("BDP requirement or note", "BDP 要求或备注");
+  return (
+    <div className="grid min-w-0 grid-cols-1 gap-1.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span>{label}</span>
+        <Button
+          type="button"
+          variant="ghost"
+          size="xs"
+          aria-expanded={editing}
+          onClick={() => setEditing(!editing)}
+        >
+          {editing
+            ? t("Done editing", "完成编辑")
+            : t("Edit requirement", "编辑要求")}
+        </Button>
+      </div>
+      {options.length > 0 && (
+        <ChoiceSelect
+          className="w-full bg-white"
+          aria-label={t("Program requirement", "从培养计划选要求")}
+          value=""
+          onValueChange={(id) => change(options[Number(id)][0])}
+        >
+          <option value="" disabled>
+            {t("Choose a program requirement", "从培养计划选要求")}
+          </option>
+          {options.map(([value, code], i) => (
+            <option key={i} value={String(i)} label={code + " " + value}>
+              {code +
+                " · " +
+                (value.length > 104 ? value.slice(0, 104) + "…" : value)}
+            </option>
+          ))}
+        </ChoiceSelect>
+      )}
+      {editing ? (
+        <Textarea
+          aria-label={label}
+          className={control}
+          value={course.requirement}
+          maxLength={900}
+          onChange={(e) => change(e.target.value)}
+        />
+      ) : (
+        course.requirement && (
+          <p className="line-clamp-3 leading-relaxed [overflow-wrap:anywhere]">
+            {course.requirement}
+          </p>
+        )
+      )}
+    </div>
+  );
+}
+
 export function StudyCourseEditor({
   course: c,
   index: i,
@@ -58,11 +144,13 @@ export function StudyCourseEditor({
   change,
   close,
   move,
+  reference,
 }: {
   course: StudyCourse;
   index: number;
   locale: Locale;
   version: Version;
+  reference?: Pathway;
   change: (patch: Partial<Version>) => void;
   close: () => void;
   move: (term: string) => void;
@@ -73,6 +161,10 @@ export function StudyCourseEditor({
     <TermChoice value={term} onChange={change} label={name} locale={locale} />
   );
   const { courses, transfer } = version;
+  const reserved = c.code.startsWith("@");
+  const planned = reference?.variants.find(
+    (v) => v.id === version.basis?.variant,
+  )?.transfer;
   const external = !!transfer && transfer.code === c.code;
   const target = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -95,18 +187,49 @@ export function StudyCourseEditor({
       tabIndex={-1}
       className="my-2 grid min-w-0 grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 text-meta text-slate-700"
     >
-      <div className="grid grid-cols-[minmax(0,1fr)_5rem] gap-2">
-        <label>
-          {t("Course number", "课程代码")}
-          <Input
-            className={control}
-            value={c.code}
-            placeholder="MATH 1151"
-            maxLength={c.code.startsWith("@") ? 120 : 24}
-            onBlur={(e) => patch({ code: courseQuery(e.target.value) })}
-            onChange={(e) => patch({ code: e.target.value.toUpperCase() })}
+      {(!c.code || reserved) && !c.origin && !c.options.length && (
+        <label className="flex min-h-9 items-center gap-2 text-control">
+          <Switch
+            checked={reserved}
+            onCheckedChange={(checked) =>
+              patch({ code: checked ? reservedCode(c.title, c.hours) : "" })
+            }
           />
+          {t(
+            "Reserve credits without a course number",
+            "预留学分（无课程代码）",
+          )}
         </label>
+      )}
+      <div className="grid grid-cols-[minmax(0,1fr)_5rem] gap-2">
+        {reserved ? (
+          <label>
+            {t("Reserved credit title", "预留学分名称")}
+            <Input
+              maxLength={116}
+              className={control}
+              value={c.title}
+              onChange={(e) => {
+                const title = e.target.value.replaceAll("|", "");
+                patch({ title, code: reservedCode(title, c.hours) });
+              }}
+            />
+          </label>
+        ) : (
+          <label>
+            {t("Course number", "课程代码")}
+            <Input
+              className={control}
+              value={c.code}
+              placeholder="MATH 1151"
+              maxLength={24}
+              onBlur={(e) => patch({ code: courseQuery(e.target.value) })}
+              onChange={(e) =>
+                patch({ code: e.target.value.toUpperCase().replace(/^@+/, "") })
+              }
+            />
+          </label>
+        )}
         <label>
           {t("Credits", "学分")}
           <Input
@@ -117,21 +240,27 @@ export function StudyCourseEditor({
             key={i}
             defaultValue={c.hours || ""}
             placeholder="0"
-            onChange={(e) =>
-              patch({ hours: Number(e.target.value.replace(",", ".")) })
-            }
+            onChange={(e) => {
+              const hours = Number(e.target.value.replace(",", "."));
+              patch({
+                hours,
+                ...(reserved && { code: reservedCode(c.title, hours) }),
+              });
+            }}
           />
         </label>
       </div>
-      <label>
-        {t("Course title", "课程名称")}
-        <Input
-          className={control}
-          maxLength={300}
-          value={c.title}
-          onChange={(e) => patch({ title: e.target.value })}
-        />
-      </label>
+      {!reserved && (
+        <label>
+          {t("Course title", "课程名称")}
+          <Input
+            className={control}
+            maxLength={300}
+            value={c.title}
+            onChange={(e) => patch({ title: e.target.value })}
+          />
+        </label>
+      )}
       <label>
         {t("Move to", "移动至")}
         {when(
@@ -176,16 +305,14 @@ export function StudyCourseEditor({
             ))}
         </ChoiceSelect>
       </div>
-      <label>
-        {t("BDP requirement or note", "BDP 要求或备注")}
-        <Input
-          className={control}
-          value={c.requirement}
-          maxLength={900}
-          onChange={(e) => patch({ requirement: e.target.value })}
-        />
-      </label>
-      {!external && (
+      <Requirement
+        course={c}
+        reference={reference}
+        variant={version.basis?.variant}
+        locale={locale}
+        change={(requirement) => patch({ requirement })}
+      />
+      {!external && !reserved && (
         <label>
           {t("Alternatives · comma-separated", "备选课程 · 逗号分隔")}
           <Input
@@ -193,6 +320,7 @@ export function StudyCourseEditor({
             value={c.options.join(", ")}
             placeholder="MATH 1151, MATH 1161"
             onChange={(e) => patch({ options: parseCodes(e.target.value) })}
+            onBlur={(e) => patch({ options: normalizedCodes(e.target.value) })}
           />
         </label>
       )}
@@ -202,6 +330,7 @@ export function StudyCourseEditor({
           className={control}
           value={c.next.join(", ")}
           onChange={(e) => patch({ next: parseCodes(e.target.value) })}
+          onBlur={(e) => patch({ next: normalizedCodes(e.target.value) })}
         />
       </label>
       <div className="flex flex-wrap gap-3 text-control text-foreground">
@@ -212,7 +341,7 @@ export function StudyCourseEditor({
           />
           {t("Needs review", "待复核")}
         </label>
-        {!c.code.startsWith("@") && (
+        {!reserved && (
           <label className="inline-flex min-h-9 items-center gap-1">
             <Switch
               checked={external}
@@ -222,7 +351,17 @@ export function StudyCourseEditor({
               onCheckedChange={(checked) =>
                 change({
                   transfer: checked
-                    ? { code: c.code, fallback: c.period }
+                    ? {
+                        code: c.code,
+                        fallback:
+                          planned?.target === c.code
+                            ? planned.fallback
+                            : c.period,
+                        referenceTerm:
+                          planned?.target === c.code
+                            ? planned.referenceTerm
+                            : c.period,
+                      }
                     : undefined,
                 })
               }
@@ -234,17 +373,27 @@ export function StudyCourseEditor({
         )}
       </div>
       {external && (
-        <label>
-          {t("OSU fallback term", "校内备选学期")}
-          {when(
-            transfer.fallback,
-            (k) =>
-              change({
-                transfer: { ...transfer, code: c.code, fallback: k },
-              }),
-            t("Fallback term", "备选学期"),
-          )}
-        </label>
+        <div className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2">
+          <label>
+            {t("OSU reference term", "校内参考学期")}
+            {when(
+              transfer.referenceTerm ?? c.period,
+              (k) => change({ transfer: { ...transfer, referenceTerm: k } }),
+              t("OSU reference term", "校内参考学期"),
+            )}
+          </label>
+          <label>
+            {t("OSU fallback term", "校内备选学期")}
+            {when(
+              transfer.fallback,
+              (k) =>
+                change({
+                  transfer: { ...transfer, code: c.code, fallback: k },
+                }),
+              t("Fallback term", "备选学期"),
+            )}
+          </label>
+        </div>
       )}
       <div className="flex justify-end gap-2 border-t pt-2">
         <Button type="button" size="sm" onClick={() => close()}>

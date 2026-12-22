@@ -64,6 +64,15 @@ const studyVersion = z
     name: field(100).min(1),
     note: field(1600),
     courses: z.array(studyCourse).min(1).max(100),
+    // A link to a published template, never author-supplied official evidence.
+    basis: z
+      .strictObject({
+        program: field(32).regex(/^[A-Z0-9]{1,20}-[A-Z0-9]{1,10}$/),
+        edition: field(60),
+        publication: field(100).min(1),
+        variant: field(64).regex(/^[a-z0-9][a-z0-9-]*$/),
+      })
+      .optional(),
     checks: z.array(field(1200)).max(120),
     gaps: z.array(field(600)).max(60),
     transfer: z
@@ -93,6 +102,7 @@ const studyVersion = z
   });
 export const studySchema = z
   .strictObject({
+    presentation: z.enum(["plan", "sections"]).optional(),
     program: field(32).regex(/^(?:[A-Z0-9]{1,20}-[A-Z0-9]{1,10})?$/),
     campus: z.enum(["COL", "MNS", "MRN", "NWK", "LMA", "WST"]),
     versionLabel: field(60),
