@@ -91,7 +91,7 @@ export function reportGrade(
   )
     return;
   // A sending institution's letter grade is not an OSU credit award.
-  if (award && status !== "completed" && !awardCode) return;
+  if (award && !awardCode) return;
   const outcome = mark === "F" ? "failed" : gradeOutcome(mark);
   if (
     (status === "in-progress" || /\b(?:pending|incomplete)\b/i.test(text)) &&

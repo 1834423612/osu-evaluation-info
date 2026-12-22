@@ -1,5 +1,10 @@
 import { projectResults } from "../planning/course-results.ts";
 import {
+  creditAuditCopies,
+  creditMark,
+  creditOrigin,
+} from "../planning/credit-origin.ts";
+import {
   effectiveGrade,
   gradeOutcome,
   type letterGrades,
@@ -68,6 +73,7 @@ function summarize(total: Totals): GpaSummary {
 
 export function calculateGpa(plan: Plan) {
   const { view, info } = projectResults(plan);
+  const echoes = creditAuditCopies(view);
   const records = new Map<string, Map<string, GpaRow>>();
   for (const sem of view.semesters) {
     for (const c of sem.courses) {
@@ -77,6 +83,7 @@ export function calculateGpa(plan: Plan) {
         c.evidenceRole === undefined &&
         (c.status === "completed" || c.status === "failed");
       if (
+        echoes.has(c) ||
         c.kind !== "course" ||
         !c.subject ||
         !c.number ||
@@ -89,7 +96,15 @@ export function calculateGpa(plan: Plan) {
       )
         continue;
       const conflict = !!info.get(c)?.conflict;
-      const grade = effectiveGrade(c);
+      const award = creditOrigin(sem, c);
+      // A posting date or a sending school's letter is not an OSU attempt.
+      // Pending awards and stale manual annotations cannot confer credit.
+      if (award && c.status !== "completed") continue;
+      const grade = award
+        ? creditMark(c.bdpGrade)
+          ? c.bdpGrade
+          : undefined
+        : effectiveGrade(c);
       if (
         !conflict &&
         !grade &&
@@ -97,13 +112,9 @@ export function calculateGpa(plan: Plan) {
         c.status !== "failed"
       )
         continue;
-      const exam = sem.creditOrigin === "exam" || grade === "EM";
-      const transfer =
-        sem.creditOrigin === "transfer" || grade?.startsWith("K");
-      const term =
-        exam || transfer
-          ? "credit"
-          : ((sem.term ?? c.term)?.replaceAll(" ", "") ?? "unassigned");
+      const term = award
+        ? "credit"
+        : ((sem.term ?? c.term)?.replaceAll(" ", "") ?? "unassigned");
       const code = c.subject + " " + c.number;
       const hours = c.credits;
       const row: GpaRow = {
@@ -111,15 +122,8 @@ export function calculateGpa(plan: Plan) {
         title: c.title,
         hours,
         grade,
-        source: exam
-          ? "exam"
-          : transfer
-            ? "transfer"
-            : c.bdpGrade
-              ? "reported"
-              : c.personalResult
-                ? "manual"
-                : "reported",
+        source:
+          award ?? (!c.bdpGrade && c.personalResult ? "manual" : "reported"),
         earned: grade
           ? gradeOutcome(grade) === "earned"
           : c.status === "completed",
@@ -135,14 +139,30 @@ export function calculateGpa(plan: Plan) {
                 : undefined,
       };
       const group = records.get(term) ?? new Map<string, GpaRow>();
+
       records.set(term, group);
       // Reports can echo an attempt across documents and sections. Never resolve
       // contradictory evidence by upload order or silently count it twice.
       const prev = group.get(code);
       if (prev) {
+        // A text-only transcript and a detailed audit can report the same
+        // award. Use a verified amount when the other copy has none.
+        if (
+          award &&
+          prev.source === award &&
+          prev.issue !== "conflict" &&
+          !conflict &&
+          (prev.hours === null || hours === null || prev.hours === hours) &&
+          (!grade || !prev.grade || grade === prev.grade)
+        ) {
+          const known = prev.hours === null ? row : prev;
+          group.set(code, { ...known, grade: prev.grade ?? grade });
+          continue;
+        }
         if (
           prev.issue === "conflict" ||
           conflict ||
+          (award && prev.source !== award) ||
           prev.grade !== grade ||
           prev.hours !== hours ||
           row.earned !== prev.earned
@@ -162,6 +182,7 @@ export function calculateGpa(plan: Plan) {
   }
 
   const cumulative = initial();
+  const earnedBySource = { institutional: 0, transfer: 0, exam: 0 };
   const passed = new Set<string>();
   const attempted = new Set<string>();
   let repeated = false,
@@ -187,7 +208,14 @@ export function calculateGpa(plan: Plan) {
       // Regular repeats keep both grades. A degree can generally use a
       // course's credit once. Forgiveness requires an explicit OSU decision.
       const earned = row.earned && !passed.has(row.code);
-      if (earned && row.hours) passed.add(row.code);
+      if (earned && row.hours) {
+        passed.add(row.code);
+        earnedBySource[
+          row.source === "transfer" || row.source === "exam"
+            ? row.source
+            : "institutional"
+        ] += row.hours;
+      }
       for (const total of [current, cumulative])
         add(total, row.hours ?? 0, points, earned);
     }
@@ -199,7 +227,14 @@ export function calculateGpa(plan: Plan) {
         cumulative: summarize(cumulative),
       });
   }
-  return { terms, other, total: summarize(cumulative), repeated, incomplete };
+  return {
+    terms,
+    other,
+    total: summarize(cumulative),
+    earnedBySource,
+    repeated,
+    incomplete,
+  };
 }
 
 type Prior = { units: number; gpa: number };
@@ -208,8 +243,10 @@ export function simulateSemester(
   rows: { grade: ReportedGrade; hours: number }[],
 ) {
   const total = initial();
-  for (const { grade, hours } of rows)
+  for (const { grade, hours } of rows) {
+    if (creditMark(grade)) continue;
     add(total, hours, gradePoints(grade), gradeOutcome(grade) === "earned");
+  }
   const units = prior.units + total.units;
   return {
     semester: summarize(total),

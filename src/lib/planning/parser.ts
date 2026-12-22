@@ -3,6 +3,12 @@ import { academicTitle } from "./academic-text.ts";
 import { reportRows } from "./pdf-rows.ts";
 import { gradeOutcome } from "./final-grades.ts";
 import {
+  creditHeading,
+  creditLabel,
+  creditMark,
+  type CreditOrigin,
+} from "./credit-origin.ts";
+import {
   gradeRequirement,
   reportCourses,
   reportGrade,
@@ -132,7 +138,7 @@ export function parsePlanLines(
   // Attach provenance to the exact parsed row. A code can also appear as
   // a choice in another requirement or in a different semester.
   const observations = new Map<PdfLine, PlanCourse>();
-  const awardOrigins = new Map<PlanCourse, "exam" | "transfer">();
+  const awardOrigins = new Map<PlanCourse, CreditOrigin>();
   for (const row of lines) {
     const { text: raw, page, cells } = row;
     const line = raw.normalize("NFKC").trim().replace(/\s+/g, " ");
@@ -160,25 +166,22 @@ export function parsePlanLines(
         /^(?:final\s+)?(?:grade|gr\.?)$/i.test(c.text.trim()),
       ) ??
       (column && cells?.find((c) => /^status$/i.test(c.text.trim())));
-    if ((column || gradeHeader) && !reportCourses(line).length) {
-      creditColumn = column?.x ?? null;
-      gradeColumn = gradeHeader && { x: gradeHeader.x, page };
-      continue;
-    }
-    if (
-      source === "student-plan" &&
-      (/^(?:transfer|transferred)(?:\s|$)/i.test(line) ||
-        /^(?:test|exam(?:ination)?|advanced placement)(?:\s|$)/i.test(line))
-    ) {
+    const heading = source === "student-plan" && creditHeading(line);
+    if (heading && !reportCourses(line).length) {
       semester = {
         term: null,
-        creditOrigin: /^trans/i.test(line) ? "transfer" : "exam",
+        creditOrigin: heading,
         reportedCredits: null,
         courses: [],
       };
       plan.semesters.push(semester);
       creditColumn = null;
       gradeColumn = undefined;
+      continue;
+    }
+    if ((column || gradeHeader) && !reportCourses(line).length) {
+      creditColumn = column?.x ?? null;
+      gradeColumn = gradeHeader && { x: gradeHeader.x, page };
       continue;
     }
     if (
@@ -254,10 +257,19 @@ export function parsePlanLines(
     const creditBucket = ["transfer", "exam"].includes(
       semester.creditOrigin ?? "",
     );
+    const rowOrigin =
+      !ambiguous && !creditBucket && matches.length
+        ? (creditLabel(courseText) ??
+          creditLabel(
+            courseText
+              .slice((matches[0].index ?? 0) + matches[0][0].length)
+              .trim(),
+          ))
+        : undefined;
     const reported = importedStatus(
       courseText,
       ambiguous,
-      creditBucket || !!observedTerm,
+      creditBucket || !!rowOrigin || !!observedTerm,
       source === "student-plan",
     );
     const gradeCells =
@@ -271,10 +283,14 @@ export function parsePlanLines(
             reported,
             gradeCells?.length === 1 ? gradeCells[0].text : undefined,
             !!(observedTerm || semester.term),
-            creditBucket,
+            creditBucket || !!rowOrigin,
           )
         : undefined;
     const bdpGrade = printed === "F" ? undefined : printed;
+    const inlineCredit =
+      !creditBucket && !ambiguous
+        ? (creditMark(bdpGrade) ?? rowOrigin)
+        : undefined;
     const outcome =
       printed === "F" ? "failed" : bdpGrade && gradeOutcome(bdpGrade);
     const status = !outcome
@@ -353,6 +369,7 @@ export function parsePlanLines(
       };
       const existing = semester.courses.find(
         (c) =>
+          awardOrigins.get(c) === inlineCredit &&
           c.subject === course.subject &&
           c.number === course.number &&
           c.kind === course.kind &&
@@ -369,22 +386,8 @@ export function parsePlanLines(
       );
       if (course.evidenceRole === "observation" && course.kind === "course")
         observations.set(row, existing ?? course);
-      if (
-        source !== "student-plan" &&
-        !ambiguous &&
-        status === "completed" &&
-        course.kind === "course" &&
-        (bdpGrade === "EM" ||
-          bdpGrade?.startsWith("K") ||
-          /\b(?:TRANSFERRED\b|K[ABCD]\s*\)*$|EM\s*\)*$)/i.test(courseText))
-      ) {
-        awardOrigins.set(
-          existing ?? course,
-          bdpGrade === "EM" || /\bEM\s*\)*$/i.test(courseText)
-            ? "exam"
-            : "transfer",
-        );
-      }
+      if (inlineCredit && course.kind === "course")
+        awardOrigins.set(existing ?? course, inlineCredit);
       if (!existing) {
         if (semester.courses.length >= 100)
           throw Error("Too many candidates; split the PDF");
@@ -435,10 +438,7 @@ export function parsePlanLines(
   // Posting a transfer never consumes seats or capacity that semester.
   for (const creditOrigin of ["transfer", "exam"] as const) {
     const courses = [...awardOrigins]
-      .filter(
-        ([course, origin]) =>
-          origin === creditOrigin && course.status === "completed",
-      )
+      .filter(([, origin]) => origin === creditOrigin)
       .map(([course]) => course);
     if (!courses.length) continue;
     const awards = new Set(courses);

@@ -98,8 +98,8 @@ export function WhatIf({
       </h2>
       <p className="mt-1 text-meta text-muted-foreground">
         {t(
-          "Only rows with a grade count. These estimates stay out of your plan.",
-          "只计算已选成绩的行。模拟成绩不会写入学期规划。",
+          "Use OSU course grades only. Leave out transfer and exam credits. These estimates stay out of your plan.",
+          "只填写 OSU 课程成绩，跳过转学分和考试折抵。模拟成绩不会写入学期规划。",
         )}
       </p>
       <div className="mt-4 grid gap-2.5">

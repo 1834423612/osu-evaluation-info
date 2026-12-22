@@ -97,7 +97,7 @@ function AccountCalculator({
     [workspace, current],
   );
   const grades = useMemo(() => calculateGpa(plan), [plan]);
-  const { total } = grades;
+  const { total, earnedBySource } = grades;
   const planning = current ? "/planning?plan=" + current : "/planning";
   if (workspace === undefined)
     return <p role="status">{t("Reading grades…", "正在读取成绩…")}</p>;
@@ -138,40 +138,79 @@ function AccountCalculator({
           </>
         }
       />
-      <dl
-        data-gpa-summary
-        className="mb-5 grid min-w-0 grid-cols-3 divide-x divide-border rounded-2xl border border-border bg-card py-4 text-meta sm:py-6 sm:text-control"
-      >
-        {[
-          [
-            t("Cumulative GPA", "累计 GPA"),
-            displayGpa(total.gpa),
-            "lucide:chart-no-axes-combined",
-          ],
-          [t("GPA hours", "GPA 学分"), total.units, "lucide:calculator"],
-          [t("Earned hours", "已获学分"), total.earned, "lucide:book-open"],
-        ].map(([label, value, icon], i) => (
-          <div
-            key={label}
-            className="flex min-w-0 flex-col-reverse items-center justify-end gap-1.5 px-1 text-center sm:grid sm:grid-cols-[auto_minmax(0,1fr)] sm:grid-rows-2 sm:gap-x-3 sm:gap-y-0 sm:px-5 sm:text-left lg:px-8"
-          >
-            <dt className="contents">
-              <span className="row-span-2 hidden size-11 place-content-center rounded-xl bg-muted text-muted-foreground sm:grid">
-                <Iconify iconify={String(icon)} size={22} />
-              </span>
-              <span className="text-muted-foreground">{label}</span>
-            </dt>
-            <dd
-              className={
-                "text-section-title font-semibold wrap-anywhere tabular-nums sm:text-page-title " +
-                (!i ? "text-primary" : "")
-              }
+      <div className="mb-5 rounded-2xl border border-border bg-card">
+        <dl
+          data-gpa-summary
+          className="grid min-w-0 grid-cols-3 divide-x divide-border py-4 text-meta sm:py-6 sm:text-control"
+        >
+          {[
+            [
+              t("Cumulative GPA", "累计 GPA"),
+              displayGpa(total.gpa),
+              "lucide:chart-no-axes-combined",
+            ],
+            [t("GPA hours", "GPA 学分"), total.units, "lucide:calculator"],
+            [t("Earned hours", "已获学分"), total.earned, "lucide:book-open"],
+          ].map(([label, value, icon], i) => (
+            <div
+              key={label}
+              className="flex min-w-0 flex-col-reverse items-center justify-end gap-1.5 px-1 text-center sm:grid sm:grid-cols-[auto_minmax(0,1fr)] sm:grid-rows-2 sm:gap-x-3 sm:gap-y-0 sm:px-5 sm:text-left lg:px-8"
             >
-              {value}
-            </dd>
+              <dt className="contents">
+                <span className="row-span-2 hidden size-11 place-content-center rounded-xl bg-muted text-muted-foreground sm:grid">
+                  <Iconify iconify={String(icon)} size={22} />
+                </span>
+                <span className="text-muted-foreground">{label}</span>
+              </dt>
+              <dd
+                className={
+                  "text-section-title font-semibold wrap-anywhere tabular-nums sm:text-page-title " +
+                  (!i ? "text-primary" : "")
+                }
+              >
+                {value}
+              </dd>
+            </div>
+          ))}
+        </dl>
+        {(earnedBySource.transfer > 0 || earnedBySource.exam > 0) && (
+          <div
+            data-earned-breakdown
+            className="mx-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-border py-3 text-meta sm:mx-5 lg:mx-8"
+          >
+            <div className="flex flex-wrap gap-x-4 gap-y-1 tabular-nums">
+              {[
+                [
+                  t("OSU courses", "校内课程"),
+                  earnedBySource.institutional,
+                  "bg-teal-600",
+                ],
+                [
+                  t("Transfer", "转学分"),
+                  earnedBySource.transfer,
+                  "bg-blue-600",
+                ],
+                [t("Exams", "考试学分"), earnedBySource.exam, "bg-violet-600"],
+              ].map(([label, value, color]) => (
+                <span key={label} className="inline-flex items-center gap-1.5">
+                  <span
+                    aria-hidden="true"
+                    className={"size-2 rounded-full " + color}
+                  />
+                  {label}
+                  <strong>{value}</strong>
+                </span>
+              ))}
+            </div>
+            <p className="text-muted-foreground">
+              {t(
+                "Transfer and exam credit add to earned hours only.",
+                "转学和考试折抵仅计入已获学分，不计入校内修课或 GPA。",
+              )}
+            </p>
           </div>
-        ))}
-      </dl>
+        )}
+      </div>
       <Tabs value={tab} onValueChange={changeTab} className="gap-4">
         <TabsList
           aria-label={t("GPA tools", "GPA 工具")}

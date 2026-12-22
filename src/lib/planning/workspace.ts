@@ -1,4 +1,5 @@
 import { hasGroupResult, projectResults } from "./course-results.ts";
+import { creditAuditCopies } from "./credit-origin.ts";
 import { planSchema, type Plan, type PlanCourse } from "./model.ts";
 import {
   courseCampus,
@@ -40,10 +41,13 @@ export function nextSemester(date = new Date()) {
 
 export function boardCourses(plan: Plan) {
   const { view, info, scoped } = projectResults(plan);
+  const echoes = creditAuditCopies(view);
   const documents = new Map(plan.documents.map((d) => [d.id, d]));
   const rows = view.semesters.flatMap((semester) =>
     semester.courses
-      .filter((course) => course.evidenceRole !== "option")
+      .filter(
+        (course) => course.evidenceRole !== "option" && !echoes.has(course),
+      )
       .map((course) => ({
         course,
         ...(info.has(course) && { result: info.get(course) }),
@@ -61,8 +65,17 @@ export function boardCourses(plan: Plan) {
             )?.replace(/ /g, "") ?? "unassigned"),
       })),
   );
+  // Keep an independent dated attempt distinct from an award even if
+  // neither has a letter grade yet. Matched audit postings are already gone.
+  const datedCodes = new Set(
+    rows
+      .filter((r) => r.term !== "credit" && r.term !== "unassigned")
+      .map((r) => r.course.subject + " " + r.course.number),
+  );
   const identity = (row: (typeof rows)[number]) => {
     const value = row.course.subject + " " + row.course.number;
+    if (row.term === "credit" && datedCodes.has(value))
+      return value + "|credit";
     return scoped.has(value)
       ? value + "|" + row.term + "|" + (info.get(row.course)?.partition ?? "")
       : value;
@@ -178,7 +191,7 @@ export function boardCourses(plan: Plan) {
         (g) =>
           g.selectedCourseId === r.course.id && r.course.status === "planned",
       );
-      return group
+      return group && r.term !== "credit"
         ? { ...r, term: group.term?.replace(/ /g, "") ?? "unassigned" }
         : r;
     })

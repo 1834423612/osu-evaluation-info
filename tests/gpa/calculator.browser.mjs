@@ -45,6 +45,36 @@ plan = planSchema.parse({
   semesters: [
     ...plan.semesters,
     {
+      term: "Autumn2026",
+      creditOrigin: "institutional",
+      reportedCredits: null,
+      courses: [
+        {
+          subject: "HISTORY",
+          number: "1151",
+          title: "American History (AP)",
+          credits: 5,
+          kind: "course",
+          evidenceRole: "observation",
+          status: "completed",
+          bdpGrade: "A",
+          id: id(),
+          page: null,
+        },
+        {
+          subject: "CHEM",
+          number: "1210",
+          title: "IB credit",
+          credits: 5,
+          kind: "course",
+          evidenceRole: "observation",
+          status: "planned",
+          id: id(),
+          page: null,
+        },
+      ],
+    },
+    {
       term: null,
       creditOrigin: "transfer",
       reportedCredits: 3,
@@ -125,8 +155,32 @@ try {
     assert.deepEqual(await summary.locator("dd").allTextContents(), [
       "3.500",
       "6",
-      "9",
+      "14",
     ]);
+    assert.deepEqual(
+      await main.locator("[data-earned-breakdown] strong").allTextContents(),
+      ["6", "3", "5"],
+    );
+    const awards = main.locator("[data-credit-awards]");
+    await awards.getByText("HISTORY 1151", { exact: true }).waitFor();
+    await awards.getByText("MATH 1151", { exact: true }).waitFor();
+    assert.equal(await awards.getByText("A", { exact: true }).count(), 0);
+    assert.equal(
+      await main
+        .locator("[data-grade-term]")
+        .getByText(/HISTORY 1151|MATH 1151|CHEM 1210/)
+        .count(),
+      0,
+    );
+    const scale = main.locator("[data-grade-scale]");
+    assert.equal(await scale.locator("tbody tr").count(), 12);
+    assert.match(
+      await scale.locator("tbody tr").first().innerText(),
+      /4\.0.*93/,
+    );
+    await main.getByText(/92\.50%.*A−/).waitFor();
+    await main.getByText(/92\.50%.*93%/).waitFor();
+    assert.equal(await main.locator('a[href*="comm.osu.edu/"]').count(), 2);
     assert.equal(await main.locator("[data-grade-term]").count(), 2);
     assert.equal(await main.getAttribute("data-telemetry-private"), "true");
     assert.ok(await main.evaluate((el) => el.classList.contains("rr-block")));
@@ -135,6 +189,18 @@ try {
       /4\.000/,
     );
     await capture("record");
+    if (width < 600) {
+      const quickLink = main.getByRole("button", {
+        name: t("Grading scale and rounding", "查看分数线与进位规则"),
+      });
+      await quickLink.focus();
+      await page.keyboard.press("Enter");
+      assert.equal(
+        await page.evaluate(() => document.activeElement.id),
+        "gpa-grade-scale",
+      );
+      assert.equal(new URL(page.url()).hash, "");
+    }
     await tab("Grades", "已有成绩").focus();
     await page.keyboard.press("ArrowRight");
     const courseGrade = main.getByRole("combobox", {
@@ -148,6 +214,12 @@ try {
     await main
       .getByRole("combobox", { name: t("Add from plan", "从规划添加") })
       .click();
+    assert.equal(
+      await page
+        .getByRole("option", { name: /CHEM 1210|HISTORY 1151|MATH 1151/ })
+        .count(),
+      0,
+    );
     await page.getByRole("option", { name: /GENED 1201/ }).click();
     await field("GENED 1201 hours", "GENED 1201 学分").fill("1");
     await main
@@ -226,6 +298,13 @@ try {
       .locator("[data-semester-gpa]")
       .filter({ hasText: "4.000" })
       .waitFor();
+    assert.equal(
+      await main
+        .locator("#planning-term-Autumn2026")
+        .getByText(/HISTORY 1151|CHEM 1210/)
+        .count(),
+      0,
+    );
     await capture("planning");
     await link.click();
     await summary.getByText("3.500").waitFor();

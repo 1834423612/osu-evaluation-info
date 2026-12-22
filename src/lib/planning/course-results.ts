@@ -1,6 +1,7 @@
 import type { Plan, PlanCourse } from "./model.ts";
 import { gradeOutcome } from "./final-grades.ts";
 import { courseCampus } from "./schedule.ts";
+import { separateCredits } from "./credit-origin.ts";
 
 type Semester = Plan["semesters"][number];
 type Attempt = {
@@ -42,6 +43,7 @@ function distinct(items: (string | undefined)[]) {
 // A read-only view. Never attach an inferred outcome to the private source or
 // rewrite a PDF's placement. A dated attempt is the boundary for comparison.
 export function projectResults(plan: Plan) {
+  plan = separateCredits(plan);
   const info = new Map<PlanCourse, ResultInfo>();
   const scoped = new Set<string>();
   for (const s of plan.semesters)

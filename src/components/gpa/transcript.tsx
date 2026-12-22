@@ -152,9 +152,30 @@ export function Transcript({
   onTry: () => void;
 }) {
   const t = (en: string, zh: string) => text(locale, en, zh);
-  const other = t("Outside the GPA calculation", "未计入 GPA 的其他记录");
+  const awards = grades.other.filter(
+    (row) => row.source === "transfer" || row.source === "exam",
+  );
+  const undated = grades.other.filter(
+    (row) => row.source !== "transfer" && row.source !== "exam",
+  );
+  const outside = t("Transfer and exam credit", "转学与考试学分");
+  const other = t("Term unknown", "学期待核实");
   return (
     <div className="grid min-w-0 gap-4">
+      <Button
+        className="-my-2 justify-self-start text-primary lg:hidden"
+        variant="ghost"
+        size="sm"
+        aria-controls="gpa-grade-scale"
+        onClick={() => {
+          const target = document.getElementById("gpa-grade-scale");
+          target?.focus({ preventScroll: true });
+          target?.scrollIntoView({ block: "start" });
+        }}
+      >
+        {t("Grading scale and rounding", "查看分数线与进位规则")}
+        <Iconify iconify="lucide:arrow-down" size={14} />
+      </Button>
       {!!grades.incomplete && (
         <p className="rounded-xl bg-amber-50 px-4 py-3 text-control text-amber-900">
           {t(
@@ -174,7 +195,9 @@ export function Transcript({
       {!grades.terms.length && (
         <section className="grid justify-items-start gap-3 rounded-2xl border border-border bg-card p-5 sm:p-7">
           <h2 className="text-section-title font-semibold">
-            {t("Start with a semester", "从一个学期开始")}
+            {awards.length
+              ? t("No OSU course grades yet", "还没有校内课程成绩")
+              : t("Start with a semester", "从一个学期开始")}
           </h2>
           <p className="text-control text-muted-foreground">
             {t(
@@ -196,56 +219,165 @@ export function Transcript({
       {grades.terms.toReversed().map((term) => (
         <TermRecord key={term.term} record={term} locale={locale} />
       ))}
-      {!!grades.other.length && (
+      {!!awards.length && (
+        <section
+          data-credit-awards
+          className="rounded-2xl border border-border bg-card px-4 pb-2 sm:px-5"
+        >
+          <h2 className="pt-4 text-card-title font-semibold">{outside}</h2>
+          <p className="mt-1 mb-4 text-meta text-muted-foreground">
+            {t(
+              "Transfer credit and exams such as AP, IB or CLEP can satisfy requirements. Their posting dates are not OSU course dates.",
+              "转学分及 AP、IB、CLEP 等考试学分可用于满足学位要求。入账学期不代表在 OSU 修读过这些课程。",
+            )}
+          </p>
+          <CourseTable rows={awards} locale={locale} title={outside} />
+        </section>
+      )}
+      {!!undated.length && (
         <section className="rounded-2xl border border-border bg-card px-4 pb-2 sm:px-5">
           <h2 className="py-4 text-card-title font-semibold">{other}</h2>
-          <CourseTable rows={grades.other} locale={locale} title={other} />
+          <CourseTable rows={undated} locale={locale} title={other} />
         </section>
       )}
     </div>
   );
 }
 
+// AU25 COMM 1100 (Davidson), p. 8. These cutoffs illustrate one syllabus.
+// GPA calculations always use the actual final mark, never a percentage.
+const example: Record<(typeof letterGrades)[number], string> = {
+  A: "93–100%",
+  "A-": "90–<93%",
+  "B+": "87–<90%",
+  B: "83–<87%",
+  "B-": "80–<83%",
+  "C+": "77–<80%",
+  C: "73–<77%",
+  "C-": "70–<73%",
+  "D+": "67–<70%",
+  D: "60–<67%",
+  E: "<60%",
+  EN: "—",
+};
+
 export function GpaRules({ locale }: { locale: Locale }) {
   const t = (en: string, zh: string) => text(locale, en, zh);
+  const link =
+    "font-medium text-primary underline underline-offset-2 hover:decoration-2";
   return (
-    <aside className="grid gap-3 text-control lg:pt-2">
+    <aside
+      id="gpa-grade-scale"
+      tabIndex={-1}
+      aria-label={t("Grading scale and rounding", "分数线与进位规则")}
+      className="grid min-w-0 scroll-mt-28 gap-3 text-control lg:pt-2"
+    >
       <h2 className="text-card-title font-semibold">
-        {t("How OSU calculates GPA", "OSU 的 GPA 算法")}
+        {t("Letter grades and points", "成绩等级与绩点")}
       </h2>
       <p>
+        {t("OSU sets grade points. ", "OSU 规定各等级的绩点，")}
+        <a
+          className={link}
+          href="https://teaching.resources.osu.edu/toolsets/simple-syllabus/guides/simple-syllabus-instructors"
+          target="_blank"
+          rel="noreferrer"
+        >
+          {t("Percentage cutoffs vary", "百分比分界线因课而异")}
+        </a>
         {t(
-          "Multiply grade points by course hours, add the results, then divide by total GPA hours.",
-          "每门课的绩点乘以学分，合计后除以 GPA 学分总数。",
+          " by course. The example below uses COMM 1100, Autumn 2025.",
+          "。下表百分比取自 2025 年秋季 COMM 1100。",
         )}
       </p>
-      <dl className="grid grid-cols-3 gap-x-4 rounded-xl border border-border bg-card px-4 py-1 tabular-nums">
-        {letterGrades.map((grade, i) => (
-          <div
-            key={grade}
-            className={
-              "flex justify-between gap-1 py-2 " +
-              (i > 2 ? "border-t border-border/75" : "")
-            }
+      <div className="overflow-hidden rounded-xl border border-border bg-card px-3">
+        <table
+          data-grade-scale
+          aria-label={t(
+            "Official points and sample percentages",
+            "官方绩点和百分比示例",
+          )}
+          className="w-full text-right text-meta tabular-nums"
+        >
+          <thead className="text-muted-foreground">
+            <tr className="[&>th]:py-2.5 [&>th]:font-medium">
+              <th scope="col" className="text-left">
+                {t("Grade", "等级")}
+              </th>
+              <th scope="col">{t("OSU points", "OSU 绩点")}</th>
+              <th scope="col">{t("Example", "百分比示例")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {letterGrades.map((grade) => (
+              <tr key={grade} className="border-t border-border/75">
+                <th scope="row" className="py-1.5 text-left font-semibold">
+                  {grade}
+                </th>
+                <td className="font-medium">
+                  {gradePoints(grade)?.toFixed(1)}
+                </td>
+                <td className="text-muted-foreground">{example[grade]}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div className="grid gap-2 rounded-xl bg-muted/65 p-3 text-control">
+        <h3 className="font-semibold">
+          {t("Does 92.50% become an A?", "92.50% 会进位到 A 吗？")}
+        </h3>
+        <p>
+          <a
+            className={link}
+            href="https://comm.osu.edu/sites/default/files/2025-09/AU25%20Comm%201100%20Syllabus%20Davidson.pdf#page=8"
+            target="_blank"
+            rel="noreferrer"
           >
-            <dt className="font-semibold">{grade}</dt>
-            <dd>{gradePoints(grade)?.toFixed(1)}</dd>
-          </div>
-        ))}
-      </dl>
+            COMM 1100 · AU25
+          </a>
+          {t(
+            " keeps the score as earned. 92.50% is an A−.",
+            " 不进位，92.50% 为 A−。",
+          )}
+        </p>
+        <p>
+          <a
+            className={link}
+            href="https://comm.osu.edu/sites/default/files/2023-09/au23_comm_3668_syllabus_henry.pdf#page=4"
+            target="_blank"
+            rel="noreferrer"
+          >
+            COMM 3668 · AU23
+          </a>
+          {t(
+            " rounds the final percentage to a whole number. 92.50% becomes 93%, an A.",
+            " 按最终百分比四舍五入到整数，92.50% 变为 93%，即 A。",
+          )}
+        </p>
+        <p className="text-meta text-muted-foreground">
+          {t(
+            "Check the syllabus for your section. Enter the final letter grade in the calculator.",
+            "请查阅自己班次的教学大纲。计算器使用最终字母成绩。",
+          )}
+        </p>
+      </div>
+      <h3 className="font-semibold">
+        {t("How GPA is calculated", "GPA 如何计算")}
+      </h3>
       <p className="text-muted-foreground">
         {t(
-          "E and EN count as zero. Passing marks such as PA and S, transfer credits and exams may add earned hours without affecting GPA.",
-          "E 和 EN 以零分计入 GPA。PA、S 等通过成绩以及转学、考试学分可计入已获学分，不影响 GPA。",
+          "Multiply grade points by course hours, add the results, then divide by GPA hours. E and EN (failure due to nonattendance) count as zero.",
+          "每门课的绩点乘以学分，合计后除以 GPA 学分总数。E 和 EN（未出勤导致不及格）按零分计入。",
         )}
       </p>
       <p className="text-meta text-muted-foreground">
         {t(
-          "This estimate uses one undergraduate record. Check repeats, grade forgiveness and mixed careers against your OSU transcript.",
-          "此处按一份本科记录估算。重修、成绩宽免或跨培养层次的情况请核对 OSU 成绩单。",
+          "PA and S, transfer credit (K) and exam credit (EM) carry no GPA weight. For repeats, grade forgiveness or multiple academic careers, check your OSU transcript.",
+          "PA、S、转学分（K）和考试学分（EM）不计 GPA。重修、成绩宽免或跨培养层次的情况请核对 OSU 成绩单。",
         )}
       </p>
-      <div className="grid justify-items-start border-t border-border pt-2">
+      <div className="flex flex-wrap items-center gap-x-4 border-t border-border pt-2">
         {[
           [
             t("Grade points", "绩点对照"),
@@ -258,6 +390,10 @@ export function GpaRules({ locale }: { locale: Locale }) {
           [
             t("Transcript key", "成绩单符号"),
             "https://registrar.osu.edu/student-hub/transcripts-and-verifications/transcript-key/",
+          ],
+          [
+            t("Exam credit", "考试学分"),
+            "https://registrar.osu.edu/prior-learning-assessment/examination-credit",
           ],
           [
             t("Repeats and forgiveness", "重修与成绩宽免"),
