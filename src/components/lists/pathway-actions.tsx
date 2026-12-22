@@ -26,6 +26,7 @@ type Props = {
   variant: Variant;
   terms: PathwayTerm[];
   locale: Locale;
+  comparing: boolean;
 };
 export function PathwayActions(props: Props) {
   const account = useSyncExternalStore(
@@ -52,6 +53,7 @@ function Actions({
   terms,
   locale,
   account,
+  comparing,
 }: Props & { account: string | null }) {
   const t = (en: string, zh: string) => text(locale, en, zh);
   const lock = useRef(false);
@@ -104,47 +106,81 @@ function Actions({
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
   return (
-    <div>
-      <div className="flex flex-wrap gap-2">
+    <div className="col-start-2 row-start-1 pt-1 sm:row-start-2 sm:pt-0">
+      <div className="flex flex-wrap justify-end gap-1.5">
         {saved ? (
           <Button asChild className="min-h-11">
-            <a href={"/planning?plan=" + saved}>
+            <a
+              href={"/planning?plan=" + saved}
+              aria-label={t("Open saved plan", "打开已存方案")}
+            >
               <Iconify iconify="lucide:calendar-days" />
-              {t("Open saved plan", "打开已存方案")}
+              <span className="max-sm:hidden">
+                {t("Open saved plan", "打开已存方案")}
+              </span>
+              <span className="sm:hidden">{t("Open", "打开")}</span>
             </a>
           </Button>
         ) : (
           <Button
             onClick={() => void save()}
+            aria-label={t("Save as independent plan", "存为独立方案")}
+            aria-describedby="pathway-save-status"
             className="min-h-11"
             disabled={
               isPending || busy || (session?.user.id ?? null) !== account
             }
           >
             <Iconify iconify="lucide:copy" />
-            {busy
-              ? t("Saving…", "保存中…")
-              : t("Save as independent plan", "存为独立方案")}
+            {busy ? (
+              t("Saving…", "保存中…")
+            ) : (
+              <>
+                <span className="max-sm:hidden">
+                  {t("Save as independent plan", "存为独立方案")}
+                </span>
+                <span className="sm:hidden">{t("Save draft", "存为草稿")}</span>
+              </>
+            )}
           </Button>
         )}
-        <Button onClick={download} variant="outline" className="min-h-11">
+        <Button
+          onClick={download}
+          variant="outline"
+          className="min-h-11 min-w-11"
+          title={t("Download JSON", "下载 JSON")}
+        >
           <Iconify iconify="lucide:download" />
-          {t("Download JSON", "下载 JSON")}
+          <span className="max-sm:sr-only">
+            {t("Download JSON", "下载 JSON")}
+          </span>
         </Button>
       </div>
-      <p className="mt-2 text-meta text-muted-foreground" role="status">
+      <p
+        id="pathway-save-status"
+        className="mt-1 text-meta text-slate-600 max-sm:sr-only sm:text-right"
+        role="status"
+      >
         {saved
           ? t(
               "Draft saved. Your other plans are unchanged.",
               "草稿已保存，其他方案不变。",
             )
-          : t(
-              "Saves a separate draft. No earned credit or section registration.",
-              "单独保存为草稿，不计入已修学分，也不注册班次。",
-            )}
+          : comparing
+            ? t(
+                "Save and download use the current plan.",
+                "保存与下载均使用当前课单。",
+              )
+            : t(
+                "Draft only. No earned credit or registration.",
+                "仅保存草稿，不计已修学分或注册班次。",
+              )}
       </p>
       {error && (
-        <p role="alert" className="mt-2 text-control text-destructive">
+        <p
+          role="alert"
+          className="mt-2 max-w-40 text-control text-destructive sm:max-w-72"
+        >
           {t(
             "Could not save. Check storage and the independent plan limit, then retry.",
             "未能保存，请检查本地存储及独立方案数量上限后重试。",

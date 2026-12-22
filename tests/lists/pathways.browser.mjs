@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { mkdirSync, readFileSync } from "node:fs";
 import { PLAN_STORAGE_KEY } from "../../src/lib/planning/model.ts";
+import { readPathway, materialize } from "../../src/lib/lists/pathways.ts";
+import { compareSchedules } from "../../src/lib/lists/pathway-comparison.ts";
 import { isolate } from "../ui-review/fixtures.mjs";
 import { localOrigin } from "../ui-review/routes.mjs";
 import pathways from "../../data/planning/pathway-index.json" with { type: "json" };
@@ -36,12 +38,91 @@ const list = {
   },
 };
 
+async function checkLabelSpacing(page, context) {
+  const overlaps = await page
+    .locator('[data-chart="semester-load"] a b')
+    .evaluateAll((labels) => {
+      const boxes = labels.map((el) => el.getBoundingClientRect());
+      return boxes.filter(
+        (b, i) =>
+          i > 0 &&
+          boxes[i - 1].right > b.left + 0.5 &&
+          boxes[i - 1].top < b.bottom &&
+          b.top < boxes[i - 1].bottom,
+      ).length;
+    });
+  assert.equal(overlaps, 0, context + " contains overlapping credit labels");
+}
+async function checkChart(page, terms, context) {
+  await checkLabelSpacing(page, context);
+  const expected = terms.map((term) => ["#term-" + term.key, term.load]);
+  const actual = await page
+    .locator('[data-chart="semester-load"] a')
+    .evaluateAll((links) =>
+      links.map((link) => [
+        link.getAttribute("href"),
+        Number(link.querySelector("b").textContent),
+      ]),
+    );
+  assert.deepEqual(actual, expected, context);
+  assert.equal(
+    await page.locator("section[id^=term-]>ul>li").count(),
+    terms.flatMap((t) => t.items).length,
+    context,
+  );
+  assert.ok(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth + 1,
+    ),
+    context,
+  );
+}
+
+async function checkAllPathways(page) {
+  await page.goto(
+    origin + "/lists/pathways/FINANCE-BS?variant=work&compare=math",
+  );
+  await page.locator("#plan-differences").waitFor();
+  for (const width of [640, 820, 1024, 1280, 320]) {
+    await page.setViewportSize({ width, height: 850 });
+    await checkLabelSpacing(page, "Finance work vs math at " + width);
+  }
+  for (const item of pathways) {
+    const data = readPathway(item.code);
+    await page.goto(
+      origin + "/lists/pathways/" + item.code + "?variant=standard",
+    );
+    for (const { id } of item.variants) {
+      const selector = 'button[data-variant="' + id + '"]';
+      if (id !== "standard") await page.locator(selector).click();
+      await page.locator(selector + "[aria-pressed=true]").waitFor();
+      await checkChart(page, materialize(data, id), item.code + "/" + id);
+    }
+    await page
+      .getByRole("button", { name: "Compare plans", exact: true })
+      .click();
+    await page.locator("#plan-differences").waitFor();
+    const current = materialize(data, item.variants.at(-1).id);
+    const reference = materialize(data, "standard");
+    assert.equal(
+      await page.locator("#plan-differences tbody tr").count(),
+      compareSchedules(current, reference).changes.length,
+      item.code,
+    );
+  }
+}
+
 async function checkDetails({ page, t, shot, signed, width }) {
   const main = page.getByRole("main");
   const button = (name) => main.getByRole("button", { name, exact: true });
-  const version = main.getByRole("combobox", {
-    name: t("Choose a pathway", "选择课单版本"),
-  });
+  const pick = (id) => main.locator('button[data-variant="' + id + '"]');
+  const version = pick("transfer");
+  const chart = main.locator('[data-chart="semester-load"]');
+  const dialog = page.getByRole("dialog");
+  const closePanel = async () => {
+    await page.keyboard.press("Escape");
+    await dialog.waitFor({ state: "hidden" });
+  };
   await main
     .getByRole("heading", { name: t("Finance", "金融学"), exact: true })
     .waitFor();
@@ -50,10 +131,80 @@ async function checkDetails({ page, t, shot, signed, width }) {
     .first()
     .waitFor();
   assert.match(
-    await version.innerText(),
+    await version.getAttribute("aria-label"),
     /Summer managerial accounting|暑期外修管理会计/,
   );
+  assert.equal(await version.getAttribute("aria-pressed"), "true");
+  assert.equal(await main.locator("details,summary").count(), 0);
+  assert.equal(await chart.getByRole("link").count(), 9);
+  await checkChart(
+    page,
+    materialize(readPathway("FINANCE-BS"), "transfer"),
+    "transfer hours and anchors",
+  );
   await shot("detail");
+  await button(t("All ", "全部 ") + published.length).click();
+  assert.equal(
+    await dialog.locator("button[aria-pressed]").count(),
+    published.length,
+  );
+  await shot("options");
+  await dialog.locator("button[aria-pressed=true]").click();
+  await dialog.waitFor({ state: "hidden" });
+  const compare = button(t("Compare plans", "对比方案"));
+  await compare.click();
+  await page.waitForURL(
+    (url) => url.searchParams.get("compare") === "standard",
+  );
+  await main.locator('button[data-variant="transfer"]:disabled').waitFor();
+  assert.ok(await version.isDisabled());
+  await pick("standard").focus();
+  await page.keyboard.press("ArrowRight");
+  assert.ok(
+    await pick("math").evaluate((node) => node === document.activeElement),
+  );
+  await page.keyboard.press("Enter");
+  await page.waitForURL(
+    (url) =>
+      url.searchParams.get("compare") === "math" &&
+      url.searchParams.get("variant") === "transfer",
+  );
+  await main.locator("#plan-differences").getByText("MATH 1148").waitFor();
+  await shot("compare");
+  await button(t("Use this plan", "使用此方案")).click();
+  await page.waitForURL(
+    (url) =>
+      url.searchParams.get("variant") === "math" &&
+      !url.searchParams.has("compare"),
+  );
+  await version.click();
+  await page.waitForURL(
+    (url) => url.searchParams.get("variant") === "transfer",
+  );
+  await main.getByRole("button", { name: /GE & degree|通识与学位/i }).click();
+  await dialog.getByRole("tab", { name: t("Sources", "来源") }).click();
+  assert.ok((await dialog.getByRole("link").count()) > 1);
+  await shot("sources");
+  await closePanel();
+  await chart.locator('a[href="#term-1268"]').click();
+  await page.waitForURL((url) => url.hash === "#term-1268");
+  await shot("courses");
+  await main
+    .locator("#term-1268")
+    .getByRole("button", { name: /MATH 1131/ })
+    .click();
+  await dialog
+    .getByRole("tab", { name: t("Classes & ratings", "开课与评教") })
+    .click();
+  await dialog.getByText(/SSLE/).first().waitFor();
+  await shot("record");
+  await dialog.getByRole("tab", { name: t("Transfer", "外校对应") }).click();
+  await dialog.getByRole("link").first().waitFor();
+  await closePanel();
+  await main.locator('nav a[href="#year-2028"]').click();
+  await page.waitForURL((url) => url.hash === "#year-2028");
+  await main.locator('nav a[href="#overview"]').click();
+  await page.waitForURL((url) => url.hash === "#overview");
 
   const online = button(t("This term, fully online only", "仅看当期纯线上"));
   const campus = main.getByRole("link", { name: /ACCT 1212/ });
@@ -71,7 +222,7 @@ async function checkDetails({ page, t, shot, signed, width }) {
   );
   await alternatives.focus();
   await page.keyboard.press("Enter");
-  const replacement = main.getByRole("button", { name: /CIVICLL 2120/ });
+  const replacement = dialog.getByRole("button", { name: /CIVICLL 2120/ });
   await replacement.waitFor();
   await replacement.scrollIntoViewIfNeeded();
   await shot("alternatives");
@@ -80,9 +231,25 @@ async function checkDetails({ page, t, shot, signed, width }) {
     (url) => url.searchParams.get("swap") === "CIVICLL 2120",
   );
   await main
-    .getByRole("link", { name: /CIVICLL 2120/ })
+    .getByRole("button", { name: /CIVICLL 2120/ })
     .first()
     .waitFor();
+  await dialog.waitFor({ state: "hidden" });
+  assert.ok(await alternatives.evaluate((el) => el === document.activeElement));
+  await compare.click();
+  await page.waitForURL(
+    (url) => url.searchParams.get("compare") === "standard",
+  );
+  assert.match(
+    await main.locator("#plan-differences").innerText(),
+    /CIVICLL 2120/,
+  );
+  await button(t("Exit comparison", "退出对比")).click();
+  await page.waitForURL(
+    (url) =>
+      !url.searchParams.has("compare") &&
+      url.searchParams.get("swap") === "CIVICLL 2120",
+  );
 
   const pending = page.waitForEvent("download");
   await button(t("Download JSON", "下载 JSON")).click();
@@ -488,6 +655,8 @@ try {
         .getByRole("link", { name: t("My account", "我的账号") })
         .waitFor();
     assert.equal(await shelf.count(), 0);
+    if (width === 320 && process.env.LIST_ALL_PATHWAYS === "1")
+      await checkAllPathways(page);
     assert.deepEqual(errors, []);
     await context.close();
     console.log("Major pathways passed", locale, width);

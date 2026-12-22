@@ -19,6 +19,7 @@ import {
   isLocalCourseCodeQuery,
 } from "@/lib/search/local-text";
 import { Cover } from "./shared";
+import { OptionMark } from "./pathway-option";
 
 // The same notebook identifies a major in discovery and on every version.
 const notebooks: Record<string, [string, string]> = {
@@ -202,19 +203,20 @@ function PathwayResult({
           </div>
         </div>
         <div
-          className={`grid gap-x-6 ${filters.major ? "sm:grid-cols-2 lg:grid-cols-3" : ""}`}
+          className={`grid gap-2 ${filters.major ? "sm:grid-cols-2 lg:grid-cols-3" : ""}`}
         >
           {versions.map((v) => (
             <Link
               key={v.id}
               href={destination(v.id)}
               prefetch={false}
-              className="flex min-h-11 items-center justify-between gap-2 border-t border-dashed border-[#e8e1d8] py-2 pr-1 text-control wrap-anywhere hover:text-primary focus-visible:outline-2 focus-visible:outline-ring"
+              className="group flex min-h-16 items-center gap-3 rounded-xl border border-[#e1e2e7] bg-white p-3 text-control leading-snug font-semibold wrap-anywhere transition-colors hover:border-[#a7a3c4] hover:bg-[#f8f7ff] focus-visible:outline-2 focus-visible:outline-ring"
             >
-              <span>
+              <OptionMark theme={v.theme} />
+              <span className="min-w-0 flex-1">
                 <span className="sr-only">{name} </span>
                 {!filters.theme && v.id !== "standard" && (
-                  <span className="block text-meta text-muted-foreground">
+                  <span className="mb-0.5 block text-meta font-normal text-muted-foreground">
                     {themeLabels.get(v.theme)?.[locale]}
                   </span>
                 )}
@@ -223,7 +225,7 @@ function PathwayResult({
               </span>
               <Iconify
                 iconify="lucide:chevron-right"
-                className="shrink-0 text-muted-foreground"
+                className="shrink-0 text-muted-foreground motion-safe:transition-transform motion-safe:group-hover:translate-x-0.5"
                 size={16}
               />
             </Link>
