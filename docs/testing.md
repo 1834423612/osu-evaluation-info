@@ -44,9 +44,12 @@ Integration tests check components together, including SQL, transactions and rec
 ### Public major pathways
 
 ```sh
-node --test tests/lists/pathways.test.mjs tests/planning/check-gallery-paths.test.mjs tests/planning/study-examples.test.mjs
+node --test tests/lists/pathways.test.mjs tests/lists/pathway-comparison.test.mjs tests/lists/semester-layout.test.mjs tests/planning/check-gallery-paths.test.mjs tests/planning/study-examples.test.mjs
 node tests/lists/pathways.browser.mjs "$origin"
+LIST_ALL_PATHWAYS=1 node tests/lists/pathways.browser.mjs "$origin"
 ```
+
+Pair every version within each major by term and check the semester components for a return of inline course evidence accordions. The browser checks cover Chinese and English, phones and desktops, keyboard selection, comparing and applying plans, semester links, course sheets, swaps and independent drafts. The optional `LIST_ALL_PATHWAYS=1` pass also visits every published major and variant at 320 px and checks bar values, anchors, item counts and comparison rows against the generated schedules.
 
 Offline tests cover campus and semester evidence, credits, prerequisite order, tracks, alternatives, pending transfers and independent drafts. The browser command needs a local development `origin` and Chromium. Set `PLAYWRIGHT_MODULE` to the Playwright module or `PLAYWRIGHT_CHROMIUM_EXECUTABLE` to a browser binary if needed. It isolates list and account APIs, reads the shipped examples and writes only temporary browser state and a JSON download. Set `LIST_SCREENSHOTS` to a directory outside the checkout for screenshots. It covers English and Chinese on phone and desktop, filtering, back navigation, downloads, concurrent tabs and retry after storage failure.
 

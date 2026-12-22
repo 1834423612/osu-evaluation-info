@@ -44,9 +44,12 @@ node tests/ui-review/course-lists.mjs http://127.0.0.1:3218
 ### 公开专业课单
 
 ```sh
-node --test tests/lists/pathways.test.mjs tests/planning/check-gallery-paths.test.mjs tests/planning/study-examples.test.mjs
+node --test tests/lists/pathways.test.mjs tests/lists/pathway-comparison.test.mjs tests/lists/semester-layout.test.mjs tests/planning/check-gallery-paths.test.mjs tests/planning/study-examples.test.mjs
 node tests/lists/pathways.browser.mjs "$origin"
+LIST_ALL_PATHWAYS=1 node tests/lists/pathways.browser.mjs "$origin"
 ```
+
+课单比较按实际学期配对检查所有同专业组合。学期布局测试禁止在课程列表中重新引入长文折叠栏。常规浏览器测试覆盖中英文手机和桌面、键盘选择、对比与采用、学期跳转、课程面板、换课和独立保存。可选的 `LIST_ALL_PATHWAYS=1` 在同一浏览器环境额外以 320 px 宽度逐一打开所有专业与课单版本，按生成数据核对柱图学分、跳转锚点、条目数和比较行数。
 
 离线测试覆盖校区和学期、学分、先修、方向分支、主选和备选、外修待审和独立方案。浏览器命令使用本地开发站 `origin` 与 Chromium，可用 `PLAYWRIGHT_MODULE` 指定 Playwright 模块，用 `PLAYWRIGHT_CHROMIUM_EXECUTABLE` 选择浏览器。列表与账户接口隔离，读取随站发布的课单，只写临时浏览器存储和 JSON 下载。可将 `LIST_SCREENSHOTS` 设为仓库外的目录保存截图。覆盖手机和桌面、中英文、筛选回退、下载、跨标签页冲突与写入失败重试。
 
