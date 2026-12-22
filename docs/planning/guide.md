@@ -2,7 +2,15 @@
 
 English · [简体中文](../zh-CN/planning/guide.md)
 
-Open **Your space → Schedule planning** at `/planning`. Start with a versioned program, a blank plan or two personal reports. Changes are saved locally. The [reference guide](reference.md) explains program availability, version labels, credits, official examples and situations that require human review. Use a separate plan to compare options without changing the original.
+Open **Study → Semester planning** at `/planning`. Start with a versioned program, a blank plan or two personal reports. Changes are saved locally. The [reference guide](reference.md) explains program availability, version labels, credits, official examples and situations that require human review. Use a separate plan to compare options without changing the original.
+
+## Read your GPA or try a target
+
+Open **Study → GPA calculator** at `/gpa`. The planning overview and each semester show the GPA from recorded grades. The calculator separates earned hours from hours that affect the GPA. For example, 16 A hours plus 6 transfer hours show a 4.00 GPA, 16 GPA hours and 22 earned hours.
+
+[Ohio State’s grade points](https://codes.ohio.gov/ohio-administrative-code/rule-3335-8-25) are weighted by [GPA hours](https://codes.ohio.gov/ohio-administrative-code/rule-3335-8-26). E and EN count with zero points. Passing non-graded work, transfer and exam credit may add earned hours without changing GPA. See the [transcript key](https://registrar.osu.edu/student-hub/transcripts-and-verifications/transcript-key/). Ordinary repeats retain each graded attempt, with earned credit counted once per course. Check approved [grade forgiveness](https://www.ugeducation.osu.edu/advising/students/grades-grade-forgiveness), repeatable courses and mixed academic levels against your transcript.
+
+Try a different grade or enter official starting GPA and GPA hours to estimate a target and the minimum terms needed. Trials leave the plan unchanged. The target and average term hours stay on this device by account. See [class schedules](calendars.md) for the weekly view.
 
 ## Start with a public pathway
 

@@ -41,6 +41,18 @@ node tests/ui-review/course-lists.mjs http://127.0.0.1:3218
 
 ## 规划、课程发现与发布回归
 
+### 课程表、GPA 与导航
+
+使用 Playwright、Chromium 和隔离的本地应用执行浏览器测试。可通过 PLAYWRIGHT_MODULE、PLAYWRIGHT_CHROMIUM_EXECUTABLE 指定路径，TIMETABLE_SCREENSHOTS、GPA_SCREENSHOTS、NAV_TEST_OUTPUT 设置截图目录。测试覆盖停课日、按周导出、链接撤销、成绩试算、响应式导航及账号隔离。分享测试使用隔离授权，不连接外部日历账号。
+
+```bash
+node --test tests/calendar/timetable.test.mjs tests/calendar/timetable-week.test.mjs tests/calendar/timetable-sharing.test.mjs tests/gpa/calculation.test.mjs tests/layout/navigation.test.mjs
+node tests/calendar/timetable.browser.mjs "$origin"
+node tests/calendar/timetable-share.browser.mjs "$origin"
+node tests/gpa/calculator.browser.mjs "$origin"
+NAV_TEST_BASE_URL="$origin" node tests/layout/navigation.browser.mjs
+```
+
 ### 公开专业课单
 
 ```sh

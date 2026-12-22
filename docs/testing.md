@@ -41,6 +41,18 @@ Integration tests check components together, including SQL, transactions and rec
 
 ## Planning, discovery and publishing regressions
 
+### Timetable, GPA and navigation
+
+Run the browser tests against an isolated local app with Playwright and Chromium. Use PLAYWRIGHT_MODULE and PLAYWRIGHT_CHROMIUM_EXECUTABLE for custom paths. TIMETABLE_SCREENSHOTS, GPA_SCREENSHOTS and NAV_TEST_OUTPUT select capture folders. Fixtures cover holidays, weekly exports, link revocation, grade scenarios, responsive navigation and account separation. Sharing tests use isolated grants and do not subscribe an external account.
+
+```bash
+node --test tests/calendar/timetable.test.mjs tests/calendar/timetable-week.test.mjs tests/calendar/timetable-sharing.test.mjs tests/gpa/calculation.test.mjs tests/layout/navigation.test.mjs
+node tests/calendar/timetable.browser.mjs "$origin"
+node tests/calendar/timetable-share.browser.mjs "$origin"
+node tests/gpa/calculator.browser.mjs "$origin"
+NAV_TEST_BASE_URL="$origin" node tests/layout/navigation.browser.mjs
+```
+
 ### Public major pathways
 
 ```sh

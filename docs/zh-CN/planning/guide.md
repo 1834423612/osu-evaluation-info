@@ -2,7 +2,15 @@
 
 [English](../../planning/guide.md) · 简体中文
 
-从**个人工具 → 学期规划**打开 `/planning`。可以从有版本的专业、空白方案或两份个人报告开始，修改自动保存在本机。[资料库指南](reference.md)说明专业及版本覆盖、学分来源、官方示例和需人工复核的情况。比较不同排法时，可另存独立方案保留原计划。
+从**学业 → 学期规划**打开 `/planning`。可以从有版本的专业、空白方案或两份个人报告开始，修改自动保存在本机。[资料库指南](reference.md)说明专业及版本覆盖、学分来源、官方示例和需人工复核的情况。比较不同排法时，可另存独立方案保留原计划。
+
+## 查看 GPA 和试算目标
+
+打开**学业 → GPA 计算器**（`/gpa`）。学期规划的总览和学期卡片会按已录入的成绩显示 GPA。计算器将已获学分与 GPA 学分分开。例如 16 学分全部拿 A，另有 6 个转入学分，累计 GPA 为 4.00，计入 GPA 的是 16 学分，已获 22 学分。
+
+按 [OSU 绩点表](https://codes.ohio.gov/ohio-administrative-code/rule-3335-8-25)和 [GPA 计算规则](https://codes.ohio.gov/ohio-administrative-code/rule-3335-8-26)加权。E、EN 计入学分分母，绩点为零。通过制、转学和考试学分可能计入已获学分，具体见[成绩单说明](https://registrar.osu.edu/student-hub/transcripts-and-verifications/transcript-key/)。普通重修的各次成绩都参与计算，同一课号的已获学分只计一次。已获批的[成绩宽免](https://www.ugeducation.osu.edu/advising/students/grades-grade-forgiveness)、允许重复计学分的课程及跨培养层次的记录请以正式成绩单为准。
+
+可试填成绩，或用正式累计 GPA 和 GPA 学分作为起点，查看达到目标最少需要几学期。试算不会改写规划。目标和平均每学期学分按账号保存在本机。每周上课时间见[我的课程表](calendars.md)。
 
 ## 从公开课单开始
 
