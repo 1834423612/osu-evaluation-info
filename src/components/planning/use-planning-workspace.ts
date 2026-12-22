@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { emptyPlan, type Plan } from "@/lib/planning/model";
 import {
   PLANNING_EVENT,
+  affectsPlanningStorage,
   planningState,
   savePlanningLocal,
 } from "@/lib/planning/client-sync";
@@ -70,6 +71,12 @@ export function usePlanningWorkspace(account: string | null) {
     const receive = () => {
       try {
         const value = planningState(account).plan;
+        // Synced-at timestamps and template bookkeeping do not change a draft.
+        if (
+          draft.loaded &&
+          JSON.stringify(value) === JSON.stringify(draft.base)
+        )
+          return;
         draft.plan = draft.loaded
           ? reconcilePlans(draft.base, draft.plan, value)
           : value;
@@ -93,15 +100,18 @@ export function usePlanningWorkspace(account: string | null) {
     const external = () => {
       if (!draft.writing) receive();
     };
+    const storage = (event: StorageEvent) => {
+      if (affectsPlanningStorage(account, event)) external();
+    };
     queueMicrotask(receive);
     window.addEventListener(PLANNING_EVENT, external);
-    window.addEventListener("storage", external);
+    window.addEventListener("storage", storage);
     const retry = () => void flush.current();
     window.addEventListener("online", retry);
     return () => {
       draft.active = false;
       window.removeEventListener(PLANNING_EVENT, external);
-      window.removeEventListener("storage", external);
+      window.removeEventListener("storage", storage);
       window.removeEventListener("online", retry);
       void flush.current();
     };

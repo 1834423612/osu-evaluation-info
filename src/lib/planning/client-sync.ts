@@ -49,6 +49,19 @@ export type PlanningState = {
 function key(account: string) {
   return PLAN_STORAGE_KEY + ":account:" + account;
 }
+export function affectsPlanningStorage(
+  account: string | null,
+  event: StorageEvent,
+) {
+  return (
+    (event.storageArea === null || event.storageArea === localStorage) &&
+    (event.key === null ||
+      event.key === (account ? key(account) : PLAN_STORAGE_KEY) ||
+      (!!account &&
+        event.key === PLAN_STORAGE_KEY &&
+        !localStorage.getItem(key(account))))
+  );
+}
 export function planningState(account: string | null): PlanningState {
   if (!account) return { plan: loadPlan(localStorage), base: null, version: 0 };
   const raw = localStorage.getItem(key(account));
@@ -272,6 +285,11 @@ async function synchronizePlanning(
   prepared = await withSavedMutation(() => {
     assertAuthenticatedAccount(account);
     const local = planningState(account);
+    // A faster tab may already have committed a newer server generation.
+    if (remote.version < local.version) {
+      blocked = true;
+      return local;
+    }
     const transfer = projectSyncPlan(local.plan, local.base, features);
     const received = projectSyncPlan(remotePlan, local.base, features);
     const paths = planConflicts(local.base, transfer, received);
@@ -346,6 +364,7 @@ async function synchronizePlanning(
     prepared = await withSavedMutation(() => {
       assertAuthenticatedAccount(account);
       const current = planningState(account);
+      if (saved.version < current.version) return current;
       const savedPlan = saved.plan ? planSchema.parse(saved.plan) : null;
       const next = {
         ...current,

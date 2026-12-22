@@ -119,21 +119,24 @@ export function SyncProvider() {
       if (document.visibilityState === "visible") void tick();
     }, 30000);
     window.addEventListener("course-atlas:preferences", schedule);
-    window.addEventListener("storage", schedule);
+    // Each tab schedules its own local writes. Storage events also include
+    // sync acknowledgements. Scheduling those bounces requests between tabs.
+    const resume = () => {
+      if (document.visibilityState === "visible") schedule();
+    };
     window.addEventListener(SYNC_EVENT, pending);
     window.addEventListener(PLANNING_SYNC_REQUEST, schedule);
     window.addEventListener("online", schedule);
-    document.addEventListener("visibilitychange", schedule);
+    document.addEventListener("visibilitychange", resume);
     return () => {
       stopped = true;
       if (timer) clearTimeout(timer);
       clearInterval(interval);
       window.removeEventListener("course-atlas:preferences", schedule);
-      window.removeEventListener("storage", schedule);
       window.removeEventListener(SYNC_EVENT, pending);
       window.removeEventListener(PLANNING_SYNC_REQUEST, schedule);
       window.removeEventListener("online", schedule);
-      document.removeEventListener("visibilitychange", schedule);
+      document.removeEventListener("visibilitychange", resume);
       setSavedScope(null);
       setAuthenticatedAccount(null);
       setPlanningScope(null);
