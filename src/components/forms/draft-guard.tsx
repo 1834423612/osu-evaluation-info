@@ -1,5 +1,9 @@
 "use client";
 import {
+  requestConfirmation,
+  ConfirmationHost,
+} from "@/components/ui/confirmation";
+import {
   draftRegistry,
   installDraftNavigationGuard,
 } from "@/lib/forms/navigation-guard";
@@ -9,7 +13,7 @@ const hasDrafts = () => drafts.has();
 export function confirmDiscard() {
   return (
     !hasDrafts() ||
-    window.confirm(
+    requestConfirmation(
       document.documentElement.lang.startsWith("zh")
         ? "有尚未保存的修改。确定离开并放弃这些修改？"
         : "You have unsaved changes. Leave and discard them?",
@@ -32,7 +36,7 @@ export function DraftGuard() {
       installDraftNavigationGuard(window, document, hasDrafts, confirmDiscard),
     [],
   );
-  return null;
+  return <ConfirmationHost />;
 }
 export function DraftForm({
   children,
@@ -75,7 +79,9 @@ export function DraftForm({
 export function formFingerprint(root: HTMLElement) {
   return JSON.stringify(
     Array.from(
-      root.querySelectorAll("input, textarea, select, [role=combobox]"),
+      root.querySelectorAll(
+        "input, textarea, select, [role=combobox], [role=checkbox], [role=radio], [role=switch]",
+      ),
     )
       .filter(
         (el) =>
@@ -86,6 +92,8 @@ export function formFingerprint(root: HTMLElement) {
       .map((el) => {
         if (el.getAttribute("role") === "combobox")
           return ["choice", el.textContent];
+        if (el.hasAttribute("aria-checked"))
+          return [el.getAttribute("role"), el.getAttribute("aria-checked")];
         const field = el as HTMLInputElement;
         return [
           field.name,

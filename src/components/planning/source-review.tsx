@@ -1,4 +1,6 @@
 "use client";
+import { Checkbox } from "@/components/ui/checkbox";
+import { requestConfirmation } from "@/components/ui/confirmation";
 import { ChoiceSelect } from "@/components/ui/choice-select";
 import { useState } from "react";
 import type { Plan } from "@/lib/planning/model";
@@ -146,12 +148,11 @@ export function SourceReview({ plan, locale, update }: Props) {
             </div>
             <div className="surface-panel grid gap-4 rounded-xl border border-border bg-card p-5 max-sm:p-4">
               <label className="grid gap-3 border-b border-border pb-4 last:border-0 last:pb-0">
-                <input
-                  type="checkbox"
+                <Checkbox
                   checked={r.hierarchyReviewed === true}
-                  onChange={(e) =>
+                  onCheckedChange={(nextChecked) =>
                     editRequirement(r.id, {
-                      hierarchyReviewed: e.target.checked,
+                      hierarchyReviewed: nextChecked,
                     })
                   }
                 />
@@ -272,16 +273,15 @@ export function SourceReview({ plan, locale, update }: Props) {
                       className="grid gap-3 border-b border-border pb-4 last:border-0 last:pb-0"
                       key={a.courseId}
                     >
-                      <input
-                        type="checkbox"
+                      <Checkbox
                         checked={a.confirmed}
-                        onChange={(e) =>
+                        onCheckedChange={(nextChecked) =>
                           update((p) => ({
                             ...p,
                             allocations: p.allocations.map((x) =>
                               x.courseId === a.courseId &&
                               x.requirementId === r.id
-                                ? { ...x, confirmed: e.target.checked }
+                                ? { ...x, confirmed: nextChecked }
                                 : x,
                             ),
                           }))
@@ -393,9 +393,9 @@ export function SourceReview({ plan, locale, update }: Props) {
                 {t("Add program", "添加项目")}
               </button>
               <button
-                onClick={() => {
+                onClick={async () => {
                   if (
-                    confirm(
+                    await requestConfirmation(
                       t(
                         "Remove this source and its requirements?",
                         "删除此来源及其要求？",
@@ -504,11 +504,10 @@ export function SourceReview({ plan, locale, update }: Props) {
                   </button>
                   <div className="surface-panel mt-6 grid gap-4 rounded-xl border border-border bg-card p-5">
                     <label className="grid gap-3 border-b border-border pb-4 last:border-0 last:pb-0">
-                      <input
-                        type="checkbox"
+                      <Checkbox
                         checked={templateOptIn === p.id}
-                        onChange={(e) =>
-                          setTemplateOptIn(e.target.checked ? p.id : "")
+                        onCheckedChange={(nextChecked) =>
+                          setTemplateOptIn(nextChecked ? p.id : "")
                         }
                       />
                       {t(

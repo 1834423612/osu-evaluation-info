@@ -1,4 +1,5 @@
 "use client";
+import { Checkbox } from "@/components/ui/checkbox";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { useState } from "react";
 import {
@@ -183,13 +184,12 @@ export function CalendarSettings({
           value={value.reminders ?? []}
           onChange={(reminders) => onChange({ ...value, reminders })}
         />
-        <label className="ui-components-calendar-calendar-settings-option flex min-w-0 cursor-pointer items-start gap-2.5 border-b border-border py-2.5 text-control font-normal has-checked:bg-[#edf7f2]/70 [&>span]:min-w-0 [&>span]:wrap-anywhere">
-          <input
-            className="mt-px size-[17px] shrink-0 accent-[var(--primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-            type="checkbox"
+        <label className="ui-components-calendar-calendar-settings-option flex min-w-0 cursor-pointer items-start gap-2.5 border-b border-border py-2.5 text-control font-normal has-[[aria-checked=true]]:bg-[#edf7f2]/70 [&>span]:min-w-0 [&>span]:wrap-anywhere">
+          <Checkbox
+            className="mt-px size-[17px] shrink-0"
             checked={value.includeAcademic}
-            onChange={(event) =>
-              onChange({ ...value, includeAcademic: event.target.checked })
+            onCheckedChange={(checked) =>
+              onChange({ ...value, includeAcademic: checked })
             }
           />
           <span>
@@ -213,19 +213,18 @@ export function CalendarSettings({
               .map((calendar) => (
                 <label
                   key={calendar.id}
-                  className="ui-components-calendar-calendar-settings-option flex min-w-0 cursor-pointer items-start gap-2.5 border-b border-border py-2.5 text-control font-normal has-checked:bg-[#edf7f2]/70 [&>span]:min-w-0 [&>span]:wrap-anywhere"
+                  className="ui-components-calendar-calendar-settings-option flex min-w-0 cursor-pointer items-start gap-2.5 border-b border-border py-2.5 text-control font-normal has-[[aria-checked=true]]:bg-[#edf7f2]/70 [&>span]:min-w-0 [&>span]:wrap-anywhere"
                 >
-                  <input
-                    className="mt-px size-[17px] shrink-0 accent-[var(--primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                    type="checkbox"
+                  <Checkbox
+                    className="mt-px size-[17px] shrink-0"
                     checked={sourceIds.includes(calendar.id)}
                     disabled={
                       !sourceIds.includes(calendar.id) && sourceIds.length >= 30
                     }
-                    onChange={(event) =>
+                    onCheckedChange={(checked) =>
                       onChange({
                         ...value,
-                        sourceIds: event.target.checked
+                        sourceIds: checked
                           ? [...sourceIds, calendar.id]
                           : sourceIds.filter((id) => id !== calendar.id),
                       })

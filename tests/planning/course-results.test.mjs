@@ -21,6 +21,8 @@ import {
 } from "../../src/lib/planning/record-results.ts";
 import {
   boardCourses,
+  unassignedVisibility,
+  setUnassignedHidden,
   addPlanningCourse,
 } from "../../src/lib/planning/workspace.ts";
 import {
@@ -32,6 +34,10 @@ import {
   removeCourseGroup,
   toggleAlternative,
 } from "../../src/lib/planning/groups.ts";
+import {
+  mergeSnapshots,
+  removeSnapshot,
+} from "../../src/lib/planning/snapshots.ts";
 import { planShareSnapshot } from "../../src/lib/planning/share-snapshot.ts";
 import { recordedHours } from "../../src/lib/planning/reference-profile.ts";
 const term = "Autumn2026",
@@ -311,4 +317,152 @@ test("an undated or unrelated result cannot claim credit and clearing a note doe
   stale.semesters[0].courses[0].personalResult.term = next;
   assert.equal(recordedHours(stale, "1272"), 0);
   assert.equal(effectiveGrade(boardCourses(stale)[0].course), undefined);
+});
+
+function duplicatePlan() {
+  const { plan, a, b } = setup();
+  plan.semesters[0].campus = "MNS";
+  Object.assign(a, {
+    subject: "FDSCTE",
+    number: "1140",
+    title: "Kitchen Science",
+  });
+  Object.assign(b, { subject: "KNSFHP", number: "1150.02" });
+  for (const c of [a, b])
+    Object.assign(c, { section: "0010", session: "2", credits: 2 });
+  const withReport = [a, b].reduce(
+    (p, c) =>
+      report(p, { ...c, section: undefined }, "in-progress", undefined, null),
+    plan,
+  );
+  return { plan: finishTerm(withReport, term), a, b };
+}
+
+test("Session 2 audit echoes stay off To arrange after manual completion, including decimal numbers", () => {
+  const { plan, a, b } = duplicatePlan();
+  const p = setCourseResults(plan, term, [
+    { id: a.id, grade: "A" },
+    { id: b.id, grade: "A" },
+  ]);
+  for (const semesters of [p.semesters, p.semesters.toReversed()]) {
+    const reordered = { ...p, semesters };
+    const before = serializePlan(reordered);
+    const rows = boardCourses(reordered);
+    assert.deepEqual(
+      rows.map((r) => [
+        r.term,
+        r.course.number,
+        r.course.status,
+        effectiveGrade(r.course),
+      ]),
+      [
+        [term, a.number, "completed", "A"],
+        [term, b.number, "completed", "A"],
+      ],
+    );
+    assert.equal(recordedHours(reordered, "1272"), 4);
+    assert.equal(serializePlan(reordered), before);
+  }
+  const undo = setCourseResults(p, term, [{ id: a.id, clear: true }]);
+  assert.equal(
+    boardCourses(undo).find((r) => r.course.id === a.id).course.status,
+    "in-progress",
+  );
+  assert.equal(undo.semesters[1].courses[0].status, "in-progress");
+});
+
+test("ambiguous unplaced observations, exams, other attempts and grade conflicts stay available for review", () => {
+  for (const patch of [
+    { section: "0002" },
+    { session: "1" },
+    { credits: 1 },
+    { repeated: true },
+    { bdpGrade: "B" },
+    { status: "failed" },
+    { status: "withdrawn" },
+    { userStatus: "registered" },
+    { evidenceRole: "unknown" },
+    { subject: "MATH" },
+  ]) {
+    const { plan } = duplicatePlan();
+    Object.assign(plan.semesters[1].courses[0], patch);
+    assert.ok(
+      boardCourses(plan).some((r) => r.term === "unassigned"),
+      JSON.stringify(patch),
+    );
+  }
+  const { plan, a } = duplicatePlan();
+  for (const change of [
+    { campus: "COL" },
+    { creditOrigin: "exam" },
+    { term: next },
+  ]) {
+    const variant = structuredClone(plan);
+    Object.assign(variant.semesters[1], change);
+    assert.equal(
+      boardCourses(variant).filter((r) => r.course.number === a.number).length,
+      2,
+      JSON.stringify(change),
+    );
+  }
+  const retry = report(
+    plan,
+    { ...a, repeated: true },
+    "in-progress",
+    undefined,
+    next,
+  );
+  assert.equal(
+    boardCourses(retry).filter((r) => r.course.number === a.number).length,
+    3,
+  );
+});
+
+test("hiding an undated record is reversible and never changes source or academic protection", () => {
+  const { plan, a } = duplicatePlan();
+  const report = plan.semesters[1].courses[0];
+  report.section = "0002";
+  const before = serializePlan(plan);
+  const hidden = planSchema.parse(setUnassignedHidden(plan, report.id, true));
+  assert.equal(serializePlan(plan), before);
+  assert.deepEqual(hidden.semesters, plan.semesters);
+  const view = unassignedVisibility(hidden, boardCourses(hidden));
+  assert.deepEqual(
+    view.hidden.map((r) => r.course.id),
+    [report.id],
+  );
+  assert.deepEqual(
+    view.visible.map((r) => r.term),
+    [term, term],
+  );
+  assert.equal(
+    boardCourses(hidden).find((r) => r.course.id === report.id).protectedRecord,
+    true,
+  );
+  assert.throws(() => placeCourse(hidden, report.id, next));
+  assert.equal(recordedHours(hidden, "1272"), 4);
+  assert.deepEqual(setUnassignedHidden(hidden, a.id, true), hidden);
+  const restored = setUnassignedHidden(hidden, report.id, false);
+  assert.equal(serializePlan(restored), before);
+  const dated = structuredClone(hidden);
+  dated.semesters[1].term = next;
+  assert.equal(
+    unassignedVisibility(dated, boardCourses(dated)).hidden.length,
+    0,
+  );
+});
+
+test("private board visibility follows remapped course ids and expires when their report is removed", () => {
+  const { plan } = duplicatePlan();
+  const row = plan.semesters[1].courses[0];
+  row.session = "1";
+  const hidden = setUnassignedHidden(plan, row.id, true);
+  const merged = mergeSnapshots(emptyPlan(), hidden);
+  const view = unassignedVisibility(merged, boardCourses(merged));
+  assert.deepEqual(
+    view.hidden.map((r) => r.course.id),
+    ["import-1-" + row.id],
+  );
+  const removed = removeSnapshot(merged, view.hidden[0].source.id);
+  assert.equal(removed.schedule.hiddenUnassignedIds?.length ?? 0, 0);
 });

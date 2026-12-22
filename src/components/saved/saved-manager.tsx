@@ -1,4 +1,5 @@
 "use client";
+import { Checkbox } from "@/components/ui/checkbox";
 import { SavedItemContext } from "@/components/saved/saved-item-context";
 import { Input } from "@/components/ui/input";
 import { SearchField } from "@/components/ui/search-field";
@@ -480,14 +481,13 @@ function SavedManagerBody({
                 return (
                   <div
                     key={key}
-                    className="flex min-w-0 items-center gap-3 border-border px-3 py-2 not-last:border-b last:rounded-b-lg hover:bg-muted has-[:checked]:bg-accent max-sm:gap-1 [&_a]:min-w-0 [&_a]:[color:inherit] [&_a]:no-underline [&_button]:shrink-0 [&_small]:mt-[5px] [&_small]:block [&_small]:text-meta [&_small]:text-muted-foreground [&_strong]:block [&_strong]:text-control [&_strong]:wrap-anywhere"
+                    className="flex min-w-0 items-center gap-3 border-border px-3 py-2 not-last:border-b last:rounded-b-lg hover:bg-muted has-[[aria-checked=true]]:bg-accent max-sm:gap-1 [&_a]:min-w-0 [&_a]:[color:inherit] [&_a]:no-underline [&_button]:shrink-0 [&_small]:mt-[5px] [&_small]:block [&_small]:text-meta [&_small]:text-muted-foreground [&_strong]:block [&_strong]:text-control [&_strong]:wrap-anywhere"
                   >
                     <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 [&>span]:min-w-0">
-                      <input
-                        type="checkbox"
-                        className="h-4.5 w-4.5 shrink-0 [accent-color:var(--primary,_#ba0c2f)]"
+                      <Checkbox
+                        className="h-4.5 w-4.5 shrink-0"
                         checked={selected.has(key)}
-                        onChange={() =>
+                        onCheckedChange={() =>
                           setSelected((current) => {
                             const next = new Set(current);
                             if (next.has(key)) next.delete(key);

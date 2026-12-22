@@ -1,5 +1,6 @@
 "use client";
 
+import { Checkbox } from "@/components/ui/checkbox";
 import { useId, useState } from "react";
 import { Community } from "@/components/community/community";
 import { nameDotNumberFromEmail } from "@/lib/evaluations/scoring";
@@ -98,10 +99,9 @@ export function SectionRow({
           <div className="dw-section-identity">
             {watch && (
               <label className="dw-row-check">
-                <input
-                  type="checkbox"
+                <Checkbox
                   checked={watched}
-                  onChange={onToggleWatch}
+                  onCheckedChange={onToggleWatch}
                   aria-label={text(
                     locale,
                     `Watch section ${section.section} (#${section.classNumber})`,

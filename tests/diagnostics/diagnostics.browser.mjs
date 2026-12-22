@@ -123,16 +123,21 @@ try {
     );
     assert.equal(await p.evaluate(() => window.__qaLocationCalls), 0);
     assert.equal(reports.length, 0);
+    // Device is collapsed by default. Reveal the skipped probe as a user would,
+    // after the batch has stopped disabling all report controls.
+    await run.and(p.locator("button:enabled")).waitFor();
+    const findProbe = p.getByRole("searchbox", {
+      name: locale === "zh" ? "查找检测项" : "Find a probe",
+    });
+    await findProbe.fill("geoloc");
     assert.equal(
       await p
-        .locator('[data-probe="geoloc"] input[type="checkbox"]')
+        .locator('[data-probe="geoloc"]')
+        .getByRole("checkbox")
         .isDisabled(),
       true,
       "skipped items cannot go into the report",
     );
-    const findProbe = p.getByRole("searchbox", {
-      name: locale === "zh" ? "查找检测项" : "Find a probe",
-    });
     await findProbe.fill("Loclae");
     await p.locator('[data-probe="tz"]').waitFor();
     assert.equal(await p.locator('[data-probe="geoloc"]').count(), 0);
@@ -154,7 +159,7 @@ try {
       .waitFor();
     await findProbe.fill("");
     assert.equal(
-      await p.locator('[data-probe="tz"] input[type="checkbox"]').isChecked(),
+      await p.locator('[data-probe="tz"]').getByRole("checkbox").isChecked(),
       true,
     );
     await p
@@ -163,7 +168,7 @@ try {
         exact: true,
       })
       .click();
-    await p.locator('[data-probe="tz"] input[type="checkbox"]').check();
+    await p.locator('[data-probe="tz"]').getByRole("checkbox").check();
     await p
       .getByRole("button", {
         name: locale === "zh" ? "预览（1）" : "Review (1)",

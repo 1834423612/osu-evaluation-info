@@ -1,4 +1,5 @@
 "use client";
+import { Checkbox } from "@/components/ui/checkbox";
 import { CampusLabel } from "@/components/ui/campus-label";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { SearchField } from "@/components/ui/search-field";
@@ -277,13 +278,12 @@ export function CollectionImport({
         )}
         {!!snapshot.collections?.length ? (
           <label className="mt-2 flex cursor-pointer gap-2 text-meta leading-relaxed lg:mt-3 lg:border-t lg:border-border lg:pt-4">
-            <input
-              className="mt-px size-4 shrink-0 accent-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-              type="checkbox"
+            <Checkbox
+              className="mt-px"
               checked={copyFolders}
               disabled={disabled || busy}
-              onChange={(event) => {
-                setCopyFolders(event.target.checked);
+              onCheckedChange={(checked) => {
+                setCopyFolders(checked);
                 setImported(false);
               }}
             />
@@ -606,15 +606,14 @@ export function CollectionImport({
                     >
                       <div className="grid grid-cols-[minmax(0,_1fr)_auto_auto] items-center gap-2.5 p-[14px_16px_10px] max-[800px]:gap-2 max-[800px]:p-[13px]">
                         <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3">
-                          <input
-                            className="h-4.5 w-4.5 shrink-0 [accent-color:var(--primary,_#ba0c2f)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                            type="checkbox"
+                          <Checkbox
+                            className="h-4.5 w-4.5 shrink-0"
                             disabled={disabled || busy}
                             checked={selected.has(key)}
                             aria-label={
                               text(locale, "Select ", "选择 ") + itemTitle(item)
                             }
-                            onChange={() => {
+                            onCheckedChange={() => {
                               const next = new Set(selected);
                               if (next.has(key)) next.delete(key);
                               else next.add(key);

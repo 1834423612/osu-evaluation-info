@@ -1,4 +1,5 @@
 "use client";
+import { Checkbox } from "@/components/ui/checkbox";
 import { useMemo, useState } from "react";
 import { text, type Locale } from "@/lib/i18n";
 import { minimums } from "@/lib/planning/reference-plan";
@@ -315,12 +316,10 @@ export function ReferenceRules({
           }}
         />
         <label className="flex min-h-10 items-center gap-2 text-control">
-          <input
-            type="checkbox"
-            className="size-4 accent-primary"
+          <Checkbox
             checked={review}
-            onChange={(e) => {
-              filter(e.target.checked);
+            onCheckedChange={(nextChecked) => {
+              filter(nextChecked);
               setOverrides(new Map());
             }}
           />

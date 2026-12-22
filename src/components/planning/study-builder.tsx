@@ -1,4 +1,5 @@
 "use client";
+import { Checkbox } from "@/components/ui/checkbox";
 import { useLayoutEffect, useRef, useState } from "react";
 import { text, type Locale } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
@@ -380,14 +381,13 @@ export function StudyBuilder({ locale, plan, tree, save, updateGoal }: Props) {
                           key={match.courseId}
                           className="flex cursor-pointer items-start gap-2 p-2.5 focus-within:bg-muted/60 hover:bg-muted/60"
                         >
-                          <input
-                            type="checkbox"
-                            className="mt-1 size-4 shrink-0 accent-primary"
+                          <Checkbox
+                            className="mt-1"
                             disabled={active}
                             checked={selectedLinks.includes(match.courseId)}
-                            onChange={(e) => {
+                            onCheckedChange={(nextChecked) => {
                               setSelectedLinks(
-                                e.target.checked
+                                nextChecked
                                   ? [...selectedLinks, match.courseId]
                                   : selectedLinks.filter(
                                       (id) => id !== match.courseId,
@@ -429,15 +429,14 @@ export function StudyBuilder({ locale, plan, tree, save, updateGoal }: Props) {
                 )}
                 {tentative > 0 && (
                   <label className="flex items-start gap-2 rounded-md bg-[var(--subtle-surface)] p-3">
-                    <input
-                      type="checkbox"
-                      className="mt-1 size-4 shrink-0 accent-primary"
+                    <Checkbox
+                      className="mt-1"
                       checked={drafts}
                       disabled={active}
-                      onChange={(e) => {
-                        setDrafts(e.target.checked);
+                      onCheckedChange={(nextChecked) => {
+                        setDrafts(nextChecked);
                         setAcknowledge(false);
-                        if (e.target.checked) setCopy(true);
+                        if (nextChecked) setCopy(true);
                       }}
                     />
                     <span className="grid gap-1">
@@ -459,13 +458,12 @@ export function StudyBuilder({ locale, plan, tree, save, updateGoal }: Props) {
                   </label>
                 )}
                 <label className="flex items-start gap-2">
-                  <input
-                    type="checkbox"
-                    className="mt-0.5 size-4 shrink-0 accent-primary"
+                  <Checkbox
+                    className="mt-0.5"
                     checked={copy}
                     disabled={active || drafts}
-                    onChange={(e) => {
-                      setCopy(e.target.checked);
+                    onCheckedChange={(nextChecked) => {
+                      setCopy(nextChecked);
                       setAcknowledge(false);
                     }}
                   />
@@ -475,12 +473,11 @@ export function StudyBuilder({ locale, plan, tree, save, updateGoal }: Props) {
                   )}
                 </label>
                 <label className="flex items-start gap-2">
-                  <input
-                    type="checkbox"
-                    className="mt-0.5 size-4 shrink-0 accent-primary"
+                  <Checkbox
+                    className="mt-0.5"
                     checked={acknowledge}
                     disabled={active || !canSave}
-                    onChange={(e) => setAcknowledge(e.target.checked)}
+                    onCheckedChange={setAcknowledge}
                   />
                   {t(
                     "I reviewed the conditions. This adds draft courses only and does not enroll me or certify graduation.",

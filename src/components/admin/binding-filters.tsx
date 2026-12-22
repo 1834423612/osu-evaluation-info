@@ -1,3 +1,4 @@
+import { ChoiceSelect } from "@/components/ui/choice-select";
 import { useState } from "react";
 import { AdminSearch } from "./admin-tools";
 import { Button } from "@/components/ui/button";
@@ -170,37 +171,37 @@ export function BindingFilters({
         </div>
         <div className="mt-2 flex max-w-xl min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-control">
           {key === "status" ? (
-            <select
+            <ChoiceSelect
               className={filterClass}
               aria-label={t("State filter", "状态筛选")}
               value={filters.status}
-              onChange={(e) => changeFilters({ status: e.target.value })}
+              onValueChange={(value) => changeFilters({ status: value })}
             >
               {Object.entries(gridStates).map(([k, v]) => (
                 <option key={k} value={k}>
                   {v[zh ? 1 : 0]}
                 </option>
               ))}
-            </select>
+            </ChoiceSelect>
           ) : key === "review" ? (
-            <select
+            <ChoiceSelect
               className={filterClass}
               aria-label={t("Review decision filter", "核对决定筛选")}
               value={filters.review}
-              onChange={(e) => changeFilters({ review: e.target.value })}
+              onValueChange={(value) => changeFilters({ review: value })}
             >
               {Object.entries(gridReviewStates).map(([key, labels]) => (
                 <option key={key} value={key}>
                   {labels[zh ? 1 : 0]}
                 </option>
               ))}
-            </select>
+            </ChoiceSelect>
           ) : key === "campus" ? (
-            <select
+            <ChoiceSelect
               className={filterClass}
               aria-label={t("Campus filter", "校区筛选")}
               value={filters.campus}
-              onChange={(e) => changeFilters({ campus: e.target.value })}
+              onValueChange={(value) => changeFilters({ campus: value })}
             >
               {["ALL", "COL", "MNS", "LMA", "MRN", "NWK", "WST"].map((k) => (
                 <option key={k} value={k}>
@@ -209,15 +210,15 @@ export function BindingFilters({
                     : localizedCampus(k, zh ? "zh" : "en")}
                 </option>
               ))}
-            </select>
+            </ChoiceSelect>
           ) : key === "sort" ? (
             <>
-              <select
+              <ChoiceSelect
                 className={filterClass}
                 aria-label={t("Sort order", "排序")}
                 value={filters.sort}
-                onChange={(e) =>
-                  changeFilters({ sort: e.target.value, direction: "asc" })
+                onValueChange={(value) =>
+                  changeFilters({ sort: value, direction: "asc" })
                 }
               >
                 {Object.entries({
@@ -233,16 +234,16 @@ export function BindingFilters({
                     {label}
                   </option>
                 ))}
-              </select>
-              <select
+              </ChoiceSelect>
+              <ChoiceSelect
                 className={filterClass}
                 aria-label={t("Direction", "排序方向")}
                 value={filters.direction}
-                onChange={(e) => changeFilters({ direction: e.target.value })}
+                onValueChange={(value) => changeFilters({ direction: value })}
               >
                 <option value="asc">{t("Ascending", "升序")}</option>
                 <option value="desc">{t("Descending", "降序")}</option>
-              </select>
+              </ChoiceSelect>
             </>
           ) : (
             <input

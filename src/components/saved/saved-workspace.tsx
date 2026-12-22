@@ -1,4 +1,5 @@
 "use client";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   createContext,
   useContext,
@@ -234,11 +235,10 @@ export function SavedCardFrame({
       data-selected={selecting && selected.has(id)}
     >
       {selecting ? (
-        <label className="filter-match-count flex min-h-10 cursor-pointer items-center gap-2 rounded-t-lg border-b border-border bg-muted/50 px-3 text-meta font-medium text-foreground hover:text-primary [&_input]:size-4 [&_input]:accent-primary">
-          <input
-            type="checkbox"
+        <label className="filter-match-count flex min-h-10 cursor-pointer items-center gap-2 rounded-t-lg border-b border-border bg-muted/50 px-3 text-meta font-medium text-foreground hover:text-primary">
+          <Checkbox
             checked={selected.has(id)}
-            onChange={() =>
+            onCheckedChange={() =>
               setSelected((current) => {
                 const next = new Set(current);
                 if (next.has(id)) next.delete(id);

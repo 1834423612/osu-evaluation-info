@@ -1,4 +1,5 @@
 "use client";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { cn } from "@/lib/utils";
 import { ChoiceSelect } from "@/components/ui/choice-select";
 import { useId, useState } from "react";
@@ -21,8 +22,10 @@ import { text, type Locale } from "@/lib/i18n";
 import { SyllabusTeachers } from "./syllabus-teachers";
 import { SectionMeetings } from "@/components/catalog/section-meetings";
 import { ReferenceInfo } from "@/components/reference/reference-info";
-const filterRow = "flex min-w-0 flex-wrap items-center justify-between gap-x-3 text-control text-muted-foreground";
-const filterChoice = "min-h-11 max-w-full gap-2 rounded-none border-0 bg-transparent px-1 font-semibold text-[var(--dw-blue)] hover:bg-[var(--dw-surface)]";
+const filterRow =
+  "flex min-w-0 flex-wrap items-center justify-between gap-x-3 text-control text-muted-foreground";
+const filterChoice =
+  "min-h-11 max-w-full gap-2 rounded-none border-0 bg-transparent px-1 font-semibold text-[var(--dw-blue)] hover:bg-[var(--dw-surface)]";
 
 export function SyllabusSectionPicker({
   items,
@@ -84,7 +87,8 @@ export function SyllabusSectionPicker({
             )}
           </strong>
           <span className="dw-muted">
-            · {rows.length} {text(locale, rows.length === 1 ? "section" : "sections", "个班次")}
+            · {rows.length}{" "}
+            {text(locale, rows.length === 1 ? "section" : "sections", "个班次")}
             {checking
               ? text(
                   locale,
@@ -105,11 +109,17 @@ export function SyllabusSectionPicker({
         >
           <Iconify iconify="lucide:sliders-horizontal" size={14} />
           {text(locale, "Filter & sort", "筛选与排序")}
-          <Iconify iconify={filtersOpen ? "lucide:chevron-up" : "lucide:chevron-down"} size={14} />
+          <Iconify
+            iconify={filtersOpen ? "lucide:chevron-up" : "lucide:chevron-down"}
+            size={14}
+          />
         </button>
       </div>
       {filtersOpen ? (
-        <div id={filtersId} className="mb-4 grid gap-3 border-t border-[var(--dw-line)] pt-2 @min-[42rem]/details:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] @min-[42rem]/details:gap-8">
+        <div
+          id={filtersId}
+          className="mb-4 grid gap-3 border-t border-[var(--dw-line)] pt-2 @min-[42rem]/details:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] @min-[42rem]/details:gap-8"
+        >
           <div className="divide-y divide-[var(--dw-line)]">
             <label className={filterRow}>
               {text(locale, "Staff type", "员工类型")}
@@ -226,13 +236,14 @@ export function SyllabusSectionPicker({
           )}
         </EmptyResult>
       ) : null}
-      <div
+      <RadioGroup
+        value={value ?? ""}
+        name={`syllabus-${course.id}`}
+        onValueChange={onChange}
         className={cn(
-          "dw-syllabus-choices",
+          "dw-syllabus-choices block gap-0",
           rows.length > 4 && "dw-many-choices",
         )}
-        role="radiogroup"
-        tabIndex={0}
         aria-label={text(locale, "Choose a section syllabus", "选择班次大纲")}
         data-native-syllabus-scroll
       >
@@ -254,12 +265,9 @@ export function SyllabusSectionPicker({
             >
               <div className="dw-syllabus-choice-top">
                 <label className="dw-syllabus-radio">
-                  <input
-                    type="radio"
-                    name={`syllabus-${course.id}`}
-                    checked={selected}
+                  <RadioGroupItem
+                    value={key}
                     disabled={!available}
-                    onChange={() => onChange(key)}
                     aria-label={text(
                       locale,
                       `Read syllabus #${section.classNumber}`,
@@ -324,7 +332,10 @@ export function SyllabusSectionPicker({
                   {section.instructionMode && (
                     <div className="flex w-fit items-center gap-1 text-meta font-medium text-secondary-foreground">
                       {section.instructionMode}
-                      <ReferenceInfo topic="instruction-modes" locale={locale} />
+                      <ReferenceInfo
+                        topic="instruction-modes"
+                        locale={locale}
+                      />
                     </div>
                   )}
                   <div className="dw-section-meetings">
@@ -360,7 +371,7 @@ export function SyllabusSectionPicker({
             </div>
           );
         })}
-      </div>
+      </RadioGroup>
     </section>
   );
 }

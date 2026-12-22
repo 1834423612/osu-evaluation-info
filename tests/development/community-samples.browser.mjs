@@ -1,5 +1,6 @@
 // Mutates disposable synthetic fixtures only. Supply the isolated server URL.
 import assert from "node:assert/strict";
+import { answerConfirmation } from "../ui-review/confirmation.mjs";
 import { randomUUID } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import { localOrigin } from "../ui-review/routes.mjs";
@@ -164,7 +165,9 @@ async function change(page, action, button) {
         r.request().method() === "POST" &&
         r.request().postDataJSON().action === action,
     ),
-    button.click(),
+    button.click().then(() => {
+      if (action === "remove") return answerConfirmation(page, "accept");
+    }),
   ]);
   assert.equal(r.status(), action === "comment" ? 201 : 200, action);
   return r.request().postDataJSON();
@@ -235,7 +238,6 @@ try {
   );
   assert.deepEqual(result, [403, "institution_required"]);
   await change(page, "vote", btn(row(dialog, zhText), /^取消点赞 ·/));
-  page.once("dialog", (d) => d.accept());
   await change(page, "remove", btn(row(dialog, note), "删除"));
   await row(dialog, note).waitFor({ state: "detached" });
   assert.deepEqual(errors, []);

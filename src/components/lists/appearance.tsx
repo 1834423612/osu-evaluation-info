@@ -54,7 +54,11 @@ export function CoverPicker({
     value.kind === "icon" ? value : initialCover,
   );
   const [url, setUrl] = useState(value.kind === "url" ? value.url : "");
-  const valid = kind === "icon" || safeImage(url);
+  const isHex = (v: string) => /^#[a-f0-9]{6}$/i.test(v);
+  const valid =
+    kind === "icon"
+      ? isHex(icon.background) && isHex(icon.color)
+      : safeImage(url);
   const result: Appearance =
     kind === "icon" ? icon : { kind: "url", url: url.trim() };
   return (
@@ -138,30 +142,44 @@ export function CoverPicker({
             {(["background", "color"] as const).map((key) => (
               <label
                 key={key}
-                className="flex min-h-11 cursor-pointer items-center gap-2 border-b border-[#dedbd5] text-control focus-within:border-primary hover:border-[#76716c]"
+                className="grid min-w-0 gap-1 text-meta font-medium"
               >
-                <span
-                  className="relative size-6 shrink-0 border border-black/20 focus-within:outline-2 focus-within:outline-ring"
-                  style={{ backgroundColor: icon[key] }}
-                >
-                  <input
-                    type="color"
-                    className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-                    value={icon[key]}
-                    onChange={(event) =>
-                      setIcon({ ...icon, [key]: event.currentTarget.value })
-                    }
-                  />
-                </span>
                 {key === "color"
                   ? t("Icon color", "图标颜色")
                   : t("Background", "背景颜色")}
-                <span
-                  className="ml-auto hidden text-meta text-muted-foreground uppercase tabular-nums sm:block"
-                  aria-hidden
-                >
-                  {icon[key]}
+                <span className="relative block">
+                  <span
+                    aria-hidden
+                    className="pointer-events-none absolute top-1/2 left-2.5 size-5 -translate-y-1/2 rounded-full border border-black/20"
+                    style={{
+                      backgroundColor: isHex(icon[key])
+                        ? icon[key]
+                        : "transparent",
+                    }}
+                  />
+                  <Input
+                    className="pl-9! font-mono text-meta uppercase"
+                    autoComplete="off"
+                    spellCheck={false}
+                    aria-invalid={!isHex(icon[key])}
+                    value={icon[key]}
+                    onChange={(e) => {
+                      const hex = e.currentTarget.value
+                        .trim()
+                        .replace(/^#/, "");
+                      if (/^[0-9a-f]{0,6}$/i.test(hex))
+                        setIcon({ ...icon, [key]: "#" + hex });
+                    }}
+                  />
                 </span>
+                {!isHex(icon[key]) && (
+                  <span className="text-destructive">
+                    {t(
+                      "Use 6 digits, e.g. #BA0C2F",
+                      "填写六位色值，如 #BA0C2F",
+                    )}
+                  </span>
+                )}
               </label>
             ))}
           </div>

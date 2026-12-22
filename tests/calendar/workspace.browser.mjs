@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { answerConfirmation } from "../ui-review/confirmation.mjs";
 import { mkdir, readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import {
@@ -1602,27 +1603,17 @@ try {
         "Saved timetable 2",
         "quick edit isolates navigation keys",
       );
-      let discardRequests = 0;
-      page.once("dialog", async (dialog) => {
-        assert.match(dialog.message(), /unsaved|尚未保存/);
-        discardRequests++;
-        await dialog.dismiss();
-      });
       await settings
         .getByRole("button", { name: t("Close", "关闭"), exact: true })
         .last()
         .click();
-      assert.equal(
-        discardRequests,
-        1,
-        "quick edit uses the existing draft guard",
-      );
+      await answerConfirmation(page, "cancel", /unsaved|尚未保存/);
       assert.equal(await settings.isVisible(), true);
-      page.once("dialog", (dialog) => dialog.accept());
       await settings
         .getByRole("button", { name: t("Close", "关闭"), exact: true })
         .last()
         .click();
+      await answerConfirmation(page, "accept", /unsaved|尚未保存/);
       await settings.waitFor({ state: "hidden" });
 
       await firstCard.hover();

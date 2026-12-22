@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { answerConfirmation } from "../ui-review/confirmation.mjs";
 import { mkdir } from "node:fs/promises";
 import { snapshot } from "./fixtures.mjs";
 const { chromium } = await import(
@@ -15,11 +16,6 @@ const browser = await chromium.launch({
 try {
   for (const width of [390, 1440]) {
     const page = await browser.newPage({ viewport: { width, height: 844 } });
-    const confirmations = [];
-    page.on("dialog", async (prompt) => {
-      confirmations.push(prompt.message());
-      await prompt.accept();
-    });
     await page.route("**/*", (route) => {
       const url = new URL(route.request().url());
       if (url.origin !== base.origin) return route.abort();
@@ -59,18 +55,19 @@ try {
         await dialog.getByRole("combobox").click();
         await page.getByRole("option", { name: "15 minutes" }).click();
       }
-      const count = confirmations.length;
       await dialog
         .getByRole("button", { name: "Close", exact: true })
         .last()
         .click();
+      const changed = state === "changed" || state === "expiry";
+      if (changed) await answerConfirmation(page, "accept", /unsaved/);
       await dialog.waitFor({ state: "hidden" });
       await page.waitForFunction(
         () => document.activeElement?.textContent?.trim() === "Transfer",
       );
       assert.equal(
-        confirmations.length - count,
-        Number(state === "changed" || state === "expiry"),
+        await page.getByRole("alertdialog").count(),
+        0,
         state + " at " + width,
       );
     }

@@ -1,4 +1,5 @@
 "use client";
+import { requestConfirmation } from "@/components/ui/confirmation";
 import { cn } from "@/lib/utils";
 import { Dialog } from "radix-ui";
 import { Drawer } from "vaul";
@@ -94,21 +95,21 @@ export function WorkspaceDialog({
         childList: true,
         characterData: true,
         attributes: true,
-        attributeFilter: ["checked", "value"],
+        attributeFilter: ["checked", "aria-checked", "value"],
       });
     },
     [detectFormChanges],
   );
-  const change = (next: boolean) => {
+  const change = async (next: boolean) => {
     if (
       !next &&
       guard &&
       (dirty || (detectFormChanges && edited)) &&
-      !window.confirm(
+      !(await requestConfirmation(
         closeLabel === "关闭"
           ? "有尚未保存的修改，确定放弃？"
           : "Discard your unsaved changes?",
-      )
+      ))
     )
       return;
     if (!next) setEdited(false);

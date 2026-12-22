@@ -1,4 +1,5 @@
 "use client";
+import { requestConfirmation } from "@/components/ui/confirmation";
 import { PublicationNotice } from "@/components/user-data/publication-notice";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -593,9 +594,9 @@ function DiscussionPanel({
                             variant="ghost"
                             className="text-meta hover:text-destructive"
                             disabled={busy}
-                            onClick={() => {
+                            onClick={async () => {
                               if (
-                                window.confirm(
+                                await requestConfirmation(
                                   t(
                                     "Delete your comment?",
                                     "确定删除这条评论？",

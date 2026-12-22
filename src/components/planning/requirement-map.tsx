@@ -1,4 +1,5 @@
 "use client";
+import { ChoiceSelect } from "@/components/ui/choice-select";
 import { useId, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import { Button } from "@/components/ui/button";
@@ -244,9 +245,10 @@ export function RequirementMap({
         {options.length > 1 && (
           <label className="flex min-w-0 flex-wrap items-center gap-2 border-b border-border px-4 py-2 text-meta text-muted-foreground">
             {t("Program", "专业或项目")}
-            <select
+            <ChoiceSelect
+              aria-label={t("Program", "专业或项目")}
               value={program?.id ?? ""}
-              onChange={(e) => changeProgram(e.target.value)}
+              onValueChange={changeProgram}
               className="min-h-11 max-w-full min-w-0 flex-1 rounded-md border border-border bg-card px-2 text-control text-foreground"
             >
               {options.map((p) => (
@@ -254,7 +256,7 @@ export function RequirementMap({
                   {[p.title, p.reference?.label].filter(Boolean).join(" · ")}
                 </option>
               ))}
-            </select>
+            </ChoiceSelect>
           </label>
         )}
         {!compact && selected?.reference && (

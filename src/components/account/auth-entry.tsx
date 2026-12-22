@@ -1,4 +1,5 @@
 "use client";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useActionNotice } from "@/hooks/use-action-notice";
@@ -57,11 +58,11 @@ export function AuthEntry({
     return () => clearTimeout(timer);
   }, [cooldown]);
   useDraftGuard(sent);
-  function change(next: Mode, completed = false) {
+  async function change(next: Mode, completed = false) {
     if (
       !completed &&
       (mode === "register" || mode === "reset" || sent) &&
-      !confirmDiscard()
+      !(await confirmDiscard())
     )
       return;
     setMode(next);
@@ -486,11 +487,10 @@ export function AuthEntry({
             data-consent
             className="grid grid-cols-[1rem_minmax(0,1fr)] items-start gap-2 text-meta leading-normal text-secondary-foreground [&_a]:text-primary [&_a]:underline [&_a]:underline-offset-2"
           >
-            <input
-              className="mt-0.5 size-4 accent-primary"
-              type="checkbox"
+            <Checkbox
+              className="mt-0.5"
               checked={accepted}
-              onChange={(e) => setAccepted(e.target.checked)}
+              onCheckedChange={setAccepted}
               required
               disabled={busy}
             />

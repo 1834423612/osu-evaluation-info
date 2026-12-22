@@ -1,4 +1,5 @@
 "use client";
+import { Checkbox } from "@/components/ui/checkbox";
 import { SavedItemContext } from "@/components/saved/saved-item-context";
 import { SearchField } from "@/components/ui/search-field";
 import { useId, useMemo, useRef, useState } from "react";
@@ -230,12 +231,11 @@ export function ShareFolderPicker({
                     return (
                       <li key={key}>
                         <label className="flex min-w-0 cursor-pointer items-center gap-2.5 py-2.5 text-meta wrap-anywhere [&_em]:shrink-0 [&_em]:text-muted-foreground [&_em]:not-italic [&_label]:min-w-0 [&_small]:mt-0.5 [&_small]:block [&_small]:text-meta [&_small]:text-muted-foreground [&_span]:min-w-0 [&_strong]:font-medium [&>span]:flex-1">
-                          <input
-                            type="checkbox"
-                            className="h-4.5 w-4.5 shrink-0 [accent-color:var(--primary,_#ba0c2f)]"
+                          <Checkbox
+                            className="h-4.5 w-4.5 shrink-0"
                             checked={picked.has(key)}
                             disabled={disabled}
-                            onChange={() => {
+                            onCheckedChange={() => {
                               const next = new Set(picked);
                               if (next.has(key)) next.delete(key);
                               else next.add(key);

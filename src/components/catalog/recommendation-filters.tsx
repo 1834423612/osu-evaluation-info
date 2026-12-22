@@ -1,3 +1,4 @@
+import { Checkbox } from "@/components/ui/checkbox";
 import Link from "next/link";
 import { ChoiceSelect } from "@/components/ui/choice-select";
 import { Button } from "@/components/ui/button";
@@ -318,11 +319,11 @@ export function RecommendationFilters({
       <div className="flex flex-wrap items-center gap-x-5 text-meta text-muted-foreground @min-[35rem]/filters:mt-2">
         {plan && (
           <label className="flex min-h-11 cursor-pointer items-center gap-2 text-control font-medium text-foreground">
-            <input
-              className="size-4 shrink-0 accent-primary"
-              type="checkbox"
+            <Checkbox
               checked={options.hideTaken}
-              onChange={(e) => change({ hideTaken: e.target.checked })}
+              onCheckedChange={(nextChecked) =>
+                change({ hideTaken: nextChecked })
+              }
             />
             {t(
               "Hide completed and scheduled courses",

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { answerConfirmation } from "../ui-review/confirmation.mjs";
 import { mkdir, readFile } from "node:fs/promises";
 import { checkRequirementTree } from "./requirement-tree.browser-fixture.mjs";
 import { syntheticPdf } from "./synthetic-pdf.mjs";
@@ -250,13 +251,8 @@ try {
   await naming
     .getByLabel("Plan name", { exact: true })
     .fill("Unfinished scenario");
-  const keepDraft = page.waitForEvent("dialog").then(async (dialog) => {
-    assert.equal(dialog.type(), "confirm");
-    assert.match(dialog.message(), /unsaved changes/);
-    await dialog.dismiss();
-  });
   await page.keyboard.press("Escape");
-  await keepDraft;
+  await answerConfirmation(page, "cancel", /unsaved changes/);
   assert.equal(
     await naming.isVisible(),
     true,
@@ -266,12 +262,8 @@ try {
     await naming.getByLabel("Plan name", { exact: true }).inputValue(),
     "Unfinished scenario",
   );
-  const discardDraft = page.waitForEvent("dialog").then(async (dialog) => {
-    assert.match(dialog.message(), /unsaved changes/);
-    await dialog.accept();
-  });
   await page.keyboard.press("Escape");
-  await discardDraft;
+  await answerConfirmation(page, "accept", /unsaved changes/);
   await naming.waitFor({ state: "hidden" });
   assert.equal(
     await page.evaluate(() =>

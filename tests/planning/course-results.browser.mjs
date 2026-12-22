@@ -48,6 +48,23 @@ plan.semesters.push({
     },
   ],
 });
+plan.semesters.push({
+  documentId: "report",
+  term: null,
+  reportedCredits: null,
+  courses: [
+    {
+      ...courses[0],
+      documentId: "report",
+      id: "unplaced",
+      status: "in-progress",
+      subject: "FDSCTE",
+      number: "1140",
+      credits: 2,
+      session: "2",
+    },
+  ],
+});
 const browser = await chromium.launch({
   headless: true,
   executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE,
@@ -87,14 +104,23 @@ try {
           json: {
             course: {
               ...course,
-              subject: "CSE",
+              id: `1272-${url.searchParams.get("subject")}-${number}-COL`,
+              subject: url.searchParams.get("subject"),
+              term: "Spring 2027",
               termCode: "1272",
               campusCode: "COL",
               catalogNumber: number,
               title: "Applied computation and interdisciplinary programming",
               creditsMin: 3,
               creditsMax: 3,
-              sections: [{ ...section, termCode: "1272", campusCode: "COL" }],
+              sections: [
+                {
+                  ...section,
+                  termCode: "1272",
+                  campusCode: "COL",
+                  session: "Regular Academic Term",
+                },
+              ],
             },
           },
         });
@@ -138,6 +164,28 @@ try {
         );
         throw e;
       });
+    const unplaced = page.locator('[data-planned-id="unplaced"]');
+    const hidden = page.getByRole("combobox", {
+      name: t("Restore hidden courses", "恢复已隐藏课程"),
+    });
+    await unplaced
+      .getByRole("button", {
+        name: t("Hide from To arrange", "从待安排隐藏") + " FDSCTE 1140",
+      })
+      .click();
+    await hidden.waitFor();
+    await page.waitForFunction(
+      (key) =>
+        JSON.parse(
+          localStorage.getItem(key),
+        ).schedule.hiddenUnassignedIds?.includes("unplaced"),
+      PLAN_STORAGE_KEY,
+    );
+    await page.reload();
+    await hidden.waitFor();
+    assert.equal(await unplaced.count(), 0);
+    await select(hidden, "FDSCTE 1140");
+    await unplaced.waitFor();
     await card(0).locator("[data-finish-course]").press("Enter");
     await select(grade(), "A-");
     await term.locator("[data-term-results]").click();
@@ -189,7 +237,54 @@ try {
       await term.evaluate((e) => e.scrollWidth <= e.clientWidth + 1),
       true,
     );
+    await card(0)
+      .getByText(t("Regular", "常规学期"), { exact: true })
+      .waitFor();
     await screenshot("saved");
+    assert.ok((await grade().boundingBox()).height <= 32);
+    assert.doesNotMatch(
+      await card(0).innerText(),
+      /Regular Academic Term|(?:^|\n)\s*·/,
+    );
+    await card(0)
+      .getByRole("button", { name: "CSE 1111", exact: true })
+      .click();
+    const workspace = page.locator(
+      ".course-detail-panel, .course-detail-drawer",
+    );
+    const heading = workspace.locator(".course-detail-header");
+    await heading.locator(".dw-identity-facts").waitFor();
+    await workspace.locator("[data-class-number]").first().waitFor();
+    assert.match(await heading.innerText(), /CSE 1111/);
+    assert.equal(
+      await heading.locator("[data-analytics-action=course_favorite]").count(),
+      1,
+    );
+    const add = heading.getByRole("button", {
+      name: t("Add to selected semester", "加入所选学期"),
+    });
+    assert.ok((await add.boundingBox()).height <= 36);
+    assert.equal(await add.isDisabled(), true);
+    assert.equal(await workspace.locator(".dw-main-tab").count(), 3);
+    assert.equal(
+      await workspace.evaluate((el) =>
+        [
+          el,
+          el.querySelector(".course-details"),
+          el.querySelector(".course-detail-header"),
+        ].every(
+          (n) =>
+            n.scrollWidth <= n.clientWidth + 1 &&
+            n.getBoundingClientRect().right <= innerWidth + 1,
+        ),
+      ),
+      true,
+    );
+    await screenshot("details");
+    await heading
+      .getByRole("button", { name: t("Close", "关闭"), exact: true })
+      .click();
+    await workspace.waitFor({ state: "hidden" });
     await card(0).locator("[data-clear-result]").click();
     await dialog
       .getByRole("button", {

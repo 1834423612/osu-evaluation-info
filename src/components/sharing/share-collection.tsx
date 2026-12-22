@@ -1,4 +1,5 @@
 "use client";
+import { Checkbox } from "@/components/ui/checkbox";
 import { PublicationNotice } from "@/components/user-data/publication-notice";
 import {
   publicationFetch,
@@ -389,13 +390,12 @@ export function ShareCollection({
                   </SelectContent>
                 </Select>
               </div>
-              <label className="flex cursor-pointer items-start gap-[9px] text-meta leading-[1.6] [&_input]:mt-[1px] [&_small]:mt-[3px] [&_small]:block [&_small]:text-meta">
-                <input
-                  type="checkbox"
-                  className="h-4.5 w-4.5 shrink-0 [accent-color:var(--primary,_#ba0c2f)]"
+              <label className="flex cursor-pointer items-start gap-[9px] text-meta leading-[1.6] [&_small]:mt-[3px] [&_small]:block [&_small]:text-meta">
+                <Checkbox
+                  className="mt-px h-4.5 w-4.5 shrink-0"
                   checked={includeFolders}
                   disabled={attempted}
-                  onChange={(event) => setIncludeFolders(event.target.checked)}
+                  onCheckedChange={setIncludeFolders}
                 />
                 <span>
                   {text(
@@ -412,13 +412,12 @@ export function ShareCollection({
                   </small>
                 </span>
               </label>
-              <label className="flex cursor-pointer items-start gap-[9px] text-meta leading-[1.6] [&_input]:mt-[1px] [&_small]:mt-[3px] [&_small]:block [&_small]:text-meta">
-                <input
-                  type="checkbox"
-                  className="h-4.5 w-4.5 shrink-0 [accent-color:var(--primary,_#ba0c2f)]"
+              <label className="flex cursor-pointer items-start gap-[9px] text-meta leading-[1.6] [&_small]:mt-[3px] [&_small]:block [&_small]:text-meta">
+                <Checkbox
+                  className="mt-px h-4.5 w-4.5 shrink-0"
                   checked={showAuthor}
                   disabled={attempted}
-                  onChange={(event) => setShowAuthor(event.target.checked)}
+                  onCheckedChange={setShowAuthor}
                 />
                 <span>
                   {text(locale, "Show my account nickname", "显示我的账号昵称")}

@@ -1,4 +1,6 @@
 "use client";
+import { Checkbox } from "@/components/ui/checkbox";
+import { ChoiceSelect } from "@/components/ui/choice-select";
 import { publicationFetch } from "../../lib/user-data/publication-fetch.ts";
 import {
   useCallback,
@@ -707,13 +709,12 @@ function BindingWorkspace({
               <TableHeader className="sticky top-0 z-[3] bg-muted">
                 <TableRow className="hover:bg-muted max-xl:grid max-xl:grid-cols-[2rem_minmax(0,1fr)_minmax(0,1fr)_4.25rem] max-xl:items-center">
                   <TableHead className="sticky left-0 z-10 w-10 bg-muted p-0 text-center max-xl:w-8">
-                    <input
-                      type="checkbox"
-                      className="size-4 align-middle accent-primary"
+                    <Checkbox
+                      className="align-middle"
                       aria-label={t("Select current page", "选择当前页")}
                       checked={allSelected}
                       disabled={!rows.length || saving}
-                      onChange={() =>
+                      onCheckedChange={() =>
                         setSelection((old) => {
                           const next = new Map(old);
                           for (const r of rows) {
@@ -839,12 +840,12 @@ function BindingWorkspace({
               </span>
               {view === "records" && (
                 <div className="flex flex-wrap items-center gap-2">
-                  <select
+                  <ChoiceSelect
                     className="rounded border border-border bg-card px-1.5 py-1"
                     aria-label={t("Rows per page", "每页行数")}
                     value={pagesize}
-                    onChange={(e) =>
-                      changeFilters({ pageSize: Number(e.target.value) })
+                    onValueChange={(value) =>
+                      changeFilters({ pageSize: Number(value) })
                     }
                   >
                     {[30, 50, 100].map((n) => (
@@ -852,7 +853,7 @@ function BindingWorkspace({
                         {n} {t("/ page", "行 / 页")}
                       </option>
                     ))}
-                  </select>
+                  </ChoiceSelect>
                   <Button
                     size="icon-sm"
                     variant="outline"

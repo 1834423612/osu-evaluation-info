@@ -248,31 +248,35 @@ try {
       const category = (en, zh) =>
         panel.getByRole("button", { name: t(en, zh), exact: true }).click();
       assert.equal(await panel.getByRole("combobox").count(), 1);
+      const choose = async (field, value) => {
+        await field.click();
+        await page.locator(`[data-choice-value="${value}"]`).click();
+      };
       const stateFilter = page.getByLabel(t("State filter", "状态筛选"));
       const reviewFilter = page.getByLabel(
         t("Review decision filter", "核对决定筛选"),
       );
       await category("Review decision", "核对决定");
-      await reviewFilter.selectOption("ai");
+      await choose(reviewFilter, "ai");
       await table.getByText("Lee Vale").waitFor();
       await table.getByText(t("AI published", "AI 已发布")).waitFor();
       assert.equal(await table.getByText("Sam Field").count(), 0);
       await category("Review decision", "核对决定");
-      await reviewFilter.selectOption("all");
+      await choose(reviewFilter, "all");
       await category("Status", "状态");
-      await stateFilter.selectOption("unresolved");
+      await choose(stateFilter, "unresolved");
       await table.getByText("Nia Brook").waitFor();
       assert.equal(await table.getByText("Sam Field").count(), 0);
       await category("Review decision", "核对决定");
-      await reviewFilter.selectOption("reviewed");
+      await choose(reviewFilter, "reviewed");
       await table
         .getByText(t("No matching records.", "没有匹配记录。"))
         .waitFor();
       await category("Review decision", "核对决定");
-      await reviewFilter.selectOption("unreviewed");
+      await choose(reviewFilter, "unreviewed");
       await table.getByText("Nia Brook").waitFor();
       await category("Status", "状态");
-      await stateFilter.selectOption("ambiguous");
+      await choose(stateFilter, "ambiguous");
       await table.getByText("Sam Field").waitFor();
       assert.equal(await table.getByText("Nia Brook").count(), 0);
       await table
@@ -285,11 +289,9 @@ try {
         .waitFor();
       await page.getByLabel(t("Search bindings", "搜索绑定")).fill("Field");
       await page.waitForURL(/q=Field/);
-      await page
-        .getByLabel(t("State filter", "状态筛选"))
-        .selectOption("ambiguous");
+      await choose(stateFilter, "ambiguous");
       await category("Campus", "校区");
-      await page.getByLabel(t("Campus filter", "校区筛选")).selectOption("COL");
+      await choose(page.getByLabel(t("Campus filter", "校区筛选")), "COL");
       if (width === 1440 || width === 390) {
         const source = table.getByRole("columnheader", {
           name: t("Source label", "原始标签"),
@@ -374,10 +376,10 @@ try {
           { times: 1 },
         );
         await category("Status", "状态");
-        await stateFilter.selectOption("unresolved");
+        await choose(stateFilter, "unresolved");
         await started.promise;
         await category("Status", "状态");
-        await stateFilter.selectOption("ambiguous");
+        await choose(stateFilter, "ambiguous");
         await page.waitForURL(
           (url) =>
             url.searchParams.get("page") === "1" &&

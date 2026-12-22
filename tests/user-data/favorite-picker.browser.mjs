@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { answerConfirmation } from "../ui-review/confirmation.mjs";
 import { mkdir } from "node:fs/promises";
 import { isolate } from "../ui-review/fixtures.mjs";
 import { localOrigin } from "../ui-review/routes.mjs";
@@ -100,8 +101,8 @@ try {
       name: /New collection name|新建收藏夹名称/,
     });
     await newFolder.fill("秋季 · Autumn");
-    p.once("dialog", (d) => d.dismiss());
     await p.keyboard.press("Escape");
+    await answerConfirmation(p, "cancel", /collection changes|分组选择/);
     assert.equal(await newFolder.inputValue(), "秋季 · Autumn");
     await newFolder.fill("");
     await p.keyboard.press("Escape");

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { answerConfirmation } from "../ui-review/confirmation.mjs";
 import { mkdir, readFile } from "node:fs/promises";
 const { chromium } = await import(
   process.env.PLAYWRIGHT_MODULE ?? "playwright"
@@ -431,11 +432,11 @@ try {
         name: zh ? "删除" : "Delete",
         exact: true,
       });
-      page.once("dialog", (dialog) => dialog.dismiss());
       await deleteExpired.click();
+      await answerConfirmation(page, "cancel", /expired credential|过期凭证/);
       assert(!grantActions.includes("delete"));
-      page.once("dialog", (dialog) => dialog.accept());
       await deleteExpired.click();
+      await answerConfirmation(page, "accept", /expired credential|过期凭证/);
       await expiredRow.waitFor({ state: "detached" });
       const legacyRow = access
         .getByRole("row")
@@ -446,11 +447,11 @@ try {
       const replace = access.getByRole("button", {
         name: zh ? "更换旧版令牌" : "Replace legacy token",
       });
-      page.once("dialog", (dialog) => dialog.dismiss());
       await replace.click();
+      await answerConfirmation(page, "cancel", /Replace this token|更换令牌/);
       assert(!grantActions.includes("rotate"));
-      page.once("dialog", (dialog) => dialog.accept());
       await replace.click();
+      await answerConfirmation(page, "accept", /Replace this token|更换令牌/);
       const accessToken = access.getByLabel(zh ? "访问令牌" : "Access token", {
         exact: true,
       });

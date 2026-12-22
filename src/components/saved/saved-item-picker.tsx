@@ -1,4 +1,5 @@
 "use client";
+import { Checkbox } from "@/components/ui/checkbox";
 import { SavedItemContext } from "@/components/saved/saved-item-context";
 import { SelectionCheckbox } from "./selection-checkbox";
 import {
@@ -41,12 +42,11 @@ export function SavedItemPicker({
           return (
             <li key={key}>
               <label className="flex min-w-0 [flex:1] cursor-pointer items-center gap-3 [&_+_a]:inline-flex [&_+_a]:min-h-11 [&_+_a]:min-w-11 [&_+_a]:[flex:0_0_auto] [&_+_a]:items-center [&_+_a]:justify-center [&_+_a]:p-2.5">
-                <input
-                  className="h-4.5 w-4.5 shrink-0 [accent-color:var(--primary,_#ba0c2f)]"
-                  type="checkbox"
+                <Checkbox
+                  className="h-4.5 w-4.5 shrink-0"
                   disabled={disabled}
                   checked={picked.has(key)}
-                  onChange={() => {
+                  onCheckedChange={() => {
                     const next = new Set(picked);
                     if (next.has(key)) next.delete(key);
                     else next.add(key);

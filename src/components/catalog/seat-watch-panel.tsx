@@ -1,4 +1,5 @@
 "use client";
+import { requestConfirmation } from "@/components/ui/confirmation";
 import { Iconify } from "@/components/ui/icons";
 import type { CatalogCourse } from "@/lib/catalog/types";
 import { text, type Locale } from "@/lib/i18n";
@@ -106,16 +107,16 @@ export function SeatWatchPanel({
                 type="button"
                 disabled={!selectedCount}
                 className="ui-components-catalog-seat-watch-panel-primary inline-flex min-h-7.5 items-center justify-center gap-[5px] rounded-[5px] border border-primary bg-primary p-[4px_8px] text-meta text-white disabled:cursor-default disabled:opacity-[0.45]"
-                onClick={() => {
+                onClick={async () => {
                   if (
                     selectedCount > LARGE_WATCH_SELECTION &&
-                    !window.confirm(
+                    !(await requestConfirmation(
                       text(
                         locale,
                         `You selected ${selectedCount} sections. This creates repeated official requests; please select only what you need. Start watching all selected sections?`,
                         `你已选中 ${selectedCount} 个班次，会持续向官方发送查询。建议仅按需选择。确定监控全部已选班次吗？`,
                       ),
-                    )
+                    ))
                   )
                     return;
                   onStart();

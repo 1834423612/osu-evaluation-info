@@ -1,4 +1,5 @@
 "use client";
+import { Checkbox } from "@/components/ui/checkbox";
 import { PublicationNotice } from "@/components/user-data/publication-notice";
 import { publicationFetch } from "../../lib/user-data/publication-fetch.ts";
 import { PageHeader } from "@/components/ui/page-header";
@@ -307,14 +308,13 @@ export function DiagnosticsPage() {
                     key={id}
                     className="flex min-h-11 cursor-pointer items-start gap-3 py-3 text-control hover:text-primary"
                   >
-                    <input
-                      type="checkbox"
+                    <Checkbox
                       aria-label={title}
                       aria-describedby={"diag-" + id}
-                      className="mt-0.5 size-4 shrink-0 accent-primary"
+                      className="mt-0.5"
                       checked={checked}
                       disabled={running}
-                      onChange={(e) => change(e.target.checked)}
+                      onCheckedChange={change}
                     />
                     <span className="grid min-w-0 gap-1">
                       <strong className="font-medium">{title}</strong>
@@ -511,16 +511,14 @@ export function DiagnosticsPage() {
                           <article
                             key={row.id}
                             data-probe={row.id}
-                            className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1 px-2 py-3 has-checked:bg-[#e4f3ed] sm:grid-cols-[minmax(9rem,2fr)_minmax(0,3fr)_auto] sm:px-3"
+                            className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1 px-2 py-3 has-[[aria-checked=true]]:bg-[#e4f3ed] sm:grid-cols-[minmax(9rem,2fr)_minmax(0,3fr)_auto] sm:px-3"
                           >
                             <label className="flex min-h-11 min-w-0 cursor-pointer items-start gap-3 text-control has-disabled:cursor-default">
-                              <input
-                                type="checkbox"
-                                className="mt-1 size-4 shrink-0 accent-primary"
+                              <Checkbox
+                                className="mt-1"
                                 disabled={running || status === "not_run"}
                                 checked={selected.has(row.id)}
-                                onChange={(event) => {
-                                  const checked = event.currentTarget.checked;
+                                onCheckedChange={(checked) => {
                                   setSelected((old) => {
                                     const next = new Set(old);
                                     if (checked) next.add(row.id);

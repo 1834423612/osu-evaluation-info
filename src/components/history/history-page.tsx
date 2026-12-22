@@ -1,4 +1,5 @@
 "use client";
+import { Checkbox } from "@/components/ui/checkbox";
 import { TermCampusContext } from "@/components/ui/campus-label";
 import { LibraryArt } from "@/components/saved/library-art";
 import { HistoryScroll } from "./history-scroll";
@@ -338,14 +339,13 @@ export function HistoryPage() {
                           className="col-span-full grid min-h-13 grid-cols-subgrid items-center border-b border-border bg-card text-control focus-within:bg-muted hover:bg-muted data-[selected=true]:bg-accent"
                         >
                           <div className="sticky left-0 z-10 flex h-full items-center gap-2 bg-inherit px-2 group-data-overflow-left/history:shadow-[5px_0_8px_-5px_rgb(40_35_49/0.32)] sm:gap-3 sm:px-3">
-                            <input
-                              type="checkbox"
-                              className="h-4.5 w-4.5 shrink-0 [accent-color:var(--primary,_#ba0c2f)]"
+                            <Checkbox
+                              className="h-4.5 w-4.5 shrink-0"
                               aria-label={
                                 text(locale, "Select ", "选择 ") + title
                               }
                               checked={selected.has(item.id)}
-                              onChange={() =>
+                              onCheckedChange={() =>
                                 setSelected((old) => {
                                   const next = new Set(old);
                                   if (next.has(item.id)) next.delete(item.id);

@@ -1,4 +1,5 @@
 "use client";
+import { Checkbox } from "@/components/ui/checkbox";
 import { PublicationNotice } from "@/components/user-data/publication-notice";
 import {
   publicationFetch,
@@ -675,11 +676,10 @@ export function PlanningExchange({
                   selected.has(c.key) && savedRegionalCampus(plan, c, term),
               ) && (
                 <label className="flex cursor-pointer items-start gap-2 rounded-xl bg-accent/60 p-3 text-meta">
-                  <input
-                    type="checkbox"
-                    className="mt-0.5 size-5 shrink-0 accent-primary"
+                  <Checkbox
+                    className="mt-0.5 size-5"
                     checked={retainRegional}
-                    onChange={(e) => setRetainRegional(e.currentTarget.checked)}
+                    onCheckedChange={setRetainRegional}
                   />
                   <span>
                     {t(
@@ -689,18 +689,17 @@ export function PlanningExchange({
                   </span>
                 </label>
               )}
-              <ul className="m-0 max-h-[min(340px,_40dvh)] overflow-y-auto overscroll-contain rounded-[10px] p-0 [border:1px_solid_var(--line)] [list-style:none] empty:hidden [&_input]:mt-[3px] [&_input]:[accent-color:var(--primary)] [&_label]:flex [&_label]:cursor-pointer [&_label]:items-start [&_label]:gap-2.5 [&_label]:p-2.5 [&_li_+_li]:[border-top:1px_solid_var(--line)] [&_small]:text-meta [&_small]:text-muted-foreground [&_span]:grid [&_span]:min-w-0 [&_span]:gap-1 [&_span]:wrap-anywhere">
+              <ul className="m-0 max-h-[min(340px,_40dvh)] overflow-y-auto overscroll-contain rounded-[10px] p-0 [border:1px_solid_var(--line)] [list-style:none] empty:hidden [&_[data-slot=checkbox]]:mt-[3px] [&_label]:flex [&_label]:cursor-pointer [&_label]:items-start [&_label]:gap-2.5 [&_label]:p-2.5 [&_li_+_li]:[border-top:1px_solid_var(--line)] [&_small]:text-meta [&_small]:text-muted-foreground [&_span]:grid [&_span]:min-w-0 [&_span]:gap-1 [&_span]:wrap-anywhere">
                 {importCourses.map((c) => (
                   <li
                     key={c.key}
-                    className="hover:bg-muted has-checked:bg-success-soft/70"
+                    className="hover:bg-muted has-[[aria-checked=true]]:bg-success-soft/70"
                   >
                     <label>
-                      <input
-                        type="checkbox"
-                        className="size-5 shrink-0 accent-primary"
+                      <Checkbox
+                        className="size-5"
                         checked={selected.has(c.key)}
-                        onChange={() => {
+                        onCheckedChange={() => {
                           const next = new Set(selected);
                           if (!next.delete(c.key)) next.add(c.key);
                           setChosen(next);
@@ -867,16 +866,18 @@ export function PlanningExchange({
                   </Button>
                 </div>
               ) : null}
-              <ul className="m-0 max-h-[min(340px,_40dvh)] overflow-y-auto overscroll-contain rounded-[10px] p-0 [border:1px_solid_var(--line)] [list-style:none] [&_input]:mt-[3px] [&_input]:[accent-color:var(--primary)] [&_label]:flex [&_label]:cursor-pointer [&_label]:items-start [&_label]:gap-2.5 [&_label]:p-3 [&_li_+_li]:[border-top:1px_solid_var(--line)] [&_small]:text-meta [&_small]:text-muted-foreground [&_span]:grid [&_span]:min-w-0 [&_span]:gap-1 [&_span]:wrap-anywhere">
+              <ul className="m-0 max-h-[min(340px,_40dvh)] overflow-y-auto overscroll-contain rounded-[10px] p-0 [border:1px_solid_var(--line)] [list-style:none] [&_[data-slot=checkbox]]:mt-[3px] [&_label]:flex [&_label]:cursor-pointer [&_label]:items-start [&_label]:gap-2.5 [&_label]:p-3 [&_li_+_li]:[border-top:1px_solid_var(--line)] [&_small]:text-meta [&_small]:text-muted-foreground [&_span]:grid [&_span]:min-w-0 [&_span]:gap-1 [&_span]:wrap-anywhere">
                 {shareOptions.map((s) => (
-                  <li key={s} className="has-checked:bg-[#edf7f2]">
+                  <li
+                    key={s}
+                    className="has-[[aria-checked=true]]:bg-[#edf7f2]"
+                  >
                     <label>
-                      <input
-                        type="checkbox"
-                        className="size-5 shrink-0 accent-primary"
+                      <Checkbox
+                        className="size-5"
                         checked={selectedTerms.includes(s)}
                         disabled={!!contextTerm || !visible?.has(s)}
-                        onChange={() => {
+                        onCheckedChange={() => {
                           setShareTerms(
                             selectedTerms.includes(s)
                               ? selectedTerms.filter((x) => x !== s)

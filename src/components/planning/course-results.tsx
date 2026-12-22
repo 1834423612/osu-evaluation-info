@@ -1,4 +1,5 @@
 "use client";
+import { Checkbox } from "@/components/ui/checkbox";
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ChoiceSelect } from "@/components/ui/choice-select";
@@ -46,7 +47,8 @@ function GradePicker({
     <ChoiceSelect
       data-final-grade
       aria-label={name + " " + code(row)}
-      className="h-9 max-w-full shrink-0 gap-1.5 rounded-lg bg-card px-2 text-meta font-semibold tabular-nums hover:bg-muted"
+      title={name}
+      className="h-7 max-w-full shrink-0 gap-1 rounded-md border-slate-200 bg-card px-1.5 py-0.5 text-meta font-semibold tabular-nums hover:bg-muted data-[size=default]:min-h-7 max-sm:h-8 max-sm:px-1.5 max-sm:py-0.5 max-sm:data-[size=default]:min-h-8 [&_svg]:size-3.5"
       value={value ?? ""}
       onValueChange={(g) => onChange(g ? (g as FinalGrade) : undefined)}
     >
@@ -103,7 +105,7 @@ export function CourseResult({
   return (
     <div
       ref={control}
-      className="inline-flex max-w-full flex-wrap items-center gap-x-1.5 gap-y-1 text-meta"
+      className="inline-flex max-w-full flex-wrap items-center gap-x-1 gap-y-1 text-meta"
       data-telemetry-private=""
     >
       {canMark ? (
@@ -111,7 +113,7 @@ export function CourseResult({
           data-finish-course
           size="sm"
           variant="ghost"
-          className="h-9 gap-1 px-1.5 text-meta text-success hover:bg-success-soft hover:text-success has-[>svg]:px-1.5"
+          className="h-8 gap-1 px-1.5 text-meta text-success hover:bg-success-soft hover:text-success has-[>svg]:px-1.5"
           aria-label={t("Mark completed", "标为已结课") + " " + code(row)}
           onClick={() => update({ id }, true)}
         >
@@ -127,11 +129,6 @@ export function CourseResult({
           )}
           {canAnnotate(row) && (
             <>
-              {note?.grade && (
-                <span className="text-muted-foreground">
-                  {t("Final grade", "期末成绩")}
-                </span>
-              )}
               <GradePicker
                 locale={locale}
                 row={row}
@@ -168,11 +165,14 @@ export function CourseResult({
                   aria-label={undo + " " + code(row)}
                   variant="ghost"
                   size="sm"
-                  className="h-9 gap-1 text-meta text-muted-foreground has-[>svg]:px-1.5"
+                  title={undo}
+                  className="h-7 gap-1 text-meta text-muted-foreground has-[>svg]:px-1.5 max-sm:h-8 @max-[280px]/course:w-8"
                   onClick={open}
                 >
                   <Iconify iconify="lucide:rotate-ccw" size={14} />
-                  {posted ? undo : t("Undo", "撤销结课")}
+                  <span className="@max-[280px]/course:hidden">
+                    {posted ? undo : t("Undo", "撤销")}
+                  </span>
                 </Button>
               )}
             />
@@ -346,13 +346,12 @@ export function SemesterResults({
                     className="flex flex-wrap items-center gap-2 py-2.5"
                   >
                     <label className="flex min-h-10 min-w-0 flex-1 cursor-pointer items-center gap-2.5 text-control font-semibold">
-                      <input
-                        type="checkbox"
-                        className="size-4.5 shrink-0 cursor-pointer accent-success focus-visible:outline-2 focus-visible:outline-primary"
+                      <Checkbox
+                        className="size-4.5 data-[state=checked]:border-success data-[state=checked]:bg-success"
                         checked={checked}
-                        onChange={(e) => {
+                        onCheckedChange={(nextChecked) => {
                           const entries = new Set(draft);
-                          if (e.target.checked) entries.add(id);
+                          if (nextChecked) entries.add(id);
                           else entries.delete(id);
                           setDirty(true);
                           setDraft(entries);

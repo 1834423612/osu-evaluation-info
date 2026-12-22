@@ -1,4 +1,5 @@
 "use client";
+import { requestConfirmation } from "@/components/ui/confirmation";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { useState } from "react";
@@ -351,7 +352,11 @@ export function CalendarEventEditor({
             type="button"
             disabled={busy || stale}
             onClick={async () => {
-              if (!window.confirm(t("Remove this event?", "确定移除此日程？")))
+              if (
+                !(await requestConfirmation(
+                  t("Remove this event?", "确定移除此日程？"),
+                ))
+              )
                 return;
               setBusy(true);
               try {

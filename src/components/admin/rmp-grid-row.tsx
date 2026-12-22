@@ -1,4 +1,6 @@
 "use client";
+import { Checkbox } from "@/components/ui/checkbox";
+import { ChoiceSelect } from "@/components/ui/choice-select";
 import { memo, type ClipboardEvent } from "react";
 import { Eye, Pencil, RotateCcw } from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
@@ -86,13 +88,12 @@ export const RmpGridRow = memo(function RmpGridRow({
       )}
     >
       <TableCell className="border-border p-0 text-center align-middle max-xl:col-start-1 max-xl:row-start-1 max-xl:pt-0.5 xl:sticky xl:left-0 xl:z-[2] xl:w-10 xl:border-r xl:bg-card">
-        <input
-          className="size-4 cursor-pointer align-middle accent-primary"
-          type="checkbox"
+        <Checkbox
+          className="align-middle"
           checked={selected}
           disabled={locked}
           aria-label={name(t("Select row", "选择行"))}
-          onChange={() => select(row)}
+          onCheckedChange={() => select(row)}
         />
       </TableCell>
       <TableCell className="border-border align-middle max-xl:col-start-2 max-xl:row-start-1 max-xl:px-0.5 max-xl:py-0 xl:sticky xl:left-10 xl:z-[2] xl:border-r xl:bg-card xl:px-2 xl:py-1.5 xl:shadow-[1px_0_var(--line)]">
@@ -213,19 +214,19 @@ export const RmpGridRow = memo(function RmpGridRow({
         >
           {t("Decision", "绑定操作")}
         </span>
-        <select
+        <ChoiceSelect
           aria-label={name(t("Decision", "绑定操作"))}
           data-col="action"
-          className={fieldStyle}
+          className={cn(fieldStyle, "flex justify-between gap-1")}
           disabled={disabled}
           value={fields.action}
-          onChange={(e) => edit(row, { action: e.target.value as GridAction })}
+          onValueChange={(value) => edit(row, { action: value as GridAction })}
         >
           <option value="">{t("Choose…", "选择…")}</option>
           <option value="bind">{t("Bind", "绑定")}</option>
           <option value="unbind">{t("Unbind", "解绑")}</option>
           <option value="reject">{t("Reject", "拒绝")}</option>
-        </select>
+        </ChoiceSelect>
       </TableCell>
       <TableCell className={cell("reason")}>
         <span

@@ -1,4 +1,5 @@
 "use client";
+import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import { useId } from "react";
 import {
@@ -51,15 +52,13 @@ export function EnrollmentWatchControl({
           toggleClassName,
         )}
       >
-        <input
-          className="relative mt-1 h-6 w-10 [flex:0_0_40px] cursor-pointer [appearance:none] rounded-[999px] bg-secondary [border:1px_solid_var(--line)] [transition:background-color_var(--motion-fast)_var(--ease-out-ui),_border-color_var(--motion-fast)_var(--ease-out-ui)] focus-visible:[outline:2px_solid_var(--ring)] focus-visible:outline-offset-[2px] [&::after]:absolute [&::after]:top-0.5 [&::after]:left-0.5 [&::after]:h-4.5 [&::after]:w-4.5 [&::after]:rounded-full [&::after]:bg-white [&::after]:[box-shadow:0_1px_2px_#10182033] [&::after]:[content:''] [&::after]:[transition:transform_var(--motion-fast)_var(--ease-out-ui)] [&:checked]:border-primary [&:checked]:bg-primary [&:checked::after]:[transform:translateX(16px)]"
-          type="checkbox"
-          role="switch"
+        <Switch
+          className="mt-1.5"
           aria-label={text(locale, "Seat watch", "抢课模式")}
           data-analytics-action="enrollment_watch_toggle"
           data-analytics-label="enrollment_watch"
           checked={enabled}
-          onChange={(event) => onEnabledChange(event.currentTarget.checked)}
+          onCheckedChange={onEnabledChange}
           aria-describedby={hintId}
         />
         <span className="enrollment-watch-copy grid min-w-0 gap-0.5 pt-1.5 leading-[1.35]">

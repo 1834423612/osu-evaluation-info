@@ -1,4 +1,5 @@
 "use client";
+import { Checkbox } from "@/components/ui/checkbox";
 import { PlanningDialog } from "./planning-surface";
 import { PlanAction } from "./plan-action";
 import { useState } from "react";
@@ -311,7 +312,9 @@ export function SemesterGroups({
                     )
                     .map((course) => (
                       <option key={course.id} value={course.id}>
-                        {course.subject} {course.number} · {course.title}
+                        {[course.subject, course.number, course.title]
+                          .filter(Boolean)
+                          .join(" ")}
                       </option>
                     ))}
                 </ChoiceSelect>
@@ -390,13 +393,11 @@ export function SemesterGroups({
                       className="flex min-h-12 cursor-pointer items-center gap-2 rounded-lg px-2 py-2 font-semibold hover:bg-slate-50 has-checked:bg-success-soft"
                       key={c.id}
                     >
-                      <input
-                        type="checkbox"
-                        className="size-4 shrink-0 accent-primary"
+                      <Checkbox
                         checked={selected.includes(c.id!)}
-                        onChange={(e) =>
+                        onCheckedChange={(nextChecked) =>
                           setSelected((ids) =>
-                            e.target.checked
+                            nextChecked
                               ? [...ids, c.id!]
                               : ids.filter((id) => id !== c.id),
                           )

@@ -1,4 +1,5 @@
 "use client";
+import { Checkbox } from "@/components/ui/checkbox";
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { text, type Locale } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
@@ -300,22 +301,12 @@ export function ReferenceBrowser(props: Props) {
             </span>
             {!!tracked.size && (
               <label className="flex min-h-10 items-center gap-2">
-                <input
-                  type="checkbox"
-                  className="size-4 accent-primary"
-                  checked={inPlan}
-                  onChange={(e) => onlyMine(e.target.checked)}
-                />
+                <Checkbox checked={inPlan} onCheckedChange={onlyMine} />
                 {t("Added to this plan", "已加入本方案")}
               </label>
             )}
             <label className="flex min-h-10 items-center gap-2">
-              <input
-                type="checkbox"
-                className="size-4 accent-primary"
-                checked={available}
-                onChange={(e) => setAvailable(e.target.checked)}
-              />
+              <Checkbox checked={available} onCheckedChange={setAvailable} />
               {t("Hide programs on hold", "隐藏暂缓项目")}
             </label>
             {(college || category || q || inPlan || available) && (

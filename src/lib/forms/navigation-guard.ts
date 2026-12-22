@@ -11,10 +11,14 @@ export function installDraftNavigationGuard(
   win: Window,
   doc: Document,
   dirty: () => boolean,
-  confirm: () => boolean,
+  confirm: () => boolean | Promise<boolean>,
 ) {
+  let replay: HTMLAnchorElement | undefined,
+    live = true,
+    approved: number | undefined,
+    allowUnload = false;
   const unload = (event: BeforeUnloadEvent) => {
-    if (dirty()) {
+    if (!allowUnload && dirty()) {
       event.preventDefault();
       event.returnValue = "";
     }
@@ -25,6 +29,7 @@ export function installDraftNavigationGuard(
     ) as HTMLAnchorElement | null;
     if (
       !link ||
+      replay === link ||
       event.defaultPrevented ||
       event.button !== 0 ||
       event.metaKey ||
@@ -43,7 +48,24 @@ export function installDraftNavigationGuard(
         url.hash)
     )
       return;
-    if (dirty() && !confirm()) {
+    if (dirty()) {
+      const answer = confirm();
+      if (answer === true) return;
+      if (answer !== false)
+        void answer.then((ok) => {
+          if (!live || !ok || !link.isConnected || link.href !== url.href)
+            return;
+          replay = link;
+          allowUnload = true;
+          try {
+            link.click();
+          } finally {
+            replay = undefined;
+            setTimeout(() => {
+              allowUnload = false;
+            }, 0);
+          }
+        });
       event.preventDefault();
       event.stopPropagation();
     }
@@ -71,7 +93,25 @@ export function installDraftNavigationGuard(
       event.stopImmediatePropagation();
       return;
     }
-    if (dirty() && !confirm()) {
+    if (approved === next) {
+      approved = undefined;
+      index = next;
+      return;
+    }
+    approved = undefined;
+    if (dirty()) {
+      const answer = confirm();
+      if (answer === true) {
+        index = next;
+        return;
+      }
+      const from = index;
+      if (answer !== false)
+        void answer.then((ok) => {
+          if (!live || !ok || index !== from) return;
+          approved = next;
+          win.history.go(next - from || -1);
+        });
       event.stopImmediatePropagation();
       restoring = true;
       win.history.go(index - next || 1);
@@ -83,6 +123,7 @@ export function installDraftNavigationGuard(
   doc.addEventListener("click", click, true);
   win.addEventListener("popstate", pop, true);
   return () => {
+    live = false;
     win.removeEventListener("beforeunload", unload);
     doc.removeEventListener("click", click, true);
     win.removeEventListener("popstate", pop, true);

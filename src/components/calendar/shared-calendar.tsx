@@ -1,4 +1,5 @@
 "use client";
+import { Checkbox } from "@/components/ui/checkbox";
 import { useActionNotice } from "@/hooks/use-action-notice";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
@@ -269,17 +270,16 @@ export function SharedCalendar() {
               <aside className="grid min-h-0 [scrollbar-width:thin] [scrollbar-color:var(--line)_transparent] [grid-auto-rows:max-content] gap-2.5 overflow-y-auto [overscroll-behavior:contain] p-[2px_5px_2px_2px] content-[start] max-[800px]:static max-[800px]:flex max-[800px]:items-start max-[800px]:overflow-x-auto max-[800px]:overflow-y-hidden max-[800px]:pb-[5px]">
                 {data?.calendars.map((calendar) => (
                   <section
-                    className="ui-components-calendar-calendar-calendar relative w-full min-w-0 shrink-0 overflow-hidden border-y border-border text-left has-checked:border-[#28675e] has-checked:bg-[#eff7f2] max-[800px]:flex-[0_0_min(210px,78%)]"
+                    className="ui-components-calendar-calendar-calendar relative w-full min-w-0 shrink-0 overflow-hidden border-y border-border text-left has-[[aria-checked=true]]:border-[#28675e] has-[[aria-checked=true]]:bg-[#eff7f2] max-[800px]:flex-[0_0_min(210px,78%)]"
                     key={calendar.id}
                   >
                     <label className="grid min-h-11 cursor-pointer grid-cols-[auto_minmax(0,1fr)] items-start gap-x-2 gap-y-1.5 p-2.5 text-control">
-                      <input
-                        type="checkbox"
-                        className="mt-0.5 size-5 shrink-0 accent-[#28675e]"
+                      <Checkbox
+                        className="mt-0.5 size-5 shrink-0"
                         checked={selected.includes(calendar.id)}
-                        onChange={(event) =>
+                        onCheckedChange={(checked) =>
                           setSelected((current) =>
-                            event.target.checked
+                            checked
                               ? [...current, calendar.id]
                               : current.filter((id) => id !== calendar.id),
                           )

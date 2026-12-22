@@ -147,7 +147,10 @@ try {
       .getByLabel("Share link", { exact: true })
       .inputValue();
     const copies = await page.evaluate(() => window.shareCopies);
-    assert.deepEqual(copies.filter(copy => copy.value === url), [{value:url, revealed:true}]);
+    assert.deepEqual(
+      copies.filter((copy) => copy.value === url),
+      [{ value: url, revealed: true }],
+    );
     assert.equal(
       await page.evaluate(
         () => document.documentElement.scrollWidth > innerWidth,
@@ -176,33 +179,38 @@ try {
     await p.goto(published.url, { waitUntil: "domcontentloaded" });
     await p.getByRole("button", { name: /Save selected/ }).waitFor();
     await opened;
-    await p.locator("main input[type=checkbox]").nth(2).uncheck();
-    await p.locator("main input[type=checkbox]").nth(3).uncheck();
+    await p.getByRole("main").getByRole("checkbox").nth(2).uncheck();
+    await p.getByRole("main").getByRole("checkbox").nth(3).uncheck();
     const intents = [];
     let deny = true;
-    await p.route("**/api/share-actions",async route=>{
+    await p.route("**/api/share-actions", async (route) => {
       const body = route.request().postDataJSON();
-      assert.equal(body.channel,"import-request");
-      assert.equal(body.id,published.id);
-      assert.equal(body.resource,"share");
+      assert.equal(body.channel, "import-request");
+      assert.equal(body.id, published.id);
+      assert.equal(body.resource, "share");
       assert.ok(!("keys" in body || "capability" in body || "url" in body));
       intents.push(body.channel);
-      if (deny) return route.fulfill({status:503,json:{error:"audit_ingress"}});
+      if (deny)
+        return route.fulfill({ status: 503, json: { error: "audit_ingress" } });
       return route.continue();
     });
     await p.getByRole("button", { name: /Save selected/ }).click();
-    await p.getByText("Could not confirm access. Nothing was saved.",{exact:true}).waitFor({timeout:10000});
-    deny=false;
+    await p
+      .getByText("Could not confirm access. Nothing was saved.", {
+        exact: true,
+      })
+      .waitFor({ timeout: 10000 });
+    deny = false;
     const imported = eventWait(p, "import");
     await p.getByRole("button", { name: /Save selected/ }).click();
     await imported;
     await p.getByText("2 added · 0 already saved", { exact: true }).waitFor();
-    assert.equal(intents.length,2);
+    assert.equal(intents.length, 2);
     // A second press in the same session must also recheck access, even if
     // the receiver already owns every selected item.
     await p.getByRole("button", { name: /Save selected/ }).click();
     await p.getByText("0 added · 2 already saved", { exact: true }).waitFor();
-    assert.equal(intents.length,3);
+    assert.equal(intents.length, 3);
     await p.unroute("**/api/share-actions");
     assert.equal(
       await p.evaluate(() => document.documentElement.scrollWidth > innerWidth),
@@ -263,11 +271,17 @@ try {
     .getByRole("button", { name: "Confirm", exact: true })
     .click();
   assert.equal((await rotated).status(), 200);
-  const rotatedField = page.getByRole("textbox", {name:"Select and copy this link", exact:true});
+  const rotatedField = page.getByRole("textbox", {
+    name: "Select and copy this link",
+    exact: true,
+  });
   await rotatedField.waitFor();
   const rotatedUrl = await rotatedField.inputValue();
   assert.notEqual(rotatedUrl, privateShare.url);
-  assert.deepEqual(await page.evaluate(() => window.shareCopies.at(-1)), {value:rotatedUrl, revealed:true});
+  assert.deepEqual(await page.evaluate(() => window.shareCopies.at(-1)), {
+    value: rotatedUrl,
+    revealed: true,
+  });
 
   await page
     .getByRole("dialog")
@@ -284,10 +298,16 @@ try {
     },
   );
   assert.equal(stale.status(), 404);
-  const rejectedImport=p.waitForResponse(r=>r.url().endsWith("/api/share-actions")&&r.request().postDataJSON()?.channel==="import-request");
-  await p.getByRole("button",{name:/Save selected/}).click();
-  assert.equal((await rejectedImport).status(),404);
-  await p.getByText("Could not confirm access. Nothing was saved.",{exact:true}).waitFor();
+  const rejectedImport = p.waitForResponse(
+    (r) =>
+      r.url().endsWith("/api/share-actions") &&
+      r.request().postDataJSON()?.channel === "import-request",
+  );
+  await p.getByRole("button", { name: /Save selected/ }).click();
+  assert.equal((await rejectedImport).status(), 404);
+  await p
+    .getByText("Could not confirm access. Nothing was saved.", { exact: true })
+    .waitFor();
   const publicRow = page
     .getByRole("dialog")
     .locator("li")

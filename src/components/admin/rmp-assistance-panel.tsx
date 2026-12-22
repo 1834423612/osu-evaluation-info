@@ -1,4 +1,5 @@
 "use client";
+import { Checkbox } from "@/components/ui/checkbox";
 import { publicationFetch } from "../../lib/user-data/publication-fetch.ts";
 import { courseConversionInstructions } from "@/lib/rmp/assistance-course-conversions";
 import { RmpAssistanceAccessPanel } from "./rmp-assistance-access-panel";
@@ -436,10 +437,9 @@ export function RmpAssistancePanel({
               )}
             </Button>
             <label className="flex min-h-9 items-center gap-2 text-meta max-sm:order-3 [&_input]:size-4 [&_input]:accent-[#59417b]">
-              <input
-                type="checkbox"
+              <Checkbox
                 checked={remote}
-                onChange={(event) => setRemote(event.target.checked)}
+                onCheckedChange={setRemote}
                 disabled={busy}
               />
               {t("Enable remote AI · 1-hour token", "启用远程 AI · 1 小时令牌")}
@@ -839,8 +839,7 @@ export function RmpAssistancePanel({
                             }
                           >
                             <label className="flex items-start gap-2 [&_input]:mt-1 [&_input]:shrink-0">
-                              <input
-                                type="checkbox"
+                              <Checkbox
                                 aria-label={t(
                                   `Select ${item.professorId} ${item.campus} ${item.token}`,
                                   `选择 ${item.professorId} ${item.campus} ${item.token}`,
@@ -851,9 +850,9 @@ export function RmpAssistancePanel({
                                   processed.has(keyOf(item)) ||
                                   detail.proposal?.status !== "pending"
                                 }
-                                onChange={(event) => {
+                                onCheckedChange={(nextChecked) => {
                                   setChosenKeys((current) =>
-                                    event.target.checked
+                                    nextChecked
                                       ? [...current, keyOf(item)]
                                       : current.filter(
                                           (key) => key !== keyOf(item),
@@ -1095,11 +1094,10 @@ export function RmpAssistancePanel({
                           )}
                         </p>
                         <label className="m-[14px_0] flex items-start gap-2 text-meta leading-[1.7] [&_input]:mt-1 [&_input]:shrink-0">
-                          <input
-                            type="checkbox"
+                          <Checkbox
                             checked={confirmed}
-                            onChange={(event) =>
-                              setConfirmed(event.target.checked)
+                            onCheckedChange={(nextChecked) =>
+                              setConfirmed(nextChecked)
                             }
                             disabled={busy}
                           />

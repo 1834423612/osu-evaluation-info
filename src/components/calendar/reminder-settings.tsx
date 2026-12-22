@@ -1,4 +1,5 @@
 "use client";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Iconify } from "@/components/ui/icons";
 import { ChoiceSelect } from "@/components/ui/choice-select";
 import type { Locale } from "@/lib/i18n";
@@ -36,13 +37,9 @@ export function ReminderSettings({
       </legend>
       {inherit ? (
         <label className="ui-components-calendar-reminder-settings-inherit flex items-center gap-2 text-meta font-normal">
-          <input
-            className="size-4 accent-[var(--primary)]"
-            type="checkbox"
+          <Checkbox
             checked={value === undefined}
-            onChange={(event) =>
-              onChange(event.target.checked ? undefined : [])
-            }
+            onCheckedChange={(checked) => onChange(checked ? undefined : [])}
           />
           {t("Use calendar reminders", "使用此日历的默认提醒")}
         </label>

@@ -309,8 +309,9 @@ try {
   await dialog.getByRole("button", { name: "Select matches" }).click();
   await dialog.getByRole("button", { name: "Clear search" }).click();
   const wholeFolder = dialog.getByRole("checkbox", { name: /^Share all of/ });
-  assert(
-    await wholeFolder.evaluate((el) => el.indeterminate),
+  assert.equal(
+    await wholeFolder.getAttribute("aria-checked"),
+    "mixed",
     "a matching subset keeps unrelated records private",
   );
   await dialog.getByRole("radio", { name: "Link + code", exact: true }).click();
@@ -319,7 +320,8 @@ try {
     path: output + "/share-settings.png",
   });
   await dialog.getByRole("radio", { name: "Link", exact: true }).click();
-  await wholeFolder.check();
+  await wholeFolder.click();
+  assert.equal(await wholeFolder.getAttribute("aria-checked"), "true");
   await dialog.getByRole("button", { name: /^Create share/ }).click();
   const created = dialog.getByRole("textbox", {
     name: "Share link",

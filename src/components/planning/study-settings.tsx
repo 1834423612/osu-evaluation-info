@@ -1,4 +1,5 @@
 "use client";
+import { Checkbox } from "@/components/ui/checkbox";
 import { useId, useMemo, useState, type ReactNode } from "react";
 import { ChoiceSelect } from "@/components/ui/choice-select";
 import { CampusSelect } from "@/components/ui/campus-select";
@@ -90,12 +91,7 @@ function Check({
 }) {
   return (
     <label className={row}>
-      <input
-        className="size-4 shrink-0 accent-primary"
-        type="checkbox"
-        checked={value}
-        onChange={(e) => onChange(e.target.checked)}
-      />
+      <Checkbox checked={value} onCheckedChange={onChange} />
       {label}
     </label>
   );

@@ -1,4 +1,6 @@
 "use client";
+import { Checkbox } from "@/components/ui/checkbox";
+import { requestConfirmation } from "@/components/ui/confirmation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Dialog } from "radix-ui";
 import { Iconify } from "@/components/ui/icons";
@@ -46,18 +48,18 @@ export function SaveCollectionPicker() {
   const generation = useRef(0);
   const [filter, setFilter] = useState("");
   useEffect(() => {
-    function added(event: Event) {
+    async function added(event: Event) {
       const value = (event as CustomEvent<Item>).detail;
       if (value.scope !== savedScope() || busy) return;
       if (
         dirty &&
-        !window.confirm(
+        !(await requestConfirmation(
           text(
             locale,
             "Discard collection changes?",
             "放弃尚未保存的分组选择？",
           ),
-        )
+        ))
       )
         return;
       try {
@@ -202,17 +204,17 @@ export function SaveCollectionPicker() {
     <Dialog.Root
       modal={nested}
       open={!!item}
-      onOpenChange={(open) => {
+      onOpenChange={async (open) => {
         if (
           !open &&
           (!dirty ||
-            window.confirm(
+            (await requestConfirmation(
               text(
                 locale,
                 "Discard collection changes?",
                 "放弃尚未保存的分组选择？",
               ),
-            ))
+            )))
         ) {
           generation.current++;
           setBusy(false);
@@ -323,12 +325,10 @@ export function SaveCollectionPicker() {
                       <span className="text-meta text-muted-foreground tabular-nums">
                         {group.members.length}
                       </span>
-                      <input
-                        type="checkbox"
-                        className="size-4 shrink-0 accent-primary"
+                      <Checkbox
                         checked={chosen.has(group.id)}
                         disabled={busy}
-                        onChange={() =>
+                        onCheckedChange={() =>
                           setChosen((old) => {
                             const next = new Set(old);
                             if (next.has(group.id)) next.delete(group.id);

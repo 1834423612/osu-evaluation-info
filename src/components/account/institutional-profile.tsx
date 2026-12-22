@@ -1,4 +1,5 @@
 "use client";
+import { Checkbox } from "@/components/ui/checkbox";
 import { PublicationNotice } from "@/components/user-data/publication-notice";
 import { publicationFetch } from "../../lib/user-data/publication-fetch.ts";
 import { publicNickname } from "@/lib/auth/alias";
@@ -285,7 +286,7 @@ export function InstitutionalProfile({
               }
             />
           </label>
-          <div className="flex flex-wrap gap-x-5 [&_input]:size-4 [&_input]:accent-primary [&_label]:flex [&_label]:min-h-11 [&_label]:cursor-pointer [&_label]:items-center [&_label]:gap-2 [&_label]:text-control">
+          <div className="flex flex-wrap gap-x-5 [&_label]:flex [&_label]:min-h-11 [&_label]:cursor-pointer [&_label]:items-center [&_label]:gap-2 [&_label]:text-control">
             {(
               [
                 ["show_nickname", "nickname", "昵称"],
@@ -294,15 +295,14 @@ export function InstitutionalProfile({
               ] as const
             ).map(([key, en, zh]) => (
               <label key={key}>
-                <input
-                  type="checkbox"
+                <Checkbox
                   checked={profile[key]}
                   disabled={
                     busy || (key === "show_nickname" && !alias && !profile[key])
                   }
-                  onChange={(e) => {
+                  onCheckedChange={(checked) => {
                     if (key === "show_nickname") setNicknameTouched(true);
-                    setProfile({ ...profile, [key]: e.target.checked });
+                    setProfile({ ...profile, [key]: checked });
                   }}
                 />
                 {text(locale, "Show " + en, "公开" + zh)}

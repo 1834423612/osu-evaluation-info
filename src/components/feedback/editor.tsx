@@ -1,4 +1,6 @@
 "use client";
+import { Checkbox } from "@/components/ui/checkbox";
+import { requestConfirmation } from "@/components/ui/confirmation";
 import { PublicationNotice } from "@/components/user-data/publication-notice";
 import { publicationFetch } from "../../lib/user-data/publication-fetch.ts";
 import {
@@ -142,13 +144,13 @@ export function FeedbackEditor({
       setMarks((old) => (old.length < maxAnnotations ? [...old, mark] : old));
     setMode("edit");
   }, []);
-  const dismiss = () => {
+  const dismiss = async () => {
     if (
       !busy &&
       (!dirty ||
-        window.confirm(
+        (await requestConfirmation(
           zh ? "放弃尚未提交的反馈？" : "Discard your unsent feedback?",
-        ))
+        )))
     )
       close();
   };
@@ -396,15 +398,14 @@ export function FeedbackEditor({
         </label>
         <div className="grid min-w-0 gap-1.5">
           <label className="flex cursor-pointer items-start gap-2 font-medium">
-            <input
-              type="checkbox"
+            <Checkbox
               checked={attach}
-              onChange={(e) => {
-                if (e.target.checked && !diagnostics)
+              onCheckedChange={(checked) => {
+                if (checked && !diagnostics)
                   setDiagnostics(feedbackDiagnostics());
-                setAttach(e.target.checked);
+                setAttach(checked);
               }}
-              className="mt-0.5 size-[18px] shrink-0 accent-[#125bcf]"
+              className="mt-0.5 size-[18px] shrink-0"
             />
             <span>
               {zh

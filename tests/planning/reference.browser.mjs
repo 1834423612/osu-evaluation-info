@@ -184,6 +184,22 @@ try {
             document.querySelectorAll("[data-floating-obstacle]"),
           )
             .filter((node) => {
+              // Ordinary course content scrolls under the corner control.
+              // Only pinned controls, including those in a pinned toolbar, compete for its spot.
+              let parent = node;
+              while (
+                parent &&
+                !["fixed", "sticky"].includes(getComputedStyle(parent).position)
+              )
+                parent = parent.parentElement;
+              if (!parent) return false;
+              const style = getComputedStyle(node);
+              if (
+                style.visibility === "hidden" ||
+                style.pointerEvents === "none" ||
+                Number(style.opacity) === 0
+              )
+                return false;
               const rect = node.getBoundingClientRect();
               return (
                 rect.width &&
@@ -199,7 +215,7 @@ try {
         assert.deepEqual(
           blocked,
           [],
-          "Back to top overlaps content: " + blocked,
+          "Back to top overlaps a pinned control: " + blocked,
         );
       }
       assert.ok(

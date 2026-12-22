@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { answerConfirmation } from "./confirmation.mjs";
 import { isolate, date } from "./fixtures.mjs";
 import { localOrigin } from "./routes.mjs";
 import { mutationSchema } from "../../src/lib/community/model.ts";
@@ -213,8 +214,8 @@ try {
       .getByRole("option", { name: zh ? "2026 秋季" : "Autumn 2026" })
       .click();
     await input.fill("Labs every week");
-    page.once("dialog", (alert) => alert.dismiss());
     await page.keyboard.press("Escape");
+    await answerConfirmation(page, "cancel", /unsaved|尚未保存/);
     assert.equal(await input.inputValue(), "Labs every week");
     await dialog
       .getByRole("button", { name: zh ? "发布评论" : "Post comment" })

@@ -132,8 +132,8 @@ export function HistoricalSyllabi({
       <div className="mt-3 flex flex-wrap items-center gap-2 [&_>_[role='combobox']]:min-w-[min(100%,_220px)] [&_>_[role='combobox']]:[flex:1]">
         <Select
           value={chosen.entry.code}
-          onValueChange={(value) => {
-            if (!confirmDiscard()) return;
+          onValueChange={async (value) => {
+            if (!(await confirmDiscard())) return;
             setSelected(value);
             setReading(false);
           }}
@@ -163,8 +163,8 @@ export function HistoricalSyllabi({
           size="sm"
           aria-expanded={reading}
           aria-controls={documentId}
-          onClick={() => {
-            if (reading && !confirmDiscard()) return;
+          onClick={async () => {
+            if (reading && !(await confirmDiscard())) return;
             setReading((value) => !value);
           }}
         >

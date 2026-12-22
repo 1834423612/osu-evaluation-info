@@ -1,4 +1,6 @@
 "use client";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { requestConfirmation } from "@/components/ui/confirmation";
 import { publicationFetch } from "../../lib/user-data/publication-fetch.ts";
 import { courseConversionInstructions } from "@/lib/rmp/assistance-course-conversions";
 import { useEffect, useRef, useState } from "react";
@@ -97,7 +99,7 @@ export function RmpAssistanceAccessPanel({
       window.removeEventListener("focus", checkExpiry);
     };
   }, [expiresAt]);
-  function closeDetails() {
+  async function closeDetails() {
     setDetail(null);
     opener.current?.focus();
   }
@@ -164,22 +166,22 @@ export function RmpAssistanceAccessPanel({
   ) {
     if (
       action === "rotate" &&
-      !window.confirm(
+      !(await requestConfirmation(
         t(
           "Replace this token? Clients using the old token will need the replacement.",
           "更换令牌后，正在使用旧令牌的客户端需要更新。确定更换？",
         ),
-      )
+      ))
     )
       return;
     if (
       action === "delete" &&
-      !window.confirm(
+      !(await requestConfirmation(
         t(
           "Delete this expired credential from the list? Its binding history will be kept.",
           "从列表删除这张过期凭证？已发布绑定和审计记录会保留。",
         ),
-      )
+      ))
     )
       return;
     if (action === "details") {
@@ -345,23 +347,24 @@ export function RmpAssistanceAccessPanel({
               <legend className="mb-1 text-meta text-muted-foreground">
                 {field.label}
               </legend>
-              <div className="flex flex-wrap gap-x-4">
+              <RadioGroup
+                value={field.value}
+                name={field.field}
+                disabled={busy}
+                aria-label={field.label}
+                onValueChange={field.set}
+                className="flex flex-wrap gap-x-4"
+              >
                 {field.options.map(([value, label]) => (
                   <label
                     key={value}
-                    className="inline-flex min-h-9 cursor-pointer items-center gap-2 text-control has-checked:font-semibold has-checked:text-[#553776]"
+                    className="inline-flex min-h-9 cursor-pointer items-center gap-2 text-control has-[[aria-checked=true]]:font-semibold has-[[aria-checked=true]]:text-[#553776]"
                   >
-                    <input
-                      className="size-4 accent-[#573782]"
-                      type="radio"
-                      name={field.field}
-                      checked={field.value === value}
-                      onChange={() => field.set(value)}
-                    />
+                    <RadioGroupItem value={value} />
                     {label}
                   </label>
                 ))}
-              </div>
+              </RadioGroup>
             </fieldset>
           ))}
           <div className="space-y-3 sm:max-xl:col-span-3">

@@ -1,4 +1,5 @@
 "use client";
+import { requestConfirmation } from "@/components/ui/confirmation";
 import { useRef, type ReactNode } from "react";
 import { Iconify } from "@/components/ui/icons";
 import type { CalendarEvent } from "@/lib/calendar/model";
@@ -62,16 +63,16 @@ export function EventDetails({
   return (
     <Sheet
       open={!!preview || !!editor}
-      onOpenChange={(open) => {
+      onOpenChange={async (open) => {
         if (
           !open &&
           (!editor?.dirty ||
-            window.confirm(
+            (await requestConfirmation(
               t(
                 "Discard your unsaved changes?",
                 "有尚未保存的修改，确定放弃？",
               ),
-            ))
+            )))
         )
           onClose();
       }}

@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef } from "react";
+import { Checkbox } from "@/components/ui/checkbox";
 import { toggleSelection } from "@/lib/saved/selection";
 import { cn } from "@/lib/utils";
 export function SelectionCheckbox({
@@ -19,12 +19,7 @@ export function SelectionCheckbox({
   className?: string;
   inputClassName?: string;
 }) {
-  const ref = useRef<HTMLInputElement>(null),
-    count = keys.filter((key) => selected.has(key)).length;
-  useEffect(() => {
-    if (ref.current)
-      ref.current.indeterminate = count > 0 && count < keys.length;
-  }, [count, keys.length]);
+  const count = keys.filter((key) => selected.has(key)).length;
   // Existing callers provide the adjacent preview action as a separate slot.
   return (
     <label
@@ -33,16 +28,11 @@ export function SelectionCheckbox({
         className,
       )}
     >
-      <input
-        ref={ref}
-        className={cn(
-          "h-4.5 w-4.5 shrink-0 [accent-color:var(--primary,_#ba0c2f)]",
-          inputClassName,
-        )}
-        type="checkbox"
+      <Checkbox
+        className={cn("h-4.5 w-4.5 shrink-0", inputClassName)}
         disabled={disabled || !keys.length}
-        checked={keys.length > 0 && count === keys.length}
-        onChange={() => onChange(toggleSelection(selected, keys))}
+        checked={count > 0 && count < keys.length ? "indeterminate" : count > 0}
+        onCheckedChange={() => onChange(toggleSelection(selected, keys))}
       />
       {label}
     </label>

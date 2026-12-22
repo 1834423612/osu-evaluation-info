@@ -1,4 +1,5 @@
 "use client";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { useState } from "react";
 import { WorkspaceDialog } from "@/components/ui/workspace-dialog";
 import { Button } from "@/components/ui/button";
@@ -56,7 +57,13 @@ export function FillRows({
           <legend className="mb-2 text-control font-semibold">
             {t("Decision", "绑定操作")}
           </legend>
-          <div className="flex flex-wrap gap-x-4 gap-y-1">
+          <RadioGroup
+            name="action"
+            aria-label={t("Decision", "绑定操作")}
+            value={action}
+            onValueChange={(next) => setAction(next as GridAction)}
+            className="flex flex-wrap gap-x-4 gap-y-1"
+          >
             {(
               [
                 ["", t("Keep current decisions", "保留各行操作")],
@@ -67,20 +74,13 @@ export function FillRows({
             ).map(([id, label]) => (
               <label
                 key={id}
-                className="inline-flex min-h-9 cursor-pointer items-center gap-2 text-control has-checked:font-semibold has-checked:text-[#594386]"
+                className="inline-flex min-h-9 cursor-pointer items-center gap-2 text-control has-[[aria-checked=true]]:font-semibold has-[[aria-checked=true]]:text-[#594386]"
               >
-                <input
-                  type="radio"
-                  name="action"
-                  value={id}
-                  checked={id === action}
-                  onChange={() => setAction(id)}
-                  className="size-4 accent-[#61488b]"
-                />
+                <RadioGroupItem value={id} />
                 {label}
               </label>
             ))}
-          </div>
+          </RadioGroup>
         </fieldset>
         <label className="grid gap-1.5 text-control font-medium">
           {t("Official course", "官方课号")}

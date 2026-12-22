@@ -380,7 +380,7 @@ function AccountWorkspace() {
                 disabled={busy}
                 onClick={() =>
                   void run(async () => {
-                    if (!confirmDiscard()) return;
+                    if (!(await confirmDiscard())) return;
                     const result = await authClient.signOut();
                     if (!result.error) await refetch();
                     return result;
