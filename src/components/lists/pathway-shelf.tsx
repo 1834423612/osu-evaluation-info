@@ -1,18 +1,14 @@
 "use client";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ChoiceSelect } from "@/components/ui/choice-select";
 import { Iconify } from "@/components/ui/icons";
 import { SectionHeading } from "@/components/ui/page-header";
 import { SearchField } from "@/components/ui/search-field";
 import { countLabel, text, type Locale } from "@/lib/i18n";
-import {
-  pathwayIndex,
-  pathwayThemes,
-  type PathwaySummary,
-} from "@/lib/lists/pathway-index";
+import { pathwayThemes, type PathwaySummary } from "@/lib/lists/pathway-index";
 import {
   createLocalTextIndex,
   createLocalTextMatcher,
@@ -76,9 +72,6 @@ export function PathwayCover({
   );
 }
 
-const featured = pathwayIndex.filter((p) =>
-  ["FINANCE-BS", "PSYCH-BS", "CSENG-BS"].includes(p.code),
-);
 const themeLabels = new Map(pathwayThemes.map((theme) => [theme.id, theme]));
 // Rank an exact major abbreviation ahead of unrelated plans containing a
 // course in that department. Full course numbers still use subject matching.
@@ -89,13 +82,6 @@ const abbreviations: Record<string, string> = {
   "INDENG-BS": "ISE",
   "INFOSYS-BS": "MIS",
 };
-const search = createLocalTextIndex(pathwayIndex, (p) => [
-  [p.title, p.titleZh, abbreviations[p.code]].join(" "),
-  p.code,
-  p.college,
-  ...p.courses,
-]);
-
 // Translate only a subject immediately before a number. “数学” on its own
 // should still find the major, not every program with a calculus requirement.
 const subjects: Record<string, string> = {
@@ -271,13 +257,101 @@ function PathwayResult({
   );
 }
 
-const hostNames = new Set(
-  pathwayIndex.flatMap((p) =>
-    p.variants.flatMap((v) => v.hosts.map((h) => h.school)),
-  ),
-);
-
 export function PathwayShelf({ locale }: { locale: Locale }) {
+  const [index, setIndex] = useState<PathwaySummary[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const t = (en: string, zh: string) => text(locale, en, zh);
+  useEffect(() => {
+    const request = new AbortController();
+    async function load() {
+      try {
+        const response = await fetch("/api/pathways", {
+          cache: "no-store",
+          signal: request.signal,
+        });
+        if (!response.ok) throw Error();
+        const data = await response.json();
+        if (
+          !data.release ||
+          !Array.isArray(data.programs) ||
+          !data.programs.length
+        )
+          throw Error();
+        if (!request.signal.aborted) setIndex(data.programs);
+      } catch {
+        if (!request.signal.aborted) setFailed(true);
+      }
+    }
+    void load();
+    return () => request.abort();
+  }, [attempt]);
+
+  if (index) return <PublishedShelf locale={locale} pathwayIndex={index} />;
+  return (
+    <section id="pathways" className="mb-3 border-b border-[#d7d1ca] py-4">
+      <SectionHeading>{t("Major pathways", "专业课单")}</SectionHeading>
+      {failed ? (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center gap-3 text-control"
+        >
+          {t("Major pathways couldn’t load.", "专业课单暂时无法加载。")}
+          <Button
+            variant="outline"
+            className="min-h-11"
+            onClick={() => {
+              setFailed(false);
+              setAttempt((n) => n + 1);
+            }}
+          >
+            <Iconify iconify="lucide:refresh-cw" />
+            {t("Try again", "重试")}
+          </Button>
+        </div>
+      ) : (
+        <div role="status" className="grid gap-3 py-3">
+          <span className="sr-only">
+            {t("Loading pathways", "正在加载专业课单")}
+          </span>
+          {[0, 1, 2].map((i) => (
+            <div
+              key={i}
+              className="h-20 rounded-xl bg-slate-100 motion-safe:animate-pulse"
+            />
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function PublishedShelf({
+  locale,
+  pathwayIndex,
+}: {
+  locale: Locale;
+  pathwayIndex: PathwaySummary[];
+}) {
+  const featured = pathwayIndex.filter((p) =>
+    ["FINANCE-BS", "PSYCH-BS", "CSENG-BS"].includes(p.code),
+  );
+  const hostNames = new Set(
+    pathwayIndex.flatMap((p) =>
+      p.variants.flatMap((v) => v.hosts.map((h) => h.school)),
+    ),
+  );
+
+  const search = useMemo(
+    () =>
+      createLocalTextIndex(pathwayIndex, (p) => [
+        [p.title, p.titleZh, abbreviations[p.code]].join(" "),
+        p.code,
+        p.college,
+        ...p.courses,
+      ]),
+    [pathwayIndex],
+  );
   const t = (en: string, zh: string) => text(locale, en, zh);
   const field = useRef<HTMLInputElement>(null);
   const params = useSearchParams();

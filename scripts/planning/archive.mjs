@@ -1,4 +1,5 @@
 import { ssleRosterSchemaSql } from "./ssle-roster-schema.mjs";
+import { pathwaySchemaSql } from "./pathway-schema.mjs";
 import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { resolve } from "node:path";
@@ -183,8 +184,10 @@ async function run() {
     db = new PGlite(resolve(values.local));
     await db.waitReady;
   } else {
-    const connectionString = process.env.PLANNING_DATABASE_URL || process.env.DATABASE_URL;
-    if (!connectionString) throw Error("Configure DATABASE_URL or PLANNING_DATABASE_URL");
+    const connectionString =
+      process.env.PLANNING_DATABASE_URL || process.env.DATABASE_URL;
+    if (!connectionString)
+      throw Error("Configure DATABASE_URL or PLANNING_DATABASE_URL");
     const { Pool } = await import("pg");
     pool = new Pool({
       connectionString,
@@ -214,7 +217,12 @@ async function run() {
           "utf8",
         )
       ).replaceAll("osu_planning", '"' + planningSchema() + '"');
-      const ddl = sql + "\n" + await ssleRosterSchemaSql(planningSchema());
+      const ddl =
+        sql +
+        "\n" +
+        (await ssleRosterSchemaSql(planningSchema())) +
+        "\n" +
+        (await pathwaySchemaSql());
       if (db.exec) await db.exec(ddl);
       else await db.query(ddl);
     }

@@ -1,0 +1,674 @@
+{
+  "sources": {
+    "equivalencies": "https://fisher.osu.edu/undergraduate/advising/business-course-transfer-credit",
+    "process": "https://registrar.osu.edu/student-hub/transfer-credit/transfer-course-equivalency-information/",
+    "search": "https://www.transferology.com/",
+    "math": "https://math.osu.edu/undergrad/transfer-credit/pre-eval",
+    "writing": "https://english.osu.edu/writing-programs/wil-e-curriculum"
+  },
+  "guides": {
+    "ACCTMIS 2200": [
+      {
+        "school": "CSU",
+        "course": "ACT 221",
+        "target": "ACCTMIS 2200",
+        "url": "https://campusnet.csuohio.edu/guest/search_guest.jsp"
+      },
+      {
+        "school": "Tri-C",
+        "course": "ACCT 1311",
+        "target": "ACCTMIS 2200",
+        "url": "https://banstup.tri-c.edu/StudentRegistrationSsb/ssb/term/termSelection?mode=search"
+      },
+      {
+        "school": "CSCC",
+        "course": "ACCT 1211",
+        "target": "ACCTMIS 2200",
+        "url": "https://web.cscc.edu/sectionlisting/"
+      },
+      {
+        "school": "Lakeland",
+        "course": "ACCT 1100",
+        "target": "ACCTMIS 2200",
+        "url": "https://lkn.lakelandcc.edu/internet/academics/schedule/"
+      },
+      {
+        "school": "Sinclair",
+        "course": "ACCT 1210",
+        "target": "ACCTMIS 2200",
+        "url": "https://regportal.sinclair.edu/"
+      },
+      {
+        "school": "Owens",
+        "course": "ACC 101",
+        "target": "ACCTMIS 2200",
+        "url": "https://code.owens.edu/class_search.php"
+      }
+    ],
+    "ACCTMIS 2300": [
+      {
+        "school": "CSU",
+        "course": "ACT 222",
+        "target": "ACCTMIS 2300",
+        "url": "https://campusnet.csuohio.edu/guest/search_guest.jsp"
+      },
+      {
+        "school": "Tri-C",
+        "course": "ACCT 1341",
+        "target": "ACCTMIS 2300",
+        "url": "https://banstup.tri-c.edu/StudentRegistrationSsb/ssb/term/termSelection?mode=search"
+      },
+      {
+        "school": "CSCC",
+        "course": "ACCT 1212",
+        "target": "ACCTMIS 2300",
+        "url": "https://web.cscc.edu/sectionlisting/"
+      },
+      {
+        "school": "Lakeland",
+        "course": "ACCT 1200",
+        "target": "ACCTMIS 2300",
+        "url": "https://lkn.lakelandcc.edu/internet/academics/schedule/"
+      },
+      {
+        "school": "Sinclair",
+        "course": "ACCT 1220",
+        "target": "ACCTMIS 2300",
+        "url": "https://regportal.sinclair.edu/"
+      },
+      {
+        "school": "Owens",
+        "course": "ACCT 102",
+        "target": "ACCTMIS 2300",
+        "url": "https://code.owens.edu/class_search.php"
+      }
+    ],
+    "ECON 2001.01": [
+      {
+        "school": "CSU",
+        "course": "ECN 202",
+        "target": "ECON 2001.01",
+        "url": "https://campusnet.csuohio.edu/guest/search_guest.jsp"
+      },
+      {
+        "school": "Tri-C",
+        "course": "ECON 2000",
+        "target": "ECON 2001.01",
+        "url": "https://banstup.tri-c.edu/StudentRegistrationSsb/ssb/term/termSelection?mode=search"
+      },
+      {
+        "school": "CSCC",
+        "course": "ECON 2200",
+        "target": "ECON 2001.01",
+        "url": "https://web.cscc.edu/sectionlisting/"
+      },
+      {
+        "school": "Lakeland",
+        "course": "ECON 2600",
+        "target": "ECON 2001.01",
+        "url": "https://lkn.lakelandcc.edu/internet/academics/schedule/"
+      },
+      {
+        "school": "Owens",
+        "course": "ECO 201",
+        "target": "ECON 2001.01",
+        "url": "https://code.owens.edu/class_search.php"
+      }
+    ],
+    "ECON 2002.01": [
+      {
+        "school": "CSU",
+        "course": "ECN 201",
+        "target": "ECON 2002.01",
+        "url": "https://campusnet.csuohio.edu/guest/search_guest.jsp"
+      },
+      {
+        "school": "Tri-C",
+        "course": "ECON 2010",
+        "target": "ECON 2002.01",
+        "url": "https://banstup.tri-c.edu/StudentRegistrationSsb/ssb/term/termSelection?mode=search"
+      },
+      {
+        "school": "CSCC",
+        "course": "ECON 2201",
+        "target": "ECON 2002.01",
+        "url": "https://web.cscc.edu/sectionlisting/"
+      },
+      {
+        "school": "Lakeland",
+        "course": "ECON 2500",
+        "target": "ECON 2002.01",
+        "url": "https://lkn.lakelandcc.edu/internet/academics/schedule/"
+      },
+      {
+        "school": "Sinclair",
+        "course": "ECO 2160",
+        "target": "ECON 2002.01",
+        "url": "https://regportal.sinclair.edu/"
+      },
+      {
+        "school": "Owens",
+        "course": "ECO 202",
+        "target": "ECON 2002.01",
+        "url": "https://code.owens.edu/class_search.php"
+      }
+    ],
+    "BUSML 3250": [
+      {
+        "school": "Tri-C",
+        "course": "MARK 2010",
+        "target": "BUSML 3250",
+        "url": "https://banstup.tri-c.edu/StudentRegistrationSsb/ssb/term/termSelection?mode=search"
+      },
+      {
+        "school": "CSCC",
+        "course": "MARK 1110",
+        "target": "BUSML 3250",
+        "url": "https://web.cscc.edu/sectionlisting/"
+      },
+      {
+        "school": "Lakeland",
+        "course": "BUSM 2500",
+        "target": "BUSML 3250",
+        "url": "https://lkn.lakelandcc.edu/internet/academics/schedule/"
+      },
+      {
+        "school": "Sinclair",
+        "course": "MRK 2101",
+        "target": "BUSML 3250",
+        "url": "https://regportal.sinclair.edu/"
+      }
+    ],
+    "STAT 1430": [
+      {
+        "school": "CSU",
+        "course": "BUS 201",
+        "target": "STAT 1430",
+        "url": "https://campusnet.csuohio.edu/guest/search_guest.jsp"
+      },
+      {
+        "school": "Tri-C",
+        "course": "MATH 1490",
+        "target": "STAT 1430",
+        "url": "https://banstup.tri-c.edu/StudentRegistrationSsb/ssb/term/termSelection?mode=search"
+      },
+      {
+        "school": "CSCC",
+        "course": "STATS 2430",
+        "target": "STAT 1430",
+        "url": "https://web.cscc.edu/sectionlisting/"
+      },
+      {
+        "school": "Lakeland",
+        "course": "MATH 2130",
+        "target": "STAT 1430",
+        "url": "https://lkn.lakelandcc.edu/internet/academics/schedule/"
+      },
+      {
+        "school": "Sinclair",
+        "course": "MAT 2170",
+        "target": "STAT 1430",
+        "url": "https://regportal.sinclair.edu/"
+      }
+    ],
+    "ENGLISH 1110": [
+      {
+        "school": "CSU",
+        "course": "ENG 100 / 101",
+        "target": "ENGLISH 1110",
+        "url": "https://campusnet.csuohio.edu/guest/search_guest.jsp"
+      },
+      {
+        "school": "Tri-C",
+        "course": "ENG 1010",
+        "target": "ENGLISH 1110",
+        "url": "https://banstup.tri-c.edu/StudentRegistrationSsb/ssb/term/termSelection?mode=search"
+      },
+      {
+        "school": "CSCC",
+        "course": "ENGL 1100",
+        "target": "ENGLISH 1110",
+        "url": "https://web.cscc.edu/sectionlisting/"
+      },
+      {
+        "school": "Lakeland",
+        "course": "ENGL 1110 / 1111",
+        "target": "ENGLISH 1110",
+        "url": "https://lkn.lakelandcc.edu/internet/academics/schedule/"
+      },
+      {
+        "school": "Sinclair",
+        "course": "ENG 1101",
+        "target": "ENGLISH 1110",
+        "url": "https://regportal.sinclair.edu/"
+      }
+    ],
+    "MATH 1131": [
+      {
+        "school": "Tri-C",
+        "course": "MATH 1480",
+        "target": "MATH 1131",
+        "url": "https://banstup.tri-c.edu/StudentRegistrationSsb/ssb/term/termSelection?mode=search"
+      },
+      {
+        "school": "CSCC",
+        "course": "MATH 1131",
+        "target": "MATH 1131",
+        "url": "https://web.cscc.edu/sectionlisting/"
+      },
+      {
+        "school": "Sinclair",
+        "course": "MAT 2160",
+        "target": "MATH 1131",
+        "url": "https://regportal.sinclair.edu/"
+      },
+      {
+        "school": "Owens",
+        "course": "MTH 178",
+        "target": "MATH 1131",
+        "url": "https://code.owens.edu/class_search.php"
+      }
+    ],
+    "MATH 1151": [
+      {
+        "school": "CSU",
+        "course": "MTH 181 + 182",
+        "target": "MATH 1151",
+        "url": "https://campusnet.csuohio.edu/guest/search_guest.jsp"
+      },
+      {
+        "school": "Tri-C",
+        "course": "MATH 1610",
+        "target": "MATH 1151",
+        "url": "https://banstup.tri-c.edu/StudentRegistrationSsb/ssb/term/termSelection?mode=search"
+      },
+      {
+        "school": "CSCC",
+        "course": "MATH 1151",
+        "target": "MATH 1151",
+        "url": "https://web.cscc.edu/sectionlisting/"
+      },
+      {
+        "school": "Lakeland",
+        "course": "MATH 2400 + 2500",
+        "target": "MATH 1151",
+        "url": "https://lkn.lakelandcc.edu/internet/academics/schedule/"
+      },
+      {
+        "school": "Sinclair",
+        "course": "MAT 2270",
+        "target": "MATH 1151",
+        "url": "https://regportal.sinclair.edu/"
+      },
+      {
+        "school": "Owens",
+        "course": "MTH 180",
+        "target": "MATH 1151",
+        "url": "https://code.owens.edu/class_search.php"
+      }
+    ],
+    "STAT 1430.01": [
+      {
+        "school": "CSU",
+        "course": "BUS 201",
+        "target": "STAT 1430",
+        "url": "https://campusnet.csuohio.edu/guest/search_guest.jsp"
+      },
+      {
+        "school": "Tri-C",
+        "course": "MATH 1490",
+        "target": "STAT 1430",
+        "url": "https://banstup.tri-c.edu/StudentRegistrationSsb/ssb/term/termSelection?mode=search"
+      },
+      {
+        "school": "CSCC",
+        "course": "STATS 2430",
+        "target": "STAT 1430",
+        "url": "https://web.cscc.edu/sectionlisting/"
+      },
+      {
+        "school": "Lakeland",
+        "course": "MATH 2130",
+        "target": "STAT 1430",
+        "url": "https://lkn.lakelandcc.edu/internet/academics/schedule/"
+      },
+      {
+        "school": "Sinclair",
+        "course": "MAT 2170",
+        "target": "STAT 1430",
+        "url": "https://regportal.sinclair.edu/"
+      }
+    ],
+    "ENGLISH 1110.01": [
+      {
+        "school": "CSU",
+        "course": "ENG 100 / 101",
+        "target": "ENGLISH 1110",
+        "url": "https://campusnet.csuohio.edu/guest/search_guest.jsp"
+      },
+      {
+        "school": "Tri-C",
+        "course": "ENG 1010",
+        "target": "ENGLISH 1110",
+        "url": "https://banstup.tri-c.edu/StudentRegistrationSsb/ssb/term/termSelection?mode=search"
+      },
+      {
+        "school": "CSCC",
+        "course": "ENGL 1100",
+        "target": "ENGLISH 1110",
+        "url": "https://web.cscc.edu/sectionlisting/"
+      },
+      {
+        "school": "Lakeland",
+        "course": "ENGL 1110 / 1111",
+        "target": "ENGLISH 1110",
+        "url": "https://lkn.lakelandcc.edu/internet/academics/schedule/"
+      },
+      {
+        "school": "Sinclair",
+        "course": "ENG 1101",
+        "target": "ENGLISH 1110",
+        "url": "https://regportal.sinclair.edu/"
+      }
+    ]
+  },
+  "sections": {
+    "ACCTMIS 2200": [
+      {
+        "school": "Lakeland",
+        "course": "ACCT 1100",
+        "name": "Lakeland Community College",
+        "hostHours": 4,
+        "url": "https://lkn.lakelandcc.edu/internet/academics/schedule/?show=1&term_code=202740&subj_code=ACCT",
+        "policy": "https://www.lakelandcc.edu/web/about/distance-learning-types-of-elearning",
+        "observed": "1274",
+        "section": "40002",
+        "dates": "06/07–08/01",
+        "mode": "online"
+      },
+      {
+        "school": "CSU",
+        "course": "ACT 221",
+        "name": "Cleveland State University",
+        "url": "https://campusnet.csuohio.edu/guest/search_guest.jsp",
+        "policy": "https://www.csuohio.edu/center-for-elearning/elearning-policies",
+        "observed": "1274",
+        "section": "1296",
+        "dates": "05/15–06/25",
+        "mode": "online"
+      },
+      {
+        "school": "CSCC",
+        "course": "ACCT 1211",
+        "name": "Columbus State Community College",
+        "url": "https://web.cscc.edu/sectionlisting/",
+        "policy": "https://www.cscc.edu/academics/courses/",
+        "observed": "1272",
+        "section": "W11 / W18 / W23 / W24",
+        "dates": "",
+        "mode": "online"
+      },
+      {
+        "school": "Tri-C",
+        "course": "ACCT 1311",
+        "name": "Cuyahoga Community College",
+        "url": "https://banstup.tri-c.edu/StudentRegistrationSsb/ssb/searchResults/getClassDetails?term=202710&courseReferenceNumber=11440",
+        "policy": "https://banstup.tri-c.edu/StudentRegistrationSsb/ssb/term/termSelection?mode=search",
+        "observed": "1272",
+        "section": "11440",
+        "dates": "01/11–05/09",
+        "mode": "verify"
+      }
+    ],
+    "ACCTMIS 2300": [
+      {
+        "school": "Lakeland",
+        "course": "ACCT 1200",
+        "name": "Lakeland Community College",
+        "hostHours": 3,
+        "url": "https://lkn.lakelandcc.edu/internet/academics/schedule/?show=1&term_code=202740&subj_code=ACCT",
+        "policy": "https://www.lakelandcc.edu/web/about/distance-learning-types-of-elearning",
+        "observed": "1274",
+        "section": "40209",
+        "dates": "06/07–08/01",
+        "mode": "online",
+        "note": "ACCT 1100",
+        "noteZh": "ACCT 1100"
+      },
+      {
+        "school": "CSU",
+        "course": "ACT 222",
+        "name": "Cleveland State University",
+        "url": "https://campusnet.csuohio.edu/guest/search_guest.jsp",
+        "policy": "https://www.csuohio.edu/center-for-elearning/elearning-policies",
+        "observed": "1274",
+        "section": "1481",
+        "dates": "06/26–08/06",
+        "mode": "online",
+        "note": "ACT 221",
+        "noteZh": "ACT 221"
+      },
+      {
+        "school": "Tri-C",
+        "course": "ACCT 1341",
+        "name": "Cuyahoga Community College",
+        "url": "https://banstup.tri-c.edu/StudentRegistrationSsb/ssb/searchResults/getClassDetails?term=202750&courseReferenceNumber=50944",
+        "policy": "https://banstup.tri-c.edu/StudentRegistrationSsb/ssb/term/termSelection?mode=search",
+        "observed": "1274",
+        "section": "50944",
+        "dates": "05/24–08/01",
+        "mode": "draft",
+        "note": "ACCT 1311",
+        "noteZh": "ACCT 1311"
+      },
+      {
+        "school": "CSCC",
+        "course": "ACCT 1212",
+        "name": "Columbus State Community College",
+        "url": "https://web.cscc.edu/sectionlisting/",
+        "policy": "https://www.cscc.edu/academics/courses/",
+        "observed": "1272",
+        "section": "B07 / B09",
+        "dates": "",
+        "mode": "campus",
+        "note": "On-campus assessment",
+        "noteZh": "须到校考试"
+      }
+    ],
+    "ECON 2001.01": [
+      {
+        "school": "Lakeland",
+        "course": "ECON 2600",
+        "name": "Lakeland Community College",
+        "hostHours": 3,
+        "url": "https://lkn.lakelandcc.edu/internet/academics/schedule/?show=1&term_code=202740&subj_code=ECON",
+        "policy": "https://www.lakelandcc.edu/web/about/distance-learning-types-of-elearning",
+        "observed": "1274",
+        "section": "40261",
+        "dates": "06/07–08/01",
+        "mode": "online"
+      },
+      {
+        "school": "CSU",
+        "course": "ECN 202",
+        "name": "Cleveland State University",
+        "url": "https://campusnet.csuohio.edu/guest/search_guest.jsp",
+        "policy": "https://www.csuohio.edu/center-for-elearning/elearning-policies",
+        "observed": "1274",
+        "section": "1354",
+        "dates": "06/26–08/06",
+        "mode": "online"
+      },
+      {
+        "school": "CSCC",
+        "course": "ECON 2200",
+        "name": "Columbus State Community College",
+        "url": "https://web.cscc.edu/sectionlisting/",
+        "policy": "https://www.cscc.edu/academics/courses/",
+        "observed": "1272",
+        "section": "W06–W12",
+        "dates": "01/18–05/15",
+        "mode": "online"
+      },
+      {
+        "school": "Tri-C",
+        "course": "ECON 2000",
+        "name": "Cuyahoga Community College",
+        "url": "https://banstup.tri-c.edu/StudentRegistrationSsb/ssb/searchResults/getClassDetails?term=202710&courseReferenceNumber=11486",
+        "policy": "https://banstup.tri-c.edu/StudentRegistrationSsb/ssb/term/termSelection?mode=search",
+        "observed": "1272",
+        "section": "11486",
+        "dates": "01/25–05/09",
+        "mode": "verify"
+      }
+    ],
+    "ECON 2002.01": [
+      {
+        "school": "Lakeland",
+        "course": "ECON 2500",
+        "name": "Lakeland Community College",
+        "hostHours": 3,
+        "url": "https://lkn.lakelandcc.edu/internet/academics/schedule/?show=1&term_code=202740&subj_code=ECON",
+        "policy": "https://www.lakelandcc.edu/web/about/distance-learning-types-of-elearning",
+        "observed": "1274",
+        "section": "40260",
+        "dates": "06/07–08/01",
+        "mode": "online"
+      },
+      {
+        "school": "CSU",
+        "course": "ECN 201",
+        "name": "Cleveland State University",
+        "url": "https://campusnet.csuohio.edu/guest/search_guest.jsp",
+        "policy": "https://www.csuohio.edu/center-for-elearning/elearning-policies",
+        "observed": "1274",
+        "section": "1028",
+        "dates": "05/15–06/25",
+        "mode": "online"
+      },
+      {
+        "school": "CSCC",
+        "course": "ECON 2201",
+        "name": "Columbus State Community College",
+        "url": "https://web.cscc.edu/sectionlisting/",
+        "policy": "https://www.cscc.edu/academics/courses/",
+        "observed": "1272",
+        "section": "W03 / W04 / W05",
+        "dates": "01/18–05/15",
+        "mode": "online"
+      },
+      {
+        "school": "Tri-C",
+        "course": "ECON 2010",
+        "name": "Cuyahoga Community College",
+        "url": "https://banstup.tri-c.edu/StudentRegistrationSsb/ssb/searchResults/getClassDetails?term=202750&courseReferenceNumber=50935",
+        "policy": "https://banstup.tri-c.edu/StudentRegistrationSsb/ssb/term/termSelection?mode=search",
+        "observed": "1274",
+        "section": "50935",
+        "dates": "05/24–08/01",
+        "mode": "draft",
+        "note": "Check math placement",
+        "noteZh": "核对数学分级"
+      }
+    ],
+    "BUSML 3250": [
+      {
+        "school": "Lakeland",
+        "course": "BUSM 2500",
+        "name": "Lakeland Community College",
+        "hostHours": 3,
+        "url": "https://lkn.lakelandcc.edu/internet/academics/schedule/?show=1&term_code=202740&subj_code=BUSM",
+        "policy": "https://www.lakelandcc.edu/web/about/distance-learning-types-of-elearning",
+        "observed": "1274",
+        "section": "40025",
+        "dates": "06/07–08/01",
+        "mode": "online",
+        "note": "BUSM 1300 + ECON 2600",
+        "noteZh": "BUSM 1300 + ECON 2600"
+      },
+      {
+        "school": "Tri-C",
+        "course": "MARK 2010",
+        "name": "Cuyahoga Community College",
+        "url": "https://banstup.tri-c.edu/StudentRegistrationSsb/ssb/searchResults/getClassDetails?term=202750&courseReferenceNumber=50290",
+        "policy": "https://banstup.tri-c.edu/StudentRegistrationSsb/ssb/term/termSelection?mode=search",
+        "observed": "1274",
+        "section": "50290",
+        "dates": "05/24–08/01",
+        "mode": "draft",
+        "note": "BADM 1020 + ECON 2000",
+        "noteZh": "BADM 1020 + ECON 2000"
+      },
+      {
+        "school": "CSCC",
+        "course": "MARK 1110",
+        "name": "Columbus State Community College",
+        "url": "https://web.cscc.edu/sectionlisting/",
+        "policy": "https://www.cscc.edu/academics/courses/",
+        "observed": "1272",
+        "section": "",
+        "dates": "",
+        "mode": "campus",
+        "note": "Schedule lists MKTG 1110. Verify the code.",
+        "noteZh": "课表写作 MKTG 1110，须核对代码。"
+      }
+    ],
+    "STAT 1430.01": [
+      {
+        "school": "Lakeland",
+        "course": "MATH 2130",
+        "name": "Lakeland Community College",
+        "hostHours": 4,
+        "url": "https://lkn.lakelandcc.edu/internet/academics/schedule/?show=1&term_code=202740&subj_code=MATH",
+        "policy": "https://www.lakelandcc.edu/web/about/distance-learning-types-of-elearning",
+        "observed": "1274",
+        "section": "40084",
+        "dates": "06/07–08/01",
+        "mode": "online",
+        "note": "MATH 1040, 1050, 1600 or higher",
+        "noteZh": "MATH 1040、1050、1600 或更高"
+      },
+      {
+        "school": "Tri-C",
+        "course": "MATH 1490",
+        "name": "Cuyahoga Community College",
+        "url": "https://banstup.tri-c.edu/StudentRegistrationSsb/ssb/searchResults/getClassDetails?term=202710&courseReferenceNumber=11462",
+        "policy": "https://banstup.tri-c.edu/StudentRegistrationSsb/ssb/term/termSelection?mode=search",
+        "observed": "1272",
+        "section": "11462",
+        "dates": "01/11–03/07",
+        "mode": "verify"
+      }
+    ],
+    "ENGLISH 1110.01": [
+      {
+        "school": "Lakeland",
+        "course": "ENGL 1110",
+        "name": "Lakeland Community College",
+        "hostHours": 3,
+        "url": "https://lkn.lakelandcc.edu/internet/academics/schedule/?show=1&term_code=202740&subj_code=ENGL",
+        "policy": "https://www.lakelandcc.edu/web/about/distance-learning-types-of-elearning",
+        "observed": "1274",
+        "section": "40070 / 40074",
+        "dates": "06/07–08/01",
+        "mode": "online",
+        "note": "Placement test",
+        "noteZh": "写作分级考试"
+      },
+      {
+        "school": "Lakeland",
+        "course": "ENGL 1111",
+        "name": "Lakeland Community College",
+        "hostHours": 4,
+        "url": "https://lkn.lakelandcc.edu/internet/academics/schedule/?show=1&term_code=202740&subj_code=ENGL",
+        "policy": "https://www.lakelandcc.edu/web/about/distance-learning-types-of-elearning",
+        "observed": "1274",
+        "section": "40187",
+        "dates": "05/17–08/01",
+        "mode": "online",
+        "note": "ENGL 0111 (SC) or placement test",
+        "noteZh": "ENGL 0111 达到 SC 或通过分级"
+      }
+    ]
+  }
+}

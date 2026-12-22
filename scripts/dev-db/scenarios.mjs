@@ -93,6 +93,15 @@ export const scenarios = [
     },
   },
   {
+    seed: "pathways",
+    routes: "pathways",
+    minimum: {
+      "osu_planning_dev.pathway_current": 1,
+      "osu_planning_dev.pathway_program": 30,
+      "osu_planning_dev.pathway_course": 635,
+    },
+  },
+  {
     seed: "lists",
     routes: "lists",
     minimum: {

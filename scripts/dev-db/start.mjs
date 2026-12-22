@@ -37,6 +37,10 @@ export function fingerprint(release) {
       }
     }
   }
+  for (const artifact of ["details", "index", "transfers"]) {
+    const path = "data/planning/pathway-" + artifact + ".json";
+    hash.update(path + "\0").update(readFileSync(path));
+  }
   if (release) hash.update("\0reference:" + release);
   return hash.digest("hex").slice(0, 16);
 }

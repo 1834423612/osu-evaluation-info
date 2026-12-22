@@ -1,9 +1,10 @@
-// Compile one checked corpus. These files ship with the site, never in account tables.
+// Compile reviewed inputs for the public pathway publisher.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { designs, majors, choices } from "./gallery-design.mjs";
+import transfers from "../../data/planning/pathway-transfers.json" with { type: "json" };
 import { transferOptions } from "../../src/lib/lists/pathway-transfer.ts";
 const [, , dir, corpusPath, reportPath, statsPath] = process.argv;
 assert(statsPath, "gallery-publish.mjs SNAPSHOT_DIR CORPUS AUDIT EVIDENCE");
@@ -252,10 +253,12 @@ for (const base of corpus.cases.filter((c) => c.path.endsWith("/standard"))) {
         titleZh,
         theme,
         hosts: transfer
-          ? transferOptions(transfer.target, transfer.term).map((row) => ({
-              school: row.school,
-              online: row.sameTerm && row.mode === "online",
-            }))
+          ? transferOptions(transfers, transfer.target, transfer.term).map(
+              (row) => ({
+                school: row.school,
+                online: row.sameTerm && row.mode === "online",
+              }),
+            )
           : [],
         added: Object.keys(changes).filter(
           (c) => !Object.hasOwn(program.base, c) && !c.startsWith("@"),

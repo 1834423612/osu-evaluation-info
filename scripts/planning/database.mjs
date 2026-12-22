@@ -1,5 +1,6 @@
 import { databaseUrl } from "../../src/lib/database-url.ts";
 import { ssleRosterSchemaSql } from "./ssle-roster-schema.mjs";
+import { pathwaySchemaSql } from "./pathway-schema.mjs";
 import { backupConnectionEnv } from "../user-data/backup-config.mjs";
 import { createHash, randomUUID } from "node:crypto";
 import { publicCatalogSchema } from "../../src/lib/planning/public-catalog.ts";
@@ -98,6 +99,7 @@ try {
       )
     ).replaceAll("osu_planning", '"' + schema + '"');
     await client.query(sql + "\n" + (await ssleRosterSchemaSql(schema)));
+    await client.query(await pathwaySchemaSql());
   } else if (action === "publish") {
     const read = async (name) =>
       JSON.parse(

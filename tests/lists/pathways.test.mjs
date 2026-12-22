@@ -4,7 +4,7 @@ import { existsSync } from "node:fs";
 import { copyPlanShare } from "../../src/lib/planning/share-snapshot.ts";
 import { emptyPlan } from "../../src/lib/planning/model.ts";
 
-const modulePath = "../../src/lib/lists/pathway-index.ts";
+const modulePath = "../../scripts/planning/pathway-fixture.mjs";
 test("discover the same major by scenario and course with distinct timetables", async () => {
   assert.ok(
     existsSync(new URL(modulePath, import.meta.url)),
@@ -24,8 +24,7 @@ test("discover the same major by scenario and course with distinct timetables", 
 });
 test("all published variants retain each course once, respect term loads and are copyable drafts", async () => {
   const { pathwayIndex } = await import(modulePath);
-  const { readPathway, materialize, toPlanShare } =
-    await import("../../src/lib/lists/pathways.ts");
+  const { readPathway, materialize, toPlanShare } = await import(modulePath);
   for (const p of pathwayIndex) {
     const data = readPathway(p.code);
     const seen = new Set();
@@ -117,8 +116,7 @@ test("all published variants retain each course once, respect term loads and are
   }
 });
 test("GE choices preserve both civic and foundation tags, never replace a core; transfer is conditional", async () => {
-  const { readPathway, materialize } =
-    await import("../../src/lib/lists/pathways.ts");
+  const { readPathway, materialize } = await import(modulePath);
   const data = readPathway("FINANCE-BS");
   const rows = (v, changes) =>
     materialize(data, v, changes).flatMap((t) => t.items);
@@ -144,8 +142,7 @@ test("GE choices preserve both civic and foundation tags, never replace a core; 
   assert.ok(!transfer.some((x) => x.code === "ACCT 1212"));
 });
 test("standalone downloads distinguish the reference audit, selections, pending hours and institutional evidence", async () => {
-  const { readPathway, materialize } =
-    await import("../../src/lib/lists/pathways.ts");
+  const { readPathway, materialize } = await import(modulePath);
   const { pathwayDocument } =
     await import("../../src/lib/lists/pathway-document.ts");
   const p = readPathway("FINANCE-BS"),
@@ -165,11 +162,15 @@ test("standalone downloads distinguish the reference audit, selections, pending 
   assert.equal(x.referenceVariant.transfer.status, "pending");
 });
 test("external study prioritizes documented fully remote sections without converting another term into an offer", async () => {
-  const { transferOptions, transferGuide } =
+  const { transferOptions: options, transferGuide: guide } =
     await import("../../src/lib/lists/pathway-transfer.ts");
-  const { readPathway, materialize, toPlanShare } =
-    await import("../../src/lib/lists/pathways.ts");
+  const { readPathway, materialize, toPlanShare } = await import(modulePath);
   const data = readPathway("FINANCE-BS");
+  const {
+    pathwaySource: { transfers },
+  } = await import(modulePath);
+  const transferGuide = (code) => guide(transfers, code);
+  const transferOptions = (code, term) => options(transfers, code, term);
   assert.equal(transferGuide("ACCTMIS 2200").length, 6);
   assert.ok(
     transferGuide("MATH 1151").some(

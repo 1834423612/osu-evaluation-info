@@ -1,5 +1,6 @@
 import { periodLabel } from "../planning/degree-policy.ts";
 import type { PlanShare } from "../planning/share-snapshot.ts";
+import type { TransferEvidence } from "./pathway-transfer.ts";
 
 type Offering = {
   title: string;
@@ -30,6 +31,11 @@ export type Variant = {
   note: string;
   noteZh: string;
   changes: Record<string, string>;
+  schedule?: Record<string, string>;
+  courseOptions?: Record<string, string[]>;
+  plannedTitles?: Record<string, string>;
+  plannedHours?: Record<string, number>;
+  followUps?: string[][];
   transfer?: {
     target: string;
     fallback: string;
@@ -51,6 +57,9 @@ export type Variant = {
   reservedHours: number;
 };
 export type Pathway = {
+  /** Display and save target. Evidence retains its original campus and term. */
+  target?: { campus: string; entry: number; shifted: boolean };
+  authorPlan?: boolean;
   code: string;
   title: string;
   titleZh: string;
@@ -76,12 +85,15 @@ export type Pathway = {
   options: Record<string, string[]>;
   variants: Variant[];
   meta: {
+    campus: string;
+    campusName: string;
     edition: string;
     publication: string;
     publishedAt: string;
     asOf: string;
   };
   catalog: Record<string, CourseEvidence>;
+  transfers: TransferEvidence;
 };
 
 export type PathwayItem = Offering & {
@@ -106,13 +118,16 @@ export function materialize(
   const variant = data.variants.find((v) => v.id === id);
   if (!variant) throw Error("Unknown variant");
   const semesters = new Map<string, PathwayItem[]>();
-  const assigned = { ...data.base, ...variant.changes };
+  const assigned = variant.schedule ?? { ...data.base, ...variant.changes };
   if (Object.keys(choices).some((k) => !Object.hasOwn(assigned, k)))
     throw Error("Unknown course");
   const used = new Set<string>();
   for (const [original, key] of Object.entries(assigned)) {
     const season = key.slice(-1);
-    const options = data.options[season + "|" + original] ?? [];
+    const options =
+      variant.courseOptions?.[original] ??
+      data.options[season + "|" + original] ??
+      [];
     const code = choices[original] ?? original;
     if ((code !== original && !options.includes(code)) || used.has(code))
       throw Error("Invalid alternative");
@@ -135,6 +150,11 @@ export function materialize(
     const list = semesters.get(key) ?? [];
     list.push({
       ...offering,
+      title: variant.plannedTitles?.[code] ?? offering.title,
+      credits:
+        code !== original && offering.observed
+          ? offering.credits
+          : (variant.plannedHours?.[original] ?? offering.credits),
       code,
       original,
       options,
@@ -154,13 +174,20 @@ export function materialize(
   });
 }
 
-export function toPlanShare(terms: PathwayTerm[], title: string): PlanShare {
+export function toPlanShare(
+  terms: PathwayTerm[],
+  title: string,
+  campus: string = "COL",
+): PlanShare {
   return {
     version: 1,
     title: title.slice(0, 60),
     semesters: terms.map(({ term, items }) => ({
       term,
-      campus: "COL",
+      campus:
+        (["LMA", "NWK", "MRN", "MNS", "WST"] as const).find(
+          (c) => c === campus,
+        ) ?? "COL",
       courses: items
         .filter((i) => !i.reserved && !i.transfer)
         .map((i) => {

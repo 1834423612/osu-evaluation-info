@@ -1,5 +1,3 @@
-import index from "../../../data/planning/pathway-index.json" with { type: "json" };
-
 export const pathwayThemes = [
   { id: "standard", en: "Four-year plan", zh: "四年基准" },
   { id: "math", en: "Math preparation", zh: "数学打基础" },
@@ -26,14 +24,3 @@ export type PathwaySummary = {
     hosts: { school: string; online: boolean }[];
   }[];
 };
-// Store the shared schedule just once. Search uses each version's actual courses.
-export const pathwayIndex: PathwaySummary[] = index.map(
-  ({ required, variants, ...summary }) => ({
-    ...summary,
-    variants: variants.map(({ added, options, ...v }) => ({
-      ...v,
-      courses: [...required, ...added],
-      options: Object.fromEntries(Object.entries(options)),
-    })),
-  }),
-);

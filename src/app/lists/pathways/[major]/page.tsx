@@ -1,7 +1,8 @@
 import { notFound } from "next/navigation";
-import { pathwayIndex } from "@/lib/lists/pathway-index";
 import { readPathway } from "@/lib/lists/pathways";
 import { PathwayReader } from "@/components/lists/pathway-reader";
+
+export const dynamic = "force-dynamic";
 
 export default async function PathwayPage({
   params,
@@ -9,6 +10,7 @@ export default async function PathwayPage({
   params: Promise<{ major: string }>;
 }) {
   const { major } = await params;
-  if (!pathwayIndex.some((p) => p.code === major)) notFound();
-  return <PathwayReader data={readPathway(major)} />;
+  const data = await readPathway(major);
+  if (!data) notFound();
+  return <PathwayReader data={data} />;
 }
